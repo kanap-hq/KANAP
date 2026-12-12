@@ -465,6 +465,12 @@
       "idColumn": "ID"
     },
     "fields": {
+      "roadmap_settings": "Configuración de planificación",
+      "roadmap_max_parallel": "Proyectos llevados a la vez por persona",
+      "roadmap_allow_pause": "Pausa permitida para respetar las prioridades",
+      "roadmap_count_business_effort": "Esfuerzo de negocio contado",
+      "roadmap_projects": "Proyectos de la versión",
+      "roadmap_dates_changed": "Proyectos cuyas fechas cambiaron",
       "accepted": "Aceptado",
       "accepted_at": "Aceptado el",
       "accepted_by_name": "Aceptado por",
@@ -472,6 +478,7 @@
       "account_id": "Cuenta",
       "active_months": "Meses activos",
       "address": "Dirección",
+      "all_companies": "Todo el grupo",
       "allocation_method": "Método de asignación",
       "allocation_pct": "Asignación",
       "amount": "Importe",
@@ -2081,7 +2088,9 @@
       "portfolio_cost_shares": "Partes de las líneas presupuestarias en los costes",
       "portfolio_cost_coverage": "Miembros cubiertos por una línea presupuestaria",
       "portfolio_cost_items": "Costes introducidos",
-      "portfolio_project_cost_baselines": "Presupuestos de proyectos"
+      "portfolio_project_cost_baselines": "Presupuestos de proyectos",
+      "portfolio_roadmap_versions": "Versiones de la hoja de ruta",
+      "portfolio_roadmap_version_projects": "Proyectos de una versión de la hoja de ruta"
     },
     "title": "Registro de auditoría",
     "values": {

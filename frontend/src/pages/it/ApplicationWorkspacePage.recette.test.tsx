@@ -20,24 +20,13 @@ const translation = {
   i18n: { language: 'en', resolvedLanguage: 'en' },
 };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation, initReactI18next: { type: '3rdParty', init: () => undefined } }));
-vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
+vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features: { vulnerabilityFeed: false } } }) }));
 vi.mock('../../hooks/useApplicationNav', () => ({ useApplicationNav: () => ({ total: 0, index: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null }) }));
 vi.mock('../workspace/hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () => ({ addToRecent: () => undefined }) }));
 vi.mock('../../components/workspace/SendLinkButton', () => ({ default: () => null }));
 vi.mock('../../components/fields/SupplierSelect', () => ({ default: () => null }));
 vi.mock('../../components/fields/ContactSelect', () => ({ default: () => null }));
-vi.mock('../../components/fields/CompanySelect', () => ({ default: () => null }));
-const departmentField = vi.hoisted(() => ({ mounts: 0 }));
-vi.mock('../../components/fields/DepartmentMultiSelect', async () => {
-  const { useEffect } = await import('react');
-  return {
-    default: function DepartmentField({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
-      useEffect(() => { departmentField.mounts += 1; }, []);
-      return <button type="button" data-value={value.join(',')} onClick={() => onChange(['d-1'])}>pick department</button>;
-    },
-  };
-});
 vi.mock('../../components/fields/TeamMemberMultiSelect', () => ({
   default: ({ label, onChange }: { label: string; onChange: (ids: string[]) => Promise<void> }) => (
     <button type="button" onClick={() => { void onChange(['u-9']); }}>{`pick ${label}`}</button>
@@ -66,7 +55,8 @@ const application = {
 function renderPage(path = '/it/applications/app-1/overview', detail: () => unknown = () => application) {
   mocked.get.mockImplementation(async (url: string) => {
     if (url === '/applications/app-1') return { data: detail() } as never;
-    if (url === '/departments/lookup/d-1') return { data: { id: 'd-1', company_id: 'co-1', name: 'Finance' } } as never;
+    if (url === '/companies/lookup') return { data: { items: [{ id: 'co-1', name: 'Fromage SA' }, { id: 'co-2', name: 'Kaas BV' }], has_more: false } } as never;
+    if (url === '/departments/lookup') return { data: { items: [{ id: 'd-1', company_id: 'co-1', name: 'Finance' }], has_more: false } } as never;
     if (url === '/applications/app-1/version-lineage') {
       return { data: { predecessors: [{ id: 'app-0', sequential_id: 'APP-3', name: 'Atlas 1' }], successors: [{ id: 'app-2', sequential_id: 'APP-9', name: 'Atlas 3' }] } } as never;
     }
@@ -168,23 +158,74 @@ describe('Application workspace, recette C1a', () => {
     expect(await screen.findByText('messages.copyReferenceFailed')).toBeTruthy();
   });
 
-  it('keeps the department field mounted while a chosen department is saved', async () => {
-    let current: typeof application = { ...application, companies: [{ company_id: 'co-1' }] as never };
-    renderPage(undefined, () => current);
-    mocked.post.mockImplementation(async (url: string) => {
-      if (url.endsWith('/companies/bulk-replace')) return { data: [] } as never;
-      if (url.endsWith('/departments/bulk-replace')) {
-        current = { ...current, companies: [], departments: [{ department_id: 'd-1' }] as never };
-        return { data: current.departments } as never;
-      }
-      return { data: {} } as never;
-    });
-    const pick = await screen.findByRole('button', { name: 'pick department' });
-    const mountsBefore = departmentField.mounts;
-    fireEvent.click(pick);
-    await waitFor(() => expect(mocked.get).toHaveBeenCalledWith('/departments/lookup/d-1'));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'pick department' }).getAttribute('data-value')).toBe('d-1'));
-    expect(departmentField.mounts).toBe(mountsBefore);
+  it('saves the companies and departments in one call and tells the person of a refusal', async () => {
+    mocked.put.mockRejectedValueOnce({ response: { status: 400, data: { code: 'APPLICATION_COMPANY_INACTIVE', message: 'disabled', params: { name: 'Kaas BV' } } } });
+    renderPage();
+    const field = await screen.findByRole('combobox', { name: 'workspace.application.ownership.companies' });
+    fireEvent.mouseDown(field);
+    fireEvent.click(await screen.findByRole('option', { name: 'Kaas BV' }));
+    await waitFor(() => expect(mocked.put).toHaveBeenCalledWith('/applications/app-1/companies-and-departments', { all_companies: false, company_ids: ['co-2'], department_ids: [] }));
+    expect((await screen.findAllByText('errors:APPLICATION_COMPANY_INACTIVE(name=Kaas BV)')).length).toBeGreaterThan(0);
+    // The field is back on the saved value, which has no company.
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'selects.multiChoiceSearch' }), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'workspace.application.ownership.companies' }).textContent).toBe('common:selects.notSet'));
+    expect(mocked.post.mock.calls.filter(([url]) => /companies|departments/.test(String(url)))).toEqual([]);
+  });
+
+  it('asks before a removed company changes interfaces, then saves again with the fingerprint of what it showed', async () => {
+    const removal = {
+      companies: [{ id: 'co-1', name: 'Fromage SA' }],
+      items: [{ type: 'interface', action: 'delete', id: 'i-1', reference: 'INT-1', name: 'Armor feed', companies: [{ id: 'co-1', name: 'Fromage SA' }], contents: { legs: 1 } }],
+      blockers: [],
+      fingerprint: 'fp-1',
+    };
+    mocked.put.mockRejectedValueOnce({ response: { status: 409, data: { code: 'APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS', params: { name: 'Fromage SA' }, removal } } });
+    mocked.put.mockResolvedValueOnce({ data: { all_companies: false, companies: [], departments: [] } } as never);
+    renderPage(undefined, () => ({ ...application, companies: [{ company_id: 'co-1' }] }));
+    const field = await screen.findByRole('combobox', { name: 'workspace.application.ownership.companies' });
+    await waitFor(() => expect(field.textContent).toBe('Fromage SA'));
+    fireEvent.mouseDown(field);
+    fireEvent.click(await screen.findByRole('option', { name: 'Fromage SA' }));
+    await waitFor(() => expect(mocked.put).toHaveBeenCalledTimes(1));
+    expect(mocked.put).toHaveBeenLastCalledWith('/applications/app-1/companies-and-departments', { all_companies: false, company_ids: [], department_ids: [] });
+    // The refusal is not shown as an error: the window says what the removal takes along.
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('link', { name: 'Armor feed' })).toHaveAttribute('href', '/it/interfaces/INT-1/overview');
+    expect(screen.queryByText(/errors:APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS/)).toBeNull();
+    const interfaceReads = () => mocked.get.mock.calls.filter(([url]) => url === '/interfaces/by-application/app-1').length;
+    const readsBefore = interfaceReads();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.remove' }));
+    await waitFor(() => expect(mocked.put).toHaveBeenCalledTimes(2));
+    expect(mocked.put).toHaveBeenLastCalledWith('/applications/app-1/companies-and-departments', { all_companies: false, company_ids: [], department_ids: [], removal_fingerprint: 'fp-1' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // The Interfaces tab and its count read the interfaces again, without a reload.
+    await waitFor(() => expect(interfaceReads()).toBe(readsBefore + 1));
+  });
+
+  it('reads the chosen departments from the lookup route, never from the department record', async () => {
+    renderPage(undefined, () => ({ ...application, companies: [{ company_id: 'co-1' }], departments: [{ department_id: 'd-1' }] }));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'workspace.application.ownership.departments' }).textContent).toBe('Finance'));
+    expect(mocked.get).toHaveBeenCalledWith('/departments/lookup', { params: { ids: 'd-1' }, signal: expect.anything() });
+    expect(mocked.get.mock.calls.filter(([url]) => /^\/departments\/[^/]+$/.test(String(url)) && url !== '/departments/lookup')).toEqual([]);
+  });
+
+  it('shows the number of users as one line that opens the calculation method', async () => {
+    renderPage(undefined, () => ({ ...application, users_mode: 'manual', users_override: 1250 }));
+    const line = await screen.findByRole('button', { name: /usersCount/ });
+    expect(line.textContent).toContain('count=1250');
+    expect(screen.queryByText('workspace.application.ownership.manualUsers')).toBeNull();
+    fireEvent.click(line);
+    expect(screen.getByText('workspace.application.ownership.calculationMethod')).toBeTruthy();
+    expect(screen.getByText('workspace.application.ownership.manualUsers')).toBeTruthy();
+  });
+
+  it('leaves the companies and departments read only for a reader', async () => {
+    auth.rank = 1;
+    renderPage();
+    const field = await screen.findByRole('combobox', { name: 'workspace.application.ownership.companies' });
+    expect(field).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('combobox', { name: 'workspace.application.ownership.departments' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('says why the users are 0 when the audience is departments without a headcount', async () => {

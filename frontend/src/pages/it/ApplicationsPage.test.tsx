@@ -30,7 +30,7 @@ vi.mock('../../components/PageHeader', () => ({ default: ({ actions }: { actions
 vi.mock('../../components/DeleteSelectedButton', () => ({ default: (props: any) => { dialogs.delete = props; return null; } }));
 vi.mock('../../components/bulk-edit/BulkEditDialog', () => ({ default: (props: any) => { dialogs.edit = props; return null; } }));
 vi.mock('../../components/csv', () => ({ CsvExportDialogV2: () => null, CsvImportDialogV2: () => null }));
-vi.mock('../../api', () => ({ default: { get: vi.fn(async () => ({ data: Object.assign([], { items: [] }) })), post: vi.fn() } }));
+vi.mock('../../api', () => ({ default: { get: vi.fn(async () => ({ data: Object.assign([], { items: [] }) })), post: vi.fn(), put: vi.fn() } }));
 vi.mock('../../config/FeaturesContext', () => ({
   useFeatures: () => ({ config: { features: { vulnerabilityFeed: features.vulnerabilityFeed } }, isLoading: features.isLoading }),
 }));
@@ -300,7 +300,7 @@ describe('ApplicationsPage', () => {
     expect(screen.getByTestId('applications-empty').textContent).toBe('pages.applications.empty');
     expect(screen.queryByRole('button', { name: 'pages.applications.newAppService' })).toBeNull();
   });
-  it('offers the change of the selection to a member: the six fields, off until an application is chosen', () => {
+  it('offers the change of the selection to a member: the seven fields, off until an application is chosen', () => {
     renderPage();
     expect(selectColumn()).toBeDefined();
     expect(editButton()).toBeDisabled();
@@ -309,15 +309,17 @@ describe('ApplicationsPage', () => {
     expect(dialogs.delete.selectedRows).toEqual([{ id: 'a-1', name: 'Payroll' }]);
     fireEvent.click(editButton()!);
     expect(dialogs.edit).toMatchObject({ open: true, endpoint: '/applications/bulk-update', selection: { ids: ['a-1'] } });
-    expect(dialogs.edit.fields.map((field: { key: string }) => field.key)).toEqual(['owners_business', 'owners_it', 'category', 'lifecycle', 'criticality', 'cyber_criticality']);
+    expect(dialogs.edit.fields.map((field: { key: string }) => field.key)).toEqual(['owners_business', 'owners_it', 'companies', 'category', 'lifecycle', 'criticality', 'cyber_criticality']);
     const owners = dialogs.edit.fields[0];
     expect(owners.optional).toBe(true);
     expect(owners.changes('u-1,u-2')).toEqual({ owners_business: ['u-1', 'u-2'] });
     expect(owners.changes(null)).toEqual({ owners_business: [] });
-    expect(dialogs.edit.fields[2].optional).toBe(false);
+    expect(dialogs.edit.fields[2].changes('c-1,c-2')).toEqual({ companies: ['c-1', 'c-2'] });
+    expect(dialogs.edit.fields[2].changes(null)).toEqual({ companies: [] });
     expect(dialogs.edit.fields[3].optional).toBe(false);
-    expect(dialogs.edit.fields[4].changes(null)).toEqual({ criticality: null });
-    expect(dialogs.edit.fields[5].changes(null)).toEqual({ cyber_criticality: null });
+    expect(dialogs.edit.fields[4].optional).toBe(false);
+    expect(dialogs.edit.fields[5].changes(null)).toEqual({ criticality: null });
+    expect(dialogs.edit.fields[6].changes(null)).toEqual({ cyber_criticality: null });
   });
 
   it('takes every application of the filter, quick search and scope, less the unticked ones', () => {
@@ -380,6 +382,35 @@ describe('ApplicationsPage', () => {
     } finally {
       get.mockImplementation(servedGet);
       post.mockReset();
+    }
+  });
+
+  it('copies the companies, the departments and the whole group flag in one replacement', async () => {
+    const get = api.get as unknown as ReturnType<typeof vi.fn>;
+    const post = api.post as unknown as ReturnType<typeof vi.fn>;
+    const put = api.put as unknown as ReturnType<typeof vi.fn>;
+    const servedGet = get.getMockImplementation();
+    get.mockImplementation(async (url: string) => {
+      if (url === '/applications/a-1') {
+        return { data: { id: 'a-1', name: 'Payroll', all_companies: false, companies: [{ company_id: 'co-1' }, { company_id: 'co-2' }], departments: [{ department_id: 'd-1' }] } };
+      }
+      return { data: Object.assign([], { items: [] }) };
+    });
+    post.mockImplementation(async (url: string) => (url === '/applications/a-1/copy' ? { data: { id: 'a-2' } } : { data: { ok: true } }));
+    put.mockResolvedValue({ data: {} });
+    try {
+      renderPage();
+      tick({ id: 'a-1', name: 'Payroll' });
+      fireEvent.click(await screen.findByRole('button', { name: 'pages.applications.copyItem' }));
+      await waitFor(() => expect(put).toHaveBeenCalledWith('/applications/a-2/companies-and-departments', { all_companies: false, company_ids: ['co-1', 'co-2'], department_ids: ['d-1'] }));
+      expect(put).toHaveBeenCalledTimes(1);
+      const posted = post.mock.calls.map(([url]) => url);
+      expect(posted).not.toContain('/applications/a-2/companies/bulk-replace');
+      expect(posted).not.toContain('/applications/a-2/departments/bulk-replace');
+    } finally {
+      get.mockImplementation(servedGet);
+      post.mockReset();
+      put.mockReset();
     }
   });
 
@@ -619,7 +650,7 @@ describe('ApplicationsPage default lifecycle filter', () => {
     await readyPage();
     const labelled = dataColumns().filter((c) => c.filterParams?.getValues && c.filterParams?.labelFormatter);
     expect(labelled.map((c) => c.field ?? c.colId).sort()).toEqual([
-      'category', 'classification_review_state', 'contains_pii', 'criticality', 'cyber_criticality', 'data_class',
+      'category', 'classification_review_state', 'companies', 'contains_pii', 'criticality', 'cyber_criticality', 'data_class',
       'data_residency', 'environments', 'external_facing', 'hosting_types', 'lifecycle', 'mfa_supported', 'recovery_wave', 'sso_enabled',
     ]);
     const lifecycle = dataColumns().find((c) => c.field === 'lifecycle')!;
@@ -641,6 +672,61 @@ describe('ApplicationsPage default lifecycle filter', () => {
     expect(options.map((option: { value: string | null }) => option.value)).toEqual(expect.arrayContaining(['DE', 'FR', null]));
     expect(options.find((option: { value: string | null }) => option.value === 'DE').label).toMatch(/\(DE\)$/);
     expect(options.find((option: { value: string | null }) => option.value === null).label).toBe('common:filters.blank');
+  });
+
+  it('shows the companies of an application: none, one, several, or the whole group', () => {
+    renderPage();
+    const column = dataColumns().find((c) => c.field === 'companies') as any;
+    expect(column.headerName).toBe('pages.applications.columns.companies');
+    expect(column.defaultHidden).toBeUndefined();
+    const text = (data: Record<string, unknown>) => {
+      const value = column.valueGetter({ data });
+      const Cell = column.cellRenderer as React.FC<any>;
+      const { container, unmount } = render(<MemoryRouter><Cell data={{ id: 'a-1', sequential_id: 'APP-1', ...data }} value={value} /></MemoryRouter>);
+      const shown = container.textContent;
+      unmount();
+      return shown;
+    };
+    expect(text({ all_companies: false, companies: [] })).toBe('—');
+    expect(text({ all_companies: false, companies: ['Fromage SA'] })).toBe('Fromage SA');
+    expect(text({ all_companies: false, companies: ['Fromage SA', 'Kaas BV', 'Lait SRL'] })).toBe('Fromage SA +2');
+    // The whole group holds a row per company: the word stands in for the list.
+    expect(text({ all_companies: true, companies: ['Fromage SA', 'Kaas BV'] })).toBe('workspace.application.ownership.wholeGroup');
+  });
+
+  it('filters on the companies by name, the blank value being "None", and the departments apart', async () => {
+    renderPage();
+    const companies = dataColumns().find((c) => c.field === 'companies') as any;
+    expect(companies.filter).toBe(CheckboxSetFilter);
+    vi.mocked(api.get).mockImplementationOnce(async () => ({ data: { companies: ['Fromage SA', 'Kaas BV', null] } }) as any);
+    const options = await companies.filterParams.getValues({ context: { getQueryState: () => ({}) } });
+    expect(vi.mocked(api.get)).toHaveBeenLastCalledWith('/applications/filter-values', expect.objectContaining({ params: expect.objectContaining({ fields: 'companies' }) }));
+    expect(options).toEqual([
+      { value: 'Fromage SA', label: 'Fromage SA' },
+      { value: 'Kaas BV', label: 'Kaas BV' },
+      { value: null, label: 'pages.applications.noCompany' },
+    ].sort((a, b) => a.label.localeCompare(b.label)));
+    // A saved filter on "None" keeps its word.
+    expect(companies.filterParams.labelFormatter(null)).toBe('pages.applications.noCompany');
+    // The departments, "Department · Company", are a hidden column of their own.
+    const departments = dataColumns().find((c) => c.field === 'departments') as any;
+    expect(departments.defaultHidden).toBe(true);
+    expect(departments.headerName).toBe('pages.applications.columns.departments');
+  });
+
+  it('hides the derived users by default, and asks for the companies and the departments only while they show', () => {
+    renderPage();
+    expect((dataColumns().find((c) => c.field === 'derived_total_users') as any).defaultHidden).toBe(true);
+    act(() => {
+      lastProps().onColumnStateChange([{ colId: 'name' }, { colId: 'companies' }, { colId: 'departments', hide: true }]);
+    });
+    expect(includeFlags()).toContain('companies');
+    expect(includeFlags()).not.toContain('departments');
+    act(() => {
+      lastProps().onColumnStateChange([{ colId: 'name' }, { colId: 'companies', hide: true }, { colId: 'departments' }]);
+    });
+    expect(includeFlags()).not.toContain('companies');
+    expect(includeFlags()).toContain('departments');
   });
 
   it('opens the link of a supplier saved before the column offered its values on that supplier', async () => {

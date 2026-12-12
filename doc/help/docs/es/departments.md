@@ -1,6 +1,6 @@
 # Departamentos
 
-Los Departamentos representan unidades organizativas dentro de sus empresas. Utilícelos para hacer seguimiento de la plantilla por año, asignar costes y definir audiencias para aplicaciones. Cada departamento pertenece a una empresa y lleva datos de plantilla año a año que alimentan los cálculos de contracargo y asignación.
+Los Departamentos representan unidades organizativas dentro de sus empresas. Utilícelos para hacer seguimiento de la plantilla por año, asignar costes e indicar qué departamentos usan una aplicación. Cada departamento pertenece a una empresa y lleva datos de plantilla año a año que alimentan los cálculos de contracargo y asignación.
 
 Para registrar quién es responsable de cada línea de presupuesto, use [Centros de coste](cost-centers.md): a diferencia de los departamentos, se pueden agrupar entre varias empresas.
 
@@ -48,7 +48,7 @@ La cuadrícula de Departamentos proporciona una visión general de todos los dep
 - **Nuevo**: Crear un nuevo departamento (requiere `departments:member`)
 - **Importar**: Importación masiva de departamentos (requiere `departments:admin`)
 - **Exportar**: Exportar a un archivo CSV o un libro de Excel (requiere `departments:admin`)
-- **Eliminar seleccionados**: Eliminar departamentos seleccionados (requiere `departments:admin`). Un departamento usado en las asignaciones de líneas presupuestarias no se puede eliminar: desactívelo en su lugar. Antes de eliminar nada, la confirmación enumera los departamentos que se conservan, con el motivo
+- **Eliminar seleccionados**: Eliminar departamentos seleccionados (requiere `departments:admin`). Un departamento usado en las asignaciones de líneas presupuestarias, o elegido por aplicaciones, no se puede eliminar: desactívelo en su lugar. El rechazo nombra las aplicaciones. Antes de eliminar nada, la confirmación enumera los departamentos que se conservan, con el motivo
 
 ---
 
@@ -69,7 +69,7 @@ La pestaña Visión general contiene la descripción. Los demás campos están e
 
 **Qué puede editar**:
 - **Nombre**: Nombre del departamento (obligatorio), en el encabezado
-- **Empresa**: Empresa matriz, vinculada a los datos maestros de Empresas (obligatorio). Una empresa que ya tiene un departamento con el mismo nombre se rechaza: "A department with this name already exists in the selected company." Un departamento que usan personas, solicitudes, proyectos o asignaciones de líneas presupuestarias se queda en su empresa: el cambio se rechaza y el mensaje cuenta lo que lo usa
+- **Empresa**: Empresa matriz, vinculada a los datos maestros de Empresas (obligatorio). Una empresa que ya tiene un departamento con el mismo nombre se rechaza: "A department with this name already exists in the selected company." Un departamento que usan personas, solicitudes, proyectos, asignaciones de líneas presupuestarias o aplicaciones se queda en su empresa: el cambio se rechaza y el mensaje cuenta lo que lo usa y nombra las aplicaciones
 - **Descripción**: Descripción de texto libre
 - **Ciclo de vida**: el interruptor de estado, cuya etiqueta muestra el estado actual (**Activado** o **Desactivado**), y la fecha de **Fin de validez**. Deje la fecha en blanco para que el departamento permanezca activo indefinidamente, o fije una fecha futura para programar su fin. Pasar a **Desactivado** fija el fin de validez en este momento: la desactivación es inmediata. Mientras haya una fecha futura, el interruptor muestra **Activo hasta el** y esa fecha
 
@@ -90,7 +90,7 @@ La pestaña Detalles gestiona las métricas de plantilla año a año.
 
 **Cómo funciona**:
 - La plantilla se guarda para el año seleccionado al salir del campo (o al pulsar Intro). Cualquier valor que no sea un número entero igual o superior a cero muestra "Introduzca un número entero, 0 o más." bajo el campo
-- La plantilla alimenta los cálculos de audiencia para aplicaciones
+- La plantilla alimenta el número de usuarios de las aplicaciones que eligen el departamento
 - Cada año se guarda por separado: cambiar de año carga el valor de ese año
 - Si las métricas del año seleccionado han sido **congeladas** (por un administrador), el campo está bloqueado y un aviso indica que un administrador de presupuesto puede descongelarlas (**Presupuesto > Configuración > Congelar datos maestros**)
 

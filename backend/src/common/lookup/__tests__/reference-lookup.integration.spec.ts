@@ -456,6 +456,9 @@ async function testScopes() {
 
     await runner.query(`INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $2, 'Finance A'), ($1, $3, 'Finance B')`, [tenantId, companyA, companyNoChart]);
     assert.deepEqual(names(await lookupDepartments(call, { company_id: companyA, q: 'fin' })), ['Finance A'], "one company's departments");
+    assert.deepEqual(names(await lookupDepartments(call, { company_ids: `${companyA},${companyNoChart}`, q: 'fin' })).sort(), ['Finance A', 'Finance B'], 'several companies');
+    assert.deepEqual(names(await lookupDepartments(call, { company_ids: [companyNoChart], q: 'fin' })), ['Finance B'], 'a list of ids');
+    await assert.rejects(() => lookupDepartments(call, { company_ids: 'nope' }), /company_ids must be a uuid/);
 
     const supplierA = await one(`INSERT INTO suppliers (tenant_id, name) VALUES ($1, 'Cisco') RETURNING id`, [tenantId]);
     const supplierB = await one(`INSERT INTO suppliers (tenant_id, name) VALUES ($1, 'Fortinet') RETURNING id`, [tenantId]);

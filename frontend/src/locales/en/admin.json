@@ -465,6 +465,12 @@
       "idColumn": "ID"
     },
     "fields": {
+      "roadmap_settings": "Planning settings",
+      "roadmap_max_parallel": "Projects led at once per person",
+      "roadmap_allow_pause": "Pause allowed to respect priorities",
+      "roadmap_count_business_effort": "Business effort counted",
+      "roadmap_projects": "Projects in the version",
+      "roadmap_dates_changed": "Projects whose dates changed",
       "accepted": "Accepted",
       "accepted_at": "Accepted on",
       "accepted_by_name": "Accepted by",
@@ -472,6 +478,7 @@
       "account_id": "Account",
       "active_months": "Active months",
       "address": "Address",
+      "all_companies": "Whole group",
       "allocation_method": "Allocation method",
       "allocation_pct": "Allocation",
       "amount": "Amount",
@@ -2081,7 +2088,9 @@
       "portfolio_cost_shares": "Shares of budget lines in costs",
       "portfolio_cost_coverage": "Members covered by a budget line",
       "portfolio_cost_items": "Entered costs",
-      "portfolio_project_cost_baselines": "Budgets of projects"
+      "portfolio_project_cost_baselines": "Budgets of projects",
+      "portfolio_roadmap_versions": "Roadmap versions",
+      "portfolio_roadmap_version_projects": "Projects of a roadmap version"
     },
     "title": "Audit log",
     "values": {

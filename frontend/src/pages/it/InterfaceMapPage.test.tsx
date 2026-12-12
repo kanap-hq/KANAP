@@ -112,9 +112,15 @@ function Where() {
   );
 }
 
+const COMPANIES = [{ id: 'c-1', name: 'Fromage SA' }, { id: 'c-2', name: 'Kaas BV' }];
+
 function renderPage(entry = '/it/interface-map', map: typeof MAP | typeof LINKED_MAP = MAP) {
-  get.mockImplementation(async (url: string) => {
+  get.mockImplementation(async (url: string, config?: { params?: { ids?: string } }) => {
     if (url === '/interfaces/map') return { data: map };
+    if (url === '/companies/lookup') {
+      const ids = config?.params?.ids ? config.params.ids.split(',') : null;
+      return { data: { items: COMPANIES.filter((company) => !ids || ids.includes(company.id)), has_more: false } };
+    }
     if (url === '/interfaces/if-1/connection-links') return { data: { items: [CONNECTION_LINK] } };
     if (url === '/applications/app-1/map-summary') {
       return {
@@ -131,7 +137,7 @@ function renderPage(entry = '/it/interface-map', map: typeof MAP | typeof LINKED
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter initialEntries={[entry]}>
           <Routes>
-            <Route path="/it/interface-map" element={<InterfaceMapPage />} />
+            <Route path="/it/interface-map" element={<><InterfaceMapPage /><Where /></>} />
             <Route path="/it/assets/:id/:tab" element={<Where />} />
             <Route path="/it/applications/:id/:tab" element={<Where />} />
             <Route path="/it/connection-map" element={<Where />} />
@@ -161,6 +167,30 @@ describe('InterfaceMapPage application picker', () => {
     } finally {
       errors.mockRestore();
     }
+  });
+});
+
+describe('InterfaceMapPage company filter', () => {
+  beforeEach(() => { get.mockReset(); });
+  const mapCalls = () => get.mock.calls.filter(([url]) => url === '/interfaces/map').map(([, config]) => config.params);
+  const lastMapCall = () => mapCalls()[mapCalls().length - 1];
+
+  it('asks for every company until one is chosen, then sends the ids and keeps them in the address', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'node CheeseTrack' });
+    expect(mapCalls()[0]).not.toHaveProperty('companies');
+    expect(screen.getByRole('combobox', { name: 'pages.interfaceMap.company' }).textContent).toBe('pages.interfaceMap.allCompanies');
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'pages.interfaceMap.company' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Kaas BV' }));
+    await waitFor(() => expect(lastMapCall()).toMatchObject({ environment: 'prod', companies: 'c-2' }));
+    expect(screen.getByTestId('search').textContent).toContain('companies=c-2');
+  });
+
+  it('opens on the companies of the address, shown by name', async () => {
+    renderPage('/it/interface-map?companies=c-1,c-2');
+    await waitFor(() => expect(lastMapCall()).toMatchObject({ companies: 'c-1,c-2' }));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'pages.interfaceMap.company' }).textContent).toBe('Fromage SA, Kaas BV'));
   });
 });
 

@@ -6219,5 +6219,22 @@
         }
       }
     }
+  ],
+  "portfolio_roadmap_versions": [
+    {
+      "writer": "portfolio/services/portfolio-planning-versions.ts#validateRoadmap",
+      "action": "create",
+      "before": null,
+      "after": {
+        "number": 3,
+        "settings": {
+          "maxParallel": 2,
+          "allowPause": true,
+          "countBusinessEffort": false
+        },
+        "projects": 12,
+        "changed": 4
+      }
+    }
   ]
 }

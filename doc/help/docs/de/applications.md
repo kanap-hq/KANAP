@@ -100,7 +100,7 @@ Das Anwendungsraster bietet eine umfassende Ansicht Ihres Anwendungsportfolios.
 - **Lebenszyklus**: Aktueller Status
 - **Geschäftskritikalität**: Stufe der geschäftlichen Bedeutung
 - **Herausgeber**: Software-Herausgeber
-- **Abgeleitete Benutzer {Jahr}**: die Benutzer, die für die Unternehmen und Abteilungen der Zielgruppe im laufenden Jahr gezählt werden, oder im nächstliegenden Jahr mit Daten. Eine manuell erfasste Benutzerzahl ersetzt sie. Der Tooltip der Spaltenüberschrift erklärt das
+- **Unternehmen**: die Unternehmen, die die Anwendung nutzen, oder **Gesamter Konzern**
 - **Erstellt**: Wann der Datensatz erstellt wurde
 
 Eine Zelle ohne Wert zeigt einen Strich.
@@ -111,6 +111,8 @@ Eine Zelle ohne Wert zeigt einen Strich.
 - **Suites**: Übergeordnete Suites, zu denen diese Anwendung gehört
 - **Lieferant**: Verknüpfter Lieferantenname
 - **Fachverantwortliche** / **IT-Verantwortliche**: Zugewiesene Verantwortliche (gekürzt, Mauszeiger oder Klick zum Anzeigen aller)
+- **Abteilungen**: die für die Anwendung ausgewählten Abteilungen
+- **Abgeleitete Benutzer {Jahr}**: die Benutzer, die für die Unternehmen und Abteilungen der Anwendung im laufenden Jahr gezählt werden, oder im nächstliegenden Jahr mit Daten. Eine manuell erfasste Benutzerzahl ersetzt sie. Der Tooltip der Spaltenüberschrift erklärt das
 - **Hosting**: Abgeleitet von Server-Standorten, die App-Bereitstellungen zugewiesen sind. Eine Anwendung auf einem Cluster übernimmt auch die Standorte seiner Mitglieder
 - **Extern erreichbar**: Ob die App aus dem Internet zugänglich ist
 - **SSO aktiviert** / **MFA aktiviert**: Authentifizierungsfunktionen
@@ -126,6 +128,7 @@ Eine Zelle ohne Wert zeigt einen Strich.
 - Schnellsuche: gleicht Name und Editor/Herausgeber ab
 - Die Filter für Kritikalität, Cyberkritikalität, Datenklasse und Wiederanlaufwelle listen ihre Werte in Katalogreihenfolge (die kritischste zuerst, Wellen in Wiederherstellungsreihenfolge).
 - Die meisten Spalten verwenden Kontrollkästchen-Set-Filter, die nur Werte anzeigen, die im aktuellen Ergebnissatz vorhanden sind. **Alle** wählt alle Werte aus, **Keine** hebt die Auswahl aller Werte auf. Der schwebende Filter zeigt `Alle`, `Keine` oder `N ausgewählt` mit einem **x** zum Löschen.
+- **Unternehmen** und **Abteilungen** filtern nach ihren Werten. **Keine** im Filter **Unternehmen** findet die Anwendungen, die noch kein Unternehmen nennen.
 - **Lieferant**, **Fachverantwortliche**, **IT-Verantwortliche** und **Datenresidenz** filtern ebenfalls nach ihren Werten. Eine Anwendung bleibt, wenn einer ihrer Verantwortlichen oder eines ihrer Länder angehakt ist. **Datenresidenz** bietet ein Kästchen pro Land und **(Leer)** für die Anwendungen, die keines nennen.
 - Ein Link oder eine gespeicherte Liste mit einem Textfilter auf einer dieser vier Spalten öffnet sich ohne ihn. Ein Filter **Gleich** auf **Lieferant**, der genau einem Wert der Liste entspricht, öffnet sich als dieser Wert, angehakt.
 - Außer Betrieb genommene Anwendungen sind standardmäßig ausgeblendet; verwenden Sie den **Lebenszyklus**-Filter, um Außer Betrieb einzuschließen.
@@ -146,13 +149,15 @@ Eine Zelle ohne Wert zeigt einen Strich.
 **Ein Feld ändern**:
 
 1. Wählen Sie die Anwendungen aus und klicken Sie auf **Auswahl ändern** (Bearbeitungssymbol). Das Symbol zeigt die Anzahl der ausgewählten Anwendungen
-2. Wählen Sie das **Feld**: **Fachverantwortliche**, **IT-Verantwortliche**, **Kategorie**, **Lebenszyklus**, **Geschäftskritikalität** oder **Cyberkritikalität**
+2. Wählen Sie das **Feld**: **Fachverantwortliche**, **IT-Verantwortliche**, **Unternehmen**, **Kategorie**, **Lebenszyklus**, **Geschäftskritikalität** oder **Cyberkritikalität**
 3. Wählen Sie den **Neuen Wert**. Für Verantwortliche wählen Sie eine oder mehrere Personen. Der Dialog zählt die Anwendungen: wie viele geändert werden, wie viele diesen Wert bereits haben und wie viele abgelehnt werden. Bei jedem neuen Wert wird erneut gezählt
 4. Klicken Sie zur Bestätigung auf **12 Anwendungen ändern** (mit Ihrer Zählung). Das Fenster zeigt danach das Ergebnis. Klicken Sie auf **Schließen**, um es zu schließen. Die Liste dahinter ist bereits aktuell
 
 **Verantwortliche**: Die gewählten Personen ersetzen auf jeder Anwendung die Verantwortlichen dieser Rolle. Die andere Rolle behält ihre Personen: Eine Änderung der **Fachverantwortlichen** lässt die **IT-Verantwortlichen** unverändert.
 
-**Ein Feld leeren**: Bei **Fachverantwortliche**, **IT-Verantwortliche**, **Geschäftskritikalität** und **Cyberkritikalität** klicken Sie neben dem Wert auf **Feld leeren** (Radiergummi-Symbol). Der Wert zeigt **Leer**. Bei Verantwortlichen bleibt die Rolle ohne Person. **Kategorie** und **Lebenszyklus** lassen sich nicht leeren.
+**Unternehmen**: Die gewählten Unternehmen ersetzen die Unternehmen jeder Anwendung. Die Abteilungen eines entfernten Unternehmens gehen mit ihm; die der behaltenen Unternehmen bleiben. Ein Entfernen, das Schnittstellen einer Anwendung ändern würde, wird für diese Anwendung abgelehnt: Entfernen Sie das Unternehmen auf ihrer Seite, die zeigt, was damit wegfällt (siehe [Ein Unternehmen entfernen](#removing-a-company)).
+
+**Ein Feld leeren**: Bei **Fachverantwortliche**, **IT-Verantwortliche**, **Unternehmen**, **Geschäftskritikalität** und **Cyberkritikalität** klicken Sie neben dem Wert auf **Feld leeren** (Radiergummi-Symbol). Der Wert zeigt **Leer**. Bei Verantwortlichen bleibt die Rolle ohne Person. **Kategorie** und **Lebenszyklus** lassen sich nicht leeren.
 
 **Gut zu wissen**:
 
@@ -212,11 +217,28 @@ Um einen Verantwortlichen zu entfernen, fahren Sie mit der Maus über den Namen 
 
 Wenn Sie einen Verantwortlichen, einen Geschäftsprozess, eine Suite oder einen Supportkontakt entfernen, erscheint eine Meldung mit **Rückgängig**, die ihn wiederherstellt.
 
-**Zielgruppe**:
-- Fügen Sie Zeilen für **Unternehmen / Abteilungen** hinzu, um aufzuzeichnen, wer diese Anwendung nutzt. Wählen Sie ein Unternehmen aus und schränken Sie optional auf bestimmte Abteilungen ein. Jedes Unternehmen und jede Abteilung zeigt die Referenz, etwa `COMP-3` oder `DEPT-4`, neben dem Namen, und die Eingabe der Referenz findet den Datensatz.
-- Ohne ausgewählte Abteilung ist die Zielgruppe das ganze Unternehmen (das Feld zeigt **Alle Abteilungen**). Mit ausgewählten Abteilungen sind es nur diese Abteilungen: Entfernen Sie sie, um wieder das ganze Unternehmen einzubeziehen.
-- Eine Live-Zählung der **Benutzer** wird angezeigt.
-- **Berechnungsmethode**: **Abgeleitet** (aus der Zielgruppe basierend auf Stammdaten-Metriken IT-Benutzer / Mitarbeiterzahl berechnet) oder **Manuell** (eine einzelne Überschreibungszahl, die Sie eingeben).
+**Unternehmen und Abteilungen**: wer die Anwendung nutzt.
+
+- **Unternehmen**: Wählen Sie ein oder mehrere Unternehmen. Jedes Unternehmen und jede Abteilung zeigt die Referenz, etwa `COMP-3` oder `DEPT-4`, neben dem Namen, und die Eingabe der Referenz findet den Datensatz.
+- **Gesamter Konzern**, oben in der Liste: Die Anwendung wird von allen Unternehmen genutzt, auch von den später angelegten. Wenn Sie **Gesamter Konzern** abwählen, werden alle Unternehmen und Abteilungen entfernt: Wählen Sie dann die gewünschten Unternehmen.
+- **Abteilungen**: Die Liste bietet die Abteilungen der gewählten Unternehmen an, nach Unternehmen gruppiert, wenn es mehrere sind. Ein Unternehmen ohne gewählte Abteilung zählt ganz (das Feld zeigt dann **Alle Abteilungen**). Ein Unternehmen mit gewählten Abteilungen zählt nur über diese Abteilungen.
+- Eine Anwendung ohne Unternehmen bedeutet, dass noch niemand angegeben hat, wer sie nutzt. Um alle Unternehmen abzudecken, wählen Sie **Gesamter Konzern**. Der Wert **Keine** im Filter **Unternehmen** der Liste findet die Anwendungen ohne Unternehmen.
+- Die Benutzerzahl steht in einer Zeile unter den Abteilungen, zum Beispiel „250 Benutzer“. Klicken Sie darauf, um die **Berechnungsmethode** zu öffnen: **Abgeleitet** zählt die IT-Benutzer jedes ganz gezählten Unternehmens und die Mitarbeiterzahl jeder gewählten Abteilung, für das laufende Jahr oder das nächstliegende Jahr mit Daten. **Manuell** übernimmt die Zahl, die Sie unter **Manuelle Benutzer** eingeben.
+
+Jede Änderung wird sofort gespeichert. Eine Abteilung, die eine Anwendung gewählt hat, kann weder in ein anderes Unternehmen verschoben noch gelöscht werden: Die Ablehnung nennt die Anwendungen.
+
+#### Ein Unternehmen entfernen { #removing-a-company }
+
+Eine Schnittstelle der Anwendung kann auf das Unternehmen beschränkt sein, das Sie entfernen (siehe [Unternehmen einer Schnittstelle](interfaces.md#companies-of-an-interface)). Die Änderung wird dann nicht sofort gespeichert: Ein Fenster listet zuerst diese Schnittstellen auf.
+
+- Eine Schnittstelle, die auch auf andere Unternehmen beschränkt ist, verliert das Unternehmen.
+- Eine Schnittstelle, deren einziges Unternehmen es war, wird mit ihrem Inhalt gelöscht. Das Fenster zählt ihn, zum Beispiel ihre Abschnitte, Bindungen, Zuordnungen, Links und Anhänge.
+
+Klicken Sie auf **Entfernen**, um zu bestätigen, oder auf **Abbrechen**, um das Unternehmen zu behalten. Hat sich die Liste inzwischen geändert, sagt das Fenster es und zeigt sie erneut.
+
+Das Löschen einer Schnittstelle erfordert die Stufe Administrator für Anwendungen. Ohne sie listet das Fenster die Schnittstellen auf und bietet nur **Schließen** an: Bitten Sie einen Administrator der Anwendungen, sie zu löschen, oder ändern Sie zuerst ihre Unternehmen.
+
+Die Massenänderung und der Import lehnen ein solches Entfernen ab: Nehmen Sie es auf der Seite der Anwendung vor.
 
 ---
 
@@ -469,7 +491,7 @@ Klassifizierungs- und Kontinuitätswerte werden kopiert, die neue Version beginn
 | Option | Standard |
 |--------|---------|
 | Verantwortliche (Business und IT) | Ein |
-| Unternehmen (Zielgruppe) | Ein |
+| Unternehmen | Ein |
 | Abteilungen | Ein |
 | Datenhaltung | Ein |
 | Links | Ein |
@@ -527,7 +549,7 @@ Verwenden Sie dies, wenn Sie ein unabhängiges Duplikat einer Anwendung erstelle
 | Beziehung | Element kopieren | Neue Version |
 |----------|-----------|--------------------|
 | Verantwortliche (Business und IT) | Ja | Optional (Standard: ja) |
-| Unternehmen (Zielgruppe) | Ja | Optional (Standard: ja) |
+| Unternehmen | Ja | Optional (Standard: ja) |
 | Abteilungen | Ja | Optional (Standard: ja) |
 | Datenhaltung | Ja | Optional (Standard: ja) |
 | Links | Ja | Optional (Standard: ja) |
@@ -619,6 +641,8 @@ Der Preflight wendet dieselben Regeln an wie der Arbeitsbereich. Eine Zeile wird
 - ihr Name zu zwei vorhandenen Anwendungen passt: Fügen Sie die Spalte `id` hinzu, um eine auszuwählen;
 - ihre Kategorie oder ihr Lebenszyklus zu keinem Code und keinem Namen des Katalogs passt;
 - eine Verantwortlichen-E-Mail zu keinem Benutzer passt;
+- ein Unternehmen oder eine Abteilung unbekannt oder deaktiviert ist, eine Abteilung zu einem Unternehmen gehört, das die Zeile nicht wählt, oder ein Abteilungsname mehrdeutig ist (siehe [Unternehmen und Abteilungen](#csv-companies-and-departments));
+- das Entfernen eines Unternehmens Schnittstellen der Anwendung ändern würde (siehe [Ein Unternehmen entfernen](#removing-a-company));
 - ihr **Support-Ende** oder ihr **Außerbetriebnahmedatum** vor ihrem **Go-Live** liegt;
 - `is_suite` für eine Suite, die noch Anwendungen enthält, `no` ist.
 
@@ -692,6 +716,15 @@ Der Import liest die technischen Namen unten, dazu die Spaltentitel der Vorlage.
 
 Die Verantwortlichen jedes Typs folgen ihren eigenen Zellen. Wenn alle Zellen eines Typs leer sind, behält die Anwendung ihre Verantwortlichen dieses Typs. Die E-Mail-Adressen in den Zellen sind die ganze Liste dieses Typs und ersetzen die gespeicherten Verantwortlichen. `-` allein leert den Typ. Ein `-` neben E-Mail-Adressen fügt nichts hinzu.
 
+#### Unternehmen und Abteilungen { #csv-companies-and-departments }
+
+| CSV-Spalte | Beschreibung | Hinweise |
+|------------|-------------|-------|
+| `companies` | Unternehmen, die die Anwendung nutzen | Namen oder Referenzen (`COMP-4`), getrennt durch `;`. `__ALL__` steht in jeder Sprache für den gesamten Konzern |
+| `departments` | Gewählte Abteilungen | Namen oder Referenzen (`DEPT-2`), getrennt durch `;`. Ein Name, den mehrere Unternehmen verwenden, wird `Abteilung · Unternehmen` geschrieben |
+
+Eine leere Zelle behält den gespeicherten Wert, und `-` leert die Spalte. Wird **Unternehmen** geleert, wird auch **Abteilungen** geleert. Ändert sich die Zelle **Unternehmen** und ist die Zelle **Abteilungen** leer, bleiben die Abteilungen der behaltenen Unternehmen, und die der entfernten Unternehmen gehen. Der Export schreibt jede Abteilung mit ihrem Unternehmen, wenn die Anwendung mehrere Unternehmen hat.
+
 **Nur-Export-Felder** (im Vollständigen Export enthalten, aber nicht importierbar):
 
 | CSV-Spalte | Beschreibung |
@@ -763,7 +796,7 @@ Der Dialog kehrt zur Prüfung zurück, die abgelehnte Zeile als Fehler. Wählen 
 - **Server-Zuweisungen ausgeschlossen**: Server-Bindungen müssen im Reiter Bereitstellungen eingerichtet werden
 - **Schnittstellen ausgeschlossen**: Integrationsdefinitionen sind nicht Teil des Imports und Exports
 - **Maximal 4 Verantwortliche pro Typ**: Bis zu 4 Fachverantwortliche und 4 IT-Verantwortliche können importiert/exportiert werden
-- **Benutzermetriken nur Export**: Zielgruppen- und Benutzeranzahlfelder (`users_mode`, `users_year`, `users_override`) werden im Arbeitsbereich verwaltet
+- **Felder der Benutzeranzahl nur im Export**: `users_mode`, `users_year` und `users_override` werden im Arbeitsbereich verwaltet
 - **Status nur Export**: Aktivieren oder deaktivieren Sie eine Anwendung in ihrem Arbeitsbereich
 
 ### Fehlerbehebung
@@ -791,6 +824,8 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad deklariert auch eine Technologie für eine Anwendung oder entfernt sie, mit ihrer Version und, wenn Sie es verlangen, auf den Deployment-Servern der Anwendung. Dazu brauchen Sie das Recht, Anwendungen zu lesen, und die Stufe Mitglied für die Infrastruktur. Ein Business Contributor tut dies nur für die Anwendungen, an denen er beteiligt ist. Kad verknüpft kein Betriebssystem: Erfassen Sie es auf der Seite des Servers. Jede Änderung kommt als Vorschau, die Sie genehmigen. Wenn Sie Kad bitten, sie rückgängig zu machen, stellt es genau das wieder her, was es geändert hat. Eine dabei angelegte Version bleibt bei der Technologie.
 
+Kad liest die Unternehmen und Abteilungen einer Anwendung und ändert sie, jede Änderung als Vorschau, die Sie genehmigen. Er kann auch **Gesamter Konzern** wählen oder entfernen: Die Anwendung hat dann kein Unternehmen und keine Abteilung mehr, wie auf ihrer Seite. Ändert das Entfernen eines Unternehmens Schnittstellen, listet seine Vorschau die Schnittstellen auf, die das Unternehmen verlieren, und die gelöschten.
+
 Kad setzt Kategorie, Lebenszyklus und Zugriffsmethoden einer Anwendung über ihren Namen oder ihren Code. Einen nicht mehr angebotenen Wert lehnt Kad ab, außer die Anwendung hat ihn bereits, und listet die zulässigen Werte auf.
 
 Mit der Stufe Mitglied für Anwendungen legt Kad eine Bereitstellung an, ändert sie und löscht sie, mit den Feldern des Reiters **Bereitstellungen**, eine Bereitstellung pro Vorschau. Die Vorschau nennt die Bereitstellung nach ihrer Umgebung und zeigt jedes Feld, das sie ändert. Kad lehnt eine Umgebung ab, die die Anwendung bereits hat, und eine Bereitstellung, die noch von Servern oder Schnittstellen genutzt wird. Um einen Server hinzuzufügen, nennt Kad die Bereitstellung und fragt Sie, welche gemeint ist, wenn die genannte Umgebung mehrere hat.
@@ -805,7 +840,7 @@ Fragen Sie zum Beispiel: „Füge CheeseTrack und seinen Servern PostgreSQL 16 h
 - **Suites zum Gruppieren verwenden**: Aktivieren Sie „Kann Unteranwendungen haben" im Reiter Betrieb, um eine Anwendung als Suite zu markieren, die verwandte Komponenten gruppiert (z. B. SAP-Module unter einer SAP-Suite).
 - **Frühzeitig mit Ausgaben verknüpfen**: Verbinden Sie OPEX, CAPEX und Verträge im Reiter Beziehungen, um das vollständige Kostenbild für jede Anwendung zu sehen.
 - **Bereitstellungen aktuell halten**: Der Reiter Bereitstellungen steuert die Umgebungs-Chips in der Liste. Halten Sie ihn für genaue Sichtbarkeit aktuell.
-- **Dokumentieren Sie die Zielgruppe**: Legen Sie Unternehmens- und Abteilungs-Zielgruppen im Eigenschaftenbereich fest; die Benutzeranzahl wird dann automatisch abgeleitet und in Berichten verwendet.
+- **Halten Sie fest, wer jede Anwendung nutzt**: Wählen Sie ihre Unternehmen und Abteilungen im Eigenschaftenbereich. Die Benutzeranzahl wird dann automatisch abgeleitet und in Berichten verwendet.
 - **Kategorie-Filterung nutzen**: Verwenden Sie den Kategorie-Spaltenfilter, um sich auf bestimmte Anwendungstypen zu konzentrieren (z. B. nur Line-of-business-Apps anzeigen oder Produktivitätswerkzeuge ausschließen).
 - **Wissen frühzeitig anhängen**: Verknüpfen Sie Runbooks und Architekturdokumente im Reiter Übersicht, damit das Team weiß, wo es bei Vorfällen nachschlagen muss.
 - **Aufgaben von beiden Seiten verknüpfen**: Fügen Sie eine Aufgabe unter Beziehungen > Aufgaben hinzu oder setzen Sie das Feld App / Dienst auf der Aufgabe selbst; beide zeigen dieselbe Verknüpfung.

@@ -199,6 +199,8 @@ export const AI_IMPORT_TARGETS: Record<AiImportKey, AiImportTarget> = {
       rto_minutes: { kind: 'number', hint: 'minutes' },
       rpo_minutes: { kind: 'number', hint: 'minutes' },
       data_residency: { kind: 'country', multi: true },
+      companies: { hint: 'the companies by name or reference (COMP-n), separated by ";"; __ALL__ for the whole group (every company, those created later too)' },
+      departments: { hint: 'departments of those companies by name or reference (DEPT-n), separated by ";"; "Department · Company" when two companies have one of that name' },
       ...owners('business_owner_email'),
       ...owners('it_owner_email'),
     }),

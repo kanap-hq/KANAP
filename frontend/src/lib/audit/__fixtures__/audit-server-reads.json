@@ -355,6 +355,7 @@
     "applications": {
       "_owners": null,
       "access_methods": null,
+      "all_companies": null,
       "attachments": null,
       "category": null,
       "classification_justification": null,
@@ -2573,6 +2574,9 @@
           "vdi": "VDI / Remote Desktop",
           "web": "Web"
         }
+      },
+      "all_companies": {
+        "kind": "boolean"
       },
       "attachments": {
         "kind": "payload"
@@ -9189,6 +9193,7 @@
     "portfolio_request_team",
     "portfolio_request_urls",
     "portfolio_requests",
+    "portfolio_roadmap_versions",
     "portfolio_settings",
     "portfolio_skills",
     "portfolio_sources",
@@ -9466,6 +9471,8 @@
     "portfolio_request_team",
     "portfolio_request_urls",
     "portfolio_requests",
+    "portfolio_roadmap_version_projects",
+    "portfolio_roadmap_versions",
     "portfolio_settings",
     "portfolio_skills",
     "portfolio_sources",

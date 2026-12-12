@@ -64,6 +64,7 @@ export const CREATION_CANCEL_KEPT: Readonly<Record<string, Readonly<Record<strin
   portfolio_projects: {
     'portfolio_request_projects.project_id': `${DELETE_REFUSES} a project that came from a request (PROJECT_FROM_REQUEST)`,
     'portfolio_project_dependencies.project_id': OWN_PAGE('its dependencies'),
+    'portfolio_roadmap_version_projects.project_id': 'the trace of a roadmap validation; the dates it wrote are audited on the project, which the history reads',
   },
   portfolio_requests: {
     'portfolio_request_projects.request_id': 'its writers log the request\'s own row (a source request linked) or convert it, and the delete refuses a converted request (REQUEST_CONVERTED)',
