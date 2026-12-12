@@ -275,7 +275,12 @@ scheduling mode: every project takes the default, together
 (`portfolio-story.mjs` holds the teams, contributor cards, scores and
 dependencies; `src/portfolio/__tests__/sample-roadmap-scenario.spec.ts`
 checks the story). `--today YYYY-MM-DD` (command line only) loads the
-portfolio as on that day; without it, the day of the run.
+portfolio as on that day; without it, the day of the run, on the server's
+clock (UTC in the API container): near midnight on a Sunday or Monday, a
+person in another time zone sees the roadmap a week before or after the
+load. The story is drawn for the days right after the load: progress does not
+move by itself, so each week later every gap grows by a week, and after four
+weeks other projects start to run late.
 
 Past events stay in the past whatever the day of the load. The incidents
 (`31-incidents.csv`, `32-incident-journal.csv`, `19b-incident-tasks.csv`) move

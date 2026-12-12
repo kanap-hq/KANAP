@@ -106,8 +106,11 @@ function scoreOf(f: Fixture, values: Record<string, string>): number {
   return f.scores.demandScore(criteria, selected);
 }
 
-/** The input of the roadmap for a load on `loadDay`; with the simulated request on demand. */
-function scenario(f: Fixture, loadDay: string, withRequest = false): PlanningInput {
+/**
+ * The input of the roadmap for a load on `loadDay`, read on `viewedOn` (the day of the load by
+ * default); with the simulated request on demand.
+ */
+function scenario(f: Fixture, loadDay: string, withRequest = false, viewedOn = loadDay): PlanningInput {
   const weeks = f.csv.portfolioWeekShift(loadDay);
   const rows = (name: string) =>
     f.csv.parseCsv(f.csv.shiftFixtureText(name, readFileSync(path.join(FIXTURES, name), 'utf8'), { years: 0, weeks }));
@@ -199,7 +202,7 @@ function scenario(f: Fixture, loadDay: string, withRequest = false): PlanningInp
     }
   }
   return {
-    today: loadDay,
+    today: viewedOn,
     people: [...people].map((id) => ({ id, availabilityDaysPerMonth: availability.get(id) ?? null })),
     projects: read,
     settings: NO_ROADMAP_IN_FORCE.settings,
@@ -328,6 +331,32 @@ async function oneAvailabilityNeverEnteredAndEveryoneElseInATeam(f: Fixture) {
   assert.deepEqual(enora.business.memberIds, ['enora.lefloch@fromage-co.example'], 'Enora works on Zero Trust Fromage');
 }
 
+/** The two time estimations of each project score are the ranges its effort falls in. */
+async function theTimeEstimationsFollowTheEffort(f: Fixture) {
+  const rows = f.csv.parseCsv(readFileSync(path.join(FIXTURES, '16-portfolio-projects.csv'), 'utf8'));
+  const inRange = (days: number, label: string) => {
+    const open = /^>(\d+)/.exec(label);
+    if (open) return days > Number(open[1]);
+    const range = /^(\d+)-(\d+)/.exec(label) as RegExpExecArray;
+    return days >= Number(range[1]) && days <= Number(range[2]);
+  };
+  for (const scored of f.story.PROJECT_SCORES) {
+    const row = rows.find((r) => r.name === scored.name) as Row;
+    assert.ok(inRange(Number(row.estimated_effort_it), scored.values['Time estimation IT']), `${scored.name}: IT`);
+    assert.ok(inRange(Number(row.estimated_effort_business), scored.values['Time estimation Business']), `${scored.name}: business`);
+  }
+}
+
+/** Seen a week after the load, the progress has not moved: the same projects, each a week later. */
+async function aWeekAfterTheLoadEveryGapGrowsByAWeek(f: Fixture) {
+  for (const day of DAYS) {
+    const weekLater = new Date(Date.parse(`${day}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
+    const r = computeRoadmap(scenario(f, day, false, weekLater), 'open');
+    assert.deepEqual(late(r).map((l) => [l.project, l.weeks]), [['PRJ-15', 6], ['PRJ-10', 3], ['PRJ-14', 8]], day);
+    assert.deepEqual(['PRJ-5', 'PRJ-15'].map((id) => get(r, id).deadlineGapWeeks), [2, 6], day);
+  }
+}
+
 async function main() {
   const f = await fixture();
   await theScoresGiveTheOrderOfTheMockUp(f);
@@ -336,6 +365,8 @@ async function main() {
   await twoProjectsWaitForTheirPredecessor(f);
   await theLoaderLeavesTheModeToTheDefault();
   await theDeadlinesAndTheNotBefore(f);
+  await theTimeEstimationsFollowTheEffort(f);
+  await aWeekAfterTheLoadEveryGapGrowsByAWeek(f);
   await oneAvailabilityNeverEnteredAndEveryoneElseInATeam(f);
   console.log('sample-roadmap-scenario.spec: ok');
 }

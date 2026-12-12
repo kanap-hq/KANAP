@@ -26,7 +26,7 @@ export const PORTFOLIO_ANCHOR_DAY = '2026-12-07';
 const PORTFOLIO_ROWS = {
   '16-portfolio-projects.csv': () => true,
   '17-portfolio-requests.csv': () => true,
-  '19-tasks.csv': (row) => row.related_object_type === 'project',
+  '19-tasks.csv': (row) => String(row.related_object_type ?? '').toLowerCase() === 'project',
 };
 
 const DAY_MS = 86_400_000;
