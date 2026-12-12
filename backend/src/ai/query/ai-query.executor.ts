@@ -1,3 +1,4 @@
+import { AI_DEPLOYMENT_COMPANIES_WITHHELD, aiDeploymentLabel } from '../ai-deployment-read';
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { withApplicationDescriptions } from '../../applications/application-description';
 import { codedForbidden } from '../../auth/module-right-required';
@@ -3302,7 +3303,8 @@ export class AiQueryExecutor {
    * An application's companies and departments in its detail, by name (each department with its
    * company and its reference), for a person who reads them; null otherwise, with the reason in
    * `fields_withheld`, as the list's registry says it (`RIGHT_GATED_FIELDS`). The whole group
-   * (`all_companies`) follows the companies.
+   * (`all_companies`) follows the companies, and so do the companies each deployment serves
+   * (`ai-deployment-read.ts`); every deployment gets its label.
    */
   private async applicationAudienceRead(context: AiExecutionContextWithManager, row: any): Promise<{ fields_withheld?: AiWithheldField[] }> {
     const registry = await resolveAiEntityRegistry(context, 'applications', this.readProbe(context));
@@ -3333,6 +3335,23 @@ export class AiQueryExecutor {
     } else {
       row.departments = null;
     }
+    // Its deployments, each named whole: an environment may hold several (one per set of companies).
+    const readsCompanies = !!registry.fields.companies;
+    let deployments = false;
+    for (const key of ['instances', 'deployments']) {
+      if (!Array.isArray(row[key])) continue;
+      deployments = deployments || row[key].length > 0;
+      row[key] = row[key].map(({ companies, shared, alone, ...deployment }: any) => {
+        const label = { environment: String(deployment.environment), name: deployment.name ?? null, companies: companies ?? [], shared: !!shared, alone: !!alone };
+        return {
+          ...deployment,
+          companies: readsCompanies ? label.companies.map((company: { name: string }) => company.name) : null,
+          shared: readsCompanies ? label.shared : null,
+          label: aiDeploymentLabel(label, readsCompanies),
+        };
+      });
+    }
+    if (deployments && !readsCompanies) withheld.push(AI_DEPLOYMENT_COMPANIES_WITHHELD);
     return withheld.length ? { fields_withheld: withheld } : {};
   }
 
