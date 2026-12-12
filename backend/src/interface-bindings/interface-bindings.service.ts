@@ -13,6 +13,7 @@ import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service
 import { resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
 import { InterfaceConnectionLink } from '../interface-connection-links/interface-connection-link.entity';
 import { Connection } from '../connections/connection.entity';
+import { assertBindingInRule, bindingDeploymentChoices, bindingsOutOfRule, deploymentOption, lockBindingWrite, readRuleWorld } from './binding-rule';
 
 export type BindingLifecycle = string;
 
@@ -139,8 +140,13 @@ export class InterfaceBindingsService {
     return app;
   }
 
+  /**
+   * The bindings of an interface, each with its source and target deployments named (`source_deployment`,
+   * `target_deployment`: id, application and the pieces of the label) and whether it breaks rule I3
+   * (`out_of_rule`, `out_of_rule_sides`: a binding stored before the rule, flagged and never changed).
+   */
   async list(interfaceId: string, opts?: { manager?: EntityManager }) {
-    await this.ensureInterface(interfaceId, opts?.manager);
+    const intf = await this.ensureInterface(interfaceId, opts?.manager);
     const mg = opts?.manager ?? this.repo.manager;
     const rows: Array<{
       id: string;
@@ -187,19 +193,47 @@ export class InterfaceBindingsService {
               si.application_id AS source_application_id,
               ti.application_id AS target_application_id
        FROM interface_bindings b
-       JOIN interface_legs l ON l.id = b.interface_leg_id
-       JOIN app_instances si ON si.id = b.source_instance_id
-       JOIN app_instances ti ON ti.id = b.target_instance_id
-       WHERE b.interface_id = $1
+       JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
+       JOIN app_instances si ON si.tenant_id = b.tenant_id AND si.id = b.source_instance_id
+       JOIN app_instances ti ON ti.tenant_id = b.tenant_id AND ti.id = b.target_instance_id
+       WHERE b.tenant_id = $2 AND b.interface_id = $1
        ORDER BY b.environment ASC, l.order_index ASC, b.created_at ASC`,
-      [interfaceId],
+      [intf.id, intf.tenant_id],
     );
-    return {
-      items: rows.map((row) => ({
-        ...row,
-        status: normalizeBindingLifecycle(row.status),
-      })),
+    const world = await readRuleWorld(mg, intf.tenant_id, [intf.id]);
+    const outOfRule = bindingsOutOfRule(world);
+    const named = (id: string) => {
+      const deployment = world.deployments.get(String(id).toLowerCase());
+      return deployment ? deploymentOption(world, deployment) : null;
     };
+    return {
+      items: rows.map((row) => {
+        const breaks = outOfRule.get(String(row.id)) ?? [];
+        return {
+          ...row,
+          status: normalizeBindingLifecycle(row.status),
+          source_deployment: named(row.source_instance_id),
+          target_deployment: named(row.target_instance_id),
+          out_of_rule: breaks.length > 0,
+          out_of_rule_sides: breaks.map((entry) => entry.side),
+        };
+      }),
+    };
+  }
+
+  /**
+   * The deployments a binding of the interface may name (`GET /interfaces/:id/binding-deployments`), by
+   * environment: the source's and the target's that keep rule I3, and every deployment of its
+   * middleware applications, each with the pieces of its label (`binding-rule.ts`).
+   */
+  async deploymentChoices(interfaceId: string, opts?: { manager?: EntityManager }) {
+    const intf = await this.ensureInterface(interfaceId, opts?.manager);
+    const mg = opts?.manager ?? this.repo.manager;
+    const middleware = await this.getMiddlewareRepo(mg).find({ where: { interface_id: intf.id, tenant_id: intf.tenant_id } as any });
+    const middlewareIds = Array.from(new Set(middleware.map((row) => row.application_id)));
+    const world = await readRuleWorld(mg, intf.tenant_id, [intf.id], middlewareIds);
+    const ruled = world.interfaces.get(intf.id);
+    return { items: ruled ? bindingDeploymentChoices(world, ruled, middlewareIds) : [] };
   }
 
   async create(
@@ -224,6 +258,10 @@ export class InterfaceBindingsService {
     const targetInstance = await this.ensureInstance(payload.target_instance_id, mg);
 
     await this.validateInstanceAlignment(targetInterface, leg, sourceInstance, targetInstance, mg);
+    await lockBindingWrite(mg, tenantId, targetInterface, [sourceInstance.id, targetInstance.id]);
+    await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
+      source_instance_id: sourceInstance.id, target_instance_id: targetInstance.id, environment: sourceInstance.environment,
+    });
 
     const environment = sourceInstance.environment;
     const duplicate = await repo.findOne({
@@ -292,6 +330,14 @@ export class InterfaceBindingsService {
         targetInstance,
         opts?.manager ?? this.repo.manager,
       );
+      // Rule I3 when the binding names other deployments; a binding kept on its deployments stays as it is.
+      if (newSourceId !== existing.source_instance_id || newTargetId !== existing.target_instance_id) {
+        const mg = opts?.manager ?? this.repo.manager;
+        await lockBindingWrite(mg, tenantId, targetInterface, [sourceInstance.id, targetInstance.id]);
+        await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
+          source_instance_id: sourceInstance.id, target_instance_id: targetInstance.id, environment: sourceInstance.environment,
+        });
+      }
 
       const nextEnvironment = sourceInstance.environment;
       if (nextEnvironment !== existing.environment) {

@@ -26,6 +26,15 @@ export class InterfaceBindingsController {
     return this.svc.list(interfaceId, { manager: req?.queryRunner?.manager });
   }
 
+  /** The deployments a binding may name, by environment and side (rule I3 kept), the middleware's included. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'reader')
+  @Get('interfaces/:interfaceId/binding-deployments')
+  async deploymentChoices(@Param('interfaceId') interfaceId: string, @Req() req: any) {
+    await this.assertUnrestrictedApplicationReader(req);
+    return this.svc.deploymentChoices(interfaceId, { manager: req?.queryRunner?.manager });
+  }
+
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Post('interfaces/:interfaceId/bindings')
