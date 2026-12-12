@@ -223,6 +223,56 @@ export async function checkContactSuppliers(tenantId: string) {
   assert.deepEqual({ contacts, links }, { contacts: expected.length, links: expected.length }, 'one supplier link per contact');
 }
 
+/**
+ * The deployments per company of the data set (20-app-instances.csv, 22-interface-bindings.csv): Sage
+ * X3, of three companies, has a production for each subsidiary, a shared production named
+ * Consolidation and a shared QA; La Boutique du Fromage two productions of the parent company told
+ * apart by their names; the Sage X3 database cluster serves both subsidiaries' productions; the two
+ * interfaces restricted to a subsidiary are bound to its production; QuickBooks (Fromage & Co Inc.)
+ * feeds SAP (Fromage & Co SA), a flow between companies. Every other application keeps one deployment
+ * per environment.
+ */
+export async function checkCompanyDeployments(tenantId: string) {
+  const companiesOf = (alias: string) => `COALESCE((SELECT string_agg(c.name, '|' ORDER BY c.name) FROM app_instance_companies l
+      JOIN companies c ON c.tenant_id = l.tenant_id AND c.id = l.company_id
+     WHERE l.tenant_id = ${alias}.tenant_id AND l.app_instance_id = ${alias}.id), '')`;
+  const deployments: Array<{ app: string; environment: string; name: string | null; companies: string }> = await inTenant(tenantId, (m) => m.query(
+    `SELECT a.name AS app, d.environment, d.name, ${companiesOf('d')} AS companies
+       FROM app_instances d JOIN applications a ON a.tenant_id = d.tenant_id AND a.id = d.application_id
+      WHERE d.tenant_id = $1`, [tenantId]));
+  const of = (app: string) => deployments.filter((row) => row.app === app).map((row) => `${row.environment}|${row.name ?? ''}|${row.companies}`).sort();
+  assert.deepEqual(of('Sage X3'), ['prod|Consolidation|', 'prod||Formaggio Supremo SRL', 'prod||Kaasmeester BV', 'qa||'],
+    'a production per subsidiary, a shared production named Consolidation, a shared QA');
+  assert.deepEqual(of('La Boutique du Fromage'), ['prod|Retail|Fromage & Co SA', 'prod|Trade|Fromage & Co SA'], 'two productions of one company, told apart by their names');
+  const several = new Map<string, number>();
+  for (const row of deployments) several.set(`${row.app}|${row.environment}`, (several.get(`${row.app}|${row.environment}`) ?? 0) + 1);
+  assert.deepEqual([...several].filter(([, count]) => count > 1).map(([key]) => key).sort(), ['La Boutique du Fromage|prod', 'Sage X3|prod'],
+    'the other applications keep one deployment per environment');
+
+  const cluster: Array<{ companies: string }> = await inTenant(tenantId, (m) => m.query(
+    `SELECT ${companiesOf('d')} AS companies
+       FROM app_asset_assignments x
+       JOIN assets s ON s.tenant_id = x.tenant_id AND s.id = x.asset_id
+       JOIN app_instances d ON d.tenant_id = x.tenant_id AND d.id = x.app_instance_id
+       JOIN applications a ON a.tenant_id = d.tenant_id AND a.id = d.application_id
+      WHERE x.tenant_id = $1 AND s.name = 'PAR-SQL-CL01' AND a.name = 'Sage X3'`, [tenantId]));
+  assert.deepEqual(cluster.map((row) => row.companies).sort(), ['Formaggio Supremo SRL', 'Kaasmeester BV'], 'one database cluster for both productions');
+
+  const bindings: Array<{ code: string; source: string; restriction: string }> = await inTenant(tenantId, (m) => m.query(
+    `SELECT i.interface_id AS code, ${companiesOf('d')} AS source,
+            COALESCE((SELECT string_agg(c.name, '|' ORDER BY c.name) FROM interface_companies r JOIN companies c ON c.tenant_id = r.tenant_id AND c.id = r.company_id
+                       WHERE r.tenant_id = i.tenant_id AND r.interface_id = i.id), '') AS restriction
+       FROM interface_bindings b
+       JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
+       JOIN app_instances d ON d.tenant_id = b.tenant_id AND d.id = b.source_instance_id
+      WHERE b.tenant_id = $1 AND i.interface_id IN ('IF-FROMAGE-011', 'IF-FROMAGE-012', 'IF-FROMAGE-013')`, [tenantId]));
+  assert.deepEqual(bindings.map((row) => `${row.code}|${row.restriction}|${row.source}`).sort(), [
+    'IF-FROMAGE-011|Kaasmeester BV|Kaasmeester BV',
+    'IF-FROMAGE-012|Formaggio Supremo SRL|Formaggio Supremo SRL',
+    'IF-FROMAGE-013||',
+  ], 'each restricted interface on the production of its company; QuickBooks to SAP between two companies');
+}
+
 const VMWARE_CLUSTER = 'PAR-VSPHERE-CL01';
 const VMWARE_HOSTS = ['PAR-ESX-01', 'PAR-ESX-02', 'PAR-ESX-05'];
 const VMWARE_VMS = [
