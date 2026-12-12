@@ -230,7 +230,12 @@ L'onglet **Chronologie** est l'endroit où la structure de livraison devient exp
 
 ### Planning
 
-Le haut de l'onglet trace les dates du projet sur une ligne, à l'échelle des mois qu'elles couvrent, avec une légende en dessous. La barre va du début prévu à la fin prévue tant que le projet n'est pas lancé, puis de son début réel à sa fin prévue (à sa fin réelle une fois terminé) ; après l'**Échéance**, elle est hachurée et le losange de l'échéance est plein, et le trait fin en dessous garde les dates prévues au lancement.
+Le haut de l'onglet trace les dates du projet sur une ligne, à l'échelle des mois qu'elles couvrent. Une légende en dessous nomme chaque marque.
+
+- La barre montre le projet tel qu'il se présente. Avant son lancement, elle va du début prévu à la fin prévue. Une fois le projet lancé, sa partie vécue est foncée : du début réel à aujourd'hui, ou à la fin réelle quand le projet est terminé. La partie à venir garde la couleur du prévu, jusqu'à la fin prévue.
+- Après l'**Échéance**, la barre est hachurée et le losange de l'échéance est plein.
+- Un trait fin sous la barre montre les dates prévues au lancement (voir plus bas).
+- Un crochet marque la date **Pas avant**, et un trait vertical marque aujourd'hui.
 
 Une date non renseignée ne trace rien. Pointez une marque pour lire ses dates.
 

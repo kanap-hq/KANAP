@@ -230,7 +230,12 @@ Der Reiter **Zeitstrahl** ist der Ort, an dem die Lieferstruktur explizit wird.
 
 ### Zeitplan
 
-Der obere Teil des Reiters zeichnet die Daten des Projekts auf einer Linie, über die Monate, die sie abdecken, mit einer Legende darunter. Der Balken reicht vom geplanten Start bis zum geplanten Ende, solange das Projekt nicht gestartet ist, danach vom tatsächlichen Start bis zum geplanten Ende (bis zum tatsächlichen Ende, sobald es abgeschlossen ist); nach der **Frist** ist er schraffiert und die Raute der Frist gefüllt, und die dünne Linie darunter zeigt die beim Start geplanten Daten.
+Der obere Teil des Reiters zeichnet die Daten des Projekts auf einer Linie, über die Monate, die sie abdecken. Eine Legende darunter benennt jede Markierung.
+
+- Der Balken zeigt das Projekt, wie es steht. Vor dem Start reicht er vom geplanten Start bis zum geplanten Ende. Nach dem Start ist sein bereits verlaufener Teil dunkel: vom tatsächlichen Start bis heute, oder bis zum tatsächlichen Ende, sobald das Projekt abgeschlossen ist. Der noch kommende Teil behält die Farbe des Geplanten, bis zum geplanten Ende.
+- Nach der **Frist** ist der Balken schraffiert und die Raute der Frist gefüllt.
+- Eine dünne Linie unter dem Balken zeigt die beim Start geplanten Daten (siehe unten).
+- Eine Klammer markiert das Datum **Nicht vor**, eine senkrechte Linie den heutigen Tag.
 
 Ein nicht gesetztes Datum zeichnet nichts. Zeigen Sie auf eine Markierung, um ihre Daten zu lesen.
 

@@ -230,7 +230,12 @@ The **Timeline** tab is where the delivery structure becomes explicit.
 
 ### Schedule
 
-The top of the tab draws the project's dates on one line, over the months they cover, with a legend under it. The bar runs from the planned start to the planned end until the project starts, then from its actual start to its planned end (its actual end once it is done); past the **Deadline** it is hatched and the deadline's diamond is filled, and the thin line under it keeps the dates planned at launch.
+The top of the tab draws the project's dates on one line, over the months they cover. A legend under it names each mark.
+
+- The bar shows the project as it stands. Before it starts, it runs from the planned start to the planned end. Once started, its lived part is dark: from the actual start to today, or to the actual end once the project is done. The part still to come keeps the planned colour, up to the planned end.
+- Past the **Deadline**, the bar is hatched and the deadline's diamond is filled.
+- A thin line under the bar shows the dates planned at launch (see below).
+- A bracket marks the **Not before** date, and a vertical line marks today.
 
 A date that is not set draws nothing. Point at a mark to read its dates.
 
