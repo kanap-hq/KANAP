@@ -28,6 +28,10 @@ export const ASSIGNMENT_READERS: Readonly<Record<string, AssignmentReader>> = {
     status: 'effective',
     reason: 'The Deployments and Operations tabs and the connection map preselection read effective rows; create, update and delete write the stored rows.',
   },
+  'src/applications/applications-csv.service.ts': {
+    status: 'direct',
+    reason: 'Builds the Deployments tab\'s service for the import of the Deployments column (its repositories); reads no row itself.',
+  },
   'src/applications/application-company-removal.ts': {
     status: 'direct',
     reason: 'The guided removal of a company counts and deletes the stored rows of a deployment it deletes.',
