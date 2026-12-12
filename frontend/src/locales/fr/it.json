@@ -787,7 +787,17 @@
       },
       "duplicated": "Interface dupliquée sous le nom « {{name}} »",
       "thisInterface": "cette interface",
-      "empty": "Aucune interface pour l'instant."
+      "empty": "Aucune interface pour l'instant.",
+      "duplicateCompany": "Pour une société",
+      "duplicateCompanyNone": "Non, garder ses sociétés",
+      "duplicateCopied_one": "Cette liaison est copiée sur les déploiements de la société",
+      "duplicateCopied_other": "Ces liaisons sont copiées sur les déploiements de la société",
+      "duplicateLeftOut_one": "Cette liaison n'est pas copiée",
+      "duplicateLeftOut_other": "Ces liaisons ne sont pas copiées",
+      "duplicateReason": {
+        "tie": "plusieurs déploiements de {{side}} servent la société",
+        "noDeployment": "aucun déploiement de {{side}} ne sert la société"
+      }
     },
     "locations": {
       "title": "Sites",

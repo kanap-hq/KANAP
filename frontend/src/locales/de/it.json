@@ -787,7 +787,17 @@
       },
       "duplicated": "Schnittstelle dupliziert als „{{name}}“",
       "thisInterface": "diese Schnittstelle",
-      "empty": "Noch keine Schnittstellen."
+      "empty": "Noch keine Schnittstellen.",
+      "duplicateCompany": "Für ein Unternehmen",
+      "duplicateCompanyNone": "Nein, Unternehmen beibehalten",
+      "duplicateCopied_one": "Diese Bindung wird auf die Bereitstellungen des Unternehmens kopiert",
+      "duplicateCopied_other": "Diese Bindungen werden auf die Bereitstellungen des Unternehmens kopiert",
+      "duplicateLeftOut_one": "Diese Bindung wird nicht kopiert",
+      "duplicateLeftOut_other": "Diese Bindungen werden nicht kopiert",
+      "duplicateReason": {
+        "tie": "mehrere Bereitstellungen von {{side}} bedienen das Unternehmen",
+        "noDeployment": "keine Bereitstellung von {{side}} bedient das Unternehmen"
+      }
     },
     "locations": {
       "title": "Standorte",

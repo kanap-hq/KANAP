@@ -1,12 +1,9 @@
 import useApplicationClassificationCatalog from '../../hooks/useApplicationClassificationCatalog';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   Box,
   Button,
   Stack,
-  FormControlLabel,
-  Checkbox,
   Typography,
   Link,
   useTheme,
@@ -21,7 +18,8 @@ import CheckboxSetFilter, { type CheckboxSetFilterOption } from '../../component
 import CheckboxSetFloatingFilter from '../../components/CheckboxSetFloatingFilter';
 import { LinkCellRenderer, wholeCellLinkSx } from '../../components/grid/renderers';
 import { getEnvDotColor } from '../../components/grid/renderers/StatusCellRenderer';
-import { KanapDialog, StatusDot } from '../../components/design';
+import { StatusDot } from '../../components/design';
+import InterfaceDuplicateDialog from './components/InterfaceDuplicateDialog';
 import { useAuth } from '../../auth/AuthContext';
 import ForbiddenPage from '../ForbiddenPage';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
@@ -32,7 +30,6 @@ import api from '../../api';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../i18n/useLocale';
 import { formatShortDateTime } from '../../lib/dateFormat';
-import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { classificationText } from '../../utils/applicationClassification';
 import { environmentLabel } from '../../utils/applicationEnvironments';
 import { setListFiltersParam } from '../../lib/listContext';
@@ -74,10 +71,7 @@ export default function InterfacesPage() {
   const gridApiRef = useRef<any>(null);
   const [selectedRows, setSelectedRows] = useState<InterfaceRow[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [duplicating, setDuplicating] = useState(false);
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
-  const [copyBindings, setCopyBindings] = useState(false);
-  const [duplicateError, setDuplicateError] = useState<string | null>(null);
   const notify = useNotify();
   const canCreate = hasLevel('applications', 'manager');
   const openNewInterface = () => navigate('/it/interfaces/new/flow');
@@ -115,39 +109,17 @@ export default function InterfacesPage() {
 
   const handleOpenDuplicateDialog = () => {
     if (selectedRows.length !== 1) return;
-    setCopyBindings(false);
-    setDuplicateError(null);
     setDuplicateDialogOpen(true);
   };
 
-  const handleCloseDuplicateDialog = () => {
-    if (duplicating) return;
+  const handleDuplicated = (newInterface: { id: string; name: string }) => {
+    notify({ message: t('it:pages.interfaces.duplicated', { name: newInterface.name }) });
+    setRefreshKey((k) => k + 1);
+    // The page may have left the list while the copy was on its way: a destroyed grid takes the
+    // call as a warning, it does not throw.
+    const gridApi = gridApiRef.current;
+    if (gridApi && !gridApi.isDestroyed?.()) gridApi.deselectAll?.();
     setDuplicateDialogOpen(false);
-  };
-
-  const handleConfirmDuplicate = async () => {
-    if (selectedRows.length !== 1) return;
-    const row = selectedRows[0];
-    setDuplicating(true);
-    setDuplicateError(null);
-    try {
-      const response = await api.post<InterfaceRow>(`/interfaces/${row.id}/duplicate`, {
-        copyBindings,
-      });
-      const newInterface = response.data;
-      notify({ message: t('it:pages.interfaces.duplicated', { name: newInterface.name }) });
-      setRefreshKey((k) => k + 1);
-      // The page may have left the list while the copy was on its way: a destroyed grid takes the
-      // call as a warning, it does not throw.
-      const gridApi = gridApiRef.current;
-      if (gridApi && !gridApi.isDestroyed?.()) gridApi.deselectAll?.();
-      setDuplicateDialogOpen(false);
-    } catch (error: any) {
-      console.error('Duplicate error:', error);
-      setDuplicateError(getApiErrorMessage(error, t, t('messages.duplicateInterfaceFailed')));
-    } finally {
-      setDuplicating(false);
-    }
   };
 
   const ClickToWorkspace = useMemo(() => {
@@ -393,7 +365,7 @@ export default function InterfacesPage() {
           variant="action"
           startIcon={<ContentCopyIcon sx={{ fontSize: '14px !important' }} />}
           onClick={handleOpenDuplicateDialog}
-          disabled={selectedRows.length !== 1 || duplicating}
+          disabled={selectedRows.length !== 1}
         >
           {t('pages.interfaces.duplicateInterface')}
         </Button>
@@ -458,33 +430,13 @@ export default function InterfacesPage() {
         }}
       />
 
-      {/* Duplicate Interface Dialog */}
-      <KanapDialog
+      <InterfaceDuplicateDialog
         open={duplicateDialogOpen}
-        title={t('it:pages.interfaces.duplicateDialogTitle')}
-        onClose={handleCloseDuplicateDialog}
-        onSave={handleConfirmDuplicate}
-        saveLabel={duplicating ? t('it:pages.interfaces.duplicating') : t('it:pages.interfaces.duplicate')}
-        saveLoading={duplicating}
-      >
-        {duplicateError && <Alert severity="error" sx={{ mb: 2 }}>{duplicateError}</Alert>}
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          {t('it:pages.interfaces.duplicateDescription', { name: selectedRows[0]?.name || t('it:pages.interfaces.thisInterface') })}
-        </Typography>
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={copyBindings}
-              onChange={(e) => setCopyBindings(e.target.checked)}
-              disabled={duplicating}
-            />
-          }
-          label={t('it:pages.interfaces.copyEnvBindings')}
-        />
-        <Typography variant="caption" color="text.secondary" display="block" sx={{ ml: 4 }}>
-          {t('it:pages.interfaces.copyEnvBindingsDescription')}
-        </Typography>
-      </KanapDialog>
+        interfaceId={selectedRows[0]?.id ?? null}
+        interfaceName={selectedRows[0]?.name || t('it:pages.interfaces.thisInterface')}
+        onClose={() => setDuplicateDialogOpen(false)}
+        onDuplicated={handleDuplicated}
+      />
     </>
   );
 }

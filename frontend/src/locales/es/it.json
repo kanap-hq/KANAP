@@ -787,7 +787,17 @@
       },
       "duplicated": "Interfaz duplicada como «{{name}}»",
       "thisInterface": "esta interfaz",
-      "empty": "Todavía no hay interfaces."
+      "empty": "Todavía no hay interfaces.",
+      "duplicateCompany": "Para una empresa",
+      "duplicateCompanyNone": "No, conservar sus empresas",
+      "duplicateCopied_one": "Este enlace se copia en los despliegues de la empresa",
+      "duplicateCopied_other": "Estos enlaces se copian en los despliegues de la empresa",
+      "duplicateLeftOut_one": "Este enlace no se copia",
+      "duplicateLeftOut_other": "Estos enlaces no se copian",
+      "duplicateReason": {
+        "tie": "varios despliegues de {{side}} sirven a la empresa",
+        "noDeployment": "ningún despliegue de {{side}} sirve a la empresa"
+      }
     },
     "locations": {
       "title": "Ubicaciones",

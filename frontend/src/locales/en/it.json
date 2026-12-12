@@ -787,7 +787,17 @@
       },
       "duplicated": "Interface duplicated as \"{{name}}\"",
       "thisInterface": "this interface",
-      "empty": "No interfaces yet."
+      "empty": "No interfaces yet.",
+      "duplicateCompany": "For one company",
+      "duplicateCompanyNone": "No, keep its companies",
+      "duplicateCopied_one": "This binding is copied onto the company's deployments",
+      "duplicateCopied_other": "These bindings are copied onto the company's deployments",
+      "duplicateLeftOut_one": "This binding is not copied",
+      "duplicateLeftOut_other": "These bindings are not copied",
+      "duplicateReason": {
+        "tie": "several deployments of {{side}} serve the company",
+        "noDeployment": "no deployment of {{side}} serves the company"
+      }
     },
     "locations": {
       "title": "Locations",
