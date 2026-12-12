@@ -1805,6 +1805,7 @@
     "sources": {
       "ai_chat": "Chat de IA",
       "budget_file": "Importación del archivo de presupuesto",
+      "company_removal": "Retirada de una empresa",
       "import": "Importación",
       "screen": "Pantalla",
       "system": "Sistema",

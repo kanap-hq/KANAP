@@ -202,6 +202,13 @@ async function testHistoryBindings() {
       target: { environment: 'prod', name: 'Group', companies: [], shared: true },
     }, 'both productions named whole');
     assert.equal(items.find((item) => item.subject.label === 'qa')?.subject.bindingDeployments, undefined, 'the only QA: its environment suffices');
+
+    // The audit log detail of the binding names each deployment by its label.
+    const [row] = await runner.query(`SELECT * FROM audit_log WHERE tenant_id = $1 AND table_name = 'interface_bindings' AND record_id = $2`, [w.tenantId, onProd]);
+    const reader = { manager: w.manager, tenantId: w.tenantId, userId: person.id, isAdmin: false, viewer: { userId: person.id, isAdmin: false } };
+    const references = await loadAuditReferences(reader as any, row, readableFamilies({ isAdmin: false, permissions: reads } as any));
+    assert.deepEqual((references.records?.[w.prodA] as any)?.deployment, { environment: 'prod', name: null, companies: [{ id: w.A, name: 'Armor SA' }], shared: false }, 'the source deployment');
+    assert.equal((references.records?.[w.prodGroup] as any)?.deployment?.name, 'Group', 'the target deployment');
   });
 }
 
