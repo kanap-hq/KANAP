@@ -11,7 +11,8 @@ Navigieren Sie zu **Portfolio > Planung**.
 - Mit `portfolio_reports:reader` nennt die Roadmap die Personen: die Auslastung jeder Person, wer einen Termin hält, den Personenbereich. Ohne dieses Recht wird die Auslastung nach Team angezeigt, auch für ein Team aus einer Person.
 - Wenn Sie nur die Projekte lesen, an denen Sie beteiligt sind, zeigt die Roadmap die übrigen Projekte als **Projekt, das Sie nicht einsehen können**: Ihre Termine und ihre Auslastung zählen weiterhin, aber Name, Referenz und Score bleiben verborgen. `portfolio_reports:reader` hebt diese Maske auf, da die Berichte bereits jedes Projekt nennen.
 - Sie benötigen `portfolio_reports:reader` für den vorherigen Generator.
-- Sie benötigen `portfolio_projects:contributor`, um Projekttermine im Zeitstrahl zu ziehen, den Planungsmodus eines Projekts zu ändern und generierte Termine anzuwenden.
+- Sie benötigen `portfolio_projects:contributor`, um Projekttermine im Zeitstrahl zu ziehen und generierte Termine anzuwenden.
+- Sie benötigen `portfolio_projects:member`, um die Teamarbeit eines Projekts zu ändern.
 
 Wenn Sie Planung nicht im Menü sehen, bitten Sie Ihren Administrator, den erforderlichen Zugriff zu gewähren.
 
@@ -88,7 +89,6 @@ Der vorherige Generator berechnet vorgeschlagene Projekttermine aus dem ausgewä
 - **Parallellimit**: Maximale gleichzeitige Projekte pro Mitwirkendem
 - **Optimierungsmodus**: Prioritätsfokussiert oder Abschlussfokussiert
 - **Bereits geplante Projekte neu berechnen** (standardmäßig aktiviert)
-- **Kollaborative Planung** (standardmäßig deaktiviert)
 - **Kontextwechsel-Abzug** und **Kontextwechsel-Toleranz**
 
 **Wichtig**: Wenn **Bereits geplante Projekte neu berechnen** aktiviert ist, können Projekte, die bereits geplante Termine haben, im generierten Szenario verschoben werden.
@@ -218,30 +218,30 @@ Laufende Projekte werden in Rangfolge verarbeitet (höchste Priorität zuerst). 
 
 **Effekt**: Bei **Parallellimit = 1** muss ein Mitwirkender, der an einem Projekt arbeitet, es abschließen (oder warten, bis es wieder freigegeben wird), bevor er etwas Neues beginnt. Bei höheren Limits füllt laufende Arbeit zuerst Slots, und verbleibende Slots werden für neue Projekte verfügbar.
 
-Die Kontinuitätsregel gilt in kollaborativen und nicht-kollaborativen Modi, aber die Machbarkeitsprüfung unterscheidet sich:
+Die Kontinuitätsregel gilt für beide Einstellungen der Teamarbeit, aber die Machbarkeitsprüfung unterscheidet sich:
 
-- **Kollaborativ**: Alle fortsetzenden Mitwirkenden an einem Projekt müssen freie Slots haben, damit das Projekt als Ganzes vorausgewählt wird.
-- **Nicht-kollaborativ**: Jeder fortsetzende Mitwirkende wird einzeln vorausgewählt, wenn er einen freien Slot hat.
+- **Gemeinsam**: Alle fortsetzenden Mitwirkenden an einem Projekt müssen freie Slots haben, damit das Projekt als Ganzes vorausgewählt wird.
+- **Jeder für sich**: Jeder fortsetzende Mitwirkende wird einzeln vorausgewählt, wenn er einen freien Slot hat.
 
-### Kollaborative Planung
+### Teamarbeit { #teamwork }
 
-Der Schalter **Kollaborative Planung** steuert, wie der Planer Projekte auswählt und Arbeit jede Woche verteilt.
+Die Einstellung **Teamarbeit** jedes Projekts, im Reiter **Aufwand**, steuert, wie der Planer das Projekt auswählt und seine Arbeit jede Woche verteilt.
 
-#### Kollaborativ (Schalter AN)
+#### Gemeinsam (Standard)
 
 Alle Mitwirkenden, die einem Projekt zugewiesen sind, müssen einen freien Parallelisierungsslot **und** verfügbare Kapazität haben, damit das Projekt ausgewählt wird. Wenn auch nur ein Mitwirkender vollständig ausgelastet ist, wartet das gesamte Projekt.
 
 Arbeit wird **proportional** verbraucht: Alle Mitwirkenden machen Fortschritt im Tempo des am stärksten eingeschränkten Mitwirkenden. Wenn Mitwirkender A 4 Tage verfügbar hat und Mitwirkender B 1 Tag, schreitet das Projekt mit einer Rate voran, die durch die Verfügbarkeit von Mitwirkendem B eingeschränkt ist. Dies hält alle Mitwirkenden synchron, bedeutet aber, dass verfügbare Kapazität von schnelleren Mitwirkenden für dieses Projekt ungenutzt bleibt.
 
-Verwenden Sie die kollaborative Planung, wenn Projekte tatsächlich erfordern, dass alle Teammitglieder im Gleichschritt arbeiten (z. B. eng gekoppelte Entwicklungsphasen, Workshops oder gemeinsame Liefergegenstände).
+Verwenden Sie **Gemeinsam**, wenn Projekte tatsächlich erfordern, dass alle Teammitglieder im Gleichschritt arbeiten (z. B. eng gekoppelte Entwicklungsphasen, Workshops oder gemeinsame Liefergegenstände).
 
-#### Nicht-kollaborativ (Schalter AUS, Standard)
+#### Jeder für sich
 
 Ein Projekt wird ausgewählt, wenn **irgendein** Mitwirkender einen freien Parallelisierungsslot und verfügbare Kapazität hat. Mitwirkende arbeiten **unabhängig**: Jeder verbraucht Aufwand in seinem eigenen Tempo, bis zu seiner verfügbaren wöchentlichen Kapazität. Ein Projekt kann Fortschritt machen, auch wenn einige seiner Mitwirkenden mit anderer Arbeit beschäftigt sind.
 
 Dieser Modus enthält eine **Mindeststart-Absicherung** für neue Projekte: Ein Projekt startet erst, wenn der erwartete Gesamtverbrauch aller machbaren Mitwirkenden mindestens 0,5 Tage in dieser Woche beträgt. Dies verhindert optimistisch frühe Startdaten durch winzige Tropfenverbräuche. Die Absicherung gilt nicht für Fortsetzungen (bereits gestartete Projekte laufen weiter über die Kontinuitätsregel unabhängig von der wöchentlichen Kapazität).
 
-Verwenden Sie die nicht-kollaborative Planung (Standard), wenn Mitwirkende unabhängig an ihren Anteilen arbeiten können, was typisch für die meisten IT-Projekte ist, bei denen verschiedene Teammitglieder separate Aufgaben bearbeiten.
+Verwenden Sie **Jeder für sich**, wenn Mitwirkende unabhängig an ihren Anteilen arbeiten können, was typisch für die meisten IT-Projekte ist, bei denen verschiedene Teammitglieder separate Aufgaben bearbeiten.
 
 ### Parallelisierungslimit
 

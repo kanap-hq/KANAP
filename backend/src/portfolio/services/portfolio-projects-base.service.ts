@@ -1,7 +1,14 @@
 import type { PortfolioLinkedReads } from '../portfolio-linked-reads';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { EntityManager, Repository } from 'typeorm';
-import { PortfolioProject, ProjectStatus, ProjectOrigin } from '../portfolio-project.entity';
+import {
+  DEFAULT_PROJECT_SCHEDULING_MODE,
+  PortfolioProject,
+  PROJECT_SCHEDULING_MODES,
+  ProjectOrigin,
+  ProjectSchedulingMode,
+  ProjectStatus,
+} from '../portfolio-project.entity';
 import { PortfolioActivity } from '../portfolio-activity.entity';
 import { normalizeMarkdownRichText } from '../../common/markdown-worker';
 import { ParticipationAccessScope } from '../../auth/business-contributor-scope';
@@ -101,6 +108,24 @@ export abstract class PortfolioProjectsBaseService {
       throw new BadRequestException(`Invalid status: ${value}`);
     }
     return v as ProjectStatus;
+  }
+
+  /**
+   * The scheduling mode a write sets: one of the two modes, else refused (a list or an object
+   * included). A blank or null value keeps `current` (the stored mode on an update, the default on
+   * a creation).
+   */
+  protected normalizeSchedulingMode(value: unknown, current: ProjectSchedulingMode = DEFAULT_PROJECT_SCHEDULING_MODE): ProjectSchedulingMode {
+    if (value == null) return current;
+    if (typeof value !== 'string') {
+      throw new BadRequestException(`Invalid scheduling mode. Use ${PROJECT_SCHEDULING_MODES.join(' or ')}.`);
+    }
+    const v = value.trim().toLowerCase();
+    if (!v) return current;
+    if (!(PROJECT_SCHEDULING_MODES as readonly string[]).includes(v)) {
+      throw new BadRequestException(`Invalid scheduling mode: ${value}. Use ${PROJECT_SCHEDULING_MODES.join(' or ')}.`);
+    }
+    return v as ProjectSchedulingMode;
   }
 
   protected validateStatusTransition(current: ProjectStatus, next: ProjectStatus): void {

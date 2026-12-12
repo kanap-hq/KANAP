@@ -363,6 +363,7 @@ The conversion flow lets you:
 
 - confirm or adjust the project name
 - set planned start and end dates
+- set a deadline, proposed from the request's target delivery date
 - review the current Purpose text
 - carry forward estimated IT and Business effort derived from request scoring inputs
 

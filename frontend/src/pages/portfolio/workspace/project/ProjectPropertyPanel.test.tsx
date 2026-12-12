@@ -22,7 +22,6 @@ vi.mock('../../../../components/fields/UserSelect', () => ({
 }));
 vi.mock('../../../../components/fields/CompanySelect', () => ({ default: () => null }));
 vi.mock('../../../../components/fields/DepartmentSelect', () => ({ default: () => null }));
-vi.mock('../../../../components/fields/DateEUField', () => ({ default: () => null }));
 vi.mock('../../../../components/fields/TeamMemberMultiSelect', () => ({ default: () => null }));
 
 // A project saved before a stream had to belong to its category (lot I7a of 26.12.1): category
@@ -64,8 +63,6 @@ function renderPanel(
             onCategoryChange={handlers.onCategoryChange ?? (() => {})}
             onCompanyChange={() => {}}
             onLocalUpdate={() => {}}
-            onPlannedEndChange={() => {}}
-            onPlannedStartChange={() => {}}
             onRefetch={async () => undefined}
             onSourceChange={() => {}}
             onStatusChange={() => {}}
@@ -153,5 +150,16 @@ describe('ProjectPropertyPanel, the costs beside it', () => {
     fireEvent.click(screen.getByRole('button', { name: 'workspace.project.fields.itLead' }));
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/portfolio/projects/proj-1', { it_lead_id: 'u-2' }));
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['portfolio-costs'] }), { timeout: 2_000 });
+  });
+});
+
+describe('ProjectPropertyPanel, the schedule kept on its tabs', () => {
+  // The dates live on the Timeline tab and the teamwork on the Effort tab: the panel shows none of them.
+  it('shows no planned date, constraint or teamwork', () => {
+    renderPanel({ planned_start: '2026-01-05', planned_end: '2026-06-30', not_before: '2026-03-01', deadline: '2026-06-30', scheduling_mode: 'independent' });
+    for (const label of ['plannedStart', 'plannedEnd', 'notBefore', 'deadline', 'schedulingMode']) {
+      expect(screen.queryByText(`workspace.project.fields.${label}`)).toBeNull();
+    }
+    expect(screen.queryByText('workspace.project.schedulingModes.independent')).toBeNull();
   });
 });

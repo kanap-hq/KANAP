@@ -14,7 +14,7 @@ Para la secuenciación a nivel de portafolio y el trabajo de hoja de ruta, use [
 ## Permisos
 
 - `portfolio_projects:reader`: abrir la lista y ver los espacios de trabajo de proyecto
-- `portfolio_projects:contributor`: actualizar el documento gestionado **Propósito**, registrar tiempo en el proyecto (entradas de gastos generales del proyecto y entradas en tareas del proyecto) y mantener los registros vinculados, los enlaces y los archivos de la pestaña **Relaciones** (las dependencias requieren `portfolio_projects:member`)
+- `portfolio_projects:contributor`: actualizar el documento gestionado **Propósito**, cambiar las fechas planificadas, registrar tiempo en el proyecto (entradas de gastos generales del proyecto y entradas en tareas del proyecto) y mantener los registros vinculados, los enlaces y los archivos de la pestaña **Relaciones** (las dependencias requieren `portfolio_projects:member`)
 - `portfolio_projects:member`: crear proyectos y gestionar datos del proyecto, estado, equipo, relaciones, cronograma, esfuerzo, tareas, evaluación, comentarios y decisiones
 - `portfolio_projects:admin`: incluye las capacidades del nivel miembro y también puede importar y exportar, guardar sobrescrituras de prioridad y mantener entradas de tiempo de gastos generales de otros usuarios
 - `portfolio_costs:reader`: ver la pestaña [Costes](#costs) de los proyectos que puede abrir
@@ -144,9 +144,10 @@ Trate el panel de propiedades como la tarjeta de identidad persistente del proye
 - Origen: **Fast-track** o **Histórico** para un proyecto creado directamente. Un proyecto convertido desde una solicitud conserva el origen **Solicitud**
 - Origen, Categoría, Línea
 - Empresa, Departamento
-- Inicio planificado, Fin planificado
 
-Estos campos impulsan los informes, la planificación, el filtrado y el contexto predeterminado del portafolio. Las elecciones de clasificación son especialmente importantes porque afectan a dónde aparece el proyecto en el análisis cruzado del portafolio.
+Estos campos impulsan los informes, el filtrado y el contexto predeterminado del portafolio. Las elecciones de clasificación son especialmente importantes porque afectan a dónde aparece el proyecto en el análisis cruzado del portafolio.
+
+Las fechas del proyecto están en la pestaña [Cronograma](#timeline), y su **Trabajo en equipo** en la pestaña [Esfuerzo](#effort).
 
 Una línea pertenece a su categoría y un departamento a su empresa, en esta página, en las importaciones y con Kad: una línea indicada sola aporta su categoría, y una línea de otra categoría se rechaza, al igual que un departamento de otra empresa. Cambiar solo la categoría vacía una línea de otra categoría, y cambiar solo la empresa vacía un departamento de otra empresa.
 
@@ -224,17 +225,29 @@ Esta pestaña es para gestionar tareas vinculadas al proyecto en contexto, no pa
 
 Desde una perspectiva de proyecto, la consecuencia importante es esta: el estado de la tarea y el tiempo de la tarea no están aislados. Retroalimentan a Resumen y Esfuerzo, así que las tareas descuidadas hacen que toda la imagen del proyecto sea menos fiable.
 
-## Cronograma
+## Cronograma { #timeline }
 
 La pestaña **Cronograma** es donde la estructura de entrega se hace explícita.
 
-### Fechas del proyecto
+### Planificación
 
-La parte inferior de la pestaña muestra tres líneas:
+La parte superior de la pestaña dibuja las fechas del proyecto en una línea, sobre los meses que abarcan. Una leyenda debajo nombra cada marca.
+
+- La barra muestra el proyecto tal como está. Antes de empezar, va del inicio planificado al fin planificado. Una vez empezado, su parte ya vivida es oscura: del inicio real a hoy, o al fin real cuando el proyecto ha terminado. La parte por venir conserva el color de lo planificado, hasta el fin planificado.
+- Después de la **Fecha límite**, la barra aparece rayada y el rombo de la fecha límite se rellena.
+- Una línea fina bajo la barra muestra las fechas previstas al lanzamiento (vea más abajo).
+- Un corchete marca la fecha **No antes de**, y una línea vertical marca el día de hoy.
+
+Una fecha sin definir no dibuja nada. Señale una marca para leer sus fechas.
+
+Debajo de la línea, edite **Inicio planificado**, **Fin planificado**, **No antes de** y **Fecha límite**. **No antes de** es el primer día en que el proyecto puede empezar. **Fecha límite** es la fecha en que debe estar terminado. Una fecha «No antes de» posterior a la fecha límite se rechaza. Estos campos requieren `portfolio_projects:member`; las demás personas pueden leerlos.
+
+### Fechas reales y de lanzamiento
+
+La parte inferior de la pestaña muestra dos líneas:
 
 - **Real**: fechas capturadas por eventos de ejecución (cuando el proyecto pasó a En curso y cuando alcanzó Completado). Solo lectura en el espacio de trabajo.
-- **Planificado**: la ventana de entrega prevista. Edite esto en el panel de propiedades.
-- **Línea base**: una instantánea de las fechas planificadas capturada cuando el proyecto pasó a **En curso**. La variación contra la línea base se muestra como `Nd tarde` o `Nd temprano`.
+- **Previsto al lanzamiento**: las fechas planificadas tal como estaban cuando el proyecto pasó a **En curso**, con el día de ese paso. La columna **Desviación del fin** compara el fin planificado con este, como `N d de retraso` o `N d de adelanto`.
 
 ### Fases
 
@@ -268,7 +281,7 @@ Encima de la lista de fases, alterne entre las vistas **Tabla** y **Gantt**:
 
 Solo las fases con fechas de inicio y fin utilizables aparecen significativamente en el Gantt. Si las fechas son vagas, el gráfico será igualmente vago. En la vista Gantt, puede arrastrar las barras de fase para ajustar las fechas de inicio/fin (con permiso de gestión).
 
-## Esfuerzo
+## Esfuerzo { #effort }
 
 La pestaña **Esfuerzo** combina el progreso de ejecución, la planificación de carga de trabajo y el consumo de tiempo real. Esa combinación importa porque un proyecto que reporta 80% de progreso con 20% del esfuerzo consumido no es necesariamente eficiente; puede simplemente estar mal estimado.
 
@@ -287,6 +300,8 @@ La pestaña **Esfuerzo** separa el esfuerzo estimado en:
 - **Esfuerzo de negocio**
 
 Cada lado puede asignarse entre el responsable y los colaboradores relevantes. Las asignaciones dependen del equipo configurado en el panel de propiedades, así que los cambios de equipo también tienen consecuencias de planificación aquí.
+
+**Trabajo en equipo**, encima de la asignación, indica cómo se reparten el trabajo los colaboradores: con **Juntos**, el valor por defecto de un proyecto nuevo, trabajan en él al mismo tiempo; con **Cada uno por su cuenta**, cada uno trabaja en su parte cuando está disponible. El generador de hoja de ruta sigue esta opción (consulte [Planificación del portafolio](portfolio-planning.md#teamwork)). Requiere `portfolio_projects:member`.
 
 ### Esfuerzo real y registro de tiempo
 
@@ -517,6 +532,7 @@ Las importaciones están diseñadas para cambios masivos controlados:
 - valide antes de importar
 - elija si el archivo crea proyectos, los actualiza o ambas cosas
 - en un proyecto que el archivo actualiza, una celda vacía conserva el valor guardado, y `-` lo borra, incluido el `purpose`. `-` no puede borrar el origen: la fila se rechaza. Vea [Celdas vacías y `-`](csv-files.md#empty-cells-and-clearing)
+- las columnas `deadline`, `not_before` y `scheduling_mode` contienen la fecha límite, la fecha «No antes de» y el trabajo en equipo (`collaborative` para Juntos, `independent` para Cada uno por su cuenta, o el nombre en cualquiera de los cuatro idiomas). Una fila nueva sin trabajo en equipo trabaja Juntos. Una fila cuya fecha «No antes de» es posterior a su fecha límite se rechaza
 - una fila nueva sin procedencia se guarda como Histórico. Una fila nueva cuya procedencia es `standard` se rechaza: la procedencia Solicitud proviene de la conversión de una solicitud. Un proyecto que ya tiene esa procedencia la conserva cuando el archivo actualiza la fila
 
 La importación masiva es útil para mantenimiento del portafolio a gran escala, pero no es un atajo a la gobernanza del proyecto. La planificación de fases, las tareas, el conocimiento y el control continuo de entrega siguen perteneciendo al espacio de trabajo.

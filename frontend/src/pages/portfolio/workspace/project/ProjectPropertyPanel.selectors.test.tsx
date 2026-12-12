@@ -79,8 +79,6 @@ function renderPanelWithLateOptions() {
             onCategoryChange={() => {}}
             onCompanyChange={() => {}}
             onLocalUpdate={() => {}}
-            onPlannedEndChange={() => {}}
-            onPlannedStartChange={() => {}}
             onRefetch={async () => undefined}
             onSourceChange={() => {}}
             onStatusChange={() => {}}

@@ -14,7 +14,7 @@ For portfolio-wide sequencing and roadmap work, use [Portfolio Planning](portfol
 ## Permissions
 
 - `portfolio_projects:reader`: open the list and view project workspaces
-- `portfolio_projects:contributor`: update the managed **Purpose** document, log time on the project (project-overhead entries and project task entries), and maintain linked records, links and files on the **Relations** tab (dependencies need `portfolio_projects:member`)
+- `portfolio_projects:contributor`: update the managed **Purpose** document, change the planned dates, log time on the project (project-overhead entries and project task entries), and maintain linked records, links and files on the **Relations** tab (dependencies need `portfolio_projects:member`)
 - `portfolio_projects:member`: create projects and manage project data, status, team, relations, timeline, effort, tasks, scoring, comments, and decisions
 - `portfolio_projects:admin`: includes member capabilities and can also import and export, save priority overrides and maintain other users' project-overhead time entries
 - `portfolio_costs:reader`: see the [Costs](#costs) tab of the projects you can open
@@ -144,9 +144,10 @@ Treat the Properties panel as the project's persistent identity card. It is grou
 - Origin: **Fast-track** or **Legacy** for a project created directly. A project converted from a request keeps the **Request** origin
 - Source, Category, Stream
 - Company, Department
-- Planned start, Planned end
 
-These fields drive reporting, planning, filtering, and default portfolio context. Classification choices are especially important because they affect where the project appears in cross-portfolio analysis.
+These fields drive reporting, filtering, and default portfolio context. Classification choices are especially important because they affect where the project appears in cross-portfolio analysis.
+
+The project's dates are on the [Timeline](#timeline) tab, and its **Teamwork** on the [Effort](#effort) tab.
 
 A stream belongs to its category and a department to its company, on this page, in imports and with Kad: a stream given alone brings its category, and a stream of another category is refused, as is a department of another company. Changing the category alone empties a stream of another category, and changing the company alone empties a department of another company.
 
@@ -224,17 +225,29 @@ This tab is for managing project-linked tasks in context, not for replacing the 
 
 From a project perspective, the important consequence is this: task status and task time are not isolated. They feed back into Summary and Effort, so neglected tasks make the whole project picture less trustworthy.
 
-## Timeline
+## Timeline { #timeline }
 
 The **Timeline** tab is where the delivery structure becomes explicit.
 
-### Project dates
+### Schedule
 
-The bottom of the tab shows three lines:
+The top of the tab draws the project's dates on one line, over the months they cover. A legend under it names each mark.
+
+- The bar shows the project as it stands. Before it starts, it runs from the planned start to the planned end. Once started, its lived part is dark: from the actual start to today, or to the actual end once the project is done. The part still to come keeps the planned colour, up to the planned end.
+- Past the **Deadline**, the bar is hatched and the deadline's diamond is filled.
+- A thin line under the bar shows the dates planned at launch (see below).
+- A bracket marks the **Not before** date, and a vertical line marks today.
+
+A date that is not set draws nothing. Point at a mark to read its dates.
+
+Under the line, edit **Planned start**, **Planned end**, **Not before** and **Deadline**. **Not before** is the first day the project may start. **Deadline** is the date by which it must be finished. A not-before date after the deadline is refused. These fields need `portfolio_projects:member`; other people read them.
+
+### Actual and launch dates
+
+The bottom of the tab shows two lines:
 
 - **Actual**: dates captured by execution events (when the project moved to In progress and when it reached Done). Read-only in the workspace.
-- **Planned**: the intended delivery window. Edit these in the Properties panel.
-- **Baseline**: a snapshot of planned dates captured when the project moved to **In progress**. Variance against the baseline is displayed as `Nd late` or `Nd early`.
+- **Planned at launch**: the planned dates as they were when the project moved to **In progress**, with the day of that move. The **End variance** column compares the planned end with this one, as `Nd late` or `Nd early`.
 
 ### Phases
 
@@ -268,7 +281,7 @@ Above the phase list, switch between **Table** and **Gantt** views:
 
 Only phases with usable start and end dates appear meaningfully on the Gantt. If the dates are vague, the chart will be equally vague. In Gantt view, you can drag phase bars to adjust start/end dates (with manage permission).
 
-## Effort
+## Effort { #effort }
 
 The **Effort** tab combines execution progress, workload planning, and actual time consumption. That combination matters because a project that reports 80% progress with 20% of the effort consumed is not necessarily efficient; it may simply be badly estimated.
 
@@ -287,6 +300,8 @@ The **Effort** tab separates estimated effort into:
 - **Business effort**
 
 Each side can be allocated across the relevant lead and contributors. Allocations depend on the team configured in the Properties panel, so team changes have planning consequences here as well.
+
+**Teamwork**, above the allocation, says how the contributors share the work: with **Together**, the default for a new project, they work on it at the same time; with **Each on their own**, each one works on their share when available. The roadmap generator follows this setting (see [Portfolio Planning](portfolio-planning.md#teamwork)). It needs `portfolio_projects:member`.
 
 ### Actual effort and time log
 
@@ -516,6 +531,7 @@ Imports are designed for controlled bulk changes:
 - validate before importing
 - choose whether the file creates projects, updates them, or both
 - on a project the file updates, an empty cell keeps the stored value, and `-` clears it, the `purpose` included. `-` cannot clear the origin: the row is refused. See [Empty cells and `-`](csv-files.md#empty-cells-and-clearing)
+- the `deadline`, `not_before` and `scheduling_mode` columns hold the deadline, the not-before date and the teamwork (`collaborative` for Together, `independent` for Each on their own, or the name in any of the four languages). A new row with no teamwork works Together. A row whose not-before date comes after its deadline is refused
 - a new row with no origin is stored as Legacy. A new row whose origin is `standard` is refused: the origin Request comes from converting a request. A project that already has that origin keeps it when the file updates the row
 
 Bulk import is useful for large portfolio maintenance, but it is not a shortcut around project governance. Phase planning, tasks, knowledge, and ongoing delivery control still belong in the workspace.

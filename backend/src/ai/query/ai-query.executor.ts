@@ -886,6 +886,9 @@ export class AiQueryExecutor {
         execution_progress: numericScalar(row.execution_progress),
         planned_start: scalar(row.planned_start),
         planned_end: scalar(row.planned_end),
+        deadline: scalar(row.deadline),
+        not_before: scalar(row.not_before),
+        scheduling_mode: scalar(row.scheduling_mode),
       },
     });
   }

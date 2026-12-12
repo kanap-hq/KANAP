@@ -368,17 +368,27 @@
         "businessSponsor": "Business sponsor",
         "category": "Category",
         "company": "Company",
+        "deadline": "Deadline",
         "department": "Department",
         "itContributors": "IT contributors",
         "itLead": "IT lead",
         "itSponsor": "IT sponsor",
+        "notBefore": "Not before",
         "origin": "Origin",
         "phase": "Phase",
         "plannedEnd": "Planned end",
         "plannedStart": "Planned start",
+        "schedulingMode": "Teamwork",
         "source": "Source",
         "status": "Status",
         "stream": "Stream"
+      },
+      "hints": {
+        "schedulingMode": "Together, the contributors work on the project at the same time; each on their own, each one works on their share when available."
+      },
+      "schedulingModes": {
+        "collaborative": "Together",
+        "independent": "Each on their own"
       },
       "sections": {
         "core": "Core properties",
@@ -507,8 +517,7 @@
           "milestone": "Milestone",
           "name": "Name",
           "start": "Start",
-          "targetDate": "Target date",
-          "assignee": "Assignee"
+          "targetDate": "Target date"
         },
         "messages": {
           "addMilestoneFailed": "Failed to add milestone",
@@ -530,7 +539,8 @@
           "baseline": "Baseline (captured at In progress)",
           "milestones": "Milestones",
           "phases": "Phases",
-          "projectDates": "Project dates"
+          "projectDates": "Project dates",
+          "planning": "Schedule"
         },
         "states": {
           "noMilestones": "No milestones yet.",
@@ -553,16 +563,15 @@
           "table": "Table"
         },
         "summary": {
-          "title": "Project timeline",
+          "title": "Actual and launch dates",
           "actual": "Actual",
           "actualTooltip": "Date when the project status was changed to In progress",
-          "planned": "Planned",
-          "plannedTooltip": "Target dates set by the project manager during planning",
-          "baseline": "Baseline",
-          "baselineAt": "at In progress",
-          "baselineTooltip": "Snapshot of planned dates captured when the project entered In progress",
+          "baseline": "Planned at launch",
+          "baselineTooltip": "Planned dates as they were when the project moved to In progress",
           "varianceLate": "{{days}}d late",
-          "varianceEarly": "{{days}}d early"
+          "varianceEarly": "{{days}}d early",
+          "baselineOn": "Planned at launch ({{date}})",
+          "endVariance": "End variance"
         },
         "zoom": {
           "day": "Day",
@@ -574,6 +583,27 @@
           "completedWithOpenTasks": "Phase marked complete but some tasks are still open.",
           "endBeforeTaskEnd": "A linked task is due after the phase end date.",
           "overdue": "The phase end date has passed but it is not complete."
+        },
+        "strip": {
+          "plannedStart": "Planned start: {{date}}",
+          "plannedEnd": "Planned end: {{date}}",
+          "actualStart": "Actual start: {{date}}",
+          "actualEnd": "Actual end: {{date}}",
+          "baselineStart": "Start planned at launch: {{date}}",
+          "baselineEnd": "End planned at launch: {{date}}",
+          "notBefore": "Not before: {{date}}",
+          "deadline": "Deadline: {{date}}",
+          "deadlineMissed": "Deadline missed: {{date}}",
+          "today": "Today: {{date}}",
+          "legend": {
+            "planned": "Planned",
+            "actual": "Actual",
+            "baseline": "Planned at launch",
+            "notBefore": "Not before",
+            "deadline": "Deadline",
+            "deadlineMissed": "Deadline missed",
+            "today": "Today"
+          }
         }
       }
     },
@@ -2486,7 +2516,7 @@
         "purpose": "Purpose",
         "requestor": "Requestor",
         "risks": "Risks",
-        "schedulingMode": "Scheduling mode",
+        "schedulingMode": "Teamwork",
         "source": "Source",
         "status": "Status",
         "stream": "Stream",
@@ -2496,7 +2526,9 @@
         "businessEffortAllocationMode": "Business effort allocation mode",
         "actualStart": "Actual start",
         "actualEnd": "Actual end",
-        "convertedDate": "Converted on"
+        "convertedDate": "Converted on",
+        "deadline": "Deadline",
+        "notBefore": "Not before"
       },
       "values": {
         "allDimensionsNotAssessed": "All dimensions not assessed",
@@ -2666,6 +2698,7 @@
         "create": "Create project"
       },
       "fields": {
+        "deadline": "Deadline",
         "effortBusiness": "Business effort (MD)",
         "effortIt": "IT effort (MD)",
         "plannedEnd": "Planned end",
