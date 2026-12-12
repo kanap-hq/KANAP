@@ -1673,7 +1673,7 @@
         "pausedAlone_one": "En pausa durante {{count}} semana para dejar pasar proyectos mejor clasificados.",
         "pausedAlone_other": "En pausa durante {{count}} semanas para dejar pasar proyectos mejor clasificados.",
         "holder": "{{project}} con {{who}} ({{weeks}} sem.)",
-        "holderGrouped": "{{project}} with {{who}}",
+        "holderGrouped": "{{project}} con {{who}}",
         "hiddenProjects_one": "un proyecto que usted no puede consultar",
         "hiddenProjects_other": "{{count}} proyectos que usted no puede consultar",
         "holdersMore_one": "y {{count}} más",
