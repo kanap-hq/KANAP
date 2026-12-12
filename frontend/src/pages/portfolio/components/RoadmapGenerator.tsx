@@ -2071,6 +2071,8 @@ export default function RoadmapGenerator({ onApplied }: Props) {
       });
       await queryClient.invalidateQueries({ queryKey: ['portfolio-projects'] });
       await queryClient.invalidateQueries({ queryKey: ['portfolio-timeline'] });
+      // The mode is an input of the roadmap: it reloads when its view opens again.
+      await queryClient.invalidateQueries({ queryKey: ['portfolio', 'planning', 'roadmap'] });
       await runGenerate(buildExcludedProjectIds(), { resetSelectionPool: true });
       setSuccess(t('planning.roadmap.messages.schedulingModeUpdated', { mode: t(`planning.roadmap.schedulingModes.${nextMode}`) }));
     } catch (e: any) {

@@ -36,6 +36,10 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, useNavigate: () => navigate };
 });
 vi.mock('@svar-ui/react-gantt/style.css', () => ({}));
+// The previous generator, reduced to its "Apply": what the page does with it is under test.
+vi.mock('./components/RoadmapGenerator', () => ({
+  default: ({ onApplied }: { onApplied?: () => void }) => <button type="button" onClick={() => onApplied?.()}>Apply generated dates</button>,
+}));
 vi.mock('@svar-ui/react-gantt', () => ({
   Gantt: (props: { readonly?: boolean; init?: (api: unknown) => void }) => {
     gantt.readonly = props.readonly;
@@ -84,8 +88,8 @@ const emptyRoadmap = {
 };
 
 // The existing tests are the timeline's: they open its view.
-function renderPage(path = '/portfolio/planning?view=timeline') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderPage(path = '/portfolio/planning?view=timeline', staleTime = 0) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime } } });
   return render(
     <ThemeProvider theme={createAppTheme('light')}>
       <QueryClientProvider client={client}>
@@ -226,6 +230,8 @@ describe('Planning page views', () => {
     auth.contributor = true;
     auth.projects = true;
     auth.reports = true;
+    api.patch.mockReset();
+    api.patch.mockResolvedValue({ data: {} });
     api.get.mockReset();
     api.get.mockImplementation(async (url: string) => {
       if (String(url) === '/portfolio/planning/roadmap') return { data: emptyRoadmap };
@@ -258,6 +264,33 @@ describe('Planning page views', () => {
     expect(viewButton(i18n.t('portfolio:planning.views.generator'))).toBeNull();
     expect(viewButton(i18n.t('portfolio:planning.views.timeline'))).toBeInTheDocument();
   }, 10000);
+
+  // The app keeps answers 30 s: only an invalidation makes the roadmap read the dates again.
+  const roadmapCalls = () => urls().filter((url) => url === '/portfolio/planning/roadmap').length;
+  const timelineCalls = () => urls().filter((url) => url.includes('/planning/timeline')).length;
+  const openView = (key: string) => fireEvent.click(viewButton(i18n.t(key)) as HTMLElement);
+
+  it('reloads the roadmap after dates moved on the timeline', async () => {
+    renderPage('/portfolio/planning', 30_000);
+    await screen.findByText(i18n.t('portfolio:planning.board.facts.lateEnds.title'));
+    openView('portfolio:planning.views.timeline');
+    await screen.findByTestId('gantt');
+    await dragBar();
+    expect(api.patch).toHaveBeenCalled();
+    openView('portfolio:planning.board.title');
+    await waitFor(() => expect(roadmapCalls()).toBe(2));
+  });
+
+  it('reloads the roadmap after the previous generator applied dates, without reading the timeline', async () => {
+    renderPage('/portfolio/planning', 30_000);
+    await screen.findByText(i18n.t('portfolio:planning.board.facts.lateEnds.title'));
+    openView('portfolio:planning.views.generator');
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply generated dates' }));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(timelineCalls()).toBe(0);
+    openView('portfolio:planning.board.title');
+    await waitFor(() => expect(roadmapCalls()).toBe(2));
+  });
 
   it('says the right missing without the projects, and sends nothing', async () => {
     auth.projects = false;

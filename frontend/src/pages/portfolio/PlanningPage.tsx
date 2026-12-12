@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import {
   Box,
@@ -89,8 +89,9 @@ type PlanningView = 'board' | 'timeline' | 'generator';
 
 /**
  * The planning page: three views read from `?view=`, the roadmap by default, the timeline, and
- * the previous generator. The page needs the projects in read before any request (every view's
- * route does); the previous generator also needs the portfolio reports.
+ * the previous generator. The page needs the projects in read before any request (the routes of
+ * the roadmap and of the timeline do); the previous generator, whose route needs only the
+ * portfolio reports, is offered with both (product choice: no view without the projects).
  */
 export default function PlanningPage() {
   const { t } = useTranslation(['portfolio', 'errors', 'admin']);
@@ -133,7 +134,7 @@ export default function PlanningPage() {
   ];
 
   // Fetch timeline data
-  const { data: timelineData, isLoading, error, refetch } = useQuery({
+  const { data: timelineData, isLoading, error } = useQuery({
     queryKey: ['portfolio-timeline', months, categoryIds, status],
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -157,9 +158,14 @@ export default function PlanningPage() {
     enabled: planningView === 'timeline',
   });
 
+  // Dates written from the timeline or the previous generator: both views that read them are
+  // stale. An invalidation refetches only a query in use (never the timeline from another view);
+  // the roadmap reloads when its view opens again.
+  const queryClient = useQueryClient();
   const handleRefetch = useCallback(() => {
-    refetch();
-  }, [refetch]);
+    void queryClient.invalidateQueries({ queryKey: ['portfolio-timeline'] });
+    void queryClient.invalidateQueries({ queryKey: ['portfolio', 'planning', 'roadmap'] });
+  }, [queryClient]);
 
   const loadErrorMessage = error
     ? getApiErrorMessage(error, t, t('planning.messages.loadFailed'))
