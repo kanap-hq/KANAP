@@ -3396,6 +3396,9 @@
       "inClusters": "{{host}} is part of several clusters.",
       "placeInCluster": "Place in the cluster",
       "hostOnly": "This host only"
+    },
+    "deploymentLabel": {
+      "allCompanies": "all companies"
     }
   },
   "enums": {
