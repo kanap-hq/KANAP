@@ -117,7 +117,7 @@ El encabezado del espacio de trabajo es una franja de control, no decoración.
 - El título del proyecto (haga clic para editar cuando tenga derechos de gestión)
 - Una fila de metadatos compacta: **Estado**, **Puntuación**, **Progreso**, **Responsable IT**, **Fin planificado** y **Origen** (o la referencia de la solicitud de origen para proyectos de origen-solicitud)
 - **Anterior** y **Siguiente** se mueven por el conjunto de resultados de la lista actual, no por todos los proyectos del sistema
-- El icono de la hoja de ruta abre **Planificación** con este proyecto seleccionado en la hoja de ruta y su panel «Por qué esta fecha» abierto. Aparece cuando usted puede consultar la planificación y los proyectos, para un proyecto en un estado que la hoja de ruta planifica (ni terminado ni cancelado)
+- El icono de la hoja de ruta abre **Planificación** con este proyecto seleccionado en la hoja de ruta y su panel «Por qué esta fecha» abierto. Aparece cuando usted puede consultar la planificación y los proyectos, para un proyecto que no está terminado ni cancelado
 - **Compartir** envía por correo la URL actual del proyecto con un mensaje opcional
 - **Crear** (luego **Listo**) y **Cancelar**, mientras el proyecto se está creando. Consulte [Crear o cancelar](#cancelling-a-creation)
 

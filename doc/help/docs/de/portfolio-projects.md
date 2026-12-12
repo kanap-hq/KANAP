@@ -117,7 +117,7 @@ Die Arbeitsbereichs-Kopfzeile ist eine Steuerungsleiste, keine Dekoration.
 - Der Projekttitel (klicken zum Bearbeiten, wenn Sie Verwaltungsrechte haben)
 - Eine kompakte Metadatenzeile: **Status**, **Bewertung**, **Fortschritt**, **IT-Leiter**, **Geplantes Ende** und **Herkunft** (oder die Quell-Anfragen-Referenz für Projekte mit Anfragenherkunft)
 - **Vorherige** und **Nächste** bewegen sich durch das aktuelle Listenergebnis, nicht durch jedes Projekt im System
-- Das Roadmap-Symbol öffnet **Planung** mit diesem Projekt in der Roadmap ausgewählt und seinem Bereich „Warum dieses Datum“ geöffnet. Es erscheint, wenn Sie die Planung und die Projekte lesen dürfen, für ein Projekt in einem Status, den die Roadmap plant (nicht abgeschlossen oder abgebrochen)
+- Das Roadmap-Symbol öffnet **Planung** mit diesem Projekt in der Roadmap ausgewählt und seinem Bereich „Warum dieses Datum“ geöffnet. Es erscheint, wenn Sie die Planung und die Projekte lesen dürfen, für ein Projekt, das weder abgeschlossen noch abgebrochen ist
 - **Teilen** sendet die aktuelle Projekt-URL per E-Mail mit einer optionalen Nachricht
 - **Erstellen** (dann **Fertig**) und **Abbrechen**, solange das Projekt erstellt wird. Siehe [Erstellen oder abbrechen](#cancelling-a-creation)
 
