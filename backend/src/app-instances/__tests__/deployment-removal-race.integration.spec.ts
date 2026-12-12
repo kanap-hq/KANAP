@@ -21,6 +21,9 @@ import { AppInstancesService } from '../app-instances.service';
 //   interfaces, in that order for both), then runs its own thread, without a deadlock;
 // - a binding written on a deployment that a removal deletes: it waits for the removal's locks, then
 //   is refused as naming an unknown deployment, never left on a deployment gone.
+// - a change of a deployment's companies that removes none (a shared deployment given one): it takes
+//   the removal's locks all the same, decided on its body, so a company that another write adds and
+//   this one then removes is never removed outside them.
 
 const SETTINGS = {
   getSettings: async () => ({ lifecycleStates: [{ code: 'active' }, { code: 'proposed' }] }),
@@ -138,7 +141,25 @@ async function bindingDuringADeletion() {
   });
 }
 
+/** A change of companies that removes none waits for the removal's locks (here an interface held). */
+async function companiesAskedTakeTheLocks() {
+  await withRace('removal-deployment-asked', async (race) => {
+    const w = await race.seedWith((runner) => seedWorld(runner, race.tenantId));
+    const holder = await race.open('interface held');
+    const writer = await race.open('shared production given Breizh');
+    const gate = race.gate(holder, { label: 'interface locked', when: 'after', match: sql.lockOn('interfaces') });
+    const held = race.start(holder, (m) => m.query(`SELECT id FROM interfaces WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [race.tenantId, w.I1]));
+    assert.equal(await progress(held, { party: holder, gate }), 'gated');
+    const write = race.start(writer, (m) => services(m).instances.update(w.xGroup, { company_ids: [w.B] }, null, { manager: m, tenantId: race.tenantId }));
+    assert.equal(await progress(write, { party: writer }), 'blocked', 'the change waits for the removal\'s locks');
+    gate.release();
+    assertSucceeded(await settle(held), 'interface held');
+    assertSucceeded(await settle(write), 'the change');
+  });
+}
+
 void runRaceSpecs('deployment-removal-race', [
+  ['a change of companies takes the removal locks on its body', companiesAskedTakeTheLocks],
   ['a deployment removal and a restriction change', deploymentAndRestriction],
   ['a binding written during a deletion', bindingDuringADeletion],
 ]);

@@ -40,7 +40,7 @@ import { SupplierContactsService } from '../../suppliers/supplier-contacts.servi
 import { AssetsService } from '../../assets/services/assets.service';
 import { LocationsService } from '../../locations/locations.service';
 import { ApplicationsOwnersService } from '../../applications/services/applications-owners.service';
-import { lockDeploymentRemoval, type CompanyRemoval, type CompanyRemovalItem } from '../../applications/application-company-removal';
+import { type CompanyRemoval, type CompanyRemovalItem } from '../../applications/application-company-removal';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
 import { assertRestrictionAdds } from '../../interfaces/interface-companies';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
@@ -84,7 +84,7 @@ import { LINKED_MODULE_RESOURCES, linkedParticipationScope } from '../../common/
 import { idsInScope } from '../../portfolio/portfolio-linked-reads';
 import { SUPPLIER_CONTACT_ROLE_LABELS, supplierContactRoleOf } from '../import/ai-import-code-labels';
 import { aiNamesLanguage, ENVIRONMENT_LABELS } from '../ai-code-names';
-import { AppInstancesService } from '../../app-instances/app-instances.service';
+import { AppInstancesService, lockApplicationDeployments } from '../../app-instances/app-instances.service';
 import { resolveAiEntityReference } from '../ai-entity-reference.util';
 
 export const AI_RELATION_ENTITY_TYPES = [
@@ -992,17 +992,16 @@ export class AiRelationMutationSupportService {
     if (audienceSignature(audienceNow) !== audienceSignature(this.coerceAudienceEffects(preview.mutation_input?.audience_effects))) {
       throw new ConflictException(`The ${config.label} relation changed after the preview was created.`);
     }
-    // The application's deployment rows are locked before they are compared with the card: a change
-    // on the Deployments tab at the same time (its update or deletion holds the row) either committed
-    // first, and the comparison refuses, or waits for this approval. A card that removes companies of
-    // a deployment takes first the locks of their guided removal (`lockDeploymentRemoval`), in the
-    // service's order.
+    // The application's deployments are locked before they are compared with the card, in the order
+    // of the Deployments tab's service (`lockApplicationDeployments`: a change of a deployment's
+    // companies takes the guided removal's locks, then the application, then the deployment rows): a
+    // change on the tab at the same time either committed first, and the comparison refuses, or waits
+    // for this approval; the two never hold each other's rows.
     if (config.kind === 'app_deployments') {
-      const leaving = this.deploymentLosingCompanies(deploymentChange(expectedItems, nextItems));
-      if (leaving && !(await lockDeploymentRemoval(context.manager, context.tenantId, leaving))) {
+      const changing = this.deploymentChangingCompanies(deploymentChange(expectedItems, nextItems));
+      if (!(await lockApplicationDeployments(context.manager, context.tenantId, preview.target_entity_id, changing))) {
         throw new ConflictException(`The ${config.label} relation changed after the preview was created.`);
       }
-      await this.readDeployments(context, preview.target_entity_id, true);
     }
     const liveItems = await this.loadRelationItems(context, config, preview.target_entity_id);
     if (
@@ -1860,19 +1859,26 @@ export class AiRelationMutationSupportService {
 
   /**
    * The deployments of an application (`app_instances`), as the Deployments tab lists them, with
-   * their name and companies (ids, sorted; none: shared). `lock`: their rows locked, at the approval,
-   * before they are compared with the card.
+   * their name and companies (ids, sorted; none: shared).
    */
-  private async readDeployments(context: AiExecutionContextWithManager, applicationId: string, lock = false): Promise<Array<Record<string, unknown> & { id: string; environment: string }>> {
+  private async readDeployments(context: AiExecutionContextWithManager, applicationId: string): Promise<Array<Record<string, unknown> & { id: string; environment: string }>> {
     return context.manager.query(
       `SELECT d.id, d.environment, d.name, d.lifecycle, d.sso_enabled, d.mfa_supported, d.base_url, d.region, d.zone, d.notes,
               COALESCE((SELECT array_agg(l.company_id::text ORDER BY l.company_id::text) FROM app_instance_companies l
                          WHERE l.tenant_id = d.tenant_id AND l.app_instance_id = d.id), '{}') AS company_ids
          FROM app_instances d
         WHERE d.tenant_id = $1 AND d.application_id = $2
-        ORDER BY d.environment, d.created_at, d.id${lock ? ' FOR UPDATE OF d' : ''}`,
+        ORDER BY d.environment, d.created_at, d.id`,
       [context.tenantId, applicationId],
     );
+  }
+
+  /** The existing deployment whose companies a change replaces (made shared included), as `writeDeployment` sends them, else null. */
+  private deploymentChangingCompanies(change: DeploymentChange): string | null {
+    const { before, after } = change;
+    if (!before || !after || !textOrNull(before.payload.id)) return null;
+    const ids = (item: RelationItem) => ((item.payload.company_ids as string[] | undefined) ?? []).join(',');
+    return ids(before) !== ids(after) ? String(before.payload.id) : null;
   }
 
   /** The deployment a change removes companies from (an existing one, not emptied into shared), else null. */

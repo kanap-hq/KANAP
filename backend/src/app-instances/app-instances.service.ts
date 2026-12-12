@@ -54,6 +54,28 @@ export function companySetKey(ids: readonly string[]): string {
   return ids.length === 0 ? '' : createHash('md5').update([...ids].map((id) => id.toLowerCase()).sort().join(',')).digest('hex');
 }
 
+/**
+ * The locks of an assistant's card on an application's deployments, taken at its approval before the
+ * card is compared with the rows, in the order of the service's writers: the guided removal's locks
+ * when the card changes the companies of the deployment `changingCompaniesOf` (`lockDeploymentRemoval`,
+ * the applications `FOR UPDATE`; a deployment made shared included), then the application
+ * `FOR NO KEY UPDATE` (`AppInstancesService.lockApplication`), then its deployments `FOR UPDATE` in id
+ * order, which the screen's writers reach after the application. False when the application or that
+ * deployment is gone.
+ */
+export async function lockApplicationDeployments(
+  mg: EntityManager,
+  tenantId: string,
+  applicationId: string,
+  changingCompaniesOf: string | null,
+): Promise<boolean> {
+  if (changingCompaniesOf && !(await lockDeploymentRemoval(mg, tenantId, changingCompaniesOf))) return false;
+  const app = await mg.query(`SELECT 1 FROM applications WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE`, [tenantId, applicationId]);
+  if (app.length === 0) return false;
+  await mg.query(`SELECT id FROM app_instances WHERE tenant_id = $1 AND application_id = $2 ORDER BY id FOR UPDATE`, [tenantId, applicationId]);
+  return true;
+}
+
 @Injectable()
 export class AppInstancesService {
   constructor(
@@ -545,9 +567,10 @@ export class AppInstancesService {
     const found = await this.findOrFail(instanceId, tenantId, mg);
     const askedCompanies = this.companiesOf(payload);
     const fingerprint = typeof payload.removal_fingerprint === 'string' && payload.removal_fingerprint.trim() ? payload.removal_fingerprint.trim() : null;
-    // A company may leave: the guided removal's locks first, in their order; they cover the application's.
-    if (askedCompanies !== undefined && (await this.storedCompanyIds(mg, tenantId, found.id)).some((id) => !askedCompanies.includes(id))) {
-      if (!(await lockDeploymentRemoval(mg, tenantId, found.id))) throw new NotFoundException('App instance not found');
+    // Its companies asked for, one may leave: the guided removal's locks first, in their order; they
+    // cover the application's. Decided on the body alone: what leaves is read again under the locks.
+    if (askedCompanies !== undefined && !(await lockDeploymentRemoval(mg, tenantId, found.id))) {
+      throw new NotFoundException('App instance not found');
     }
     await this.lockApplication(mg, tenantId, found.application_id);
     // Read again under the lock: a write that held it may have changed the deployment.
