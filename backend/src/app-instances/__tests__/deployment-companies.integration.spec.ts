@@ -219,13 +219,20 @@ async function testHistoryReadsCompaniesAndName() {
     const page = await new RecordHistoryService().list(
       { tenantId: w.tenantId, userId: person.id, isAdmin: false, permissions: reads, manager: runner.manager }, 'applications', w.app,
     );
-    const sets = page.items.filter((item) => item.subject.kind === 'set');
-    assert.equal(sets.length, 2, JSON.stringify(page.items.map((item) => item.subject)));
-    assert.ok(sets.every((item) => item.subject.label === 'prod'), 'titled by the deployment');
+    const subjects = JSON.stringify(page.items.map((item) => item.subject));
+    assert.ok(page.items.every((item) => item.subject.kind === 'instance'), `every entry is on the deployment: ${subjects}`);
+    // Its companies: an entry on the deployment, titled by its environment, one company added each.
+    const sets = page.items.filter((item) => item.changes.some((change: any) => change.field === 'company'));
+    assert.equal(sets.length, 2, subjects);
+    assert.ok(sets.every((item) => item.action === 'update' && item.subject.label === 'prod'), 'titled by the deployment');
     const added = sets.flatMap((item) => item.changes).filter((change: any) => change.field === 'company' && change.event === 'added').map((change: any) => change.after?.label).sort();
     assert.deepEqual(added, ['Armor SA', 'Bretagne SAS']);
     const renamed = page.items.flatMap((item) => item.changes).find((change: any) => change.field === 'name') as any;
     assert.deepEqual([renamed?.before, renamed?.after], ['Europe', 'Europe et Bretagne']);
+    // Its creation names its environment in its event line.
+    const creations = page.items.filter((item) => item.action === 'create');
+    assert.equal(creations.length, 1, subjects);
+    assert.deepEqual(creations[0].changes.map((change: any) => [change.field, change.event, change.after]), [['instance', 'added', 'prod']]);
   });
 }
 
