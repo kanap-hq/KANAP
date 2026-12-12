@@ -8,10 +8,16 @@ import { lockApplicationNames } from './application-rules';
 import { requireImportCatalogs } from '../it-ops-settings/catalog-resolve';
 import { noteNameMatch, proposalFor, undoneMatch } from '../common/name-matching';
 import type { CsvImportContext, CsvImportRow, CsvSettledRow, ImportLookalikeChoice } from '../common/csv';
-import { importCell, noteCleared } from '../common/csv/csv-import-cells';
+import { importCell, noteCleared, refuseClear } from '../common/csv/csv-import-cells';
 import { codedErrorOf } from './application-rules';
 import { ApplicationsOwnersService, type ApplicationAudienceInput } from './services/applications-owners.service';
 import { audienceNamesOf, audienceRowInput, loadAudienceDirectory, loadStoredAudiences } from './application-audience-csv';
+import { deploymentCellsOf, deploymentRowPlan, loadStoredDeployments, type DeploymentWrite } from './application-deployments-csv';
+import { AppInstancesService } from '../app-instances/app-instances.service';
+import { AppInstance } from '../app-instances/app-instance.entity';
+import { InterfaceBinding } from '../interface-bindings/interface-binding.entity';
+import { AppAssetAssignment } from '../app-asset-assignments/app-asset-assignment.entity';
+import { planDeploymentCompanyRemoval } from './application-company-removal';
 import {
   ApplicationIndex,
   applicationState,
@@ -95,6 +101,9 @@ type WrittenRow = { id: string; raw: Record<string, string> };
 /** The audience each row asks, by its cells (`raw`), when it changes the stored one (`application-audience-csv.ts`). */
 type AudienceWrites = Map<Record<string, string>, ApplicationAudienceInput>;
 
+/** The deployments each row creates or changes, by its cells (`raw`), when it changes any (`application-deployments-csv.ts`). */
+type DeploymentWrites = Map<Record<string, string>, DeploymentWrite[]>;
+
 /** The text of a cell, by the clearing rule: empty for a blank cell and for `-`. */
 function cellValue(raw: Record<string, string>, column: string): string {
   const cell = importCell(raw, column);
@@ -105,6 +114,8 @@ function cellValue(raw: Record<string, string>, column: string): string {
 export class ApplicationsCsvService {
   /** The writer of the companies and departments, every write of them goes through it (made here: the same repository and audit). */
   private readonly audienceWriter: ApplicationsOwnersService;
+  /** The writer of the deployments, the Deployments tab's service, made on first use (the same repositories, audit and settings). */
+  private deploymentService: AppInstancesService | null = null;
 
   constructor(
     @InjectRepository(Application) private readonly apps: Repository<Application>,
@@ -119,6 +130,15 @@ export class ApplicationsCsvService {
     @Optional() private readonly integratedDocuments?: IntegratedDocumentsService,
   ) {
     this.audienceWriter = new ApplicationsOwnersService(apps, audit);
+  }
+
+  private get deploymentWriter(): AppInstancesService {
+    const manager = this.apps.manager;
+    this.deploymentService ??= new AppInstancesService(
+      manager.getRepository(AppInstance), this.apps, manager.getRepository(InterfaceBinding), manager.getRepository(AppAssetAssignment),
+      this.audit, this.itOpsSettings,
+    );
+    return this.deploymentService;
   }
 
   /**
@@ -240,12 +260,14 @@ export class ApplicationsCsvService {
       const vulnerabilityCounts = await applicationVulnerabilityCounts(manager, tenantId, appIds);
       // The companies and departments by name, the whole group by its reserved word.
       const audiences = await audienceNamesOf(manager, tenantId, appIds);
+      const deployments = await deploymentCellsOf(manager, tenantId, appIds);
 
       // Attach to applications
       for (const app of applications) {
         (app as any)._owners = ownersByApp.get(app.id) || [];
         (app as any)._dataResidency = residencyByApp.get(app.id) || [];
         (app as any)._audience = audiences.get(app.id);
+        (app as any)._deployments = deployments.get(app.id) ?? '';
         (app as any)[VULNERABILITY_CSV_PROPERTY] = vulnerabilityListFields(vulnerabilityCounts.get(app.id));
       }
     }
@@ -302,6 +324,7 @@ export class ApplicationsCsvService {
     // The description of each application a row updates, as its page shows it (`settleDescriptions`).
     const descriptions = new Map<string, string | null>();
     const audiences: AudienceWrites = new Map();
+    const deployments: DeploymentWrites = new Map();
     const changesDescription = async (entity: any) => !(await sameApplicationDescription(descriptions.get(String(entity.id)), entity.description));
     const config = {
       ...applicationCsvConfig,
@@ -317,10 +340,12 @@ export class ApplicationsCsvService {
         }
         this.supplierFromEditor(rows, context);
         await this.checkAudiences(rows, context, audiences);
+        await this.checkDeployments(rows, context, audiences, deployments);
       },
       sameAsStored: async (rows: CsvImportRow[], context: CsvImportContext) => {
-        // A row whose companies or departments change is written, its other columns aside.
-        const same = (await applicationCsvConfig.sameAsStored!(rows, context)).map((value, i) => value && !audiences.has(rows[i].raw));
+        // A row whose companies, departments or deployments change is written, its other columns aside.
+        const same = (await applicationCsvConfig.sameAsStored!(rows, context))
+          .map((value, i) => value && !audiences.has(rows[i].raw) && !deployments.has(rows[i].raw));
         const updates = rows.map((row, i) => [row, i] as const).filter(([row]) => look.decisions.get(row.rowNumber)?.action === 'update');
         if (updates.length > 0) {
           const settings = await requireImportCatalogs(context);
@@ -360,6 +385,7 @@ export class ApplicationsCsvService {
       await this.handleOwnerImport(written, opts);
       await this.handleDataResidencyImport(written, opts);
       await this.handleAudienceImport(written, audiences, opts);
+      await this.handleDeploymentImport(written, deployments, opts);
       await this.syncRenamedDocumentTitles(namesBefore, new Set(written.map((row) => row.id)), opts);
     }
 
@@ -667,6 +693,80 @@ export class ApplicationsCsvService {
         lockedByCaller: true,
         ...(opts.audit?.source ? { audit: { source: opts.audit.source, sourceRef: opts.audit.sourceRef ?? null } } : {}),
       });
+    }
+  }
+
+  /**
+   * The deployments each row gives (`application-deployments-csv.ts`), at the check as at the load,
+   * once its companies are known (those its Companies cell gives, else the stored ones): a value the
+   * file cannot read, a company outside the application, an ambiguous entry, and a change of an
+   * existing deployment that removes a company something depends on (the guided removal's thread:
+   * `DEPLOYMENT_COMPANY_REMOVAL_HAS_EFFECTS`, the import never runs it) are refused for the row.
+   * `-` is refused: the import deletes no deployment. The rows that create or change one are kept in
+   * `deployments`, written after the load.
+   */
+  private async checkDeployments(rows: CsvImportRow[], context: CsvImportContext, audiences: AudienceWrites, deployments: DeploymentWrites): Promise<void> {
+    deployments.clear();
+    const asking = rows.filter((row) => row.errors.length === 0 && importCell(row.raw, 'deployments').kind !== 'blank');
+    if (asking.length === 0) return;
+    const directory = await loadAudienceDirectory(context.manager, context.tenantId);
+    const existing = asking.filter((row) => row.existingEntity?.id).map((row) => row.existingEntity);
+    const storedAudiences = await loadStoredAudiences(context.manager, context.tenantId, existing);
+    const storedDeployments = await loadStoredDeployments(context.manager, context.tenantId, existing.map((app) => String(app.id)));
+    for (const row of asking) {
+      if (importCell(row.raw, 'deployments').kind === 'clear') {
+        refuseClear(row, 'deployments');
+        continue;
+      }
+      const appId = row.existingEntity?.id ? String(row.existingEntity.id) : null;
+      const body = audiences.get(row.raw);
+      const companyIds = body
+        ? (body.all_companies ? directory.companies.map((company) => company.id) : body.company_ids ?? [])
+        : (appId ? storedAudiences.get(appId)?.companyIds ?? [] : []);
+      const plan = deploymentRowPlan(row.raw, directory, appId ? storedDeployments.get(appId) ?? [] : [], companyIds);
+      if (!plan) continue;
+      if ('errors' in plan) {
+        for (const error of plan.errors) row.errors.push({ row: row.rowNumber, column: error.column, message: error.message, code: error.code, params: error.params });
+        continue;
+      }
+      for (const write of plan.writes) {
+        if (write.kind !== 'update' || write.leaving.length === 0 || write.companyIds.length === 0) continue;
+        const removal = await planDeploymentCompanyRemoval(context.manager, context.tenantId, write.id, { companyIds: write.companyIds, shared: false }, context.userId ?? null);
+        if (removal.items.length === 0) continue;
+        const name = removal.companies[0]?.name ?? '';
+        row.errors.push({
+          row: row.rowNumber,
+          column: 'deployments',
+          code: 'DEPLOYMENT_COMPANY_REMOVAL_HAS_EFFECTS',
+          message: `Removing the company "${name}" from a deployment deletes interface bindings. Change it from the application's page, which shows what goes with it.`,
+          params: { name },
+        });
+      }
+      if (row.errors.length > 0 || plan.writes.length === 0) continue;
+      deployments.set(row.raw, plan.writes);
+    }
+  }
+
+  /**
+   * The deployments of the rows the load wrote, through the Deployments tab's service, on the
+   * application each row wrote, after its companies: created with their name and companies, or given
+   * the companies the row names (none: shared). Its checks and audit rows are the screen's.
+   */
+  private async handleDeploymentImport(
+    written: readonly WrittenRow[],
+    deployments: DeploymentWrites,
+    opts: { manager: EntityManager; tenantId: string; userId?: string | null; audit?: AuditSourceOptions },
+  ) {
+    const serviceOpts = { manager: opts.manager, tenantId: opts.tenantId, ...(opts.audit?.source ? { audit: { source: opts.audit.source, sourceRef: opts.audit.sourceRef ?? null } } : {}) };
+    for (const { id, raw } of written) {
+      for (const write of deployments.get(raw) ?? []) {
+        if (write.kind === 'create') {
+          await this.deploymentWriter.create(id, { environment: write.environment, name: write.name, company_ids: write.companyIds }, opts.userId ?? null, serviceOpts);
+        } else {
+          const body = write.companyIds.length > 0 ? { company_ids: write.companyIds } : { shared: true };
+          await this.deploymentWriter.update(write.id, body, opts.userId ?? null, serviceOpts);
+        }
+      }
     }
   }
 

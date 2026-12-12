@@ -129,7 +129,8 @@ const refNumber = (text: string, prefix: string) => {
 const tokens = (text: string) => text.split(';').map((part) => part.trim()).filter(Boolean);
 const sameSet = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join(',') === [...b].sort().join(',');
 
-function findCompany(directory: AudienceDirectory, token: string): DirectoryCompany | null {
+/** A company of a cell: by its reference (COMP-4), else by its name, case aside. */
+export function findCompany(directory: AudienceDirectory, token: string): DirectoryCompany | null {
   const number = refNumber(token, 'COMP');
   if (number !== null) {
     const byRef = directory.companies.find((company) => Number(company.item_number) === number);
