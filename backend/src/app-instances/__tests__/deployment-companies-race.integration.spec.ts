@@ -7,6 +7,8 @@ import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.serv
 import { Location } from '../../locations/location.entity';
 import { assert, assertSucceeded, httpStatus, progress, runRaceSpecs, settle, sql, withRace } from '../../spend/__tests__/race-harness';
 import { Tenant } from '../../tenants/tenant.entity';
+import { Company } from '../../companies/company.entity';
+import { CompaniesDeleteService } from '../../companies/companies-delete.service';
 import { AppInstancesService } from '../app-instances.service';
 
 // Two creations of the same deployment (environment, companies, name) at once: the second waits for
@@ -14,7 +16,9 @@ import { AppInstancesService } from '../app-instances.service';
 // `deployment_environment_taken`), never the database's error at the commit. One deployment stays.
 // Two writers without the application's lock (raw statements) that delete, or insert, two companies of
 // one deployment at once: the key trigger locks the deployment first, so the second computes the key
-// after the first commits, and the key stays that of the rows left.
+// after the first commits, and the key stays that of the rows left. A company deleted while a
+// deployment of an application used by the whole group comes to name it: the refusal is coded
+// (`RECORD_IN_USE`), never the database's error at the commit.
 
 function instances(manager: EntityManager) {
   const audit = new AuditService(manager.getRepository(AuditLog));
@@ -123,9 +127,36 @@ async function concurrentCompanyRows(kind: 'delete' | 'insert') {
   });
 }
 
+async function companyDeletedWhileADeploymentNamesIt() {
+  await withRace('dep-company-delete', async (race) => {
+    const w = await race.seedWith(async (runner) => {
+      const one = async (text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
+      const company = await one(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Armor SA', 'FR', 'Brest') RETURNING id`, [race.tenantId]);
+      const app = await one(`INSERT INTO applications (tenant_id, name, all_companies) VALUES ($1, 'Ledger', true) RETURNING id`, [race.tenantId]);
+      await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [race.tenantId, app, company]);
+      const d = await one(`INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id`, [race.tenantId, app]);
+      return { company, app, d };
+    });
+    const deleter = await race.open('company delete');
+    const writer = await race.open('deployment names it');
+    const gate = race.gate(deleter, { label: 'checked, before the delete', when: 'before', match: sql.deleteFrom('application_companies') });
+    const deletion = race.start(deleter, (m) => new CompaniesDeleteService(m.getRepository(Company), new AuditService(m.getRepository(AuditLog))).delete(w.company, { manager: m }));
+    assert.equal(await progress(deletion, { party: deleter, gate }), 'gated');
+    assertSucceeded(await settle(race.start(writer, (m) => m.query(
+      `INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)`,
+      [race.tenantId, w.app, w.d, w.company],
+    ))), 'the deployment names the company');
+    gate.release();
+    const outcome = await settle(deletion);
+    assert.ok(!outcome.ok && httpStatus(outcome.error) === 409 && codeOf(outcome.error) === 'RECORD_IN_USE',
+      `the delete is refused with its code: ${(outcome as any).error?.message}`);
+  });
+}
+
 void runRaceSpecs('deployment-companies-race', [
   ['two raw deletes of companies of one deployment', () => concurrentCompanyRows('delete')],
   ['two raw inserts of companies of one deployment', () => concurrentCompanyRows('insert')],
+  ['a company deleted while a deployment comes to name it', companyDeletedWhileADeploymentNamesIt],
   ['two creations of the same deployment', twoCreationsOfTheSameDeployment],
   ['a writer without the lock', aWriterWithoutTheLock],
 ]);
