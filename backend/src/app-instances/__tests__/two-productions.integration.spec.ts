@@ -202,6 +202,7 @@ async function testHistoryBindings() {
       target: { environment: 'prod', name: 'Group', companies: [], shared: true },
     }, 'both productions named whole');
     assert.equal(items.find((item) => item.subject.label === 'qa')?.subject.bindingDeployments, undefined, 'the only QA: its environment suffices');
+    assert.ok(items.every((item) => item.subject.leg === undefined), 'a direct route: its single leg is not named');
 
     // The audit log detail of the binding names each deployment by its label.
     const [row] = await runner.query(`SELECT * FROM audit_log WHERE tenant_id = $1 AND table_name = 'interface_bindings' AND record_id = $2`, [w.tenantId, onProd]);
@@ -209,6 +210,44 @@ async function testHistoryBindings() {
     const references = await loadAuditReferences(reader as any, row, readableFamilies({ isAdmin: false, permissions: reads } as any));
     assert.deepEqual((references.records?.[w.prodA] as any)?.deployment, { environment: 'prod', name: null, companies: [{ id: w.A, name: 'Armor SA' }], shared: false }, 'the source deployment');
     assert.equal((references.records?.[w.prodGroup] as any)?.deployment?.name, 'Group', 'the target deployment');
+  });
+}
+
+/** A binding of a route with several legs names its leg, also for a leg removed since, by its last snapshot. */
+async function testHistoryBindingLegs() {
+  await inRolledBackTransaction(async (runner) => {
+    const w = await seed(runner, 'two-prod-history-binding-legs');
+    const audit = new AuditService(w.manager.getRepository(AuditLog));
+    const reads: Record<string, Level> = { applications: 'reader' };
+    const person = await seedPerson(runner, w.tenantId, { first: 'Leg', last: 'Reader' }, reads);
+    const [{ id: iface }] = await runner.query(
+      `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, interface_reference)
+       VALUES ($1, 'Ledger relay', 'Feed', $2, $2, 'operational', 'via_middleware', 'INT-2') RETURNING id`,
+      [w.tenantId, w.app],
+    );
+    const leg = async (type: string, order: number) => String((await runner.query(
+      `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+       VALUES ($1, $2, $3, 'source', 'middleware', 'scheduled', 'batch', 'csv', $4) RETURNING id`,
+      [w.tenantId, iface, type, order],
+    ))[0].id);
+    const extract = await leg('extract', 1);
+    const transform = await leg('transform', 2);
+    const load = await leg('load', 3);
+    // The load leg is removed since: the journal keeps its last snapshot. Another leg was never named there.
+    await audit.log({ table: 'interface_legs', recordId: iface, action: 'update', before: [{ id: load, leg_type: 'load', order_index: 3 }], after: [{ id: load, leg_type: 'load', order_index: 3, job_name: 'nightly' }], userId: person.id }, { manager: w.manager });
+    await runner.query(`DELETE FROM interface_legs WHERE tenant_id = $1 AND id = $2`, [w.tenantId, load]);
+    const [{ id: unknownLeg }] = await runner.query(`SELECT gen_random_uuid()::text AS id`);
+    for (const legId of [extract, transform, load, unknownLeg]) {
+      const [{ id }] = await runner.query(`SELECT gen_random_uuid()::text AS id`);
+      await audit.log({ table: 'interface_bindings', recordId: id, action: 'create', before: null, after: { interface_id: iface, interface_leg_id: legId, environment: 'qa', source_instance_id: w.qa, target_instance_id: w.qa }, userId: person.id }, { manager: w.manager });
+    }
+
+    const items = (await new RecordHistoryService().list(
+      { tenantId: w.tenantId, userId: person.id, isAdmin: false, permissions: reads, manager: w.manager }, 'interfaces', iface,
+    )).items.filter((item) => item.subject.kind === 'binding');
+    // Two bindings in the same environment are told apart by their leg; the removed leg reads as the
+    // journal keeps it; a leg the journal never named reads by its environment alone.
+    assert.deepEqual(items.map((item) => item.subject.leg ?? '').sort(), ['', 'extract', 'load', 'transform'], 'each binding named by its leg');
   });
 }
 
@@ -292,6 +331,7 @@ void runSpecs('two-productions', [
   ['history and audit log detail: a deployment named whole', testHistory],
   ['history: companies, creation and deleted deployment named', testHistoryDeploymentEntries],
   ['history: a binding names its deployments', testHistoryBindings],
+  ['history: a binding names its leg when the route has several', testHistoryBindingLegs],
   ['companies served by a server', testServedCompanies],
   ['other readers: server tab, map panel, list', testOtherReaders],
 ]);

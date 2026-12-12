@@ -468,6 +468,20 @@ describe('application history entries', () => {
     expect(historySubjectText({ kind: 'binding', label: 'pre_prod' }, en)).toBe('Binding Pre-prod');
   });
 
+  it('names the leg of a binding on a route with several legs, in each language', () => {
+    const added = { ...item({ kind: 'binding', label: 'prod', leg: 'extract' }, []), action: 'create' };
+    const lang = (code: string) => i18n.getFixedT(code, ['admin', 'ops', 'common', 'it']) as unknown as Translate;
+    expect(historyChildTitle(added, en)).toBe('Binding Extract · Prod added');
+    expect(historyChildTitle(added, fr)).toBe('Liaison Extraction · Prod ajoutée');
+    expect(historyChildTitle(added, lang('de'))).toBe('Bindung Extraktion · Prod hinzugefügt');
+    expect(historyChildTitle(added, lang('es'))).toBe('Enlace Extracción · Prod añadido');
+    const removed = {
+      ...item({ kind: 'binding', label: 'qa', leg: 'load', bindingDeployments: { source: { environment: 'qa', name: 'Takeover', companies: null, shared: false }, target: null } }, []),
+      action: 'delete',
+    };
+    expect(historyChildTitle(removed, en)).toBe('Binding Load · QA · Takeover → QA removed');
+  });
+
   it('names a server under its environment, or the noun when the asset is not readable', () => {
     const changes: RecordHistoryChange[] = [{ field: 'assignment', event: 'added', after: { kind: 'asset', id: ID, label: 'srv-db-1', reference: 'AST-4' } }];
     expect(historyLines(item({ kind: 'assignment', label: 'prod' }, changes), { t: en, locale: 'en' })[0].text).toBe('Server added: srv-db-1 (AST-4)');

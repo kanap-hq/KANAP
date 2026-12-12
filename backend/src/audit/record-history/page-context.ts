@@ -90,6 +90,7 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
   const costLines = new Set<string>();
   const linkLines = new Set<string>();
   const instances = new Set<string>();
+  const legs = new Set<string>();
   const criteria = new Set<string>();
   const criterionOptions = new Set<string>();
 
@@ -282,6 +283,8 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
         for (const key of ['source_instance_id', 'target_instance_id'] as const) {
           if (isUuid(payload[key])) instances.add(payload[key].toLowerCase());
         }
+        // Its leg: named when the route has several.
+        if (isUuid(payload.interface_leg_id)) legs.add(payload.interface_leg_id.toLowerCase());
       }
     }
   };
@@ -290,7 +293,7 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
     const isRecord = entry.auditLabels.includes(row.table_name);
     collect(row.table_name, isRecord ? null : recordHistoryChildKind(entry, row.table_name), row);
   }
-  return { ids, versions, axes, categories, instances, criteria, criterionOptions, costLines, linkLines };
+  return { ids, versions, axes, categories, instances, legs, criteria, criterionOptions, costLines, linkLines };
 }
 
 /**
@@ -333,7 +336,7 @@ export async function loadPageContext(
   const readable = readableFamilies(ctx);
   const recordReadable = options.recordReadable !== false;
   if (!recordReadable) {
-    for (const set of [collected.versions, collected.axes, collected.categories, collected.instances, collected.criteria, collected.criterionOptions]) {
+    for (const set of [collected.versions, collected.axes, collected.categories, collected.instances, collected.legs, collected.criteria, collected.criterionOptions]) {
       set.clear();
     }
   }
@@ -439,6 +442,35 @@ export async function loadPageContext(
     }
   }
 
+  // The leg of each binding, by its type: the current legs of the interface, else, for a leg removed
+  // since, the type its last snapshot in the journal keeps (none when the journal never named it).
+  const bindingLegs = new Map<string, string>();
+  if (entry.table === 'interfaces' && collected.legs.size > 0) {
+    const rows: Array<{ id: string; leg_type: string | null }> = await reader.manager.query(
+      `SELECT id::text AS id, leg_type
+         FROM interface_legs
+        WHERE tenant_id = $1 AND interface_id = $2 AND id = ANY($3::uuid[])`,
+      [tenantId, id, Array.from(collected.legs)],
+    );
+    for (const row of rows) if (row.leg_type) bindingLegs.set(row.id.toLowerCase(), row.leg_type);
+    const goneLegs = Array.from(collected.legs).filter((legId) => !bindingLegs.has(legId));
+    if (goneLegs.length > 0) {
+      const kept: Array<{ id: string; leg_type: string | null }> = await reader.manager.query(
+        `SELECT DISTINCT ON (lower(leg->>'id')) lower(leg->>'id') AS id, leg->>'leg_type' AS leg_type
+           FROM audit_log a
+           CROSS JOIN LATERAL jsonb_array_elements(
+             (CASE WHEN jsonb_typeof(a.after_json) = 'array' THEN a.after_json ELSE '[]'::jsonb END)
+             || (CASE WHEN jsonb_typeof(a.before_json) = 'array' THEN a.before_json ELSE '[]'::jsonb END)
+           ) AS leg
+          WHERE a.tenant_id = $1 AND a.table_name = 'interface_legs' AND a.record_id = $2
+            AND lower(leg->>'id') = ANY($3::text[])
+          ORDER BY lower(leg->>'id'), a.created_at DESC`,
+        [tenantId, id, goneLegs],
+      );
+      for (const row of kept) if (row.leg_type) bindingLegs.set(row.id, row.leg_type);
+    }
+  }
+
   // The scoring of a project or a request: the criteria and options its rows name, as the scoring
   // tab names them. They are the tenant's portfolio settings, read by whoever reads the record.
   const criteria = new Map<string, string>();
@@ -483,6 +515,7 @@ export async function loadPageContext(
 
   return {
     entry, recordId: id, users, versions, references, deleted, readable, dimensions, categories, entityLabels, instances, instanceLabels,
+    ...(bindingLegs.size > 0 ? { bindingLegs } : {}),
     criteria, criterionOptions, costLines, ...(costLinkNames ? { costLinkLines: costLines } : {}),
   };
 }

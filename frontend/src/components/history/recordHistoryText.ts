@@ -21,6 +21,7 @@ import { accessLevelLabel, accessNodeReference, type DataAccessLevel } from '../
 import type { RecordHistoryActor } from './recordHistoryActor';
 import { deploymentLabelFull } from '../../utils/deploymentLabel';
 import { environmentLabel } from '../../utils/applicationEnvironments';
+import { legTypeLabel } from '../../utils/interfaceLegType';
 
 export type { RecordHistoryActor, RecordHistoryActorKind } from './recordHistoryActor';
 export type RecordHistoryReference = {
@@ -78,6 +79,8 @@ export type RecordHistorySubject = {
   deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
   /** A binding whose source or target environment holds several deployments: each side's label pieces (null: the environment suffices). */
   bindingDeployments?: { source: BindingSide | null; target: BindingSide | null };
+  /** A binding on a route with several legs: its leg type (`extract`, `transform`, `load`). */
+  leg?: string;
 };
 export type RecordHistoryItem = {
   id: string;
@@ -240,17 +243,18 @@ type BindingSide = { environment: string; name: string | null; companies: Array<
 
 /**
  * A binding's environment as the Environments screen names it ("Prod"), or its source and target
- * deployments when either environment holds several ("Prod · Takeover · Kaas BV → Prod").
+ * deployments when either environment holds several ("Prod · Takeover · Kaas BV → Prod"); its leg
+ * in front when the route has several ("Extract · Prod").
  */
 function bindingText(subject: RecordHistorySubject, t: Translate): string | null {
   if (!subject.label) return null;
   const environment = environmentText(subject.label, t);
   const sides = subject.bindingDeployments;
-  if (!sides) return environment;
   const side = (pieces: BindingSide | null) => (pieces
     ? deploymentLabelFull(t, { ...pieces, alone: false }, environmentText(pieces.environment, t))
     : environment);
-  return `${side(sides.source)} → ${side(sides.target)}`;
+  const text = sides ? `${side(sides.source)} → ${side(sides.target)}` : environment;
+  return subject.leg ? `${legTypeLabel(asTFunction(t), subject.leg)} · ${text}` : text;
 }
 
 /** An application deployment's environment, as the IT screens name it (`it:enums.environment`). */

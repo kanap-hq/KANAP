@@ -104,6 +104,12 @@ export type RecordHistorySubject = {
    * pieces of each side (null for a side its environment names alone, or gone since).
    */
   bindingDeployments?: { source: BindingDeployment | null; target: BindingDeployment | null };
+  /**
+   * An interface's binding on a route with several legs: the type of its leg (`extract`,
+   * `transform`, `load`), as the interface's Environments screen names it. Absent for a direct
+   * route, or for a leg the journal no longer names.
+   */
+  leg?: string;
 };
 
 /** One side of a binding, named as the interface's Environments screen names it. */
@@ -155,6 +161,8 @@ export type PageContext = {
   instances?: Map<string, string | null>;
   /** The label's pieces of those deployments, read when the page is built (an environment may hold several). */
   instanceLabels?: Map<string, DeploymentDesignation>;
+  /** The type of each leg an interface's bindings name, by leg id (current, else as the journal keeps it). */
+  bindingLegs?: Map<string, string>;
   /** The scoring criteria a project's or a request's rows name: criterion names and option labels, by id. */
   criteria?: Map<string, string>;
   criterionOptions?: Map<string, string>;
@@ -1750,6 +1758,17 @@ function subjectBindingDeployments(row: AuditRow, kind: RecordHistoryChildKind |
   return source || target ? { source, target } : null;
 }
 
+/** The leg of a binding, when the route has several (any leg type but `direct`); none otherwise. */
+function subjectBindingLeg(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: PageContext): string | null {
+  if (kind !== 'binding') return null;
+  for (const payload of [row.after_json, row.before_json]) {
+    if (!isPlainObject(payload) || !isUuid(payload.interface_leg_id)) continue;
+    const legType = ctx.bindingLegs?.get(payload.interface_leg_id.toLowerCase());
+    return legType && legType !== 'direct' ? legType : null;
+  }
+  return null;
+}
+
 function assignmentInstanceId(row: AuditRow): string | null {
   for (const payload of [row.after_json, row.before_json]) {
     if (isPlainObject(payload) && isUuid(payload.app_instance_id)) return payload.app_instance_id.toLowerCase();
@@ -2728,6 +2747,7 @@ export function presentItem(row: AuditRow, entry: RecordHistoryRecord, ctx: Page
     ?? (kind === 'instance' && deployment ? instanceEnvironment(row, 'after') ?? instanceEnvironment(row, 'before') : null);
   // A deployment's companies are an entry on the deployment: titled as the deployment, never as a set.
   const bindingDeployments = subjectBindingDeployments(row, kind, ctx);
+  const leg = subjectBindingLeg(row, kind, ctx);
   const subjectKind = kind === 'set' && row.table_name === 'app_instance_companies' ? 'instance' : kind ?? 'record';
   return {
     id: row.id,
@@ -2739,6 +2759,7 @@ export function presentItem(row: AuditRow, entry: RecordHistoryRecord, ctx: Page
       ...(label ? { label } : {}),
       ...(deployment ? { deployment } : {}),
       ...(bindingDeployments ? { bindingDeployments } : {}),
+      ...(leg ? { leg } : {}),
     },
     changes,
   };
