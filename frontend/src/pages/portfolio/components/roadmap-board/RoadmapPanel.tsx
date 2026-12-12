@@ -59,11 +59,10 @@ function projectText(w: Words, project: ProjectMention): string {
 
 function holdersText(w: Words, holders: PlaceHolding[]): string {
   const shown = holders.slice(0, 3)
-    .map((h) => w.t(`${P}.holder`, {
-      project: h.hiddenCount ? w.t(`${P}.hiddenProjects`, { count: h.hiddenCount }) : projectText(w, h.project),
-      who: whoText(w, h.who),
-      weeks: h.weeks,
-    }))
+    // Several projects that cannot be read, put together, are said without weeks: theirs do not add up.
+    .map((h) => ((h.hiddenCount ?? 0) > 1
+      ? w.t(`${P}.holderGrouped`, { project: w.t(`${P}.hiddenProjects`, { count: h.hiddenCount }), who: whoText(w, h.who) })
+      : w.t(`${P}.holder`, { project: projectText(w, h.project), who: whoText(w, h.who), weeks: h.weeks })))
     .join(', ');
   const rest = holders.length - 3;
   return rest > 0 ? `${shown} ${w.t(`${P}.holdersMore`, { count: rest })}` : shown;

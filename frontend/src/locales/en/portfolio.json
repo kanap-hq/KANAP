@@ -1673,6 +1673,7 @@
         "pausedAlone_one": "Paused {{count}} week to let better-ranked projects through.",
         "pausedAlone_other": "Paused {{count}} weeks to let better-ranked projects through.",
         "holder": "{{project}} with {{who}} ({{weeks}} wk)",
+        "holderGrouped": "{{project}} with {{who}}",
         "hiddenProjects_one": "a project you cannot read",
         "hiddenProjects_other": "{{count}} projects you cannot read",
         "holdersMore_one": "and {{count}} other",

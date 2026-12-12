@@ -133,7 +133,7 @@ describe('RoadmapPanel, why this date', () => {
       weeks: [],
     });
     renderPanel(teams, { kind: 'project', key: 'a' });
-    expect(panel().textContent).toContain('held by 2 projects you cannot read with the Applications team (3 wk).');
+    expect(panel().textContent).toContain('held by 2 projects you cannot read with the Applications team.');
   });
 
   it('says a missed deadline, what it lacks and the deadlines served before it', () => {

@@ -76,7 +76,7 @@ export interface PlaceHolding {
   project: ProjectMention;
   who: RoadmapWho;
   weeks: number;
-  /** Projects the person cannot read, held with the same person or team: one mention, weeks added. */
+  /** Projects the person cannot read, held with the same person or team: one mention, said without weeks (`weeks` orders it). */
   hiddenCount?: number;
 }
 
@@ -121,7 +121,7 @@ function holdings(roadmap: RoadmapResponse, mentions: Map<string, ProjectMention
     }
     const known = grouped.find((h) => h.hiddenCount && sameWho(h.who, holding.who));
     if (known) {
-      known.weeks += holding.weeks;
+      known.weeks = Math.max(known.weeks, holding.weeks);
       known.hiddenCount! += 1;
     } else grouped.push({ project: { key: 'hidden', ref: null, name: null }, who: holding.who, weeks: holding.weeks, hiddenCount: 1 });
   }

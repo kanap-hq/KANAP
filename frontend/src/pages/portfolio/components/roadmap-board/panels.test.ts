@@ -116,7 +116,7 @@ describe('whyDate', () => {
         project('hidden-2', 4, { id: null, ref: null, name: null }),
       ],
     });
-    expect(whyDate(teams, 'a')!.waited.holders.map((h) => [h.project.name, h.hiddenCount ?? 0, h.weeks])).toEqual([[null, 2, 3], ['Project 2', 0, 1]]);
+    expect(whyDate(teams, 'a')!.waited.holders.map((h) => [h.project.name, h.hiddenCount ?? 0, h.weeks])).toEqual([[null, 2, 2], ['Project 2', 0, 1]]);
   });
 
   it('knows a hidden project as hidden, and nothing of a key it does not compute', () => {
