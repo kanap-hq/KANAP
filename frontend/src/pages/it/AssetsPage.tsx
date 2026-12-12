@@ -52,6 +52,8 @@ type AssetRow = {
   operating_system: string | null;
   network_segment: string | null;
   admin_zone: string | null;
+  /** The companies the asset serves, by name (computed). */
+  served_companies?: string[];
   assignments_count?: number;
   /** CVE still to review, and those critical or high (null for a retired asset or the feed off). */
   vulnerabilities_to_review?: number | null;
@@ -457,6 +459,23 @@ export default function AssetsPage() {
         searchable: false,
       },
       valueFormatter: (p) => labelFor('adminZone', p.value) || p.value || '',
+      cellRenderer: ClickToWorkspace,
+    },
+    {
+      // Computed by the server from the deployments the asset runs: read only, filtered by name, "None" for an asset that serves none.
+      headerName: t('pages.assets.columns.servedCompanies'),
+      field: 'served_companies',
+      width: 200,
+      sortable: false,
+      defaultHidden: true,
+      initialHide: true,
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: {
+        getValues: getAssetFilterValues('served_companies', { emptyLabel: t('pages.assets.filters.noCompany'), trailing: [null] }),
+        labelFormatter: (value: string | null) => (value == null ? t('pages.assets.filters.noCompany') : value),
+      },
+      valueFormatter: (p) => (Array.isArray(p.value) ? p.value.join(', ') : ''),
       cellRenderer: ClickToWorkspace,
     },
     {

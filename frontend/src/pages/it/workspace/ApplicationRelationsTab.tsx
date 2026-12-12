@@ -1,4 +1,5 @@
 import React from 'react';
+import type { DeploymentLabelPieces } from '../../../utils/deploymentLabel';
 import { Alert, Box, Button, CircularProgress, Stack, Typography, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
@@ -56,7 +57,12 @@ export type TechnologyRow = {
   declarations?: Array<{ link_id: string; technology_version_id: string | null; version_label: string | null }>;
 };
 /** A server the application is deployed on, in service, with the environments and roles it has there. */
-export type DeploymentServer = { asset_id: string; name: string; asset_reference: string | null; environments: string[]; roles: string[] };
+export type DeploymentServer = {
+  asset_id: string; name: string; asset_reference: string | null; environments: string[];
+  /** The deployments it runs, production first, each with the pieces of its label (an environment may hold several). */
+  deployments?: Array<DeploymentLabelPieces & { id: string }>;
+  roles: string[];
+};
 export type ProcessRow = { id: string; name: string; status: string | null; owner_name: string | null; path?: string | null };
 type Suggestion = {
   type: 'budget_line' | 'contract' | 'project';

@@ -143,6 +143,31 @@ async function testExportImportsBackUnchanged() {
   });
 }
 
+/** Names holding `;` and `\`: escaped by the export, imported back unchanged. */
+async function testReservedCharactersInNames() {
+  await inTenant(async (ctx) => {
+    const [odd] = await ctx.runner.query(
+      `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Nord; Est \\ SA', 'FR', 'Quimper') RETURNING id::text AS id`, [ctx.tenantId]);
+    const [rnd] = await ctx.runner.query(`INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $2, 'R;D') RETURNING id::text AS id`, [ctx.tenantId, odd.id]);
+    const [lab] = await ctx.runner.query(`INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $2, 'Lab;1') RETURNING id::text AS id`, [ctx.tenantId, ctx.companies.north]);
+    await ctx.runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [ctx.tenantId, ctx.apps.delta, odd.id]);
+    await ctx.runner.query(`INSERT INTO application_departments (tenant_id, application_id, department_id) VALUES ($1, $2, $3)`, [ctx.tenantId, ctx.apps.delta, rnd.id]);
+    await ctx.runner.query(`INSERT INTO application_departments (tenant_id, application_id, department_id) VALUES ($1, $2, $3)`, [ctx.tenantId, ctx.apps.gamma, lab.id]);
+    const before = await Promise.all(Object.values(ctx.apps).map((id) => audienceOf(ctx, id)));
+    const exported = await ctx.csv.export({ manager: ctx.runner.manager, tenantId: ctx.tenantId, language: 'en', scope: 'data' });
+    const byName = new Map(rowsOf(exported.content).map((row) => [row.Name, row]));
+    assert.equal(byName.get('Delta')?.Companies, 'Nord\\; Est \\\\ SA', 'its ; and \\ escaped');
+    assert.equal(byName.get('Delta')?.Departments, 'R\\;D', 'a department\'s ; escaped');
+    assert.equal(byName.get('Gamma')?.Departments, 'Lab\\;1; Sales', 'beside another department');
+    const check = await importCsv(ctx, exported.content, { dryRun: true });
+    assert.deepEqual(check.errors, [], 'the export imports back without an error');
+    assert.deepEqual([check.inserted, check.updated, check.unchanged], [0, 0, 4], 'nothing changes');
+    const load = await importCsv(ctx, exported.content);
+    assert.equal(load.ok, true, JSON.stringify(load.errors));
+    assert.deepEqual(await Promise.all(Object.values(ctx.apps).map((id) => audienceOf(ctx, id))), before, 'the audiences stay');
+  });
+}
+
 async function testImportRefusesRowByRow() {
   await inTenant(async (ctx) => {
     const lines = [
@@ -192,6 +217,7 @@ async function testImportRefusesRowByRow() {
 
 runSpecs('application-csv-companies.integration.spec', [
   ['export imports back unchanged', testExportImportsBackUnchanged],
+  ['reserved characters in names', testReservedCharactersInNames],
   ['import refuses row by row', testImportRefusesRowByRow],
 ]).catch((error) => {
   console.error(error);

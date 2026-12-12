@@ -14,6 +14,7 @@ import { InterfaceMiddlewareApplication } from '../../interfaces/interface-middl
 import { InterfacesCrudService } from '../../interfaces/services/interfaces-crud.service';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { Application } from '../application.entity';
+import type { InterfaceDeletionContents } from '../application-company-removal';
 import { ApplicationsCrudService } from '../services/applications-crud.service';
 import { ApplicationsListService } from '../services/applications-list.service';
 import { ApplicationsOwnersService } from '../services/applications-owners.service';
@@ -117,7 +118,7 @@ async function testThreadAndRun() {
     const { removal } = await ctx.owners.previewCompaniesAndDepartments(ctx.X, body, ctx.admin, m(ctx));
     const items = removal.items.map((item) => [item.id, item.action, item.companies.map((c) => c.name)]);
     assert.deepEqual(items.sort(), [[deleted, 'delete', ['Armor']], [narrowed, 'remove_companies', ['Armor']]].sort(), 'the thread');
-    assert.equal(removal.items.find((item) => item.id === deleted)?.contents?.links, 1, 'a deletion counts what goes with it');
+    assert.equal((removal.items.find((item) => item.id === deleted)?.contents as InterfaceDeletionContents | undefined)?.links, 1, 'a deletion counts what goes with it');
     assert.deepEqual(removal.companies.map((c) => c.name), ['Armor']);
     assert.deepEqual(removal.blockers, [], 'an Administrator may delete interfaces');
     assert.ok(removal.fingerprint);
@@ -194,7 +195,7 @@ async function testConnectionLinks() {
     await flow('CON-1');
     const body = { company_ids: [ctx.B] };
     const { removal } = await ctx.owners.previewCompaniesAndDepartments(ctx.X, body, ctx.admin, m(ctx));
-    assert.deepEqual([removal.items[0]?.contents?.bindings, removal.items[0]?.contents?.connection_links], [1, 1], 'the binding and its network flow');
+    assert.deepEqual([(removal.items[0]?.contents as InterfaceDeletionContents | undefined)?.bindings, removal.items[0]?.contents?.connection_links], [1, 1], 'the binding and its network flow');
     await flow('CON-2');
     await assert.rejects(() => ctx.owners.replaceCompaniesAndDepartments(ctx.X, { ...body, removal_fingerprint: removal.fingerprint }, ctx.admin, m(ctx)),
       (error: any) => codeOf(error) === 'APPLICATION_COMPANY_REMOVAL_CHANGED', 'a network flow linked since the preview changes the thread');

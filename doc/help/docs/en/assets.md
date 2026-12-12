@@ -76,6 +76,7 @@ The asset list gives you a filterable, sortable overview of every asset in your 
 - **Go-live**: Date the asset went into production
 - **End-of-life**: Planned or actual retirement date
 - **Administration zone**: The zone of your administration model the asset belongs to
+- **Companies served**: the companies of the deployments the asset hosts, computed (see [Companies served](#companies-served))
 
 **Filtering**:
 
@@ -93,6 +94,7 @@ Most columns support checkbox set filters for quick multi-select filtering. Filt
 | Network Zone | Filter by network segment |
 | Lifecycle | Filter by lifecycle status |
 | Administration zone | Includes "(Blank)" for assets without a zone |
+| Companies served | By company name. **None** finds the assets that serve no company |
 | Vulnerabilities to review | **With severe vulnerabilities**, **With vulnerabilities** or **Without**. A retired asset is in none of them |
 
 Sorting on **Vulnerabilities to review** orders the assets by their critical or high vulnerabilities, then by their total. Retired assets come last. The column counts direct links only: a virtual machine does not count the vulnerabilities of its host. See [What Kadratis counts](vulnerabilities.md#what-kanap-counts).
@@ -188,6 +190,7 @@ The panel shows the asset's identity card on every tab. Edits save automatically
 - **Asset type** (required): a new asset asks for it before it is created
 - **Cluster**: turn it on to mark the asset as a cluster. The change saves at once and removes nothing. It is refused for a cluster that has members, and for a member of a cluster. See [Clusters](#clusters)
 - **Environment**: Prod, Pre-prod, QA, Test, Dev, Sandbox
+- **Companies served**: read only, computed. See [Companies served](#companies-served)
 - **Administration zone**: The zone of your administration model the asset belongs to, for example Tier 0 for a domain controller and the hypervisor that runs it. Choose from the zones configured in **IT Landscape > Settings**, or **No zone**. The asset then appears in that zone on the [Administration zones](administration-view.md) page
 
 **Location**:
@@ -238,14 +241,18 @@ The Operations tab shows the cluster of the asset and what runs on it: the appli
 | Column | What it shows |
 |--------|---------------|
 | **Application** | Application name. Click it to open the application on its **Deployments** tab |
-| **Deployment** | The deployment of the application that the asset serves, named after its environment |
+| **Deployment** | The deployment of the application that the asset serves, by its [label](applications.md#deployments): its environment alone when it is the only deployment of that environment, otherwise its environment, name and companies |
 | **Role** | Server role (Web, Database, Application, etc.) |
 | **Since** | Date the server was assigned |
 | **Notes** | Free-text notes |
 
-Click **Add assignment** to attach this asset to an application deployment. Pick the application, then its deployment. When the application has no deployment in an environment yet, **+ Create the … deployment** creates it along with the assignment. Then pick the role and optional date / notes. On a member of a cluster, Kadratis first asks whether to assign the cluster or this server only. See [Applications on a cluster](#applications-on-a-cluster). The pencil at the end of a row opens the application: the assignment is edited in its **Deployments** tab. The bin icon removes the assignment, after a confirmation. **Add assignment** is unavailable while no server role is set up in **IT Landscape > Settings**. These commands need `infrastructure:member` and `applications:member`. Without both, the table is read-only.
+Click **Add assignment** to attach this asset to an application deployment. Pick the application, then its deployment, named by its label. **+ Create the … deployment** creates a deployment along with the assignment: in an environment without one, or, for an application with companies, beside the others of that environment. For an application with companies, a **Companies** field then asks which companies the new deployment serves: **All companies of the application** by default. Then pick the role and optional date / notes. On a member of a cluster, Kadratis first asks whether to assign the cluster or this server only. See [Applications on a cluster](#applications-on-a-cluster). The pencil at the end of a row opens the application: the assignment is edited in its **Deployments** tab. The bin icon removes the assignment, after a confirmation. **Add assignment** is unavailable while no server role is set up in **IT Landscape > Settings**. These commands need `infrastructure:member` and `applications:member`. Without both, the table is read-only.
 
 On a member, an application assigned to its cluster shows "via" the cluster's name, without pencil or bin: change it on the cluster.
+
+#### Companies served { #companies-served }
+
+**Companies served**, in the properties panel, lists the companies the asset works for. Kadratis computes it from the deployments the asset hosts: the companies of each deployment, and every company of the application for a shared deployment. A member of a cluster counts the deployments assigned to its cluster. The field is read only: to change it, change the companies of the deployments, or the assignments. The list has the same column, hidden by default, with a filter, and the export has a `served_companies` column (export only).
 
 On a cluster, when an application is assigned directly to each of its members in service, a line under the table names them, with **Assign to the cluster**. After a confirmation, the cluster takes the assignment and the members' own assignments are removed. The application then stays available as long as one member stands.
 
@@ -537,6 +544,7 @@ Some fields are computed and cannot be imported:
 - **Provider**: Automatically derived from the asset's location, and updated when the location changes
 - **Hosting**: a server is hosted as its location is, on site or in a cloud. **Cloud** is no asset type: for a cloud instance, choose a location whose hosting type is a cloud. When your file gives **Cloud** as the type, Kad asks which type these servers are, and the conversion then shows among the matches of its preview, with **Undo**. When [Kad](ai-assistant.md#importing-a-spreadsheet) imports servers, its preview names the hosting of each location of the file, for example `LOC-4 Paris data center (on-prem)`
 - **FQDN**: Computed from hostname + domain
+- **Companies served**: `served_companies`, the names separated by commas, as the properties panel computes them. Export only: the import ignores it
 - **Vulnerabilities**: `vulnerabilities_to_review` (the vulnerabilities still to review) and `severe_vulnerabilities` (those critical or high), as the list column counts them. Export only: the import ignores them. Empty for a retired asset. Left out of the file when vulnerabilities are not followed
 
 ### Limitations

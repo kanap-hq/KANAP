@@ -1,3 +1,4 @@
+import { deploymentPieces, readDeploymentDesignations } from '../app-instances/deployment-designation';
 import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
@@ -595,6 +596,8 @@ export class AppAssetAssignmentsService {
         [tenantId, assetId],
       )
       : [];
+    // Each row's deployment named whole: an environment may hold several deployments of the application.
+    const designations = await readDeploymentDesignations(mg, tenantId, rows.map((row) => row.app_instance_id));
     const groupableOf = (row: { inherited: boolean; app_instance_id: string; role: string }) => {
       if (row.inherited) return null;
       const set = groupable.find((g) => g.app_instance_id === row.app_instance_id && g.role === row.role && g.member_ids.includes(assetId));
@@ -612,6 +615,7 @@ export class AppAssetAssignmentsService {
       updated_at: row.updated_at,
       application: { id: row.app_id, reference: row.app_reference ?? null, name: row.app_name },
       environment: row.environment,
+      deployment: deploymentPieces(designations.get(String(row.app_instance_id).toLowerCase())),
       inherited: !!row.inherited,
       via_clusters: row.via_clusters ?? [],
       groupable: groupableOf(row),
@@ -643,7 +647,9 @@ export class AppAssetAssignmentsService {
         opts?.accessScope ? [tenantId, assetId, opts.accessScope.userId] : [tenantId, assetId],
       )
       : [];
-    return { items };
+    // Each set's deployment named whole: an environment may hold several deployments of the application.
+    const designations = await readDeploymentDesignations(mg, tenantId, items.map((item) => item.app_instance_id));
+    return { items: items.map((item) => ({ ...item, deployment: deploymentPieces(designations.get(String(item.app_instance_id).toLowerCase())) })) };
   }
 
   // Backwards compatibility alias

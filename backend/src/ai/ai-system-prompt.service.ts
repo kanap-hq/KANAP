@@ -269,7 +269,8 @@ const accessWritesRule = (screenLanguage: AiScreenLanguage | null) =>
  */
 const unsupportedWritesRule = (screenLanguage: AiScreenLanguage | null) =>
   `Writes ${AGENT_NAME} cannot prepare, whatever the person's rights: deleting an application, an asset, a contract, a project, a request, an incident, a technology, or any record other than one task, one contact, one location, one document, one budget line, one connection or one interface (\`delete_record\` does those, one record at a time); deleting several records in one request, which ${AGENT_NAME} prepares one at a time, never as one delete or one plan; `
-  + 'deleting one of a technology\'s versions (its Overview tab has the version\'s delete); re-running the vulnerability matching: the technology\'s Vulnerabilities tab has Refresh. '
+  + 'deleting one of a technology\'s versions (its Overview tab has the version\'s delete); re-running the vulnerability matching: the technology\'s Vulnerabilities tab has Refresh; '
+  + 'duplicating an interface: the Interfaces list has Duplicate (select the interface, then Duplicate), and no interface is created in its place. '
   + `${accessWritesRule(screenLanguage)} `
   + `A technology's attachments are added from its Relations tab, not by ${AGENT_NAME}; its CPE products and CVE names belong to the vulnerability matching. `
   + `For such a request, and for any change that no write-preview tool listed here makes, refuse in the user's language in one or two sentences: say what ${AGENT_NAME} cannot do and name the ${PRODUCT_NAME} screen where the person can do it. `

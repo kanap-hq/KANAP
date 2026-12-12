@@ -76,6 +76,7 @@ Die Asset-Liste bietet Ihnen eine filter- und sortierbare Übersicht über jedes
 - **Go-Live**: Datum, an dem das Asset in Produktion ging
 - **End-of-Life**: Geplantes oder tatsächliches Stilllegungsdatum
 - **Administrationszone**: Die Zone Ihres Administrationsmodells, zu der das Asset gehört
+- **Bediente Unternehmen**: die Unternehmen der Bereitstellungen, die das Asset hostet, berechnet (siehe [Bediente Unternehmen](#companies-served))
 
 **Filterung**:
 
@@ -93,6 +94,7 @@ Die meisten Spalten unterstützen Kontrollkästchen-Set-Filter für die schnelle
 | Netzwerkzone | Nach Netzwerksegment filtern |
 | Lebenszyklus | Nach Lebenszyklus-Status filtern |
 | Administrationszone | Enthält „(Leer)“ für Assets ohne Zone |
+| Bediente Unternehmen | Nach Unternehmensname. **Keines** findet die Assets, die keinem Unternehmen dienen |
 | Zu prüfende Schwachstellen | **Mit schwerwiegenden Schwachstellen**, **Mit Schwachstellen** oder **Ohne**. Ein außer Betrieb genommenes Asset fällt unter keinen dieser Werte |
 
 Die Sortierung nach **Zu prüfende Schwachstellen** ordnet die Assets nach ihren kritischen oder hohen Schwachstellen, dann nach ihrer Gesamtzahl. Außer Betrieb genommene Assets stehen zuletzt. Die Spalte zählt nur direkte Verknüpfungen: Eine virtuelle Maschine zählt die Schwachstellen ihres Hosts nicht. Siehe [Was Kadratis zählt](vulnerabilities.md#what-kanap-counts).
@@ -188,6 +190,7 @@ Der Bereich zeigt die Identitätskarte des Assets in jedem Reiter. Bearbeitungen
 - **Asset-Typ** (erforderlich): Ein neues Asset verlangt ihn, bevor es erstellt wird
 - **Cluster**: Schalten Sie ihn ein, um das Asset als Cluster zu markieren. Die Änderung wird sofort gespeichert und entfernt nichts. Sie wird für einen Cluster mit Mitgliedern und für ein Mitglied eines Clusters abgelehnt. Siehe [Cluster](#cluster)
 - **Umgebung**: Prod, Pre-prod, QA, Test, Dev, Sandbox
+- **Bediente Unternehmen**: schreibgeschützt, berechnet. Siehe [Bediente Unternehmen](#companies-served)
 - **Administrationszone**: Die Zone Ihres Administrationsmodells, zu der das Asset gehört, zum Beispiel Tier 0 für einen Domänencontroller und den Hypervisor, auf dem er läuft. Wählen Sie aus den in **IT-Landschaft > Einstellungen** konfigurierten Zonen oder **Keine Zone**. Das Asset erscheint dann in dieser Zone auf der Seite [Administrationszonen](administration-view.md)
 
 **Standort**:
@@ -238,14 +241,18 @@ Der Reiter Betrieb zeigt den Cluster des Assets und was darauf läuft: die Anwen
 | Spalte | Was sie zeigt |
 |--------|---------------|
 | **Anwendung** | Anwendungsname. Klicken Sie darauf, um die Anwendung auf ihrem Reiter **Bereitstellungen** zu öffnen |
-| **Bereitstellung** | Die Bereitstellung der Anwendung, der das Asset dient, benannt nach ihrer Umgebung |
+| **Bereitstellung** | Die Bereitstellung der Anwendung, der das Asset dient, mit ihrer [Bezeichnung](applications.md#deployments): allein ihre Umgebung, wenn sie die einzige Bereitstellung dieser Umgebung ist, sonst ihre Umgebung, ihr Name und ihre Unternehmen |
 | **Rolle** | Server-Rolle (Web, Datenbank, Anwendung usw.) |
 | **Seit** | Datum, an dem der Server zugeordnet wurde |
 | **Notizen** | Freitext-Notizen |
 
-Klicken Sie auf **Zuordnung hinzufügen**, um dieses Asset einer Anwendungs-Bereitstellung zuzuordnen. Wählen Sie die Anwendung, dann ihre Bereitstellung. Hat die Anwendung in einer Umgebung noch keine Bereitstellung, legt **+ Bereitstellung … anlegen** sie zusammen mit der Zuordnung an. Wählen Sie dann die Rolle und optional Datum und Notizen. Bei einem Mitglied eines Clusters fragt Kadratis zuerst, ob dem Cluster oder nur diesem Server zugeordnet wird. Siehe [Anwendungen auf einem Cluster](#applications-on-a-cluster). Der Stift am Ende einer Zeile öffnet die Anwendung: Die Zuordnung wird in ihrem Reiter **Bereitstellungen** bearbeitet. Das Papierkorbsymbol entfernt die Zuordnung nach einer Bestätigung. **Zuordnung hinzufügen** ist nicht verfügbar, solange in **IT-Landschaft > Einstellungen** keine Serverrolle eingerichtet ist. Diese Befehle erfordern `infrastructure:member` und `applications:member`. Ohne beide ist die Tabelle schreibgeschützt.
+Klicken Sie auf **Zuordnung hinzufügen**, um dieses Asset einer Anwendungs-Bereitstellung zuzuordnen. Wählen Sie die Anwendung, dann ihre Bereitstellung, benannt mit ihrer Bezeichnung. **+ Bereitstellung … anlegen** legt eine Bereitstellung zusammen mit der Zuordnung an: in einer Umgebung ohne Bereitstellung oder, bei einer Anwendung mit Unternehmen, neben den anderen dieser Umgebung. Bei einer Anwendung mit Unternehmen fragt dann ein Feld **Unternehmen**, welchen Unternehmen die neue Bereitstellung dient: standardmäßig **Alle Unternehmen der Anwendung**. Wählen Sie dann die Rolle und optional Datum und Notizen. Bei einem Mitglied eines Clusters fragt Kadratis zuerst, ob dem Cluster oder nur diesem Server zugeordnet wird. Siehe [Anwendungen auf einem Cluster](#applications-on-a-cluster). Der Stift am Ende einer Zeile öffnet die Anwendung: Die Zuordnung wird in ihrem Reiter **Bereitstellungen** bearbeitet. Das Papierkorbsymbol entfernt die Zuordnung nach einer Bestätigung. **Zuordnung hinzufügen** ist nicht verfügbar, solange in **IT-Landschaft > Einstellungen** keine Serverrolle eingerichtet ist. Diese Befehle erfordern `infrastructure:member` und `applications:member`. Ohne beide ist die Tabelle schreibgeschützt.
 
 Bei einem Mitglied zeigt eine dem Cluster zugeordnete Anwendung „über“ und den Namen des Clusters, ohne Stift und Papierkorb: Ändern Sie sie am Cluster.
+
+#### Bediente Unternehmen { #companies-served }
+
+**Bediente Unternehmen** im Eigenschaftenbereich listet die Unternehmen, für die das Asset arbeitet. Kadratis berechnet sie aus den Bereitstellungen, die das Asset hostet: die Unternehmen jeder Bereitstellung, und alle Unternehmen der Anwendung bei einer gemeinsamen Bereitstellung. Ein Mitglied eines Clusters zählt die Bereitstellungen, die seinem Cluster zugeordnet sind. Das Feld ist schreibgeschützt: Um es zu ändern, ändern Sie die Unternehmen der Bereitstellungen oder die Zuordnungen. Die Liste hat dieselbe Spalte, standardmäßig ausgeblendet, mit einem Filter, und der Export hat eine Spalte `served_companies` (nur Export).
 
 Ist eine Anwendung jedem Mitglied in Betrieb eines Clusters direkt zugeordnet, nennt eine Zeile unter der Tabelle des Clusters diese Mitglieder, mit **Dem Cluster zuordnen**. Nach einer Bestätigung übernimmt der Cluster die Zuordnung, und die eigenen Zuordnungen der Mitglieder werden entfernt. Die Anwendung bleibt dann verfügbar, solange ein Mitglied läuft.
 
@@ -537,6 +544,7 @@ Einige Felder werden berechnet und können nicht importiert werden:
 - **Anbieter**: Automatisch vom Standort des Assets abgeleitet und aktualisiert, wenn sich der Standort ändert
 - **Hosting**: Ein Server wird so gehostet wie sein Standort, vor Ort oder in einer Cloud. **Cloud** ist kein Asset-Typ: Wählen Sie für eine Cloud-Instanz einen Standort, dessen Hosting-Typ eine Cloud ist. Wenn Ihre Datei **Cloud** als Typ angibt, fragt Kad, welchen Typ diese Server haben, und die Umwandlung erscheint dann unter den Zuordnungen seiner Vorschau, mit **Rückgängig**. Wenn [Kad](ai-assistant.md#eine-tabelle-importieren) Server importiert, nennt seine Vorschau das Hosting jedes Standorts der Datei, zum Beispiel `LOC-4 Rechenzentrum Paris (On-Premise)`
 - **FQDN**: Aus Hostname + Domäne berechnet
+- **Bediente Unternehmen**: `served_companies`, die Namen durch Kommas getrennt, berechnet wie im Eigenschaftenbereich. Nur Export: Der Import ignoriert sie
 - **Schwachstellen**: `vulnerabilities_to_review` (die noch zu prüfenden Schwachstellen) und `severe_vulnerabilities` (die kritischen oder hohen davon), gezählt wie in der Spalte der Liste. Nur Export: Der Import ignoriert sie. Leer für ein außer Betrieb genommenes Asset. Fehlen in der Datei, wenn Schwachstellen nicht verfolgt werden
 
 ### Einschränkungen

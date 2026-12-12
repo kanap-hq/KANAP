@@ -86,8 +86,9 @@ export async function lockInterfaceApplications(mg: EntityManager, tenantId: str
 
 /**
  * The locks of a restriction's write (`InterfaceBindingsManagementService.bulkReplaceCompanies`),
- * taken by Kad's approval before it compares the links: the applications, then the interface
- * `FOR UPDATE`. False when the interface is gone.
+ * taken by Kad's approval before it compares the links: the applications, the deployments its
+ * bindings name (`FOR UPDATE`, id order), then the interface `FOR UPDATE`: the order of a binding's
+ * writer. False when the interface is gone.
  */
 export async function lockInterfaceForRestriction(mg: EntityManager, tenantId: string, interfaceId: string): Promise<boolean> {
   const [intf] = await mg.query(
@@ -96,6 +97,13 @@ export async function lockInterfaceForRestriction(mg: EntityManager, tenantId: s
   );
   if (!intf) return false;
   await lockInterfaceApplications(mg, tenantId, [intf.source, intf.target]);
+  await mg.query(
+    `SELECT id FROM app_instances
+      WHERE tenant_id = $1
+        AND id IN (SELECT unnest(ARRAY[b.source_instance_id, b.target_instance_id]) FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = $2)
+      ORDER BY id FOR UPDATE`,
+    [tenantId, interfaceId],
+  );
   const rows = await mg.query(`SELECT 1 FROM interfaces WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [tenantId, interfaceId]);
   return rows.length > 0;
 }

@@ -1275,6 +1275,9 @@ export class VulnerabilitiesService {
           criticality: app?.criticality ?? null,
           kind: a.kind,
           environment: a.environment,
+          // Hosted: the deployment and its label's pieces (an environment may hold several).
+          app_instance_id: a.app_instance_id,
+          deployment: a.deployment,
           server_name: a.asset_id ? assetsById.get(a.asset_id)?.name ?? null : null,
           /** Hosted on a server the technology reaches through another asset (a host, a cluster): that asset. */
           via_asset_name: a.via_asset_id ? assetsById.get(a.via_asset_id)?.name ?? null : null,

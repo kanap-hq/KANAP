@@ -868,7 +868,7 @@ async function recheckClusterRulesAtWrite(entities: any[], context: CsvImportCon
  * CSV configuration for Assets entity
  *
  * Column order: id, reference (AST-n, export only), name, then AssetWorkspacePage.tsx tab by tab:
- * - Overview: description (notes), properties (kind to end of life), cluster membership
+ * - Overview: description (notes), properties (kind to end of life), cluster membership, companies served (export only)
  * - Operations: operating system, vulnerabilities
  * - Network: hostname, domain, aliases, IP addresses
  *
@@ -893,6 +893,7 @@ const ASSET_CSV_HEADERS: Record<string, Record<CsvLanguage, string>> = {
   go_live_date: { en: 'Go-live date', fr: 'Date de mise en service', de: 'Inbetriebnahmedatum', es: 'Fecha de puesta en marcha' },
   end_of_life_date: { en: 'End-of-life date', fr: 'Date de fin de vie', de: 'Datum Lebensende', es: 'Fecha de fin de vida' },
   cluster: { en: 'Cluster membership', fr: 'Appartenance au cluster', de: 'Cluster-Mitgliedschaft', es: 'Pertenencia al clúster' },
+  served_companies: { en: 'Companies served', fr: 'Sociétés servies', de: 'Bediente Unternehmen', es: 'Empresas atendidas' },
   operating_system: { en: 'Operating system', fr: 'Système d’exploitation', de: 'Betriebssystem', es: 'Sistema operativo' },
   hostname: { en: 'Hostname', fr: 'Nom d’hôte', de: 'Hostname', es: 'Nombre de host' },
   domain: { en: 'Domain', fr: 'Domaine', de: 'Domäne', es: 'Dominio' },
@@ -1056,6 +1057,18 @@ export const assetCsvConfig: CsvEntityConfig = {
       required: false,
       defaultExport: true,
       label: 'Cluster Membership',
+      group: 'Technical',
+    },
+    {
+      // The companies of the deployments it runs (`served-companies.ts`): computed, export only.
+      csvColumn: 'served_companies',
+      entityProperty: 'served_companies',
+      type: CsvFieldType.STRING,
+      exportable: true,
+      importable: false,
+      required: false,
+      defaultExport: true,
+      label: 'Companies Served',
       group: 'Technical',
     },
 

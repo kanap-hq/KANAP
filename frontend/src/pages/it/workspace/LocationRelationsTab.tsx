@@ -18,6 +18,7 @@ import { useRelationLabels } from '../../../components/workspace/relations/label
 import type { RelationsColumn } from '../../../components/workspace/RelationsTable';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { deploymentLabelFull, type DeploymentLabelPieces } from '../../../utils/deploymentLabel';
 import { EnsureApplicationFeedback, useApplicationFeedback } from '../applicationFeedback';
 
 /** An asset at the location, with its provider and sub-location. */
@@ -35,6 +36,8 @@ type LocationApplicationRow = {
   lifecycle: string;
   status: string;
   environments: string[];
+  /** Its deployments on the location's assets, production first, each with the pieces of its label. */
+  deployments?: Array<DeploymentLabelPieces & { id: string }>;
 };
 
 type LocationRelationsData = {
@@ -173,7 +176,9 @@ function LocationRelationsTabView({
         header: t('workspace.location.relations.environments'),
         width: 180,
         hideOrder: 1,
-        render: (row: LocationApplicationRow) => row.environments.map(labels.environment).join(', ') || DASH,
+        render: (row: LocationApplicationRow) => (row.deployments
+          ? row.deployments.map((deployment) => deploymentLabelFull(t, deployment, labels.environment(deployment.environment)))
+          : row.environments.map(labels.environment)).join(', ') || DASH,
       },
       'lifecycle',
     ]),

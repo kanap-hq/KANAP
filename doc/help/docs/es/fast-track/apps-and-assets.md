@@ -63,7 +63,7 @@ Mientras siga en su página, **Listo** en el encabezado guarda la nueva aplicaci
 
 Toda aplicación se ejecuta en algún sitio. La pestaña **Despliegues** documenta sus entornos.
 
-Abra su aplicación y vaya a la pestaña **Despliegues**. Haga clic en **Agregar despliegue** y elija el entorno (PROD, PRE-PROD, QA, TEST, DEV o SANDBOX).
+Abra su aplicación y vaya a la pestaña **Despliegues**. Haga clic en **Agregar despliegue** y elija el entorno (PROD, PRE-PROD, QA, TEST, DEV o SANDBOX). Un entorno puede contener varios despliegues, por ejemplo una producción por empresa: dé a cada uno un **Nombre** o sus **Empresas**. Consulte [Despliegues](../applications.md#deployments).
 
 Para cada despliegue puede registrar:
 

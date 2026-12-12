@@ -16,6 +16,7 @@ export type UsageType =
   | 'allocation_rules'
   | 'contracts'
   | 'applications'
+  | 'app_instances'
   | 'assets'
   | 'technologies'
   | 'cost_centers'

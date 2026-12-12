@@ -1,3 +1,4 @@
+import { servedCompaniesOf, servedCompaniesSetPredicate, servedCompanyIdsSql } from '../../app-asset-assignments/served-companies';
 import { Injectable, Optional } from '@nestjs/common';
 import { textSortKey, type TextSortKey } from '../../common/list-sort';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -12,6 +13,7 @@ import { clusterMembershipsOf, clusterNamesText, realClusterMembershipSql } from
 import { assertSetFilterModes, bindPositional, compileAgFilterCondition, createParamNameGenerator, escapeLikePattern } from '../../common/ag-grid-filtering';
 import { assetCountsForTenantSql, assetVulnerabilityCounts, vulnerabilityCountsEnabled } from '../../vulnerabilities/vulnerability-reach-counts';
 import { effectiveAssignmentsSql, ViaCluster } from '../../app-asset-assignments/effective-assignments';
+import { deploymentPieces, readDeploymentDesignations } from '../../app-instances/deployment-designation';
 import {
   VULNERABILITIES_LIST_FIELD,
   vulnerabilityFilterPredicateSql,
@@ -461,6 +463,12 @@ export class AssetsListService extends AssetsBaseService {
     for (const item of items) {
       (item as any).cluster = clusterNamesText(memberships.get(item.id));
     }
+
+    // The companies it serves, by name: those of the deployments it runs (`served-companies.ts`).
+    const served = await servedCompaniesOf(mg, tenantId, ids);
+    for (const item of items) {
+      (item as any).served_companies = (served.get(item.id) ?? []).map((company) => company.name);
+    }
   }
 
   /**
@@ -493,6 +501,7 @@ export class AssetsListService extends AssetsBaseService {
       sub_location_name: 'sl.name',
       network_segment: ASSET_NETWORK_ZONE_SQL,
       cluster: 'cluster_asset.name',
+      served_companies: 'served_companies',
     };
 
     const fields = rawFields.filter((field) => Object.prototype.hasOwnProperty.call(FILTER_VALUE_FIELDS, field));
@@ -512,7 +521,23 @@ export class AssetsListService extends AssetsBaseService {
       // The Cluster column: the names of the real clusters the kept assets belong to, then
       // `CLUSTER_FILTER_IS_CLUSTER` when a cluster is kept, then null for a plain asset of no cluster.
       // Every statement starts with the tenant's subnets: a filter may read the network zone.
-      const distinctQuery = field === 'cluster'
+      // The companies served: the names the kept assets serve, then null for an asset that serves none.
+      const distinctQuery = field === 'served_companies'
+        ? `
+        WITH ${assetSubnetsCte(tenantParam)},
+        kept AS MATERIALIZED (SELECT DISTINCT a.id, a.tenant_id ${keptRows})
+        SELECT value FROM (
+          SELECT DISTINCT c.name AS value, 0 AS bucket
+            FROM kept k
+            JOIN LATERAL (${servedCompanyIdsSql({ tenant: 'k.tenant_id', assets: 'ARRAY[k.id]' })}) s ON true
+            JOIN companies c ON c.tenant_id = k.tenant_id AND c.id = s.company_id
+          UNION
+          SELECT NULL, 1 FROM kept k
+           WHERE NOT EXISTS (SELECT 1 FROM (${servedCompanyIdsSql({ tenant: 'k.tenant_id', assets: 'ARRAY[k.id]' })}) s)
+        ) v
+        ORDER BY bucket, value ASC
+      `
+        : field === 'cluster'
         ? `
         WITH ${assetSubnetsCte(tenantParam)},
         kept AS MATERIALIZED (SELECT DISTINCT a.id, a.tenant_id, COALESCE(a.is_cluster, false) AS is_cluster ${keptRows})
@@ -586,6 +611,7 @@ export class AssetsListService extends AssetsBaseService {
       sub_location_name: 'sl.name',
       network_segment: ASSET_NETWORK_ZONE_SQL,
       cluster: 'cluster_asset.name',
+      served_companies: 'served_companies',
     };
 
     // Date filters (date models by day, blank checks; a text model answers 400): the shared compiler.
@@ -639,6 +665,11 @@ export class AssetsListService extends AssetsBaseService {
       if (!expression) continue;
       if (field === 'cluster' && model?.filterType === 'set' && Array.isArray(model.values)) {
         whereConditions += ` AND ${clusterSetPredicate(model.values, params)}`;
+        continue;
+      }
+      // The companies served (computed): a set of names, null for "None"; no other model.
+      if (field === 'served_companies') {
+        if (model?.filterType === 'set' && Array.isArray(model.values)) whereConditions += ` AND ${servedCompaniesSetPredicate(model.values, params)}`;
         continue;
       }
 
@@ -735,14 +766,15 @@ export class AssetsListService extends AssetsBaseService {
     }
 
     // Effective: a member lists what its clusters carry too (`inherited`, `via_clusters`).
-    const assignedRows: Array<{ app_id: string; app_reference: string | null; app_name: string; environment: string; inherited: boolean; via_clusters: ViaCluster[] }> = await mg.query(
-      `SELECT a.id AS app_id, a.sequential_id AS app_reference, a.name AS app_name, ai.environment, e.inherited, e.via_clusters
+    const assignedRows: Array<{ app_id: string; app_reference: string | null; app_name: string; environment: string; app_instance_id: string; inherited: boolean; via_clusters: ViaCluster[] }> = await mg.query(
+      `SELECT a.id AS app_id, a.sequential_id AS app_reference, a.name AS app_name, ai.environment, ai.id AS app_instance_id, e.inherited, e.via_clusters
        FROM (${effectiveAssignmentsSql({ tenant: '$2', assets: 'ARRAY[$1::uuid]' })}) e
        JOIN app_instances ai ON ai.id = e.app_instance_id AND ai.tenant_id = e.tenant_id
        JOIN applications a ON a.id = ai.application_id AND a.tenant_id = ai.tenant_id
-       ORDER BY array_position(ARRAY['prod','pre_prod','qa','test','dev','sandbox'], ai.environment), a.name ASC, e.inherited`,
+       ORDER BY array_position(ARRAY['prod','pre_prod','qa','test','dev','sandbox'], ai.environment), a.name ASC, ai.id, e.inherited`,
       [id, asset.tenant_id],
     );
+    const designations = await readDeploymentDesignations(mg, asset.tenant_id, assignedRows.map((row) => row.app_instance_id));
 
     const assigned_applications = assignedRows.map((row) => ({
       id: row.app_id,
@@ -750,6 +782,9 @@ export class AssetsListService extends AssetsBaseService {
       reference: row.app_reference ?? null,
       name: row.app_name,
       environment: row.environment,
+      // The deployment and its label's pieces: an environment may hold several deployments of the application.
+      app_instance_id: row.app_instance_id,
+      deployment: deploymentPieces(designations.get(row.app_instance_id.toLowerCase())),
       inherited: !!row.inherited,
       via_clusters: row.via_clusters ?? [],
     }));

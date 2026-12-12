@@ -229,12 +229,12 @@ Un servidor retirado sigue en la lista, en gris y marcado como «retirado», par
 
 ### Aplicaciones
 
-Las aplicaciones que usan la tecnología, una fila por aplicación, entorno, servidor y versión. Para ver esta pestaña hay que poder leer las aplicaciones; sin ese derecho, una sola línea lo indica. Un Business Contributor solo ve sus propias aplicaciones.
+Las aplicaciones que usan la tecnología, una fila por aplicación, despliegue, servidor y versión. Para ver esta pestaña hay que poder leer las aplicaciones; sin ese derecho, una sola línea lo indica. Un Business Contributor solo ve sus propias aplicaciones.
 
 | Columna | Qué muestra |
 |---|---|
 | **Ref.**, **Aplicación** | La aplicación. Haga clic en la fila para abrirla |
-| **Entorno** | El entorno del despliegue |
+| **Entorno** | El despliegue, por su [etiqueta](applications.md#deployments): solo su entorno cuando es el único despliegue de ese entorno |
 | **Criticidad** | La criticidad de negocio de la aplicación |
 | **Externa** | «Sí» cuando la aplicación está expuesta al exterior |
 | **Servidor** | El servidor que lleva la tecnología para este despliegue, con su host cuando se ejecuta dentro de otro servidor. **Declarada** para una fila añadida a mano |
