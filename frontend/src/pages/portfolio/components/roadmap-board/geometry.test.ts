@@ -19,10 +19,10 @@ import {
 import type { RoadmapProject, RoadmapWeek } from './types';
 
 const project = (over: Partial<RoadmapProject>): RoadmapProject => ({
-  key: 'p1', id: 'p1', ref: 'PRJ-1', name: 'One', status: 'planned', mode: 'collaborative',
+  key: 'p1', id: 'p1', ref: 'PRJ-1', name: 'One', score: null, status: 'planned', mode: 'collaborative',
   plannedStart: null, plannedEnd: null, deadline: null, rank: 1,
   start: '2026-12-07', firstWork: '2026-12-07', end: '2026-12-25', partialEnd: null, noDates: false, reason: null,
-  parts: [], servedFirst: false, deadlineGapWeeks: null, againstCurrent: { code: 'holds', weeks: 0 },
+  parts: [], servedFirst: false, deadlineGapWeeks: null, againstCurrent: { code: 'holds', weeks: 0, who: null },
   ...over,
 });
 
@@ -123,8 +123,8 @@ describe('the runs of a bar', () => {
 
 describe('the gap with the end in force', () => {
   it('says late, early, equal, unknown end and not scheduled', () => {
-    expect(gapOf(project({ againstCurrent: { code: 'late', weeks: 3 } }))).toEqual({ kind: 'late', weeks: 3 });
-    expect(gapOf(project({ againstCurrent: { code: 'holds', weeks: -2 } }))).toEqual({ kind: 'early', weeks: 2 });
+    expect(gapOf(project({ againstCurrent: { code: 'late', weeks: 3, who: null } }))).toEqual({ kind: 'late', weeks: 3 });
+    expect(gapOf(project({ againstCurrent: { code: 'holds', weeks: -2, who: null } }))).toEqual({ kind: 'early', weeks: 2 });
     expect(gapOf(project({}))).toEqual({ kind: 'same', weeks: 0 });
     expect(gapOf(project({ end: null, partialEnd: '2026-12-18' })).kind).toBe('unknownEnd');
     expect(gapOf(project({ start: null, firstWork: null, end: null })).kind).toBe('unscheduled');

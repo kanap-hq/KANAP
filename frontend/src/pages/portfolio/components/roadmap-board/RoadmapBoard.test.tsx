@@ -34,11 +34,11 @@ const linus: RoadmapWho = { personId: 'u-linus', teamId: 't2', persons: 1 };
 
 function project(key: string, rank: number, over: Partial<RoadmapProject> = {}): RoadmapProject {
   return {
-    key, id: key, ref: `PRJ-${rank}`, name: `Project ${rank}`, status: 'planned', mode: 'collaborative',
+    key, id: key, ref: `PRJ-${rank}`, name: `Project ${rank}`, score: null, status: 'planned', mode: 'collaborative',
     plannedStart: null, plannedEnd: null, deadline: null, rank,
     start: '2026-12-07', firstWork: '2026-12-07', end: '2026-12-25', partialEnd: null, noDates: false, reason: null,
     parts: [{ who: [ada], start: '2026-12-07', firstWork: '2026-12-07', end: '2026-12-25', waitWeeks: 0, pausedWeeks: 0 }],
-    servedFirst: false, deadlineGapWeeks: null, againstCurrent: { code: 'holds', weeks: 0 },
+    servedFirst: false, deadlineGapWeeks: null, againstCurrent: { code: 'holds', weeks: 0, who: null },
     ...over,
   };
 }
@@ -48,15 +48,17 @@ function roadmap(over: Partial<RoadmapResponse> = {}): RoadmapResponse {
     launch: 'open',
     today: '2026-12-09',
     weekZero: '2026-12-07',
+    settings: { maxParallel: 2, allowPause: true, countBusinessEffort: false },
+    version: null,
     readsPersons: true,
     projects: [
       project('p-late', 1, {
         plannedStart: '2026-11-02', plannedEnd: '2026-12-18', end: '2027-01-08',
-        againstCurrent: { code: 'late', weeks: 3 },
+        againstCurrent: { code: 'late', weeks: 3, who: null },
       }),
       project('p-deadline', 2, {
         start: '2026-12-07', firstWork: '2026-12-21', end: '2027-01-08',
-        deadline: '2026-12-31', deadlineGapWeeks: 2, servedFirst: true, againstCurrent: { code: 'holds', weeks: -1 },
+        deadline: '2026-12-31', deadlineGapWeeks: 2, servedFirst: true, againstCurrent: { code: 'holds', weeks: -1, who: null },
       }),
       project('hidden-1', 3, { id: null, ref: null, name: null }),
       project('p-solo', 4, {
@@ -66,10 +68,11 @@ function roadmap(over: Partial<RoadmapResponse> = {}): RoadmapResponse {
           { who: [linus], start: '2026-12-07', firstWork: '2026-12-14', end: '2026-12-25', waitWeeks: 1, pausedWeeks: 0 },
         ],
       }),
-      project('p-none', 5, { start: null, firstWork: null, end: null, reason: { code: 'no_availability' }, againstCurrent: { code: 'not_scheduled', weeks: null } }),
+      project('p-none', 5, { start: null, firstWork: null, end: null, reason: { code: 'no_availability' }, againstCurrent: { code: 'not_scheduled', weeks: null, who: null } }),
     ],
     onHold: [],
-    missing: { excluded: [] },
+    notCounted: { businessDays: 0 },
+    missing: { excluded: [], signals: [], withoutCard: [], defaultAvailability: [] },
     capacity: [{ who: ada, daysPerWeek: 2.3 }, { who: grace, daysPerWeek: 2.3 }, { who: linus, daysPerWeek: 4.6 }],
     weeks: [
       { monday: '2026-12-07', load: [{ who: ada, projectKey: 'p-late', days: 2.3 }, { who: linus, projectKey: 'p-solo', days: 1 }] },
@@ -107,6 +110,17 @@ const projectRows = () => within(screen.getByRole('listbox', { name: 'Projects o
 const bandRows = () => within(screen.getByRole('listbox', { name: 'Load by team and person' })).getAllByRole('option');
 
 describe('RoadmapBoard', () => {
+  it('shows the score beside the name, rounded, and none for a hidden project', () => {
+    const data = roadmap();
+    data.projects[0].score = 43.96;
+    data.projects[2].score = null;
+    renderBoard(data);
+    const rows = projectRows();
+    expect(rows[0].querySelector('.rb-score')?.textContent).toBe('44');
+    expect(rows[0].getAttribute('aria-label')).toContain('score 44');
+    expect(rows[2].querySelector('.rb-score')?.textContent).toBe('');
+  });
+
   it('draws one row per project, in rank order, the reference leading to the project page', () => {
     renderBoard(roadmap());
     const rows = projectRows();
@@ -143,10 +157,10 @@ describe('RoadmapBoard', () => {
     renderBoard(roadmap({
       projects: [
         // 176 days apart (25.1 weeks), but the last Friday by Thursday 17 December is the 11th: 26 weeks.
-        project('p-a', 1, { end: '2027-06-11', plannedEnd: '2026-12-17', againstCurrent: { code: 'late', weeks: 26 } }),
+        project('p-a', 1, { end: '2027-06-11', plannedEnd: '2026-12-17', againstCurrent: { code: 'late', weeks: 26, who: null } }),
         // Ends Friday 25 December; the end in force, Thursday 31, holds until Friday 25: equal.
-        project('p-b', 2, { end: '2026-12-25', plannedEnd: '2026-12-31', againstCurrent: { code: 'holds', weeks: 0 } }),
-        project('p-c', 3, { end: '2026-12-25', plannedEnd: '2027-01-29', againstCurrent: { code: 'holds', weeks: -5 } }),
+        project('p-b', 2, { end: '2026-12-25', plannedEnd: '2026-12-31', againstCurrent: { code: 'holds', weeks: 0, who: null } }),
+        project('p-c', 3, { end: '2026-12-25', plannedEnd: '2027-01-29', againstCurrent: { code: 'holds', weeks: -5, who: null } }),
       ],
     }));
     const [a, b, c] = projectRows();
@@ -312,7 +326,7 @@ describe('RoadmapBoard', () => {
       const end = new Date(Date.UTC(2026, 11, 11 + 7 * ((i % 100) + 40))).toISOString().slice(0, 10);
       return project(`p-${i}`, i + 1, {
         start, firstWork: start, end,
-        againstCurrent: i % 3 === 0 ? { code: 'late', weeks: 4 } : { code: 'holds', weeks: -2 },
+        againstCurrent: i % 3 === 0 ? { code: 'late', weeks: 4, who: null } : { code: 'holds', weeks: -2, who: null },
         parts: [{ who: [whos[i % 60]], start, firstWork: start, end, waitWeeks: 0, pausedWeeks: 0 }],
       });
     });

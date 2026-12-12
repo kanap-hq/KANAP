@@ -1156,7 +1156,7 @@
     "title": "Cronograma del portafolio",
     "views": {
       "timeline": "Cronograma",
-      "roadmap": "Generador de hoja de ruta"
+      "generator": "Previous generator"
     },
     "navigation": {
       "backOneMonth": "Retroceder un mes",
@@ -1534,7 +1534,8 @@
       "columns": {
         "rank": "#",
         "project": "Proyecto",
-        "gap": "Desvío"
+        "gap": "Desvío",
+        "score": "Score"
       },
       "projects": "Proyectos de la hoja de ruta",
       "load": "Carga por equipo y persona",
@@ -1597,6 +1598,7 @@
       },
       "a11y": {
         "rank": "puesto {{rank}}",
+        "score": "score {{score}}",
         "ends": "termina el {{date}}",
         "late_one": "{{count}} semana de retraso",
         "late_other": "{{count}} semanas de retraso",
@@ -1604,6 +1606,53 @@
         "early_other": "{{count}} semanas de adelanto",
         "same": "mantiene su fin vigente",
         "capacity": "capacidad de {{days}} días por semana"
+      },
+      "facts": {
+        "none": "None",
+        "lateEnds": {
+          "title": "Ends that do not hold",
+          "value": "{{late}} of {{total}}",
+          "noneOf": "None of {{total}}",
+          "latest_one": "Latest: {{name}}, {{count}} week late",
+          "latest_other": "Latest: {{name}}, {{count}} weeks late"
+        },
+        "because": {
+          "title": "Because of",
+          "holder_one": "{{name}} · {{count}} project",
+          "holder_other": "{{name}} · {{count}} projects",
+          "nobody": "Nobody"
+        },
+        "end": {
+          "title": "Roadmap end",
+          "noDate": "No date",
+          "deadlinesMissed_one": "Deadline missed: {{names}}",
+          "deadlinesMissed_other": "{{count}} deadlines missed: {{names}}"
+        },
+        "toComplete": {
+          "title": "To complete",
+          "nothing": "Nothing",
+          "effortMissing_one": "{{count}} project without effort",
+          "effortMissing_other": "{{count}} projects without effort",
+          "leadOnly_one": "{{count}} project with only its lead named",
+          "leadOnly_other": "{{count}} projects with only their lead named",
+          "nobodyNamed_one": "{{count}} project with nobody named",
+          "nobodyNamed_other": "{{count}} projects with nobody named",
+          "withoutCard_one": "{{count}} person without a contributor card",
+          "withoutCard_other": "{{count}} persons without a contributor card",
+          "defaultAvailability_one": "{{count}} availability left at the default",
+          "defaultAvailability_other": "{{count}} availabilities left at the default"
+        }
+      },
+      "settings": {
+        "maxParallel": "Projects led at once per person",
+        "allowPause": "Allow a project to be paused",
+        "countBusinessEffort": "Count business effort",
+        "yes": "Yes",
+        "no": "No",
+        "notCounted": "{{days}} d not counted",
+        "version": "Dates in force: version {{number}} of {{date}}",
+        "versionBy": "Dates in force: version {{number}} of {{date}}, by {{name}}",
+        "noVersion": "Dates in force: no validated version"
       }
     }
   },

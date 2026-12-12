@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import {
   Box,
   FormControl,
@@ -29,6 +30,8 @@ import { useHeldChoices } from '../../components/fields/useHeldChoices';
 import { useAuth } from '../../auth/AuthContext';
 import { PortfolioGantt } from './components/PortfolioGantt';
 import RoadmapGenerator from './components/RoadmapGenerator';
+import RoadmapView from './components/roadmap-board/RoadmapView';
+import { moduleRightLabel, rightLevelLabel } from '../../utils/permissionLabels';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useLocale } from '../../i18n/useLocale';
@@ -82,12 +85,30 @@ const formatViewPeriod = (monthOffset: number, months: number, locale: string): 
   return `${startStr} - ${endStr}`;
 };
 
+type PlanningView = 'board' | 'timeline' | 'generator';
+
+/**
+ * The planning page: three views read from `?view=`, the roadmap by default, the timeline, and
+ * the previous generator. The page needs the projects in read before any request (every view's
+ * route does); the previous generator also needs the portfolio reports.
+ */
 export default function PlanningPage() {
-  const { t } = useTranslation(['portfolio', 'errors']);
+  const { t } = useTranslation(['portfolio', 'errors', 'admin']);
   const { hasLevel } = useAuth();
   const canEditProjectDates = hasLevel('portfolio_projects', 'contributor');
+  const canReadProjects = hasLevel('portfolio_projects', 'reader');
+  const views: PlanningView[] = canReadProjects
+    ? ['board', 'timeline', ...(hasLevel('portfolio_reports', 'reader') ? ['generator' as const] : [])]
+    : [];
+  const [searchParams, setSearchParams] = useSearchParams();
+  const asked = searchParams.get('view');
+  const planningView: PlanningView | null = canReadProjects ? (views.find((v) => v === asked) ?? 'board') : null;
+  const setPlanningView = (view: PlanningView) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('view', view);
+    setSearchParams(next, { replace: true });
+  };
   const locale = useLocale();
-  const [planningView, setPlanningView] = useState<'timeline' | 'roadmap'>('timeline');
   const [months, setMonths] = useState(3);
   const [monthOffset, setMonthOffset] = useState(0); // Offset from current month
   // The categories ticked; none: every category.
@@ -160,19 +181,37 @@ export default function PlanningPage() {
     <Box>
       <PageHeader title={t('planning.title')} />
 
-      <Stack direction="row" spacing={2} sx={{ px: 3, pb: 2 }}>
-        <ToggleButtonGroup
-          size="small"
-          value={planningView}
-          exclusive
-          onChange={(_, value) => {
-            if (value) setPlanningView(value);
-          }}
-        >
-          <ToggleButton value="timeline">{t('planning.views.timeline')}</ToggleButton>
-          <ToggleButton value="roadmap">{t('planning.views.roadmap')}</ToggleButton>
-        </ToggleButtonGroup>
-      </Stack>
+      {!canReadProjects && (
+        <Box role="alert" sx={(theme) => ({ px: 3, fontSize: 13, color: theme.palette.kanap.text.secondary })}>
+          {t('errors:MODULE_RIGHT_REQUIRED', {
+            resource: moduleRightLabel(t, 'portfolio_projects'),
+            level: rightLevelLabel(t, 'reader', 'portfolio_projects'),
+          })}
+        </Box>
+      )}
+
+      {planningView && (
+        <Stack direction="row" spacing={2} sx={{ px: 3, pb: 2 }}>
+          <ToggleButtonGroup
+            size="small"
+            value={planningView}
+            exclusive
+            onChange={(_, value: PlanningView | null) => {
+              if (value) setPlanningView(value);
+            }}
+          >
+            <ToggleButton value="board">{t('planning.board.title')}</ToggleButton>
+            <ToggleButton value="timeline">{t('planning.views.timeline')}</ToggleButton>
+            {views.includes('generator') && <ToggleButton value="generator">{t('planning.views.generator')}</ToggleButton>}
+          </ToggleButtonGroup>
+        </Stack>
+      )}
+
+      {planningView === 'board' && (
+        <Box sx={{ px: 3, pb: 2 }}>
+          <RoadmapView />
+        </Box>
+      )}
 
       {planningView === 'timeline' && (
         <>
@@ -289,7 +328,7 @@ export default function PlanningPage() {
         </>
       )}
 
-      {planningView === 'roadmap' && (
+      {planningView === 'generator' && (
         <Box sx={{ px: 3, pb: 2 }}>
           <RoadmapGenerator onApplied={handleRefetch} />
         </Box>

@@ -24,6 +24,8 @@ export interface ProjectRowView {
   name: string;
   hidden: boolean;
   tags: string[];
+  /** The priority score, rounded; empty without one or for a hidden project. */
+  score: string;
   gapText: string;
   gapAlert: boolean;
   /** Work bars hatched: an end that does not hold, on opening. */
@@ -69,6 +71,7 @@ export const ProjectRow = React.memo(function ProjectRow({
           <span className={row.hidden ? 'rb-name rb-muted' : 'rb-name'} title={row.name}>{row.name}</span>
           {row.tags.map((tag) => <span key={tag} className="rb-tag">{tag}</span>)}
         </span>
+        <span className="rb-score">{row.score}</span>
         <span className={row.gapAlert ? 'rb-end rb-alert' : 'rb-end'}>{row.gapText}</span>
       </div>
       <div className="rb-time" style={{ width }}>
