@@ -1963,21 +1963,21 @@ async function ensurePortfolioTeamsAndCapacity() {
 const PROJECT_PHASES = {
   'Fromage-as-a-Service': [
     [t('Discovery & UX Design'), '2025-06-01', '2025-09-30', 'completed'],
-    [t('MVP Development'), '2025-09-01', '2026-03-31', 'in_progress'],
-    [t('Beta Testing'), '2026-03-01', '2026-06-30', 'pending'],
-    [t('Launch & Scale'), '2026-06-01', '2026-09-30', 'pending'],
+    [t('MVP Development'), '2025-09-01', '2026-06-30', 'completed'],
+    [t('Beta Testing'), '2026-06-01', '2026-12-31', 'in_progress'],
+    [t('Launch & Scale'), '2026-12-01', '2027-01-29', 'pending'],
   ],
   'Zero Trust Fromage': [
     [t('Assessment & Architecture'), '2025-04-01', '2025-08-31', 'completed'],
-    [t('Network Segmentation'), '2025-09-01', '2026-02-28', 'in_progress'],
-    [t('Identity Hardening'), '2026-02-01', '2026-05-31', 'pending'],
-    [t('Validation & Audit'), '2026-05-01', '2026-06-30', 'pending'],
+    [t('Network Segmentation'), '2025-09-01', '2026-06-30', 'completed'],
+    [t('Identity Hardening'), '2026-06-01', '2026-12-31', 'in_progress'],
+    [t('Validation & Audit'), '2026-12-01', '2027-01-29', 'pending'],
   ],
   'Workday Global Rollout': [
     [t('France Go-Live'), '2025-04-01', '2025-07-31', 'completed'],
-    [t('Netherlands Rollout'), '2025-09-01', '2026-03-31', 'in_progress'],
-    [t('Italy Rollout'), '2026-03-01', '2026-08-31', 'pending'],
-    [t('US Rollout'), '2026-08-01', '2026-12-31', 'pending'],
+    [t('Netherlands Rollout'), '2025-09-01', '2026-03-31', 'completed'],
+    [t('Italy Rollout'), '2026-03-01', '2026-12-31', 'in_progress'],
+    [t('US Rollout'), '2026-12-01', '2027-01-29', 'pending'],
   ],
   'Cave Climate Digital Twin': caveProjectPhases(t),
 };
