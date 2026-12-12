@@ -270,6 +270,8 @@ async function main() {
     assert.equal(removed.changes.deployments_deleted, undefined, JSON.stringify(removed.changes));
     assert.equal(removed.changes.deployments_deleted_direct?.label, 'Deployments deleted, with their bindings and server assignments');
     assert.deepEqual(removed.changes.deployments_deleted_direct?.relation_items?.from?.[0]?.contents, { server_assignments: 1 }, JSON.stringify(removed.changes));
+    // The English text for the model agrees in number.
+    assert.match(String(removed.changes.deployments_deleted_direct?.from), /\(1 server assignment\)$/, JSON.stringify(removed.changes));
     assert.equal(emptied.changes.deployments_deleted?.label, 'Deployments deleted, their only company removed, with their bindings and server assignments');
     // A deletion card shows the deletion and what it takes, no field emptied one by one.
     for (const deletion of [emptied, removed]) {

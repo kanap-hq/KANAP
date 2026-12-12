@@ -35,6 +35,7 @@ import { UpdateTaskStatusAiMutationOperation } from '../mutation/operations/upda
 // presentPreview reads only the preview: the services it is built with are not needed here.
 import { SetCostShareAiMutationOperation } from '../mutation/operations/set-cost-share.ai-mutation-operation';
 import { AddCostItemAiMutationOperation } from '../mutation/operations/add-cost-item.ai-mutation-operation';
+import { contentsCountText } from '../mutation/ai-company-removal-card';
 const make = <T>(type: new (...args: any[]) => T): T => new (type as any)();
 
 function preview(overrides: Partial<AiMutationPreview>): AiMutationPreview {
@@ -1271,6 +1272,15 @@ function testRelationRolesForTheCard() {
   assert.equal(companies.relation_items, undefined);
 }
 
+// What a deletion takes, counted in English for the model: singular for one.
+function testContentsCountText() {
+  assert.equal(contentsCountText('server_assignments', 1), '1 server assignment');
+  assert.equal(contentsCountText('bindings', 1), '1 binding');
+  assert.equal(contentsCountText('bindings', 2), '2 bindings');
+  assert.equal(contentsCountText('dependencies', 1), '1 dependency');
+  assert.equal(contentsCountText('specification', 2), '2 specifications');
+}
+
 // The amounts of a budget line reach the card as numbers, the same in every language: the card writes
 // them with the column names of the budget screens and the line's currency ("Budget 2026 : 12 000 €").
 function testAmountsForTheCard() {
@@ -1684,6 +1694,7 @@ async function main() {
   testCostCards();
   testRelationRolesForTheCard();
   testAmountsForTheCard();
+  testContentsCountText();
   testCardCodesAndFieldOrder();
   testIncidentPreviewsAndWarnings();
   testIncidentNoteAndLinkCards();

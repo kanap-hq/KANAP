@@ -11,6 +11,13 @@ export const DEPLOYMENTS_DELETED_LABEL = 'Deployments deleted, their only compan
 /** The line of the deployments whose deletion was asked directly (`deployments_deleted_direct`). */
 export const DEPLOYMENTS_DELETED_DIRECT_LABEL = 'Deployments deleted, with their bindings and server assignments';
 
+/** "1 server assignment", "2 bindings": a count of `contents` in English, for the model. */
+export function contentsCountText(kind: string, total: number): string {
+  const plural = kind.replace(/_/g, ' ');
+  const singular = plural.endsWith('ies') ? `${plural.slice(0, -3)}y` : plural.replace(/s$/, '');
+  return `${total} ${total === 1 ? singular : singular === plural ? `${plural}s` : plural}`;
+}
+
 /**
  * The card lines of the thread of an application's companies removed (`application-company-removal.ts`):
  * the interfaces that lose them, and those deleted with what goes with them; the deployments that lose
@@ -35,7 +42,7 @@ export function companyRemovalCardChanges(
     if (entries.length === 0) return;
     const items = entries.map(({ name, contents }) => ({ name, role: null, ...(contents && Object.keys(contents).length > 0 ? { contents } : {}) }));
     const english = items.map((item) => {
-      const words = Object.entries(item.contents ?? {}).map(([kind, total]) => `${total} ${kind.replace(/_/g, ' ')}`);
+      const words = Object.entries(item.contents ?? {}).map(([kind, total]) => contentsCountText(kind, Number(total)));
       return words.length > 0 ? `${item.name} (${words.join(', ')})` : item.name;
     });
     changes[key] = { label, from: english.join(', '), to: null, format: 'text', relation_items: { from: items, to: [] } };
@@ -75,7 +82,7 @@ export function companyRemovalCardChanges(
       return { name: named(item), role: null, ...(Object.keys(contents).length > 0 ? { contents } : {}) };
     });
     const english = items.map((item) => {
-      const words = Object.entries(item.contents ?? {}).map(([kind, total]) => `${total} ${kind.replace(/_/g, ' ')}`);
+      const words = Object.entries(item.contents ?? {}).map(([kind, total]) => contentsCountText(kind, Number(total)));
       return words.length > 0 ? `${item.name} (${words.join(', ')})` : item.name;
     });
     changes.interfaces_deleted = {
