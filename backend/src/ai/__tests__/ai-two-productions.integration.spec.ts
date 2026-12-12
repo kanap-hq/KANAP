@@ -18,8 +18,8 @@ process.env.S3_BUCKET ||= 'ai-two-productions-spec';
 process.env.AWS_ACCESS_KEY_ID ||= 'test';
 process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 
-type Harness = { app: any; dataSource: DataSource; executor: any; entities: any; aggregates: any };
-type Seed = World & { users: Record<'master' | 'landscape', string> };
+type Harness = { app: any; dataSource: DataSource; executor: any; entities: any; aggregates: any; relations: any };
+type Seed = World & { users: Record<'master' | 'landscape' | 'operator', string> };
 
 async function createHarness(): Promise<Harness> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for ai-two-productions.integration.spec.ts.');
@@ -28,19 +28,20 @@ async function createHarness(): Promise<Harness> {
   const { AiAggregateExecutor } = require('../query/ai-aggregate.executor');
   const { AiEntityService } = require('../ai-entity.service');
   const { AiPolicyService } = require('../ai-policy.service');
+  const { AiRelationMutationSupportService } = require('../mutation/ai-relation-mutation-support.service');
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   // The surface checks (tenant AI settings, provider, subscription) are not what this spec tests.
   app.get(AiPolicyService).assertSurfaceAccess = async () => undefined;
-  return { app, dataSource: app.get(DataSource), executor: app.get(AiQueryExecutor), entities: app.get(AiEntityService), aggregates: app.get(AiAggregateExecutor) };
+  return { app, dataSource: app.get(DataSource), executor: app.get(AiQueryExecutor), entities: app.get(AiEntityService), aggregates: app.get(AiAggregateExecutor), relations: app.get(AiRelationMutationSupportService) };
 }
 
 async function seed(runner: QueryRunner): Promise<Seed> {
   const w = await seedProductions(runner, 'ai-two-prod');
   const one = async (text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
-  const role = async (name: string, resources: string[]) => {
+  const role = async (name: string, resources: string[], level = 'reader') => {
     const id = await one(`INSERT INTO roles (tenant_id, role_name, role_description) VALUES ($1, $2, $2) RETURNING id`, [w.tenantId, name]);
     for (const resource of resources) {
-      await runner.query(`INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1, $2, $3, 'reader')`, [w.tenantId, id, resource]);
+      await runner.query(`INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1, $2, $3, $4)`, [w.tenantId, id, resource, level]);
     }
     return id;
   };
@@ -52,11 +53,12 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     users: {
       master: await user('Master', await role('Landscape and master data', ['applications', 'infrastructure', 'companies'])),
       landscape: await user('Landscape', await role('IT Landscape Reader', ['applications', 'infrastructure'])),
+      operator: await user('Operator', await role('Landscape and master data members', ['applications', 'infrastructure', 'companies'], 'member')),
     },
   };
 }
 
-function ctx(runner: QueryRunner, s: Seed, user: 'master' | 'landscape') {
+function ctx(runner: QueryRunner, s: Seed, user: 'master' | 'landscape' | 'operator') {
   return { tenantId: s.tenantId, userId: s.users[user], isPlatformHost: false, surface: 'mcp' as const, authMethod: 'api_key' as const, manager: runner.manager };
 }
 
@@ -107,6 +109,33 @@ async function testWithoutCompanies(h: Harness, runner: QueryRunner, s: Seed) {
   assert.ok((context.fields_withheld ?? []).some((entry: any) => entry.field === 'deployments.companies'), 'the context says why');
 }
 
+/** Point 6: a server's assignment reads by its deployment's label; an environment of several deployments is refused, listing their labels. */
+async function testAssignmentWrites(h: Harness, runner: QueryRunner, s: Seed) {
+  const c = ctx(runner, s, 'operator');
+  const ambiguous = await h.relations.prepareUpdatePreview(c, {
+    entity_type: 'applications', ref: 'APP-1', relation: 'asset_assignments', add: [{ environment: 'prod', asset_ref: 'AST-2', role: 'app' }],
+  }).then(() => null, (error: any) => error);
+  assert.ok(ambiguous, 'prod holds three deployments: refused');
+  for (const label of ['prod · Armor SA', 'prod · Bretagne SAS', 'prod · Group · all companies of the application']) {
+    assert.ok(String(ambiguous.message).includes(label), `the refusal lists ${label}: ${ambiguous.message}`);
+  }
+  assert.match(String(ambiguous.message), /Ask the person which one/);
+
+  const preview = await h.relations.prepareUpdatePreview(c, {
+    entity_type: 'applications', ref: 'APP-1', relation: 'asset_assignments', add: [{ deployment_id: s.prodA, asset_ref: 'AST-2', role: 'app' }],
+  });
+  const labels = (items: any[]) => items.map((item) => item.label).sort();
+  assert.deepEqual(labels(preview.currentValues.items), [
+    'prod · Armor SA: AST-1 - srv-a (app)',
+    'prod · Armor SA: AST-3 - srv-common (db)',
+    'prod · Bretagne SAS: AST-2 - srv-b (app)',
+    'prod · Bretagne SAS: AST-3 - srv-common (db)',
+    'prod · Group · all companies of the application: AST-4 - srv-group (app)',
+    'qa: AST-5 - srv-qa (app)',
+  ], 'each server read with its deployment');
+  assert.ok(labels(preview.mutationInput.next_items).includes('prod · Armor SA: AST-2 - srv-b (app)'), 'the new one named the same way');
+}
+
 async function run() {
   const h = await createHarness();
   const runner = h.dataSource.createQueryRunner();
@@ -115,7 +144,7 @@ async function run() {
   const failures: string[] = [];
   try {
     const s = await seed(runner);
-    for (const [label, test] of [['reader', testReader], ['without companies', testWithoutCompanies]] as const) {
+    for (const [label, test] of [['reader', testReader], ['without companies', testWithoutCompanies], ['assignment writes', testAssignmentWrites]] as const) {
       try {
         await test(h, runner, s);
       } catch (error) {

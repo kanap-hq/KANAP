@@ -1,3 +1,5 @@
+import { readDeploymentDesignations } from '../../app-instances/deployment-designation';
+import { aiDeploymentLabel } from '../ai-deployment-read';
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
@@ -464,7 +466,8 @@ function relationItemForCard(config: RelationConfig, item: RelationItem): AiPrev
       return code && name ? { name, role: { kind: 'asset_relation', code } } : plain;
     }
     case 'app_asset_assignments': {
-      const environment = textOrNull(item.payload.environment);
+      // The deployment by its label ("prod · Armor SA") when its environment holds several, else its environment.
+      const environment = textOrNull(item.payload.deployment_label) ?? textOrNull(item.payload.environment);
       const code = textOrNull(item.payload.role);
       const name = environment && code ? between(`${environment}: `, ` (${code})`) : null;
       return environment && code && name ? { name, role: { kind: 'server_role', code }, environment } : plain;
@@ -556,12 +559,13 @@ function deploymentItem(row: Record<string, unknown>, key: string = String(row.i
   };
 }
 
-type NamedDeployment = { id: string; environment: string; lifecycle?: unknown; base_url?: unknown };
+type NamedDeployment = { id: string; environment: string; lifecycle?: unknown; base_url?: unknown; label?: unknown };
 
 /**
  * The deployment of an application a write names (`ref`): by its id, as the application's read
  * gives it, else by its environment while one deployment only is in it. When several are, the
- * assistant does not choose: the refusal lists them, for the model to ask the person which one.
+ * assistant does not choose: the refusal lists them by their label ("prod · Armor SA"), for the
+ * model to ask the person which one.
  */
 export function pickDeployment<T extends NamedDeployment>(deployments: readonly T[], ref: string): T {
   const said = ref.trim();
@@ -575,7 +579,7 @@ export function pickDeployment<T extends NamedDeployment>(deployments: readonly 
   if (matching.length === 0) throw new NotFoundException(`This application has no deployment in ${environment}.`);
   if (matching.length > 1) {
     const listed = matching
-      .map((deployment) => [`deployment_id ${deployment.id}`, textOrNull(deployment.lifecycle), textOrNull(deployment.base_url)].filter(Boolean).join(', '))
+      .map((deployment) => [`deployment_id ${deployment.id}`, textOrNull(deployment.label), textOrNull(deployment.lifecycle), textOrNull(deployment.base_url)].filter(Boolean).join(', '))
       .join('; ');
     throw new BadRequestException(
       `This application has ${matching.length} deployments in ${environment}: ${listed}. Ask the person which one, then name it by its deployment_id; nothing was prepared.`,
@@ -1371,7 +1375,7 @@ export class AiRelationMutationSupportService {
       case 'app_asset_assignments':
         return this.resolveAppAssetAssignmentInput(context, sourceId, raw, mode, currentItems);
       case 'app_deployments':
-        return this.resolveDeploymentInput(raw, mode, currentItems);
+        return this.resolveDeploymentInput(context, raw, mode, currentItems);
       default:
         throw new BadRequestException(`Unsupported relation kind ${(config as any).kind}.`);
     }
@@ -1610,8 +1614,9 @@ export class AiRelationMutationSupportService {
     // deployment only is in it (`pickDeployment`).
     const deploymentRef = textOrNull(item.deployment_id ?? item.app_instance_id) ?? textOrNull(item.environment ?? item.env);
     if (!deploymentRef) throw new BadRequestException('Name the deployment of the assignment: its deployment_id, or its environment.');
-    const deployment = pickDeployment(await this.readDeployments(context, applicationId), deploymentRef);
+    const deployment = pickDeployment(await this.labelledDeployments(context, applicationId), deploymentRef);
     const environment = deployment.environment;
+    const deploymentLabel = String(deployment.label);
     const assetRef = textOrNull(item.asset_ref ?? item.asset_id ?? item.server_ref ?? item.server_id ?? item.ref);
     if (!assetRef) throw new BadRequestException('Asset reference is required.');
     const asset = await this.resolveReference(context, 'assets', assetRef);
@@ -1625,15 +1630,16 @@ export class AiRelationMutationSupportService {
     const key = `${deployment.id}:${asset.id}:${role}`;
     const existing = currentItems.find((candidate) => candidate.key === key);
     if (mode === 'remove') {
-      if (!existing) throw new BadRequestException(`${asset.label} is not assigned as ${role} in ${environment}.`);
+      if (!existing) throw new BadRequestException(`${asset.label} is not assigned as ${role} in ${deploymentLabel}.`);
       return existing;
     }
     return {
       key,
-      label: `${environment}: ${asset.label} (${role})`,
+      label: `${deploymentLabel}: ${asset.label} (${role})`,
       payload: {
         app_instance_id: deployment.id,
         environment,
+        deployment_label: deploymentLabel,
         asset_id: asset.id,
         role,
         since_date: textOrNull(item.since_date),
@@ -1647,7 +1653,7 @@ export class AiRelationMutationSupportService {
    * existing deployment (`deployment_id`, or `deployment`: its id or its environment), takes that
    * deployment, with the fields given; an addition that names none creates one in `environment`.
    */
-  private resolveDeploymentInput(raw: unknown, mode: 'add' | 'remove', currentItems: RelationItem[]): RelationItem {
+  private async resolveDeploymentInput(context: AiExecutionContextWithManager, raw: unknown, mode: 'add' | 'remove', currentItems: RelationItem[]): Promise<RelationItem> {
     const plain = raw != null && typeof raw !== 'object' ? textOrNull(raw) : null;
     const item = objectValue(raw);
     const fields: Record<string, unknown> = Object.fromEntries(
@@ -1659,7 +1665,8 @@ export class AiRelationMutationSupportService {
     const named = textOrNull(item.deployment_id ?? item.deployment ?? item.id)
       ?? (mode === 'remove' ? plain ?? textOrNull(item.environment) : null);
     if (named) {
-      const picked = pickDeployment(currentItems.map((current) => ({ ...current.payload, id: current.key, environment: String(current.payload.environment) })), named);
+      const labels = await this.deploymentLabels(context, currentItems.map((current) => current.key));
+      const picked = pickDeployment(currentItems.map((current) => ({ ...current.payload, id: current.key, environment: String(current.payload.environment), label: labels.get(current.key.toLowerCase()) })), named);
       const existing = currentItems.find((current) => current.key === picked.id)!;
       return mode === 'remove' ? existing : { ...existing, payload: { ...existing.payload, ...fields } };
     }
@@ -1669,6 +1676,23 @@ export class AiRelationMutationSupportService {
       throw new BadRequestException('A new deployment needs its environment: prod, pre_prod, qa, test, dev or sandbox. To change a deployment, name it by its deployment_id.');
     }
     return { key: `new:${environment}`, label: environment, payload: { id: null, ...fields } };
+  }
+
+  /**
+   * The label of each deployment of `ids` as the assistant writes it (`aiDeploymentLabel`): its
+   * environment alone, else its name and companies; the companies for a person who reads them.
+   */
+  private async deploymentLabels(context: AiExecutionContextWithManager, ids: string[]): Promise<Map<string, string>> {
+    const designations = await readDeploymentDesignations(context.manager, context.tenantId, ids.filter((id) => isUuid(id)));
+    const readsCompanies = !!(await this.policy?.canReadEntityType(context, 'companies', context.manager));
+    return new Map(Array.from(designations, ([id, designation]) => [id, aiDeploymentLabel(designation, readsCompanies)]));
+  }
+
+  /** The deployments of an application, each with its label (`deploymentLabels`). */
+  private async labelledDeployments(context: AiExecutionContextWithManager, applicationId: string) {
+    const rows = await this.readDeployments(context, applicationId);
+    const labels = await this.deploymentLabels(context, rows.map((row) => String(row.id)));
+    return rows.map((row) => ({ ...row, label: labels.get(String(row.id).toLowerCase()) ?? row.environment }));
   }
 
   /**
@@ -2123,19 +2147,25 @@ export class AiRelationMutationSupportService {
       `,
       [context.tenantId, applicationId],
     );
-    return rows.map((row: any) => ({
-      key: `${row.app_instance_id}:${row.asset_id}:${row.role}`,
-      label: `${row.environment}: ${row.asset_label} (${row.role})`,
-      payload: {
-        id: row.id,
-        app_instance_id: row.app_instance_id,
-        environment: row.environment,
-        asset_id: row.asset_id,
-        role: row.role,
-        since_date: row.since_date ?? null,
-        notes: row.notes ?? null,
-      },
-    }));
+    // Each named by its deployment's label: "prod · Armor SA: SRV-1 - srv-a (app)" when prod holds several.
+    const labels = await this.deploymentLabels(context, rows.map((row: any) => String(row.app_instance_id)));
+    return rows.map((row: any) => {
+      const deploymentLabel = labels.get(String(row.app_instance_id).toLowerCase()) ?? row.environment;
+      return {
+        key: `${row.app_instance_id}:${row.asset_id}:${row.role}`,
+        label: `${deploymentLabel}: ${row.asset_label} (${row.role})`,
+        payload: {
+          id: row.id,
+          app_instance_id: row.app_instance_id,
+          environment: row.environment,
+          deployment_label: deploymentLabel,
+          asset_id: row.asset_id,
+          role: row.role,
+          since_date: row.since_date ?? null,
+          notes: row.notes ?? null,
+        },
+      };
+    });
   }
 
   /**
