@@ -102,7 +102,7 @@ All tables are tenant-scoped with standard tenant-isolation policies (`tenant_id
     | Interfaces | No | User-selected |
 - **App Instances Module** (`backend/src/app-instances/*`)
   - Endpoints: `GET /applications/:id/instances`, `POST /applications/:id/instances`, `PATCH /app-instances/:instanceId`, `DELETE /app-instances/:instanceId`.
-  - Validations: unique environment constraint, prevents deletion when bindings or assignments reference the instance, derives status/disabled timestamps consistently.
+  - Validations: one deployment per environment, set of companies and name, prevents deletion when bindings or assignments reference the instance, derives status/disabled timestamps consistently.
 - **Interfaces Module** (`backend/src/interfaces/*`)
   - `GET /interfaces` supports pagination, filters (type, lifecycle, criticality, contains_pii, owner, optional `environment` via binding EXISTS), quick search, and returns binding/coverage counts and the set of environments with bindings per interface.
   - `POST/PATCH/DELETE /interfaces` manage the logical metadata.
