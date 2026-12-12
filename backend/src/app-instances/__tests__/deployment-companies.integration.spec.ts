@@ -14,7 +14,7 @@ import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.serv
 import { Location } from '../../locations/location.entity';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { Tenant } from '../../tenants/tenant.entity';
-import { AppInstancesService, type DeploymentRead } from '../app-instances.service';
+import { AppInstancesService, companySetKey, DEPLOYMENT_NAME_MAX, type DeploymentRead } from '../app-instances.service';
 
 // The companies and the name of a deployment, through `AppInstancesService` and the writers around
 // it: one deployment per environment, set of companies and name; companies among the application's;
@@ -73,7 +73,8 @@ async function testCreateReadAndUniqueness() {
     assert.equal(created.name, 'Europe');
     assert.deepEqual(created.companies.map((c) => c.name), ['Armor SA', 'Bretagne SAS'], 'companies with their names, sorted');
     const [{ key, name_key }] = await runner.query(`SELECT company_set_key AS key, name_key FROM app_instances WHERE id = $1`, [created.id]);
-    assert.equal(key, [w.A, w.B].sort().join(','));
+    assert.equal(key, companySetKey([w.A, w.B]), 'the md5 of the sorted ids, as the trigger computes it');
+    assert.equal(key.length, 32);
     assert.equal(name_key, 'europe');
 
     // Same environment, companies and name (case and spaces aside): refused.
@@ -91,6 +92,39 @@ async function testCreateReadAndUniqueness() {
     assert.equal(listed.filter((d) => d.environment === 'prod').length, 4);
     assert.deepEqual(listed.find((d) => d.id === created.id)?.companies.map((c) => c.id), [w.A, w.B]);
     assert.deepEqual(listed.find((d) => d.name === null && d.companies.length === 0)?.companies, [], 'the shared one names no company');
+  });
+}
+
+/**
+ * A group of a hundred companies: one production for a subsidiary, another for the 99 others. The key
+ * of a set has a fixed length whatever its size (a list of ids went past an index entry at 72
+ * companies). A name beyond the bound is refused with its code.
+ */
+async function testHundredCompaniesAndLongNames() {
+  await inRolledBackTransaction(async (runner) => {
+    const w = await seed(runner, 'dep-hundred');
+    const ids: string[] = (await runner.query(
+      `INSERT INTO companies (tenant_id, name, country_iso, city)
+       SELECT $1, 'Filiale ' || g, 'FR', 'Brest' FROM generate_series(1, 100) g RETURNING id::text AS id`,
+      [w.tenantId],
+    )).map((row: { id: string }) => row.id);
+    await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) SELECT $1, $2, unnest($3::uuid[])`, [w.tenantId, w.other, ids]);
+    const subsidiary = await w.svc.instances.create(w.other, { environment: 'prod', company_ids: [ids[0]] }, null, w.opts);
+    const others = await w.svc.instances.create(w.other, { environment: 'prod', company_ids: ids.slice(1) }, null, w.opts);
+    assert.equal(others.companies.length, 99);
+    const all = await w.svc.instances.update(subsidiary.id, { company_ids: ids, name: 'Groupe' }, null, w.opts) as DeploymentRead;
+    assert.equal(all.companies.length, 100);
+    const keys: Array<{ id: string; key: string }> = await runner.query(
+      `SELECT id::text AS id, company_set_key AS key FROM app_instances WHERE tenant_id = $1 AND application_id = $2`,
+      [w.tenantId, w.other],
+    );
+    assert.deepEqual(keys.map((row) => row.key.length), [32, 32]);
+    assert.equal(keys.find((row) => row.id === others.id)?.key, companySetKey(ids.slice(1)));
+    // The same 99 under the same name: the service's check and the key agree.
+    await refused(runner, () => w.svc.instances.create(w.other, { environment: 'prod', company_ids: [...ids.slice(1)].reverse() }, null, w.opts), 409, 'deployment_environment_taken');
+    await refused(runner, () => w.svc.instances.create(w.other, { environment: 'qa', name: 'x'.repeat(DEPLOYMENT_NAME_MAX + 1) }, null, w.opts), 400, 'deployment_name_too_long');
+    await refused(runner, () => w.svc.instances.update(others.id, { name: 'é'.repeat(DEPLOYMENT_NAME_MAX + 1) }, null, w.opts), 400, 'deployment_name_too_long');
+    await w.svc.instances.create(w.other, { environment: 'qa', name: 'é'.repeat(DEPLOYMENT_NAME_MAX) }, null, w.opts);
   });
 }
 
@@ -224,6 +258,7 @@ async function testNewVersionKeepsOrSharesDeployments() {
 
 runSpecs('deployment-companies.integration.spec', [
   ['create, read and one deployment per environment, companies and name', testCreateReadAndUniqueness],
+  ['a hundred companies, and the bound of a name', testHundredCompaniesAndLongNames],
   ['update of the companies, never shared by accident', testUpdateCompaniesAndShared],
   ['a change of environment moves the bindings', testEnvironmentChangeMovesBindings],
   ['companies and name in the application history', testHistoryReadsCompaniesAndName],

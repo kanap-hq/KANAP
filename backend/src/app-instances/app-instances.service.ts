@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
@@ -43,9 +43,15 @@ export type DeploymentRead = AppInstance & { companies: DeploymentCompany[] };
 /** The answer of a modification whose guided removal deleted the deployment (its last company removed). */
 export type DeploymentDeleted = { id: string; deleted: true };
 
-/** The company set of a deployment as its key stores it: ids sorted (byte order, as `COLLATE "C"`) and joined. */
-function companySetKey(ids: readonly string[]): string {
-  return [...ids].sort().join(',');
+/** The longest name of a deployment (the database's `ck_app_instances_name_length`). */
+export const DEPLOYMENT_NAME_MAX = 200;
+
+/**
+ * The company set of a deployment as its key stores it (the trigger of migration 1856580000000): the
+ * md5 of its ids sorted (byte order, as `COLLATE "C"`) and joined by `,`; `''` for a shared deployment.
+ */
+export function companySetKey(ids: readonly string[]): string {
+  return ids.length === 0 ? '' : createHash('md5').update([...ids].map((id) => id.toLowerCase()).sort().join(',')).digest('hex');
 }
 
 @Injectable()
@@ -95,6 +101,15 @@ export class AppInstancesService {
     if (value == null) return null;
     const text = String(value).trim();
     return text.length === 0 ? null : text;
+  }
+
+  /** A deployment's name, trimmed (none: null); 400 `deployment_name_too_long` beyond `DEPLOYMENT_NAME_MAX` characters. */
+  private normalizeName(value: unknown): string | null {
+    const name = this.normalizeNullableText(value);
+    if (name && [...name].length > DEPLOYMENT_NAME_MAX) {
+      throw applicationBadRequest('deployment_name_too_long', `A deployment's name holds at most ${DEPLOYMENT_NAME_MAX} characters.`, { max: String(DEPLOYMENT_NAME_MAX) });
+    }
+    return name;
   }
 
   private normalizeBoolean(value: unknown, fallback: boolean): boolean {
@@ -461,7 +476,7 @@ export class AppInstancesService {
       throw applicationBadRequest('body_required', 'Body is required');
     }
     const environment = this.normalizeEnvironment(payload.environment ?? payload.env ?? payload.environment_id);
-    const name = this.normalizeNullableText(payload.name);
+    const name = this.normalizeName(payload.name);
     const companyIds = this.companiesOf(payload) ?? [];
     await this.lockApplication(mg, tenantId, app.id);
     await this.assertCompaniesOfApplication(mg, tenantId, app.id, companyIds);
@@ -558,7 +573,7 @@ export class AppInstancesService {
     const environment = payload.environment && payload.environment !== existing.environment
       ? this.normalizeEnvironment(payload.environment)
       : existing.environment;
-    const name = payload.name !== undefined ? this.normalizeNullableText(payload.name) : existing.name;
+    const name = payload.name !== undefined ? this.normalizeName(payload.name) : existing.name;
     const companiesChanged = companySetKey(nextCompanies) !== companySetKey(storedCompanies);
     const environmentChanged = environment !== existing.environment;
     if (companiesChanged) await this.assertCompaniesOfApplication(mg, tenantId, existing.application_id, nextCompanies);

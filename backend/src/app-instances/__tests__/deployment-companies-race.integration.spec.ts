@@ -12,6 +12,9 @@ import { AppInstancesService } from '../app-instances.service';
 // Two creations of the same deployment (environment, companies, name) at once: the second waits for
 // the first (the application's row), then reads it and gets the coded refusal (409
 // `deployment_environment_taken`), never the database's error at the commit. One deployment stays.
+// Two writers without the application's lock (raw statements) that delete, or insert, two companies of
+// one deployment at once: the key trigger locks the deployment first, so the second computes the key
+// after the first commits, and the key stays that of the rows left.
 
 function instances(manager: EntityManager) {
   const audit = new AuditService(manager.getRepository(AuditLog));
@@ -75,7 +78,54 @@ async function aWriterWithoutTheLock() {
   });
 }
 
+/** The key stored and the key of the rows, as the trigger computes it. */
+async function keys(race: { read: (text: string, params?: unknown[]) => Promise<any[]> }, instance: string) {
+  const [row] = await race.read(
+    `SELECT (SELECT company_set_key FROM app_instances WHERE id = $1) AS stored,
+            (SELECT CASE WHEN count(*) = 0 THEN '' ELSE md5(string_agg(company_id::text, ',' ORDER BY company_id::text COLLATE "C")) END
+               FROM app_instance_companies WHERE app_instance_id = $1) AS actual`,
+    [instance],
+  );
+  return row as { stored: string; actual: string };
+}
+
+async function concurrentCompanyRows(kind: 'delete' | 'insert') {
+  await withRace(`dep-key-${kind}`, async (race) => {
+    const w = await race.seedWith(async (runner) => {
+      const one = async (text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
+      const ids: string[] = [];
+      for (const name of ['Armor SA', 'Breizh SAS', 'Cornouaille SARL']) {
+        ids.push(await one(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Brest') RETURNING id`, [race.tenantId, name]));
+      }
+      const app = await one(`INSERT INTO applications (tenant_id, name) VALUES ($1, 'Ledger') RETURNING id`, [race.tenantId]);
+      for (const c of ids) await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [race.tenantId, app, c]);
+      const d = await one(`INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id`, [race.tenantId, app]);
+      const held = kind === 'delete' ? ids : [ids[2]];
+      for (const c of held) await runner.query(`INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)`, [race.tenantId, app, d, c]);
+      return { A: ids[0], B: ids[1], app, d };
+    });
+    const write = kind === 'delete'
+      ? (company: string) => (m: EntityManager) => m.query(`DELETE FROM app_instance_companies WHERE tenant_id = $1 AND app_instance_id = $2 AND company_id = $3`, [race.tenantId, w.d, company])
+      : (company: string) => (m: EntityManager) => m.query(`INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)`, [race.tenantId, w.app, w.d, company]);
+    const first = await race.open(`${kind} A`);
+    const second = await race.open(`${kind} B`);
+    const match = kind === 'delete' ? sql.deleteFrom('app_instance_companies') : sql.insertInto('app_instance_companies');
+    const gate = race.gate(first, { label: `A ${kind}d`, when: 'after', match });
+    const firstWork = race.start(first, write(w.A));
+    assert.equal(await progress(firstWork, { party: first, gate }), 'gated');
+    const secondWork = race.start(second, write(w.B));
+    assert.equal(await progress(secondWork, { party: second }), 'blocked', 'the second writer waits for the deployment row');
+    gate.release();
+    assertSucceeded(await settle(firstWork), `first ${kind}`);
+    assertSucceeded(await settle(secondWork), `second ${kind}`);
+    const { stored, actual } = await keys(race, w.d);
+    assert.equal(stored, actual, 'the key is that of the rows left');
+  });
+}
+
 void runRaceSpecs('deployment-companies-race', [
+  ['two raw deletes of companies of one deployment', () => concurrentCompanyRows('delete')],
+  ['two raw inserts of companies of one deployment', () => concurrentCompanyRows('insert')],
   ['two creations of the same deployment', twoCreationsOfTheSameDeployment],
   ['a writer without the lock', aWriterWithoutTheLock],
 ]);

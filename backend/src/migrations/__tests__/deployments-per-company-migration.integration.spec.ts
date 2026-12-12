@@ -2,7 +2,7 @@
 import 'dotenv/config';
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { DeploymentsPerCompany1856580000000 } from '../1856580000000-deployments-per-company';
@@ -11,7 +11,8 @@ import { DeploymentsPerCompany1856580000000 } from '../1856580000000-deployments
  * Migration 1856580000000, in a rolled-back transaction: replayed on a database where each
  * application has one deployment per environment, it passes (both keys `''`), and again; then two
  * productions of different companies pass, two of the same companies without a name are refused,
- * with two names accepted; the trigger keeps the companies' key; a company a deployment names
+ * with two names accepted; the trigger keeps the companies' key (an md5 of the sorted ids, on insert,
+ * update and delete); a name beyond its bound is refused; a company a deployment names
  * cannot leave the application; a deployment's companies go with it; nothing leaves the tenant.
  */
 
@@ -26,6 +27,9 @@ async function seedTenant(runner: QueryRunner, label: string): Promise<string> {
   );
   return tenant;
 }
+
+/** The key the trigger stores for a set of companies: the md5 of the sorted ids joined by `,`, `''` for none. */
+const setKey = (ids: string[]) => (ids.length === 0 ? '' : createHash('md5').update([...ids].sort().join(',')).digest('hex'));
 
 const inTenant = (runner: QueryRunner, tenant: string) => runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenant]);
 const id = async (runner: QueryRunner, sql: string, params: unknown[]) => String((await runner.query(sql, params))[0].id);
@@ -120,7 +124,7 @@ async function testKeysAndTrigger() {
     const europe = await deployment(runner, w, 'prod');
     await serve(runner, w, europe, [w.B, w.A]);
     const [{ key }] = await runner.query(`SELECT company_set_key AS key FROM app_instances WHERE id = $1`, [europe]);
-    assert.equal(key, [w.A, w.B].sort().join(','), 'the trigger keeps the sorted ids');
+    assert.equal(key, setKey([w.A, w.B]), 'the trigger keeps the md5 of the sorted ids');
 
     // Two productions of different companies.
     const north = await deployment(runner, w, 'prod');
@@ -135,11 +139,16 @@ async function testKeysAndTrigger() {
     assert.equal(await failure(runner, 'SELECT 1'), null);
     const [{ name_key }] = await runner.query(`SELECT name_key FROM app_instances WHERE id = $1`, [north]);
     assert.equal(name_key, 'nord');
+    assert.equal(await failure(runner, `UPDATE app_instances SET name = repeat('n', 201) WHERE id = $1`, [north]), '23514', 'a name beyond 200 characters');
     assert.equal(await failure(runner, `UPDATE app_instances SET name = 'NORD' WHERE id = $1`, [twin]), '23505', 'names compare without case and spaces');
 
     // Deleting a company row moves the key; the last one leaves it empty (shared).
     await runner.query(`DELETE FROM app_instance_companies WHERE app_instance_id = $1 AND company_id = $2`, [europe, w.B]);
-    assert.equal((await runner.query(`SELECT company_set_key AS key FROM app_instances WHERE id = $1`, [europe]))[0].key, w.A);
+    assert.equal((await runner.query(`SELECT company_set_key AS key FROM app_instances WHERE id = $1`, [europe]))[0].key, setKey([w.A]));
+    // An update of a company row moves the key too.
+    await runner.query(`UPDATE app_instance_companies SET company_id = $2 WHERE app_instance_id = $1`, [europe, w.B]);
+    assert.equal((await runner.query(`SELECT company_set_key AS key FROM app_instances WHERE id = $1`, [europe]))[0].key, setKey([w.B]));
+    await runner.query(`UPDATE app_instance_companies SET company_id = $2 WHERE app_instance_id = $1`, [europe, w.A]);
     assert.equal(await failure(runner, 'SELECT 1'), null, 'A alone without a name: no other deployment holds it');
     await runner.query(`DELETE FROM app_instance_companies WHERE app_instance_id = $1`, [europe]);
     assert.equal((await runner.query(`SELECT company_set_key AS key FROM app_instances WHERE id = $1`, [europe]))[0].key, '');
@@ -184,7 +193,7 @@ async function testNothingLeavesTheTenant() {
     // The trigger runs under the writer's policies: another tenant's deployment keeps its key.
     await inTenant(runner, mine.tenant);
     const [{ key }] = await runner.query(`SELECT company_set_key AS key FROM app_instances WHERE id = $1`, [prod]);
-    assert.equal(key, mine.A);
+    assert.equal(key, setKey([mine.A]));
     void theirs;
   });
 }

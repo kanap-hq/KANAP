@@ -1,6 +1,8 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 const LOG = '[Migration] DeploymentsPerCompany:';
+/** The longest name of a deployment (`AppInstancesService` refuses a longer one with a code). */
+const DEPLOYMENT_NAME_MAX = 200;
 
 /**
  * A deployment names the companies it serves, among those of its application, and an optional name:
@@ -15,18 +17,22 @@ const LOG = '[Migration] DeploymentsPerCompany:';
  *   `(app_instance_id, application_id)` to `app_instances (id, application_id)` (a unique key added
  *   here), deleted with it. RLS enabled and forced, policy `app_instance_companies_tenant_isolation`.
  *   No company is a shared deployment: it serves every company of its application.
- * - `app_instances.name` (nullable) and `name_key`, the name trimmed and in lower case, `''` without a
- *   name: a stored generated column, a function of the row alone that no writer can leave stale.
- * - `app_instances.company_set_key`: the ids of its companies, sorted (byte order) and joined, `''` for a shared
- *   deployment, kept by a trigger on `app_instance_companies` (insert and delete), which a writer of
- *   that table cannot bypass.
+ * - `app_instances.name` (nullable, at most `DEPLOYMENT_NAME_MAX` characters) and `name_key`, the name
+ *   trimmed and in lower case, `''` without a name: a stored generated column, a function of the row
+ *   alone that no writer can leave stale.
+ * - `app_instances.company_set_key`: the md5 of the ids of its companies, sorted (byte order) and
+ *   joined by `,`, `''` for a shared deployment: 32 characters whatever the number of companies, so
+ *   that the key below stays within an index entry. Kept by a trigger on `app_instance_companies`
+ *   (insert, update and delete), which locks the deployment's row before it reads its companies: two
+ *   writers of one deployment's companies compute its key one after the other.
  * - `UNIQUE (tenant_id, application_id, environment, company_set_key, name_key)`, deferred to the
  *   commit (the trigger moves the key one company at a time), instead of `uq_app_instances_env`. Every
  *   row present has both keys `''`: the new key states the former rule on them, and adding it cannot
  *   fail on real data.
  *
  * Rerun, every step finds its object and leaves it. down() undoes all of it, and refuses (before any
- * change) while an application has two deployments in one environment, which the former key forbids.
+ * change) while an application has two deployments in one environment, which the former key forbids;
+ * it logs the companies and names of deployments it deletes.
  */
 export class DeploymentsPerCompany1856580000000 implements MigrationInterface {
   name = 'DeploymentsPerCompany1856580000000';
@@ -38,6 +44,7 @@ export class DeploymentsPerCompany1856580000000 implements MigrationInterface {
          GENERATED ALWAYS AS (lower(btrim(COALESCE(name, '')))) STORED NOT NULL`,
     );
     await queryRunner.query(`ALTER TABLE app_instances ADD COLUMN IF NOT EXISTS company_set_key text NOT NULL DEFAULT ''`);
+    await addConstraint(queryRunner, 'app_instances', 'ck_app_instances_name_length', `CHECK (char_length(name) <= ${DEPLOYMENT_NAME_MAX})`);
     await addConstraint(queryRunner, 'app_instances', 'uq_app_instances_id_application', 'UNIQUE (id, application_id)');
     await addConstraint(
       queryRunner,
@@ -73,35 +80,47 @@ export class DeploymentsPerCompany1856580000000 implements MigrationInterface {
         USING (tenant_id = app_current_tenant())
         WITH CHECK (tenant_id = app_current_tenant())`);
 
-    // The key of the deployment's companies, computed again from its rows after each insert or delete.
-    // It runs under the policies of the writer's session: it never reaches another tenant's deployment.
+    // The key of the deployment's companies, computed again from its rows after each insert, update or
+    // delete. The deployment's row is locked first (`FOR NO KEY UPDATE`, which the key of a company row,
+    // `FOR KEY SHARE`, does not wait for): a second writer of its companies waits for the first one's
+    // commit, then reads its rows afresh, and never leaves a stale key. An update that moves a row to
+    // another deployment computes both, in id order. It runs under the policies of the writer's
+    // session: it never reaches another tenant's deployment.
     await queryRunner.query(`
       CREATE OR REPLACE FUNCTION app_instance_company_set_key() RETURNS trigger
       LANGUAGE plpgsql AS $$
       DECLARE
         row_tenant uuid;
-        row_instance uuid;
+        instances uuid[];
+        instance uuid;
         next_key text;
       BEGIN
-        IF TG_OP = 'DELETE' THEN
+        IF TG_OP = 'INSERT' THEN
+          row_tenant := NEW.tenant_id;
+          instances := ARRAY[NEW.app_instance_id];
+        ELSIF TG_OP = 'DELETE' THEN
           row_tenant := OLD.tenant_id;
-          row_instance := OLD.app_instance_id;
+          instances := ARRAY[OLD.app_instance_id];
         ELSE
           row_tenant := NEW.tenant_id;
-          row_instance := NEW.app_instance_id;
+          instances := ARRAY(SELECT DISTINCT unnest(ARRAY[OLD.app_instance_id, NEW.app_instance_id]) ORDER BY 1);
         END IF;
-        SELECT COALESCE(string_agg(l.company_id::text, ',' ORDER BY l.company_id::text COLLATE "C"), '') INTO next_key
-          FROM app_instance_companies l
-         WHERE l.tenant_id = row_tenant AND l.app_instance_id = row_instance;
-        UPDATE app_instances
-           SET company_set_key = next_key
-         WHERE tenant_id = row_tenant AND id = row_instance AND company_set_key IS DISTINCT FROM next_key;
+        FOREACH instance IN ARRAY instances LOOP
+          PERFORM 1 FROM app_instances WHERE tenant_id = row_tenant AND id = instance FOR NO KEY UPDATE;
+          SELECT CASE WHEN count(*) = 0 THEN ''
+                      ELSE md5(string_agg(l.company_id::text, ',' ORDER BY l.company_id::text COLLATE "C")) END INTO next_key
+            FROM app_instance_companies l
+           WHERE l.tenant_id = row_tenant AND l.app_instance_id = instance;
+          UPDATE app_instances
+             SET company_set_key = next_key
+           WHERE tenant_id = row_tenant AND id = instance AND company_set_key IS DISTINCT FROM next_key;
+        END LOOP;
         RETURN NULL;
       END
       $$`);
     await queryRunner.query(`
       CREATE OR REPLACE TRIGGER trg_app_instance_companies_set_key
-        AFTER INSERT OR DELETE ON app_instance_companies
+        AFTER INSERT OR UPDATE OR DELETE ON app_instance_companies
         FOR EACH ROW EXECUTE FUNCTION app_instance_company_set_key()`);
     console.log(`${LOG} deployment companies and names ready`);
   }
@@ -113,6 +132,26 @@ export class DeploymentsPerCompany1856580000000 implements MigrationInterface {
       await addConstraint(queryRunner, 'app_instances', 'uq_app_instances_env', 'UNIQUE (tenant_id, application_id, environment)');
     } catch (error) {
       throw new Error(`${LOG} down refused: an application has two deployments in one environment. Delete one first. (${(error as Error).message})`);
+    }
+    // What goes, counted with row level security off (a migration runs without a tenant, and FORCE
+    // applies to the owner): every deployment that names companies becomes shared, and loses its name.
+    const [{ present }] = await queryRunner.query(`SELECT to_regclass('app_instance_companies') IS NOT NULL AS present`);
+    if (present) {
+      await queryRunner.query(`ALTER TABLE app_instance_companies DISABLE ROW LEVEL SECURITY`);
+      const [links] = await queryRunner.query(
+        `SELECT count(*)::int AS rows, count(DISTINCT app_instance_id)::int AS deployments, count(DISTINCT tenant_id)::int AS tenants FROM app_instance_companies`,
+      );
+      console.log(`${LOG} down: ${links.deployments} deployment(s) of ${links.tenants} tenant(s) lose their ${links.rows} company row(s) and become shared`);
+    }
+    const [{ named }] = await queryRunner.query(
+      `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'app_instances' AND column_name = 'name') AS named`,
+    );
+    if (named) {
+      await queryRunner.query(`ALTER TABLE app_instances DISABLE ROW LEVEL SECURITY`);
+      const [{ names }] = await queryRunner.query(`SELECT count(*)::int AS names FROM app_instances WHERE name IS NOT NULL`);
+      await queryRunner.query(`ALTER TABLE app_instances ENABLE ROW LEVEL SECURITY`);
+      await queryRunner.query(`ALTER TABLE app_instances FORCE ROW LEVEL SECURITY`);
+      console.log(`${LOG} down: ${names} deployment name(s) dropped`);
     }
     // The table takes its trigger with it.
     await queryRunner.query(`DROP TABLE IF EXISTS app_instance_companies`);
