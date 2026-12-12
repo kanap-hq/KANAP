@@ -116,6 +116,8 @@ The org chart draws the reporting line of your contributors, built from the **Ma
 
 Click a contributor row to open their workspace. The header shows the contributor's reference (`MEM-1`, `MEM-2`…, click it to copy), their name, team, availability, and skill count. The reference is also what the page address uses. A link saved with the former `CTR-1` form still opens the contributor. Use the arrows next to the back link (or the left and right arrow keys) to move to the previous or next contributor in list order. Press **Escape** to return to the list.
 
+The roadmap icon in the header opens **Planning** with this person selected on the roadmap and their load panel open. It shows when you can read the planning, the projects and the portfolio reports.
+
 The workspace has four tabs, **General**, **Skills**, **Time Logged** and **History**, plus a **Properties** panel on the right that holds the job title, team, availability, and classification defaults. Open or close the panel with the tab on its edge, or press **P**.
 
 Every change saves automatically. A short "Saving… / Saved" note appears next to the header metadata while a change is written.
@@ -153,6 +155,8 @@ What a day of this person's time costs, in the reporting currency, for the **Cos
 
 **Project availability**
 Use the slider to set how many days per month this person can work on portfolio projects. Range is 0 to 20 days, with 0.5-day increments. Default is 5 days. The value is saved when you release the slider.
+
+Under the value, the panel shows the same availability in days per week, the unit the roadmap plans with (days per month × 12 / 52, so 10 days per month is 2.3 days per week). The workspace header shows both.
 
 **Classification defaults**
 Set the classification values that pre-fill new tasks, requests, and projects when classification fields are still empty. This saves time for contributors who consistently work in the same area.

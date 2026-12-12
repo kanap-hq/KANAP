@@ -1,25 +1,62 @@
 # Portfolio Planning
 
-Portfolio Planning helps you plan and update project dates at portfolio level. It combines a manual timeline view with an automatic roadmap generator that schedules projects based on remaining effort, dependencies, and contributor capacity.
+Portfolio Planning shows when your projects can really be done with the people you have. It opens on the **Roadmap**, computed from the remaining effort of each project, the people named on it and their availability. The **Timeline** lets you move project dates by hand, and the **Previous generator** keeps the former scheduling tool until the roadmap replaces it.
 
 ## Getting started
 
 Navigate to **Portfolio Management > Planning**.
 
 **Permissions**:
-- You need `portfolio_projects:reader` to access the Planning page and timeline data.
-- You need `portfolio_reports:reader` to generate roadmap scenarios.
-- You need `portfolio_projects:contributor` to drag project dates, change a project's scheduling mode, and apply generated dates.
+- You need `portfolio_planning:reader` and `portfolio_projects:reader` to open the page, the roadmap and the timeline. With the planning alone, the page says which right is missing and shows nothing else.
+- With `portfolio_reports:reader`, the roadmap names the people: the load of each person, who holds a date, the person panel. Without it, the load is shown by team, even for a team of one.
+- If you only read the projects you take part in, the roadmap shows the other projects as **Project you cannot read**: their dates and their load still count, but their name, reference and score stay hidden. `portfolio_reports:reader` lifts that mask, since the reports already name every project.
+- You need `portfolio_reports:reader` for the previous generator.
+- You need `portfolio_projects:contributor` to drag project dates in the timeline, change a project's scheduling mode, and apply generated dates.
 
 If you do not see Planning in the menu, ask your administrator to grant the required access.
 
 ---
 
-## Planning modes
+## Planning views
 
-Use the mode toggle at the top of the page:
-- **Timeline**: Manual date planning in the Gantt chart
-- **Roadmap Generator**: Automatic schedule simulation and selective apply
+Use the toggle at the top of the page:
+- **Roadmap** (the default): the computed roadmap, its facts and its panels
+- **Timeline**: manual date planning in the Gantt chart
+- **Previous generator**: the former schedule simulation, with selective apply
+
+The view is part of the page address, so the browser's back button returns to the previous view.
+
+---
+
+## Roadmap
+
+### The four facts
+
+A line of four blocks sums up the roadmap:
+- **Ends that do not hold**: how many computed ends fall after the project's end in force (its planned end), out of the projects that have an end, and the latest of them.
+- **Because of**: the people who hold those ends, most ends first. Without the portfolio reports, the teams.
+- **Roadmap end**: the latest computed end, and the projects whose deadline is missed.
+- **To complete**: what the calculation lacks, such as projects without effort, projects with only their lead named, projects with nobody named, people without a contributor card, and availabilities left at the default. Click it to open the list in a side panel.
+
+### Settings and version
+
+Three settings are shown read only: **Projects led at once per person** (1, 2 or 3), **Allow a project to be paused** (to let better-ranked projects through), and **Count business effort**. When business effort is not counted, the days left out are shown beside it. The version line names the version whose dates are in force, or says that none was validated yet.
+
+### The board
+
+Projects are listed in rank order with their score and the gap between the computed end and the end in force. Each bar shows the weeks of work, the weeks a project waits for a place or is paused (thin), the dates in force (a line under the bar) and the deadline (a diamond, filled when it is missed). Hatched bars mark an end that does not hold. Under the projects, the load band shows each team's load on its capacity per week, and each person's when you read the portfolio reports. Switch between **Weeks** and **Months** with the scale toggle.
+
+### Side panels
+
+Click a project, a person or the **To complete** fact to open a panel on the right of the board. The panel does not block the board: click another row to explain it, or close the panel with its cross or **Escape**.
+
+- **Why this date** (a project): rank, score, status, teamwork mode, start, first week of work and end; who holds the date, with the days left to do and their days per week; the weeks spent waiting for a place or paused, and which projects held those places; the wait between the start and the first week of work; whether it was served first; its deadline, held or missed, and what it lacks; the gap with its end in force; the projects it waits for; and the load of each person on it. The project name links to the project. Without the portfolio reports, the panel names the team that holds the date, never a person.
+- **Person** (with the portfolio reports): availability in days per week, the projects the person works on with their days and the date their work on each ends, the week from which more than half of their availability is free again, and the ends that do not hold because of them. The projects the person does not work on are dimmed on the board while they are selected. Without the portfolio reports, a team row only folds and unfolds.
+- **To complete**: one line per kind of gap, with the projects or people concerned. A project without effort links to its **Effort** tab, a project without people named to its team, and an availability left at the default to the contributor (when you can open contributors). Projects you cannot read are counted, not named.
+
+### Opening the roadmap from a project or a contributor
+
+The roadmap icon in the header of a project or a contributor opens this page with that record selected and its panel open. When the project is not on the roadmap, the page says so, and why when it is on hold or not computed (without effort, for example).
 
 ---
 
@@ -40,9 +77,9 @@ Use Timeline mode for direct planning edits.
 
 ---
 
-## Roadmap Generator mode
+## Previous generator
 
-Roadmap Generator computes proposed project dates from the selected scope and planning parameters.
+The previous generator computes proposed project dates from the selected scope and planning parameters.
 
 ### Scenario controls
 - **Start Date**
@@ -135,9 +172,9 @@ If projects are unschedulable, check contributor assignments, contributor availa
 
 ---
 
-## How the scheduler works
+## How the previous generator works
 
-The Roadmap Generator simulates project execution week by week. Each week it decides which projects receive work and how much effort each contributor burns. The simulation runs from the **Start Date** forward until all projects are completed or the horizon limit is reached.
+The previous generator simulates project execution week by week. Each week it decides which projects receive work and how much effort each contributor burns. The simulation runs from the **Start Date** forward until all projects are completed or the horizon limit is reached.
 
 ### Capacity
 

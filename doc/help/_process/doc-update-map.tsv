@@ -151,6 +151,7 @@ portfolio-projects.md	frontend/src/pages/portfolio/ProjectsPage.tsx
 portfolio-projects.md	frontend/src/pages/portfolio/ProjectWorkspacePage.tsx
 portfolio-projects.md	frontend/src/pages/portfolio/components/ProjectTimeline.tsx
 portfolio-planning.md	frontend/src/pages/portfolio/PlanningPage.tsx
+portfolio-planning.md	frontend/src/pages/portfolio/components/roadmap-board/**
 portfolio-reporting.md	frontend/src/pages/portfolio/ReportsPage.tsx
 portfolio-reporting.md	frontend/src/pages/portfolio/FlowReport.tsx
 portfolio-reporting.md	frontend/src/pages/portfolio/ByAssigneeReport.tsx
