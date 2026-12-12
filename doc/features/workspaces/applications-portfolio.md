@@ -26,8 +26,9 @@ All tables are tenant-scoped with standard tenant-isolation policies (`tenant_id
 ### App Instances
 - `app_instances`: `{ id, tenant_id, application_id, environment('prod'|'pre_prod'|'qa'|'test'|'dev'|'sandbox'), hosting_model('on_premise'|'saas'|'public_cloud'|'private_cloud'), lifecycle(text), sso_enabled, mfa_supported, base_url?, region?, zone?, notes?, status(text), disabled_at?, created_at, updated_at }`.
   - `lifecycle` values are validated against the tenant’s IT Ops lifecycle settings (defaults: Proposed, Active, Deprecated, Retired). `status` mirrors lifecycle (`retired` instances persist as disabled).
+  - `name?` (optional) and the companies it serves, `app_instance_companies (application_id, app_instance_id, company_id)`, among the companies of the application (a deferred key to `application_companies`, so a company a deployment names cannot leave the application). No company: a shared deployment, serving every company of the application.
 - Uniques/Indexes:
-  - `UNIQUE (tenant_id, application_id, environment)`
+  - `UNIQUE (tenant_id, application_id, environment, company_set_key, name_key)`, deferred to the commit: one deployment per environment, set of companies and name. `company_set_key` (the sorted company ids, kept by a trigger on `app_instance_companies`) and `name_key` (the name trimmed, lower case, a generated column) are `''` for a shared deployment without a name.
   - `INDEX (tenant_id, environment)`, `INDEX (tenant_id, application_id)`
 - Backfill: each legacy application row spawned a default instance using the previous env/auth settings.
 
