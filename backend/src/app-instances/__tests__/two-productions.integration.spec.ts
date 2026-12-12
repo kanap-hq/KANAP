@@ -3,6 +3,7 @@ import 'reflect-metadata';
 import type { EntityManager, QueryRunner } from 'typeorm';
 import { Application } from '../../applications/application.entity';
 import { ApplicationsListService } from '../../applications/services/applications-list.service';
+import { TechnologyReachService } from '../../technologies/technology-reach.service';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
 
 // "Two productions": the readers of the deployments once an environment holds several of them. The
@@ -85,6 +86,51 @@ async function testApplicationsListEnvironments() {
   });
 }
 
+/** The pieces of a deployment's label a row carries, as the tests compare them. */
+const pieces = (w: World, id: string | null) => {
+  const label: Record<string, { name: string | null; companies: string[]; shared: boolean; alone: boolean }> = {
+    [w.prodA]: { name: null, companies: [w.A], shared: false, alone: false },
+    [w.prodB]: { name: null, companies: [w.B], shared: false, alone: false },
+    [w.prodGroup]: { name: 'Group', companies: [], shared: true, alone: false },
+    [w.qa]: { name: null, companies: [], shared: true, alone: true },
+  };
+  return id ? label[id] : null;
+};
+const piecesOf = (deployment: { name: string | null; companies: Array<{ id: string }>; shared: boolean; alone: boolean } | null) =>
+  deployment ? { name: deployment.name, companies: deployment.companies.map((company) => company.id), shared: deployment.shared, alone: deployment.alone } : null;
+
+/** Point 2: the reach names the deployment of each hosted row, and a server of one production never hides a path of the other. */
+async function testTechnologyReach() {
+  await inRolledBackTransaction(async (runner) => {
+    const w = await seed(runner, 'two-prod-reach');
+    const one = async (text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
+    const esxi = await one(`INSERT INTO technologies (tenant_id, item_number, name, family) VALUES ($1, 1, 'ESXi', 'hypervisor') RETURNING id`, [w.tenantId]);
+    const pg = await one(`INSERT INTO technologies (tenant_id, item_number, name, family) VALUES ($1, 2, 'PostgreSQL', 'database') RETURNING id`, [w.tenantId]);
+    // srv-b (Production B) hosts srv-a (Production A) as a VM; ESXi on srv-b; PostgreSQL on the common server.
+    await runner.query(`INSERT INTO asset_relations (tenant_id, asset_id, related_asset_id, relation_type) VALUES ($1, $2, $3, 'contains')`, [w.tenantId, w.srvB, w.srvA]);
+    await runner.query(`INSERT INTO asset_technologies (tenant_id, asset_id, technology_id) VALUES ($1, $2, $3)`, [w.tenantId, w.srvB, esxi]);
+    await runner.query(`INSERT INTO asset_technologies (tenant_id, asset_id, technology_id) VALUES ($1, $2, $3)`, [w.tenantId, w.srvCommon, pg]);
+    const reach = new TechnologyReachService();
+
+    const ofPg = (await reach.applicationsOfTechnologies(w.manager, w.tenantId, [pg])).filter((row) => row.kind === 'hosted');
+    assert.deepEqual(ofPg.map((row) => row.app_instance_id).sort(), [w.prodA, w.prodB].sort(), 'one hosted row per production on the common server');
+    for (const row of ofPg) {
+      assert.equal(row.environment, 'prod');
+      assert.deepEqual(piecesOf(row.deployment), pieces(w, row.app_instance_id), 'each row names its deployment');
+    }
+
+    const ofApp = (await reach.technologiesOfApplications(w.manager, w.tenantId, [w.app])).filter((row) => row.kind === 'hosted' && row.technology_id === esxi);
+    const byDeployment = new Map(ofApp.map((row) => [row.app_instance_id, row]));
+    assert.equal(ofApp.length, 2, 'ESXi reaches both productions');
+    assert.equal(byDeployment.get(w.prodB)?.asset_id, w.srvB);
+    assert.equal(byDeployment.get(w.prodB)?.via_asset_id, null, 'installed on its own server');
+    assert.equal(byDeployment.get(w.prodA)?.asset_id, w.srvA, 'Production A keeps its row: the host is a server of Production B only');
+    assert.equal(byDeployment.get(w.prodA)?.via_asset_id, w.srvB);
+    assert.deepEqual(piecesOf(byDeployment.get(w.prodA)!.deployment), pieces(w, w.prodA));
+  });
+}
+
 void runSpecs('two-productions', [
   ['applications list: each environment once', testApplicationsListEnvironments],
+  ['technology reach: rows per deployment', testTechnologyReach],
 ]);
