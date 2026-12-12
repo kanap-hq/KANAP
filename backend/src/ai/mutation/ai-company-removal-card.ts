@@ -3,12 +3,25 @@ import type { AiMutationPreviewChangeDto } from '../ai.types';
 
 /**
  * The card lines of the thread of an application's companies removed (`application-company-removal.ts`):
- * the interfaces that lose them, and those deleted with what goes with them. Shared by the relation
- * card (`companies`) and the card that clears the whole group (`all_companies`).
+ * the interfaces that lose them, and those deleted with what goes with them; the deployments that lose
+ * them or are deleted, and the bindings deleted (English labels until the card words them). Shared by
+ * the relation card (`companies`) and the card that clears the whole group (`all_companies`).
  */
-export function companyRemovalCardChanges(thread: CompanyRemovalItem[]): Record<string, AiMutationPreviewChangeDto> {
+export function companyRemovalCardChanges(items: CompanyRemovalItem[]): Record<string, AiMutationPreviewChangeDto> {
+  const thread = items.filter((item) => item.type === 'interface');
   const changes: Record<string, AiMutationPreviewChangeDto> = {};
   const named = (item: CompanyRemovalItem) => [item.reference, item.name].filter(Boolean).join(' - ');
+  const line = (key: string, label: string, names: string[]) => {
+    if (names.length === 0) return;
+    changes[key] = { label, from: names.join(', '), to: null, format: 'text', relation_items: { from: names.map((name) => ({ name, role: null })), to: [] } };
+  };
+  const companiesOf = (item: CompanyRemovalItem) => item.companies.map((company) => company.name).join(', ');
+  line('deployments_restricted', 'Deployments that lose the company',
+    items.filter((item) => item.type === 'deployment' && item.action === 'remove_companies').map((item) => `${item.name} (${companiesOf(item)})`));
+  line('deployments_deleted', 'Deployments deleted, their only company removed, with their bindings and server assignments',
+    items.filter((item) => item.type === 'deployment' && item.action === 'delete').map((item) => item.name));
+  line('bindings_deleted', 'Interface bindings deleted: their deployment would serve none of the interface\'s companies',
+    items.filter((item) => item.type === 'binding').map((item) => `${named(item)} (${item.binding?.environment ?? ''})`));
   const restricted = thread.filter((item) => item.action === 'remove_companies');
   if (restricted.length > 0) {
     const items = restricted.map((item) => ({ name: `${named(item)} (${item.companies.map((company) => company.name).join(', ')})`, role: null }));

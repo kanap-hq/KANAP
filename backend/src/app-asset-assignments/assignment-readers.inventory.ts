@@ -28,6 +28,10 @@ export const ASSIGNMENT_READERS: Readonly<Record<string, AssignmentReader>> = {
     status: 'effective',
     reason: 'The Deployments and Operations tabs and the connection map preselection read effective rows; create, update and delete write the stored rows.',
   },
+  'src/applications/application-company-removal.ts': {
+    status: 'direct',
+    reason: 'The guided removal of a company counts and deletes the stored rows of a deployment it deletes.',
+  },
   'src/assets/services/assets-list.service.ts': { status: 'effective', reason: 'The assets list count, its filter, the companies served (column, filter, values) and the asset summary.' },
   'src/ai/query/registries/assets.registry.ts': { status: 'effective', reason: 'The assistant\'s assignment count of an asset, and the grouping by the companies it serves.' },
   'src/ai/query/registries/applications.registry.ts': { status: 'effective', reason: 'The assistant\'s hosting types of an application.' },

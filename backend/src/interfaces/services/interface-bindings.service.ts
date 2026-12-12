@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -24,6 +25,14 @@ import {
 } from './interfaces-base.service';
 import { readInterfaceRelations, setInterfaceRelation, type InterfaceRelationsDeps } from '../interface-relations';
 import { effectiveConnectionAssetsSql } from '../../connections/effective-connection-assets';
+import {
+  assertRemovalRuns,
+  COMPANY_REMOVAL_SOURCE,
+  lockRestrictionDeployments,
+  planRestrictionChange,
+  runCompanyRemoval,
+  type CompanyRemoval,
+} from '../../applications/application-company-removal';
 
 /**
  * Service for managing interface bindings and related operations.
@@ -413,18 +422,42 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
     return links.map((link) => ({ ...link, name: byCompany.get(link.company_id)?.name ?? null, out_of_rule: byCompany.get(link.company_id)?.out_of_rule ?? false }));
   }
 
+  /** The restriction asked for: ids, each once, lower case (400 `INTERFACE_COMPANY_INVALID` otherwise). */
+  private restrictionIds(companyIds: unknown): string[] {
+    const next = Array.from(new Set((Array.isArray(companyIds) ? companyIds : []).map((cid) => String(cid ?? '').trim().toLowerCase()).filter(Boolean)));
+    if (next.some((cid) => !isUuid(cid))) throw interfaceBadRequest('INTERFACE_COMPANY_INVALID', 'company_ids must be a list of ids.');
+    return next;
+  }
+
+  /**
+   * What `POST /interfaces/:id/companies/bulk-replace` would take with it for the same list
+   * (`POST /interfaces/:id/companies/preview`): the bindings of the interface that the new restriction
+   * would leave out of rule I3 (`application-company-removal.ts`), the fingerprint and the blockers,
+   * measured on `userId`'s rights. Nothing is written.
+   */
+  async previewCompanies(interfaceId: string, companyIds: unknown, userId: string | null, opts?: ServiceOpts): Promise<{ removal: CompanyRemoval }> {
+    const mg = opts?.manager ?? this.repo.manager;
+    const id = await this.resolveInterfaceIdentifier(interfaceId, mg);
+    const found = await this.getRepo(mg).findOne({ where: { id } });
+    if (!found) throw new NotFoundException('Interface not found');
+    return { removal: await planRestrictionChange(mg, found.tenant_id, id, this.restrictionIds(companyIds), userId) };
+  }
+
   /**
    * Replaces the restriction of an interface, by difference (the links kept keep their id and date).
    * Empty, the interface's companies are computed again: an explicit gesture, allowed. A company
    * added must be a company of the source or of the target (rule I2), checked with both applications
-   * locked (`lockInterfaceApplications`), then the interface; a link already out of rule may stay or
-   * go. `audit`: the source of the audit row when it is not the person on the screen (Kad's card).
+   * locked (`lockInterfaceApplications`), then the deployments of its bindings, then the interface; a
+   * link already out of rule may stay or go. The bindings the new restriction would leave out of rule
+   * I3 are the thread of a guided removal: deleted when `removalFingerprint` is the fingerprint of its
+   * preview, refused otherwise (`assertRemovalRuns`, codes `INTERFACE_COMPANY_REMOVAL_*`). `audit`: the
+   * source of the audit rows when it is not the person on the screen (Kad's card).
    */
   async bulkReplaceCompanies(
     interfaceId: string,
     companyIds: string[],
     userId?: string | null,
-    opts?: ServiceOpts & { audit?: AuditSourceOptions },
+    opts?: ServiceOpts & { audit?: AuditSourceOptions; removalFingerprint?: string | null },
   ) {
     const mg = opts?.manager ?? this.repo.manager;
     const id = await this.resolveInterfaceIdentifier(interfaceId, mg);
@@ -432,6 +465,7 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
     if (!found) throw new NotFoundException('Interface not found');
     const tenantId = found.tenant_id;
     await lockInterfaceApplications(mg, tenantId, [found.source_application_id, found.target_application_id]);
+    await lockRestrictionDeployments(mg, tenantId, id);
     const [intf]: Array<{ source_application_id: string | null; target_application_id: string | null }> = await mg.query(
       `SELECT source_application_id::text AS source_application_id, target_application_id::text AS target_application_id
          FROM interfaces WHERE tenant_id = $1 AND id = $2 FOR UPDATE`,
@@ -441,8 +475,9 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
     if (intf.source_application_id !== found.source_application_id || intf.target_application_id !== found.target_application_id) {
       throw new ConflictException('The applications of the interface changed meanwhile. Reload the page.');
     }
-    const next = Array.from(new Set((Array.isArray(companyIds) ? companyIds : []).map((cid) => String(cid ?? '').trim().toLowerCase()).filter(Boolean)));
-    if (next.some((cid) => !isUuid(cid))) throw interfaceBadRequest('INTERFACE_COMPANY_INVALID', 'company_ids must be a list of ids.');
+    // A binding written before the interface's lock may name a deployment not locked yet.
+    await lockRestrictionDeployments(mg, tenantId, id);
+    const next = this.restrictionIds(companyIds);
     const stored: string[] = (await mg.query(
       `SELECT company_id::text AS company_id FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2`,
       [tenantId, id],
@@ -452,6 +487,22 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
     const added = next.filter((cid) => !storedSet.has(cid));
     const removed = stored.filter((cid) => !nextSet.has(cid));
     await assertRestrictionAdds(mg, tenantId, intf, added);
+    let audit = opts?.audit;
+    if (added.length > 0 || removed.length > 0) {
+      const removal = await planRestrictionChange(mg, tenantId, id, next, userId ?? null);
+      if (removal.items.length > 0) {
+        assertRemovalRuns(removal, opts?.removalFingerprint ?? null, 'INTERFACE');
+        audit = audit?.source ? audit : { source: COMPANY_REMOVAL_SOURCE, sourceRef: randomUUID() };
+        await runCompanyRemoval(mg, tenantId, removal, {
+          audit: this.audit,
+          userId: userId ?? null,
+          source: audit,
+          deleteInterface: async () => {
+            throw new Error('A restriction\'s change deletes no interface.');
+          },
+        });
+      }
+    }
     if (removed.length > 0) {
       await mg.query(`DELETE FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2 AND company_id = ANY($3::uuid[])`, [tenantId, id, removed]);
     }
@@ -470,7 +521,7 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
           before: [...stored].sort(),
           after: [...next].sort(),
           userId: userId ?? null,
-          ...(opts?.audit ? { source: opts.audit.source, sourceRef: opts.audit.sourceRef ?? null } : {}),
+          ...(audit ? { source: audit.source, sourceRef: audit.sourceRef ?? null } : {}),
         },
         { manager: mg },
       );

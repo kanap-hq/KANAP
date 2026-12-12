@@ -269,6 +269,8 @@ export async function assertBindingInRule(
     // A deployment of an application that is neither the source nor the target (the middleware's).
     const extra = await readRuleWorld(mg, tenantId, [], await applicationsOf(mg, tenantId, missing));
     for (const [id, deployment] of extra.deployments) world.deployments.set(id, deployment);
+    // Deleted while the write waited for its locks (a guided removal): refused as an unknown one.
+    if (missing.some((id) => !world.deployments.has(id))) throw new BadRequestException('App instance not found');
   }
   const [broken] = bindingBreaks(world, {
     id: '', interface_id: interfaceId, interface_leg_id: leg.id, leg_type: leg.leg_type, order_index: leg.order_index,

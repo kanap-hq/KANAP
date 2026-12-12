@@ -14,13 +14,13 @@ import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.serv
 import { Location } from '../../locations/location.entity';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { Tenant } from '../../tenants/tenant.entity';
-import { AppInstancesService } from '../app-instances.service';
+import { AppInstancesService, type DeploymentRead } from '../app-instances.service';
 
 // The companies and the name of a deployment, through `AppInstancesService` and the writers around
 // it: one deployment per environment, set of companies and name; companies among the application's;
 // a deployment never shared by accident; its bindings follow its environment; its companies and name
-// in the application's history; a company it names stays in the application and is a usage of the
-// company; a new version keeps them, or makes them shared.
+// in the application's history; a company it names leaves the application only through the guided
+// removal (a write without its preview is refused) and is a usage of the company; a new version keeps them, or makes them shared.
 
 function services(manager: EntityManager) {
   const audit = new AuditService(manager.getRepository(AuditLog));
@@ -101,12 +101,12 @@ async function testUpdateCompaniesAndShared() {
     const b = await w.svc.instances.create(w.app, { environment: 'prod', company_ids: [w.B] }, null, w.opts);
     // B's deployment cannot take A's set.
     await refused(runner, () => w.svc.instances.update(b.id, { company_ids: [w.A] }, null, w.opts), 409, 'deployment_environment_taken');
-    const both = await w.svc.instances.update(b.id, { company_ids: [w.A, w.B] }, null, w.opts);
+    const both = await w.svc.instances.update(b.id, { company_ids: [w.A, w.B] }, null, w.opts) as DeploymentRead;
     assert.deepEqual(both.companies.map((c) => c.id), [w.A, w.B]);
     // Its last company never leaves by a list: shared is asked for explicitly.
     await refused(runner, () => w.svc.instances.update(a.id, { company_ids: [] }, null, w.opts), 409, 'deployment_last_company');
     await refused(runner, () => w.svc.instances.update(a.id, { shared: true, company_ids: [w.A] }, null, w.opts), 400, 'deployment_companies_invalid');
-    const shared = await w.svc.instances.update(a.id, { shared: true }, null, w.opts);
+    const shared = await w.svc.instances.update(a.id, { shared: true }, null, w.opts) as DeploymentRead;
     assert.deepEqual(shared.companies, []);
     const [{ key }] = await runner.query(`SELECT company_set_key AS key FROM app_instances WHERE id = $1`, [a.id]);
     assert.equal(key, '', 'the key follows the companies');
@@ -141,7 +141,7 @@ async function testEnvironmentChangeMovesBindings() {
     );
     // qa already holds the same set: the move is refused before anything moves.
     await refused(runner, () => w.svc.instances.update(prod.id, { environment: 'qa' }, null, w.opts), 409, 'deployment_environment_taken');
-    const moved = await w.svc.instances.update(prod.id, { environment: 'test' }, null, w.opts);
+    const moved = await w.svc.instances.update(prod.id, { environment: 'test' }, null, w.opts) as DeploymentRead;
     assert.equal(moved.environment, 'test');
     const [row] = await runner.query(`SELECT environment FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [w.tenantId, binding]);
     assert.equal(row.environment, 'test', 'the binding follows its deployment');
@@ -191,11 +191,11 @@ async function testCompanyNamedByADeploymentStays() {
   await inRolledBackTransaction(async (runner) => {
     const w = await seed(runner, 'dep-removal');
     await w.svc.instances.create(w.app, { environment: 'prod', company_ids: [w.A], name: 'Nord' }, null, w.opts);
-    await refused(runner, () => w.svc.owners.replaceCompaniesAndDepartments(w.app, { company_ids: [w.B] }, null, { manager: runner.manager }), 409, 'APPLICATION_COMPANY_NAMED_BY_DEPLOYMENTS');
-    await refused(runner, () => w.svc.owners.bulkReplaceCompanies(w.app, [w.B], null, { manager: runner.manager }), 409, 'APPLICATION_COMPANY_NAMED_BY_DEPLOYMENTS');
+    await refused(runner, () => w.svc.owners.replaceCompaniesAndDepartments(w.app, { company_ids: [w.B] }, null, { manager: runner.manager }), 409, 'APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS');
+    await refused(runner, () => w.svc.owners.bulkReplaceCompanies(w.app, [w.B], null, { manager: runner.manager }), 409, 'APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS');
     // The whole group unticked, the company named left out: the same refusal.
     await w.svc.owners.replaceCompaniesAndDepartments(w.app, { all_companies: true }, null, { manager: runner.manager });
-    await refused(runner, () => w.svc.owners.replaceCompaniesAndDepartments(w.app, { all_companies: false, company_ids: [w.B, w.C] }, null, { manager: runner.manager }), 409, 'APPLICATION_COMPANY_NAMED_BY_DEPLOYMENTS');
+    await refused(runner, () => w.svc.owners.replaceCompaniesAndDepartments(w.app, { all_companies: false, company_ids: [w.B, w.C] }, null, { manager: runner.manager }), 409, 'APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS');
     // A company no deployment names still leaves.
     await w.svc.owners.replaceCompaniesAndDepartments(w.app, { all_companies: false, company_ids: [w.A, w.B] }, null, { manager: runner.manager });
     // The company's usages name the deployment, the application used by the whole group included.
@@ -227,7 +227,7 @@ runSpecs('deployment-companies.integration.spec', [
   ['update of the companies, never shared by accident', testUpdateCompaniesAndShared],
   ['a change of environment moves the bindings', testEnvironmentChangeMovesBindings],
   ['companies and name in the application history', testHistoryReadsCompaniesAndName],
-  ['a company named by a deployment stays in the application', testCompanyNamedByADeploymentStays],
+  ['a company named by a deployment leaves only through the guided removal', testCompanyNamedByADeploymentStays],
   ['a new version keeps the companies or shares the deployments', testNewVersionKeepsOrSharesDeployments],
 ]).catch((error) => {
   console.error(error);

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
@@ -17,6 +18,14 @@ import {
 import { applicationBadRequest, applicationConflict } from '../applications/application-rules';
 import { UUID_RE } from '../common/relations/relation-target';
 import type { DeploymentCompany } from './deployment-label';
+import {
+  assertRemovalRuns,
+  COMPANY_REMOVAL_SOURCE,
+  lockDeploymentRemoval,
+  planDeploymentCompanyRemoval,
+  runCompanyRemoval,
+  type CompanyRemoval,
+} from '../applications/application-company-removal';
 
 /** `audit`: the source of a write made for someone else (the assistant's card), as the screen's otherwise. */
 type ServiceOpts = { manager?: EntityManager; tenantId?: string | null; audit?: AuditSourceOptions };
@@ -30,6 +39,9 @@ const COMPANY_KEY = 'fk_app_instance_companies_application_company';
 
 /** A deployment as the routes answer it: its row, its name, and the companies it serves (none: shared). */
 export type DeploymentRead = AppInstance & { companies: DeploymentCompany[] };
+
+/** The answer of a modification whose guided removal deleted the deployment (its last company removed). */
+export type DeploymentDeleted = { id: string; deleted: true };
 
 /** The company set of a deployment as its key stores it: ids sorted (byte order, as `COLLATE "C"`) and joined. */
 function companySetKey(ids: readonly string[]): string {
@@ -296,15 +308,48 @@ export class AppInstancesService {
 
   /**
    * The single entry point before companies leave a deployment (an explicit change of its set, the
-   * switch to shared). Nothing to do yet; the guided removal of a company plugs in here.
+   * switch to shared, its last company removed): the thread of `planDeploymentCompanyRemoval` (the
+   * bindings of the deployment that would break rule I3, and the deployment itself when it loses its
+   * only company without becoming shared), computed under the locks the caller took
+   * (`lockDeploymentRemoval`). Empty, nothing happens. Else it runs when `fingerprint` is its
+   * preview's (`assertRemovalRuns`, codes `DEPLOYMENT_COMPANY_REMOVAL_*`), every change under the
+   * caller's audit source or the gesture's own (`company_removal`). Returns the audit source of the
+   * rest of the write and whether the deployment was deleted.
    */
   async beforeDeploymentCompaniesRemoval(
-    _mg: EntityManager,
-    _tenantId: string,
-    _instance: AppInstance,
-    _companyIds: string[],
-  ): Promise<void> {
-    // The guided removal of a company (a later step) plugs in here.
+    mg: EntityManager,
+    tenantId: string,
+    instance: AppInstance,
+    next: { companyIds: string[]; shared: boolean },
+    guided: { userId: string | null; fingerprint: string | null; audit?: AuditSourceOptions },
+  ): Promise<{ audit: AuditSourceOptions | undefined; deleted: boolean }> {
+    const removal = await planDeploymentCompanyRemoval(mg, tenantId, instance.id, next, guided.userId);
+    if (removal.items.length === 0) return { audit: guided.audit, deleted: false };
+    assertRemovalRuns(removal, guided.fingerprint, 'DEPLOYMENT');
+    const audit = guided.audit?.source ? guided.audit : { source: COMPANY_REMOVAL_SOURCE, sourceRef: randomUUID() };
+    await runCompanyRemoval(mg, tenantId, removal, {
+      audit: this.audit,
+      userId: guided.userId,
+      source: audit,
+      deleteInterface: async () => {
+        throw new Error('A deployment\'s removal deletes no interface.');
+      },
+    });
+    return { audit, deleted: removal.items.some((item) => item.type === 'deployment' && item.id === instance.id && item.action === 'delete') };
+  }
+
+  /**
+   * What `PATCH /app-deployments/:id` would take with it for the same body
+   * (`POST /app-deployments/:id/preview`): the thread of the companies it removes, its fingerprint and
+   * its blockers, measured on `userId`'s rights. Nothing is written.
+   */
+  async previewUpdate(instanceId: string, payload: any, userId: string | null, opts?: ServiceOpts): Promise<{ removal: CompanyRemoval }> {
+    const mg = opts?.manager ?? this.repo.manager;
+    const tenantId = await this.tenantOf(mg, opts?.tenantId);
+    const existing = await this.findOrFail(instanceId, tenantId, mg);
+    const asked = this.companiesOf(payload && typeof payload === 'object' ? payload : {});
+    const next = asked ?? (await this.storedCompanyIds(mg, tenantId, existing.id));
+    return { removal: await planDeploymentCompanyRemoval(mg, tenantId, existing.id, { companyIds: next, shared: payload?.shared === true }, userId) };
   }
 
   /**
@@ -467,12 +512,15 @@ export class AppInstancesService {
   }
 
   /**
-   * Modifies a deployment. `company_ids` replaces its companies (by difference); removing the last
-   * one is refused (409 `deployment_last_company`): a deployment never becomes shared by accident,
-   * only by `shared: true`. Its environment, companies or name changed, the uniqueness is checked
-   * again; its environment changed, its interface bindings follow it.
+   * Modifies a deployment. `company_ids` replaces its companies (by difference). A company leaving
+   * runs the guided removal (`beforeDeploymentCompaniesRemoval`): the bindings it would break, and the
+   * deployment itself when its last company goes, need `removal_fingerprint`, the fingerprint of its
+   * preview. Without it, removing the last company is refused (409 `deployment_last_company`): a
+   * deployment never becomes shared by accident, only by `shared: true`; with it, the deployment is
+   * deleted (the answer is `{ id, deleted: true }`). Its environment, companies or name changed, the
+   * uniqueness is checked again; its environment changed, its interface bindings follow it.
    */
-  async update(instanceId: string, payload: any, userId: string | null, opts?: ServiceOpts): Promise<DeploymentRead> {
+  async update(instanceId: string, payload: any, userId: string | null, opts?: ServiceOpts): Promise<DeploymentRead | DeploymentDeleted> {
     const mg = opts?.manager ?? this.repo.manager;
     if (!payload || typeof payload !== 'object') {
       throw applicationBadRequest('body_required', 'Body is required');
@@ -480,20 +528,32 @@ export class AppInstancesService {
     const repo = this.getRepo(mg);
     const tenantId = await this.tenantOf(mg, opts?.tenantId);
     const found = await this.findOrFail(instanceId, tenantId, mg);
+    const askedCompanies = this.companiesOf(payload);
+    const fingerprint = typeof payload.removal_fingerprint === 'string' && payload.removal_fingerprint.trim() ? payload.removal_fingerprint.trim() : null;
+    // A company may leave: the guided removal's locks first, in their order; they cover the application's.
+    if (askedCompanies !== undefined && (await this.storedCompanyIds(mg, tenantId, found.id)).some((id) => !askedCompanies.includes(id))) {
+      if (!(await lockDeploymentRemoval(mg, tenantId, found.id))) throw new NotFoundException('App instance not found');
+    }
     await this.lockApplication(mg, tenantId, found.application_id);
     // Read again under the lock: a write that held it may have changed the deployment.
     const existing = await this.findOrFail(instanceId, tenantId, mg);
     const before = { ...existing };
     let lifecycle: string | undefined;
+    let audit = opts?.audit;
 
     const storedCompanies = await this.storedCompanyIds(mg, tenantId, existing.id);
-    const askedCompanies = this.companiesOf(payload);
     const nextCompanies = askedCompanies ?? storedCompanies;
-    if (askedCompanies !== undefined && askedCompanies.length === 0 && storedCompanies.length > 0 && payload.shared !== true) {
+    const emptied = askedCompanies !== undefined && askedCompanies.length === 0 && storedCompanies.length > 0 && payload.shared !== true;
+    if (emptied && !fingerprint) {
       throw applicationConflict(
         'deployment_last_company',
         'A deployment keeps at least one company. To serve every company of the application, make it shared.',
       );
+    }
+    if (emptied) {
+      // Its last company removed with the preview's fingerprint: the thread deletes it.
+      const ran = await this.beforeDeploymentCompaniesRemoval(mg, tenantId, existing, { companyIds: [], shared: false }, { userId, fingerprint, audit });
+      if (ran.deleted) return { id: existing.id, deleted: true };
     }
     const environment = payload.environment && payload.environment !== existing.environment
       ? this.normalizeEnvironment(payload.environment)
@@ -506,10 +566,12 @@ export class AppInstancesService {
       await this.assertDeploymentAvailable(mg, tenantId, existing.application_id, { environment, companyIds: nextCompanies, name }, existing.id);
     }
     const leaving = storedCompanies.filter((id) => !nextCompanies.includes(id));
-    if (leaving.length > 0) await this.beforeDeploymentCompaniesRemoval(mg, tenantId, existing, leaving);
+    if (leaving.length > 0) {
+      audit = (await this.beforeDeploymentCompaniesRemoval(mg, tenantId, existing, { companyIds: nextCompanies, shared: payload.shared === true }, { userId, fingerprint, audit })).audit;
+    }
 
     if (environmentChanged) {
-      await this.moveBindings(mg, tenantId, existing.id, environment, userId, opts?.audit);
+      await this.moveBindings(mg, tenantId, existing.id, environment, userId, audit);
       existing.environment = environment as EnvironmentValue;
     }
     if (payload.name !== undefined) {
@@ -565,10 +627,10 @@ export class AppInstancesService {
     existing.updated_at = new Date();
     const saved = await repo.save(existing);
     await this.audit.log(
-      { table: 'app_instances', recordId: saved.id, action: 'update', before, after: saved, userId, source: opts?.audit?.source, sourceRef: opts?.audit?.sourceRef ?? null },
+      { table: 'app_instances', recordId: saved.id, action: 'update', before, after: saved, userId, source: audit?.source, sourceRef: audit?.sourceRef ?? null },
       { manager: mg },
     );
-    await this.writeCompanies(mg, saved, storedCompanies, nextCompanies, userId, opts?.audit);
+    await this.writeCompanies(mg, saved, storedCompanies, nextCompanies, userId, audit);
     await this.checkKeysNow(mg, { environment, name });
     const [read] = await this.withCompanies([saved], tenantId, mg);
     return read;

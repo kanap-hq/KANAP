@@ -60,6 +60,18 @@ export class AppInstancesController {
     return this.createForApplication(applicationId, body, req);
   }
 
+  /**
+   * What `PATCH /app-deployments/:instanceId` would take with it for the same body: the thread of the
+   * companies it removes (`application-company-removal.ts`), its fingerprint and its blockers.
+   * Nothing is written.
+   */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Post('app-deployments/:instanceId/preview')
+  previewDeploymentUpdate(@Param('instanceId') instanceId: string, @Body() body: any, @Req() req: any) {
+    return this.svc.previewUpdate(instanceId, body ?? {}, req.user?.sub ?? null, this.opts(req));
+  }
+
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Patch('app-deployments/:instanceId')

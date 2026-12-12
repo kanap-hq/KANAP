@@ -12,13 +12,12 @@ import { ExternalContact } from '../../contacts/external-contact.entity';
 import { AuditService, AuditSourceOptions } from '../../audit/audit.service';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
 import {
-  assertCompaniesNotNamedByDeployments,
+  assertRemovalRuns,
   COMPANY_REMOVAL_SOURCE,
   lockApplicationForRemoval,
   lockCompanyRemoval,
   planCompanyRemoval,
   removalConflict,
-  removalForbidden,
   runCompanyRemoval,
   type CompanyRemoval,
 } from '../application-company-removal';
@@ -512,18 +511,19 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
     const nextDepartments = new Set(next.departmentIds);
     const removedCompanies = stored.companyIds.filter((id) => !chosen.has(id));
     const removedDepartments = storedDepartmentIds.filter((id) => !nextDepartments.has(id));
-    if (app.id) await assertCompaniesNotNamedByDeployments(mg, tenantId, app.id, removedCompanies);
     return { stored, storedDepartmentIds, companyIds, removedCompanies, removedDepartments };
   }
 
   /**
    * Before companies leave the application, under its lock: their thread
-   * (`application-company-removal.ts`). What the thread reads is locked first (`lockCompanyRemoval`,
-   * `locked`: the applications the writer holds already), then it is computed once. Empty, nothing
-   * happens. Without a fingerprint (the former route, the change in bulk, the import, a body without
-   * it) the removal is refused (409 `APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS`, with the thread).
-   * Another fingerprint is a 409 `APPLICATION_COMPANY_REMOVAL_CHANGED` with the new thread, a thread
-   * beyond the person's rights a 403 `APPLICATION_COMPANY_REMOVAL_FORBIDDEN`; else it runs, every
+   * (`application-company-removal.ts`: its interfaces, its deployments, the bindings they would break).
+   * What the thread reads is locked first (`lockCompanyRemoval`, `locked`: the applications the writer
+   * holds already), then it is computed once. Empty, nothing happens. Without a fingerprint (the former
+   * route, the change in bulk, the import, a body without it) the removal is refused (409
+   * `APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS`, with the thread). Another fingerprint is a 409
+   * `APPLICATION_COMPANY_REMOVAL_CHANGED` with the new thread, a thread beyond the person's rights a 403
+   * `APPLICATION_COMPANY_REMOVAL_FORBIDDEN`, a deployment left as another a 409
+   * `APPLICATION_COMPANY_REMOVAL_BLOCKED`; else it runs, every
    * change under one audit source, the caller's (Kad's card) or the gesture's own
    * (`company_removal`, a fresh reference). Returns the audit source of the rest of the write.
    */
@@ -537,9 +537,7 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
     await lockCompanyRemoval(mg, app.tenant_id, app.id, removedCompanies, guided.locked);
     const removal = await planCompanyRemoval(mg, app.tenant_id, app.id, removedCompanies, guided.userId);
     if (removal.items.length === 0) return guided.audit;
-    if (!guided.fingerprint) throw removalConflict('APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS', removal);
-    if (removal.fingerprint !== guided.fingerprint) throw removalConflict('APPLICATION_COMPANY_REMOVAL_CHANGED', removal);
-    if (removal.blockers.length > 0) throw removalForbidden(removal);
+    assertRemovalRuns(removal, guided.fingerprint, 'APPLICATION');
     const audit = guided.audit?.source ? guided.audit : { source: COMPANY_REMOVAL_SOURCE, sourceRef: randomUUID() };
     await runCompanyRemoval(mg, app.tenant_id, removal, {
       audit: this.audit,

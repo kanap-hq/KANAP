@@ -143,8 +143,12 @@ export class InterfacesService {
     return this.bindingsService.listCompanies(interfaceId, opts);
   }
 
-  bulkReplaceCompanies(interfaceId: string, companyIds: string[], userId?: string | null, opts?: ServiceOpts & { audit?: AuditSourceOptions }) {
+  bulkReplaceCompanies(interfaceId: string, companyIds: string[], userId?: string | null, opts?: ServiceOpts & { audit?: AuditSourceOptions; removalFingerprint?: string | null }) {
     return this.bindingsService.bulkReplaceCompanies(interfaceId, companyIds, userId, opts);
+  }
+
+  previewCompanies(interfaceId: string, companyIds: unknown, userId: string | null, opts?: ServiceOpts) {
+    return this.bindingsService.previewCompanies(interfaceId, companyIds, userId, opts);
   }
 
   companyFilterValues(opts?: ServiceOpts) {
