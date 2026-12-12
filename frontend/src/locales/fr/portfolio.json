@@ -565,10 +565,7 @@
           "title": "Chronologie du projet",
           "actual": "Réel",
           "actualTooltip": "Date à laquelle le statut du projet est passé à En cours",
-          "planned": "Planifié",
-          "plannedTooltip": "Dates cibles définies par le chef de projet lors de la planification",
           "baseline": "Référence",
-          "baselineAt": "au passage En cours",
           "baselineTooltip": "Instantané des dates planifiées capturé lorsque le projet est passé à En cours",
           "varianceLate": "{{days}} j de retard",
           "varianceEarly": "{{days}} j d'avance"

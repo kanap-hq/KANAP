@@ -565,10 +565,7 @@
           "title": "Projekt-Zeitachse",
           "actual": "Tatsächlich",
           "actualTooltip": "Datum, an dem der Projektstatus auf In Bearbeitung geändert wurde",
-          "planned": "Geplant",
-          "plannedTooltip": "Vom Projektleiter während der Planung festgelegte Zieldaten",
           "baseline": "Baseline",
-          "baselineAt": "bei In Bearbeitung",
           "baselineTooltip": "Momentaufnahme der geplanten Daten, erfasst beim Übergang des Projekts zu In Bearbeitung",
           "varianceLate": "{{days}} T zu spät",
           "varianceEarly": "{{days}} T zu früh"

@@ -15,7 +15,6 @@ import { buildItemPath, itemAddress } from '../../../../utils/item-ref';
 import UserSelect from '../../../../components/fields/UserSelect';
 import CompanySelect from '../../../../components/fields/CompanySelect';
 import DepartmentSelect from '../../../../components/fields/DepartmentSelect';
-import DateEUField from '../../../../components/fields/DateEUField';
 import TeamMemberMultiSelect from '../../../../components/fields/TeamMemberMultiSelect';
 import { PropertyGroup, PropertyRow } from '../../../../components/design';
 import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx, selectPlaceholderSx } from '../../../../theme/formSx';
@@ -35,8 +34,6 @@ type ProjectPropertyPanelProps = {
   onCategoryChange: (value: string) => void;
   onCompanyChange: (value: string | null) => void;
   onLocalUpdate: (updater: (prev: any) => any) => void;
-  onPlannedEndChange: (value: string) => void;
-  onPlannedStartChange: (value: string) => void;
   onRefetch: () => Promise<unknown>;
   onSourceChange: (value: string) => void;
   onStatusChange: (value: string) => void;
@@ -50,7 +47,6 @@ type ProjectPropertyPanelProps = {
 
 
 const DIRECT_ORIGINS = ['fast_track', 'legacy'] as const;
-const SCHEDULING_MODES = ['collaborative', 'independent'] as const;
 
 export default function ProjectPropertyPanel({
   canManage,
@@ -60,8 +56,6 @@ export default function ProjectPropertyPanel({
   onCategoryChange,
   onCompanyChange,
   onLocalUpdate,
-  onPlannedEndChange,
-  onPlannedStartChange,
   onRefetch,
   onSourceChange,
   onStatusChange,
@@ -237,62 +231,6 @@ export default function ProjectPropertyPanel({
             disabled={coreFieldsDisabled}
             size="small"
           />
-        </PropertyRow>
-
-        <PropertyRow label={t('workspace.project.fields.plannedStart')}>
-          <DateEUField
-            label=""
-            valueYmd={form?.planned_start || ''}
-            onChangeYmd={onPlannedStartChange}
-            disabled={coreFieldsDisabled}
-            size="small"
-          />
-        </PropertyRow>
-
-        <PropertyRow label={t('workspace.project.fields.plannedEnd')}>
-          <DateEUField
-            label=""
-            valueYmd={form?.planned_end || ''}
-            onChangeYmd={onPlannedEndChange}
-            disabled={coreFieldsDisabled}
-            size="small"
-          />
-        </PropertyRow>
-
-        <PropertyRow label={t('workspace.project.fields.notBefore')}>
-          <DateEUField
-            label=""
-            valueYmd={form?.not_before || ''}
-            onChangeYmd={(value) => onUpdate({ not_before: value || null })}
-            disabled={coreFieldsDisabled}
-            size="small"
-          />
-        </PropertyRow>
-
-        <PropertyRow label={t('workspace.project.fields.deadline')}>
-          <DateEUField
-            label=""
-            valueYmd={form?.deadline || ''}
-            onChangeYmd={(value) => onUpdate({ deadline: value || null })}
-            disabled={coreFieldsDisabled}
-            size="small"
-          />
-        </PropertyRow>
-
-        <PropertyRow label={t('workspace.project.fields.schedulingMode')} hint={t('workspace.project.hints.schedulingMode')}>
-          <Select
-            value={form?.scheduling_mode || 'collaborative'}
-            onChange={(event) => onUpdate({ scheduling_mode: String(event.target.value) })}
-            disabled={coreFieldsDisabled}
-            variant="standard"
-            sx={drawerSelectSx}
-          >
-            {SCHEDULING_MODES.map((mode) => (
-              <MenuItem key={mode} value={mode} sx={drawerMenuItemSx}>
-                {t(`workspace.project.schedulingModes.${mode}`)}
-              </MenuItem>
-            ))}
-          </Select>
         </PropertyRow>
       </PropertyGroup>
 

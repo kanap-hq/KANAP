@@ -565,10 +565,7 @@
           "title": "Cronología del proyecto",
           "actual": "Real",
           "actualTooltip": "Fecha en que el estado del proyecto cambió a En curso",
-          "planned": "Planificado",
-          "plannedTooltip": "Fechas objetivo definidas por el jefe de proyecto durante la planificación",
           "baseline": "Línea base",
-          "baselineAt": "al pasar a En curso",
           "baselineTooltip": "Instantánea de las fechas planificadas capturada cuando el proyecto pasó a En curso",
           "varianceLate": "{{days}} d de retraso",
           "varianceEarly": "{{days}} d de adelanto"

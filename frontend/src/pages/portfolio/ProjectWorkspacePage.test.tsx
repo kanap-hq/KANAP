@@ -58,22 +58,10 @@ vi.mock('./workspace/PortfolioDetailWorkspaceShell', () => ({
     </div>
   ),
 }));
-// The panel is a button that moves the planned end: a panel save, for the costs read below; another
-// sets a deadline, and the panel shows the deadline it holds.
+// The panel is a button that starts the project, for the costs read below.
 vi.mock('./workspace/project/ProjectPropertyPanel', () => ({
-  default: (props: {
-    form: { deadline?: string | null; scheduling_mode?: string };
-    onPlannedEndChange: (value: string) => void;
-    onStatusChange: (value: string) => void;
-    onUpdate: (patch: Record<string, unknown>) => void;
-  }) => (
-    <>
-      <button type="button" onClick={() => props.onPlannedEndChange('2027-06-30')}>planned end</button>
-      <button type="button" onClick={() => props.onStatusChange('in_progress')}>start</button>
-      <button type="button" onClick={() => props.onUpdate({ deadline: '2026-01-15' })}>deadline</button>
-      <span data-testid="panel-deadline">{props.form?.deadline ?? ''}</span>
-      <span data-testid="panel-mode">{props.form?.scheduling_mode ?? ''}</span>
-    </>
+  default: (props: { onStatusChange: (value: string) => void }) => (
+    <button type="button" onClick={() => props.onStatusChange('in_progress')}>start</button>
   ),
 }));
 // The status dialog confirms at once: the status change, for the costs read below.
@@ -104,8 +92,16 @@ vi.mock('./workspace/project/ProjectEffortTab', () => ({
     <div data-testid="project-effort" data-project={props.projectId} data-it-version={String(props.itAllocationData?.version ?? '')} />
   ),
 }));
+// The Timeline tab holds the project's dates: one button moves the planned end, another sets a
+// deadline, and the tab shows the deadline it holds.
 vi.mock('./workspace/project/ProjectTimelineTab', () => ({
-  default: (props: { projectId: string }) => <div data-testid="project-timeline" data-project={props.projectId} />,
+  default: (props: { form: { deadline?: string | null }; onUpdate: (patch: Record<string, unknown>) => void; projectId: string }) => (
+    <div data-testid="project-timeline" data-project={props.projectId}>
+      <button type="button" onClick={() => props.onUpdate({ planned_end: '2027-06-30' })}>planned end</button>
+      <button type="button" onClick={() => props.onUpdate({ deadline: '2026-01-15' })}>deadline</button>
+      <span data-testid="timeline-deadline">{props.form?.deadline ?? ''}</span>
+    </div>
+  ),
 }));
 vi.mock('../../components/history/RecordHistoryTab', () => ({
   default: (props: { table: string; recordId: string }) => <div data-testid="record-history">{`${props.table}:${props.recordId}`}</div>,
@@ -297,21 +293,16 @@ describe('ProjectWorkspacePage schedule dates', () => {
     });
   });
 
-  // The server reads the project the same after the refusal: the panel still goes back to it.
+  // The server reads the project the same after the refusal: the tab still goes back to it.
   it('shows the refusal of a deadline before the not-before date, and puts the stored deadline back', async () => {
     patch.mockReset();
     patch.mockRejectedValue({ response: { status: 400, data: { code: 'not_before_after_deadline', message: 'refused' } } });
-    renderPage('/portfolio/projects/proj-1/summary');
-    await waitFor(() => expect(screen.getByTestId('panel-deadline')).toHaveTextContent('2026-06-30'));
+    renderPage('/portfolio/projects/proj-1/timeline');
+    await waitFor(() => expect(screen.getByTestId('timeline-deadline')).toHaveTextContent('2026-06-30'));
     fireEvent.click(screen.getByRole('button', { name: 'deadline' }));
     await waitFor(() => expect(patch).toHaveBeenCalledWith(expect.any(String), { deadline: '2026-01-15' }));
     expect(await screen.findByTestId('workspace-notices')).toHaveTextContent('errors:not_before_after_deadline');
-    await waitFor(() => expect(screen.getByTestId('panel-deadline')).toHaveTextContent('2026-06-30'));
-  });
-
-  it('previews a new project working together', async () => {
-    renderPage('/portfolio/projects/new/summary');
-    expect(await screen.findByTestId('panel-mode')).toHaveTextContent('collaborative');
+    await waitFor(() => expect(screen.getByTestId('timeline-deadline')).toHaveTextContent('2026-06-30'));
   });
 });
 
@@ -342,14 +333,14 @@ describe('ProjectWorkspacePage costs', () => {
     hasLevel.mockImplementation(() => true);
   });
 
-  it('reads the costs again when the planned end is saved from the panel beside the tab', async () => {
+  it('reads the costs again when the planned end is saved on the Timeline tab', async () => {
     hasLevel.mockImplementation(() => true);
     patch.mockReset();
     patch.mockResolvedValue({ data: {} });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const invalidate = vi.spyOn(client, 'invalidateQueries');
-    renderPage('/portfolio/projects/proj-1/costs', client);
-    await screen.findByTestId('costs-tab');
+    renderPage('/portfolio/projects/proj-1/timeline', client);
+    await screen.findByTestId('project-timeline');
     fireEvent.click(screen.getByRole('button', { name: 'planned end' }));
     await waitFor(() => expect(patch).toHaveBeenCalledWith(expect.any(String), { planned_end: '2027-06-30' }));
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['portfolio-costs'] }), { timeout: 2_000 });

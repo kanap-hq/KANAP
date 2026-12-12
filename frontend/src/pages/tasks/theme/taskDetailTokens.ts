@@ -189,6 +189,11 @@ export const kanapPalette = {
     border: { light: 'rgba(26, 107, 122, 0.22)', dark: 'rgba(77, 184, 201, 0.28)' },
     fg: { light: '#1A6B7A', dark: '#4DB8C9' },
   },
+  /** A project's schedule strip, on its Timeline tab: the roadmap board's bar. */
+  schedule: {
+    /** The planned dates, from the planned start to the planned end. */
+    bar: { light: '#8A93A3', dark: '#737B8A' },
+  },
   sliderTrack: { light: 'rgba(0,0,0,0.08)', dark: 'rgba(255,255,255,0.10)' },
   tab: {
     bg: { light: 'rgba(26, 107, 122, 0.09)', dark: 'rgba(77, 184, 201, 0.13)' },
@@ -268,6 +273,7 @@ export function resolveKanapPalette(mode: 'light' | 'dark') {
     pill: resolveLeaf(kanapPalette.pill, mode),
     pillDanger: resolveLeaf(kanapPalette.pillDanger, mode),
     navChip: resolveLeaf(kanapPalette.navChip, mode),
+    schedule: resolveLeaf(kanapPalette.schedule, mode),
     sliderTrack: modeVal(kanapPalette.sliderTrack, mode),
     tab: resolveLeaf(kanapPalette.tab, mode),
   };

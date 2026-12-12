@@ -57,7 +57,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import api from '../../../../api';
 import { useAuth } from '../../../../auth/AuthContext';
-import { KanapDialog, StatusDot, useKanapDialogs } from '../../../../components/design';
+import { KanapDialog, PropertyRow, StatusDot, useKanapDialogs } from '../../../../components/design';
 import { useTheme } from '@mui/material/styles';
 import DateEUField from '../../../../components/fields/DateEUField';
 import DateCalendarPopover from '../../../../components/fields/DateCalendarPopover';
@@ -75,6 +75,7 @@ import { localTodayYmd } from '../../../../lib/datetime';
 import { formatItemRef } from '../../../../utils/item-ref';
 import { ProjectTimeline } from '../../components/ProjectTimeline';
 import { useDoneRequiresTime } from '../../../tasks/hooks/useDoneRequiresTime';
+import ProjectScheduleStrip from './ProjectScheduleStrip';
 
 type ProjectTimelineTabProps = {
   canManage: boolean;
@@ -84,7 +85,8 @@ type ProjectTimelineTabProps = {
   onNavigateToTask: (path: string) => void;
   onRefetch: () => Promise<unknown>;
   onSetForm: React.Dispatch<React.SetStateAction<any>>;
-  onUpdate: (patch: any) => void;
+  /** Saves the project's own dates, as its page saves any field of the project. */
+  onUpdate: (patch: Record<string, any>) => void;
 };
 
 type SortablePhaseRowProps = {
@@ -106,6 +108,27 @@ type SortablePhaseRowProps = {
 };
 
 const PHASE_TABLE_COLUMN_COUNT = 8;
+
+/**
+ * The name takes the free width of the phase and milestone tables and never falls under 240px; the
+ * other columns keep the width their content needs (a whole date: 140px with the cell's padding,
+ * see `TASK_SUBROW_GRID`). Below the sum the table grows past the page, which scrolls sideways.
+ */
+export const NAME_MIN_WIDTH = 240;
+export const PHASE_TABLE_WIDTHS = { index: 56, expand: 64, start: 140, end: 140, status: 130, milestone: 80, actions: 50 } as const;
+export const MILESTONE_TABLE_WIDTHS = { phase: 180, targetDate: 140, status: 130, actions: 50 } as const;
+const tableMinWidth = (widths: Record<string, number>) => NAME_MIN_WIDTH + Object.values(widths).reduce((sum, width) => sum + width, 0);
+/** An expanded phase's task rows: their indents (120 + 130) and the minima of `TASK_SUBROW_GRID` with its four gaps. */
+const TASK_ROWS_MIN_WIDTH = 120 + 130 + 160 + 96 + 124 + 124 + 130 + 4 * 16;
+const PHASE_TABLE_MIN_WIDTH = Math.max(tableMinWidth(PHASE_TABLE_WIDTHS), TASK_ROWS_MIN_WIDTH);
+
+/** The project's own dates, under the schedule strip. A cleared constraint is sent as none. */
+const SCHEDULE_FIELDS = [
+  { field: 'planned_start', label: 'workspace.project.fields.plannedStart', patch: (value: string) => ({ planned_start: value }) },
+  { field: 'planned_end', label: 'workspace.project.fields.plannedEnd', patch: (value: string) => ({ planned_end: value }) },
+  { field: 'not_before', label: 'workspace.project.fields.notBefore', patch: (value: string) => ({ not_before: value || null }) },
+  { field: 'deadline', label: 'workspace.project.fields.deadline', patch: (value: string) => ({ deadline: value || null }) },
+] as const;
 
 // Expanded task rows: Name | Assignee | Start | End | Status.
 // Left offset (index 56 + chevron 64) and right reserve (milestone 80 + actions 50)
@@ -412,6 +435,7 @@ const linkTealButtonSx: SxProps<Theme> = (theme) => ({
 });
 
 const phaseTableSx: SxProps<Theme> = (theme) => ({
+  tableLayout: 'fixed',
   '& .MuiTableCell-head': {
     fontSize: 12,
     fontWeight: 500,
@@ -443,7 +467,7 @@ const phaseTableSx: SxProps<Theme> = (theme) => ({
     transition: 'opacity 0.15s',
   },
   '& .kanap-phase-index': {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: 400,
     color: theme.palette.kanap.text.tertiary,
   },
@@ -480,6 +504,7 @@ const phaseTableSx: SxProps<Theme> = (theme) => ({
 
 // Milestone table: naked inputs (no underline) + dense cells, matching the design charter.
 const milestoneTableSx: SxProps<Theme> = (theme) => ({
+  tableLayout: 'fixed',
   '& .MuiTableCell-head': {
     fontSize: 12,
     fontWeight: 500,
@@ -522,19 +547,22 @@ const milestoneTableSx: SxProps<Theme> = (theme) => ({
 });
 
 const timelineTableSx: SxProps<Theme> = (theme) => ({
-  width: '100%',
+  // As wide as its content: the dates stay next to their line's name.
+  width: 'auto',
   borderCollapse: 'collapse',
   '& .MuiTableCell-head': {
     fontSize: 12,
     fontWeight: 500,
     color: theme.palette.kanap.text.tertiary,
     textAlign: 'left',
-    p: '6px 12px 6px 0',
+    p: '6px 32px 6px 0',
+    whiteSpace: 'nowrap',
     borderBottom: `1px solid ${theme.palette.kanap.border.default}`,
   },
   '& .MuiTableCell-body': {
     fontSize: 13,
-    p: '8px 12px 8px 0',
+    p: '8px 32px 8px 0',
+    whiteSpace: 'nowrap',
     borderBottom: `1px solid ${theme.palette.kanap.border.soft}`,
     verticalAlign: 'baseline',
   },
@@ -542,24 +570,13 @@ const timelineTableSx: SxProps<Theme> = (theme) => ({
     fontSize: 12,
     fontWeight: 500,
     color: theme.palette.kanap.text.tertiary,
-    cursor: 'help',
     borderBottom: `1px dotted ${theme.palette.kanap.text.tertiary}`,
-  },
-  '& .kanap-tl-sublabel': {
-    fontSize: 11,
-    fontWeight: 400,
-    color: theme.palette.kanap.text.tertiary,
-    ml: '6px',
   },
   '& .kanap-tl-value': {
     color: theme.palette.kanap.text.primary,
   },
   '& .kanap-tl-variance': {
     whiteSpace: 'nowrap',
-  },
-  '& .kanap-tl-sep': {
-    color: theme.palette.kanap.text.tertiary,
-    mx: '6px',
   },
   '& .kanap-bl-late': {
     color: theme.palette.kanap.danger,
@@ -681,6 +698,7 @@ function SortablePhaseRow({
           value={phase.name}
           fullWidth
           disabled={!canManage}
+          sx={tableCellTextFieldSx}
           onChange={(event) => {
             const nextName = event.target.value;
             onSetForm((prev: any) => ({
@@ -975,6 +993,7 @@ export default function ProjectTimelineTab({
   onNavigateToTask,
   onRefetch,
   onSetForm,
+  onUpdate,
 }: ProjectTimelineTabProps) {
   const { t } = useTranslation(['portfolio', 'common', 'errors']);
   const dialogs = useKanapDialogs();
@@ -1129,14 +1148,38 @@ export default function ProjectTimelineTab({
     }
   }, [form?.phases, onError, onRefetch, onSetForm, projectId, t]);
 
-  const baselineStartVariance = getDateVariance(form?.planned_start, form?.baseline_start_date);
-  const baselineEndVariance = getDateVariance(form?.planned_end, form?.baseline_end_date);
-  const baselineStartDisplay = formatCompactVariance(baselineStartVariance);
-  const baselineEndDisplay = formatCompactVariance(baselineEndVariance);
+  const baselineEndDisplay = formatCompactVariance(getDateVariance(form?.planned_end, form?.baseline_end_date));
   const hasBaseline = !!(form?.baseline_start_date || form?.baseline_end_date);
 
   return (
     <Stack spacing={3}>
+      <Box className="kanap-section" sx={sectionSx}>
+        <Box className="kanap-section-head" sx={sectionHeadSx}>
+          <Typography className="kanap-section-title" sx={sectionTitleSx}>
+            {t('workspace.project.timeline.sections.planning')}
+          </Typography>
+        </Box>
+        <ProjectScheduleStrip form={form} />
+        <Box
+          className="kanap-schedule-fields"
+          sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 180px))', columnGap: '16px' }}
+        >
+          {SCHEDULE_FIELDS.map(({ field, label, patch }) => (
+            <PropertyRow key={field} label={t(label)}>
+              <DateEUField
+                label={t(label)}
+                hideLabel
+                valueYmd={form?.[field] || ''}
+                onChangeYmd={(value) => onUpdate(patch(value))}
+                disabled={!canManage}
+                size="small"
+              />
+            </PropertyRow>
+          ))}
+        </Box>
+      </Box>
+
+      <Divider />
       {(form?.phases?.length || 0) === 0 ? (
         <Box className="kanap-section" sx={sectionSx}>
           <Box className="kanap-section-head" sx={sectionHeadSx}>
@@ -1232,11 +1275,11 @@ export default function ProjectTimelineTab({
                 collisionDetection={closestCenter}
                 onDragEnd={handlePhaseDragEnd}
               >
-                <Table className="kanap-phases-table" size="small" sx={phaseTableSx}>
+                <Table className="kanap-phases-table" size="small" sx={phaseTableSx} style={{ minWidth: PHASE_TABLE_MIN_WIDTH }}>
                   <TableHead>
                     <TableRow>
-                      <TableCell sx={{ width: 56 }}>#</TableCell>
-                      <TableCell sx={{ width: 64, px: 0.5 }}>
+                      <TableCell style={{ width: PHASE_TABLE_WIDTHS.index }}>#</TableCell>
+                      <TableCell sx={{ px: 0.5 }} style={{ width: PHASE_TABLE_WIDTHS.expand }}>
                         <Tooltip
                           title={allExpanded
                             ? t('workspace.project.timeline.actions.collapseAll', { defaultValue: 'Collapse all' })
@@ -1255,13 +1298,13 @@ export default function ProjectTimelineTab({
                         </Tooltip>
                       </TableCell>
                       <TableCell>{t('workspace.project.timeline.fields.name')}</TableCell>
-                      <TableCell sx={{ width: 140 }}>{t('workspace.project.timeline.fields.start')}</TableCell>
-                      <TableCell sx={{ width: 140 }}>{t('workspace.project.timeline.fields.end')}</TableCell>
-                      <TableCell sx={{ width: 130 }}>{t('workspace.project.fields.status')}</TableCell>
-                      <TableCell sx={{ width: 80, textAlign: 'center' }}>
+                      <TableCell style={{ width: PHASE_TABLE_WIDTHS.start }}>{t('workspace.project.timeline.fields.start')}</TableCell>
+                      <TableCell style={{ width: PHASE_TABLE_WIDTHS.end }}>{t('workspace.project.timeline.fields.end')}</TableCell>
+                      <TableCell style={{ width: PHASE_TABLE_WIDTHS.status }}>{t('workspace.project.fields.status')}</TableCell>
+                      <TableCell sx={{ textAlign: 'center' }} style={{ width: PHASE_TABLE_WIDTHS.milestone }}>
                         {t('workspace.project.timeline.fields.milestone')}
                       </TableCell>
-                      <TableCell sx={{ width: 50 }} />
+                      <TableCell style={{ width: PHASE_TABLE_WIDTHS.actions }} />
                     </TableRow>
                   </TableHead>
                   <SortableContext
@@ -1329,14 +1372,14 @@ export default function ProjectTimelineTab({
             {t('workspace.project.timeline.states.noMilestones')}
           </Typography>
         ) : (
-          <Table size="small" sx={milestoneTableSx}>
+          <Table className="kanap-milestones-table" size="small" sx={milestoneTableSx} style={{ minWidth: tableMinWidth(MILESTONE_TABLE_WIDTHS) }}>
             <TableHead>
               <TableRow>
-                <TableCell sx={{ width: '32%' }}>{t('workspace.project.timeline.fields.name')}</TableCell>
-                <TableCell sx={{ width: '26%' }}>{t('workspace.project.fields.phase')}</TableCell>
-                <TableCell sx={{ width: 168 }}>{t('workspace.project.timeline.fields.targetDate')}</TableCell>
-                <TableCell sx={{ width: 130 }}>{t('workspace.project.fields.status')}</TableCell>
-                <TableCell sx={{ width: 50 }} />
+                <TableCell>{t('workspace.project.timeline.fields.name')}</TableCell>
+                <TableCell style={{ width: MILESTONE_TABLE_WIDTHS.phase }}>{t('workspace.project.fields.phase')}</TableCell>
+                <TableCell style={{ width: MILESTONE_TABLE_WIDTHS.targetDate }}>{t('workspace.project.timeline.fields.targetDate')}</TableCell>
+                <TableCell style={{ width: MILESTONE_TABLE_WIDTHS.status }}>{t('workspace.project.fields.status')}</TableCell>
+                <TableCell style={{ width: MILESTONE_TABLE_WIDTHS.actions }} />
               </TableRow>
             </TableHead>
             <TableBody>
@@ -1374,7 +1417,13 @@ export default function ProjectTimelineTab({
                       />
                     </TableCell>
                     <TableCell>
-                      <Typography variant="body2" color={linkedPhase ? 'text.primary' : 'text.secondary'}>
+                      <Typography
+                        variant="body2"
+                        noWrap
+                        title={linkedPhase?.name}
+                        color={linkedPhase ? 'text.primary' : 'text.secondary'}
+                        sx={{ fontSize: 13 }}
+                      >
                         {linkedPhase ? linkedPhase.name : '—'}
                       </Typography>
                     </TableCell>
@@ -1382,9 +1431,8 @@ export default function ProjectTimelineTab({
                       <DateEUField
                         valueYmd={milestone.target_date || ''}
                         label=""
-                        sx={{ minWidth: 150 }}
                         textFieldSx={[tableCellTextFieldSx, {
-                          '& .MuiInputBase-input': { minWidth: 78 },
+                          '& .MuiInputBase-input': { minWidth: 0 },
                           '& .MuiInputAdornment-root': { ml: 0 },
                           '& .MuiButtonBase-root': { p: '2px' },
                           '& .MuiButtonBase-root .MuiSvgIcon-root': { fontSize: 16 },
@@ -1482,10 +1530,10 @@ export default function ProjectTimelineTab({
         <Table className="kanap-timeline-table" size="small" sx={timelineTableSx}>
           <TableHead>
             <TableRow>
-              <TableCell sx={{ width: 100 }} />
+              <TableCell />
               <TableCell>{t('workspace.project.timeline.fields.start')}</TableCell>
               <TableCell>{t('workspace.project.timeline.fields.end')}</TableCell>
-              <TableCell />
+              <TableCell>{t('workspace.project.timeline.summary.endVariance')}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -1503,29 +1551,15 @@ export default function ProjectTimelineTab({
               </TableCell>
               <TableCell />
             </TableRow>
-            <TableRow>
-              <TableCell>
-                <Tooltip title={t('workspace.project.timeline.summary.plannedTooltip')}>
-                  <Box component="span" className="kanap-tl-label">{t('workspace.project.timeline.summary.planned')}</Box>
-                </Tooltip>
-              </TableCell>
-              <TableCell className="kanap-tl-value">
-                {formatShortDate(form?.planned_start, locale)}
-              </TableCell>
-              <TableCell className="kanap-tl-value">
-                {formatShortDate(form?.planned_end, locale)}
-              </TableCell>
-              <TableCell />
-            </TableRow>
             {hasBaseline && (
               <TableRow>
                 <TableCell>
                   <Tooltip title={t('workspace.project.timeline.summary.baselineTooltip')}>
                     <Box component="span" className="kanap-tl-label">
-                      {t('workspace.project.timeline.summary.baseline')}
-                      <Box component="span" className="kanap-tl-sublabel">
-                        {t('workspace.project.timeline.summary.baselineAt')}
-                      </Box>
+                      {/* The launch is the move to In progress: its day, when the project keeps it. */}
+                      {form?.actual_start
+                        ? t('workspace.project.timeline.summary.baselineOn', { date: formatShortDate(form.actual_start, locale) })
+                        : t('workspace.project.timeline.summary.baseline')}
                     </Box>
                   </Tooltip>
                 </TableCell>
@@ -1536,22 +1570,6 @@ export default function ProjectTimelineTab({
                   {formatShortDate(form?.baseline_end_date, locale)}
                 </TableCell>
                 <TableCell className="kanap-tl-variance">
-                  {baselineStartDisplay && (
-                    <Box
-                      component="span"
-                      className={baselineStartDisplay.tone === 'late' ? 'kanap-bl-late' : 'kanap-bl-early'}
-                    >
-                      {t(
-                        baselineStartDisplay.tone === 'late'
-                          ? 'workspace.project.timeline.summary.varianceLate'
-                          : 'workspace.project.timeline.summary.varianceEarly',
-                        { days: baselineStartDisplay.days },
-                      )}
-                    </Box>
-                  )}
-                  {baselineStartDisplay && baselineEndDisplay && (
-                    <Box component="span" className="kanap-tl-sep">·</Box>
-                  )}
                   {baselineEndDisplay && (
                     <Box
                       component="span"

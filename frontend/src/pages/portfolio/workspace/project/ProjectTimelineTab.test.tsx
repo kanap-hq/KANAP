@@ -1,12 +1,18 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KanapDialogProvider } from '../../../../components/design';
 import { createAppTheme } from '../../../../config/ThemeContext';
 import i18n from '../../../../i18n';
-import ProjectTimelineTab, { TASK_SUBROW_GRID } from './ProjectTimelineTab';
+import { formatShortDate } from '../../../../lib/dateFormat';
+import ProjectTimelineTab, {
+  MILESTONE_TABLE_WIDTHS,
+  NAME_MIN_WIDTH,
+  PHASE_TABLE_WIDTHS,
+  TASK_SUBROW_GRID,
+} from './ProjectTimelineTab';
 
 const auth = vi.hoisted(() => ({ tasksMember: false }));
 vi.mock('../../../../auth/AuthContext', () => ({
@@ -21,6 +27,18 @@ vi.mock('../../../../api', () => ({ default: { get, post: vi.fn(), patch: vi.fn(
 
 vi.mock('../../components/ProjectTimeline', () => ({
   ProjectTimeline: ({ tableView }: any) => tableView,
+}));
+
+// A date field is a text box named by its hidden label, holding its day, disabled as the field is.
+vi.mock('../../../../components/fields/DateEUField', () => ({
+  default: (props: { label?: string; hideLabel?: boolean; valueYmd: string; onChangeYmd: (value: string) => void; disabled?: boolean }) => (
+    <input
+      aria-label={props.hideLabel ? props.label : undefined}
+      value={props.valueYmd}
+      disabled={props.disabled}
+      onChange={(event) => props.onChangeYmd(event.target.value)}
+    />
+  ),
 }));
 
 vi.mock('../../../tasks/hooks/useDoneRequiresTime', () => ({
@@ -40,13 +58,17 @@ const FORM = {
 };
 
 function renderTimeline({
+  canManage = true,
   form = FORM,
   tasks = [],
   onRefetch = vi.fn(async () => undefined),
+  onUpdate = vi.fn(),
 }: {
+  canManage?: boolean;
   form?: any;
   tasks?: any[];
   onRefetch?: () => Promise<unknown>;
+  onUpdate?: (patch: Record<string, unknown>) => void;
 } = {}) {
   get.mockImplementation(async (url: string) => {
     if (url === '/portfolio/phase-templates') return { data: [] };
@@ -58,20 +80,20 @@ function renderTimeline({
       <ThemeProvider theme={createAppTheme('light')}>
         <KanapDialogProvider>
           <ProjectTimelineTab
-            canManage
+            canManage={canManage}
             form={form}
             projectId="project-1"
             onError={vi.fn()}
             onNavigateToTask={vi.fn()}
             onRefetch={onRefetch}
             onSetForm={vi.fn()}
-            onUpdate={vi.fn()}
+            onUpdate={onUpdate}
           />
         </KanapDialogProvider>
       </ThemeProvider>
     </QueryClientProvider>,
   );
-  return { onRefetch };
+  return { onRefetch, onUpdate };
 }
 
 async function openPhaseMenu() {
@@ -237,5 +259,121 @@ describe('ProjectTimelineTab expanded phase', () => {
     // is the title's, and it never falls under 160px.
     const minimum = Number(/minmax\((\d+)px/.exec(TASK_SUBROW_GRID.gridTemplateColumns)?.[1] ?? 0);
     expect(minimum).toBeGreaterThanOrEqual(160);
+  });
+});
+
+describe('ProjectTimelineTab schedule', () => {
+  beforeEach(async () => {
+    get.mockReset();
+    auth.tasksMember = false;
+    await i18n.changeLanguage('en');
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await i18n.changeLanguage('fr');
+  });
+
+  const SCHEDULED = {
+    ...FORM,
+    planned_start: '2027-03-08',
+    planned_end: '2027-06-30',
+    baseline_start_date: '2027-03-01',
+    baseline_end_date: '2027-05-31',
+    not_before: '2027-03-01',
+    deadline: '2027-07-15',
+    actual_start: '2027-03-08',
+  };
+  /** The templates and the tasks the tab reads once it opens, settled before the checks. */
+  const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  const day = (value: string) => formatShortDate(value, 'en', { year: 'always' });
+  const strip = () => document.querySelector('.kanap-schedule-strip');
+  const mark = (name: string) => strip()?.querySelector<HTMLElement>(`[data-mark="${name}"]`) ?? null;
+
+  it('opens on the schedule, then the phases, the milestones and the dates', async () => {
+    renderTimeline({ form: SCHEDULED });
+    await settle();
+    const titles = Array.from(document.querySelectorAll('.kanap-section-title')).map((title) => title.textContent);
+    expect(titles).toEqual(['Schedule', 'Phases', 'Milestones', 'Actual and launch dates']);
+  });
+
+  it('draws each date on the strip, its tooltip naming it', async () => {
+    renderTimeline({ form: SCHEDULED });
+    await settle();
+    // Axis from 1 Feb 2027 to 1 Aug 2027 (181 days): see scheduleStrip.test.ts.
+    expect(mark('planned')?.style.left).toBe(`${(35 / 181) * 100}%`);
+    expect(mark('planned')).toHaveAttribute('aria-label', `Planned: ${day('2027-03-08')} to ${day('2027-06-30')}`);
+    expect(mark('baseline')).toHaveAttribute('aria-label', `Planned at launch: ${day('2027-03-01')} to ${day('2027-05-31')}`);
+    expect(mark('not-before')).toHaveAttribute('aria-label', `Not before: ${day('2027-03-01')}`);
+    expect(mark('deadline')).toHaveAttribute('aria-label', `Deadline: ${day('2027-07-15')}`);
+    expect(mark('actual-start')).toHaveAttribute('aria-label', `Actual start: ${day('2027-03-08')}`);
+  });
+
+  it('draws nothing for a date that is not set, and no strip without any date', async () => {
+    renderTimeline({ form: { ...SCHEDULED, deadline: null, not_before: null } });
+    await settle();
+    expect(mark('planned')).not.toBeNull();
+    expect(mark('deadline')).toBeNull();
+    expect(mark('not-before')).toBeNull();
+    cleanup();
+    renderTimeline();
+    await settle();
+    expect(strip()).toBeNull();
+    expect(screen.getByText('Schedule')).toBeInTheDocument();
+  });
+
+  it('holds the four dates of the project, each saved as the page saves the project', async () => {
+    const { onUpdate } = renderTimeline({ form: SCHEDULED });
+    await settle();
+    expect(screen.getByRole('textbox', { name: 'Planned start' })).toHaveValue('2027-03-08');
+    expect(screen.getByRole('textbox', { name: 'Planned end' })).toHaveValue('2027-06-30');
+    expect(screen.getByRole('textbox', { name: 'Not before' })).toHaveValue('2027-03-01');
+    expect(screen.getByRole('textbox', { name: 'Deadline' })).toHaveValue('2027-07-15');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Planned start' }), { target: { value: '2027-03-15' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Not before' }), { target: { value: '2027-02-01' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Deadline' }), { target: { value: '' } });
+    expect((onUpdate as ReturnType<typeof vi.fn>).mock.calls).toEqual([
+      [{ planned_start: '2027-03-15' }],
+      [{ not_before: '2027-02-01' }],
+      [{ deadline: null }],
+    ]);
+  });
+
+  it('leaves the four dates readable and inert without the right to change the project', async () => {
+    renderTimeline({ form: SCHEDULED, canManage: false });
+    await settle();
+    for (const name of ['Planned start', 'Planned end', 'Not before', 'Deadline']) {
+      expect(screen.getByRole('textbox', { name })).toBeDisabled();
+    }
+    expect(screen.getByRole('textbox', { name: 'Deadline' })).toHaveValue('2027-07-15');
+  });
+
+  it('names the launch line by its day once the project has started, and keeps no planned line', async () => {
+    renderTimeline({ form: SCHEDULED });
+    await settle();
+    const table = document.querySelector('.kanap-timeline-table') as HTMLElement;
+    expect(within(table).getByText(`Planned at launch (${formatShortDate('2027-03-08', 'en')})`)).toBeInTheDocument();
+    expect(within(table).queryByText('Planned')).toBeNull();
+    expect(within(table).getByText('End variance')).toBeInTheDocument();
+    cleanup();
+    renderTimeline({ form: { ...SCHEDULED, actual_start: null } });
+    await settle();
+    expect(within(document.querySelector('.kanap-timeline-table') as HTMLElement).getByText('Planned at launch')).toBeInTheDocument();
+  });
+
+  it('gives the name the free width of the phase and milestone tables, never under 240px', async () => {
+    renderTimeline({ form: { ...FORM, milestones: MILESTONE_FORM.milestones } });
+    await settle();
+    expect(NAME_MIN_WIDTH).toBe(240);
+    const sum = (widths: Record<string, number>) => Object.values(widths).reduce((total, width) => total + width, 0);
+    // jsdom lays nothing out: the tables are read by the widths they are given. The name column has
+    // none of its own, so it takes what the others leave, and the table never leaves it under 240px.
+    const phases = document.querySelector('.kanap-phases-table') as HTMLElement;
+    // The phase table also keeps the minimum of an expanded phase's task rows (948px).
+    expect(phases.style.minWidth).toBe(`${Math.max(sum(PHASE_TABLE_WIDTHS) + 240, 948)}px`);
+    expect(within(phases).getByRole('columnheader', { name: 'Name' }).style.width).toBe('');
+    const milestones = document.querySelector('.kanap-milestones-table') as HTMLElement;
+    expect(milestones.style.minWidth).toBe(`${sum(MILESTONE_TABLE_WIDTHS) + 240}px`);
+    expect(within(milestones).getByRole('columnheader', { name: 'Name' }).style.width).toBe('');
   });
 });

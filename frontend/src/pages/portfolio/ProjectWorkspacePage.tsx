@@ -367,11 +367,6 @@ export default function ProjectWorkspacePage() {
     defaultsAppliedRef.current = false;
   }, [isCreate, id]);
 
-  const update = React.useCallback((patch: any) => {
-    setDirty(true);
-    setForm((prev: any) => ({ ...prev, ...patch }));
-  }, []);
-
   const updateManagedDocDraft = React.useCallback((patch: any) => {
     if (isCreate) {
       setDirty(true);
@@ -414,7 +409,7 @@ export default function ProjectWorkspacePage() {
         old ? { ...old, ...patch } : old
       ));
       queryClient.invalidateQueries({ queryKey: ['portfolio-projects'] });
-      // The planned dates and the IT lead change the costs, shown beside this panel on the Costs tab.
+      // The planned dates (Timeline tab) and the IT lead change the costs, which the Costs tab reads.
       queryClient.invalidateQueries({ queryKey: ['portfolio-costs'] });
     } catch (error) {
       setSaveError(getApiErrorMessage(error, t, t('portfolio:workspace.project.messages.savePanelFailed')));
@@ -1112,12 +1107,10 @@ export default function ProjectWorkspacePage() {
             <ProjectPropertyPanel
               canManage={canManage}
               categories={categories}
-              form={{ status: 'waiting_list', scheduling_mode: 'collaborative', ...form }}
+              form={{ status: 'waiting_list', ...form }}
               onCategoryChange={ignoreDraftChange}
               onCompanyChange={ignoreDraftChange}
               onLocalUpdate={ignoreDraftChange}
-              onPlannedEndChange={ignoreDraftChange}
-              onPlannedStartChange={ignoreDraftChange}
               onRefetch={ignoreDraftRefetch}
               onSourceChange={ignoreDraftChange}
               onStatusChange={ignoreDraftChange}
@@ -1149,8 +1142,6 @@ export default function ProjectWorkspacePage() {
               void persistPanelPatch(dropsDepartment ? { company_id: value, department_id: null } : { company_id: value });
             }}
             onLocalUpdate={applyPanelLocalUpdate}
-            onPlannedEndChange={(value) => { void persistPanelPatch({ planned_end: value }); }}
-            onPlannedStartChange={(value) => { void persistPanelPatch({ planned_start: value }); }}
             onRefetch={reloadForm}
             onSourceChange={(value) => {
               classificationTouchedRef.current.source_id = true;
@@ -1237,7 +1228,7 @@ export default function ProjectWorkspacePage() {
               onNavigateToTask={navigateWithTaskWorkspaceContext}
               onRefetch={refetch}
               onSetForm={setForm}
-              onUpdate={update}
+              onUpdate={(patch) => { void persistPanelPatch(patch); }}
             />
           </React.Suspense>
         )}
