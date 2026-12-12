@@ -250,7 +250,11 @@ function boardSx(theme: Theme) {
     '& .rb-name': { flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
     '& .rb-muted': { color: k.text.tertiary },
     '& .rb-tag': { flex: 'none', whiteSpace: 'nowrap', fontSize: 11, color: k.text.tertiary, ml: '6px' },
-    '& .rb-score': { width: 38, flex: 'none', textAlign: 'right', fontSize: 12, color: k.text.secondary, fontVariantNumeric: 'tabular-nums' },
+    // Three digits wide; its header, longer, runs to the left over the empty header of the name.
+    '& .rb-score': {
+      width: 24, flex: 'none', display: 'flex', justifyContent: 'flex-end', whiteSpace: 'nowrap',
+      fontSize: 12, color: k.text.secondary, fontVariantNumeric: 'tabular-nums',
+    },
     '& .rb-end': { width: 80, flex: 'none', textAlign: 'right', fontSize: 12, color: k.text.secondary, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
     '& .rb-alert': { color: k.roadmap.late },
     '& .rb-chev': { width: 14, flex: 'none', display: 'inline-flex', color: k.text.tertiary, '& svg': { fontSize: 14 } },
