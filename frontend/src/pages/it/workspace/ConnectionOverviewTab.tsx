@@ -34,6 +34,7 @@ import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { legTypeLabel } from '../../../utils/interfaceLegType';
 import { classificationText } from '../../../utils/applicationClassification';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
+import { deploymentLabelFull, type DeploymentLabelPieces } from '../../../utils/deploymentLabel';
 
 const NOTES_DEBOUNCE_MS = 900;
 
@@ -52,6 +53,9 @@ type LinkedInterfaceRow = {
   interface_code?: string | null;
   interface_name: string;
   environment: string;
+  /** The deployments of the binding, with the pieces of their label (an environment may hold several). */
+  source_deployment?: DeploymentLabelPieces | null;
+  target_deployment?: DeploymentLabelPieces | null;
   leg_type: string;
   source_endpoint: string | null;
   target_endpoint: string | null;
@@ -570,7 +574,14 @@ export default function ConnectionOverviewTab({
                       <Typography component="span" sx={{ fontSize: 13 }}>{row.interface_name}</Typography>
                     </Stack>
                   </TableCell>
-                  <TableCell sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{row.environment.toUpperCase()}</TableCell>
+                  <TableCell sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
+                    {row.environment.toUpperCase()}
+                    {(row.source_deployment?.alone === false || row.target_deployment?.alone === false) && (
+                      <Typography component="div" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>
+                        {[row.source_deployment, row.target_deployment].map((deployment) => (deployment ? deploymentLabelFull(t, deployment) : '—')).join(' → ')}
+                      </Typography>
+                    )}
+                  </TableCell>
                   <TableCell sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{legTypeLabel(t, row.leg_type)}</TableCell>
                   <TableCell sx={{ fontSize: 13 }}>{labelFor('interfacePattern', row.pattern) || '—'}</TableCell>
                   <TableCell sx={{ fontSize: 13 }}>{row.source_endpoint || '—'}</TableCell>

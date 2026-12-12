@@ -56,6 +56,8 @@ import { APPLICATION_NAME_MAX } from './applicationLimits';
 import { PortfolioMetadataItem, PortfolioStatusMetadata } from '../portfolio/workspace/PortfolioMetadataBar';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
 import DeploymentsEditor from './components/DeploymentsEditor';
+import DeploymentLabel from './components/DeploymentLabel';
+import { deploymentLabelFull, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
 import ApplicationRelationsPanel from './editors/ApplicationRelationsPanel';
 import ApplicationTechnologiesSection from './workspace/ApplicationTechnologiesSection';
 import ReachVulnerabilitiesSection, { reachVulnerabilitiesRefetchMs, type ReachVulnerabilities } from './workspace/ReachVulnerabilitiesSection';
@@ -175,6 +177,8 @@ type InterfaceMiniRow = {
   middleware_application_ids?: string[];
   middleware_application_names?: string[];
   via_middleware: boolean;
+  /** The application's deployment the row's binding names, with the pieces of its label. */
+  deployment?: (DeploymentLabelPieces & { id: string }) | null;
 };
 
 type ApplicationRelationsCount = {
@@ -934,7 +938,7 @@ function InterfaceRowsTable({
           const via = viaMiddlewareLabel(row, app.id, t);
           return (
             <TableRow
-              key={`${direction}:${row.id}:${row.environment}`}
+              key={`${direction}:${row.id}:${row.environment}:${row.deployment?.id ?? ''}`}
               onClick={(event) => {
                 // The links inside the row open their own page.
                 if ((event.target as HTMLElement).closest('a')) return;
@@ -1005,22 +1009,27 @@ function InterfacesTab({
   applicationHref: (id: string) => string;
 }) {
   const { t } = useTranslation(['it', 'common']);
-  // One block per environment, then the interfaces without any binding in a last block.
+  // One block per environment (per deployment when the environment holds several), then the
+  // interfaces without any binding in a last block.
+  type Block = { environment: string; deployment: InterfaceMiniRow['deployment']; inbound: InterfaceMiniRow[]; outbound: InterfaceMiniRow[]; routed: InterfaceMiniRow[] };
   const grouped = React.useMemo(() => {
-    const map = new Map<string, { inbound: InterfaceMiniRow[]; outbound: InterfaceMiniRow[]; routed: InterfaceMiniRow[] }>();
+    const map = new Map<string, Block>();
     rows.forEach((row) => {
       const env = row.environment || UNBOUND_ENVIRONMENT;
-      const bucket = map.get(env) || { inbound: [], outbound: [], routed: [] };
+      const deployment = row.environment && row.deployment && !row.deployment.alone ? row.deployment : null;
+      const key = deployment ? `${env}:${deployment.id}` : env;
+      const bucket = map.get(key) || { environment: env, deployment, inbound: [], outbound: [], routed: [] };
       if (row.target_application_id === app.id) bucket.inbound.push(row);
       else if (row.source_application_id === app.id) bucket.outbound.push(row);
       else bucket.routed.push(row);
-      map.set(env, bucket);
+      map.set(key, bucket);
     });
-    return Array.from(map.entries()).sort(([a], [b]) => {
-      if (a === UNBOUND_ENVIRONMENT || b === UNBOUND_ENVIRONMENT) return a === UNBOUND_ENVIRONMENT ? 1 : -1;
-      return compareEnvironments(a, b);
+    const labelOf = (block: Block) => (block.deployment ? deploymentLabelFull(t, block.deployment) : '');
+    return Array.from(map.entries()).sort(([, a], [, b]) => {
+      if (a.environment === UNBOUND_ENVIRONMENT || b.environment === UNBOUND_ENVIRONMENT) return a.environment === UNBOUND_ENVIRONMENT ? 1 : -1;
+      return compareEnvironments(a.environment, b.environment) || labelOf(a).localeCompare(labelOf(b), undefined, { sensitivity: 'base' });
     });
-  }, [app.id, rows]);
+  }, [app.id, rows, t]);
 
   if (loading) {
     return (
@@ -1049,9 +1058,9 @@ function InterfacesTab({
 
   return (
     <Stack spacing={3}>
-      {grouped.map(([environment, groups]) => (
-        <Box key={environment}>
-          {environment === UNBOUND_ENVIRONMENT ? (
+      {grouped.map(([key, groups]) => (
+        <Box key={key}>
+          {groups.environment === UNBOUND_ENVIRONMENT ? (
             <Box sx={{ mb: 1.25 }}>
               <SectionLabel>{t('workspace.application.interfaces.unbound')}</SectionLabel>
               <Typography sx={(theme) => ({ mt: 0.25, fontSize: 12, color: theme.palette.kanap.text.tertiary })}>
@@ -1061,7 +1070,9 @@ function InterfacesTab({
           ) : (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.25 }}>
               <Box sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: 14, fontWeight: 500 }}>
-                {environmentLabelKey(environment) ? t(environmentLabelKey(environment)!) : environment}
+                {groups.deployment
+                  ? <DeploymentLabel deployment={groups.deployment} />
+                  : environmentLabelKey(groups.environment) ? t(environmentLabelKey(groups.environment)!) : groups.environment}
               </Box>
             </Box>
           )}
