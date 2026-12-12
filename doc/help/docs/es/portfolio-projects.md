@@ -244,10 +244,11 @@ Debajo de la línea, edite **Inicio planificado**, **Fin planificado**, **No ant
 
 ### Fechas reales y de lanzamiento
 
-La parte inferior de la pestaña muestra dos líneas:
+La parte inferior de la pestaña muestra estas líneas:
 
 - **Real**: fechas capturadas por eventos de ejecución (cuando el proyecto pasó a En curso y cuando alcanzó Completado). Solo lectura en el espacio de trabajo.
 - **Previsto al lanzamiento**: las fechas planificadas tal como estaban cuando el proyecto pasó a **En curso**, con el día de ese paso. La columna **Desviación del fin** compara el fin planificado con este, como `N d de retraso` o `N d de adelanto`.
+- **Hoja de ruta**: el inicio y el fin que la hoja de ruta calcula hoy para el proyecto, y en **Desviación del fin** su fin frente al fin planificado. Aparece cuando usted puede consultar la planificación y los proyectos y la hoja de ruta calcula el proyecto. La etiqueta abre la hoja de ruta con el proyecto seleccionado.
 
 ### Fases
 

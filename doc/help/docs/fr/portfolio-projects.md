@@ -244,10 +244,11 @@ Sous la ligne, modifiez **Début prévu**, **Fin prévue**, **Pas avant** et **�
 
 ### Dates réelles et de lancement
 
-Le bas de l'onglet affiche deux lignes :
+Le bas de l'onglet affiche ces lignes :
 
 - **Réel** : dates capturées par les événements d'exécution (quand le projet est passé à En cours et quand il a atteint Terminé). Lecture seule dans l'espace de travail.
 - **Prévu au lancement** : les dates prévues telles qu'elles étaient au passage du projet à **En cours**, avec le jour de ce passage. La colonne **Écart sur la fin** compare la fin prévue avec celle-ci, sous la forme `Nj de retard` ou `Nj d'avance`.
+- **Feuille de route** : le début et la fin que la feuille de route calcule aujourd'hui pour le projet, et dans **Écart sur la fin** sa fin par rapport à la fin prévue. Elle apparaît quand vous pouvez consulter la planification et les projets et que la feuille de route calcule le projet. Le libellé ouvre la feuille de route avec le projet sélectionné.
 
 ### Phases
 
