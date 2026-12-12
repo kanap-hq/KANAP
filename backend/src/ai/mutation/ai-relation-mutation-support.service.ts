@@ -1298,7 +1298,8 @@ export class AiRelationMutationSupportService {
         [context.tenantId, sourceId, removed],
       );
       // The thread of the removal, measured on the person's rights: beyond them, the card is refused.
-      const thread = await this.applicationsOwners?.previewCompanyRemoval(sourceId, removed, context.userId, { manager: context.manager, tenantId: context.tenantId });
+      const added = [...after].filter((id) => !before.has(id));
+      const thread = await this.applicationsOwners?.previewCompanyRemoval(sourceId, removed, added, context.userId, { manager: context.manager, tenantId: context.tenantId });
       if (thread?.blockers.length) throw companyRemovalRefusal(thread, `Removing ${thread.companies.map((company) => `"${company.name}"`).join(', ')}`);
       const removal = thread?.fingerprint ? { fingerprint: thread.fingerprint, items: thread.items } : null;
       return rows.length > 0 || removal ? { companies_added: [], departments_removed: rows, removal } : null;
@@ -2723,8 +2724,10 @@ export class AiRelationMutationSupportService {
         [context.tenantId, sourceId],
       );
       const removed = stored.map((row) => row.id).filter((id) => !kept.has(id));
+      const held = new Set(stored.map((row) => row.id));
+      const added = [...kept].filter((id) => !held.has(id));
       const thread = removed.length > 0
-        ? await this.applicationsOwners.previewCompanyRemoval(sourceId, removed, context.userId, { manager: context.manager, tenantId: context.tenantId })
+        ? await this.applicationsOwners.previewCompanyRemoval(sourceId, removed, added, context.userId, { manager: context.manager, tenantId: context.tenantId })
         : null;
       await this.applicationsOwners.bulkReplaceCompanies(sourceId, ids, context.userId, { ...opts, removalFingerprint: thread?.fingerprint ?? null });
     } else {
