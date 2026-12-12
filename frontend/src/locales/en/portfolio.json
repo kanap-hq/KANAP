@@ -1609,14 +1609,14 @@
       },
       "facts": {
         "none": "None",
-        "hiddenProjects_one": "{{count}} project you cannot read",
+        "hiddenProjects_one": "Project you cannot read",
         "hiddenProjects_other": "{{count}} projects you cannot read",
         "lateEnds": {
           "title": "Ends that do not hold",
           "value": "{{late}} of {{total}}",
           "noneOf": "None of {{total}}",
-          "latest_one": "Latest: {{name}}, {{count}} week late",
-          "latest_other": "Latest: {{name}}, {{count}} weeks late"
+          "latest_one": "Latest, {{count}} week late: {{name}}",
+          "latest_other": "Latest, {{count}} weeks late: {{name}}"
         },
         "because": {
           "title": "Because of",
@@ -1652,9 +1652,9 @@
         "yes": "Yes",
         "no": "No",
         "notCounted": "{{days}} d not counted",
-        "version": "Dates in force: version {{number}}, validated on {{date}}",
-        "versionBy": "Dates in force: version {{number}}, validated on {{date}} by {{name}}",
-        "noVersion": "Dates in force: no validated version"
+        "version": "Version in force: {{number}}, validated on {{date}}",
+        "versionBy": "Version in force: {{number}}, validated on {{date}} by {{name}}",
+        "noVersion": "Version in force: none"
       }
     }
   },

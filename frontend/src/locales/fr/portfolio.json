@@ -1609,14 +1609,14 @@
       },
       "facts": {
         "none": "Aucune",
-        "hiddenProjects_one": "{{count}} projet que vous ne lisez pas",
-        "hiddenProjects_other": "{{count}} projets que vous ne lisez pas",
+        "hiddenProjects_one": "Projet que vous ne pouvez pas consulter",
+        "hiddenProjects_other": "{{count}} projets que vous ne pouvez pas consulter",
         "lateEnds": {
           "title": "Fins qui ne tiennent pas",
           "value": "{{late}} sur {{total}}",
           "noneOf": "Aucune sur {{total}}",
-          "latest_one": "La plus tardive\u00a0: {{name}}, {{count}} semaine de retard",
-          "latest_other": "La plus tardive\u00a0: {{name}}, {{count}} semaines de retard"
+          "latest_one": "La plus tardive, {{count}} semaine de retard\u00a0: {{name}}",
+          "latest_other": "La plus tardive, {{count}} semaines de retard\u00a0: {{name}}"
         },
         "because": {
           "title": "À cause de",
@@ -1652,9 +1652,9 @@
         "yes": "Oui",
         "no": "Non",
         "notCounted": "{{days}}\u00a0j non comptés",
-        "version": "Dates en vigueur\u00a0: version {{number}}, validée le {{date}}",
-        "versionBy": "Dates en vigueur\u00a0: version {{number}}, validée le {{date}} par {{name}}",
-        "noVersion": "Dates en vigueur\u00a0: aucune version validée"
+        "version": "Version en vigueur\u00a0: {{number}}, validée le {{date}}",
+        "versionBy": "Version en vigueur\u00a0: {{number}}, validée le {{date}} par {{name}}",
+        "noVersion": "Version en vigueur\u00a0: aucune"
       }
     }
   },

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../../config/ThemeContext';
@@ -68,7 +68,7 @@ describe('RoadmapFacts', () => {
       missing: { excluded: [], signals: [{ code: 'lead_only', projectKey: 'a' }], withoutCard: [], defaultAvailability: [{ personId: null, teamId: 't1', persons: 1 }] },
     })} />);
     expect(within(fact('Ends that do not hold')).getByText('2 of 3')).toBeInTheDocument();
-    expect(within(fact('Ends that do not hold')).getByText('Latest: Project you cannot read, 9 weeks late')).toBeInTheDocument();
+    expect(within(fact('Ends that do not hold')).getByText('Latest, 9 weeks late: Project you cannot read')).toBeInTheDocument();
     // The team, never its number of persons.
     expect(within(fact('Because of')).getByText('Applications · 2 projects')).toBeInTheDocument();
     expect(within(fact('Roadmap end')).getByText('5 Mar 2027')).toBeInTheDocument();
@@ -96,6 +96,25 @@ describe('RoadmapFacts', () => {
     expect(within(fact('Roadmap end')).getByText('3 deadlines missed: Project 1, 2 projects you cannot read')).toBeInTheDocument();
   });
 
+  it('lets a cut fact be reached by the keyboard and read whole in a tooltip, and only then', async () => {
+    const late = (key: string, rank: number, name: string, end: string) =>
+      project(key, rank, { name, end, againstCurrent: { code: 'late', weeks: 25, who: ada } });
+    // jsdom lays nothing out: the second line of the first fact says it is cut, the others not.
+    const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('rf-sub') && (this.textContent ?? '').startsWith('Latest') ? 80 : 0;
+    });
+    try {
+      renderIn(<RoadmapFacts roadmap={roadmap({ projects: [late('a', 1, 'Segmentation du réseau des sites de production', '2027-01-22')] })} />);
+      const cut = fact('Ends that do not hold');
+      await waitFor(() => expect(cut).toHaveAttribute('tabindex', '0'));
+      expect(fact('Because of')).not.toHaveAttribute('tabindex');
+      fireEvent.mouseOver(cut);
+      await waitFor(() => expect(document.querySelector('[role="tooltip"]')).toHaveTextContent('Latest, 25 weeks late: Segmentation du réseau des sites de production'));
+    } finally {
+      height.mockRestore();
+    }
+  });
+
   it('says nothing to report on an empty roadmap', () => {
     renderIn(<RoadmapFacts roadmap={roadmap()} />);
     expect(within(fact('Ends that do not hold')).getByText('None')).toBeInTheDocument();
@@ -119,7 +138,7 @@ describe('RoadmapSettings', () => {
     expect(within(group('Allow a project to be paused')).getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(group('Count business effort')).getByRole('button', { name: 'No' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('103.6 d not counted')).toBeInTheDocument();
-    expect(screen.getByText('Dates in force: version 3, validated on 10 Dec 2026 by Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByText('Version in force: 3, validated on 10 Dec 2026 by Ada Lovelace')).toBeInTheDocument();
   });
 
   it('names no author without the reports, and says when no version was validated', () => {
@@ -128,10 +147,10 @@ describe('RoadmapSettings', () => {
       notCounted: { businessDays: 0 },
       version: { number: 1, validatedAt: '2026-12-01T12:00:00.000Z', validatedBy: null },
     })} />);
-    expect(screen.getByText('Dates in force: version 1, validated on 1 Dec 2026')).toBeInTheDocument();
+    expect(screen.getByText('Version in force: 1, validated on 1 Dec 2026')).toBeInTheDocument();
     expect(screen.queryByText(/not counted/)).toBeNull();
     unmount();
     renderIn(<RoadmapSettings roadmap={roadmap()} />);
-    expect(screen.getByText('Dates in force: no validated version')).toBeInTheDocument();
+    expect(screen.getByText('Version in force: none')).toBeInTheDocument();
   });
 });

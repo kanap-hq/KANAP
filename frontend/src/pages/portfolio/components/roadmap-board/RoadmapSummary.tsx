@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Box, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -21,13 +21,38 @@ function whoName(who: RoadmapWho, roadmap: RoadmapResponse, t: TFunction): strin
   return roadmap.teams.find((team) => team.id === who.teamId)?.name ?? t(`${K}.noTeam`);
 }
 
+/** Whether a line of the block is cut: its text taller or wider than its box. */
+function isCut(box: HTMLElement): boolean {
+  return Array.from(box.querySelectorAll<HTMLElement>('.rf-value, .rf-sub'))
+    .some((line) => line.scrollHeight > line.clientHeight + 1 || line.scrollWidth > line.clientWidth + 1);
+}
+
+/**
+ * One fact: its title, its value on one line, a second line on two lines at most. When something
+ * is still cut, the block takes the keyboard focus and shows the whole text in a tooltip.
+ */
 function Fact({ title, value, sub, alert }: { title: string; value: string; sub: string; alert?: boolean }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [cut, setCut] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box) return undefined;
+    const measure = () => setCut(isCut(box));
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [value, sub]);
+  const whole = cut ? <>{value}{sub ? <><br />{sub}</> : null}</> : '';
   return (
-    <Box className="rf-fact">
-      <Typography className="rf-title">{title}</Typography>
-      <Typography className={alert ? 'rf-value rf-alert' : 'rf-value'} title={value}>{value}</Typography>
-      <Typography className="rf-sub" title={sub || undefined}>{sub || ' '}</Typography>
-    </Box>
+    <Tooltip title={whole} describeChild placement="bottom-start">
+      <Box ref={ref} className="rf-fact" tabIndex={cut ? 0 : undefined}>
+        <Typography className="rf-title">{title}</Typography>
+        <Typography className={alert ? 'rf-value rf-alert' : 'rf-value'}>{value}</Typography>
+        <Typography className="rf-sub">{sub || '\u00a0'}</Typography>
+      </Box>
+    </Tooltip>
   );
 }
 
@@ -74,12 +99,17 @@ export function RoadmapFacts({ roadmap }: { roadmap: RoadmapResponse }) {
         return {
           display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', mb: 1.5,
           border: `1px solid ${k.border.default}`, borderRadius: '8px', bgcolor: k.bg.primary,
-          '& .rf-fact': { px: '14px', py: '10px', minWidth: 0, borderRight: `1px solid ${k.border.soft}` },
+          '& .rf-fact': { px: '14px', py: '10px', minWidth: 0, borderRight: `1px solid ${k.border.soft}`, outline: 'none' },
           '& .rf-fact:last-of-type': { borderRight: 0 },
-          '& .rf-title, & .rf-value, & .rf-sub': { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+          '& .rf-fact:focus-visible': { boxShadow: `inset 0 0 0 2px ${theme.palette.primary.main}` },
+          '& .rf-title, & .rf-value': { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+          // Two lines at most, then an ellipsis.
+          '& .rf-sub': {
+            display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere',
+            fontSize: 12, color: k.text.secondary,
+          },
           '& .rf-title': { fontSize: 12, color: k.text.tertiary },
           '& .rf-value': { fontSize: 15, fontWeight: 500, color: k.text.primary, fontVariantNumeric: 'tabular-nums' },
-          '& .rf-sub': { fontSize: 12, color: k.text.secondary },
           '& .rf-alert': { color: k.roadmap.late },
         };
       }}
