@@ -291,7 +291,9 @@ On this tab, a deployment's environment is chosen when it is created; Kad can mo
 - Ticking companies reserves the deployment for them. Tick **All companies of the application** again, or untick the last company, to share it again.
 - Unticking a company that interface bindings depend on opens the window of [Removing a company](#removing-a-company) before anything is saved. So does a shared deployment reserved for some companies when bindings depend on the others.
 
-**Label of a deployment**: the only deployment of an environment is named by its environment alone, for example "Production". When an environment holds several, each one is named by its environment, its name and its companies, for example "Production · Europe · Company A", or "all companies" for a shared one. Beyond two companies, the label shows the first two and a count, and its tooltip names them all. The servers, the interfaces, the maps, the history and Kad use the same label.
+**Header of a deployment**: each block starts with the environment and the name of the deployment, its lifecycle, then its **Companies**: their names, or **All companies of the application** for a shared deployment. Beyond two companies, the header shows the first two and a count, and its tooltip names them all. When the application has no companies, the header shows none. The base URL, SSO and MFA are in the deployment's edit window.
+
+**Label of a deployment**: the only deployment of an environment is named by its environment and its name when it has one, for example "Production" or "Production · Europe". When an environment holds several, each one is named by its environment, its name and its companies, for example "Production · Europe · Company A", or "all companies" for a shared one. Beyond two companies, the label shows the first two and a count, and its tooltip names them all. The servers, the interfaces, the maps, the history and Kad use the same label. On the Deployments tab, the companies are shown beside the label, in the header.
 
 **Servers per deployment**: Each deployment block shows a table of assigned servers:
 

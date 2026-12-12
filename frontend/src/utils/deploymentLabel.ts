@@ -42,18 +42,29 @@ export function deploymentLabel(
   const name = deployment.name?.trim() || null;
   const join = (pieces: Array<string | null>) => pieces.filter(Boolean).join(' · ');
   if (deployment.alone) return { text: join([environment, name]), full: null };
-  const companies = deployment.shared
-    ? null
-    : [...(deployment.companies ?? [])].map((company) => company.name)
-      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   if (deployment.shared) {
     return { text: join([environment, name, t('it:components.deploymentLabel.allCompanies')]), full: null };
   }
-  if (!companies || companies.length <= SHOWN_COMPANIES) {
-    return { text: join([environment, name, companies?.join(', ') || null]), full: null };
-  }
-  const shown = `${companies.slice(0, SHOWN_COMPANIES).join(', ')} +${companies.length - SHOWN_COMPANIES}`;
-  return { text: join([environment, name, shown]), full: join([environment, name, companies.join(', ')]) };
+  const companies = deploymentCompaniesText(deployment);
+  return {
+    text: join([environment, name, companies?.text ?? null]),
+    full: companies?.full ? join([environment, name, companies.full]) : null,
+  };
+}
+
+/**
+ * A deployment's companies by name, sorted: at most two, then "+n", and `full` names them all when
+ * the text is shortened. Null when it names none (shared) or the person may not read companies.
+ */
+export function deploymentCompaniesText(deployment: Pick<DeploymentLabelPieces, 'companies'>): DeploymentLabelText | null {
+  const companies = [...(deployment.companies ?? [])].map((company) => company.name)
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  if (companies.length === 0) return null;
+  if (companies.length <= SHOWN_COMPANIES) return { text: companies.join(', '), full: null };
+  return {
+    text: `${companies.slice(0, SHOWN_COMPANIES).join(', ')} +${companies.length - SHOWN_COMPANIES}`,
+    full: companies.join(', '),
+  };
 }
 
 /** The whole label as text, every company named: for a list option, a sentence, a history line. */

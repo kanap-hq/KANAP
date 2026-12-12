@@ -180,8 +180,10 @@ describe('DeploymentsEditor servers', () => {
         onRefresh={vi.fn()}
       />,
     ));
-    expect(await screen.findByText('Prod · all companies')).toBeInTheDocument();
-    expect(screen.getByText('Prod · Europe · Fromage SA')).toBeInTheDocument();
+    expect(await screen.findByText('Prod · Europe')).toBeInTheDocument();
+    expect(screen.getByText('Prod')).toBeInTheDocument();
+    expect(screen.getByText('All companies of the application')).toBeInTheDocument();
+    expect(screen.getByText('Fromage SA')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add deployment' }));
     const dialog = await screen.findByRole('dialog');
@@ -195,6 +197,37 @@ describe('DeploymentsEditor servers', () => {
       name: 'Benelux',
       company_ids: ['c-2'],
     })));
+  });
+
+  it.each([false, true])('shows the companies of a deployment alone in its environment, sorted and shortened, in place of its URL (read only: %s)', async (readOnly) => {
+    render(withProviders(
+      <DeploymentsEditor
+        applicationId="app-1"
+        companyIds={['c-1', 'c-2', 'c-3']}
+        readOnly={readOnly}
+        deployments={[{
+          ...deployment,
+          base_url: 'https://prod.example',
+          sso_enabled: true,
+          companies: [{ id: 'c-3', name: 'Queso SL' }, { id: 'c-1', name: 'Fromage SA' }, { id: 'c-2', name: 'Kaas BV' }],
+          shared: false,
+          alone: true,
+        }]}
+        onRefresh={vi.fn()}
+      />,
+    ));
+    expect(await screen.findByText('Prod')).toBeInTheDocument();
+    expect(screen.getByText('Companies')).toBeInTheDocument();
+    expect(screen.getByLabelText('Fromage SA, Kaas BV, Queso SL').textContent).toBe('Fromage SA, Kaas BV +1');
+    expect(screen.queryByText('https://prod.example')).toBeNull();
+    expect(screen.queryByText('SSO')).toBeNull();
+  });
+
+  it('shows no companies for an application without any', async () => {
+    renderEditor(true, undefined, [{ ...deployment, companies: [], shared: true, alone: true }]);
+    expect(await screen.findByText('Prod')).toBeInTheDocument();
+    expect(screen.queryByText('Companies')).toBeNull();
+    expect(screen.queryByText('All companies of the application')).toBeNull();
   });
 
   it('shows what a company leaving a deployment takes with it, then saves with the fingerprint of what it showed', async () => {
