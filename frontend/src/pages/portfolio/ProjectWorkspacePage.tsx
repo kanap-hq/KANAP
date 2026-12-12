@@ -133,9 +133,12 @@ export default function ProjectWorkspacePage() {
   const routeTab: TabKey = PROJECT_TAB_KEYS.includes(rawRouteTab as TabKey) && (rawRouteTab !== 'costs' || canViewCosts)
     ? (rawRouteTab as TabKey)
     : 'summary';
-  const propertyPanelFocusSection = rawRouteTab === 'team'
-    ? rawRouteTab
+  // `/team` (a former address, and the roadmap's link to complete a team) opens the summary with
+  // the properties panel on its contributors: the intent rides the redirect in the history state.
+  const propertyPanelFocusSection = rawRouteTab === 'team' || (location.state as { focus?: string } | null)?.focus === 'team'
+    ? 'team' as const
     : null;
+  const initialDrawerOpenRef = React.useRef<boolean | undefined>(propertyPanelFocusSection ? true : undefined);
   const projectInclude = React.useMemo(() => getProjectWorkspaceInclude(routeTab), [routeTab]);
   const tabs = React.useMemo<Array<{ key: TabKey; label: string }>>(() => [
     { key: 'summary', label: t('portfolio:labels.summary') },
@@ -157,7 +160,7 @@ export default function ProjectWorkspacePage() {
 
   React.useEffect(() => {
     if (rawRouteTab !== routeTab) {
-      navigate(`/portfolio/projects/${id}/summary${location.search}`, { replace: true });
+      navigate(`/portfolio/projects/${id}/summary${location.search}`, { replace: true, state: rawRouteTab === 'team' ? { focus: 'team' } : undefined });
       return;
     }
     if (isCreate && rawRouteTab !== 'summary') {
@@ -960,6 +963,7 @@ export default function ProjectWorkspacePage() {
         }))}
         onTabChange={(nextTab) => onTabChange(null as any, nextTab as TabKey)}
         drawerStorageKey="kanap.project.drawerOpen"
+        initialDrawerOpen={initialDrawerOpenRef.current}
         backLabel={t('portfolio:projects.backToList')}
         onBack={() => { void closeWorkspace(); }}
         itemReference={projectReference}
