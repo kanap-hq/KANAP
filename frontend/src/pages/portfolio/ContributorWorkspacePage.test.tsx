@@ -191,6 +191,17 @@ describe('ContributorWorkspacePage autosave', () => {
     expect(hits.length).toBeGreaterThan(0);
   });
 
+  it('leads to the roadmap with the reports, the planning and the projects, and not without the reports', async () => {
+    const view = renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(await screen.findByRole('link', { name: 'planning.board.seeInRoadmap' }))
+      .toHaveAttribute('href', `/portfolio/planning?view=board&contributor=${CONTRIBUTOR_REF}`);
+    view.unmount();
+    auth.denied.add('portfolio_reports');
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    await screen.findAllByText('portfolio:workspace.contributor.values.daysPerMonthShort:0');
+    expect(screen.queryByRole('link', { name: 'planning.board.seeInRoadmap' })).toBeNull();
+  });
+
   it('an edit made while a save is in flight survives that save', async () => {
     let resolveFirst: (value: unknown) => void = () => undefined;
     vi.mocked(api.patch)

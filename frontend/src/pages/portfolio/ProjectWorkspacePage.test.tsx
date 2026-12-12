@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -48,6 +48,7 @@ vi.mock('./workspace/PortfolioDetailWorkspaceShell', () => ({
       <h1>{props.title || props.titleFallback}</h1>
       <div data-testid="workspace-notices">{props.notices}</div>
       <div data-testid="workspace-metadata">{props.metadata}</div>
+      <div data-testid="workspace-actions">{props.actions}</div>
       <div role="tablist">
         {props.tabs.map((tab: any) => (
           <button key={tab.key} role="tab" disabled={tab.disabled} onClick={() => props.onTabChange(tab.key)}>{tab.label}</button>
@@ -336,5 +337,41 @@ describe('ProjectWorkspacePage costs', () => {
     await waitFor(() => expect(patch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ status: 'in_progress' })));
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['portfolio-costs'] }), { timeout: 2_000 });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['record-history', 'portfolio_projects', 'proj-1'] });
+  });
+});
+
+describe('ProjectWorkspacePage, see in the roadmap', () => {
+  const serve = (project: Record<string, unknown>) => {
+    get.mockReset();
+    get.mockImplementation(async (url: string) => {
+      if (url === '/portfolio/projects/proj-1') return { data: project };
+      if (url === '/portfolio/classification/all') return { data: { sources: [], categories: [], streams: [] } };
+      return { data: {} };
+    });
+  };
+  const roadmapLink = () => within(screen.getByTestId('workspace-actions')).queryByRole('link', { name: 'planning.board.seeInRoadmap' });
+
+  it('leads to the roadmap with the project selected, by its reference', async () => {
+    hasLevel.mockImplementation(() => true);
+    serve(PROJECT);
+    renderPage('/portfolio/projects/proj-1/summary');
+    await waitFor(() => expect(roadmapLink()).toHaveAttribute('href', '/portfolio/planning?view=board&project=PRJ-7'));
+  });
+
+  it('is not offered for a project the roadmap does not read, nor without the planning', async () => {
+    hasLevel.mockImplementation(() => true);
+    serve({ ...PROJECT, status: 'done' });
+    const view = renderPage('/portfolio/projects/proj-1/summary');
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/portfolio/projects/proj-1', expect.anything()));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(roadmapLink()).toBeNull();
+    view.unmount();
+    hasLevel.mockImplementation((resource: string) => resource !== 'portfolio_planning');
+    serve(PROJECT);
+    renderPage('/portfolio/projects/proj-1/summary');
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/portfolio/projects/proj-1', expect.anything()));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(roadmapLink()).toBeNull();
+    hasLevel.mockImplementation(() => true);
   });
 });

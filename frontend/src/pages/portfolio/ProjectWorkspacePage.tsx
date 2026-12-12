@@ -23,6 +23,7 @@ import { getDotColor, PROJECT_STATUS_COLORS } from '../../utils/statusColors';
 import { type IntegratedDocumentEditorHandle } from '../../components/IntegratedDocumentEditor';
 import MetadataUserPicker, { formatMetadataUserName } from '../../components/workspace/MetadataUserPicker';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
+import RoadmapLinkButton, { ROADMAP_STATUSES } from './components/roadmap-board/RoadmapLinkButton';
 import PortfolioDetailWorkspaceShell from './workspace/PortfolioDetailWorkspaceShell';
 import {
   PortfolioMetadataItem,
@@ -127,6 +128,8 @@ export default function ProjectWorkspacePage() {
   const rawRouteTab = (params.tab as RouteTabKey | undefined) || 'summary';
   // The Costs tab shows to whoever holds the costs right; its address leads others to the summary.
   const canViewCosts = hasLevel('portfolio_costs', 'reader');
+  // The roadmap shows a project to whoever reads the planning and the projects, in a status it reads.
+  const canSeeRoadmap = hasLevel('portfolio_planning', 'reader') && hasLevel('portfolio_projects', 'reader');
   const routeTab: TabKey = PROJECT_TAB_KEYS.includes(rawRouteTab as TabKey) && (rawRouteTab !== 'costs' || canViewCosts)
     ? (rawRouteTab as TabKey)
     : 'summary';
@@ -1069,6 +1072,9 @@ export default function ProjectWorkspacePage() {
         )}
         actions={(
           <>
+            {!isCreate && !creation.beingCreated && canSeeRoadmap && form?.item_number && ROADMAP_STATUSES.includes(form?.status) && (
+              <RoadmapLinkButton kind="project" reference={formatItemRef('project', form.item_number)} />
+            )}
             {!isCreate && (
               <SendLinkButton
                 itemType="project"

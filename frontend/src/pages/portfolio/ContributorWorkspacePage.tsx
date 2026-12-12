@@ -32,6 +32,7 @@ import { orderContributors } from './contributorsOrdering';
 import ContributorDailyCostRow from './components/ContributorDailyCostRow';
 import { buildItemPath, formatItemRef } from '../../utils/item-ref';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
+import RoadmapLinkButton from './components/roadmap-board/RoadmapLinkButton';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { hasAnyPortfolioReader } from './portfolioReaderAccess';
@@ -610,9 +611,13 @@ export default function ContributorWorkspacePage() {
     </>
   );
 
-  const showActions = !isLoading && !notFound && (canEdit || canDelete);
+  // A person's load on the roadmap is read with the planning, the projects and the portfolio reports.
+  const canSeeRoadmap = !!reference && hasLevel('portfolio_planning', 'reader') && hasLevel('portfolio_projects', 'reader')
+    && hasLevel('portfolio_reports', 'reader');
+  const showActions = !isLoading && !notFound && (canEdit || canDelete || canSeeRoadmap);
   const actions = showActions ? (
     <>
+      {canSeeRoadmap && reference && <RoadmapLinkButton kind="contributor" reference={reference} />}
       {canEdit && (
         <Button variant="action" onClick={() => setAddSkillOpen(true)}>
           {t('portfolio:workspace.contributor.actions.addSkill')}
