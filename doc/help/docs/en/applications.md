@@ -267,7 +267,7 @@ The Overview tab is the application's narrative. It contains:
 
 ---
 
-### Deployments
+### Deployments { #deployments }
 
 The Deployments tab documents where the application actually runs: one block per deployment, with the servers attached to each.
 
@@ -283,7 +283,7 @@ The Deployments tab documents where the application actually runs: one block per
 
 **Add deployment** opens a dialog with these fields. A new deployment starts on the first environment that has none yet. Two deployments of the same environment, with the same companies and the same name, are refused: give one of them a name, or other companies. The lifecycle chip on a deployment header can also be changed inline from a popup menu. A deployment that still has servers or interface bindings cannot be deleted: remove them first.
 
-Moving a deployment to another environment moves its interface bindings with it. It is refused when a leg of one of its interfaces already has a binding in the new environment: change that binding first.
+Moving a deployment to another environment takes its interface bindings with it. It is refused when a binding would then link deployments of two environments, or when a leg of one of its interfaces already has a binding in the new environment: change those bindings first.
 
 **Companies of a deployment**: the field shows when the application has companies, and offers those companies only.
 
@@ -757,19 +757,20 @@ An empty cell keeps the stored value, and `-` empties the column. Emptying **Com
 Each entry is written `environment/name:Company 1|Company 2`:
 
 - the environment is its code: `prod`, `pre_prod`, `qa`, `test`, `dev` or `sandbox`;
-- `/` and a name are optional. A name cannot hold `:` or `;`;
-- `:` and the companies are optional. Companies are separated by `|`, by name (upper and lower case aside) or by reference (`COMP-4`). Without companies, the deployment is shared.
+- `/` and a name are optional. A name holds up to 200 characters;
+- `:` and the companies are optional. Companies are separated by `|`, by name (upper and lower case aside) or by reference (`COMP-4`). Without companies, the deployment is shared;
+- in the name of a deployment or of a company, `\` keeps the next character as text: write `\;`, `\:`, `\/`, `\|` and `\\` for these characters, for example `prod/EU\:West:Company A`.
 
-For example, `prod:Company A; prod:Company B; prod/Group; qa` gives two productions reserved for one company each, a shared production named "Group", and a shared QA deployment. The export writes production first, and the reference of a company whose name holds `|` or `;`.
+For example, `prod:Company A; prod:Company B; prod/Group; qa` gives two productions reserved for one company each, a shared production named "Group", and a shared QA deployment. The export writes production first, with these characters escaped, so that any name imports back as it is.
 
 On import:
 
 - An entry that matches a deployment by its environment, name and companies changes nothing.
-- Otherwise, the one deployment of that environment and name that no other entry of the cell names takes the companies of the entry. An entry without companies makes it shared.
-- With no such deployment, the entry creates one.
+- Otherwise, an entry with companies gives them to the one deployment of that environment and name that no other entry of the cell names. With no such deployment, the entry creates one.
+- An entry without companies is a shared deployment, created when it does not exist. It never makes shared a deployment that names companies. To add a shared deployment beside such a deployment, write that deployment in the cell too, with its companies.
 - The import never deletes a deployment. An empty cell keeps the deployments, and `-` is refused.
 
-The companies of an entry must be companies of the application once the row is written: name them in `companies` first. The row is refused when an entry cannot be read or is written twice, when an environment or a company is unknown, when an entry could change several deployments (write each deployment with its companies, or give them names), and when a company leaving a deployment would delete interface bindings. An export imported back as it is changes nothing.
+The companies of an entry must be companies of the application once the row is written: name them in `companies` first. The row is refused when an entry cannot be read or is written twice, when an environment or a company is unknown, when an entry could change several deployments (write each deployment with its companies, or give them names), when an entry without companies would make shared a deployment that names companies, when a name is too long, and when a company leaving a deployment would delete interface bindings. An export imported back as it is changes nothing.
 
 **Export-only fields** (included in Full Export but not importable):
 
