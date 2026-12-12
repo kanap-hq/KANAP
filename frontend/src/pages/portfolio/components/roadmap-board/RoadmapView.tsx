@@ -1,16 +1,15 @@
 import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Box, CircularProgress, ToggleButton, ToggleButtonGroup } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import api from '../../../../api';
 import { useAuth } from '../../../../auth/AuthContext';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import RoadmapBoard from './RoadmapBoard';
 import RoadmapPanel from './RoadmapPanel';
 import { RoadmapFacts, RoadmapSettings } from './RoadmapSummary';
 import { arrivalOf, personLoad, type ArrivalMiss } from './panels';
-import type { RoadmapResponse, RoadmapScale, RoadmapSelection } from './types';
+import type { RoadmapScale, RoadmapSelection } from './types';
+import { useRoadmap } from './useRoadmap';
 
 /**
  * The roadmap view of the planning page: the roadmap on opening, read in the browser's time zone,
@@ -25,16 +24,11 @@ export default function RoadmapView() {
   const [miss, setMiss] = React.useState<ArrivalMiss | null>(null);
   /** A selection made by the address, still to bring into view and to give the focus to. */
   const [arrival, setArrival] = React.useState(false);
-  const tz = React.useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', []);
   const [searchParams, setSearchParams] = useSearchParams();
   const askedProject = searchParams.get('project');
   const askedContributor = searchParams.get('contributor');
 
-  const { data, isLoading, error } = useQuery<RoadmapResponse>({
-    queryKey: ['portfolio', 'planning', 'roadmap', tz],
-    queryFn: async () => (await api.get('/portfolio/planning/roadmap', { params: { tz } })).data,
-    retry: false,
-  });
+  const { data, isLoading, error } = useRoadmap();
 
   // The address is read once per reference asked, on the first answer: a refetch does not
   // reopen a panel the person closed.

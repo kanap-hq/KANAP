@@ -244,10 +244,11 @@ Under the line, edit **Planned start**, **Planned end**, **Not before** and **De
 
 ### Actual and launch dates
 
-The bottom of the tab shows two lines:
+The bottom of the tab shows these lines:
 
 - **Actual**: dates captured by execution events (when the project moved to In progress and when it reached Done). Read-only in the workspace.
 - **Planned at launch**: the planned dates as they were when the project moved to **In progress**, with the day of that move. The **End variance** column compares the planned end with this one, as `Nd late` or `Nd early`.
+- **Roadmap**: the start and end the roadmap computes for the project today, and in **End variance** its end against the planned end. It shows when you can read the planning and the projects and the roadmap computes the project. The label opens the roadmap with the project selected.
 
 ### Phases
 

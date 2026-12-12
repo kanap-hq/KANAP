@@ -568,6 +568,7 @@
           "actualTooltip": "Date when the project status was changed to In progress",
           "baseline": "Planned at launch",
           "baselineTooltip": "Planned dates as they were when the project moved to In progress",
+          "roadmap": "Roadmap",
           "varianceLate": "{{days}}d late",
           "varianceEarly": "{{days}}d early",
           "baselineOn": "Planned at launch ({{date}})",

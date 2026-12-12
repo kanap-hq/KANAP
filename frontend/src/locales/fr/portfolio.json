@@ -568,6 +568,7 @@
           "actualTooltip": "Date à laquelle le statut du projet est passé à En cours",
           "baseline": "Prévu au lancement",
           "baselineTooltip": "Dates prévues telles qu'elles étaient au passage du projet à En cours",
+          "roadmap": "Feuille de route",
           "varianceLate": "{{days}} j de retard",
           "varianceEarly": "{{days}} j d'avance",
           "baselineOn": "Prévu au lancement ({{date}})",

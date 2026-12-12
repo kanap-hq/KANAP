@@ -7,6 +7,7 @@ import { KanapDialogProvider } from '../../../../components/design';
 import { createAppTheme } from '../../../../config/ThemeContext';
 import i18n from '../../../../i18n';
 import { formatShortDate } from '../../../../lib/dateFormat';
+import { MemoryRouter } from 'react-router-dom';
 import ProjectTimelineTab from './ProjectTimelineTab';
 import {
   fitNameColumns,
@@ -17,10 +18,11 @@ import {
   PHASE_TEXT_CHROME,
 } from './timelineColumns';
 
-const auth = vi.hoisted(() => ({ tasksMember: false }));
+const auth = vi.hoisted(() => ({ tasksMember: false, roadmap: false }));
 vi.mock('../../../../auth/AuthContext', () => ({
   useAuth: () => ({
-    hasLevel: (resource: string, level: string) => auth.tasksMember && resource === 'tasks' && level === 'member',
+    hasLevel: (resource: string, level: string) => (auth.tasksMember && resource === 'tasks' && level === 'member')
+      || (auth.roadmap && (resource === 'portfolio_planning' || resource === 'portfolio_projects') && level === 'reader'),
   }),
 }));
 
@@ -74,6 +76,7 @@ function renderTimeline({
   onRefetch = vi.fn(async () => undefined),
   onUpdate = vi.fn(),
   stateful = false,
+  roadmap = null,
 }: {
   canManage?: boolean;
   form?: any;
@@ -81,8 +84,10 @@ function renderTimeline({
   onRefetch?: () => Promise<unknown>;
   onUpdate?: (patch: Record<string, unknown>) => void;
   stateful?: boolean;
+  roadmap?: unknown;
 } = {}) {
   get.mockImplementation(async (url: string) => {
+    if (url === '/portfolio/planning/roadmap') return { data: roadmap };
     if (url === '/portfolio/phase-templates') return { data: [] };
     if (url === '/portfolio/projects/project-1/tasks') return { data: tasks };
     return { data: [] };
@@ -91,6 +96,7 @@ function renderTimeline({
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ThemeProvider theme={createAppTheme('light')}>
         <KanapDialogProvider>
+          <MemoryRouter>
           {stateful ? (
             <StatefulTimeline
               initial={form}
@@ -113,6 +119,7 @@ function renderTimeline({
               onUpdate={onUpdate}
             />
           )}
+          </MemoryRouter>
         </KanapDialogProvider>
       </ThemeProvider>
     </QueryClientProvider>,
@@ -486,6 +493,59 @@ describe('ProjectTimelineTab schedule', () => {
     renderTimeline({ form: { ...SCHEDULED, actual_start: null } });
     await settle();
     expect(within(document.querySelector('.kanap-timeline-table') as HTMLElement).getByText('Planned at launch')).toBeInTheDocument();
+  });
+
+  describe('the roadmap line', () => {
+    const ON_ROADMAP = { ...SCHEDULED, id: 'project-1', item_number: 11, status: 'in_progress' };
+    const roadmapAnswer = (over: Record<string, unknown> = {}) => ({
+      projects: [{ key: 'project-1', id: 'project-1', ref: 'PRJ-11', start: '2027-03-08', end: '2027-07-16', ...over }],
+    });
+    const roadmapCalls = () => get.mock.calls.filter(([url]) => url === '/portfolio/planning/roadmap');
+    afterEach(() => { auth.roadmap = false; });
+
+    it('shows the start and end the roadmap computes, and its gap on the end, linked to the roadmap', async () => {
+      auth.roadmap = true;
+      renderTimeline({ form: ON_ROADMAP, roadmap: roadmapAnswer() });
+      await settle();
+      const row = await waitFor(() => {
+        const found = document.querySelector('.kanap-timeline-table [data-row="roadmap"]') as HTMLElement | null;
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      expect(within(row).getByRole('link', { name: 'Roadmap' })).toHaveAttribute('href', '/portfolio/planning?view=board&project=PRJ-11');
+      expect(row.textContent).toContain(day('2027-03-08'));
+      expect(row.textContent).toContain(day('2027-07-16'));
+      // 16 July against the planned end of 30 June.
+      expect(row.textContent).toContain('16d late');
+    });
+
+    it('asks nothing and shows no line without the planning right', async () => {
+      renderTimeline({ form: ON_ROADMAP, roadmap: roadmapAnswer() });
+      await settle();
+      expect(roadmapCalls()).toHaveLength(0);
+      expect(document.querySelector('[data-row="roadmap"]')).toBeNull();
+    });
+
+    it('asks nothing for a project the roadmap does not read', async () => {
+      auth.roadmap = true;
+      renderTimeline({ form: { ...ON_ROADMAP, status: 'done' }, roadmap: roadmapAnswer() });
+      await settle();
+      expect(roadmapCalls()).toHaveLength(0);
+      expect(document.querySelector('[data-row="roadmap"]')).toBeNull();
+    });
+
+    it('shows no line for a project the roadmap does not compute', async () => {
+      auth.roadmap = true;
+      renderTimeline({ form: ON_ROADMAP, roadmap: roadmapAnswer({ start: null, end: null }) });
+      await settle();
+      await waitFor(() => expect(roadmapCalls()).toHaveLength(1));
+      await settle();
+      expect(document.querySelector('[data-row="roadmap"]')).toBeNull();
+      cleanup();
+      renderTimeline({ form: ON_ROADMAP, roadmap: { projects: [] } });
+      await settle();
+      expect(document.querySelector('[data-row="roadmap"]')).toBeNull();
+    });
   });
 
   it('shows no end variance column without the launch line', async () => {

@@ -9,6 +9,7 @@ import {
   InputAdornment,
   ListItemIcon,
   ListItemText,
+  Link,
   Menu,
   MenuItem,
   Select,
@@ -73,6 +74,9 @@ import { getDotColor, TASK_STATUS_COLORS } from '../../../../utils/statusColors'
 import { computePhaseAnomalies, type PhaseAnomaly } from '../../../../utils/phaseAnomalies';
 import { localTodayYmd } from '../../../../lib/datetime';
 import { formatItemRef } from '../../../../utils/item-ref';
+import { Link as RouterLink } from 'react-router-dom';
+import { ROADMAP_STATUSES, roadmapHref } from '../../components/roadmap-board/RoadmapLinkButton';
+import { useRoadmap } from '../../components/roadmap-board/useRoadmap';
 import { ProjectTimeline } from '../../components/ProjectTimeline';
 import { useDoneRequiresTime } from '../../../tasks/hooks/useDoneRequiresTime';
 import ProjectScheduleStrip from './ProjectScheduleStrip';
@@ -584,6 +588,7 @@ const timelineTableSx: SxProps<Theme> = (theme) => ({
     color: theme.palette.kanap.text.tertiary,
     borderBottom: `1px dotted ${theme.palette.kanap.text.tertiary}`,
   },
+  '& .kanap-tl-link': { fontSize: 12, fontWeight: 500 },
   '& .kanap-tl-value': {
     color: theme.palette.kanap.text.primary,
   },
@@ -1015,6 +1020,7 @@ export default function ProjectTimelineTab({
   const { t } = useTranslation(['portfolio', 'common', 'errors']);
   const dialogs = useKanapDialogs();
   const locale = useLocale();
+  const { hasLevel } = useAuth();
   const [phaseTemplates, setPhaseTemplates] = React.useState<any[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = React.useState('');
   const [replaceConfirmOpen, setReplaceConfirmOpen] = React.useState(false);
@@ -1214,6 +1220,25 @@ export default function ProjectTimelineTab({
 
   const baselineEndDisplay = formatCompactVariance(getDateVariance(form?.planned_end, form?.baseline_end_date));
   const hasBaseline = !!(form?.baseline_start_date || form?.baseline_end_date);
+  // The dates the roadmap computes for this project, asked only of whoever reads the planning and
+  // the projects, for a project in a status the roadmap reads; none when it is not computed.
+  const projectRef = form?.item_number ? formatItemRef('project', form.item_number) : null;
+  const readsRoadmap = !!projectRef && hasLevel('portfolio_planning', 'reader') && hasLevel('portfolio_projects', 'reader')
+    && ROADMAP_STATUSES.includes(form?.status);
+  const { data: roadmap } = useRoadmap(readsRoadmap);
+  const onRoadmap = readsRoadmap ? roadmap?.projects.find((p) => p.id === projectId || p.ref === projectRef) : undefined;
+  const roadmapRow = onRoadmap?.start ? onRoadmap : null;
+  const roadmapEndDisplay = roadmapRow ? formatCompactVariance(getDateVariance(roadmapRow.end, form?.planned_end)) : null;
+  const showVariance = hasBaseline || !!roadmapRow;
+  const varianceCell = (display: { days: number; tone: 'late' | 'early' } | null) => (
+    <TableCell className="kanap-tl-variance">
+      {display && (
+        <Box component="span" className={display.tone === 'late' ? 'kanap-bl-late' : 'kanap-bl-early'}>
+          {t(display.tone === 'late' ? 'workspace.project.timeline.summary.varianceLate' : 'workspace.project.timeline.summary.varianceEarly', { days: display.days })}
+        </Box>
+      )}
+    </TableCell>
+  );
 
   return (
     <Stack spacing={3}>
@@ -1618,7 +1643,7 @@ export default function ProjectTimelineTab({
               <TableCell />
               <TableCell>{t('workspace.project.timeline.fields.start')}</TableCell>
               <TableCell>{t('workspace.project.timeline.fields.end')}</TableCell>
-              {hasBaseline && <TableCell>{t('workspace.project.timeline.summary.endVariance')}</TableCell>}
+              {showVariance && <TableCell>{t('workspace.project.timeline.summary.endVariance')}</TableCell>}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -1634,7 +1659,7 @@ export default function ProjectTimelineTab({
               <TableCell className="kanap-tl-value">
                 {formatShortDate(form?.actual_end, locale)}
               </TableCell>
-              {hasBaseline && <TableCell />}
+              {showVariance && <TableCell />}
             </TableRow>
             {hasBaseline && (
               <TableRow>
@@ -1654,21 +1679,19 @@ export default function ProjectTimelineTab({
                 <TableCell className="kanap-tl-value">
                   {formatShortDate(form?.baseline_end_date, locale)}
                 </TableCell>
-                <TableCell className="kanap-tl-variance">
-                  {baselineEndDisplay && (
-                    <Box
-                      component="span"
-                      className={baselineEndDisplay.tone === 'late' ? 'kanap-bl-late' : 'kanap-bl-early'}
-                    >
-                      {t(
-                        baselineEndDisplay.tone === 'late'
-                          ? 'workspace.project.timeline.summary.varianceLate'
-                          : 'workspace.project.timeline.summary.varianceEarly',
-                        { days: baselineEndDisplay.days },
-                      )}
-                    </Box>
-                  )}
+                {varianceCell(baselineEndDisplay)}
+              </TableRow>
+            )}
+            {roadmapRow && projectRef && (
+              <TableRow data-row="roadmap">
+                <TableCell>
+                  <Link component={RouterLink} to={roadmapHref('project', projectRef)} underline="hover" className="kanap-tl-link">
+                    {t('workspace.project.timeline.summary.roadmap')}
+                  </Link>
                 </TableCell>
+                <TableCell className="kanap-tl-value">{formatShortDate(roadmapRow.start, locale)}</TableCell>
+                <TableCell className="kanap-tl-value">{formatShortDate(roadmapRow.end, locale)}</TableCell>
+                {varianceCell(roadmapEndDisplay)}
               </TableRow>
             )}
           </TableBody>

@@ -568,6 +568,7 @@
           "actualTooltip": "Datum, an dem der Projektstatus auf In Bearbeitung geändert wurde",
           "baseline": "Beim Start geplant",
           "baselineTooltip": "Geplante Daten zu dem Zeitpunkt, als das Projekt zu In Bearbeitung wechselte",
+          "roadmap": "Roadmap",
           "varianceLate": "{{days}} T zu spät",
           "varianceEarly": "{{days}} T zu früh",
           "baselineOn": "Beim Start geplant ({{date}})",
