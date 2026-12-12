@@ -404,6 +404,29 @@ export async function loadPageContext(
   const instanceLabels = instances.size > 0
     ? await readDeploymentDesignations(reader.manager, tenantId, instances.keys())
     : new Map<string, DeploymentDesignation>();
+  // A deployment deleted since reads as the journal keeps it: its environment and its name, from its
+  // last own row under this application.
+  const gone = entry.table === 'applications' ? Array.from(collected.instances).filter((instanceId) => !instances.has(instanceId)) : [];
+  if (gone.length > 0) {
+    const rows: Array<{ id: string; payload: unknown }> = await reader.manager.query(
+      `SELECT DISTINCT ON (record_id) record_id::text AS id, COALESCE(after_json, before_json) AS payload
+         FROM audit_log
+        WHERE tenant_id = $1 AND table_name = 'app_instances' AND parent_table = 'applications' AND parent_id = $2
+          AND record_id = ANY($3::uuid[])
+        ORDER BY record_id, created_at DESC`,
+      [tenantId, id, gone],
+    );
+    for (const row of rows) {
+      const payload = isPlainObject(row.payload) ? row.payload : {};
+      const environment = typeof payload.environment === 'string' && payload.environment.trim() ? payload.environment.trim() : null;
+      if (!environment) continue;
+      const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim() : null;
+      const instanceId = row.id.toLowerCase();
+      instances.set(instanceId, environment);
+      // Its companies are not kept on its row: the name alone tells it apart, if it had one.
+      instanceLabels.set(instanceId, { id: instanceId, application_id: id, environment, name, companies: [], shared: false, alone: !name });
+    }
+  }
 
   // The scoring of a project or a request: the criteria and options its rows name, as the scoring
   // tab names them. They are the tenant's portfolio settings, read by whoever reads the record.

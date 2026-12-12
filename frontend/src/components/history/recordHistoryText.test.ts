@@ -447,6 +447,16 @@ describe('application history entries', () => {
     expect(historySubjectText({ ...subject, deployment: { name: null, companies: [], shared: true } }, fr)).toBe('Déploiement Prod · toutes les sociétés');
   });
 
+  it('titles a deployment\'s companies by the deployment, never as a segment', () => {
+    const companies = item(
+      { kind: 'instance', label: 'prod', deployment: { name: 'Takeover', companies: [{ id: 'c-2', name: 'Kaas BV' }], shared: false } },
+      [{ field: 'company', event: 'added', after: { kind: 'company', id: ID, label: 'Fromage SA', reference: null } }],
+    );
+    expect(historyChildTitle(companies, fr)).toBeNull();
+    expect(historySubjectText(companies.subject, fr)).toBe('Déploiement Prod · Takeover · Kaas BV');
+    expect(historyLines(companies, { t: fr, locale: 'fr' }).map((line) => line.text?.replace(/\s/g, ' '))).toEqual(['Société ajoutée : Fromage SA']);
+  });
+
   it('names a server under its environment, or the noun when the asset is not readable', () => {
     const changes: RecordHistoryChange[] = [{ field: 'assignment', event: 'added', after: { kind: 'asset', id: ID, label: 'srv-db-1', reference: 'AST-4' } }];
     expect(historyLines(item({ kind: 'assignment', label: 'prod' }, changes), { t: en, locale: 'en' })[0].text).toBe('Server added: srv-db-1 (AST-4)');

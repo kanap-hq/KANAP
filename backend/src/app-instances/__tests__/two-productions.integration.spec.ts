@@ -137,6 +137,39 @@ async function testHistory() {
   });
 }
 
+/** A deployment's companies, its creation and a deployment deleted since: each entry names its deployment. */
+async function testHistoryDeploymentEntries() {
+  await inRolledBackTransaction(async (runner) => {
+    const w = await seed(runner, 'two-prod-history-entries');
+    const audit = new AuditService(w.manager.getRepository(AuditLog));
+    const reads: Record<string, Level> = { applications: 'reader', companies: 'reader' };
+    const person = await seedPerson(runner, w.tenantId, { first: 'History', last: 'Entries' }, reads);
+    const parent = { table: 'applications', id: w.app };
+    const write = (entry: Parameters<AuditService['log']>[0]) => audit.log(entry, { manager: w.manager });
+    await write({ table: 'app_instance_companies', recordId: w.prodA, action: 'update', before: [w.A], after: [w.A, w.B].sort(), userId: person.id, parent });
+    await write({ table: 'app_instances', recordId: w.prodGroup, action: 'create', before: null, after: { id: w.prodGroup, application_id: w.app, environment: 'prod', name: 'Group' }, userId: person.id });
+    const [{ id: gone }] = await runner.query(`SELECT gen_random_uuid()::text AS id`);
+    await write({ table: 'app_instances', recordId: gone, action: 'create', before: null, after: { id: gone, application_id: w.app, environment: 'prod', name: 'Takeover' }, userId: person.id });
+    await write({ table: 'app_instance_companies', recordId: gone, action: 'update', before: [], after: [w.A], userId: person.id, parent });
+    await write({ table: 'app_instances', recordId: gone, action: 'delete', before: { id: gone, application_id: w.app, environment: 'prod', name: 'Takeover' }, after: null, userId: person.id });
+
+    const items = (await new RecordHistoryService().list(
+      { tenantId: w.tenantId, userId: person.id, isAdmin: false, permissions: reads, manager: w.manager }, 'applications', w.app,
+    )).items;
+    const companies = items.find((item) => item.changes.some((change) => change.field === 'company_id' || change.field === 'company'));
+    assert.ok(companies, 'the companies entry is listed');
+    const onProdA = items.filter((item) => item.subject.deployment?.companies?.some((company) => company.id === w.A) && item.subject.deployment?.name === null);
+    assert.equal(onProdA.length, 1, 'the companies entry of Production A');
+    assert.equal(onProdA[0].subject.kind, 'instance', 'a deployment\'s companies are titled as the deployment, never as a segment');
+    assert.equal(onProdA[0].subject.label, 'prod');
+    const created = items.find((item) => item.action === 'create' && item.subject.deployment?.name === 'Group');
+    assert.equal(created?.subject.label, 'prod', 'a creation in an environment holding several names its deployment under its environment');
+    const goneEntries = items.filter((item) => item.subject.deployment?.name === 'Takeover');
+    assert.equal(goneEntries.length, 3, 'a deployment deleted since reads by the name the journal keeps');
+    for (const item of goneEntries) assert.equal(item.subject.label, 'prod');
+  });
+}
+
 /** Point 7: the companies a server serves, computed (a member through its cluster, a shared deployment bringing its application's), in its read, the list (column, filter, values) and the export. */
 async function testServedCompanies() {
   await inRolledBackTransaction(async (runner) => {
@@ -215,6 +248,7 @@ void runSpecs('two-productions', [
   ['technology reach: rows per deployment', testTechnologyReach],
   ['impact, map panel, location, offered servers: each deployment named', testServerAndLocationReaders],
   ['history and audit log detail: a deployment named whole', testHistory],
+  ['history: companies, creation and deleted deployment named', testHistoryDeploymentEntries],
   ['companies served by a server', testServedCompanies],
   ['other readers: server tab, map panel, list', testOtherReaders],
 ]);

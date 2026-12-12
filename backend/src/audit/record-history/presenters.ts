@@ -2692,15 +2692,20 @@ export function presentItem(row: AuditRow, entry: RecordHistoryRecord, ctx: Page
   const kind = entry.auditLabels.includes(row.table_name) ? null : recordHistoryChildKind(entry, row.table_name);
   // An update left with no visible change is dropped by the service.
   const changes = changesFor(row, kind, ctx).filter((change) => !unchangedValue(change));
-  const label = subjectLabel(row, kind, ctx, changes);
   const deployment = subjectDeployment(row, kind, ctx);
+  // A deployment created or removed names its environment in its event line; when the environment
+  // holds several, the title names the deployment whole, under its environment.
+  const label = subjectLabel(row, kind, ctx, changes)
+    ?? (kind === 'instance' && deployment ? instanceEnvironment(row, 'after') ?? instanceEnvironment(row, 'before') : null);
+  // A deployment's companies are an entry on the deployment: titled as the deployment, never as a set.
+  const subjectKind = kind === 'set' && row.table_name === 'app_instance_companies' ? 'instance' : kind ?? 'record';
   return {
     id: row.id,
     at: new Date(row.created_at).toISOString(),
     action: presentedAction(row, kind),
     actor: actorOf(row, ctx.users),
     subject: {
-      kind: kind ?? 'record',
+      kind: subjectKind,
       ...(label ? { label } : {}),
       ...(deployment ? { deployment } : {}),
     },
