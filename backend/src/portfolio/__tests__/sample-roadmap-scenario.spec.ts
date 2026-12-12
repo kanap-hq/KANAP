@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { backendPath } from '../../common/__tests__/backend-root';
 import { PortfolioCriteriaService } from '../portfolio-criteria.service';
+import { DEFAULT_PROJECT_SCHEDULING_MODE } from '../portfolio-project.entity';
 import { NO_ROADMAP_IN_FORCE, READ_STATUSES } from '../services/portfolio-planning-reading';
 import { PlanningInput, PlanningProject, PlanningSide } from '../services/portfolio-planning-prepare';
 import { RoadmapResult, computeRoadmap } from '../services/portfolio-planning-roadmap';
@@ -12,8 +13,8 @@ import { RoadmapResult, computeRoadmap } from '../services/portfolio-planning-ro
 // loaded: its dates move by whole weeks from the week of the load (scripts/lib/fixture-csv.mjs).
 // The input of the calculation is built here as the loader writes it and the roadmap reads it
 // (portfolio-story.mjs, the CSV files, the converted cave project), on three simulated days: a
-// Friday, a Thursday and a Monday. Every project works "together" (collaborative), with the
-// default settings. AI Cheese Grading is simulated as the project it would become: effort from its
+// Friday, a Thursday and a Monday. The loader sets no scheduling mode: every project takes the
+// default, "together" (collaborative); the settings are the default ones. AI Cheese Grading is simulated as the project it would become: effort from its
 // two time estimations by the rule of the conversion, its leads and named people, no progress.
 
 type Row = Record<string, string>;
@@ -120,7 +121,7 @@ function scenario(f: Fixture, loadDay: string, withRequest = false): PlanningInp
   const blockers = (name: string) =>
     f.story.PROJECT_DEPENDENCIES.filter(([waiting]) => waiting === name).map(([, blocker]) => idByName.get(blocker) as string);
   const scored = (name: string) => f.story.PROJECT_SCORES.find((s) => s.name === name);
-  const base = { mode: 'collaborative' as const, notBefore: null, deadline: null };
+  const base = { mode: DEFAULT_PROJECT_SCHEDULING_MODE, notBefore: null, deadline: null };
 
   const projects: PlanningProject[] = projectRows.map((r, i) => ({
     ...base,
@@ -137,6 +138,8 @@ function scenario(f: Fixture, loadDay: string, withRequest = false): PlanningInp
     it: side(r.it_lead_email, teams(r.name).it),
     business: side(r.business_lead_email, teams(r.name).business),
     blockers: blockers(r.name),
+    deadline: r.deadline || null,
+    notBefore: r.not_before || null,
   }));
 
   // The cave demand, converted by the loader: its leads, its score, the project's own dates and effort.
@@ -275,6 +278,40 @@ async function twoProjectsWaitForTheirPredecessor(f: Fixture) {
   }
 }
 
+async function theLoaderLeavesTheModeToTheDefault() {
+  assert.equal(DEFAULT_PROJECT_SCHEDULING_MODE, 'collaborative');
+  const header = readFileSync(path.join(FIXTURES, '16-portfolio-projects.csv'), 'utf8').split(/\r?\n/)[0].split(';');
+  assert.ok(!header.includes('scheduling_mode'), 'the projects file sets no mode');
+  assert.ok(header.includes('deadline') && header.includes('not_before'));
+}
+
+async function theDeadlinesAndTheNotBefore(f: Fixture) {
+  for (const day of DAYS) {
+    const input = scenario(f, day);
+    const weeks = f.csv.portfolioWeekShift(day);
+    const anchorDay = (value: string) => f.csv.shiftIsoDateByWeeks(value, weeks);
+    const dated = input.projects.filter((p) => p.deadline || p.notBefore).map((p) => [p.id, p.deadline, p.notBefore]);
+    assert.deepEqual(dated, [
+      ['PRJ-5', anchorDay('2026-12-31'), null],
+      ['PRJ-13', null, anchorDay('2027-01-11')],
+      ['PRJ-15', anchorDay('2026-12-31'), null],
+    ], day);
+    const r = computeRoadmap(input, 'open');
+    // Workday Global Rollout would end the week after its deadline: served first, it holds, and
+    // Sophie Laurent's other projects wait. Facturation électronique 2026 holds at its rank.
+    const workday = get(r, 'PRJ-5');
+    assert.deepEqual([workday.servedFirst, workday.deadlineGapWeeks], [true, 0], `${day}: PRJ-5`);
+    const unserved = computeRoadmap({ ...input, projects: input.projects.map((p) => (p.id === 'PRJ-5' ? { ...p, deadline: null } : p)) }, 'open');
+    assert.ok((get(unserved, 'PRJ-5').end as string) > (anchorDay('2026-12-31') as string), `${day}: PRJ-5 needs to be served first`);
+    const invoicing = get(r, 'PRJ-15');
+    assert.deepEqual([invoicing.servedFirst, invoicing.deadlineGapWeeks], [false, 0], `${day}: PRJ-15`);
+    // Branch Network Segmentation starts the week of its "not before", later than it could.
+    const free = computeRoadmap({ ...input, projects: input.projects.map((p) => ({ ...p, notBefore: null })) }, 'open');
+    assert.equal(get(r, 'PRJ-13').firstWork, anchorDay('2027-01-11'), day);
+    assert.ok((get(free, 'PRJ-13').firstWork as string) < (get(r, 'PRJ-13').firstWork as string), `${day}: PRJ-13 would start earlier`);
+  }
+}
+
 async function oneAvailabilityNeverEnteredAndEveryoneElseInATeam(f: Fixture) {
   const atDefault = f.story.CONTRIBUTORS.filter((card) => card.availability === 5);
   assert.deepEqual(atDefault.map((card) => card.email), ['enora.lefloch@fromage-co.example']);
@@ -298,6 +335,8 @@ async function main() {
   await twoEndsDoNotHoldWhateverTheDay(f);
   await simulatingTheRequestPushesAProject(f);
   await twoProjectsWaitForTheirPredecessor(f);
+  await theLoaderLeavesTheModeToTheDefault();
+  await theDeadlinesAndTheNotBefore(f);
   await oneAvailabilityNeverEnteredAndEveryoneElseInATeam(f);
   console.log('sample-roadmap-scenario.spec: ok');
 }

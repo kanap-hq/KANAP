@@ -264,7 +264,11 @@ converted from Cave Climate Digital Twin move by whole weeks, from the week of
 Monday 7 December 2026 to the week of the load. The days of the week stay as
 written, so the roadmap tells the same story whatever the day: two projects
 end later than planned, simulating AI Cheese Grading pushes Digital Cheese
-Passport past its planned end, and two projects wait for another one
+Passport past its planned end, two projects wait for another one, Workday
+Global Rollout and Facturation électronique 2026 are due on 31 December and
+Branch Network Segmentation starts no earlier than 11 January (the `deadline`
+and `not_before` columns; dates of the anchor week). The loader sets no
+scheduling mode: every project takes the default, together
 (`portfolio-story.mjs` holds the teams, contributor cards, scores and
 dependencies; `src/portfolio/__tests__/sample-roadmap-scenario.spec.ts`
 checks the story). `--today YYYY-MM-DD` (command line only) loads the

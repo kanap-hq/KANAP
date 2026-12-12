@@ -785,8 +785,9 @@ export async function portfolioFingerprint(tenantId: string): Promise<Record<str
 /**
  * The portfolio first steps: every request scored and contrasted, the best one
  * converted into a full project, and a contributor profile behind every capacity line.
- * The roadmap's inputs: every open project scored, two dependencies, people named on two
- * requests, and one contributor card left at the default availability, without a team.
+ * The roadmap's inputs: every open project scored and in the default mode (together), two
+ * dependencies, two deadlines and a "not before", people named on two requests, and one
+ * contributor card left at the default availability, without a team.
  */
 export async function checkPortfolioStory(port: number, host: string, token: string, tenantId: string): Promise<Record<string, number>> {
   const requests: Array<{ name: string; status: string; priority_score: string | null; criteria: number }> = await inTenant(tenantId, (m) => m.query(
@@ -857,10 +858,15 @@ export async function checkPortfolioStory(port: number, host: string, token: str
        (SELECT count(*)::int FROM portfolio_project_dependencies WHERE tenant_id = $1) AS dependencies,
        (SELECT count(DISTINCT request_id)::int FROM portfolio_request_team WHERE tenant_id = $1) AS requests_with_people,
        (SELECT count(*)::int FROM portfolio_team_member_configs WHERE tenant_id = $1 AND project_availability = 5) AS at_default,
-       (SELECT count(*)::int FROM portfolio_team_member_configs WHERE tenant_id = $1 AND team_id IS NULL) AS without_team`,
+       (SELECT count(*)::int FROM portfolio_team_member_configs WHERE tenant_id = $1 AND team_id IS NULL) AS without_team,
+       (SELECT count(*)::int FROM portfolio_projects WHERE tenant_id = $1 AND deadline IS NOT NULL) AS deadlines,
+       (SELECT count(*)::int FROM portfolio_projects WHERE tenant_id = $1 AND not_before IS NOT NULL) AS not_before,
+       (SELECT count(*)::int FROM portfolio_projects WHERE tenant_id = $1 AND scheduling_mode <> 'collaborative') AS not_together`,
     [tenantId],
   ));
-  assert.deepEqual(roadmap, { unscored: 0, dependencies: 2, requests_with_people: 2, at_default: 1, without_team: 1 }, 'the roadmap inputs');
+  assert.deepEqual(roadmap, {
+    unscored: 0, dependencies: 2, requests_with_people: 2, at_default: 1, without_team: 1, deadlines: 2, not_before: 1, not_together: 0,
+  }, 'the roadmap inputs');
 
   const heatmap = await request(port, { method: 'GET', path: '/portfolio/reports/capacity-heatmap', host, token });
   assert.equal(heatmap.status, 200, `capacity report (${JSON.stringify(heatmap.body)})`);
