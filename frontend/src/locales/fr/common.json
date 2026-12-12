@@ -772,6 +772,7 @@
         "data_residency": "Résidence des données (codes pays)",
         "companies": "Sociétés",
         "departments": "Départements",
+        "deployments": "Déploiements",
         "users_mode": "Mode de calcul des utilisateurs",
         "users_year": "Année des utilisateurs",
         "users_override": "Nombre d’utilisateurs (saisi)",
