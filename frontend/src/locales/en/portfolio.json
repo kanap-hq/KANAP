@@ -1603,8 +1603,8 @@
       },
       "legend": {
         "work": "Work",
-        "wait": "Waiting or paused",
-        "late": "End that does not hold",
+        "wait": "Delayed or paused",
+        "late": "Late",
         "servedFirst": "Served first",
         "inForce": "Dates in force",
         "deadlineHeld": "Deadline held",
@@ -1616,8 +1616,8 @@
       "tip": {
         "work": "Work from {{from}} to {{to}}",
         "workUnknownEnd": "Work from {{from}}, end unknown",
-        "waiting_one": "Waiting {{count}} week for a place",
-        "waiting_other": "Waiting {{count}} weeks for a place",
+        "waiting_one": "Delayed {{count}} week",
+        "waiting_other": "Delayed {{count}} weeks",
         "paused_one": "Paused {{count}} week",
         "paused_other": "Paused {{count}} weeks",
         "inForce": "Dates in force: {{from}} to {{to}}",
@@ -1625,7 +1625,7 @@
         "deadlineHeld": "Deadline {{date}}: held",
         "deadlineMissed_one": "Deadline {{date}}: missed by {{count}} week",
         "deadlineMissed_other": "Deadline {{date}}: missed by {{count}} weeks",
-        "deadlineUnscheduled": "Deadline {{date}}: does not hold, the project is not scheduled",
+        "deadlineUnscheduled": "Deadline {{date}}: missed, the project is not scheduled",
         "weekOf": "Week of {{date}}",
         "cell": "{{period}}: {{load}} d of load, {{capacity}} d of capacity ({{percent}})"
       },
@@ -1637,8 +1637,9 @@
         "late_other": "{{count}} weeks late",
         "early_one": "{{count}} week early",
         "early_other": "{{count}} weeks early",
-        "same": "holds its end in force",
-        "capacity": "capacity {{days}} days a week"
+        "same": "{{label}} held",
+        "capacity": "capacity {{days}} days a week",
+        "endInForce": "end in force"
       },
       "panel": {
         "whyTitle": "Why this date",
@@ -1660,40 +1661,41 @@
         "team": "the {{name}} team",
         "noTeam": "persons without a team",
         "hiddenProject": "a project you cannot read",
-        "heldBy": "Held by {{who}}.",
-        "heldByDays": "Held by {{who}}: {{days}} d to do, {{perWeek}} d a week.",
-        "waited_one": "Waited {{count}} week for a place, held by {{holders}}.",
-        "waited_other": "Waited {{count}} weeks for a place, held by {{holders}}.",
-        "waitedAlone_one": "Waited {{count}} week for a place.",
-        "waitedAlone_other": "Waited {{count}} weeks for a place.",
-        "waitBeforeWork_one": "Holds its place from {{start}}; its first week of work is the week of {{firstWork}}, {{count}} week later.",
-        "waitBeforeWork_other": "Holds its place from {{start}}; its first week of work is the week of {{firstWork}}, {{count}} weeks later.",
-        "paused_one": "Paused {{count}} week to let better-ranked projects through: {{holders}}.",
-        "paused_other": "Paused {{count}} weeks to let better-ranked projects through: {{holders}}.",
-        "pausedAlone_one": "Paused {{count}} week to let better-ranked projects through.",
-        "pausedAlone_other": "Paused {{count}} weeks to let better-ranked projects through.",
+        "heldBy": "Critical resource: {{who}}.",
+        "heldByDays": "Critical resource: {{who}} ({{days}} d to do, {{perWeek}} d a week).",
+        "waited_one": "Delayed {{count}} week by {{holders}}.",
+        "waited_other": "Delayed {{count}} weeks by {{holders}}.",
+        "waitedAlone_one": "Delayed {{count}} week.",
+        "waitedAlone_other": "Delayed {{count}} weeks.",
+        "waitBeforeWork_one": "Starts on {{start}}; its first week of work is the week of {{firstWork}}, {{count}} week later.",
+        "waitBeforeWork_other": "Starts on {{start}}; its first week of work is the week of {{firstWork}}, {{count}} weeks later.",
+        "paused_one": "Paused {{count}} week by {{holders}}.",
+        "paused_other": "Paused {{count}} weeks by {{holders}}.",
+        "pausedAlone_one": "Paused {{count}} week.",
+        "pausedAlone_other": "Paused {{count}} weeks.",
         "holder": "{{project}} with {{who}} ({{weeks}} wk)",
         "holderGrouped": "{{project}} with {{who}}",
         "hiddenProjects_one": "a project you cannot read",
         "hiddenProjects_other": "{{count}} projects you cannot read",
         "holdersMore_one": "and {{count}} other",
         "holdersMore_other": "and {{count}} others",
-        "servedFirst": "Served first: its deadline did not hold at its rank.",
+        "servedFirst": "Served first: at its rank, its deadline was missed.",
         "deadlineHeld": "Deadline of {{date}}: held.",
         "deadlineMissed_one": "Deadline of {{date}}: missed by {{count}} week.",
         "deadlineMissed_other": "Deadline of {{date}}: missed by {{count}} weeks.",
-        "deadlineUnscheduled": "Deadline of {{date}}: does not hold, the project is not scheduled.",
+        "deadlineUnscheduled": "Deadline of {{date}}: missed, the project is not scheduled.",
         "deadlineMissing": "Still missing: {{list}}.",
         "deadlineMissingItem": "{{days}} d of {{who}}",
         "deadlineServedBefore": "Deadlines served before it: {{names}}.",
         "inForce": {
           "none": "No end in force.",
-          "date": "End in force: {{date}}.",
-          "holds": "End in force on {{date}}: holds.",
-          "early_one": "End in force on {{date}}: holds, {{count}} week early.",
-          "early_other": "End in force on {{date}}: holds, {{count}} weeks early.",
-          "late_one": "End in force on {{date}}: does not hold, {{count}} week more.",
-          "late_other": "End in force on {{date}}: does not hold, {{count}} weeks more."
+          "date": "{{label}}: {{date}}.",
+          "holds": "{{label}} on {{date}}: held.",
+          "early_one": "{{label}} on {{date}}: held, {{count}} week early.",
+          "early_other": "{{label}} on {{date}}: held, {{count}} weeks early.",
+          "late_one": "{{label}} on {{date}}: late by {{count}} week.",
+          "late_other": "{{label}} on {{date}}: late by {{count}} weeks.",
+          "label": "End in force"
         },
         "sections": {
           "deadline": "Deadline",
@@ -1711,12 +1713,13 @@
         "person": {
           "title": "Person",
           "defaultAvailability": "availability never entered",
-          "holds_one": "{{count}} end does not hold because of this person: {{names}}.",
-          "holds_other": "{{count}} ends do not hold because of this person: {{names}}.",
           "freeNow": "More than half of the availability is free from this week.",
           "freeFrom": "More than half free from the week of {{date}}.",
-          "noLoad": "No counted effort."
-        }
+          "noLoad": "No counted effort.",
+          "criticalFor": "Critical resource for: {{names}}."
+        },
+        "createCard": "Create",
+        "createCardFor": "Create the contributor card of {{name}}"
       },
       "arrival": {
         "project": "This project is not in the roadmap.",
@@ -1736,17 +1739,17 @@
         "hiddenProjects_one": "Project you cannot read",
         "hiddenProjects_other": "{{count}} projects you cannot read",
         "lateEnds": {
-          "title": "Ends that do not hold",
+          "title": "Late projects",
           "value": "{{late}} of {{total}}",
           "noneOf": "None of {{total}}",
           "latest_one": "Latest, {{count}} week late: {{name}}",
           "latest_other": "Latest, {{count}} weeks late: {{name}}"
         },
         "because": {
-          "title": "Because of",
+          "title": "Critical resources",
           "holder_one": "{{name}} · {{count}} project",
           "holder_other": "{{name}} · {{count}} projects",
-          "nobody": "Nobody"
+          "nobody": "None"
         },
         "end": {
           "title": "Roadmap end",
@@ -1770,7 +1773,7 @@
         }
       },
       "settings": {
-        "maxParallel": "Projects led at once per person",
+        "maxParallel": "Simultaneous projects per person",
         "allowPause": "Allow a project to be paused",
         "countBusinessEffort": "Count business effort",
         "yes": "Yes",

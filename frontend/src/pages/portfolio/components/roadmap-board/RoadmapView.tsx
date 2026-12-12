@@ -30,6 +30,8 @@ export default function RoadmapView() {
   const [miss, setMiss] = React.useState<ArrivalMiss | null>(null);
   /** A selection made by the address, still to bring into view and to give the focus to. */
   const [arrival, setArrival] = React.useState(false);
+  /** A selection made outside the board (the address, a critical resource): its row still to bring into view. */
+  const [reveal, setReveal] = React.useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const askedProject = searchParams.get('project');
   const askedContributor = searchParams.get('contributor');
@@ -48,6 +50,7 @@ export default function RoadmapView() {
     if ('selection' in arrival) {
       setSelection(arrival.selection);
       setArrival(true);
+      setReveal(true);
       setMiss(null);
     } else setMiss(arrival.miss);
   }, [data, askedProject, askedContributor]);
@@ -55,6 +58,7 @@ export default function RoadmapView() {
   const select = React.useCallback((next: RoadmapSelection) => {
     setSelection(next);
     setArrival(false);
+    setReveal(false);
     setMiss(null);
   }, []);
   const close = React.useCallback(() => {
@@ -185,6 +189,7 @@ export default function RoadmapView() {
           onClose={close}
           focusOnOpen={arrival}
           canOpenContributors={canOpenContributors}
+          canCreateContributors={data.readsPersons && hasLevel('portfolio_settings', 'member')}
         />
       </Box>
     </>
@@ -195,6 +200,10 @@ export default function RoadmapView() {
       <RoadmapFacts
         roadmap={data}
         toCompleteOpen={selection?.kind === 'missing'}
+        onPerson={(personId) => {
+          select({ kind: 'person', key: personId });
+          setReveal(true);
+        }}
         onToComplete={() => (selection?.kind === 'missing' ? close() : select({ kind: 'missing', key: 'missing' }))}
       />
       <RoadmapSettings roadmap={data}>
@@ -219,8 +228,8 @@ export default function RoadmapView() {
         scale={scale}
         selection={selection}
         onSelect={select}
-        reveal={arrival}
-        onRevealed={() => setArrival(false)}
+        reveal={reveal}
+        onRevealed={() => setReveal(false)}
       />
     </>,
     panel,

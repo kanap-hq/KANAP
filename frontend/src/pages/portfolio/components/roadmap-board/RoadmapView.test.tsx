@@ -199,3 +199,14 @@ describe('RoadmapView, the properties panel of the record pages', () => {
     window.localStorage.removeItem('kanap.planning.drawerWidth');
   });
 });
+
+describe('RoadmapView, a critical resource', () => {
+  it('opens the panel of the person named in the fact, her row selected in the load band', async () => {
+    api.get.mockResolvedValue({ data: { ...data, projects: [project('a', 12, { againstCurrent: { code: 'late', weeks: 2, who: ada } })] } });
+    renderAt('/portfolio/planning?view=board');
+    fireEvent.click(await screen.findByRole('button', { name: 'Ada Lovelace' }));
+    expect(screen.getByTestId('roadmap-panel')).toHaveAccessibleName('Person');
+    const band = screen.getByRole('listbox', { name: 'Load by team and person' });
+    expect(within(band).getAllByRole('option').find((row) => row.getAttribute('data-row') === 'p:u-ada')).toHaveAttribute('aria-selected', 'true');
+  });
+});

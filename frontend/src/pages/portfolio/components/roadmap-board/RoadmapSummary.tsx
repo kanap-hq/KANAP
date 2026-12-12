@@ -1,11 +1,11 @@
 import React from 'react';
-import { Box, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
+import { Box, Link, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { formatDecimal } from '../../../../i18n/formatters';
 import { useLocale } from '../../../../i18n/useLocale';
-import { lateEnds, lateHolders, roadmapEnd, toComplete } from './facts';
+import { lateEnds, lateHolders, roadmapEnd, toComplete, type Holder } from './facts';
 import { formatDay, toDay } from './geometry';
 import type { RoadmapResponse, RoadmapWho } from './types';
 
@@ -33,8 +33,8 @@ function isCut(box: HTMLElement): boolean {
  */
 function Fact({ title, value, sub, alert, onOpen, open }: {
   title: string;
-  value: string;
-  sub: string;
+  value: React.ReactNode;
+  sub: React.ReactNode;
   alert?: boolean;
   /** Opens the side panel that details the fact. */
   onOpen?: () => void;
@@ -81,8 +81,10 @@ function Fact({ title, value, sub, alert, onOpen, open }: {
 }
 
 /** The four facts above the roadmap, on one line: each number is counted in `facts.ts`. */
-export function RoadmapFacts({ roadmap, onToComplete, toCompleteOpen }: {
+export function RoadmapFacts({ roadmap, onToComplete, toCompleteOpen, onPerson }: {
   roadmap: RoadmapResponse;
+  /** Opens the panel of a critical resource named (with the portfolio reports). */
+  onPerson?: (personId: string) => void;
   /** Opens (or closes) the "to complete" panel; offered when there is something to complete. */
   onToComplete?: () => void;
   toCompleteOpen?: boolean;
@@ -102,9 +104,24 @@ export function RoadmapFacts({ roadmap, onToComplete, toCompleteOpen }: {
       : t(`${F}.lateEnds.noneOf`, { total: ends.withEnd });
   const lateSub = ends.latest ? t(`${F}.lateEnds.latest`, { name: projectName(ends.latest.name), count: ends.latest.weeks }) : '';
 
-  const holderText = (index: number) => t(`${F}.because.holder`, { name: whoName(holders[index].who, roadmap, t), count: holders[index].projects });
-  const becauseValue = holders.length ? holderText(0) : t(`${F}.because.nobody`);
-  const becauseSub = holders.slice(1).map((_, i) => holderText(i + 1)).join(', ');
+  // A person named is a button that opens her panel; a team is plain text.
+  const holderNode = (holder: Holder) => {
+    const name = whoName(holder.who, roadmap, t);
+    const personId = holder.who.personId;
+    if (!onPerson || !personId) return t(`${F}.because.holder`, { name, count: holder.projects });
+    const [before, after] = t(`${F}.because.holder`, { name: '\u0000', count: holder.projects }).split('\u0000');
+    return (
+      <React.Fragment key={personId}>
+        {before}
+        <Link component="button" type="button" className="rf-link" onClick={() => onPerson(personId)}>{name}</Link>
+        {after}
+      </React.Fragment>
+    );
+  };
+  const becauseValue = holders.length ? holderNode(holders[0]) : t(`${F}.because.nobody`);
+  const becauseSub = holders.length > 1
+    ? holders.slice(1).map((holder, i) => <React.Fragment key={i}>{i > 0 ? ', ' : ''}{holderNode(holder)}</React.Fragment>)
+    : '';
 
   const endValue = end.end ? formatDay(toDay(end.end), locale) : t(`${F}.end.noDate`);
   // The projects named, then those the person cannot read, counted once.
@@ -142,6 +159,10 @@ export function RoadmapFacts({ roadmap, onToComplete, toCompleteOpen }: {
           '& .rf-title': { fontSize: 12, color: k.text.tertiary },
           '& .rf-value': { fontSize: 15, fontWeight: 500, color: k.text.primary, fontVariantNumeric: 'tabular-nums' },
           '& .rf-alert': { color: k.roadmap.late },
+          '& .rf-link': {
+            font: 'inherit', color: 'inherit', verticalAlign: 'baseline', textDecorationStyle: 'dotted', textUnderlineOffset: '3px',
+            '&:hover': { color: theme.palette.primary.main },
+          },
         };
       }}
     >

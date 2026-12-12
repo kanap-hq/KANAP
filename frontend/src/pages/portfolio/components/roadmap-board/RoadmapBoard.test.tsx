@@ -279,13 +279,13 @@ describe('RoadmapBoard', () => {
     expect(drawn.querySelectorAll('.rb-wait')).toHaveLength(1);
     fireEvent.mouseOver(drawn.querySelector('.rb-wait')!);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 450)); });
-    expect(document.querySelector('[role="tooltip"]')).toHaveTextContent('Waiting 2 weeks for a place');
+    expect(document.querySelector('[role="tooltip"]')).toHaveTextContent('Delayed 2 weeks');
     expect(before.querySelector('.rb-wait')).toBeNull();
     fireEvent.mouseOver(before.querySelector('.rb-bar')!);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 450)); });
     const tooltip = document.querySelector('[role="tooltip"]');
     expect(tooltip).toHaveTextContent('Work from');
-    expect(tooltip).not.toHaveTextContent('Waiting');
+    expect(tooltip).not.toHaveTextContent('Delayed');
   });
 
   it('dims the projects the selected person does not work on', () => {

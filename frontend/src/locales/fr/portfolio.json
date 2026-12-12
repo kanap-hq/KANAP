@@ -594,7 +594,7 @@
           "baselineEnd": "Fin prévue au lancement : {{date}}",
           "notBefore": "Pas avant : {{date}}",
           "deadline": "Échéance : {{date}}",
-          "deadlineMissed": "Échéance dépassée : {{date}}",
+          "deadlineMissed": "Échéance manquée\u00a0: {{date}}",
           "today": "Aujourd'hui : {{date}}",
           "legend": {
             "planned": "Prévu",
@@ -602,7 +602,7 @@
             "baseline": "Prévu au lancement",
             "notBefore": "Pas avant",
             "deadline": "Échéance",
-            "deadlineMissed": "Échéance dépassée",
+            "deadlineMissed": "Échéance manquée",
             "today": "Aujourd'hui"
           }
         }
@@ -1603,8 +1603,8 @@
       },
       "legend": {
         "work": "Travail",
-        "wait": "Attente ou pause",
-        "late": "Fin qui ne tient pas",
+        "wait": "Décalé ou en pause",
+        "late": "En retard",
         "servedFirst": "Servi en premier",
         "inForce": "Dates en vigueur",
         "deadlineHeld": "Échéance tenue",
@@ -1616,8 +1616,8 @@
       "tip": {
         "work": "Travail du {{from}} au {{to}}",
         "workUnknownEnd": "Travail à partir du {{from}}, fin inconnue",
-        "waiting_one": "En attente d'une place pendant {{count}} semaine",
-        "waiting_other": "En attente d'une place pendant {{count}} semaines",
+        "waiting_one": "Décalé de {{count}} semaine",
+        "waiting_other": "Décalé de {{count}} semaines",
         "paused_one": "En pause pendant {{count}} semaine",
         "paused_other": "En pause pendant {{count}} semaines",
         "inForce": "Dates en vigueur\u00a0: du {{from}} au {{to}}",
@@ -1625,7 +1625,7 @@
         "deadlineHeld": "Échéance du {{date}}\u00a0: tenue",
         "deadlineMissed_one": "Échéance du {{date}}\u00a0: manquée de {{count}} semaine",
         "deadlineMissed_other": "Échéance du {{date}}\u00a0: manquée de {{count}} semaines",
-        "deadlineUnscheduled": "Échéance du {{date}}\u00a0: ne tient pas, le projet n'est pas planifié",
+        "deadlineUnscheduled": "Échéance du {{date}}\u00a0: manquée, le projet n'est pas planifié",
         "weekOf": "Semaine du {{date}}",
         "cell": "{{period}}\u00a0: {{load}}\u00a0j de charge, {{capacity}}\u00a0j de capacité ({{percent}})"
       },
@@ -1637,8 +1637,9 @@
         "late_other": "{{count}} semaines de retard",
         "early_one": "{{count}} semaine d'avance",
         "early_other": "{{count}} semaines d'avance",
-        "same": "tient sa fin en vigueur",
-        "capacity": "capacité de {{days}} jours par semaine"
+        "same": "{{label}} tenue",
+        "capacity": "capacité de {{days}} jours par semaine",
+        "endInForce": "fin en vigueur"
       },
       "panel": {
         "whyTitle": "Pourquoi cette date",
@@ -1660,40 +1661,41 @@
         "team": "l'équipe {{name}}",
         "noTeam": "des personnes sans équipe",
         "hiddenProject": "un projet que vous ne pouvez pas consulter",
-        "heldBy": "Tenu par {{who}}.",
-        "heldByDays": "Tenu par {{who}}\u00a0: {{days}}\u00a0j à faire, {{perWeek}}\u00a0j par semaine.",
-        "waited_one": "A attendu {{count}} semaine une place, tenue par {{holders}}.",
-        "waited_other": "A attendu {{count}} semaines une place, tenue par {{holders}}.",
-        "waitedAlone_one": "A attendu {{count}} semaine une place.",
-        "waitedAlone_other": "A attendu {{count}} semaines une place.",
-        "waitBeforeWork_one": "Tient sa place dès le {{start}}\u00a0; sa première semaine de travail est celle du {{firstWork}}, {{count}} semaine plus tard.",
-        "waitBeforeWork_other": "Tient sa place dès le {{start}}\u00a0; sa première semaine de travail est celle du {{firstWork}}, {{count}} semaines plus tard.",
-        "paused_one": "Mis en pause {{count}} semaine pour laisser passer des projets mieux classés\u00a0: {{holders}}.",
-        "paused_other": "Mis en pause {{count}} semaines pour laisser passer des projets mieux classés\u00a0: {{holders}}.",
-        "pausedAlone_one": "Mis en pause {{count}} semaine pour laisser passer des projets mieux classés.",
-        "pausedAlone_other": "Mis en pause {{count}} semaines pour laisser passer des projets mieux classés.",
+        "heldBy": "Ressource critique\u00a0: {{who}}.",
+        "heldByDays": "Ressource critique\u00a0: {{who}} ({{days}}\u00a0j à faire, {{perWeek}}\u00a0j par semaine).",
+        "waited_one": "Décalé de {{count}} semaine par {{holders}}.",
+        "waited_other": "Décalé de {{count}} semaines par {{holders}}.",
+        "waitedAlone_one": "Décalé de {{count}} semaine.",
+        "waitedAlone_other": "Décalé de {{count}} semaines.",
+        "waitBeforeWork_one": "Commence le {{start}}\u00a0; sa première semaine de travail est celle du {{firstWork}}, {{count}} semaine plus tard.",
+        "waitBeforeWork_other": "Commence le {{start}}\u00a0; sa première semaine de travail est celle du {{firstWork}}, {{count}} semaines plus tard.",
+        "paused_one": "Mis en pause {{count}} semaine par {{holders}}.",
+        "paused_other": "Mis en pause {{count}} semaines par {{holders}}.",
+        "pausedAlone_one": "Mis en pause {{count}} semaine.",
+        "pausedAlone_other": "Mis en pause {{count}} semaines.",
         "holder": "{{project}} avec {{who}} ({{weeks}}\u00a0sem.)",
         "holderGrouped": "{{project}} avec {{who}}",
         "hiddenProjects_one": "un projet que vous ne pouvez pas consulter",
         "hiddenProjects_other": "{{count}} projets que vous ne pouvez pas consulter",
         "holdersMore_one": "et {{count}} autre",
         "holdersMore_other": "et {{count}} autres",
-        "servedFirst": "Servi en premier\u00a0: son échéance ne tenait pas à son rang.",
+        "servedFirst": "Servi en premier\u00a0: à son rang, son échéance était manquée.",
         "deadlineHeld": "Échéance du {{date}}\u00a0: tenue.",
         "deadlineMissed_one": "Échéance du {{date}}\u00a0: manquée de {{count}} semaine.",
         "deadlineMissed_other": "Échéance du {{date}}\u00a0: manquée de {{count}} semaines.",
-        "deadlineUnscheduled": "Échéance du {{date}}\u00a0: ne tient pas, le projet n'est pas planifié.",
+        "deadlineUnscheduled": "Échéance du {{date}}\u00a0: manquée, le projet n'est pas planifié.",
         "deadlineMissing": "Il manque encore {{list}}.",
         "deadlineMissingItem": "{{days}}\u00a0j de {{who}}",
         "deadlineServedBefore": "Échéances servies avant elle\u00a0: {{names}}.",
         "inForce": {
           "none": "Aucune fin en vigueur.",
-          "date": "Fin en vigueur\u00a0: {{date}}.",
-          "holds": "Fin en vigueur du {{date}}\u00a0: tient.",
-          "early_one": "Fin en vigueur du {{date}}\u00a0: tient, avec {{count}} semaine d'avance.",
-          "early_other": "Fin en vigueur du {{date}}\u00a0: tient, avec {{count}} semaines d'avance.",
-          "late_one": "Fin en vigueur du {{date}}\u00a0: ne tient pas, {{count}} semaine de plus.",
-          "late_other": "Fin en vigueur du {{date}}\u00a0: ne tient pas, {{count}} semaines de plus."
+          "date": "{{label}}\u00a0: {{date}}.",
+          "holds": "{{label}} du {{date}}\u00a0: tenue.",
+          "early_one": "{{label}} du {{date}}\u00a0: tenue, avec {{count}} semaine d'avance.",
+          "early_other": "{{label}} du {{date}}\u00a0: tenue, avec {{count}} semaines d'avance.",
+          "late_one": "{{label}} du {{date}}\u00a0: en retard de {{count}} semaine.",
+          "late_other": "{{label}} du {{date}}\u00a0: en retard de {{count}} semaines.",
+          "label": "Fin en vigueur"
         },
         "sections": {
           "deadline": "Échéance",
@@ -1711,12 +1713,13 @@
         "person": {
           "title": "Personne",
           "defaultAvailability": "disponibilité jamais saisie",
-          "holds_one": "{{count}} fin ne tient pas à cause de cette personne\u00a0: {{names}}.",
-          "holds_other": "{{count}} fins ne tiennent pas à cause de cette personne\u00a0: {{names}}.",
           "freeNow": "Plus de la moitié de sa disponibilité est libre dès cette semaine.",
           "freeFrom": "Plus de la moitié de sa disponibilité est libre dès la semaine du {{date}}.",
-          "noLoad": "Aucune charge comptée."
-        }
+          "noLoad": "Aucune charge comptée.",
+          "criticalFor": "Ressource critique de\u00a0: {{names}}."
+        },
+        "createCard": "Créer",
+        "createCardFor": "Créer la fiche contributeur de {{name}}"
       },
       "arrival": {
         "project": "Ce projet n'est pas dans la feuille de route.",
@@ -1736,17 +1739,17 @@
         "hiddenProjects_one": "Projet que vous ne pouvez pas consulter",
         "hiddenProjects_other": "{{count}} projets que vous ne pouvez pas consulter",
         "lateEnds": {
-          "title": "Fins qui ne tiennent pas",
+          "title": "Projets en retard",
           "value": "{{late}} sur {{total}}",
           "noneOf": "Aucune sur {{total}}",
-          "latest_one": "La plus tardive, {{count}} semaine de retard\u00a0: {{name}}",
-          "latest_other": "La plus tardive, {{count}} semaines de retard\u00a0: {{name}}"
+          "latest_one": "Le plus tardif, {{count}} semaine de retard\u00a0: {{name}}",
+          "latest_other": "Le plus tardif, {{count}} semaines de retard\u00a0: {{name}}"
         },
         "because": {
-          "title": "À cause de",
+          "title": "Ressources critiques",
           "holder_one": "{{name}} · {{count}} projet",
           "holder_other": "{{name}} · {{count}} projets",
-          "nobody": "Personne"
+          "nobody": "Aucune"
         },
         "end": {
           "title": "Fin de la feuille de route",
@@ -1770,7 +1773,7 @@
         }
       },
       "settings": {
-        "maxParallel": "Projets menés en même temps par personne",
+        "maxParallel": "Projets simultanés par personne",
         "allowPause": "Autoriser la mise en pause",
         "countBusinessEffort": "Compter la charge métier",
         "yes": "Oui",

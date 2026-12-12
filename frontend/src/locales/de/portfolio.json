@@ -1638,7 +1638,8 @@
         "early_one": "{{count}} Woche früher",
         "early_other": "{{count}} Wochen früher",
         "same": "hält das geltende Ende",
-        "capacity": "Kapazität {{days}} Tage pro Woche"
+        "capacity": "Kapazität {{days}} Tage pro Woche",
+        "endInForce": "end in force"
       },
       "panel": {
         "whyTitle": "Warum dieses Datum",
@@ -1693,7 +1694,8 @@
           "early_one": "Geltendes Ende am {{date}}: hält, {{count}} Woche früher.",
           "early_other": "Geltendes Ende am {{date}}: hält, {{count}} Wochen früher.",
           "late_one": "Geltendes Ende am {{date}}: hält nicht, {{count}} Woche mehr.",
-          "late_other": "Geltendes Ende am {{date}}: hält nicht, {{count}} Wochen mehr."
+          "late_other": "Geltendes Ende am {{date}}: hält nicht, {{count}} Wochen mehr.",
+          "label": "End in force"
         },
         "sections": {
           "deadline": "Frist",
@@ -1711,12 +1713,13 @@
         "person": {
           "title": "Person",
           "defaultAvailability": "Verfügbarkeit nie erfasst",
-          "holds_one": "{{count}} Ende hält wegen dieser Person nicht: {{names}}.",
-          "holds_other": "{{count}} Enden halten wegen dieser Person nicht: {{names}}.",
           "freeNow": "Mehr als die Hälfte der Verfügbarkeit ist ab dieser Woche frei.",
           "freeFrom": "Mehr als die Hälfte frei ab der Woche vom {{date}}.",
-          "noLoad": "Kein gezählter Aufwand."
-        }
+          "noLoad": "Kein gezählter Aufwand.",
+          "criticalFor": "Critical resource for: {{names}}."
+        },
+        "createCard": "Create",
+        "createCardFor": "Create the contributor card of {{name}}"
       },
       "arrival": {
         "project": "Dieses Projekt ist nicht in der Roadmap.",

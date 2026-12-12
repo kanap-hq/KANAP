@@ -1638,7 +1638,8 @@
         "early_one": "{{count}} semana de adelanto",
         "early_other": "{{count}} semanas de adelanto",
         "same": "mantiene su fin vigente",
-        "capacity": "capacidad de {{days}} días por semana"
+        "capacity": "capacidad de {{days}} días por semana",
+        "endInForce": "end in force"
       },
       "panel": {
         "whyTitle": "Por qué esta fecha",
@@ -1693,7 +1694,8 @@
           "early_one": "Fin vigente el {{date}}: se cumple, con {{count}} semana de adelanto.",
           "early_other": "Fin vigente el {{date}}: se cumple, con {{count}} semanas de adelanto.",
           "late_one": "Fin vigente el {{date}}: no se cumple, {{count}} semana más.",
-          "late_other": "Fin vigente el {{date}}: no se cumple, {{count}} semanas más."
+          "late_other": "Fin vigente el {{date}}: no se cumple, {{count}} semanas más.",
+          "label": "End in force"
         },
         "sections": {
           "deadline": "Fecha límite",
@@ -1711,12 +1713,13 @@
         "person": {
           "title": "Persona",
           "defaultAvailability": "disponibilidad nunca introducida",
-          "holds_one": "{{count}} fin no se cumple a causa de esta persona: {{names}}.",
-          "holds_other": "{{count}} fines no se cumplen a causa de esta persona: {{names}}.",
           "freeNow": "Más de la mitad de su disponibilidad está libre desde esta semana.",
           "freeFrom": "Más de la mitad de su disponibilidad está libre desde la semana del {{date}}.",
-          "noLoad": "Ningún esfuerzo contabilizado."
-        }
+          "noLoad": "Ningún esfuerzo contabilizado.",
+          "criticalFor": "Critical resource for: {{names}}."
+        },
+        "createCard": "Create",
+        "createCardFor": "Create the contributor card of {{name}}"
       },
       "arrival": {
         "project": "Este proyecto no está en la hoja de ruta.",

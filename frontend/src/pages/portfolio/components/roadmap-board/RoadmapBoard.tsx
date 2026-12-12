@@ -136,7 +136,7 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
     ?? (gap.kind === 'unknownEnd' ? t(`${K}.gap.unknownEnd`) : t(`${K}.a11y.ends`, { date: formatDay(toDay(p.end!), locale) }));
   const gapPhrase = gap.kind === 'late' ? t(`${K}.a11y.late`, { count: gap.weeks })
     : gap.kind === 'early' ? t(`${K}.a11y.early`, { count: gap.weeks })
-      : gap.kind === 'same' ? t(`${K}.a11y.same`) : '';
+      : gap.kind === 'same' ? t(`${K}.a11y.same`, { label: t(`${K}.a11y.endInForce`) }) : '';
   const label = [
     hidden ? name : `${p.ref ?? ''} ${name}`.trim(),
     t(`${K}.a11y.rank`, { rank: p.rank }),

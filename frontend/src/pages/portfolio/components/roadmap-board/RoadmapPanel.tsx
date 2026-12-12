@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Box, IconButton, Link, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Box, Button, IconButton, Link, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import CloseIcon from '@mui/icons-material/Close';
 import type { TFunction } from 'i18next';
@@ -159,11 +159,13 @@ function ProjectPanel({ w, projectKey }: { w: Words; projectKey: string }) {
   }
 
   const inForce = why.inForce;
+  // The name of the planned end sits in one key (`inForce.label`), the verdicts around it.
+  const label = t(`${P}.inForce.label`);
   const inForceText = !inForce.date ? t(`${P}.inForce.none`)
-    : inForce.code === 'late' ? t(`${P}.inForce.late`, { date: day(w, inForce.date), count: inForce.weeks })
-      : inForce.code === 'holds' && inForce.weeks > 0 ? t(`${P}.inForce.early`, { date: day(w, inForce.date), count: inForce.weeks })
-        : inForce.code === 'holds' ? t(`${P}.inForce.holds`, { date: day(w, inForce.date) })
-          : t(`${P}.inForce.date`, { date: day(w, inForce.date) });
+    : inForce.code === 'late' ? t(`${P}.inForce.late`, { label, date: day(w, inForce.date), count: inForce.weeks })
+      : inForce.code === 'holds' && inForce.weeks > 0 ? t(`${P}.inForce.early`, { label, date: day(w, inForce.date), count: inForce.weeks })
+        : inForce.code === 'holds' ? t(`${P}.inForce.holds`, { label, date: day(w, inForce.date) })
+          : t(`${P}.inForce.date`, { label, date: day(w, inForce.date) });
 
   const end = p.end ?? p.partialEnd;
   return (
@@ -262,7 +264,7 @@ function PersonPanel({ w, personId, canOpenContributors }: { w: Words; personId:
       <Box className="rp-sub">{sub}</Box>
       <Box sx={{ pt: 1 }} />
       {person.holds.length > 0 && (
-        <Typography className="rp-text rp-alert">{t(`${P}.person.holds`, { count: person.holds.length, names: heldNames })}</Typography>
+        <Typography className="rp-text rp-alert">{t(`${P}.person.criticalFor`, { names: heldNames })}</Typography>
       )}
       {!person.busyToHorizon && (
         <Typography className="rp-text">
@@ -298,7 +300,7 @@ function PersonPanel({ w, personId, canOpenContributors }: { w: Words; personId:
   );
 }
 
-function ToCompletePanel({ w, canOpenContributors }: { w: Words; canOpenContributors: boolean }) {
+function ToCompletePanel({ w, canOpenContributors, canCreateContributors }: { w: Words; canOpenContributors: boolean; canCreateContributors: boolean }) {
   const { t } = w;
   const lines = toCompleteLines(w.roadmap);
   return (
@@ -318,9 +320,23 @@ function ToCompletePanel({ w, canOpenContributors }: { w: Words; canOpenContribu
               {line.persons.map(({ who, ref }) => {
                 const href = completionHref(line.target, ref, canOpenContributors);
                 const text = who.personId ? whoText(w, who) : `${whoText(w, who)} · ${t(`${K}.persons`, { count: who.persons })}`;
+                // A person without a card: a shortcut to the contributors page, its add dialog open on her.
+                const create = line.code === 'withoutCard' && who.personId && canCreateContributors ? who.personId : null;
                 return (
                   <li key={`${who.personId ?? ''}|${who.teamId ?? ''}`}>
                     {href ? <Link component={RouterLink} to={href} underline="hover">{text}</Link> : text}
+                    {create && (
+                      <Button
+                        variant="text"
+                        size="small"
+                        component={RouterLink}
+                        to={`/portfolio/contributors?add=${encodeURIComponent(create)}`}
+                        aria-label={t(`${P}.createCardFor`, { name: text })}
+                        sx={{ ml: 1, minWidth: 0, px: '6px', py: 0, fontSize: 12, verticalAlign: 'baseline' }}
+                      >
+                        {t(`${P}.createCard`)}
+                      </Button>
+                    )}
                   </li>
                 );
               })}
@@ -341,6 +357,8 @@ export interface RoadmapPanelProps {
   focusOnOpen?: boolean;
   /** Whether the person may open a contributor's page (the persons named, and the portfolio settings in read). */
   canOpenContributors: boolean;
+  /** Whether the person may create a contributor card (the portfolio settings as a member). */
+  canCreateContributors?: boolean;
 }
 
 /**
@@ -348,7 +366,7 @@ export interface RoadmapPanelProps {
  * carries, or what to complete. The page gives it its column; closed by its cross and by Escape
  * (handled by the page).
  */
-export default function RoadmapPanel({ roadmap, selection, onClose, focusOnOpen = false, canOpenContributors }: RoadmapPanelProps) {
+export default function RoadmapPanel({ roadmap, selection, onClose, focusOnOpen = false, canOpenContributors, canCreateContributors = false }: RoadmapPanelProps) {
   const { t } = useTranslation('portfolio');
   const locale = useLocale();
   const w: Words = { t, locale, roadmap };
@@ -373,7 +391,7 @@ export default function RoadmapPanel({ roadmap, selection, onClose, focusOnOpen 
       <Box className="rp-scroll">
         {selection.kind === 'project' && <ProjectPanel w={w} projectKey={selection.key} />}
         {selection.kind === 'person' && <PersonPanel w={w} personId={selection.key} canOpenContributors={canOpenContributors} />}
-        {selection.kind === 'missing' && <ToCompletePanel w={w} canOpenContributors={canOpenContributors} />}
+        {selection.kind === 'missing' && <ToCompletePanel w={w} canOpenContributors={canOpenContributors} canCreateContributors={canCreateContributors} />}
       </Box>
     </Box>
   );
