@@ -1985,13 +1985,17 @@ function AssetWorkspaceRoute() {
         )}
         {!isCreate && (
         <PropertyRow label={t('workspace.asset.technical.servedCompanies')}>
-          <TextField
-            value={(data?.served_companies ?? []).map((company) => company.name).join(', ')}
+          <MultiChoiceField<{ id: string; name: string }>
+            readOnly
+            size="small"
+            options={data?.served_companies ?? []}
+            value={data?.served_companies ?? []}
+            onChange={() => undefined}
+            getOptionLabel={(company) => company.name}
+            getOptionKey={(company) => company.id}
+            isOptionEqualToValue={(company, other) => company.id === other.id}
             placeholder={notSetLabel}
-            InputProps={{ readOnly: true, sx: { color: 'text.secondary', '& input': { cursor: 'default' } } }}
-            inputProps={{ 'aria-label': t('workspace.asset.technical.servedCompanies') }}
-            variant="standard"
-            fullWidth
+            ariaLabel={t('workspace.asset.technical.servedCompanies')}
             sx={drawerFieldValueSx}
           />
         </PropertyRow>

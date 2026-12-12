@@ -446,4 +446,16 @@ describe('Asset workspace: assignments and clusters', () => {
       invalidate.mockRestore();
     });
   });
+
+  it('shows the companies a server serves as a read-only list summary, never as a cut text field', async () => {
+    wire.asset = { ...ASSET, served_companies: [{ id: 'c-2', name: 'Kaas BV' }, { id: 'c-1', name: 'Fromage SA' }] } as typeof ASSET;
+    renderOperations();
+    const field = await screen.findByRole('combobox', { name: 'Companies served' });
+    expect(field.getAttribute('aria-readonly')).toBe('true');
+    expect(field.closest('[data-multi-choice-text]') ?? field.querySelector('[data-multi-choice-text]')).toBeTruthy();
+    expect(field.textContent).toContain('Kaas BV');
+    expect(screen.queryByRole('textbox', { name: 'Companies served' })).toBeNull();
+    fireEvent.mouseDown(field);
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
 });
