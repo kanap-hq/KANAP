@@ -198,6 +198,28 @@ async function testNothingLeavesTheTenant() {
   });
 }
 
+/** down() logs what it deletes: the company rows of deployments (made shared) and their names. */
+async function testDownCountsWhatItDrops() {
+  await withRollback(async (runner) => {
+    const w = await seedWorld(runner, 'Down');
+    const prod = await deployment(runner, w, 'prod', 'Nord');
+    await serve(runner, w, prod, [w.A, w.B]);
+    // The deferred keys checked, as at a commit: a table with pending checks cannot be dropped.
+    await runner.query('SET CONSTRAINTS ALL IMMEDIATE');
+    await runner.query(`SELECT set_config('app.current_tenant', '', true)`);
+    const lines: string[] = [];
+    const log = console.log;
+    console.log = (...args: unknown[]) => { lines.push(args.map(String).join(' ')); };
+    try {
+      await migration.down(runner);
+    } finally {
+      console.log = log;
+    }
+    const counted = lines.join('\n').match(/(\d+) deployment\(s\) lose their (\d+) company row\(s\) and become shared; (\d+) deployment name\(s\) dropped/);
+    assert.ok(counted && Number(counted[1]) >= 1 && Number(counted[2]) >= 2 && Number(counted[3]) >= 1, `what goes is counted: ${lines.join(' | ')}`);
+  });
+}
+
 async function main() {
   await dataSource.initialize();
   try {
@@ -205,6 +227,7 @@ async function main() {
     await testKeysAndTrigger();
     await testCompanyKeysAndCascade();
     await testNothingLeavesTheTenant();
+    await testDownCountsWhatItDrops();
     console.log('deployments-per-company-migration: ok');
   } finally {
     await dataSource.destroy();

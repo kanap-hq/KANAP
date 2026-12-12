@@ -133,26 +133,28 @@ export class DeploymentsPerCompany1856580000000 implements MigrationInterface {
     } catch (error) {
       throw new Error(`${LOG} down refused: an application has two deployments in one environment. Delete one first. (${(error as Error).message})`);
     }
-    // What goes, counted with row level security off (a migration runs without a tenant, and FORCE
-    // applies to the owner): every deployment that names companies becomes shared, and loses its name.
+    // What goes, counted tenant by tenant (a migration runs without a tenant, and FORCE applies to the
+    // owner): every deployment that names companies becomes shared, and every name is dropped.
     const [{ present }] = await queryRunner.query(`SELECT to_regclass('app_instance_companies') IS NOT NULL AS present`);
-    if (present) {
-      await queryRunner.query(`ALTER TABLE app_instance_companies DISABLE ROW LEVEL SECURITY`);
-      const [links] = await queryRunner.query(
-        `SELECT count(*)::int AS rows, count(DISTINCT app_instance_id)::int AS deployments, count(DISTINCT tenant_id)::int AS tenants FROM app_instance_companies`,
-      );
-      console.log(`${LOG} down: ${links.deployments} deployment(s) of ${links.tenants} tenant(s) lose their ${links.rows} company row(s) and become shared`);
-    }
     const [{ named }] = await queryRunner.query(
       `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'app_instances' AND column_name = 'name') AS named`,
     );
-    if (named) {
-      await queryRunner.query(`ALTER TABLE app_instances DISABLE ROW LEVEL SECURITY`);
-      const [{ names }] = await queryRunner.query(`SELECT count(*)::int AS names FROM app_instances WHERE name IS NOT NULL`);
-      await queryRunner.query(`ALTER TABLE app_instances ENABLE ROW LEVEL SECURITY`);
-      await queryRunner.query(`ALTER TABLE app_instances FORCE ROW LEVEL SECURITY`);
-      console.log(`${LOG} down: ${names} deployment name(s) dropped`);
+    const [{ previous }] = await queryRunner.query(`SELECT current_setting('app.current_tenant', true) AS previous`);
+    const tenants: Array<{ id: string }> = present || named ? await queryRunner.query(`SELECT id::text AS id FROM tenants ORDER BY id`) : [];
+    const dropped = { rows: 0, deployments: 0, names: 0, tenants: 0 };
+    for (const { id } of tenants) {
+      await queryRunner.query(`SELECT set_config('app.current_tenant', $1, true)`, [id]);
+      const [links] = present
+        ? await queryRunner.query(`SELECT count(*)::int AS rows, count(DISTINCT app_instance_id)::int AS deployments FROM app_instance_companies WHERE tenant_id = $1`, [id])
+        : [{ rows: 0, deployments: 0 }];
+      const [names] = named ? await queryRunner.query(`SELECT count(*)::int AS n FROM app_instances WHERE tenant_id = $1 AND name IS NOT NULL`, [id]) : [{ n: 0 }];
+      dropped.rows += links.rows;
+      dropped.deployments += links.deployments;
+      dropped.names += names.n;
+      if (links.rows + names.n > 0) dropped.tenants += 1;
     }
+    await queryRunner.query(`SELECT set_config('app.current_tenant', $1, true)`, [previous ?? '']);
+    console.log(`${LOG} down: ${dropped.deployments} deployment(s) lose their ${dropped.rows} company row(s) and become shared; ${dropped.names} deployment name(s) dropped; ${dropped.tenants} tenant(s) concerned`);
     // The table takes its trigger with it.
     await queryRunner.query(`DROP TABLE IF EXISTS app_instance_companies`);
     await queryRunner.query(`DROP FUNCTION IF EXISTS app_instance_company_set_key()`);
