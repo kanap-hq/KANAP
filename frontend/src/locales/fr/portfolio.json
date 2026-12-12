@@ -1607,6 +1607,91 @@
         "same": "tient sa fin en vigueur",
         "capacity": "capacité de {{days}} jours par semaine"
       },
+      "panel": {
+        "whyTitle": "Pourquoi cette date",
+        "rank": "Rang {{rank}}",
+        "score": "score {{score}}",
+        "started": "commencé",
+        "notStarted": "non commencé",
+        "fields": {
+          "status": "Statut",
+          "mode": "Travail en équipe",
+          "start": "Début",
+          "firstWork": "Première semaine de travail",
+          "end": "Fin"
+        },
+        "modes": {
+          "collaborative": "Ensemble",
+          "independent": "Chacun pour soi"
+        },
+        "team": "l'équipe {{name}}",
+        "noTeam": "des personnes sans équipe",
+        "hiddenProject": "un projet que vous ne pouvez pas consulter",
+        "heldBy": "Tenu par {{who}}.",
+        "heldByDays": "Tenu par {{who}} : {{days}} j à faire, {{perWeek}} j par semaine.",
+        "waited_one": "A attendu une place {{count}} semaine, tenue par {{holders}}.",
+        "waited_other": "A attendu une place {{count}} semaines, tenue par {{holders}}.",
+        "waitedAlone_one": "A attendu une place {{count}} semaine.",
+        "waitedAlone_other": "A attendu une place {{count}} semaines.",
+        "waitBeforeWork_one": "Tient sa place dès le {{start}} ; sa première semaine de travail est celle du {{firstWork}}, {{count}} semaine plus tard.",
+        "waitBeforeWork_other": "Tient sa place dès le {{start}} ; sa première semaine de travail est celle du {{firstWork}}, {{count}} semaines plus tard.",
+        "paused_one": "Mis en pause {{count}} semaine pour laisser passer des projets mieux rangés : {{holders}}.",
+        "paused_other": "Mis en pause {{count}} semaines pour laisser passer des projets mieux rangés : {{holders}}.",
+        "pausedAlone_one": "Mis en pause {{count}} semaine pour laisser passer des projets mieux rangés.",
+        "pausedAlone_other": "Mis en pause {{count}} semaines pour laisser passer des projets mieux rangés.",
+        "holder": "{{project}} chez {{who}} ({{weeks}} sem.)",
+        "servedFirst": "Servi en premier : son échéance ne tenait pas à son rang.",
+        "deadlineHeld": "Échéance du {{date}} : tenue.",
+        "deadlineMissed_one": "Échéance du {{date}} : manquée de {{count}} semaine.",
+        "deadlineMissed_other": "Échéance du {{date}} : manquée de {{count}} semaines.",
+        "deadlineMissing": "Il manque {{list}}.",
+        "deadlineMissingItem": "{{days}} j de {{who}}",
+        "deadlineServedBefore": "Échéances servies avant elle : {{names}}.",
+        "inForce": {
+          "none": "Aucune fin en vigueur.",
+          "date": "Fin en vigueur : {{date}}.",
+          "holds": "Fin en vigueur du {{date}} : tient.",
+          "early_one": "Fin en vigueur du {{date}} : tient, avec {{count}} semaine d'avance.",
+          "early_other": "Fin en vigueur du {{date}} : tient, avec {{count}} semaines d'avance.",
+          "late_one": "Fin en vigueur du {{date}} : ne tient pas, {{count}} semaine de plus.",
+          "late_other": "Fin en vigueur du {{date}} : ne tient pas, {{count}} semaines de plus."
+        },
+        "sections": {
+          "deadline": "Échéance",
+          "blockers": "Attend",
+          "load": "Charge",
+          "projects": "Ses projets"
+        },
+        "table": {
+          "person": "Personne",
+          "team": "Équipe",
+          "project": "Projet",
+          "days": "Jours",
+          "until": "Jusqu'au"
+        },
+        "person": {
+          "title": "Personne",
+          "defaultAvailability": "disponibilité jamais saisie",
+          "holds_one": "Tient {{count}} fin qui ne tient pas : {{names}}.",
+          "holds_other": "Tient {{count}} fins qui ne tiennent pas : {{names}}.",
+          "freeNow": "Plus de la moitié de sa disponibilité est libre dès cette semaine.",
+          "freeFrom": "Plus de la moitié libre dès la semaine du {{date}}.",
+          "noLoad": "Aucune charge comptée."
+        }
+      },
+      "arrival": {
+        "project": "Ce projet n'est pas dans la feuille de route.",
+        "contributor": "Cette personne n'est pas dans la feuille de route.",
+        "projectBecause": "Ce projet n'est pas dans la feuille de route : {{reason}}.",
+        "reasons": {
+          "on_hold": "il est suspendu",
+          "effort_missing": "aucune charge saisie",
+          "out_of_scope": "charge métier seule, non comptée",
+          "nothing_left": "plus rien à faire",
+          "nobody_named": "personne n'est nommé"
+        }
+      },
+      "seeInRoadmap": "Voir dans la feuille de route",
       "facts": {
         "none": "Aucune",
         "hiddenProjects_one": "Projet que vous ne pouvez pas consulter",

@@ -31,7 +31,15 @@ function isCut(box: HTMLElement): boolean {
  * One fact: its title, its value on one line, a second line on two lines at most. When something
  * is still cut, the block takes the keyboard focus and shows the whole text in a tooltip.
  */
-function Fact({ title, value, sub, alert }: { title: string; value: string; sub: string; alert?: boolean }) {
+function Fact({ title, value, sub, alert, onOpen, open }: {
+  title: string;
+  value: string;
+  sub: string;
+  alert?: boolean;
+  /** Opens the side panel that details the fact. */
+  onOpen?: () => void;
+  open?: boolean;
+}) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [cut, setCut] = React.useState(false);
   React.useLayoutEffect(() => {
@@ -47,7 +55,22 @@ function Fact({ title, value, sub, alert }: { title: string; value: string; sub:
   const whole = cut ? <>{value}{sub ? <><br />{sub}</> : null}</> : '';
   return (
     <Tooltip title={whole} describeChild placement="bottom-start">
-      <Box ref={ref} className="rf-fact" tabIndex={cut ? 0 : undefined}>
+      <Box
+        ref={ref}
+        className={onOpen ? 'rf-fact rf-open' : 'rf-fact'}
+        tabIndex={cut || onOpen ? 0 : undefined}
+        {...(onOpen ? {
+          role: 'button',
+          'aria-expanded': !!open,
+          onClick: onOpen,
+          onKeyDown: (event: React.KeyboardEvent) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onOpen();
+            }
+          },
+        } : {})}
+      >
         <Typography className="rf-title">{title}</Typography>
         <Typography className={alert ? 'rf-value rf-alert' : 'rf-value'}>{value}</Typography>
         <Typography className="rf-sub">{sub || '\u00a0'}</Typography>
@@ -57,7 +80,12 @@ function Fact({ title, value, sub, alert }: { title: string; value: string; sub:
 }
 
 /** The four facts above the roadmap, on one line: each number is counted in `facts.ts`. */
-export function RoadmapFacts({ roadmap }: { roadmap: RoadmapResponse }) {
+export function RoadmapFacts({ roadmap, onToComplete, toCompleteOpen }: {
+  roadmap: RoadmapResponse;
+  /** Opens (or closes) the "to complete" panel; offered when there is something to complete. */
+  onToComplete?: () => void;
+  toCompleteOpen?: boolean;
+}) {
   const { t } = useTranslation('portfolio');
   const locale = useLocale();
   const F = `${K}.facts`;
@@ -98,10 +126,12 @@ export function RoadmapFacts({ roadmap }: { roadmap: RoadmapResponse }) {
         const k = theme.palette.kanap;
         return {
           display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', mb: 1.5,
-          border: `1px solid ${k.border.default}`, borderRadius: '8px', bgcolor: k.bg.primary,
+          border: `1px solid ${k.border.default}`, borderRadius: '8px', bgcolor: k.bg.primary, overflow: 'hidden',
           '& .rf-fact': { px: '14px', py: '10px', minWidth: 0, borderRight: `1px solid ${k.border.soft}`, outline: 'none' },
           '& .rf-fact:last-of-type': { borderRight: 0 },
           '& .rf-fact:focus-visible': { boxShadow: `inset 0 0 0 2px ${theme.palette.primary.main}` },
+          '& .rf-open': { cursor: 'pointer' },
+          '& .rf-open:hover': { bgcolor: k.bg.hover },
           '& .rf-title, & .rf-value': { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
           // Two lines at most, then an ellipsis.
           '& .rf-sub': {
@@ -117,7 +147,13 @@ export function RoadmapFacts({ roadmap }: { roadmap: RoadmapResponse }) {
       <Fact title={t(`${F}.lateEnds.title`)} value={lateValue} sub={lateSub} alert={ends.late > 0} />
       <Fact title={t(`${F}.because.title`)} value={becauseValue} sub={becauseSub} />
       <Fact title={t(`${F}.end.title`)} value={endValue} sub={endSub} />
-      <Fact title={t(`${F}.toComplete.title`)} value={toCompleteLines[0] ?? t(`${F}.toComplete.nothing`)} sub={toCompleteLines.slice(1).join(', ')} />
+      <Fact
+        title={t(`${F}.toComplete.title`)}
+        value={toCompleteLines[0] ?? t(`${F}.toComplete.nothing`)}
+        sub={toCompleteLines.slice(1).join(', ')}
+        onOpen={toCompleteLines.length ? onToComplete : undefined}
+        open={toCompleteOpen}
+      />
     </Box>
   );
 }

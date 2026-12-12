@@ -1607,6 +1607,91 @@
         "same": "hält das geltende Ende",
         "capacity": "Kapazität {{days}} Tage pro Woche"
       },
+      "panel": {
+        "whyTitle": "Why this date",
+        "rank": "Rank {{rank}}",
+        "score": "score {{score}}",
+        "started": "started",
+        "notStarted": "not started",
+        "fields": {
+          "status": "Status",
+          "mode": "Teamwork",
+          "start": "Start",
+          "firstWork": "First week of work",
+          "end": "End"
+        },
+        "modes": {
+          "collaborative": "Together",
+          "independent": "Each on their own"
+        },
+        "team": "the {{name}} team",
+        "noTeam": "persons without a team",
+        "hiddenProject": "a project you cannot read",
+        "heldBy": "Held by {{who}}.",
+        "heldByDays": "Held by {{who}}: {{days}} d to do, {{perWeek}} d a week.",
+        "waited_one": "Waited {{count}} week for a place, held by {{holders}}.",
+        "waited_other": "Waited {{count}} weeks for a place, held by {{holders}}.",
+        "waitedAlone_one": "Waited {{count}} week for a place.",
+        "waitedAlone_other": "Waited {{count}} weeks for a place.",
+        "waitBeforeWork_one": "Holds its place from {{start}}; its first week of work is the week of {{firstWork}}, {{count}} week later.",
+        "waitBeforeWork_other": "Holds its place from {{start}}; its first week of work is the week of {{firstWork}}, {{count}} weeks later.",
+        "paused_one": "Paused {{count}} week to let better-ranked projects through: {{holders}}.",
+        "paused_other": "Paused {{count}} weeks to let better-ranked projects through: {{holders}}.",
+        "pausedAlone_one": "Paused {{count}} week to let better-ranked projects through.",
+        "pausedAlone_other": "Paused {{count}} weeks to let better-ranked projects through.",
+        "holder": "{{project}} with {{who}} ({{weeks}} wk)",
+        "servedFirst": "Served first: its deadline did not hold at its rank.",
+        "deadlineHeld": "Deadline of {{date}}: held.",
+        "deadlineMissed_one": "Deadline of {{date}}: missed by {{count}} week.",
+        "deadlineMissed_other": "Deadline of {{date}}: missed by {{count}} weeks.",
+        "deadlineMissing": "Still missing: {{list}}.",
+        "deadlineMissingItem": "{{days}} d of {{who}}",
+        "deadlineServedBefore": "Deadlines served before it: {{names}}.",
+        "inForce": {
+          "none": "No end in force.",
+          "date": "End in force: {{date}}.",
+          "holds": "End in force on {{date}}: holds.",
+          "early_one": "End in force on {{date}}: holds, {{count}} week early.",
+          "early_other": "End in force on {{date}}: holds, {{count}} weeks early.",
+          "late_one": "End in force on {{date}}: does not hold, {{count}} week more.",
+          "late_other": "End in force on {{date}}: does not hold, {{count}} weeks more."
+        },
+        "sections": {
+          "deadline": "Deadline",
+          "blockers": "Waits for",
+          "load": "Load",
+          "projects": "Their projects"
+        },
+        "table": {
+          "person": "Person",
+          "team": "Team",
+          "project": "Project",
+          "days": "Days",
+          "until": "Until"
+        },
+        "person": {
+          "title": "Person",
+          "defaultAvailability": "availability never entered",
+          "holds_one": "Holds {{count}} end that does not hold: {{names}}.",
+          "holds_other": "Holds {{count}} ends that do not hold: {{names}}.",
+          "freeNow": "More than half of the availability is free from this week.",
+          "freeFrom": "More than half free from the week of {{date}}.",
+          "noLoad": "No counted effort."
+        }
+      },
+      "arrival": {
+        "project": "This project is not in the roadmap.",
+        "contributor": "This person is not in the roadmap.",
+        "projectBecause": "This project is not in the roadmap: {{reason}}.",
+        "reasons": {
+          "on_hold": "it is on hold",
+          "effort_missing": "no effort entered",
+          "out_of_scope": "business effort only, not counted",
+          "nothing_left": "nothing left to do",
+          "nobody_named": "nobody named"
+        }
+      },
+      "seeInRoadmap": "See in the roadmap",
       "facts": {
         "none": "Keine",
         "hiddenProjects_one": "Projekt, das Sie nicht einsehen können",

@@ -27,10 +27,10 @@ const ada: RoadmapWho = { personId: 'u-ada', teamId: 't1', persons: 1 };
 
 function project(key: string, rank: number, over: Partial<RoadmapProject> = {}): RoadmapProject {
   return {
-    key, id: key, ref: `PRJ-${rank}`, name: `Project ${rank}`, score: null, status: 'planned', mode: 'collaborative',
+    key, id: key, ref: `PRJ-${rank}`, name: `Project ${rank}`, score: null, started: false, status: 'planned', mode: 'collaborative', blockers: [],
     plannedStart: null, plannedEnd: '2026-12-31', deadline: null, rank,
     start: '2026-12-07', firstWork: '2026-12-07', end: '2026-12-25', partialEnd: null, noDates: false, reason: null,
-    parts: [], servedFirst: false, deadlineGapWeeks: null, againstCurrent: { code: 'holds', weeks: 0, who: null },
+    parts: [], heldBy: [], servedFirst: false, deadlineGapWeeks: null, deadlineMissing: [], deadlineLateBecause: [], againstCurrent: { code: 'holds', weeks: 0, who: null },
     ...over,
   };
 }
@@ -43,7 +43,7 @@ function roadmap(over: Partial<RoadmapResponse> = {}): RoadmapResponse {
     missing: { excluded: [], signals: [], withoutCard: [], defaultAvailability: [] },
     capacity: [], weeks: [],
     teams: [{ id: 't1', name: 'Applications' }],
-    persons: [{ id: 'u-ada', firstName: 'Ada', lastName: 'Lovelace', teamId: 't1' }],
+    persons: [{ id: 'u-ada', firstName: 'Ada', lastName: 'Lovelace', ref: null, teamId: 't1' }],
     ...over,
   };
 }

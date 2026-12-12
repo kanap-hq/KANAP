@@ -45,17 +45,20 @@ export const ProjectRow = React.memo(function ProjectRow({
   row,
   width,
   selected,
+  dimmed,
   tabbable,
 }: {
   row: ProjectRowView;
   width: number;
   selected: boolean;
+  /** The selected person does not work on it. */
+  dimmed: boolean;
   tabbable: boolean;
 }) {
   const barClass = row.late ? 'rb-bar rb-late' : row.servedFirst ? 'rb-bar rb-first' : 'rb-bar';
   return (
     <div
-      className="rb-row"
+      className={dimmed ? 'rb-row rb-dim' : 'rb-row'}
       role="option"
       data-row={row.key}
       aria-selected={selected}

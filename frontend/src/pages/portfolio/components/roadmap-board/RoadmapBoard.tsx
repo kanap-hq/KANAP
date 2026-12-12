@@ -36,6 +36,7 @@ import {
   type LoadIndex,
   type Run,
 } from './geometry';
+import { projectsWithout } from './panels';
 import type { RoadmapProject, RoadmapResponse, RoadmapScale, RoadmapSelection, RoadmapWho } from './types';
 
 /** Width of the frozen column. */
@@ -49,6 +50,8 @@ export interface RoadmapBoardProps {
   scale: RoadmapScale;
   selection: RoadmapSelection;
   onSelect: (selection: RoadmapSelection) => void;
+  /** The side panel, laid over the right edge of the board. */
+  panel?: React.ReactNode;
 }
 
 type Ctx = { axis: Axis; index: LoadIndex; t: TFunction; locale: string; launch: RoadmapResponse['launch'] };
@@ -207,6 +210,7 @@ function boardSx(theme: Theme) {
   const k = theme.palette.kanap;
   const opaque = (tint: string) => ({ backgroundColor: k.bg.primary, backgroundImage: `linear-gradient(${tint}, ${tint})` });
   return {
+    position: 'relative',
     border: `1px solid ${k.border.default}`,
     borderRadius: '8px',
     bgcolor: k.bg.primary,
@@ -239,6 +243,8 @@ function boardSx(theme: Theme) {
     },
     '& .rb-row:hover .rb-left': opaque(k.bg.hover),
     '& .rb-row[aria-selected="true"] .rb-left': opaque(k.pill.bg),
+    // A project the selected person does not work on: faded, its frozen cell still opaque.
+    '& .rb-dim .rb-left > *, & .rb-dim .rb-time': { opacity: 0.32 },
     '& .rb-row:focus-visible .rb-left': { boxShadow: `inset 2px 0 0 ${theme.palette.primary.main}` },
     '& .rb-time': { position: 'relative', flex: 'none' },
     '& .rb-rank': { width: 26, flex: 'none', textAlign: 'right', fontSize: 12, color: k.text.tertiary, fontVariantNumeric: 'tabular-nums' },
@@ -388,7 +394,7 @@ function isFocusVisible(element: Element): boolean {
  * The portfolio roadmap: the projects in rank order on a time axis, and under them, on the same
  * weeks, the load of each team and person. A function of the answer it is given: no request.
  */
-export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: RoadmapBoardProps) {
+export default function RoadmapBoard({ roadmap, scale, selection, onSelect, panel }: RoadmapBoardProps) {
   const { t } = useTranslation('portfolio');
   const locale = useLocale();
   const theme = useTheme();
@@ -432,6 +438,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
   );
 
   const selectedProject = selection?.kind === 'project' ? selection.key : null;
+  const dimmed = React.useMemo(() => (selection?.kind === 'person' ? projectsWithout(roadmap, selection.key) : null), [roadmap, selection]);
   /** Band rows of persons are keyed `p:<person id>`; a selected person is named by her id. */
   const selectedPerson = selection?.kind === 'person' ? `p:${selection.key}` : null;
   const [activeProject, setActiveProject] = React.useState<string | null>(null);
@@ -526,6 +533,23 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
       return next;
     });
   };
+  // A selection made elsewhere (the page's address): unfold the person's team, then bring the
+  // row into view. A row already in view does not move.
+  React.useEffect(() => {
+    if (selection?.kind !== 'project' && selection?.kind !== 'person') return;
+    const zone = selection.kind === 'project' ? projectZone.current : bandZone.current;
+    const key = selection.kind === 'project' ? selection.key : `p:${selection.key}`;
+    const row = rowElement(zone, key);
+    if (!row) {
+      const team = band.teams.find((candidate) => candidate.members.some((member) => member.key === key));
+      if (team && !open.has(team.team.key)) setOpenTeams(new Set([...open, team.team.key]));
+      return;
+    }
+    if (zone) revealRow(zone, row, selection.kind === 'project' ? HEADER_HEIGHT : 0);
+    zone?.scrollIntoView?.({ block: 'nearest' });
+    // Only a new selection, or its row just drawn, moves the view.
+  }, [selection, bandRows.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const activateBandRow = (key: string) => {
     const row = bandRows.find((candidate) => candidate.key === key);
     if (!row) return;
@@ -683,13 +707,18 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
   if (roadmap.projects.length === 0) {
     const code = roadmap.onHold.length > 0 && roadmap.missing.excluded.length === 0 ? 'onHold'
       : roadmap.missing.excluded.length > 0 ? 'noEffort' : 'none';
-    return <Box sx={(th) => ({ fontSize: 13, color: th.palette.kanap.text.tertiary })}>{t(`${K}.empty.${code}`)}</Box>;
+    return (
+      <Box>
+        <Box sx={(th) => ({ fontSize: 13, color: th.palette.kanap.text.tertiary })}>{t(`${K}.empty.${code}`)}</Box>
+        {panel && <Box sx={{ position: 'relative', minHeight: 360, mt: 1 }}>{panel}</Box>}
+      </Box>
+    );
   }
 
   return (
     <Box>
       <Legend t={t} />
-      <Box sx={sx} style={gridVar}>
+      <Box sx={sx} style={{ ...gridVar, minHeight: panel ? 420 : undefined }}>
         <div
           ref={projectZone}
           className="rb-zone"
@@ -714,6 +743,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
                 row={row}
                 width={axis.width}
                 selected={row.key === selectedProject}
+                dimmed={dimmed?.has(row.key) ?? false}
                 tabbable={row.key === tabbableProject}
               />
             ))}
@@ -752,6 +782,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
             </div>
           </>
         )}
+        {panel}
       </Box>
       <BoardTip ref={tip} />
     </Box>
