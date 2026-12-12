@@ -196,6 +196,11 @@ export const kanapPalette = {
      * which reads 2.97:1 on the page's #FAFAFA under the strip (this one: 3.52:1).
      */
     bar: { light: '#7D8696', dark: '#737B8A' },
+    /**
+     * The bar's lived part (actual start to today, or to the actual end): a text tone between the
+     * primary and the secondary, 9.9:1 / 12.8:1 on the page and 2.8:1 / 2.9:1 against the bar.
+     */
+    actual: { light: '#374151', dark: '#D1D5DB' },
     /** The part of the bar after the deadline, and a deadline missed: border, hatching, diamond. */
     late: { light: '#A15F00', dark: '#F0A830' },
     /** Fill under the hatching of that part. */

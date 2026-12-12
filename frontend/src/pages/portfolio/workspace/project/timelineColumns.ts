@@ -1,4 +1,5 @@
 import React from 'react';
+import { createTextMeasurer, type TextMeasurer } from '../../../reports/reportValueWidth';
 
 /**
  * Widths of the phase and milestone tables of a project's Timeline tab. Every column but the name
@@ -18,10 +19,12 @@ export const MILESTONE_COLUMNS = { targetDate: 130, status: 136, actions: 40 } a
 
 /**
  * What a name cell adds to its text: the cell's padding (2px a side in the phase table, 4px in the
- * milestone table), the field's border and padding (1px + 6px a side) and 2px for the caret.
+ * milestone table), the field's border (1px a side) and padding (4px a side in the phase table, as
+ * its date fields; 6px in the milestone table), and 1px for the caret.
  */
-export const PHASE_NAME_CHROME = 2 * 2 + 2 * (1 + 6) + 2;
-export const MILESTONE_NAME_CHROME = 2 * 4 + 2 * (1 + 6) + 2;
+export const PHASE_NAME_FIELD_PADDING = 4;
+export const PHASE_NAME_CHROME = 2 * 2 + 2 * (1 + PHASE_NAME_FIELD_PADDING) + 1;
+export const MILESTONE_NAME_CHROME = 2 * 4 + 2 * (1 + 6) + 1;
 /** A phase's anomaly icon at the end of its name: 4px of margin and the 18px icon. */
 export const ANOMALY_ICON_WIDTH = 4 + 18;
 /** The milestone's phase is plain text in a cell with 4px of padding a side. */
@@ -53,20 +56,19 @@ export function fitNameColumns({ fixed, name, phase = null, phaseMin = 0, frame 
   return { name: nameWidth, phase: phaseWidth, width: fixed + nameWidth + (phaseWidth ?? 0) };
 }
 
-let context: OffscreenCanvasRenderingContext2D | null | undefined;
+const measurers = new Map<string, TextMeasurer>();
 
 /**
- * The width of a text in a CSS font ("400 13px Inter"); 0 where the page cannot measure it (a test
- * page has no canvas to draw on).
+ * The page's measurer of a font (`400 13px Inter`), made once. A text field shows tabular figures:
+ * it counts each digit as wide as a zero.
  */
-export function textWidth(text: string, font: string): number {
-  if (!text) return 0;
-  if (context === undefined) {
-    context = typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d');
+export function textMeasurer(font: string, fontSize: number): TextMeasurer {
+  let measure = measurers.get(font);
+  if (!measure) {
+    measure = createTextMeasurer(font, fontSize);
+    measurers.set(font, measure);
   }
-  if (!context) return 0;
-  context.font = font;
-  return context.measureText(text).width;
+  return measure;
 }
 
 /** Changes once the page's fonts have loaded, so that texts measured before are measured again. */

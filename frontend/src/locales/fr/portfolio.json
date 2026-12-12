@@ -596,7 +596,6 @@
           "today": "Aujourd'hui : {{date}}",
           "legend": {
             "planned": "Prévu",
-            "actualThenPlanned": "Réel, puis prévu",
             "actual": "Réel",
             "baseline": "Prévu au lancement",
             "notBefore": "Pas avant",

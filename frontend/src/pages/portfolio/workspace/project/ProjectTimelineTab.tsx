@@ -84,8 +84,9 @@ import {
   MILESTONE_NAME_CHROME,
   PHASE_COLUMNS,
   PHASE_NAME_CHROME,
+  PHASE_NAME_FIELD_PADDING,
   PHASE_TEXT_CHROME,
-  textWidth,
+  textMeasurer,
   useElementWidth,
   useFontsLoaded,
 } from './timelineColumns';
@@ -132,6 +133,8 @@ const statusSelectSx = {
   '& .MuiSelect-select.MuiSelect-select': { paddingRight: '20px !important' },
   '& .MuiSelect-icon': { right: 2 },
 } as const;
+/** The phase's name field: 4px inside its border, as the date fields of its row. */
+const phaseNameFieldSx = { '& .MuiInputBase-root': { px: `${PHASE_NAME_FIELD_PADDING}px` } } as const;
 /** A table too wide for the tab scrolls in this frame; the tab never does (`contain` keeps its width out). */
 const tableFrameSx = { overflowX: 'auto', contain: 'inline-size' } as const;
 
@@ -617,6 +620,8 @@ function SortablePhaseRow({
   const { hasLevel } = useAuth();
   const locale = useLocale();
   const [addMenuAnchor, setAddMenuAnchor] = React.useState<null | HTMLElement>(null);
+  /** The name as it was when the field took the focus, given back if it is left empty. */
+  const savedName = React.useRef<string>(phase.name);
   const canCreateTask = hasLevel('tasks', 'member');
   const {
     attributes,
@@ -705,7 +710,8 @@ function SortablePhaseRow({
           value={phase.name}
           fullWidth
           disabled={!canManage}
-          sx={tableCellTextFieldSx}
+          // 4px inside the field, as the date fields beside it.
+          sx={[tableCellTextFieldSx, phaseNameFieldSx]}
           // The phase's anomalies sit at the end of its name, leaving the status its whole width.
           InputProps={anomalies.length > 0 ? {
             endAdornment: (
@@ -723,7 +729,19 @@ function SortablePhaseRow({
               ),
             }));
           }}
+          onFocus={() => { savedName.current = phase.name; }}
           onBlur={async () => {
+            // A phase keeps a name: one emptied takes back the name it had, and nothing is sent.
+            if (!String(phase.name ?? '').trim()) {
+              const previous = savedName.current;
+              onSetForm((prev: any) => ({
+                ...prev,
+                phases: (prev?.phases || []).map((current: any) =>
+                  current.id === phase.id ? { ...current, name: previous } : current
+                ),
+              }));
+              return;
+            }
             try {
               await api.patch(`/portfolio/projects/${projectId}/phases/${phase.id}`, { name: phase.name });
               await onRefetch();
@@ -1001,6 +1019,8 @@ export default function ProjectTimelineTab({
   const [linkDialogPhase, setLinkDialogPhase] = React.useState<any | null>(null);
   const [linkTaskValue, setLinkTaskValue] = React.useState<any | null>(null);
   const linkTaskInputRef = React.useRef<HTMLInputElement | null>(null);
+  /** The name of the milestone being edited, as it was when its field took the focus. */
+  const savedMilestoneName = React.useRef('');
 
   React.useEffect(() => {
     api.get('/portfolio/phase-templates')
@@ -1055,29 +1075,32 @@ export default function ProjectTimelineTab({
   const [milestoneFrameRef, milestoneFrame] = useElementWidth();
   const bodyFont = `400 13px ${theme.typography.fontFamily}`;
   const headFont = `500 12px ${theme.typography.fontFamily}`;
+  // The fields show tabular figures: the measurer counts each digit as wide as a zero.
+  const measureBody = textMeasurer(bodyFont, 13);
+  const measureHead = textMeasurer(headFont, 12);
   const phaseColumns = React.useMemo(() => {
-    const name = Math.max(0, ...sortedPhases.map((phase: any) => textWidth(phase.name || '', bodyFont)
+    const name = Math.max(0, ...sortedPhases.map((phase: any) => measureBody(phase.name || '')
       + ((anomaliesByPhase.get(phase.id)?.length ?? 0) > 0 ? ANOMALY_ICON_WIDTH : 0)));
     return fitNameColumns({ fixed: fixedWidth(PHASE_COLUMNS), name: name + PHASE_NAME_CHROME, frame: phaseFrame });
     // The fonts' loading measures the names again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sortedPhases, anomaliesByPhase, bodyFont, phaseFrame, fontsLoaded]);
+  }, [sortedPhases, anomaliesByPhase, measureBody, phaseFrame, fontsLoaded]);
   const milestonePhaseText = React.useCallback((milestone: any) => (
     (form?.phases || []).find((phase: any) => phase.id === milestone.phase_id)?.name ?? '—'
   ), [form?.phases]);
   const milestoneColumns = React.useMemo(() => {
     const milestones = form?.milestones || [];
-    const name = Math.max(0, ...milestones.map((milestone: any) => textWidth(milestone.name || '', bodyFont)));
-    const phase = Math.max(0, ...milestones.map((milestone: any) => textWidth(milestonePhaseText(milestone), bodyFont)));
+    const name = Math.max(0, ...milestones.map((milestone: any) => measureBody(milestone.name || '')));
+    const phase = Math.max(0, ...milestones.map((milestone: any) => measureBody(milestonePhaseText(milestone))));
     return fitNameColumns({
       fixed: fixedWidth(MILESTONE_COLUMNS),
       name: name + MILESTONE_NAME_CHROME,
       phase: phase + PHASE_TEXT_CHROME,
-      phaseMin: textWidth(t('workspace.project.fields.phase'), headFont) + PHASE_TEXT_CHROME,
+      phaseMin: measureHead(t('workspace.project.fields.phase')) + PHASE_TEXT_CHROME,
       frame: milestoneFrame,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form?.milestones, milestonePhaseText, bodyFont, headFont, milestoneFrame, fontsLoaded, t]);
+  }, [form?.milestones, milestonePhaseText, measureBody, measureHead, milestoneFrame, fontsLoaded, t]);
 
   const phaseNameById = React.useMemo(() => {
     const map = new Map<string, string>();
@@ -1418,7 +1441,7 @@ export default function ProjectTimelineTab({
                 const linkedPhase = (form?.phases || []).find((phase: any) => phase.id === milestone.phase_id);
                 // A phase cut by a narrow frame is read whole in its tooltip.
                 const phaseCut = !!linkedPhase && milestoneColumns.phase != null
-                  && textWidth(linkedPhase.name || '', bodyFont) + PHASE_TEXT_CHROME > milestoneColumns.phase;
+                  && measureBody(linkedPhase.name || '') + PHASE_TEXT_CHROME > milestoneColumns.phase;
                 return (
                   <TableRow key={milestone.id}>
                     <TableCell>
@@ -1438,7 +1461,19 @@ export default function ProjectTimelineTab({
                             ),
                           }));
                         }}
+                        onFocus={() => { savedMilestoneName.current = milestone.name; }}
                         onBlur={async () => {
+                          // A milestone keeps a name: one emptied takes back the name it had, and nothing is sent.
+                          if (!String(milestone.name ?? '').trim()) {
+                            const previous = savedMilestoneName.current;
+                            onSetForm((prev: any) => ({
+                              ...prev,
+                              milestones: (prev?.milestones || []).map((current: any) =>
+                                current.id === milestone.id ? { ...current, name: previous } : current
+                              ),
+                            }));
+                            return;
+                          }
                           try {
                             await api.patch(`/portfolio/projects/${projectId}/milestones/${milestone.id}`, { name: milestone.name });
                             await onRefetch();

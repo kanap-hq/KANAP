@@ -26,7 +26,8 @@ vi.mock('../../../../auth/AuthContext', () => ({
 
 const get = vi.hoisted(() => vi.fn());
 const apiDelete = vi.hoisted(() => vi.fn());
-vi.mock('../../../../api', () => ({ default: { get, post: vi.fn(), patch: vi.fn(), delete: apiDelete } }));
+const patch = vi.hoisted(() => vi.fn());
+vi.mock('../../../../api', () => ({ default: { get, post: vi.fn(), patch, delete: apiDelete } }));
 
 vi.mock('../../components/ProjectTimeline', () => ({
   ProjectTimeline: ({ tableView }: any) => tableView,
@@ -60,18 +61,26 @@ const FORM = {
   milestones: [],
 };
 
+/** The tab with its form held as the project's page holds it, so a typed name shows. */
+function StatefulTimeline({ initial, ...props }: { initial: any } & Omit<React.ComponentProps<typeof ProjectTimelineTab>, 'form' | 'onSetForm'>) {
+  const [form, setForm] = React.useState(initial);
+  return <ProjectTimelineTab {...props} form={form} onSetForm={setForm} />;
+}
+
 function renderTimeline({
   canManage = true,
   form = FORM,
   tasks = [],
   onRefetch = vi.fn(async () => undefined),
   onUpdate = vi.fn(),
+  stateful = false,
 }: {
   canManage?: boolean;
   form?: any;
   tasks?: any[];
   onRefetch?: () => Promise<unknown>;
   onUpdate?: (patch: Record<string, unknown>) => void;
+  stateful?: boolean;
 } = {}) {
   get.mockImplementation(async (url: string) => {
     if (url === '/portfolio/phase-templates') return { data: [] };
@@ -82,16 +91,28 @@ function renderTimeline({
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ThemeProvider theme={createAppTheme('light')}>
         <KanapDialogProvider>
-          <ProjectTimelineTab
-            canManage={canManage}
-            form={form}
-            projectId="project-1"
-            onError={vi.fn()}
-            onNavigateToTask={vi.fn()}
-            onRefetch={onRefetch}
-            onSetForm={vi.fn()}
-            onUpdate={onUpdate}
-          />
+          {stateful ? (
+            <StatefulTimeline
+              initial={form}
+              canManage={canManage}
+              projectId="project-1"
+              onError={vi.fn()}
+              onNavigateToTask={vi.fn()}
+              onRefetch={onRefetch}
+              onUpdate={onUpdate}
+            />
+          ) : (
+            <ProjectTimelineTab
+              canManage={canManage}
+              form={form}
+              projectId="project-1"
+              onError={vi.fn()}
+              onNavigateToTask={vi.fn()}
+              onRefetch={onRefetch}
+              onSetForm={vi.fn()}
+              onUpdate={onUpdate}
+            />
+          )}
         </KanapDialogProvider>
       </ThemeProvider>
     </QueryClientProvider>,
@@ -279,12 +300,17 @@ describe('ProjectTimelineTab expanded phase', () => {
 describe('ProjectTimelineTab schedule', () => {
   beforeEach(async () => {
     get.mockReset();
+    patch.mockReset();
     auth.tasksMember = false;
+    // Today is 1 Apr 2027, inside the axis of the dates below: the strip reads the clock.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 3, 1, 12));
     await i18n.changeLanguage('en');
   });
 
   afterEach(async () => {
     cleanup();
+    vi.useRealTimers();
     await i18n.changeLanguage('fr');
   });
 
@@ -314,71 +340,95 @@ describe('ProjectTimelineTab schedule', () => {
   const legend = () => Array.from(document.querySelectorAll<HTMLElement>('.kanap-schedule-legend [data-legend]'))
     .map((item) => [item.dataset.legend, item.textContent]);
 
-  it('draws each date on the strip, its tooltip naming both dates of a bar', async () => {
+  it('draws each date on the strip, its tooltip naming both dates of each part of the bar', async () => {
     renderTimeline({ form: SCHEDULED });
     await settle();
     // Axis from 1 Feb 2027 to 1 Aug 2027 (181 days): see scheduleStrip.test.ts. Started on 8 Mar:
-    // the bar runs from the actual start to the planned end.
-    expect(mark('bar')?.style.left).toBe(`${(35 / 181) * 100}%`);
-    expect(mark('bar')).toHaveAttribute('aria-label', `Actual start: ${day('2027-03-08')} · Planned end: ${day('2027-06-30')}`);
+    // lived up to today (1 Apr), then planned up to the planned end.
+    expect(mark('bar-actual')?.style.left).toBe(`${(35 / 181) * 100}%`);
+    expect(parseFloat(mark('bar-actual')!.style.width)).toBeCloseTo((25 / 181) * 100, 10);
+    expect(mark('bar-actual')).toHaveAttribute('aria-label', `Actual start: ${day('2027-03-08')} · Today: ${day('2027-04-01')}`);
+    expect(parseFloat(mark('bar-planned')!.style.left)).toBeCloseTo((60 / 181) * 100, 10);
+    expect(mark('bar-planned')).toHaveAttribute('aria-label', `Today: ${day('2027-04-01')} · Planned end: ${day('2027-06-30')}`);
+    expect(mark('bar-actual')).toHaveClass('ps-first');
+    expect(mark('bar-planned')).toHaveClass('ps-last');
     expect(mark('baseline')).toHaveAttribute(
       'aria-label',
       `Start planned at launch: ${day('2027-03-01')} · End planned at launch: ${day('2027-05-31')}`,
     );
     expect(mark('not-before')).toHaveAttribute('aria-label', `Not before: ${day('2027-03-01')}`);
     expect(mark('deadline')).toHaveAttribute('aria-label', `Deadline: ${day('2027-07-15')}`);
+    // The diamond stands at the end of 15 Jul, 165 days in.
+    expect(parseFloat(mark('deadline')!.style.left)).toBeCloseTo((165 / 181) * 100, 10);
     // The actual start is the start of the bar: no mark of its own.
     expect(mark('actual-start')).toBeNull();
     expect(strip()!.querySelector('.ps-late')).toBeNull();
     expect(mark('deadline')).not.toHaveClass('ps-missed');
   });
 
-  it('draws a project not started from its planned start to its planned end', async () => {
+  it('draws a project not started in its planned colour only', async () => {
     renderTimeline({ form: { ...SCHEDULED, actual_start: null } });
     await settle();
-    expect(mark('bar')).toHaveAttribute('aria-label', `Planned start: ${day('2027-03-08')} · Planned end: ${day('2027-06-30')}`);
-    expect(legend()[0]).toEqual(['planned', 'Planned']);
+    expect(mark('bar-actual')).toBeNull();
+    expect(mark('bar-planned')).toHaveAttribute('aria-label', `Planned start: ${day('2027-03-08')} · Planned end: ${day('2027-06-30')}`);
+    expect(legend().map(([key]) => key)).toEqual(['planned', 'baseline', 'notBefore', 'deadline', 'today']);
   });
 
-  it('draws a finished project to its actual end', async () => {
-    renderTimeline({ form: { ...SCHEDULED, actual_end: '2027-07-02' } });
+  it('draws a finished project as lived, to its actual end', async () => {
+    renderTimeline({ form: { ...SCHEDULED, actual_end: '2027-03-31' } });
     await settle();
-    expect(mark('bar')).toHaveAttribute('aria-label', `Actual start: ${day('2027-03-08')} · Actual end: ${day('2027-07-02')}`);
+    expect(mark('bar-planned')).toBeNull();
+    expect(mark('bar-actual')).toHaveAttribute('aria-label', `Actual start: ${day('2027-03-08')} · Actual end: ${day('2027-03-31')}`);
     expect(legend()[0]).toEqual(['actual', 'Actual']);
+    expect(legend().map(([key]) => key)).not.toContain('planned');
   });
 
   it('hatches the bar after a missed deadline and fills its diamond', async () => {
     renderTimeline({ form: { ...SCHEDULED, deadline: '2027-05-31' } });
     await settle();
-    const late = mark('bar')!.querySelector<HTMLElement>('.ps-late');
-    expect(late).not.toBeNull();
-    // Late from 1 Jun, 85 days after the bar's start of 8 Mar, on a bar of 115 days.
-    expect(mark('bar')!.style.getPropertyValue('--ps-late-from')).toBe(`${(85 / 115) * 100}%`);
+    // The planned part runs from 2 Apr to 30 Jun (90 days), late from 1 Jun (60 days in).
+    expect(mark('bar-actual')!.querySelector('.ps-late')).toBeNull();
+    expect(mark('bar-planned')!.querySelector('.ps-late')).not.toBeNull();
+    expect(parseFloat(mark('bar-planned')!.style.getPropertyValue('--ps-late-from'))).toBeCloseTo((60 / 90) * 100, 10);
     expect(mark('deadline')).toHaveClass('ps-missed');
     expect(mark('deadline')).toHaveAttribute('aria-label', `Deadline missed: ${day('2027-05-31')}`);
-    expect(legend().map(([key]) => key)).toEqual(['actualThenPlanned', 'baseline', 'notBefore', 'deadlineMissed']);
+    expect(legend().map(([key]) => key)).toEqual(['actual', 'planned', 'baseline', 'notBefore', 'deadlineMissed', 'today']);
+  });
+
+  it('runs a project still open past its planned end and its deadline up to today, late', async () => {
+    // Started 8 Mar, planned end 20 Mar and deadline 25 Mar behind; still running on 1 Apr.
+    renderTimeline({ form: { ...FORM, actual_start: '2027-03-08', planned_end: '2027-03-20', deadline: '2027-03-25' } });
+    await settle();
+    expect(mark('bar-planned')).toBeNull();
+    expect(mark('bar-actual')).toHaveAttribute('aria-label', `Actual start: ${day('2027-03-08')} · Today: ${day('2027-04-01')}`);
+    expect(mark('bar-actual')!.querySelector('.ps-late')).not.toBeNull();
+    expect(mark('deadline')).toHaveClass('ps-missed');
+    expect(legend().map(([key]) => key)).toEqual(['actual', 'deadlineMissed', 'today']);
   });
 
   it('names in its legend the marks of this strip only', async () => {
     renderTimeline({ form: SCHEDULED });
     await settle();
-    // Today (this year) is off the 2027 axis: no today in the legend.
     expect(legend()).toEqual([
-      ['actualThenPlanned', 'Actual, then planned'],
+      ['actual', 'Actual'],
+      ['planned', 'Planned'],
       ['baseline', 'Planned at launch'],
       ['notBefore', 'Not before'],
       ['deadline', 'Deadline'],
+      ['today', 'Today'],
     ]);
     cleanup();
-    renderTimeline({ form: { ...FORM, planned_start: '2027-03-08', planned_end: '2027-06-30' } });
+    // Dates of 2028: today (2027) is off the axis.
+    renderTimeline({ form: { ...FORM, planned_start: '2028-03-08', planned_end: '2028-06-30' } });
     await settle();
     expect(legend()).toEqual([['planned', 'Planned']]);
+    expect(document.querySelector('[data-legend="planned"] .ps-swatch-bar')).not.toBeNull();
   });
 
   it('draws nothing for a date that is not set, and no strip without any date', async () => {
     renderTimeline({ form: { ...SCHEDULED, deadline: null, not_before: null } });
     await settle();
-    expect(mark('bar')).not.toBeNull();
+    expect(mark('bar-actual')).not.toBeNull();
     expect(mark('deadline')).toBeNull();
     expect(mark('not-before')).toBeNull();
     cleanup();
@@ -419,7 +469,7 @@ describe('ProjectTimelineTab schedule', () => {
     renderTimeline({ form: SCHEDULED });
     await settle();
     const table = document.querySelector('.kanap-timeline-table') as HTMLElement;
-    expect(within(table).getByText(`Planned at launch (${formatShortDate('2027-03-08', 'en')})`)).toBeInTheDocument();
+    expect(within(table).getByText(`Planned at launch (${day('2027-03-08')})`)).toBeInTheDocument();
     expect(within(table).queryByText('Planned')).toBeNull();
     expect(within(table).getByText('End variance')).toBeInTheDocument();
     cleanup();
@@ -439,12 +489,15 @@ describe('ProjectTimelineTab schedule', () => {
   it('marks a planned date given alone, and both dates when they are inverted', async () => {
     renderTimeline({ form: { ...FORM, planned_start: '2027-03-08' } });
     await settle();
-    expect(mark('bar')).toBeNull();
+    expect(mark('bar-planned')).toBeNull();
     expect(mark('bar-start')).toHaveAttribute('aria-label', `Planned start: ${day('2027-03-08')}`);
+    // A date alone is drawn as a tick, and so is its legend.
+    expect(document.querySelector('[data-legend="planned"] .ps-swatch-tick')).not.toBeNull();
+    expect(document.querySelector('[data-legend="planned"] .ps-swatch-bar')).toBeNull();
     cleanup();
     renderTimeline({ form: { ...FORM, planned_start: '2027-06-30', planned_end: '2027-03-08', baseline_start_date: '2027-03-01' } });
     await settle();
-    expect(mark('bar')).toBeNull();
+    expect(mark('bar-planned')).toBeNull();
     expect(mark('bar-start')).not.toBeNull();
     expect(mark('bar-end')).toHaveAttribute('aria-label', `Planned end: ${day('2027-03-08')}`);
     expect(mark('baseline-start')).toHaveAttribute('aria-label', `Start planned at launch: ${day('2027-03-01')}`);
@@ -465,8 +518,8 @@ describe('ProjectTimelineTab schedule', () => {
     renderTimeline({ form: { ...FORM, actual_start: ymd, planned_end: '2099-01-01', planned_start: ymd } });
     await settle();
     expect(mark('today')).toHaveClass('ps-today');
-    expect(mark('bar')).not.toBeNull();
-    expect(legend().map(([key]) => key)).toEqual(['actualThenPlanned', 'today']);
+    expect(mark('bar-actual')).not.toBeNull();
+    expect(legend().map(([key]) => key)).toEqual(['actual', 'planned', 'today']);
   });
 
   it('gives the name the width of the longest name, never under 240px, then the free width stays empty', () => {
@@ -509,10 +562,47 @@ describe('ProjectTimelineTab schedule', () => {
     expect(within(phases).getByRole('columnheader', { name: 'Name' }).style.width).toBe(`${NAME_MIN_WIDTH}px`);
     const milestones = document.querySelector('.kanap-milestones-table') as HTMLElement;
     expect(within(milestones).getByRole('columnheader', { name: 'Name' }).style.width).toBe(`${NAME_MIN_WIDTH}px`);
-    // The phase column: no text measured, its padding only.
-    expect(milestones.style.width).toBe(`${fixedWidth(MILESTONE_COLUMNS) + NAME_MIN_WIDTH + PHASE_TEXT_CHROME}px`);
+    // The phase column holds its header at least.
+    const phaseHead = within(milestones).getByRole('columnheader', { name: 'Phase' });
+    expect(parseFloat(phaseHead.style.width)).toBeGreaterThan(PHASE_TEXT_CHROME);
+    expect(milestones.style.width).toBe(`${fixedWidth(MILESTONE_COLUMNS) + NAME_MIN_WIDTH + parseFloat(phaseHead.style.width)}px`);
     // A table too wide scrolls in its own frame, never the tab.
     expect(phases.parentElement).toHaveClass('kanap-table-frame');
     expect(milestones.parentElement).toHaveClass('kanap-table-frame');
+  });
+
+  it('widens the name column to a long name', async () => {
+    const long = 'Documentation, competence transfer and handover to the support teams';
+    renderTimeline({ form: { ...FORM, phases: [{ ...FORM.phases[0], name: long }] } });
+    await settle();
+    const phases = document.querySelector('.kanap-phases-table') as HTMLElement;
+    const name = within(phases).getByRole('columnheader', { name: 'Name' });
+    expect(parseFloat(name.style.width)).toBeGreaterThan(NAME_MIN_WIDTH);
+    expect(phases.style.width).toBe(`${fixedWidth(PHASE_COLUMNS) + parseFloat(name.style.width)}px`);
+  });
+
+  it('gives an emptied phase or milestone name back on leaving the field, and sends nothing', async () => {
+    renderTimeline({ form: { ...FORM, milestones: MILESTONE_FORM.milestones }, stateful: true });
+    await settle();
+    const phaseName = screen.getByDisplayValue('Cadrage');
+    fireEvent.focus(phaseName);
+    fireEvent.change(phaseName, { target: { value: '   ' } });
+    expect(phaseName).toHaveValue('   ');
+    fireEvent.blur(phaseName);
+    await settle();
+    expect(phaseName).toHaveValue('Cadrage');
+    const milestoneName = screen.getByDisplayValue('Go live');
+    fireEvent.focus(milestoneName);
+    fireEvent.change(milestoneName, { target: { value: '' } });
+    fireEvent.blur(milestoneName);
+    await settle();
+    expect(milestoneName).toHaveValue('Go live');
+    expect(patch).not.toHaveBeenCalled();
+    // A name given is saved as before.
+    fireEvent.focus(phaseName);
+    fireEvent.change(phaseName, { target: { value: 'Framing' } });
+    fireEvent.blur(phaseName);
+    await settle();
+    expect(patch).toHaveBeenCalledWith('/portfolio/projects/project-1/phases/phase-1', { name: 'Framing' });
   });
 });
