@@ -129,6 +129,7 @@ TENANT_TABLES=(
   analytics_linked_fields
   analytics_linked_values
   app_asset_assignments
+  app_instance_companies
   app_instances
   application_attachments
   application_business_processes

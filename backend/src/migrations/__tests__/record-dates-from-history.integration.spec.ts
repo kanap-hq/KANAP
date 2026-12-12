@@ -83,6 +83,15 @@ const BORN_EMPTY_AFTER_THE_COPIES: Record<string, string[]> = {
 };
 
 /**
+ * The same, for a child table an application's history reads by its parent only: the companies a
+ * deployment serves (`app_instance_companies`, created empty by 1856580000000: every deployment was
+ * shared before it).
+ */
+const BORN_EMPTY_BY_PARENT_AFTER_THE_COPIES: Record<string, string[]> = {
+  applications: ['app_instance_companies'],
+};
+
+/**
  * The migrations' copy, sorted the same way: 1856277000000's, with the families a later dating
  * migration widened taken from that one (1856290000000: applications and assets), and
  * the families a later one dated first (1856360000000: people and roles).
@@ -96,7 +105,7 @@ function migrationDating(): Record<string, Dating> {
     const copy: Dating = { own: [...dating.own].sort() };
     const born = BORN_EMPTY_AFTER_THE_COPIES[table] ?? [];
     const byRecord = [...new Set([...(dating.byRecord ?? []), ...born])].sort();
-    const byParent = [...new Set([...(dating.byParent ?? []), ...born])].sort();
+    const byParent = [...new Set([...(dating.byParent ?? []), ...born, ...(BORN_EMPTY_BY_PARENT_AFTER_THE_COPIES[table] ?? [])])].sort();
     if (byRecord.length) copy.byRecord = byRecord;
     if (byParent.length) copy.byParent = byParent;
     if (dating.byPayload && Object.keys(dating.byPayload).length) {

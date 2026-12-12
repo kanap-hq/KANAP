@@ -1774,7 +1774,8 @@
         "first": "Budget frozen at the first move to In progress",
         "manual": "Budget frozen by hand",
         "redone": "Budget frozen again"
-      }
+      },
+      "deployment": "{{deployment}} deployment"
     },
     "messages": {
       "loadDetailsFailed": "Failed to load audit entry details."
@@ -1804,6 +1805,7 @@
     "sources": {
       "ai_chat": "AI chat",
       "budget_file": "Budget file import",
+      "company_removal": "Company removal",
       "import": "Import",
       "screen": "Screen",
       "system": "System",
@@ -1854,6 +1856,7 @@
       "analytics_linked_values": "Linked values",
       "app_asset_assignments": "Deployment assets",
       "app_instances": "Deployments",
+      "app_instance_companies": "Deployment companies",
       "application_attachments": "Application attachments",
       "application_business_processes": "Application business processes",
       "application_capex_items": "Application CAPEX lines",

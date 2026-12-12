@@ -16,7 +16,8 @@ import type { CatalogTranslations } from '../it-ops-settings/catalog-codes';
 import { catalogFromMetadata } from '../it-ops-settings/classification-catalog';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { operatingSystemLabelSql } from './operating-system-codes';
-import { assetInServiceSql, inServiceSql, TechnologyReachService, type ReachedAsset, type ReachingTechnology } from './technology-reach.service';
+import { assetInServiceSql, inServiceSql, TechnologyReachService, type ReachDeployment, type ReachedAsset, type ReachingTechnology } from './technology-reach.service';
+import { deploymentLabelText, deploymentRefs, readDeploymentDesignations, type DeploymentRef } from '../app-instances/deployment-designation';
 import { readTechnology, resolveVersionLabel, technologyReference, UUID_RE, versionOfInput, type VersionAuditOptions } from './technology-rows';
 
 export type LinkOpts = {
@@ -64,6 +65,8 @@ export type DeploymentServer = {
   name: string;
   asset_reference: string | null;
   environments: string[];
+  /** The deployments it runs, production first, each with its label's pieces (an environment may hold several). */
+  deployments: DeploymentRef[];
   roles: string[];
 };
 
@@ -91,7 +94,14 @@ type ApplicationsCsvCopy = {
   no: string;
   /** Application environments (`app_instances.environment`), as the screen writes them (`it:enums.environment`). */
   environments: Record<string, string>;
+  /** A shared deployment in its label, when its environment holds several. */
+  allCompanies: string;
 };
+
+/** The environment cell of a hosted row: the environment, or the deployment's label when its environment holds several. */
+function deploymentCell(item: { deployment: ReachDeployment | null; environment: string | null }, environment: string, allCompanies: string): string {
+  return item.deployment ? deploymentLabelText({ ...item.deployment, environment: item.environment ?? '' }, environment, allCompanies) : environment;
+}
 
 /** The words of the Applications export, the screen's (`workspace.technology.applications` in the `it` locale files). */
 /** The sheet of the Applications tab's workbook. */
@@ -102,21 +112,25 @@ const APPLICATIONS_CSV_COPY: Record<CsvLanguage, ApplicationsCsvCopy> = {
     headers: ['Reference', 'Application', 'Link', 'Environment', 'Server', 'Installed on', 'Version', 'Criticality', 'External', 'IT owners', 'Notes'],
     declared: 'Declared', hosted: 'Hosted', unknown: 'Version unknown', yes: 'Yes', no: 'No',
     environments: { prod: 'Prod', pre_prod: 'Pre-prod', qa: 'QA', test: 'Test', dev: 'Dev', sandbox: 'Sandbox' },
+    allCompanies: 'all companies',
   },
   fr: {
     headers: ['Référence', 'Application', 'Lien', 'Environnement', 'Serveur', 'Installée sur', 'Version', 'Criticité', 'Externe', 'Responsables IT', 'Notes'],
     declared: 'Déclarée', hosted: 'Hébergée', unknown: 'Version inconnue', yes: 'Oui', no: 'Non',
     environments: { prod: 'Prod', pre_prod: 'Pré-prod', qa: 'QA', test: 'Test', dev: 'Dev', sandbox: 'Bac à sable' },
+    allCompanies: 'toutes les sociétés',
   },
   de: {
     headers: ['Referenz', 'Anwendung', 'Verknüpfung', 'Umgebung', 'Server', 'Installiert auf', 'Version', 'Kritikalität', 'Extern', 'IT-Verantwortliche', 'Notizen'],
     declared: 'Deklariert', hosted: 'Gehostet', unknown: 'Version unbekannt', yes: 'Ja', no: 'Nein',
     environments: { prod: 'Prod', pre_prod: 'Pre-Prod', qa: 'QA', test: 'Test', dev: 'Dev', sandbox: 'Sandbox' },
+    allCompanies: 'alle Unternehmen',
   },
   es: {
     headers: ['Referencia', 'Aplicación', 'Vínculo', 'Entorno', 'Servidor', 'Instalada en', 'Versión', 'Criticidad', 'Externa', 'Responsables de TI', 'Notas'],
     declared: 'Declarada', hosted: 'Alojada', unknown: 'Versión desconocida', yes: 'Sí', no: 'No',
     environments: { prod: 'Prod', pre_prod: 'Pre-prod', qa: 'QA', test: 'Test', dev: 'Dev', sandbox: 'Sandbox' },
+    allCompanies: 'todas las empresas',
   },
 };
 
@@ -360,6 +374,9 @@ export class TechnologyLinksService {
         lifecycle: app?.lifecycle ?? null,
         it_owner_names: app?.it_owner_names ?? [],
         environment: r.environment,
+        // Hosted: the deployment, its label's pieces beside the environment (an environment may hold several).
+        app_instance_id: r.app_instance_id,
+        deployment: r.deployment,
         asset_id: r.asset_id,
         asset_name: r.asset_id ? assets.get(r.asset_id)?.name ?? null : null,
         via_asset_id: r.via_asset_id,
@@ -402,7 +419,8 @@ export class TechnologyLinksService {
       item.application_reference ?? '',
       item.application_name ?? '',
       item.kind === 'declared' ? copy.declared : copy.hosted,
-      item.environment ? copy.environments[item.environment] ?? item.environment : '',
+      // The environment, or the deployment's label when its environment holds several.
+      item.environment ? deploymentCell(item, copy.environments[item.environment] ?? item.environment, copy.allCompanies) : '',
       item.asset_name ?? '',
       item.via_asset_name ?? '',
       item.version_label ?? copy.unknown,
@@ -607,11 +625,12 @@ export class TechnologyLinksService {
     return this.deploymentServers(mg, tenantId, appId);
   }
 
-  private deploymentServers(mg: EntityManager, tenantId: string, appId: string, only?: string[]): Promise<DeploymentServer[]> {
+  private async deploymentServers(mg: EntityManager, tenantId: string, appId: string, only?: string[]): Promise<DeploymentServer[]> {
     // The hostings the reach counts: an instance and its application in service, a server in service.
-    return mg.query(
+    const rows: Array<Omit<DeploymentServer, 'deployments'> & { instance_ids: string[] }> = await mg.query(
       `SELECT a.id AS asset_id, a.name, a.asset_reference,
               COALESCE(array_agg(DISTINCT i.environment) FILTER (WHERE i.environment IS NOT NULL), '{}') AS environments,
+              array_agg(DISTINCT i.id::text) AS instance_ids,
               COALESCE(array_agg(DISTINCT x.role) FILTER (WHERE x.role IS NOT NULL), '{}') AS roles
          FROM app_instances i
          JOIN applications ap ON ap.tenant_id = $1 AND ap.id = i.application_id AND ${inServiceSql('ap', 'i')}
@@ -622,6 +641,8 @@ export class TechnologyLinksService {
         ORDER BY lower(a.name), a.id`,
       only ? [tenantId, appId, only] : [tenantId, appId],
     );
+    const designations = await readDeploymentDesignations(mg, tenantId, rows.flatMap((row) => row.instance_ids));
+    return rows.map(({ instance_ids, ...row }) => ({ ...row, deployments: deploymentRefs(designations, instance_ids) }));
   }
 
   /** The servers asked (`raw`), checked in one query: each one a deployment server of the application. */
@@ -965,6 +986,9 @@ export class TechnologyLinksService {
         standard_support_end: r.technology_version_id ? versionDates.get(r.technology_version_id)?.standard ?? null : null,
         extended_support_end: r.technology_version_id ? versionDates.get(r.technology_version_id)?.extended ?? null : null,
         environment: r.environment,
+        // Hosted: the deployment, its label's pieces beside the environment (an environment may hold several).
+        app_instance_id: r.app_instance_id,
+        deployment: r.deployment,
         asset_id: r.asset_id,
         asset_name: r.asset_id ? assets.get(r.asset_id)?.name ?? null : null,
         // The server's SRV-n, from the labels already read: the address of its page.

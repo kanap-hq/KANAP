@@ -28,6 +28,7 @@ import {
   Topology,
 } from './connections-base.service';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
+import { readDeploymentDesignations } from '../../app-instances/deployment-designation';
 
 /**
  * Extended Connection type for list items with additional computed fields.
@@ -489,6 +490,8 @@ export class ConnectionsListService extends ConnectionsBaseService {
       interface_contains_pii: boolean;
       source_application_id: string;
       target_application_id: string;
+      source_instance_id: string;
+      target_instance_id: string;
     }> = await mg.query(
       `SELECT
          l.id AS link_id,
@@ -509,7 +512,9 @@ export class ConnectionsListService extends ConnectionsBaseService {
          i.data_class AS interface_data_class,
          i.contains_pii AS interface_contains_pii,
          i.source_application_id,
-         i.target_application_id
+         i.target_application_id,
+         b.source_instance_id::text AS source_instance_id,
+         b.target_instance_id::text AS target_instance_id
        FROM interface_connection_links l
        JOIN interface_bindings b ON b.id = l.interface_binding_id
        JOIN interface_legs leg ON leg.id = b.interface_leg_id
@@ -519,6 +524,8 @@ export class ConnectionsListService extends ConnectionsBaseService {
       [connectionId],
     );
 
+    // Each binding names its deployments, with the pieces of their labels: one environment may hold several.
+    const designations = await readDeploymentDesignations(mg, tenantId, rows.flatMap((r) => [r.source_instance_id, r.target_instance_id]));
     return {
       items: rows.map((r) => ({
         id: r.link_id,
@@ -539,6 +546,8 @@ export class ConnectionsListService extends ConnectionsBaseService {
         interface_contains_pii: r.interface_contains_pii,
         source_application_id: r.source_application_id,
         target_application_id: r.target_application_id,
+        source_deployment: designations.get(r.source_instance_id) ?? null,
+        target_deployment: designations.get(r.target_instance_id) ?? null,
       })),
     };
   }
@@ -589,6 +598,8 @@ export class ConnectionsListService extends ConnectionsBaseService {
       target_endpoint: string | null;
       pattern: string;
       binding_status: string;
+      source_instance_id: string;
+      target_instance_id: string;
     }> = await mg.query(
       `SELECT
          b.id AS binding_id,
@@ -601,7 +612,9 @@ export class ConnectionsListService extends ConnectionsBaseService {
          b.source_endpoint,
          b.target_endpoint,
          leg.integration_pattern AS pattern,
-         b.status AS binding_status
+         b.status AS binding_status,
+         b.source_instance_id::text AS source_instance_id,
+         b.target_instance_id::text AS target_instance_id
        FROM interface_bindings b
        JOIN interface_legs leg ON leg.id = b.interface_leg_id
        JOIN interfaces i ON i.id = b.interface_id
@@ -616,6 +629,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
       params,
     );
 
+    const designations = await readDeploymentDesignations(mg, tenantId, rows.flatMap((r) => [r.source_instance_id, r.target_instance_id]));
     return {
       items: rows.map((r) => ({
         binding_id: r.binding_id,
@@ -629,6 +643,8 @@ export class ConnectionsListService extends ConnectionsBaseService {
         target_endpoint: r.target_endpoint,
         pattern: r.pattern,
         binding_status: normalizeBindingLifecycle(r.binding_status),
+        source_deployment: designations.get(r.source_instance_id) ?? null,
+        target_deployment: designations.get(r.target_instance_id) ?? null,
       })),
     };
   }

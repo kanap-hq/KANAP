@@ -62,7 +62,8 @@ export const applicationsRegistry: AiEntityFilterRegistry = {
       ai: 'environments',
       grid: 'environments',
       type: 'set',
-      description: 'Environments of the application\'s deployments. Empty when the application has no deployment.',
+      description: 'Environments of the application\'s deployments, each once. Empty when the application has no deployment. '
+        + 'An environment may hold several deployments (one per set of companies served, or told apart by a name): get_entity_detail names each with its label.',
       dynamic: true,
       discoverable: true,
       sortable: false,
@@ -559,6 +560,8 @@ export const applicationsRegistry: AiEntityFilterRegistry = {
       },
       environments: {
         expression: 'ai.environment',
+        // An environment may hold several deployments of the application: it counts the application once.
+        countDistinct: true,
         joins: [
           `LEFT JOIN app_instances ai ON ai.application_id = a.id AND ai.tenant_id = a.tenant_id`,
         ],

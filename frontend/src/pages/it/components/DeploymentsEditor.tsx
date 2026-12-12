@@ -19,7 +19,7 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link as RouterLink } from 'react-router-dom';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -39,17 +39,31 @@ import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalo
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatShortDate } from '../../../lib/dateFormat';
-import { APPLICATION_ENVIRONMENTS, compareEnvironments, environmentLabelKey } from '../../../utils/applicationEnvironments';
+import { APPLICATION_ENVIRONMENTS, compareEnvironments } from '../../../utils/applicationEnvironments';
+import { deploymentCompaniesText, deploymentLabelFull } from '../../../utils/deploymentLabel';
+import { fetchLookupByIds, lookupIdsKey } from '../../../hooks/useLookupPicker';
 import { invalidateTechnologyLinks } from './technologyLinkQueries';
 import ClusterGroupLine from './ClusterGroupLine';
 import useClusterAssignmentQuestion from './useClusterAssignmentQuestion';
+import DeploymentLabel from './DeploymentLabel';
+import ApplicationCompanyRemovalDialog, { companyRemovalOf, type CompanyRemoval } from './ApplicationCompanyRemovalDialog';
+import DeploymentCompaniesField, { type DeploymentCompaniesValue, type DeploymentCompany } from './DeploymentCompaniesField';
 
 const ENV_OPTIONS = APPLICATION_ENVIRONMENTS;
+/** The longest name of a deployment (the API's `DEPLOYMENT_NAME_MAX`). */
+const DEPLOYMENT_NAME_MAX = 200;
 
 export type DeploymentRecord = {
   id: string;
   application_id: string;
   environment: string;
+  /** Null without a name. */
+  name?: string | null;
+  /** The companies it serves; empty when it is shared. Null when the person may not read companies. */
+  companies?: DeploymentCompany[] | null;
+  shared?: boolean;
+  /** The only deployment of its environment: the environment is its label. */
+  alone?: boolean;
   lifecycle: string;
   base_url: string | null;
   sso_enabled: boolean;
@@ -99,6 +113,8 @@ type Assignment = {
 type DeploymentDraft = {
   id?: string;
   environment: string;
+  name: string;
+  companies: DeploymentCompaniesValue;
   lifecycle: string;
   base_url: string;
   sso_enabled: boolean;
@@ -122,6 +138,8 @@ type DeploymentsEditorProps = {
   readOnly?: boolean;
   /** The application's name, for the questions about its servers. */
   applicationName?: string;
+  /** The companies of the application, which its deployments may serve. */
+  companyIds?: string[];
 };
 
 function assetHref(reference: string | null | undefined, id: string) {
@@ -136,6 +154,8 @@ function createDeploymentDraft(deployment?: DeploymentRecord): DeploymentDraft {
   return {
     id: deployment?.id,
     environment: deployment?.environment || 'prod',
+    name: deployment?.name || '',
+    companies: { shared: !deployment?.companies?.length, companies: deployment?.companies ?? [] },
     lifecycle: deployment?.lifecycle || 'active',
     base_url: deployment?.base_url || '',
     sso_enabled: !!deployment?.sso_enabled,
@@ -150,6 +170,7 @@ export default function DeploymentsEditor({
   onRefresh,
   readOnly = false,
   applicationName,
+  companyIds = [],
 }: DeploymentsEditorProps) {
   const theme = useTheme();
   const { t } = useTranslation(['it', 'common', 'errors']);
@@ -157,10 +178,19 @@ export default function DeploymentsEditor({
   const dialogs = useKanapDialogs();
   const queryClient = useQueryClient();
   const { byField, labelFor } = useItOpsEnumOptions();
-  const envLabel = React.useCallback((value: string) => {
-    const key = environmentLabelKey(value);
-    return key ? t(key) : value;
-  }, [t]);
+  const labelOf = React.useCallback((deployment: DeploymentRecord) => deploymentLabelFull(t, deployment), [t]);
+  // The companies of the application by name, offered to its deployments.
+  const sortedCompanyIds = React.useMemo(() => [...companyIds].sort(), [companyIds]);
+  const companiesQuery = useQuery({
+    queryKey: lookupIdsKey('/companies/lookup', sortedCompanyIds),
+    queryFn: ({ signal }) => fetchLookupByIds<DeploymentCompany>('/companies/lookup', sortedCompanyIds, signal),
+    enabled: sortedCompanyIds.length > 0,
+    staleTime: 5 * 60_000,
+  });
+  const offeredCompanies = React.useMemo(
+    () => (companiesQuery.data ?? []).map((company) => ({ id: company.id, name: company.name })),
+    [companiesQuery.data],
+  );
   const [assignments, setAssignments] = React.useState<Record<string, Assignment[]>>({});
   const [groupable, setGroupable] = React.useState<GroupableSet[]>([]);
   const { resolveTargets, questionDialog } = useClusterAssignmentQuestion();
@@ -172,9 +202,14 @@ export default function DeploymentsEditor({
   const [error, setError] = React.useState<string | null>(null);
   // The refusal of the dialog that is open, shown in it (the page's alert sits behind the dialog's veil).
   const [dialogError, setDialogError] = React.useState<string | null>(null);
+  // A company leaving the deployment that takes bindings with it (or the deployment itself): the
+  // window of the guided removal, then the same write with the fingerprint of what it showed.
+  const [removalReview, setRemovalReview] = React.useState<{ removal: CompanyRemoval; changed: boolean } | null>(null);
+  // Production first, then the deployments of an environment by label.
   const sortedDeployments = React.useMemo(
-    () => [...deployments].sort((a, b) => compareEnvironments(a.environment, b.environment)),
-    [deployments],
+    () => [...deployments].sort((a, b) => compareEnvironments(a.environment, b.environment)
+      || labelOf(a).localeCompare(labelOf(b), undefined, { sensitivity: 'base' })),
+    [deployments, labelOf],
   );
   const [lifecycleAnchor, setLifecycleAnchor] = React.useState<{ id: string; element: HTMLElement } | null>(null);
 
@@ -200,8 +235,8 @@ export default function DeploymentsEditor({
     : null;
   const assignmentRoleOptions = React.useMemo(() => serverRoleOptionsFor(heldRole), [serverRoleOptionsFor, heldRole]);
 
+  // An environment may hold several deployments (other companies, or another name): a new one starts on the first free environment.
   const usedEnvironments = React.useMemo(() => new Set(deployments.map((deployment) => deployment.environment)), [deployments]);
-  const duplicateEnvironment = !deploymentDraft.id && usedEnvironments.has(deploymentDraft.environment);
 
   // The servers of every deployment, in one call. Reloaded when a deployment is added or removed,
   // or after a server change; a change of lifecycle or URL leaves them as they are.
@@ -246,6 +281,8 @@ export default function DeploymentsEditor({
       id: '',
       application_id: applicationId,
       environment: firstAvailable?.value || ENV_OPTIONS[0].value,
+      name: null,
+      companies: [],
       lifecycle: 'active',
       base_url: null,
       sso_enabled: false,
@@ -263,12 +300,25 @@ export default function DeploymentsEditor({
     setDeploymentDialogOpen(true);
   }, []);
 
-  const saveDeployment = React.useCallback(async () => {
+  const saveDeployment = React.useCallback(async (removalFingerprint?: string) => {
     setSaving(true);
     setDialogError(null);
     try {
+      const original = deployments.find((deployment) => deployment.id === deploymentDraft.id);
+      const wanted = deploymentDraft.companies;
+      const companiesChanged = !original
+        || wanted.shared !== !original.companies?.length
+        || (!wanted.shared && wanted.companies.map((company) => company.id).sort().join() !== (original.companies ?? []).map((company) => company.id).sort().join());
+      // The companies are sent when they change, shared as `shared: true`; an application without companies has only shared deployments.
+      const companiesPatch = offeredCompanies.length === 0 && !original?.companies?.length
+        ? {}
+        : companiesChanged
+          ? (wanted.shared ? { shared: true } : { company_ids: wanted.companies.map((company) => company.id) })
+          : {};
       const payload = {
         environment: deploymentDraft.environment,
+        name: deploymentDraft.name.trim() || null,
+        ...companiesPatch,
         lifecycle: deploymentDraft.lifecycle,
         base_url: deploymentDraft.base_url || null,
         sso_enabled: deploymentDraft.sso_enabled,
@@ -276,23 +326,31 @@ export default function DeploymentsEditor({
         notes: deploymentDraft.notes.trim() ? deploymentDraft.notes.trim() : null,
       };
       if (deploymentDraft.id) {
-        await api.patch(`/app-deployments/${deploymentDraft.id}`, payload);
+        // The answer may be `{ deleted: true }`: the removal took the deployment; the list read again says so.
+        await api.patch(`/app-deployments/${deploymentDraft.id}`, removalFingerprint ? { ...payload, removal_fingerprint: removalFingerprint } : payload);
       } else {
         await api.post(`/applications/${applicationId}/deployments`, payload);
       }
       setDeploymentDialogOpen(false);
+      setRemovalReview(null);
+      if (removalFingerprint) await loadAssignments();
       await onRefresh();
       void invalidateTechnologyLinks(queryClient);
     } catch (err: any) {
-      setDialogError(getApiErrorMessage(err, t, t('workspace.application.deployments.saveFailed')));
+      const asked = companyRemovalOf(err);
+      if (asked) setRemovalReview(asked);
+      else {
+        setRemovalReview(null);
+        setDialogError(getApiErrorMessage(err, t, t('workspace.application.deployments.saveFailed')));
+      }
     } finally {
       setSaving(false);
     }
-  }, [applicationId, deploymentDraft, onRefresh, queryClient, t]);
+  }, [applicationId, deploymentDraft, deployments, loadAssignments, offeredCompanies.length, onRefresh, queryClient, t]);
 
   const deleteDeployment = React.useCallback(async (deployment: DeploymentRecord) => {
     if (!(await dialogs.confirm({
-      message: t('workspace.application.deployments.deleteConfirm', { env: envLabel(deployment.environment) }),
+      message: t('workspace.application.deployments.deleteConfirm', { env: labelOf(deployment) }),
       confirmLabel: t('common:buttons.delete'),
       intent: 'danger',
     }))) return;
@@ -304,7 +362,7 @@ export default function DeploymentsEditor({
     } catch (err: any) {
       setError(getApiErrorMessage(err, t, t('workspace.application.deployments.removeFailed')));
     }
-  }, [dialogs, envLabel, onRefresh, queryClient, t]);
+  }, [dialogs, labelOf, onRefresh, queryClient, t]);
 
   const openAssignmentDialog = React.useCallback((deploymentId: string, assignment?: Assignment) => {
     setAssignmentDraft({
@@ -333,7 +391,7 @@ export default function DeploymentsEditor({
         const deployment = deployments.find((candidate) => candidate.id === assignmentDraft.deploymentId);
         const outcome = await resolveTargets({
           assetIds: [serverId],
-          subject: `${applicationName || t('components.clusterAssignment.thisApplication')} (${envLabel(deployment?.environment || '')}, ${labelFor('serverRole', assignmentDraft.role) || assignmentDraft.role})`,
+          subject: `${applicationName || t('components.clusterAssignment.thisApplication')} (${deployment ? labelOf(deployment) : ''}, ${labelFor('serverRole', assignmentDraft.role) || assignmentDraft.role})`,
           applicationName: applicationName || t('components.clusterAssignment.thisApplication'),
           role: assignmentDraft.role,
           rows: stored.filter((row) => row.id !== assignmentDraft.assignmentId).map((row) => ({ asset_id: row.server_id, role: row.role })),
@@ -366,7 +424,7 @@ export default function DeploymentsEditor({
     } finally {
       setSaving(false);
     }
-  }, [applicationName, assignmentDraft, assignments, deployments, envLabel, labelFor, loadAssignments, onRefresh, queryClient, resolveTargets, t]);
+  }, [applicationName, assignmentDraft, assignments, deployments, labelFor, labelOf, loadAssignments, onRefresh, queryClient, resolveTargets, t]);
 
   /** A7: the cluster takes the assignment the members carry one by one (the server replaces their rows). */
   const assignGroupToCluster = React.useCallback(async (set: GroupableSet) => {
@@ -424,7 +482,8 @@ export default function DeploymentsEditor({
           <Box key={deployment.id}>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '18px', rowGap: '8px', mb: 1.25, minWidth: 0 }}>
               <Box sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: 14, fontWeight: 500, minWidth: 76 }}>
-                {envLabel(deployment.environment)}
+                {/* Its environment and name: its companies are shown beside it. */}
+                <DeploymentLabel deployment={{ ...deployment, alone: true }} />
               </Box>
               <Box
                 component="button"
@@ -446,33 +505,33 @@ export default function DeploymentsEditor({
                 <Box component="span" sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: lifecycleColor }} />
                 {labelFor('lifecycleStatus', deployment.lifecycle) || deployment.lifecycle}
               </Box>
-              {/* The base URL keeps room for its domain: the next items wrap before it is cut short; it never grows past its text. */}
-              <Box sx={{ display: 'inline-flex', gap: '6px', fontSize: 12, flex: '1 1 240px', minWidth: 0, maxWidth: 'fit-content' }}>
-                <Box component="span" sx={(muiTheme) => ({ color: muiTheme.palette.kanap.text.tertiary, flexShrink: 0, whiteSpace: 'nowrap' })}>{t('components.instances.baseUrl')}</Box>
-                <Tooltip title={deployment.base_url || ''} disableHoverListener={!deployment.base_url}>
-                  <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {deployment.base_url || '—'}
+              {/* The companies it serves (its base URL, SSO and MFA are in its window); nothing when the application has none. */}
+              {companyIds.length > 0 && deployment.companies != null && (() => {
+                const companies = deploymentCompaniesText(deployment);
+                const text = companies?.text ?? t('workspace.application.deployments.allCompanies');
+                return (
+                  <Box sx={{ display: 'inline-flex', gap: '6px', fontSize: 12, minWidth: 0 }}>
+                    <Box component="span" sx={(muiTheme) => ({ color: muiTheme.palette.kanap.text.tertiary, flexShrink: 0, whiteSpace: 'nowrap' })}>
+                      {t('workspace.application.deployments.companies')}
+                    </Box>
+                    <Tooltip title={companies?.full ?? ''} disableHoverListener={!companies?.full}>
+                      <Box component="span" aria-label={companies?.full ?? undefined} sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {text}
+                      </Box>
+                    </Tooltip>
                   </Box>
-                </Tooltip>
-              </Box>
-              <Box sx={{ fontSize: 12 }}>
-                <Box component="span" sx={(muiTheme) => ({ color: muiTheme.palette.kanap.text.tertiary, mr: '6px' })}>SSO</Box>
-                {deployment.sso_enabled ? t('enums.yesNo.yes') : t('enums.yesNo.no')}
-              </Box>
-              <Box sx={{ fontSize: 12 }}>
-                <Box component="span" sx={(muiTheme) => ({ color: muiTheme.palette.kanap.text.tertiary, mr: '6px' })}>MFA</Box>
-                {deployment.mfa_supported ? t('enums.yesNo.yes') : t('enums.yesNo.no')}
-              </Box>
+                );
+              })()}
               <Box sx={{ flex: 1 }} />
               {!readOnly && (
                 <>
                   <Button variant="action" size="small" onClick={() => openAssignmentDialog(deployment.id)} disabled={serverRoleOptions.length === 0}>
                     {t('workspace.application.deployments.addServer')}
                   </Button>
-                  <IconButton aria-label={t('workspace.application.deployments.editAria', { env: envLabel(deployment.environment) })} size="small" onClick={() => openEditDeployment(deployment)}>
+                  <IconButton aria-label={t('workspace.application.deployments.editAria', { env: labelOf(deployment) })} size="small" onClick={() => openEditDeployment(deployment)}>
                     <EditOutlinedIcon sx={{ fontSize: 16 }} />
                   </IconButton>
-                  <IconButton aria-label={t('workspace.application.deployments.deleteAria', { env: envLabel(deployment.environment) })} size="small" onClick={() => void deleteDeployment(deployment)}>
+                  <IconButton aria-label={t('workspace.application.deployments.deleteAria', { env: labelOf(deployment) })} size="small" onClick={() => void deleteDeployment(deployment)}>
                     <DeleteOutlineIcon sx={{ fontSize: 16 }} />
                   </IconButton>
                 </>
@@ -612,9 +671,9 @@ export default function DeploymentsEditor({
         open={deploymentDialogOpen}
         title={deploymentDraft.id ? t('workspace.application.deployments.editDeployment') : t('workspace.application.deployments.newDeployment')}
         onClose={() => { setDeploymentDialogOpen(false); setDialogError(null); }}
-        onSave={saveDeployment}
+        onSave={() => saveDeployment()}
         saveLabel={t('common:buttons.save')}
-        saveDisabled={duplicateEnvironment || !deploymentDraft.environment || !deploymentDraft.lifecycle}
+        saveDisabled={!deploymentDraft.environment || !deploymentDraft.lifecycle}
         saveLoading={saving}
       >
         <Stack spacing={1.25}>
@@ -628,12 +687,32 @@ export default function DeploymentsEditor({
               sx={drawerSelectSx}
             >
               {ENV_OPTIONS.map((option) => (
-                <MenuItem key={option.value} value={option.value} disabled={!deploymentDraft.id && usedEnvironments.has(option.value)} sx={drawerMenuItemSx}>
+                <MenuItem key={option.value} value={option.value} sx={drawerMenuItemSx}>
                   {t(option.labelKey)}
                 </MenuItem>
               ))}
             </Select>
           </PropertyRow>
+          <PropertyRow label={t('workspace.application.deployments.name')}>
+            <TextField
+              value={deploymentDraft.name}
+              onChange={(event) => setDeploymentDraft((prev) => ({ ...prev, name: event.target.value }))}
+              variant="standard"
+              fullWidth
+              placeholder={t('workspace.application.deployments.namePlaceholder')}
+              inputProps={{ 'aria-label': t('workspace.application.deployments.name'), maxLength: DEPLOYMENT_NAME_MAX }}
+              sx={drawerFieldValueSx}
+            />
+          </PropertyRow>
+          {(offeredCompanies.length > 0 || !deploymentDraft.companies.shared) && (
+            <PropertyRow label={t('workspace.application.deployments.companies')}>
+              <DeploymentCompaniesField
+                offered={offeredCompanies}
+                value={deploymentDraft.companies}
+                onChange={(companies) => setDeploymentDraft((prev) => ({ ...prev, companies }))}
+              />
+            </PropertyRow>
+          )}
           <PropertyRow label={t('common.lifecycle')} required>
             <Select
               value={deploymentDraft.lifecycle}
@@ -685,6 +764,16 @@ export default function DeploymentsEditor({
       </KanapDialog>
 
       {questionDialog}
+
+      {removalReview && (
+        <ApplicationCompanyRemovalDialog
+          removal={removalReview.removal}
+          changed={removalReview.changed}
+          working={saving}
+          onConfirm={() => { void saveDeployment(removalReview.removal.fingerprint ?? undefined); }}
+          onCancel={() => setRemovalReview(null)}
+        />
+      )}
 
       <KanapDialog
         open={assignmentDialogOpen}

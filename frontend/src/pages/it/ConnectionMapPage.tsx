@@ -35,6 +35,8 @@ import { useTranslation } from 'react-i18next';
 import { classificationText } from '../../utils/applicationClassification';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { legTypeLabel } from '../../utils/interfaceLegType';
+import { deploymentLabelNamesMore, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
+import DeploymentLabel from './components/DeploymentLabel';
 import { catalogOptionLabel } from '../../utils/catalogOffered';
 import { STEP_LINE_HEIGHT } from '../../components/onboarding/stepLineHeight';
 type ApiConnectionMapNode = {
@@ -154,7 +156,12 @@ type ServerMapSummary = {
   location_name: string | null;
   /** A member also lists what its clusters carry: `inherited`, with the clusters in `via_clusters`. */
   /** `reference`: the application's APP-n, its page's address. */
-  assigned_applications: Array<{ id: string; reference?: string | null; name: string; environment: string; inherited?: boolean; via_clusters?: Array<{ id: string; name: string }> }>;
+  assigned_applications: Array<{
+    id: string; reference?: string | null; name: string; environment: string; inherited?: boolean; via_clusters?: Array<{ id: string; name: string }>;
+    /** Its deployment and the pieces of its label (an environment may hold several). */
+    app_instance_id?: string | null;
+    deployment?: Omit<DeploymentLabelPieces, 'environment'> | null;
+  }>;
   is_cluster?: boolean;
   /** The server's AST-n, its page's address. */
   asset_reference?: string | null;
@@ -1175,7 +1182,7 @@ export default function ConnectionMapPage() {
                                           .slice()
                                           .sort((a, b) => a.name.localeCompare(b.name))
                                           .map((app) => (
-                                            <Box key={`${app.id}-${app.environment}`} sx={{ display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0 }}>
+                                            <Box key={`${app.id}-${app.environment}-${app.app_instance_id ?? ''}`} sx={{ display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0 }}>
                                               <Button
                                                 variant="text"
                                                 size="small"
@@ -1184,6 +1191,11 @@ export default function ConnectionMapPage() {
                                               >
                                                 {app.name}
                                               </Button>
+                                              {app.deployment && deploymentLabelNamesMore(app.deployment) && (
+                                                <Box component="span" sx={(muiTheme) => ({ fontSize: 12, color: muiTheme.palette.kanap.text.tertiary })}>
+                                                  <DeploymentLabel deployment={{ environment: app.environment, ...app.deployment }} />
+                                                </Box>
+                                              )}
                                               {app.inherited && (app.via_clusters?.length ?? 0) > 0 && (
                                                 <Box component="span" sx={(muiTheme) => ({ fontSize: 12, color: muiTheme.palette.kanap.text.tertiary })}>
                                                   {t('components.clusterAssignment.via')} <ViaAssetNames assets={app.via_clusters ?? []} />

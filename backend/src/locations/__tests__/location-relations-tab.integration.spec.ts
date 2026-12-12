@@ -152,7 +152,9 @@ async function testPayload() {
       },
     ]);
     assert.match(seed.assets.alpha.reference, /^AST-\d+$/);
-    assert.deepEqual(res.applications, [
+    // One deployment per environment: each is alone, its environment its label (the pieces aside here).
+    assert.deepEqual(res.applications?.map((row) => row.deployments.map((d) => [d.environment, d.alone, d.shared])), [[['prod', true, true], ['dev', true, true]], [['prod', true, true]]]);
+    assert.deepEqual(res.applications?.map(({ deployments: _deployments, ...row }) => row), [
       { id: seed.apps.alpha.id, reference: seed.apps.alpha.reference, name: 'Alpha app', lifecycle: 'active', status: 'enabled', environments: ['dev', 'prod'] },
       { id: seed.apps.mid.id, reference: seed.apps.mid.reference, name: 'Mid app', lifecycle: 'proposed', status: 'enabled', environments: ['prod'] },
     ]);

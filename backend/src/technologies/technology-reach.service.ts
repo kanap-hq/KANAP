@@ -2,6 +2,10 @@ import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
 import type { LinkSource } from '../common/link-provenance';
+import { deploymentPieces, readDeploymentDesignations } from '../app-instances/deployment-designation';
+
+/** The pieces of a deployment's label a hosted row carries beside its environment (`deploymentPieces`). */
+export type ReachDeployment = NonNullable<ReturnType<typeof deploymentPieces>>;
 
 /**
  * What a technology reaches, and what reaches an application or an asset (plan
@@ -171,6 +175,9 @@ export type ReachedApplication = {
   kind: 'hosted' | 'declared';
   /** Hosted: the instance's environment and the server it is assigned to. */
   environment: string | null;
+  /** Hosted: the deployment, and the pieces of its label (an environment may hold several). Null when declared. */
+  app_instance_id: string | null;
+  deployment: ReachDeployment | null;
   asset_id: string | null;
   /** Hosted: the asset the technology is installed on, when not the server itself. */
   via_asset_id: string | null;
@@ -189,6 +196,9 @@ export type ReachingTechnology = {
   technology_version_id: string | null;
   /** Hosted: the environment of the instance. */
   environment: string | null;
+  /** Hosted: the deployment, and the pieces of its label (an environment may hold several). Null otherwise. */
+  app_instance_id: string | null;
+  deployment: ReachDeployment | null;
   /** Hosted (applications): the server the instance is assigned to. */
   asset_id: string | null;
   /** Carried or hosted through a carrier: the asset the technology is installed on (the first of `via_asset_ids`). */
@@ -275,6 +285,19 @@ export async function withoutJit<T>(mg: Pick<EntityManager, 'query'>, sql: strin
   }
 }
 
+/** The rows with the pieces of their deployment's label (`deployment`, null without a deployment), read in one statement. */
+async function withDeployments<T extends { app_instance_id: string | null }>(
+  mg: Pick<EntityManager, 'query'>,
+  tenantId: string,
+  rows: T[],
+): Promise<Array<T & { deployment: ReachDeployment | null }>> {
+  const designations = await readDeploymentDesignations(mg, tenantId, rows.map((row) => row.app_instance_id));
+  return rows.map((row) => ({
+    ...row,
+    deployment: row.app_instance_id ? deploymentPieces(designations.get(row.app_instance_id.toLowerCase())) : null,
+  }));
+}
+
 @Injectable()
 export class TechnologyReachService {
   /** The assets that carry each technology of `technologyIds`, directly or through the graph. */
@@ -324,15 +347,15 @@ export class TechnologyReachService {
    */
   async applicationsOfTechnologies(mg: EntityManager, tenantId: string, technologyIds: string[]): Promise<ReachedApplication[]> {
     if (technologyIds.length === 0) return [];
-    return withoutJit(mg,
+    const rows = await withoutJit<Omit<ReachedApplication, 'deployment'>>(mg,
       `WITH RECURSIVE ${REACH_FROM_TECHNOLOGIES},
        -- One row per instance and server, whatever the roles.
        eff AS MATERIALIZED (SELECT DISTINCT a.app_instance_id, a.asset_id FROM (${effectiveAssignmentsSql({ tenant: '$1' })}) a)
-       SELECT h.technology_id, h.application_id, 'hosted' AS kind, h.environment, h.asset_id, h.via_asset_id,
+       SELECT h.technology_id, h.application_id, 'hosted' AS kind, h.environment, h.app_instance_id, h.asset_id, h.via_asset_id,
               h.technology_version_id, NULL::uuid AS link_id, h.source
          FROM (
            SELECT DISTINCT ON (r.technology_id, x.app_instance_id, r.asset_id, r.technology_version_id, r.installed_on)
-                  r.technology_id, i.application_id, i.environment, r.asset_id,
+                  r.technology_id, i.application_id, i.environment, x.app_instance_id, r.asset_id,
                   CASE WHEN r.depth = 0 THEN NULL ELSE r.installed_on END AS via_asset_id,
                   r.technology_version_id, r.source
              FROM reach r
@@ -345,11 +368,12 @@ export class TechnologyReachService {
             ORDER BY r.technology_id, x.app_instance_id, r.asset_id, r.technology_version_id, r.installed_on, r.through_host, r.depth
          ) h
        UNION ALL
-       SELECT d.technology_id, d.application_id, 'declared', NULL, NULL, NULL, d.technology_version_id, d.id, d.source
+       SELECT d.technology_id, d.application_id, 'declared', NULL, NULL, NULL, NULL, d.technology_version_id, d.id, d.source
          FROM application_technologies d
         WHERE d.tenant_id = $1 AND d.technology_id = ANY($2::uuid[]) AND ${DECLARED_IN_SERVICE}`,
       [tenantId, technologyIds],
     );
+    return withDeployments(mg, tenantId, rows);
   }
 
   /**
@@ -360,7 +384,7 @@ export class TechnologyReachService {
    */
   async technologiesOfAssets(mg: EntityManager, tenantId: string, assetIds: string[]): Promise<ReachingTechnology[]> {
     if (assetIds.length === 0) return [];
-    return withoutJit(mg, 
+    const rows = await withoutJit<Omit<ReachingTechnology, 'deployment'>>(mg, 
       `WITH RECURSIVE ${CARRIERS_OF_ASSETS},
        found AS (
          SELECT DISTINCT ON (u.asset_id, at.id) u.asset_id, u.carrier_id, u.depth, u.through_host, at.id AS link_id, at.technology_id,
@@ -370,12 +394,12 @@ export class TechnologyReachService {
           ORDER BY u.asset_id, at.id, u.through_host, u.depth
        )
        SELECT f.asset_id AS subject_id, f.technology_id, 'installed' AS kind, f.technology_version_id,
-              NULL::text AS environment, NULL::uuid AS asset_id, NULL::uuid AS via_asset_id, NULL::uuid[] AS via_asset_ids,
+              NULL::text AS environment, NULL::uuid AS app_instance_id, NULL::uuid AS asset_id, NULL::uuid AS via_asset_id, NULL::uuid[] AS via_asset_ids,
               f.link_id, f.source, f.is_operating_system, false AS through_host
          FROM found f
         WHERE f.depth = 0
        UNION ALL
-       SELECT c.asset_id, c.technology_id, 'carried', c.technology_version_id, NULL, NULL,
+       SELECT c.asset_id, c.technology_id, 'carried', c.technology_version_id, NULL, NULL, NULL,
               c.via_asset_ids[1], c.via_asset_ids, c.link_ids[1], c.sources[1], false, c.through_host
          FROM (
            -- One line per technology and version: through a host only when every carrier is.
@@ -391,20 +415,23 @@ export class TechnologyReachService {
          ) c`,
       [tenantId, assetIds],
     );
+    return rows.map((row) => ({ ...row, deployment: null }));
   }
 
   /**
    * The technologies of each application of `applicationIds`: declared, and hosted (installed on
-   * or carried to a server an instance runs on, effective assignments, per environment and server).
+   * or carried to a server an instance runs on, effective assignments, per deployment and server).
    * As in `applicationsOfTechnologies`, a path from a server up to the asset a technology is
-   * installed on that passes through another server of the application and environment (a cluster
-   * the application runs on, carried by its nodes) is left out: that server's own row brings it.
+   * installed on that passes through another server of the same deployment (a cluster the
+   * deployment runs on, carried by its nodes) is left out: that server's own row brings it. Two
+   * deployments of one environment (one per set of companies) are two deployments: a server of one
+   * never hides a path of the other.
    */
   async technologiesOfApplications(mg: EntityManager, tenantId: string, applicationIds: string[]): Promise<ReachingTechnology[]> {
     if (applicationIds.length === 0) return [];
-    return withoutJit(mg, 
+    const rows = await withoutJit<Omit<ReachingTechnology, 'deployment'>>(mg,
       `WITH RECURSIVE servers AS (
-         SELECT DISTINCT i.application_id, i.environment, x.asset_id
+         SELECT DISTINCT i.application_id, i.id AS app_instance_id, i.environment, x.asset_id
            FROM app_instances i
            JOIN (${effectiveAssignmentsSql({ tenant: '$1', applications: '$2' })}) x ON x.tenant_id = $1 AND x.app_instance_id = i.id
            ${ASSET_IN_SERVICE_JOIN('sa', 'x.asset_id')}
@@ -421,29 +448,30 @@ export class TechnologyReachService {
           WHERE u.depth < ${MAX_DEPTH} AND NOT e.carrier = ANY(u.path)
        ),
        hosted AS (
-         SELECT DISTINCT ON (s.application_id, s.environment, s.asset_id, at.id)
-                s.application_id, s.environment, s.asset_id, u.carrier_id, u.depth, at.technology_id,
+         SELECT DISTINCT ON (s.app_instance_id, s.asset_id, at.id)
+                s.application_id, s.app_instance_id, s.environment, s.asset_id, u.carrier_id, u.depth, at.technology_id,
                 at.technology_version_id, at.source
            FROM servers s
            JOIN up u ON u.asset_id = s.asset_id
            JOIN asset_technologies at ON at.tenant_id = $1 AND at.asset_id = u.carrier_id
           WHERE u.depth = 0
              OR NOT EXISTS (SELECT 1 FROM servers s2
-                             WHERE s2.application_id = s.application_id AND s2.environment IS NOT DISTINCT FROM s.environment
+                             WHERE s2.app_instance_id = s.app_instance_id
                                AND s2.asset_id = ANY(u.path) AND s2.asset_id <> s.asset_id)
-          ORDER BY s.application_id, s.environment, s.asset_id, at.id, u.depth
+          ORDER BY s.app_instance_id, s.asset_id, at.id, u.depth
        )
        SELECT c.application_id AS subject_id, c.technology_id, 'hosted' AS kind, c.technology_version_id,
-              c.environment, c.asset_id,
+              c.environment, c.app_instance_id, c.asset_id,
               CASE WHEN c.depth = 0 THEN NULL ELSE c.carrier_id END AS via_asset_id,
               NULL::uuid AS link_id, c.source
          FROM hosted c
        UNION ALL
-       SELECT d.application_id, d.technology_id, 'declared', d.technology_version_id, NULL, NULL, NULL, d.id, d.source
+       SELECT d.application_id, d.technology_id, 'declared', d.technology_version_id, NULL, NULL, NULL, NULL, d.id, d.source
          FROM application_technologies d
         WHERE d.tenant_id = $1 AND d.application_id = ANY($2::uuid[]) AND ${DECLARED_IN_SERVICE}`,
       [tenantId, applicationIds],
     );
+    return withDeployments(mg, tenantId, rows);
   }
 
   /**

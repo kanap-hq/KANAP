@@ -76,6 +76,7 @@ La lista de activos le ofrece una visión filtrable y ordenable de cada activo d
 - **Puesta en marcha**: Fecha en que el activo entró en producción
 - **Fin de vida**: Fecha planificada o efectiva de retiro
 - **Zona de administración**: La zona de su modelo de administración a la que pertenece el activo
+- **Empresas atendidas**: las empresas de los despliegues que aloja el activo, calculadas (consulte [Empresas atendidas](#companies-served))
 
 **Filtrado**:
 
@@ -93,6 +94,7 @@ La mayoría de columnas admiten filtros de conjunto de casillas para un filtrado
 | Zona de red | Filtrar por segmento de red |
 | Ciclo de vida | Filtrar por estado del ciclo de vida |
 | Zona de administración | Incluye "(Vacío)" para los activos sin zona |
+| Empresas atendidas | Por nombre de empresa. **Ninguna** encuentra los activos que no sirven a ninguna empresa |
 | Vulnerabilidades por revisar | **Con vulnerabilidades graves**, **Con vulnerabilidades** o **Sin**. Un activo retirado no entra en ninguno de estos valores |
 
 Ordenar por **Vulnerabilidades por revisar** clasifica los activos por sus vulnerabilidades críticas o altas y luego por su total. Los activos retirados van al final. La columna solo cuenta vínculos directos: una máquina virtual no cuenta las vulnerabilidades de su host. Consulte [Lo que Kadratis cuenta](vulnerabilities.md#what-kanap-counts).
@@ -188,6 +190,7 @@ El panel muestra la tarjeta de identidad del activo en cada pestaña. Las edicio
 - **Tipo de activo** (obligatorio): un activo nuevo lo pide antes de crearse
 - **Clúster**: actívelo para marcar el activo como clúster. El cambio se guarda de inmediato y no quita nada. Se rechaza para un clúster que tiene miembros y para un miembro de un clúster. Consulte [Clústeres](#clusteres)
 - **Entorno**: Prod, Pre-prod, QA, Test, Dev, Sandbox
+- **Empresas atendidas**: solo lectura, calculadas. Consulte [Empresas atendidas](#companies-served)
 - **Zona de administración**: La zona de su modelo de administración a la que pertenece el activo, por ejemplo el Tier 0 para un controlador de dominio y el hipervisor que lo ejecuta. Elija entre las zonas configuradas en **Panorama IT > Configuración**, o **Sin zona**. El activo aparece entonces en esa zona en la página [Zonas de administración](administration-view.md)
 
 **Ubicación**:
@@ -238,14 +241,18 @@ La pestaña Operaciones muestra el clúster del activo y lo que se ejecuta en é
 | Columna | Qué muestra |
 |---------|-------------|
 | **Aplicación** | Nombre de la aplicación. Haga clic en él para abrir la aplicación en su pestaña **Despliegues** |
-| **Despliegue** | El despliegue de la aplicación al que sirve el activo, con el nombre de su entorno |
+| **Despliegue** | El despliegue de la aplicación al que sirve el activo, por su [etiqueta](applications.md#deployments): solo su entorno cuando es el único despliegue de ese entorno, si no su entorno, su nombre y sus empresas |
 | **Rol** | Rol del servidor (Web, Base de datos, Aplicación, etc.) |
 | **Desde** | Fecha en que se asignó el servidor |
 | **Notas** | Notas de texto libre |
 
-Haga clic en **Añadir asignación** para vincular este activo a un despliegue de aplicación. Elija la aplicación y luego su despliegue. Si la aplicación aún no tiene despliegue en un entorno, **+ Crear el despliegue …** lo crea junto con la asignación. Luego elija el rol y la fecha / notas opcionales. En un miembro de un clúster, Kadratis pregunta primero si asignar el clúster o solo este servidor. Consulte [Aplicaciones en un clúster](#applications-on-a-cluster). El lápiz al final de una fila abre la aplicación: la asignación se edita en su pestaña **Despliegues**. El icono de papelera quita la asignación, tras una confirmación. **Añadir asignación** no está disponible mientras no haya ningún rol de servidor configurado en **Panorama IT > Configuración**. Estos comandos requieren `infrastructure:member` y `applications:member`. Sin ambos, la tabla es de solo lectura.
+Haga clic en **Añadir asignación** para vincular este activo a un despliegue de aplicación. Elija la aplicación y luego su despliegue, nombrado por su etiqueta. **+ Crear el despliegue …** crea un despliegue junto con la asignación: en un entorno sin despliegue o, para una aplicación con empresas, junto a los demás de ese entorno. Para una aplicación con empresas, un campo **Empresas** pregunta entonces a qué empresas sirve el nuevo despliegue: **Todas las empresas de la aplicación** por defecto. Luego elija el rol y la fecha / notas opcionales. En un miembro de un clúster, Kadratis pregunta primero si asignar el clúster o solo este servidor. Consulte [Aplicaciones en un clúster](#applications-on-a-cluster). El lápiz al final de una fila abre la aplicación: la asignación se edita en su pestaña **Despliegues**. El icono de papelera quita la asignación, tras una confirmación. **Añadir asignación** no está disponible mientras no haya ningún rol de servidor configurado en **Panorama IT > Configuración**. Estos comandos requieren `infrastructure:member` y `applications:member`. Sin ambos, la tabla es de solo lectura.
 
 En un miembro, una aplicación asignada a su clúster se muestra «vía» el nombre del clúster, sin lápiz ni papelera: modifíquela en el clúster.
+
+#### Empresas atendidas { #companies-served }
+
+**Empresas atendidas**, en el panel de propiedades, lista las empresas para las que trabaja el activo. Kadratis las calcula a partir de los despliegues que aloja el activo: las empresas de cada despliegue, y todas las empresas de la aplicación para un despliegue compartido. Un miembro de un clúster cuenta los despliegues asignados a su clúster. El campo es de solo lectura: para cambiarlo, cambie las empresas de los despliegues, o las asignaciones. La lista tiene la misma columna, oculta por defecto, con un filtro, y la exportación tiene una columna `served_companies` (solo exportación).
 
 En un clúster, cuando una aplicación está asignada directamente a cada uno de sus miembros en servicio, una línea bajo la tabla los nombra, con **Asignar al clúster**. Tras una confirmación, el clúster toma la asignación y se quitan las asignaciones propias de los miembros. La aplicación sigue entonces disponible mientras un miembro siga activo.
 
@@ -537,6 +544,7 @@ Algunos campos se calculan y no pueden importarse:
 - **Proveedor**: Derivado automáticamente de la ubicación del activo, y actualizado cuando cambia la ubicación
 - **Alojamiento**: un servidor se aloja como su ubicación, en local o en una nube. **Cloud** no es un tipo de activo: para una instancia en la nube, elija una ubicación cuyo tipo de alojamiento sea una nube. Cuando su archivo indica **Cloud** como tipo, Kad pregunta qué tipo tienen estos servidores, y la conversión aparece después entre las asociaciones de su vista previa, con **Deshacer**. Cuando [Kad](ai-assistant.md#importar-una-hoja-de-calculo) importa servidores, su vista previa nombra el alojamiento de cada ubicación del archivo, por ejemplo `LOC-4 Centro de datos de París (local)`
 - **FQDN**: Calculado a partir del nombre de host + dominio
+- **Empresas atendidas**: `served_companies`, los nombres separados por comas, calculados como en el panel de propiedades. Solo exportación: la importación la ignora
 - **Vulnerabilidades**: `vulnerabilities_to_review` (las vulnerabilidades aún por revisar) y `severe_vulnerabilities` (las críticas o altas), contadas como en la columna de la lista. Solo exportación: la importación las ignora. Vacías para un activo retirado. Ausentes del archivo cuando no se siguen las vulnerabilidades
 
 ### Limitaciones

@@ -197,14 +197,16 @@
         "goLive": "Go-live",
         "endOfLife": "End-of-life",
         "assignments": "Assignments",
-        "created": "Created on"
+        "created": "Created on",
+        "servedCompanies": "Companies served"
       },
       "filters": {
         "noCluster": "(No cluster)",
         "isCluster": "(Is a cluster)",
         "noLocation": "(No location)",
         "noSubLocation": "(No sub-location)",
-        "blank": "(Blank)"
+        "blank": "(Blank)",
+        "noCompany": "None"
       },
       "delete": {
         "toDelete_one": "{{count}} asset will be deleted:",
@@ -787,7 +789,17 @@
       },
       "duplicated": "Interface duplicated as \"{{name}}\"",
       "thisInterface": "this interface",
-      "empty": "No interfaces yet."
+      "empty": "No interfaces yet.",
+      "duplicateCompany": "For one company",
+      "duplicateCompanyNone": "No, keep its companies",
+      "duplicateCopied_one": "This binding is copied onto the company's deployments",
+      "duplicateCopied_other": "These bindings are copied onto the company's deployments",
+      "duplicateLeftOut_one": "This binding is not copied",
+      "duplicateLeftOut_other": "These bindings are not copied",
+      "duplicateReason": {
+        "tie": "several deployments of {{side}} serve the company",
+        "noDeployment": "no deployment of {{side}} serves the company"
+      }
     },
     "locations": {
       "title": "Locations",
@@ -1902,7 +1914,11 @@
         "removeFailed": "Failed to remove deployment",
         "saveAssignmentFailed": "Failed to save server",
         "removeAssignmentFailed": "Failed to remove server",
-        "baseUrlPlaceholder": "e.g., https://app.example.com"
+        "baseUrlPlaceholder": "e.g., https://app.example.com",
+        "name": "Name",
+        "namePlaceholder": "e.g., Europe",
+        "companies": "Companies",
+        "allCompanies": "All companies of the application"
       },
       "relations": {
         "noChildApps": "No child applications linked yet.",
@@ -2174,8 +2190,28 @@
           "document_links_one": "{{count}} linked document",
           "document_links_other": "{{count}} linked documents",
           "connection_links_one": "{{count}} link to a connection",
-          "connection_links_other": "{{count}} links to connections"
-        }
+          "connection_links_other": "{{count}} links to connections",
+          "server_assignments_one": "{{count}} server",
+          "server_assignments_other": "{{count}} servers"
+        },
+        "deployment": {
+          "remove_companies_one": "This deployment loses the company",
+          "remove_companies_other": "These deployments lose the company",
+          "delete_one": "This deployment is deleted, the company was its only one",
+          "delete_other": "These deployments are deleted, the company was their only one"
+        },
+        "binding": {
+          "delete_one": "This binding is deleted, its deployment would serve none of the interface's companies",
+          "delete_other": "These bindings are deleted, their deployment would serve none of the interface's companies"
+        },
+        "effects": {
+          "unboundSteps_one": "This leg is left without a binding",
+          "unboundSteps_other": "These legs are left without a binding",
+          "unlinkedConnections_one": "This connection loses its interface",
+          "unlinkedConnections_other": "These connections lose their interface"
+        },
+        "blockedServers": "Deleting these deployments takes their servers with them, which needs the member level on infrastructure.",
+        "blockedSetTaken": "A deployment would be left with the same companies and name as another one of its environment. Rename or delete one of them first."
       }
     },
     "asset": {
@@ -2253,7 +2289,8 @@
         "hostnamePlaceholder": "e.g., server1",
         "aliasesExamplePlaceholder": "e.g., server1, srv1",
         "ipAddressPlaceholder": "e.g., 10.12.34.56",
-        "removeIpAddress": "Remove IP address"
+        "removeIpAddress": "Remove IP address",
+        "servedCompanies": "Companies served"
       },
       "technologies": {
         "title": "Technologies",
@@ -2984,7 +3021,8 @@
         "flow": "Flow",
         "route": "Route",
         "data": "Data",
-        "applicationsMissing": "Applications missing"
+        "applicationsMissing": "Applications missing",
+        "openApplication": "Open the application"
       },
       "relations": {
         "upstream": "Upstream interfaces",
@@ -3160,12 +3198,20 @@
         "addEnvironment": "Add environment",
         "loadingBindings": "Loading bindings…",
         "noEnvironments": "No environments yet.",
+        "addEnvironmentBlocked": {
+          "noDeployment": "{{application}} has no deployment.",
+          "noMiddlewareDeployment": "The middleware has no deployment.",
+          "noCommonEnvironment": "The applications have no environment in common.",
+          "noDeploymentServesCompanies": "No deployment serves a company of the interface.",
+          "allEnvironmentsAdded": "Every possible environment is already added."
+        },
         "bindingIn": "Binding in {{env}}",
         "noPii": "No PII",
         "deleteBindingMessage": "Delete this environment binding. Linked infra connections for this binding will also be removed.",
         "deleteEnvironmentMessage_one": "Delete {{count}} binding for {{env}}.",
         "deleteEnvironmentMessage_other": "Delete all {{count}} bindings for {{env}}.",
-        "deleteEnvironmentFallback": "Delete this environment."
+        "deleteEnvironmentFallback": "Delete this environment.",
+        "outOfRule": "The deployment of {{sides}} serves none of the interface's companies."
       }
     },
     "location": {
@@ -3396,6 +3442,9 @@
       "inClusters": "{{host}} is part of several clusters.",
       "placeInCluster": "Place in the cluster",
       "hostOnly": "This host only"
+    },
+    "deploymentLabel": {
+      "allCompanies": "all companies"
     }
   },
   "enums": {

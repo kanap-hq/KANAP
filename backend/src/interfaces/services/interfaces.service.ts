@@ -79,8 +79,12 @@ export class InterfacesService {
     return this.crudService.bulkDelete(ids, userId, opts);
   }
 
-  duplicate(id: string, tenantId: string, userId: string | null, opts?: ServiceOpts & { copyBindings?: boolean }) {
+  duplicate(id: string, tenantId: string, userId: string | null, opts?: ServiceOpts & { copyBindings?: boolean; companyId?: unknown }) {
     return this.crudService.duplicate(id, tenantId, userId, opts);
+  }
+
+  previewDuplicate(id: string, body: { company_id?: unknown }, opts?: ServiceOpts) {
+    return this.crudService.previewDuplicate(id, body, opts);
   }
 
   shareInterface(id: string, body: any, tenantId: string, userId: string, opts?: ServiceOpts) {
@@ -139,8 +143,12 @@ export class InterfacesService {
     return this.bindingsService.listCompanies(interfaceId, opts);
   }
 
-  bulkReplaceCompanies(interfaceId: string, companyIds: string[], userId?: string | null, opts?: ServiceOpts & { audit?: AuditSourceOptions }) {
+  bulkReplaceCompanies(interfaceId: string, companyIds: string[], userId?: string | null, opts?: ServiceOpts & { audit?: AuditSourceOptions; removalFingerprint?: string | null }) {
     return this.bindingsService.bulkReplaceCompanies(interfaceId, companyIds, userId, opts);
+  }
+
+  previewCompanies(interfaceId: string, companyIds: unknown, userId: string | null, opts?: ServiceOpts) {
+    return this.bindingsService.previewCompanies(interfaceId, companyIds, userId, opts);
   }
 
   companyFilterValues(opts?: ServiceOpts) {

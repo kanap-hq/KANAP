@@ -245,6 +245,9 @@ describe('AuditLogsPage', () => {
     expect(column('source').valueFormatter({ value: 'budget_file' })).toBe('Import du fichier budgétaire');
     expect(column('source').filterParams.labelFormatter('budget_file')).toBe('Import du fichier budgétaire');
     expect(column('source').valueFormatter({ value: 'ai_chat' })).toBe('Chat IA');
+    // The removal of a company from an application, with what it takes from its deployments and interfaces.
+    expect(column('source').valueFormatter({ value: 'company_removal' })).toBe("Retrait d'une société");
+    expect(column('source').filterParams.labelFormatter('company_removal')).toBe("Retrait d'une société");
     const listDate = column('created_at').valueFormatter({ value: row.created_at });
     act(() => {
       grid.props?.onCellClicked({ data: row });

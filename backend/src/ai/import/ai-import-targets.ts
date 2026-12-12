@@ -201,6 +201,7 @@ export const AI_IMPORT_TARGETS: Record<AiImportKey, AiImportTarget> = {
       data_residency: { kind: 'country', multi: true },
       companies: { hint: 'the companies by name or reference (COMP-n), separated by ";"; __ALL__ for the whole group (every company, those created later too)' },
       departments: { hint: 'departments of those companies by name or reference (DEPT-n), separated by ";"; "Department · Company" when two companies have one of that name' },
+      deployments: { hint: 'deployments separated by ";", each environment[/name][:Company 1|Company 2]: the environment code (prod, pre_prod, qa, test, dev, sandbox), "/" then its name when it has one, ":" then companies of the application separated by "|"; without companies the deployment is shared (every company of the application). Creates the deployments missing, deletes none' },
       ...owners('business_owner_email'),
       ...owners('it_owner_email'),
     }),

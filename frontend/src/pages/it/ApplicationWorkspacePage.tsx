@@ -39,7 +39,7 @@ import ApplicationSuitesField from './components/ApplicationSuitesField';
 import ApplicationVersionLinks from './components/ApplicationVersionLinks';
 import DeferredTextField from './components/DeferredTextField';
 import ApplicationAudienceFields, { ApplicationUsersCount, type ApplicationAudience, type AudienceSaveResult } from './components/ApplicationAudienceFields';
-import type { CompanyRemoval } from './components/ApplicationCompanyRemovalDialog';
+import { companyRemovalOf } from './components/ApplicationCompanyRemovalDialog';
 import ForbiddenPage from '../ForbiddenPage';
 import { ApplicationFeedbackProvider, useApplicationFeedback } from './applicationFeedback';
 import { compareEnvironments, environmentLabelKey } from '../../utils/applicationEnvironments';
@@ -56,6 +56,8 @@ import { APPLICATION_NAME_MAX } from './applicationLimits';
 import { PortfolioMetadataItem, PortfolioStatusMetadata } from '../portfolio/workspace/PortfolioMetadataBar';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
 import DeploymentsEditor from './components/DeploymentsEditor';
+import DeploymentLabel from './components/DeploymentLabel';
+import { deploymentLabelFull, deploymentLabelNamesMore, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
 import ApplicationRelationsPanel from './editors/ApplicationRelationsPanel';
 import ApplicationTechnologiesSection from './workspace/ApplicationTechnologiesSection';
 import ReachVulnerabilitiesSection, { reachVulnerabilitiesRefetchMs, type ReachVulnerabilities } from './workspace/ReachVulnerabilitiesSection';
@@ -146,6 +148,10 @@ type ApplicationDetail = {
     id: string;
     application_id: string;
     environment: string;
+    name?: string | null;
+    companies?: Array<{ id: string; name: string }> | null;
+    shared?: boolean;
+    alone?: boolean;
     lifecycle: string;
     base_url: string | null;
     sso_enabled: boolean;
@@ -171,6 +177,8 @@ type InterfaceMiniRow = {
   middleware_application_ids?: string[];
   middleware_application_names?: string[];
   via_middleware: boolean;
+  /** The application's deployment the row's binding names, with the pieces of its label. */
+  deployment?: (DeploymentLabelPieces & { id: string }) | null;
 };
 
 type ApplicationRelationsCount = {
@@ -395,10 +403,8 @@ function ApplicationProperties({
       // A confirmed removal deleted or restricted interfaces: the Interfaces tab and its count read them again.
       if (removalFingerprint) void queryClient.invalidateQueries({ queryKey: ['application-workspace-interfaces', app.id] });
     } catch (err) {
-      const answer = (err as { response?: { status?: number; data?: { code?: string; removal?: CompanyRemoval } } })?.response;
-      if (answer?.data?.removal && ['APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS', 'APPLICATION_COMPANY_REMOVAL_CHANGED', 'APPLICATION_COMPANY_REMOVAL_FORBIDDEN'].includes(answer.data.code ?? '')) {
-        return { removal: answer.data.removal };
-      }
+      const asked = companyRemovalOf(err);
+      if (asked) return { removal: asked.removal };
       feedback.error(getApiErrorMessage(err, t, t('messages.saveAudienceFailed')));
     }
   }, [app.id, feedback, onLocalUpdate, queryClient, t]);
@@ -932,7 +938,7 @@ function InterfaceRowsTable({
           const via = viaMiddlewareLabel(row, app.id, t);
           return (
             <TableRow
-              key={`${direction}:${row.id}:${row.environment}`}
+              key={`${direction}:${row.id}:${row.environment}:${row.deployment?.id ?? ''}`}
               onClick={(event) => {
                 // The links inside the row open their own page.
                 if ((event.target as HTMLElement).closest('a')) return;
@@ -1003,22 +1009,27 @@ function InterfacesTab({
   applicationHref: (id: string) => string;
 }) {
   const { t } = useTranslation(['it', 'common']);
-  // One block per environment, then the interfaces without any binding in a last block.
+  // One block per environment (per deployment when the environment holds several), then the
+  // interfaces without any binding in a last block.
+  type Block = { environment: string; deployment: InterfaceMiniRow['deployment']; inbound: InterfaceMiniRow[]; outbound: InterfaceMiniRow[]; routed: InterfaceMiniRow[] };
   const grouped = React.useMemo(() => {
-    const map = new Map<string, { inbound: InterfaceMiniRow[]; outbound: InterfaceMiniRow[]; routed: InterfaceMiniRow[] }>();
+    const map = new Map<string, Block>();
     rows.forEach((row) => {
       const env = row.environment || UNBOUND_ENVIRONMENT;
-      const bucket = map.get(env) || { inbound: [], outbound: [], routed: [] };
+      const deployment = row.environment && deploymentLabelNamesMore(row.deployment) ? row.deployment! : null;
+      const key = deployment ? `${env}:${deployment.id}` : env;
+      const bucket = map.get(key) || { environment: env, deployment, inbound: [], outbound: [], routed: [] };
       if (row.target_application_id === app.id) bucket.inbound.push(row);
       else if (row.source_application_id === app.id) bucket.outbound.push(row);
       else bucket.routed.push(row);
-      map.set(env, bucket);
+      map.set(key, bucket);
     });
-    return Array.from(map.entries()).sort(([a], [b]) => {
-      if (a === UNBOUND_ENVIRONMENT || b === UNBOUND_ENVIRONMENT) return a === UNBOUND_ENVIRONMENT ? 1 : -1;
-      return compareEnvironments(a, b);
+    const labelOf = (block: Block) => (block.deployment ? deploymentLabelFull(t, block.deployment) : '');
+    return Array.from(map.entries()).sort(([, a], [, b]) => {
+      if (a.environment === UNBOUND_ENVIRONMENT || b.environment === UNBOUND_ENVIRONMENT) return a.environment === UNBOUND_ENVIRONMENT ? 1 : -1;
+      return compareEnvironments(a.environment, b.environment) || labelOf(a).localeCompare(labelOf(b), undefined, { sensitivity: 'base' });
     });
-  }, [app.id, rows]);
+  }, [app.id, rows, t]);
 
   if (loading) {
     return (
@@ -1047,9 +1058,9 @@ function InterfacesTab({
 
   return (
     <Stack spacing={3}>
-      {grouped.map(([environment, groups]) => (
-        <Box key={environment}>
-          {environment === UNBOUND_ENVIRONMENT ? (
+      {grouped.map(([key, groups]) => (
+        <Box key={key}>
+          {groups.environment === UNBOUND_ENVIRONMENT ? (
             <Box sx={{ mb: 1.25 }}>
               <SectionLabel>{t('workspace.application.interfaces.unbound')}</SectionLabel>
               <Typography sx={(theme) => ({ mt: 0.25, fontSize: 12, color: theme.palette.kanap.text.tertiary })}>
@@ -1059,7 +1070,9 @@ function InterfacesTab({
           ) : (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.25 }}>
               <Box sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: 14, fontWeight: 500 }}>
-                {environmentLabelKey(environment) ? t(environmentLabelKey(environment)!) : environment}
+                {groups.deployment
+                  ? <DeploymentLabel deployment={groups.deployment} />
+                  : environmentLabelKey(groups.environment) ? t(environmentLabelKey(groups.environment)!) : groups.environment}
               </Box>
             </Box>
           )}
@@ -1744,7 +1757,7 @@ export default function ApplicationWorkspacePage() {
         )}
 
         {!isCreate && app && routeTab === 'deployments' && (
-          <DeploymentsEditor applicationId={app.id} deployments={deployments as any} onRefresh={async () => { await appQuery.refetch(); }} readOnly={!canManage} applicationName={app.name} />
+          <DeploymentsEditor applicationId={app.id} deployments={deployments as any} onRefresh={async () => { await appQuery.refetch(); }} readOnly={!canManage} applicationName={app.name} companyIds={(app.companies || []).map((row) => row.company_id).filter(Boolean)} />
         )}
 
         {!isCreate && app && routeTab === 'interfaces' && (

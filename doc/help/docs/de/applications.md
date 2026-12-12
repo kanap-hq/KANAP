@@ -155,7 +155,7 @@ Eine Zelle ohne Wert zeigt einen Strich.
 
 **Verantwortliche**: Die gewählten Personen ersetzen auf jeder Anwendung die Verantwortlichen dieser Rolle. Die andere Rolle behält ihre Personen: Eine Änderung der **Fachverantwortlichen** lässt die **IT-Verantwortlichen** unverändert.
 
-**Unternehmen**: Die gewählten Unternehmen ersetzen die Unternehmen jeder Anwendung. Die Abteilungen eines entfernten Unternehmens gehen mit ihm; die der behaltenen Unternehmen bleiben. Ein Entfernen, das Schnittstellen einer Anwendung ändern würde, wird für diese Anwendung abgelehnt: Entfernen Sie das Unternehmen auf ihrer Seite, die zeigt, was damit wegfällt (siehe [Ein Unternehmen entfernen](#removing-a-company)).
+**Unternehmen**: Die gewählten Unternehmen ersetzen die Unternehmen jeder Anwendung. Die Abteilungen eines entfernten Unternehmens gehen mit ihm; die der behaltenen Unternehmen bleiben. Ein Entfernen, das Schnittstellen oder Bereitstellungen einer Anwendung ändern würde, wird für diese Anwendung abgelehnt: Entfernen Sie das Unternehmen auf ihrer Seite, die zeigt, was damit wegfällt (siehe [Ein Unternehmen entfernen](#removing-a-company)).
 
 **Ein Feld leeren**: Bei **Fachverantwortliche**, **IT-Verantwortliche**, **Unternehmen**, **Geschäftskritikalität** und **Cyberkritikalität** klicken Sie neben dem Wert auf **Feld leeren** (Radiergummi-Symbol). Der Wert zeigt **Leer**. Bei Verantwortlichen bleibt die Rolle ohne Person. **Kategorie** und **Lebenszyklus** lassen sich nicht leeren.
 
@@ -229,14 +229,22 @@ Jede Änderung wird sofort gespeichert. Eine Abteilung, die eine Anwendung gewä
 
 #### Ein Unternehmen entfernen { #removing-a-company }
 
-Eine Schnittstelle der Anwendung kann auf das Unternehmen beschränkt sein, das Sie entfernen (siehe [Unternehmen einer Schnittstelle](interfaces.md#companies-of-an-interface)). Die Änderung wird dann nicht sofort gespeichert: Ein Fenster listet zuerst diese Schnittstellen auf.
+Die Schnittstellen und Bereitstellungen der Anwendung können von dem Unternehmen abhängen, das Sie entfernen (siehe [Unternehmen einer Schnittstelle](interfaces.md#companies-of-an-interface) und [Unternehmen einer Bereitstellung](#deployments)). Die Änderung wird dann nicht sofort gespeichert: Ein Fenster listet zuerst auf, was damit wegfällt.
 
-- Eine Schnittstelle, die auch auf andere Unternehmen beschränkt ist, verliert das Unternehmen.
-- Eine Schnittstelle, deren einziges Unternehmen es war, wird mit ihrem Inhalt gelöscht. Das Fenster zählt ihn, zum Beispiel ihre Abschnitte, Bindungen, Zuordnungen, Links und Anhänge.
+- Eine Schnittstelle, die auch auf andere Unternehmen beschränkt ist, verliert das Unternehmen. Eine Schnittstelle, deren einziges Unternehmen es war, wird mit ihrem Inhalt gelöscht. Das Fenster zählt ihn, zum Beispiel ihre Abschnitte, Bindungen, Zuordnungen, Links und Anhänge.
+- Eine Bereitstellung, die auch anderen Unternehmen vorbehalten ist, verliert das Unternehmen. Eine Bereitstellung, deren einziges Unternehmen es war, wird mit ihren Serverzuordnungen und ihren Schnittstellen-Bindungen gelöscht. Das Fenster zählt sie. Eine gemeinsame Bereitstellung ändert sich nicht.
+- Eine Schnittstellen-Bindung wird gelöscht, wenn ihre Bereitstellung danach keinem Unternehmen der Schnittstelle mehr dienen würde.
+- Das Fenster nennt auch die Abschnitte, die in einer Umgebung ohne Bindung bleiben, und die Verbindungen, die ihre Schnittstelle verlieren.
+
+Dasselbe Fenster öffnet sich, wenn Sie ein Unternehmen in den **Unternehmen** einer Bereitstellung oder in den **Unternehmen** einer Schnittstelle abwählen und diese Änderung Bindungen löscht.
 
 Klicken Sie auf **Entfernen**, um zu bestätigen, oder auf **Abbrechen**, um das Unternehmen zu behalten. Hat sich die Liste inzwischen geändert, sagt das Fenster es und zeigt sie erneut.
 
-Das Löschen einer Schnittstelle erfordert die Stufe Administrator für Anwendungen. Ohne sie listet das Fenster die Schnittstellen auf und bietet nur **Schließen** an: Bitten Sie einen Administrator der Anwendungen, sie zu löschen, oder ändern Sie zuerst ihre Unternehmen.
+**Wenn das Entfernen blockiert ist**, listet das Fenster auf, was wegfallen würde, sagt warum und bietet nur **Schließen** an:
+
+- Das Löschen einer Schnittstelle erfordert die Stufe Administrator für Anwendungen. Bitten Sie einen Administrator der Anwendungen, sie zu löschen, oder ändern Sie zuerst ihre Unternehmen.
+- Das Löschen einer Bereitstellung mit ihren Servern erfordert die Stufe Mitglied für die Infrastruktur. Entfernen Sie zuerst ihre Server, oder bitten Sie eine Person mit dieser Stufe.
+- Eine Bereitstellung hätte danach dieselben Unternehmen und denselben Namen wie eine andere Bereitstellung ihrer Umgebung. Benennen Sie zuerst eine von beiden um oder löschen Sie sie.
 
 Die Massenänderung und der Import lehnen ein solches Entfernen ab: Nehmen Sie es auf der Seite der Anwendung vor.
 
@@ -259,19 +267,33 @@ Der Reiter Übersicht ist die Erzählung der Anwendung. Er enthält:
 
 ---
 
-### Bereitstellungen
+### Bereitstellungen { #deployments }
 
-Der Reiter Bereitstellungen dokumentiert, wo die Anwendung tatsächlich läuft: ein Block pro Umgebung, mit den jeweils zugeordneten Servern.
+Der Reiter Bereitstellungen dokumentiert, wo die Anwendung tatsächlich läuft: ein Block pro Bereitstellung, mit den jeweils zugeordneten Servern.
 
-**Umgebungen**: Production, Pre-prod, QA, Test, Dev, Sandbox.
+**Umgebungen**: Production, Pre-prod, QA, Test, Dev, Sandbox. Eine Umgebung kann mehrere Bereitstellungen enthalten, zum Beispiel eine Produktion pro Unternehmen oder pro Region.
 
 **Für jede Bereitstellung können Sie erfassen**:
-- **Lebenszyklus**: pro Umgebung Status (Aktiv, Vorgeschlagen, Veraltet, Außer Betrieb usw.)
-- **Basis-URL**: die Zugriffs-URL für diese Umgebung
+- **Name**: optional. Er unterscheidet die Bereitstellungen einer Umgebung, zum Beispiel „Europa“ oder „Werk Lyon“
+- **Unternehmen**: die Unternehmen, denen die Bereitstellung dient (siehe unten)
+- **Lebenszyklus**: der Status dieser Bereitstellung (Aktiv, Vorgeschlagen, Veraltet, Außer Betrieb usw.)
+- **Basis-URL**: die Zugriffs-URL dieser Bereitstellung
 - **SSO aktiviert** / **MFA unterstützt**
 - **Notizen**
 
-**Bereitstellung hinzufügen** öffnet einen Dialog, in dem Sie Umgebung, Lebenszyklus, Basis-URL, SSO/MFA-Flags und Notizen festlegen. Jede Umgebung kann nur einmal hinzugefügt werden. Der Lebenszyklus-Chip auf einer Bereitstellungs-Kopfzeile kann auch inline aus einem Popup-Menü geändert werden. Eine Bereitstellung, die noch Server oder Schnittstellenbindungen hat, kann nicht gelöscht werden: Entfernen Sie diese zuerst.
+**Bereitstellung hinzufügen** öffnet einen Dialog mit diesen Feldern. Eine neue Bereitstellung beginnt in der ersten Umgebung, die noch keine hat. Zwei Bereitstellungen derselben Umgebung mit denselben Unternehmen und demselben Namen werden abgelehnt: Geben Sie einer von ihnen einen Namen oder andere Unternehmen. Der Lebenszyklus-Chip auf einer Bereitstellungs-Kopfzeile kann auch inline aus einem Popup-Menü geändert werden. Eine Bereitstellung, die noch Server oder Schnittstellenbindungen hat, kann nicht gelöscht werden: Entfernen Sie diese zuerst.
+
+Auf diesem Reiter wird die Umgebung einer Bereitstellung bei ihrer Anlage gewählt; Kad kann eine Bereitstellung in eine andere Umgebung verschieben. Ihre Schnittstellen-Bindungen folgen ihr, wenn die Bereitstellung an ihrem anderen Ende bereits in der neuen Umgebung ist. Sonst wird das Verschieben abgelehnt: Entfernen Sie zuerst diese Bindung. Es wird auch abgelehnt, wenn ein Abschnitt einer ihrer Schnittstellen in der neuen Umgebung bereits eine Bindung hat.
+
+**Unternehmen einer Bereitstellung**: Das Feld erscheint, wenn die Anwendung Unternehmen hat, und bietet nur diese an.
+
+- **Alle Unternehmen der Anwendung** ist standardmäßig angehakt. Die Bereitstellung ist dann gemeinsam: Sie dient allen Unternehmen der Anwendung, auch einem Unternehmen, das der Anwendung später hinzugefügt wird.
+- Das Anhaken von Unternehmen behält die Bereitstellung diesen vor. Haken Sie **Alle Unternehmen der Anwendung** wieder an, oder entfernen Sie den Haken beim letzten Unternehmen, um sie wieder gemeinsam zu machen.
+- Das Abwählen eines Unternehmens, von dem Schnittstellen-Bindungen abhängen, öffnet vor dem Speichern das Fenster von [Ein Unternehmen entfernen](#removing-a-company). Ebenso, wenn eine gemeinsame Bereitstellung einigen Unternehmen vorbehalten wird und Bindungen von den anderen abhängen.
+
+**Kopfzeile einer Bereitstellung**: Jeder Block beginnt mit der Umgebung und dem Namen der Bereitstellung, ihrem Lebenszyklus und dann ihren **Unternehmen**: deren Namen, oder **Alle Unternehmen der Anwendung** für eine gemeinsame Bereitstellung. Ab drei Unternehmen zeigt die Kopfzeile die ersten zwei und eine Anzahl, ihr Tooltip nennt alle. Hat die Anwendung keine Unternehmen, zeigt die Kopfzeile keine. Basis-URL, SSO und MFA stehen im Bearbeitungsfenster der Bereitstellung.
+
+**Bezeichnung einer Bereitstellung**: Die einzige Bereitstellung einer Umgebung wird nach ihrer Umgebung und, falls vorhanden, ihrem Namen benannt, zum Beispiel „Production“ oder „Production · Europa“. Enthält eine Umgebung mehrere, wird jede nach ihrer Umgebung, ihrem Namen und ihren Unternehmen benannt, zum Beispiel „Production · Europa · Unternehmen A“, oder „alle Unternehmen“ für eine gemeinsame. Ab drei Unternehmen zeigt die Bezeichnung die ersten zwei und eine Anzahl, ihr Tooltip nennt alle. Die Server, die Schnittstellen, die Karten, der Verlauf und Kad verwenden dieselbe Bezeichnung. Im Tab Bereitstellungen stehen die Unternehmen neben der Bezeichnung, in der Kopfzeile.
 
 **Server pro Bereitstellung**: Jeder Bereitstellungsblock zeigt eine Tabelle der zugewiesenen Server:
 
@@ -509,7 +531,9 @@ Klassifizierungs- und Kontinuitätswerte werden kopiert, die neue Version beginn
 
 Während der Versionserstellung zeigt der Assistent alle Schnittstellen an, bei denen diese Anwendung Quelle, Ziel oder Middleware ist (wenn ETL aktiviert ist). Ausgewählte Schnittstellen werden mit auf die neue Version aktualisierten Referenzen dupliziert. Jede migrierte Schnittstelle enthält ihre Legs, Verantwortlichen, Unternehmen, Schlüsselkennungen, Verknüpfungen, Datenhaltung und ihre Spezifikation (der Text der Quelle und ihre Bilder). Eine leere Schnittstellen-ID bleibt leer. Migrierte Schnittstellen starten mit einem **Vorgeschlagen**-Lebenszyklus. Die ursprünglichen Schnittstellen bleiben mit der alten Version verknüpft.
 
-**Bindungen kopieren**: Wenn Sie sowohl **Bereitstellungen** als auch **Bereitstellungs-Bindungen** auswählen, werden auch Schnittstellen-Bindungen kopiert. Bindungen werden den Bereitstellungen der neuen Anwendung zugeordnet (nach Umgebung abgeglichen); umgebungsspezifische Details (Endpunkte, Authentifizierung, Job-Namen) werden gelöscht, und der Bindungsstatus wird auf **Vorgeschlagen** zurückgesetzt.
+**Bereitstellungen kopieren**: Die kopierten Bereitstellungen behalten ihren Namen. Werden **Unternehmen** mitkopiert, behalten sie ihre Unternehmen. Ohne sie ist jede Kopie gemeinsam. Unterscheiden sich zwei Bereitstellungen einer Umgebung und eines Namens nur durch ihre Unternehmen, wird die Kopie abgelehnt: Kopieren Sie die Unternehmen der Anwendung mit.
+
+**Bindungen kopieren**: Wenn Sie sowohl **Bereitstellungen** als auch **Bereitstellungs-Bindungen** auswählen, werden auch Schnittstellen-Bindungen kopiert. Jede Bindung geht auf die Kopie ihrer Bereitstellung über; umgebungsspezifische Details (Endpunkte, Authentifizierung, Job-Namen) werden gelöscht, und der Bindungsstatus wird auf **Vorgeschlagen** zurückgesetzt.
 
 **ETL/Middleware-Anwendungen**: Wenn die Anwendung **Datenintegration / ETL** aktiviert hat, zeigt der Assistent auch Schnittstellen an, die *durch* diese Anwendung als Middleware fließen. Dies sind Schnittstellen, bei denen eine andere Quelle Daten an ein anderes Ziel über Ihren ETL sendet. Das Kopieren erstellt neue Schnittstellendefinitionen für den aufgerüsteten ETL mit ordnungsgemäß aktualisierten Middleware-Referenzen.
 
@@ -642,7 +666,8 @@ Der Preflight wendet dieselben Regeln an wie der Arbeitsbereich. Eine Zeile wird
 - ihre Kategorie oder ihr Lebenszyklus zu keinem Code und keinem Namen des Katalogs passt;
 - eine Verantwortlichen-E-Mail zu keinem Benutzer passt;
 - ein Unternehmen oder eine Abteilung unbekannt oder deaktiviert ist, eine Abteilung zu einem Unternehmen gehört, das die Zeile nicht wählt, oder ein Abteilungsname mehrdeutig ist (siehe [Unternehmen und Abteilungen](#csv-companies-and-departments));
-- das Entfernen eines Unternehmens Schnittstellen der Anwendung ändern würde (siehe [Ein Unternehmen entfernen](#removing-a-company));
+- das Entfernen eines Unternehmens Schnittstellen oder Bereitstellungen der Anwendung ändern würde (siehe [Ein Unternehmen entfernen](#removing-a-company));
+- ihre Zelle **Bereitstellungen** nicht gelesen werden kann oder ein Unternehmen nennt, das die Zeile nicht wählt (siehe [Bereitstellungen](#csv-deployments));
 - ihr **Support-Ende** oder ihr **Außerbetriebnahmedatum** vor ihrem **Go-Live** liegt;
 - `is_suite` für eine Suite, die noch Anwendungen enthält, `no` ist.
 
@@ -723,7 +748,31 @@ Die Verantwortlichen jedes Typs folgen ihren eigenen Zellen. Wenn alle Zellen ei
 | `companies` | Unternehmen, die die Anwendung nutzen | Namen oder Referenzen (`COMP-4`), getrennt durch `;`. `__ALL__` steht in jeder Sprache für den gesamten Konzern |
 | `departments` | Gewählte Abteilungen | Namen oder Referenzen (`DEPT-2`), getrennt durch `;`. Ein Name, den mehrere Unternehmen verwenden, wird `Abteilung · Unternehmen` geschrieben |
 
-Eine leere Zelle behält den gespeicherten Wert, und `-` leert die Spalte. Wird **Unternehmen** geleert, wird auch **Abteilungen** geleert. Ändert sich die Zelle **Unternehmen** und ist die Zelle **Abteilungen** leer, bleiben die Abteilungen der behaltenen Unternehmen, und die der entfernten Unternehmen gehen. Der Export schreibt jede Abteilung mit ihrem Unternehmen, wenn die Anwendung mehrere Unternehmen hat.
+Eine leere Zelle behält den gespeicherten Wert, und `-` leert die Spalte. Wird **Unternehmen** geleert, wird auch **Abteilungen** geleert. Ändert sich die Zelle **Unternehmen** und ist die Zelle **Abteilungen** leer, bleiben die Abteilungen der behaltenen Unternehmen, und die der entfernten Unternehmen gehen. Der Export schreibt jede Abteilung mit ihrem Unternehmen, wenn die Anwendung mehrere Unternehmen hat. In einem Namen behält `\` das folgende Zeichen als Text: Schreiben Sie `\;` für ein `;` und `\\` für ein `\`, wie es der Export tut.
+
+#### Bereitstellungen { #csv-deployments }
+
+| CSV-Spalte | Beschreibung | Hinweise |
+|------------|-------------|-------|
+| `deployments` | Die Bereitstellungen der Anwendung | Ein Eintrag pro Bereitstellung, getrennt durch `; `. Siehe unten |
+
+Jeder Eintrag wird `umgebung/name:Unternehmen 1|Unternehmen 2` geschrieben:
+
+- die Umgebung ist ihr Code: `prod`, `pre_prod`, `qa`, `test`, `dev` oder `sandbox`;
+- `/` und ein Name sind optional. Ein Name hat höchstens 200 Zeichen;
+- `:` und die Unternehmen sind optional. Unternehmen werden durch `|` getrennt, nach Name (Groß- und Kleinschreibung egal) oder Referenz (`COMP-4`). Ohne Unternehmen ist die Bereitstellung gemeinsam;
+- im Namen einer Bereitstellung oder eines Unternehmens behält `\` das folgende Zeichen als Text: Schreiben Sie `\;`, `\:`, `\/`, `\|` und `\\` für diese Zeichen, zum Beispiel `prod/EU\:West:Unternehmen A`.
+
+Zum Beispiel ergibt `prod:Unternehmen A; prod:Unternehmen B; prod/Konzern; qa` zwei Produktionen, die je einem Unternehmen vorbehalten sind, eine gemeinsame Produktion namens „Konzern“ und eine gemeinsame QA-Bereitstellung. Der Export schreibt die Produktion zuerst, mit diesen Zeichen maskiert, sodass jeder Name unverändert wieder importiert wird.
+
+Beim Import:
+
+- Ein Eintrag, der einer Bereitstellung nach Umgebung, Name und Unternehmen entspricht, ändert nichts.
+- Sonst gibt ein Eintrag mit Unternehmen diese der einzigen Bereitstellung dieser Umgebung und dieses Namens, die kein anderer Eintrag der Zelle nennt. Gibt es keine solche Bereitstellung, legt der Eintrag eine an.
+- Ein Eintrag ohne Unternehmen ist eine gemeinsame Bereitstellung, die angelegt wird, wenn es sie nicht gibt. Er macht nie eine Bereitstellung gemeinsam, die Unternehmen nennt. Um neben einer solchen Bereitstellung eine gemeinsame hinzuzufügen, schreiben Sie auch diese in die Zelle, mit ihren Unternehmen.
+- Der Import löscht nie eine Bereitstellung. Eine leere Zelle behält die Bereitstellungen, und `-` wird abgelehnt.
+
+Die Unternehmen eines Eintrags müssen Unternehmen der Anwendung sein, sobald die Zeile geschrieben ist: Nennen Sie sie zuerst in `companies`. Die Zeile wird abgelehnt, wenn ein Eintrag nicht gelesen werden kann oder doppelt vorkommt, wenn eine Umgebung oder ein Unternehmen unbekannt ist, wenn ein Eintrag mehrere Bereitstellungen ändern könnte (schreiben Sie jede Bereitstellung mit ihren Unternehmen, oder geben Sie ihnen Namen), wenn ein Eintrag ohne Unternehmen eine Bereitstellung gemeinsam machen würde, die Unternehmen nennt, wenn ein Name zu lang ist, und wenn eine Bereitstellung einem Unternehmen nicht mehr dienen würde, von dem Schnittstellen-Bindungen abhängen (auch eine gemeinsame Bereitstellung, die Unternehmen erhält). Ein Export, der unverändert wieder importiert wird, ändert nichts.
 
 **Nur-Export-Felder** (im Vollständigen Export enthalten, aber nicht importierbar):
 
@@ -792,7 +841,7 @@ Der Dialog kehrt zur Prüfung zurück, die abgelehnte Zeile als Fehler. Wählen 
 
 ### Einschränkungen
 
-- **Bereitstellungen nicht enthalten**: Umgebungsbereitstellungen (Prod, QA, Dev) erfordern Arbeitsbereich-Konfiguration
+- **Bereitstellungen: nur Umgebung, Name und Unternehmen**: Die übrigen Felder einer Bereitstellung (Lebenszyklus, Basis-URL, SSO, MFA, Notizen) werden im Reiter **Bereitstellungen** gepflegt
 - **Server-Zuweisungen ausgeschlossen**: Server-Bindungen müssen im Reiter Bereitstellungen eingerichtet werden
 - **Schnittstellen ausgeschlossen**: Integrationsdefinitionen sind nicht Teil des Imports und Exports
 - **Maximal 4 Verantwortliche pro Typ**: Bis zu 4 Fachverantwortliche und 4 IT-Verantwortliche können importiert/exportiert werden
@@ -824,11 +873,11 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad deklariert auch eine Technologie für eine Anwendung oder entfernt sie, mit ihrer Version und, wenn Sie es verlangen, auf den Deployment-Servern der Anwendung. Dazu brauchen Sie das Recht, Anwendungen zu lesen, und die Stufe Mitglied für die Infrastruktur. Ein Business Contributor tut dies nur für die Anwendungen, an denen er beteiligt ist. Kad verknüpft kein Betriebssystem: Erfassen Sie es auf der Seite des Servers. Jede Änderung kommt als Vorschau, die Sie genehmigen. Wenn Sie Kad bitten, sie rückgängig zu machen, stellt es genau das wieder her, was es geändert hat. Eine dabei angelegte Version bleibt bei der Technologie.
 
-Kad liest die Unternehmen und Abteilungen einer Anwendung und ändert sie, jede Änderung als Vorschau, die Sie genehmigen. Er kann auch **Gesamter Konzern** wählen oder entfernen: Die Anwendung hat dann kein Unternehmen und keine Abteilung mehr, wie auf ihrer Seite. Ändert das Entfernen eines Unternehmens Schnittstellen, listet seine Vorschau die Schnittstellen auf, die das Unternehmen verlieren, und die gelöschten.
+Kad liest die Unternehmen und Abteilungen einer Anwendung und ändert sie, jede Änderung als Vorschau, die Sie genehmigen. Er kann auch **Gesamter Konzern** wählen oder entfernen: Die Anwendung hat dann kein Unternehmen und keine Abteilung mehr, wie auf ihrer Seite. Ändert das Entfernen eines Unternehmens Schnittstellen oder Bereitstellungen, listet seine Vorschau die Schnittstellen und Bereitstellungen auf, die das Unternehmen verlieren, die gelöschten und die gelöschten Bindungen. Das Genehmigen entfernt sie wie das Fenster von [Ein Unternehmen entfernen](#removing-a-company). Eine solche Änderung kann nicht rückgängig gemacht werden: Fügen Sie das Unternehmen mit einer neuen Vorschau wieder hinzu.
 
 Kad setzt Kategorie, Lebenszyklus und Zugriffsmethoden einer Anwendung über ihren Namen oder ihren Code. Einen nicht mehr angebotenen Wert lehnt Kad ab, außer die Anwendung hat ihn bereits, und listet die zulässigen Werte auf.
 
-Mit der Stufe Mitglied für Anwendungen legt Kad eine Bereitstellung an, ändert sie und löscht sie, mit den Feldern des Reiters **Bereitstellungen**, eine Bereitstellung pro Vorschau. Die Vorschau nennt die Bereitstellung nach ihrer Umgebung und zeigt jedes Feld, das sie ändert. Kad lehnt eine Umgebung ab, die die Anwendung bereits hat, und eine Bereitstellung, die noch von Servern oder Schnittstellen genutzt wird. Um einen Server hinzuzufügen, nennt Kad die Bereitstellung und fragt Sie, welche gemeint ist, wenn die genannte Umgebung mehrere hat.
+Mit der Stufe Mitglied für Anwendungen legt Kad eine Bereitstellung an, ändert sie und löscht sie, mit den Feldern des Reiters **Bereitstellungen**, ihr Name und ihre Unternehmen eingeschlossen, eine Bereitstellung pro Vorschau. Die Vorschau nennt die Bereitstellung nach ihrer Bezeichnung und zeigt jedes Feld, das sie ändert. Sie können eine Bereitstellung so nennen, wie Sie es sagen würden, zum Beispiel „die Produktion von Unternehmen A“: Kad nimmt unter den Bereitstellungen dieser Umgebung, die dem Unternehmen dienen, die mit den wenigsten Unternehmen. Sind mehrere gleichauf, listet Kad sie auf und fragt, welche gemeint ist. Kad lehnt eine Bereitstellung mit derselben Umgebung, denselben Unternehmen und demselben Namen wie eine andere ab. Das Löschen einer Bereitstellung, die Unternehmen dient, oder das Entfernen ihres letzten Unternehmens löscht sie mit ihren Serverzuordnungen und ihren Bindungen: Die Vorschau zählt sie, und die Änderung kann nicht rückgängig gemacht werden. Eine gemeinsame Bereitstellung, die noch von Servern oder Bindungen genutzt wird, wird nicht gelöscht: Kad sagt, was zuerst zu entfernen ist. Unternehmen zu nennen erfordert das Recht, Unternehmen zu lesen. Dient eine Bereitstellung einem Unternehmen nicht mehr, von dem Bindungen abhängen (auch eine gemeinsame Bereitstellung, die Unternehmen erhält), listet die Vorschau die gelöschten Bindungen auf, und die Änderung kann nicht rückgängig gemacht werden. Um einen Server hinzuzufügen, nennt Kad seine Bereitstellung auf dieselbe Weise.
 
 Fragen Sie zum Beispiel: „Füge CheeseTrack und seinen Servern PostgreSQL 16 hinzu“, „Entferne PostgreSQL 14 von CheeseTrack“, „Welche Anwendungen erreichen in den nächsten sechs Monaten ihr Supportende?“ oder „Welche Anwendungen deklarieren PostgreSQL 14?“
 

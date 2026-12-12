@@ -1,3 +1,4 @@
+import { readDeploymentDesignations, type DeploymentDesignation } from '../../app-instances/deployment-designation';
 import type { TenantRequest } from '../../common/decorators/tenant.decorator';
 import {
   recordHistoryChildKind,
@@ -65,7 +66,7 @@ function stateId(state: string): string | null {
 function collectSetIds(ctx: { ids: Map<FamilyKey, Set<string>> }, label: string, row: AuditRow) {
   const family: FamilyKey | null = label === 'interface_owners'
     ? 'user'
-    : label === 'interface_companies' || label === 'application_companies'
+    : label === 'interface_companies' || label === 'application_companies' || label === 'app_instance_companies'
       ? 'company'
       : label === 'interface_dependencies'
         ? 'interface'
@@ -89,6 +90,7 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
   const costLines = new Set<string>();
   const linkLines = new Set<string>();
   const instances = new Set<string>();
+  const legs = new Set<string>();
   const criteria = new Set<string>();
   const criterionOptions = new Set<string>();
 
@@ -270,13 +272,28 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
         if (isPlainObject(payload) && isUuid(payload.app_instance_id)) instances.add(payload.app_instance_id.toLowerCase());
       }
     }
+    // A deployment's companies name the deployment in `record_id`: the entry is titled by its environment.
+    if (label === 'app_instance_companies' && isUuid(row.record_id)) instances.add(String(row.record_id).toLowerCase());
+    // A deployment itself: its label beside its environment when the environment holds several.
+    if (label === 'app_instances' && isUuid(row.record_id)) instances.add(String(row.record_id).toLowerCase());
+    // An interface's binding links a source and a target deployment: named when their environment holds several.
+    if (label === 'interface_bindings') {
+      for (const payload of payloads(row)) {
+        if (!isPlainObject(payload)) continue;
+        for (const key of ['source_instance_id', 'target_instance_id'] as const) {
+          if (isUuid(payload[key])) instances.add(payload[key].toLowerCase());
+        }
+        // Its leg: named when the route has several.
+        if (isUuid(payload.interface_leg_id)) legs.add(payload.interface_leg_id.toLowerCase());
+      }
+    }
   };
 
   for (const row of rows) {
     const isRecord = entry.auditLabels.includes(row.table_name);
     collect(row.table_name, isRecord ? null : recordHistoryChildKind(entry, row.table_name), row);
   }
-  return { ids, versions, axes, categories, instances, criteria, criterionOptions, costLines, linkLines };
+  return { ids, versions, axes, categories, instances, legs, criteria, criterionOptions, costLines, linkLines };
 }
 
 /**
@@ -319,7 +336,7 @@ export async function loadPageContext(
   const readable = readableFamilies(ctx);
   const recordReadable = options.recordReadable !== false;
   if (!recordReadable) {
-    for (const set of [collected.versions, collected.axes, collected.categories, collected.instances, collected.criteria, collected.criterionOptions]) {
+    for (const set of [collected.versions, collected.axes, collected.categories, collected.instances, collected.legs, collected.criteria, collected.criterionOptions]) {
       set.clear();
     }
   }
@@ -383,7 +400,7 @@ export async function loadPageContext(
     }
   }
 
-  // An assignment names its deployment; the entry is titled by the deployment's environment. Only
+  // An assignment and a deployment's companies name the deployment; the entry is titled by its environment. Only
   // the record's own deployments are read: they are part of the application the person reads.
   const instances = new Map<string, string | null>();
   if (entry.table === 'applications' && collected.instances.size > 0) {
@@ -394,6 +411,64 @@ export async function loadPageContext(
       [tenantId, id, Array.from(collected.instances)],
     );
     for (const row of rows) instances.set(row.id.toLowerCase(), row.environment ?? null);
+  }
+  // Their label's pieces: an entry on a deployment whose environment holds several names it whole.
+  // An interface's bindings: the deployments they link, named the same way.
+  const bindingInstances = entry.table === 'interfaces' ? Array.from(collected.instances) : [];
+  const instanceLabels = instances.size > 0 || bindingInstances.length > 0
+    ? await readDeploymentDesignations(reader.manager, tenantId, [...instances.keys(), ...bindingInstances])
+    : new Map<string, DeploymentDesignation>();
+  // A deployment deleted since reads as the journal keeps it: its environment and its name, from its
+  // last own row under this application.
+  const gone = entry.table === 'applications' ? Array.from(collected.instances).filter((instanceId) => !instances.has(instanceId)) : [];
+  if (gone.length > 0) {
+    const rows: Array<{ id: string; payload: unknown }> = await reader.manager.query(
+      `SELECT DISTINCT ON (record_id) record_id::text AS id, COALESCE(after_json, before_json) AS payload
+         FROM audit_log
+        WHERE tenant_id = $1 AND table_name = 'app_instances' AND parent_table = 'applications' AND parent_id = $2
+          AND record_id = ANY($3::uuid[])
+        ORDER BY record_id, created_at DESC`,
+      [tenantId, id, gone],
+    );
+    for (const row of rows) {
+      const payload = isPlainObject(row.payload) ? row.payload : {};
+      const environment = typeof payload.environment === 'string' && payload.environment.trim() ? payload.environment.trim() : null;
+      if (!environment) continue;
+      const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim() : null;
+      const instanceId = row.id.toLowerCase();
+      instances.set(instanceId, environment);
+      // Its companies are not kept on its row: the name alone tells it apart, if it had one.
+      instanceLabels.set(instanceId, { id: instanceId, application_id: id, environment, name, companies: [], shared: false, alone: !name });
+    }
+  }
+
+  // The leg of each binding, by its type: the current legs of the interface, else, for a leg removed
+  // since, the type its last snapshot in the journal keeps (none when the journal never named it).
+  const bindingLegs = new Map<string, string>();
+  if (entry.table === 'interfaces' && collected.legs.size > 0) {
+    const rows: Array<{ id: string; leg_type: string | null }> = await reader.manager.query(
+      `SELECT id::text AS id, leg_type
+         FROM interface_legs
+        WHERE tenant_id = $1 AND interface_id = $2 AND id = ANY($3::uuid[])`,
+      [tenantId, id, Array.from(collected.legs)],
+    );
+    for (const row of rows) if (row.leg_type) bindingLegs.set(row.id.toLowerCase(), row.leg_type);
+    const goneLegs = Array.from(collected.legs).filter((legId) => !bindingLegs.has(legId));
+    if (goneLegs.length > 0) {
+      const kept: Array<{ id: string; leg_type: string | null }> = await reader.manager.query(
+        `SELECT DISTINCT ON (lower(leg->>'id')) lower(leg->>'id') AS id, leg->>'leg_type' AS leg_type
+           FROM audit_log a
+           CROSS JOIN LATERAL jsonb_array_elements(
+             (CASE WHEN jsonb_typeof(a.after_json) = 'array' THEN a.after_json ELSE '[]'::jsonb END)
+             || (CASE WHEN jsonb_typeof(a.before_json) = 'array' THEN a.before_json ELSE '[]'::jsonb END)
+           ) AS leg
+          WHERE a.tenant_id = $1 AND a.table_name = 'interface_legs' AND a.record_id = $2
+            AND lower(leg->>'id') = ANY($3::text[])
+          ORDER BY lower(leg->>'id'), a.created_at DESC`,
+        [tenantId, id, goneLegs],
+      );
+      for (const row of kept) if (row.leg_type) bindingLegs.set(row.id, row.leg_type);
+    }
   }
 
   // The scoring of a project or a request: the criteria and options its rows name, as the scoring
@@ -439,7 +514,8 @@ export async function loadPageContext(
   }
 
   return {
-    entry, recordId: id, users, versions, references, deleted, readable, dimensions, categories, entityLabels, instances,
+    entry, recordId: id, users, versions, references, deleted, readable, dimensions, categories, entityLabels, instances, instanceLabels,
+    ...(bindingLegs.size > 0 ? { bindingLegs } : {}),
     criteria, criterionOptions, costLines, ...(costLinkNames ? { costLinkLines: costLines } : {}),
   };
 }

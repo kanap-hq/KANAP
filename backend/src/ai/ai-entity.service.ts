@@ -1,5 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
+import { deploymentRefs, readDeploymentDesignations } from '../app-instances/deployment-designation';
+import { AI_DEPLOYMENT_COMPANIES_WITHHELD, aiDeploymentLabel, aiDeploymentMetadata } from './ai-deployment-read';
 import { applicationDescriptionSql } from '../applications/application-description';
 import { bilingualDocumentTsQuerySql } from '../common/document-search-tsquery';
 import { escapeLikePattern } from '../common/ag-grid-filtering';
@@ -103,6 +105,19 @@ function boundedGroup(relation: string, label: string, items: AiEntitySummaryDto
 }
 
 /** Distinct non-empty texts, joined; null when none. */
+/** Deployment labels, each once, joined by "; " (a label lists its companies with commas). */
+function joinedLabels(values: Array<string | null | undefined>): string | null {
+  const distinct = Array.from(new Set(values.filter((value): value is string => !!value)));
+  return distinct.length ? distinct.join('; ') : null;
+}
+
+/** An asset's deployments for a person who does not read the applications. */
+const AI_HOSTED_DEPLOYMENTS_WITHHELD = {
+  field: 'deployments',
+  reason: 'The deployments a server runs are read with the right on applications, and this person does not have it. '
+    + 'Tell them the deployments of this server are not available to them, and never report the server as running none.',
+};
+
 function joinedDistinct(values: Array<string | null | undefined>): string | null {
   const distinct = Array.from(new Set(values.filter((value): value is string => !!value)));
   return distinct.length ? distinct.join(', ') : null;
@@ -3232,14 +3247,19 @@ export class AiEntityService {
         [applicationId, tenantId],
       );
     const instanceRows = await // The environments of the deployments. The legacy applications.environment column is not read.
-      manager.query<Array<{ environment: string | null }>>(
-        `SELECT ai.environment
+      manager.query<Array<{ id: string; environment: string | null }>>(
+        `SELECT ai.id, ai.environment
          FROM app_instances ai
          WHERE ai.application_id = $1
            AND ai.tenant_id = $2
          ORDER BY ai.environment ASC`,
         [applicationId, tenantId],
       );
+    // Each deployment named whole (an environment may hold several), its companies with the right on companies.
+    const readsCompanies = await this.canReadType(context, 'companies');
+    const designations = await readDeploymentDesignations(manager, tenantId, instanceRows.map((row) => row.id));
+    const deployments = deploymentRefs(designations, instanceRows.map((row) => row.id))
+      .map((deployment) => aiDeploymentMetadata(designations.get(deployment.id)!, readsCompanies));
 
     const businessOwners = ownerRows.filter((row) => row.owner_type === 'business').map((row) => toPersonMetadata(row));
     const itOwners = ownerRows.filter((row) => row.owner_type === 'it').map((row) => toPersonMetadata(row));
@@ -3257,6 +3277,7 @@ export class AiEntityService {
         metadata: {
           lifecycle: application.lifecycle,
           environments: joinedDistinct(instanceRows.map((row) => row.environment)),
+          deployments,
           editor: application.editor,
           criticality: application.criticality,
           cyber_criticality: application.cyber_criticality,
@@ -3285,6 +3306,7 @@ export class AiEntityService {
       // The servers the application runs on: its Deployments tab shows them without the infrastructure right.
       ].filter((group) => group.items.length > 0), ['linked_assets']),
       knowledge: await this.getKnowledgeContext(context, 'applications', applicationId, manager),
+      ...(deployments.length > 0 && !readsCompanies ? { fields_withheld: [AI_DEPLOYMENT_COMPANIES_WITHHELD] } : {}),
     };
   }
 
@@ -3350,8 +3372,9 @@ export class AiEntityService {
            AND rel.tenant_id = $2`,
         [assetId, tenantId],
       );
-    const applicationRows = await manager.query<SearchRow[]>(
-        `SELECT a.id, a.sequential_id AS item_ref, NULL::int AS item_number, a.name AS label, ${applicationDescriptionSql('a')} AS summary, a.status, a.updated_at
+    const applicationRows = await manager.query<Array<SearchRow & { app_instance_id: string }>>(
+        `SELECT a.id, a.sequential_id AS item_ref, NULL::int AS item_number, a.name AS label, ${applicationDescriptionSql('a')} AS summary, a.status, a.updated_at,
+                ai.id AS app_instance_id
          -- The applications running on the asset (effective: a member runs what its clusters carry).
          FROM (${effectiveAssignmentsSql({ tenant: '$2', assets: 'ARRAY[$1::uuid]' })}) aaa
          JOIN app_instances ai ON ai.id = aaa.app_instance_id AND ai.tenant_id = $2 AND ai.tenant_id = aaa.tenant_id
@@ -3362,6 +3385,23 @@ export class AiEntityService {
          ORDER BY a.updated_at DESC`,
         assetApplicationParams,
       );
+    // The deployments it runs, each named whole with its application (an environment may hold several),
+    // for a person who reads the applications; their companies with the right on companies.
+    const readsApplications = await this.canReadType(context, 'applications');
+    const readsCompanies = await this.canReadType(context, 'companies');
+    const hosted = readsApplications
+      ? await readDeploymentDesignations(manager, tenantId, applicationRows.map((row) => row.app_instance_id))
+      : new Map();
+    const applicationOf = new Map(applicationRows.map((row) => [String(row.app_instance_id).toLowerCase(), row]));
+    const hostedDeployments = deploymentRefs(hosted, applicationRows.map((row) => row.app_instance_id)).map((deployment) => ({
+      application: applicationOf.get(deployment.id)?.item_ref ?? null,
+      application_name: applicationOf.get(deployment.id)?.label ?? null,
+      ...aiDeploymentMetadata(hosted.get(deployment.id)!, readsCompanies),
+    }));
+    const assetWithheld = [
+      ...(!readsApplications && applicationRows.length > 0 ? [AI_HOSTED_DEPLOYMENTS_WITHHELD] : []),
+      ...(hostedDeployments.length > 0 && !readsCompanies ? [AI_DEPLOYMENT_COMPANIES_WITHHELD] : []),
+    ];
 
     return {
       entity: {
@@ -3380,6 +3420,7 @@ export class AiEntityService {
           fqdn: asset.fqdn,
           region: asset.region,
           zone: asset.zone,
+          ...(readsApplications ? { deployments: hostedDeployments } : {}),
         },
       },
       related: await this.readableGroups(context, [
@@ -3390,6 +3431,7 @@ export class AiEntityService {
         ...await this.assetTechnologyGroups(context, assetId),
       ].filter((group) => group.items.length > 0)),
       knowledge: await this.getKnowledgeContext(context, 'assets', assetId, manager),
+      ...(assetWithheld.length > 0 ? { fields_withheld: assetWithheld } : {}),
     };
   }
 
@@ -3426,6 +3468,7 @@ export class AiEntityService {
     if (!this.technologyLinks) return [];
     if (!(await this.policy.canReadEntityType(context, 'technologies', context.manager))) return [];
     const { items } = await this.technologyLinks.technologiesOfApplication(applicationId, { manager: context.manager, tenantId: context.tenantId });
+    const readsCompanies = await this.canReadType(context, 'companies');
     const declared = items.filter((item) => item.kind === 'declared').map((item) => toSummary('technologies', {
       id: item.technology_id,
       ref: item.technology_reference,
@@ -3451,6 +3494,8 @@ export class AiEntityService {
       metadata: {
         version: rows[0].version_label,
         environments: joinedDistinct(rows.map((row) => row.environment)),
+        // The deployments that bring it, by label: an environment may hold several.
+        deployments: joinedLabels(rows.map((row) => (row.deployment && row.environment ? aiDeploymentLabel({ ...row.deployment, environment: row.environment }, readsCompanies) : null))),
         servers: joinedDistinct(rows.map((row) => row.asset_name)),
         installed_on: joinedDistinct(rows.map((row) => row.via_asset_name)),
       },
@@ -3549,6 +3594,7 @@ export class AiEntityService {
           [tenantId, assetIds],
         )
         : []).map((row) => [row.id, row.name]));
+      const readsCompanies = await this.canReadType(context, 'companies');
       const summaries = (kind: ReachedApplication['kind'], apps: SearchRow[]) => apps.map((app) => {
         const rows = byApplication.get(app.id)?.[kind] ?? [];
         const versions = joinedDistinct(rows.map((row) => (row.technology_version_id ? versionLabels.get(row.technology_version_id) : null)));
@@ -3559,6 +3605,8 @@ export class AiEntityService {
             : {
               version: versions,
               environments: joinedDistinct(rows.map((row) => row.environment)),
+              // The deployments that bring it, by label: an environment may hold several.
+              deployments: joinedLabels(rows.map((row) => (row.deployment && row.environment ? aiDeploymentLabel({ ...row.deployment, environment: row.environment }, readsCompanies) : null))),
               servers: joinedDistinct(rows.map((row) => (row.asset_id ? assetNames.get(row.asset_id) : null))),
               installed_on: joinedDistinct(rows.map((row) => (row.via_asset_id ? assetNames.get(row.via_asset_id) : null))),
             },

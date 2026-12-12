@@ -1,6 +1,6 @@
-﻿id;Référence;Nom;Notes;Type d’actif;Est un cluster;Environnement;Zone d’administration;Site;Cycle de vie;Date de mise en service;Date de fin de vie;Appartenance au cluster;Système d’exploitation;Vulnérabilités à examiner;Vulnérabilités graves;Nom d’hôte;Domaine;Alias;Type d’adresse IP 1;Adresse IP 1;Sous-réseau IP 1 (CIDR);Type d’adresse IP 2;Adresse IP 2;Sous-réseau IP 2 (CIDR);Type d’adresse IP 3;Adresse IP 3;Sous-réseau IP 3 (CIDR);Type d’adresse IP 4;Adresse IP 4;Sous-réseau IP 4 (CIDR)
-row-1;AST-1;Plain name;Plain name;Plain name;oui;Plain name;Plain name;locations.location_reference;Plain name;01/03/2026;01/03/2026;Plain name;Plain name;0;0;Plain name;Plain name;alpha, beta;Management;10.0.0.1;10.0.0.0/24;Production;10.0.1.1;;;;;;;
-row-2;AST-2;"'=HYPERLINK(""http://x"")";"'=HYPERLINK(""http://x"")";"'=HYPERLINK(""http://x"")";non;"'=HYPERLINK(""http://x"")";"'=HYPERLINK(""http://x"")";locations.location_reference;"'=HYPERLINK(""http://x"")";27/10/2026;27/10/2026;"'=HYPERLINK(""http://x"")";"'=HYPERLINK(""http://x"")";3;1;"'=HYPERLINK(""http://x"")";"'=HYPERLINK(""http://x"")";;Management;10.0.0.1;10.0.0.0/24;Production;10.0.1.1;;;;;;;
+﻿id;Référence;Nom;Notes;Type d’actif;Est un cluster;Environnement;Zone d’administration;Site;Cycle de vie;Date de mise en service;Date de fin de vie;Appartenance au cluster;Sociétés servies;Système d’exploitation;Vulnérabilités à examiner;Vulnérabilités graves;Nom d’hôte;Domaine;Alias;Type d’adresse IP 1;Adresse IP 1;Sous-réseau IP 1 (CIDR);Type d’adresse IP 2;Adresse IP 2;Sous-réseau IP 2 (CIDR);Type d’adresse IP 3;Adresse IP 3;Sous-réseau IP 3 (CIDR);Type d’adresse IP 4;Adresse IP 4;Sous-réseau IP 4 (CIDR)
+row-1;AST-1;Plain name;Plain name;Plain name;oui;Plain name;Plain name;locations.location_reference;Plain name;01/03/2026;01/03/2026;Plain name;Plain name;Plain name;0;0;Plain name;Plain name;alpha, beta;Management;10.0.0.1;10.0.0.0/24;Production;10.0.1.1;;;;;;;
+row-2;AST-2;"'=HYPERLINK(""http://x"")";"'=HYPERLINK(""http://x"")";"'=HYPERLINK(""http://x"")";non;"'=HYPERLINK(""http://x"")";"'=HYPERLINK(""http://x"")";locations.location_reference;"'=HYPERLINK(""http://x"")";27/10/2026;27/10/2026;"'=HYPERLINK(""http://x"")";"'=HYPERLINK(""http://x"")";"'=HYPERLINK(""http://x"")";3;1;"'=HYPERLINK(""http://x"")";"'=HYPERLINK(""http://x"")";;Management;10.0.0.1;10.0.0.0/24;Production;10.0.1.1;;;;;;;
 row-3;;"Line; ""quoted""
 second line";"Line; ""quoted""
 second line";"Line; ""quoted""
@@ -9,7 +9,8 @@ second line";"Line; ""quoted""
 second line";;"Line; ""quoted""
 second line";;;"Line; ""quoted""
 second line";"Line; ""quoted""
+second line";"Line; ""quoted""
 second line";;;"Line; ""quoted""
 second line";"Line; ""quoted""
 second line";;;;;;;;;;;;;
-row-4;AST-4;-12;-12;-12;oui;-12;-12;locations.location_reference;-12;2026-02-30;2026-02-30;-12;-12;9;3;-12;-12;'+cmd;Management;10.0.0.1;10.0.0.0/24;Production;10.0.1.1;;;;;;;
+row-4;AST-4;-12;-12;-12;oui;-12;-12;locations.location_reference;-12;2026-02-30;2026-02-30;-12;-12;-12;9;3;-12;-12;'+cmd;Management;10.0.0.1;10.0.0.0/24;Production;10.0.1.1;;;;;;;

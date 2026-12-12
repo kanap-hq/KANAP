@@ -155,7 +155,7 @@ A cell with no value shows a dash.
 
 **Owners**: The people you choose replace the owners of that role on each application. The other role keeps its people: changing the **Business owners** leaves the **IT owners** as they are.
 
-**Companies**: The companies you choose replace the companies of each application. The departments of a company removed go with it; those of the companies kept stay. A removal that would change interfaces of an application is refused for that application: remove the company from its page, which shows what goes with it (see [Removing a company](#removing-a-company)).
+**Companies**: The companies you choose replace the companies of each application. The departments of a company removed go with it; those of the companies kept stay. A removal that would change interfaces or deployments of an application is refused for that application: remove the company from its page, which shows what goes with it (see [Removing a company](#removing-a-company)).
 
 **Emptying a field**: For **Business owners**, **IT owners**, **Companies**, **Business criticality** and **Cyber criticality**, click **Empty the field** (eraser icon) beside the value. The value reads **Empty**. For owners, the role is left with nobody. **Category** and **Lifecycle** cannot be emptied.
 
@@ -229,14 +229,22 @@ Each change is saved at once. A department chosen by an application cannot move 
 
 #### Removing a company { #removing-a-company }
 
-An interface of the application may be restricted to the company you remove (see [Companies of an interface](interfaces.md#companies-of-an-interface)). The change is then not saved straight away: a window lists those interfaces first.
+The interfaces and the deployments of the application may depend on the company you remove (see [Companies of an interface](interfaces.md#companies-of-an-interface) and [Companies of a deployment](#deployments)). The change is then not saved straight away: a window lists first what goes with it.
 
-- An interface restricted to other companies too loses the company.
-- An interface whose only company was this one is deleted, with what it holds. The window counts it, for example its legs, bindings, mappings, links and attachments.
+- An interface restricted to other companies too loses the company. An interface whose only company was this one is deleted, with what it holds. The window counts it, for example its legs, bindings, mappings, links and attachments.
+- A deployment reserved for other companies too loses the company. A deployment whose only company was this one is deleted, with its server assignments and its interface bindings. The window counts them. A shared deployment does not change.
+- An interface binding is deleted when its deployment would then serve none of the companies of the interface.
+- The window also names the legs left without a binding in an environment, and the connections that lose their interface.
+
+The same window opens when you untick a company in the **Companies** of a deployment, or in the **Companies** of an interface, and that change deletes bindings.
 
 Click **Remove** to confirm, or **Cancel** to keep the company. When the list changed in the meantime, the window says so and shows it again.
 
-Deleting an interface needs the Administrator level on applications. Without it, the window lists the interfaces and offers **Close** only: ask an administrator of applications to delete them, or change their companies first.
+**When the removal is blocked**, the window lists what would go, says why, and offers **Close** only:
+
+- Deleting an interface needs the Administrator level on applications. Ask an administrator of applications to delete it, or change its companies first.
+- Deleting a deployment with its servers needs the Member level on infrastructure. Remove its servers first, or ask someone with that level.
+- A deployment would be left with the same companies and name as another deployment of its environment. Rename or delete one of them first.
 
 A change in bulk and an import refuse such a removal: make it from the application's page.
 
@@ -259,19 +267,33 @@ The Overview tab is the application's narrative. It contains:
 
 ---
 
-### Deployments
+### Deployments { #deployments }
 
-The Deployments tab documents where the application actually runs: one block per environment, with the servers attached to each.
+The Deployments tab documents where the application actually runs: one block per deployment, with the servers attached to each.
 
-**Environments**: Production, Pre-prod, QA, Test, Dev, Sandbox.
+**Environments**: Production, Pre-prod, QA, Test, Dev, Sandbox. An environment can hold several deployments, for example one production per company or per region.
 
 **For each deployment you can capture**:
-- **Lifecycle**: per-environment status (Active, Proposed, Deprecated, Retired, etc.)
-- **Base URL**: the access URL for this environment
+- **Name**: optional. It tells apart the deployments of one environment, for example "Europe" or "Lyon plant"
+- **Companies**: the companies the deployment serves (see below)
+- **Lifecycle**: the status of this deployment (Active, Proposed, Deprecated, Retired, etc.)
+- **Base URL**: the access URL of this deployment
 - **SSO enabled** / **MFA supported**
 - **Notes**
 
-**Add deployment** opens a dialog where you set environment, lifecycle, base URL, SSO/MFA flags and notes. Each environment can only be added once. The lifecycle chip on a deployment header can also be changed inline from a popup menu. A deployment that still has servers or interface bindings cannot be deleted: remove them first.
+**Add deployment** opens a dialog with these fields. A new deployment starts on the first environment that has none yet. Two deployments of the same environment, with the same companies and the same name, are refused: give one of them a name, or other companies. The lifecycle chip on a deployment header can also be changed inline from a popup menu. A deployment that still has servers or interface bindings cannot be deleted: remove them first.
+
+On this tab, a deployment's environment is chosen when it is created; Kad can move a deployment to another environment. Its interface bindings follow it when the deployment at their other end is already in the new environment. Otherwise the move is refused: remove that binding first. The move is also refused when a leg of one of its interfaces already has a binding in the new environment.
+
+**Companies of a deployment**: the field shows when the application has companies, and offers those companies only.
+
+- **All companies of the application** is ticked by default. The deployment is then shared: it serves every company of the application, including a company added to the application later.
+- Ticking companies reserves the deployment for them. Tick **All companies of the application** again, or untick the last company, to share it again.
+- Unticking a company that interface bindings depend on opens the window of [Removing a company](#removing-a-company) before anything is saved. So does a shared deployment reserved for some companies when bindings depend on the others.
+
+**Header of a deployment**: each block starts with the environment and the name of the deployment, its lifecycle, then its **Companies**: their names, or **All companies of the application** for a shared deployment. Beyond two companies, the header shows the first two and a count, and its tooltip names them all. When the application has no companies, the header shows none. The base URL, SSO and MFA are in the deployment's edit window.
+
+**Label of a deployment**: the only deployment of an environment is named by its environment and its name when it has one, for example "Production" or "Production · Europe". When an environment holds several, each one is named by its environment, its name and its companies, for example "Production · Europe · Company A", or "all companies" for a shared one. Beyond two companies, the label shows the first two and a count, and its tooltip names them all. The servers, the interfaces, the maps, the history and Kad use the same label. On the Deployments tab, the companies are shown beside the label, in the header.
 
 **Servers per deployment**: Each deployment block shows a table of assigned servers:
 
@@ -509,7 +531,9 @@ Classification and continuity values are copied, but the new version starts with
 
 During version creation, the wizard shows all interfaces where this application is source, target, or middleware (when ETL is enabled). Selected interfaces are duplicated with their references updated to the new version. Each migrated interface includes its legs, owners, companies, key identifiers, links, data residency and its specification (the source's text and images). An empty interface ID stays empty. Migrated interfaces start with a **Proposed** lifecycle. The original interfaces stay linked to the old version.
 
-**Copying bindings**: If you select both **Deployments** and **Deployment bindings**, interface bindings are also copied. Bindings are mapped to the new application's deployments (matched by environment); environment-specific details (endpoints, authentication, job names) are cleared, and binding status is reset to **Proposed**.
+**Copying deployments**: the copied deployments keep their names. With **Companies** copied too, they keep their companies. Without it, each copy is shared. When two deployments of an environment and a name differ only by their companies, the copy is refused: copy the companies of the application with them.
+
+**Copying bindings**: If you select both **Deployments** and **Deployment bindings**, interface bindings are also copied. Each binding moves to the copy of its deployment; environment-specific details (endpoints, authentication, job names) are cleared, and binding status is reset to **Proposed**.
 
 **ETL/Middleware applications**: If the application has **Data integration / ETL** enabled, the wizard also shows interfaces that *flow through* this application as middleware. These are interfaces where another source sends data to another target via your ETL. Copying them creates new interface definitions for the upgraded ETL with middleware references properly updated.
 
@@ -642,7 +666,8 @@ The preflight check applies the same rules as the workspace. A row is refused wh
 - its category or lifecycle matches no code or name of the catalog;
 - an owner email matches no user;
 - a company or a department is unknown or disabled, a department belongs to a company the row does not choose, or a department name is ambiguous (see [Companies and departments](#csv-companies-and-departments));
-- removing a company would change interfaces of the application (see [Removing a company](#removing-a-company));
+- removing a company would change interfaces or deployments of the application (see [Removing a company](#removing-a-company));
+- its **Deployments** cell cannot be read, or names a company the row does not choose (see [Deployments](#csv-deployments));
 - its **End of support** or **Retired date** is earlier than its **Go live**;
 - `is_suite` is `no` for a suite that still has applications in it.
 
@@ -723,7 +748,31 @@ The owners of each type follow their own cells. When all the cells of a type are
 | `companies` | Companies that use the application | Names or references (`COMP-4`), separated by `;`. `__ALL__` stands for the whole group, in every language |
 | `departments` | Departments chosen | Names or references (`DEPT-2`), separated by `;`. A name that several companies use is written `Department · Company` |
 
-An empty cell keeps the stored value, and `-` empties the column. Emptying **Companies** empties **Departments** too. When the **Companies** cell changes and the **Departments** cell is empty, the departments of the companies kept stay, and those of the companies removed go. The export writes each department with its company when the application has several companies.
+An empty cell keeps the stored value, and `-` empties the column. Emptying **Companies** empties **Departments** too. When the **Companies** cell changes and the **Departments** cell is empty, the departments of the companies kept stay, and those of the companies removed go. The export writes each department with its company when the application has several companies. In a name, `\` keeps the next character as text: write `\;` for a `;` and `\\` for a `\`, as the export does.
+
+#### Deployments { #csv-deployments }
+
+| CSV Column | Description | Notes |
+|------------|-------------|-------|
+| `deployments` | The deployments of the application | One entry per deployment, separated by `; `. See below |
+
+Each entry is written `environment/name:Company 1|Company 2`:
+
+- the environment is its code: `prod`, `pre_prod`, `qa`, `test`, `dev` or `sandbox`;
+- `/` and a name are optional. A name holds up to 200 characters;
+- `:` and the companies are optional. Companies are separated by `|`, by name (upper and lower case aside) or by reference (`COMP-4`). Without companies, the deployment is shared;
+- in the name of a deployment or of a company, `\` keeps the next character as text: write `\;`, `\:`, `\/`, `\|` and `\\` for these characters, for example `prod/EU\:West:Company A`.
+
+For example, `prod:Company A; prod:Company B; prod/Group; qa` gives two productions reserved for one company each, a shared production named "Group", and a shared QA deployment. The export writes production first, with these characters escaped, so that any name imports back as it is.
+
+On import:
+
+- An entry that matches a deployment by its environment, name and companies changes nothing.
+- Otherwise, an entry with companies gives them to the one deployment of that environment and name that no other entry of the cell names. With no such deployment, the entry creates one.
+- An entry without companies is a shared deployment, created when it does not exist. It never makes shared a deployment that names companies. To add a shared deployment beside such a deployment, write that deployment in the cell too, with its companies.
+- The import never deletes a deployment. An empty cell keeps the deployments, and `-` is refused.
+
+The companies of an entry must be companies of the application once the row is written: name them in `companies` first. The row is refused when an entry cannot be read or is written twice, when an environment or a company is unknown, when an entry could change several deployments (write each deployment with its companies, or give them names), when an entry without companies would make shared a deployment that names companies, when a name is too long, and when a deployment would stop serving a company that interface bindings depend on (a shared deployment given companies included). An export imported back as it is changes nothing.
 
 **Export-only fields** (included in Full Export but not importable):
 
@@ -792,7 +841,7 @@ The dialog goes back to the check, with the refused row in error. Choose again f
 
 ### Limitations
 
-- **Deployments not included**: Environment deployments (Prod, QA, Dev) require workspace configuration
+- **Deployments: environment, name and companies only**: the other fields of a deployment (lifecycle, base URL, SSO, MFA, notes) are set in the **Deployments** tab
 - **Server assignments excluded**: Server bindings must be set up in the Deployments tab
 - **Interfaces excluded**: Integration definitions are not part of the import and export
 - **Maximum 4 owners per type**: Up to 4 business owners and 4 IT owners can be imported/exported
@@ -824,11 +873,11 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad also declares a technology on an application, or removes it, with its version and, if you ask, on the application's deployment servers. This needs the right to read applications and the Member level on infrastructure. A Business Contributor does it only on the applications they take part in. Kad does not link an operating system: set it on the server's page. Every change comes as a preview that you approve. When you ask Kad to undo it, it puts back exactly what it changed. A version created along the way stays on the technology.
 
-Kad reads the companies and departments of an application and changes them, each change as a preview that you approve. It can also choose **Whole group**, or remove it: the application then has no company and no department, as on its page. When removing a company changes interfaces, its preview lists the interfaces that lose the company and those deleted.
+Kad reads the companies and departments of an application and changes them, each change as a preview that you approve. It can also choose **Whole group**, or remove it: the application then has no company and no department, as on its page. When removing a company changes interfaces or deployments, its preview lists the interfaces and deployments that lose the company, those deleted and the bindings deleted. Approving it removes them as the window of [Removing a company](#removing-a-company) does. Such a change cannot be undone: add the company back with a new preview.
 
 Kad sets the category, the lifecycle and the access methods of an application by their name or their code. It refuses a value no longer offered, unless the application already has it, and lists the values allowed.
 
-With the Member level on applications, Kad creates, changes and deletes a deployment, with the fields of the **Deployments** tab, one deployment per preview. The preview names the deployment by its environment and shows each field it changes. Kad refuses an environment the application already has, and a deployment that servers or interfaces still use. To add a server, Kad names the deployment, and asks you which one when the environment you name has several.
+With the Member level on applications, Kad creates, changes and deletes a deployment, with the fields of the **Deployments** tab, its name and its companies included, one deployment per preview. The preview names the deployment by its label and shows each field it changes. You can name a deployment as you would say it, for example "the production of Company A": Kad takes, among the deployments of that environment that serve the company, the one with the fewest companies. When several are tied, Kad lists them and asks which one. It refuses a deployment with the same environment, companies and name as another. Deleting a deployment that serves companies, or removing its last company, deletes it with its server assignments and its bindings: the preview counts them, and the change cannot be undone. A shared deployment that servers or bindings still use is not deleted: Kad says what to remove first. Naming companies needs the right to read companies. When a deployment stops serving a company that bindings depend on (a shared deployment given companies included), the preview lists the bindings deleted, and the change cannot be undone. To add a server, Kad names its deployment the same way.
 
 Ask, for example: "Add PostgreSQL 16 to CheeseTrack and its servers", "Remove PostgreSQL 14 from CheeseTrack", "Which applications reach their end of support in the next six months?" or "Which applications declare PostgreSQL 14?"
 

@@ -98,6 +98,9 @@ const VALIDATED = [
 async function testCompanyKeys() {
   await inRollback(async (runner) => {
     const migration = new CompanyReferenceKeys1854090000000();
+    // The replay runs on today's schema, where a deferred key points at `application_companies`
+    // (migration 1856580000000): checked at once, a delete leaves no pending event before an ALTER.
+    await runner.query('SET CONSTRAINTS ALL IMMEDIATE');
     await migration.down(runner);
     // users carried two identical keys before the migration.
     await runner.query(`ALTER TABLE users ADD CONSTRAINT users_company_dup_test FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE SET NULL`);

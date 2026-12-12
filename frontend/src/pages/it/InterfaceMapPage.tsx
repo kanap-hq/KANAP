@@ -37,6 +37,7 @@ import { classificationText } from '../../utils/applicationClassification';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { APPLICATION_ENVIRONMENTS, environmentLabel } from '../../utils/applicationEnvironments';
 import { legTypeLabel, routeTypeLabel } from '../../utils/interfaceLegType';
+import { deploymentLabelFull, deploymentLabelNamesMore, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
 import { catalogOptionLabel } from '../../utils/catalogOffered';
 import { STEP_LINE_HEIGHT } from '../../components/onboarding/stepLineHeight';
 
@@ -88,6 +89,9 @@ type ApiMapBinding = {
   authentication_mode: string | null;
   monitoring_url: string | null;
   env_notes: string | null;
+  /** The deployments the binding joins, with the pieces of their labels (an environment may hold several). */
+  source_deployment?: DeploymentLabelPieces | null;
+  target_deployment?: DeploymentLabelPieces | null;
 };
 
 type InterfaceConnectionLinkSummary = {
@@ -144,7 +148,12 @@ type ApplicationMapSummary = {
   criticality: string;
   /** A cluster comes with its members: they carry `inherited` and the clusters in `via_clusters`. */
   /** `asset_reference`: the server's AST-n, its page's address. */
-  assigned_servers: Array<{ id: string; asset_reference?: string | null; name: string; environment: string; is_cluster?: boolean; inherited?: boolean; via_clusters?: Array<{ id: string; name: string }> }>;
+  assigned_servers: Array<{
+    id: string; asset_reference?: string | null; name: string; environment: string; is_cluster?: boolean; inherited?: boolean; via_clusters?: Array<{ id: string; name: string }>;
+    /** The deployment the server runs and the pieces of its label (an environment may hold several). */
+    app_instance_id?: string | null;
+    deployment?: Omit<DeploymentLabelPieces, 'environment'> | null;
+  }>;
   business_owners: Array<{ user_id: string; name: string; email?: string | null }>;
   it_owners: Array<{ user_id: string; name: string; email?: string | null }>;
   support_contacts: Array<{ id?: string; contact_id: string; role?: string | null; contact?: { first_name?: string | null; last_name?: string | null; email?: string | null } }>;
@@ -835,20 +844,27 @@ export default function InterfaceMapPage() {
                             <Stack spacing={0.35} sx={{ mt: 0.5 }}>
                               {(() => {
                                 const envOrder = ['prod', 'pre_prod', 'qa', 'test', 'dev', 'sandbox'];
+                                // One group per deployment (an environment may hold several), titled by its label.
                                 const grouped = summary.data.assigned_servers.reduce<Record<string, typeof summary.data.assigned_servers>>(
                                   (acc, server) => {
-                                    const list = acc[server.environment] || [];
+                                    const key = server.app_instance_id || server.environment;
+                                    const list = acc[key] || [];
                                     list.push(server);
-                                    acc[server.environment] = list;
+                                    acc[key] = list;
                                     return acc;
                                   },
                                   {},
                                 );
+                                const groupLabel = (key: string) => {
+                                  const first = grouped[key][0];
+                                  return deploymentLabelFull(t, { environment: first.environment, ...first.deployment, alone: first.deployment?.alone ?? true }, environmentLabel(t, first.environment));
+                                };
                                 return Object.keys(grouped)
-                                  .sort((a, b) => envOrder.indexOf(a) - envOrder.indexOf(b))
+                                  .sort((a, b) => (envOrder.indexOf(grouped[a][0].environment) - envOrder.indexOf(grouped[b][0].environment))
+                                    || groupLabel(a).localeCompare(groupLabel(b), undefined, { sensitivity: 'base' }))
                                   .map((env) => (
                                     <Box key={env}>
-                                      <Typography variant="caption" color="text.secondary">{environmentLabel(t, env)}</Typography>
+                                      <Typography variant="caption" color="text.secondary">{groupLabel(env)}</Typography>
                                       <Stack spacing={0.25} sx={{ mt: 0.25 }}>
                                         {(() => {
                                           // The clusters first, each followed by the members that inherit it, then the other servers.
@@ -1000,6 +1016,11 @@ export default function InterfaceMapPage() {
                             <Typography variant="body2" color="text.secondary">
                               {`${sourceApp} → ${targetApp} (${legTypeLabel(t, binding.leg_type)})`}
                             </Typography>
+                            {(deploymentLabelNamesMore(binding.source_deployment) || deploymentLabelNamesMore(binding.target_deployment)) && (
+                              <Typography variant="body2" sx={{ color: 'kanap.text.tertiary' }}>
+                                {[binding.source_deployment, binding.target_deployment].map((deployment) => (deployment ? deploymentLabelFull(t, deployment) : '—')).join(' → ')}
+                              </Typography>
+                            )}
                             {jobName && (
                               <Typography variant="body2">
                                 {t('pages.interfaceMap.job', { value: jobName })}

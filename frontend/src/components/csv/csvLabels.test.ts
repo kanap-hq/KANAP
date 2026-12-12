@@ -67,7 +67,7 @@ const ASSET_COLUMNS = [
   'ip_2_type', 'ip_2_address', 'ip_2_subnet_cidr',
   'ip_3_type', 'ip_3_address', 'ip_3_subnet_cidr',
   'ip_4_type', 'ip_4_address', 'ip_4_subnet_cidr',
-  'vulnerabilities_to_review', 'severe_vulnerabilities',
+  'vulnerabilities_to_review', 'severe_vulnerabilities', 'served_companies',
 ];
 const TASK_COLUMNS = [
   'id', 'reference', 'title', 'description', 'task_type_name',

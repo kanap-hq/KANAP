@@ -35,6 +35,7 @@ import { UpdateTaskStatusAiMutationOperation } from '../mutation/operations/upda
 // presentPreview reads only the preview: the services it is built with are not needed here.
 import { SetCostShareAiMutationOperation } from '../mutation/operations/set-cost-share.ai-mutation-operation';
 import { AddCostItemAiMutationOperation } from '../mutation/operations/add-cost-item.ai-mutation-operation';
+import { contentsCountText } from '../mutation/ai-company-removal-card';
 const make = <T>(type: new (...args: any[]) => T): T => new (type as any)();
 
 function preview(overrides: Partial<AiMutationPreview>): AiMutationPreview {
@@ -1228,9 +1229,40 @@ function testRelationRolesForTheCard() {
 
   const assignments = relations.presentPreview(relationPreview('applications', 'asset_assignments', [],
     [item('i1:a1:database', 'prod: SRV-DB-01 (database)', { app_instance_id: 'i1', environment: 'prod', asset_id: 'a1', role: 'database' })]), 'de').changes.asset_assignments;
+  // A card prepared before the deployments' pieces: the environment by its name.
   assert.deepEqual(assignments.relation_items?.to, [
-    { name: 'SRV-DB-01', role: { kind: 'server_role', code: 'database' }, environment: 'prod' },
+    { name: 'SRV-DB-01', role: { kind: 'server_role', code: 'database' }, environment: 'Prod' },
   ]);
+  // The deployment by its label in the person's language, and a summary naming the server and the deployment.
+  const shared = { environment: 'prod', name: 'Consolidation', companies: [], shared: true, alone: false };
+  const onShared = relations.presentPreview(preview({
+    tool_name: 'update_entity_relations',
+    target_entity_type: 'applications',
+    mutation_input: {
+      entity_type: 'applications', relation: 'asset_assignments', assignment_deployments: { i2: shared },
+      next_items: [item('i2:a2:app', 'prod · Consolidation · all companies of the application: AST-42 - PAR-ETL-01 (app)',
+        { app_instance_id: 'i2', environment: 'prod', deployment_label: 'prod · Consolidation · all companies of the application', asset_id: 'a2', role: 'app' })],
+    },
+    current_values: { target_title: 'APP-45 - Pipeline', items: [] },
+  }), 'fr');
+  assert.deepEqual(onShared.changes.asset_assignments.relation_items?.to, [
+    { name: 'AST-42 - PAR-ETL-01', role: { kind: 'server_role', code: 'app' }, environment: 'Prod · Consolidation · toutes les sociétés de l\'application' },
+  ]);
+  assert.equal(onShared.summary, 'Rattachement de « AST-42 - PAR-ETL-01 » à un déploiement de « APP-45 - Pipeline » (Prod · Consolidation · toutes les sociétés de l\'application).');
+  // Alone in its environment, a deployment with a name is still named: its companies only are left out.
+  const alone = { environment: 'prod', name: 'Consolidation', companies: ['Armor SA'], shared: false, alone: true };
+  const onAlone = relations.presentPreview(preview({
+    tool_name: 'update_entity_relations',
+    target_entity_type: 'applications',
+    mutation_input: {
+      entity_type: 'applications', relation: 'asset_assignments', assignment_deployments: { i3: alone },
+      next_items: [item('i3:a2:app', 'prod · Consolidation: AST-42 - PAR-ETL-01 (app)',
+        { app_instance_id: 'i3', environment: 'prod', deployment_label: 'prod · Consolidation', asset_id: 'a2', role: 'app' })],
+    },
+    current_values: { target_title: 'APP-45 - Pipeline', items: [] },
+  }), 'en');
+  assert.equal(onAlone.changes.asset_assignments.relation_items?.to?.[0]?.environment, 'Prod · Consolidation');
+  assert.equal(onAlone.summary, 'Attach "AST-42 - PAR-ETL-01" to a deployment of application "APP-45 - Pipeline" (Prod · Consolidation).');
 
   // A label in another form keeps its text; a relation without roles sends no items.
   const odd = relations.presentPreview(relationPreview('applications', 'owners', [],
@@ -1238,6 +1270,15 @@ function testRelationRolesForTheCard() {
   assert.deepEqual(odd.relation_items?.to, [{ name: 'Thomas Berger', role: null }]);
   const companies = relations.presentPreview(relationPreview('applications', 'companies', [], [item('co1', 'Fromagerie', {})]), 'fr').changes.companies;
   assert.equal(companies.relation_items, undefined);
+}
+
+// What a deletion takes, counted in English for the model: singular for one.
+function testContentsCountText() {
+  assert.equal(contentsCountText('server_assignments', 1), '1 server assignment');
+  assert.equal(contentsCountText('bindings', 1), '1 binding');
+  assert.equal(contentsCountText('bindings', 2), '2 bindings');
+  assert.equal(contentsCountText('dependencies', 1), '1 dependency');
+  assert.equal(contentsCountText('specification', 2), '2 specifications');
 }
 
 // The amounts of a budget line reach the card as numbers, the same in every language: the card writes
@@ -1653,6 +1694,7 @@ async function main() {
   testCostCards();
   testRelationRolesForTheCard();
   testAmountsForTheCard();
+  testContentsCountText();
   testCardCodesAndFieldOrder();
   testIncidentPreviewsAndWarnings();
   testIncidentNoteAndLinkCards();

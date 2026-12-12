@@ -197,14 +197,16 @@
         "goLive": "Inbetriebnahme",
         "endOfLife": "Lebensende",
         "assignments": "Zuordnungen",
-        "created": "Erstellt am"
+        "created": "Erstellt am",
+        "servedCompanies": "Bediente Unternehmen"
       },
       "filters": {
         "noCluster": "(Kein Cluster)",
         "isCluster": "(Ist ein Cluster)",
         "noLocation": "(Kein Standort)",
         "noSubLocation": "(Kein Unterstandort)",
-        "blank": "(Leer)"
+        "blank": "(Leer)",
+        "noCompany": "Keines"
       },
       "delete": {
         "toDelete_one": "{{count}} Asset wird gelöscht:",
@@ -787,7 +789,17 @@
       },
       "duplicated": "Schnittstelle dupliziert als „{{name}}“",
       "thisInterface": "diese Schnittstelle",
-      "empty": "Noch keine Schnittstellen."
+      "empty": "Noch keine Schnittstellen.",
+      "duplicateCompany": "Für ein Unternehmen",
+      "duplicateCompanyNone": "Nein, Unternehmen beibehalten",
+      "duplicateCopied_one": "Diese Bindung wird auf die Bereitstellungen des Unternehmens kopiert",
+      "duplicateCopied_other": "Diese Bindungen werden auf die Bereitstellungen des Unternehmens kopiert",
+      "duplicateLeftOut_one": "Diese Bindung wird nicht kopiert",
+      "duplicateLeftOut_other": "Diese Bindungen werden nicht kopiert",
+      "duplicateReason": {
+        "tie": "mehrere Bereitstellungen von {{side}} bedienen das Unternehmen",
+        "noDeployment": "keine Bereitstellung von {{side}} bedient das Unternehmen"
+      }
     },
     "locations": {
       "title": "Standorte",
@@ -1902,7 +1914,11 @@
         "removeFailed": "Fehler beim Entfernen der Bereitstellung",
         "saveAssignmentFailed": "Fehler beim Speichern des Servers",
         "removeAssignmentFailed": "Fehler beim Entfernen des Servers",
-        "baseUrlPlaceholder": "z. B. https://app.example.com"
+        "baseUrlPlaceholder": "z. B. https://app.example.com",
+        "name": "Name",
+        "namePlaceholder": "z. B. Europa",
+        "companies": "Unternehmen",
+        "allCompanies": "Alle Unternehmen der Anwendung"
       },
       "relations": {
         "noChildApps": "Noch keine untergeordneten Anwendungen verknüpft.",
@@ -2174,8 +2190,28 @@
           "document_links_one": "{{count}} verknüpftes Dokument",
           "document_links_other": "{{count}} verknüpfte Dokumente",
           "connection_links_one": "{{count}} Verknüpfung mit einer Verbindung",
-          "connection_links_other": "{{count}} Verknüpfungen mit Verbindungen"
-        }
+          "connection_links_other": "{{count}} Verknüpfungen mit Verbindungen",
+          "server_assignments_one": "{{count}} Server",
+          "server_assignments_other": "{{count}} Server"
+        },
+        "deployment": {
+          "remove_companies_one": "Diese Bereitstellung verliert das Unternehmen",
+          "remove_companies_other": "Diese Bereitstellungen verlieren das Unternehmen",
+          "delete_one": "Diese Bereitstellung wird gelöscht, das Unternehmen war ihr einziges",
+          "delete_other": "Diese Bereitstellungen werden gelöscht, das Unternehmen war ihr einziges"
+        },
+        "binding": {
+          "delete_one": "Diese Bindung wird gelöscht, ihre Bereitstellung würde keines der Unternehmen der Schnittstelle mehr bedienen",
+          "delete_other": "Diese Bindungen werden gelöscht, ihre Bereitstellung würde keines der Unternehmen der Schnittstelle mehr bedienen"
+        },
+        "effects": {
+          "unboundSteps_one": "Dieser Abschnitt bleibt ohne Bindung",
+          "unboundSteps_other": "Diese Abschnitte bleiben ohne Bindung",
+          "unlinkedConnections_one": "Diese Verbindung verliert ihre Schnittstelle",
+          "unlinkedConnections_other": "Diese Verbindungen verlieren ihre Schnittstelle"
+        },
+        "blockedServers": "Das Löschen dieser Bereitstellungen entfernt ihre Server, was die Mitglied-Ebene für die Infrastruktur erfordert.",
+        "blockedSetTaken": "Eine Bereitstellung hätte dieselben Unternehmen und denselben Namen wie eine andere ihrer Umgebung. Benennen Sie zuerst eine davon um oder löschen Sie sie."
       }
     },
     "asset": {
@@ -2253,7 +2289,8 @@
         "hostnamePlaceholder": "z. B. server1",
         "aliasesExamplePlaceholder": "z. B. server1, srv1",
         "ipAddressPlaceholder": "z. B. 10.12.34.56",
-        "removeIpAddress": "IP-Adresse entfernen"
+        "removeIpAddress": "IP-Adresse entfernen",
+        "servedCompanies": "Bediente Unternehmen"
       },
       "technologies": {
         "title": "Technologien",
@@ -2984,7 +3021,8 @@
         "flow": "Fluss",
         "route": "Route",
         "data": "Daten",
-        "applicationsMissing": "Anwendungen fehlen"
+        "applicationsMissing": "Anwendungen fehlen",
+        "openApplication": "Anwendung öffnen"
       },
       "relations": {
         "upstream": "Vorgelagerte Schnittstellen",
@@ -3160,12 +3198,20 @@
         "addEnvironment": "Umgebung hinzufügen",
         "loadingBindings": "Bindungen werden geladen…",
         "noEnvironments": "Noch keine Umgebungen.",
+        "addEnvironmentBlocked": {
+          "noDeployment": "{{application}} hat keine Bereitstellung.",
+          "noMiddlewareDeployment": "Die Middleware hat keine Bereitstellung.",
+          "noCommonEnvironment": "Die Anwendungen haben keine gemeinsame Umgebung.",
+          "noDeploymentServesCompanies": "Keine Bereitstellung bedient ein Unternehmen der Schnittstelle.",
+          "allEnvironmentsAdded": "Alle möglichen Umgebungen sind bereits hinzugefügt."
+        },
         "bindingIn": "Bindung in {{env}}",
         "noPii": "Keine PII",
         "deleteBindingMessage": "Diese Umgebungsbindung löschen. Die mit ihr verknüpften Infrastrukturverbindungen werden ebenfalls entfernt.",
         "deleteEnvironmentMessage_one": "{{count}} Bindung für {{env}} löschen.",
         "deleteEnvironmentMessage_other": "Alle {{count}} Bindungen für {{env}} löschen.",
-        "deleteEnvironmentFallback": "Diese Umgebung löschen."
+        "deleteEnvironmentFallback": "Diese Umgebung löschen.",
+        "outOfRule": "Die Bereitstellung von {{sides}} bedient keines der Unternehmen der Schnittstelle."
       }
     },
     "location": {
@@ -3396,6 +3442,9 @@
       "inClusters": "{{host}} gehört zu mehreren Clustern.",
       "placeInCluster": "Im Cluster platzieren",
       "hostOnly": "Nur dieser Host"
+    },
+    "deploymentLabel": {
+      "allCompanies": "alle Unternehmen"
     }
   },
   "enums": {

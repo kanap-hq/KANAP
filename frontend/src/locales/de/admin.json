@@ -1774,7 +1774,8 @@
         "first": "Budget beim ersten Wechsel zu In Bearbeitung eingefroren",
         "manual": "Budget manuell eingefroren",
         "redone": "Budget neu eingefroren"
-      }
+      },
+      "deployment": "Bereitstellung {{deployment}}"
     },
     "messages": {
       "loadDetailsFailed": "Details des Audit-Eintrags konnten nicht geladen werden."
@@ -1804,6 +1805,7 @@
     "sources": {
       "ai_chat": "KI-Chat",
       "budget_file": "Import der Budgetdatei",
+      "company_removal": "Entfernen eines Unternehmens",
       "import": "Import",
       "screen": "Bildschirm",
       "system": "System",
@@ -1854,6 +1856,7 @@
       "analytics_linked_values": "Verknüpfte Werte",
       "app_asset_assignments": "Assets der Bereitstellungen",
       "app_instances": "Bereitstellungen",
+      "app_instance_companies": "Unternehmen der Bereitstellungen",
       "application_attachments": "Anwendungsanhänge",
       "application_business_processes": "Geschäftsprozesse von Anwendungen",
       "application_capex_items": "CAPEX-Zeilen von Anwendungen",

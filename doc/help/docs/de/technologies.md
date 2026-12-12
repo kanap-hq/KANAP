@@ -229,12 +229,12 @@ Ein außer Betrieb genommener Server bleibt gelistet, ausgegraut und als „auß
 
 ### Anwendungen
 
-Die Anwendungen, die die Technologie nutzen, eine Zeile pro Anwendung, Umgebung, Server und Version. Um diesen Reiter zu sehen, müssen Sie Anwendungen lesen dürfen; ohne dieses Recht sagt es eine einzelne Zeile. Ein Business Contributor sieht nur seine eigenen Anwendungen.
+Die Anwendungen, die die Technologie nutzen, eine Zeile pro Anwendung, Bereitstellung, Server und Version. Um diesen Reiter zu sehen, müssen Sie Anwendungen lesen dürfen; ohne dieses Recht sagt es eine einzelne Zeile. Ein Business Contributor sieht nur seine eigenen Anwendungen.
 
 | Spalte | Was sie zeigt |
 |---|---|
 | **Ref.**, **Anwendung** | Die Anwendung. Ein Klick auf die Zeile öffnet sie |
-| **Umgebung** | Die Umgebung der Bereitstellung |
+| **Umgebung** | Die Bereitstellung, mit ihrer [Bezeichnung](applications.md#deployments): allein ihre Umgebung, wenn sie die einzige Bereitstellung dieser Umgebung ist |
 | **Kritikalität** | Die geschäftliche Kritikalität der Anwendung |
 | **Extern** | „Ja“, wenn die Anwendung nach außen erreichbar ist |
 | **Server** | Der Server, der die Technologie für diese Bereitstellung trägt, mit seinem Host, wenn er in einem anderen Server läuft. **Deklariert** für eine von Hand hinzugefügte Zeile |

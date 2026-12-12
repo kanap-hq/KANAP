@@ -667,10 +667,13 @@ export default function ApplicationsPage() {
     const Cell: React.FC<ICellRendererParams<AppRow, any>> = (params) => {
       const instances = (params.data?.instances || []) as AppInstanceSummary[];
       // An obsolete deployment stays listed, greyed; a retired or not yet active one is left out.
+      // One pill per environment, whatever the number of its deployments: active when one of them is.
       const activeEnvs = ENV_SUMMARY.map((env) => {
-        const match = instances.find((inst) => inst.environment === env.value);
-        const obsolete = match?.lifecycle === 'deprecated';
-        if (!isInstanceActive(match) && !obsolete) return null;
+        const inEnvironment = instances.filter((inst) => inst.environment === env.value);
+        const active = inEnvironment.find((inst) => isInstanceActive(inst));
+        const match = active ?? inEnvironment.find((inst) => inst.lifecycle === 'deprecated');
+        const obsolete = !active && !!match;
+        if (!match) return null;
         return { env, match: match as AppInstanceSummary, obsolete };
       }).filter(Boolean) as Array<{ env: typeof ENV_SUMMARY[number]; match: AppInstanceSummary; obsolete: boolean }>;
       if (activeEnvs.length === 0) {

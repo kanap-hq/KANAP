@@ -1,3 +1,4 @@
+import { AI_DEPLOYMENT_COMPANIES_WITHHELD, aiDeploymentLabel } from '../ai-deployment-read';
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { withApplicationDescriptions } from '../../applications/application-description';
 import { codedForbidden } from '../../auth/module-right-required';
@@ -953,8 +954,9 @@ export class AiQueryExecutor {
         category: scalar(row.category),
         editor: scalar(row.editor),
         // Deployments only. The legacy applications.environment column defaults to prod and is not a deployment.
+        // Each environment once: an environment may hold several deployments (one per set of companies).
         environments: scalar(Array.isArray(row.instances)
-          ? row.instances.map((item: any) => item.environment).filter(Boolean).join(', ')
+          ? Array.from(new Set(row.instances.map((item: any) => item.environment).filter(Boolean))).join(', ')
           : null),
         hosting_model: scalar(row.hosting_model),
         hosting_types: scalar(Array.isArray(row.hosting_types) ? row.hosting_types.join(', ') : null),
@@ -1286,7 +1288,11 @@ export class AiQueryExecutor {
     });
   }
 
-  private mapAsset(row: any): AiEntitySummaryDto {
+  /** With the list's `registry`, the companies served are null for a person who does not read them (`RIGHT_GATED_FIELDS`). */
+  private mapAsset(row: any, registry?: AiEntityFilterRegistry): AiEntitySummaryDto {
+    const served = (registry && !registry.fields.served_companies) || !Array.isArray(row.served_companies)
+      ? null
+      : row.served_companies.map((item: any) => (typeof item === 'string' ? item : item?.name)).filter(Boolean).join(', ');
     return toEntitySummary('assets', {
       id: row.id,
       reference: row.asset_reference ?? null,
@@ -1313,6 +1319,8 @@ export class AiQueryExecutor {
         hosting_type: scalar(row.hosting_type),
         sub_location: scalar(row.sub_location_name),
         cluster: scalar(row.cluster),
+        // The companies of the deployments it runs, by name; null when withheld, never "none".
+        served_companies: scalar(served),
         is_cluster: row.is_cluster == null ? null : Boolean(row.is_cluster),
         assignments_count: numericScalar(row.assignments_count),
         go_live_date: scalar(row.go_live_date),
@@ -2813,7 +2821,7 @@ export class AiQueryExecutor {
       const returned = Array.isArray(result.items) ? result.items.length : 0;
       const truncated = (result.total ?? 0) > ((resultPage - 1) * resultLimit + returned);
       return {
-        items: (result.items || []).map((row: any) => this.mapAsset(row)),
+        items: (result.items || []).map((row: any) => this.mapAsset(row, registry)),
         total: result.total ?? 0,
         page: resultPage,
         limit: resultLimit,
@@ -3301,7 +3309,8 @@ export class AiQueryExecutor {
    * An application's companies and departments in its detail, by name (each department with its
    * company and its reference), for a person who reads them; null otherwise, with the reason in
    * `fields_withheld`, as the list's registry says it (`RIGHT_GATED_FIELDS`). The whole group
-   * (`all_companies`) follows the companies.
+   * (`all_companies`) follows the companies, and so do the companies each deployment serves
+   * (`ai-deployment-read.ts`); every deployment gets its label.
    */
   private async applicationAudienceRead(context: AiExecutionContextWithManager, row: any): Promise<{ fields_withheld?: AiWithheldField[] }> {
     const registry = await resolveAiEntityRegistry(context, 'applications', this.readProbe(context));
@@ -3332,6 +3341,23 @@ export class AiQueryExecutor {
     } else {
       row.departments = null;
     }
+    // Its deployments, each named whole: an environment may hold several (one per set of companies).
+    const readsCompanies = !!registry.fields.companies;
+    let deployments = false;
+    for (const key of ['instances', 'deployments']) {
+      if (!Array.isArray(row[key])) continue;
+      deployments = deployments || row[key].length > 0;
+      row[key] = row[key].map(({ companies, shared, alone, ...deployment }: any) => {
+        const label = { environment: String(deployment.environment), name: deployment.name ?? null, companies: companies ?? [], shared: !!shared, alone: !!alone };
+        return {
+          ...deployment,
+          companies: readsCompanies ? label.companies.map((company: { name: string }) => company.name) : null,
+          shared: readsCompanies ? label.shared : null,
+          label: aiDeploymentLabel(label, readsCompanies),
+        };
+      });
+    }
+    if (deployments && !readsCompanies) withheld.push(AI_DEPLOYMENT_COMPANIES_WITHHELD);
     return withheld.length ? { fields_withheld: withheld } : {};
   }
 
@@ -4105,7 +4131,15 @@ export class AiQueryExecutor {
       row.links = await this.assets.listLinks(entityId, { manager: context.manager, tenantId: context.tenantId }).catch(() => []);
       row.attachments = await this.assets.listAttachments(entityId, { manager: context.manager, tenantId: context.tenantId }).catch(() => []);
       Object.assign(row, vulnerabilityCountsOf((await assetVulnerabilityCounts(context.manager, context.tenantId, [row.id])).get(row.id)));
-      return { ...this.toDetailResult(this.mapAsset(row), row), ...await this.linkedListNotes(context, row, [{ field: 'projects', family: 'projects' }]) };
+      // The companies it serves (computed), with the right on companies; null and said otherwise, never "none".
+      const assetRegistry = await resolveAiEntityRegistry(context, 'assets', this.readProbe(context));
+      const servedWithheld = (assetRegistry.withheldFields ?? []).filter((entry) => entry.field === 'served_companies');
+      row.served_companies = assetRegistry.fields.served_companies && Array.isArray(row.served_companies)
+        ? row.served_companies.map((company: { name: string }) => company.name)
+        : null;
+      const notes = await this.linkedListNotes(context, row, [{ field: 'projects', family: 'projects' }]);
+      const withheld = [...((notes as any).fields_withheld ?? []), ...servedWithheld];
+      return { ...this.toDetailResult(this.mapAsset(row, assetRegistry), row), ...notes, ...(withheld.length ? { fields_withheld: withheld } : {}) };
     }
 
     if (entityType === 'budget_lines') {

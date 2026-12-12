@@ -1774,7 +1774,8 @@
         "first": "Presupuesto congelado al pasar por primera vez a En curso",
         "manual": "Presupuesto congelado manualmente",
         "redone": "Presupuesto congelado de nuevo"
-      }
+      },
+      "deployment": "Despliegue {{deployment}}"
     },
     "messages": {
       "loadDetailsFailed": "No se pudieron cargar los detalles de la entrada de auditoría."
@@ -1804,6 +1805,7 @@
     "sources": {
       "ai_chat": "Chat de IA",
       "budget_file": "Importación del archivo de presupuesto",
+      "company_removal": "Retirada de una empresa",
       "import": "Importación",
       "screen": "Pantalla",
       "system": "Sistema",
@@ -1854,6 +1856,7 @@
       "analytics_linked_values": "Valores vinculados",
       "app_asset_assignments": "Activos de despliegues",
       "app_instances": "Despliegues",
+      "app_instance_companies": "Empresas de despliegues",
       "application_attachments": "Adjuntos de aplicación",
       "application_business_processes": "Procesos de negocio de aplicaciones",
       "application_capex_items": "Líneas CAPEX de aplicación",

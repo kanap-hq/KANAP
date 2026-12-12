@@ -73,7 +73,8 @@ export class AssetsDeleteService extends BaseDeleteService<Asset> {
 
   private async findAssignments(assetId: string, tenantId: string, manager: EntityManager) {
     const rows: Array<{ name: string; environment: string }> = await manager.query(
-      `SELECT a.name, ai.environment
+      // Each application and environment once (two deployments of one environment, or two roles, read as one sample).
+      `SELECT DISTINCT a.name, ai.environment
        FROM app_asset_assignments aaa
        JOIN app_instances ai ON ai.id = aaa.app_instance_id
        JOIN applications a ON a.id = ai.application_id

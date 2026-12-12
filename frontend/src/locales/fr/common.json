@@ -772,6 +772,7 @@
         "data_residency": "Résidence des données (codes pays)",
         "companies": "Sociétés",
         "departments": "Départements",
+        "deployments": "Déploiements",
         "users_mode": "Mode de calcul des utilisateurs",
         "users_year": "Année des utilisateurs",
         "users_override": "Nombre d’utilisateurs (saisi)",
@@ -841,7 +842,8 @@
         "ip_4_address": "Adresse IP 4",
         "ip_4_subnet_cidr": "Sous-réseau IP 4 (CIDR)",
         "vulnerabilities_to_review": "Vulnérabilités à examiner",
-        "severe_vulnerabilities": "Vulnérabilités graves"
+        "severe_vulnerabilities": "Vulnérabilités graves",
+        "served_companies": "Sociétés servies"
       },
       "tasks": {
         "id": "ID",
@@ -1967,7 +1969,7 @@
       "value_not_found": "Valeur supprimée depuis",
       "company_inactive": "Société désactivée",
       "company_not_found": "Société supprimée depuis",
-      "company_removal_has_effects": "Société à retirer depuis la fiche : des interfaces en dépendent",
+      "company_removal_has_effects": "Société à retirer depuis la fiche : des interfaces ou des déploiements en dépendent",
       "other": "Autre raison"
     },
     "tooMany": "Plus de 5 000 lignes : resserrez les filtres ou sélectionnez moins de lignes.",

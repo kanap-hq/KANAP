@@ -1,3 +1,4 @@
+import { deploymentPieces, readDeploymentDesignations } from '../../app-instances/deployment-designation';
 import { classificationSqlExpressions } from '../../it-ops-settings/classification-sql';
 import { linkedLineOf, linkedLineOfAnyNature } from '../../spend/budget-nature';
 import { catalogFromMetadata } from '../../it-ops-settings/classification-catalog';
@@ -543,11 +544,11 @@ export class ApplicationsListService extends ApplicationsBaseService {
       updated_at: { expression: 'a.updated_at', textExpression: 'CAST(a.updated_at AS TEXT)', dataType: 'string' },
     };
 
-    // Environment summary based on instances
+    // Environment summary based on instances: each environment once, however many deployments it holds.
     targets['environments'] = {
       expression: 'a.id',
       textExpression:
-        `COALESCE((SELECT string_agg(ai.environment, ',') ` +
+        `COALESCE((SELECT string_agg(DISTINCT ai.environment, ',') ` +
         `FROM app_instances ai ` +
         `WHERE ai.application_id = a.id AND ai.tenant_id = a.tenant_id), '')`,
       dataType: 'string',
@@ -1105,7 +1106,7 @@ export class ApplicationsListService extends ApplicationsBaseService {
       environments: {
         expression: 'a.id',
         textExpression:
-          `COALESCE((SELECT string_agg(ai.environment, ',') ` +
+          `COALESCE((SELECT string_agg(DISTINCT ai.environment, ',') ` +
           `FROM app_instances ai ` +
           `WHERE ai.application_id = a.id AND ai.tenant_id = a.tenant_id), '')`,
         dataType: 'string',
@@ -1534,6 +1535,12 @@ export class ApplicationsListService extends ApplicationsBaseService {
         });
         grouped[row.application_id] = list;
       }
+      // Each with its name and companies, as its label's pieces (an environment may hold several).
+      const tenant = tenantId || String((await mg.query(`SELECT app_current_tenant()::text AS tenant`))[0]?.tenant ?? '');
+      const designations = tenant ? await readDeploymentDesignations(mg, tenant, rows.map((row: any) => row.id)) : new Map();
+      for (const list of Object.values(grouped)) {
+        for (const instance of list) Object.assign(instance, deploymentPieces(designations.get(String(instance.id).toLowerCase())));
+      }
       instancesByApp = grouped;
     }
 
@@ -1656,17 +1663,18 @@ export class ApplicationsListService extends ApplicationsBaseService {
     // The servers the application runs on (effective: a cluster and its members in service), an
     // inherited one marked with the clusters it comes through.
     const assetRows: Array<{
-      asset_id: string; asset_reference: string | null; asset_name: string; is_cluster: boolean; environment: string; inherited: boolean; via_clusters: Array<{ id: string; name: string; reference: string | null }>;
+      asset_id: string; asset_reference: string | null; asset_name: string; is_cluster: boolean; environment: string; app_instance_id: string; inherited: boolean; via_clusters: Array<{ id: string; name: string; reference: string | null }>;
     }> = await mg.query(
-      `SELECT s.id AS asset_id, s.asset_reference, s.name AS asset_name, s.is_cluster, ai.environment, asa.inherited, asa.via_clusters
+      `SELECT s.id AS asset_id, s.asset_reference, s.name AS asset_name, s.is_cluster, ai.environment, ai.id AS app_instance_id, asa.inherited, asa.via_clusters
        FROM (${effectiveAssignmentsSql({ tenant: 'app_current_tenant()', applications: 'ARRAY[$1::uuid]' })}) asa
        JOIN app_instances ai ON ai.id = asa.app_instance_id AND ai.tenant_id = asa.tenant_id
        JOIN assets s ON s.id = asa.asset_id AND s.tenant_id = asa.tenant_id
        WHERE ai.application_id = $1
          AND s.status <> 'retired'
-       ORDER BY array_position(ARRAY['prod','pre_prod','qa','test','dev','sandbox'], ai.environment), s.name ASC`,
+       ORDER BY array_position(ARRAY['prod','pre_prod','qa','test','dev','sandbox'], ai.environment), s.name ASC, ai.id`,
       [resolvedAppId],
     );
+    const designations = await readDeploymentDesignations(mg, app.tenant_id, assetRows.map((row) => row.app_instance_id));
 
     const assigned_servers = assetRows.map((row) => ({
       id: row.asset_id,
@@ -1675,6 +1683,9 @@ export class ApplicationsListService extends ApplicationsBaseService {
       name: row.asset_name,
       is_cluster: !!row.is_cluster,
       environment: row.environment,
+      // The deployment and its label's pieces: an environment may hold several deployments.
+      app_instance_id: row.app_instance_id,
+      deployment: deploymentPieces(designations.get(String(row.app_instance_id).toLowerCase())),
       inherited: row.inherited,
       via_clusters: row.via_clusters,
     }));

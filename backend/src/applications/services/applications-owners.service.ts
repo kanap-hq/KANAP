@@ -12,12 +12,12 @@ import { ExternalContact } from '../../contacts/external-contact.entity';
 import { AuditService, AuditSourceOptions } from '../../audit/audit.service';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
 import {
+  assertRemovalRuns,
   COMPANY_REMOVAL_SOURCE,
   lockApplicationForRemoval,
   lockCompanyRemoval,
   planCompanyRemoval,
   removalConflict,
-  removalForbidden,
   runCompanyRemoval,
   type CompanyRemoval,
 } from '../application-company-removal';
@@ -56,6 +56,12 @@ function idList(value: unknown, field: string): string[] {
 type AudienceInput = { allCompanies: boolean; companyIds: string[]; departmentIds: string[] };
 
 /** The fingerprint of the removal's preview a body carries, or null. */
+/** The companies an audience plan adds to those stored. */
+function addedOf(planned: { stored: { companyIds: string[] }; companyIds: string[] }): string[] {
+  const stored = new Set(planned.stored.companyIds);
+  return unique(planned.companyIds).filter((id) => !stored.has(id));
+}
+
 function fingerprintOf(body: ApplicationAudienceInput): string | null {
   const value = body?.removal_fingerprint;
   return typeof value === 'string' && value.trim() ? value.trim() : null;
@@ -282,13 +288,16 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
     const resolvedAppId = await this.resolveApplicationIdentifier(appId, mg);
     const app = await mg.getRepository(Application).findOne({ where: { id: resolvedAppId } });
     if (!app) throw new NotFoundException('Application not found');
-    const { removedCompanies } = await this.planAudience(app, next, mg, {});
-    return { removal: await planCompanyRemoval(mg, app.tenant_id, app.id, removedCompanies, userId ?? null) };
+    const planned = await this.planAudience(app, next, mg, {});
+    return { removal: await planCompanyRemoval(mg, app.tenant_id, app.id, planned.removedCompanies, userId ?? null, addedOf(planned)) };
   }
 
-  /** The thread of removing `companyIds` from the application, as Kad's card shows it (`userId`: the person). */
-  async previewCompanyRemoval(appId: string, companyIds: string[], userId: string | null, opts: ServiceOpts & { tenantId: string }): Promise<CompanyRemoval> {
-    return planCompanyRemoval(this.getManager(opts), opts.tenantId, appId, companyIds, userId);
+  /**
+   * The thread of removing `companyIds` from the application while the same card adds `addedIds`, as
+   * Kad's card shows it (`userId`: the person).
+   */
+  async previewCompanyRemoval(appId: string, companyIds: string[], addedIds: string[], userId: string | null, opts: ServiceOpts & { tenantId: string }): Promise<CompanyRemoval> {
+    return planCompanyRemoval(this.getManager(opts), opts.tenantId, appId, companyIds, userId, addedIds);
   }
 
   /**
@@ -345,7 +354,7 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
     // A removal that takes something with it is never run from here (the import): refused for the row.
     // Read without a lock: the load computes it again under its locks (`beforeAudienceRemoval`).
     if (app && planned.removedCompanies.length > 0) {
-      const removal = await planCompanyRemoval(mg, app.tenant_id, app.id, planned.removedCompanies, null);
+      const removal = await planCompanyRemoval(mg, app.tenant_id, app.id, planned.removedCompanies, null, addedOf(planned));
       if (removal.items.length > 0) throw removalConflict('APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS', removal);
     }
   }
@@ -398,9 +407,11 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
     },
   ): Promise<void> {
     const tenantId = app.tenant_id;
-    const { stored, storedDepartmentIds, companyIds, removedCompanies, removedDepartments } = await this.planAudience(app, next, mg, opts);
-    // The thread of the companies removed runs first, and gives the gesture its audit source.
-    const audit = await this.beforeAudienceRemoval(app, removedCompanies, mg, {
+    const planned = await this.planAudience(app, next, mg, opts);
+    const { stored, storedDepartmentIds, companyIds, removedCompanies, removedDepartments } = planned;
+    const addedCompanies = addedOf(planned);
+    // The thread of the companies removed runs first, measured with those added, and gives the gesture its audit source.
+    const audit = await this.beforeAudienceRemoval(app, removedCompanies, addedCompanies, mg, {
       userId, fingerprint: opts.removalFingerprint ?? null, audit: opts.audit, locked: opts.locked,
     });
     if (removedDepartments.length > 0) {
@@ -415,8 +426,6 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
         [tenantId, app.id, removedCompanies],
       );
     }
-    const storedCompanySet = new Set(stored.companyIds);
-    const addedCompanies = companyIds.filter((id) => !storedCompanySet.has(id));
     if (addedCompanies.length > 0) {
       // A company created meanwhile may already be there (the whole group's trigger).
       await mg.query(
@@ -516,28 +525,29 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
 
   /**
    * Before companies leave the application, under its lock: their thread
-   * (`application-company-removal.ts`). What the thread reads is locked first (`lockCompanyRemoval`,
-   * `locked`: the applications the writer holds already), then it is computed once. Empty, nothing
-   * happens. Without a fingerprint (the former route, the change in bulk, the import, a body without
-   * it) the removal is refused (409 `APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS`, with the thread).
-   * Another fingerprint is a 409 `APPLICATION_COMPANY_REMOVAL_CHANGED` with the new thread, a thread
-   * beyond the person's rights a 403 `APPLICATION_COMPANY_REMOVAL_FORBIDDEN`; else it runs, every
+   * (`application-company-removal.ts`: its interfaces, its deployments, the bindings they would break).
+   * What the thread reads is locked first (`lockCompanyRemoval`, `locked`: the applications the writer
+   * holds already), then it is computed once. Empty, nothing happens. Without a fingerprint (the former
+   * route, the change in bulk, the import, a body without it) the removal is refused (409
+   * `APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS`, with the thread). Another fingerprint is a 409
+   * `APPLICATION_COMPANY_REMOVAL_CHANGED` with the new thread, a thread beyond the person's rights a 403
+   * `APPLICATION_COMPANY_REMOVAL_FORBIDDEN`, a deployment left as another a 409
+   * `APPLICATION_COMPANY_REMOVAL_BLOCKED`; else it runs, every
    * change under one audit source, the caller's (Kad's card) or the gesture's own
    * (`company_removal`, a fresh reference). Returns the audit source of the rest of the write.
    */
   private async beforeAudienceRemoval(
     app: Application,
     removedCompanies: string[],
+    addedCompanies: string[],
     mg: EntityManager,
     guided: { userId: string | null; fingerprint: string | null; audit?: AuditSourceOptions; locked: ReadonlySet<string> },
   ): Promise<AuditSourceOptions | undefined> {
     if (removedCompanies.length === 0) return guided.audit;
     await lockCompanyRemoval(mg, app.tenant_id, app.id, removedCompanies, guided.locked);
-    const removal = await planCompanyRemoval(mg, app.tenant_id, app.id, removedCompanies, guided.userId);
+    const removal = await planCompanyRemoval(mg, app.tenant_id, app.id, removedCompanies, guided.userId, addedCompanies);
     if (removal.items.length === 0) return guided.audit;
-    if (!guided.fingerprint) throw removalConflict('APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS', removal);
-    if (removal.fingerprint !== guided.fingerprint) throw removalConflict('APPLICATION_COMPANY_REMOVAL_CHANGED', removal);
-    if (removal.blockers.length > 0) throw removalForbidden(removal);
+    assertRemovalRuns(removal, guided.fingerprint, 'APPLICATION');
     const audit = guided.audit?.source ? guided.audit : { source: COMPANY_REMOVAL_SOURCE, sourceRef: randomUUID() };
     await runCompanyRemoval(mg, app.tenant_id, removal, {
       audit: this.audit,

@@ -97,6 +97,19 @@ describe('InterfacePropertyPanel', () => {
     await waitFor(() => expect(screen.getByTestId('it:workspace.interface.fields.itOwners')).toHaveTextContent('common:selects.valueUnavailable'));
   });
 
+  it('shows the companies right under the interface code, before the other fields', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={client}><ThemeProvider theme={createAppTheme('light')}>{panel([])}</ThemeProvider></QueryClientProvider>,
+    );
+    const text = container.textContent ?? '';
+    const at = (field: string) => text.indexOf(`it:workspace.interface.fields.${field}`);
+    expect(at('interfaceCode')).toBeGreaterThanOrEqual(0);
+    expect(at('companies')).toBeGreaterThan(at('interfaceCode'));
+    expect(at('businessProcess')).toBeGreaterThan(at('companies'));
+    expect(at('businessOwners')).toBeGreaterThan(at('companies'));
+  });
+
   it('shows the translated suffix on the current deprecated lifecycle', async () => {
     enumOptions.byField = {
       lifecycleStatus: [

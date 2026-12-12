@@ -1,6 +1,6 @@
-﻿id,Reference,Name,Notes,Asset type,Is a cluster,Environment,Administration zone,Location,Lifecycle,Go-live date,End-of-life date,Cluster membership,Operating system,Vulnerabilities to review,Severe vulnerabilities,Hostname,Domain,Aliases,IP 1 type,IP 1 address,IP 1 subnet (CIDR),IP 2 type,IP 2 address,IP 2 subnet (CIDR),IP 3 type,IP 3 address,IP 3 subnet (CIDR),IP 4 type,IP 4 address,IP 4 subnet (CIDR)
-row-1,AST-1,Plain name,Plain name,Plain name,yes,Plain name,Plain name,locations.location_reference,Plain name,2026-03-01,2026-03-01,Plain name,Plain name,0,0,Plain name,Plain name,"alpha, beta",Management,10.0.0.1,10.0.0.0/24,Production,10.0.1.1,,,,,,,
-row-2,AST-2,"'=HYPERLINK(""http://x"")","'=HYPERLINK(""http://x"")","'=HYPERLINK(""http://x"")",no,"'=HYPERLINK(""http://x"")","'=HYPERLINK(""http://x"")",locations.location_reference,"'=HYPERLINK(""http://x"")",2026-10-27,2026-10-27,"'=HYPERLINK(""http://x"")","'=HYPERLINK(""http://x"")",3,1,"'=HYPERLINK(""http://x"")","'=HYPERLINK(""http://x"")",,Management,10.0.0.1,10.0.0.0/24,Production,10.0.1.1,,,,,,,
+﻿id,Reference,Name,Notes,Asset type,Is a cluster,Environment,Administration zone,Location,Lifecycle,Go-live date,End-of-life date,Cluster membership,Companies served,Operating system,Vulnerabilities to review,Severe vulnerabilities,Hostname,Domain,Aliases,IP 1 type,IP 1 address,IP 1 subnet (CIDR),IP 2 type,IP 2 address,IP 2 subnet (CIDR),IP 3 type,IP 3 address,IP 3 subnet (CIDR),IP 4 type,IP 4 address,IP 4 subnet (CIDR)
+row-1,AST-1,Plain name,Plain name,Plain name,yes,Plain name,Plain name,locations.location_reference,Plain name,2026-03-01,2026-03-01,Plain name,Plain name,Plain name,0,0,Plain name,Plain name,"alpha, beta",Management,10.0.0.1,10.0.0.0/24,Production,10.0.1.1,,,,,,,
+row-2,AST-2,"'=HYPERLINK(""http://x"")","'=HYPERLINK(""http://x"")","'=HYPERLINK(""http://x"")",no,"'=HYPERLINK(""http://x"")","'=HYPERLINK(""http://x"")",locations.location_reference,"'=HYPERLINK(""http://x"")",2026-10-27,2026-10-27,"'=HYPERLINK(""http://x"")","'=HYPERLINK(""http://x"")","'=HYPERLINK(""http://x"")",3,1,"'=HYPERLINK(""http://x"")","'=HYPERLINK(""http://x"")",,Management,10.0.0.1,10.0.0.0/24,Production,10.0.1.1,,,,,,,
 row-3,,"Line; ""quoted""
 second line","Line; ""quoted""
 second line","Line; ""quoted""
@@ -9,7 +9,8 @@ second line","Line; ""quoted""
 second line",,"Line; ""quoted""
 second line",,,"Line; ""quoted""
 second line","Line; ""quoted""
+second line","Line; ""quoted""
 second line",,,"Line; ""quoted""
 second line","Line; ""quoted""
 second line",,,,,,,,,,,,,
-row-4,AST-4,-12,-12,-12,yes,-12,-12,locations.location_reference,-12,2026-02-30,2026-02-30,-12,-12,9,3,-12,-12,'+cmd,Management,10.0.0.1,10.0.0.0/24,Production,10.0.1.1,,,,,,,
+row-4,AST-4,-12,-12,-12,yes,-12,-12,locations.location_reference,-12,2026-02-30,2026-02-30,-12,-12,-12,9,3,-12,-12,'+cmd,Management,10.0.0.1,10.0.0.0/24,Production,10.0.1.1,,,,,,,

@@ -1,3 +1,4 @@
+import type { DeploymentDesignation } from '../../app-instances/deployment-designation';
 import { formatCentsFixed, toCents } from '../../common/amount';
 import { Decimal } from '../../common/decimal';
 import type { FamilyKey, ReferenceRow } from './families';
@@ -91,7 +92,28 @@ export type RecordHistoryAccessNode = { type: 'all' | 'company' | 'cost_center';
 export type RecordHistorySubject = {
   kind: 'record' | RecordHistoryChildKind;
   label?: string | null;
+  /**
+   * An entry on a deployment (the deployment, a server of it, its companies) whose environment holds
+   * several, or which has a name: the rest of its label, beside the environment `label` holds.
+   * `companies` null for a reader who does not read the companies, or for a deployment alone in its
+   * environment (its name alone is read).
+   */
+  deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
+  /**
+   * An interface's binding whose source or target environment holds several deployments: the label's
+   * pieces of each side (null for a side its environment names alone, or gone since).
+   */
+  bindingDeployments?: { source: BindingDeployment | null; target: BindingDeployment | null };
+  /**
+   * An interface's binding on a route with several legs: the type of its leg (`extract`,
+   * `transform`, `load`), as the interface's Environments screen names it. Absent for a direct
+   * route, or for a leg the journal no longer names.
+   */
+  leg?: string;
 };
+
+/** One side of a binding, named as the interface's Environments screen names it. */
+export type BindingDeployment = { environment: string; name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
 
 export type RecordHistoryItem = {
   id: string;
@@ -137,6 +159,10 @@ export type PageContext = {
   entityLabels: Map<string, string>;
   /** The environment of each deployment of the record the page names (an application's assignments). */
   instances?: Map<string, string | null>;
+  /** The label's pieces of those deployments, read when the page is built (an environment may hold several). */
+  instanceLabels?: Map<string, DeploymentDesignation>;
+  /** The type of each leg an interface's bindings name, by leg id (current, else as the journal keeps it). */
+  bindingLegs?: Map<string, string>;
   /** The scoring criteria a project's or a request's rows name: criterion names and option labels, by id. */
   criteria?: Map<string, string>;
   criterionOptions?: Map<string, string>;
@@ -1639,6 +1665,7 @@ function setChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
       case 'interface_data_residency':
         return state;
       case 'application_companies':
+      case 'app_instance_companies':
         return referenceValue(ctx, 'company', stateId(state));
       case 'application_departments':
         return referenceValue(ctx, 'department', stateId(state));
@@ -1657,7 +1684,8 @@ function setChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
       case 'interface_dependencies': return 'dependency';
       case 'interface_key_identifiers': return 'key_identifier';
       case 'interface_data_residency': return 'country';
-      case 'application_companies': return 'company';
+      case 'application_companies':
+      case 'app_instance_companies': return 'company';
       case 'application_departments': return 'department';
       case 'application_suites': return 'suite';
       case 'application_data_residency': return 'country';
@@ -1697,6 +1725,50 @@ function instanceChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[]
 }
 
 /** The deployment an assignment row names, in `after` then `before`. */
+/**
+ * The rest of a deployment's label for an entry on it (the deployment, a server of it, its
+ * companies), when its environment holds several deployments; none otherwise, or once it is gone.
+ */
+function subjectDeployment(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: PageContext): RecordHistorySubject['deployment'] | null {
+  const id = kind === 'assignment'
+    ? assignmentInstanceId(row)
+    : (kind === 'instance' || row.table_name === 'app_instance_companies') && isUuid(row.record_id) ? String(row.record_id).toLowerCase() : null;
+  const found = id ? ctx.instanceLabels?.get(id) : undefined;
+  if (!found || (found.alone && !found.name)) return null;
+  // Alone in its environment, its name is read and its companies left out.
+  if (found.alone) return { name: found.name, companies: null, shared: false };
+  return { name: found.name, companies: ctx.readable.company ? found.companies : null, shared: found.shared };
+}
+
+/** The source and target deployments of a binding, when either environment holds several; none otherwise. */
+function subjectBindingDeployments(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: PageContext): RecordHistorySubject['bindingDeployments'] | null {
+  if (kind !== 'binding') return null;
+  const side = (key: 'source_instance_id' | 'target_instance_id'): BindingDeployment | null => {
+    for (const payload of [row.after_json, row.before_json]) {
+      if (!isPlainObject(payload) || !isUuid(payload[key])) continue;
+      const found = ctx.instanceLabels?.get(payload[key].toLowerCase());
+      if (!found || (found.alone && !found.name)) return null;
+      if (found.alone) return { environment: found.environment, name: found.name, companies: null, shared: false };
+      return { environment: found.environment, name: found.name, companies: ctx.readable.company ? found.companies : null, shared: found.shared };
+    }
+    return null;
+  };
+  const source = side('source_instance_id');
+  const target = side('target_instance_id');
+  return source || target ? { source, target } : null;
+}
+
+/** The leg of a binding, when the route has several (any leg type but `direct`); none otherwise. */
+function subjectBindingLeg(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: PageContext): string | null {
+  if (kind !== 'binding') return null;
+  for (const payload of [row.after_json, row.before_json]) {
+    if (!isPlainObject(payload) || !isUuid(payload.interface_leg_id)) continue;
+    const legType = ctx.bindingLegs?.get(payload.interface_leg_id.toLowerCase());
+    return legType && legType !== 'direct' ? legType : null;
+  }
+  return null;
+}
+
 function assignmentInstanceId(row: AuditRow): string | null {
   for (const payload of [row.after_json, row.before_json]) {
     if (isPlainObject(payload) && isUuid(payload.app_instance_id)) return payload.app_instance_id.toLowerCase();
@@ -2560,6 +2632,10 @@ function subjectLabel(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: P
       if (row.table_name === 'interface_links' && !Array.isArray(row.before_json) && !Array.isArray(row.after_json)) {
         return labelOf(row, ['description', 'url']);
       }
+      // A deployment's companies: the deployment's environment, as a server of the deployment.
+      if (row.table_name === 'app_instance_companies' && isUuid(row.record_id)) {
+        return ctx.instances?.get(String(row.record_id).toLowerCase()) ?? null;
+      }
       return null;
     }
     case 'contact':
@@ -2664,15 +2740,26 @@ export function presentItem(row: AuditRow, entry: RecordHistoryRecord, ctx: Page
   const kind = entry.auditLabels.includes(row.table_name) ? null : recordHistoryChildKind(entry, row.table_name);
   // An update left with no visible change is dropped by the service.
   const changes = changesFor(row, kind, ctx).filter((change) => !unchangedValue(change));
-  const label = subjectLabel(row, kind, ctx, changes);
+  const deployment = subjectDeployment(row, kind, ctx);
+  // A deployment created or removed names its environment in its event line; when the environment
+  // holds several, the title names the deployment whole, under its environment.
+  const label = subjectLabel(row, kind, ctx, changes)
+    ?? (kind === 'instance' && deployment ? instanceEnvironment(row, 'after') ?? instanceEnvironment(row, 'before') : null);
+  // A deployment's companies are an entry on the deployment: titled as the deployment, never as a set.
+  const bindingDeployments = subjectBindingDeployments(row, kind, ctx);
+  const leg = subjectBindingLeg(row, kind, ctx);
+  const subjectKind = kind === 'set' && row.table_name === 'app_instance_companies' ? 'instance' : kind ?? 'record';
   return {
     id: row.id,
     at: new Date(row.created_at).toISOString(),
     action: presentedAction(row, kind),
     actor: actorOf(row, ctx.users),
     subject: {
-      kind: kind ?? 'record',
+      kind: subjectKind,
       ...(label ? { label } : {}),
+      ...(deployment ? { deployment } : {}),
+      ...(bindingDeployments ? { bindingDeployments } : {}),
+      ...(leg ? { leg } : {}),
     },
     changes,
   };

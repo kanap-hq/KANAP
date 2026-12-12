@@ -1,3 +1,4 @@
+import { deploymentRefs, readDeploymentDesignations, type DeploymentRef } from '../../app-instances/deployment-designation';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { applicationParticipantCondition, type ParticipationAccessScope } from '../../auth/business-contributor-scope';
@@ -59,6 +60,8 @@ export type ImpactApplication = {
   criticality: string | null;
   /** The environments of the fallen instances, production first. */
   environments: string[];
+  /** The fallen deployments themselves, production first, each with its label's pieces (an environment may hold several). */
+  deployments: DeploymentRef[];
   /** The fallen assets the instances are assigned to. */
   via: ImpactRef[];
   via_total: number;
@@ -326,8 +329,8 @@ export class AssetImpactService {
   ): Promise<ImpactApplication[]> {
     const params: unknown[] = [tenantId, fallenIds];
     const scopeSql = scope ? (params.push(scope.userId), `AND ${applicationParticipantCondition('ap', `$${params.length}`)}`) : '';
-    const rows: Array<{ id: string; reference: string | null; name: string; criticality: string | null; environment: string; asset_id: string }> = await mg.query(
-      `SELECT DISTINCT ap.id, ap.sequential_id AS reference, ap.name, ap.criticality, i.environment, x.asset_id
+    const rows: Array<{ id: string; reference: string | null; name: string; criticality: string | null; environment: string; instance_id: string; asset_id: string }> = await mg.query(
+      `SELECT DISTINCT ap.id, ap.sequential_id AS reference, ap.name, ap.criticality, i.environment, i.id AS instance_id, x.asset_id
          FROM app_asset_assignments x
          JOIN assets s ON s.tenant_id = $1 AND s.id = x.asset_id AND ${assetInService('s')}
          JOIN app_instances i ON i.tenant_id = $1 AND i.id = x.app_instance_id
@@ -335,10 +338,13 @@ export class AssetImpactService {
         WHERE x.tenant_id = $1 AND x.asset_id = ANY($2::uuid[]) ${scopeSql}`,
       params,
     );
+    const designations = await readDeploymentDesignations(mg, tenantId, rows.map((row) => row.instance_id));
     const byId = new Map<string, ImpactApplication>();
+    const instancesOf = new Map<string, string[]>();
     for (const row of rows) {
-      const item = byId.get(row.id) ?? { id: row.id, reference: row.reference ?? null, name: row.name, criticality: row.criticality ?? null, environments: [], via: [], via_total: 0 };
+      const item = byId.get(row.id) ?? { id: row.id, reference: row.reference ?? null, name: row.name, criticality: row.criticality ?? null, environments: [], deployments: [], via: [], via_total: 0 };
       if (!item.environments.includes(row.environment)) item.environments.push(row.environment);
+      instancesOf.set(row.id, [...(instancesOf.get(row.id) ?? []), row.instance_id]);
       if (!item.via.some((via) => via.id === row.asset_id)) item.via.push(ref(row.asset_id));
       byId.set(row.id, item);
     }
@@ -347,6 +353,7 @@ export class AssetImpactService {
     for (const item of items) {
       item.via.sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
       item.environments.sort((a, b) => envRank(a) - envRank(b) || a.localeCompare(b));
+      item.deployments = deploymentRefs(designations, instancesOf.get(item.id) ?? []);
     }
     return items.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   }

@@ -577,7 +577,9 @@ async function testPromptRefusesUnsupportedWritesWithoutSubstitutePreview() {
   assert.doesNotMatch(prompt, /the journal entry, the links to assets, applications and technologies, the follow-up task/);
   assert.doesNotMatch(prompt, /creating or changing a technology's record or its versions/);
   assert.doesNotMatch(prompt, /changing the state of a vulnerability/);
-  assert.match(prompt, /deleting one of a technology's versions \(its Overview tab has the version's delete\); re-running the vulnerability matching: the technology's Vulnerabilities tab has Refresh\./);
+  assert.match(prompt, /deleting one of a technology's versions \(its Overview tab has the version's delete\); re-running the vulnerability matching: the technology's Vulnerabilities tab has Refresh;/);
+  // An interface is duplicated on its list, never recreated by a card.
+  assert.match(prompt, /duplicating an interface: the Interfaces list has Duplicate \(select the interface, then Duplicate\), and no interface is created in its place\./);
   assert.doesNotMatch(prompt, /including the technologies of an application/);
   assert.match(prompt, /deleting one of a technology's versions \(its Overview tab has the version's delete\)/);
   assert.match(prompt, new RegExp(`A technology's attachments are added from its Relations tab, not by ${AGENT_NAME}`));

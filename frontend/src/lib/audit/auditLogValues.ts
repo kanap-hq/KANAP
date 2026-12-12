@@ -19,6 +19,7 @@ import { auditIdentity } from './auditIdentity';
 import AUDIT_DECIMAL_FIELDS from './audit-decimal-fields.json';
 import AUDIT_REWRITTEN_LISTS from './audit-rewritten-lists.json';
 import { namesInheritedMember, own } from './ownEntry';
+import { deploymentLabelFull } from '../../utils/deploymentLabel';
 
 /**
  * The readable face of an audit entry: the field rows the detail dialog shows, the reference of
@@ -110,7 +111,13 @@ export type AuditLinkedRecord = { ref: string | null; name: string } | { hidden:
 
 /** A record an entry names: its reference and name, or the word that it was deleted. */
 /** `code`: a setting's code, which names a shipped one in the reader's language (a task type). */
-export type AuditReferencedRecord = { ref: string | null; name: string | null; code?: string } | { deleted: true } | { hidden: true; kind: string };
+export type AuditReferencedRecord = {
+  ref: string | null;
+  name: string | null;
+  code?: string;
+  /** A deployment whose environment holds several: the pieces of its label (the name names its application). */
+  deployment?: { environment: string; name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
+} | { deleted: true } | { hidden: true; kind: string };
 
 /**
  * The catalog lists an audit value may name with a tenant label: the IT settings
@@ -1338,6 +1345,10 @@ function referencedText(context: AuditValueContext, id: string): AuditValue | nu
   // A task type that keeps its shipped name reads in the reader's language, as the task screens show it.
   const name = record.code && record.name ? taskTypeLabel(record.name, record.code, context.locale.slice(0, 2) as CatalogLocale) : record.name;
   const text = [record.ref, name].filter(Boolean).join(' ');
+  // A deployment among several of its environment: its application, then its label.
+  if (record.deployment) {
+    return { text: [text, deploymentLabelFull(context.t, { ...record.deployment, alone: false })].filter(Boolean).join(' · ') };
+  }
   return text ? { text } : null;
 }
 

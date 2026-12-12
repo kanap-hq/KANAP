@@ -1,7 +1,9 @@
 import useApplicationClassificationCatalog from '../../../hooks/useApplicationClassificationCatalog';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Box, MenuItem, Popover, Typography, useTheme } from '@mui/material';
+import { Box, MenuItem, Popover, Typography, useTheme, type Theme } from '@mui/material';
+import { Link as RouterLink } from 'react-router-dom';
+import { buildItemPath } from '../../../utils/item-ref';
 import {
   PortfolioMetadataItem,
   PortfolioStatusMetadata,
@@ -18,6 +20,8 @@ type Props = {
   classificationIncomplete?: boolean;
   sourceName?: string | null;
   targetName?: string | null;
+  sourceApplicationId?: string | null;
+  targetApplicationId?: string | null;
   routeType: 'direct' | 'via_middleware';
   dataClass: string;
   containsPii: boolean;
@@ -27,6 +31,13 @@ type Props = {
   onDataClassChange: (next: string) => void;
   onFlowClick?: () => void;
 };
+
+// The look of a record link in a metadata bar (the supplier of a contact): neutral, teal and underlined on hover.
+const applicationLinkSx = (theme: Theme) => ({
+  color: 'inherit',
+  textDecoration: 'none',
+  '&:hover': { color: theme.palette.kanap.teal, textDecoration: 'underline', textUnderlineOffset: '2px' },
+});
 
 function humanize(value: string | null | undefined) {
   const text = String(value || '').trim();
@@ -40,6 +51,8 @@ export default function InterfaceMetadataBar({
   classificationIncomplete = false,
   sourceName,
   targetName,
+  sourceApplicationId,
+  targetApplicationId,
   routeType,
   dataClass,
   containsPii,
@@ -75,9 +88,23 @@ export default function InterfaceMetadataBar({
       }))
   ), [byField.dataClass, dataClass]);
 
-  const flowLabel = sourceName && targetName
-    ? `${sourceName} -> ${targetName}`
-    : t('it:workspace.interface.metadata.applicationsMissing');
+  // Each application opens its own page; the arrow stays text. Without both, the item leads to the Flow tab.
+  const flowLinked = !!(sourceName && targetName && sourceApplicationId && targetApplicationId);
+  const applicationLink = (applicationId: string, name: string) => (
+    <Box
+      component={RouterLink}
+      to={`${buildItemPath('application', applicationId)}/overview`}
+      title={t('it:workspace.interface.metadata.openApplication')}
+      sx={applicationLinkSx}
+    >
+      {name}
+    </Box>
+  );
+  const flowLabel = flowLinked
+    ? <>{applicationLink(sourceApplicationId!, sourceName!)} -&gt; {applicationLink(targetApplicationId!, targetName!)}</>
+    : sourceName && targetName
+      ? `${sourceName} -> ${targetName}`
+      : t('it:workspace.interface.metadata.applicationsMissing');
   const routeLabel = routeType === 'via_middleware' ? t('it:enums.routeType.viaMiddleware') : t('it:enums.routeType.direct');
   const dataClassLabel = classificationCatalog?.dataClasses.find((item) => item.code === dataClass)?.label || dataClass || classificationText('Not set');
 
@@ -99,7 +126,11 @@ export default function InterfaceMetadataBar({
         onChange={onCriticalityChange}
         disabled={disabled}
       />
-      <PortfolioMetadataItem label={t('it:workspace.interface.metadata.flow')} onClick={onFlowClick} disabled={!onFlowClick}>
+      <PortfolioMetadataItem
+        label={t('it:workspace.interface.metadata.flow')}
+        onClick={flowLinked ? undefined : onFlowClick}
+        disabled={flowLinked || !onFlowClick}
+      >
         {flowLabel}
       </PortfolioMetadataItem>
       <PortfolioMetadataItem label={t('it:workspace.interface.metadata.route')} onClick={onFlowClick} disabled={!onFlowClick}>

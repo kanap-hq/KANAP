@@ -81,7 +81,9 @@ const wire = {
   members: [] as unknown[],
   deploymentServers: [] as unknown[],
   /** The deployments of CheeseTrack (`GET /applications/app-1?include=instances`). */
-  instances: [{ id: 'dep-1', environment: 'prod' }] as Array<{ id: string; environment: string }>,
+  instances: [{ id: 'dep-1', environment: 'prod' }] as Array<{ id: string; environment: string } & Record<string, unknown>>,
+  /** The companies of CheeseTrack. */
+  appCompanies: [] as Array<{ company_id: string }>,
 };
 
 const direct = {
@@ -99,7 +101,8 @@ function renderOperations(tab = 'operations') {
     if (url === '/assets/asset-1/assignments') return { data: wire.assignments.items };
     if (url === '/assets/asset-1/assignments/groupable') return { data: { items: wire.assignments.groupable } };
     if (url === '/assets/sql-2/assignments') return { data: wire.memberRows };
-    if (url === '/applications/app-1') return { data: { id: 'app-1', name: 'CheeseTrack', instances: wire.instances } };
+    if (url === '/applications/app-1') return { data: { id: 'app-1', name: 'CheeseTrack', instances: wire.instances, companies: wire.appCompanies } };
+    if (url === '/companies/lookup') return { data: { items: [{ id: 'c-1', name: 'Fromage SA' }, { id: 'c-2', name: 'Kaas BV' }], has_more: false } };
     if (url === '/applications/app-1/deployment-servers') return { data: { items: wire.deploymentServers, groupable: [] } };
     if (url === '/assets/asset-1/clusters') return { data: { items: wire.clusters } };
     if (url === '/assets/asset-1/members') return { data: { items: wire.members } };
@@ -151,6 +154,7 @@ describe('Asset workspace: assignments and clusters', () => {
     wire.members = [];
     wire.deploymentServers = [];
     wire.instances = [{ id: 'dep-1', environment: 'prod' }];
+    wire.appCompanies = [];
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: false, media: query, addListener: () => undefined, removeListener: () => undefined,
       addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => false,
@@ -227,6 +231,30 @@ describe('Asset workspace: assignments and clusters', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Assign' }));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/app-instances/dep-new/assets', expect.objectContaining({ server_id: 'asset-1' })));
     expect(post.mock.calls[0]).toEqual(['/applications/app-1/deployments', { environment: 'dev' }]);
+  });
+
+  it('names each deployment by its label, and asks the companies of a deployment it creates beside them', async () => {
+    wire.appCompanies = [{ company_id: 'c-1' }, { company_id: 'c-2' }];
+    wire.instances = [{ id: 'dep-1', environment: 'prod', name: null, companies: [{ id: 'c-1', name: 'Fromage SA' }], shared: false, alone: true }];
+    wire.assignments = { items: [{ ...direct, deployment: { name: 'Europe', companies: [{ id: 'c-1', name: 'Fromage SA' }], shared: false, alone: false } }], groupable: [] };
+    post.mockImplementation(async (url: string) => (
+      url === '/applications/app-1/deployments' ? { data: { id: 'dep-new', environment: 'prod' } } : { data: { absorbed: [] } }
+    ));
+    renderOperations();
+    expect(await screen.findByText('Prod · Europe · Fromage SA')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add assignment' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'pick-application' }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/applications/app-1', expect.anything()));
+    fireEvent.mouseDown(within(dialog).getAllByRole('combobox')[0]);
+    // An application with companies may hold several deployments in an environment.
+    fireEvent.click(await screen.findByRole('option', { name: '+ Create the Prod deployment' }));
+    fireEvent.mouseDown(await within(dialog).findByRole('combobox', { name: 'Companies' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Kaas BV' }));
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Assign' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/app-instances/dep-new/assets', expect.objectContaining({ server_id: 'asset-1' })));
+    expect(post.mock.calls[0]).toEqual(['/applications/app-1/deployments', { environment: 'prod', company_ids: ['c-2'] }]);
   });
 
   it('offers to create only the deployments the application does not have', async () => {
@@ -417,5 +445,17 @@ describe('Asset workspace: assignments and clusters', () => {
       await waitFor(() => expect(get.mock.calls.filter(([url]) => url === '/assets/asset-1/assignments').length).toBeGreaterThanOrEqual(2));
       invalidate.mockRestore();
     });
+  });
+
+  it('shows the companies a server serves as a read-only list summary, never as a cut text field', async () => {
+    wire.asset = { ...ASSET, served_companies: [{ id: 'c-2', name: 'Kaas BV' }, { id: 'c-1', name: 'Fromage SA' }] } as typeof ASSET;
+    renderOperations();
+    const field = await screen.findByRole('combobox', { name: 'Companies served' });
+    expect(field.getAttribute('aria-readonly')).toBe('true');
+    expect(field.closest('[data-multi-choice-text]') ?? field.querySelector('[data-multi-choice-text]')).toBeTruthy();
+    expect(field.textContent).toContain('Kaas BV');
+    expect(screen.queryByRole('textbox', { name: 'Companies served' })).toBeNull();
+    fireEvent.mouseDown(field);
+    expect(screen.queryByRole('listbox')).toBeNull();
   });
 });
