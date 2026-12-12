@@ -283,13 +283,13 @@ The Deployments tab documents where the application actually runs: one block per
 
 **Add deployment** opens a dialog with these fields. A new deployment starts on the first environment that has none yet. Two deployments of the same environment, with the same companies and the same name, are refused: give one of them a name, or other companies. The lifecycle chip on a deployment header can also be changed inline from a popup menu. A deployment that still has servers or interface bindings cannot be deleted: remove them first.
 
-Moving a deployment to another environment takes its interface bindings with it. It is refused when a binding would then link deployments of two environments, or when a leg of one of its interfaces already has a binding in the new environment: change those bindings first.
+On this tab, a deployment's environment is chosen when it is created; Kad can move a deployment to another environment. Its interface bindings follow it when the deployment at their other end is already in the new environment. Otherwise the move is refused: remove that binding first. The move is also refused when a leg of one of its interfaces already has a binding in the new environment.
 
 **Companies of a deployment**: the field shows when the application has companies, and offers those companies only.
 
 - **All companies of the application** is ticked by default. The deployment is then shared: it serves every company of the application, including a company added to the application later.
 - Ticking companies reserves the deployment for them. Tick **All companies of the application** again, or untick the last company, to share it again.
-- Unticking a company that interface bindings depend on opens the window of [Removing a company](#removing-a-company) before anything is saved.
+- Unticking a company that interface bindings depend on opens the window of [Removing a company](#removing-a-company) before anything is saved. So does a shared deployment reserved for some companies when bindings depend on the others.
 
 **Label of a deployment**: the only deployment of an environment is named by its environment alone, for example "Production". When an environment holds several, each one is named by its environment, its name and its companies, for example "Production · Europe · Company A", or "all companies" for a shared one. Beyond two companies, the label shows the first two and a count, and its tooltip names them all. The servers, the interfaces, the maps, the history and Kad use the same label.
 
@@ -770,7 +770,7 @@ On import:
 - An entry without companies is a shared deployment, created when it does not exist. It never makes shared a deployment that names companies. To add a shared deployment beside such a deployment, write that deployment in the cell too, with its companies.
 - The import never deletes a deployment. An empty cell keeps the deployments, and `-` is refused.
 
-The companies of an entry must be companies of the application once the row is written: name them in `companies` first. The row is refused when an entry cannot be read or is written twice, when an environment or a company is unknown, when an entry could change several deployments (write each deployment with its companies, or give them names), when an entry without companies would make shared a deployment that names companies, when a name is too long, and when a company leaving a deployment would delete interface bindings. An export imported back as it is changes nothing.
+The companies of an entry must be companies of the application once the row is written: name them in `companies` first. The row is refused when an entry cannot be read or is written twice, when an environment or a company is unknown, when an entry could change several deployments (write each deployment with its companies, or give them names), when an entry without companies would make shared a deployment that names companies, when a name is too long, and when a deployment would stop serving a company that interface bindings depend on (a shared deployment given companies included). An export imported back as it is changes nothing.
 
 **Export-only fields** (included in Full Export but not importable):
 
@@ -875,7 +875,7 @@ Kad reads the companies and departments of an application and changes them, each
 
 Kad sets the category, the lifecycle and the access methods of an application by their name or their code. It refuses a value no longer offered, unless the application already has it, and lists the values allowed.
 
-With the Member level on applications, Kad creates, changes and deletes a deployment, with the fields of the **Deployments** tab, its name and its companies included, one deployment per preview. The preview names the deployment by its label and shows each field it changes. You can name a deployment as you would say it, for example "the production of Company A": Kad takes, among the deployments of that environment that serve the company, the one with the fewest companies. When several are tied, Kad lists them and asks which one. It refuses a deployment with the same environment, companies and name as another, and the deletion of a deployment that servers or interfaces still use. Naming companies needs the right to read companies. When a company leaving a deployment deletes bindings, the preview lists them, and the change cannot be undone. To add a server, Kad names its deployment the same way.
+With the Member level on applications, Kad creates, changes and deletes a deployment, with the fields of the **Deployments** tab, its name and its companies included, one deployment per preview. The preview names the deployment by its label and shows each field it changes. You can name a deployment as you would say it, for example "the production of Company A": Kad takes, among the deployments of that environment that serve the company, the one with the fewest companies. When several are tied, Kad lists them and asks which one. It refuses a deployment with the same environment, companies and name as another, and the deletion of a deployment that servers or interfaces still use. Naming companies needs the right to read companies. When a deployment stops serving a company that bindings depend on (a shared deployment given companies included), the preview lists the bindings deleted, and the change cannot be undone. To add a server, Kad names its deployment the same way.
 
 Ask, for example: "Add PostgreSQL 16 to CheeseTrack and its servers", "Remove PostgreSQL 14 from CheeseTrack", "Which applications reach their end of support in the next six months?" or "Which applications declare PostgreSQL 14?"
 
