@@ -89,6 +89,38 @@ async function testInterfaceReaders() {
   });
 }
 
+/**
+ * Ledger → Vault through the middleware Hub: the step Hub → Vault was bound first. The interfaces of
+ * Ledger still name its deployment, from the step Ledger → Hub.
+ */
+async function testThroughAMiddleware() {
+  await inRolledBackTransaction(async (runner) => {
+    const w = await seed(runner, 'binding-readers-middleware');
+    const one = async (text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
+    const vault = await one(`INSERT INTO applications (tenant_id, name, sequential_id, status) VALUES ($1, 'Vault', 'APP-2', 'enabled') RETURNING id`, [w.tenantId]);
+    const hub = await one(`INSERT INTO applications (tenant_id, name, sequential_id, status) VALUES ($1, 'Hub', 'APP-3', 'enabled') RETURNING id`, [w.tenantId]);
+    const vaultProd = await one(`INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id`, [w.tenantId, vault]);
+    const hubProd = await one(`INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id`, [w.tenantId, hub]);
+    const intf = await one(
+      `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle, interface_reference)
+       VALUES ($1, 'Ledger to Vault', 'Purpose', $2, $3, 'master_data', 'via_middleware', 'active', 'INT-1') RETURNING id`, [w.tenantId, w.app, vault]);
+    await runner.query(`INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)`, [w.tenantId, intf, hub]);
+    const leg = (index: number, type: string, from: string, to: string) => one(
+      `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+       VALUES ($1, $2, $3, $4, $5, 'schedule', 'batch', 'json', $6) RETURNING id`, [w.tenantId, intf, type, from, to, index]);
+    const extract = await leg(0, 'extract', 'source', 'middleware');
+    const load = await leg(1, 'load', 'middleware', 'target');
+    const bind = (legId: string, source: string, target: string, age: string) => runner.query(
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, created_at)
+       VALUES ($1, $2, $3, 'prod', $4, $5, now() - $6::interval)`, [w.tenantId, intf, legId, source, target, age]);
+    await bind(load, hubProd, vaultProd, '2 minutes');
+    await bind(extract, w.prodB, hubProd, '1 minute');
+    const byApp = await services(w).list.listByApplication(w.app, w.tenantId, { manager: w.manager });
+    const row = byApp.items.find((item) => item.id === intf && item.environment === 'prod');
+    assert.equal(row?.deployment?.id, w.prodB, 'the deployment of the application, from the step that reaches it');
+  });
+}
+
 async function testConnectionReaders() {
   await withBinding(async (w) => {
     const svc = services(w);
@@ -104,4 +136,5 @@ async function testConnectionReaders() {
 void runSpecs('binding-readers-two-productions', [
   ['interface readers', testInterfaceReaders],
   ['network flow readers', testConnectionReaders],
+  ['the interfaces of an application through a middleware', testThroughAMiddleware],
 ]);

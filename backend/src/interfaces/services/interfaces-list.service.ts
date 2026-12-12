@@ -477,7 +477,10 @@ export class InterfacesListService extends InterfacesBaseService {
            )
            OR b.integration_tool_application_id = $2
          )
-       ORDER BY i.id, b.environment NULLS LAST, b.created_at ASC`,
+       -- In each environment, a binding that names a deployment of the application first: through a
+       -- middleware, the step that does not reach it must not hide the one that does.
+       ORDER BY i.id, b.environment NULLS LAST,
+                (CASE WHEN si.application_id = $2 OR ti.application_id = $2 THEN 0 ELSE 1 END), b.created_at ASC`,
       [tenantId, appId],
     );
 
