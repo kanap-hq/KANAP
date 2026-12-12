@@ -197,14 +197,16 @@
         "goLive": "Go-live",
         "endOfLife": "End-of-life",
         "assignments": "Assignments",
-        "created": "Created on"
+        "created": "Created on",
+        "servedCompanies": "Companies served"
       },
       "filters": {
         "noCluster": "(No cluster)",
         "isCluster": "(Is a cluster)",
         "noLocation": "(No location)",
         "noSubLocation": "(No sub-location)",
-        "blank": "(Blank)"
+        "blank": "(Blank)",
+        "noCompany": "None"
       },
       "delete": {
         "toDelete_one": "{{count}} asset will be deleted:",
@@ -2287,7 +2289,8 @@
         "hostnamePlaceholder": "e.g., server1",
         "aliasesExamplePlaceholder": "e.g., server1, srv1",
         "ipAddressPlaceholder": "e.g., 10.12.34.56",
-        "removeIpAddress": "Remove IP address"
+        "removeIpAddress": "Remove IP address",
+        "servedCompanies": "Companies served"
       },
       "technologies": {
         "title": "Technologies",

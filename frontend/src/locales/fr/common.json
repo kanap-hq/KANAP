@@ -842,7 +842,8 @@
         "ip_4_address": "Adresse IP 4",
         "ip_4_subnet_cidr": "Sous-réseau IP 4 (CIDR)",
         "vulnerabilities_to_review": "Vulnérabilités à examiner",
-        "severe_vulnerabilities": "Vulnérabilités graves"
+        "severe_vulnerabilities": "Vulnérabilités graves",
+        "served_companies": "Sociétés servies"
       },
       "tasks": {
         "id": "ID",

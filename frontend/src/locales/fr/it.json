@@ -197,14 +197,16 @@
         "goLive": "Mise en service",
         "endOfLife": "Fin de vie",
         "assignments": "Affectations",
-        "created": "Créé le"
+        "created": "Créé le",
+        "servedCompanies": "Sociétés servies"
       },
       "filters": {
         "noCluster": "(Aucun cluster)",
         "isCluster": "(Est un cluster)",
         "noLocation": "(Aucun site)",
         "noSubLocation": "(Aucun sous-site)",
-        "blank": "(Vide)"
+        "blank": "(Vide)",
+        "noCompany": "Aucune"
       },
       "delete": {
         "toDelete_one": "{{count}} actif sera supprimé :",
@@ -2287,7 +2289,8 @@
         "hostnamePlaceholder": "ex. : srv-paris-01",
         "aliasesExamplePlaceholder": "ex. : srv-paris-01, srv-paris-02",
         "ipAddressPlaceholder": "ex. : 10.12.34.56",
-        "removeIpAddress": "Retirer l'adresse IP"
+        "removeIpAddress": "Retirer l'adresse IP",
+        "servedCompanies": "Sociétés servies"
       },
       "technologies": {
         "title": "Technologies",

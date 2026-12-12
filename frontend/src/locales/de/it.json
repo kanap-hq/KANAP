@@ -197,14 +197,16 @@
         "goLive": "Inbetriebnahme",
         "endOfLife": "Lebensende",
         "assignments": "Zuordnungen",
-        "created": "Erstellt am"
+        "created": "Erstellt am",
+        "servedCompanies": "Bediente Unternehmen"
       },
       "filters": {
         "noCluster": "(Kein Cluster)",
         "isCluster": "(Ist ein Cluster)",
         "noLocation": "(Kein Standort)",
         "noSubLocation": "(Kein Unterstandort)",
-        "blank": "(Leer)"
+        "blank": "(Leer)",
+        "noCompany": "Keines"
       },
       "delete": {
         "toDelete_one": "{{count}} Asset wird gelöscht:",
@@ -2287,7 +2289,8 @@
         "hostnamePlaceholder": "z. B. server1",
         "aliasesExamplePlaceholder": "z. B. server1, srv1",
         "ipAddressPlaceholder": "z. B. 10.12.34.56",
-        "removeIpAddress": "IP-Adresse entfernen"
+        "removeIpAddress": "IP-Adresse entfernen",
+        "servedCompanies": "Bediente Unternehmen"
       },
       "technologies": {
         "title": "Technologien",

@@ -92,6 +92,10 @@ import { useLocationOptions } from '../../hooks/useLocationOptions';
 import { useFillOnce, type FillValue } from '../../hooks/useOnlyChoice';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
 import InfoHint from '../../components/workspace/InfoHint';
+import { fetchLookupByIds } from '../../hooks/useLookupPicker';
+import { deploymentLabelFull, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
+import DeploymentLabel from './components/DeploymentLabel';
+import DeploymentCompaniesField, { type DeploymentCompaniesValue, type DeploymentCompany } from './components/DeploymentCompaniesField';
 import { ApplicationFeedbackProvider, type ApplicationFeedback } from './applicationFeedback';
 const MarkdownEditor = React.lazy(() => import('../../components/MarkdownEditor'));
 type IpAddressEntry = { type: string; ip: string; subnet_cidr: string | null };
@@ -127,6 +131,8 @@ type AssetRecord = {
   operating_system: string | null;
   notes: string | null;
   external_links?: AssetExternalLink[] | null;
+  /** The companies of the deployments the asset runs (computed, read only); a shared deployment brings every company of its application. */
+  served_companies?: Array<{ id: string; name: string }>;
 };
 
 type AssignmentRow = {
@@ -138,6 +144,8 @@ type AssignmentRow = {
   /** `reference`: the application's APP-n, its page's address. */
   application: { id: string; reference?: string | null; name: string };
   environment: string;
+  /** The pieces of its deployment's label (`alone`: the environment suffices). */
+  deployment?: Omit<DeploymentLabelPieces, 'environment'> | null;
   /** True on a row the server gets through its cluster: `id` is then the cluster's row. */
   inherited?: boolean;
   via_clusters?: Array<{ id: string; name: string }>;
@@ -152,13 +160,12 @@ type GroupableSet = {
   application_id: string;
   application_name: string;
   environment: string;
+  deployment?: Omit<DeploymentLabelPieces, 'environment'> | null;
   member_ids: string[];
 };
 
-type ApplicationInstance = {
-  id: string;
-  environment: string;
-};
+/** A deployment of the application chosen in the assignment window, with the pieces of its label. */
+type ApplicationInstance = DeploymentLabelPieces & { id: string };
 
 /** The value of a deployment the assignment creates first, in the environment that follows. */
 const NEW_DEPLOYMENT = 'new:';
@@ -1059,6 +1066,9 @@ function AssetWorkspaceRoute() {
   const [assignNotes, setAssignNotes] = React.useState<string>('');
   const [assignError, setAssignError] = React.useState<string | null>(null);
   const [instancesLoading, setInstancesLoading] = React.useState(false);
+  // The companies of each application chosen, and those of the deployment the window creates (shared by default).
+  const [appCompanies, setAppCompanies] = React.useState<Record<string, DeploymentCompany[]>>({});
+  const [newDeploymentCompanies, setNewDeploymentCompanies] = React.useState<DeploymentCompaniesValue>({ shared: true, companies: [] });
   const appInstancesRef = React.useRef(appInstances);
   appInstancesRef.current = appInstances;
   const assignAppRequest = React.useRef(0);
@@ -1079,10 +1089,18 @@ function AssetWorkspaceRoute() {
       const instances: ApplicationInstance[] = (res.data?.instances || []).map((i: any) => ({
         id: i.id,
         environment: i.environment,
+        name: i.name ?? null,
+        companies: i.companies ?? [],
+        shared: i.shared,
+        alone: i.alone,
       }));
       appInstancesRef.current = { ...appInstancesRef.current, [appId]: instances };
       setAppInstances(appInstancesRef.current);
       setAppNames((prev) => ({ ...prev, [appId]: String(res.data?.name || '') }));
+      // The companies a deployment created from here may serve: the application's.
+      const companyIds: string[] = Array.from(new Set<string>((res.data?.companies || []).map((row: { company_id: string }) => row.company_id).filter(Boolean))).sort();
+      const named = await fetchLookupByIds<DeploymentCompany>('/companies/lookup', companyIds).catch(() => []);
+      setAppCompanies((prev) => ({ ...prev, [appId]: named.map((company) => ({ id: company.id, name: company.name })) }));
       return instances;
     } catch (e: any) {
       setAssignError(getApiErrorMessage(e, t, t('messages.loadAppInstancesFailed')));
@@ -1104,6 +1122,7 @@ function AssetWorkspaceRoute() {
     setAssignNotes('');
     setSelectedAppId(null);
     setInstanceId(null);
+    setNewDeploymentCompanies({ shared: true, companies: [] });
   };
 
   const onSelectApplication = async (appId: string | null) => {
@@ -1141,7 +1160,8 @@ function AssetWorkspaceRoute() {
       // say the members' rows it replaces (A4).
       {
         const deployment = (await api.get<{ items: Array<{ app_instance_id: string; server_id: string; role: string }> }>(`/applications/${selectedAppId}/deployment-servers`)).data?.items ?? [];
-        const environment = environmentLabel(newEnvironment ?? instances.find((instance) => instance.id === instanceId)?.environment);
+        const chosen = instances.find((instance) => instance.id === instanceId);
+        const environment = chosen ? deploymentLabelFull(t, chosen, environmentLabel(chosen.environment)) : environmentLabel(newEnvironment);
         const outcome = await resolveTargets({
           assetIds: [id],
           subject: `${appNames[selectedAppId] || t('components.clusterAssignment.thisApplication')} (${environment}, ${labelFor('serverRole', assignRole) || assignRole})`,
@@ -1159,14 +1179,14 @@ function AssetWorkspaceRoute() {
       let deploymentId = instanceId;
       if (newEnvironment) {
         // The application has no deployment in that environment yet: create it, then assign.
-        const created = (await api.post<{ id: string; environment: string }>(`/applications/${selectedAppId}/deployments`, { environment: newEnvironment })).data;
+        const companies = newDeploymentCompanies.shared ? {} : { company_ids: newDeploymentCompanies.companies.map((company) => company.id) };
+        const created = (await api.post<ApplicationInstance>(`/applications/${selectedAppId}/deployments`, { environment: newEnvironment, ...companies })).data;
         deploymentId = created.id;
-        appInstancesRef.current = {
-          ...appInstancesRef.current,
-          [selectedAppId]: [...instances, { id: created.id, environment: created.environment }],
-        };
-        setAppInstances(appInstancesRef.current);
+        // The labels of the application's deployments change with a new one: read them again next time.
+        const { [selectedAppId]: _stale, ...others } = appInstancesRef.current;
+        appInstancesRef.current = others;
         setInstanceId(created.id);
+        await loadAppInstances(selectedAppId);
       }
       await api.post(`/app-instances/${deploymentId}/assets`, {
         server_id: serverId,
@@ -1963,6 +1983,19 @@ function AssetWorkspaceRoute() {
           </Select>
         </PropertyRow>
         )}
+        {!isCreate && (
+        <PropertyRow label={t('workspace.asset.technical.servedCompanies')}>
+          <TextField
+            value={(data?.served_companies ?? []).map((company) => company.name).join(', ')}
+            placeholder={notSetLabel}
+            InputProps={{ readOnly: true, sx: { color: 'text.secondary', '& input': { cursor: 'default' } } }}
+            inputProps={{ 'aria-label': t('workspace.asset.technical.servedCompanies') }}
+            variant="standard"
+            fullWidth
+            sx={drawerFieldValueSx}
+          />
+        </PropertyRow>
+        )}
         {previewOnCreate(
         <PropertyRow label={t('workspace.asset.technical.adminZone')}>
           <Select
@@ -2512,7 +2545,9 @@ function AssetWorkspaceRoute() {
                                 </Box>
                               )}
                             </TableCell>
-                            <TableCell>{environmentLabel(assignment.environment)}</TableCell>
+                            <TableCell>
+                              <DeploymentLabel deployment={{ environment: assignment.environment, ...assignment.deployment, alone: assignment.deployment?.alone ?? true }} environment={environmentLabel(assignment.environment)} />
+                            </TableCell>
                             <TableCell>{labelFor('serverRole', assignment.role) || assignment.role}</TableCell>
                             <TableCell>{assignment.since_date ? formatShortDate(assignment.since_date, locale, { year: 'always' }) : DASH}</TableCell>
                             <TableCell>{assignment.notes || DASH}</TableCell>
@@ -2553,7 +2588,8 @@ function AssetWorkspaceRoute() {
                     </Table>
                     {canAssignApplications && isCluster && groupable.map((set) => {
                       const names = set.member_ids.map((memberId) => clusterMembers.find((member) => member.id === memberId)?.name).filter(Boolean).join(', ');
-                      const subject = `${set.application_name} (${environmentLabel(set.environment)}, ${labelFor('serverRole', set.role) || set.role})`;
+                      const deploymentText = deploymentLabelFull(t, { environment: set.environment, ...set.deployment, alone: set.deployment?.alone ?? true }, environmentLabel(set.environment));
+                      const subject = `${set.application_name} (${deploymentText}, ${labelFor('serverRole', set.role) || set.role})`;
                       return (
                         <ClusterGroupLine
                           key={`${set.app_instance_id}|${set.role}`}
@@ -2965,7 +3001,7 @@ function AssetWorkspaceRoute() {
                     const value = String(selected ?? '');
                     const list = selectedAppId ? appInstances[selectedAppId] || [] : [];
                     const inst = list.find((item) => item.id === value);
-                    if (inst) return environmentLabel(inst.environment);
+                    if (inst) return deploymentLabelFull(t, inst, environmentLabel(inst.environment));
                     if (value.startsWith(NEW_DEPLOYMENT)) {
                       return t('workspace.asset.assignments.createDeployment', { environment: environmentLabel(value.slice(NEW_DEPLOYMENT.length)) });
                     }
@@ -2978,10 +3014,12 @@ function AssetWorkspaceRoute() {
                 }}
               >
                 {(selectedAppId ? appInstances[selectedAppId] || [] : []).map((inst) => (
-                  <MenuItem key={inst.id} value={inst.id} sx={drawerMenuItemSx}>{environmentLabel(inst.environment)}</MenuItem>
+                  <MenuItem key={inst.id} value={inst.id} sx={drawerMenuItemSx}>{deploymentLabelFull(t, inst, environmentLabel(inst.environment))}</MenuItem>
                 ))}
+                {/* A new deployment: in a free environment, or, for an application with companies, beside the others for other companies. */}
                 {selectedAppId && !instancesLoading && ENV_OPTIONS
-                  .filter((option) => !(appInstances[selectedAppId] || []).some((inst) => inst.environment === option.value))
+                  .filter((option) => (appCompanies[selectedAppId]?.length ?? 0) > 0
+                    || !(appInstances[selectedAppId] || []).some((inst) => inst.environment === option.value))
                   .map((option) => (
                     <MenuItem key={option.value} value={`${NEW_DEPLOYMENT}${option.value}`} sx={drawerMenuItemSx}>
                       {t('workspace.asset.assignments.createDeployment', { environment: option.label })}
@@ -2989,6 +3027,15 @@ function AssetWorkspaceRoute() {
                   ))}
               </TextField>
             </PropertyRow>
+            {selectedAppId && instanceId?.startsWith(NEW_DEPLOYMENT) && (appCompanies[selectedAppId]?.length ?? 0) > 0 && (
+              <PropertyRow label={t('workspace.application.deployments.companies')}>
+                <DeploymentCompaniesField
+                  offered={appCompanies[selectedAppId] ?? []}
+                  value={newDeploymentCompanies}
+                  onChange={setNewDeploymentCompanies}
+                />
+              </PropertyRow>
+            )}
             <PropertyRow label={t('workspace.asset.assignments.role')} required>
               <TextField
                 select

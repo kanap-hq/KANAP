@@ -197,14 +197,16 @@
         "goLive": "Puesta en marcha",
         "endOfLife": "Fin de vida",
         "assignments": "Asignaciones",
-        "created": "Creado el"
+        "created": "Creado el",
+        "servedCompanies": "Empresas atendidas"
       },
       "filters": {
         "noCluster": "(Sin clúster)",
         "isCluster": "(Es un clúster)",
         "noLocation": "(Sin ubicación)",
         "noSubLocation": "(Sin sub-ubicación)",
-        "blank": "(Vacío)"
+        "blank": "(Vacío)",
+        "noCompany": "Ninguna"
       },
       "delete": {
         "toDelete_one": "Se eliminará {{count}} activo:",
@@ -2287,7 +2289,8 @@
         "hostnamePlaceholder": "p. ej., server1",
         "aliasesExamplePlaceholder": "p. ej., server1, srv1",
         "ipAddressPlaceholder": "p. ej., 10.12.34.56",
-        "removeIpAddress": "Eliminar dirección IP"
+        "removeIpAddress": "Eliminar dirección IP",
+        "servedCompanies": "Empresas atendidas"
       },
       "technologies": {
         "title": "Tecnologías",
