@@ -350,12 +350,24 @@ export const writeActionText = {
       case 'es': return `modificación de las relaciones de ${subject}`;
     }
   },
-  /** An application's deployment, named by its environment, as the Deployments tab names it. */
+  /**
+   * An application's deployment, named by its label as the Deployments tab names it, after the
+   * application: a label may end with "all companies of the application".
+   */
   changeDeployment(language: AiTranslatedWriteLanguage, action: 'create' | 'update' | 'delete', environment: string, subject: string): string {
     switch (language) {
-      case 'fr': return `${{ create: 'création', update: 'modification', delete: 'suppression' }[action]} du déploiement ${environment} de ${subject}`;
-      case 'de': return `Bereitstellung ${environment} von ${subject} ${{ create: 'anlegen', update: 'ändern', delete: 'löschen' }[action]}`;
-      case 'es': return `${{ create: 'creación', update: 'modificación', delete: 'eliminación' }[action]} del despliegue ${environment} de ${subject}`;
+      case 'fr': return `${{ create: 'création', update: 'modification', delete: 'suppression' }[action]} d'un déploiement de ${subject} (${environment})`;
+      case 'de': return `Bereitstellung von ${subject} (${environment}) ${{ create: 'anlegen', update: 'ändern', delete: 'löschen' }[action]}`;
+      case 'es': return `${{ create: 'creación', update: 'modificación', delete: 'eliminación' }[action]} de un despliegue de ${subject} (${environment})`;
+    }
+  },
+  /** Servers of an application attached to a deployment, detached from it, or changed on it; the deployment by its label. */
+  assignServers(language: AiTranslatedWriteLanguage, action: 'add' | 'remove' | 'update', servers: string, deployment: string, subject: string): string {
+    const where = deployment ? ` (${deployment})` : '';
+    switch (language) {
+      case 'fr': return `${{ add: `rattachement de ${servers} à un`, remove: `retrait de ${servers} d'un`, update: `modification de ${servers} sur un` }[action]} déploiement de ${subject}${where}`;
+      case 'de': return `${servers} ${{ add: 'einer Bereitstellung', remove: 'von einer Bereitstellung', update: 'auf einer Bereitstellung' }[action]} von ${subject}${where} ${{ add: 'zuordnen', remove: 'lösen', update: 'ändern' }[action]}`;
+      case 'es': return `${{ add: `asignación de ${servers} a`, remove: `retirada de ${servers} de`, update: `modificación de ${servers} en` }[action]} un despliegue de ${subject}${where}`;
     }
   },
   /** A technology adopted from the KANAP catalog: the record comes from the catalog, not typed. */
@@ -1927,10 +1939,33 @@ const CHANGED_AFTER = String.raw` changed after the preview was created\.`;
  * These stay technical on the card (`isFixedPreviewError` does not see them): only the
  * detail is translated. The stored message stays the English sentence.
  */
+/**
+ * A shared deployment still used, refused on its deletion (`deploymentInUseRefusal`): its uses
+ * counted, and what to remove first.
+ */
+function deploymentInUseText(language: AiTranslatedWriteLanguage, bindings: number, servers: number): string {
+  const words = {
+    fr: { binding: ['liaison', 'liaisons'], server: ['serveur', 'serveurs'], and: 'et' },
+    de: { binding: ['Bindung', 'Bindungen'], server: ['Server', 'Server'], and: 'und' },
+    es: { binding: ['enlace', 'enlaces'], server: ['servidor', 'servidores'], and: 'y' },
+  }[language];
+  const counted = (total: number, [one, many]: string[]) => (total > 0 ? `${countText(language, String(total))} ${total > 1 ? many : one}` : null);
+  const uses = [counted(bindings, words.binding), counted(servers, words.server)].filter(Boolean).join(` ${words.and} `);
+  switch (language) {
+    case 'fr': return `Ce déploiement partagé est encore utilisé par ${uses}. Retirez d'abord ses serveurs (onglet Déploiements de l'application) et ses liaisons (onglet Environnements de chaque interface), puis supprimez-le. Rien n'a été supprimé.`;
+    case 'de': return `Diese gemeinsame Bereitstellung wird noch verwendet: ${uses}. Entfernen Sie zuerst ihre Server (Registerkarte Bereitstellungen der Anwendung) und ihre Bindungen (Registerkarte Umgebungen jeder Schnittstelle) und löschen Sie sie dann. Es wurde nichts gelöscht.`;
+    case 'es': return `Este despliegue compartido todavía se usa: ${uses}. Retire primero sus servidores (pestaña Despliegues de la aplicación) y sus enlaces (pestaña Entornos de cada interfaz) y luego elimínelo. No se ha eliminado nada.`;
+  }
+}
+
 const PREVIEW_ERROR_PATTERNS: Array<{
   pattern: RegExp;
   render: (language: AiTranslatedWriteLanguage, match: RegExpMatchArray) => string;
 }> = [
+  {
+    pattern: /^This shared deployment is still used by (?:(\d+) interface bindings?)?(?: and )?(?:(\d+) server assignments?)?\. Remove its servers /,
+    render: (language, match) => deploymentInUseText(language, Number(match[1] ?? 0), Number(match[2] ?? 0)),
+  },
   {
     pattern: new RegExp(`^Links of (.+)${CHANGED_AFTER}$`),
     render: (language, match) => changedOfText(language, match[1], { fr: 'liens', de: 'Verknüpfungen', es: 'Los enlaces' }),

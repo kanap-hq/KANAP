@@ -13,6 +13,8 @@ import { DataSource, EntityManager } from 'typeorm';
 // - a company leaving a deployment (a shared deployment given companies included), or an interface's
 //   restriction, takes the bindings it would no longer serve: the card lists them, the approval runs them with its fingerprint, refused when
 //   they changed since the card; such a card is not undone;
+// - its last company removed, or its deletion asked, a deployment goes with its servers, counted on
+//   the card, run with the fingerprint, not undone;
 // - a thread beyond the person's rights refuses the card at once; a reader writes nothing, and a
 //   person who does not read the companies cannot name them.
 // The AI surface checks are not under test: stubbed open.
@@ -166,7 +168,7 @@ async function main() {
     assert.equal(create.status, 'pending');
     assert.deepEqual(changed(create).companies, [null, 'Armor SA, Cornouaille SARL']);
     assert.deepEqual(changed(create).name, [null, 'Europe']);
-    assert.match(create.summary, /Create the Prod · Europe · Armor SA, Cornouaille SARL deployment of application "APP-1 - Ledger"/);
+    assert.match(create.summary, /Create a deployment of application "APP-1 - Ledger" \(Prod · Europe · Armor SA, Cornouaille SARL\)/);
     const french = relations.presentPreview(await stored(create), 'fr');
     assert.match(french.summary, /Prod · Europe · Armor SA, Cornouaille SARL/, french.summary);
     assert.equal((await approve(create)).status, 'executed');
@@ -246,6 +248,27 @@ async function main() {
     assert.equal((await approve(restrict)).status, 'executed');
     assert.equal(await bindingExists(s.i2Binding), false, 'the binding goes with the restriction');
     console.log('  an interface\'s restriction with its bindings: OK');
+
+    // Its last company removed: the deployment goes with its server, counted on the card; refused
+    // at once beyond the person's rights; run with its fingerprint; not undone.
+    const emptiedBlocked = await refusal(() => card({ relation: 'deployments', add: [{ deployment_id: s.prodB, companies: [] }] }, s.noServers));
+    assert.equal(emptiedBlocked.getStatus?.(), 403, emptiedBlocked.message);
+    const emptied = await card({ relation: 'deployments', add: [{ deployment_id: s.prodB, companies: [] }] });
+    assert.match(emptied.summary, /^Delete a deployment of application "APP-1 - Ledger"/, emptied.summary);
+    assert.deepEqual(emptied.changes.deployments_deleted?.relation_items?.from?.[0]?.contents, { server_assignments: 1 }, JSON.stringify(emptied.changes));
+    assert.ok((await stored(emptied)).mutation_input?.thread_removal?.fingerprint, 'the card holds the thread\'s fingerprint');
+    assert.ok((await deploymentsOf(s.ledger)).some((d) => d.id === s.prodB), 'the card deletes nothing');
+    assert.equal((await approve(emptied)).status, 'executed');
+    assert.ok(!(await deploymentsOf(s.ledger)).some((d) => d.id === s.prodB), 'the deployment goes with the approval');
+    const [left] = await inTenant((m) => m.query(`SELECT count(*)::int AS n FROM app_asset_assignments WHERE tenant_id = $1 AND app_instance_id = $2`, [tenantId, s.prodB]));
+    assert.equal(left.n, 0, 'its server assignment goes with it');
+    const emptiedUndo = await refusal(() => inTenant(async (m) => relations.prepareReversePreview(ctx(m), await stored(emptied))));
+    assert.match(String(emptiedUndo.message), /cannot be undone: the deployment was deleted/);
+    // Its deletion asked directly takes the same way, its server counted.
+    const removed = await card({ relation: 'deployments', remove: [{ deployment_id: s.prodA }] });
+    assert.deepEqual(removed.changes.deployments_deleted?.relation_items?.from?.[0]?.contents, { server_assignments: 1 }, JSON.stringify(removed.changes));
+    assert.ok((await stored(removed)).mutation_input?.thread_removal?.fingerprint, 'the deletion holds the thread\'s fingerprint');
+    console.log('  its last company removed, or its deletion asked: the deployment deleted with its server, counted, not undone: OK');
 
     // A thread beyond the person's rights: removing Armor SA deletes Armor SA's production and its server.
     const blocked = await refusal(() => card({ relation: 'companies', remove: ['Armor SA'] }, s.noServers));

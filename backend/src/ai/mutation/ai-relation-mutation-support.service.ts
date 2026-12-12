@@ -11,6 +11,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException, 
 import { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
 import { AuditService } from '../../audit/audit.service';
+import { RecordInUseException } from '../../common/record-in-use';
 import { lockBudgetLineAt } from '../../spend/budget-locks';
 import { dateRecordMarkedMeanwhile, linkedEndOf } from '../../common/relations/linked-ends';
 import { assertLinesEditable } from '../../data-access/line-write-checks';
@@ -442,7 +443,7 @@ const SUPPLIER_ROLE_CONTACT_SOURCES: ReadonlySet<AiRelationEntityType> = new Set
  * was given (`resolve*Input`, `load*`), which joins them in a fixed form. Previews made before keep
  * their items, so the label is the one stored source; a label in another form shows as it is.
  */
-function relationItemForCard(config: RelationConfig, item: RelationItem): AiPreviewRelationItem {
+function relationItemForCard(config: RelationConfig, item: RelationItem, deploymentText?: (item: RelationItem) => string | null): AiPreviewRelationItem {
   const plain: AiPreviewRelationItem = { name: item.label, role: null };
   const between = (prefix: string, suffix: string): string | null => {
     const label = item.label;
@@ -473,10 +474,12 @@ function relationItemForCard(config: RelationConfig, item: RelationItem): AiPrev
       return code && name ? { name, role: { kind: 'asset_relation', code } } : plain;
     }
     case 'app_asset_assignments': {
-      // The deployment by its label ("prod · Armor SA") when its environment holds several, else its environment.
-      const environment = textOrNull(item.payload.deployment_label) ?? textOrNull(item.payload.environment);
+      // The label the item was given starts with its deployment's label in English ("prod · Armor SA"),
+      // or its environment; the card names the deployment in the person's language (`deploymentText`).
+      const stored = textOrNull(item.payload.deployment_label) ?? textOrNull(item.payload.environment);
       const code = textOrNull(item.payload.role);
-      const name = environment && code ? between(`${environment}: `, ` (${code})`) : null;
+      const name = stored && code ? between(`${stored}: `, ` (${code})`) : null;
+      const environment = deploymentText?.(item) ?? stored;
       return environment && code && name ? { name, role: { kind: 'server_role', code }, environment } : plain;
     }
     default:
@@ -644,10 +647,34 @@ function deploymentChange(currentItems: RelationItem[], nextItems: RelationItem[
   return changes[0] ?? { before: null, after: null };
 }
 
+/** A deployment's entry that gives `companies` as an empty list, without `shared: true`. */
+function emptyCompanyList(item: Record<string, unknown>): boolean {
+  if (item.shared === true || item.companies === undefined || item.companies === null) return false;
+  if (Array.isArray(item.companies)) return item.companies.length === 0;
+  return !String(item.companies).split(/[;,]/).some((ref) => textOrNull(ref));
+}
+
 /** A deployment's value on the card: a yes or no for the two switches, the text otherwise. */
 function deploymentValueText(value: unknown): string | null {
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   return textOrNull(value);
+}
+
+/**
+ * A shared deployment still used is not deleted (the service's `DEPLOYMENT_IN_USE`): it names no
+ * company, so no guided removal takes what it carries. The refusal counts its uses and says what to
+ * do first, in English for the model (`DEPLOYMENT_IN_USE_PATTERN` words it on a failed card).
+ */
+export function deploymentInUseRefusal(usages: Array<{ type: string; total: number }>): ConflictException {
+  const counted = (type: string, one: string) => {
+    const total = usages.find((usage) => usage.type === type)?.total ?? 0;
+    return total > 0 ? `${total} ${one}${total > 1 ? 's' : ''}` : null;
+  };
+  const uses = [counted('interface_bindings', 'interface binding'), counted('server_assignments', 'server assignment')].filter(Boolean).join(' and ');
+  return new ConflictException(
+    `This shared deployment is still used by ${uses}. `
+    + 'Remove its servers (relation asset_assignments) and its bindings (the Environments tab of each interface) first, then delete it. Nothing was deleted.',
+  );
 }
 
 @Injectable()
@@ -716,6 +743,7 @@ export class AiRelationMutationSupportService {
     const detached = await this.detachedAssets(context, config, currentItems, nextItems, true);
     const audience = await this.audienceEffects(context, config, target.id, currentItems, nextItems);
     const card = await this.deploymentCard(context, config, currentItems, nextItems);
+    const assignmentDeployments = await this.assignmentDeployments(context, config, [...currentItems, ...nextItems]);
     return {
       targetEntityType: config.sourceEntity,
       targetEntityId: target.id,
@@ -731,6 +759,7 @@ export class AiRelationMutationSupportService {
         ...(audience ? { audience_effects: audience } : {}),
         ...(thread ? { thread_removal: thread } : {}),
         ...(card ? { deployment_card: card } : {}),
+        ...(assignmentDeployments ? { assignment_deployments: assignmentDeployments } : {}),
       },
       currentValues: {
         target_ref: target.ref,
@@ -753,11 +782,13 @@ export class AiRelationMutationSupportService {
         'This change cannot be undone: removing the company changed or deleted interfaces, which would not come back with it. Add the company again with a new change if needed.',
       );
     }
-    // A deployment's companies or an interface's restriction whose removal deleted bindings: the same.
-    if (this.coerceThreadRemoval(preview.mutation_input?.thread_removal)) {
-      throw new BadRequestException(
-        'This change cannot be undone: removing the company deleted interface bindings, which would not come back with it. Add the company again with a new change if needed.',
-      );
+    // A deployment's companies or an interface's restriction whose removal deleted bindings, or a
+    // deployment deleted with its servers and bindings: the same.
+    const ran = this.coerceThreadRemoval(preview.mutation_input?.thread_removal);
+    if (ran) {
+      throw new BadRequestException(ran.items.some((item) => item.type === 'deployment' && item.action === 'delete')
+        ? 'This change cannot be undone: the deployment was deleted with its server assignments and interface bindings, which would not come back with it. Create the deployment again with a new change if needed.'
+        : 'This change cannot be undone: removing the company deleted interface bindings, which would not come back with it. Add the company again with a new change if needed.');
     }
     const target = await this.resolveSource(context, config.sourceEntity, preview.target_entity_id);
     await this.assertLinkedModuleRead(context, config);
@@ -775,6 +806,7 @@ export class AiRelationMutationSupportService {
     const detached = await this.detachedAssets(context, config, currentItems, previousItems, true);
     const audience = await this.audienceEffects(context, config, target.id, currentItems, previousItems);
     const card = await this.deploymentCard(context, config, currentItems, previousItems);
+    const assignmentDeployments = await this.assignmentDeployments(context, config, [...currentItems, ...previousItems]);
     return {
       targetEntityType: config.sourceEntity,
       targetEntityId: target.id,
@@ -790,6 +822,7 @@ export class AiRelationMutationSupportService {
         ...(audience ? { audience_effects: audience } : {}),
         ...(thread ? { thread_removal: thread } : {}),
         ...(card ? { deployment_card: card } : {}),
+        ...(assignmentDeployments ? { assignment_deployments: assignmentDeployments } : {}),
       },
       currentValues: {
         target_ref: target.ref,
@@ -805,6 +838,7 @@ export class AiRelationMutationSupportService {
     const nextItems = this.coerceRelationItems(preview.mutation_input?.next_items, 'mutation_input.next_items');
     const title = textOrNull(preview.current_values?.target_title) || preview.target_entity_id || config.sourceEntity;
     if (config.kind === 'app_deployments') return this.presentDeploymentPreview(preview, currentItems, nextItems, title, language);
+    if (config.kind === 'app_asset_assignments') return this.presentAssignmentPreview(preview, config, currentItems, nextItems, title, language);
     const thread = this.coerceThreadRemoval(preview.mutation_input?.thread_removal);
     let summary = `Preview ${preview.id} ${preview.status}.`;
     switch (preview.status) {
@@ -998,7 +1032,8 @@ export class AiRelationMutationSupportService {
     // change on the tab at the same time either committed first, and the comparison refuses, or waits
     // for this approval; the two never hold each other's rows.
     if (config.kind === 'app_deployments') {
-      const changing = this.deploymentChangingCompanies(deploymentChange(expectedItems, nextItems));
+      const change = deploymentChange(expectedItems, nextItems);
+      const changing = this.deploymentChangingCompanies(change) ?? this.deploymentDeletedWithCompanies(change);
       if (!(await lockApplicationDeployments(context.manager, context.tenantId, preview.target_entity_id, changing))) {
         throw new ConflictException(`The ${config.label} relation changed after the preview was created.`);
       }
@@ -1398,7 +1433,9 @@ export class AiRelationMutationSupportService {
     }
     for (const raw of add) {
       const item = await this.resolveRelationInput(context, config, sourceId, raw, 'add', currentItems);
-      next.set(item.key, item);
+      // A deployment left without its last company goes, as on the service (`resolveDeploymentInput`).
+      if (item.payload.emptied === true) next.delete(item.key);
+      else next.set(item.key, item);
     }
     return Array.from(next.values()).sort((a, b) => a.label.localeCompare(b.label));
   }
@@ -1734,14 +1771,23 @@ export class AiRelationMutationSupportService {
     if (plain && mode === 'add') fields.environment = plain;
     // Written as the tab's list offers it (`pre-prod` is `pre_prod`); a word of no environment stays, refused by the service.
     if (typeof fields.environment === 'string') fields.environment = normalizeKey(fields.environment);
-    const companyIds = await this.deploymentCompaniesInput(context, item);
     const designated = textOrNull(item.deployment_id ?? item.deployment ?? item.id ?? item.company ?? item.deployment_name)
       ?? (mode === 'remove' ? plain ?? textOrNull(item.environment) : null);
+    // Its last companies removed (an empty list, not `shared`): the deployment goes with what it
+    // carries, as the service's guided removal deletes it (`AppInstancesService.update`).
+    const emptied = mode === 'add' && !!designated && emptyCompanyList(item);
+    const companyIds = emptied ? undefined : await this.deploymentCompaniesInput(context, item);
     if (designated) {
       const picked = await this.designateDeployment(context, applicationId, { ...item, ...(plain ? { environment: plain } : {}) });
       const existing = currentItems.find((current) => current.key === picked.id);
       if (!existing) throw new NotFoundException('This application has no such deployment.');
       if (mode === 'remove') return existing;
+      if (emptied) {
+        if (((existing.payload.company_ids as string[] | undefined) ?? []).length === 0) {
+          throw new BadRequestException('This deployment is shared: it names no company. To delete it, send it in remove; to give it companies, send them in companies.');
+        }
+        return { ...existing, payload: { ...existing.payload, emptied: true } };
+      }
       // Named by a company or a name, its environment designates it: it does not change.
       if (!textOrNull(item.deployment_id ?? item.deployment ?? item.id)) delete fields.environment;
       return { ...existing, payload: { ...existing.payload, ...fields, ...(companyIds ? { company_ids: companyIds } : {}) } };
@@ -1883,6 +1929,17 @@ export class AiRelationMutationSupportService {
   }
 
   /**
+   * The deployment a change deletes while it serves companies, else null: its deletion is the guided
+   * removal of its last companies (`AppInstancesService.update`), which takes its server assignments
+   * and interface bindings with it. A shared one is deleted by the service's delete, refused while used.
+   */
+  private deploymentDeletedWithCompanies(change: DeploymentChange): string | null {
+    const { before, after } = change;
+    if (after || !before || !textOrNull(before.payload.id)) return null;
+    return ((before.payload.company_ids as string[] | undefined) ?? []).length > 0 ? String(before.payload.id) : null;
+  }
+
+  /**
    * The deployment a change gives other companies (an existing one, not made shared), else null: the
    * plan measures what it stops serving, a shared deployment given companies included.
    */
@@ -1910,11 +1967,20 @@ export class AiRelationMutationSupportService {
   ): Promise<ThreadRemoval | null> {
     const opts = { manager: context.manager, tenantId: context.tenantId };
     let removal: CompanyRemoval | null = null;
+    let gesture: string | null = null;
     if (config.kind === 'app_deployments') {
       const change = deploymentChange(currentItems, nextItems);
-      const id = this.deploymentLosingCompanies(change);
+      const deleted = this.deploymentDeletedWithCompanies(change);
+      const id = deleted ?? this.deploymentLosingCompanies(change);
       if (!id || !this.appInstances) return null;
-      removal = (await this.appInstances.previewUpdate(id, { company_ids: change.after!.payload.company_ids }, context.userId, opts)).removal;
+      removal = (await this.appInstances.previewUpdate(id, { company_ids: deleted ? [] : change.after!.payload.company_ids }, context.userId, opts)).removal;
+      if (deleted) {
+        // Deleted alone (no server, no binding, nothing else): the plain deletion, which may be undone.
+        const takesMore = removal.items.some((item) => item.id !== deleted
+          || Object.values(item.contents ?? {}).some((total) => Number(total) > 0));
+        if (!takesMore) return null;
+        gesture = 'Deleting the deployment';
+      }
     } else if (config.kind === 'simple' && config.sourceEntity === 'interfaces' && config.relation === 'companies') {
       const ids = (items: RelationItem[]) => items.map((item) => String(item.payload[config.targetColumn] ?? '').toLowerCase()).filter(Boolean).sort();
       if (ids(currentItems).join(',') === ids(nextItems).join(',') || !this.interfaces) return null;
@@ -1922,9 +1988,122 @@ export class AiRelationMutationSupportService {
     }
     if (!removal?.fingerprint || removal.items.length === 0) return null;
     if (refuseBlocked && removal.blockers.length > 0) {
-      throw companyRemovalRefusal(removal, `Removing ${removal.companies.map((company) => `"${company.name}"`).join(', ') || 'the company'}`);
+      throw companyRemovalRefusal(removal, gesture ?? `Removing ${removal.companies.map((company) => `"${company.name}"`).join(', ') || 'the company'}`);
     }
     return { fingerprint: removal.fingerprint, items: removal.items };
+  }
+
+  /**
+   * The deployments a card of server assignments names, by their label's pieces
+   * (`AiDeploymentCardPieces`), keyed by id: the card words them in the person's language. Null for
+   * the other relations.
+   */
+  private async assignmentDeployments(
+    context: AiExecutionContextWithManager,
+    config: RelationConfig,
+    items: RelationItem[],
+  ): Promise<Record<string, AiDeploymentCardPieces> | null> {
+    if (config.kind !== 'app_asset_assignments') return null;
+    const ids = items.map((item) => String(item.payload.app_instance_id ?? '')).filter((id) => isUuid(id));
+    const designations = await readDeploymentDesignations(context.manager, context.tenantId, ids);
+    const readsCompanies = !!(await this.policy?.canReadEntityType(context, 'companies', context.manager));
+    return Object.fromEntries(Array.from(designations, ([id, designation]) => [id, {
+      environment: designation.environment,
+      name: designation.name,
+      companies: readsCompanies ? designation.companies.map((company) => company.name) : null,
+      shared: designation.shared,
+      alone: designation.alone,
+    }]));
+  }
+
+  /**
+   * The card of an application's server assignments: each server with its role and its deployment,
+   * the deployment worded in the person's language (`assignment_deployments`), and a summary that
+   * names the servers and the deployment they join or leave.
+   */
+  private presentAssignmentPreview(
+    preview: AiMutationPreview,
+    config: RelationConfig,
+    currentItems: RelationItem[],
+    nextItems: RelationItem[],
+    title: string,
+    language: AiWriteLanguage,
+  ): AiMutationPreviewPresentation {
+    const stored = objectValue(preview.mutation_input?.assignment_deployments);
+    const deploymentText = (item: RelationItem): string | null => {
+      const pieces = objectValue(stored[String(item.payload.app_instance_id ?? '').toLowerCase()]) as Partial<AiDeploymentCardPieces>;
+      if (typeof pieces.environment !== 'string') {
+        // A card prepared before: its environment by its name when it named the deployment alone.
+        const code = textOrNull(item.payload.environment);
+        const label = textOrNull(item.payload.deployment_label);
+        return code && (!label || label === code) ? ENVIRONMENT_LABELS[language][code] ?? code : null;
+      }
+      const full: AiDeploymentCardPieces = {
+        environment: pieces.environment,
+        name: textOrNull(pieces.name),
+        companies: Array.isArray(pieces.companies) ? pieces.companies.map(String) : null,
+        shared: pieces.shared === true,
+        alone: pieces.alone === true,
+      };
+      return aiDeploymentCardLabel(full, ENVIRONMENT_LABELS[language][full.environment] ?? full.environment, language);
+    };
+    const cardItem = (item: RelationItem) => relationItemForCard(config, item, deploymentText);
+    const changes: Record<string, AiMutationPreviewChangeDto> = {
+      [config.relation]: {
+        label: config.label,
+        from: itemListLabel(currentItems),
+        to: itemListLabel(nextItems),
+        format: 'text',
+        relation_items: { from: currentItems.map(cardItem), to: nextItems.map(cardItem) },
+      },
+    };
+    // The rows that change: added, removed, or kept with other values (a date, notes).
+    const currentByKey = new Map(currentItems.map((item) => [item.key, item]));
+    const nextKeys = new Set(nextItems.map((item) => item.key));
+    const added = nextItems.filter((item) => !currentByKey.has(item.key));
+    const removed = currentItems.filter((item) => !nextKeys.has(item.key));
+    const edited = nextItems.filter((item) => currentByKey.has(item.key)
+      && relationItemSignature([item]) !== relationItemSignature([currentByKey.get(item.key)!]));
+    const moved = [...added, ...removed, ...edited];
+    const action: 'add' | 'remove' | 'update' = added.length === moved.length ? 'add' : removed.length === moved.length ? 'remove' : 'update';
+    const distinct = (values: string[]) => Array.from(new Set(values));
+    const servers = distinct(moved.map((item) => cardItem(item).name)).map((name) => quoted(language, name)).join(', ');
+    const deployments = distinct(moved.map((item) => deploymentText(item) ?? textOrNull(item.payload.environment) ?? '').filter(Boolean)).join('; ');
+    const english = { add: ['Attach', 'Attached', 'to'], remove: ['Detach', 'Detached', 'from'], update: ['Change', 'Changed', 'on'] }[action];
+    const where = deployments ? ` (${deployments})` : '';
+    let summary = `Preview ${preview.id} ${preview.status}.`;
+    switch (preview.status) {
+      case 'pending':
+        summary = `${english[0]} ${servers} ${english[2]} a deployment of application "${title}"${where}.`;
+        break;
+      case 'executed':
+        summary = `${english[1]} ${servers} ${english[2]} a deployment of "${title}"${where}.`;
+        break;
+      case 'rejected':
+        summary = `Server assignment preview for "${title}" was rejected.`;
+        break;
+      case 'expired':
+        summary = `Server assignment preview for "${title}" expired before approval.`;
+        break;
+      case 'failed':
+        summary = preview.error_message || `Server assignment preview for "${title}" failed.`;
+        break;
+    }
+    if (language !== 'en') {
+      summary = previewSummaryText(language, preview.status, writeActionText.assignServers(language, action, servers, deployments, quoted(language, title)), {
+        errorMessage: preview.error_message,
+      });
+    }
+    return {
+      target: {
+        entity_type: config.sourceEntity,
+        entity_id: preview.target_entity_id ?? null,
+        ref: textOrNull(preview.current_values?.target_ref),
+        title,
+      },
+      changes,
+      summary,
+    };
   }
 
   /** The `thread_removal` a preview stored, read defensively; null when it takes nothing. */
@@ -1987,7 +2166,18 @@ export class AiRelationMutationSupportService {
     const opts = { manager: context.manager, tenantId: context.tenantId, ...(audit ? { audit } : {}) };
     const { before, after } = change;
     if (!after) {
-      await this.appInstances.delete(String(before!.payload.id), context.userId, opts);
+      const id = String(before!.payload.id);
+      // Its last companies removed with the thread the card shows: deleted with what it carries.
+      if (removalFingerprint) {
+        await this.appInstances.update(id, { company_ids: [], removal_fingerprint: removalFingerprint }, context.userId, opts);
+        return null;
+      }
+      try {
+        await this.appInstances.delete(id, context.userId, opts);
+      } catch (error) {
+        if (error instanceof RecordInUseException && error.code === 'DEPLOYMENT_IN_USE') throw deploymentInUseRefusal(error.usages);
+        throw error;
+      }
       return null;
     }
     const fields: Record<string, unknown> = Object.fromEntries(DEPLOYMENT_FIELDS
@@ -2058,10 +2248,15 @@ export class AiRelationMutationSupportService {
   ): AiMutationPreviewPresentation {
     const { before, after } = deploymentChange(currentItems, nextItems);
     const changes: Record<string, AiMutationPreviewChangeDto> = {};
+    // Each field the card changes, an environment by its name; a field left as it is has no line.
+    const valueText = (field: (typeof DEPLOYMENT_FIELDS)[number], item: RelationItem | null) => {
+      const text = item ? deploymentValueText(item.payload[field]) : null;
+      return field === 'environment' && text ? ENVIRONMENT_LABELS[language][text] ?? text : text;
+    };
     for (const field of DEPLOYMENT_FIELDS) {
-      const from = before ? deploymentValueText(before.payload[field]) : null;
-      const to = after ? deploymentValueText(after.payload[field]) : null;
-      if (field !== 'environment' && from === to) continue;
+      const from = valueText(field, before);
+      const to = valueText(field, after);
+      if (from === to) continue;
       changes[field] = { label: DEPLOYMENT_FIELD_LABELS[field], from, to, format: 'text' };
     }
     const card = objectValue(preview.mutation_input?.deployment_card) as Partial<DeploymentCard>;
@@ -2079,10 +2274,10 @@ export class AiRelationMutationSupportService {
     let summary = `Preview ${preview.id} ${preview.status}.`;
     switch (preview.status) {
       case 'pending':
-        summary = `${english[0]} the ${environment} deployment of application "${title}".`;
+        summary = `${english[0]} a deployment of application "${title}" (${environment}).`;
         break;
       case 'executed':
-        summary = `${english[1]} the ${environment} deployment of "${title}".`;
+        summary = `${english[1]} a deployment of "${title}" (${environment}).`;
         break;
       case 'rejected':
         summary = `Deployment preview for "${title}" was rejected.`;

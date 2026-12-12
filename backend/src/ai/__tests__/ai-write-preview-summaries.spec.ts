@@ -1228,9 +1228,26 @@ function testRelationRolesForTheCard() {
 
   const assignments = relations.presentPreview(relationPreview('applications', 'asset_assignments', [],
     [item('i1:a1:database', 'prod: SRV-DB-01 (database)', { app_instance_id: 'i1', environment: 'prod', asset_id: 'a1', role: 'database' })]), 'de').changes.asset_assignments;
+  // A card prepared before the deployments' pieces: the environment by its name.
   assert.deepEqual(assignments.relation_items?.to, [
-    { name: 'SRV-DB-01', role: { kind: 'server_role', code: 'database' }, environment: 'prod' },
+    { name: 'SRV-DB-01', role: { kind: 'server_role', code: 'database' }, environment: 'Prod' },
   ]);
+  // The deployment by its label in the person's language, and a summary naming the server and the deployment.
+  const shared = { environment: 'prod', name: 'Consolidation', companies: [], shared: true, alone: false };
+  const onShared = relations.presentPreview(preview({
+    tool_name: 'update_entity_relations',
+    target_entity_type: 'applications',
+    mutation_input: {
+      entity_type: 'applications', relation: 'asset_assignments', assignment_deployments: { i2: shared },
+      next_items: [item('i2:a2:app', 'prod · Consolidation · all companies of the application: AST-42 - PAR-ETL-01 (app)',
+        { app_instance_id: 'i2', environment: 'prod', deployment_label: 'prod · Consolidation · all companies of the application', asset_id: 'a2', role: 'app' })],
+    },
+    current_values: { target_title: 'APP-45 - Pipeline', items: [] },
+  }), 'fr');
+  assert.deepEqual(onShared.changes.asset_assignments.relation_items?.to, [
+    { name: 'AST-42 - PAR-ETL-01', role: { kind: 'server_role', code: 'app' }, environment: 'Prod · Consolidation · toutes les sociétés de l\'application' },
+  ]);
+  assert.equal(onShared.summary, 'Rattachement de « AST-42 - PAR-ETL-01 » à un déploiement de « APP-45 - Pipeline » (Prod · Consolidation · toutes les sociétés de l\'application).');
 
   // A label in another form keeps its text; a relation without roles sends no items.
   const odd = relations.presentPreview(relationPreview('applications', 'owners', [],

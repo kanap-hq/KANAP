@@ -18,9 +18,17 @@ export function companyRemovalCardChanges(items: CompanyRemovalItem[], language:
   const thread = items.filter((item) => item.type === 'interface');
   const changes: Record<string, AiMutationPreviewChangeDto> = {};
   const named = (item: CompanyRemovalItem) => [item.reference, item.name].filter(Boolean).join(' - ');
-  const line = (key: string, label: string, names: string[]) => {
-    if (names.length === 0) return;
-    changes[key] = { label, from: names.join(', '), to: null, format: 'text', relation_items: { from: names.map((name) => ({ name, role: null })), to: [] } };
+  // What a deletion takes with it (`contents`, the counts above zero): the card words it, `from` keeps an English text of it.
+  const contentsOf = (item: CompanyRemovalItem) => Object.fromEntries(Object.entries(item.contents ?? {})
+    .filter(([, total]) => Number(total) > 0).map(([kind, total]) => [kind, Number(total)]));
+  const line = (key: string, label: string, entries: Array<{ name: string; contents?: Record<string, number> }>) => {
+    if (entries.length === 0) return;
+    const items = entries.map(({ name, contents }) => ({ name, role: null, ...(contents && Object.keys(contents).length > 0 ? { contents } : {}) }));
+    const english = items.map((item) => {
+      const words = Object.entries(item.contents ?? {}).map(([kind, total]) => `${total} ${kind.replace(/_/g, ' ')}`);
+      return words.length > 0 ? `${item.name} (${words.join(', ')})` : item.name;
+    });
+    changes[key] = { label, from: english.join(', '), to: null, format: 'text', relation_items: { from: items, to: [] } };
   };
   const companiesOf = (item: CompanyRemovalItem) => item.companies.map((company) => company.name).join(', ');
   const environmentName = (code: string) => ENVIRONMENT_LABELS[language][code] ?? code;
@@ -32,11 +40,12 @@ export function companyRemovalCardChanges(items: CompanyRemovalItem[], language:
     return aiDeploymentCardLabel(pieces, environmentName(deployment.environment), language);
   };
   line('deployments_restricted', 'Deployments that lose the company',
-    items.filter((item) => item.type === 'deployment' && item.action === 'remove_companies').map((item) => `${deploymentName(item, item.name)} (${companiesOf(item)})`));
+    items.filter((item) => item.type === 'deployment' && item.action === 'remove_companies').map((item) => ({ name: `${deploymentName(item, item.name)} (${companiesOf(item)})` })));
+  // A deployment deleted with what it carries: its server assignments, its bindings and their links to flows, counted.
   line('deployments_deleted', 'Deployments deleted, their only company removed, with their bindings and server assignments',
-    items.filter((item) => item.type === 'deployment' && item.action === 'delete').map((item) => deploymentName(item, item.name)));
+    items.filter((item) => item.type === 'deployment' && item.action === 'delete').map((item) => ({ name: deploymentName(item, item.name), contents: contentsOf(item) })));
   line('bindings_deleted', 'Interface bindings deleted: their deployment would serve none of the interface\'s companies',
-    items.filter((item) => item.type === 'binding').map((item) => `${named(item)} (${deploymentName(item, environmentName(item.binding?.environment ?? ''))})`));
+    items.filter((item) => item.type === 'binding').map((item) => ({ name: `${named(item)} (${deploymentName(item, environmentName(item.binding?.environment ?? ''))})` })));
   const restricted = thread.filter((item) => item.action === 'remove_companies');
   if (restricted.length > 0) {
     const items = restricted.map((item) => ({ name: `${named(item)} (${item.companies.map((company) => company.name).join(', ')})`, role: null }));
@@ -52,7 +61,7 @@ export function companyRemovalCardChanges(items: CompanyRemovalItem[], language:
   if (deleted.length > 0) {
     // The card words what goes with each interface (`contents`, the counts above zero); `from` keeps an English text of it.
     const items = deleted.map((item) => {
-      const contents = Object.fromEntries(Object.entries(item.contents ?? {}).filter(([, total]) => Number(total) > 0).map(([kind, total]) => [kind, Number(total)]));
+      const contents = contentsOf(item);
       return { name: named(item), role: null, ...(Object.keys(contents).length > 0 ? { contents } : {}) };
     });
     const english = items.map((item) => {
