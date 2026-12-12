@@ -367,17 +367,27 @@
         "businessSponsor": "Fachbereichssponsor",
         "category": "Kategorie",
         "company": "Unternehmen",
+        "deadline": "Frist",
         "department": "Abteilung",
         "itContributors": "IT-Mitwirkende",
         "itLead": "IT-Leiter",
         "itSponsor": "IT-Sponsor",
+        "notBefore": "Nicht vor",
         "origin": "Herkunft",
         "phase": "Phase",
         "plannedEnd": "Geplantes Ende",
         "plannedStart": "Geplanter Start",
+        "schedulingMode": "Teamarbeit",
         "source": "Quelle",
         "status": "Status",
         "stream": "Stream"
+      },
+      "hints": {
+        "schedulingMode": "Gemeinsam: Die Mitwirkenden arbeiten gleichzeitig am Projekt. Jeder für sich: Jeder bearbeitet seinen Anteil, sobald er verfügbar ist."
+      },
+      "schedulingModes": {
+        "collaborative": "Gemeinsam",
+        "independent": "Jeder für sich"
       },
       "sections": {
         "core": "Kerneigenschaften",
@@ -506,8 +516,7 @@
           "milestone": "Meilenstein",
           "name": "Name",
           "start": "Start",
-          "targetDate": "Zieldatum",
-          "assignee": "Zugewiesen"
+          "targetDate": "Zieldatum"
         },
         "messages": {
           "addMilestoneFailed": "Meilenstein konnte nicht hinzugefügt werden",
@@ -529,7 +538,8 @@
           "baseline": "Baseline (erfasst bei In Bearbeitung)",
           "milestones": "Meilensteine",
           "phases": "Phasen",
-          "projectDates": "Projektdaten"
+          "projectDates": "Projektdaten",
+          "planning": "Zeitplan"
         },
         "states": {
           "noMilestones": "Noch keine Meilensteine.",
@@ -552,16 +562,15 @@
           "table": "Tabelle"
         },
         "summary": {
-          "title": "Projekt-Zeitachse",
+          "title": "Tatsächliche und beim Start geplante Daten",
           "actual": "Tatsächlich",
           "actualTooltip": "Datum, an dem der Projektstatus auf In Bearbeitung geändert wurde",
-          "planned": "Geplant",
-          "plannedTooltip": "Vom Projektleiter während der Planung festgelegte Zieldaten",
-          "baseline": "Baseline",
-          "baselineAt": "bei In Bearbeitung",
-          "baselineTooltip": "Momentaufnahme der geplanten Daten, erfasst beim Übergang des Projekts zu In Bearbeitung",
+          "baseline": "Beim Start geplant",
+          "baselineTooltip": "Geplante Daten zu dem Zeitpunkt, als das Projekt zu In Bearbeitung wechselte",
           "varianceLate": "{{days}} T zu spät",
-          "varianceEarly": "{{days}} T zu früh"
+          "varianceEarly": "{{days}} T zu früh",
+          "baselineOn": "Beim Start geplant ({{date}})",
+          "endVariance": "Abweichung beim Ende"
         },
         "zoom": {
           "day": "Tag",
@@ -573,6 +582,27 @@
           "completedWithOpenTasks": "Phase als abgeschlossen markiert, obwohl einige Aufgaben noch offen sind.",
           "endBeforeTaskEnd": "Eine verknüpfte Aufgabe ist nach dem Enddatum der Phase fällig.",
           "overdue": "Das Enddatum der Phase ist überschritten, sie ist aber nicht abgeschlossen."
+        },
+        "strip": {
+          "plannedStart": "Geplanter Start: {{date}}",
+          "plannedEnd": "Geplantes Ende: {{date}}",
+          "actualStart": "Tatsächlicher Start: {{date}}",
+          "actualEnd": "Tatsächliches Ende: {{date}}",
+          "baselineStart": "Beim Start geplanter Start: {{date}}",
+          "baselineEnd": "Beim Start geplantes Ende: {{date}}",
+          "notBefore": "Nicht vor: {{date}}",
+          "deadline": "Frist: {{date}}",
+          "deadlineMissed": "Frist überschritten: {{date}}",
+          "today": "Heute: {{date}}",
+          "legend": {
+            "planned": "Geplant",
+            "actual": "Tatsächlich",
+            "baseline": "Beim Start geplant",
+            "notBefore": "Nicht vor",
+            "deadline": "Frist",
+            "deadlineMissed": "Frist überschritten",
+            "today": "Heute"
+          }
         }
       }
     },
@@ -2264,7 +2294,7 @@
         "purpose": "Zweck",
         "requestor": "Antragsteller",
         "risks": "Risiken",
-        "schedulingMode": "Planungsmodus",
+        "schedulingMode": "Teamarbeit",
         "source": "Quelle",
         "status": "Status",
         "stream": "Stream",
@@ -2274,7 +2304,9 @@
         "businessEffortAllocationMode": "Zuordnungsmodus Fachbereichs-Aufwand",
         "actualStart": "Tatsächlicher Beginn",
         "actualEnd": "Tatsächliches Ende",
-        "convertedDate": "Umgewandelt am"
+        "convertedDate": "Umgewandelt am",
+        "deadline": "Frist",
+        "notBefore": "Nicht vor"
       },
       "values": {
         "allDimensionsNotAssessed": "Alle Dimensionen nicht bewertet",
@@ -2444,6 +2476,7 @@
         "create": "Projekt erstellen"
       },
       "fields": {
+        "deadline": "Frist",
         "effortBusiness": "Fachbereichs-Aufwand (PT)",
         "effortIt": "IT-Aufwand (PT)",
         "plannedEnd": "Geplantes Ende",

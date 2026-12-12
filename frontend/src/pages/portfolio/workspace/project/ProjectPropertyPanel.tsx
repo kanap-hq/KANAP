@@ -15,7 +15,6 @@ import { buildItemPath, itemAddress } from '../../../../utils/item-ref';
 import UserSelect from '../../../../components/fields/UserSelect';
 import CompanySelect from '../../../../components/fields/CompanySelect';
 import DepartmentSelect from '../../../../components/fields/DepartmentSelect';
-import DateEUField from '../../../../components/fields/DateEUField';
 import TeamMemberMultiSelect from '../../../../components/fields/TeamMemberMultiSelect';
 import { PropertyGroup, PropertyRow } from '../../../../components/design';
 import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx, selectPlaceholderSx } from '../../../../theme/formSx';
@@ -35,8 +34,6 @@ type ProjectPropertyPanelProps = {
   onCategoryChange: (value: string) => void;
   onCompanyChange: (value: string | null) => void;
   onLocalUpdate: (updater: (prev: any) => any) => void;
-  onPlannedEndChange: (value: string) => void;
-  onPlannedStartChange: (value: string) => void;
   onRefetch: () => Promise<unknown>;
   onSourceChange: (value: string) => void;
   onStatusChange: (value: string) => void;
@@ -59,8 +56,6 @@ export default function ProjectPropertyPanel({
   onCategoryChange,
   onCompanyChange,
   onLocalUpdate,
-  onPlannedEndChange,
-  onPlannedStartChange,
   onRefetch,
   onSourceChange,
   onStatusChange,
@@ -233,26 +228,6 @@ export default function ProjectPropertyPanel({
             companyId={form?.company_id || undefined}
             value={form?.department_id || null}
             onChange={(value) => onUpdate({ department_id: value })}
-            disabled={coreFieldsDisabled}
-            size="small"
-          />
-        </PropertyRow>
-
-        <PropertyRow label={t('workspace.project.fields.plannedStart')}>
-          <DateEUField
-            label=""
-            valueYmd={form?.planned_start || ''}
-            onChangeYmd={onPlannedStartChange}
-            disabled={coreFieldsDisabled}
-            size="small"
-          />
-        </PropertyRow>
-
-        <PropertyRow label={t('workspace.project.fields.plannedEnd')}>
-          <DateEUField
-            label=""
-            valueYmd={form?.planned_end || ''}
-            onChangeYmd={onPlannedEndChange}
             disabled={coreFieldsDisabled}
             size="small"
           />

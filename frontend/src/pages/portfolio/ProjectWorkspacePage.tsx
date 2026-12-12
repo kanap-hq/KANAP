@@ -367,11 +367,6 @@ export default function ProjectWorkspacePage() {
     defaultsAppliedRef.current = false;
   }, [isCreate, id]);
 
-  const update = React.useCallback((patch: any) => {
-    setDirty(true);
-    setForm((prev: any) => ({ ...prev, ...patch }));
-  }, []);
-
   const updateManagedDocDraft = React.useCallback((patch: any) => {
     if (isCreate) {
       setDirty(true);
@@ -382,6 +377,16 @@ export default function ProjectWorkspacePage() {
   const applyPanelLocalUpdate = React.useCallback((updater: (prev: any) => any) => {
     setForm((prev: any) => updater(prev || {}));
   }, []);
+
+  /**
+   * The project read again, and the form put back to it: a refused write leaves the stored project
+   * unchanged, so the read returns the same data and the form would keep the refused value.
+   */
+  const reloadForm = React.useCallback(async () => {
+    const result = await refetch();
+    if (result.data) setForm({ ...result.data });
+    return result;
+  }, [refetch]);
 
   const persistPanelPatch = React.useCallback(async (patch: Record<string, any>) => {
     if (!isCreate && !canManage) {
@@ -404,13 +409,13 @@ export default function ProjectWorkspacePage() {
         old ? { ...old, ...patch } : old
       ));
       queryClient.invalidateQueries({ queryKey: ['portfolio-projects'] });
-      // The planned dates and the IT lead change the costs, shown beside this panel on the Costs tab.
+      // The planned dates (Timeline tab) and the IT lead change the costs, which the Costs tab reads.
       queryClient.invalidateQueries({ queryKey: ['portfolio-costs'] });
     } catch (error) {
       setSaveError(getApiErrorMessage(error, t, t('portfolio:workspace.project.messages.savePanelFailed')));
-      await refetch();
+      await reloadForm();
     }
-  }, [canManage, id, isCreate, queryClient, refetch, t]);
+  }, [canManage, id, isCreate, queryClient, refetch, reloadForm, t]);
 
   /**
    * The costs and the History after a write that moves the status, the dates, the effort or the
@@ -1102,12 +1107,10 @@ export default function ProjectWorkspacePage() {
             <ProjectPropertyPanel
               canManage={canManage}
               categories={categories}
-              form={{ status: 'waiting_list', scheduling_mode: 'independent', ...form }}
+              form={{ status: 'waiting_list', ...form }}
               onCategoryChange={ignoreDraftChange}
               onCompanyChange={ignoreDraftChange}
               onLocalUpdate={ignoreDraftChange}
-              onPlannedEndChange={ignoreDraftChange}
-              onPlannedStartChange={ignoreDraftChange}
               onRefetch={ignoreDraftRefetch}
               onSourceChange={ignoreDraftChange}
               onStatusChange={ignoreDraftChange}
@@ -1139,9 +1142,7 @@ export default function ProjectWorkspacePage() {
               void persistPanelPatch(dropsDepartment ? { company_id: value, department_id: null } : { company_id: value });
             }}
             onLocalUpdate={applyPanelLocalUpdate}
-            onPlannedEndChange={(value) => { void persistPanelPatch({ planned_end: value }); }}
-            onPlannedStartChange={(value) => { void persistPanelPatch({ planned_start: value }); }}
-            onRefetch={refetch}
+            onRefetch={reloadForm}
             onSourceChange={(value) => {
               classificationTouchedRef.current.source_id = true;
               void persistPanelPatch({ source_id: value });
@@ -1227,7 +1228,7 @@ export default function ProjectWorkspacePage() {
               onNavigateToTask={navigateWithTaskWorkspaceContext}
               onRefetch={refetch}
               onSetForm={setForm}
-              onUpdate={update}
+              onUpdate={(patch) => { void persistPanelPatch(patch); }}
             />
           </React.Suspense>
         )}

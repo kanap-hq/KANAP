@@ -14,7 +14,7 @@ Pour le séquencement à l'échelle du portefeuille et le travail de roadmap, ut
 ## Autorisations
 
 - `portfolio_projects:reader` : ouvrir la liste et consulter les espaces de travail des projets
-- `portfolio_projects:contributor` : mettre à jour le document **Objectif** managé, saisir du temps sur le projet (saisies de gestion de projet et saisies sur les tâches du projet), et maintenir les enregistrements liés, les liens et les fichiers de l'onglet **Relations** (les dépendances demandent `portfolio_projects:member`)
+- `portfolio_projects:contributor` : mettre à jour le document **Objectif** managé, changer les dates prévues, saisir du temps sur le projet (saisies de gestion de projet et saisies sur les tâches du projet), et maintenir les enregistrements liés, les liens et les fichiers de l'onglet **Relations** (les dépendances demandent `portfolio_projects:member`)
 - `portfolio_projects:member` : créer des projets et gérer les données du projet, statut, équipe, relations, planning, charge, tâches, évaluation, commentaires et décisions
 - `portfolio_projects:admin` : inclut les capacités du niveau membre et peut également importer et exporter, enregistrer les remplacements de priorité et maintenir les saisies de temps de gestion de projet d'autres utilisateurs
 - `portfolio_costs:reader` : voir l'onglet [Coûts](#costs) des projets que vous pouvez ouvrir
@@ -102,7 +102,7 @@ Tant que le projet est en cours de création, son en-tête affiche **Créer** et
 
 L'espace de travail du projet a deux couches :
 
-- La **zone de contenu principale** pour les onglets opérationnels : **Synthèse**, **Tâches**, **Planning**, **Charge**, **Coûts** (avec le droit Coûts du portefeuille), **Évaluation**, **Relations**, **Connaissances** et **Historique** (les modifications du projet, voir [Historique des fiches](record-history.md))
+- La **zone de contenu principale** pour les onglets opérationnels : **Synthèse**, **Tâches**, **Chronologie**, **Charge**, **Coûts** (avec le droit Coûts du portefeuille), **Évaluation**, **Relations**, **Connaissances** et **Historique** (les modifications du projet, voir [Historique des fiches](record-history.md))
 - Un panneau Propriétés persistant sur le bord droit pour les propriétés principales, l'assignation d'équipe et les demandes sources
 
 Ouvrez ou fermez le panneau Propriétés à l'aide de l'onglet vertical sur le bord droit.
@@ -143,9 +143,10 @@ Traitez le panneau Propriétés comme la carte d'identité persistante du projet
 - Origine : **Fast-track** ou **Historique** pour un projet créé directement. Un projet converti depuis une demande garde l'origine **Demande**
 - Source, Catégorie, Filière
 - Société, Département
-- Début planifié, Fin planifiée
 
-Ces champs pilotent le reporting, la planification, le filtrage et le contexte par défaut du portefeuille. Les choix de classification sont particulièrement importants car ils affectent où le projet apparaît dans l'analyse multi-portefeuille.
+Ces champs pilotent le reporting, le filtrage et le contexte par défaut du portefeuille. Les choix de classification sont particulièrement importants car ils affectent où le projet apparaît dans l'analyse multi-portefeuille.
+
+Les dates du projet se trouvent dans l'onglet [Chronologie](#timeline), et son **Travail en équipe** dans l'onglet [Charge](#effort).
 
 Une filière appartient à sa catégorie et un département à sa société, sur cette page, dans les imports et avec Kad : une filière indiquée seule apporte sa catégorie, et une filière d'une autre catégorie est refusée, comme un département d'une autre société. Changer seulement la catégorie vide une filière d'une autre catégorie, et changer seulement la société vide un département d'une autre société.
 
@@ -223,17 +224,29 @@ Cet onglet sert à gérer les tâches liées au projet en contexte, pas à rempl
 
 D'un point de vue projet, la conséquence importante est celle-ci : le statut des tâches et le temps des tâches ne sont pas isolés. Ils alimentent en retour Synthèse et Charge, donc des tâches négligées rendent l'image globale du projet moins fiable.
 
-## Planning
+## Chronologie { #timeline }
 
-L'onglet **Planning** est l'endroit où la structure de livraison devient explicite.
+L'onglet **Chronologie** est l'endroit où la structure de livraison devient explicite.
 
-### Dates du projet
+### Planning
 
-Le bas de l'onglet affiche trois lignes :
+Le haut de l'onglet trace les dates du projet sur une ligne, à l'échelle des mois qu'elles couvrent. Une légende en dessous nomme chaque marque.
+
+- La barre montre le projet tel qu'il se présente. Avant son lancement, elle va du début prévu à la fin prévue. Une fois le projet lancé, sa partie vécue est foncée : du début réel à aujourd'hui, ou à la fin réelle quand le projet est terminé. La partie à venir garde la couleur du prévu, jusqu'à la fin prévue.
+- Après l'**Échéance**, la barre est hachurée et le losange de l'échéance est plein.
+- Un trait fin sous la barre montre les dates prévues au lancement (voir plus bas).
+- Un crochet marque la date **Pas avant**, et un trait vertical marque aujourd'hui.
+
+Une date non renseignée ne trace rien. Pointez une marque pour lire ses dates.
+
+Sous la ligne, modifiez **Début prévu**, **Fin prévue**, **Pas avant** et **Échéance**. **Pas avant** est le premier jour où le projet peut commencer. **Échéance** est la date à laquelle il doit être terminé. Une date « Pas avant » postérieure à l'échéance est refusée. Ces champs demandent `portfolio_projects:member` ; les autres personnes les lisent.
+
+### Dates réelles et de lancement
+
+Le bas de l'onglet affiche deux lignes :
 
 - **Réel** : dates capturées par les événements d'exécution (quand le projet est passé à En cours et quand il a atteint Terminé). Lecture seule dans l'espace de travail.
-- **Planifié** : la fenêtre de livraison prévue. Modifiez-les dans le panneau Propriétés.
-- **Référence** : un instantané des dates planifiées capturé lorsque le projet est passé à **En cours**. La variance par rapport à la référence est affichée comme `Nj de retard` ou `Nj d'avance`.
+- **Prévu au lancement** : les dates prévues telles qu'elles étaient au passage du projet à **En cours**, avec le jour de ce passage. La colonne **Écart sur la fin** compare la fin prévue avec celle-ci, sous la forme `Nj de retard` ou `Nj d'avance`.
 
 ### Phases
 
@@ -267,7 +280,7 @@ Au-dessus de la liste des phases, basculez entre les vues **Tableau** et **Gantt
 
 Seules les phases avec des dates de début et fin utilisables apparaissent de manière significative sur le Gantt. Si les dates sont vagues, le diagramme sera tout aussi vague. En vue Gantt, vous pouvez faire glisser les barres de phase pour ajuster les dates de début/fin (avec l'autorisation manage).
 
-## Charge
+## Charge { #effort }
 
 L'onglet **Charge** combine la progression, la planification de la charge et la consommation réelle de temps. Cette combinaison est importante car un projet qui rapporte 80 % d'avancement avec 20 % de la charge consommée n'est pas nécessairement efficace ; il peut simplement être mal estimé.
 
@@ -286,6 +299,8 @@ L'onglet **Charge** sépare la charge estimée en :
 - **Charge métier**
 
 Chaque côté peut être ventilé entre le responsable concerné et les contributeurs. Les ventilations dépendent de l'équipe configurée dans le panneau Propriétés, donc les changements d'équipe ont également des conséquences sur la planification ici.
+
+**Travail en équipe**, au-dessus de la ventilation, dit comment les contributeurs se partagent le travail : avec **Ensemble**, le choix par défaut d'un nouveau projet, ils y travaillent en même temps ; avec **Chacun pour soi**, chacun travaille sa part quand il est disponible. Le générateur de roadmap suit ce choix (voir [Planification du portefeuille](portfolio-planning.md#teamwork)). Il demande `portfolio_projects:member`.
 
 ### Charge réelle et journal de temps
 
@@ -516,6 +531,7 @@ Les imports sont conçus pour des changements en masse contrôlés :
 - validez avant d'importer
 - choisissez si le fichier crée des projets, les met à jour, ou les deux
 - sur un projet que le fichier met à jour, une cellule vide garde la valeur enregistrée, et `-` l'efface, `purpose` compris. `-` ne peut pas effacer l'origine : la ligne est refusée. Voir [Cellules vides et `-`](csv-files.md#empty-cells-and-clearing)
+- les colonnes `deadline`, `not_before` et `scheduling_mode` portent l'échéance, la date « Pas avant » et le travail en équipe (`collaborative` pour Ensemble, `independent` pour Chacun pour soi, ou le nom dans l'une des quatre langues). Une nouvelle ligne sans travail en équipe travaille Ensemble. Une ligne dont la date « Pas avant » vient après son échéance est refusée
 - une nouvelle ligne sans origine est enregistrée comme Historique. Une nouvelle ligne dont l'origine est `standard` est refusée : l'origine Demande vient de la conversion d'une demande. Un projet qui a déjà cette origine la conserve lorsque le fichier met la ligne à jour
 
 L'import en masse est utile pour la maintenance à grande échelle du portefeuille, mais ce n'est pas un raccourci pour contourner la gouvernance projet. La planification des phases, les tâches, les connaissances et le contrôle continu de la livraison restent dans l'espace de travail.
@@ -534,7 +550,7 @@ Encore une fois, envoyer un lien n'accorde pas l'accès. Cela évite simplement 
 
 - Utilisez le panneau Propriétés pour les données structurelles qui doivent rester visibles pendant que vous travaillez.
 - Utilisez **Synthèse** pour le récit du projet, l'activité récente et l'image opérationnelle de haut niveau.
-- Utilisez **Planning** pour définir la structure de livraison avant que le volume de tâches ne grandisse.
+- Utilisez **Chronologie** pour définir la structure de livraison avant que le volume de tâches ne grandisse.
 - Utilisez **Charge** régulièrement, sinon la variance de charge arrive comme une surprise même si les données vous avertissaient déjà.
 - Utilisez **Connaissances** pour la documentation réutilisable ou gouvernée, pas comme une seconde copie du brief Objectif.
 - Utilisez **Importer** sur l'éditeur d'Objectif lorsqu'un brief de projet existe déjà sous forme de document Word, plutôt que de le reformater à la main.

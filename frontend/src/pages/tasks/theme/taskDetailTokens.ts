@@ -189,6 +189,23 @@ export const kanapPalette = {
     border: { light: 'rgba(26, 107, 122, 0.22)', dark: 'rgba(77, 184, 201, 0.28)' },
     fg: { light: '#1A6B7A', dark: '#4DB8C9' },
   },
+  /** A project's schedule strip, on its Timeline tab, in the colours of the portfolio roadmap board. */
+  schedule: {
+    /**
+     * The project's bar. The board's dark value; in light, a step darker than the board's #8A93A3,
+     * which reads 2.97:1 on the page's #FAFAFA under the strip (this one: 3.52:1).
+     */
+    bar: { light: '#7D8696', dark: '#737B8A' },
+    /**
+     * The bar's lived part (actual start to today, or to the actual end): a text tone between the
+     * primary and the secondary, 9.9:1 / 12.8:1 on the page and 2.8:1 / 2.9:1 against the bar.
+     */
+    actual: { light: '#374151', dark: '#D1D5DB' },
+    /** The part of the bar after the deadline, and a deadline missed: border, hatching, diamond. */
+    late: { light: '#A15F00', dark: '#F0A830' },
+    /** Fill under the hatching of that part. */
+    lateFill: { light: 'rgba(184, 110, 0, 0.16)', dark: 'rgba(240, 168, 48, 0.16)' },
+  },
   sliderTrack: { light: 'rgba(0,0,0,0.08)', dark: 'rgba(255,255,255,0.10)' },
   tab: {
     bg: { light: 'rgba(26, 107, 122, 0.09)', dark: 'rgba(77, 184, 201, 0.13)' },
@@ -268,6 +285,7 @@ export function resolveKanapPalette(mode: 'light' | 'dark') {
     pill: resolveLeaf(kanapPalette.pill, mode),
     pillDanger: resolveLeaf(kanapPalette.pillDanger, mode),
     navChip: resolveLeaf(kanapPalette.navChip, mode),
+    schedule: resolveLeaf(kanapPalette.schedule, mode),
     sliderTrack: modeVal(kanapPalette.sliderTrack, mode),
     tab: resolveLeaf(kanapPalette.tab, mode),
   };
