@@ -415,21 +415,22 @@ describe('ProjectTimelineTab schedule', () => {
     expect(mark('actual-start')).toHaveClass('ps-actual');
   });
 
-  it('gives the name the only free column, never under 240px, and both tables fit beside the panel at 1440px', () => {
+  it('gives the name the only free column, never under 240px, and both tables fit in 855px beside the panel', () => {
     // The column definitions the tables are drawn from: every column but the name has a fixed width.
     for (const columns of [PHASE_COLUMNS, MILESTONE_COLUMNS] as Array<Record<string, number | null>>) {
       const free = Object.entries(columns).filter(([, width]) => width == null).map(([key]) => key);
       expect(free).toEqual(['name']);
-      // The tab's content area is 908px at 1440px with the properties panel open.
-      expect(tableMinWidth(columns)).toBeLessThanOrEqual(908);
+      // The table's frame is 855px at 1440px and 150 % with the properties panel open.
+      expect(tableMinWidth(columns)).toBeLessThanOrEqual(855);
       const fixed = Object.values(columns).reduce<number>((sum, width) => sum + (width ?? 0), 0);
       expect(tableMinWidth(columns) - fixed).toBe(NAME_MIN_WIDTH);
     }
     expect(NAME_MIN_WIDTH).toBe(240);
-    // A whole German date ("30 Sept. 2026", 88px) with its field and calendar button, and the
-    // longest phase status ("Abgeschlossen", 94px) with its dot and arrow.
-    expect(PHASE_COLUMNS.start).toBeGreaterThanOrEqual(129);
-    expect(PHASE_COLUMNS.status).toBeGreaterThanOrEqual(157);
+    // A whole German date ("30 Sept. 2026", 88px) with its field and calendar button (119px), and
+    // the 135px select that holds the longest phase status, each with the cell's 2px padding.
+    expect(PHASE_COLUMNS.start).toBeGreaterThanOrEqual(123);
+    expect(PHASE_COLUMNS.status).toBeGreaterThanOrEqual(139);
+    expect(tableMinWidth(PHASE_COLUMNS)).toBeLessThanOrEqual(840);
   });
 
   it('draws the tables at the widths of their definitions', async () => {

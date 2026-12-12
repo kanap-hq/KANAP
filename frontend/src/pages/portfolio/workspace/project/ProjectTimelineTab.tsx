@@ -109,16 +109,16 @@ type SortablePhaseRowProps = {
 
 /**
  * The columns of the phase table, shared by the task rows of an expanded phase, so their dates and
- * status sit under the phase's. Each fixed width holds its content in the four languages with a 4px
- * cell padding: a whole date ("30 Sept. 2026" is 88px at 13px) with the field's padding, border and
- * calendar button; the longest status ("Abgeschlossen", 94px) with its dot and the select's arrow;
- * the header "Meilenstein"; two action buttons. The name takes the rest, never under 240px: the table
- * then needs 902px, which a 1440px screen gives beside the properties panel; on a narrower one the
- * table scrolls sideways in its own frame.
+ * status sit under the phase's. Each fixed width holds its content in the four languages with a 2px
+ * cell padding: a whole date ("30 Sept. 2026" is 88px at 13px) with the field's 4px padding, border
+ * and calendar button; the longest status ("Abgeschlossen", 94px) with its dot and the select's
+ * arrow, in a 135px select; the header "Meilenstein"; two action buttons. The name takes the rest,
+ * never under 240px: the table then needs 838px, which fits the 855px a 1440px screen at 150 % leaves
+ * beside the properties panel; on a narrower one the table scrolls sideways in its own frame.
  */
 export const NAME_MIN_WIDTH = 240;
 export const PHASE_COLUMNS = {
-  index: 42, expand: 56, name: null, start: 130, end: 130, status: 160, milestone: 76, actions: 68,
+  index: 38, expand: 52, name: null, start: 123, end: 123, status: 140, milestone: 70, actions: 52,
 } as const;
 /** The milestone table: the same rule (its status has no dot; one action). */
 export const MILESTONE_COLUMNS = { name: null, phase: 160, targetDate: 130, status: 136, actions: 40 } as const;
@@ -360,6 +360,7 @@ function CompactPhaseDateField({
         }}
         sx={[tableCellTextFieldSx, (theme) => ({
           '& .MuiInputBase-root': {
+            px: '4px',
             color: theme.palette.kanap.text.primary,
             fontFamily: theme.typography.fontFamily,
             fontSize: 13,
@@ -433,7 +434,7 @@ const phaseTableSx: SxProps<Theme> = (theme) => ({
     fontWeight: 500,
     color: theme.palette.kanap.text.tertiary,
     textAlign: 'left',
-    p: '5px 4px',
+    p: '5px 2px',
     whiteSpace: 'nowrap',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
@@ -443,7 +444,7 @@ const phaseTableSx: SxProps<Theme> = (theme) => ({
     fontSize: 13,
     fontWeight: 400,
     color: theme.palette.kanap.text.primary,
-    p: '6px 4px',
+    p: '6px 2px',
     borderBottom: `1px solid ${theme.palette.kanap.border.soft}`,
     verticalAlign: 'middle',
   },
@@ -833,6 +834,7 @@ function SortablePhaseRow({
           <IconButton
             size="small"
             disabled={!canManage}
+            sx={{ p: '2px' }}
             title={t('workspace.project.timeline.actions.addTaskToPhase')}
             onClick={(event) => setAddMenuAnchor(event.currentTarget)}
           >
@@ -870,6 +872,7 @@ function SortablePhaseRow({
           <IconButton
             size="small"
             disabled={!canManage}
+            sx={{ p: '2px' }}
             title={t('workspace.project.timeline.actions.deletePhase')}
             onClick={async () => {
               if (!(await dialogs.confirm({
