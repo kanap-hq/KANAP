@@ -1,7 +1,9 @@
 /**
  * Geometry of a project's schedule strip, on its Timeline tab: an axis in months bounded by the
- * project's dates with a margin, and the place of each mark on it, in percent of the strip's width.
- * Every date that is set draws something; a project without any date has no strip.
+ * dates the strip draws, with a margin, and the place of each mark on it, in percent of the strip's
+ * width. The bar is the project as it stands: its planned dates until it starts, then its actual
+ * start to its actual end, or to its planned end while it runs. Every drawn date that is set draws
+ * something; a project without any has no strip.
  */
 
 const DAY_MS = 86_400_000;
@@ -22,6 +24,7 @@ export type ScheduleStripDates = {
   notBefore?: string | null;
   deadline?: string | null;
   actualStart?: string | null;
+  actualEnd?: string | null;
   /** Today, drawn only when it falls on the axis (it does not stretch it). */
   today: string;
 };
@@ -34,17 +37,27 @@ export type StripSpan = { left: number; width: number };
  */
 export type StripRange = { span: StripSpan | null; start: number | null; end: number | null };
 
+/** What the bar shows: the planned dates, the actual start then the planned end, or the actual dates. */
+export type StripBarKind = 'planned' | 'actualThenPlanned' | 'actual';
+
 export type ScheduleStripLayout = {
   /** First day of the axis and the day after its last one, as UTC day numbers. */
   start: number;
   end: number;
   /** The labelled months, at their first day. */
   months: Array<{ left: number; label: string }>;
-  planned: StripRange;
+  bar: StripRange;
+  barKind: StripBarKind;
+  /**
+   * Where the part of the bar after the deadline starts, in percent of the bar's own width (0 when
+   * the whole bar is after it); null when the bar ends on or before the deadline.
+   */
+  lateFrom: number | null;
   baseline: StripRange;
   notBefore: number | null;
   deadline: number | null;
-  actualStart: number | null;
+  /** The bar ends after the deadline. */
+  deadlineMissed: boolean;
   today: number | null;
 };
 
@@ -84,7 +97,12 @@ export function scheduleStripLayout(
   const notBefore = stripDay(dates.notBefore);
   const deadline = stripDay(dates.deadline);
   const actualStart = stripDay(dates.actualStart);
-  const present = [plannedStart, plannedEnd, baselineStart, baselineEnd, notBefore, deadline, actualStart]
+  const actualEnd = actualStart != null ? stripDay(dates.actualEnd) : null;
+  // A project that has started shows its actual start; its end once it has one, its planned end until then.
+  const barKind: StripBarKind = actualStart == null ? 'planned' : actualEnd == null ? 'actualThenPlanned' : 'actual';
+  const barStart = actualStart ?? plannedStart;
+  const barEnd = barKind === 'actual' ? actualEnd : plannedEnd;
+  const present = [barStart, barEnd, baselineStart, baselineEnd, notBefore, deadline]
     .filter((day): day is number => day != null);
   if (present.length === 0) return null;
 
@@ -125,16 +143,25 @@ export function scheduleStripLayout(
     months.push({ left, label: (yearShown ? withYear : short).format(date) });
   });
 
+  const bar = range(barStart, barEnd);
+  // The bar is late from the day after the deadline; the deadline is missed when it ends after it.
+  const deadlineMissed = deadline != null && barEnd != null && barEnd > deadline;
+  let lateFrom: number | null = null;
+  if (bar.span && deadlineMissed && barStart != null && barEnd != null) {
+    lateFrom = Math.max(0, ((deadline + 1 - barStart) / (barEnd + 1 - barStart)) * 100);
+  }
   const today = stripDay(dates.today);
   return {
     start,
     end,
     months,
-    planned: range(plannedStart, plannedEnd),
+    bar,
+    barKind,
+    lateFrom,
     baseline: range(baselineStart, baselineEnd),
     notBefore: notBefore != null ? at(notBefore) : null,
     deadline: deadline != null ? at(deadline) : null,
-    actualStart: actualStart != null ? at(actualStart) : null,
+    deadlineMissed,
     today: today != null && today >= start && today < end ? at(today) : null,
   };
 }

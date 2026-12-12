@@ -584,16 +584,26 @@
           "overdue": "The phase end date has passed but it is not complete."
         },
         "strip": {
-          "planned": "Planned: {{start}} to {{end}}",
-          "baseline": "Planned at launch: {{start}} to {{end}}",
-          "notBefore": "Not before: {{date}}",
-          "deadline": "Deadline: {{date}}",
-          "actualStart": "Actual start: {{date}}",
-          "today": "Today: {{date}}",
           "plannedStart": "Planned start: {{date}}",
           "plannedEnd": "Planned end: {{date}}",
+          "actualStart": "Actual start: {{date}}",
+          "actualEnd": "Actual end: {{date}}",
           "baselineStart": "Start planned at launch: {{date}}",
-          "baselineEnd": "End planned at launch: {{date}}"
+          "baselineEnd": "End planned at launch: {{date}}",
+          "notBefore": "Not before: {{date}}",
+          "deadline": "Deadline: {{date}}",
+          "deadlineMissed": "Deadline missed: {{date}}",
+          "today": "Today: {{date}}",
+          "legend": {
+            "planned": "Planned",
+            "actualThenPlanned": "Actual, then planned",
+            "actual": "Actual",
+            "baseline": "Planned at launch",
+            "notBefore": "Not before",
+            "deadline": "Deadline",
+            "deadlineMissed": "Deadline missed",
+            "today": "Today"
+          }
         }
       }
     },

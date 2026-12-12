@@ -584,16 +584,26 @@
           "overdue": "La fecha de fin de la fase ha pasado pero no está completada."
         },
         "strip": {
-          "planned": "Planificado: del {{start}} al {{end}}",
-          "baseline": "Previsto al lanzamiento: del {{start}} al {{end}}",
-          "notBefore": "No antes de: {{date}}",
-          "deadline": "Fecha límite: {{date}}",
-          "actualStart": "Inicio real: {{date}}",
-          "today": "Hoy: {{date}}",
           "plannedStart": "Inicio planificado: {{date}}",
           "plannedEnd": "Fin planificado: {{date}}",
+          "actualStart": "Inicio real: {{date}}",
+          "actualEnd": "Fin real: {{date}}",
           "baselineStart": "Inicio previsto al lanzamiento: {{date}}",
-          "baselineEnd": "Fin previsto al lanzamiento: {{date}}"
+          "baselineEnd": "Fin previsto al lanzamiento: {{date}}",
+          "notBefore": "No antes de: {{date}}",
+          "deadline": "Fecha límite: {{date}}",
+          "deadlineMissed": "Fecha límite superada: {{date}}",
+          "today": "Hoy: {{date}}",
+          "legend": {
+            "planned": "Planificado",
+            "actualThenPlanned": "Real, luego planificado",
+            "actual": "Real",
+            "baseline": "Previsto al lanzamiento",
+            "notBefore": "No antes de",
+            "deadline": "Fecha límite",
+            "deadlineMissed": "Fecha límite superada",
+            "today": "Hoy"
+          }
         }
       }
     },

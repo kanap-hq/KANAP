@@ -7,12 +7,15 @@ import { KanapDialogProvider } from '../../../../components/design';
 import { createAppTheme } from '../../../../config/ThemeContext';
 import i18n from '../../../../i18n';
 import { formatShortDate } from '../../../../lib/dateFormat';
-import ProjectTimelineTab, {
+import ProjectTimelineTab from './ProjectTimelineTab';
+import {
+  fitNameColumns,
+  fixedWidth,
   MILESTONE_COLUMNS,
   NAME_MIN_WIDTH,
   PHASE_COLUMNS,
-  tableMinWidth,
-} from './ProjectTimelineTab';
+  PHASE_TEXT_CHROME,
+} from './timelineColumns';
 
 const auth = vi.hoisted(() => ({ tasksMember: false }));
 vi.mock('../../../../auth/AuthContext', () => ({
@@ -308,28 +311,81 @@ describe('ProjectTimelineTab schedule', () => {
     expect(titles).toEqual(['Schedule', 'Phases', 'Milestones', 'Actual and launch dates']);
   });
 
-  it('draws each date on the strip, its tooltip naming it', async () => {
+  const legend = () => Array.from(document.querySelectorAll<HTMLElement>('.kanap-schedule-legend [data-legend]'))
+    .map((item) => [item.dataset.legend, item.textContent]);
+
+  it('draws each date on the strip, its tooltip naming both dates of a bar', async () => {
     renderTimeline({ form: SCHEDULED });
     await settle();
-    // Axis from 1 Feb 2027 to 1 Aug 2027 (181 days): see scheduleStrip.test.ts.
-    expect(mark('planned')?.style.left).toBe(`${(35 / 181) * 100}%`);
-    expect(mark('planned')).toHaveAttribute('aria-label', `Planned: ${day('2027-03-08')} to ${day('2027-06-30')}`);
-    expect(mark('baseline')).toHaveAttribute('aria-label', `Planned at launch: ${day('2027-03-01')} to ${day('2027-05-31')}`);
+    // Axis from 1 Feb 2027 to 1 Aug 2027 (181 days): see scheduleStrip.test.ts. Started on 8 Mar:
+    // the bar runs from the actual start to the planned end.
+    expect(mark('bar')?.style.left).toBe(`${(35 / 181) * 100}%`);
+    expect(mark('bar')).toHaveAttribute('aria-label', `Actual start: ${day('2027-03-08')} · Planned end: ${day('2027-06-30')}`);
+    expect(mark('baseline')).toHaveAttribute(
+      'aria-label',
+      `Start planned at launch: ${day('2027-03-01')} · End planned at launch: ${day('2027-05-31')}`,
+    );
     expect(mark('not-before')).toHaveAttribute('aria-label', `Not before: ${day('2027-03-01')}`);
     expect(mark('deadline')).toHaveAttribute('aria-label', `Deadline: ${day('2027-07-15')}`);
-    expect(mark('actual-start')).toHaveAttribute('aria-label', `Actual start: ${day('2027-03-08')}`);
+    // The actual start is the start of the bar: no mark of its own.
+    expect(mark('actual-start')).toBeNull();
+    expect(strip()!.querySelector('.ps-late')).toBeNull();
+    expect(mark('deadline')).not.toHaveClass('ps-missed');
+  });
+
+  it('draws a project not started from its planned start to its planned end', async () => {
+    renderTimeline({ form: { ...SCHEDULED, actual_start: null } });
+    await settle();
+    expect(mark('bar')).toHaveAttribute('aria-label', `Planned start: ${day('2027-03-08')} · Planned end: ${day('2027-06-30')}`);
+    expect(legend()[0]).toEqual(['planned', 'Planned']);
+  });
+
+  it('draws a finished project to its actual end', async () => {
+    renderTimeline({ form: { ...SCHEDULED, actual_end: '2027-07-02' } });
+    await settle();
+    expect(mark('bar')).toHaveAttribute('aria-label', `Actual start: ${day('2027-03-08')} · Actual end: ${day('2027-07-02')}`);
+    expect(legend()[0]).toEqual(['actual', 'Actual']);
+  });
+
+  it('hatches the bar after a missed deadline and fills its diamond', async () => {
+    renderTimeline({ form: { ...SCHEDULED, deadline: '2027-05-31' } });
+    await settle();
+    const late = mark('bar')!.querySelector<HTMLElement>('.ps-late');
+    expect(late).not.toBeNull();
+    // Late from 1 Jun, 85 days after the bar's start of 8 Mar, on a bar of 115 days.
+    expect(mark('bar')!.style.getPropertyValue('--ps-late-from')).toBe(`${(85 / 115) * 100}%`);
+    expect(mark('deadline')).toHaveClass('ps-missed');
+    expect(mark('deadline')).toHaveAttribute('aria-label', `Deadline missed: ${day('2027-05-31')}`);
+    expect(legend().map(([key]) => key)).toEqual(['actualThenPlanned', 'baseline', 'notBefore', 'deadlineMissed']);
+  });
+
+  it('names in its legend the marks of this strip only', async () => {
+    renderTimeline({ form: SCHEDULED });
+    await settle();
+    // Today (this year) is off the 2027 axis: no today in the legend.
+    expect(legend()).toEqual([
+      ['actualThenPlanned', 'Actual, then planned'],
+      ['baseline', 'Planned at launch'],
+      ['notBefore', 'Not before'],
+      ['deadline', 'Deadline'],
+    ]);
+    cleanup();
+    renderTimeline({ form: { ...FORM, planned_start: '2027-03-08', planned_end: '2027-06-30' } });
+    await settle();
+    expect(legend()).toEqual([['planned', 'Planned']]);
   });
 
   it('draws nothing for a date that is not set, and no strip without any date', async () => {
     renderTimeline({ form: { ...SCHEDULED, deadline: null, not_before: null } });
     await settle();
-    expect(mark('planned')).not.toBeNull();
+    expect(mark('bar')).not.toBeNull();
     expect(mark('deadline')).toBeNull();
     expect(mark('not-before')).toBeNull();
     cleanup();
     renderTimeline();
     await settle();
     expect(strip()).toBeNull();
+    expect(document.querySelector('.kanap-schedule-legend')).toBeNull();
     expect(screen.getByText('Schedule')).toBeInTheDocument();
   });
 
@@ -383,14 +439,14 @@ describe('ProjectTimelineTab schedule', () => {
   it('marks a planned date given alone, and both dates when they are inverted', async () => {
     renderTimeline({ form: { ...FORM, planned_start: '2027-03-08' } });
     await settle();
-    expect(mark('planned')).toBeNull();
-    expect(mark('planned-start')).toHaveAttribute('aria-label', `Planned start: ${day('2027-03-08')}`);
+    expect(mark('bar')).toBeNull();
+    expect(mark('bar-start')).toHaveAttribute('aria-label', `Planned start: ${day('2027-03-08')}`);
     cleanup();
     renderTimeline({ form: { ...FORM, planned_start: '2027-06-30', planned_end: '2027-03-08', baseline_start_date: '2027-03-01' } });
     await settle();
-    expect(mark('planned')).toBeNull();
-    expect(mark('planned-start')).not.toBeNull();
-    expect(mark('planned-end')).toHaveAttribute('aria-label', `Planned end: ${day('2027-03-08')}`);
+    expect(mark('bar')).toBeNull();
+    expect(mark('bar-start')).not.toBeNull();
+    expect(mark('bar-end')).toHaveAttribute('aria-label', `Planned end: ${day('2027-03-08')}`);
     expect(mark('baseline-start')).toHaveAttribute('aria-label', `Start planned at launch: ${day('2027-03-01')}`);
   });
 
@@ -403,45 +459,58 @@ describe('ProjectTimelineTab schedule', () => {
     expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
   });
 
-  it('keeps today and the actual start apart when they fall on the same day', async () => {
+  it('draws today as a line across the strip, named in the legend', async () => {
     const today = new Date();
     const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     renderTimeline({ form: { ...FORM, actual_start: ymd, planned_end: '2099-01-01', planned_start: ymd } });
     await settle();
-    expect(mark('today')).not.toBeNull();
-    expect(mark('actual-start')).not.toBeNull();
-    // Today is a line across the strip; the actual start a triangle above the bar.
     expect(mark('today')).toHaveClass('ps-today');
-    expect(mark('actual-start')).toHaveClass('ps-actual');
+    expect(mark('bar')).not.toBeNull();
+    expect(legend().map(([key]) => key)).toEqual(['actualThenPlanned', 'today']);
   });
 
-  it('gives the name the only free column, never under 240px, and both tables fit in 855px beside the panel', () => {
-    // The column definitions the tables are drawn from: every column but the name has a fixed width.
-    for (const columns of [PHASE_COLUMNS, MILESTONE_COLUMNS] as Array<Record<string, number | null>>) {
-      const free = Object.entries(columns).filter(([, width]) => width == null).map(([key]) => key);
-      expect(free).toEqual(['name']);
-      // The table's frame is 855px at 1440px and 150 % with the properties panel open.
-      expect(tableMinWidth(columns)).toBeLessThanOrEqual(855);
-      const fixed = Object.values(columns).reduce<number>((sum, width) => sum + (width ?? 0), 0);
-      expect(tableMinWidth(columns) - fixed).toBe(NAME_MIN_WIDTH);
-    }
+  it('gives the name the width of the longest name, never under 240px, then the free width stays empty', () => {
     expect(NAME_MIN_WIDTH).toBe(240);
-    // Measured in Chromium at 150 % in a 855px frame, in German: "30 Sept. 2026" whole in a 121px
-    // date column, "Abgeschlossen" whole in a 144px status column, 7px before the select's arrow.
+    const phases = fixedWidth(PHASE_COLUMNS);
+    // Measured in Chromium at 150 % in German: "30 Sept. 2026" whole in a 121px date column,
+    // "Abgeschlossen" whole in a 144px status column; the table holds in 855px beside the panel.
     expect(PHASE_COLUMNS.start).toBeGreaterThanOrEqual(121);
     expect(PHASE_COLUMNS.status).toBeGreaterThanOrEqual(144);
-    expect(tableMinWidth(PHASE_COLUMNS)).toBeLessThanOrEqual(850);
+    expect(phases + NAME_MIN_WIDTH).toBeLessThanOrEqual(850);
+    // A short name keeps 240px, a long one its own width, as long as the frame holds it.
+    expect(fitNameColumns({ fixed: phases, name: 120, frame: 1135 })).toEqual({ name: 240, phase: null, width: phases + 240 });
+    expect(fitNameColumns({ fixed: phases, name: 330.4, frame: 1135 })).toEqual({ name: 331, phase: null, width: phases + 331 });
+    // A frame too narrow: the name gives way down to 240px, then the table scrolls.
+    expect(fitNameColumns({ fixed: phases, name: 500, frame: 855 }).name).toBe(855 - phases);
+    expect(fitNameColumns({ fixed: phases, name: 500, frame: 700 })).toEqual({ name: 240, phase: null, width: phases + 240 });
+    // Before the frame is measured nothing gives way.
+    expect(fitNameColumns({ fixed: phases, name: 500, frame: 0 }).name).toBe(500);
+  });
+
+  it("gives way with the milestone's name first, down to 240px, then with its phase", () => {
+    const fixed = fixedWidth(MILESTONE_COLUMNS);
+    // Everything holds: the name and the phase at their own widths.
+    expect(fitNameColumns({ fixed, name: 310, phase: 243, phaseMin: 50, frame: 1135 })).toEqual({ name: 310, phase: 243, width: fixed + 553 });
+    // 6px short: the name gives them.
+    expect(fitNameColumns({ fixed, name: 310, phase: 243, phaseMin: 50, frame: fixed + 547 })).toEqual({ name: 304, phase: 243, width: fixed + 547 });
+    // The name at 240px, the phase is cut to what is left.
+    expect(fitNameColumns({ fixed, name: 310, phase: 243, phaseMin: 50, frame: fixed + 400 })).toEqual({ name: 240, phase: 160, width: fixed + 400 });
+    // Then the phase keeps its header's width and the table scrolls.
+    expect(fitNameColumns({ fixed, name: 310, phase: 243, phaseMin: 50, frame: fixed + 260 })).toEqual({ name: 240, phase: 50, width: fixed + 290 });
   });
 
   it('draws the tables at the widths of their definitions', async () => {
     renderTimeline({ form: { ...FORM, milestones: MILESTONE_FORM.milestones } });
     await settle();
+    // A test page measures no text: every name takes the 240px floor.
     const phases = document.querySelector('.kanap-phases-table') as HTMLElement;
-    expect(phases.style.minWidth).toBe(`${tableMinWidth(PHASE_COLUMNS)}px`);
+    expect(phases.style.width).toBe(`${fixedWidth(PHASE_COLUMNS) + NAME_MIN_WIDTH}px`);
     expect(within(phases).getByRole('columnheader', { name: 'Status' }).style.width).toBe(`${PHASE_COLUMNS.status}px`);
-    expect(within(phases).getByRole('columnheader', { name: 'Name' }).style.width).toBe('');
+    expect(within(phases).getByRole('columnheader', { name: 'Name' }).style.width).toBe(`${NAME_MIN_WIDTH}px`);
     const milestones = document.querySelector('.kanap-milestones-table') as HTMLElement;
-    expect(milestones.style.minWidth).toBe(`${tableMinWidth(MILESTONE_COLUMNS)}px`);
+    expect(within(milestones).getByRole('columnheader', { name: 'Name' }).style.width).toBe(`${NAME_MIN_WIDTH}px`);
+    // The phase column: no text measured, its padding only.
+    expect(milestones.style.width).toBe(`${fixedWidth(MILESTONE_COLUMNS) + NAME_MIN_WIDTH + PHASE_TEXT_CHROME}px`);
     // A table too wide scrolls in its own frame, never the tab.
     expect(phases.parentElement).toHaveClass('kanap-table-frame');
     expect(milestones.parentElement).toHaveClass('kanap-table-frame');

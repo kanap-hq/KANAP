@@ -76,6 +76,19 @@ import { formatItemRef } from '../../../../utils/item-ref';
 import { ProjectTimeline } from '../../components/ProjectTimeline';
 import { useDoneRequiresTime } from '../../../tasks/hooks/useDoneRequiresTime';
 import ProjectScheduleStrip from './ProjectScheduleStrip';
+import {
+  ANOMALY_ICON_WIDTH,
+  fitNameColumns,
+  fixedWidth,
+  MILESTONE_COLUMNS,
+  MILESTONE_NAME_CHROME,
+  PHASE_COLUMNS,
+  PHASE_NAME_CHROME,
+  PHASE_TEXT_CHROME,
+  textWidth,
+  useElementWidth,
+  useFontsLoaded,
+} from './timelineColumns';
 
 type ProjectTimelineTabProps = {
   canManage: boolean;
@@ -107,27 +120,8 @@ type SortablePhaseRowProps = {
   onLinkExistingTask: () => void;
 };
 
-/**
- * The columns of the phase table, shared by the task rows of an expanded phase, so their dates and
- * status sit under the phase's. Each fixed width holds its content in the four languages with a 2px
- * cell padding, measured in Chromium at 150 %: a whole date ("30 Sept. 2026", 88px at 13px) with the
- * field's 4px padding, border and calendar button; the longest status ("Abgeschlossen", 94px) with
- * its dot and the select's arrow (`statusSelectSx`); the header "Meilenstein"; two action buttons.
- * The name takes the rest, never under 240px: the table then needs 838px, which fits the 855px a
- * 1440px screen at 150 % leaves beside the properties panel; on a narrower one the table scrolls
- * sideways in its own frame.
- */
-export const NAME_MIN_WIDTH = 240;
-export const PHASE_COLUMNS = {
-  index: 38, expand: 52, name: null, start: 121, end: 121, status: 144, milestone: 70, actions: 52,
-} as const;
-/** The milestone table: the same rule (its status has no dot; one action). */
-export const MILESTONE_COLUMNS = { name: null, phase: 160, targetDate: 130, status: 136, actions: 40 } as const;
-type Columns = Record<string, number | null>;
-/** The smallest width a table takes: its fixed columns and the name's minimum. */
-export const tableMinWidth = (columns: Columns) => Object.values(columns)
-  .reduce<number>((sum, width) => sum + (width ?? NAME_MIN_WIDTH), 0);
-const PHASE_COLUMN_COUNT = Object.keys(PHASE_COLUMNS).length;
+/** The phase table's columns: #, expand, name, start, end, status, milestone, actions. */
+const PHASE_COLUMN_COUNT = 8;
 /**
  * A phase or task status select in the phase table: 4px inside its border and the arrow 2px from
  * it, so "Abgeschlossen" (94px) holds whole in its 140px with the dot and the arrow.
@@ -1053,6 +1047,38 @@ export default function ProjectTimelineTab({
     return map;
   }, [sortedPhases, tasksByPhase, todayYmd]);
 
+  // The name takes the width of the longest name of its table (see timelineColumns.ts), measured on
+  // the text as it is typed; the frame's width decides what gives way when they do not fit.
+  const theme = useTheme();
+  const fontsLoaded = useFontsLoaded();
+  const [phaseFrameRef, phaseFrame] = useElementWidth();
+  const [milestoneFrameRef, milestoneFrame] = useElementWidth();
+  const bodyFont = `400 13px ${theme.typography.fontFamily}`;
+  const headFont = `500 12px ${theme.typography.fontFamily}`;
+  const phaseColumns = React.useMemo(() => {
+    const name = Math.max(0, ...sortedPhases.map((phase: any) => textWidth(phase.name || '', bodyFont)
+      + ((anomaliesByPhase.get(phase.id)?.length ?? 0) > 0 ? ANOMALY_ICON_WIDTH : 0)));
+    return fitNameColumns({ fixed: fixedWidth(PHASE_COLUMNS), name: name + PHASE_NAME_CHROME, frame: phaseFrame });
+    // The fonts' loading measures the names again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sortedPhases, anomaliesByPhase, bodyFont, phaseFrame, fontsLoaded]);
+  const milestonePhaseText = React.useCallback((milestone: any) => (
+    (form?.phases || []).find((phase: any) => phase.id === milestone.phase_id)?.name ?? '—'
+  ), [form?.phases]);
+  const milestoneColumns = React.useMemo(() => {
+    const milestones = form?.milestones || [];
+    const name = Math.max(0, ...milestones.map((milestone: any) => textWidth(milestone.name || '', bodyFont)));
+    const phase = Math.max(0, ...milestones.map((milestone: any) => textWidth(milestonePhaseText(milestone), bodyFont)));
+    return fitNameColumns({
+      fixed: fixedWidth(MILESTONE_COLUMNS),
+      name: name + MILESTONE_NAME_CHROME,
+      phase: phase + PHASE_TEXT_CHROME,
+      phaseMin: textWidth(t('workspace.project.fields.phase'), headFont) + PHASE_TEXT_CHROME,
+      frame: milestoneFrame,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form?.milestones, milestonePhaseText, bodyFont, headFont, milestoneFrame, fontsLoaded, t]);
+
   const phaseNameById = React.useMemo(() => {
     const map = new Map<string, string>();
     (form?.phases || []).forEach((phase: any) => map.set(phase.id, phase.name));
@@ -1277,8 +1303,8 @@ export default function ProjectTimelineTab({
                 collisionDetection={closestCenter}
                 onDragEnd={handlePhaseDragEnd}
               >
-                <Box className="kanap-table-frame" sx={tableFrameSx}>
-                <Table className="kanap-phases-table" size="small" sx={phaseTableSx} style={{ minWidth: tableMinWidth(PHASE_COLUMNS) }}>
+                <Box ref={phaseFrameRef} className="kanap-table-frame" sx={tableFrameSx}>
+                <Table className="kanap-phases-table" size="small" sx={phaseTableSx} style={{ width: phaseColumns.width }}>
                   <TableHead>
                     <TableRow>
                       <TableCell style={{ width: PHASE_COLUMNS.index }}>#</TableCell>
@@ -1300,7 +1326,7 @@ export default function ProjectTimelineTab({
                           </IconButton>
                         </Tooltip>
                       </TableCell>
-                      <TableCell>{t('workspace.project.timeline.fields.name')}</TableCell>
+                      <TableCell style={{ width: phaseColumns.name }}>{t('workspace.project.timeline.fields.name')}</TableCell>
                       <TableCell style={{ width: PHASE_COLUMNS.start }}>{t('workspace.project.timeline.fields.start')}</TableCell>
                       <TableCell style={{ width: PHASE_COLUMNS.end }}>{t('workspace.project.timeline.fields.end')}</TableCell>
                       <TableCell style={{ width: PHASE_COLUMNS.status }}>{t('workspace.project.fields.status')}</TableCell>
@@ -1376,12 +1402,12 @@ export default function ProjectTimelineTab({
             {t('workspace.project.timeline.states.noMilestones')}
           </Typography>
         ) : (
-          <Box className="kanap-table-frame" sx={tableFrameSx}>
-          <Table className="kanap-milestones-table" size="small" sx={milestoneTableSx} style={{ minWidth: tableMinWidth(MILESTONE_COLUMNS) }}>
+          <Box ref={milestoneFrameRef} className="kanap-table-frame" sx={tableFrameSx}>
+          <Table className="kanap-milestones-table" size="small" sx={milestoneTableSx} style={{ width: milestoneColumns.width }}>
             <TableHead>
               <TableRow>
-                <TableCell>{t('workspace.project.timeline.fields.name')}</TableCell>
-                <TableCell style={{ width: MILESTONE_COLUMNS.phase }}>{t('workspace.project.fields.phase')}</TableCell>
+                <TableCell style={{ width: milestoneColumns.name }}>{t('workspace.project.timeline.fields.name')}</TableCell>
+                <TableCell style={{ width: milestoneColumns.phase ?? undefined }}>{t('workspace.project.fields.phase')}</TableCell>
                 <TableCell style={{ width: MILESTONE_COLUMNS.targetDate }}>{t('workspace.project.timeline.fields.targetDate')}</TableCell>
                 <TableCell style={{ width: MILESTONE_COLUMNS.status }}>{t('workspace.project.fields.status')}</TableCell>
                 <TableCell style={{ width: MILESTONE_COLUMNS.actions }} />
@@ -1390,6 +1416,9 @@ export default function ProjectTimelineTab({
             <TableBody>
               {(form?.milestones || []).map((milestone: any) => {
                 const linkedPhase = (form?.phases || []).find((phase: any) => phase.id === milestone.phase_id);
+                // A phase cut by a narrow frame is read whole in its tooltip.
+                const phaseCut = !!linkedPhase && milestoneColumns.phase != null
+                  && textWidth(linkedPhase.name || '', bodyFont) + PHASE_TEXT_CHROME > milestoneColumns.phase;
                 return (
                   <TableRow key={milestone.id}>
                     <TableCell>
@@ -1422,15 +1451,16 @@ export default function ProjectTimelineTab({
                       />
                     </TableCell>
                     <TableCell>
-                      <Typography
-                        variant="body2"
-                        noWrap
-                        title={linkedPhase?.name}
-                        color={linkedPhase ? 'text.primary' : 'text.secondary'}
-                        sx={{ fontSize: 13 }}
-                      >
-                        {linkedPhase ? linkedPhase.name : '—'}
-                      </Typography>
+                      <Tooltip title={phaseCut ? linkedPhase.name : ''}>
+                        <Typography
+                          variant="body2"
+                          noWrap
+                          color={linkedPhase ? 'text.primary' : 'text.secondary'}
+                          sx={{ fontSize: 13 }}
+                        >
+                          {linkedPhase ? linkedPhase.name : '—'}
+                        </Typography>
+                      </Tooltip>
                     </TableCell>
                     <TableCell>
                       <DateEUField

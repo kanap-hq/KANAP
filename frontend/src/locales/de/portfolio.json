@@ -584,16 +584,26 @@
           "overdue": "Das Enddatum der Phase ist überschritten, sie ist aber nicht abgeschlossen."
         },
         "strip": {
-          "planned": "Geplant: {{start}} bis {{end}}",
-          "baseline": "Beim Start geplant: {{start}} bis {{end}}",
-          "notBefore": "Nicht vor: {{date}}",
-          "deadline": "Frist: {{date}}",
-          "actualStart": "Tatsächlicher Start: {{date}}",
-          "today": "Heute: {{date}}",
           "plannedStart": "Geplanter Start: {{date}}",
           "plannedEnd": "Geplantes Ende: {{date}}",
+          "actualStart": "Tatsächlicher Start: {{date}}",
+          "actualEnd": "Tatsächliches Ende: {{date}}",
           "baselineStart": "Beim Start geplanter Start: {{date}}",
-          "baselineEnd": "Beim Start geplantes Ende: {{date}}"
+          "baselineEnd": "Beim Start geplantes Ende: {{date}}",
+          "notBefore": "Nicht vor: {{date}}",
+          "deadline": "Frist: {{date}}",
+          "deadlineMissed": "Frist überschritten: {{date}}",
+          "today": "Heute: {{date}}",
+          "legend": {
+            "planned": "Geplant",
+            "actualThenPlanned": "Tatsächlich, dann geplant",
+            "actual": "Tatsächlich",
+            "baseline": "Beim Start geplant",
+            "notBefore": "Nicht vor",
+            "deadline": "Frist",
+            "deadlineMissed": "Frist überschritten",
+            "today": "Heute"
+          }
         }
       }
     },
