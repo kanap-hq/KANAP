@@ -110,15 +110,16 @@ type SortablePhaseRowProps = {
 /**
  * The columns of the phase table, shared by the task rows of an expanded phase, so their dates and
  * status sit under the phase's. Each fixed width holds its content in the four languages with a 2px
- * cell padding: a whole date ("30 Sept. 2026" is 88px at 13px) with the field's 4px padding, border
- * and calendar button; the longest status ("Abgeschlossen", 94px) with its dot and the select's
- * arrow, in a 135px select; the header "Meilenstein"; two action buttons. The name takes the rest,
- * never under 240px: the table then needs 838px, which fits the 855px a 1440px screen at 150 % leaves
- * beside the properties panel; on a narrower one the table scrolls sideways in its own frame.
+ * cell padding, measured in Chromium at 150 %: a whole date ("30 Sept. 2026", 88px at 13px) with the
+ * field's 4px padding, border and calendar button; the longest status ("Abgeschlossen", 94px) with
+ * its dot and the select's arrow (`statusSelectSx`); the header "Meilenstein"; two action buttons.
+ * The name takes the rest, never under 240px: the table then needs 838px, which fits the 855px a
+ * 1440px screen at 150 % leaves beside the properties panel; on a narrower one the table scrolls
+ * sideways in its own frame.
  */
 export const NAME_MIN_WIDTH = 240;
 export const PHASE_COLUMNS = {
-  index: 38, expand: 52, name: null, start: 123, end: 123, status: 140, milestone: 70, actions: 52,
+  index: 38, expand: 52, name: null, start: 121, end: 121, status: 144, milestone: 70, actions: 52,
 } as const;
 /** The milestone table: the same rule (its status has no dot; one action). */
 export const MILESTONE_COLUMNS = { name: null, phase: 160, targetDate: 130, status: 136, actions: 40 } as const;
@@ -127,6 +128,16 @@ type Columns = Record<string, number | null>;
 export const tableMinWidth = (columns: Columns) => Object.values(columns)
   .reduce<number>((sum, width) => sum + (width ?? NAME_MIN_WIDTH), 0);
 const PHASE_COLUMN_COUNT = Object.keys(PHASE_COLUMNS).length;
+/**
+ * A phase or task status select in the phase table: 4px inside its border and the arrow 2px from
+ * it, so "Abgeschlossen" (94px) holds whole in its 140px with the dot and the arrow.
+ */
+const statusSelectSx = {
+  '&.MuiInputBase-root': { pl: '4px', pr: '4px' },
+  // Doubled class: the theme reserves 24px for the arrow with the same weight.
+  '& .MuiSelect-select.MuiSelect-select': { paddingRight: '20px !important' },
+  '& .MuiSelect-icon': { right: 2 },
+} as const;
 /** A table too wide for the tab scrolls in this frame; the tab never does (`contain` keeps its width out). */
 const tableFrameSx = { overflowX: 'auto', contain: 'inline-size' } as const;
 
@@ -195,7 +206,7 @@ function PhaseStatusValue({ status }: { status: string }) {
   const theme = useTheme();
 
   return (
-    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
       <StatusDot size={7} color={getDotColor(getPhaseStatusColorName(status), theme.palette.mode)} />
       <Box component="span" sx={(theme) => ({ fontSize: 13, fontWeight: 400, color: theme.palette.kanap.text.primary, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })}>
         {getPhaseStatusLabel(t, status)}
@@ -210,7 +221,7 @@ function TaskStatusValue({ status }: { status: string }) {
   const theme = useTheme();
 
   return (
-    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
       <StatusDot size={7} color={getDotColor(colorName, theme.palette.mode)} />
       <Box component="span" sx={(theme) => ({ fontSize: 13, fontWeight: 400, color: theme.palette.kanap.text.primary, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })}>
         {getTaskStatusLabel(t, status)}
@@ -489,7 +500,7 @@ const phaseTableSx: SxProps<Theme> = (theme) => ({
     display: 'flex',
     alignItems: 'center',
     // Reserve room on the right so the value text never slides under the caret.
-    padding: '0 22px 0 0 !important',
+    padding: '0 20px 0 0 !important',
     minHeight: '20px !important',
     overflow: 'hidden',
   },
@@ -801,7 +812,7 @@ function SortablePhaseRow({
                 );
               }
             }}
-            sx={[tableCellTextFieldSx, { flex: 1, minWidth: 0 }]}
+            sx={[tableCellTextFieldSx, statusSelectSx, { flex: 1, minWidth: 0 }]}
           >
             <MenuItem value="pending"><PhaseStatusValue status="pending" /></MenuItem>
             <MenuItem value="in_progress"><PhaseStatusValue status="in_progress" /></MenuItem>
@@ -960,7 +971,7 @@ function SortablePhaseRow({
               disabled={!canManage}
               renderValue={(value) => <TaskStatusValue status={String(value)} />}
               onChange={(event) => onTaskUpdate(task.id, { status: String(event.target.value) })}
-              sx={tableCellTextFieldSx}
+              sx={[tableCellTextFieldSx, statusSelectSx]}
             >
               {getTaskStatusOptions(t).map((option) => (
                 <MenuItem key={option.value} value={option.value}>

@@ -426,11 +426,11 @@ describe('ProjectTimelineTab schedule', () => {
       expect(tableMinWidth(columns) - fixed).toBe(NAME_MIN_WIDTH);
     }
     expect(NAME_MIN_WIDTH).toBe(240);
-    // A whole German date ("30 Sept. 2026", 88px) with its field and calendar button (119px), and
-    // the 135px select that holds the longest phase status, each with the cell's 2px padding.
-    expect(PHASE_COLUMNS.start).toBeGreaterThanOrEqual(123);
-    expect(PHASE_COLUMNS.status).toBeGreaterThanOrEqual(139);
-    expect(tableMinWidth(PHASE_COLUMNS)).toBeLessThanOrEqual(840);
+    // Measured in Chromium at 150 % in a 855px frame, in German: "30 Sept. 2026" whole in a 121px
+    // date column, "Abgeschlossen" whole in a 144px status column, 7px before the select's arrow.
+    expect(PHASE_COLUMNS.start).toBeGreaterThanOrEqual(121);
+    expect(PHASE_COLUMNS.status).toBeGreaterThanOrEqual(144);
+    expect(tableMinWidth(PHASE_COLUMNS)).toBeLessThanOrEqual(850);
   });
 
   it('draws the tables at the widths of their definitions', async () => {
