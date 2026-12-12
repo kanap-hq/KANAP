@@ -118,7 +118,7 @@ describe('getApiErrorMessage', () => {
       [400, 'CALENDAR_CODE_TAKEN', 'A calendar with code FR already exists.', { code: 'FR' }, 'Un calendrier porte déjà le code FR.'],
       [400, 'CALENDAR_NAME_TAKEN', 'A calendar named France already exists.', { name: 'France' }, 'Un calendrier porte déjà le nom France.'],
       [409, 'TECHNOLOGY_VERSION_TAKEN', 'This version already exists.', { label: '10.1' }, 'Cette technologie a déjà la version 10.1.'],
-      [400, 'INTERFACE_BINDING_TAKEN', 'Binding already exists for this leg and environment', { environment: 'prod' }, "Ce tronçon a déjà une liaison pour l'environnement Production."],
+      [400, 'INTERFACE_BINDING_TAKEN', 'Binding already exists for this leg and environment', { environment: 'prod' }, "Ce tronçon a déjà une liaison pour l'environnement Prod."],
       [400, 'INTERFACE_MAPPING_GROUP_TITLE_TAKEN', 'A mapping group with this title already exists in this set', { title: 'Commandes' }, 'Un groupe porte déjà le titre Commandes.'],
       [400, 'INTERFACE_MAPPING_RULE_KEY_TAKEN', 'A mapping rule with this rule_key already exists in this set', { key: 'CMD-1' }, 'Une règle porte déjà la clé CMD-1.'],
       [400, 'DOCUMENT_TYPE_NAME_TAKEN', 'Document type already exists', { name: 'Procédure' }, 'Un type de document porte déjà le nom Procédure.'],
@@ -500,11 +500,11 @@ describe('getApiErrorMessage', () => {
     expect(sentence).toMatch(/^Le déploiement «\s?Prod · Kaas BV\s?» ne sert aucune société de l'interface \(Fromage SA\)/);
   });
 
-  it('translates the deployment and server refusals, the environment by its name', () => {
+  it('translates the deployment and server refusals, the environment as the Deployments tab names it', () => {
     const fr = i18n.getFixedT('fr');
     const taken = { response: { status: 409, data: { code: 'deployment_environment_taken', message: 'Environment', params: { environment: 'pre_prod' } } } };
-    expect(getApiErrorMessage(taken, fr, 'fallback')).toBe("Cette application a déjà un déploiement Préproduction pour les mêmes sociétés et avec le même nom. Donnez-lui un nom, ou d'autres sociétés.");
-    expect(getApiErrorMessage(taken, t, 'fallback')).toBe('This application already has a Pre-production deployment for the same companies with the same name. Give it a name, or other companies.');
+    expect(getApiErrorMessage(taken, fr, 'fallback')).toBe("Cette application a déjà un déploiement Pré-prod pour les mêmes sociétés et avec le même nom. Donnez-lui un nom, ou d'autres sociétés.");
+    expect(getApiErrorMessage(taken, t, 'fallback')).toBe('This application already has a Pre-prod deployment for the same companies with the same name. Give it a name, or other companies.');
     const duplicate = { response: { status: 409, data: { code: 'assignment_duplicate', message: 'Asset already assigned' } } };
     expect(getApiErrorMessage(duplicate, fr, 'fallback')).toBe('Ce serveur a déjà ce rôle sur ce déploiement.');
     const date = { response: { status: 400, data: { code: 'date_invalid', message: 'since_date', params: { field: 'since_date', value: 'x' } } } };
@@ -523,7 +523,7 @@ describe('getApiErrorMessage', () => {
       for (const language of ['en', 'fr', 'de', 'es']) {
         const text = getApiErrorMessage({ response: { status: 400, data: { code, message: 'server words', params: { value: 'v', environment: 'prod', field: 'since_date', cluster: 'ESX Paris', allowed: 'app (Application server)' } } } }, i18n.getFixedT(language), 'fallback');
         expect(text, `${code} in ${language}`).not.toBe('server words');
-        expect(text).not.toMatch(/{{|since_date|\bprod\b/);
+        expect(text).not.toMatch(/{{|since_date|\bprod\b|Production|Produktion|Producción/);
       }
     }
   });

@@ -3,6 +3,7 @@ import { refusalSentenceParams, type DeleteFailure } from './deleteRefusal';
 import { moduleRightLabel, rightLevelLabel } from './permissionLabels';
 import { catalogValueName } from './catalogValueName';
 import { deploymentLabelFull, type DeploymentLabelPieces } from './deploymentLabel';
+import { environmentLabel } from './applicationEnvironments';
 
 type ApiErrorPayload = {
   message?: unknown;
@@ -329,9 +330,9 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
     if (code === 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE' && deployment && typeof deployment === 'object' && typeof (deployment as { environment?: unknown }).environment === 'string') {
       params.deployment = deploymentLabelFull(t, deployment as DeploymentLabelPieces);
     }
-    // An environment the sentence names (`pre_prod`) is shown by its name (Pre-production).
+    // An environment the sentence names (`pre_prod`) is shown as the Deployments tab names it (Pre-prod).
     if (typeof params.environment === 'string' && params.environment) {
-      params.environment = t(`it:pages.applications.environments.${params.environment}.name`, { defaultValue: params.environment });
+      params.environment = environmentLabel((key) => t(`it:${key}`), params.environment) || params.environment;
     }
     // A family the sentence names (`applications`, `interface_bindings`) is shown by its plural name.
     if (typeof params.family === 'string' && params.family) {
