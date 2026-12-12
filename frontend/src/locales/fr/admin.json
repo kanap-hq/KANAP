@@ -3724,7 +3724,7 @@
       "title": "Charger les données d'exemple",
       "intro": "Le chargement remplit cet espace de travail avec Fromage & Co, une fromagerie fictive :",
       "companies": "4 sociétés en France, aux Pays-Bas, en Italie et aux États-Unis",
-      "users": "18 utilisateurs fictifs, qui ne peuvent pas se connecter",
+      "users": "19 utilisateurs fictifs, qui ne peuvent pas se connecter",
       "landscape": "Les applications et leur cartographie : instances, interfaces et connexions",
       "business": "Les contrats, le budget de l'année en cours, les projets et les tâches",
       "startingCompany": "La société de départ « {{name}} » est remplacée par les sociétés d'exemple.",

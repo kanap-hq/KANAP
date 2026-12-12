@@ -3724,7 +3724,7 @@
       "title": "Cargar datos de ejemplo",
       "intro": "La carga llena este espacio de trabajo con Fromage & Co, una quesería ficticia:",
       "companies": "4 empresas en Francia, los Países Bajos, Italia y Estados Unidos",
-      "users": "18 usuarios ficticios, que no pueden iniciar sesión",
+      "users": "19 usuarios ficticios, que no pueden iniciar sesión",
       "landscape": "Las aplicaciones y su panorama: instancias, interfaces y conexiones",
       "business": "Los contratos, el presupuesto del año en curso, los proyectos y las tareas",
       "startingCompany": "La empresa inicial «{{name}}» se sustituye por las empresas de ejemplo.",

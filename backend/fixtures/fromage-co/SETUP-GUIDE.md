@@ -112,7 +112,13 @@ its own: load the current dataset on a new tenant instead.
    re-run writes the same choices and leaves the scores as they are. When
    the tenant's criteria differ from that default set, the runner
    leaves the scores as they are and continues.
-5. **Demo user passwords**: all 18 imported users get the required
+   **Project scores**: every open project gets its choices on the same
+   criteria (`PROJECT_SCORES` in `portfolio-story.mjs`), so the roadmap's
+   starting order is the planning mock-up's: started projects first, then
+   the others, each by score. A project that holds them already is left as
+   it is. The project converted from Cave Climate Digital Twin keeps its
+   demand's score.
+5. **Demo user passwords**: all 19 imported users get the required
    `--demo-password` so you can log in as e.g.
    `thomas.berger@fromage-co.example` during a demo. Pass `--demo-password ''`
    to create them without a password.
@@ -121,7 +127,8 @@ its own: load the current dataset on a new tenant instead.
    interface↔connection links, contract↔spend links, spend↔application links,
    contract↔application links, portfolio teams and capacity, project phases
    (the project converted from Cave Climate Digital Twin starts with its first
-   phase) and team members, company
+   phase) and team members, the people named on two requests, two dependencies
+   between projects, company
    allocations on selected spend/CAPEX versions. Then the IT landscape: the
    `PAR-VSPHERE-CL01` and `PAR-SQL-CL01` clusters and their members. The
    Paris vSphere landscape has the `PAR-SAN-01` storage array, its three ESXi
@@ -164,7 +171,7 @@ its own: load the current dataset on a new tenant instead.
    it is confirmed: see "AI prerequisites").
 
 Flags: `--skip-relations`, `--skip-agents`, `--org`, `--country`, `--year`,
-`--shift-years`, `--language` (see "Languages"), `--activation-token` (see below), `--netbox-test-cases`,
+`--shift-years`, `--today` (see "Dates and years"), `--language` (see "Languages"), `--activation-token` (see below), `--netbox-test-cases`,
 `--accept-included-model` (see "AI prerequisites"),
 `--contact-suppliers-only` (see "Linking the contacts to their suppliers").
 
@@ -250,15 +257,30 @@ the year the relative `y_*` budget columns are read against. A 29 February
 moved to a common year becomes the 28th. Years written inside a text (a note
 saying "2026 actuals") do not move. The files on disk never change.
 
+The portfolio is dated from the day of the load instead: the projects
+(`16-portfolio-projects.csv`), the requests (`17-portfolio-requests.csv`),
+the tasks of a project in `19-tasks.csv`, the project phases and the project
+converted from Cave Climate Digital Twin move by whole weeks, from the week of
+Monday 7 December 2026 to the week of the load. The days of the week stay as
+written, so the roadmap tells the same story whatever the day: two projects
+end later than planned, simulating AI Cheese Grading pushes Digital Cheese
+Passport past its planned end, and two projects wait for another one
+(`portfolio-story.mjs` holds the teams, contributor cards, scores and
+dependencies; `src/portfolio/__tests__/sample-roadmap-scenario.spec.ts`
+checks the story). `--today YYYY-MM-DD` (command line only) loads the
+portfolio as on that day; without it, the day of the run.
+
 Past events stay in the past whatever the day of the load. The incidents
 (`31-incidents.csv`, `32-incident-journal.csv`, `19b-incident-tasks.csv`) move
 one year less while their last day, 19 October, moved, is not yet past. The
-time booked on the Cave Climate Digital Twin project keeps its days once
-22 October, moved, is past; before, its five entries move back together so
-the last one falls on the day before the load.
+time booked on the Cave Climate Digital Twin project moves with the portfolio;
+when its last day, 22 October moved, is not yet past (a `--today` in the
+future), its five entries move back together so the last one falls on the
+day before the run.
 
-Without `--shift-years`, the runner behaves as before: the dates as written,
-and the `y_*` budget columns read against the current year.
+Without `--shift-years`, the runner behaves as before outside the portfolio:
+the dates as written, and the `y_*` budget columns read against the current
+year.
 
 ## Languages
 

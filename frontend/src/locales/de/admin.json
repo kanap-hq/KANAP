@@ -3724,7 +3724,7 @@
       "title": "Beispieldaten laden",
       "intro": "Das Laden füllt diesen Arbeitsbereich mit Fromage & Co, einer fiktiven Käserei:",
       "companies": "4 Unternehmen in Frankreich, den Niederlanden, Italien und den Vereinigten Staaten",
-      "users": "18 fiktive Benutzer, die sich nicht anmelden können",
+      "users": "19 fiktive Benutzer, die sich nicht anmelden können",
       "landscape": "Anwendungen und ihre Landschaft: Instanzen, Schnittstellen und Verbindungen",
       "business": "Verträge, das Budget des laufenden Jahres, Projekte und Aufgaben",
       "startingCompany": "Das Ausgangsunternehmen „{{name}}“ wird durch die Beispielunternehmen ersetzt.",

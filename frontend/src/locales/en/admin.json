@@ -3724,7 +3724,7 @@
       "title": "Load sample data",
       "intro": "Loading fills this workspace with Fromage & Co, a fictional cheese maker:",
       "companies": "4 companies in France, the Netherlands, Italy and the United States",
-      "users": "18 fictional users, who cannot sign in",
+      "users": "19 fictional users, who cannot sign in",
       "landscape": "Applications and their landscape: instances, interfaces and connections",
       "business": "Contracts, the budget of the current year, projects and tasks",
       "startingCompany": "The starting company \"{{name}}\" is replaced by the sample companies.",
