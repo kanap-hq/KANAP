@@ -589,7 +589,11 @@
           "notBefore": "No antes de: {{date}}",
           "deadline": "Fecha límite: {{date}}",
           "actualStart": "Inicio real: {{date}}",
-          "today": "Hoy: {{date}}"
+          "today": "Hoy: {{date}}",
+          "plannedStart": "Inicio planificado: {{date}}",
+          "plannedEnd": "Fin planificado: {{date}}",
+          "baselineStart": "Inicio previsto al lanzamiento: {{date}}",
+          "baselineEnd": "Fin previsto al lanzamiento: {{date}}"
         }
       }
     },
