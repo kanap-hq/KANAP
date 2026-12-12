@@ -213,7 +213,7 @@
         "skillCount_one": "{{count}} competencia",
         "skillCount_other": "{{count}} competencias",
         "daysPerMonthShort": "{{count}}\u00a0d/mes",
-        "daysPerWeekShort": "{{count}} d/wk",
+        "daysPerWeekShort": "{{count}}\u00a0d/semana",
         "noManager": "Sin responsable",
         "fromEntra": "Desde Microsoft Entra"
       },
@@ -1154,7 +1154,7 @@
     }
   },
   "planning": {
-    "title": "Cronograma del portafolio",
+    "title": "Planificación",
     "views": {
       "timeline": "Cronograma",
       "generator": "Generador anterior"
@@ -1609,90 +1609,90 @@
         "capacity": "capacidad de {{days}} días por semana"
       },
       "panel": {
-        "whyTitle": "Why this date",
-        "rank": "Rank {{rank}}",
-        "score": "score {{score}}",
-        "started": "started",
-        "notStarted": "not started",
+        "whyTitle": "Por qué esta fecha",
+        "rank": "Puesto {{rank}}",
+        "score": "puntuación {{score}}",
+        "started": "iniciado",
+        "notStarted": "no iniciado",
         "fields": {
-          "status": "Status",
-          "mode": "Teamwork",
-          "start": "Start",
-          "firstWork": "First week of work",
-          "end": "End"
+          "status": "Estado",
+          "mode": "Trabajo en equipo",
+          "start": "Inicio",
+          "firstWork": "Primera semana de trabajo",
+          "end": "Fin"
         },
         "modes": {
-          "collaborative": "Together",
-          "independent": "Each on their own"
+          "collaborative": "Juntos",
+          "independent": "Cada uno por su cuenta"
         },
-        "team": "the {{name}} team",
-        "noTeam": "persons without a team",
-        "hiddenProject": "a project you cannot read",
-        "heldBy": "Held by {{who}}.",
-        "heldByDays": "Held by {{who}}: {{days}} d to do, {{perWeek}} d a week.",
-        "waited_one": "Waited {{count}} week for a place, held by {{holders}}.",
-        "waited_other": "Waited {{count}} weeks for a place, held by {{holders}}.",
-        "waitedAlone_one": "Waited {{count}} week for a place.",
-        "waitedAlone_other": "Waited {{count}} weeks for a place.",
-        "waitBeforeWork_one": "Holds its place from {{start}}; its first week of work is the week of {{firstWork}}, {{count}} week later.",
-        "waitBeforeWork_other": "Holds its place from {{start}}; its first week of work is the week of {{firstWork}}, {{count}} weeks later.",
-        "paused_one": "Paused {{count}} week to let better-ranked projects through: {{holders}}.",
-        "paused_other": "Paused {{count}} weeks to let better-ranked projects through: {{holders}}.",
-        "pausedAlone_one": "Paused {{count}} week to let better-ranked projects through.",
-        "pausedAlone_other": "Paused {{count}} weeks to let better-ranked projects through.",
-        "holder": "{{project}} with {{who}} ({{weeks}} wk)",
-        "servedFirst": "Served first: its deadline did not hold at its rank.",
-        "deadlineHeld": "Deadline of {{date}}: held.",
-        "deadlineMissed_one": "Deadline of {{date}}: missed by {{count}} week.",
-        "deadlineMissed_other": "Deadline of {{date}}: missed by {{count}} weeks.",
-        "deadlineMissing": "Still missing: {{list}}.",
-        "deadlineMissingItem": "{{days}} d of {{who}}",
-        "deadlineServedBefore": "Deadlines served before it: {{names}}.",
+        "team": "el equipo {{name}}",
+        "noTeam": "personas sin equipo",
+        "hiddenProject": "un proyecto que usted no puede consultar",
+        "heldBy": "Retenido por {{who}}.",
+        "heldByDays": "Retenido por {{who}}: {{days}} d por hacer, {{perWeek}} d por semana.",
+        "waited_one": "Esperó un lugar durante {{count}} semana, ocupado por {{holders}}.",
+        "waited_other": "Esperó un lugar durante {{count}} semanas, ocupado por {{holders}}.",
+        "waitedAlone_one": "Esperó un lugar durante {{count}} semana.",
+        "waitedAlone_other": "Esperó un lugar durante {{count}} semanas.",
+        "waitBeforeWork_one": "Ocupa su lugar desde el {{start}}; su primera semana de trabajo es la del {{firstWork}}, {{count}} semana después.",
+        "waitBeforeWork_other": "Ocupa su lugar desde el {{start}}; su primera semana de trabajo es la del {{firstWork}}, {{count}} semanas después.",
+        "paused_one": "En pausa durante {{count}} semana para dejar pasar proyectos mejor clasificados: {{holders}}.",
+        "paused_other": "En pausa durante {{count}} semanas para dejar pasar proyectos mejor clasificados: {{holders}}.",
+        "pausedAlone_one": "En pausa durante {{count}} semana para dejar pasar proyectos mejor clasificados.",
+        "pausedAlone_other": "En pausa durante {{count}} semanas para dejar pasar proyectos mejor clasificados.",
+        "holder": "{{project}} con {{who}} ({{weeks}} sem.)",
+        "servedFirst": "Atendido primero: en su puesto no cumplía su fecha límite.",
+        "deadlineHeld": "Fecha límite {{date}}: cumplida.",
+        "deadlineMissed_one": "Fecha límite {{date}}: incumplida por {{count}} semana.",
+        "deadlineMissed_other": "Fecha límite {{date}}: incumplida por {{count}} semanas.",
+        "deadlineMissing": "Aún falta: {{list}}.",
+        "deadlineMissingItem": "{{days}} d de {{who}}",
+        "deadlineServedBefore": "Fechas límite atendidas antes: {{names}}.",
         "inForce": {
-          "none": "No end in force.",
-          "date": "End in force: {{date}}.",
-          "holds": "End in force on {{date}}: holds.",
-          "early_one": "End in force on {{date}}: holds, {{count}} week early.",
-          "early_other": "End in force on {{date}}: holds, {{count}} weeks early.",
-          "late_one": "End in force on {{date}}: does not hold, {{count}} week more.",
-          "late_other": "End in force on {{date}}: does not hold, {{count}} weeks more."
+          "none": "Sin fin vigente.",
+          "date": "Fin vigente: {{date}}.",
+          "holds": "Fin vigente el {{date}}: se cumple.",
+          "early_one": "Fin vigente el {{date}}: se cumple, con {{count}} semana de adelanto.",
+          "early_other": "Fin vigente el {{date}}: se cumple, con {{count}} semanas de adelanto.",
+          "late_one": "Fin vigente el {{date}}: no se cumple, {{count}} semana más.",
+          "late_other": "Fin vigente el {{date}}: no se cumple, {{count}} semanas más."
         },
         "sections": {
-          "deadline": "Deadline",
-          "blockers": "Waits for",
-          "load": "Load",
-          "projects": "Their projects"
+          "deadline": "Fecha límite",
+          "blockers": "Espera a",
+          "load": "Carga",
+          "projects": "Sus proyectos"
         },
         "table": {
-          "person": "Person",
-          "team": "Team",
-          "project": "Project",
-          "days": "Days",
-          "until": "Until"
+          "person": "Persona",
+          "team": "Equipo",
+          "project": "Proyecto",
+          "days": "Días",
+          "until": "Hasta"
         },
         "person": {
-          "title": "Person",
-          "defaultAvailability": "availability never entered",
-          "holds_one": "Holds {{count}} end that does not hold: {{names}}.",
-          "holds_other": "Holds {{count}} ends that do not hold: {{names}}.",
-          "freeNow": "More than half of the availability is free from this week.",
-          "freeFrom": "More than half free from the week of {{date}}.",
-          "noLoad": "No counted effort."
+          "title": "Persona",
+          "defaultAvailability": "disponibilidad nunca introducida",
+          "holds_one": "Retiene {{count}} fin que no se cumple: {{names}}.",
+          "holds_other": "Retiene {{count}} fines que no se cumplen: {{names}}.",
+          "freeNow": "Más de la mitad de su disponibilidad está libre desde esta semana.",
+          "freeFrom": "Más de la mitad de su disponibilidad está libre desde la semana del {{date}}.",
+          "noLoad": "Ningún esfuerzo contabilizado."
         }
       },
       "arrival": {
-        "project": "This project is not in the roadmap.",
-        "contributor": "This person is not in the roadmap.",
-        "projectBecause": "This project is not in the roadmap: {{reason}}.",
+        "project": "Este proyecto no está en la hoja de ruta.",
+        "contributor": "Esta persona no está en la hoja de ruta.",
+        "projectBecause": "Este proyecto no está en la hoja de ruta: {{reason}}.",
         "reasons": {
-          "on_hold": "it is on hold",
-          "effort_missing": "no effort entered",
-          "out_of_scope": "business effort only, not counted",
-          "nothing_left": "nothing left to do",
-          "nobody_named": "nobody named"
+          "on_hold": "está en pausa",
+          "effort_missing": "sin esfuerzo introducido",
+          "out_of_scope": "solo esfuerzo de negocio, no contabilizado",
+          "nothing_left": "no queda nada por hacer",
+          "nobody_named": "nadie asignado"
         }
       },
-      "seeInRoadmap": "See in the roadmap",
+      "seeInRoadmap": "Ver en la hoja de ruta",
       "facts": {
         "none": "Ninguno",
         "hiddenProjects_one": "Proyecto que usted no puede consultar",

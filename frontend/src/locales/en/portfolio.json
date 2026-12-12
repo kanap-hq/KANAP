@@ -1154,7 +1154,7 @@
     }
   },
   "planning": {
-    "title": "Portfolio timeline",
+    "title": "Planning",
     "views": {
       "timeline": "Timeline",
       "generator": "Previous generator"
