@@ -259,10 +259,7 @@ export class InterfaceBindingsService {
 
     await this.validateInstanceAlignment(targetInterface, leg, sourceInstance, targetInstance, mg);
     await lockBindingWrite(mg, tenantId, targetInterface, [sourceInstance.id, targetInstance.id]);
-    await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
-      source_instance_id: sourceInstance.id, target_instance_id: targetInstance.id, environment: sourceInstance.environment,
-    });
-
+    // A leg holds one binding per environment: a taken one is refused as such, before rule I3.
     const environment = sourceInstance.environment;
     const duplicate = await repo.findOne({
       where: {
@@ -273,6 +270,9 @@ export class InterfaceBindingsService {
     if (duplicate) {
       throw bindingTaken(environment);
     }
+    await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
+      source_instance_id: sourceInstance.id, target_instance_id: targetInstance.id, environment,
+    });
 
     const binding = repo.create({
       tenant_id: tenantId,
@@ -331,13 +331,10 @@ export class InterfaceBindingsService {
         opts?.manager ?? this.repo.manager,
       );
       // Rule I3 when the binding names other deployments; a binding kept on its deployments stays as it is.
-      if (newSourceId !== existing.source_instance_id || newTargetId !== existing.target_instance_id) {
-        const mg = opts?.manager ?? this.repo.manager;
-        await lockBindingWrite(mg, tenantId, targetInterface, [sourceInstance.id, targetInstance.id]);
-        await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
-          source_instance_id: sourceInstance.id, target_instance_id: targetInstance.id, environment: sourceInstance.environment,
-        });
-      }
+      // A taken environment is refused as such, before the rule (as on a creation).
+      const movesDeployments = newSourceId !== existing.source_instance_id || newTargetId !== existing.target_instance_id;
+      const mg = opts?.manager ?? this.repo.manager;
+      if (movesDeployments) await lockBindingWrite(mg, tenantId, targetInterface, [sourceInstance.id, targetInstance.id]);
 
       const nextEnvironment = sourceInstance.environment;
       if (nextEnvironment !== existing.environment) {
@@ -350,6 +347,11 @@ export class InterfaceBindingsService {
         if (duplicate && duplicate.id !== existing.id) {
           throw bindingTaken(nextEnvironment);
         }
+      }
+      if (movesDeployments) {
+        await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
+          source_instance_id: sourceInstance.id, target_instance_id: targetInstance.id, environment: nextEnvironment,
+        });
       }
 
       existing.source_instance_id = newSourceId;

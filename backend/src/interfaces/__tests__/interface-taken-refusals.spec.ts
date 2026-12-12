@@ -9,7 +9,8 @@ import { expectCodedRefusal } from '../../common/__tests__/coded-refusal';
 /** A manager whose every repository answers with the rows given. */
 function managerFinding(found: { one?: unknown; many?: unknown[] }): any {
   const repository = { findOne: async () => found.one ?? null, find: async () => found.many ?? [] };
-  return { getRepository: () => repository };
+  // The binding's locks (`lockBindingWrite`) read through the manager; nothing to answer here.
+  return { getRepository: () => repository, query: async () => [] };
 }
 
 async function testBindingTaken() {
