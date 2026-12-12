@@ -153,8 +153,11 @@ const nameKey = (name: string | null) => (name ?? '').trim().toLowerCase();
 
 /** What a thread changes, before the bindings it breaks are read. */
 type ThreadChange = {
-  /** The application whose companies `companyIds` leave (the application entry). */
-  application?: { id: string; companyIds: string[] };
+  /**
+   * The application whose companies `companyIds` leave (the application entry), and those `added`
+   * in the same gesture: the thread is measured on the set it leaves (B replaced by C).
+   */
+  application?: { id: string; companyIds: string[]; added: readonly string[] };
   /** The deployments whose companies change (next ids) or that are deleted (null). */
   deployments: Map<string, string[] | null>;
   /** The interfaces whose restriction changes (next ids) or that are deleted (null). */
@@ -179,7 +182,8 @@ async function completeThread(
   const after = cloneWorld(world);
   if (change.application) {
     const gone = new Set(change.application.companyIds);
-    after.applicationCompanies.set(change.application.id, (after.applicationCompanies.get(change.application.id) ?? []).filter((id) => !gone.has(id)));
+    const kept = (after.applicationCompanies.get(change.application.id) ?? []).filter((id) => !gone.has(id));
+    after.applicationCompanies.set(change.application.id, Array.from(new Set([...kept, ...change.application.added])));
   }
   const deletedDeployments = new Set<string>();
   for (const [id, next] of change.deployments) {
@@ -251,16 +255,18 @@ async function completeThread(
   }
 
   const deploymentItems = items.filter((item) => item.type === 'deployment' && item.action === 'delete');
+  const removedAssignments: string[] = [];
   if (deploymentItems.length > 0) {
-    const assignments: Array<{ id: string; total: number }> = await mg.query(
-      `SELECT app_instance_id::text AS id, count(*)::int AS total FROM app_asset_assignments
+    const assignments: Array<{ id: string; ids: string[] }> = await mg.query(
+      `SELECT app_instance_id::text AS id, array_agg(id::text ORDER BY id) AS ids FROM app_asset_assignments
         WHERE tenant_id = $1 AND app_instance_id = ANY($2::uuid[]) GROUP BY app_instance_id`,
       [tenantId, deploymentItems.map((item) => item.id)],
     );
+    for (const row of assignments) removedAssignments.push(...row.ids);
     for (const item of deploymentItems) {
       const own = ofDeployments.filter((row) => row.source === item.id || row.target === item.id);
       item.contents = {
-        server_assignments: assignments.find((row) => row.id === item.id)?.total ?? 0,
+        server_assignments: assignments.find((row) => row.id === item.id)?.ids.length ?? 0,
         bindings: own.length,
         connection_links: own.reduce((sum, row) => sum + (linksOf.get(row.id) ?? 0), 0),
       };
@@ -305,7 +311,7 @@ async function completeThread(
   const order = { binding: 0, deployment: 1, interface: 2 } as const;
   items.sort((a, b) => order[a.type] - order[b.type] || a.id.localeCompare(b.id));
   if (items.length === 0) return { ...emptyRemoval(companies), blockers };
-  return { companies, items, blockers, effects, fingerprint: fingerprintOf(companies, items) };
+  return { companies, items, blockers, effects, fingerprint: fingerprintOf(companies, items, effects, { bindings: removedBindings, assignments: removedAssignments }) };
 }
 
 /** The interfaces of an application (source or target). */
@@ -318,8 +324,11 @@ async function interfacesOfApplication(mg: EntityManager, tenantId: string, appI
 }
 
 /**
- * The thread of removing `companyIds` from the application `appId`, read as it stands. `userId`
- * names the person whose rights the blockers measure.
+ * The thread of removing `companyIds` from the application `appId`, read as it stands, measured on
+ * the set the gesture leaves: without them, with `addedCompanyIds` (the companies the same gesture
+ * adds; a replacement of Breizh by Cornouaille narrows the computed companies of an interface). A
+ * gesture that only adds companies has no thread. `userId` names the person whose rights the
+ * blockers measure.
  */
 export async function planCompanyRemoval(
   mg: EntityManager,
@@ -327,6 +336,7 @@ export async function planCompanyRemoval(
   appId: string,
   companyIds: string[],
   userId: string | null | undefined,
+  addedCompanyIds: readonly string[] = [],
 ): Promise<CompanyRemoval> {
   if (companyIds.length === 0) return emptyRemoval();
   const gone = new Set(companyIds);
@@ -372,7 +382,9 @@ export async function planCompanyRemoval(
   await countInterfaceContents(mg, tenantId, items);
 
   const world = await readRuleWorld(mg, tenantId, await interfacesOfApplication(mg, tenantId, appId), [appId]);
-  const change: ThreadChange = { application: { id: appId, companyIds }, deployments: new Map(), interfaces: new Map() };
+  const added = addedCompanyIds.filter((id) => !gone.has(id));
+  for (const company of await companiesNamed(mg, tenantId, added.filter((id) => !world.companyNames.has(id)))) world.companyNames.set(company.id, company.name);
+  const change: ThreadChange = { application: { id: appId, companyIds, added }, deployments: new Map(), interfaces: new Map() };
   for (const item of items) {
     const intf = world.interfaces.get(item.id);
     const leaving = new Set(item.companies.map((company) => company.id));
@@ -504,11 +516,24 @@ export async function planRestrictionChange(
   return completeThread(mg, tenantId, world, change, [], userId, companies);
 }
 
-/** The fingerprint of a thread: what it removes and what it takes with it, in a stable form. */
-function fingerprintOf(companies: CompanyRemovalCompany[], items: CompanyRemovalItem[]): string {
+/**
+ * The fingerprint of a thread, in a stable form: what it removes, what it takes with it (counted, and
+ * the bindings and server assignments it deletes, by id) and its effects (the steps left without a
+ * binding, the network flows left without an interface).
+ */
+function fingerprintOf(
+  companies: CompanyRemovalCompany[],
+  items: CompanyRemovalItem[],
+  effects: CompanyRemovalEffects,
+  carried: { bindings: string[]; assignments: string[] },
+): string {
   const shape = {
     companies: companies.map((company) => company.id).sort(),
     items: items.map((item) => [item.type, item.action, item.id, item.companies.map((company) => company.id).sort(), item.contents ?? null, item.binding?.side ?? null]),
+    bindings: [...carried.bindings].sort(),
+    assignments: [...carried.assignments].sort(),
+    unbound_steps: effects.unbound_steps.map((step) => `${step.interface_id}|${step.environment}|${step.order_index}`).sort(),
+    unlinked_connections: effects.unlinked_connections.map((connection) => connection.id).sort(),
   };
   return createHash('sha256').update(JSON.stringify(shape)).digest('hex').slice(0, 32);
 }

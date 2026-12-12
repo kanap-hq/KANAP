@@ -249,6 +249,39 @@ async function testStaleFingerprintAndRights() {
   });
 }
 
+/**
+ * The fingerprint covers what the thread does beyond its counts: a network flow left without an
+ * interface since the preview (its other link gone), and a server assignment of a deployment it
+ * deletes replaced by another (the same count), each make the preview stale.
+ */
+async function testFingerprintSeesEffectsAndIdentities() {
+  await inWorld(async (ctx) => {
+    const body = { company_ids: [ctx.B] };
+    const [link] = await ctx.runner.query(
+      `INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) VALUES ($1, $2, $3) RETURNING id::text AS id`,
+      [ctx.tenantId, ctx.i1Qa, ctx.connection],
+    );
+    const kept = await ctx.owners.previewCompaniesAndDepartments(ctx.X, body, ctx.admin, m(ctx));
+    assert.deepEqual(kept.removal.effects.unlinked_connections, [], 'CON-1 keeps its link to I1 in QA');
+    await ctx.runner.query(`DELETE FROM interface_connection_links WHERE tenant_id = $1 AND id = $2`, [ctx.tenantId, link.id]);
+    await refused(ctx, () => ctx.owners.replaceCompaniesAndDepartments(ctx.X, { ...body, removal_fingerprint: kept.removal.fingerprint }, ctx.admin, m(ctx)),
+      409, 'APPLICATION_COMPANY_REMOVAL_CHANGED', 'the flow would now be left without an interface');
+
+    const before = await ctx.owners.previewCompaniesAndDepartments(ctx.X, body, ctx.admin, m(ctx));
+    const [server] = await ctx.runner.query(
+      `INSERT INTO assets (tenant_id, name, kind, provider, environment, status, created_at, updated_at) VALUES ($1, 'srv-y', 'physical_server', 'on_premise', 'prod', 'active', now(), now()) RETURNING id`,
+      [ctx.tenantId],
+    );
+    await ctx.runner.query(`DELETE FROM app_asset_assignments WHERE tenant_id = $1 AND app_instance_id = $2`, [ctx.tenantId, ctx.xA]);
+    await ctx.runner.query(`INSERT INTO app_asset_assignments (tenant_id, app_instance_id, asset_id, role) VALUES ($1, $2, $3, 'app')`, [ctx.tenantId, ctx.xA, server.id]);
+    const after = await ctx.owners.previewCompaniesAndDepartments(ctx.X, body, ctx.admin, m(ctx));
+    assert.deepEqual(after.removal.items.map((item) => item.contents), before.removal.items.map((item) => item.contents), 'the same counts');
+    await refused(ctx, () => ctx.owners.replaceCompaniesAndDepartments(ctx.X, { ...body, removal_fingerprint: before.removal.fingerprint }, ctx.admin, m(ctx)),
+      409, 'APPLICATION_COMPANY_REMOVAL_CHANGED', 'another server would go');
+    await ctx.owners.replaceCompaniesAndDepartments(ctx.X, { ...body, removal_fingerprint: after.removal.fingerprint }, ctx.admin, m(ctx));
+  });
+}
+
 /** A deployment left with the companies and name of another of its environment. */
 async function testDeploymentSetTaken() {
   await inWorld(async (ctx) => {
@@ -268,4 +301,5 @@ void runSpecs('company-removal-deployments', [
   ['from the restriction of an interface', testFromARestriction],
   ['stale fingerprint and rights', testStaleFingerprintAndRights],
   ['a deployment left as another', testDeploymentSetTaken],
+  ['the fingerprint sees effects and identities', testFingerprintSeesEffectsAndIdentities],
 ]);
