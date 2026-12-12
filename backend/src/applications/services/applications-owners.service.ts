@@ -12,6 +12,7 @@ import { ExternalContact } from '../../contacts/external-contact.entity';
 import { AuditService, AuditSourceOptions } from '../../audit/audit.service';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
 import {
+  assertCompaniesNotNamedByDeployments,
   COMPANY_REMOVAL_SOURCE,
   lockApplicationForRemoval,
   lockCompanyRemoval,
@@ -511,6 +512,7 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
     const nextDepartments = new Set(next.departmentIds);
     const removedCompanies = stored.companyIds.filter((id) => !chosen.has(id));
     const removedDepartments = storedDepartmentIds.filter((id) => !nextDepartments.has(id));
+    if (app.id) await assertCompaniesNotNamedByDeployments(mg, tenantId, app.id, removedCompanies);
     return { stored, storedDepartmentIds, companyIds, removedCompanies, removedDepartments };
   }
 

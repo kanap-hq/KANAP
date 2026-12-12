@@ -263,6 +263,36 @@ export async function lockCompanyRemoval(mg: EntityManager, tenantId: string, ap
   }
 }
 
+/**
+ * Until the guided removal takes the deployments with it: a company that a deployment of the
+ * application names cannot leave the application (409 `APPLICATION_COMPANY_NAMED_BY_DEPLOYMENTS`,
+ * the company and the deployments, by environment and name), instead of the database's refusal
+ * (the key of `app_instance_companies` to `application_companies`). Unticking "the whole group"
+ * removes companies too, and meets the same refusal.
+ */
+export async function assertCompaniesNotNamedByDeployments(mg: EntityManager, tenantId: string, appId: string, companyIds: string[]): Promise<void> {
+  if (companyIds.length === 0) return;
+  const rows: Array<{ company: string; id: string; environment: string; name: string | null }> = await mg.query(
+    `SELECT c.name AS company, i.id::text AS id, i.environment, i.name
+       FROM app_instance_companies l
+       JOIN app_instances i ON i.tenant_id = l.tenant_id AND i.id = l.app_instance_id
+       JOIN companies c ON c.tenant_id = l.tenant_id AND c.id = l.company_id
+      WHERE l.tenant_id = $1 AND l.application_id = $2 AND l.company_id = ANY($3::uuid[])
+      ORDER BY lower(c.name), c.id, i.environment, lower(COALESCE(i.name, '')), i.id`,
+    [tenantId, appId, companyIds],
+  );
+  if (rows.length === 0) return;
+  const company = rows[0].company;
+  const deployments = rows.filter((row) => row.company === company);
+  const named = deployments.map((row) => (row.name ? `${row.environment} · ${row.name}` : row.environment)).join(', ');
+  throw new ConflictException({
+    code: 'APPLICATION_COMPANY_NAMED_BY_DEPLOYMENTS',
+    message: `The company "${company}" is named by deployments of this application (${named}). Change or delete those deployments first.`,
+    params: { name: company, deployments: named },
+    deployments: deployments.map(({ id, environment, name }) => ({ id, environment, name })),
+  });
+}
+
 /** The answer of a removal refused, with its thread (`removal`). */
 export function removalConflict(code: 'APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS' | 'APPLICATION_COMPANY_REMOVAL_CHANGED', removal: CompanyRemoval): ConflictException {
   const name = removal.items.flatMap((item) => item.companies)[0]?.name ?? removal.companies[0]?.name ?? '';

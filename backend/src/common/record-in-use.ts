@@ -29,7 +29,6 @@ export type RefusalKind =
   | 'documents'
   | 'descriptions'
   | 'sub_folders'
-  | 'app_instances'
   | 'incidents'
   | 'subnets'
   | 'technologies'
