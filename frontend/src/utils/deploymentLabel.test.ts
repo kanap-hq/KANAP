@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deploymentLabel, deploymentLabelFull } from './deploymentLabel';
+import { deploymentLabel, deploymentLabelFull, deploymentLabelNamesMore } from './deploymentLabel';
 
 const t = (key: string) => ({
   'it:enums.environment.prod': 'Prod',
@@ -9,9 +9,18 @@ const t = (key: string) => ({
 const company = (name: string) => ({ id: name, name });
 
 describe('deploymentLabel', () => {
-  it('is the environment alone for the only deployment of its environment', () => {
+  it('leaves out the companies of the only deployment of its environment, never its name', () => {
     expect(deploymentLabel(t, { environment: 'prod', name: 'Europe', companies: [company('A')], alone: true }))
+      .toEqual({ text: 'Prod · Europe', full: null });
+    expect(deploymentLabel(t, { environment: 'prod', name: null, companies: [company('A')], alone: true }))
       .toEqual({ text: 'Prod', full: null });
+  });
+
+  it('says more than the environment when several share it or a name was entered', () => {
+    expect(deploymentLabelNamesMore({ name: 'Europe', alone: true })).toBe(true);
+    expect(deploymentLabelNamesMore({ name: null, alone: false })).toBe(true);
+    expect(deploymentLabelNamesMore({ name: ' ', alone: true })).toBe(false);
+    expect(deploymentLabelNamesMore(null)).toBe(false);
   });
 
   it('names the environment, the name and the companies by name', () => {

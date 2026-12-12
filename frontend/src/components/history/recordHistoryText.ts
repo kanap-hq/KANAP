@@ -74,7 +74,7 @@ export type RecordHistorySubject = {
     | 'phase' | 'milestone' | 'time_entry' | 'team' | 'dependency' | 'document' | 'cost_rate' | 'cost_share' | 'cost_item'
     | 'cost_baseline';
   label?: string | null;
-  /** A deployment (or a server of it) whose environment holds several: the rest of its label beside the environment in `label`. */
+  /** A deployment (or a server of it) whose environment holds several, or which has a name: the rest of its label beside the environment in `label`. */
   deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
   /** A binding whose source or target environment holds several deployments: each side's label pieces (null: the environment suffices). */
   bindingDeployments?: { source: BindingSide | null; target: BindingSide | null };

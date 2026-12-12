@@ -3,9 +3,9 @@
  * deployments of one application, as `AppInstancesService.list` returns them.
  *
  * A deployment names the companies it serves; none means shared: it serves every company of its
- * application, those added later included. Its label is its environment alone when it is the only
- * deployment of that environment; otherwise the environment, its name when it has one, and its
- * companies sorted ("Production · Europe · Fromage & Co SA", "Production · all companies"). The
+ * application, those added later included. Its label is its environment and its name when it has one;
+ * when the environment holds other deployments, its companies sorted too ("Production · Europe ·
+ * Fromage & Co SA", "Production · all companies"). A name entered is always part of the label. The
  * pieces are returned whole, the caller writes the text: the assistant receives every company, a
  * screen may shorten the list.
  */
@@ -27,7 +27,7 @@ export type DeploymentLabel = {
   companies: DeploymentCompany[];
   /** It serves every company of the application (no company named). */
   shared: boolean;
-  /** The only deployment of its environment: the environment alone is its label, the other pieces aside. */
+  /** The only deployment of its environment: its label leaves out its companies (never its name). */
   alone: boolean;
 };
 

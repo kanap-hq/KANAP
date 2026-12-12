@@ -35,7 +35,7 @@ import { useTranslation } from 'react-i18next';
 import { classificationText } from '../../utils/applicationClassification';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { legTypeLabel } from '../../utils/interfaceLegType';
-import { type DeploymentLabelPieces } from '../../utils/deploymentLabel';
+import { deploymentLabelNamesMore, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
 import DeploymentLabel from './components/DeploymentLabel';
 import { catalogOptionLabel } from '../../utils/catalogOffered';
 import { STEP_LINE_HEIGHT } from '../../components/onboarding/stepLineHeight';
@@ -1191,7 +1191,7 @@ export default function ConnectionMapPage() {
                                               >
                                                 {app.name}
                                               </Button>
-                                              {app.deployment && !app.deployment.alone && (
+                                              {app.deployment && deploymentLabelNamesMore(app.deployment) && (
                                                 <Box component="span" sx={(muiTheme) => ({ fontSize: 12, color: muiTheme.palette.kanap.text.tertiary })}>
                                                   <DeploymentLabel deployment={{ environment: app.environment, ...app.deployment }} />
                                                 </Box>

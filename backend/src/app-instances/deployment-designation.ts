@@ -44,12 +44,13 @@ export async function readDeploymentDesignations(
 }
 
 /**
- * The label as text: the environment alone when it suffices, else the environment, the name and
- * the companies ("prod · Europe · Armor SA, Bretagne SAS"), or `allCompanies` for a shared one.
+ * The label as text: the environment and the name when it has one ("prod · Europe"), and, when the
+ * environment holds several deployments, the companies ("prod · Europe · Armor SA, Bretagne SAS"), or
+ * `allCompanies` for a shared one. A name entered is always read; `alone` leaves out the companies only.
  * `environment` is the environment as the caller writes it (its code, or its name in a language).
  */
 export function deploymentLabelText(label: DeploymentLabel, environment: string = label.environment, allCompanies = 'all companies'): string {
-  if (label.alone) return environment;
+  if (label.alone) return [environment, label.name].filter(Boolean).join(' · ');
   const companies = label.shared ? allCompanies : label.companies.map((company) => company.name).join(', ');
   return [environment, label.name, companies].filter(Boolean).join(' · ');
 }

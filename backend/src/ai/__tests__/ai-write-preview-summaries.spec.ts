@@ -1248,6 +1248,20 @@ function testRelationRolesForTheCard() {
     { name: 'AST-42 - PAR-ETL-01', role: { kind: 'server_role', code: 'app' }, environment: 'Prod · Consolidation · toutes les sociétés de l\'application' },
   ]);
   assert.equal(onShared.summary, 'Rattachement de « AST-42 - PAR-ETL-01 » à un déploiement de « APP-45 - Pipeline » (Prod · Consolidation · toutes les sociétés de l\'application).');
+  // Alone in its environment, a deployment with a name is still named: its companies only are left out.
+  const alone = { environment: 'prod', name: 'Consolidation', companies: ['Armor SA'], shared: false, alone: true };
+  const onAlone = relations.presentPreview(preview({
+    tool_name: 'update_entity_relations',
+    target_entity_type: 'applications',
+    mutation_input: {
+      entity_type: 'applications', relation: 'asset_assignments', assignment_deployments: { i3: alone },
+      next_items: [item('i3:a2:app', 'prod · Consolidation: AST-42 - PAR-ETL-01 (app)',
+        { app_instance_id: 'i3', environment: 'prod', deployment_label: 'prod · Consolidation', asset_id: 'a2', role: 'app' })],
+    },
+    current_values: { target_title: 'APP-45 - Pipeline', items: [] },
+  }), 'en');
+  assert.equal(onAlone.changes.asset_assignments.relation_items?.to?.[0]?.environment, 'Prod · Consolidation');
+  assert.equal(onAlone.summary, 'Attach "AST-42 - PAR-ETL-01" to a deployment of application "APP-45 - Pipeline" (Prod · Consolidation).');
 
   // A label in another form keeps its text; a relation without roles sends no items.
   const odd = relations.presentPreview(relationPreview('applications', 'owners', [],

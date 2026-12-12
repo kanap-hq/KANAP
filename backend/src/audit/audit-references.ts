@@ -552,8 +552,11 @@ export async function loadAuditReferences(
         ? {
           ref: record.ref,
           name: [record.name, row.suffix].filter(Boolean).join(' · ') || null,
-          ...(deployment && !deployment.alone ? {
-            deployment: { environment: deployment.environment, name: deployment.name, companies: readable.company ? deployment.companies : null, shared: deployment.shared },
+          ...(deployment && (!deployment.alone || deployment.name) ? {
+            // Alone in its environment: its name, its companies left out.
+            deployment: deployment.alone
+              ? { environment: deployment.environment, name: deployment.name, companies: null, shared: false }
+              : { environment: deployment.environment, name: deployment.name, companies: readable.company ? deployment.companies : null, shared: deployment.shared },
           } : {}),
         }
         : record ?? { hidden: true, kind: reference.family };

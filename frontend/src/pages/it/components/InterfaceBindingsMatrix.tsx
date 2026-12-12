@@ -42,7 +42,7 @@ import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import { environmentLabel } from '../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../utils/interfaceLegType';
-import { deploymentLabelFull, type DeploymentLabelPieces } from '../../../utils/deploymentLabel';
+import { deploymentLabelFull, deploymentLabelNamesMore, type DeploymentLabelPieces } from '../../../utils/deploymentLabel';
 const ENVIRONMENTS = ['prod', 'pre_prod', 'qa', 'test', 'dev', 'sandbox'] as const;
 
 type InterfaceLeg = {
@@ -1216,8 +1216,8 @@ export default function InterfaceBindingsMatrix({
           : t('it:workspace.interface.bindings.noInfraConnection');
     const emptyDetails = binding && endpointLines.length === 0 && !connectionSummary;
     const actionable = Boolean(binding) || canManage;
-    // The deployments of the binding, named when the environment alone does not tell them apart.
-    const deploymentLine = binding && (binding.source_deployment?.alone === false || binding.target_deployment?.alone === false)
+    // The deployments of the binding, named when the environment alone does not say them whole.
+    const deploymentLine = binding && (deploymentLabelNamesMore(binding.source_deployment) || deploymentLabelNamesMore(binding.target_deployment))
       ? [binding.source_deployment, binding.target_deployment].map((deployment) => (deployment ? deploymentLabelFull(t, deployment) : '—')).join(' → ')
       : null;
     const outOfRuleText = binding?.out_of_rule

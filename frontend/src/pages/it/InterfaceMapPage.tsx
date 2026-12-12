@@ -37,7 +37,7 @@ import { classificationText } from '../../utils/applicationClassification';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { APPLICATION_ENVIRONMENTS, environmentLabel } from '../../utils/applicationEnvironments';
 import { legTypeLabel, routeTypeLabel } from '../../utils/interfaceLegType';
-import { deploymentLabelFull, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
+import { deploymentLabelFull, deploymentLabelNamesMore, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
 import { catalogOptionLabel } from '../../utils/catalogOffered';
 import { STEP_LINE_HEIGHT } from '../../components/onboarding/stepLineHeight';
 
@@ -1016,7 +1016,7 @@ export default function InterfaceMapPage() {
                             <Typography variant="body2" color="text.secondary">
                               {`${sourceApp} → ${targetApp} (${legTypeLabel(t, binding.leg_type)})`}
                             </Typography>
-                            {(binding.source_deployment?.alone === false || binding.target_deployment?.alone === false) && (
+                            {(deploymentLabelNamesMore(binding.source_deployment) || deploymentLabelNamesMore(binding.target_deployment)) && (
                               <Typography variant="body2" sx={{ color: 'kanap.text.tertiary' }}>
                                 {[binding.source_deployment, binding.target_deployment].map((deployment) => (deployment ? deploymentLabelFull(t, deployment) : '—')).join(' → ')}
                               </Typography>

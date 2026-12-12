@@ -1,4 +1,5 @@
 import * as assert from 'node:assert/strict';
+import { deploymentLabelText } from '../deployment-designation';
 import { deploymentLabel, deploymentOfCompany, type LabelledDeployment } from '../deployment-label';
 
 // The label of a deployment and "the deployment of company A" (`deployment-label.ts`).
@@ -18,6 +19,16 @@ function testLabelPieces() {
   const all = [europe, shared];
   assert.deepEqual(deploymentLabel(europe, all), { environment: 'prod', name: 'Europe', companies: [B, A], shared: false, alone: false }, 'companies sorted by name, whole');
   assert.deepEqual(deploymentLabel(shared, all), { environment: 'prod', name: null, companies: [], shared: true, alone: false });
+}
+
+/** A name entered is always read; alone in its environment, only its companies are left out. */
+function testLabelText() {
+  const consolidation = dep('1', 'prod', [A], 'Consolidation');
+  assert.equal(deploymentLabelText(deploymentLabel(consolidation, [consolidation])), 'prod · Consolidation');
+  const unnamed = dep('2', 'qa', [A]);
+  assert.equal(deploymentLabelText(deploymentLabel(unnamed, [unnamed])), 'qa');
+  const europe = dep('3', 'prod', [A, B], 'Europe');
+  assert.equal(deploymentLabelText(deploymentLabel(europe, [europe, consolidation])), 'prod · Europe · Atelier du Nord, Fromage & Co SA');
 }
 
 function testDeploymentOfCompany() {
@@ -41,5 +52,6 @@ function testDeploymentOfCompany() {
 }
 
 testLabelPieces();
+testLabelText();
 testDeploymentOfCompany();
 console.log('deployment-label.spec: ok');

@@ -225,6 +225,8 @@ async function testHistoryReadsCompaniesAndName() {
     const sets = page.items.filter((item) => item.changes.some((change: any) => change.field === 'company'));
     assert.equal(sets.length, 2, subjects);
     assert.ok(sets.every((item) => item.action === 'update' && item.subject.label === 'prod'), 'titled by the deployment');
+    // Alone in its environment, its name entered is read, its companies left out of the title.
+    assert.ok(page.items.every((item) => item.subject.deployment?.name === 'Europe et Bretagne' && item.subject.deployment?.companies === null), subjects);
     const added = sets.flatMap((item) => item.changes).filter((change: any) => change.field === 'company' && change.event === 'added').map((change: any) => change.after?.label).sort();
     assert.deepEqual(added, ['Armor SA', 'Bretagne SAS']);
     const renamed = page.items.flatMap((item) => item.changes).find((change: any) => change.field === 'name') as any;

@@ -21,7 +21,7 @@ export const AI_DEPLOYMENT_COMPANIES_WITHHELD = {
     + 'Tell them the companies of the deployments are not available to them, and never report a deployment as shared or as serving no company.',
 };
 
-/** The label as the assistant writes it: "prod · Armor SA", "prod · Group · all companies of the application", or "prod" alone. */
+/** The label as the assistant writes it: "prod · Armor SA", "prod · Group · all companies of the application", "prod · Group" or "prod" alone. */
 export function aiDeploymentLabel(label: DeploymentLabel, readsCompanies: boolean): string {
   if (readsCompanies || label.alone) return deploymentLabelText(label, label.environment, AI_SHARED_DEPLOYMENT);
   return [label.environment, label.name].filter(Boolean).join(' · ');
@@ -63,12 +63,13 @@ export const AI_SHARED_DEPLOYMENT_WORDS: Readonly<Record<'en' | 'fr' | 'de' | 'e
 export type AiDeploymentCardPieces = { environment: string; name: string | null; companies: string[] | null; shared: boolean; alone: boolean };
 
 /**
- * A deployment's label on a card, in the person's language: its environment's name alone when it
- * suffices, else the environment, its name and its companies (the whole list), or the words of a
- * shared one. `environmentName`: the environment as the language names it.
+ * A deployment's label on a card, in the person's language: its environment's name and its name when
+ * it has one; when the environment holds several, its companies too (the whole list), or the words
+ * of a shared one. A name entered is always read. `environmentName`: the environment as the language
+ * names it.
  */
 export function aiDeploymentCardLabel(pieces: AiDeploymentCardPieces, environmentName: string, language: 'en' | 'fr' | 'de' | 'es'): string {
-  if (pieces.alone) return environmentName;
+  if (pieces.alone) return [environmentName, pieces.name].filter(Boolean).join(' · ');
   return [environmentName, pieces.name, aiDeploymentCardCompanies(pieces, language)].filter(Boolean).join(' · ');
 }
 

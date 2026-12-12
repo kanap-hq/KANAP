@@ -57,7 +57,7 @@ import { PortfolioMetadataItem, PortfolioStatusMetadata } from '../portfolio/wor
 import SendLinkButton from '../../components/workspace/SendLinkButton';
 import DeploymentsEditor from './components/DeploymentsEditor';
 import DeploymentLabel from './components/DeploymentLabel';
-import { deploymentLabelFull, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
+import { deploymentLabelFull, deploymentLabelNamesMore, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
 import ApplicationRelationsPanel from './editors/ApplicationRelationsPanel';
 import ApplicationTechnologiesSection from './workspace/ApplicationTechnologiesSection';
 import ReachVulnerabilitiesSection, { reachVulnerabilitiesRefetchMs, type ReachVulnerabilities } from './workspace/ReachVulnerabilitiesSection';
@@ -1016,7 +1016,7 @@ function InterfacesTab({
     const map = new Map<string, Block>();
     rows.forEach((row) => {
       const env = row.environment || UNBOUND_ENVIRONMENT;
-      const deployment = row.environment && row.deployment && !row.deployment.alone ? row.deployment : null;
+      const deployment = row.environment && deploymentLabelNamesMore(row.deployment) ? row.deployment! : null;
       const key = deployment ? `${env}:${deployment.id}` : env;
       const bucket = map.get(key) || { environment: env, deployment, inbound: [], outbound: [], routed: [] };
       if (row.target_application_id === app.id) bucket.inbound.push(row);

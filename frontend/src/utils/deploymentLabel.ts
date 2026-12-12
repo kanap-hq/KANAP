@@ -10,7 +10,7 @@ export type DeploymentLabelPieces = {
   name?: string | null;
   companies?: Array<{ id?: string; name: string }> | null;
   shared?: boolean;
-  /** The only deployment of its environment: the environment is the whole label. */
+  /** The only deployment of its environment: its label leaves out its companies (never its name). */
   alone?: boolean;
 };
 
@@ -27,9 +27,10 @@ const SHOWN_COMPANIES = 2;
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 /**
- * The label of a deployment, the one way every screen names it: the environment alone when it is
- * the only deployment of its environment; else the environment, its name and its companies by
- * name ("Prod · Europe · Fromage & Co SA"), or "all companies" for a shared one. Beyond two
+ * The label of a deployment, the one way every screen names it: the environment and its name when
+ * it has one ("Prod · Europe"); when the environment holds several, its companies by name too
+ * ("Prod · Europe · Fromage & Co SA"), or "all companies" for a shared one. A name entered is
+ * always read. Beyond two
  * companies the text keeps the first two and "+n", and `full` names them all (for a tooltip).
  * `environment` replaces the environment's own name (a screen that writes it otherwise).
  */
@@ -38,13 +39,13 @@ export function deploymentLabel(
   deployment: DeploymentLabelPieces,
   environment: string = environmentLabel((key) => t(`it:${key}`), deployment.environment),
 ): DeploymentLabelText {
-  if (deployment.alone) return { text: environment, full: null };
   const name = deployment.name?.trim() || null;
+  const join = (pieces: Array<string | null>) => pieces.filter(Boolean).join(' · ');
+  if (deployment.alone) return { text: join([environment, name]), full: null };
   const companies = deployment.shared
     ? null
     : [...(deployment.companies ?? [])].map((company) => company.name)
       .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
-  const join = (pieces: Array<string | null>) => pieces.filter(Boolean).join(' · ');
   if (deployment.shared) {
     return { text: join([environment, name, t('it:components.deploymentLabel.allCompanies')]), full: null };
   }
@@ -59,4 +60,9 @@ export function deploymentLabel(
 export function deploymentLabelFull(t: Translate, deployment: DeploymentLabelPieces, environment?: string): string {
   const label = deploymentLabel(t, deployment, environment);
   return label.full ?? label.text;
+}
+
+/** The label says more than the environment: several deployments in it, or a name entered. */
+export function deploymentLabelNamesMore(deployment: Pick<DeploymentLabelPieces, 'name' | 'alone'> | null | undefined): boolean {
+  return !!deployment && (!deployment.alone || !!deployment.name?.trim());
 }

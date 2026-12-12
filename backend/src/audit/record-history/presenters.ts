@@ -94,8 +94,9 @@ export type RecordHistorySubject = {
   label?: string | null;
   /**
    * An entry on a deployment (the deployment, a server of it, its companies) whose environment holds
-   * several: the rest of its label, beside the environment `label` holds. `companies` null for a
-   * reader who does not read the companies.
+   * several, or which has a name: the rest of its label, beside the environment `label` holds.
+   * `companies` null for a reader who does not read the companies, or for a deployment alone in its
+   * environment (its name alone is read).
    */
   deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
   /**
@@ -1725,7 +1726,9 @@ function subjectDeployment(row: AuditRow, kind: RecordHistoryChildKind | null, c
     ? assignmentInstanceId(row)
     : (kind === 'instance' || row.table_name === 'app_instance_companies') && isUuid(row.record_id) ? String(row.record_id).toLowerCase() : null;
   const found = id ? ctx.instanceLabels?.get(id) : undefined;
-  if (!found || found.alone) return null;
+  if (!found || (found.alone && !found.name)) return null;
+  // Alone in its environment, its name is read and its companies left out.
+  if (found.alone) return { name: found.name, companies: null, shared: false };
   return { name: found.name, companies: ctx.readable.company ? found.companies : null, shared: found.shared };
 }
 
@@ -1736,7 +1739,8 @@ function subjectBindingDeployments(row: AuditRow, kind: RecordHistoryChildKind |
     for (const payload of [row.after_json, row.before_json]) {
       if (!isPlainObject(payload) || !isUuid(payload[key])) continue;
       const found = ctx.instanceLabels?.get(payload[key].toLowerCase());
-      if (!found || found.alone) return null;
+      if (!found || (found.alone && !found.name)) return null;
+      if (found.alone) return { environment: found.environment, name: found.name, companies: null, shared: false };
       return { environment: found.environment, name: found.name, companies: ctx.readable.company ? found.companies : null, shared: found.shared };
     }
     return null;

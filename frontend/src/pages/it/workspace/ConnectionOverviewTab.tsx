@@ -34,7 +34,7 @@ import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { legTypeLabel } from '../../../utils/interfaceLegType';
 import { classificationText } from '../../../utils/applicationClassification';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
-import { deploymentLabelFull, type DeploymentLabelPieces } from '../../../utils/deploymentLabel';
+import { deploymentLabelFull, deploymentLabelNamesMore, type DeploymentLabelPieces } from '../../../utils/deploymentLabel';
 
 const NOTES_DEBOUNCE_MS = 900;
 
@@ -576,7 +576,7 @@ export default function ConnectionOverviewTab({
                   </TableCell>
                   <TableCell sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
                     {row.environment.toUpperCase()}
-                    {(row.source_deployment?.alone === false || row.target_deployment?.alone === false) && (
+                    {(deploymentLabelNamesMore(row.source_deployment) || deploymentLabelNamesMore(row.target_deployment)) && (
                       <Typography component="div" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>
                         {[row.source_deployment, row.target_deployment].map((deployment) => (deployment ? deploymentLabelFull(t, deployment) : '—')).join(' → ')}
                       </Typography>
