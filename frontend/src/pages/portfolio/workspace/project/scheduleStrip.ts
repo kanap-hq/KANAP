@@ -1,10 +1,18 @@
 /**
  * Geometry of a project's schedule strip, on its Timeline tab: an axis in months bounded by the
  * project's dates with a margin, and the place of each mark on it, in percent of the strip's width.
- * A date that is not set draws nothing; a project without any date has no strip.
+ * Every date that is set draws something; a project without any date has no strip.
  */
 
 const DAY_MS = 86_400_000;
+
+/** Room a month label needs, at 11px, its year included ("Sept. 2026" is 57px), with its padding. */
+const LABEL_SPACING_PX = 66;
+/** Widths of a label with its year and without, to drop one the right edge would cut. */
+const LABEL_WITH_YEAR_PX = 62;
+const LABEL_SHORT_PX = 34;
+/** Width the strip is laid out for until it is measured. */
+const DEFAULT_WIDTH_PX = 800;
 
 export type ScheduleStripDates = {
   plannedStart?: string | null;
@@ -20,14 +28,20 @@ export type ScheduleStripDates = {
 
 export type StripSpan = { left: number; width: number };
 
+/**
+ * A pair of dates: a bar from the first day to the end of the last one when both are set in order,
+ * otherwise a mark on each date that is set (a start alone, an end alone, an end before the start).
+ */
+export type StripRange = { span: StripSpan | null; start: number | null; end: number | null };
+
 export type ScheduleStripLayout = {
   /** First day of the axis and the day after its last one, as UTC day numbers. */
   start: number;
   end: number;
   /** The labelled months, at their first day. */
   months: Array<{ left: number; label: string }>;
-  planned: StripSpan | null;
-  baseline: StripSpan | null;
+  planned: StripRange;
+  baseline: StripRange;
   notBefore: number | null;
   deadline: number | null;
   actualStart: number | null;
@@ -48,15 +62,21 @@ function monthStart(day: number, offset = 0): number {
   return Math.round(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + offset, 1) / DAY_MS);
 }
 
-/** Months between two labels: every month up to a year, then every second, every quarter, every year. */
-function monthStep(monthCount: number): number {
-  if (monthCount <= 12) return 1;
-  if (monthCount <= 24) return 2;
-  if (monthCount <= 48) return 3;
-  return 12;
+/**
+ * Months between two labels, so that labels never meet at this width: every month, every 2, 3 or 6,
+ * then whole years.
+ */
+export function monthStep(monthWidthPx: number): number {
+  const needed = Math.ceil(LABEL_SPACING_PX / Math.max(monthWidthPx, 0.001));
+  const step = [1, 2, 3, 6, 12].find((candidate) => candidate >= needed);
+  return step ?? Math.ceil(needed / 12) * 12;
 }
 
-export function scheduleStripLayout(dates: ScheduleStripDates, locale: string): ScheduleStripLayout | null {
+export function scheduleStripLayout(
+  dates: ScheduleStripDates,
+  locale: string,
+  widthPx: number = DEFAULT_WIDTH_PX,
+): ScheduleStripLayout | null {
   const plannedStart = stripDay(dates.plannedStart);
   const plannedEnd = stripDay(dates.plannedEnd);
   const baselineStart = stripDay(dates.baselineStart);
@@ -76,23 +96,33 @@ export function scheduleStripLayout(dates: ScheduleStripDates, locale: string): 
   const end = monthStart(last + margin, 1);
   const length = end - start;
   const at = (day: number) => ((day - start) / length) * 100;
-  const span = (from: number | null, to: number | null): StripSpan | null => (
-    from != null && to != null && to >= from ? { left: at(from), width: at(to) - at(from) } : null
+  // A bar covers its last day: a one-day project is one day wide (and at least 2px, on screen).
+  const range = (from: number | null, to: number | null): StripRange => (
+    from != null && to != null && to >= from
+      ? { span: { left: at(from), width: at(to + 1) - at(from) }, start: null, end: null }
+      : { span: null, start: from != null ? at(from) : null, end: to != null ? at(to) : null }
   );
 
+  const width = widthPx > 0 ? widthPx : DEFAULT_WIDTH_PX;
   const monthDays: number[] = [];
   for (let day = start; day < end; day = monthStart(day, 1)) monthDays.push(day);
-  const step = monthStep(monthDays.length);
+  // Measured on the shortest month (28 days), so February's label too keeps its room.
+  const step = monthStep((width * 28) / length);
   const short = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' });
   const withYear = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' });
   const months: ScheduleStripLayout['months'] = [];
   monthDays.forEach((day) => {
-    const month = new Date(day * DAY_MS).getUTCMonth();
-    if (month % step !== 0) return;
     const date = new Date(day * DAY_MS);
+    const month = date.getUTCMonth();
+    // With whole years, a label every `step / 12` years, counted from the year.
+    const onStep = step <= 12 ? month % step === 0 : month === 0 && date.getUTCFullYear() % (step / 12) === 0;
+    if (!onStep) return;
     // The year is written on the first label and in January.
-    const label = (months.length === 0 || month === 0 ? withYear : short).format(date);
-    months.push({ left: at(day), label });
+    const yearShown = months.length === 0 || month === 0;
+    const left = at(day);
+    // A label the right edge would cut is left out.
+    if ((left / 100) * width + (yearShown ? LABEL_WITH_YEAR_PX : LABEL_SHORT_PX) > width) return;
+    months.push({ left, label: (yearShown ? withYear : short).format(date) });
   });
 
   const today = stripDay(dates.today);
@@ -100,8 +130,8 @@ export function scheduleStripLayout(dates: ScheduleStripDates, locale: string): 
     start,
     end,
     months,
-    planned: span(plannedStart, plannedEnd),
-    baseline: span(baselineStart, baselineEnd),
+    planned: range(plannedStart, plannedEnd),
+    baseline: range(baselineStart, baselineEnd),
     notBefore: notBefore != null ? at(notBefore) : null,
     deadline: deadline != null ? at(deadline) : null,
     actualStart: actualStart != null ? at(actualStart) : null,

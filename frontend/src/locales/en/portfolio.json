@@ -516,8 +516,7 @@
           "milestone": "Milestone",
           "name": "Name",
           "start": "Start",
-          "targetDate": "Target date",
-          "assignee": "Assignee"
+          "targetDate": "Target date"
         },
         "messages": {
           "addMilestoneFailed": "Failed to add milestone",
@@ -590,7 +589,11 @@
           "notBefore": "Not before: {{date}}",
           "deadline": "Deadline: {{date}}",
           "actualStart": "Actual start: {{date}}",
-          "today": "Today: {{date}}"
+          "today": "Today: {{date}}",
+          "plannedStart": "Planned start: {{date}}",
+          "plannedEnd": "Planned end: {{date}}",
+          "baselineStart": "Start planned at launch: {{date}}",
+          "baselineEnd": "End planned at launch: {{date}}"
         }
       }
     },

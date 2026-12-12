@@ -8,10 +8,10 @@ import { createAppTheme } from '../../../../config/ThemeContext';
 import i18n from '../../../../i18n';
 import { formatShortDate } from '../../../../lib/dateFormat';
 import ProjectTimelineTab, {
-  MILESTONE_TABLE_WIDTHS,
+  MILESTONE_COLUMNS,
   NAME_MIN_WIDTH,
-  PHASE_TABLE_WIDTHS,
-  TASK_SUBROW_GRID,
+  PHASE_COLUMNS,
+  tableMinWidth,
 } from './ProjectTimelineTab';
 
 const auth = vi.hoisted(() => ({ tasksMember: false }));
@@ -254,11 +254,22 @@ describe('ProjectTimelineTab expanded phase', () => {
     expect(link).toHaveAttribute('title', 'Write the specification');
   });
 
-  it('gives the title of the task sub-grid a width of its own', () => {
-    // jsdom lays nothing out, so the test reads the style the sub-grid is given: the first column
-    // is the title's, and it never falls under 160px.
-    const minimum = Number(/minmax\((\d+)px/.exec(TASK_SUBROW_GRID.gridTemplateColumns)?.[1] ?? 0);
-    expect(minimum).toBeGreaterThanOrEqual(160);
+  it('puts the dates and the status of a task in the columns of its phase', async () => {
+    renderTimeline({ tasks: TASKS });
+    fireEvent.click(await screen.findByLabelText('Show tasks'));
+    const link = await screen.findByRole('link', { name: 'Write the specification' });
+    // The task is a row of the phase table: its cells span the same columns as the header's.
+    const row = link.closest('tr') as HTMLElement;
+    const table = row.closest('table') as HTMLElement;
+    const headers = Array.from(table.querySelectorAll('thead th'));
+    const span = (cell: Element) => Number(cell.getAttribute('colspan') ?? 1);
+    const columnOf = (cells: Element[], target: Element) => cells.slice(0, cells.indexOf(target)).reduce((sum, cell) => sum + span(cell), 0);
+    const cells = Array.from(row.children);
+    expect(cells.reduce((sum, cell) => sum + span(cell), 0)).toBe(headers.length);
+    const statusCell = within(row).getByRole('combobox').closest('td') as Element;
+    expect(columnOf(cells, statusCell)).toBe(headers.findIndex((header) => header.textContent === 'Status'));
+    const nameCell = link.closest('td') as Element;
+    expect(columnOf(cells, nameCell)).toBe(headers.findIndex((header) => header.textContent === 'Name'));
   });
 });
 
@@ -361,19 +372,77 @@ describe('ProjectTimelineTab schedule', () => {
     expect(within(document.querySelector('.kanap-timeline-table') as HTMLElement).getByText('Planned at launch')).toBeInTheDocument();
   });
 
-  it('gives the name the free width of the phase and milestone tables, never under 240px', async () => {
+  it('shows no end variance column without the launch line', async () => {
+    renderTimeline({ form: { ...SCHEDULED, baseline_start_date: null, baseline_end_date: null } });
+    await settle();
+    const table = document.querySelector('.kanap-timeline-table') as HTMLElement;
+    expect(within(table).queryByText('End variance')).toBeNull();
+    expect(table.querySelectorAll('thead th')).toHaveLength(3);
+  });
+
+  it('marks a planned date given alone, and both dates when they are inverted', async () => {
+    renderTimeline({ form: { ...FORM, planned_start: '2027-03-08' } });
+    await settle();
+    expect(mark('planned')).toBeNull();
+    expect(mark('planned-start')).toHaveAttribute('aria-label', `Planned start: ${day('2027-03-08')}`);
+    cleanup();
+    renderTimeline({ form: { ...FORM, planned_start: '2027-06-30', planned_end: '2027-03-08', baseline_start_date: '2027-03-01' } });
+    await settle();
+    expect(mark('planned')).toBeNull();
+    expect(mark('planned-start')).not.toBeNull();
+    expect(mark('planned-end')).toHaveAttribute('aria-label', `Planned end: ${day('2027-03-08')}`);
+    expect(mark('baseline-start')).toHaveAttribute('aria-label', `Start planned at launch: ${day('2027-03-01')}`);
+  });
+
+  it('reaches every mark with the keyboard, from left to right', async () => {
+    renderTimeline({ form: SCHEDULED });
+    await settle();
+    const marks = Array.from(strip()!.querySelectorAll<HTMLElement>('[data-mark]'));
+    expect(marks.every((element) => element.tabIndex === 0)).toBe(true);
+    const lefts = marks.map((element) => parseFloat(element.style.left));
+    expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
+  });
+
+  it('keeps today and the actual start apart when they fall on the same day', async () => {
+    const today = new Date();
+    const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    renderTimeline({ form: { ...FORM, actual_start: ymd, planned_end: '2099-01-01', planned_start: ymd } });
+    await settle();
+    expect(mark('today')).not.toBeNull();
+    expect(mark('actual-start')).not.toBeNull();
+    // Today is a line across the strip; the actual start a triangle above the bar.
+    expect(mark('today')).toHaveClass('ps-today');
+    expect(mark('actual-start')).toHaveClass('ps-actual');
+  });
+
+  it('gives the name the only free column, never under 240px, and both tables fit beside the panel at 1440px', () => {
+    // The column definitions the tables are drawn from: every column but the name has a fixed width.
+    for (const columns of [PHASE_COLUMNS, MILESTONE_COLUMNS] as Array<Record<string, number | null>>) {
+      const free = Object.entries(columns).filter(([, width]) => width == null).map(([key]) => key);
+      expect(free).toEqual(['name']);
+      // The tab's content area is 908px at 1440px with the properties panel open.
+      expect(tableMinWidth(columns)).toBeLessThanOrEqual(908);
+      const fixed = Object.values(columns).reduce<number>((sum, width) => sum + (width ?? 0), 0);
+      expect(tableMinWidth(columns) - fixed).toBe(NAME_MIN_WIDTH);
+    }
+    expect(NAME_MIN_WIDTH).toBe(240);
+    // A whole German date ("30 Sept. 2026", 88px) with its field and calendar button, and the
+    // longest phase status ("Abgeschlossen", 94px) with its dot and arrow.
+    expect(PHASE_COLUMNS.start).toBeGreaterThanOrEqual(129);
+    expect(PHASE_COLUMNS.status).toBeGreaterThanOrEqual(157);
+  });
+
+  it('draws the tables at the widths of their definitions', async () => {
     renderTimeline({ form: { ...FORM, milestones: MILESTONE_FORM.milestones } });
     await settle();
-    expect(NAME_MIN_WIDTH).toBe(240);
-    const sum = (widths: Record<string, number>) => Object.values(widths).reduce((total, width) => total + width, 0);
-    // jsdom lays nothing out: the tables are read by the widths they are given. The name column has
-    // none of its own, so it takes what the others leave, and the table never leaves it under 240px.
     const phases = document.querySelector('.kanap-phases-table') as HTMLElement;
-    // The phase table also keeps the minimum of an expanded phase's task rows (948px).
-    expect(phases.style.minWidth).toBe(`${Math.max(sum(PHASE_TABLE_WIDTHS) + 240, 948)}px`);
+    expect(phases.style.minWidth).toBe(`${tableMinWidth(PHASE_COLUMNS)}px`);
+    expect(within(phases).getByRole('columnheader', { name: 'Status' }).style.width).toBe(`${PHASE_COLUMNS.status}px`);
     expect(within(phases).getByRole('columnheader', { name: 'Name' }).style.width).toBe('');
     const milestones = document.querySelector('.kanap-milestones-table') as HTMLElement;
-    expect(milestones.style.minWidth).toBe(`${sum(MILESTONE_TABLE_WIDTHS) + 240}px`);
-    expect(within(milestones).getByRole('columnheader', { name: 'Name' }).style.width).toBe('');
+    expect(milestones.style.minWidth).toBe(`${tableMinWidth(MILESTONE_COLUMNS)}px`);
+    // A table too wide scrolls in its own frame, never the tab.
+    expect(phases.parentElement).toHaveClass('kanap-table-frame');
+    expect(milestones.parentElement).toHaveClass('kanap-table-frame');
   });
 });

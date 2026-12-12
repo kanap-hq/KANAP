@@ -191,8 +191,8 @@ export const kanapPalette = {
   },
   /** A project's schedule strip, on its Timeline tab: the roadmap board's bar. */
   schedule: {
-    /** The planned dates, from the planned start to the planned end. */
-    bar: { light: '#8A93A3', dark: '#737B8A' },
+    /** The planned dates, from the planned start to the planned end: 3:1 at least on every surface. */
+    bar: { light: '#7D8696', dark: '#737B8A' },
   },
   sliderTrack: { light: 'rgba(0,0,0,0.08)', dark: 'rgba(255,255,255,0.10)' },
   tab: {

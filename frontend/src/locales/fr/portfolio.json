@@ -516,8 +516,7 @@
           "milestone": "Jalon",
           "name": "Nom",
           "start": "Début",
-          "targetDate": "Date cible",
-          "assignee": "Assigné"
+          "targetDate": "Date cible"
         },
         "messages": {
           "addMilestoneFailed": "Échec de l'ajout du jalon",

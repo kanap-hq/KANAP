@@ -516,8 +516,7 @@
           "milestone": "Hito",
           "name": "Nombre",
           "start": "Inicio",
-          "targetDate": "Fecha objetivo",
-          "assignee": "Asignado"
+          "targetDate": "Fecha objetivo"
         },
         "messages": {
           "addMilestoneFailed": "Error al añadir el hito",

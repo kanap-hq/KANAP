@@ -516,8 +516,7 @@
           "milestone": "Meilenstein",
           "name": "Name",
           "start": "Start",
-          "targetDate": "Zieldatum",
-          "assignee": "Zugewiesen"
+          "targetDate": "Zieldatum"
         },
         "messages": {
           "addMilestoneFailed": "Meilenstein konnte nicht hinzugefügt werden",

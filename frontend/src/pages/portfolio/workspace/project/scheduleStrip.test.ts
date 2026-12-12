@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scheduleStripLayout, stripDay } from './scheduleStrip';
+import { monthStep, scheduleStripLayout, stripDay } from './scheduleStrip';
 
 // The planned dates alone: first 8 Mar 2027, last 30 Jun 2027, a span of 114 days and a margin of
 // half a month (15 days, more than 5 % of the span). The axis runs from the month of 21 Feb to the
@@ -7,15 +7,20 @@ import { scheduleStripLayout, stripDay } from './scheduleStrip';
 const AXIS_DAYS = 181;
 const pct = (days: number) => (days / AXIS_DAYS) * 100;
 
+/** Pixels between consecutive month labels, on a strip `width` wide. */
+function labelGaps(layout: { months: Array<{ left: number }> }, width: number): number[] {
+  return layout.months.slice(1).map((month, index) => ((month.left - layout.months[index].left) / 100) * width);
+}
+
 describe('scheduleStripLayout', () => {
-  it('places the planned bar on an axis in months bounded by the dates', () => {
-    const layout = scheduleStripLayout({ plannedStart: '2027-03-08', plannedEnd: '2027-06-30', today: '2026-12-12' }, 'en');
+  it('places the planned bar on an axis in months bounded by the dates, its last day included', () => {
+    const layout = scheduleStripLayout({ plannedStart: '2027-03-08', plannedEnd: '2027-06-30', today: '2026-12-12' }, 'en', 800);
     expect(layout).not.toBeNull();
     expect(layout!.start).toBe(stripDay('2027-02-01'));
     expect(layout!.end).toBe(stripDay('2027-08-01'));
-    // 8 Mar is 28 + 7 = 35 days after 1 Feb; 30 Jun is 114 days after 8 Mar.
-    expect(layout!.planned!.left).toBeCloseTo(pct(35), 10);
-    expect(layout!.planned!.width).toBeCloseTo(pct(114), 10);
+    // 8 Mar is 28 + 7 = 35 days after 1 Feb; the bar covers 8 Mar to 30 Jun, 115 days.
+    expect(layout!.planned.span!.left).toBeCloseTo(pct(35), 10);
+    expect(layout!.planned.span!.width).toBeCloseTo(pct(115), 10);
     expect(layout!.months.map((month) => month.label)).toEqual(['Feb 2027', 'Mar', 'Apr', 'May', 'Jun', 'Jul']);
     expect(layout!.months[1].left).toBeCloseTo(pct(28), 10);
     // Today (Dec 2026) is off the axis: it is not drawn and does not stretch it.
@@ -36,34 +41,53 @@ describe('scheduleStripLayout', () => {
     // First 1 Mar, last 15 Jul: the same axis, 1 Feb to 1 Aug.
     expect(layout.start).toBe(stripDay('2027-02-01'));
     expect(layout.end).toBe(stripDay('2027-08-01'));
-    expect(layout.baseline!.left).toBeCloseTo(pct(28), 10);
-    expect(layout.baseline!.width).toBeCloseTo(pct(31 + 30 + 30), 10);
+    expect(layout.baseline.span!.left).toBeCloseTo(pct(28), 10);
+    expect(layout.baseline.span!.width).toBeCloseTo(pct(31 + 30 + 31), 10);
     expect(layout.notBefore).toBeCloseTo(pct(28), 10);
     expect(layout.deadline).toBeCloseTo(pct(28 + 31 + 30 + 31 + 30 + 14), 10);
     expect(layout.actualStart).toBeCloseTo(pct(35), 10);
     expect(layout.today).toBeCloseTo(pct(28 + 31), 10);
   });
 
-  it('draws nothing for a date that is not set', () => {
-    const layout = scheduleStripLayout({ plannedStart: '2027-03-08', deadline: '2027-06-30', today: '2027-04-01' }, 'en')!;
-    // A planned start without its end draws no bar, yet bounds the axis.
-    expect(layout.planned).toBeNull();
-    expect(layout.baseline).toBeNull();
-    expect(layout.notBefore).toBeNull();
-    expect(layout.actualStart).toBeNull();
-    expect(layout.deadline).not.toBeNull();
-    expect(layout.start).toBe(stripDay('2027-02-01'));
+  it('marks a planned start, a planned end or a start planned at launch given alone', () => {
+    const start = scheduleStripLayout({ plannedStart: '2027-03-08', today: '2027-04-01' }, 'en')!;
+    expect(start.planned).toEqual({ span: null, start: expect.any(Number), end: null });
+    const end = scheduleStripLayout({ plannedEnd: '2027-06-30', today: '2027-04-01' }, 'en')!;
+    expect(end.planned).toEqual({ span: null, start: null, end: expect.any(Number) });
+    const launch = scheduleStripLayout({ baselineStart: '2027-03-01', today: '2027-04-01' }, 'en')!;
+    expect(launch.baseline).toEqual({ span: null, start: expect.any(Number), end: null });
+  });
+
+  it('draws a one-day project one day wide, and inverted dates as two marks', () => {
+    const oneDay = scheduleStripLayout({ plannedStart: '2027-03-08', plannedEnd: '2027-03-08', today: '2027-04-01' }, 'en')!;
+    expect(oneDay.planned.span!.width).toBeGreaterThan(0);
+    const inverted = scheduleStripLayout({ plannedStart: '2027-06-30', plannedEnd: '2027-03-08', today: '2027-04-01' }, 'en')!;
+    expect(inverted.planned.span).toBeNull();
+    expect(inverted.planned.start).toBeGreaterThan(inverted.planned.end!);
   });
 
   it('has no strip without any date', () => {
     expect(scheduleStripLayout({ today: '2027-04-01' }, 'en')).toBeNull();
   });
 
-  it('labels every quarter on an axis of several years', () => {
-    const layout = scheduleStripLayout({ plannedStart: '2026-01-01', plannedEnd: '2028-12-31', today: '2027-04-01' }, 'en')!;
-    const months = layout.months.map((month) => month.label);
-    expect(months[0]).toBe('Jan 2026');
-    expect(months).toContain('Apr');
-    expect(months).not.toContain('Feb');
+  it('spaces the month labels by the measured width, so they never meet', () => {
+    // 40 months on the 695px a 1280px screen leaves beside the properties panel.
+    const forty = scheduleStripLayout({ plannedStart: '2024-03-01', plannedEnd: '2027-06-30', today: '2026-12-12' }, 'fr', 695)!;
+    expect(Math.min(...labelGaps(forty, 695))).toBeGreaterThanOrEqual(66);
+    // The same dates on a wide strip get more labels.
+    const wide = scheduleStripLayout({ plannedStart: '2024-03-01', plannedEnd: '2027-06-30', today: '2026-12-12' }, 'fr', 1135)!;
+    expect(wide.months.length).toBeGreaterThan(forty.months.length);
+    // A deadline typed two centuries off keeps a bounded number of labels.
+    const far = scheduleStripLayout({ plannedStart: '2027-01-01', deadline: '2207-01-01', today: '2026-12-12' }, 'en', 855)!;
+    expect(far.months.length).toBeLessThanOrEqual(Math.floor(855 / 66));
+    expect(Math.min(...labelGaps(far, 855))).toBeGreaterThanOrEqual(66);
+    // No label runs past the right edge.
+    for (const month of forty.months) expect((month.left / 100) * 695).toBeLessThanOrEqual(695 - 34);
+  });
+
+  it('labels whole years once a month is narrower than a sixth of a label', () => {
+    expect(monthStep(70)).toBe(1);
+    expect(monthStep(20)).toBe(6);
+    expect(monthStep(5)).toBe(24);
   });
 });
