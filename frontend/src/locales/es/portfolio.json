@@ -1609,8 +1609,8 @@
       },
       "facts": {
         "none": "Ninguno",
-        "hiddenProjects_one": "{{count}} project you cannot read",
-        "hiddenProjects_other": "{{count}} projects you cannot read",
+        "hiddenProjects_one": "{{count}} proyecto que usted no puede consultar",
+        "hiddenProjects_other": "{{count}} proyectos que usted no puede consultar",
         "lateEnds": {
           "title": "Fines que no se cumplen",
           "value": "{{late}} de {{total}}",
@@ -1652,8 +1652,8 @@
         "yes": "Sí",
         "no": "No",
         "notCounted": "{{days}} d no contados",
-        "version": "Fechas vigentes: versión {{number}} del {{date}}",
-        "versionBy": "Fechas vigentes: versión {{number}} del {{date}}, por {{name}}",
+        "version": "Fechas vigentes: versión {{number}}, validada el {{date}}",
+        "versionBy": "Fechas vigentes: versión {{number}}, validada el {{date}} por {{name}}",
         "noVersion": "Fechas vigentes: ninguna versión validada"
       }
     }
