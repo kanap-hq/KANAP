@@ -19,6 +19,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
+import { useQuery } from '@tanstack/react-query';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -315,7 +316,8 @@ export default function InterfaceBindingsMatrix({
   const { byField, labelFor } = useItOpsEnumOptions();
   const [bindings, setBindings] = React.useState<BindingRow[]>([]);
   const [deploymentsByEnv, setDeploymentsByEnv] = React.useState<Record<string, BindingDeploymentsByEnvironment>>({});
-  const [loading, setLoading] = React.useState(false);
+  // The first read starts at mount: nothing is concluded from the empty state before it ends.
+  const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [linksByBindingId, setLinksByBindingId] = React.useState<Record<string, BindingConnection[]>>({});
   const [linksLoadingBindingId, setLinksLoadingBindingId] = React.useState<string | null>(null);
@@ -428,6 +430,42 @@ export default function InterfaceBindingsMatrix({
     () => candidateEnvs.filter((env) => !usedEnvs.has(env)),
     [candidateEnvs, usedEnvs],
   );
+
+  // Why no environment can be added, said on the disabled button. The deployments offered keep rule
+  // I3 only: the applications' own deployments tell "none", "no environment in common" and "none
+  // serves a company of the interface" apart.
+  const explainsNoCandidate = canManage && !loading && candidateEnvs.length === 0 && !!sourceApplicationId && !!targetApplicationId;
+  const ownDeploymentsQuery = useQuery({
+    queryKey: ['interface-bindings', 'own-deployment-environments', sourceApplicationId, targetApplicationId],
+    queryFn: async ({ signal }) => {
+      const environmentsOf = async (applicationId: string) => {
+        const res = await api.get<Array<{ environment: string }> | { items: Array<{ environment: string }> }>(`/applications/${applicationId}/deployments`, { signal });
+        const rows = Array.isArray(res.data) ? res.data : res.data?.items ?? [];
+        return rows.map((row) => row.environment);
+      };
+      const [source, target] = await Promise.all([environmentsOf(sourceApplicationId), environmentsOf(targetApplicationId)]);
+      return { source, target };
+    },
+    enabled: explainsNoCandidate,
+  });
+  const addEnvironmentBlocked = React.useMemo(() => {
+    if (!canManage || loading || selectableEnvs.length > 0) return '';
+    if (candidateEnvs.length > 0) return t('it:workspace.interface.bindings.addEnvironmentBlocked.allEnvironmentsAdded');
+    const own = ownDeploymentsQuery.data;
+    if (!own) return '';
+    if (own.source.length === 0) {
+      return t('it:workspace.interface.bindings.addEnvironmentBlocked.noDeployment', { application: getRoleLabel(t, 'source', sourceApplicationName, targetApplicationName) });
+    }
+    if (own.target.length === 0) {
+      return t('it:workspace.interface.bindings.addEnvironmentBlocked.noDeployment', { application: getRoleLabel(t, 'target', sourceApplicationName, targetApplicationName) });
+    }
+    const viaMiddleware = integrationRouteType === 'via_middleware';
+    const middlewareEnvs = new Set(Object.values(deploymentsByEnv).filter((item) => item.middleware.length > 0).map((item) => item.environment));
+    if (viaMiddleware && middlewareEnvs.size === 0) return t('it:workspace.interface.bindings.addEnvironmentBlocked.noMiddlewareDeployment');
+    const common = own.source.some((env) => own.target.includes(env) && (!viaMiddleware || middlewareEnvs.has(env)));
+    if (!common) return t('it:workspace.interface.bindings.addEnvironmentBlocked.noCommonEnvironment');
+    return t('it:workspace.interface.bindings.addEnvironmentBlocked.noDeploymentServesCompanies');
+  }, [candidateEnvs.length, canManage, deploymentsByEnv, integrationRouteType, loading, ownDeploymentsQuery.data, selectableEnvs.length, sourceApplicationName, t, targetApplicationName]);
 
   const allEnvs = React.useMemo(() => {
     const envList: string[] = ENVIRONMENTS.filter((e) => usedEnvs.has(e));
@@ -1553,18 +1591,22 @@ export default function InterfaceBindingsMatrix({
         </Stack>
         {canManage && (
           <Stack direction="row" spacing={1}>
-            <Button
-              variant="action"
-              startIcon={<AddIcon sx={{ fontSize: '14px !important' }} />}
-              onClick={() => {
-                const first = selectableEnvs[0] || '';
-                setEnvDraft(first);
-                setEnvDialogOpen(true);
-              }}
-              disabled={selectableEnvs.length === 0}
-            >
-              {t('it:workspace.interface.bindings.addEnvironment')}
-            </Button>
+            <Tooltip title={addEnvironmentBlocked}>
+              <span>
+                <Button
+                  variant="action"
+                  startIcon={<AddIcon sx={{ fontSize: '14px !important' }} />}
+                  onClick={() => {
+                    const first = selectableEnvs[0] || '';
+                    setEnvDraft(first);
+                    setEnvDialogOpen(true);
+                  }}
+                  disabled={selectableEnvs.length === 0}
+                >
+                  {t('it:workspace.interface.bindings.addEnvironment')}
+                </Button>
+              </span>
+            </Tooltip>
           </Stack>
         )}
       </Stack>

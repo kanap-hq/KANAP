@@ -91,6 +91,8 @@ type RenderOptions = {
   legs?: unknown[];
   middlewareApplicationIds?: string[];
   integrationRouteType?: 'direct' | 'via_middleware';
+  /** The environments of each application's own deployments (`GET /applications/:id/deployments`). */
+  ownDeployments?: Record<string, string[]>;
 };
 
 const deploymentOption = (id: string, applicationId: string, extra: Record<string, unknown> = {}) => ({
@@ -129,6 +131,7 @@ function renderMatrix({
   legs = [LEG],
   middlewareApplicationIds = [],
   integrationRouteType = 'direct',
+  ownDeployments = {},
 }: RenderOptions = {}) {
   get.mockImplementation(async (url: string) => {
     if (url === '/interfaces/iface-1/bindings') return { data: { items: bindings } };
@@ -137,6 +140,8 @@ function renderMatrix({
     if (bindingLinks) return { data: { items: bindingLinksPayload(bindingLinks[1], connectionLinks) } };
     if (url === '/interfaces/iface-1/binding-deployments') return { data: { items: bindingDeployments } };
     if (url === '/connections') return { data: { items: [CONNECTION] } };
+    const own = /^\/applications\/([^/]+)\/deployments$/.exec(url);
+    if (own) return { data: (ownDeployments[own[1]] ?? []).map((environment) => ({ environment })) };
     return { data: { items: [] } };
   });
   render(
@@ -356,5 +361,67 @@ describe('InterfaceBindingsMatrix empty environments', () => {
     expect(fr.workspace.interface.bindings.noEnvironments).toBe("Aucun environnement pour l'instant.");
     expect(de.workspace.interface.bindings.noEnvironments).toBe('Noch keine Umgebungen.');
     expect(es.workspace.interface.bindings.noEnvironments).toBe('Todavía no hay entornos.');
+  });
+});
+
+describe('InterfaceBindingsMatrix add environment', () => {
+  beforeEach(async () => {
+    get.mockReset();
+    patch.mockReset();
+    await i18n.changeLanguage('en');
+  });
+
+  afterEach(() => cleanup());
+
+  const reasonOf = async () => {
+    const button = await screen.findByRole('button', { name: 'Add environment' });
+    await waitFor(() => expect(button).toBeDisabled());
+    fireEvent.mouseOver(button.parentElement as HTMLElement);
+    return (await screen.findByRole('tooltip')).textContent;
+  };
+  const sides = (source: unknown[], target: unknown[], middleware: unknown[] = []) => [{ environment: 'prod', source, target, middleware }];
+
+  it('says which application has no deployment', async () => {
+    renderMatrix({ bindingDeployments: sides([deploymentOption('inst-src', 'app-src'), deploymentOption('inst-src-qa', 'app-src', { environment: 'qa' })], []), ownDeployments: { 'app-src': ['prod', 'qa'], 'app-tgt': [] } });
+    expect(await reasonOf()).toBe('Compta has no deployment.');
+  });
+
+  it('says the middleware has no deployment', async () => {
+    renderMatrix({
+      integrationRouteType: 'via_middleware',
+      middlewareApplicationIds: ['app-mw'],
+      ownDeployments: { 'app-src': ['prod'], 'app-tgt': ['prod'] },
+    });
+    expect(await reasonOf()).toBe('The middleware has no deployment.');
+  });
+
+  it('says the applications have no environment in common', async () => {
+    renderMatrix({
+      bindingDeployments: [
+        { environment: 'prod', source: [deploymentOption('inst-src', 'app-src')], target: [], middleware: [] },
+        { environment: 'qa', source: [], target: [deploymentOption('inst-tgt', 'app-tgt', { environment: 'qa' })], middleware: [] },
+      ],
+      ownDeployments: { 'app-src': ['prod'], 'app-tgt': ['qa'] },
+    });
+    expect(await reasonOf()).toBe('The applications have no environment in common.');
+  });
+
+  it('says no deployment serves a company of the interface', async () => {
+    renderMatrix({ bindingDeployments: sides([deploymentOption('inst-src', 'app-src')], []), ownDeployments: { 'app-src': ['prod'], 'app-tgt': ['prod'] } });
+    expect(await reasonOf()).toBe('No deployment serves a company of the interface.');
+  });
+
+  it('says every possible environment is already added', async () => {
+    renderMatrix({ bindings: [BINDING] });
+    expect(await reasonOf()).toBe('Every possible environment is already added.');
+    expect(get).not.toHaveBeenCalledWith('/applications/app-src/deployments', expect.anything());
+  });
+
+  it('keeps the button active and without a reason when an environment can be added', async () => {
+    renderMatrix();
+    const button = await screen.findByRole('button', { name: 'Add environment' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.mouseOver(button.parentElement as HTMLElement);
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });

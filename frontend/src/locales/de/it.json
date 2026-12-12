@@ -3197,6 +3197,13 @@
         "addEnvironment": "Umgebung hinzufügen",
         "loadingBindings": "Bindungen werden geladen…",
         "noEnvironments": "Noch keine Umgebungen.",
+        "addEnvironmentBlocked": {
+          "noDeployment": "{{application}} hat keine Bereitstellung.",
+          "noMiddlewareDeployment": "Die Middleware hat keine Bereitstellung.",
+          "noCommonEnvironment": "Die Anwendungen haben keine gemeinsame Umgebung.",
+          "noDeploymentServesCompanies": "Keine Bereitstellung bedient ein Unternehmen der Schnittstelle.",
+          "allEnvironmentsAdded": "Alle möglichen Umgebungen sind bereits hinzugefügt."
+        },
         "bindingIn": "Bindung in {{env}}",
         "noPii": "Keine PII",
         "deleteBindingMessage": "Diese Umgebungsbindung löschen. Die mit ihr verknüpften Infrastrukturverbindungen werden ebenfalls entfernt.",

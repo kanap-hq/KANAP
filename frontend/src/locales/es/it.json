@@ -3197,6 +3197,13 @@
         "addEnvironment": "Añadir entorno",
         "loadingBindings": "Cargando enlaces…",
         "noEnvironments": "Todavía no hay entornos.",
+        "addEnvironmentBlocked": {
+          "noDeployment": "{{application}} no tiene ningún despliegue.",
+          "noMiddlewareDeployment": "El middleware no tiene ningún despliegue.",
+          "noCommonEnvironment": "Las aplicaciones no tienen ningún entorno en común.",
+          "noDeploymentServesCompanies": "Ningún despliegue sirve a una empresa de la interfaz.",
+          "allEnvironmentsAdded": "Todos los entornos posibles ya están añadidos."
+        },
         "bindingIn": "Enlace en {{env}}",
         "noPii": "Sin PII",
         "deleteBindingMessage": "Eliminar este enlace de entorno. También se quitarán las conexiones de infraestructura vinculadas a este enlace.",

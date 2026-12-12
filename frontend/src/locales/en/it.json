@@ -3197,6 +3197,13 @@
         "addEnvironment": "Add environment",
         "loadingBindings": "Loading bindings…",
         "noEnvironments": "No environments yet.",
+        "addEnvironmentBlocked": {
+          "noDeployment": "{{application}} has no deployment.",
+          "noMiddlewareDeployment": "The middleware has no deployment.",
+          "noCommonEnvironment": "The applications have no environment in common.",
+          "noDeploymentServesCompanies": "No deployment serves a company of the interface.",
+          "allEnvironmentsAdded": "Every possible environment is already added."
+        },
         "bindingIn": "Binding in {{env}}",
         "noPii": "No PII",
         "deleteBindingMessage": "Delete this environment binding. Linked infra connections for this binding will also be removed.",

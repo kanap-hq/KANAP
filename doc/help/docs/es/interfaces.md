@@ -169,7 +169,7 @@ La pestaña Entornos gestiona los enlaces por entorno que convierten las plantil
 
 **Entornos**:
 
-- **Añadir entorno** (`applications:member`) ofrece los entornos donde las aplicaciones de origen y destino (y el middleware, en una ruta vía middleware) tienen todas un despliegue que un enlace puede unir (vea **Panel de enlace** más abajo). Los despliegues se crean en el espacio de trabajo Aplicaciones.
+- **Añadir entorno** (`applications:member`) ofrece los entornos donde las aplicaciones de origen y destino (y el middleware, en una ruta vía middleware) tienen todas un despliegue que un enlace puede unir (vea **Panel de enlace** más abajo). Los despliegues se crean en el espacio de trabajo Aplicaciones. Cuando ningún entorno cumple, el botón queda atenuado y su información emergente da el motivo, por ejemplo una aplicación sin despliegue.
 - Un entorno aparece en la matriz cuando usted lo añade o cuando tiene un enlace.
 - Para eliminar un entorno, haga clic en el icono de papelera de la cabecera de su columna. La confirmación indica el número de enlaces que se eliminan con él.
 - Una banda encima de la matriz muestra cada entorno con el número de tramos configurados sobre el total, por ejemplo `QA 2/3`. El punto es verde cuando todos los tramos están configurados, naranja cuando lo están algunos y gris cuando no lo está ninguno.

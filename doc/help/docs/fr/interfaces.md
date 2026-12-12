@@ -169,7 +169,7 @@ L'onglet Environnements gère les liaisons par environnement qui transforment le
 
 **Environnements** :
 
-- **Ajouter un environnement** (`applications:member`) propose les environnements où les applications source et cible (et le middleware, pour une route via middleware) ont toutes un déploiement qu'une liaison peut relier (voir **Panneau de liaison** ci-dessous). Les déploiements se créent dans l'espace de travail Applications.
+- **Ajouter un environnement** (`applications:member`) propose les environnements où les applications source et cible (et le middleware, pour une route via middleware) ont toutes un déploiement qu'une liaison peut relier (voir **Panneau de liaison** ci-dessous). Les déploiements se créent dans l'espace de travail Applications. Quand aucun environnement ne convient, le bouton reste grisé et son infobulle en donne la raison, par exemple une application sans déploiement.
 - Un environnement apparaît dans la matrice dès que vous l'ajoutez ou qu'il a une liaison.
 - Pour supprimer un environnement, cliquez sur l'icône corbeille dans l'en-tête de sa colonne. La confirmation indique le nombre de liaisons supprimées avec lui.
 - Un bandeau au-dessus de la matrice montre chaque environnement avec le nombre de legs configurés sur le total, par exemple `QA 2/3`. Le point est vert quand chaque leg est configuré, orange quand certains le sont, et gris quand aucun ne l'est.

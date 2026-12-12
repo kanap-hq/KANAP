@@ -169,7 +169,7 @@ Der Reiter Umgebungen verwaltet die umgebungsspezifischen Bindungen, die die Leg
 
 **Umgebungen**:
 
-- **Umgebung hinzufügen** (`applications:member`) bietet die Umgebungen an, in denen Quell- und Zielanwendung (bei einer Route über Middleware auch die Middleware) alle eine Bereitstellung haben, die eine Bindung verbinden kann (siehe **Bindungsbereich** unten). Bereitstellungen legen Sie im Arbeitsbereich Anwendungen an.
+- **Umgebung hinzufügen** (`applications:member`) bietet die Umgebungen an, in denen Quell- und Zielanwendung (bei einer Route über Middleware auch die Middleware) alle eine Bereitstellung haben, die eine Bindung verbinden kann (siehe **Bindungsbereich** unten). Bereitstellungen legen Sie im Arbeitsbereich Anwendungen an. Passt keine Umgebung, bleibt die Schaltfläche ausgegraut und ihr Tooltip nennt den Grund, zum Beispiel eine Anwendung ohne Bereitstellung.
 - Eine Umgebung erscheint in der Matrix, sobald Sie sie hinzufügen oder sobald sie eine Bindung hat.
 - Um eine Umgebung zu löschen, klicken Sie auf das Papierkorbsymbol in ihrem Spaltenkopf. Die Bestätigung nennt die Anzahl der Bindungen, die mit ihr gelöscht werden.
 - Ein Streifen über der Matrix zeigt jede Umgebung mit der Anzahl der konfigurierten Legs im Verhältnis zur Gesamtzahl, zum Beispiel `QA 2/3`. Der Punkt ist grün, wenn jeder Leg konfiguriert ist, orange, wenn einige konfiguriert sind, und grau, wenn keiner konfiguriert ist.
