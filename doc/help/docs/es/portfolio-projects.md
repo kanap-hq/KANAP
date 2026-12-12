@@ -143,12 +143,10 @@ Trate el panel de propiedades como la tarjeta de identidad persistente del proye
 - Origen: **Fast-track** o **Histórico** para un proyecto creado directamente. Un proyecto convertido desde una solicitud conserva el origen **Solicitud**
 - Origen, Categoría, Línea
 - Empresa, Departamento
-- Inicio planificado, Fin planificado
-- No antes de, Fecha límite, Trabajo en equipo
 
-Estos campos impulsan los informes, la planificación, el filtrado y el contexto predeterminado del portafolio. Las elecciones de clasificación son especialmente importantes porque afectan a dónde aparece el proyecto en el análisis cruzado del portafolio.
+Estos campos impulsan los informes, el filtrado y el contexto predeterminado del portafolio. Las elecciones de clasificación son especialmente importantes porque afectan a dónde aparece el proyecto en el análisis cruzado del portafolio.
 
-**No antes de** es el primer día en que el proyecto puede empezar. **Fecha límite** es la fecha en que debe estar terminado. Una fecha «No antes de» posterior a la fecha límite se rechaza. **Trabajo en equipo** indica cómo se reparten el trabajo los colaboradores: con **Juntos**, el valor por defecto de un proyecto nuevo, trabajan en él al mismo tiempo; con **Cada uno por su cuenta**, cada uno trabaja en su parte cuando está disponible. El generador de hoja de ruta sigue este ajuste (consulte [Planificación del portafolio](portfolio-planning.md#teamwork)). Estos tres campos requieren `portfolio_projects:member`.
+Las fechas del proyecto están en la pestaña [Cronograma](#timeline), y su **Trabajo en equipo** en la pestaña [Esfuerzo](#effort).
 
 Una línea pertenece a su categoría y un departamento a su empresa, en esta página, en las importaciones y con Kad: una línea indicada sola aporta su categoría, y una línea de otra categoría se rechaza, al igual que un departamento de otra empresa. Cambiar solo la categoría vacía una línea de otra categoría, y cambiar solo la empresa vacía un departamento de otra empresa.
 
@@ -226,17 +224,29 @@ Esta pestaña es para gestionar tareas vinculadas al proyecto en contexto, no pa
 
 Desde una perspectiva de proyecto, la consecuencia importante es esta: el estado de la tarea y el tiempo de la tarea no están aislados. Retroalimentan a Resumen y Esfuerzo, así que las tareas descuidadas hacen que toda la imagen del proyecto sea menos fiable.
 
-## Cronograma
+## Cronograma { #timeline }
 
 La pestaña **Cronograma** es donde la estructura de entrega se hace explícita.
 
-### Fechas del proyecto
+### Planificación
 
-La parte inferior de la pestaña muestra tres líneas:
+La parte superior de la pestaña dibuja las fechas del proyecto en una línea, sobre los meses que abarcan:
+
+- una barra desde el inicio planificado hasta el fin planificado
+- una línea fina debajo para las fechas previstas al lanzamiento (vea más abajo)
+- un corchete en la fecha **No antes de** y un rombo en la **Fecha límite**
+- una marca en el inicio real y una línea en el día de hoy
+
+Una fecha sin definir no dibuja nada. Señale una marca para leer su fecha.
+
+Debajo de la línea, edite **Inicio planificado**, **Fin planificado**, **No antes de** y **Fecha límite**. **No antes de** es el primer día en que el proyecto puede empezar. **Fecha límite** es la fecha en que debe estar terminado. Una fecha «No antes de» posterior a la fecha límite se rechaza. Estos campos requieren `portfolio_projects:member`; las demás personas pueden leerlos.
+
+### Fechas reales y de lanzamiento
+
+La parte inferior de la pestaña muestra dos líneas:
 
 - **Real**: fechas capturadas por eventos de ejecución (cuando el proyecto pasó a En curso y cuando alcanzó Completado). Solo lectura en el espacio de trabajo.
-- **Planificado**: la ventana de entrega prevista. Edite esto en el panel de propiedades.
-- **Línea base**: una instantánea de las fechas planificadas capturada cuando el proyecto pasó a **En curso**. La variación contra la línea base se muestra como `Nd tarde` o `Nd temprano`.
+- **Previsto al lanzamiento**: las fechas planificadas tal como estaban cuando el proyecto pasó a **En curso**, con el día de ese paso. La columna **Desviación del fin** compara el fin planificado con este, como `N d de retraso` o `N d de adelanto`.
 
 ### Fases
 
@@ -270,7 +280,7 @@ Encima de la lista de fases, alterne entre las vistas **Tabla** y **Gantt**:
 
 Solo las fases con fechas de inicio y fin utilizables aparecen significativamente en el Gantt. Si las fechas son vagas, el gráfico será igualmente vago. En la vista Gantt, puede arrastrar las barras de fase para ajustar las fechas de inicio/fin (con permiso de gestión).
 
-## Esfuerzo
+## Esfuerzo { #effort }
 
 La pestaña **Esfuerzo** combina el progreso de ejecución, la planificación de carga de trabajo y el consumo de tiempo real. Esa combinación importa porque un proyecto que reporta 80% de progreso con 20% del esfuerzo consumido no es necesariamente eficiente; puede simplemente estar mal estimado.
 
@@ -289,6 +299,8 @@ La pestaña **Esfuerzo** separa el esfuerzo estimado en:
 - **Esfuerzo de negocio**
 
 Cada lado puede asignarse entre el responsable y los colaboradores relevantes. Las asignaciones dependen del equipo configurado en el panel de propiedades, así que los cambios de equipo también tienen consecuencias de planificación aquí.
+
+**Trabajo en equipo**, encima de la asignación, indica cómo se reparten el trabajo los colaboradores: con **Juntos**, el valor por defecto de un proyecto nuevo, trabajan en él al mismo tiempo; con **Cada uno por su cuenta**, cada uno trabaja en su parte cuando está disponible. El generador de hoja de ruta sigue esta opción (consulte [Planificación del portafolio](portfolio-planning.md#teamwork)). Requiere `portfolio_projects:member`.
 
 ### Esfuerzo real y registro de tiempo
 

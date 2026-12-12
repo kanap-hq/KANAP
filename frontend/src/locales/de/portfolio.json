@@ -539,7 +539,8 @@
           "baseline": "Baseline (erfasst bei In Bearbeitung)",
           "milestones": "Meilensteine",
           "phases": "Phasen",
-          "projectDates": "Projektdaten"
+          "projectDates": "Projektdaten",
+          "planning": "Zeitplan"
         },
         "states": {
           "noMilestones": "Noch keine Meilensteine.",
@@ -562,13 +563,15 @@
           "table": "Tabelle"
         },
         "summary": {
-          "title": "Projekt-Zeitachse",
+          "title": "Tatsächliche und beim Start geplante Daten",
           "actual": "Tatsächlich",
           "actualTooltip": "Datum, an dem der Projektstatus auf In Bearbeitung geändert wurde",
-          "baseline": "Baseline",
-          "baselineTooltip": "Momentaufnahme der geplanten Daten, erfasst beim Übergang des Projekts zu In Bearbeitung",
+          "baseline": "Beim Start geplant",
+          "baselineTooltip": "Geplante Daten zu dem Zeitpunkt, als das Projekt zu In Bearbeitung wechselte",
           "varianceLate": "{{days}} T zu spät",
-          "varianceEarly": "{{days}} T zu früh"
+          "varianceEarly": "{{days}} T zu früh",
+          "baselineOn": "Beim Start geplant ({{date}})",
+          "endVariance": "Abweichung beim Ende"
         },
         "zoom": {
           "day": "Tag",
@@ -580,6 +583,14 @@
           "completedWithOpenTasks": "Phase als abgeschlossen markiert, obwohl einige Aufgaben noch offen sind.",
           "endBeforeTaskEnd": "Eine verknüpfte Aufgabe ist nach dem Enddatum der Phase fällig.",
           "overdue": "Das Enddatum der Phase ist überschritten, sie ist aber nicht abgeschlossen."
+        },
+        "strip": {
+          "planned": "Geplant: {{start}} bis {{end}}",
+          "baseline": "Beim Start geplant: {{start}} bis {{end}}",
+          "notBefore": "Nicht vor: {{date}}",
+          "deadline": "Frist: {{date}}",
+          "actualStart": "Tatsächlicher Start: {{date}}",
+          "today": "Heute: {{date}}"
         }
       }
     },

@@ -188,7 +188,7 @@ La regla de continuidad se aplica a los dos valores del trabajo en equipo, pero 
 
 ### Trabajo en equipo { #teamwork }
 
-El ajuste **Trabajo en equipo** de cada proyecto, en su panel de propiedades, controla cómo el programador selecciona el proyecto y distribuye su trabajo cada semana.
+El ajuste **Trabajo en equipo** de cada proyecto, en su pestaña **Esfuerzo**, controla cómo el programador selecciona el proyecto y distribuye su trabajo cada semana.
 
 #### Juntos (predeterminado)
 

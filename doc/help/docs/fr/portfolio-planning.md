@@ -188,7 +188,7 @@ La règle de continuité s'applique aux deux valeurs du travail en équipe, mais
 
 ### Travail en équipe { #teamwork }
 
-Le réglage **Travail en équipe** de chaque projet, dans son panneau Propriétés, contrôle comment le planificateur sélectionne le projet et distribue son travail chaque semaine.
+Le réglage **Travail en équipe** de chaque projet, dans son onglet **Charge**, contrôle comment le planificateur sélectionne le projet et distribue son travail chaque semaine.
 
 #### Ensemble (par défaut)
 

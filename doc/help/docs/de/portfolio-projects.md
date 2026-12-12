@@ -102,7 +102,7 @@ Nur mit **Abbrechen** lässt sich ein Projekt löschen. Sobald Sie das Projekt v
 
 Der Projekt-Arbeitsbereich hat zwei Schichten:
 
-- Den **Hauptinhaltsbereich** für die operativen Reiter: **Zusammenfassung**, **Aufgaben**, **Zeitleiste**, **Aufwand**, **Kosten** (mit dem Recht Portfolio-Kosten), **Bewertung**, **Beziehungen**, **Wissen** und **Verlauf** (die Änderungen am Projekt, siehe [Verlauf der Datensätze](record-history.md))
+- Den **Hauptinhaltsbereich** für die operativen Reiter: **Zusammenfassung**, **Aufgaben**, **Zeitstrahl**, **Aufwand**, **Kosten** (mit dem Recht Portfolio-Kosten), **Bewertung**, **Beziehungen**, **Wissen** und **Verlauf** (die Änderungen am Projekt, siehe [Verlauf der Datensätze](record-history.md))
 - Einen persistenten **Eigenschaftenbereich** am rechten Rand für Kerneigenschaften, Teamzuweisung und Quell-Anfragen
 
 Öffnen oder schließen Sie den Eigenschaftenbereich mit der vertikalen Registerkarte am rechten Rand.
@@ -143,12 +143,10 @@ Behandeln Sie den Eigenschaftenbereich als die persistente Identitätskarte des 
 - Herkunft: **Fast-track** oder **Altbestand** für ein direkt erstelltes Projekt. Ein aus einer Anfrage umgewandeltes Projekt behält die Herkunft **Anfrage**
 - Quelle, Kategorie, Stream
 - Unternehmen, Abteilung
-- Geplanter Start, Geplantes Ende
-- Nicht vor, Frist, Teamarbeit
 
-Diese Felder treiben Berichterstattung, Planung, Filterung und den standardmäßigen Portfolio-Kontext an. Klassifizierungswahlen sind besonders wichtig, weil sie beeinflussen, wo das Projekt in der portfolio-übergreifenden Analyse erscheint.
+Diese Felder treiben Berichterstattung, Filterung und den standardmäßigen Portfolio-Kontext an. Klassifizierungswahlen sind besonders wichtig, weil sie beeinflussen, wo das Projekt in der portfolio-übergreifenden Analyse erscheint.
 
-**Nicht vor** ist der erste Tag, an dem das Projekt beginnen darf. **Frist** ist das Datum, bis zu dem es abgeschlossen sein muss. Ein Datum „Nicht vor“ nach der Frist wird abgelehnt. **Teamarbeit** legt fest, wie die Mitwirkenden die Arbeit teilen: Bei **Gemeinsam**, der Vorgabe für ein neues Projekt, arbeiten sie gleichzeitig daran; bei **Jeder für sich** bearbeitet jeder seinen Anteil, sobald er verfügbar ist. Der Roadmap-Generator folgt dieser Einstellung (siehe [Portfolio-Planung](portfolio-planning.md#teamwork)). Diese drei Felder erfordern `portfolio_projects:member`.
+Die Daten des Projekts stehen im Reiter [Zeitstrahl](#timeline), seine **Teamarbeit** im Reiter [Aufwand](#effort).
 
 Ein Stream gehört zu seiner Kategorie und eine Abteilung zu ihrem Unternehmen, auf dieser Seite, in Importen und mit Kad: Ein allein angegebener Stream bringt seine Kategorie mit, und ein Stream einer anderen Kategorie wird abgelehnt, ebenso eine Abteilung eines anderen Unternehmens. Wird nur die Kategorie geändert, wird ein Stream einer anderen Kategorie geleert, und wird nur das Unternehmen geändert, wird eine Abteilung eines anderen Unternehmens geleert.
 
@@ -226,17 +224,29 @@ Dieser Reiter ist für die Verwaltung von projektbezogenen Aufgaben im Kontext, 
 
 Aus Projektsicht ist die wichtige Konsequenz folgende: Aufgabenstatus und Aufgabenzeit sind nicht isoliert. Sie fließen zurück in Zusammenfassung und Aufwand, sodass vernachlässigte Aufgaben das gesamte Projektbild weniger vertrauenswürdig machen.
 
-## Zeitleiste
+## Zeitstrahl { #timeline }
 
-Der Reiter **Zeitleiste** ist der Ort, an dem die Lieferstruktur explizit wird.
+Der Reiter **Zeitstrahl** ist der Ort, an dem die Lieferstruktur explizit wird.
 
-### Projektdaten
+### Zeitplan
 
-Der untere Teil des Reiters zeigt drei Zeilen:
+Der obere Teil des Reiters zeichnet die Daten des Projekts auf einer Linie, über die Monate, die sie abdecken:
+
+- einen Balken vom geplanten Start bis zum geplanten Ende
+- eine dünne Linie darunter für die beim Start geplanten Daten (siehe unten)
+- eine Klammer am Datum **Nicht vor** und eine Raute an der **Frist**
+- eine Markierung am tatsächlichen Start und eine Linie am heutigen Tag
+
+Ein nicht gesetztes Datum zeichnet nichts. Zeigen Sie auf eine Markierung, um ihr Datum zu lesen.
+
+Unter der Linie bearbeiten Sie **Geplanter Start**, **Geplantes Ende**, **Nicht vor** und **Frist**. **Nicht vor** ist der erste Tag, an dem das Projekt beginnen darf. **Frist** ist das Datum, bis zu dem es abgeschlossen sein muss. Ein Datum „Nicht vor“ nach der Frist wird abgelehnt. Diese Felder erfordern `portfolio_projects:member`; andere Personen können sie lesen.
+
+### Tatsächliche und beim Start geplante Daten
+
+Der untere Teil des Reiters zeigt zwei Zeilen:
 
 - **Tatsächlich**: Daten, die durch Ausführungsereignisse erfasst werden (wann das Projekt zu In Bearbeitung wechselte und wann es Erledigt erreichte). Schreibgeschützt im Arbeitsbereich.
-- **Geplant**: Das beabsichtigte Lieferzeitfenster. Bearbeiten Sie diese im Eigenschaftenbereich.
-- **Baseline**: Ein Snapshot der geplanten Daten, der erfasst wurde, als das Projekt zu **In Bearbeitung** wechselte. Abweichungen gegenüber der Baseline werden als `N Tage spät` oder `N Tage früh` angezeigt.
+- **Beim Start geplant**: die geplanten Daten, wie sie waren, als das Projekt zu **In Bearbeitung** wechselte, mit dem Tag dieses Wechsels. Die Spalte **Abweichung beim Ende** vergleicht das geplante Ende mit diesem, als `N T zu spät` oder `N T zu früh`.
 
 ### Phasen
 
@@ -270,7 +280,7 @@ Phasen-Abschluss-Meilensteine folgen der Phase, an die sie angehängt sind. Eige
 
 Nur Phasen mit verwendbaren Start- und Enddaten erscheinen sinnvoll im Gantt. Wenn die Daten vage sind, ist das Diagramm gleichermaßen vage. In der Gantt-Ansicht können Sie Phasenbalken ziehen, um Start-/Enddaten anzupassen (mit Verwaltungsberechtigung).
 
-## Aufwand
+## Aufwand { #effort }
 
 Der Reiter **Aufwand** kombiniert Ausführungsfortschritt, Arbeitslastplanung und tatsächlichen Zeitverbrauch. Diese Kombination ist wichtig, weil ein Projekt, das 80 % Fortschritt mit 20 % verbrauchtem Aufwand meldet, nicht unbedingt effizient ist; es kann einfach schlecht geschätzt sein.
 
@@ -289,6 +299,8 @@ Der Reiter **Aufwand** trennt den geschätzten Aufwand in:
 - **Fachbereichs-Aufwand**
 
 Jede Seite kann auf den entsprechenden Leiter und die Mitwirkenden verteilt werden. Zuweisungen hängen vom Team ab, das im Eigenschaftenbereich konfiguriert ist, sodass Teamänderungen auch hier Planungskonsequenzen haben.
+
+**Teamarbeit** oberhalb der Zuweisung legt fest, wie die Mitwirkenden die Arbeit teilen: Bei **Gemeinsam**, der Vorgabe für ein neues Projekt, arbeiten sie gleichzeitig daran; bei **Jeder für sich** bearbeitet jeder seinen Anteil, sobald er verfügbar ist. Der Roadmap-Generator folgt dieser Einstellung (siehe [Portfolio-Planung](portfolio-planning.md#teamwork)). Sie erfordert `portfolio_projects:member`.
 
 ### Tatsächlicher Aufwand und Zeitprotokoll
 
@@ -538,7 +550,7 @@ Erneut: Das Senden eines Links gewährt keinen Zugriff. Es erspart den Leuten nu
 
 - Verwenden Sie den Eigenschaftenbereich für strukturelle Daten, die sichtbar bleiben sollen, während Sie arbeiten.
 - Verwenden Sie **Zusammenfassung** für die Projekterzählung, die neueste Aktivität und das übergeordnete Betriebsbild.
-- Verwenden Sie **Zeitleiste**, um die Lieferstruktur zu definieren, bevor das Aufgabenvolumen wächst.
+- Verwenden Sie **Zeitstrahl**, um die Lieferstruktur zu definieren, bevor das Aufgabenvolumen wächst.
 - Verwenden Sie **Aufwand** regelmäßig, sonst kommt die Aufwandsabweichung als Überraschung, obwohl die Daten Sie bereits gewarnt haben.
 - Verwenden Sie **Wissen** für wiederverwendbare oder gesteuerte Dokumentation, nicht als zweite Kopie des Zweck-Briefs.
 - Verwenden Sie **Importieren** im Zweck-Editor, wenn ein Projekt-Brief bereits als Word-Dokument existiert, anstatt ihn von Hand neu zu formatieren.

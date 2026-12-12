@@ -539,7 +539,8 @@
           "baseline": "Référence (capturée au passage En cours)",
           "milestones": "Jalons",
           "phases": "Phases",
-          "projectDates": "Dates du projet"
+          "projectDates": "Dates du projet",
+          "planning": "Planning"
         },
         "states": {
           "noMilestones": "Aucun jalon pour le moment.",
@@ -562,13 +563,15 @@
           "table": "Tableau"
         },
         "summary": {
-          "title": "Chronologie du projet",
+          "title": "Dates réelles et de lancement",
           "actual": "Réel",
           "actualTooltip": "Date à laquelle le statut du projet est passé à En cours",
-          "baseline": "Référence",
-          "baselineTooltip": "Instantané des dates planifiées capturé lorsque le projet est passé à En cours",
+          "baseline": "Prévu au lancement",
+          "baselineTooltip": "Dates prévues telles qu'elles étaient au passage du projet à En cours",
           "varianceLate": "{{days}} j de retard",
-          "varianceEarly": "{{days}} j d'avance"
+          "varianceEarly": "{{days}} j d'avance",
+          "baselineOn": "Prévu au lancement ({{date}})",
+          "endVariance": "Écart sur la fin"
         },
         "zoom": {
           "day": "Jour",
@@ -580,6 +583,14 @@
           "completedWithOpenTasks": "Phase marquée terminée alors que certaines tâches sont encore ouvertes.",
           "endBeforeTaskEnd": "Une tâche liée a une échéance postérieure à la date de fin de la phase.",
           "overdue": "La date de fin de la phase est dépassée mais elle n'est pas terminée."
+        },
+        "strip": {
+          "planned": "Prévu : du {{start}} au {{end}}",
+          "baseline": "Prévu au lancement : du {{start}} au {{end}}",
+          "notBefore": "Pas avant : {{date}}",
+          "deadline": "Échéance : {{date}}",
+          "actualStart": "Début réel : {{date}}",
+          "today": "Aujourd'hui : {{date}}"
         }
       }
     },

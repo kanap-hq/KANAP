@@ -188,7 +188,7 @@ Die Kontinuitätsregel gilt für beide Einstellungen der Teamarbeit, aber die Ma
 
 ### Teamarbeit { #teamwork }
 
-Die Einstellung **Teamarbeit** jedes Projekts, in seinem Eigenschaftenbereich, steuert, wie der Planer das Projekt auswählt und seine Arbeit jede Woche verteilt.
+Die Einstellung **Teamarbeit** jedes Projekts, im Reiter **Aufwand**, steuert, wie der Planer das Projekt auswählt und seine Arbeit jede Woche verteilt.
 
 #### Gemeinsam (Standard)
 
