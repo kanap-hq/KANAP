@@ -721,7 +721,7 @@ export class ApplicationsCsvService {
       const appId = row.existingEntity?.id ? String(row.existingEntity.id) : null;
       const body = audiences.get(row.raw);
       const companyIds = body
-        ? (body.all_companies ? directory.companies.map((company) => company.id) : body.company_ids ?? [])
+        ? (body.all_companies === true ? directory.companies.map((company) => company.id) : (body.company_ids as string[] | undefined) ?? [])
         : (appId ? storedAudiences.get(appId)?.companyIds ?? [] : []);
       const plan = deploymentRowPlan(row.raw, directory, appId ? storedDeployments.get(appId) ?? [] : [], companyIds);
       if (!plan) continue;
