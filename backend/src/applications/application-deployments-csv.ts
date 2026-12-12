@@ -2,6 +2,7 @@ import type { EntityManager } from 'typeorm';
 import { importCell } from '../common/csv/csv-import-cells';
 import { findCompany, type AudienceDirectory } from './application-audience-csv';
 import { DEPLOYMENT_NAME_MAX } from '../app-instances/app-instances.service';
+import { escapeCellName, indexUnescaped, splitUnescaped, unescapeCellName as unescapeName } from '../common/csv/csv-escaped-names';
 
 /**
  * The Deployments column of the applications file (export and import). Each deployment is written
@@ -28,34 +29,9 @@ const LIST_SEPARATOR = '; ';
 const NAME_MARK = '/';
 const COMPANIES_MARK = ':';
 const COMPANY_SEPARATOR = '|';
-const ESCAPE = '\\';
 
-/** A name as the cell writes it: `\` before each reserved character (`\ ; : / |`). */
-const escapeName = (text: string) => text.replace(/[\\;:/|]/g, (char) => `${ESCAPE}${char}`);
-
-/** `text` cut at each `separator` that no `\` escapes (the escapes kept). */
-function splitUnescaped(text: string, separator: string): string[] {
-  const parts: string[] = [];
-  let start = 0;
-  for (let at = 0; at < text.length; at += 1) {
-    if (text[at] === ESCAPE) at += 1;
-    else if (text[at] === separator) {
-      parts.push(text.slice(start, at));
-      start = at + 1;
-    }
-  }
-  parts.push(text.slice(start));
-  return parts;
-}
-
-/** The first `separator` of `text` that no `\` escapes, or -1. */
-const indexUnescaped = (text: string, separator: string) => {
-  const head = splitUnescaped(text, separator)[0];
-  return head.length === text.length ? -1 : head.length;
-};
-
-/** A name read back: `\x` is `x`; a `\` at the end stays. */
-const unescapeName = (text: string) => text.replace(/\\([\s\S])/g, '$1');
+/** A name as the cell writes it (`csv-escaped-names.ts`): `\` before each reserved character (`\ ; : / |`). */
+const escapeName = (text: string) => escapeCellName(text, ';:/|');
 
 /** A deployment as the file reads it: its environment, name and companies (ids). */
 type StoredDeployment = { id: string; environment: string; name: string | null; companyIds: string[] };

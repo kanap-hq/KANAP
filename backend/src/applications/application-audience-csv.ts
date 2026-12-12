@@ -1,4 +1,5 @@
 import type { EntityManager } from 'typeorm';
+import { escapeCellName, splitUnescaped, unescapeCellName } from '../common/csv/csv-escaped-names';
 import { importCell } from '../common/csv/csv-import-cells';
 import type { ApplicationAudienceInput } from './services/applications-owners.service';
 
@@ -7,7 +8,10 @@ import type { ApplicationAudienceInput } from './services/applications-owners.se
  * of an application's companies and of its chosen departments, separated by `;`. A department is
  * written "Department · Company" when the application has more than one company, so that the file
  * names it alone. The whole group is written by a reserved word, the same at the export and the
- * import, in every language: `__ALL__` (as `__CLEAR__` is the older files' `-`).
+ * import, in every language: `__ALL__` (as `__CLEAR__` is the older files' `-`). In a name, `\`
+ * escapes the next character (`csv-escaped-names.ts`, as the Deployments column): the export writes
+ * `\;` and `\\` for those characters of a company's or a department's name, so that any name imports
+ * back as it is.
  *
  * The import reads a company by its name (case aside) or its reference (COMP-4), a department by
  * its reference (DEPT-2), "Department · Company", or its name alone when one department of the
@@ -21,6 +25,8 @@ import type { ApplicationAudienceInput } from './services/applications-owners.se
 export const APPLICATION_ALL_COMPANIES_CELL = '__ALL__';
 const LIST_SEPARATOR = '; ';
 const DEPARTMENT_OF = ' · ';
+/** A name as the cell writes it: `\` before `;` and `\`. */
+const escapeName = (text: string) => escapeCellName(text, ';');
 
 /** An application's audience as the file writes it. */
 export type ApplicationAudienceNames = {
@@ -63,14 +69,16 @@ export async function audienceNamesOf(manager: EntityManager, tenantId: string, 
 /** The Companies cell: the names, or the reserved word of the whole group. */
 export function companiesCell(audience: ApplicationAudienceNames | undefined): string {
   if (!audience) return '';
-  return audience.all_companies ? APPLICATION_ALL_COMPANIES_CELL : audience.companies.join(LIST_SEPARATOR);
+  return audience.all_companies ? APPLICATION_ALL_COMPANIES_CELL : audience.companies.map(escapeName).join(LIST_SEPARATOR);
 }
 
 /** The Departments cell: each name, with its company when the application has more than one. */
 export function departmentsCell(audience: ApplicationAudienceNames | undefined): string {
   if (!audience) return '';
   const withCompany = audience.companies.length > 1;
-  return audience.departments.map((row) => (withCompany ? `${row.name}${DEPARTMENT_OF}${row.company}` : row.name)).join(LIST_SEPARATOR);
+  return audience.departments
+    .map((row) => (withCompany ? `${escapeName(row.name)}${DEPARTMENT_OF}${escapeName(row.company)}` : escapeName(row.name)))
+    .join(LIST_SEPARATOR);
 }
 
 type DirectoryCompany = { id: string; name: string; item_number: number | null };
@@ -126,7 +134,8 @@ const refNumber = (text: string, prefix: string) => {
   const match = text.trim().match(new RegExp(`^${prefix}-?0*(\\d{1,9})$`, 'i'));
   return match ? Number(match[1]) : null;
 };
-const tokens = (text: string) => text.split(';').map((part) => part.trim()).filter(Boolean);
+/** The values of a cell, cut at the `;` no `\` escapes, the escapes kept (a department's ` · ` is read before they go). */
+const tokens = (text: string) => splitUnescaped(text, ';').map((part) => part.trim()).filter(Boolean);
 const sameSet = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join(',') === [...b].sort().join(',');
 
 /** A company of a cell: by its reference (COMP-4), else by its name, case aside. */
@@ -160,7 +169,7 @@ export function audienceRowInput(
     allCompanies = false;
     companyIds = [];
   } else if (companiesCellRead.kind === 'value') {
-    const named = tokens(companiesCellRead.text);
+    const named = tokens(companiesCellRead.text).map((token) => unescapeCellName(token).trim());
     allCompanies = named.some((token) => token.toUpperCase() === APPLICATION_ALL_COMPANIES_CELL);
     companyIds = [];
     for (const token of named) {
@@ -215,26 +224,27 @@ function findDepartment(directory: AudienceDirectory, token: string, chosen: Set
   }
   const at = token.lastIndexOf('·');
   if (at > 0) {
-    const name = token.slice(0, at).trim();
-    const companyToken = token.slice(at + 1).trim();
+    const name = unescapeCellName(token.slice(0, at)).trim();
+    const companyToken = unescapeCellName(token.slice(at + 1)).trim();
     const company = findCompany(directory, companyToken);
     if (!company) {
       return { error: { column: 'departments', code: 'APPLICATION_COMPANY_NOT_FOUND', message: `No company named "${companyToken}".`, params: { name: companyToken } } };
     }
     const found = directory.departments.find((department) => department.company_id === company.id && key(department.name) === key(name));
-    return found ? { id: found.id } : notFound(token);
+    return found ? { id: found.id } : notFound(`${name}${DEPARTMENT_OF}${companyToken}`);
   }
-  const named = directory.departments.filter((department) => key(department.name) === key(token));
+  const plain = unescapeCellName(token).trim();
+  const named = directory.departments.filter((department) => key(department.name) === key(plain));
   const inChosen = named.filter((department) => chosen.has(department.company_id));
   const candidates = inChosen.length > 0 ? inChosen : named;
   if (candidates.length === 1) return { id: candidates[0].id };
-  if (candidates.length === 0) return notFound(token);
+  if (candidates.length === 0) return notFound(plain);
   return {
     error: {
       column: 'departments',
       code: 'APPLICATION_DEPARTMENT_AMBIGUOUS',
-      message: `Several departments are named "${token}": write "${token}${DEPARTMENT_OF}Company", or its reference (DEPT-n).`,
-      params: { name: token },
+      message: `Several departments are named "${plain}": write "${token}${DEPARTMENT_OF}Company", or its reference (DEPT-n).`,
+      params: { name: plain },
     },
   };
 }

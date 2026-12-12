@@ -746,7 +746,7 @@ The owners of each type follow their own cells. When all the cells of a type are
 | `companies` | Companies that use the application | Names or references (`COMP-4`), separated by `;`. `__ALL__` stands for the whole group, in every language |
 | `departments` | Departments chosen | Names or references (`DEPT-2`), separated by `;`. A name that several companies use is written `Department · Company` |
 
-An empty cell keeps the stored value, and `-` empties the column. Emptying **Companies** empties **Departments** too. When the **Companies** cell changes and the **Departments** cell is empty, the departments of the companies kept stay, and those of the companies removed go. The export writes each department with its company when the application has several companies.
+An empty cell keeps the stored value, and `-` empties the column. Emptying **Companies** empties **Departments** too. When the **Companies** cell changes and the **Departments** cell is empty, the departments of the companies kept stay, and those of the companies removed go. The export writes each department with its company when the application has several companies. In a name, `\` keeps the next character as text: write `\;` for a `;` and `\\` for a `\`, as the export does.
 
 #### Deployments { #csv-deployments }
 

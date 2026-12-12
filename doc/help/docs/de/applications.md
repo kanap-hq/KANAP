@@ -746,7 +746,7 @@ Die Verantwortlichen jedes Typs folgen ihren eigenen Zellen. Wenn alle Zellen ei
 | `companies` | Unternehmen, die die Anwendung nutzen | Namen oder Referenzen (`COMP-4`), getrennt durch `;`. `__ALL__` steht in jeder Sprache für den gesamten Konzern |
 | `departments` | Gewählte Abteilungen | Namen oder Referenzen (`DEPT-2`), getrennt durch `;`. Ein Name, den mehrere Unternehmen verwenden, wird `Abteilung · Unternehmen` geschrieben |
 
-Eine leere Zelle behält den gespeicherten Wert, und `-` leert die Spalte. Wird **Unternehmen** geleert, wird auch **Abteilungen** geleert. Ändert sich die Zelle **Unternehmen** und ist die Zelle **Abteilungen** leer, bleiben die Abteilungen der behaltenen Unternehmen, und die der entfernten Unternehmen gehen. Der Export schreibt jede Abteilung mit ihrem Unternehmen, wenn die Anwendung mehrere Unternehmen hat.
+Eine leere Zelle behält den gespeicherten Wert, und `-` leert die Spalte. Wird **Unternehmen** geleert, wird auch **Abteilungen** geleert. Ändert sich die Zelle **Unternehmen** und ist die Zelle **Abteilungen** leer, bleiben die Abteilungen der behaltenen Unternehmen, und die der entfernten Unternehmen gehen. Der Export schreibt jede Abteilung mit ihrem Unternehmen, wenn die Anwendung mehrere Unternehmen hat. In einem Namen behält `\` das folgende Zeichen als Text: Schreiben Sie `\;` für ein `;` und `\\` für ein `\`, wie es der Export tut.
 
 #### Bereitstellungen { #csv-deployments }
 

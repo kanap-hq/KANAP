@@ -746,7 +746,7 @@ Les responsables de chaque type suivent leurs propres cellules. Quand toutes les
 | `companies` | Sociétés qui utilisent l'application | Noms ou références (`COMP-4`), séparés par `;`. `__ALL__` désigne tout le groupe, dans toutes les langues |
 | `departments` | Départements choisis | Noms ou références (`DEPT-2`), séparés par `;`. Un nom que plusieurs sociétés utilisent s'écrit `Département · Société` |
 
-Une cellule vide garde la valeur enregistrée, et `-` vide la colonne. Vider **Sociétés** vide aussi **Départements**. Quand la cellule **Sociétés** change et que la cellule **Départements** est vide, les départements des sociétés gardées restent, et ceux des sociétés retirées partent. L'export écrit chaque département avec sa société quand l'application a plusieurs sociétés.
+Une cellule vide garde la valeur enregistrée, et `-` vide la colonne. Vider **Sociétés** vide aussi **Départements**. Quand la cellule **Sociétés** change et que la cellule **Départements** est vide, les départements des sociétés gardées restent, et ceux des sociétés retirées partent. L'export écrit chaque département avec sa société quand l'application a plusieurs sociétés. Dans un nom, `\` garde le caractère suivant comme texte : écrivez `\;` pour un `;` et `\\` pour un `\`, comme le fait l'export.
 
 #### Déploiements { #csv-deployments }
 

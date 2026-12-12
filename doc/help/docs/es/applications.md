@@ -746,7 +746,7 @@ Los responsables de cada tipo siguen sus propias celdas. Cuando todas las celdas
 | `companies` | Empresas que usan la aplicación | Nombres o referencias (`COMP-4`), separados por `;`. `__ALL__` designa todo el grupo, en todos los idiomas |
 | `departments` | Departamentos elegidos | Nombres o referencias (`DEPT-2`), separados por `;`. Un nombre que usan varias empresas se escribe `Departamento · Empresa` |
 
-Una celda vacía conserva el valor guardado, y `-` vacía la columna. Vaciar **Empresas** vacía también **Departamentos**. Cuando la celda **Empresas** cambia y la celda **Departamentos** está vacía, los departamentos de las empresas que se mantienen se quedan, y los de las empresas quitadas se van. La exportación escribe cada departamento con su empresa cuando la aplicación tiene varias empresas.
+Una celda vacía conserva el valor guardado, y `-` vacía la columna. Vaciar **Empresas** vacía también **Departamentos**. Cuando la celda **Empresas** cambia y la celda **Departamentos** está vacía, los departamentos de las empresas que se mantienen se quedan, y los de las empresas quitadas se van. La exportación escribe cada departamento con su empresa cuando la aplicación tiene varias empresas. En un nombre, `\` conserva el carácter siguiente como texto: escriba `\;` para un `;` y `\\` para un `\`, como hace la exportación.
 
 #### Despliegues { #csv-deployments }
 
