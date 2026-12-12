@@ -124,7 +124,9 @@ export async function loadPlanningData(
             p.it_effort_allocation_mode, p.business_effort_allocation_mode, p.it_lead_id, p.business_lead_id,
             to_char(p.planned_start, 'YYYY-MM-DD') AS planned_start,
             to_char(p.planned_end, 'YYYY-MM-DD') AS planned_end,
-            to_char(p.actual_start, 'YYYY-MM-DD') AS actual_start
+            to_char(p.actual_start, 'YYYY-MM-DD') AS actual_start,
+            to_char(p.deadline, 'YYYY-MM-DD') AS deadline,
+            to_char(p.not_before, 'YYYY-MM-DD') AS not_before
      FROM portfolio_projects p
      WHERE p.tenant_id = $1 AND p.status = ANY($2::text[])
      ORDER BY p.item_number ASC`,
@@ -202,8 +204,8 @@ export async function loadPlanningData(
       it: side('it', r.it_lead_id, r.it_effort_allocation_mode),
       business: side('business', r.business_lead_id, r.business_effort_allocation_mode),
       blockers: blockersOf.get(r.id) ?? [],
-      notBefore: null,
-      deadline: null,
+      notBefore: r.not_before ?? null,
+      deadline: r.deadline ?? null,
     };
   });
 

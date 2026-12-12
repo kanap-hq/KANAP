@@ -444,6 +444,7 @@
   "classification_retired": "Diese Stufe wird nicht mehr angeboten. Wählen Sie eine andere Stufe.",
   "owner_email_unknown": "Kein Benutzer mit der E-Mail-Adresse {{email}}.",
   "dates_inconsistent": "Supportende und Stilllegungsdatum dürfen nicht vor dem Go-live-Datum liegen.",
+  "not_before_after_deadline": "Das Datum „Nicht vor“ darf nicht nach der Frist liegen.",
   "suite_has_children_one": "Lösen Sie zuerst die zugeordnete Anwendung.",
   "suite_has_children_other": "Lösen Sie zuerst die {{count}} zugeordneten Anwendungen.",
   "suite_cycle": "Diese Anwendung enthält bereits {{name}}: Sie kann nicht dazugehören.",

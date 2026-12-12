@@ -3,6 +3,8 @@ import type { TFunction } from 'i18next';
 import {
   Box,
   IconButton,
+  MenuItem,
+  Select,
   Slider,
   Stack,
   Tooltip,
@@ -21,7 +23,8 @@ import { formatFigure, formatLocaleFigure } from '../../figures';
 import EffortAllocationDialog, { type EligibleUser } from '../../components/EffortAllocationDialog';
 import { type AllocationUser, type EffortAllocationData } from '../../components/EffortAllocationTable';
 import LogTimeDialog, { type TimeEntryData } from '../../components/LogTimeDialog';
-import { useKanapDialogs } from '../../../../components/design';
+import { PropertyRow, useKanapDialogs } from '../../../../components/design';
+import { drawerMenuItemSx, drawerSelectSx } from '../../../../theme/formSx';
 import { effortTabSx } from './effortTabSx';
 
 type ProjectEffortTabProps = {
@@ -41,6 +44,8 @@ type ProjectEffortTabProps = {
   taskTimeEntries: any[];
   taskTimeSummary?: { it_hours: number; business_hours: number; total_hours: number };
 };
+
+const SCHEDULING_MODES = ['collaborative', 'independent'] as const;
 
 function getEffortVariance(estimated: number | null, baseline: number | null): number | null {
   if (estimated == null || baseline == null) return null;
@@ -407,6 +412,27 @@ export default function ProjectEffortTab({
             <Box className="kanap-section-head">
               <Typography component="h2" className="kanap-section-title">{t('workspace.project.effort.sections.allocation')}</Typography>
             </Box>
+            {/* How the contributors below share the work; a project without a mode works together. */}
+            <PropertyRow
+              label={t('workspace.project.fields.schedulingMode')}
+              hint={t('workspace.project.hints.schedulingMode')}
+              sx={{ py: 0, width: 240 }}
+            >
+              <Select
+                value={form?.scheduling_mode || 'collaborative'}
+                onChange={(event) => onUpdate({ scheduling_mode: String(event.target.value) })}
+                disabled={!canManage}
+                variant="standard"
+                SelectDisplayProps={{ 'aria-label': t('workspace.project.fields.schedulingMode') }}
+                sx={drawerSelectSx}
+              >
+                {SCHEDULING_MODES.map((mode) => (
+                  <MenuItem key={mode} value={mode} sx={drawerMenuItemSx}>
+                    {t(`workspace.project.schedulingModes.${mode}`)}
+                  </MenuItem>
+                ))}
+              </Select>
+            </PropertyRow>
             <Box className="kanap-alloc-grid">
               <AllocationBlock
                 canManage={canManage}

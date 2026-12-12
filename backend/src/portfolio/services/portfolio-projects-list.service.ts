@@ -107,6 +107,8 @@ export const compileProjectLinkFilter = (
 const projectDateFields = new Map<string, string>([
   ['planned_start', 'p.planned_start'],
   ['planned_end', 'p.planned_end'],
+  ['deadline', 'p.deadline'],
+  ['not_before', 'p.not_before'],
   // The creation day, not the instant: the grid sends plain days, and the portfolio reports
   // link to age brackets counted in whole days.
   ['created_at', 'p.created_at::date'],
@@ -245,6 +247,9 @@ const PROJECT_FILTER_TARGETS: Record<string, FilterTargetConfig> = {
   execution_progress: { expression: 'p.execution_progress', dataType: 'number' },
   planned_start: { expression: 'p.planned_start', textExpression: 'CAST(p.planned_start AS TEXT)', dataType: 'string' },
   planned_end: { expression: 'p.planned_end', textExpression: 'CAST(p.planned_end AS TEXT)', dataType: 'string' },
+  deadline: { expression: 'p.deadline', textExpression: 'CAST(p.deadline AS TEXT)', dataType: 'string' },
+  not_before: { expression: 'p.not_before', textExpression: 'CAST(p.not_before AS TEXT)', dataType: 'string' },
+  scheduling_mode: { expression: 'p.scheduling_mode', dataType: 'string' },
   created_at: { expression: 'p.created_at', textExpression: 'CAST(p.created_at AS TEXT)', dataType: 'string' },
   // Derived filter targets for joined/computed columns
   source_name: {
@@ -378,7 +383,7 @@ export class PortfolioProjectsListService extends PortfolioProjectsBaseService {
     // Sorting
     const validFields = new Set([
       'name', 'status', 'origin', 'source_id', 'category_id', 'stream_id', 'priority_score',
-      'planned_start', 'planned_end', 'execution_progress', 'created_at', 'updated_at',
+      'planned_start', 'planned_end', 'deadline', 'not_before', 'scheduling_mode', 'execution_progress', 'created_at', 'updated_at',
     ]);
     const sortField = validFields.has(sort.field) ? sort.field : 'created_at';
     // For priority_score, put NULLs last so projects without scores appear at the end
@@ -612,7 +617,7 @@ export class PortfolioProjectsListService extends PortfolioProjectsBaseService {
     // Sorting
     const validFields = new Set([
       'name', 'status', 'origin', 'source_id', 'category_id', 'stream_id', 'priority_score',
-      'planned_start', 'planned_end', 'execution_progress', 'created_at', 'updated_at',
+      'planned_start', 'planned_end', 'deadline', 'not_before', 'scheduling_mode', 'execution_progress', 'created_at', 'updated_at',
     ]);
     const sortField = validFields.has(sort.field) ? sort.field : 'created_at';
     const nullsOption = sortField === 'priority_score' ? 'NULLS LAST' : undefined;

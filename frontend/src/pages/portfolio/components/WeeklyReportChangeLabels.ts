@@ -32,6 +32,8 @@ const PORTFOLIO_FIELD_KEYS: Record<string, string> = {
   it_lead_id: 'itLead',
   planned_start: 'plannedStart',
   planned_end: 'plannedEnd',
+  deadline: 'deadline',
+  not_before: 'notBefore',
   actual_start: 'actualStart',
   actual_end: 'actualEnd',
   converted_date: 'convertedDate',

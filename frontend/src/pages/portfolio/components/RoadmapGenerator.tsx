@@ -1067,6 +1067,8 @@ export default function RoadmapGenerator({ onApplied }: Props) {
   const locale = useLocale();
   const { hasLevel } = useAuth();
   const canEditProjectDates = hasLevel('portfolio_projects', 'contributor');
+  // The scheduling mode is a member's setting (the API refuses it to a contributor).
+  const canEditSchedulingMode = hasLevel('portfolio_projects', 'member');
   const { t } = useTranslation(['portfolio', 'common', 'ops']);
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<RoadmapTab>('schedule');
@@ -2056,7 +2058,7 @@ export default function RoadmapGenerator({ onApplied }: Props) {
     currentMode: SchedulingMode,
     nextMode: SchedulingMode,
   ) => {
-    if (!canEditProjectDates || currentMode === nextMode) return;
+    if (!canEditSchedulingMode || currentMode === nextMode) return;
     setError(null);
     setApplyError(null);
     setSuccess(null);
@@ -2521,7 +2523,7 @@ export default function RoadmapGenerator({ onApplied }: Props) {
                                 <SchedulingModeControl
                                   value={schedulingMode}
                                   disabled={loading || isSavingSchedulingMode}
-                                  canEdit={canEditProjectDates}
+                                  canEdit={canEditSchedulingMode}
                                   onChange={(next) => {
                                     void handleSchedulingModeChange(project.projectId, schedulingMode, next);
                                   }}
@@ -2701,7 +2703,7 @@ export default function RoadmapGenerator({ onApplied }: Props) {
                                     <SchedulingModeControl
                                       value={project.schedulingMode}
                                       disabled={loading || isSavingSchedulingMode}
-                                      canEdit={canEditProjectDates}
+                                      canEdit={canEditSchedulingMode}
                                       onChange={(next) => {
                                         void handleSchedulingModeChange(project.projectId, project.schedulingMode, next);
                                       }}

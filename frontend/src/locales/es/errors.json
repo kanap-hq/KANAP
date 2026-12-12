@@ -444,6 +444,7 @@
   "classification_retired": "Este nivel ya no se propone. Elija otro nivel.",
   "owner_email_unknown": "Ningún usuario con el correo {{email}}.",
   "dates_inconsistent": "El fin de soporte y la fecha de retiro no pueden ser anteriores a la puesta en producción.",
+  "not_before_after_deadline": "La fecha «No antes de» no puede ser posterior a la fecha límite.",
   "suite_has_children_one": "Desvincule primero la aplicación asociada.",
   "suite_has_children_other": "Desvincule primero las {{count}} aplicaciones asociadas.",
   "suite_cycle": "Esta aplicación ya contiene {{name}}: no puede formar parte de ella.",

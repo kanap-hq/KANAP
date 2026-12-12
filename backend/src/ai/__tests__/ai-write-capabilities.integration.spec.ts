@@ -1819,6 +1819,51 @@ async function testLineCreatedWithItsAmountInOneApproval(harness: Harness) {
  * A budget line changed by Kad (`update_business_record`) has one history row "by Kad", with the
  * card's reference, and its contacts' row too when the new supplier brings its contacts.
  */
+/**
+ * Kad sets a project's deadline and "not before" date on the card, as the project page; a "not before"
+ * date sent alone after the stored deadline is refused at preview, in the service's words.
+ */
+async function testProjectScheduleDatesByKad(harness: Harness) {
+  await withSeededTransaction(harness, async (runner, seed) => {
+    const ctx = context(seed, runner, 'project-schedule');
+    const preview = await executeToolPreview(harness, ctx, 'update_business_record', {
+      entity_type: 'projects', ref: seed.projectId, fields: { deadline: '2027-03-31', not_before: '2027-01-04' },
+    });
+    await approvePreview(harness, ctx, preview);
+    const [row] = await runner.query(
+      `SELECT to_char(deadline, 'YYYY-MM-DD') AS deadline, to_char(not_before, 'YYYY-MM-DD') AS not_before
+         FROM portfolio_projects WHERE tenant_id = $1 AND id = $2`,
+      [seed.tenantId, seed.projectId],
+    );
+    assert.deepEqual(row, { deadline: '2027-03-31', not_before: '2027-01-04' }, 'Kad writes both dates');
+    // The project's context gives the days as written, and the mode with the words of the panel.
+    const contextRead = await harness.tools.execute(ctx, 'get_entity_context', { entity_type: 'projects', entity_id: seed.projectId }) as any;
+    const meta = contextRead.entity.metadata;
+    assert.deepEqual([meta.deadline, meta.not_before], ['2027-03-31', '2027-01-04'], 'the context gives the days');
+    assert.ok(meta.planned_start === null || /^\d{4}-\d{2}-\d{2}$/.test(meta.planned_start), `the planned start is a day (${JSON.stringify(meta.planned_start)})`);
+    assert.equal(meta.scheduling_mode, 'independent');
+    assert.equal(meta.scheduling_mode_name, 'Each on their own', 'the mode with its name');
+    // A day that does not exist is refused at preview, as the write would; a date-time shows its day.
+    await expectRejects(
+      () => harness.tools.execute(ctx, 'update_business_record', {
+        entity_type: 'projects', ref: seed.projectId, fields: { deadline: '2027-02-30' },
+      }),
+      /^deadline is not a valid date\. Use YYYY-MM-DD\.$/,
+    );
+    const timed = await executeToolPreview(harness, ctx, 'update_business_record', {
+      entity_type: 'projects', ref: seed.projectId, fields: { planned_end: '2027-02-15T18:30:00+01:00' },
+    });
+    assert.equal(JSON.stringify(timed).includes('2027-02-15T18:30'), false, 'the card shows the day, never the time');
+    assert.ok(JSON.stringify(timed).includes('2027-02-15'), 'the card shows the day');
+    await expectRejects(
+      () => harness.tools.execute(ctx, 'update_business_record', {
+        entity_type: 'projects', ref: seed.projectId, fields: { not_before: '2027-04-15' },
+      }),
+      /^The not-before date \(2027-04-15\) cannot come after the deadline \(2027-03-31\)\.$/,
+    );
+  });
+}
+
 async function testBudgetLineUpdateHistoryByKad(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
     const ctx = context(seed, runner, 'budget-history');
@@ -2043,6 +2088,7 @@ async function run() {
     await testBudgetLinesByBusinessReference(harness);
     await testLineCreatedWithItsAmountInOneApproval(harness);
     await testBudgetLineUpdateHistoryByKad(harness);
+    await testProjectScheduleDatesByKad(harness);
     await testBudgetLineSingleFamilyWrites(harness);
     await testLegacyBudgetLinePreviewUndoRefused(harness);
   } finally {

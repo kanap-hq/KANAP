@@ -9,7 +9,8 @@ Naviguez vers **Portefeuille > Planification**.
 **Autorisations** :
 - Vous avez besoin de `portfolio_projects:reader` pour accéder à la page Planification et aux données chronologiques.
 - Vous avez besoin de `portfolio_reports:reader` pour générer des scénarios de roadmap.
-- Vous avez besoin de `portfolio_projects:contributor` pour glisser les dates des projets, changer le mode de planification d'un projet et appliquer les dates générées.
+- Vous avez besoin de `portfolio_projects:contributor` pour glisser les dates des projets et appliquer les dates générées.
+- Vous avez besoin de `portfolio_projects:member` pour changer le travail en équipe d'un projet.
 
 Si vous ne voyez pas Planification dans le menu, demandez à votre administrateur de vous accorder l'accès requis.
 
@@ -51,7 +52,6 @@ Le générateur de roadmap calcule les dates proposées des projets à partir du
 - **Limite de parallélisme** : nombre maximum de projets simultanés par contributeur
 - **Mode d'optimisation** : Orienté priorité ou Orienté achèvement
 - **Recalculer les projets déjà planifiés** (activé par défaut)
-- **Planification collaborative** (désactivée par défaut)
 - **Pénalité de changement de contexte** et **seuil de changement de contexte**
 
 **Important** : lorsque **Recalculer les projets déjà planifiés** est activé, les projets qui ont déjà des dates planifiées peuvent être déplacés dans le scénario généré.
@@ -181,30 +181,30 @@ Les projets en cours sont traités dans l'ordre de classement (priorité la plus
 
 **Effet** : avec **Limite de parallélisme = 1**, un contributeur travaillant sur un projet doit le terminer (ou attendre qu'il soit débloqué) avant d'en commencer un nouveau. Avec des limites plus élevées, le travail en cours remplit d'abord les slots et les slots restants deviennent disponibles pour de nouveaux projets.
 
-La règle de continuité s'applique dans les modes collaboratif et non collaboratif, mais la vérification de faisabilité diffère :
+La règle de continuité s'applique aux deux valeurs du travail en équipe, mais la vérification de faisabilité diffère :
 
-- **Collaboratif** : tous les contributeurs qui continuent sur un projet doivent avoir des slots libres pour que le projet soit pré-sélectionné dans son ensemble.
-- **Non collaboratif** : chaque contributeur qui continue est individuellement pré-sélectionné s'il a un slot libre.
+- **Ensemble** : tous les contributeurs qui continuent sur un projet doivent avoir des slots libres pour que le projet soit pré-sélectionné dans son ensemble.
+- **Chacun pour soi** : chaque contributeur qui continue est individuellement pré-sélectionné s'il a un slot libre.
 
-### Planification collaborative
+### Travail en équipe { #teamwork }
 
-L'option **Planification collaborative** contrôle comment le planificateur sélectionne les projets et distribue le travail chaque semaine.
+Le réglage **Travail en équipe** de chaque projet, dans son onglet **Charge**, contrôle comment le planificateur sélectionne le projet et distribue son travail chaque semaine.
 
-#### Collaboratif (option ACTIVÉE)
+#### Ensemble (par défaut)
 
 Tous les contributeurs assignés à un projet doivent avoir un slot de parallélisation libre **et** de la capacité disponible pour que le projet soit sélectionné. Si même un seul contributeur est pleinement occupé, le projet entier attend.
 
 Le travail est réparti **proportionnellement** : tous les contributeurs progressent au rythme du contributeur le plus contraint. Si le contributeur A a 4 jours disponibles et le contributeur B a 1 jour, le projet progresse au rythme contraint par la disponibilité du contributeur B. Cela garde tous les contributeurs synchronisés mais signifie que la capacité disponible des contributeurs plus rapides est inutilisée sur ce projet.
 
-Utilisez la planification collaborative lorsque les projets nécessitent véritablement que tous les membres de l'équipe travaillent en synchrone (par ex. phases de développement fortement couplées, ateliers ou livrables conjoints).
+Utilisez **Ensemble** lorsque les projets nécessitent véritablement que tous les membres de l'équipe travaillent en synchrone (par ex. phases de développement fortement couplées, ateliers ou livrables conjoints).
 
-#### Non collaboratif (option DÉSACTIVÉE, par défaut)
+#### Chacun pour soi
 
 Un projet est sélectionné si **n'importe quel** contributeur a un slot de parallélisation libre et de la capacité disponible. Les contributeurs travaillent **indépendamment** : chacun consomme de la charge à son propre rythme, jusqu'à sa capacité hebdomadaire disponible. Un projet peut progresser même si certains de ses contributeurs sont occupés avec d'autres travaux.
 
 Ce mode inclut une **garde de démarrage minimum** pour les nouveaux projets : un projet ne commence que si la consommation totale attendue de tous les contributeurs faisables est d'au moins 0,5 jour cette semaine. Cela empêche des dates de début trop optimistes dues à de petites consommations minimales. La garde ne s'applique pas aux continuations (les projets déjà démarrés continuent via la règle de continuité quelle que soit la capacité hebdomadaire).
 
-Utilisez la planification non collaborative (par défaut) lorsque les contributeurs peuvent travailler sur leurs portions indépendamment, ce qui est typique pour la plupart des projets IT où les différents membres de l'équipe gèrent des tâches séparées.
+Utilisez **Chacun pour soi** lorsque les contributeurs peuvent travailler sur leurs portions indépendamment, ce qui est typique pour la plupart des projets IT où les différents membres de l'équipe gèrent des tâches séparées.
 
 ### Limite de parallélisation
 

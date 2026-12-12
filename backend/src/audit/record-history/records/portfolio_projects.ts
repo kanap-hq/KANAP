@@ -88,7 +88,7 @@ export const portfolioProjectsRecord = {
   exclusions: [],
 } as const satisfies RecordHistoryRecord;
 
-/** A project, as its own audit rows record it (39 columns, plus the conversion's source request). */
+/** A project, as its own audit rows record it (41 columns, plus the conversion's source request). */
 const PROJECT_FIELDS: HistoryFields = {
   name: shown(),
   status: shown(),
@@ -105,6 +105,8 @@ const PROJECT_FIELDS: HistoryFields = {
   it_lead_id: shown('user'),
   planned_start: shown(),
   planned_end: shown(),
+  deadline: shown(),
+  not_before: shown(),
   actual_start: shown(),
   actual_end: shown(),
   baseline_start_date: shown(),
