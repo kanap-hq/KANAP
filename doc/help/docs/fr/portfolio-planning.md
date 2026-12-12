@@ -1,25 +1,62 @@
 # Planification du portefeuille
 
-La planification du portefeuille vous aide à planifier et mettre à jour les dates des projets au niveau du portefeuille. Elle combine une vue chronologique manuelle avec un générateur de roadmap automatique qui planifie les projets en fonction de la charge restante, des dépendances et de la capacité des contributeurs.
+La planification du portefeuille montre quand vos projets peuvent réellement aboutir avec les personnes dont vous disposez. Elle s'ouvre sur la **Feuille de route**, calculée à partir de la charge restante de chaque projet, des personnes qui y sont nommées et de leur disponibilité. La **Chronologie** vous permet de déplacer les dates des projets à la main, et le **Générateur précédent** conserve l'ancien outil de planification jusqu'à ce que la feuille de route le remplace.
 
 ## Premiers pas
 
 Naviguez vers **Portefeuille > Planification**.
 
 **Autorisations** :
-- Vous avez besoin de `portfolio_projects:reader` pour accéder à la page Planification et aux données chronologiques.
-- Vous avez besoin de `portfolio_reports:reader` pour générer des scénarios de roadmap.
-- Vous avez besoin de `portfolio_projects:contributor` pour glisser les dates des projets, changer le mode de planification d'un projet et appliquer les dates générées.
+- Vous avez besoin de `portfolio_planning:reader` et de `portfolio_projects:reader` pour ouvrir la page, la feuille de route et la chronologie. Avec la planification seule, la page indique le droit manquant et n'affiche rien d'autre.
+- Avec `portfolio_reports:reader`, la feuille de route nomme les personnes : la charge de chaque personne, qui tient une date, le panneau d'une personne. Sans ce droit, la charge est affichée par équipe, même pour une équipe d'une seule personne.
+- Si vous ne consultez que les projets auxquels vous participez, la feuille de route affiche les autres projets comme **Projet que vous ne pouvez pas consulter** : leurs dates et leur charge comptent toujours, mais leur nom, leur référence et leur score restent masqués. `portfolio_reports:reader` lève ce masque, puisque les rapports nomment déjà chaque projet.
+- Vous avez besoin de `portfolio_reports:reader` pour le générateur précédent.
+- Vous avez besoin de `portfolio_projects:contributor` pour glisser les dates des projets dans la chronologie, changer le mode de planification d'un projet et appliquer les dates générées.
 
 Si vous ne voyez pas Planification dans le menu, demandez à votre administrateur de vous accorder l'accès requis.
 
 ---
 
-## Modes de planification
+## Vues de planification
 
-Utilisez le bouton bascule de mode en haut de la page :
-- **Chronologie** : Édition manuelle des dates dans le diagramme de Gantt
-- **Générateur de roadmap** : Simulation automatique de calendrier et application sélective
+Utilisez le bouton bascule en haut de la page :
+- **Feuille de route** (par défaut) : la feuille de route calculée, ses indicateurs et ses panneaux
+- **Chronologie** : édition manuelle des dates dans le diagramme de Gantt
+- **Générateur précédent** : l'ancienne simulation de calendrier, avec application sélective
+
+La vue fait partie de l'adresse de la page : le bouton retour du navigateur ramène à la vue précédente.
+
+---
+
+## Feuille de route
+
+### Les quatre indicateurs
+
+Une ligne de quatre blocs résume la feuille de route :
+- **Fins qui ne tiennent pas** : combien de fins calculées tombent après la fin en vigueur du projet (sa fin planifiée), sur les projets qui ont une fin, et la plus tardive d'entre elles.
+- **À cause de** : les personnes qui tiennent ces fins, en commençant par celles qui en tiennent le plus. Sans les rapports du portefeuille, les équipes.
+- **Fin de la feuille de route** : la fin calculée la plus tardive, et les projets dont l'échéance est manquée.
+- **À compléter** : ce qui manque au calcul, par exemple des projets sans charge, des projets dont seul le responsable est nommé, des projets sans personne nommée, des personnes sans fiche contributeur et des disponibilités laissées à la valeur par défaut. Cliquez dessus pour ouvrir la liste dans un panneau latéral.
+
+### Paramètres et version
+
+Trois paramètres sont affichés en lecture seule : **Projets menés en même temps par personne** (1, 2 ou 3), **Autoriser la mise en pause** d'un projet (pour laisser passer des projets mieux classés) et **Compter la charge métier**. Quand la charge métier n'est pas comptée, les jours laissés de côté sont affichés à côté. La ligne de version nomme la version dont les dates sont en vigueur, ou indique qu'aucune n'a encore été validée.
+
+### Le tableau
+
+Les projets sont listés par rang avec leur score et l'écart entre la fin calculée et la fin en vigueur. Chaque barre montre les semaines de travail, les semaines où un projet attend une place ou est en pause (trait fin), les dates en vigueur (une ligne sous la barre) et l'échéance (un losange, plein quand elle est manquée). Les barres hachurées signalent une fin qui ne tient pas. Sous les projets, la bande de charge montre la charge de chaque équipe sur sa capacité par semaine, et celle de chaque personne quand vous consultez les rapports du portefeuille. Passez de **Semaines** à **Mois** avec le bouton d'échelle.
+
+### Panneaux latéraux
+
+Cliquez sur un projet, une personne ou l'indicateur **À compléter** pour ouvrir un panneau à droite du tableau. Le panneau ne bloque pas le tableau : cliquez sur une autre ligne pour l'expliquer, ou fermez le panneau avec sa croix ou **Échap**.
+
+- **Pourquoi cette date** (un projet) : rang, score, statut, mode de travail en équipe, début, première semaine de travail et fin ; qui tient la date, avec les jours qui restent à faire et ses jours par semaine ; les semaines passées à attendre une place ou en pause, et les projets qui tenaient ces places ; l'attente entre le début et la première semaine de travail ; s'il a été servi en premier ; son échéance, tenue ou manquée, et ce qui lui manque ; l'écart avec sa fin en vigueur ; les projets qu'il attend ; et la charge de chaque personne sur le projet. Le nom du projet mène au projet. Sans les rapports du portefeuille, le panneau nomme l'équipe qui tient la date, jamais une personne.
+- **Personne** (avec les rapports du portefeuille) : disponibilité en jours par semaine, les projets sur lesquels la personne travaille avec ses jours et la date à laquelle son travail sur chacun se termine, la semaine à partir de laquelle plus de la moitié de sa disponibilité redevient libre, et les fins qui ne tiennent pas à cause d'elle. Les projets sur lesquels la personne ne travaille pas sont estompés sur le tableau tant qu'elle est sélectionnée. Sans les rapports du portefeuille, une ligne d'équipe se replie et se déplie seulement.
+- **À compléter** : une ligne par type de manque, avec les projets ou les personnes concernés. Un projet sans charge mène à son onglet **Charge**, un projet sans personne nommée à son équipe, et une disponibilité laissée à la valeur par défaut au contributeur (quand vous pouvez ouvrir les contributeurs). Les projets que vous ne pouvez pas consulter sont comptés, pas nommés.
+
+### Ouvrir la feuille de route depuis un projet ou un contributeur
+
+L'icône de la feuille de route dans l'en-tête d'un projet ou d'un contributeur ouvre cette page avec cette fiche sélectionnée et son panneau ouvert. Quand le projet n'est pas dans la feuille de route, la page le dit, et pourquoi quand il est suspendu ou non calculé (sans charge, par exemple).
 
 ---
 
@@ -40,9 +77,9 @@ Utilisez le mode Chronologie pour les modifications directes de planification.
 
 ---
 
-## Mode Générateur de roadmap
+## Générateur précédent
 
-Le générateur de roadmap calcule les dates proposées des projets à partir du périmètre sélectionné et des paramètres de planification.
+Le générateur précédent calcule les dates proposées des projets à partir du périmètre sélectionné et des paramètres de planification.
 
 ### Contrôles du scénario
 - **Date de début**
@@ -62,7 +99,7 @@ Après la génération, l'onglet Calendrier affiche les dates proposées des pro
 
 - Les titres de projet sont cliquables et ouvrent l'onglet **Charge** du projet.
 - Les cases à cocher définissent le périmètre du scénario.
-- Les filtres **Catégorie**, **Filière** et **Source** restreignent l'affichage du Gantt de la roadmap sans modifier le calendrier généré lui-même. Chacun accepte une ou plusieurs valeurs.
+- Les filtres **Catégorie**, **Filière** et **Source** restreignent l'affichage du Gantt du générateur sans modifier le calendrier généré lui-même. Chacun accepte une ou plusieurs valeurs.
 - Désélectionner un projet régénère immédiatement le scénario :
   - le projet désélectionné est exclu entièrement,
   - il ne consomme plus aucune capacité dans les goulots d'étranglement/occupation/calendrier.
@@ -71,7 +108,7 @@ Après la génération, l'onglet Calendrier affiche les dates proposées des pro
 
 ### Onglet Goulots d'étranglement
 
-Affiche les contributeurs classés par impact sur la date de fin de la roadmap (`impactDays`) en utilisant des simulations de sensibilité.
+Affiche les contributeurs classés par impact sur la date de fin du calendrier généré (`impactDays`) en utilisant des simulations de sensibilité.
 - Chaque ligne de contributeur a une flèche d'expansion pour ouvrir un tableau de détail par projet.
 - Le détail inclut uniquement les projets du scénario actuel où le contributeur a une allocation.
 - Le détail est trié par date de début du projet et affiche :
@@ -93,7 +130,7 @@ Affiche des cartes thermiques d'occupation hebdomadaire :
 
 ### Comportement de l'aperçu Gantt
 
-Le Gantt de la roadmap est en lecture seule et :
+Le Gantt du générateur est en lecture seule et :
 - conserve la même logique d'affichage 25/75 centrée sur aujourd'hui que le mode Chronologie,
 - s'étend automatiquement suffisamment loin dans le futur pour atteindre la dernière date d'achèvement planifiée,
 - affiche chaque barre de projet avec son avancement d'exécution actuel,
@@ -106,7 +143,7 @@ Le Gantt de la roadmap est en lecture seule et :
 Cliquez sur **Appliquer les dates** pour écrire les dates planifiées générées sur les projets sélectionnés.
 
 ### Règles d'application
-- Seuls les projets sélectionnés qui sont actuellement visibles dans l'aperçu Gantt de la roadmap sont appliqués.
+- Seuls les projets sélectionnés qui sont actuellement visibles dans l'aperçu Gantt du générateur sont appliqués.
 - L'application est **transactionnelle** (tout ou rien) :
   - si un projet échoue à la validation, aucune date de projet n'est mise à jour.
 
@@ -135,9 +172,9 @@ Si des projets ne sont pas planifiables, vérifiez les affectations de contribut
 
 ---
 
-## Comment fonctionne le planificateur
+## Comment fonctionne le générateur précédent
 
-Le générateur de roadmap simule l'exécution des projets semaine par semaine. Chaque semaine, il décide quels projets reçoivent du travail et combien de charge chaque contributeur utilise. La simulation s'exécute depuis la **date de début** jusqu'à ce que tous les projets soient terminés ou que la limite d'horizon soit atteinte.
+Le générateur précédent simule l'exécution des projets semaine par semaine. Chaque semaine, il décide quels projets reçoivent du travail et combien de charge chaque contributeur utilise. La simulation s'exécute depuis la **date de début** jusqu'à ce que tous les projets soient terminés ou que la limite d'horizon soit atteinte.
 
 ### Capacité
 
@@ -223,6 +260,6 @@ Par exemple, avec 10% de pénalité et un seuil de 1 : travailler sur 2 projets 
 
 ### Analyse de sensibilité (goulots d'étranglement)
 
-Après l'exécution principale de planification, le planificateur relance la simulation plusieurs fois, en donnant à chaque fois à un contributeur +20% de capacité mensuelle supplémentaire. La différence entre la date de fin de la roadmap originale et la date de fin de chaque variante mesure l'**impact de ce contributeur sur le calendrier**. Les contributeurs sont classés par cet impact dans l'onglet **Goulots d'étranglement**.
+Après l'exécution principale de planification, le planificateur relance la simulation plusieurs fois, en donnant à chaque fois à un contributeur +20% de capacité mensuelle supplémentaire. La différence entre la date de fin du calendrier généré d'origine et la date de fin de chaque variante mesure l'**impact de ce contributeur sur le calendrier**. Les contributeurs sont classés par cet impact dans l'onglet **Goulots d'étranglement**.
 
 Cela aide à identifier quels contributeurs sont les plus grandes contraintes de planification. Ajouter de la capacité aux contributeurs à fort impact (par le recrutement, la réallocation ou la réduction de charge) améliorerait le plus le calendrier global du portefeuille.

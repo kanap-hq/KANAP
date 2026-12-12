@@ -1,25 +1,62 @@
 # Planificación del portafolio
 
-La Planificación del portafolio le ayuda a planificar y actualizar las fechas de los proyectos a nivel de portafolio. Combina una vista de cronograma manual con un generador automático de hoja de ruta que programa proyectos basándose en el esfuerzo restante, dependencias y capacidad de los colaboradores.
+La Planificación del portafolio muestra cuándo pueden terminarse realmente sus proyectos con las personas de que dispone. Se abre en la **Hoja de ruta**, calculada a partir del esfuerzo restante de cada proyecto, las personas asignadas a él y su disponibilidad. El **Cronograma** le permite mover las fechas de los proyectos a mano, y el **Generador anterior** conserva la antigua herramienta de programación hasta que la hoja de ruta la sustituya.
 
 ## Primeros pasos
 
 Navegue a **Portafolio > Planificación**.
 
 **Permisos**:
-- Necesita `portfolio_projects:reader` para acceder a la página de Planificación y datos del cronograma.
-- Necesita `portfolio_reports:reader` para generar escenarios de hoja de ruta.
-- Necesita `portfolio_projects:contributor` para arrastrar las fechas de los proyectos, cambiar el modo de planificación de un proyecto y aplicar las fechas generadas.
+- Necesita `portfolio_planning:reader` y `portfolio_projects:reader` para abrir la página, la hoja de ruta y el cronograma. Con la planificación sola, la página indica qué derecho falta y no muestra nada más.
+- Con `portfolio_reports:reader`, la hoja de ruta nombra a las personas: la carga de cada persona, quién retiene una fecha, el panel de una persona. Sin él, la carga se muestra por equipo, incluso para un equipo de una sola persona.
+- Si solo consulta los proyectos en los que participa, la hoja de ruta muestra los demás proyectos como **Proyecto que usted no puede consultar**: sus fechas y su carga siguen contando, pero su nombre, su referencia y su puntuación permanecen ocultos. `portfolio_reports:reader` levanta esa máscara, ya que los informes ya nombran cada proyecto.
+- Necesita `portfolio_reports:reader` para el generador anterior.
+- Necesita `portfolio_projects:contributor` para arrastrar las fechas de los proyectos en el cronograma, cambiar el modo de planificación de un proyecto y aplicar las fechas generadas.
 
 Si no ve Planificación en el menú, solicite a su administrador que le otorgue el acceso requerido.
 
 ---
 
-## Modos de planificación
+## Vistas de planificación
 
-Use el selector de modo en la parte superior de la página:
-- **Cronograma**: Planificación manual de fechas en el diagrama Gantt
-- **Generador de hoja de ruta**: Simulación automática de programación y aplicación selectiva
+Use el selector en la parte superior de la página:
+- **Hoja de ruta** (por defecto): la hoja de ruta calculada, sus indicadores y sus paneles
+- **Cronograma**: planificación manual de fechas en el diagrama Gantt
+- **Generador anterior**: la antigua simulación de programación, con aplicación selectiva
+
+La vista forma parte de la dirección de la página, por lo que el botón Atrás del navegador vuelve a la vista anterior.
+
+---
+
+## Hoja de ruta
+
+### Los cuatro indicadores
+
+Una fila de cuatro bloques resume la hoja de ruta:
+- **Fines que no se cumplen**: cuántos fines calculados caen después del fin vigente del proyecto (su fin planificado), sobre los proyectos que tienen un fin, y el más tardío de ellos.
+- **A causa de**: las personas que retienen esos fines, empezando por las que más retienen. Sin los informes del portafolio, los equipos.
+- **Fin de la hoja de ruta**: el fin calculado más tardío y los proyectos cuya fecha límite se incumple.
+- **Por completar**: lo que le falta al cálculo, como proyectos sin esfuerzo, proyectos con solo su responsable asignado, proyectos sin nadie asignado, personas sin perfil de colaborador y disponibilidades con el valor por defecto. Haga clic para abrir la lista en un panel lateral.
+
+### Parámetros y versión
+
+Tres parámetros se muestran en solo lectura: **Proyectos llevados a la vez por persona** (1, 2 o 3), **Permitir poner un proyecto en pausa** (para dejar pasar proyectos mejor clasificados) y **Contar el esfuerzo de negocio**. Cuando el esfuerzo de negocio no se cuenta, los días que quedan fuera se muestran al lado. La línea de versión nombra la versión cuyas fechas están vigentes, o indica que todavía no se ha validado ninguna.
+
+### El tablero
+
+Los proyectos se listan por puesto, con su puntuación y el desvío entre el fin calculado y el fin vigente. Cada barra muestra las semanas de trabajo, las semanas en que un proyecto espera un lugar o está en pausa (trazo fino), las fechas vigentes (una línea bajo la barra) y la fecha límite (un rombo, relleno cuando se incumple). Las barras rayadas marcan un fin que no se cumple. Bajo los proyectos, la banda de carga muestra la carga de cada equipo sobre su capacidad por semana, y la de cada persona cuando usted consulta los informes del portafolio. Cambie entre **Semanas** y **Meses** con el selector de escala.
+
+### Paneles laterales
+
+Haga clic en un proyecto, una persona o el indicador **Por completar** para abrir un panel a la derecha del tablero. El panel no bloquea el tablero: haga clic en otra fila para explicarla, o cierre el panel con su cruz o con **Esc**.
+
+- **Por qué esta fecha** (un proyecto): puesto, puntuación, estado, modo de trabajo en equipo, inicio, primera semana de trabajo y fin; quién retiene la fecha, con los días que le quedan por hacer y sus días por semana; las semanas pasadas esperando un lugar o en pausa, y qué proyectos ocupaban esos lugares; la espera entre el inicio y la primera semana de trabajo; si fue atendido primero; su fecha límite, cumplida o incumplida, y lo que le falta; el desvío respecto a su fin vigente; los proyectos que espera; y la carga de cada persona en él. El nombre del proyecto lleva al proyecto. Sin los informes del portafolio, el panel nombra el equipo que retiene la fecha, nunca a una persona.
+- **Persona** (con los informes del portafolio): disponibilidad en días por semana, los proyectos en los que trabaja la persona con sus días y la fecha en que termina su trabajo en cada uno, la semana a partir de la cual vuelve a estar libre más de la mitad de su disponibilidad, y los fines que no se cumplen por su causa. Los proyectos en los que la persona no trabaja aparecen atenuados en el tablero mientras está seleccionada. Sin los informes del portafolio, una fila de equipo solo se pliega y se despliega.
+- **Por completar**: una línea por tipo de carencia, con los proyectos o las personas afectados. Un proyecto sin esfuerzo lleva a su pestaña **Esfuerzo**, un proyecto sin personas asignadas a su equipo, y una disponibilidad con el valor por defecto al colaborador (cuando usted puede abrir los colaboradores). Los proyectos que usted no puede consultar se cuentan, pero no se nombran.
+
+### Abrir la hoja de ruta desde un proyecto o un colaborador
+
+El icono de la hoja de ruta en el encabezado de un proyecto o de un colaborador abre esta página con ese registro seleccionado y su panel abierto. Cuando el proyecto no está en la hoja de ruta, la página lo indica, y el motivo cuando está en pausa o no se ha calculado (sin esfuerzo, por ejemplo).
 
 ---
 
@@ -40,9 +77,9 @@ Use el modo Cronograma para ediciones directas de planificación.
 
 ---
 
-## Modo Generador de hoja de ruta
+## Generador anterior
 
-El Generador de hoja de ruta calcula las fechas propuestas del proyecto a partir del alcance seleccionado y los parámetros de planificación.
+El generador anterior calcula las fechas propuestas del proyecto a partir del alcance seleccionado y los parámetros de planificación.
 
 ### Controles del escenario
 - **Fecha de inicio**
@@ -135,9 +172,9 @@ Si los proyectos no son programables, verifique las asignaciones de colaboradore
 
 ---
 
-## Cómo funciona el programador
+## Cómo funciona el generador anterior
 
-El Generador de hoja de ruta simula la ejecución del proyecto semana a semana. Cada semana decide qué proyectos reciben trabajo y cuánto esfuerzo quema cada colaborador. La simulación se ejecuta desde la **Fecha de inicio** en adelante hasta que todos los proyectos se completan o se alcanza el límite del horizonte.
+El generador anterior simula la ejecución del proyecto semana a semana. Cada semana decide qué proyectos reciben trabajo y cuánto esfuerzo quema cada colaborador. La simulación se ejecuta desde la **Fecha de inicio** en adelante hasta que todos los proyectos se completan o se alcanza el límite del horizonte.
 
 ### Capacidad
 

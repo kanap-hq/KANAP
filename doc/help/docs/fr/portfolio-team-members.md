@@ -116,6 +116,8 @@ L'organigramme dessine la ligne hiérarchique de vos contributeurs, à partir du
 
 Cliquez sur une ligne de contributeur pour ouvrir son espace de travail. L'en-tête affiche la référence du contributeur (`MEM-1`, `MEM-2`…, cliquez dessus pour la copier), son nom, son équipe, sa disponibilité et le nombre de compétences. C'est aussi cette référence qu'utilise l'adresse de la page. Un lien enregistré sous l'ancienne forme `CTR-1` ouvre toujours le contributeur. Utilisez les flèches à côté du lien de retour (ou les touches fléchées gauche et droite) pour passer au contributeur précédent ou suivant dans l'ordre de la liste. Appuyez sur **Échap** pour revenir à la liste.
 
+L'icône de la feuille de route dans l'en-tête ouvre **Planification** avec cette personne sélectionnée sur la feuille de route et son panneau de charge ouvert. Elle apparaît quand vous pouvez consulter la planification, les projets et les rapports du portefeuille.
+
 L'espace de travail comporte quatre onglets, **Général**, **Compétences**, **Temps saisi** et **Historique**, ainsi qu'un panneau **Propriétés** à droite qui regroupe l'intitulé de poste, l'équipe, la disponibilité et les valeurs de classification par défaut. Ouvrez ou fermez le panneau avec l'onglet situé sur son bord, ou appuyez sur **P**.
 
 Chaque modification est enregistrée automatiquement. Une courte mention « Enregistrement… / Enregistré » apparaît à côté des métadonnées de l'en-tête pendant l'écriture d'une modification.
@@ -153,6 +155,8 @@ Ce que coûte une journée de cette personne, dans la devise de reporting, pour 
 
 **Disponibilité projet**
 Utilisez le curseur pour définir combien de jours par mois cette personne peut travailler sur des projets du portefeuille. La plage va de 0 à 20 jours, par incréments de 0,5 jour. La valeur par défaut est de 5 jours. La valeur est enregistrée lorsque vous relâchez le curseur.
+
+Sous la valeur, le panneau affiche la même disponibilité en jours par semaine, l'unité avec laquelle la feuille de route planifie (jours par mois × 12 / 52 : 10 jours par mois font 2,3 jours par semaine). L'en-tête de l'espace de travail affiche les deux.
 
 **Valeurs de classification par défaut**
 Définissez les valeurs de classification qui pré-remplissent les nouvelles tâches, demandes et projets lorsque les champs de classification sont encore vides. Cela fait gagner du temps aux contributeurs qui travaillent régulièrement dans le même domaine.

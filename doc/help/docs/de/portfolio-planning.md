@@ -1,25 +1,62 @@
 # Portfolio-Planung
 
-Die Portfolio-Planung hilft Ihnen, Projekttermine auf Portfolio-Ebene zu planen und zu aktualisieren. Sie kombiniert eine manuelle Zeitplanansicht mit einem automatischen Roadmap-Generator, der Projekte basierend auf verbleibendem Aufwand, Abhängigkeiten und Mitwirkenden-Kapazität einplant.
+Die Portfolio-Planung zeigt, wann Ihre Projekte mit den vorhandenen Personen wirklich fertig werden können. Sie öffnet sich auf der **Roadmap**, die aus dem verbleibenden Aufwand jedes Projekts, den darauf benannten Personen und ihrer Verfügbarkeit berechnet wird. Im **Zeitstrahl** verschieben Sie Projekttermine von Hand, und der **Vorherige Generator** behält das frühere Planungswerkzeug bei, bis die Roadmap es ersetzt.
 
 ## Erste Schritte
 
 Navigieren Sie zu **Portfolio > Planung**.
 
 **Berechtigungen**:
-- Sie benötigen `portfolio_projects:reader`, um auf die Planungsseite und Zeitplandaten zuzugreifen.
-- Sie benötigen `portfolio_reports:reader`, um Roadmap-Szenarien zu generieren.
-- Sie benötigen `portfolio_projects:contributor`, um Projektbalken zu ziehen, den Planungsmodus eines Projekts zu ändern und generierte Termine anzuwenden.
+- Sie benötigen `portfolio_planning:reader` und `portfolio_projects:reader`, um die Seite, die Roadmap und den Zeitstrahl zu öffnen. Mit der Planung allein nennt die Seite das fehlende Recht und zeigt sonst nichts an.
+- Mit `portfolio_reports:reader` nennt die Roadmap die Personen: die Auslastung jeder Person, wer einen Termin hält, den Personenbereich. Ohne dieses Recht wird die Auslastung nach Team angezeigt, auch für ein Team aus einer Person.
+- Wenn Sie nur die Projekte lesen, an denen Sie beteiligt sind, zeigt die Roadmap die übrigen Projekte als **Projekt, das Sie nicht einsehen können**: Ihre Termine und ihre Auslastung zählen weiterhin, aber Name, Referenz und Score bleiben verborgen. `portfolio_reports:reader` hebt diese Maske auf, da die Berichte bereits jedes Projekt nennen.
+- Sie benötigen `portfolio_reports:reader` für den vorherigen Generator.
+- Sie benötigen `portfolio_projects:contributor`, um Projekttermine im Zeitstrahl zu ziehen, den Planungsmodus eines Projekts zu ändern und generierte Termine anzuwenden.
 
 Wenn Sie Planung nicht im Menü sehen, bitten Sie Ihren Administrator, den erforderlichen Zugriff zu gewähren.
 
 ---
 
-## Planungsmodi
+## Planungsansichten
 
-Verwenden Sie den Modus-Umschalter oben auf der Seite:
-- **Zeitplan**: Manuelle Terminbearbeitung im Gantt-Diagramm
-- **Roadmap-Generator**: Automatische Zeitplansimulation und selektive Anwendung
+Verwenden Sie den Umschalter oben auf der Seite:
+- **Roadmap** (Standard): die berechnete Roadmap, ihre Kennzahlen und ihre Bereiche
+- **Zeitstrahl**: manuelle Terminbearbeitung im Gantt-Diagramm
+- **Vorheriger Generator**: die frühere Zeitplansimulation mit selektiver Anwendung
+
+Die Ansicht ist Teil der Seitenadresse, sodass die Zurück-Schaltfläche des Browsers zur vorherigen Ansicht zurückführt.
+
+---
+
+## Roadmap
+
+### Die vier Kennzahlen
+
+Eine Zeile aus vier Blöcken fasst die Roadmap zusammen:
+- **Enden, die nicht halten**: wie viele berechnete Enden nach dem geltenden Ende des Projekts (seinem geplanten Ende) liegen, bezogen auf die Projekte mit einem Ende, und das späteste davon.
+- **Verursacht durch**: die Personen, die diese Enden halten, die mit den meisten Enden zuerst. Ohne die Portfolio-Berichte die Teams.
+- **Ende der Roadmap**: das späteste berechnete Ende und die Projekte, deren Frist verfehlt wird.
+- **Zu vervollständigen**: was der Berechnung fehlt, etwa Projekte ohne Aufwand, Projekte nur mit benannter Leitung, Projekte ohne benannte Person, Personen ohne Mitwirkendenprofil und Verfügbarkeiten auf dem Standardwert. Klicken Sie darauf, um die Liste in einem Seitenbereich zu öffnen.
+
+### Einstellungen und Version
+
+Drei Einstellungen werden schreibgeschützt angezeigt: **Gleichzeitig geführte Projekte pro Person** (1, 2 oder 3), **Pausieren eines Projekts erlauben** (um besser platzierte Projekte vorzulassen) und **Fachbereichs-Aufwand berücksichtigen**. Wenn der fachliche Aufwand nicht gezählt wird, stehen die ausgelassenen Tage daneben. Die Versionszeile nennt die Version, deren Termine gelten, oder gibt an, dass noch keine validiert wurde.
+
+### Die Übersicht
+
+Die Projekte sind nach Rang aufgelistet, mit ihrem Score und der Abweichung zwischen berechnetem und geltendem Ende. Jeder Balken zeigt die Arbeitswochen, die Wochen, in denen ein Projekt auf einen Platz wartet oder pausiert (schmal), die geltenden Termine (eine Linie unter dem Balken) und die Frist (eine Raute, gefüllt, wenn sie verfehlt wird). Schraffierte Balken markieren ein Ende, das nicht hält. Unter den Projekten zeigt das Auslastungsband die Auslastung jedes Teams im Verhältnis zu seiner Kapazität pro Woche, und die jeder Person, wenn Sie die Portfolio-Berichte lesen. Wechseln Sie mit dem Maßstab-Umschalter zwischen **Wochen** und **Monate**.
+
+### Seitenbereiche
+
+Klicken Sie auf ein Projekt, eine Person oder die Kennzahl **Zu vervollständigen**, um rechts neben der Übersicht einen Bereich zu öffnen. Der Bereich blockiert die Übersicht nicht: Klicken Sie auf eine andere Zeile, um sie zu erklären, oder schließen Sie den Bereich mit seinem Kreuz oder mit **Esc**.
+
+- **Warum dieses Datum** (ein Projekt): Rang, Score, Status, Teamarbeit, Beginn, erste Arbeitswoche und Ende; wer den Termin hält, mit den noch zu leistenden Tagen und den Tagen pro Woche; die Wochen, in denen es auf einen Platz gewartet hat oder pausiert war, und welche Projekte diese Plätze gehalten haben; die Wartezeit zwischen Beginn und erster Arbeitswoche; ob es vorgezogen wurde; seine Frist, eingehalten oder verfehlt, und was ihm fehlt; die Abweichung vom geltenden Ende; die Projekte, auf die es wartet; und die Auslastung jeder Person darauf. Der Projektname führt zum Projekt. Ohne die Portfolio-Berichte nennt der Bereich das Team, das den Termin hält, nie eine Person.
+- **Person** (mit den Portfolio-Berichten): Verfügbarkeit in Tagen pro Woche, die Projekte, an denen die Person arbeitet, mit ihren Tagen und dem Datum, an dem ihre Arbeit an jedem endet, die Woche, ab der wieder mehr als die Hälfte ihrer Verfügbarkeit frei ist, und die Enden, die ihretwegen nicht halten. Projekte, an denen die Person nicht arbeitet, werden in der Übersicht abgeblendet, solange sie ausgewählt ist. Ohne die Portfolio-Berichte lässt sich eine Teamzeile nur auf- und zuklappen.
+- **Zu vervollständigen**: eine Zeile pro Art von Lücke, mit den betroffenen Projekten oder Personen. Ein Projekt ohne Aufwand führt zu seinem Reiter **Aufwand**, ein Projekt ohne benannte Personen zu seinem Team und eine Verfügbarkeit auf dem Standardwert zum Mitwirkenden (wenn Sie Mitwirkende öffnen dürfen). Projekte, die Sie nicht einsehen können, werden gezählt, aber nicht genannt.
+
+### Die Roadmap von einem Projekt oder Mitwirkenden aus öffnen
+
+Das Roadmap-Symbol in der Kopfzeile eines Projekts oder eines Mitwirkenden öffnet diese Seite mit diesem Datensatz ausgewählt und seinem Bereich geöffnet. Ist das Projekt nicht in der Roadmap, sagt die Seite das, und auch warum, wenn es pausiert oder nicht berechnet ist (zum Beispiel ohne Aufwand).
 
 ---
 
@@ -40,9 +77,9 @@ Verwenden Sie den Zeitplan-Modus für direkte Planungsbearbeitungen.
 
 ---
 
-## Roadmap-Generator-Modus
+## Vorheriger Generator
 
-Der Roadmap-Generator berechnet vorgeschlagene Projekttermine aus dem ausgewählten Umfang und den Planungsparametern.
+Der vorherige Generator berechnet vorgeschlagene Projekttermine aus dem ausgewählten Umfang und den Planungsparametern.
 
 ### Szenario-Steuerungen
 - **Startdatum**
@@ -135,9 +172,9 @@ Wenn Projekte nicht planbar sind, überprüfen Sie Mitwirkenden-Zuweisungen, Mit
 
 ---
 
-## Wie der Planer funktioniert
+## Wie der vorherige Generator funktioniert
 
-Der Roadmap-Generator simuliert die Projektausführung Woche für Woche. Jede Woche entscheidet er, welche Projekte Arbeit erhalten und wie viel Aufwand jeder Mitwirkende verbraucht. Die Simulation läuft vom **Startdatum** vorwärts, bis alle Projekte abgeschlossen sind oder das Horizontlimit erreicht ist.
+Der vorherige Generator simuliert die Projektausführung Woche für Woche. Jede Woche entscheidet er, welche Projekte Arbeit erhalten und wie viel Aufwand jeder Mitwirkende verbraucht. Die Simulation läuft vom **Startdatum** vorwärts, bis alle Projekte abgeschlossen sind oder das Horizontlimit erreicht ist.
 
 ### Kapazität
 

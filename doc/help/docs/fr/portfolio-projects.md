@@ -4,7 +4,7 @@ Les Projets du portefeuille sont les espaces de travail d'exécution pour les in
 
 Les projets proviennent généralement de demandes approuvées, mais ils peuvent également être créés directement comme projets **Fast-track** ou **Legacy** lorsque l'étape de demande ne fait pas partie du processus.
 
-Pour le séquencement à l'échelle du portefeuille et le travail de roadmap, utilisez la [Planification du portefeuille](portfolio-planning.md). La zone Projets sert à exécuter le travail une fois qu'un projet existe.
+Pour le séquencement à l'échelle du portefeuille et le travail de feuille de route, utilisez la [Planification du portefeuille](portfolio-planning.md). La zone Projets sert à exécuter le travail une fois qu'un projet existe.
 
 ## Où la trouver
 
@@ -117,6 +117,7 @@ L'en-tête de l'espace de travail est une bande de contrôle, pas de la décorat
 - Le titre du projet (cliquez pour modifier lorsque vous avez les droits manage)
 - Une rangée de métadonnées compacte : **Statut**, **Score**, **Progression**, **Responsable IT**, **Fin planifiée** et **Origine** (ou la référence de la demande source pour les projets d'origine demande)
 - **Précédent** et **Suivant** parcourent l'ensemble de résultats de la liste actuelle, pas tous les projets du système
+- L'icône de la feuille de route ouvre **Planification** avec ce projet sélectionné sur la feuille de route et son panneau « Pourquoi cette date » ouvert. Elle apparaît quand vous pouvez consulter la planification et les projets, pour un projet dans un statut que la feuille de route planifie (ni terminé ni annulé)
 - **Partager** envoie l'URL du projet courant par e-mail avec un message optionnel
 - **Créer** (puis **Terminé**) et **Annuler**, tant que le projet est en cours de création. Voir [Créer ou annuler](#cancelling-a-creation)
 

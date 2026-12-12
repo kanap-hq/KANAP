@@ -34,7 +34,7 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 - [Tâches](tasks.md): Suivez les actions et les relances
 - [Demandes](portfolio-requests.md): Capturez et évaluez les initiatives entrantes
 - [Projets](portfolio-projects.md): Gérez les projets approuvés de bout en bout
-- [Planification](portfolio-planning.md): Élaborez des scénarios de planning et générez des calendriers de roadmap
+- [Planification](portfolio-planning.md): Élaborez des scénarios de planning et générez des calendriers de feuille de route
 - [Contributeurs](portfolio-team-members.md): Suivez les compétences, les équipes et la capacité
 - [Rapports](portfolio-reporting.md): Rapports de capacité et de charge de travail
 - [Paramètres](portfolio-settings.md): Configurez les critères, les équipes et l'évaluation

@@ -116,6 +116,8 @@ Das Organigramm zeichnet die Berichtslinie Ihrer Mitwirkenden, aufgebaut aus dem
 
 Klicken Sie auf eine Mitwirkenden-Zeile, um ihren Arbeitsbereich zu öffnen. Die Kopfzeile zeigt die Referenz des Mitwirkenden (`MEM-1`, `MEM-2`…, zum Kopieren anklicken), seinen Namen, sein Team, seine Verfügbarkeit und die Anzahl der Fähigkeiten. Diese Referenz steht auch in der Seitenadresse. Ein Link, der in der früheren Form `CTR-1` gespeichert wurde, öffnet den Mitwirkenden weiterhin. Verwenden Sie die Pfeile neben dem Zurück-Link (oder die Pfeiltasten links und rechts), um in Listenreihenfolge zum vorherigen oder nächsten Mitwirkenden zu wechseln. Drücken Sie **Esc**, um zur Liste zurückzukehren.
 
+Das Roadmap-Symbol in der Kopfzeile öffnet **Planung** mit dieser Person in der Roadmap ausgewählt und ihrem Auslastungsbereich geöffnet. Es erscheint, wenn Sie die Planung, die Projekte und die Portfolio-Berichte lesen dürfen.
+
 Der Arbeitsbereich hat vier Reiter, **Allgemein**, **Fähigkeiten**, **Erfasste Zeit** und **Verlauf**, sowie ein **Eigenschaften**-Panel auf der rechten Seite, das Position, Team, Verfügbarkeit und Klassifizierungsstandards enthält. Öffnen oder schließen Sie das Panel über die Lasche an seinem Rand oder drücken Sie **P**.
 
 Jede Änderung wird automatisch gespeichert. Ein kurzer Hinweis „Speichern… / Gespeichert“ erscheint neben den Metadaten der Kopfzeile, während eine Änderung geschrieben wird.
@@ -153,6 +155,8 @@ Was ein Tag dieser Person kostet, in der Berichtswährung, für den Reiter **Kos
 
 **Projektverfügbarkeit**
 Verwenden Sie den Schieberegler, um festzulegen, wie viele Tage pro Monat diese Person an Portfolio-Projekten arbeiten kann. Der Bereich ist 0 bis 20 Tage, in 0,5-Tage-Schritten. Standard ist 5 Tage. Der Wert wird gespeichert, sobald Sie den Schieberegler loslassen.
+
+Unter dem Wert zeigt der Bereich dieselbe Verfügbarkeit in Tagen pro Woche, der Einheit, mit der die Roadmap plant (Tage pro Monat × 12 / 52, also sind 10 Tage pro Monat 2,3 Tage pro Woche). Die Kopfzeile des Arbeitsbereichs zeigt beide Werte.
 
 **Klassifizierungsstandards**
 Legen Sie die Klassifizierungswerte fest, die bei neuen Aufgaben, Anfragen und Projekten vorausgefüllt werden, wenn Klassifizierungsfelder noch leer sind. Dies spart Zeit für Mitwirkende, die regelmäßig im selben Bereich arbeiten.
