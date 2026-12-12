@@ -17,6 +17,7 @@ import { seedPerson, type Level } from '../../audit/__tests__/record-history.fix
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { AppInstancesService } from '../app-instances.service';
 import { servedCompaniesOf } from '../../app-asset-assignments/served-companies';
+import { AppAssetAssignmentsService } from '../../app-asset-assignments/app-asset-assignments.service';
 import { AssetsCrudService } from '../../assets/services/assets-crud.service';
 import { AssetsCsvService } from '../../assets/assets-csv.service';
 import { CsvExportService } from '../../common/csv/csv-export.service';
@@ -191,10 +192,29 @@ async function testServedCompanies() {
   });
 }
 
+/** Point 8: the other readers aligned: a server's Deployments tab, the application's map panel and its read. */
+async function testOtherReaders() {
+  await inRolledBackTransaction(async (runner) => {
+    const w = await seed(runner, 'two-prod-others');
+    const opts = { manager: w.manager, tenantId: w.tenantId };
+    const onCommon = await new AppAssetAssignmentsService(null as any, null as any, null as any, null as any, null as any).listByAsset(w.srvCommon, opts);
+    assert.deepEqual(onCommon.map((row: any) => [row.app_instance_id, piecesOf(row.deployment)]).sort(),
+      [[w.prodA, pieces(w, w.prodA)], [w.prodB, pieces(w, w.prodB)]].sort(), 'the server\'s tab names both productions');
+    const summary = await new ApplicationsListService(w.manager.getRepository(Application)).mapSummary(w.app, opts);
+    const common = (summary.assigned_servers as any[]).filter((row) => row.id === w.srvCommon);
+    assert.deepEqual(common.map((row) => row.app_instance_id).sort(), [w.prodA, w.prodB].sort(), 'the map panel: the common server once per production');
+    for (const row of common) assert.deepEqual(piecesOf(row.deployment), pieces(w, row.app_instance_id));
+    const listed = await new ApplicationsListService(w.manager.getRepository(Application)).list({ include: 'instances' }, opts);
+    const instances = (listed.items.find((item: any) => item.id === w.app) as any).instances as any[];
+    assert.deepEqual(instances.map((row) => [row.id, piecesOf(row)]).sort(), [w.prodA, w.prodB, w.prodGroup, w.qa].map((id) => [id, pieces(w, id)]).sort(), 'the list\'s deployments');
+  });
+}
+
 void runSpecs('two-productions', [
   ['applications list: each environment once', testApplicationsListEnvironments],
   ['technology reach: rows per deployment', testTechnologyReach],
   ['impact, map panel, location, offered servers: each deployment named', testServerAndLocationReaders],
   ['history and audit log detail: a deployment named whole', testHistory],
   ['companies served by a server', testServedCompanies],
+  ['other readers: server tab, map panel, list', testOtherReaders],
 ]);
