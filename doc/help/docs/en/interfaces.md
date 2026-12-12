@@ -72,7 +72,7 @@ The Interfaces grid shows your integration registry at a glance.
 **Actions**:
 
 - **Add interface**: Create a new interface (requires `applications:member`)
-- **Duplicate interface**: Create a copy of a selected interface (requires `applications:member`). Select exactly one row to enable this action. A dialog lets you choose whether to copy environment bindings (see [Copying interfaces](#copying-interfaces) below).
+- **Duplicate interface**: Create a copy of a selected interface (requires `applications:member`). Select exactly one row to enable this action. A dialog lets you choose whether to copy environment bindings, and whether to make the copy for one company (see [Copying interfaces](#copying-interfaces) below).
 - **Delete selected**: Remove selected interfaces (requires `applications:admin`). Before the confirmation, the window lists the interfaces that have bindings as kept, with their count of bindings. Check **Also delete related bindings** to delete them with their bindings; their connections stay. The message then names the interfaces deleted and those kept, with the reason.
 
 ---
@@ -128,6 +128,8 @@ A company of the restriction that is no longer a company of the source or of the
 
 When a company is removed from an application, the interfaces restricted to it lose it, or are deleted when it was their only company. The application's page lists them before anything is saved. See [Removing a company](applications.md#removing-a-company).
 
+**Companies and bindings**: a binding links deployments that serve a company of the interface (see [Environments](#environments)). Changing the companies of the interface can leave a binding whose deployment serves none of them. Such a binding is deleted, and a window lists it before anything is saved, with the legs left without a binding and the connections that lose their interface. See [Removing a company](applications.md#removing-a-company).
+
 ---
 
 ### Overview
@@ -167,16 +169,18 @@ The Environments tab manages the per-environment bindings that turn the leg temp
 
 **Environments**:
 
-- **Add environment** (`applications:member`) offers the environments where the source and target applications (and the middleware, for a route via middleware) all have a deployment. Deployments are created in the Applications workspace.
+- **Add environment** (`applications:member`) offers the environments where the source and target applications (and the middleware, for a route via middleware) all have a deployment a binding can link (see **Binding panel** below). Deployments are created in the Applications workspace.
 - An environment appears in the matrix once you add it or once it has a binding.
 - To delete an environment, click the trash icon in its column header. The confirmation gives the number of bindings deleted with it.
 - A strip above the matrix shows each environment with the number of legs configured out of the total, for example `QA 2/3`. The dot is green when every leg is configured, orange when some are, and grey when none is.
 
-**Cells**: Each cell shows the binding status and its source and target endpoints. Once you have opened a binding, its cell also shows its infrastructure connection: the first one, with a count of the others when there are more (`+2`). An **Active** binding with no infrastructure connection then shows **Missing connection** in orange. Click an empty cell to add a binding, or a configured cell to edit it. The trash icon in a cell deletes its binding, after a confirmation.
+**Cells**: Each cell shows the binding status and its source and target endpoints. When an environment holds several deployments of an application, the cell also names the source and target deployments by their [label](applications.md#deployments). Once you have opened a binding, its cell also shows its infrastructure connection: the first one, with a count of the others when there are more (`+2`). An **Active** binding with no infrastructure connection then shows **Missing connection** in orange. Click an empty cell to add a binding, or a configured cell to edit it. The trash icon in a cell deletes its binding, after a confirmation.
+
+A binding recorded before the rule below may link a deployment that serves none of the companies of the interface. Its cell carries an orange warning icon, and the tooltip names the side concerned. Kadratis keeps such a binding as it is.
 
 **Binding panel**: Clicking a cell opens a panel beside the matrix.
 
-- For a new binding, fill the fields and click **Add binding**. The **Source deployment** and **Target deployment** selectors appear when the application has more than one deployment in that environment; otherwise the only deployment is used. The **Integration tool** selector appears, and is required, for a route via middleware when more than one middleware application has a deployment in the environment.
+- For a new binding, fill the fields and click **Add binding**. The **Source deployment** and **Target deployment** selectors offer only the deployments that serve at least one company of the interface. A shared deployment serves them all. A side whose application has none of the companies of the interface is not limited, and neither are the deployments of the middleware. The selectors appear when more than one deployment qualifies in that environment; otherwise the only one is used. The **Integration tool** selector appears, and is required, for a route via middleware when more than one middleware application has a deployment in the environment.
 - For an existing binding, each change is saved as you go. The panel header shows when the change is saved.
 
 **Binding fields**:
@@ -274,6 +278,14 @@ Use this when you want an independent copy of an interface, typically to create 
 3. Choose whether to copy environment bindings:
    - **Without bindings**: A clean copy: just the interface definition, legs, owners, and metadata
    - **With bindings**: Also copies environment bindings, but clears environment-specific details (endpoints, authentication, job names) so you can configure them fresh
+4. Optionally, choose a company in **For one company** (see below). **No, keep its companies** is the default
+
+**For one company**: use it when the same two applications exchange the same data for another company, on other deployments. The field offers the companies of the source and of the target, and shows when they have some. The copy is restricted to the company chosen. Each binding copied moves, side by side, to the deployment that serves the company in its environment: among those that serve it, the one with the fewest companies. A side whose application does not use the company keeps its deployment, and so do the middleware's.
+
+With **Copy environment bindings** ticked, the dialog shows the bindings before you confirm:
+
+- **These bindings are copied onto the company's deployments**, each with its environment, its leg and its two deployments
+- **These bindings are not copied**, with the reason: several deployments of a side serve the company equally, or no deployment of that side serves it
 
 **What gets copied**:
 
@@ -307,7 +319,7 @@ Use this when upgrading an application to a new version and you need to migrate 
 | App references | Unchanged | Updated to new version |
 | Middleware references | Unchanged | Updated if app is middleware |
 | Dependencies | Copied | Not copied |
-| Bindings | Optional (instances unchanged) | Optional (instances mapped to new app) |
+| Bindings | Optional (deployments unchanged, or those of the company chosen) | Optional (deployments mapped to new app) |
 | Lifecycle | Preserved | Reset to Proposed |
 | Name suffix | " - copy" | " (new version)" |
 
@@ -315,7 +327,7 @@ Use this when upgrading an application to a new version and you need to migrate 
 
 ## Ask the assistant
 
-[Kad](ai-assistant.md) reads the companies of each interface, computed or restricted. It also restricts an interface to some companies, or clears the restriction, as a preview that you approve.
+[Kad](ai-assistant.md) reads the companies of each interface, computed or restricted. It also restricts an interface to some companies, or clears the restriction, as a preview that you approve. When the change deletes bindings, the preview lists them, and approving it checks them again. Such a change cannot be undone: change the companies again with a new preview.
 
 ---
 

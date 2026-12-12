@@ -229,12 +229,12 @@ A retired server stays listed, greyed out and marked "retired", so you can remov
 
 ### Applications
 
-The applications that use the technology, one row per application, environment, server and version. You need to read applications to see this tab; without that right, a single line says so. A Business Contributor sees only their own applications.
+The applications that use the technology, one row per application, deployment, server and version. You need to read applications to see this tab; without that right, a single line says so. A Business Contributor sees only their own applications.
 
 | Column | What it shows |
 |---|---|
 | **Ref**, **Application** | The application. Click the row to open it |
-| **Environment** | The environment of the deployment |
+| **Environment** | The deployment, by its [label](applications.md#deployments): its environment alone when it is the only deployment of that environment |
 | **Criticality** | The application's business criticality |
 | **External** | "Yes" when the application is exposed outside |
 | **Server** | The server that carries the technology for this deployment, with its host when it runs inside another server. **Declared** for a row added by hand |

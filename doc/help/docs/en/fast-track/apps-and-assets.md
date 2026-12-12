@@ -63,7 +63,7 @@ While you are still on its page, **Done** in the header saves the new applicatio
 
 Every application runs somewhere. The **Deployments** tab documents your environments.
 
-Open your application and go to the **Deployments** tab. Click **Add deployment** and pick the environment (PROD, PRE-PROD, QA, TEST, DEV, or SANDBOX).
+Open your application and go to the **Deployments** tab. Click **Add deployment** and pick the environment (PROD, PRE-PROD, QA, TEST, DEV, or SANDBOX). An environment can hold several deployments, for example one production per company: give each a **Name** or its **Companies**. See [Deployments](../applications.md#deployments).
 
 For each deployment, you can capture:
 

@@ -29,7 +29,7 @@ These are the five steps of the **Your first five steps** tile on the home page,
 
 **What to do.** Read the properties panel, then open the tabs: **Deployments**, **Interfaces**, **Operations**, **Relations**.
 
-**What you see.** The properties panel gives the publisher, the dates of its lifecycle and its owners. **Deployments** shows one block per environment with the servers that run it. **Interfaces** lists the data flows in and out. **Operations** lists the technologies the application depends on, with their end of support. **Relations** links it to budget lines, contracts and projects.
+**What you see.** The properties panel gives the publisher, the dates of its lifecycle and its owners. **Deployments** shows one block per deployment with the servers that run it. **Interfaces** lists the data flows in and out. **Operations** lists the technologies the application depends on, with their end of support. **Relations** links it to budget lines, contracts and projects.
 
 ## 3. The assets
 
