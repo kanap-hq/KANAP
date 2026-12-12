@@ -384,6 +384,19 @@ function getComponentOverrides(mode: PaletteMode): ThemeOptions['components'] {
         }),
       },
     },
+    // A toggle button sits against its neighbours in a group: the ring is drawn inside it
+    // and over them, keeping the group's corners. Native :focus-visible only, as above.
+    MuiToggleButton: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          '&:focus-visible': {
+            outline: `2px solid ${theme.palette.primary.main}`,
+            outlineOffset: -2,
+            zIndex: 1,
+          },
+        }),
+      },
+    },
     MuiSwitch: {
       styleOverrides: {
         // The ring is drawn inside the root, at full opacity: the track is painted at

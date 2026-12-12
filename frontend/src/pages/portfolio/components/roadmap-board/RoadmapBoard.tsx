@@ -39,7 +39,7 @@ import {
 import type { RoadmapProject, RoadmapResponse, RoadmapScale, RoadmapSelection, RoadmapWho } from './types';
 
 /** Width of the frozen column. */
-const LEFT_WIDTH = 380;
+const LEFT_WIDTH = 434;
 const HEADER_HEIGHT = 40;
 const K = 'planning.board';
 
@@ -133,6 +133,7 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
   const label = [
     hidden ? name : `${p.ref ?? ''} ${name}`.trim(),
     t(`${K}.a11y.rank`, { rank: p.rank }),
+    p.score == null ? '' : t(`${K}.a11y.score`, { score: formatDecimal(p.score, locale, 0) }),
     endPhrase,
     gapPhrase,
     ...tags,
@@ -148,6 +149,7 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
     name,
     hidden,
     tags,
+    score: p.score == null ? '' : formatDecimal(p.score, locale, 0),
     gapText,
     gapAlert: late || gap.kind === 'unknownEnd',
     late,
@@ -248,6 +250,11 @@ function boardSx(theme: Theme) {
     '& .rb-name': { flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
     '& .rb-muted': { color: k.text.tertiary },
     '& .rb-tag': { flex: 'none', whiteSpace: 'nowrap', fontSize: 11, color: k.text.tertiary, ml: '6px' },
+    // Three digits wide; its header, longer, runs to the left over the empty header of the name.
+    '& .rb-score': {
+      width: 24, flex: 'none', display: 'flex', justifyContent: 'flex-end', whiteSpace: 'nowrap',
+      fontSize: 12, color: k.text.secondary, fontVariantNumeric: 'tabular-nums',
+    },
     '& .rb-end': { width: 80, flex: 'none', textAlign: 'right', fontSize: 12, color: k.text.secondary, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
     '& .rb-alert': { color: k.roadmap.late },
     '& .rb-chev': { width: 14, flex: 'none', display: 'inline-flex', color: k.text.tertiary, '& svg': { fontSize: 14 } },
@@ -311,6 +318,7 @@ const BoardHeader = React.memo(function BoardHeader({ axis, columns, locale, t }
         <span className="rb-rank">{t(`${K}.columns.rank`)}</span>
         <span className="rb-ref" />
         <span className="rb-namecell"><span className="rb-name">{t(`${K}.columns.project`)}</span></span>
+        <span className="rb-score">{t(`${K}.columns.score`)}</span>
         <span className="rb-end">{t(`${K}.columns.gap`)}</span>
       </div>
       <div className="rb-time" style={{ width: axis.width }}>

@@ -28,6 +28,8 @@ export interface RoadmapProject {
   id: string | null;
   ref: string | null;
   name: string | null;
+  /** Priority score, shown beside the rank; null without one, and for a hidden project. */
+  score: number | null;
   status: string;
   mode: 'collaborative' | 'independent';
   plannedStart: string | null;
@@ -46,7 +48,8 @@ export interface RoadmapProject {
   parts: RoadmapPart[];
   servedFirst: boolean;
   deadlineGapWeeks: number | null;
-  againstCurrent: { code: 'holds' | 'late' | 'no_end_in_force' | 'not_scheduled'; weeks: number | null };
+  /** The calculated end against the end in force; `who` holds a late end (a person, or a team without the reports). */
+  againstCurrent: { code: 'holds' | 'late' | 'no_end_in_force' | 'not_scheduled'; weeks: number | null; who: RoadmapWho | null };
 }
 
 export interface RoadmapWeek {
@@ -61,15 +64,40 @@ export interface RoadmapPerson {
   teamId: string | null;
 }
 
+export type RoadmapExclusionCode = 'effort_missing' | 'out_of_scope' | 'nothing_left' | 'nobody_named';
+
+/** What the calculation lacks, by code (`PlanningRoadmapMissing`). */
+export interface RoadmapMissing {
+  /** Projects not computed (a project on hold is in `onHold`). */
+  excluded: Array<{ project: { key: string; name: string | null }; code: RoadmapExclusionCode }>;
+  /** lead_only: a side whose whole load goes to its lead, nobody else named. */
+  signals: Array<{ code: 'lead_only' | 'started_without_progress'; projectKey: string }>;
+  /** Persons with work and no contributor card. */
+  withoutCard: RoadmapWho[];
+  /** Persons with work whose availability is still the default. */
+  defaultAvailability: RoadmapWho[];
+}
+
+/** The version in force; `validatedBy` null without the portfolio reports. */
+export interface RoadmapVersion {
+  number: number;
+  /** ISO timestamp. */
+  validatedAt: string;
+  validatedBy: { id: string; firstName: string | null; lastName: string | null } | null;
+}
+
 export interface RoadmapResponse {
   launch: 'open' | 'propose';
   today: string;
   weekZero: string;
+  settings: { maxParallel: number; allowPause: boolean; countBusinessEffort: boolean };
+  version: RoadmapVersion | null;
   readsPersons: boolean;
   projects: RoadmapProject[];
   onHold: Array<{ key: string }>;
-  /** Projects not computed (no effort left, nobody named...). */
-  missing: { excluded: Array<{ code: string }> };
+  /** Business days left out while business effort is not counted. */
+  notCounted: { businessDays: number };
+  missing: RoadmapMissing;
   capacity: Array<{ who: RoadmapWho; daysPerWeek: number }>;
   weeks: RoadmapWeek[];
   teams: Array<{ id: string; name: string }>;

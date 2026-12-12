@@ -1186,7 +1186,7 @@
     "title": "Portfolio-Zeitstrahl",
     "views": {
       "timeline": "Zeitstrahl",
-      "roadmap": "Roadmap-Generator"
+      "generator": "Vorheriger Generator"
     },
     "navigation": {
       "backOneMonth": "Einen Monat zurück",
@@ -1564,7 +1564,8 @@
       "columns": {
         "rank": "#",
         "project": "Projekt",
-        "gap": "Abweichung"
+        "gap": "Abweichung",
+        "score": "Score"
       },
       "projects": "Projekte der Roadmap",
       "load": "Auslastung nach Team und Person",
@@ -1627,6 +1628,7 @@
       },
       "a11y": {
         "rank": "Rang {{rank}}",
+        "score": "Score {{score}}",
         "ends": "endet am {{date}}",
         "late_one": "{{count}} Woche Verspätung",
         "late_other": "{{count}} Wochen Verspätung",
@@ -1634,6 +1636,55 @@
         "early_other": "{{count}} Wochen früher",
         "same": "hält das geltende Ende",
         "capacity": "Kapazität {{days}} Tage pro Woche"
+      },
+      "facts": {
+        "none": "Keine",
+        "hiddenProjects_one": "Projekt, das Sie nicht einsehen können",
+        "hiddenProjects_other": "{{count}} Projekte, die Sie nicht einsehen können",
+        "lateEnds": {
+          "title": "Enden, die nicht halten",
+          "value": "{{late}} von {{total}}",
+          "noneOf": "Keines von {{total}}",
+          "latest_one": "Spätestes, {{count}} Woche Verspätung: {{name}}",
+          "latest_other": "Spätestes, {{count}} Wochen Verspätung: {{name}}"
+        },
+        "because": {
+          "title": "Verursacht durch",
+          "holder_one": "{{name}} · {{count}} Projekt",
+          "holder_other": "{{name}} · {{count}} Projekte",
+          "nobody": "Niemand"
+        },
+        "end": {
+          "title": "Ende der Roadmap",
+          "noDate": "Kein Datum",
+          "deadlinesMissed_one": "Frist verfehlt: {{names}}",
+          "deadlinesMissed_other": "{{count}} Fristen verfehlt: {{names}}"
+        },
+        "toComplete": {
+          "title": "Zu vervollständigen",
+          "nothing": "Nichts",
+          "effortMissing_one": "{{count}} Projekt ohne Aufwand",
+          "effortMissing_other": "{{count}} Projekte ohne Aufwand",
+          "leadOnly_one": "{{count}} Projekt nur mit benannter Leitung",
+          "leadOnly_other": "{{count}} Projekte nur mit benannter Leitung",
+          "nobodyNamed_one": "{{count}} Projekt ohne benannte Person",
+          "nobodyNamed_other": "{{count}} Projekte ohne benannte Person",
+          "withoutCard_one": "{{count}} Person ohne Mitwirkendenprofil",
+          "withoutCard_other": "{{count}} Personen ohne Mitwirkendenprofil",
+          "defaultAvailability_one": "{{count}} Verfügbarkeit auf dem Standardwert",
+          "defaultAvailability_other": "{{count}} Verfügbarkeiten auf dem Standardwert"
+        }
+      },
+      "settings": {
+        "maxParallel": "Gleichzeitig geführte Projekte pro Person",
+        "allowPause": "Pausieren eines Projekts erlauben",
+        "countBusinessEffort": "Fachbereichs-Aufwand berücksichtigen",
+        "yes": "Ja",
+        "no": "Nein",
+        "notCounted": "{{days}} T nicht berücksichtigt",
+        "version": "Geltende Version: {{number}}, freigegeben am {{date}}",
+        "versionBy": "Geltende Version: {{number}}, freigegeben am {{date}} von {{name}}",
+        "noVersion": "Geltende Version: keine"
       }
     }
   },

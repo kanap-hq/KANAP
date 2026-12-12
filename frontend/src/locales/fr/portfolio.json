@@ -1186,7 +1186,7 @@
     "title": "Chronologie du portefeuille",
     "views": {
       "timeline": "Chronologie",
-      "roadmap": "Générateur de roadmap"
+      "generator": "Générateur précédent"
     },
     "navigation": {
       "backOneMonth": "Reculer d'un mois",
@@ -1564,7 +1564,8 @@
       "columns": {
         "rank": "#",
         "project": "Projet",
-        "gap": "Écart"
+        "gap": "Écart",
+        "score": "Score"
       },
       "projects": "Projets de la roadmap",
       "load": "Charge par équipe et par personne",
@@ -1627,6 +1628,7 @@
       },
       "a11y": {
         "rank": "rang {{rank}}",
+        "score": "score {{score}}",
         "ends": "se termine le {{date}}",
         "late_one": "{{count}} semaine de retard",
         "late_other": "{{count}} semaines de retard",
@@ -1634,6 +1636,55 @@
         "early_other": "{{count}} semaines d'avance",
         "same": "tient sa fin en vigueur",
         "capacity": "capacité de {{days}} jours par semaine"
+      },
+      "facts": {
+        "none": "Aucune",
+        "hiddenProjects_one": "Projet que vous ne pouvez pas consulter",
+        "hiddenProjects_other": "{{count}} projets que vous ne pouvez pas consulter",
+        "lateEnds": {
+          "title": "Fins qui ne tiennent pas",
+          "value": "{{late}} sur {{total}}",
+          "noneOf": "Aucune sur {{total}}",
+          "latest_one": "La plus tardive, {{count}} semaine de retard\u00a0: {{name}}",
+          "latest_other": "La plus tardive, {{count}} semaines de retard\u00a0: {{name}}"
+        },
+        "because": {
+          "title": "À cause de",
+          "holder_one": "{{name}} · {{count}} projet",
+          "holder_other": "{{name}} · {{count}} projets",
+          "nobody": "Personne"
+        },
+        "end": {
+          "title": "Fin de la feuille de route",
+          "noDate": "Aucune date",
+          "deadlinesMissed_one": "Échéance manquée\u00a0: {{names}}",
+          "deadlinesMissed_other": "{{count}} échéances manquées\u00a0: {{names}}"
+        },
+        "toComplete": {
+          "title": "À compléter",
+          "nothing": "Rien",
+          "effortMissing_one": "{{count}} projet sans charge",
+          "effortMissing_other": "{{count}} projets sans charge",
+          "leadOnly_one": "{{count}} projet dont seul le responsable est nommé",
+          "leadOnly_other": "{{count}} projets dont seul le responsable est nommé",
+          "nobodyNamed_one": "{{count}} projet sans personne nommée",
+          "nobodyNamed_other": "{{count}} projets sans personne nommée",
+          "withoutCard_one": "{{count}} personne sans fiche contributeur",
+          "withoutCard_other": "{{count}} personnes sans fiche contributeur",
+          "defaultAvailability_one": "{{count}} disponibilité laissée à la valeur par défaut",
+          "defaultAvailability_other": "{{count}} disponibilités laissées à la valeur par défaut"
+        }
+      },
+      "settings": {
+        "maxParallel": "Projets menés en même temps par personne",
+        "allowPause": "Autoriser la mise en pause",
+        "countBusinessEffort": "Compter la charge métier",
+        "yes": "Oui",
+        "no": "Non",
+        "notCounted": "{{days}}\u00a0j non comptés",
+        "version": "Version en vigueur\u00a0: {{number}}, validée le {{date}}",
+        "versionBy": "Version en vigueur\u00a0: {{number}}, validée le {{date}} par {{name}}",
+        "noVersion": "Version en vigueur\u00a0: aucune"
       }
     }
   },
