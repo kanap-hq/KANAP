@@ -1609,14 +1609,14 @@
       },
       "facts": {
         "none": "Ninguno",
-        "hiddenProjects_one": "{{count}} proyecto que usted no puede consultar",
+        "hiddenProjects_one": "Proyecto que usted no puede consultar",
         "hiddenProjects_other": "{{count}} proyectos que usted no puede consultar",
         "lateEnds": {
           "title": "Fines que no se cumplen",
           "value": "{{late}} de {{total}}",
           "noneOf": "Ninguno de {{total}}",
-          "latest_one": "El más tardío: {{name}}, {{count}} semana de retraso",
-          "latest_other": "El más tardío: {{name}}, {{count}} semanas de retraso"
+          "latest_one": "El más tardío, {{count}} semana de retraso: {{name}}",
+          "latest_other": "El más tardío, {{count}} semanas de retraso: {{name}}"
         },
         "because": {
           "title": "A causa de",
@@ -1652,9 +1652,9 @@
         "yes": "Sí",
         "no": "No",
         "notCounted": "{{days}} d no contados",
-        "version": "Fechas vigentes: versión {{number}}, validada el {{date}}",
-        "versionBy": "Fechas vigentes: versión {{number}}, validada el {{date}} por {{name}}",
-        "noVersion": "Fechas vigentes: ninguna versión validada"
+        "version": "Versión vigente: {{number}}, validada el {{date}}",
+        "versionBy": "Versión vigente: {{number}}, validada el {{date}} por {{name}}",
+        "noVersion": "Versión vigente: ninguna"
       }
     }
   },

@@ -1609,14 +1609,14 @@
       },
       "facts": {
         "none": "Keine",
-        "hiddenProjects_one": "{{count}} Projekt, das Sie nicht einsehen können",
+        "hiddenProjects_one": "Projekt, das Sie nicht einsehen können",
         "hiddenProjects_other": "{{count}} Projekte, die Sie nicht einsehen können",
         "lateEnds": {
           "title": "Enden, die nicht halten",
           "value": "{{late}} von {{total}}",
           "noneOf": "Keines von {{total}}",
-          "latest_one": "Spätestes: {{name}}, {{count}} Woche Verspätung",
-          "latest_other": "Spätestes: {{name}}, {{count}} Wochen Verspätung"
+          "latest_one": "Spätestes, {{count}} Woche Verspätung: {{name}}",
+          "latest_other": "Spätestes, {{count}} Wochen Verspätung: {{name}}"
         },
         "because": {
           "title": "Verursacht durch",
@@ -1652,9 +1652,9 @@
         "yes": "Ja",
         "no": "Nein",
         "notCounted": "{{days}} T nicht berücksichtigt",
-        "version": "Geltende Termine: Version {{number}}, freigegeben am {{date}}",
-        "versionBy": "Geltende Termine: Version {{number}}, freigegeben am {{date}} von {{name}}",
-        "noVersion": "Geltende Termine: keine freigegebene Version"
+        "version": "Geltende Version: {{number}}, freigegeben am {{date}}",
+        "versionBy": "Geltende Version: {{number}}, freigegeben am {{date}} von {{name}}",
+        "noVersion": "Geltende Version: keine"
       }
     }
   },
