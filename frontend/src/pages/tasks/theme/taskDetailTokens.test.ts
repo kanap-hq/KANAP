@@ -38,6 +38,13 @@ describe('kanap text tokens contrast', () => {
     },
   );
 
+  it.each(['light', 'dark'] as const)('writes the roadmap alert at WCAG AA on every %s surface', (mode) => {
+    for (const surface of surfaces) {
+      const ratio = contrast(kanapPalette.roadmap.late[mode], kanapPalette.bg[surface][mode]);
+      expect(ratio, `late on ${surface}`).toBeGreaterThanOrEqual(AA);
+    }
+  });
+
   it.each(['light', 'dark'] as const)('keeps primary > secondary > tertiary in %s mode', (mode) => {
     const bg = kanapPalette.bg.primary[mode];
     const { primary, secondary, tertiary } = kanapPalette.text;
