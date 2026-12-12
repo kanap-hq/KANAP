@@ -230,14 +230,9 @@ Der Reiter **Zeitstrahl** ist der Ort, an dem die Lieferstruktur explizit wird.
 
 ### Zeitplan
 
-Der obere Teil des Reiters zeichnet die Daten des Projekts auf einer Linie, über die Monate, die sie abdecken:
+Der obere Teil des Reiters zeichnet die Daten des Projekts auf einer Linie, über die Monate, die sie abdecken, mit einer Legende darunter. Der Balken reicht vom geplanten Start bis zum geplanten Ende, solange das Projekt nicht gestartet ist, danach vom tatsächlichen Start bis zum geplanten Ende (bis zum tatsächlichen Ende, sobald es abgeschlossen ist); nach der **Frist** ist er schraffiert und die Raute der Frist gefüllt, und die dünne Linie darunter zeigt die beim Start geplanten Daten.
 
-- einen Balken vom geplanten Start bis zum geplanten Ende
-- eine dünne Linie darunter für die beim Start geplanten Daten (siehe unten)
-- eine Klammer am Datum **Nicht vor** und eine Raute an der **Frist**
-- eine Markierung am tatsächlichen Start und eine Linie am heutigen Tag
-
-Ein nicht gesetztes Datum zeichnet nichts. Zeigen Sie auf eine Markierung, um ihr Datum zu lesen.
+Ein nicht gesetztes Datum zeichnet nichts. Zeigen Sie auf eine Markierung, um ihre Daten zu lesen.
 
 Unter der Linie bearbeiten Sie **Geplanter Start**, **Geplantes Ende**, **Nicht vor** und **Frist**. **Nicht vor** ist der erste Tag, an dem das Projekt beginnen darf. **Frist** ist das Datum, bis zu dem es abgeschlossen sein muss. Ein Datum „Nicht vor“ nach der Frist wird abgelehnt. Diese Felder erfordern `portfolio_projects:member`; andere Personen können sie lesen.
 

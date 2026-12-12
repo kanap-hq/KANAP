@@ -230,14 +230,9 @@ L'onglet **Chronologie** est l'endroit où la structure de livraison devient exp
 
 ### Planning
 
-Le haut de l'onglet trace les dates du projet sur une ligne, à l'échelle des mois qu'elles couvrent :
+Le haut de l'onglet trace les dates du projet sur une ligne, à l'échelle des mois qu'elles couvrent, avec une légende en dessous. La barre va du début prévu à la fin prévue tant que le projet n'est pas lancé, puis de son début réel à sa fin prévue (à sa fin réelle une fois terminé) ; après l'**Échéance**, elle est hachurée et le losange de l'échéance est plein, et le trait fin en dessous garde les dates prévues au lancement.
 
-- une barre du début prévu à la fin prévue
-- un trait fin en dessous pour les dates prévues au lancement (voir plus bas)
-- un crochet sur la date **Pas avant** et un losange sur l'**Échéance**
-- une marque sur le début réel, et un trait sur aujourd'hui
-
-Une date non renseignée ne trace rien. Pointez une marque pour lire sa date.
+Une date non renseignée ne trace rien. Pointez une marque pour lire ses dates.
 
 Sous la ligne, modifiez **Début prévu**, **Fin prévue**, **Pas avant** et **Échéance**. **Pas avant** est le premier jour où le projet peut commencer. **Échéance** est la date à laquelle il doit être terminé. Une date « Pas avant » postérieure à l'échéance est refusée. Ces champs demandent `portfolio_projects:member` ; les autres personnes les lisent.
 

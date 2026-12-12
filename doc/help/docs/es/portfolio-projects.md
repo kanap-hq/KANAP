@@ -230,14 +230,9 @@ La pestaña **Cronograma** es donde la estructura de entrega se hace explícita.
 
 ### Planificación
 
-La parte superior de la pestaña dibuja las fechas del proyecto en una línea, sobre los meses que abarcan:
+La parte superior de la pestaña dibuja las fechas del proyecto en una línea, sobre los meses que abarcan, con una leyenda debajo. La barra va del inicio planificado al fin planificado mientras el proyecto no ha empezado, y luego de su inicio real a su fin planificado (a su fin real una vez terminado); después de la **Fecha límite** aparece rayada y el rombo de la fecha límite se rellena, y la línea fina debajo conserva las fechas previstas al lanzamiento.
 
-- una barra desde el inicio planificado hasta el fin planificado
-- una línea fina debajo para las fechas previstas al lanzamiento (vea más abajo)
-- un corchete en la fecha **No antes de** y un rombo en la **Fecha límite**
-- una marca en el inicio real y una línea en el día de hoy
-
-Una fecha sin definir no dibuja nada. Señale una marca para leer su fecha.
+Una fecha sin definir no dibuja nada. Señale una marca para leer sus fechas.
 
 Debajo de la línea, edite **Inicio planificado**, **Fin planificado**, **No antes de** y **Fecha límite**. **No antes de** es el primer día en que el proyecto puede empezar. **Fecha límite** es la fecha en que debe estar terminado. Una fecha «No antes de» posterior a la fecha límite se rechaza. Estos campos requieren `portfolio_projects:member`; las demás personas pueden leerlos.
 

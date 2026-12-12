@@ -230,14 +230,9 @@ The **Timeline** tab is where the delivery structure becomes explicit.
 
 ### Schedule
 
-The top of the tab draws the project's dates on one line, over the months they cover:
+The top of the tab draws the project's dates on one line, over the months they cover, with a legend under it. The bar runs from the planned start to the planned end until the project starts, then from its actual start to its planned end (its actual end once it is done); past the **Deadline** it is hatched and the deadline's diamond is filled, and the thin line under it keeps the dates planned at launch.
 
-- a bar from the planned start to the planned end
-- a thin line under it for the dates planned at launch (see below)
-- a bracket on the **Not before** date and a diamond on the **Deadline**
-- a mark on the actual start, and a line on today
-
-A date that is not set draws nothing. Point at a mark to read its date.
+A date that is not set draws nothing. Point at a mark to read its dates.
 
 Under the line, edit **Planned start**, **Planned end**, **Not before** and **Deadline**. **Not before** is the first day the project may start. **Deadline** is the date by which it must be finished. A not-before date after the deadline is refused. These fields need `portfolio_projects:member`; other people read them.
 
