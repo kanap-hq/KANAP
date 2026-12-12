@@ -188,7 +188,7 @@ The continuity rule applies to both teamwork settings, but the feasibility check
 
 ### Teamwork { #teamwork }
 
-Each project's **Teamwork** setting, in its Properties panel, controls how the scheduler selects the project and distributes its work each week.
+Each project's **Teamwork** setting, on its **Effort** tab, controls how the scheduler selects the project and distributes its work each week.
 
 #### Together (default)
 

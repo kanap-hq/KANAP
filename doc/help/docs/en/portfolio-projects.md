@@ -143,12 +143,10 @@ Treat the Properties panel as the project's persistent identity card. It is grou
 - Origin: **Fast-track** or **Legacy** for a project created directly. A project converted from a request keeps the **Request** origin
 - Source, Category, Stream
 - Company, Department
-- Planned start, Planned end
-- Not before, Deadline, Teamwork
 
-These fields drive reporting, planning, filtering, and default portfolio context. Classification choices are especially important because they affect where the project appears in cross-portfolio analysis.
+These fields drive reporting, filtering, and default portfolio context. Classification choices are especially important because they affect where the project appears in cross-portfolio analysis.
 
-**Not before** is the first day the project may start. **Deadline** is the date by which it must be finished. A not-before date after the deadline is refused. **Teamwork** says how the contributors share the work: with **Together**, the default for a new project, they work on it at the same time; with **Each on their own**, each one works on their share when available. The roadmap generator follows this setting (see [Portfolio Planning](portfolio-planning.md#teamwork)). These three fields need `portfolio_projects:member`.
+The project's dates are on the [Timeline](#timeline) tab, and its **Teamwork** on the [Effort](#effort) tab.
 
 A stream belongs to its category and a department to its company, on this page, in imports and with Kad: a stream given alone brings its category, and a stream of another category is refused, as is a department of another company. Changing the category alone empties a stream of another category, and changing the company alone empties a department of another company.
 
@@ -226,17 +224,29 @@ This tab is for managing project-linked tasks in context, not for replacing the 
 
 From a project perspective, the important consequence is this: task status and task time are not isolated. They feed back into Summary and Effort, so neglected tasks make the whole project picture less trustworthy.
 
-## Timeline
+## Timeline { #timeline }
 
 The **Timeline** tab is where the delivery structure becomes explicit.
 
-### Project dates
+### Schedule
 
-The bottom of the tab shows three lines:
+The top of the tab draws the project's dates on one line, over the months they cover:
+
+- a bar from the planned start to the planned end
+- a thin line under it for the dates planned at launch (see below)
+- a bracket on the **Not before** date and a diamond on the **Deadline**
+- a mark on the actual start, and a line on today
+
+A date that is not set draws nothing. Point at a mark to read its date.
+
+Under the line, edit **Planned start**, **Planned end**, **Not before** and **Deadline**. **Not before** is the first day the project may start. **Deadline** is the date by which it must be finished. A not-before date after the deadline is refused. These fields need `portfolio_projects:member`; other people read them.
+
+### Actual and launch dates
+
+The bottom of the tab shows two lines:
 
 - **Actual**: dates captured by execution events (when the project moved to In progress and when it reached Done). Read-only in the workspace.
-- **Planned**: the intended delivery window. Edit these in the Properties panel.
-- **Baseline**: a snapshot of planned dates captured when the project moved to **In progress**. Variance against the baseline is displayed as `Nd late` or `Nd early`.
+- **Planned at launch**: the planned dates as they were when the project moved to **In progress**, with the day of that move. The **End variance** column compares the planned end with this one, as `Nd late` or `Nd early`.
 
 ### Phases
 
@@ -270,7 +280,7 @@ Above the phase list, switch between **Table** and **Gantt** views:
 
 Only phases with usable start and end dates appear meaningfully on the Gantt. If the dates are vague, the chart will be equally vague. In Gantt view, you can drag phase bars to adjust start/end dates (with manage permission).
 
-## Effort
+## Effort { #effort }
 
 The **Effort** tab combines execution progress, workload planning, and actual time consumption. That combination matters because a project that reports 80% progress with 20% of the effort consumed is not necessarily efficient; it may simply be badly estimated.
 
@@ -289,6 +299,8 @@ The **Effort** tab separates estimated effort into:
 - **Business effort**
 
 Each side can be allocated across the relevant lead and contributors. Allocations depend on the team configured in the Properties panel, so team changes have planning consequences here as well.
+
+**Teamwork**, above the allocation, says how the contributors share the work: with **Together**, the default for a new project, they work on it at the same time; with **Each on their own**, each one works on their share when available. The roadmap generator follows this setting (see [Portfolio Planning](portfolio-planning.md#teamwork)). It needs `portfolio_projects:member`.
 
 ### Actual effort and time log
 
