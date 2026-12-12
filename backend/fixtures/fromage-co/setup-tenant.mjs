@@ -57,8 +57,9 @@ import { DATASET_YEAR, parseCsv, portfolioWeekShift, shiftFixtureText, shiftIsoD
 import { createHttpClient } from '../../scripts/lib/http-client.mjs';
 import { listAllPages as paginatedList } from '../../scripts/lib/list-all-pages.mjs';
 import { analyticsValuesText, fixtureDimensions, resolveFixtureLanguage, withFixtureDimensionValues } from './fixture-dimensions.mjs';
-import { planDemandScores, sameCriteriaValues } from './demand-scores.mjs';
+import { planDemandScores, planScores, sameCriteriaValues } from './demand-scores.mjs';
 import { rewriteIncidentTaskLinks } from './incident-task-links.mjs';
+import { CONTRIBUTORS, PROJECT_DEPENDENCIES, PROJECT_SCORES, PROJECT_TEAMS, REQUEST_TEAMS, portfolioTeams } from './portfolio-story.mjs';
 import { CAVE_PROJECT, CONTRACT_APPLICATIONS, caveProjectPhases, serviceDeskAgentTexts } from './sample-story.mjs';
 import { datasetTranslator, isTranslatedFile, resolveDatasetLanguage } from './translations/translate.mjs';
 
@@ -1030,6 +1031,30 @@ async function scoreRequests() {
 }
 
 /**
+ * Fills the default criteria of every project the roadmap computes (PROJECT_SCORES), like
+ * scoreRequests: a tenant whose criteria are not the default set is left as it is, and a project
+ * that already holds these values is left as it is. The converted project keeps its demand's score.
+ */
+async function scoreProjects() {
+  const payload = await apiGet('/portfolio/criteria');
+  const criteria = Array.isArray(payload) ? payload : items(payload);
+  const projects = await getAll('/portfolio/projects?limit=1000&status=all');
+  const plan = planScores(criteria, projects, PROJECT_SCORES, t);
+  if (plan.skipped) {
+    info(`Project scores left as they are: ${plan.reason}.`);
+    return;
+  }
+  for (const name of plan.missing) warn(`Project '${name}' not found; its score was not set`);
+  let updated = 0;
+  for (const assignment of plan.assignments) {
+    if (sameCriteriaValues(assignment.current, assignment.criteria_values)) continue;
+    await apiPost(`/portfolio/criteria/projects/${assignment.id}/score`, { criteria_values: assignment.criteria_values });
+    updated += 1;
+  }
+  ok(`Project scores: ${updated} set, ${plan.assignments.length - updated} already set`);
+}
+
+/**
  * The best-scored demand (Cave Climate Digital Twin, already approved) becomes a project.
  * A re-run finds the link the conversion wrote. The requests file still says approved, so
  * a later import puts the status back: the link is kept and the status is set to converted
@@ -1067,8 +1092,8 @@ async function ensureCaveRequestConverted() {
   await apiPost(`/portfolio/requests/${request.id}/convert`, {
     planned_start: portfolioDate(CAVE_PROJECT.planned_start),
     planned_end: portfolioDate(CAVE_PROJECT.planned_end),
-    estimated_effort_it: 35,
-    estimated_effort_business: 12,
+    estimated_effort_it: CAVE_PROJECT.estimated_effort_it,
+    estimated_effort_business: CAVE_PROJECT.estimated_effort_business,
   });
   ok(`Converted '${CAVE_REQUEST_NAME}' into a project`);
 }
@@ -1902,48 +1927,34 @@ async function linkContractsToApplications() {
 
 // ── Portfolio teams, timeline, allocations ───────────────────────────────────
 
-const TEAMS = [
-  [t('Business Applications'), t('Business Applications delivery team')],
-  [t('Development'), t('Development delivery team')],
-  [t('Infrastructure'), t('Infrastructure delivery team')],
-];
+const TEAMS = portfolioTeams(t);
 
+// Every contributor card of the story (portfolio-story.mjs): her team and her project availability.
+// The people named on the projects and requests all have one.
 async function ensurePortfolioTeamsAndCapacity() {
   info('Ensuring portfolio teams and capacity');
-  for (const [name, description] of TEAMS) {
+  for (const { name, description } of TEAMS) {
     const existingId = await portfolioTeamIdByName(name);
     const body = { name, description, is_active: true };
     if (existingId) await apiPatch(`/portfolio/teams/${existingId}`, body);
     else await apiPost('/portfolio/teams', body);
   }
-  // Everyone who carries remaining effort on a project the capacity report counts
-  // (its lead or a member of its IT or business team). A person without a profile
-  // is a line with no capacity.
-  const teamByEmail = [
-    ['sophie.laurent@fromage-co.example', 'Business Applications'],
-    ['marc.petit@fromage-co.example', 'Development'],
-    ['pierre.martin@fromage-co.example', 'Infrastructure'],
-    ['lucas.bernard@fromage-co.example', 'Infrastructure'],
-    ['clara.dupont@fromage-co.example', 'Business Applications'],
-    ['amelie.rousseau@fromage-co.example', 'Development'],
-    ['hugo.mercier@fromage-co.example', 'Development'],
-    ['thomas.berger@fromage-co.example', 'Infrastructure'],
-    ['jan.bakker@kaasmeester.example', 'Business Applications'],
-    ['luca.ferrari@formaggio-supremo.example', 'Business Applications'],
-    ['maria.casanova@fromage-co.example', 'Business Applications'],
-    ['isabelle.moreau@fromage-co.example', 'Business Applications'],
-    ['jacques.dubois@fromage-co.example', 'Business Applications'],
-    ['catherine.blanc@fromage-co.example', 'Business Applications'],
-  ];
-  for (const [email, team] of teamByEmail) {
+  for (const { email, team, availability } of CONTRIBUTORS) {
     const userId = await userIdByEmail(email);
-    const teamId = await portfolioTeamIdByName(t(team));
-    if (userId && teamId) {
-      await apiPost(`/portfolio/team-members/by-user/${userId}`, {
-        team_id: teamId,
-        project_availability: 10,
-      });
+    if (!userId) {
+      warn(`User '${email}' not found; no contributor card`);
+      continue;
     }
+    const teamName = team ? TEAMS.find((item) => item.key === team)?.name : null;
+    const teamId = teamName ? await portfolioTeamIdByName(teamName) : null;
+    if (team && !teamId) {
+      warn(`Team '${team}' not found for '${email}'`);
+      continue;
+    }
+    await apiPost(`/portfolio/team-members/by-user/${userId}`, {
+      team_id: teamId,
+      project_availability: availability,
+    });
   }
   ok('Portfolio teams and capacity ensured');
 }
@@ -1995,49 +2006,58 @@ async function ensureProjectPhases() {
   }
 }
 
-const IT_TEAM_EMAILS = new Set([
-  'sophie.laurent@fromage-co.example', 'lucas.bernard@fromage-co.example', 'pierre.martin@fromage-co.example',
-  'marc.petit@fromage-co.example',
-  'thomas.berger@fromage-co.example', 'amelie.rousseau@fromage-co.example', 'clara.dupont@fromage-co.example',
-  'jan.bakker@kaasmeester.example', 'luca.ferrari@formaggio-supremo.example', 'hugo.mercier@fromage-co.example',
-]);
-
-const PROJECT_TEAMS = {
-  'Fromage-as-a-Service': ['amelie.rousseau@fromage-co.example', 'clara.dupont@fromage-co.example', 'isabelle.moreau@fromage-co.example', 'hugo.mercier@fromage-co.example'],
-  'Zero Trust Fromage': ['lucas.bernard@fromage-co.example', 'pierre.martin@fromage-co.example', 'thomas.berger@fromage-co.example'],
-  'Workday Global Rollout': ['sophie.laurent@fromage-co.example', 'jan.bakker@kaasmeester.example', 'luca.ferrari@formaggio-supremo.example', 'maria.casanova@fromage-co.example'],
-  'Territory Planning Cockpit': ['isabelle.moreau@fromage-co.example', 'maria.casanova@fromage-co.example'],
-  'Espace contrats fournisseurs': ['maria.casanova@fromage-co.example', 'isabelle.moreau@fromage-co.example'],
-  'Facturation électronique 2026': ['maria.casanova@fromage-co.example', 'sophie.laurent@fromage-co.example', 'pierre.martin@fromage-co.example'],
-  'Pricing Rules API Refactor': ['amelie.rousseau@fromage-co.example', 'clara.dupont@fromage-co.example', 'hugo.mercier@fromage-co.example'],
-  'Customer 360 Data Contracts': ['clara.dupont@fromage-co.example', 'jan.bakker@kaasmeester.example', 'luca.ferrari@formaggio-supremo.example'],
-  'Branch Network Segmentation': ['lucas.bernard@fromage-co.example', 'pierre.martin@fromage-co.example', 'thomas.berger@fromage-co.example'],
-  'Endpoint Compliance Automation': ['sophie.laurent@fromage-co.example', 'pierre.martin@fromage-co.example', 'lucas.bernard@fromage-co.example'],
-  'Cave Climate Digital Twin': ['marc.petit@fromage-co.example', 'jacques.dubois@fromage-co.example', 'catherine.blanc@fromage-co.example'],
-};
+/** Sends the people named on a project or a request, side by side; a side without anyone is left as it is. */
+async function namePeople(route, label, sides) {
+  for (const [side, emails] of [['it-team', sides.it], ['business-team', sides.business]]) {
+    const ids = [];
+    for (const email of emails) {
+      const userId = await userIdByEmail(email);
+      if (userId) ids.push(userId);
+      else warn(`User '${email}' not found for '${label}'`);
+    }
+    if (ids.length) await apiPost(`${route}/${side}/bulk-replace`, { user_ids: [...new Set(ids)] });
+  }
+}
 
 async function ensureProjectTeams() {
   info('Ensuring project team members');
-  for (const [projectName, emails] of Object.entries(PROJECT_TEAMS)) {
+  for (const [projectName, sides] of Object.entries(PROJECT_TEAMS)) {
     const projectId = await projectIdByName(t(projectName));
     if (!projectId) {
       warn(`Project '${projectName}' not found; skipping teams`);
       continue;
     }
-    const itIds = [];
-    const bizIds = [];
-    for (const email of emails) {
-      const userId = await userIdByEmail(email);
-      if (!userId) {
-        warn(`User '${email}' not found for project '${projectName}'`);
-        continue;
-      }
-      (IT_TEAM_EMAILS.has(email) ? itIds : bizIds).push(userId);
-    }
-    if (itIds.length) await apiPost(`/portfolio/projects/${projectId}/it-team/bulk-replace`, { user_ids: [...new Set(itIds)] });
-    if (bizIds.length) await apiPost(`/portfolio/projects/${projectId}/business-team/bulk-replace`, { user_ids: [...new Set(bizIds)] });
+    await namePeople(`/portfolio/projects/${projectId}`, projectName, sides);
   }
   ok('Project teams ensured');
+}
+
+/** The people named on two requests: a simulated request takes them along on the roadmap. */
+async function ensureRequestTeams() {
+  const requests = await getAll('/portfolio/requests?limit=1000&status=all');
+  for (const [requestName, sides] of Object.entries(REQUEST_TEAMS)) {
+    const request = requests.find((item) => item.name === t(requestName));
+    if (!request?.id) {
+      warn(`Demand '${requestName}' not found; nobody was named on it`);
+      continue;
+    }
+    await namePeople(`/portfolio/requests/${request.id}`, requestName, sides);
+  }
+  ok('Request teams ensured');
+}
+
+/** The projects that wait for another one (a link already there is left as it is). */
+async function ensureProjectDependencies() {
+  for (const [dependent, blocker] of PROJECT_DEPENDENCIES) {
+    const projectId = await projectIdByName(t(dependent));
+    const blockerId = await projectIdByName(t(blocker));
+    if (!projectId || !blockerId) {
+      warn(`Dependency of '${dependent}' on '${blocker}' was not set: a project is missing`);
+      continue;
+    }
+    await apiPost(`/portfolio/projects/${projectId}/dependencies`, { target_type: 'project', target_id: blockerId });
+  }
+  ok('Project dependencies ensured');
 }
 
 // Time booked on the converted project, after its tasks exist. The note is the
@@ -2083,9 +2103,9 @@ async function ensureCaveProjectStory() {
     status: 'in_progress',
     planned_start: portfolioDate(CAVE_PROJECT.planned_start),
     planned_end: portfolioDate(CAVE_PROJECT.planned_end),
-    estimated_effort_it: 35,
-    estimated_effort_business: 12,
-    execution_progress: 30,
+    estimated_effort_it: CAVE_PROJECT.estimated_effort_it,
+    estimated_effort_business: CAVE_PROJECT.estimated_effort_business,
+    execution_progress: CAVE_PROJECT.execution_progress,
   });
   // Starting the project dates it on the day of the load. Its actual start is the start of its
   // first phase, set like the other projects' dates: by the projects import (upsert on the name,
@@ -2465,6 +2485,7 @@ async function runImports(language) {
   await importCsv('17-portfolio-requests.csv', '/portfolio/requests/import');
   await scoreRequests();
   await ensureCaveRequestConverted();
+  await scoreProjects();
   step('assets');
   const locationIdByFixtureCode = await ensureLocations();
   await ensureAssets(locationIdByFixtureCode);
@@ -2990,6 +3011,8 @@ async function runRelations() {
   await ensurePortfolioTeamsAndCapacity();
   await ensureProjectPhases();
   await ensureProjectTeams();
+  await ensureRequestTeams();
+  await ensureProjectDependencies();
   await ensureCaveProjectStory();
   step('allocations');
   await ensureCompanyAllocations();

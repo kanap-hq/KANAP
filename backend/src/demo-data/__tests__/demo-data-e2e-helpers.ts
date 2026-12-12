@@ -771,7 +771,12 @@ export async function portfolioFingerprint(tenantId: string): Promise<Record<str
           JOIN tasks t ON t.id = e.task_id AND t.tenant_id = e.tenant_id
           JOIN portfolio_projects p ON p.id = t.related_object_id AND p.tenant_id = t.tenant_id
          WHERE t.tenant_id = $1 AND t.related_object_type = 'project' AND p.name = 'Cave Climate Digital Twin') AS task_time,
-       (SELECT count(*)::int FROM portfolio_team_member_configs WHERE tenant_id = $1) AS contributors`,
+       (SELECT count(*)::int FROM portfolio_team_member_configs WHERE tenant_id = $1) AS contributors,
+       (SELECT COALESCE(sum(project_availability), 0)::float FROM portfolio_team_member_configs WHERE tenant_id = $1) AS availability,
+       (SELECT count(*)::int FROM portfolio_projects WHERE tenant_id = $1 AND priority_score IS NOT NULL) AS scored_projects,
+       (SELECT count(*)::int FROM portfolio_project_dependencies WHERE tenant_id = $1) AS dependencies,
+       (SELECT count(*)::int FROM portfolio_project_team WHERE tenant_id = $1) AS project_team,
+       (SELECT count(*)::int FROM portfolio_request_team WHERE tenant_id = $1) AS request_team`,
     [tenantId],
   ));
   return row;
@@ -780,6 +785,8 @@ export async function portfolioFingerprint(tenantId: string): Promise<Record<str
 /**
  * The portfolio first steps: every request scored and contrasted, the best one
  * converted into a full project, and a contributor profile behind every capacity line.
+ * The roadmap's inputs: every open project scored, two dependencies, people named on two
+ * requests, and one contributor card left at the default availability, without a team.
  */
 export async function checkPortfolioStory(port: number, host: string, token: string, tenantId: string): Promise<Record<string, number>> {
   const requests: Array<{ name: string; status: string; priority_score: string | null; criteria: number }> = await inTenant(tenantId, (m) => m.query(
@@ -843,6 +850,17 @@ export async function checkPortfolioStory(port: number, host: string, token: str
   assert.ok(project.applications >= 1, 'an application');
   assert.ok(project.budget_lines >= 1, 'a budget line');
   assert.ok(project.project_time >= 1 && project.task_time >= 1, 'time on the project and on its tasks');
+
+  const [roadmap] = await inTenant(tenantId, (m) => m.query(
+    `SELECT
+       (SELECT count(*)::int FROM portfolio_projects WHERE tenant_id = $1 AND status NOT IN ('done', 'cancelled') AND priority_score IS NULL) AS unscored,
+       (SELECT count(*)::int FROM portfolio_project_dependencies WHERE tenant_id = $1) AS dependencies,
+       (SELECT count(DISTINCT request_id)::int FROM portfolio_request_team WHERE tenant_id = $1) AS requests_with_people,
+       (SELECT count(*)::int FROM portfolio_team_member_configs WHERE tenant_id = $1 AND project_availability = 5) AS at_default,
+       (SELECT count(*)::int FROM portfolio_team_member_configs WHERE tenant_id = $1 AND team_id IS NULL) AS without_team`,
+    [tenantId],
+  ));
+  assert.deepEqual(roadmap, { unscored: 0, dependencies: 2, requests_with_people: 2, at_default: 1, without_team: 1 }, 'the roadmap inputs');
 
   const heatmap = await request(port, { method: 'GET', path: '/portfolio/reports/capacity-heatmap', host, token });
   assert.equal(heatmap.status, 200, `capacity report (${JSON.stringify(heatmap.body)})`);

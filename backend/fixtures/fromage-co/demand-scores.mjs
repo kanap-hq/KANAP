@@ -194,20 +194,20 @@ export function sameCriteriaValues(stored, next) {
 }
 
 /**
- * Resolves DEMAND_SCORES against the tenant's criteria and demands.
- * `skipped` is set when the criteria are not the default set in any seed
- * language: the caller then changes nothing. A demand the tenant does not hold
- * is named in `missing` and the others are still scored. `translate` gives a
- * demand's name in the language of the data set (the names below are English).
+ * Resolves `scores` (a list shaped like DEMAND_SCORES) against the tenant's criteria and the
+ * records they name (demands or projects, by name). `skipped` is set when the criteria are not
+ * the default set in any seed language: the caller then changes nothing. A record the tenant does
+ * not hold is named in `missing` and the others are still scored. `translate` gives a record's
+ * name in the language of the data set (the names in `scores` are English).
  *
  * @returns {{
  *   skipped: boolean,
  *   reason: string | null,
  *   missing: string[],
- *   assignments: Array<{ requestId: string, name: string, criteria_values: Record<string, string>, current: Record<string, string> }>,
+ *   assignments: Array<{ id: string, name: string, criteria_values: Record<string, string>, current: Record<string, string> }>,
  * }}
  */
-export function planDemandScores(criteria, requests, translate = (text) => text) {
+export function planScores(criteria, records, scores, translate = (text) => text) {
   const language = seedLanguageOf(criteria);
   if (!language) return { skipped: true, reason: defaultCriteriaReason(criteria), missing: [], assignments: [] };
 
@@ -218,17 +218,17 @@ export function planDemandScores(criteria, requests, translate = (text) => text)
       .filter((criterion) => criterion?.enabled !== false)
       .map((criterion) => [String(criterion.name).trim(), criterion]),
   );
-  const byRequest = new Map((requests ?? []).map((request) => [String(request?.name ?? '').trim(), request]));
+  const byRecord = new Map((records ?? []).map((record) => [String(record?.name ?? '').trim(), record]));
   const assignments = [];
   const missing = [];
-  for (const demand of DEMAND_SCORES) {
-    const request = byRequest.get(translate(demand.name));
-    if (!request?.id) {
-      missing.push(demand.name);
+  for (const scored of scores) {
+    const record = byRecord.get(translate(scored.name));
+    if (!record?.id) {
+      missing.push(scored.name);
       continue;
     }
     const criteriaValues = {};
-    for (const [criterionName, label] of Object.entries(demand.values)) {
+    for (const [criterionName, label] of Object.entries(scored.values)) {
       const expected = byEnglishName.get(criterionName);
       const valueIndex = DEFAULT_CRITERIA.find((item) => item.name === criterionName)?.values.indexOf(label) ?? -1;
       const localLabel = expected?.values[valueIndex];
@@ -245,11 +245,17 @@ export function planDemandScores(criteria, requests, translate = (text) => text)
       criteriaValues[criterion.id] = value.id;
     }
     assignments.push({
-      requestId: request.id,
-      name: demand.name,
+      id: record.id,
+      name: scored.name,
       criteria_values: criteriaValues,
-      current: asMap(request.criteria_values),
+      current: asMap(record.criteria_values),
     });
   }
   return { skipped: false, reason: null, missing, assignments };
+}
+
+/** DEMAND_SCORES resolved against the tenant's criteria and demands (see planScores). */
+export function planDemandScores(criteria, requests, translate = (text) => text) {
+  const plan = planScores(criteria, requests, DEMAND_SCORES, translate);
+  return { ...plan, assignments: plan.assignments.map(({ id, ...rest }) => ({ requestId: id, ...rest })) };
 }
