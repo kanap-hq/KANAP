@@ -11,7 +11,8 @@ import { weekIndex } from '../services/portfolio-planning-calculation';
 // guard and the controller, in a rolled-back transaction:
 // - the route needs the planning and the projects in read; the refusal names the right missing;
 // - a project outside a Business Contributor's participation stays in the roadmap without its
-//   name, reference or id; without the portfolio reports no person is named, only teams;
+//   name, reference, id or score, unless she reads the portfolio reports, which name every
+//   project; without the portfolio reports no person is named, only teams;
 // - another workspace sees nothing of this one;
 // - a reference case of the calculation (C10, a dependency on an independent project) put in the
 //   database gives its starts and ends back.
@@ -108,11 +109,11 @@ async function user(runner: QueryRunner, tenantId: string, first: string, last: 
   return id;
 }
 
-type ProjectSpec = { item: number; name: string; status: string; mode: 'independent' | 'collaborative'; effort: number | null; lead?: string; manual?: boolean; plannedEnd?: string };
+type ProjectSpec = { item: number; name: string; status: string; mode: 'independent' | 'collaborative'; effort: number | null; lead?: string; manual?: boolean; plannedEnd?: string; score?: number };
 const project = (runner: QueryRunner, tenantId: string, p: ProjectSpec) => insertId(runner,
-  `INSERT INTO portfolio_projects (tenant_id, item_number, name, status, scheduling_mode, estimated_effort_it, it_lead_id, it_effort_allocation_mode, planned_end)
-   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-  [tenantId, p.item, p.name, p.status, p.mode, p.effort, p.lead ?? null, p.manual ? 'manual' : 'auto', p.plannedEnd ?? null]);
+  `INSERT INTO portfolio_projects (tenant_id, item_number, name, status, scheduling_mode, estimated_effort_it, it_lead_id, it_effort_allocation_mode, planned_end, priority_score)
+   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+  [tenantId, p.item, p.name, p.status, p.mode, p.effort, p.lead ?? null, p.manual ? 'manual' : 'auto', p.plannedEnd ?? null, p.score ?? null]);
 
 /** A second workspace, seeded first: its project and its person must never reach the first one. */
 async function seedOtherTenant(runner: QueryRunner) {
@@ -160,7 +161,7 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     [tenantId, people.x, people.y, team, people.w],
   );
   // C10: P1 independent X 2 + Y 6 (shares entered), P2 X 2 after P1 (its lead alone), P3 X 2 (named).
-  const p1 = await project(runner, tenantId, { item: 51, name: 'Refonte confidentielle', status: 'waiting_list', mode: 'independent', effort: 8, manual: true });
+  const p1 = await project(runner, tenantId, { item: 51, name: 'Refonte confidentielle', status: 'waiting_list', mode: 'independent', effort: 8, manual: true, score: 47.25 });
   const p2 = await project(runner, tenantId, { item: 52, name: 'Migration secrete', status: 'planned', mode: 'collaborative', effort: 2, lead: people.x });
   const p3 = await project(runner, tenantId, { item: 53, name: 'Portail des cidres', status: 'planned', mode: 'collaborative', effort: 2 });
   const p4 = await project(runner, tenantId, { item: 54, name: 'Chantier en pause', status: 'on_hold', mode: 'collaborative', effort: 3, lead: people.y });
@@ -250,6 +251,8 @@ function assertForeignHidden(r: PlanningRoadmapResponse, s: Seed, label: string)
   assert.equal(foreign.length, 4, `${label}: P1, P2, P5, P7 hidden`);
   const loadKeys = new Set(r.weeks.flatMap((w) => w.load.map((l) => l.projectKey)));
   for (const p of foreign) assert.match(p.key, /^hidden-\d+$/);
+  assert.ok(foreign.every((p) => p.score === null), `${label}: no score for a hidden project`);
+  assert.ok(!text.includes('47.25'), `${label}: P1's score not sent`);
   assert.ok(foreign.filter((p) => p.end).every((p) => loadKeys.has(p.key)), `${label}: hidden projects carry their load`);
   const p2 = foreign.find((p) => p.rank === 2);
   assert.deepEqual(p2?.blockers, [foreign.find((p) => p.rank === 1)?.key], `${label}: P2 waits for P1, by key`);
@@ -294,6 +297,9 @@ async function testNumbers(h: Harness, runner: QueryRunner, s: Seed) {
     { code: 'lead_only', projectKey: s.projects.p7, side: 'it' },
   ]);
   assert.equal(byRef(r, 'PRJ-57')?.againstCurrent.code, 'late');
+  assert.equal(byRef(r, 'PRJ-51')?.score, 47.25, 'the score beside the rank');
+  assert.deepEqual(r.projects.map((p) => p.started), r.projects.map(() => false), 'nothing started');
+  assert.deepEqual(r.notCounted, { businessDays: 0 }, 'no business effort entered');
   assert.ok(!r.projects.some((p) => p.ref === 'PRJ-56'), 'a done project is not read');
 }
 
@@ -308,10 +314,16 @@ async function testRights(h: Harness, runner: QueryRunner, s: Seed) {
   assertNoPersonNamed(bc, s, 'Business Contributor + planning');
   assertForeignHidden(bc, s, 'Business Contributor + planning');
 
+  // The portfolio reports name every project: a Business Contributor who reads them reads the
+  // whole roadmap by name, persons included.
   const bcReports = await getRoadmap(h, runner, s.tenantId, s.users.bcReports);
-  assertForeignHidden(bcReports, s, 'Business Contributor + reports');
+  assertNamed(bcReports, s, 'Business Contributor + reports');
   const text = JSON.stringify(bcReports);
-  for (const shown of [s.people.x, 'Quemener', 'MEM-71']) assert.ok(text.includes(shown), `Business Contributor + reports: shows ${shown}`);
+  for (const shown of s.foreignSecrets.filter((x) => !['Projet termine', 'PRJ-56', s.projects.p6].includes(x))) {
+    assert.ok(text.includes(shown), `Business Contributor + reports: shows ${shown}`);
+  }
+  assert.ok(bcReports.projects.every((p) => p.id && p.key === p.id), 'Business Contributor + reports: no hidden key');
+  assert.equal(byRef(bcReports, 'PRJ-51')?.score, 47.25, 'Business Contributor + reports: the score');
 }
 
 /** The service holds its own rights: Kad and the MCP server call it without the route. */

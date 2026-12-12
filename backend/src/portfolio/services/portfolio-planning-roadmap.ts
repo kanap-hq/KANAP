@@ -105,6 +105,8 @@ export interface RoadmapResult {
   weeks: RoadmapWeek[];
   idleTotal: number;
   maxFront: number;
+  /** Remaining effort the settings leave out, in days (`notCountedBusinessDays` of the preparation). */
+  notCounted: { businessDays: number };
   /** What validating keeps for the whole roadmap, with the rank and the settings: the parts served first, in their order. */
   validation: { servedFirst: ServedFirstPart[] };
 }
@@ -184,6 +186,7 @@ export function computeRoadmap(input: PlanningInput, launch: PlanningLaunch): Ro
     weeks: r.load.map((days, w) => ({ monday: weekMonday(w, today), days, idle: r.idle[w] })),
     idleTotal: r.idleTotal,
     maxFront: r.maxFront,
+    notCounted: { businessDays: prepared.notCountedBusinessDays },
     validation: { servedFirst: r.servedFirstOrder },
   };
 }

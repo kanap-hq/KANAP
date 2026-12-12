@@ -6,7 +6,7 @@ import { computeRoadmap } from '../services/portfolio-planning-roadmap';
 
 // The mask of the roadmap, alone: a project the person may not read keeps its bars and its load
 // under one opaque key; without the portfolio reports the persons become their teams. The total
-// load of each week is the same before and after the mask.
+// load of each week is the same before and after the mask. A hidden project has no score.
 
 const ANNE = 'aaaaaaaa-0000-4000-8000-000000000001';
 const BRUNO = 'aaaaaaaa-0000-4000-8000-000000000002';
@@ -152,9 +152,51 @@ function testDeadlinesUnderTheMask() {
   for (const secret of [SHORT, ANNE, 'Anne', 'Arzel', 'MEM-7']) assert.ok(!text.includes(secret), `deadlines: no ${secret}`);
 }
 
+/** The score beside the rank (none for a hidden project), started, and the business days not counted. */
+function testScoreStartedNotCounted() {
+  const A = 'eeeeeeee-0000-4000-8000-000000000001'; // read
+  const B = 'eeeeeeee-0000-4000-8000-000000000002'; // foreign, business effort only
+  const C = 'eeeeeeee-0000-4000-8000-000000000003'; // foreign
+  const D = 'eeeeeeee-0000-4000-8000-000000000004'; // on hold: not counted anywhere
+  const lead = { leadId: ANNE, memberIds: [], shares: null };
+  const scored: PlanningInput = {
+    ...input,
+    people: [input.people[0]],
+    projects: [
+      project(A, 1, { status: 'in_progress', score: 43.96, effortIt: 10, effortBusiness: 4, progress: 25, it: lead }),
+      project(B, 2, { score: 12, effortIt: null, effortBusiness: 6 }),
+      project(C, 3, { score: 30, effortIt: 5, effortBusiness: 2, it: lead }),
+      project(D, 4, { status: 'on_hold', effortBusiness: 100, it: lead }),
+    ],
+  };
+  const sData = { ...data, input: scored };
+  const r = computeRoadmap(scored, 'open');
+  const named = presentRoadmap(r, sData, { readableProjectIds: new Set([A, B, C, D]), readsPersons: true });
+  const hiddenView = presentRoadmap(r, sData, { readableProjectIds: new Set([A]), readsPersons: false });
+
+  // 4 days left at 75 % on A, 6 on B (business only, listed out of scope), 2 on C; D on hold is not read.
+  assert.equal(named.notCounted.businessDays, 4 * 0.75 + 6 + 2);
+  assert.deepEqual(hiddenView.notCounted, named.notCounted, 'the mask changes no number');
+  const counted = { ...scored, settings: { ...scored.settings, countBusinessEffort: true } };
+  assert.equal(presentRoadmap(computeRoadmap(counted, 'open'), { ...data, input: counted }, { readableProjectIds: new Set([A]), readsPersons: false }).notCounted.businessDays, 0);
+
+  const byKey = (resp: PlanningRoadmapResponse, key: string) => resp.projects.find((p) => p.key === key);
+  assert.deepEqual([byKey(named, A)?.score, byKey(named, C)?.score], [43.96, 30]);
+  assert.deepEqual([byKey(named, A)?.started, byKey(named, C)?.started], [true, false]);
+  assert.equal(named.missing.excluded.find((e) => e.project.key === B)?.project.score, 12);
+  // Hidden: no score, started kept (its status is shown already).
+  const hiddenC = hiddenView.projects.find((p) => p.key !== A);
+  assert.match(hiddenC?.key ?? '', /^hidden-\d+$/);
+  assert.deepEqual([hiddenC?.score, hiddenC?.started], [null, false]);
+  assert.equal(byKey(hiddenView, A)?.score, 43.96);
+  assert.deepEqual(hiddenView.missing.excluded.map((e) => [e.code, e.project.score]), [['out_of_scope', null]]);
+  assert.ok(hiddenView.onHold.every((p) => p.score === null), 'on hold and hidden: no score');
+}
+
 testTotalLoadUnchanged();
 testNothingForeignLeaks();
 testOneOpaqueKeyPerProject();
 testPersonsBecomeTeams();
 testDeadlinesUnderTheMask();
+testScoreStartedNotCounted();
 console.log('portfolio-planning-present.spec: ok');

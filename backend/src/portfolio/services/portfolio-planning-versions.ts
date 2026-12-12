@@ -15,12 +15,10 @@
  */
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { ZodTypeAny, z } from 'zod';
-import { resolveBusinessContributorScopeForUser } from '../../auth/business-contributor-scope';
 import { normalizeReportTimeZone } from '../../common/report-period';
 import { moduleRightRequired } from '../../auth/module-right-required';
 import type { AuditService } from '../../audit/audit.service';
 import { hasLevel } from '../../common/relations/relations-access';
-import { idsInScope } from '../portfolio-linked-reads';
 import { PlanningRoadmapResponse, RoadmapExploration, RoadmapExplorationSchema, RoadmapValidateSchema } from '../dto/planning-roadmap.dto';
 import { todayIn } from './portfolio-flow-report.service';
 import { PlanningInput, PlanningProject, PlanningSettings, isStarted, preparePlanning, rankProjects } from './portfolio-planning-prepare';
@@ -38,6 +36,7 @@ import {
   loadPlanningData,
   openRoadmap,
   readRoadmapInForce,
+  readableRoadmapProjects,
 } from './portfolio-planning-reading';
 
 /** The body, parsed and bounded; a 400 that says what is wrong otherwise. */
@@ -88,18 +87,13 @@ export function applyExploration(data: PlanningData, inForce: RoadmapInForce, ex
 export async function proposeRoadmap(reader: RoadmapReader, body: unknown): Promise<PlanningRoadmapResponse> {
   assertCanReadRoadmap(reader.access);
   const exploration = parseRoadmapBody(RoadmapExplorationSchema, body);
-  const scope = await resolveBusinessContributorScopeForUser(
-    { manager: reader.manager, userId: reader.userId, tenantId: reader.tenantId, isAdmin: reader.access.isAdmin },
-    'portfolio_projects',
-    'reader',
-  );
   const today = todayIn(normalizeReportTimeZone(reader.tz));
   const inForce = await readRoadmapInForce(reader);
   const loaded = await loadPlanningData(reader, today, inForce);
-  const readableProjectIds = await idsInScope(reader.manager, 'projects', loaded.input.projects.map((p) => p.id), scope);
-  const data = applyExploration(loaded, inForce, exploration, scope ? readableProjectIds : null);
+  const readable = await readableRoadmapProjects(reader, loaded.input.projects.map((p) => p.id));
+  const data = applyExploration(loaded, inForce, exploration, readable.limited ? readable.ids : null);
   return presentRoadmap(computeRoadmap(data.input, 'propose'), data, {
-    readableProjectIds,
+    readableProjectIds: readable.ids,
     readsPersons: hasLevel(reader.access, 'portfolio_reports', 'reader'),
   });
 }

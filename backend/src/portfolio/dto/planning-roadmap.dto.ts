@@ -7,6 +7,7 @@
  * key of this response (`hidden-1`, `hidden-2`...), the same everywhere the project appears.
  * Persons appear as a `PlanningRoadmapWho`: one named person when the person reads the portfolio
  * reports, otherwise the persons of one team put together (`personId` null, `persons` counted).
+ * Whoever reads the portfolio reports reads every project by name: the reports already name them.
  */
 import { z } from 'zod';
 import { isCalendarDate } from '../../common/report-period';
@@ -31,6 +32,10 @@ export interface PlanningRoadmapProjectHeader {
   ref: string | null;
   /** Null for a hidden project. */
   name: string | null;
+  /** The project's priority score, beside its rank; null when it has none, and for a hidden project. */
+  score: number | null;
+  /** In progress or in testing, with progress, or with an actual start: served before the others at the start. */
+  started: boolean;
   status: PlanningProjectStatus;
   mode: PlanningMode;
   /** The dates in force (the project's planned start and end). */
@@ -144,6 +149,12 @@ export interface PlanningRoadmapResponse {
   weeks: PlanningRoadmapWeek[];
   idleTotal: number;
   maxFront: number;
+  /**
+   * Remaining effort the settings leave out of the calculation, in days. `businessDays`: when
+   * `countBusinessEffort` is false, the business effort of every project read and not on hold
+   * (projects with business effort only included) times what is left of it (1 - progress); 0 otherwise.
+   */
+  notCounted: { businessDays: number };
   missing: PlanningRoadmapMissing;
   teams: Array<{ id: string; name: string }>;
   /** Empty when `readsPersons` is false. */
