@@ -1,3 +1,4 @@
+import type { DeploymentDesignation } from '../../app-instances/deployment-designation';
 import { formatCentsFixed, toCents } from '../../common/amount';
 import { Decimal } from '../../common/decimal';
 import type { FamilyKey, ReferenceRow } from './families';
@@ -91,6 +92,12 @@ export type RecordHistoryAccessNode = { type: 'all' | 'company' | 'cost_center';
 export type RecordHistorySubject = {
   kind: 'record' | RecordHistoryChildKind;
   label?: string | null;
+  /**
+   * An entry on a deployment (the deployment, a server of it, its companies) whose environment holds
+   * several: the rest of its label, beside the environment `label` holds. `companies` null for a
+   * reader who does not read the companies.
+   */
+  deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
 };
 
 export type RecordHistoryItem = {
@@ -137,6 +144,8 @@ export type PageContext = {
   entityLabels: Map<string, string>;
   /** The environment of each deployment of the record the page names (an application's assignments). */
   instances?: Map<string, string | null>;
+  /** The label's pieces of those deployments, read when the page is built (an environment may hold several). */
+  instanceLabels?: Map<string, DeploymentDesignation>;
   /** The scoring criteria a project's or a request's rows name: criterion names and option labels, by id. */
   criteria?: Map<string, string>;
   criterionOptions?: Map<string, string>;
@@ -1699,6 +1708,19 @@ function instanceChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[]
 }
 
 /** The deployment an assignment row names, in `after` then `before`. */
+/**
+ * The rest of a deployment's label for an entry on it (the deployment, a server of it, its
+ * companies), when its environment holds several deployments; none otherwise, or once it is gone.
+ */
+function subjectDeployment(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: PageContext): RecordHistorySubject['deployment'] | null {
+  const id = kind === 'assignment'
+    ? assignmentInstanceId(row)
+    : (kind === 'instance' || row.table_name === 'app_instance_companies') && isUuid(row.record_id) ? String(row.record_id).toLowerCase() : null;
+  const found = id ? ctx.instanceLabels?.get(id) : undefined;
+  if (!found || found.alone) return null;
+  return { name: found.name, companies: ctx.readable.company ? found.companies : null, shared: found.shared };
+}
+
 function assignmentInstanceId(row: AuditRow): string | null {
   for (const payload of [row.after_json, row.before_json]) {
     if (isPlainObject(payload) && isUuid(payload.app_instance_id)) return payload.app_instance_id.toLowerCase();
@@ -2671,6 +2693,7 @@ export function presentItem(row: AuditRow, entry: RecordHistoryRecord, ctx: Page
   // An update left with no visible change is dropped by the service.
   const changes = changesFor(row, kind, ctx).filter((change) => !unchangedValue(change));
   const label = subjectLabel(row, kind, ctx, changes);
+  const deployment = subjectDeployment(row, kind, ctx);
   return {
     id: row.id,
     at: new Date(row.created_at).toISOString(),
@@ -2679,6 +2702,7 @@ export function presentItem(row: AuditRow, entry: RecordHistoryRecord, ctx: Page
     subject: {
       kind: kind ?? 'record',
       ...(label ? { label } : {}),
+      ...(deployment ? { deployment } : {}),
     },
     changes,
   };

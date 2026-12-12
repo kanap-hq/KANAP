@@ -1,3 +1,4 @@
+import { readDeploymentDesignations, type DeploymentDesignation } from '../../app-instances/deployment-designation';
 import type { TenantRequest } from '../../common/decorators/tenant.decorator';
 import {
   recordHistoryChildKind,
@@ -272,6 +273,8 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
     }
     // A deployment's companies name the deployment in `record_id`: the entry is titled by its environment.
     if (label === 'app_instance_companies' && isUuid(row.record_id)) instances.add(String(row.record_id).toLowerCase());
+    // A deployment itself: its label beside its environment when the environment holds several.
+    if (label === 'app_instances' && isUuid(row.record_id)) instances.add(String(row.record_id).toLowerCase());
   };
 
   for (const row of rows) {
@@ -397,6 +400,10 @@ export async function loadPageContext(
     );
     for (const row of rows) instances.set(row.id.toLowerCase(), row.environment ?? null);
   }
+  // Their label's pieces: an entry on a deployment whose environment holds several names it whole.
+  const instanceLabels = instances.size > 0
+    ? await readDeploymentDesignations(reader.manager, tenantId, instances.keys())
+    : new Map<string, DeploymentDesignation>();
 
   // The scoring of a project or a request: the criteria and options its rows name, as the scoring
   // tab names them. They are the tenant's portfolio settings, read by whoever reads the record.
@@ -441,7 +448,7 @@ export async function loadPageContext(
   }
 
   return {
-    entry, recordId: id, users, versions, references, deleted, readable, dimensions, categories, entityLabels, instances,
+    entry, recordId: id, users, versions, references, deleted, readable, dimensions, categories, entityLabels, instances, instanceLabels,
     criteria, criterionOptions, costLines, ...(costLinkNames ? { costLinkLines: costLines } : {}),
   };
 }

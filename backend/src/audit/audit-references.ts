@@ -1,3 +1,4 @@
+import { readDeploymentDesignations } from '../app-instances/deployment-designation';
 import { hasLevel } from '../common/relations/relations-access';
 import { isRecord } from '../common/object-guards';
 import { BUDGET_LINE_TABLE, BUDGET_NATURES, naturesAnd } from '../spend/budget-nature';
@@ -24,7 +25,16 @@ import { taskRelatedFamily } from './record-history/records/tasks';
  */
 export type AuditReferencedRecord =
   /** `code`: the code of a setting the screens name in the reader's language while it keeps its shipped name (a task type). */
-  | { ref: string | null; name: string | null; code?: string }
+  | {
+    ref: string | null;
+    name: string | null;
+    code?: string;
+    /**
+     * A deployment whose environment holds several: its environment and the rest of its label (the
+     * name names the application). `companies` null for a reader who does not read the companies.
+     */
+    deployment?: { environment: string; name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
+  }
   | { deleted: true }
   | { hidden: true; kind: string };
 
@@ -526,6 +536,10 @@ export async function loadAuditReferences(
       found = new Map((await readDerivedRows(reader, reference, wanted, [parent])).map((row) => [row.id, row]));
       present = await existingIds(reader, reference.table, wanted.filter((id) => !found.has(id)));
     }
+    // A deployment: its label's pieces when its environment holds several (the application names it otherwise).
+    const deployments = reference === DEPLOYMENT
+      ? await readDeploymentDesignations(reader.manager, reader.tenantId, wanted.filter((id) => found.has(id)))
+      : null;
     for (const id of wanted) {
       const row = found.get(id);
       if (!row) {
@@ -533,8 +547,15 @@ export async function loadAuditReferences(
         continue;
       }
       const record = records[row.parent];
+      const deployment = deployments?.get(id);
       records[id] = record && 'ref' in record
-        ? { ref: record.ref, name: [record.name, row.suffix].filter(Boolean).join(' · ') || null }
+        ? {
+          ref: record.ref,
+          name: [record.name, row.suffix].filter(Boolean).join(' · ') || null,
+          ...(deployment && !deployment.alone ? {
+            deployment: { environment: deployment.environment, name: deployment.name, companies: readable.company ? deployment.companies : null, shared: deployment.shared },
+          } : {}),
+        }
         : record ?? { hidden: true, kind: reference.family };
     }
   }
