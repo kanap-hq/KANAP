@@ -1639,6 +1639,7 @@ function setChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
       case 'interface_data_residency':
         return state;
       case 'application_companies':
+      case 'app_instance_companies':
         return referenceValue(ctx, 'company', stateId(state));
       case 'application_departments':
         return referenceValue(ctx, 'department', stateId(state));
@@ -1657,7 +1658,8 @@ function setChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
       case 'interface_dependencies': return 'dependency';
       case 'interface_key_identifiers': return 'key_identifier';
       case 'interface_data_residency': return 'country';
-      case 'application_companies': return 'company';
+      case 'application_companies':
+      case 'app_instance_companies': return 'company';
       case 'application_departments': return 'department';
       case 'application_suites': return 'suite';
       case 'application_data_residency': return 'country';
@@ -2559,6 +2561,10 @@ function subjectLabel(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: P
       }
       if (row.table_name === 'interface_links' && !Array.isArray(row.before_json) && !Array.isArray(row.after_json)) {
         return labelOf(row, ['description', 'url']);
+      }
+      // A deployment's companies: the deployment's environment, as a server of the deployment.
+      if (row.table_name === 'app_instance_companies' && isUuid(row.record_id)) {
+        return ctx.instances?.get(String(row.record_id).toLowerCase()) ?? null;
       }
       return null;
     }

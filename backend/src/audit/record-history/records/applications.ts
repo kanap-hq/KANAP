@@ -48,6 +48,8 @@ export const applicationsRecord = {
     application_links: 'link',
     application_attachments: 'attachment',
     app_asset_assignments: 'assignment',
+    // The companies of a deployment: `record_id` is the deployment, the writer names the application.
+    app_instance_companies: 'set',
     // `record_id` is the process or the technology, the payload names the application.
     application_business_processes: 'business_process',
     application_technologies: 'technology',
@@ -67,7 +69,9 @@ export const applicationsRecord = {
     application_business_processes: { payloadKey: 'application_id' },
     application_technologies: { payloadKey: 'application_id' },
   },
-  explicitParentLabels: [],
+  // The set of a deployment's companies is an id list: no payload key names the application, its
+  // writer hands it (`AppInstancesService.writeCompanies`).
+  explicitParentLabels: ['app_instance_companies'],
   exclusions: [
     {
       table: 'incident_applications',
@@ -243,6 +247,7 @@ const APPLICATION_PROJECT_FIELDS: HistoryFields = {
 /** A deployment of the application (an environment). */
 const APP_INSTANCE_FIELDS: HistoryFields = {
   environment: shown(),
+  name: shown(),
   lifecycle: shown(),
   status: shown(),
   disabled_at: shown(),
@@ -257,6 +262,16 @@ const APP_INSTANCE_FIELDS: HistoryFields = {
   application_id: hidden('the application, the record itself', 'application'),
   created_at: hidden('timestamp'),
   updated_at: hidden('timestamp'),
+};
+
+/** A company a deployment serves; the write lists the company ids, `record_id` the deployment. */
+const APP_INSTANCE_COMPANY_FIELDS: HistoryFields = {
+  company_id: shown('company'),
+  id: hidden('identity'),
+  tenant_id: hidden('tenancy'),
+  application_id: hidden('the application, the record itself', 'application'),
+  app_instance_id: hidden('the deployment, named by its environment in the entry title'),
+  created_at: hidden('timestamp'),
 };
 
 /** A server of a deployment: the asset, its role and since when. */
@@ -313,6 +328,7 @@ export const applicationsFields: Readonly<Record<string, HistoryFields>> = {
   application_contracts: APPLICATION_CONTRACT_FIELDS,
   application_projects: APPLICATION_PROJECT_FIELDS,
   app_instances: APP_INSTANCE_FIELDS,
+  app_instance_companies: APP_INSTANCE_COMPANY_FIELDS,
   app_asset_assignments: APP_ASSET_ASSIGNMENT_FIELDS,
   application_links: APPLICATION_LINK_FIELDS,
   application_attachments: APPLICATION_ATTACHMENT_FIELDS,

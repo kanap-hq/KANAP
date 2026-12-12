@@ -1854,6 +1854,7 @@
       "analytics_linked_values": "Linked values",
       "app_asset_assignments": "Deployment assets",
       "app_instances": "Deployments",
+      "app_instance_companies": "Deployment companies",
       "application_attachments": "Application attachments",
       "application_business_processes": "Application business processes",
       "application_capex_items": "Application CAPEX lines",

@@ -1854,6 +1854,7 @@
       "analytics_linked_values": "Verknüpfte Werte",
       "app_asset_assignments": "Assets der Bereitstellungen",
       "app_instances": "Bereitstellungen",
+      "app_instance_companies": "Unternehmen der Bereitstellungen",
       "application_attachments": "Anwendungsanhänge",
       "application_business_processes": "Geschäftsprozesse von Anwendungen",
       "application_capex_items": "CAPEX-Zeilen von Anwendungen",

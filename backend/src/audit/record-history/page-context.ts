@@ -65,7 +65,7 @@ function stateId(state: string): string | null {
 function collectSetIds(ctx: { ids: Map<FamilyKey, Set<string>> }, label: string, row: AuditRow) {
   const family: FamilyKey | null = label === 'interface_owners'
     ? 'user'
-    : label === 'interface_companies' || label === 'application_companies'
+    : label === 'interface_companies' || label === 'application_companies' || label === 'app_instance_companies'
       ? 'company'
       : label === 'interface_dependencies'
         ? 'interface'
@@ -270,6 +270,8 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
         if (isPlainObject(payload) && isUuid(payload.app_instance_id)) instances.add(payload.app_instance_id.toLowerCase());
       }
     }
+    // A deployment's companies name the deployment in `record_id`: the entry is titled by its environment.
+    if (label === 'app_instance_companies' && isUuid(row.record_id)) instances.add(String(row.record_id).toLowerCase());
   };
 
   for (const row of rows) {
@@ -383,7 +385,7 @@ export async function loadPageContext(
     }
   }
 
-  // An assignment names its deployment; the entry is titled by the deployment's environment. Only
+  // An assignment and a deployment's companies name the deployment; the entry is titled by its environment. Only
   // the record's own deployments are read: they are part of the application the person reads.
   const instances = new Map<string, string | null>();
   if (entry.table === 'applications' && collected.instances.size > 0) {
