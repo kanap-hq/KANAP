@@ -144,7 +144,7 @@ async function testHistoryDeploymentEntries() {
     const audit = new AuditService(w.manager.getRepository(AuditLog));
     const reads: Record<string, Level> = { applications: 'reader', companies: 'reader' };
     const person = await seedPerson(runner, w.tenantId, { first: 'History', last: 'Entries' }, reads);
-    const parent = { table: 'applications', id: w.app };
+    const parent = { table: 'applications' as const, id: w.app };
     const write = (entry: Parameters<AuditService['log']>[0]) => audit.log(entry, { manager: w.manager });
     await write({ table: 'app_instance_companies', recordId: w.prodA, action: 'update', before: [w.A], after: [w.A, w.B].sort(), userId: person.id, parent });
     await write({ table: 'app_instances', recordId: w.prodGroup, action: 'create', before: null, after: { id: w.prodGroup, application_id: w.app, environment: 'prod', name: 'Group' }, userId: person.id });
