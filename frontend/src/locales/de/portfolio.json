@@ -1759,7 +1759,7 @@
         "compare": "Vergleichen",
         "compareTitle": "Einstellungen vergleichen",
         "compareFailed": "Die Einstellungen konnten nicht verglichen werden.",
-        "outdated": "Die Woche oder die Version hat sich geändert. Schlagen Sie einen neuen Plan vor, um die Einstellungen zu vergleichen.",
+        "outdated": "Das Portfolio, die Woche oder die Version hat sich geändert. Schlagen Sie einen neuen Plan vor, um die Einstellungen zu vergleichen.",
         "duration": "Mittlere Projektdauer (Wochen)",
         "paused": "Pausierte Projekte",
         "idle": "Ungenutzte Tage trotz wartender Arbeit"

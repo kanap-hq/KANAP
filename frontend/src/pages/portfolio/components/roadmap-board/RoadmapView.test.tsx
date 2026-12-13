@@ -249,8 +249,9 @@ describe('Roadmap exploration', () => {
     api.post.mockImplementation(async (_, body) => ({
       data: {
         ...proposal,
-        settings: body.settings,
-        projects: (body.rank ?? ['a', 'b']).filter((id: string) => !body.excludedProjectIds.includes(id))
+        settings: body.settings ?? opening.settings,
+        excludedProjectIds: body.excludedProjectIds,
+        projects: (body.rank ?? ['a', 'b']).filter((id: string) => !body.excludedProjectIds?.includes(id))
           .map((id: string, i: number) => ({ ...opening.projects.find((p) => p.id === id), rank: i + 1 })),
       },
     }));
@@ -279,6 +280,7 @@ describe('Roadmap exploration', () => {
     const dataTransfer = { setData: vi.fn() };
     fireEvent.dragStart(row('Project 1'), { dataTransfer });
     fireEvent.dragOver(row('Project 2'), { dataTransfer });
+    expect(row('Project 2')).toHaveClass('rb-drop-after');
     fireEvent.drop(row('Project 2'), { dataTransfer });
     fireEvent.dragEnd(row('Project 1'));
     await waitFor(() => expect(row('Project 1')).toHaveAccessibleName(/rank 2/i));
@@ -334,6 +336,7 @@ describe('Roadmap exploration', () => {
     expect(button('Validate')).toBeDisabled();
     fireEvent.click(button('Propose again'));
     await waitFor(() => expect(button('Validate')).toBeEnabled());
+    if (code === 'roadmap_version_moved') expect(api.post.mock.calls[2][1]).toEqual({});
     expect(api.post.mock.calls.map(([url]) => url)).toEqual([path + '/propose', path + '/validate', path + '/propose']);
   });
 
@@ -344,13 +347,96 @@ describe('Roadmap exploration', () => {
     const table = await screen.findByRole('table', { name: 'Simultaneous projects per person' });
     expect(within(table).getAllByText('1 of 1')).toHaveLength(3);
     expect(api.post.mock.calls.slice(1).map(([, body]) => body.settings)).toEqual([
-      { ...opening.settings, maxParallel: 1 }, { ...opening.settings, maxParallel: 3 },
+      opening.settings, { ...opening.settings, maxParallel: 1 }, { ...opening.settings, maxParallel: 3 },
       { ...opening.settings, allowPause: false }, { ...opening.settings, countBusinessEffort: true },
     ]);
     choose('Count business effort', 'Yes');
     await waitFor(() => expect(button('Compare')).toBeEnabled());
     expect(screen.queryByRole('table')).toBeNull();
-    expect(api.post).toHaveBeenCalledTimes(6);
+    expect(api.post).toHaveBeenCalledTimes(7);
+  });
+
+  it('starts on current settings and requires a fresh proposal when another version appears during a gesture', async () => {
+    const version = { number: 2, validatedAt: '2026-12-10', validatedBy: null };
+    await explore();
+    expect(api.post.mock.calls[0][1]).toEqual({});
+    api.post.mockResolvedValueOnce({ data: { ...proposal, version } });
+    choose('Simultaneous projects per person', '1');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Another roadmap was validated');
+    expect(button('Validate')).toBeDisabled();
+    expect(button('3')).toBeDisabled();
+    api.post.mockResolvedValueOnce({ data: { ...proposal, version, settings: { ...opening.settings, maxParallel: 3 } } });
+    fireEvent.click(button('Propose again'));
+    await waitFor(() => expect(button('Validate')).toBeEnabled());
+    expect(api.post.mock.calls[2][1]).toEqual({});
+    expect(button('3')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('does not compare different portfolios even if the version number has not changed', async () => {
+    await explore();
+    api.post.mockResolvedValueOnce({ data: { ...proposal, idleTotal: 7 } });
+    fireEvent.click(button('Compare'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The portfolio, week or version has changed');
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(button('Validate')).toBeDisabled();
+    fireEvent.click(button('Propose again'));
+    await waitFor(() => expect(button('Validate')).toBeEnabled());
+    expect(api.post.mock.calls[6][1]).toEqual({});
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('drops removed names immediately when Compare reveals a loss of access', async () => {
+    auth.member = auth.reports = false;
+    await explore();
+    fireEvent.click(row('Project 2'));
+    fireEvent.click(button('Remove from exploration'));
+    await screen.findByRole('button', { name: 'Restore PRJ-2 Project 2' });
+    api.post.mockResolvedValue({ data: { ...data, launch: 'propose', readsPersons: false, persons: [], excludedProjectIds: [] } });
+    fireEvent.click(button('Compare'));
+    await screen.findByRole('alert');
+    expect(screen.queryByText(/Project 2/)).toBeNull();
+    expect(button('Compare')).toBeDisabled();
+  });
+
+  it('preserves a removed slot even when the first move is made after the removal', async () => {
+    const projects = ['a', 'b', 'c', 'd'].map((id, i) => project(id, i + 1));
+    api.post.mockImplementation(async (_, body) => ({
+      data: {
+        ...proposal, excludedProjectIds: body.excludedProjectIds,
+        projects: (body.rank ?? ['a', 'b', 'c', 'd']).filter((id: string) => !body.excludedProjectIds?.includes(id))
+          .map((id: string, i: number) => ({ ...projects.find((p) => p.id === id), rank: i + 1 })),
+      },
+    }));
+    await explore();
+    fireEvent.click(row('Project 2'));
+    fireEvent.click(button('Remove from exploration'));
+    const restore = await screen.findByRole('button', { name: 'Restore PRJ-2 Project 2' });
+    const dataTransfer = { setData: vi.fn() };
+    fireEvent.dragStart(row('Project 4'), { dataTransfer });
+    fireEvent.dragOver(row('Project 1'), { dataTransfer });
+    expect(row('Project 1')).toHaveClass('rb-drop');
+    fireEvent.drop(row('Project 1'), { dataTransfer });
+    await waitFor(() => expect(row('Project 4')).toHaveAccessibleName(/rank 1/i));
+    fireEvent.click(restore);
+    await waitFor(() => expect(button('Validate')).toBeEnabled());
+    expect(api.post.mock.calls[3][1].rank).toEqual(['d', 'b', 'a', 'c']);
+  });
+
+  it('forgets a removed project after participation is lost, including in the next request', async () => {
+    auth.member = auth.reports = false;
+    await explore();
+    fireEvent.keyDown(row('Project 2'), { altKey: true, key: 'ArrowUp' });
+    await waitFor(() => expect(row('Project 2')).toHaveAccessibleName(/rank 1/i));
+    fireEvent.click(row('Project 2'));
+    fireEvent.click(button('Remove from exploration'));
+    await screen.findByRole('button', { name: 'Restore PRJ-2 Project 2' });
+    api.post.mockResolvedValue({ data: { ...data, launch: 'propose', readsPersons: false, persons: [], excludedProjectIds: [] } });
+    choose('Simultaneous projects per person', '3');
+    await screen.findByRole('option', { name: /cannot read/ });
+    expect(screen.queryByText(/Project 2/)).toBeNull();
+    choose('Count business effort', 'Yes');
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(5));
+    expect(api.post.mock.calls[4][1]).toMatchObject({ rank: ['a'], excludedProjectIds: [] });
   });
 
   it('can retry a comparison failure without changing the displayed proposal', async () => {

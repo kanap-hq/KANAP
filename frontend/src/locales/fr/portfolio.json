@@ -1759,7 +1759,7 @@
         "compare": "Comparer",
         "compareTitle": "Comparer les réglages",
         "compareFailed": "La comparaison a échoué.",
-        "outdated": "La semaine ou la version a changé. Proposez un nouveau plan pour comparer les réglages.",
+        "outdated": "Le portefeuille, la semaine ou la version a changé. Proposez un nouveau plan pour comparer les réglages.",
         "duration": "Durée moyenne d’un projet (sem.)",
         "paused": "Projets mis en pause",
         "idle": "Jours inutilisés malgré du travail en attente"

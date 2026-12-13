@@ -1759,7 +1759,7 @@
         "compare": "Comparar",
         "compareTitle": "Comparar ajustes",
         "compareFailed": "No se han podido comparar los ajustes.",
-        "outdated": "La semana o la versión ha cambiado. Proponga un nuevo plan para comparar los ajustes.",
+        "outdated": "El portafolio, la semana o la versión ha cambiado. Proponga un nuevo plan para comparar los ajustes.",
         "duration": "Duración media de un proyecto (sem.)",
         "paused": "Proyectos en pausa",
         "idle": "Días sin utilizar con trabajo en espera"

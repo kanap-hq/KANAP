@@ -248,6 +248,7 @@ function boardSx(theme: Theme) {
     '& .rb-row[draggable=true]': { cursor: 'grab', userSelect: 'none' },
     '& .rb-row[draggable=true] .rb-rank': { display: 'flex', justifyContent: 'flex-end', alignItems: 'center' },
     '& .rb-row.rb-drop .rb-left': { boxShadow: `inset 0 2px 0 ${theme.palette.primary.main}` },
+    '& .rb-row.rb-drop-after .rb-left': { boxShadow: `inset 0 -2px 0 ${theme.palette.primary.main}` },
     '& .rb-person': { height: 24 },
     '& .rb-left': {
       position: 'sticky', left: 0, zIndex: 2, width: LEFT_WIDTH, flex: 'none', boxSizing: 'border-box',
@@ -790,19 +791,23 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
             if (!dragging.current || !row?.draggable) return;
             event.preventDefault();
             event.dataTransfer.dropEffect = 'move';
-            row.classList.add('rb-drop');
+            const source = projectByKey.get(dragging.current);
+            const target = projectByKey.get(row.dataset.row!);
+            if (source && target && source !== target) {
+              row.classList.add(source.rank < target.rank ? 'rb-drop-after' : 'rb-drop');
+            }
           }}
-          onDragLeave={(event) => rowOf(event.target)?.classList.remove('rb-drop')}
+          onDragLeave={(event) => rowOf(event.target)?.classList.remove('rb-drop', 'rb-drop-after')}
           onDrop={(event) => {
             const row = rowOf(event.target);
             if (!dragging.current || !row?.draggable) return;
             event.preventDefault();
-            row.classList.remove('rb-drop');
+            row.classList.remove('rb-drop', 'rb-drop-after');
             move(dragging.current, row.dataset.row!);
           }}
           onDragEnd={() => {
             dragging.current = null;
-            projectZone.current?.querySelector('.rb-drop')?.classList.remove('rb-drop');
+            projectZone.current?.querySelector('.rb-drop, .rb-drop-after')?.classList.remove('rb-drop', 'rb-drop-after');
           }}
           onKeyDown={onProjectKey}
           onFocus={onProjectFocus}

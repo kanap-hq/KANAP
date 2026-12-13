@@ -11,11 +11,21 @@ import { propose } from './useExploration';
 const K = 'planning.board';
 const E = K + '.explore';
 
-/** Mounted only on Compare. The current column is the displayed proposal in all three tables. */
-export default function RoadmapComparison({ roadmap, input, tz }: {
+// A version changes only on validation. The portfolio itself (effort, staff, dates,
+// visibility) can change independently. Check the calculation shown before comparing.
+function sameProposal(a: RoadmapResponse, b: RoadmapResponse) {
+  const snapshot = (r: RoadmapResponse) => JSON.stringify([
+    r.readsPersons, r.projects, r.missing, r.onHold, r.capacity, r.notCounted, r.idleTotal, r.excludedProjectIds ?? [],
+  ]);
+  return snapshot(a) === snapshot(b);
+}
+
+/** Mounted only on Compare. Recompute the reference once, shared by all three tables. */
+export default function RoadmapComparison({ roadmap, input, tz, onOutdated }: {
   roadmap: RoadmapResponse;
   input: Exploration;
   tz: string;
+  onOutdated: (reference: RoadmapResponse) => void;
 }) {
   const { t } = useTranslation('portfolio');
   const locale = useLocale();
@@ -31,15 +41,21 @@ export default function RoadmapComparison({ roadmap, input, tz }: {
     gcTime: 0,
     retry: false,
     queryFn: async ({ signal }) => {
-      const current = proposalFacts(roadmap);
-      return Promise.all(groups.map(async ({ field, values }) => Promise.all(values.map(async (value) => {
-        if (settings[field] === value) return current;
-        const variant = await propose({ ...input, settings: { ...settings, [field]: value } }, tz, signal);
+      const reference = propose(input, tz, signal);
+      const tables = await Promise.all(groups.map(async ({ field, values }) => Promise.all(values.map(async (value) => {
+        const current = settings[field] === value;
+        const variant = current ? await reference : await propose({ ...input, settings: { ...settings, [field]: value } }, tz, signal);
         if (variant.weekZero !== roadmap.weekZero || variant.version?.number !== roadmap.version?.number) return null;
         return proposalFacts(variant);
       }))));
+      const baseline = await reference;
+      return tables.some((table) => table.includes(null)) || !sameProposal(baseline, roadmap)
+        ? { outdated: baseline } : { tables };
     },
   });
+  React.useEffect(() => {
+    if (comparison.data?.outdated) onOutdated(comparison.data.outdated);
+  }, [comparison.data, onOutdated]);
   const date = new Intl.DateTimeFormat(locale, { year: '2-digit', month: 'numeric', day: 'numeric', timeZone: 'UTC' });
   return (
     <>
@@ -51,9 +67,7 @@ export default function RoadmapComparison({ roadmap, input, tz }: {
           <Button variant="action" onClick={() => void comparison.refetch()}>{t('common:buttons.retry')}</Button>
         </Box>
       )}
-      {comparison.data?.some((group) => group.includes(null)) ? (
-        <Typography className="rp-text" role="alert">{t(E + '.outdated')}</Typography>
-      ) : comparison.data?.map((group, i) => {
+      {comparison.data?.tables?.map((group, i) => {
         const { field, values } = groups[i];
         const title = t(K + '.settings.' + field);
         const columns = group.map((facts) => !facts ? [] : [
@@ -68,7 +82,7 @@ export default function RoadmapComparison({ roadmap, input, tz }: {
           <React.Fragment key={field}>
             <Typography component="h3" className="rp-section">{title}</Typography>
             <Table aria-label={title} size="small" sx={(theme) => ({
-              '&& .MuiTableCell-root': { px: '3px', overflowWrap: 'anywhere' },
+              '&& .MuiTableCell-root': { px: '3px', overflowWrap: 'normal' },
               '&& .rp-num': { whiteSpace: 'normal', minWidth: '50px', overflowWrap: 'normal' },
               '& [aria-current=true], & .current': { bgcolor: theme.palette.kanap.pill.bg, fontWeight: 500 },
             })}>

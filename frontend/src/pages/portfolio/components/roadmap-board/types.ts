@@ -115,6 +115,8 @@ export interface RoadmapResponse {
   version: RoadmapVersion | null;
   readsPersons: boolean;
   projects: RoadmapProject[];
+  /** Requested exclusions still readable and applied to this proposal. */
+  excludedProjectIds?: string[];
   onHold: Array<{ key: string; ref: string | null; name: string | null }>;
   /** Business days left out while business effort is not counted. */
   notCounted: { businessDays: number };
@@ -136,5 +138,7 @@ export type RoadmapSettingsValue = RoadmapResponse['settings'];
 export interface Exploration {
   settings: RoadmapSettingsValue;
   rank?: string[];
+  /** Readable slots, including projects temporarily outside the calculation. */
+  slots: string[];
   removed: Array<{ id: string; name: string | null; ref: string | null }>;
 }

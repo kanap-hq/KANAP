@@ -4,27 +4,35 @@ import { getApiErrorCode } from '../../../../utils/apiErrorMessage';
 import type { Exploration, RoadmapResponse } from './types';
 import { roadmapPath, useRoadmap } from './useRoadmap';
 
-type Proposal = { roadmap: RoadmapResponse; input: Exploration };
+type Proposal = { roadmap: RoadmapResponse; input: Exploration; restart?: 'version' | 'comparison' };
 
 function body({ settings, rank, removed }: Exploration) {
   return { settings, ...(rank && { rank }), excludedProjectIds: removed.map((p) => p.id) };
 }
 
-export async function propose(input: Exploration, tz: string, signal?: AbortSignal): Promise<RoadmapResponse> {
-  const response = await api.post<RoadmapResponse>(roadmapPath + '/propose', body(input), { params: { tz }, signal });
+export async function propose(input: Exploration | undefined, tz: string, signal?: AbortSignal): Promise<RoadmapResponse> {
+  const response = await api.post<RoadmapResponse>(roadmapPath + '/propose', input ? body(input) : {}, { params: { tz }, signal });
   return response.data;
 }
 
 // A project outside the calculation (e.g. business effort switched off) keeps its place in
 // the order. Forget ids that the answer no longer names, including newly masked projects.
-function visibleInput(input: Exploration, roadmap: RoadmapResponse): Exploration {
+function visibleInput(input: Exploration | undefined, roadmap: RoadmapResponse): Exploration {
+  const accepted = new Set(roadmap.excludedProjectIds);
+  const removed = input?.removed.filter((p) => accepted.has(p.id)) ?? [];
+  const visible = roadmap.projects.flatMap((p) => p.id ? [p.id] : []);
   const named = new Set([
-    ...roadmap.projects.map((p) => p.id),
     ...roadmap.missing.excluded.map(({ project }) => project.ref && project.key),
     ...roadmap.onHold.map((p) => p.ref && p.key),
-    ...input.removed.map((p) => p.id),
+    ...accepted,
   ]);
-  return { ...input, settings: roadmap.settings, rank: input.rank?.filter((id) => named.has(id)) };
+  const slots = [...visible];
+  input?.slots.forEach((id, i) => {
+    if (named.has(id)) slots.splice(i, 0, id);
+  });
+  const readable = new Set(slots);
+  const rank = input?.rank?.filter((id) => readable.has(id));
+  return { settings: roadmap.settings, removed, rank, slots };
 }
 
 export function moveProject(roadmap: RoadmapResponse, input: Exploration, from: string, to: string) {
@@ -35,11 +43,10 @@ export function moveProject(roadmap: RoadmapResponse, input: Exploration, from: 
   order.splice(source, 1);
   order.splice(target, 0, from);
   // Only the visible slots move. Keep the other projects for when they return.
-  const rank = [...order];
-  input.rank?.forEach((id, i) => {
-    if (!order.includes(id)) rank.splice(i, 0, id);
-  });
-  return { ...input, rank };
+  const moving = new Set(order);
+  let next = 0;
+  const rank = input.slots.map((id) => moving.has(id) ? order[next++] : id);
+  return { ...input, rank, slots: rank };
 }
 
 export function useExploration() {
@@ -50,9 +57,17 @@ export function useExploration() {
   // successful board together with the exact input that produced it.
   const calculation = useMutation({
     gcTime: 0,
-    mutationFn: async ({ input }: { input: Exploration; previous?: Proposal }): Promise<Proposal> => {
-      const roadmap = await propose(input, tz);
-      return { roadmap, input: visibleInput(input, roadmap) };
+    mutationFn: async ({ input, previous, reference }: {
+      input?: Exploration;
+      previous?: Proposal;
+      reference?: RoadmapResponse;
+    }): Promise<Proposal> => {
+      // The reference from Compare can be the first answer to reveal a change of access.
+      // Show only what it still names, and require a fresh proposal before doing anything else.
+      const roadmap = reference ?? await propose(input, tz);
+      const versionMoved = !!input && previous?.roadmap.version?.number !== roadmap.version?.number;
+      const restart = reference ? 'comparison' : versionMoved ? 'version' : undefined;
+      return { roadmap, input: visibleInput(input, roadmap), restart };
     },
   });
   const shown = calculation.data ?? calculation.variables?.previous;
@@ -75,20 +90,20 @@ export function useExploration() {
       calculation.reset();
     },
   });
-  const conflict = ['roadmap_version_moved', 'roadmap_week_moved', 'roadmap_changed']
-    .includes(getApiErrorCode(validation.error));
-  const calculate = (input: Exploration) => {
+  const refusal = getApiErrorCode(validation.error);
+  const restart = shown?.restart ?? (refusal === 'roadmap_version_moved' ? 'version' : undefined);
+  const conflict = !!restart || refusal === 'roadmap_week_moved' || refusal === 'roadmap_changed';
+  const calculate = (input?: Exploration) => {
     validation.reset();
     calculation.mutate({ input, previous: shown });
   };
   return {
-    opening, shown, calculate, validation, conflict, tz,
+    opening, shown, calculate, validation, conflict, restart, tz,
+    outdated: (reference: RoadmapResponse) => calculation.mutate({ input: shown?.input, reference }),
     pending: calculation.isPending, failed: calculation.isError,
     requested: calculation.isPending ? calculation.variables.input : shown?.input,
     error: calculation.error ?? validation.error,
-    retry: () => {
-      if (calculation.variables) calculate(calculation.variables.input);
-    },
+    retry: () => calculate(restart ? undefined : calculation.isError ? calculation.variables.input : shown?.input),
     back: () => {
       validation.reset();
       calculation.reset();

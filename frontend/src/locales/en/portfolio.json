@@ -1759,7 +1759,7 @@
         "compare": "Compare",
         "compareTitle": "Compare settings",
         "compareFailed": "Could not compare settings.",
-        "outdated": "The week or version has changed. Propose a new plan to compare settings.",
+        "outdated": "The portfolio, week or version has changed. Propose a new plan to compare settings.",
         "duration": "Average project duration (weeks)",
         "paused": "Projects paused",
         "idle": "Unused days while work waits"

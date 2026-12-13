@@ -48,7 +48,7 @@ function RoadmapContent() {
   const askedProject = searchParams.get('project');
   const askedContributor = searchParams.get('contributor');
 
-  const { opening, shown, requested, pending, failed, calculate, validation, conflict, error, retry, back, tz } = useExploration();
+  const { opening, shown, requested, pending, failed, calculate, validation, conflict, restart, outdated, error, retry, back, tz } = useExploration();
   const data = shown?.roadmap ?? opening.data;
   const input = shown?.input;
   const compareButton = React.useRef<HTMLButtonElement>(null);
@@ -121,8 +121,10 @@ function RoadmapContent() {
     observer?.observe(row);
     return () => observer?.disconnect();
   }, [panelOpen]);
-  const panelMax = rowWidth ? Math.min(panelWidth.max, Math.max(panelWidth.min, rowWidth - BOARD_MIN_WIDTH)) : panelWidth.max;
-  const panelShown = Math.min(panelWidth.width, panelMax);
+  // A comparison needs three date columns beside the row label. Keep the saved width for other panels.
+  const panelMin = selection?.kind === 'compare' ? Math.min(340, panelWidth.max) : panelWidth.min;
+  const panelMax = rowWidth ? Math.min(panelWidth.max, Math.max(panelMin, rowWidth - BOARD_MIN_WIDTH)) : panelWidth.max;
+  const panelShown = Math.max(panelMin, Math.min(panelWidth.width, panelMax));
 
   // The page's own column: the content scrolls on its own, the panel beside it keeps its height.
   const frame = (content: React.ReactNode, panel: React.ReactNode = null) => (
@@ -189,7 +191,7 @@ function RoadmapContent() {
         <PanelResizeHandle
           ariaLabel={t('workspace.resizeProperties')}
           width={panelShown}
-          min={panelWidth.min}
+          min={panelMin}
           max={panelMax}
           onResize={(next) => panelWidth.setWidth(Math.min(next, panelMax))}
           onReset={panelWidth.reset}
@@ -211,10 +213,10 @@ function RoadmapContent() {
           roadmap={data}
           selection={selection}
           onClose={close}
-          onRemove={input && !pending ? ({ id, name, ref }) => {
+          onRemove={input && !pending && !restart ? ({ id, name, ref }) => {
             if (id) change({ ...input, removed: [...input.removed, { id, name, ref }] });
           } : undefined}
-          comparison={input && <RoadmapComparison roadmap={data} input={input} tz={tz} />}
+          comparison={input && <RoadmapComparison roadmap={data} input={input} tz={tz} onOutdated={(reference) => { select(null); outdated(reference); }} />}
           focusOnOpen={arrival}
           canOpenContributors={canOpenContributors}
           canCreateContributors={data.readsPersons && hasLevel('portfolio_settings', 'member')}
@@ -244,14 +246,16 @@ function RoadmapContent() {
           </>
         ) : (
           <Button variant="action-primary" sx={{ ml: 'auto' }} disabled={pending} aria-busy={pending}
-            onClick={() => calculate({ settings: data.settings, removed: [] })}>
+            onClick={() => calculate()}>
             <WorkingLabel working={pending}>{t(E + '.propose')}</WorkingLabel>
           </Button>
         )}
       </Stack>
-      {error && (
+      {(error || (restart && !pending)) && (
         <Stack role="alert" direction="row" alignItems="center" gap={1} sx={{ mb: 1, fontSize: 13, color: 'kanap.danger' }}>
-          {getApiErrorMessage(error, t, t(failed ? E + '.failed' : 'common:messages.saveFailed'))}
+          {restart && !failed
+            ? t(restart === 'comparison' ? E + '.outdated' : 'errors:roadmap_version_moved')
+            : getApiErrorMessage(error, t, t(failed ? E + '.failed' : 'common:messages.saveFailed'))}
           {input && (failed || conflict) && (
             <Button variant="action" onClick={retry}>{t(failed ? 'common:buttons.retry' : E + '.again')}</Button>
           )}
@@ -269,7 +273,7 @@ function RoadmapContent() {
       <RoadmapSettings
         roadmap={data}
         settings={input && requested?.settings}
-        onChange={input && requested ? (settings) => change({ ...requested, settings }) : undefined}
+        onChange={input && requested && !restart ? (settings) => change({ ...requested, settings }) : undefined}
       >
         {input && (
           <Button variant="action" ref={compareButton} aria-expanded={selection?.kind === 'compare'} disabled={pending || failed || conflict}
@@ -297,7 +301,7 @@ function RoadmapContent() {
         <Stack direction="row" alignItems="center" useFlexGap gap={1} flexWrap="wrap" sx={{ mb: 1, fontSize: 13 }}>
           {t(canValidate ? E + '.blocked' : E + '.removed')}
           {input.removed.map((p) => (
-            <Button variant="action" key={p.id} disabled={pending}
+            <Button variant="action" key={p.id} disabled={pending || !!restart}
               onClick={() => change({ ...input, removed: input.removed.filter((r) => r.id !== p.id) })}>
               {t(E + '.restore', { name: [p.ref, p.name].filter(Boolean).join(' ') })}
             </Button>
@@ -326,7 +330,7 @@ function RoadmapContent() {
         scale={scale}
         selection={selection}
         onSelect={select}
-        onMove={input && !pending ? (from, to) => change(moveProject(data, input, from, to)) : undefined}
+        onMove={input && !pending && !restart ? (from, to) => change(moveProject(data, input, from, to)) : undefined}
         reveal={reveal}
         onRevealed={() => setReveal(false)}
       />
