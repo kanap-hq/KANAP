@@ -173,6 +173,31 @@ describe('KanapDialog footer buttons', () => {
   });
 });
 
+// jsdom does not lay out: "keeps its size" is held by the structure the browser needs (the
+// spinner over the label, no icon box beside it). The stable width is seen in a browser.
+describe('KanapDialog main action while it works', () => {
+  it('keeps its size and its name while saving, stays disabled and never saves twice', () => {
+    const onSave = vi.fn();
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <KanapDialog open title="Dialog" onClose={vi.fn()} onSave={onSave} saveLabel="Save" saveLoading>
+          <Fields />
+        </KanapDialog>
+      </ThemeProvider>,
+    );
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute('aria-busy', 'true');
+    // No icon takes space beside the label: the spinner sits over it, the label keeps its place.
+    expect(save.querySelector('.MuiButton-startIcon')).toBeNull();
+    expect(within(save).getByRole('progressbar')).toHaveStyle({ position: 'absolute' });
+    expect(within(save).getByText('Save')).toHaveStyle({ color: 'rgba(0, 0, 0, 0)' });
+    // A second submit while it works does nothing, Enter included.
+    fireEvent.keyDown(screen.getByLabelText('Code'), { key: 'Enter' });
+    expect(onSave).not.toHaveBeenCalled();
+  });
+});
+
 describe('KanapDialog footer and mounting', () => {
   it('draws no footer when asked, and the cross still closes it', () => {
     const onClose = vi.fn();
