@@ -54,6 +54,7 @@ export type AiToolName =
   | 'get_entity_context'
   | 'get_entity_comments'
   | 'get_record_history'
+  | 'get_roadmap'
   | 'search_knowledge'
   | 'get_document'
   | 'list_help_topics'
