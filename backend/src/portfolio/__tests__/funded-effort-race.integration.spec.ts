@@ -8,12 +8,12 @@ import { fundedEffort } from '../funded-effort.service';
 async function raceAdjustment() {
   await withRace('funded-effort', async race => {
     const tenantId = race.tenantId;
-    const { userId, project, line } = await race.seedWith(async r => {
+    const { userId, project, line, formerId } = await race.seedWith(async r => {
       const insert = async (q: string, values: unknown[] = []) => String((await r.query(q + ' RETURNING id', [tenantId, ...values]))[0].id);
       const role = await insert("INSERT INTO roles (tenant_id, role_name, role_description) VALUES ($1,'Team','Team')");
-      const [jan, lead, luca] = await r.query(
+      const [jan, lead, luca, former] = await r.query(
         `INSERT INTO users (tenant_id, email, first_name, last_name, role_id, status)
-         SELECT $1, n || '@example.invalid', n, 'Spec', $2, 'enabled' FROM unnest(ARRAY['Jan','Sophie','Luca']) n RETURNING id`, [tenantId, role]);
+         SELECT $1, n || '@example.invalid', n, 'Spec', $2, 'enabled' FROM unnest(ARRAY['Jan','Sophie','Luca','Former']) n RETURNING id`, [tenantId, role]);
       const project = await insert(
         `INSERT INTO portfolio_projects (tenant_id,item_number,name,status,planned_start,planned_end,estimated_effort_it,it_lead_id)
          VALUES ($1,1,'Workday','in_progress','2025-01-01','2026-12-31',30,$2)`, [lead.id]);
@@ -48,7 +48,7 @@ async function raceAdjustment() {
             price_basis,frequency,working_day_profile_id,period_start,period_end,row_key)
            VALUES ($1,$2,1,'Contract','days',12,880,'per_day','once',$3,$4,$5,$6)`, [tenantId, round, calendar, start, end, key]);
       }
-      return { userId: jan.id, project, line };
+      return { userId: jan.id, project, line, formerId: former.id };
     });
     const ctx = (manager: EntityManager) => ({ manager, userId, tenantId, isAdmin: true });
     const read = await race.open('preview');
@@ -102,6 +102,34 @@ async function raceAdjustment() {
     assert.equal(partial.logged_days, 1);
     assert.equal(partial.target_days, null);
     assert.deepEqual(partial.blockers, ['target_required']);
+
+    // The total drops from 35 to 24 days. The present team logged only 8 hours, but
+    // including the former member, unassigned work and a task gives 192.01 IT hours.
+    await race.seedWith(async r => {
+      await r.query(
+        `INSERT INTO portfolio_project_time_entries (tenant_id,project_id,user_id,category,hours,logged_at)
+         VALUES ($1,$2,$3,'it',64,'2026-03-01'), ($1,$2,NULL,'it',64,'2026-04-01'),
+                ($1,$2,NULL,'business',8,'2026-04-02')`, [tenantId, project, formerId]);
+      const [task] = await r.query(
+        `INSERT INTO tasks (tenant_id,item_number,title,related_object_type,related_object_id)
+         VALUES ($1,1,'External work','project',$2) RETURNING id`, [tenantId, project]);
+      await r.query(
+        `INSERT INTO task_time_entries (tenant_id,task_id,user_id,category,hours,logged_at)
+         VALUES ($1,$2,$3,'it',56.01,'2026-05-01')`, [tenantId, task.id, formerId]);
+    });
+    const reduction = { ...args, target_days: 3 };
+    const tooLow = await race.start(await race.open('below recorded time'), m => fundedEffort(ctx(m), project, line, reduction));
+    assert.equal(tooLow.after_days, 24);
+    assert.deepEqual(tooLow.blockers, ['below_logged']);
+    const refused = await race.start(await race.open('apply refused'), m =>
+      fundedEffort(ctx(m), project, line, { ...reduction, revision: tooLow.revision }, true));
+    assert.equal(refused.applied, false);
+    assert.deepEqual(refused.blockers, ['below_logged']);
+    const enough = await race.start(await race.open('IT hours covered'), m =>
+      fundedEffort(ctx(m), project, line, { ...args, target_days: 3.01 }));
+    assert.equal(enough.before_days, 35);
+    assert.equal(enough.after_days, 24.01);
+    assert.deepEqual(enough.blockers, []);
   });
 }
 

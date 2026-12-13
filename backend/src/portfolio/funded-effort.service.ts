@@ -117,7 +117,7 @@ async function loadTeam(ctx: Caller, id: string, apply: boolean) {
       WHERE tenant_id = $1 AND project_id = $2 ORDER BY user_id, effort_type ${apply ? 'FOR UPDATE' : ''}`, keys,
   );
   const lock = apply ? 'FOR SHARE OF e' : '';
-  const time: Array<{ user_id: string; category: EffortType; hours: string; month: string }> = await ctx.manager.query(
+  const time: Array<{ user_id: string | null; category: EffortType; hours: string; month: string }> = await ctx.manager.query(
     `WITH direct AS (
        SELECT e.id, e.user_id, e.category, e.hours, to_char(e.logged_at AT TIME ZONE $3, 'YYYY-MM') AS month, e.logged_at::text
           FROM portfolio_project_time_entries e WHERE e.tenant_id = $1 AND e.project_id = $2 ${lock}
@@ -240,17 +240,28 @@ export async function fundedEffort(
   const active = stored.filter(a => a.effort_type === type);
   const pct = new Map((mode === 'auto' ? computeAutoAllocations(team.find(m => m.id === lead) ?? null,
     team.filter(m => m[type])) : active).map(a => [a.user_id, a.allocation_pct]));
-  const hours = new Map<string, number>();
-  for (const t of time) if (t.category === type) hours.set(t.user_id, (hours.get(t.user_id) ?? 0) + Number(t.hours));
+  // The recorded effort covers both direct and task entries, including former team members
+  // and hours without an author. Compare hundredths of an hour before display rounding.
+  const centihours = new Map<string, number>();
+  let totalCentihours = 0;
+  for (const t of time) {
+    if (t.category !== type) continue;
+    const value = Math.round(Number(t.hours) * 100);
+    totalCentihours += value;
+    if (t.user_id) centihours.set(t.user_id, (centihours.get(t.user_id) ?? 0) + value);
+  }
   const members: FundingMember[] = team.filter(m => m[type] || m.id === lead).map(m => ({
     user_id: m.id, name: [m.first_name, m.last_name].filter(Boolean).join(' '),
     before_days: Number((before * (pct.get(m.id) ?? 0) / 100).toFixed(4)), before_pct: pct.get(m.id) ?? 0,
-    logged_days: Number(((hours.get(m.id) ?? 0) / HOURS_PER_DAY).toFixed(6)), after_days: null, after_pct: null,
+    logged_days: (centihours.get(m.id) ?? 0) / (100 * HOURS_PER_DAY), after_days: null, after_pct: null,
   }));
   const person = members.find(m => m.user_id === userId)!;
   const replay = mode === 'manual' && target != null && target !== person.before_days
     && await replayed(ctx, id, type, userId, target, before, active);
   const { after, rounded, blockers } = allocateEffort(before, members, userId, target, replay);
+  if (after != null && after < before && Math.round(after * 100) * HOURS_PER_DAY < totalCentihours && !blockers.includes('below_logged')) {
+    blockers.push('below_logged');
+  }
   if (members.reduce((n, m) => n + m.before_pct, 0) !== 100 || active.some(a => !members.some(m => m.user_id === a.user_id))) {
     blockers.push('invalid_allocation');
   }
