@@ -2209,6 +2209,7 @@ function buildToolIsolationCases(
     case 'create_master_data_record':
     case 'create_business_record':
     case 'write_financial_plan':
+    case 'adjust_funded_effort':
     case 'set_cost_share':
     case 'add_cost_item':
     case 'update_master_data_record':

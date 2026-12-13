@@ -345,7 +345,7 @@ function splitCents(total: bigint, months: number[]): bigint[] {
 const DAY_SCALE = 10n ** BigInt(DECIMAL_SCALE_DIGITS - 6);
 
 /** The days of a line bought once, split like its price: equal shares in millionths of a day (6 decimals), the rest on the last month. */
-function splitDays(quantity: Decimal, months: number[]): Decimal[] {
+export function splitDays(quantity: Decimal, months: number[]): Decimal[] {
   const days = zeros(Decimal.ZERO);
   // A quantity has at most 3 decimals: in millionths of a day it is exact.
   const millionths = quantity.divRound(1, 6).units / DAY_SCALE;

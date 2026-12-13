@@ -1,0 +1,108 @@
+import 'dotenv/config';
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import type { EntityManager } from 'typeorm';
+import { assert, progress, runRaceSpecs, sql, withRace } from '../../spend/__tests__/race-harness';
+import { fundedEffort } from '../funded-effort.service';
+
+async function raceAdjustment() {
+  await withRace('funded-effort', async race => {
+    const tenantId = race.tenantId;
+    const { userId, project, line } = await race.seedWith(async r => {
+      const insert = async (q: string, values: unknown[] = []) => String((await r.query(q + ' RETURNING id', [tenantId, ...values]))[0].id);
+      const role = await insert("INSERT INTO roles (tenant_id, role_name, role_description) VALUES ($1,'Team','Team')");
+      const [jan, lead, luca] = await r.query(
+        `INSERT INTO users (tenant_id, email, first_name, last_name, role_id, status)
+         SELECT $1, n || '@example.invalid', n, 'Spec', $2, 'enabled' FROM unnest(ARRAY['Jan','Sophie','Luca']) n RETURNING id`, [tenantId, role]);
+      const project = await insert(
+        `INSERT INTO portfolio_projects (tenant_id,item_number,name,status,planned_start,planned_end,estimated_effort_it,it_lead_id)
+         VALUES ($1,1,'Workday','in_progress','2025-01-01','2026-12-31',30,$2)`, [lead.id]);
+      await r.query(
+        `INSERT INTO portfolio_project_team (tenant_id,project_id,user_id,role)
+         SELECT $1,$2,u,'it_team' FROM unnest($3::uuid[]) u`, [tenantId, project, [jan.id, lead.id, luca.id]]);
+      const line = await insert(
+        `INSERT INTO spend_items (tenant_id,nature,product_name,currency,effective_start,item_number)
+         VALUES ($1,'opex','Services','EUR','2025-01-01',1)`);
+      await r.query(
+        `INSERT INTO portfolio_project_opex (tenant_id,project_id,opex_id,covered_user_ids,shares)
+         VALUES ($1,$2,$3,$4,'{"2025":{"amount":2640},"2026":{"pct":50}}')`,
+        [tenantId, project, line, JSON.stringify([jan.id])]);
+      const calendar = await insert("INSERT INTO working_day_profiles (tenant_id,code,name) VALUES ($1,'FR','France')");
+      const key = randomUUID();
+      for (const year of [2025, 2026]) {
+        const start = year + '-01-01';
+        const end = year + '-12-31';
+        const version = await insert(
+          `INSERT INTO spend_versions (tenant_id,spend_item_id,version_name,as_of_date,budget_year) VALUES ($1,$2,'Budget ' || $4::int,$3,$4)`,
+          [line, start, year]);
+        const calc = { kind: 'computed', lines: [{
+          label: 'Contract', quantity_unit: 'days', quantity: '12', unit_price: '880', price_basis: 'per_day',
+          frequency: 'once', period_start: start, period_end: end, working_day_profile_id: calendar,
+          active_months: Array.from({ length: 12 }, (_, i) => i + 1), day_counts: Array(12).fill('18'),
+        }] };
+        const round = await insert(
+          `INSERT INTO spend_round_inputs (tenant_id,version_id,measure,period_start,period_end,method,fte,last_calculation)
+           VALUES ($1,$2,'planned',$3,$4,'computed',1,$5)`, [version, start, end, JSON.stringify(calc)]);
+        await r.query(
+          `INSERT INTO spend_round_input_lines (tenant_id,round_input_id,sort,label,quantity_unit,quantity,unit_price,
+            price_basis,frequency,working_day_profile_id,period_start,period_end,row_key)
+           VALUES ($1,$2,1,'Contract','days',12,880,'per_day','once',$3,$4,$5,$6)`, [tenantId, round, calendar, start, end, key]);
+      }
+      return { userId: jan.id, project, line };
+    });
+    const ctx = (manager: EntityManager) => ({ manager, userId, tenantId, isAdmin: true });
+    const read = await race.open('preview');
+    const before = await race.start(read, m => fundedEffort(ctx(m), project, line, { user_id: userId }));
+    assert.equal(before.target_days, 9);
+    assert.deepEqual(before.blockers, ['no_change']);
+    const args = { user_id: userId, target_days: 14, effort_type: 'it' };
+    const plan = await race.start(await race.open('preview 14'), m => fundedEffort(ctx(m), project, line, args));
+    assert.deepEqual(plan.blockers, []);
+    assert.deepEqual(plan.years.map(y => y.funded_days), [3, 6]);
+    assert.deepEqual(plan.members.map(m => m.after_days).sort(), [11.9,14,9.1]);
+    assert.equal(plan.after_days, 35);
+    const apply = (m: EntityManager) => fundedEffort(ctx(m), project, line, { ...args, revision: plan.revision }, true);
+    const first = await race.open('first confirmation');
+    const second = await race.open('second confirmation');
+    const gate = race.gate(first, { label: 'new total', when: 'after', match: sql.update('portfolio_projects') });
+    const one = race.start(first, apply);
+    assert.equal(await progress(one, { party: first, gate }), 'gated');
+    const two = race.start(second, apply);
+    assert.equal(await progress(two, { party: second }), 'blocked');
+    gate.release();
+    assert.equal((await one).applied, true);
+    const moved = await two;
+    assert.equal(moved.applied, false);
+    assert.equal(moved.before_days, 35);
+    assert.ok(moved.blockers.includes('stale'));
+    assert.equal((await race.read("SELECT id FROM audit_log WHERE tenant_id = $1 AND record_id = $2 AND table_name = 'portfolio_project_effort_allocations'", [tenantId, project])).length, 1);
+
+    // A manual override keeps the old detail for reference. It can no longer supply days.
+    const next = { ...args, target_days: 18 };
+    const seen = await race.start(await race.open('compare again'), m => fundedEffort(ctx(m), project, line, next));
+    await race.seedWith(async r => {
+      await r.query(
+        `UPDATE spend_round_inputs r SET method = 'manual' FROM spend_versions v
+          WHERE r.tenant_id = $1 AND v.tenant_id = r.tenant_id AND r.version_id = v.id
+            AND v.spend_item_id = $2 AND v.budget_year = 2026 AND r.measure = 'planned'`, [tenantId, line]);
+    });
+    const replaced = await race.start(await race.open('source changed'), m =>
+      fundedEffort(ctx(m), project, line, { ...next, revision: seen.revision }, true));
+    assert.deepEqual(replaced.years.map(y => y.funded_days), [3, null]);
+    assert.equal(replaced.years[1].reason, 'indicative');
+    assert.ok(replaced.blockers.includes('stale'));
+    assert.equal(replaced.applied, false);
+    await race.seedWith(async r => {
+      await r.query(
+        `INSERT INTO portfolio_project_time_entries (tenant_id,project_id,user_id,category,hours,logged_at)
+         VALUES ($1,$2,$3,'it',8,'2024-12-01')`, [tenantId, project, userId]);
+    });
+    const partial = await race.start(await race.open('incomplete coverage'), m => fundedEffort(ctx(m), project, line, { user_id: userId }));
+    assert.ok(partial.warnings.includes('outside_period'));
+    assert.equal(partial.logged_days, 1);
+    assert.equal(partial.target_days, null);
+    assert.deepEqual(partial.blockers, ['target_required']);
+  });
+}
+
+void runRaceSpecs('funded-effort-race', [['two approvals of the same funding preview apply once', raceAdjustment]]);
