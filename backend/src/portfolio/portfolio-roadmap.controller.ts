@@ -9,10 +9,10 @@ import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { reportExportBody, reportExportRequest, writeReportExport } from '../common/report-export';
 import { RoadmapApplyInput, RoadmapGenerateInput } from './dto/roadmap.dto';
 import { PortfolioRoadmapService } from './services/portfolio-roadmap.service';
-import { requestDraft } from './services/portfolio-planning-request';
-import { assertCanReadRoadmap, openRoadmap } from './services/portfolio-planning-reading';
+import { openRoadmap } from './services/portfolio-planning-reading';
 import { proposeRoadmap, validateRoadmap } from './services/portfolio-planning-versions';
 import { PortfolioProjectsCrudService } from './services/portfolio-projects-crud.service';
+import { requestDraft } from './services/portfolio-planning-request';
 import { AuditService } from '../audit/audit.service';
 import { ROADMAP_OCCUPATION_EXPORT_QUERY_KEYS, roadmapOccupationExport } from './services/roadmap-occupation-export';
 
@@ -41,15 +41,6 @@ export class PortfolioRoadmapController {
     return openRoadmap({ tenantId: ctx.tenantId, manager: ctx.manager, userId: ctx.userId, access: ctx, tz });
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_planning', 'reader')
-  @Get('planning/roadmap/request')
-  getRequestDraft(@Tenant() ctx: TenantRequest, @Query('ref') ref: string) {
-    if (!ctx.manager) throw requestContextMissing('Tenant context is not available');
-    assertCanReadRoadmap(ctx);
-    return requestDraft({ tenantId: ctx.tenantId, manager: ctx.manager, userId: ctx.userId, access: ctx, tz: undefined }, ref);
-  }
-
   /**
    * The roadmap proposed: the calculation with the starts freed, over the roadmap in force and an
    * exploration (`rank`, `settings`, `excludedProjectIds`, `request`, each optional). A simulated
@@ -63,6 +54,14 @@ export class PortfolioRoadmapController {
   proposePlanningRoadmap(@Tenant() ctx: TenantRequest, @Body() body: unknown, @Query('tz') tz?: string) {
     if (!ctx.manager) throw requestContextMissing('Tenant context is not available');
     return proposeRoadmap({ tenantId: ctx.tenantId, manager: ctx.manager, userId: ctx.userId, access: ctx, tz }, body);
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_planning', 'reader')
+  @Get('planning/roadmap/request')
+  getRequestDraft(@Tenant() ctx: TenantRequest, @Query('ref') ref: string) {
+    if (!ctx.manager) throw requestContextMissing('Tenant context is not available');
+    return requestDraft({ tenantId: ctx.tenantId, manager: ctx.manager, userId: ctx.userId, access: ctx, tz: undefined }, ref);
   }
 
   /**

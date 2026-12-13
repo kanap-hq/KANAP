@@ -5,6 +5,7 @@ import { hasLevel } from '../../common/relations/relations-access';
 import { computeAutoAllocations } from '../utils/allocation-utils';
 import { RequestRef, type RoadmapExploration } from '../dto/planning-roadmap.dto';
 import type { PlanningProject } from './portfolio-planning-prepare';
+import { assertCanReadRoadmap } from './portfolio-planning-access';
 import type { RoadmapReader } from './portfolio-planning-reading';
 import { requestEffort, requestProjectDependencies } from './request-conversion';
 
@@ -45,6 +46,7 @@ function teamIds(source: Source) {
 
 /** No planning calculation until the reader confirms. Only the request team can be absent from the card list. */
 export async function requestDraft(reader: RoadmapReader, ref: string) {
+  assertCanReadRoadmap(reader.access);
   const parsed = RequestRef.safeParse(ref);
   if (!parsed.success) throw new BadRequestException('Invalid request reference');
   const source = await requestSource(reader, parsed.data);

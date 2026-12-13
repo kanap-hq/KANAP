@@ -11,7 +11,7 @@
  */
 import { EntityManager } from 'typeorm';
 import { resolveBusinessContributorScopeForUser } from '../../auth/business-contributor-scope';
-import { moduleRightRequired } from '../../auth/module-right-required';
+import { assertCanReadRoadmap } from './portfolio-planning-access';
 import { normalizeReportTimeZone } from '../../common/report-period';
 import { hasLevel } from '../../common/relations/relations-access';
 import type { TenantRequest } from '../../common/decorators/tenant.decorator';
@@ -99,15 +99,7 @@ export async function readRoadmapInForce(db: { tenantId: string; manager: Entity
 /** The statuses the roadmap reads: those computed, and on hold (listed, and a blocker that never finishes). */
 export const READ_STATUSES: PlanningProjectStatus[] = ['waiting_list', 'planned', 'in_progress', 'in_testing', 'on_hold'];
 
-/** Reading the roadmap needs the planning and the projects; the refusal names the right missing. */
-export function assertCanReadRoadmap(access: RoadmapAccess): void {
-  if (!hasLevel(access, 'portfolio_planning', 'reader')) {
-    throw moduleRightRequired('portfolio_planning', 'reader', 'You cannot read the roadmap.');
-  }
-  if (!hasLevel(access, 'portfolio_projects', 'reader')) {
-    throw moduleRightRequired('portfolio_projects', 'reader', 'You cannot read projects.');
-  }
-}
+export { assertCanReadRoadmap };
 
 const num = (v: unknown): number | null => (v == null || v === '' ? null : Number(v));
 

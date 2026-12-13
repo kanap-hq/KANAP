@@ -187,8 +187,8 @@ async function seed(runner: QueryRunner): Promise<Seed> {
 }
 
 /** A route as a request reaches it: the real permission guard, then the controller. */
-async function call(h: Harness, runner: QueryRunner, tenantId: string, userId: string, method: 'getRequestDraft' | 'getPlanningRoadmap' | 'proposePlanningRoadmap' | 'validatePlanningRoadmap', body?: unknown, guard = h.guard): Promise<PlanningRoadmapResponse> {
-  const req: any = { user: { sub: userId }, queryRunner: runner, method: method.startsWith('get') ? 'GET' : 'POST', tenant: { id: tenantId } };
+async function call(h: Harness, runner: QueryRunner, tenantId: string, userId: string, method: 'getPlanningRoadmap' | 'proposePlanningRoadmap' | 'validatePlanningRoadmap', body?: unknown, guard = h.guard): Promise<PlanningRoadmapResponse> {
+  const req: any = { user: { sub: userId }, queryRunner: runner, method: method === 'getPlanningRoadmap' ? 'GET' : 'POST', tenant: { id: tenantId } };
   const context = {
     getHandler: () => h.Controller.prototype[method],
     getClass: () => h.Controller,
@@ -257,7 +257,18 @@ async function testRequest(h: Harness, runner: QueryRunner, s: Seed) {
     `INSERT INTO portfolio_request_dependencies (tenant_id, request_id, depends_on_project_id, depends_on_request_id)
      VALUES ($1, $2, $3, NULL), ($1, $2, NULL, $4)`, [tenantId, request, projects.b, converted]);
   const ref = 'REQ-1';
-  const draft = (account: Account) => call(h, runner, tenantId, users[account], 'getRequestDraft', ref) as Promise<any>;
+  const draft = async (account: Account) => {
+    const userId = users[account];
+    const req: any = { user: { sub: userId }, queryRunner: runner, method: 'GET', tenant: { id: tenantId } };
+    assert.equal(await h.guard.canActivate({
+      getHandler: () => h.Controller.prototype.getRequestDraft,
+      getClass: () => h.Controller,
+      switchToHttp: () => ({ getRequest: () => req }),
+    }), true);
+    return h.controller.getRequestDraft({
+      tenantId, userId, isAdmin: req.isAdmin, permissions: req.permissions, manager: runner.manager, queryRunner: runner,
+    }, ref);
+  };
   const source = await draft('member');
   assert.deepEqual(source.bands.it, { min: 10, max: 20 });
   assert.deepEqual(source.it.map((p: any) => [p.personId, p.pct, p.lead]), [[people.x, 10, true], [people.y, 90, false]]);
