@@ -1818,7 +1818,7 @@
         "start": "Début enregistré",
         "end": "Fin enregistrée",
         "currentEnd": "Fin prévue aujourd’hui",
-        "hint": "La simulation reprend le classement et les réglages de cette version avec les projets et les disponibilités actuels.",
+        "hint": "La simulation reprend le classement et les paramètres de cette version avec les projets et les disponibilités actuels.",
         "failed": "Impossible de charger cette version.",
         "empty": "Aucun projet de cette version n’est visible."
       },

@@ -1818,7 +1818,7 @@
         "start": "Inicio guardado",
         "end": "Fin guardado",
         "currentEnd": "Fin previsto hoy",
-        "hint": "La simulación utiliza el orden y los ajustes de esta versión con los proyectos y la disponibilidad actuales.",
+        "hint": "La simulación utiliza el orden y los parámetros de esta versión con los proyectos y la disponibilidad actuales.",
         "failed": "No se ha podido cargar esta versión.",
         "empty": "No hay proyectos visibles de esta versión."
       },

@@ -62,11 +62,11 @@ Les projets sont classés par rang avec leur priorité et l'écart entre la fin 
 
 ### Consulter les versions
 
-Après la première validation, ouvrez **Versions** sur la feuille de route. Choisissez une version pour retrouver le classement, les réglages et les dates enregistrés pour les projets que vous pouvez encore consulter. **Avant la première validation** montre les dates prévues à l’origine. Un tiret indique que la version ne contient pas de date pour ce projet.
+Après la première validation, ouvrez **Versions** sur la feuille de route. Choisissez une version pour retrouver le classement, les paramètres et les dates enregistrés pour les projets que vous pouvez encore consulter. **Avant la première validation** montre les dates prévues à l’origine. Un tiret indique que la version ne contient pas de date pour ce projet.
 
 **Fins décalées** affiche les projets dont la fin prévue sur la fiche est aujourd’hui plus tardive que celle de la version choisie. Les deux dates doivent être renseignées. Ce filtre agit uniquement sur le tableau.
 
-**Simuler à partir de cette version** reprend le classement complet et les réglages avec les projets et les disponibilités actuels. Vérifiez les nouvelles dates avant de valider. Kad peut aussi lister les versions et indiquer les projets dont la fin prévue a reculé depuis la validation.
+**Simuler à partir de cette version** reprend le classement complet et les paramètres avec les projets et les disponibilités actuels. Vérifiez les nouvelles dates avant de valider. Kad peut aussi lister les versions et indiquer les projets dont la fin prévue a reculé depuis la validation.
 
 ### Panneaux latéraux
 

@@ -62,11 +62,11 @@ Los proyectos se listan por puesto, con su prioridad y el desvío entre el fin c
 
 ### Consultar las versiones guardadas
 
-Tras la primera validación, abre **Versiones** en la hoja de ruta. Elige una versión para consultar el orden, los ajustes y las fechas guardadas de los proyectos que aún puedes consultar. **Antes de la primera validación** muestra las fechas previstas originales. Un guion indica que la versión no guardó ninguna fecha para ese proyecto.
+Tras la primera validación, abre **Versiones** en la hoja de ruta. Elige una versión para consultar el orden, los parámetros y las fechas guardadas de los proyectos que aún puedes consultar. **Antes de la primera validación** muestra las fechas previstas originales. Un guion indica que la versión no guardó ninguna fecha para ese proyecto.
 
 **Finales aplazados** muestra los proyectos cuya fecha de fin prevista hoy es posterior a la guardada. Ambas fechas deben estar disponibles. El filtro solo afecta a la tabla.
 
-**Simular desde esta versión** recupera el orden completo y los ajustes con los proyectos y la disponibilidad actuales. Revisa las nuevas fechas antes de validar. Kad también puede enumerar las versiones e identificar los proyectos cuya fecha de fin prevista se ha retrasado desde la validación.
+**Simular desde esta versión** recupera el orden completo y los parámetros con los proyectos y la disponibilidad actuales. Revisa las nuevas fechas antes de validar. Kad también puede enumerar las versiones e identificar los proyectos cuya fecha de fin prevista se ha retrasado desde la validación.
 
 ### Paneles laterales
 
