@@ -10,6 +10,9 @@ import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service
 import { AiMutationPreviewService } from './ai-mutation-preview.service';
 import { AiEntityService } from './ai-entity.service';
 import { AiPolicyService } from './ai-policy.service';
+import { AiRoadmapInput, ROADMAP_ACCESS_MESSAGE, roadmapAnswer } from './ai-roadmap';
+import { openRoadmap } from '../portfolio/services/portfolio-planning-reading';
+import { timeZoneOf } from '../common/csv-sheet';
 import { AI_RECORD_HISTORY_ENTITY_TYPES, AI_RECORD_HISTORY_FAMILY_WORDS, AI_RECORD_HISTORY_TABLES, AiRecordHistoryService } from './ai-record-history.service';
 import { recordHistoryEntry } from '../audit/record-history.inventory';
 import { AiSettingsService } from './ai-settings.service';
@@ -613,6 +616,25 @@ export class AiToolRegistry {
         },
       ],
       [
+        'get_roadmap',
+        {
+          name: 'get_roadmap',
+          category: 'authoritative',
+          description: 'Reads the portfolio roadmap on opening. With no arguments, late_projects gives only projects finishing after their planned finish and the critical resource for each. mandatory_deadlines_at_risk separately lists missed or unconfirmed mandatory deadlines. A project may appear in both. A project gives its forecast finish. One team or person gives planned load by project and when at least half the capacity stays free. Only Portfolio reports readers see individuals. The tool measures no actual activity and gives no rankings. page_url links to the roadmap.',
+          inputSchema: AiRoadmapInput,
+          inputSummary: fieldDescriptions(AiRoadmapInput),
+          surfaces: ['chat', 'mcp'],
+          readOnly: true,
+          execute: async (context, input) => {
+            const { tenantId, userId, manager } = context;
+            const access = await this.policy.effectiveAccess(context, manager);
+            const tz = await timeZoneOf(manager, tenantId, userId, context.timeZone);
+            const roadmap = await openRoadmap({ tenantId, userId, manager, access, tz });
+            return roadmapAnswer(roadmap, input, await this.mcpOrigin(context));
+          },
+        },
+      ],
+      [
         'search_knowledge',
         {
           name: 'search_knowledge',
@@ -981,6 +1003,7 @@ export class AiToolRegistry {
       writableMutationToolNames: Set<AiToolName>;
       canUndoPreview: boolean;
       recordHistoryEntityTypes: string[];
+      canReadRoadmap: boolean;
     },
   ): Promise<boolean> {
     // Lazy-load availability context if not pre-computed
@@ -1005,6 +1028,8 @@ export class AiToolRegistry {
         return AI_CONTEXT_ENTITY_TYPES.some((type) => avail.readableEntityTypes.includes(type));
       case 'get_entity_comments':
         return avail.readableEntityTypes.includes('projects') || avail.readableEntityTypes.includes('tasks');
+      case 'get_roadmap':
+        return avail.canReadRoadmap;
       case 'get_record_history':
         // Offered to a person who reads the history of one family (`recordHistoryEntityTypes`); the
         // record's own right is checked on the call.
@@ -1078,7 +1103,7 @@ export class AiToolRegistry {
   }
 
   private async loadAvailabilityContext(context: AiExecutionContextWithManager) {
-    const { readable: readableEntityTypes, meeting } = await this.policy.listReadableFamilies(
+    const { readable: readableEntityTypes, meeting, canReadRoadmap } = await this.policy.listReadableFamilies(
       context,
       [...AI_QUERY_ENTITY_TYPES],
       context.manager,
@@ -1145,7 +1170,7 @@ export class AiToolRegistry {
       && readableEntityTypes.includes(entityType)
       && (!STRICTER_RECORD_HISTORY.some((family) => family.entityType === entityType) || meeting.has(entityType)));
 
-    return { readableEntityTypes, canReadKnowledge, webSearchEnabled, writableMutationToolNames, canUndoPreview, recordHistoryEntityTypes };
+    return { readableEntityTypes, canReadKnowledge, webSearchEnabled, writableMutationToolNames, canUndoPreview, recordHistoryEntityTypes, canReadRoadmap };
   }
 
   async listAvailableTools(context: AiExecutionContextWithManager): Promise<AiToolListItemDto[]> {
@@ -1238,7 +1263,7 @@ export class AiToolRegistry {
     }
 
     if (!await this.isToolAvailable(definition.name, context)) {
-      throw new BadRequestException('AI tool is not available.');
+      throw new BadRequestException(definition.name === 'get_roadmap' ? ROADMAP_ACCESS_MESSAGE : 'AI tool is not available.');
     }
 
     const parsed = definition.inputSchema.safeParse(rawInput, { reportInput: true });

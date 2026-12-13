@@ -451,6 +451,7 @@
       "get_entity_detail": "Entitätsdetails abrufen",
       "get_filter_values": "Filterwerte abrufen",
       "get_record_history": "Verlauf abrufen",
+      "get_roadmap": "Roadmap lesen",
       "import_ticket": "Ticket importieren",
       "import_glpi_ticket": "GLPI-Ticket importieren",
       "list_help_topics": "Benutzerhandbuch durchsuchen",

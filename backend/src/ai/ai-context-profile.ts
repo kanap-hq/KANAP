@@ -53,6 +53,7 @@ const COMMON_READ_TOOLS: AiToolName[] = [
   'get_entity_context',
   // Who changed a record and when ("Qui a modifié AST-3 ?"), from its History tab.
   'get_record_history',
+  'get_roadmap',
 ];
 
 const ENTITY_INSPECTION_TOOLS: AiToolName[] = [
@@ -64,6 +65,7 @@ const ENTITY_INSPECTION_TOOLS: AiToolName[] = [
   'get_entity_context',
   'get_entity_comments',
   'get_record_history',
+  'get_roadmap',
   'search_knowledge',
   'get_document',
 ];
@@ -1092,7 +1094,10 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   const text = normalizeText(raw);
   const referencedTypes = extractReferencedEntityTypes(raw);
   const hasUnknownReference = hasEntityReference(raw) && referencedTypes.size === 0;
-  const needsWeb = containsAny(text, [
+  // "Web" may be the name of the team whose planned work the person asks about.
+  const searchText = /\b(feuille de route|roadmap|hoja de ruta|charge|workload|auslastung|carga|libere|available|disponible)\b/.test(text)
+    ? text.replace(/\b(?:(?:equipe|team|equipo)[ -]+web|web[ -]+team)\b/g, 'team') : text;
+  const needsWeb = containsAny(searchText, [
     // Not the bare word "forecast": it names a budget column; a weather forecast matches below.
     /\b(web|internet|online|google|site web|actualite|eol|end of life|weather|meteo)\b/,
     wordsInOrder(/\b(?:latest|current|derniere)\b/, /\b(?:version|release)\b/),

@@ -1467,8 +1467,9 @@ function createKnowledgeService(manager: any) {
 function createPermissivePolicyStub() {
   return {
     assertSurfaceAccess: async () => undefined,
+    effectiveAccess: async () => ({ isAdmin: true, permissions: {} }),
     listReadableEntityTypes: async (_context: unknown, requested: string[]) => requested,
-    listReadableFamilies: async (_context: unknown, requested: string[]) => ({ readable: requested, meeting: new Set<string>() }),
+    listReadableFamilies: async (_context: unknown, requested: string[]) => ({ readable: requested, meeting: new Set<string>(), canReadRoadmap: true }),
     canReadKnowledge: async () => true,
     canReadEntityType: async () => true,
     assertKnowledgeReadAccess: async () => undefined,
@@ -1751,6 +1752,16 @@ function buildToolIsolationCases(
           },
         },
       ];
+
+    case 'get_roadmap':
+      return [{
+        label: 'roadmap',
+        input: {},
+        assertResult: (result: any) => {
+          assert.equal(result.page_url, '/portfolio/planning?view=board');
+          assert.match(result.summary, /calculated finish/);
+        },
+      }];
 
     case 'get_record_history':
       return [
@@ -2607,7 +2618,7 @@ async function testAiToolRegistryIsolationCoverageTracksRegisteredTools() {
         {} as any,
       ),
       new AiRecordHistoryService(
-        { ...policy, effectiveAccess: async () => ({ isAdmin: true, permissions: {} }) },
+        policy,
         queryExecutor,
         new RecordHistoryService(),
       ),

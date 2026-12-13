@@ -31,6 +31,7 @@ const CORE_TOOLS = [
   'get_entity_context',
   'get_entity_comments',
   'get_record_history',
+  'get_roadmap',
   'search_knowledge',
   'get_document',
   'list_help_topics',
@@ -57,7 +58,7 @@ function realExposure(settings: { webSearch: boolean; knowledge?: boolean }) {
   const policy = {
     assertSurfaceAccess: async () => undefined,
     listReadableEntityTypes: async (_ctx: unknown, types: string[]) => types,
-    listReadableFamilies: async (_ctx: unknown, types: string[]) => ({ readable: types, meeting: new Set<string>() }),
+    listReadableFamilies: async (_ctx: unknown, types: string[]) => ({ readable: types, meeting: new Set<string>(), canReadRoadmap: true }),
     canReadKnowledge: async () => settings.knowledge ?? true,
     assertWriteAccess: async () => { throw new Error('no write'); },
     assertBusinessPermission: async () => undefined,
@@ -97,19 +98,19 @@ async function withWebSearchReady<T>(ready: boolean, fn: () => Promise<T>): Prom
   }
 }
 
-// P3-1: a standard key (the group kanap.read.core, as every key stores it) lists fifteen tools, the
-// classification catalog, the record history (Plaid L7), the user manual and the settings pages
-// included, and sixteen with web search. No key holds the list itself.
-async function testStandardKeyListsFifteenToolsSixteenWithWebSearch() {
+// P3-1: a standard key (the group kanap.read.core, as every key stores it) lists sixteen tools, the
+// classification catalog, the record history, the roadmap, the user manual and the settings pages
+// included, and seventeen with web search. No key holds the list itself.
+async function testStandardKeyListsCoreToolsWithAndWithoutWebSearch() {
   const withoutWeb = await withWebSearchReady(true, () =>
     realExposure({ webSearch: false }).listToolJsonSchemas(mcpContext, standardKey(), MCP_SCOPE_TOOLS_LIST));
   assert.deepEqual(withoutWeb.map((tool) => tool.name).sort(), [...CORE_TOOLS].sort());
-  assert.equal(withoutWeb.length, 15);
+  assert.equal(withoutWeb.length, 16);
 
   const withWeb = await withWebSearchReady(true, () =>
     realExposure({ webSearch: true }).listToolJsonSchemas(mcpContext, standardKey(), MCP_SCOPE_TOOLS_LIST));
   assert.deepEqual(withWeb.map((tool) => tool.name).sort(), [...CORE_TOOLS, 'web_search'].sort());
-  assert.equal(withWeb.length, 16);
+  assert.equal(withWeb.length, 17);
 }
 
 // P3-8: the cause of a refusal, from what KANAP declares.
@@ -128,6 +129,7 @@ async function testRefusalExplanationsFromTheRealRegistry() {
   const deniedKey = standardKey({ mcp_denied_capabilities: ['get_document'] });
   assert.equal(explain('get_document', deniedKey).reason, 'key_policy');
   assert.equal(explain('web_search').reason, 'disabled');
+  assert.match(explain('get_roadmap').message, /Portfolio planning and Projects/);
   assert.equal(explain('search_knowledge').reason, 'permission');
   assert.match(explain('search_knowledge').message, /^Your role in this workspace does not allow this tool/);
 }
@@ -384,7 +386,7 @@ async function testGuardAuditsEachRefusedKeyReasonOnce() {
 
 async function run() {
   testRedactionKeepsTheVulnerabilityReads();
-  await testStandardKeyListsFifteenToolsSixteenWithWebSearch();
+  await testStandardKeyListsCoreToolsWithAndWithoutWebSearch();
   await testRefusalExplanationsFromTheRealRegistry();
   await testRateLimitCarriesRetryAfter();
   await testDoubleRevocationKeepsDateAndReason();
