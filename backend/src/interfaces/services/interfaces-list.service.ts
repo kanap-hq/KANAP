@@ -4,6 +4,7 @@ import { textSortKey } from '../../common/list-sort';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
 import { effectiveCompanyIdsSql, hasOutOfRuleSql, readInterfaceCompanies } from '../interface-companies';
+import { middlewareJoins, readMiddleware } from '../interface-middleware';
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
@@ -114,6 +115,7 @@ const INTERFACE_SORT_EXPRESSIONS: Record<string, string> = {
   source_application_name: 'sa.name',
   target_application_name: 'ta.name',
   business_process_id: 'bp.name',
+  integration_route_type: 'i.integration_route_type',
   lifecycle: 'i.lifecycle',
   criticality: classificationRankSql('i.criticality', 'sortCritCodes', 'sortCritRanks'),
   data_category: 'i.data_category',
@@ -171,9 +173,21 @@ export class InterfacesListService extends InterfacesBaseService {
     }
 
     if (!filters || typeof filters !== 'object') return qb;
-    assertSetFilterModes(filters, (field) => !ENVIRONMENT_FILTER_FIELDS.has(field) && !(field in COMPANY_SET_FIELDS));
+    assertSetFilterModes(filters, (field) => field !== 'middleware' && !ENVIRONMENT_FILTER_FIELDS.has(field) && !(field in COMPANY_SET_FIELDS));
     const nextParam = createParamNameGenerator('ifl');
     for (const [field, model] of Object.entries(filters)) {
+      if (field === 'middleware') {
+        // Match any application of the route, without multiplying the list rows or their count.
+        const condition = compileAgFilterCondition(model, { expression: 'ma.sequential_id' }, nextParam);
+        if (condition) {
+          qb.andWhere(
+            `i.id IN (SELECT route.id FROM interfaces route ${middlewareJoins('route').join(' ')}
+                       WHERE route.tenant_id = app_current_tenant() AND (${condition.sql}))`,
+            condition.params,
+          );
+        }
+        continue;
+      }
       if (field in COMPANY_SET_FIELDS) {
         const condition = compileCompanySetFilter(model, COMPANY_SET_FIELDS[field], nextParam);
         if (condition) {
@@ -294,12 +308,17 @@ export class InterfacesListService extends InterfacesBaseService {
       ? await readDeploymentDesignations(opts?.manager ?? repo.manager, entities[0].tenant_id, [...deploymentIdsByInterface.values()].flat())
       : new Map();
 
+    const middleware = entities.length
+      ? await readMiddleware(opts?.manager ?? repo.manager, entities[0].tenant_id, pageIds)
+      : new Map();
+
     const items = entities.map((entity, idx) => {
       const base: any = { ...entity };
       const r = (raw[idx] || {}) as any;
       base.source_application_name = r.source_name || null;
       base.target_application_name = r.target_name || null;
       base.business_process_name = r.business_process_name || null;
+      base.middleware = middleware.get(entity.id) ?? [];
       const agg = bindingsAgg[entity.id];
       base.bindings_count = agg?.total ?? 0;
       base.environment_coverage = agg?.environments ?? 0;
@@ -348,6 +367,16 @@ export class InterfacesListService extends InterfacesBaseService {
        ORDER BY bp.name NULLS FIRST`,
     );
     return rows.map((row) => ({ value: row.id, label: row.id ? row.name : null }));
+  }
+
+  /** The reference keeps equally named applications distinct in saved views, even after a rename. */
+  async middlewareFilterValues(opts?: ServiceOpts): Promise<Array<{ value: string | null; label: string | null }>> {
+    return (opts?.manager ?? this.repo.manager).query(
+      `SELECT DISTINCT ma.sequential_id AS value, ma.name AS label
+         FROM interfaces i ${middlewareJoins('i').join(' ')}
+        WHERE i.tenant_id = app_current_tenant()
+        ORDER BY label, value`,
+    );
   }
 
   /**
