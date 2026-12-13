@@ -83,6 +83,11 @@ export default function CsvExportDialogV2({
     getFieldsParam,
   } = useCsvExport(fieldsInfo);
 
+  // A reading copy is an explicit choice each time. Reopening offers a file for import again.
+  useEffect(() => {
+    if (!open && entity === 'applications' && preset === 'reading') selectAll();
+  }, [open, entity, preset, selectAll]);
+
   // Merge backend presets with prop presets (backend takes precedence for fields)
   const presets = backendPresets.length > 0 ? backendPresets : propPresets;
 
@@ -158,7 +163,7 @@ export default function CsvExportDialogV2({
   };
 
   const availablePresets: CsvExportPreset[] = [
-    { name: 'full', label: t('csv.fullExport') },
+    { name: 'full', label: entity === 'applications' ? t('csv.presets.applications.full') : t('csv.fullExport') },
     ...presets.map((p) => ({ ...p, label: csvPresetLabel(t, entity, p) })),
     { name: 'custom', label: t('csv.customSelection') },
   ];

@@ -42,6 +42,11 @@ describe('CsvImportDialogV2', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
+  it('offers the application file syntax next to the template', () => {
+    render(<CsvImportDialogV2 open onClose={vi.fn()} endpoint="/applications" />);
+    expect(screen.getByRole('img', { name: 'csv.applicationsTemplateHint' })).toBeInTheDocument();
+  });
+
   it('shows the server message when the validation request is refused', async () => {
     post.mockRejectedValueOnce({ response: { status: 400, data: { statusCode: 400, message: ENCODING_ERROR } } });
     renderDialog();
