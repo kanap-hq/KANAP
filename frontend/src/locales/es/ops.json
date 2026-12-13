@@ -1124,6 +1124,7 @@
       "calculationLines": "{{item}} · {{column}} {{year}}: {{count}} líneas de cálculo ({{total}}) ya no determinarán estos importes.",
       "calculationLines_one": "{{item}} · {{column}} {{year}}: 1 línea de cálculo ({{total}}) ya no determinará estos importes.",
       "ignoredColumns_one": "Columna ignorada: {{columns}}.",
+      "newNamesTitle": "Nombres nuevos del archivo",
       "createsTitle": "Creados por la carga",
       "createSuppliersList": "Proveedores: {{names}}",
       "supplierWithErp": "{{name}} (ID de proveedor ERP {{erpId}})",

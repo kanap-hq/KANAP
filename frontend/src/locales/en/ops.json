@@ -1124,6 +1124,7 @@
       "calculationLines": "{{item}} · {{column}} {{year}}: {{count}} calculation lines ({{total}}) will no longer drive these amounts.",
       "calculationLines_one": "{{item}} · {{column}} {{year}}: 1 calculation line ({{total}}) will no longer drive these amounts.",
       "ignoredColumns_one": "Ignored column: {{columns}}.",
+      "newNamesTitle": "New names in the file",
       "createsTitle": "Created by the load",
       "createSuppliersList": "Suppliers: {{names}}",
       "supplierWithErp": "{{name}} (ERP supplier ID {{erpId}})",

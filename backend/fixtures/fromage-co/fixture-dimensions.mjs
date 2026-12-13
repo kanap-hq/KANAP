@@ -196,7 +196,11 @@ function csvCell(value) {
  * Another language keeps the axis code and the status, and writes that language's name
  * and description. A value the table does not know stops the load.
  */
-export function analyticsValuesText(language, fileText) {
+export function analyticsValuesText(language, fileText, missingValues = []) {
+  if (missingValues.length) {
+    const rows = missingValues.map(([code, name]) => [csvCell(code), csvCell(name), '', 'enabled'].join(';'));
+    fileText = [fileText.trimEnd(), ...rows, ''].join('\n');
+  }
   const lang = resolveFixtureLanguage(language);
   if (lang === 'en') return fileText;
   const table = new Map(fixtureDimensions(lang).map((axis) => [axis.code, axis]));

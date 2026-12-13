@@ -251,7 +251,7 @@ export type BudgetFileReport = {
   creates: {
     /** Unknown values the load will create; `name` is the dimension's name. */
     dimensionValues: Array<{ dimension: string; name?: string | null; names: string[] }>;
-    /** Unknown values of a closed list, refused to a limited person (their rows are errors too). Limited only. */
+    /** Unknown values of closed lists, refused on their rows. */
     refusedDimensionValues?: Array<{ dimension: string; name?: string | null; names: string[] }>;
     suppliers: Array<{ name: string; erpId: string | null }>;
   };

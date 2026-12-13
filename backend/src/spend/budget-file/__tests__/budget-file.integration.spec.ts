@@ -152,7 +152,7 @@ async function testCreateAndSuppliers(runner: { query: Function; manager: Entity
   for (const row of january) assert.equal(toCents(row.planned), pair[0].planned);
 
   await runner.query(
-    `INSERT INTO analytics_axes (tenant_id, code, name, status) VALUES ($1, 'nature', 'Nature', 'enabled')`,
+    `INSERT INTO analytics_axes (tenant_id, code, name, status, open_values) VALUES ($1, 'nature', 'Nature', 'enabled', true)`,
     [tenantId],
   );
   const dimFile = 'item_number,name,company_name,account_number,currency,analytics:nature\n,Cloud line,Acme,6000,EUR,Cloud\n';
@@ -812,6 +812,7 @@ async function testDimensionCells(runner: { query: Function; manager: EntityMana
     [tenantId, code, name, sortOrder, disabled ? 'disabled' : 'enabled', disabled ? new Date(Date.now() - 86_400_000) : null],
   ))[0].id as string;
   const nature = await axis('nature', 'Nature', 1);
+  await runner.query('UPDATE analytics_axes SET open_values = true WHERE tenant_id = $1 AND id = $2', [tenantId, nature]);
   await axis('old', 'Old axis', 2, true);
   const value = async (axisId: string, name: string, disabled = false) => (await runner.query(
     `INSERT INTO analytics_categories (tenant_id, axis_id, name, status, disabled_at) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
@@ -881,6 +882,18 @@ async function testDimensionCells(runner: { query: Function; manager: EntityMana
     assert.deepEqual(await links(), ['Alpha | cost_pool | Licences', 'Alpha | nature | Hardware', 'Bravo | nature | Brand new value']);
   }
 
+  const newValue = writeXlsx({
+    language: 'en', sheets: [{ name: 'budget', headers: ['item_number', 'analytics:nature'], rows: [[ref(kind, alpha.n), 'New entry']] }],
+  });
+  const preview = await service.preflight(kind, newValue, caller, BUDGET_FILE_OPTIONS);
+  assert.equal(preview.creates.dimensionValueCount, 1);
+  await runner.query('UPDATE analytics_axes SET open_values = false WHERE tenant_id = $1 AND id = $2', [tenantId, nature]);
+  const nowClosed = await service.importFile(kind, newValue, preview.snapshot, caller, BUDGET_FILE_OPTIONS, {
+    items: lineServices(kind, audit), audit, freeze: noFreeze,
+  });
+  assert.deepEqual('errors' in nowClosed && nowClosed.errors.map(error => error.code), ['BUDGET_FILE_DIMENSION_CLOSED']);
+  assert.deepEqual(await valuesOf(nature), ['Brand new value', 'Hardware', 'Retired']);
+
   const disabled = await preflightBudgetFile(runner.manager, kind, tenantId, csvOf(['item_number', 'analytics:nature'], [{ item_number: ref(kind, alpha.n), 'analytics:nature': 'Retired' }]));
   assert.deepEqual(rowErrors(disabled), ['2 analytics:nature: Retired is disabled. Pick an enabled value.'], `${kind}: a disabled value is refused as new`);
 
@@ -921,6 +934,7 @@ async function testDimensionCells(runner: { query: Function; manager: EntityMana
   // A dimension of the other line type, on which Alpha holds a value from before.
   const other = kind === 'opex' ? 'capex' : 'opex';
   const recurrence = await axis('recurrence', 'Recurrence', 3);
+  await runner.query('UPDATE analytics_axes SET open_values = true WHERE tenant_id = $1 AND id = $2', [tenantId, recurrence]);
   const monthly = await value(recurrence, 'Monthly');
   await runner.query(
     `INSERT INTO spend_item_analytics_values (tenant_id, item_id, axis_id, category_id)
@@ -982,7 +996,7 @@ async function testRequiredDimensionCells(runner: { query: Function; manager: En
   await seedCompany(runner as any, tenantId, 'File company');
   await seedAxis(runner as any, tenantId, 'cost_pool', 'Cost pool', { sort_order: 0 });
   const [{ id: menu }] = await runner.query(
-    `INSERT INTO analytics_axes (tenant_id, code, name, sort_order, required) VALUES ($1, 'menu', 'Menu', 1, true) RETURNING id`,
+    `INSERT INTO analytics_axes (tenant_id, code, name, sort_order, required, open_values) VALUES ($1, 'menu', 'Menu', 1, true, true) RETURNING id`,
     [tenantId],
   );
   await runner.query(`INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES ($1, $2, 'Fromage')`, [tenantId, menu]);
@@ -1249,7 +1263,7 @@ async function testNewDimensionValuesGoLast(runner: { query: Function; manager: 
   await seedCompany(runner as any, tenantId, 'File company');
   await seedAxis(runner as any, tenantId, 'cost_pool', 'Cost pool', { sort_order: 0 });
   const [{ id: menu }] = await runner.query(
-    `INSERT INTO analytics_axes (tenant_id, code, name, sort_order) VALUES ($1, 'menu', 'Menu', 1) RETURNING id`,
+    `INSERT INTO analytics_axes (tenant_id, code, name, sort_order, open_values) VALUES ($1, 'menu', 'Menu', 1, true) RETURNING id`,
     [tenantId],
   );
   await runner.query(
@@ -1286,6 +1300,7 @@ async function testOwnersAccountsAndCurrency(runner: { query: Function; manager:
   for (const status of ['disabled', 'invited', 'contact']) await seedUser(runner as any, tenantId, `${status}@example.com`, status);
   await seedAxis(runner as any, tenantId, 'cost_pool', 'Cost pool', { sort_order: 0 });
 
+  await runner.query("UPDATE analytics_axes SET open_values = true WHERE tenant_id = $1 AND code = 'cost_pool'", [tenantId]);
   const columns = newLineColumns('opex', ['owner_it_email', 'analytics:cost_pool']);
   const file = csvOf(columns, [
     newLine('opex', 'Owned', { owner_it_email: 'OWNER@example.com', 'analytics:cost_pool': 'Created only if the file loads' }),

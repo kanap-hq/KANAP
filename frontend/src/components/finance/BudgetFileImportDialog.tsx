@@ -504,7 +504,7 @@ export function ReportView({
     || report.warnings.supplierNames.length > 0 || ignoredCells.length > 0 || costCenterCompanies.length > 0
     || calculationLines.length > 0
     || report.firstSheetOnly !== undefined;
-  // A limited person's check names the unknown values of a closed list it refuses (their rows are among the errors).
+  // The check names rejected values of closed lists alongside their row errors.
   const refusedValues = report.creates.refusedDimensionValues ?? [];
   const undoneInErrors = hasErrors ? undoneRefused : [];
   const undoneInCreates = hasErrors ? undoneCreated : undone;
@@ -676,7 +676,7 @@ export function ReportView({
       )}
 
       {hasCreates && (
-        <Section title={t(`${K}createsTitle`)}>
+        <Section title={t(refusedValues.length ? `${K}newNamesTitle` : `${K}createsTitle`)}>
           {suppliersCreated.length > 0 && (
             <Line>
               {withValues(t(`${K}createSuppliersList`, { names: VALUES }), valueList(SUPPLIER_COLUMN, suppliersCreated.map((supplier) => ({

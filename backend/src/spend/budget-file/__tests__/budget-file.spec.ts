@@ -533,7 +533,7 @@ async function testRequiredDimension() {
   const cat = catalog({
     companies: [{ id: 'c1', name: 'Acme', coaId: null, disabledAt: null }],
     dimensions: [
-      { code: 'menu', name: 'Menu', required: true, axisName: 'Menu', values: [{ id: 'm1', name: 'Fromage', disabledAt: null }] },
+      { code: 'menu', name: 'Menu', required: true, axisName: 'Menu', openValues: true, values: [{ id: 'm1', name: 'Fromage', disabledAt: null }] },
       { code: 'nature', name: 'Nature', required: false, axisName: 'Nature', values: [{ id: 'n1', name: 'Licences', disabledAt: null }] },
     ],
   });

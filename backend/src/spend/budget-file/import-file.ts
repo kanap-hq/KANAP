@@ -986,12 +986,21 @@ async function createDimensionValues(
     for (const change of plan.analytics) {
       if (!change.createName) continue;
       const axisId = ids.get(`axis:${change.code}`);
-      if (!axisId) continue;
+      if (!axisId) throw new ConflictException(PREFLIGHT_STALE);
       wanted.set(`${change.code}:${change.createName.toLowerCase()}`, { axisId, code: change.code, name: change.createName });
     }
   }
   const rows = Array.from(wanted.values());
   if (rows.length === 0) return ids;
+  // The switch can change after the second check. Keep these dimensions open through the insert.
+  const axisIds = [...new Set(rows.map((row) => row.axisId))];
+  const open = await manager.query(
+    `SELECT id FROM analytics_axes
+      WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND open_values AND status = 'enabled'
+      ORDER BY id FOR SHARE`,
+    [tenantId, axisIds],
+  );
+  if (open.length !== axisIds.length) throw new ConflictException(PREFLIGHT_STALE);
   // New values go last in their dimension, in file order: positions after the dimension's highest.
   const inserted: Array<{ id: string; axis_id: string; name: string }> = await manager.query(
     `INSERT INTO analytics_categories (tenant_id, axis_id, name, status, sort_order)

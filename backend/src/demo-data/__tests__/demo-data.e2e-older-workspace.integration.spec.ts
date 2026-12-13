@@ -35,6 +35,13 @@ async function testOlderWorkspace() {
         [tenantId],
       );
       await ensureCapexDimensions(m, tenantId);
+      // A closed list, still missing one of the values used by the file.
+      await m.query(
+        `DELETE FROM analytics_categories c USING analytics_axes a
+          WHERE c.tenant_id = $1 AND a.tenant_id = c.tenant_id AND a.id = c.axis_id
+            AND a.code = 'priority' AND c.name = 'Mandatory'`,
+        [tenantId],
+      );
     });
     await served.demo.load({ tenantId, actorId: a.ownerId, host: `${a.slug}.lvh.me` });
     const loaded = await waitForEnd(served.demo, tenantId);

@@ -475,12 +475,13 @@ describe('BudgetFileImportDialog', () => {
       },
     }) });
     renderDialog();
-    expect(await screen.findByText('operations.budgetFile.createsTitle')).toBeInTheDocument();
+    expect(await screen.findByText('operations.budgetFile.newNamesTitle')).toBeInTheDocument();
+    expect(screen.queryByText('operations.budgetFile.createsTitle')).toBeNull();
     expect(screen.getByText('operations.budgetFile.dimensionValuesCreated:{"dimension":"Project code","names":"P-77"}')).toBeInTheDocument();
     expect(screen.getByText('operations.budgetFile.dimensionValuesRefused:{"dimension":"Nature","names":"Gifts"}')).toBeInTheDocument();
   });
 
-  it('keeps the plain list of values to create for a person with access to all data', async () => {
+  it('keeps the plain list of values to create when none are refused', async () => {
     post.mockResolvedValueOnce({ data: report({ creates: { dimensionValues: [{ dimension: 'nature', name: 'Nature', names: ['Gifts'] }], suppliers: [] } }) });
     renderDialog();
     expect(await screen.findByText('operations.budgetFile.dimensionValues:{"dimension":"Nature","names":"Gifts"}')).toBeInTheDocument();

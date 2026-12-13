@@ -196,10 +196,7 @@ export interface CatalogDimension {
   required: boolean;
   /** The dimension's own name: null for the unnamed default (`name` then holds its code). */
   axisName: string;
-  /**
-   * Open values (planning/data-scoped-access spec §3.5): an unknown value is created for anyone;
-   * on a closed list it is refused to a limited person and created for an unscoped one.
-   */
+  /** Only a dimension with open values accepts a new value from a budget file. */
   openValues?: boolean;
   values: CatalogValue[];
 }
@@ -413,7 +410,7 @@ export interface BudgetFileReport {
     /** How many dimension values the load creates, over all dimensions: `dimensionValues` lists the first ones. */
     dimensionValueCount: number;
     /**
-     * For a limited person only: unknown values of a closed-list dimension, refused (each row has
+     * Unknown values of a closed-list dimension, refused (each row has
      * its error); `dimensionValues` lists the ones the load will create.
      */
     refusedDimensionValues?: Array<{ dimension: string; name: string | null; names: string[] }>;

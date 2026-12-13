@@ -237,7 +237,7 @@ export function noLongerAvailableMessage(ref: string): string {
   return `${ref} is no longer available since the export.`;
 }
 
-/** An unknown value of a closed-list dimension, for a limited person. */
+/** An unknown value of a closed-list dimension. */
 export function closedDimensionValueMessage(name: string, code: string): string {
   return `Value '${name}' is not in the list of ${code}. Pick an existing value.`;
 }
@@ -1437,8 +1437,8 @@ function resolveAnalytics(
     try {
       const name = normalizeAnalyticsName(cell.text);
       const enabledValues = dimension.values.filter((value) => isActiveAt(value.disabledAt));
-      if (input.access && !dimension.openValues) {
-        // A closed list gets values from the dimension page only (spec §3.5, §4.2).
+      if (!dimension.openValues) {
+        // Even an administrator adds closed-list values separately, on the dimension page.
         const refused = bag.refusedDimensions.get(code) ?? new Map<string, string>();
         if (!refused.has(accentFreeKey(name))) refused.set(accentFreeKey(name), name);
         bag.refusedDimensions.set(code, refused);
@@ -2279,7 +2279,7 @@ function finish(input: PreflightInput, errors: Bag['errors'], bag: Bag, supplier
         : [],
       supplierCount: input.createSuppliers && input.canCreateSuppliers ? bag.suppliers.size : 0,
       dimensionValueCount: [...bag.dimensions.values()].reduce((sum, names) => sum + names.size, 0),
-      ...(input.access ? { refusedDimensionValues: namesByDimension(input, bag.refusedDimensions) } : {}),
+      ...(input.access || bag.refusedDimensions.size ? { refusedDimensionValues: namesByDimension(input, bag.refusedDimensions) } : {}),
     },
     supplierMessage: supplierNote,
     ...(read ? { matching: matchingOf(input, bag) } : {}),
