@@ -16,6 +16,7 @@ import { allocateEffort, EffortType, FundedEffortPreview, fundingYear, FundingMe
 import { storedRateRows } from './portfolio-cost-rate-rows';
 import { storedShare } from './portfolio-costs.service';
 import { replaceEffortAllocations } from './services/portfolio-effort-allocations';
+import { remainingFraction } from './services/portfolio-planning-prepare';
 import { todayIn } from './services/portfolio-flow-report.service';
 import { computeAutoAllocations } from './utils/allocation-utils';
 import { HOURS_PER_DAY } from './utils/time-units';
@@ -28,7 +29,7 @@ type Project = {
   it_lead_id: string | null; business_lead_id: string | null;
   estimated_effort_it: string | null; estimated_effort_business: string | null;
   it_effort_allocation_mode: 'auto' | 'manual'; business_effort_allocation_mode: 'auto' | 'manual';
-  start: string | null; end: string | null; may_edit: boolean;
+  start: string | null; end: string | null; may_edit: boolean; progress: number;
 };
 type Line = {
   id: string; nature: BudgetNature; item_number: number; currency: string;
@@ -70,7 +71,8 @@ async function scope(ctx: Caller, id: string, lineId: string, apply: boolean) {
   // The parent lock serialises adjustments and stops new child references until commit.
   const [project]: Project[] = await manager.query(
     `SELECT p.it_lead_id, p.business_lead_id, p.estimated_effort_it, p.estimated_effort_business,
-            p.it_effort_allocation_mode, p.business_effort_allocation_mode, p.planned_start::text AS start,
+            p.it_effort_allocation_mode, p.business_effort_allocation_mode, p.execution_progress::float8 AS progress,
+            p.planned_start::text AS start,
             p.planned_end::text AS "end", (NOT $5::boolean OR ${participates}) AS may_edit, p.updated_at::text
        FROM portfolio_projects p WHERE p.tenant_id = $1 AND p.id = $2 AND (NOT $4::boolean OR ${participates})
        ${apply ? 'FOR UPDATE' : ''}`, [tenantId, id, userId, !!limited, !!limitedEdit],
@@ -227,11 +229,14 @@ export async function fundedEffort(
   if (multiple) warnings.push('multiple_lines');
   if (years.some(y => !y.share)) warnings.push('default_share');
   const comparable = years.filter(y => y.funded_days != null);
-  const funded = comparable.length ? Number(comparable.reduce((n, y) => n + y.funded_days!, 0).toFixed(8)) : null;
+  // A zero share in a year without a calculation contributes nothing to other comparable
+  // years. On its own it gives no evidence that the person's effort should be set to zero.
+  const identifiable = comparable.some(y => y.months.length > 0);
+  const funded = identifiable ? Number(comparable.reduce((n, y) => n + y.funded_days!, 0).toFixed(8)) : null;
   const months = new Set(years.flatMap(y => y.months.filter(m => m.funded_days > 0).map(m => `${y.year}-${String(m.month).padStart(2, '0')}`)));
   const outside = time.some(t => t.user_id === userId && t.category === type && !months.has(t.month));
   if (outside) warnings.push('outside_period');
-  const partial = years.length !== comparable.length || !project.start || !project.end || restricted || multiple || shared || outside || types.length > 1;
+  const partial = !identifiable || years.length !== comparable.length || !project.start || !project.end || restricted || multiple || shared || outside || types.length > 1;
   if (partial) warnings.push('partial');
   const target = desired ?? (partial || funded == null || funded >= 1e8 ? null : Math.floor(funded * 100 + 1e-7) / 100);
   const before = Number(project[`estimated_effort_${type}`] ?? 0);
@@ -253,7 +258,7 @@ export async function fundedEffort(
   const members: FundingMember[] = team.filter(m => m[type] || m.id === lead).map(m => ({
     user_id: m.id, name: [m.first_name, m.last_name].filter(Boolean).join(' '),
     before_days: Number((before * (pct.get(m.id) ?? 0) / 100).toFixed(4)), before_pct: pct.get(m.id) ?? 0,
-    logged_days: (centihours.get(m.id) ?? 0) / (100 * HOURS_PER_DAY), after_days: null, after_pct: null,
+    logged_days: (centihours.get(m.id) ?? 0) / (100 * HOURS_PER_DAY), after_days: null, after_pct: null, remaining_delta_days: null,
   }));
   const person = members.find(m => m.user_id === userId)!;
   const replay = mode === 'manual' && target != null && target !== person.before_days
@@ -264,6 +269,12 @@ export async function fundedEffort(
   }
   if (members.reduce((n, m) => n + m.before_pct, 0) !== 100 || active.some(a => !members.some(m => m.user_id === a.user_id))) {
     blockers.push('invalid_allocation');
+  }
+  if (!blockers.includes('invalid_allocation')) {
+    const left = remainingFraction(project.progress);
+    for (const m of members) {
+      if (m.after_days != null) m.remaining_delta_days = Number(((m.after_days - m.before_days) * left).toFixed(8));
+    }
   }
   if (mode === 'auto' && after != null && !blockers.includes('no_change')) warnings.push('manual');
   if (rounded) warnings.push('rounding');

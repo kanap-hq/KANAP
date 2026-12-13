@@ -59,6 +59,25 @@ const labels = {
   es: ['Ajustar la carga del proyecto', 'TI', 'Negocio', 'días', 'Reparto manual', 'Redondeo', 'Registrados', 'Objetivo'],
 };
 
+const fundingLabels = {
+  en: {
+    funded: 'Funded', unknown: 'Funded days unknown', delta: 'Change in remaining work',
+    partial: 'Partial or uncertain coverage', shared: 'Line shared by several people', outside_period: 'Time logged outside the funded period',
+  },
+  fr: {
+    funded: 'Financement', unknown: 'Jours financés inconnus', delta: 'Variation du reste à faire',
+    partial: 'Couverture partielle ou incertaine', shared: 'Ligne partagée entre plusieurs personnes', outside_period: 'Temps saisi hors période financée',
+  },
+  de: {
+    funded: 'Finanziert', unknown: 'Finanzierte Tage unbekannt', delta: 'Änderung des Restaufwands',
+    partial: 'Teilweise oder unsichere Deckung', shared: 'Budgetzeile für mehrere Personen', outside_period: 'Zeit außerhalb des finanzierten Zeitraums erfasst',
+  },
+  es: {
+    funded: 'Financiación', unknown: 'Días financiados desconocidos', delta: 'Variación del trabajo pendiente',
+    partial: 'Cobertura parcial o incierta', shared: 'Línea compartida entre varias personas', outside_period: 'Tiempo registrado fuera del periodo financiado',
+  },
+};
+
 @Injectable()
 export class AdjustFundedEffortAiMutationOperation implements AiMutationOperation<z.infer<typeof adjustment>> {
   readonly toolName = 'adjust_funded_effort' as const;
@@ -81,6 +100,7 @@ export class AdjustFundedEffortAiMutationOperation implements AiMutationOperatio
       mutationInput: { line_id, user_id, revision, target_days: input.target_days, effort_type: input.effort_type, timeZone: ctx.timeZone ?? null },
       currentValues: {
         target_ref: owner.ref, target_title: owner.label, line: input.line, person: p.members.find(m => m.user_id === user_id)?.name,
+        funded_days: p.funded_days, warnings: p.warnings,
         before: p.before_days, after: p.after_days, members: p.members, rounded: p.warnings.includes('rounding'),
       },
     };
@@ -91,14 +111,23 @@ export class AdjustFundedEffortAiMutationOperation implements AiMutationOperatio
     const mutation = preview.mutation_input ?? {};
     const [verb, it, business, unit, manual, rounded, logged, target] = labels[language];
     const days = (n: unknown) => Number(n).toLocaleString(language, { maximumFractionDigits: 4 }) + ' ' + unit;
-    const action = `${verb} · ${values.target_ref} · ${values.line} · ${values.person} · ${target} ${days(mutation.target_days)} · ${manual}${values.rounded ? ' · ' + rounded : ''}`;
+    const words = fundingLabels[language];
+    const warnings = Array.isArray(values.warnings) ? values.warnings : [];
+    const funding = values.funded_days == null ? words.unknown : words.funded + ' ' + days(values.funded_days);
+    const action = [
+      verb, values.target_ref, values.line, values.person, funding, target + ' ' + days(mutation.target_days), manual,
+      values.rounded && rounded,
+      ...(['partial', 'shared', 'outside_period'] as const).filter(key => warnings.includes(key)).map(key => words[key]),
+    ].filter(Boolean).join(' · ');
     const changes: AiMutationPreviewPresentation['changes'] = {
       effort: { label: mutation.effort_type === 'it' ? it : business, from: days(values.before), to: days(values.after), format: 'text' },
     };
     (values.members as FundedEffortPreview['members']).forEach((m, i) => {
+      const delta = m.remaining_delta_days;
+      const remaining = delta == null ? '' : ' · ' + words.delta + ' ' + (delta > 0 ? '+' : '') + days(delta);
       changes['member_' + i] = {
         label: m.name + ' · ' + logged + ' ' + days(m.logged_days),
-        from: `${days(m.before_days)} (${m.before_pct} %)`, to: `${days(m.after_days)} (${m.after_pct} %)`, format: 'text',
+        from: `${days(m.before_days)} (${m.before_pct} %)`, to: `${days(m.after_days)} (${m.after_pct} %)` + remaining, format: 'text',
       };
     });
     return { target: previewTarget(preview, 'projects'), changes,

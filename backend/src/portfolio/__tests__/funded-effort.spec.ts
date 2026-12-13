@@ -37,7 +37,7 @@ assert.equal(read({ ...full, lines: [{ ...full.lines[0], quantity: '3' }] }).rea
 function members(): FundingMember[] {
   return [9, 12, 9].map((days, i) => ({
     name: ['Jan', 'Sophie', 'Luca'][i], user_id: String(i), before_days: days,
-    before_pct: days * 100 / 30, logged_days: 3, after_pct: null, after_days: null,
+    before_pct: days * 100 / 30, logged_days: 3, after_pct: null, after_days: null, remaining_delta_days: null,
   }));
 }
 const team = members();
