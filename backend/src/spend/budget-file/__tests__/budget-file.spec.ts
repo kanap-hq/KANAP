@@ -198,6 +198,14 @@ async function testOldFiles() {
     assert.deepEqual(partial.warnings.ignoredColumns, ignored, `${scope}: ${header} ignored`);
     assert.equal(partial.changes.unchanged, 1, `${scope}: the line is read, unchanged`);
   }
+  const retired = await preflight('opex', 'item_number,analytics:default\nOPX-3,Other\n', [line()]);
+  assert.deepEqual(retired.warnings.legacyDefault, { costPoolAvailable: false });
+  assert.equal(retired.changes.unchanged, 1, 'a retired column never picks another dimension');
+
+  const current = await readBudgetCsv('item_number,analytics:default\nOPX-3,Other\n', { language: 'en', dimensionCodes: ['default'] });
+  assert.deepEqual(current.ignoredColumns, [], 'an enabled dimension with that code still reads back');
+  assert.equal(current.rows[0].cells['analytics:default'], 'Other');
+
   const dimensions = await readBudgetCsv('item_number,name,analytics:priority,currency\nCPX-3,Server,High,EUR\n', {
     language: 'en', dimensionCodes: ['ppe_type', 'investment_type', 'priority'],
   });

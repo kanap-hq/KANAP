@@ -212,6 +212,8 @@ export type BudgetFileReport = {
     /** How many there are in all (absent from a report of before 26.11.8). */
     duplicatesCount?: number;
     ignoredColumns: string[];
+    /** An old export used analytics:default. The replacement code depends on the workspace. */
+    legacyDefault?: { costPoolAvailable: boolean };
     supplierNames: Array<{ line: number } & BudgetFileSentence>;
     /** company_name of another company than the cost center's; `code` names the sentence in `errors`. */
     costCenterCompanies?: Array<{

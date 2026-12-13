@@ -64,6 +64,8 @@ export interface CsvReadSchema {
    * error. Leave this unset when the file has no dimension columns.
    */
   dimensions?: readonly string[];
+  /** Former codes the file can skip with a warning when no active dimension has that code. */
+  retiredDimensionCodes?: readonly string[];
   /** Detail columns whose cells are dates. They must also be listed in `fields`. */
   dateFields?: readonly string[];
   language: CsvLanguage;

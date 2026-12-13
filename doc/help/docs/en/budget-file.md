@@ -210,7 +210,9 @@ In a workbook, Kadratis reads the first sheet. When the workbook has other sheet
 
 A date or an amount written as text, which the file cannot settle on its own, is read the way the export wrote it, then in the language the screen is shown in. Every date whose day is 12 or less is ambiguous (`01/03/2027` is March 1 in French and January 3 in English), and so is an amount written like `12,280`. The check says how it read them and offers a button to switch.
 
-A column Kadratis does not know is ignored, with a warning. A column that looks like a misspelled amount column, such as `budjet_2027`, refuses the whole file. An `analytics:<code>` column that names no enabled dimension refuses the whole file too, with "Unknown dimension 'x'." This happens to a file exported before a dimension's code changed, for example an older file with an `analytics:default` column, now `analytics:cost_pool`. Export a fresh file.
+Kadratis ignores unfamiliar columns with a warning. A misspelled amount column such as `budjet_2027` or an `analytics:<code>` column without an enabled dimension blocks the file.
+
+An older export may contain `analytics:default`. If no enabled dimension has that code, Kadratis warns you and skips this column. The line keeps its existing values. To load the column, check its current name in a fresh export. For the cost pool this is often `analytics:cost_pool`.
 
 ## Files from earlier versions
 

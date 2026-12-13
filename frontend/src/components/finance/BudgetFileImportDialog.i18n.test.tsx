@@ -91,6 +91,18 @@ describe('BudgetFileImportDialog header refusals', () => {
   beforeEach(() => post.mockReset());
   afterEach(async () => { await i18n.changeLanguage('en'); });
 
+  it('names the retired column and suggests checking the available cost pool', async () => {
+    const warnings = { ...report(0, '0').warnings, ignoredColumns: ['analytics:default'], legacyDefault: { costPoolAvailable: true } };
+    expect(await reportIn('fr', report(0, '0', { warnings }), /analytics:cost_pool/)).toContain('analytics:default');
+    expect(screen.getByText(/^Colonne ignorée/).textContent).toContain('analytics:default');
+  });
+
+  it('suggests a fresh export when the replacement is unclear', async () => {
+    const warnings = { ...report(0, '0').warnings, ignoredColumns: ['analytics:default'], legacyDefault: { costPoolAvailable: false } };
+    expect(await reportIn('en', report(0, '0', { warnings }), /fresh export/)).toContain('analytics:default');
+    expect(screen.queryByText(/analytics:cost_pool/)).toBeNull();
+  });
+
   it('words a refused amount column in French, with its example', async () => {
     expect(await amountHeaderIn('fr', true)).toBe(
       'La colonne \u00ab\u00a0budget_27\u00a0\u00bb n\'est pas une colonne de montant valide. Une année s\'écrit sur quatre chiffres, par exemple budget_2027.',

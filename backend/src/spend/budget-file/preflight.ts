@@ -9,6 +9,7 @@ import {
 import { notApplicableDimensionMessage, requiredDimensionMessage } from '../item-analytics.util';
 import { AMOUNT_MEASURES, AmountMeasure, MEASURE_FREEZE_COLUMN } from '../amounts-write.util';
 import { columnsLeftToCheck, endOfValidityYear, roundConforms, type ColumnAfterWrite } from '../budget-line-entry-check';
+import { COST_POOL_CODE } from '../../analytics/recommended-dimensions.seed';
 import { expectedUnitsInWords } from '../../accounts/account-expected-units';
 import { formatCentsFixed } from '../../common/amount';
 import { endOfValidityFromDate, isActiveAt } from '../../common/status';
@@ -2257,6 +2258,12 @@ function finish(input: PreflightInput, errors: Bag['errors'], bag: Bag, supplier
       duplicates: bag.duplicates.slice(0, PREFLIGHT_LIST_LIMIT),
       duplicatesCount: bag.duplicates.length,
       ignoredColumns: input.read.ignoredColumns,
+      ...(input.read.ignoredColumns.some((header) => /^analytics\s*:\s*default$/i.test(header)) ? {
+        legacyDefault: {
+          costPoolAvailable: input.catalog.dimensions.some((axis) => axis.code === COST_POOL_CODE)
+            && !input.read.columns.some((column) => column.id === `analytics:${COST_POOL_CODE}`),
+        },
+      } : {}),
       supplierNames: bag.supplierNames.slice(0, PREFLIGHT_LIST_LIMIT),
       costCenterCompanies: bag.costCenterCompanies.slice(0, PREFLIGHT_LIST_LIMIT),
       calculationLines: bag.calculationLines.slice(0, PREFLIGHT_LIST_LIMIT),

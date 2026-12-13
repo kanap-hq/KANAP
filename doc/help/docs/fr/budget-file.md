@@ -210,7 +210,9 @@ Dans un classeur, Kadratis lit la première feuille. Quand le classeur a d'autre
 
 Une date ou un montant écrit en texte, que le fichier ne peut pas trancher seul, est lu comme l'export l'a écrit, puis dans la langue d'affichage de l'écran. Toute date dont le jour est inférieur ou égal à 12 est ambiguë (`01/03/2027` est le 1er mars en français et le 3 janvier en anglais), et un montant écrit comme `12,280` l'est aussi. La vérification indique comment elle les a lus et propose un bouton pour changer la lecture.
 
-Une colonne que Kadratis ne connaît pas est ignorée, avec un avertissement. Une colonne qui ressemble à une colonne de montants mal orthographiée, comme `budjet_2027`, refuse le fichier entier. Une colonne `analytics:<code>` qui ne désigne aucune dimension activée refuse elle aussi le fichier entier, avec « Unknown dimension 'x'. » C'est le cas d'un fichier exporté avant le changement du code d'une dimension, par exemple un ancien fichier avec une colonne `analytics:default`, devenue `analytics:cost_pool`. Exportez un nouveau fichier.
+Kadratis ignore les colonnes inconnues et vous avertit. Une colonne de montants mal orthographiée comme `budjet_2027` ou une colonne `analytics:<code>` sans dimension activée bloque le fichier.
+
+Un ancien export peut contenir `analytics:default`. Si aucune dimension activée ne porte ce code, Kadratis vous avertit et ignore cette colonne. La ligne conserve ses valeurs. Pour charger la colonne, vérifiez son nom actuel dans un nouvel export. Pour la nature de coût, il s’agit souvent de `analytics:cost_pool`.
 
 ## Fichiers d'anciennes versions
 

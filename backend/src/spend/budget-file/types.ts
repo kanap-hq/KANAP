@@ -375,6 +375,8 @@ export interface BudgetFileReport {
     /** How many there are in all. */
     duplicatesCount: number;
     ignoredColumns: string[];
+    /** An old export used analytics:default. The replacement code depends on the workspace. */
+    legacyDefault?: { costPoolAvailable: boolean };
     supplierNames: Array<{ line: number } & BudgetFileSentence>;
     /** company_name names another company than the cost center's: accepted, said once per line. */
     costCenterCompanies: CostCenterCompanyWarning[];

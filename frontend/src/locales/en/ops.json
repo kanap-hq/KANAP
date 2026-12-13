@@ -1117,6 +1117,8 @@
       "changedAt": "{{ref}}: changed on {{when}}.",
       "changed": "{{ref}}: changed after the export.",
       "warningsTitle": "Warnings",
+      "checkCostPool": "Check whether analytics:cost_pool is the right column for the values in analytics:default.",
+      "checkDimensionCode": "Check the current column for analytics:default in a fresh export.",
       "ignoredColumns": "Ignored columns: {{columns}}.",
       "firstSheetOnly": "Only the first sheet, {{name}}, was read.",
       "calculationLines": "{{item}} · {{column}} {{year}}: {{count}} calculation lines ({{total}}) will no longer drive these amounts.",

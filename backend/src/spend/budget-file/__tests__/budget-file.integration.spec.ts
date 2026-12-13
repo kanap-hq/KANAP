@@ -10,6 +10,7 @@ import { exportListQuery } from '../export-file';
 import { PREFLIGHT_STALE } from '../import-file';
 import { FLAT_PROFILE, spreadAnnualRows, writeAmountsPayload } from '../../amounts-write.util';
 import { recordPayloadRoundInputs } from '../../round-inputs.util';
+import { writeXlsx } from '../../../common/xlsx';
 import { toCents } from '../../../common/amount';
 import { BudgetFileService } from '../budget-file.service';
 import * as budgetList from '../../budget-list/budget-list.service';
@@ -858,6 +859,28 @@ async function testDimensionCells(runner: { query: Function; manager: EntityMana
   const lines = await linesByName(runner, kind, tenantId);
   const alpha = lines.get('Alpha');
   const bravo = lines.get('Bravo');
+  // A retired column in a full file cannot create, replace or clear any current dimension.
+  const headers = ['item_number', 'analytics:default', 'notes'];
+  const service = budgetFileService();
+  const caller = { manager: runner.manager, tenantId, userId: null };
+  const audit = captureAudit();
+  for (const format of ['csv', 'xlsx']) {
+    const row = [ref(kind, alpha.n), format === 'csv' ? 'Other' : '-', format];
+    const file = format === 'csv'
+      ? Buffer.from([headers.join(','), row.join(',')].join('\n'))
+      : writeXlsx({ language: 'en', sheets: [{ name: 'budget', headers, rows: [row] }] });
+    const check = await service.preflight(kind, file, caller, BUDGET_FILE_OPTIONS);
+    assert.deepEqual(check.warnings.ignoredColumns, ['analytics:default']);
+    assert.deepEqual(check.warnings.legacyDefault, { costPoolAvailable: true });
+    assert.equal(check.ok, true);
+    assert.equal(check.creates.dimensionValueCount, 0);
+    const result = await service.importFile(kind, file, check.snapshot, caller, BUDGET_FILE_OPTIONS, {
+      items: lineServices(kind, audit), audit, freeze: noFreeze,
+    });
+    assert.equal('updated' in result && result.updated, 1, `${kind} ${format}: notes still updated`);
+    assert.deepEqual(await links(), ['Alpha | cost_pool | Licences', 'Alpha | nature | Hardware', 'Bravo | nature | Brand new value']);
+  }
+
   const disabled = await preflightBudgetFile(runner.manager, kind, tenantId, csvOf(['item_number', 'analytics:nature'], [{ item_number: ref(kind, alpha.n), 'analytics:nature': 'Retired' }]));
   assert.deepEqual(rowErrors(disabled), ['2 analytics:nature: Retired is disabled. Pick an enabled value.'], `${kind}: a disabled value is refused as new`);
 

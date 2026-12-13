@@ -642,6 +642,9 @@ export function ReportView({
           {report.warnings.ignoredColumns.length > 0 && (
             <Line text={t(`${K}ignoredColumns`, { count: report.warnings.ignoredColumns.length, columns: report.warnings.ignoredColumns.join(', ') })} />
           )}
+          {report.warnings.legacyDefault && (
+            <Line text={t(report.warnings.legacyDefault.costPoolAvailable ? `${K}checkCostPool` : `${K}checkDimensionCode`)} />
+          )}
           {report.firstSheetOnly !== undefined && <Line text={t(`${K}firstSheetOnly`, { name: report.firstSheetOnly })} />}
         </Section>
       )}

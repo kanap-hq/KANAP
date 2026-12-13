@@ -210,7 +210,9 @@ In einer Arbeitsmappe liest Kadratis das erste Blatt. Hat die Arbeitsmappe weite
 
 Ein Datum oder ein Betrag als Text, den die Datei nicht selbst entscheiden kann, wird so gelesen, wie der Export ihn geschrieben hat, dann in der Sprache, in der die Oberfläche angezeigt wird. Jedes Datum mit einem Tag bis 12 ist mehrdeutig (`01/03/2027` ist auf Französisch der 1. März und auf Englisch der 3. Januar), und ein Betrag wie `12,280` ebenfalls. Die Prüfung sagt, wie sie gelesen wurden, und bietet eine Schaltfläche zum Wechseln der Lesart.
 
-Eine Spalte, die Kadratis nicht kennt, wird mit einer Warnung ignoriert. Eine Spalte, die wie eine falsch geschriebene Betragsspalte aussieht, zum Beispiel `budjet_2027`, lehnt die ganze Datei ab. Auch eine Spalte `analytics:<code>`, die keine aktivierte Dimension benennt, lehnt die ganze Datei ab, mit „Unknown dimension 'x'.“ Das betrifft eine Datei, die vor der Änderung des Codes einer Dimension exportiert wurde, zum Beispiel eine ältere Datei mit einer Spalte `analytics:default`, heute `analytics:cost_pool`. Exportieren Sie eine neue Datei.
+Kadratis ignoriert unbekannte Spalten mit einer Warnung. Eine falsch geschriebene Betragsspalte wie `budjet_2027` oder eine Spalte `analytics:<code>` ohne aktive Dimension blockiert die Datei.
+
+Ein älterer Export kann `analytics:default` enthalten. Wenn keine aktive Dimension diesen Code hat, warnt Kadratis Sie und überspringt diese Spalte. Die bisherigen Werte der Zeile bleiben erhalten. Prüfen Sie vor dem Import der Spalte den aktuellen Namen in einem neuen Export. Bei der Kostenart ist dies häufig `analytics:cost_pool`.
 
 ## Dateien aus früheren Versionen
 

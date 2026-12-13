@@ -129,6 +129,7 @@ export function budgetFileSchema(
     fields: schemaFields(),
     amounts: BUDGET_AMOUNT_COLUMNS,
     dimensions: dimensionCodes,
+    retiredDimensionCodes: ['default'],
     dateFields: ['effective_start', 'end_of_validity'],
     language,
     dateOrder,
