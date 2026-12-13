@@ -1,6 +1,7 @@
 import React from 'react';
 import { Box, Button, IconButton, Link, Tooltip } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material';
+import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import ReplayIcon from '@mui/icons-material/Replay';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import { useQueryClient } from '@tanstack/react-query';
@@ -59,7 +60,7 @@ export default function CostBudgetBand({ id, status, data, budget, typeName, onE
   const queryClient = useQueryClient();
   const dialogs = useKanapDialogs();
   const [busy, setBusy] = React.useState(false);
-  const [allCauses, setAllCauses] = React.useState(false);
+  const [causesView, setCausesView] = React.useState<'closed' | 'summary' | 'details'>('closed');
   const amount = (value: number) => formatAmount(value, locale);
   const signed = (value: number) => formatNumber(Math.round(value), locale, SIGNED_OPTIONS);
 
@@ -172,6 +173,23 @@ export default function CostBudgetBand({ id, status, data, budget, typeName, onE
     );
 
   const variance = budget.state === 'frozen' ? budget.variance : null;
+  const main: CostCause[] = [];
+  const other: CostCause[] = [];
+  for (const cause of variance?.causes ?? []) {
+    // Strictly below 0.1% of this item's frozen budget. New and zero-budget items stay visible.
+    if (cause.change === 'changed' && Math.abs(cause.amount) * 1000 < Math.abs(cause.budget)) other.push(cause);
+    else main.push(cause);
+  }
+  const rowCount = main.length + (other.length ? 1 : 0);
+  const expanded = causesView === 'details';
+  const causeRow = (cause: CostCause, index: number) => (
+    <tr key={index}>
+      <td>{causeName(cause)}</td>
+      <td className="r">{amount(cause.budget)}</td>
+      <td className="r">{amount(cause.at_completion)}</td>
+      <td className="r">{signed(cause.amount)}</td>
+    </tr>
+  );
   const tone = (value: number) => (value > 0 ? 'kanap-variance-over' : value < 0 ? 'kanap-variance-under' : undefined);
   const varianceText = (value: NonNullable<typeof variance>) => [
     `${signed(value.amount)} ${data.currency}`,
@@ -190,17 +208,17 @@ export default function CostBudgetBand({ id, status, data, budget, typeName, onE
       {variance && figure(
         t('portfolio:workspace.costs.budget.variance'),
         <Box component="span" className={['kanap-ov-val', tone(variance.amount)].filter(Boolean).join(' ')}>{varianceText(variance)}</Box>,
-        variance.causes.length > 0 && (
-          <Link component="button" type="button" underline="hover" sx={{ fontSize: 12 }} onClick={() => setAllCauses(true)}>
-            {t('portfolio:workspace.costs.budget.causes', { total: variance.causes.length })}
+        rowCount > 0 && (
+          <Link component="button" type="button" underline="hover" sx={{ fontSize: 12 }} onClick={() => setCausesView('summary')}>
+            {t('portfolio:workspace.costs.budget.causes', { total: rowCount })}
           </Link>
         ),
       )}
       {variance && (
         <KanapDialog
-          open={allCauses}
+          open={causesView !== 'closed'}
           title={t('portfolio:workspace.costs.budget.causesTitle')}
-          onClose={() => setAllCauses(false)}
+          onClose={() => setCausesView('closed')}
           onSave={() => undefined}
           showSave={false}
           cancelLabel={t('common:buttons.close')}
@@ -216,15 +234,34 @@ export default function CostBudgetBand({ id, status, data, budget, typeName, onE
                 </tr>
               </thead>
               <tbody>
-                {variance.causes.map((cause, index) => (
-                  <tr key={index}>
-                    <td>{causeName(cause)}</td>
-                    <td className="r">{amount(cause.budget)}</td>
-                    <td className="r">{amount(cause.at_completion)}</td>
-                    <td className="r">{signed(cause.amount)}</td>
+                {main.map(causeRow)}
+                {other.length > 0 && (
+                  <tr>
+                    <td colSpan={expanded ? 4 : 1}>
+                      <Link
+                        component="button"
+                        type="button"
+                        color="inherit"
+                        underline="hover"
+                        aria-expanded={expanded}
+                        onClick={() => setCausesView(expanded ? 'summary' : 'details')}
+                        sx={{ display: 'inline-flex', alignItems: 'center', font: 'inherit' }}
+                      >
+                        <KeyboardArrowRightIcon sx={{ fontSize: 18, transform: expanded ? 'rotate(90deg)' : undefined }} />
+                        {t('portfolio:workspace.costs.budget.otherVariances', { total: other.length })}
+                      </Link>
+                    </td>
+                    {!expanded && (
+                      <>
+                        <td className="r">{amount(other.reduce((sum, cause) => sum + cause.budget, 0))}</td>
+                        <td className="r">{amount(other.reduce((sum, cause) => sum + cause.at_completion, 0))}</td>
+                        <td className="r">{signed(other.reduce((sum, cause) => sum + cause.amount, 0))}</td>
+                      </>
+                    )}
                   </tr>
-                ))}
+                )}
               </tbody>
+              {expanded && <Box component="tbody" sx={{ '& td:first-of-type': { pl: '26px' } }}>{other.map(causeRow)}</Box>}
             </table>
           </Box>
         </KanapDialog>

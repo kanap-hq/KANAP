@@ -71,7 +71,7 @@ import {
   getTaskStatusOptions,
 } from '../../../../utils/portfolioI18n';
 import { getDotColor, TASK_STATUS_COLORS } from '../../../../utils/statusColors';
-import { computePhaseAnomalies, type PhaseAnomaly } from '../../../../utils/phaseAnomalies';
+import { computePhaseAnomalies, outsideProjectDates, type PhaseAnomaly } from '../../../../utils/phaseAnomalies';
 import { localTodayYmd } from '../../../../lib/datetime';
 import { formatItemRef } from '../../../../utils/item-ref';
 import { Link as RouterLink } from 'react-router-dom';
@@ -242,16 +242,21 @@ const ANOMALY_MESSAGE_KEYS: Record<PhaseAnomaly['code'], { key: string; fallback
     key: 'workspace.project.timeline.anomalies.endBeforeTaskEnd',
     fallback: 'A linked task is due after the phase end date.',
   },
+  outside_project_dates: {
+    key: 'workspace.project.timeline.anomalies.outsideDates',
+    fallback: 'Outside the planned project dates.',
+  },
   phase_overdue: {
     key: 'workspace.project.timeline.anomalies.overdue',
     fallback: 'The phase end date has passed but it is not complete.',
   },
 };
 
-function PhaseAnomalyIndicator({ anomalies }: { anomalies: PhaseAnomaly[] }) {
+function TimelineAnomalyIndicator({ anomalies }: { anomalies: PhaseAnomaly[] }) {
   const { t } = useTranslation(['portfolio']);
   if (!anomalies.length) return null;
 
+  const messages = anomalies.map(({ code }) => t(ANOMALY_MESSAGE_KEYS[code].key, { defaultValue: ANOMALY_MESSAGE_KEYS[code].fallback }));
   const hasError = anomalies.some((anomaly) => anomaly.severity === 'error');
   const Icon = hasError ? ErrorOutlineIcon : WarningAmberIcon;
   const colorKey = hasError ? 'error.main' : 'warning.main';
@@ -260,15 +265,13 @@ function PhaseAnomalyIndicator({ anomalies }: { anomalies: PhaseAnomaly[] }) {
     <Tooltip
       title={(
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-          {anomalies.map((anomaly) => (
-            <span key={anomaly.code}>
-              {t(ANOMALY_MESSAGE_KEYS[anomaly.code].key, { defaultValue: ANOMALY_MESSAGE_KEYS[anomaly.code].fallback })}
-            </span>
-          ))}
+          {messages.map((message) => <span key={message}>{message}</span>)}
         </Box>
       )}
     >
-      <Icon sx={{ fontSize: 18, color: colorKey, flexShrink: 0 }} />
+      <Box component="span" role="img" aria-label={messages.join(' ')} tabIndex={0} sx={{ display: 'inline-flex' }}>
+        <Icon sx={{ fontSize: 18, color: colorKey, flexShrink: 0 }} />
+      </Box>
     </Tooltip>
   );
 }
@@ -724,7 +727,7 @@ function SortablePhaseRow({
           InputProps={anomalies.length > 0 ? {
             endAdornment: (
               <InputAdornment position="end" sx={{ ml: '4px' }}>
-                <PhaseAnomalyIndicator anomalies={anomalies} />
+                <TimelineAnomalyIndicator anomalies={anomalies} />
               </InputAdornment>
             ),
           } : undefined}
@@ -1068,13 +1071,23 @@ export default function ProjectTimelineTab({
 
   const todayYmd = React.useMemo(() => localTodayYmd(), []);
 
+  const projectDates = React.useMemo(() => ({
+    planned_start: form?.planned_start, planned_end: form?.planned_end,
+  }), [form?.planned_start, form?.planned_end]);
   const anomaliesByPhase = React.useMemo(() => {
     const map = new Map<string, PhaseAnomaly[]>();
     sortedPhases.forEach((phase: any) => {
-      map.set(phase.id, computePhaseAnomalies(phase, tasksByPhase.get(phase.id) || [], todayYmd));
+      map.set(phase.id, computePhaseAnomalies(phase, tasksByPhase.get(phase.id) || [], todayYmd, projectDates));
     });
     return map;
-  }, [sortedPhases, tasksByPhase, todayYmd]);
+  }, [sortedPhases, tasksByPhase, todayYmd, projectDates]);
+
+  const milestonesOutside = React.useMemo(() => {
+    const ends = new Map<string, string>(sortedPhases.map((phase: any) => [phase.id, phase.planned_end]));
+    return new Set((form?.milestones || [])
+      .filter((m: any) => outsideProjectDates(projectDates, m.target_date || ends.get(m.phase_id)))
+      .map((m: any) => m.id));
+  }, [form?.milestones, sortedPhases, projectDates]);
 
   // The name takes the width of the longest name of its table (see timelineColumns.ts), measured on
   // the text as it is typed; the frame's width decides what gives way when they do not fit.
@@ -1109,7 +1122,8 @@ export default function ProjectTimelineTab({
   }, [form?.phases, phaseShownName]);
   const milestoneColumns = React.useMemo(() => {
     const milestones = form?.milestones || [];
-    const name = Math.max(0, ...milestones.map((milestone: any) => measureBody(milestone.name || '')));
+    const name = Math.max(0, ...milestones.map((milestone: any) => measureBody(milestone.name || '')
+      + (milestonesOutside.has(milestone.id) ? ANOMALY_ICON_WIDTH : 0)));
     const phase = Math.max(0, ...milestones.map((milestone: any) => measureBody(milestonePhaseText(milestone))));
     return fitNameColumns({
       fixed: fixedWidth(MILESTONE_COLUMNS),
@@ -1119,7 +1133,7 @@ export default function ProjectTimelineTab({
       frame: milestoneFrame,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form?.milestones, milestonePhaseText, measureBody, measureHead, milestoneFrame, fontsLoaded, t]);
+  }, [form?.milestones, milestonesOutside, milestonePhaseText, measureBody, measureHead, milestoneFrame, fontsLoaded, t]);
 
   const phaseNameById = React.useMemo(() => {
     const map = new Map<string, string>();
@@ -1488,6 +1502,13 @@ export default function ProjectTimelineTab({
                         size="small"
                         variant="standard"
                         value={milestone.name}
+                        InputProps={milestonesOutside.has(milestone.id) ? {
+                          endAdornment: (
+                            <InputAdornment position="end" sx={{ ml: '4px' }}>
+                              <TimelineAnomalyIndicator anomalies={[{ code: 'outside_project_dates', severity: 'warning' }]} />
+                            </InputAdornment>
+                          ),
+                        } : undefined}
                         fullWidth
                         disabled={!canManage}
                         sx={tableCellTextFieldSx}

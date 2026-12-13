@@ -1129,6 +1129,8 @@ export default function FlowReport() {
       },
       {
         headerName: t('reports.flow.columns.medianGap'),
+        wrapHeaderText: true,
+        autoHeaderHeight: true,
         flex: 2,
         minWidth: 130,
         type: 'numericColumn',

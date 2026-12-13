@@ -19,6 +19,8 @@ export interface WeeklyExportLabels {
   /** Block titles of the CSV, in list order (created, modified, closed). */
   blocks: { request: [string, string, string]; project: [string, string, string]; task: [string, string, string] };
   tasksByPerson: string;
+  roadmap: string;
+  projectsRescheduled: string;
   noTeam: string;
   unassigned: string;
   statuses: { request: Record<string, string>; project: Record<string, string>; task: Record<string, string> };
@@ -86,6 +88,8 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
         "Tasks closed"
       ]
     },
+    "roadmap": "Roadmap validated",
+    "projectsRescheduled": "Projects with new dates",
     "tasksByPerson": "Tasks by person",
     "noTeam": "No team",
     "unassigned": "Unassigned",
@@ -250,6 +254,8 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
         "Tâches clôturées"
       ]
     },
+    "roadmap": "Feuille de route validée",
+    "projectsRescheduled": "Projets dont les dates ont changé",
     "tasksByPerson": "Tâches par personne",
     "noTeam": "Sans équipe",
     "unassigned": "Non affectées",
@@ -414,6 +420,8 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
         "Geschlossene Aufgaben"
       ]
     },
+    "roadmap": "Roadmap bestätigt",
+    "projectsRescheduled": "Projekte mit neuen Terminen",
     "tasksByPerson": "Aufgaben nach Person",
     "noTeam": "Ohne Team",
     "unassigned": "Nicht zugewiesen",
@@ -578,6 +586,8 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
         "Tareas cerradas"
       ]
     },
+    "roadmap": "Hoja de ruta validada",
+    "projectsRescheduled": "Proyectos con fechas nuevas",
     "tasksByPerson": "Tareas por persona",
     "noTeam": "Sin equipo",
     "unassigned": "Sin asignar",

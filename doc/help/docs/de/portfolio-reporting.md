@@ -23,7 +23,7 @@ Die Startseite der Portfolio-Berichte listet verfügbare Portfolio-Berichte als 
 - **Erfasste Zeit**: wohin die erfassten Tage gehen, Monat für Monat: Projekte oder andere Arbeit, Team für Team.
 
 **Was gerade läuft**
-- **Fluss und Alter**: was Woche für Woche hinzukommt und abgeschlossen wird, wie alt die offene Arbeit ist und wie lange ein Abschluss dauert.
+- **Fluss und Alter**: was Woche für Woche hinzukommt und abgeschlossen wird, wie alt die offene Arbeit ist und wie lange ein Abschluss dauert. Bei abgeschlossenen Projekten vergleicht die mediane Abweichung den Abschlusstag mit dem beim Start geplanten Endtermin. Nur Projekte mit einem erfassten Wechsel zu Erledigt und einem beim Start geplanten Endtermin zählen. Bei offenen Projekten zeigt weiterhin das aktuell geplante Ende eine Verspätung an.
 - **Handlungsbedarf nach Mitwirkenden**: offene, überfällige und liegengebliebene Aufgaben, Team für Team und Person für Person.
 
 **Was als Nächstes kommt**
@@ -187,6 +187,8 @@ Jeder der drei Abschnitte enthält dieselben drei Listen.
 
 Ein Element, das im selben Zeitraum erstellt und geschlossen wurde, erscheint in beiden Listen, jeweils mit seinem eigenen Datum. Unter Geändert erscheint es nie: Geändert ist das, was nach Erstellungen und Abschlüssen übrig bleibt.
 
+Jede Bestätigung der Roadmap, die Termine ändert, erscheint einmal unter **Projekte**. Sie sehen den Tag und die Anzahl der betroffenen Projekte nach Anwendung Ihrer Filter. Weitere Änderungen dieser Projekte stehen weiterhin in den üblichen Listen.
+
 Die Erstellung zählt als Statuswechsel. Ein Import oder ein Agent kann eine Aufgabe bereits erledigt oder eine Anfrage bereits abgelehnt anlegen. Ein solches Element steht am selben Tag unter Erstellt und unter Geschlossen, obwohl danach niemand seinen Status geändert hat.
 
 Geschlossen bedeutet je nach Typ andere Status:
@@ -262,8 +264,8 @@ Die Geändert-Listen ergänzen am Ende die Spalte **Änderungen**.
 
 ### Exporte
 
-- **CSV**: neun Blöcke in der Reihenfolge der Seite, jeder mit eigener Überschrift und Kopfzeile.
-- **XLSX**: drei Blätter, Anfragen, Projekte und Aufgaben. Die Zeilen laufen von den Erstellungen über die Änderungen zu den Abschlüssen, mit einer führenden Spalte **Ereignis**, die angibt, aus welcher Liste eine Zeile stammt. Die Namenszelle verweist zurück auf das Element.
+- **CSV**: Jede Liste hat einen eigenen Block. Bestätigungen der Roadmap stehen gegebenenfalls in einem eigenen Block.
+- **XLSX**: drei Blätter, Anfragen, Projekte und Aufgaben. Die Zeilen laufen von den Erstellungen über die Änderungen zu den Abschlüssen, mit einer führenden Spalte **Ereignis**, die angibt, aus welcher Liste eine Zeile stammt. Die Namenszelle verweist zurück auf das Element. Bestätigungen der Roadmap folgen auf die abgeschlossenen Projekte.
 
 Beide Exporte enthalten die Referenz, das Unternehmen, die Herkunft eines Projekts, die Änderungen einer geänderten Zeile und das Datum des Ereignisses. Die geschlossenen Zeilen tragen zusätzlich den Erstellungstag.
 

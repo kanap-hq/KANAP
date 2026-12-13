@@ -23,7 +23,7 @@ La página de Informes del portafolio lista los informes disponibles como tarjet
 - **Tiempo registrado**: a dónde van los días registrados, mes a mes: proyectos u otro trabajo, equipo por equipo.
 
 **Lo que está en curso**
-- **Flujo y antigüedad**: lo que entra y lo que se cierra semana tras semana, la antigüedad del trabajo abierto y el tiempo que lleva cerrar.
+- **Flujo y antigüedad**: lo que entra y lo que se cierra semana tras semana, la antigüedad del trabajo abierto y el tiempo que lleva cerrar. Para los proyectos finalizados, la desviación mediana compara el día de cierre con el fin previsto al inicio. Solo cuentan los proyectos con un cambio registrado al estado Completado y una fecha de fin prevista al inicio. Para los proyectos abiertos, se sigue usando el fin previsto actual para señalar los retrasos.
 - **Puntos de atención por colaborador**: las tareas abiertas, atrasadas y sin movimiento, equipo por equipo y persona por persona.
 
 **Lo que viene**
@@ -187,6 +187,8 @@ Cada una de las tres secciones contiene las mismas tres listas.
 
 Un elemento creado y cerrado dentro del mismo periodo aparece en ambas listas, con su propia fecha en cada una. Nunca aparece en Modificaciones: Modificaciones es lo que queda una vez contabilizadas las creaciones y los cierres.
 
+Cada validación de la hoja de ruta que cambia fechas aparece una sola vez en **Proyectos**, con el día y el número de proyectos afectados tras aplicar los filtros. Los demás cambios de estos proyectos se mantienen en las listas habituales.
+
 La creación cuenta como un cambio de estado. Una importación o un agente puede crear una tarea ya terminada, o una solicitud ya rechazada. Ese elemento figura como creado y como cerrado el mismo día, aunque nadie haya cambiado su estado después.
 
 El cierre se apoya en estados distintos según el tipo:
@@ -262,8 +264,8 @@ Las listas de modificaciones añaden la columna **Cambios** al final.
 
 ### Exportaciones
 
-- **CSV**: nueve bloques en el orden de la página, cada uno con su propio título y su fila de encabezado.
-- **XLSX**: tres hojas, Solicitudes, Proyectos y Tareas. Las filas van de las creaciones a las modificaciones y después a los cierres, con una columna **Evento** inicial que indica de qué lista procede cada fila. La celda del nombre enlaza con el elemento.
+- **CSV**: cada lista tiene su propio bloque. Las validaciones de la hoja de ruta, si las hay, tienen un bloque aparte.
+- **XLSX**: tres hojas, Solicitudes, Proyectos y Tareas. Las filas van de las creaciones a las modificaciones y después a los cierres, con una columna **Evento** inicial que indica de qué lista procede cada fila. La celda del nombre enlaza con el elemento. Las validaciones de la hoja de ruta aparecen después de los proyectos cerrados.
 
 Ambas exportaciones llevan la referencia, la empresa, la procedencia de un proyecto, los cambios de una fila modificada y la fecha del evento. Las filas de cierre llevan además el día de creación.
 

@@ -23,7 +23,7 @@ La page d'accueil des rapports du portefeuille liste les rapports disponibles so
 - **Temps saisi** : où partent les jours saisis, mois après mois : projets ou autre travail, équipe par équipe.
 
 **Ce qui est en cours**
-- **Flux et ancienneté** : ce qui entre et ce qui sort semaine après semaine, l'âge du travail ouvert et le temps qu'il faut pour clôturer.
+- **Flux et ancienneté** : ce qui entre et ce qui sort semaine après semaine, l'âge du travail ouvert et le temps qu'il faut pour clôturer. Pour les projets terminés, l’écart médian compare le jour de clôture à la fin prévue au lancement. Seuls les projets avec un passage au statut Terminé et une fin prévue au lancement entrent dans ce calcul. Pour les projets ouverts, la fin prévue actuelle sert toujours à signaler un retard.
 - **Points d'attention par contributeur** : les tâches ouvertes, en retard et sans mouvement, équipe par équipe et personne par personne.
 
 **Ce qui vient**
@@ -187,6 +187,8 @@ Chacune des trois sections contient les trois mêmes listes.
 
 Un élément créé et clôturé dans la même période apparaît dans les deux listes, avec sa propre date dans chacune. Il n'apparaît jamais sous Modifications : Modifications correspond à ce qui reste une fois les créations et les clôtures prises en compte.
 
+Chaque validation de la feuille de route qui change des dates apparaît une seule fois dans **Projets**, avec le jour et le nombre de projets concernés après filtrage. Les autres modifications de ces projets restent dans les listes habituelles.
+
 La création compte comme un changement de statut. Un import ou un agent peut créer une tâche déjà terminée, ou une demande déjà rejetée. Un tel élément figure en création et en clôture le même jour, même si personne n'a jamais changé son statut ensuite.
 
 La clôture repose sur des statuts différents selon le type :
@@ -262,8 +264,8 @@ Les listes de modifications ajoutent la colonne **Modifications** à la fin.
 
 ### Exports
 
-- **CSV** : neuf blocs dans l'ordre de la page, chacun avec son propre titre et sa ligne d'en-tête.
-- **XLSX** : trois feuilles, Demandes, Projets et Tâches. Les lignes vont des créations aux modifications puis aux clôtures, avec une colonne **Événement** en tête qui indique de quelle liste vient la ligne. La cellule du nom renvoie vers l'élément.
+- **CSV** : chaque liste forme un bloc. Les éventuelles validations de la feuille de route ont leur propre bloc.
+- **XLSX** : trois feuilles, Demandes, Projets et Tâches. Les lignes vont des créations aux modifications puis aux clôtures, avec une colonne **Événement** en tête qui indique de quelle liste vient la ligne. La cellule du nom renvoie vers l'élément. Les validations de la feuille de route suivent les projets clôturés.
 
 Les deux exports portent la référence, la société, l'origine d'un projet, les modifications d'une ligne modifiée et la date de l'événement. Les lignes de clôture portent aussi le jour de création.
 

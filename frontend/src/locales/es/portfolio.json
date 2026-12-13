@@ -584,6 +584,7 @@
         "anomalies": {
           "completedWithOpenTasks": "Fase marcada como completada, pero algunas tareas siguen abiertas.",
           "endBeforeTaskEnd": "Una tarea vinculada vence después de la fecha de fin de la fase.",
+          "outsideDates": "Fuera de las fechas previstas del proyecto.",
           "overdue": "La fecha de fin de la fase ha pasado pero no está completada."
         },
         "strip": {
@@ -986,6 +987,7 @@
         "causeAppeared": "{{name}} (nuevo)",
         "causeDisappeared": "{{name}} (retirado)",
         "causes": "Causas ({{total}})",
+        "otherVariances": "Otras desviaciones ({{total}})",
         "causesTitle": "Causas de la desviación",
         "cause": "Causa"
       },
@@ -2050,6 +2052,10 @@
     },
     "weekly": {
       "title": "Balance del periodo",
+      "validations_one": "{{count}} validación de la hoja de ruta",
+      "validations_other": "{{count}} validaciones de la hoja de ruta",
+      "roadmap_one": "{{date}} · Hoja de ruta validada · Fechas actualizadas para {{count}} proyecto",
+      "roadmap_other": "{{date}} · Hoja de ruta validada · Fechas actualizadas para {{count}} proyectos",
       "filters": {
         "startDate": "Fecha de inicio",
         "endDate": "Fecha de fin",
@@ -2261,15 +2267,15 @@
         "outcome": "Desenlace",
         "completed": "Finalizados",
         "medianDuration": "Duración mediana",
-        "medianGap": "Desviación mediana respecto al fin previsto"
+        "medianGap": "Desviación mediana respecto al fin previsto al inicio"
       },
       "rows": {
         "noType": "Sin tipo",
         "total": "Total",
         "converted": "Convertidas",
         "rejected": "Rechazadas",
-        "gapOver_one": "{{gap}} sobre {{count}} con fin previsto",
-        "gapOver_other": "{{gap}} sobre {{count}} con fin previsto"
+        "gapOver_one": "{{gap}} en {{count}} proyecto",
+        "gapOver_other": "{{gap}} en {{count}} proyectos"
       },
       "messages": {
         "loadFailed": "No se pudieron cargar los datos del informe."
