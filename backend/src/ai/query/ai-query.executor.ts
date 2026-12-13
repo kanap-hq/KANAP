@@ -1672,6 +1672,7 @@ export class AiQueryExecutor {
         manager_ref: row.manager_ref,
         employment_type: row.employment_type,
         availability_days: row.availability_days,
+        availability_days_per_week: row.availability_days_per_week,
         skills: contributorSkillsText(row),
         skill_count: row.skill_count,
         avg_project_days: row.avg_project_days,

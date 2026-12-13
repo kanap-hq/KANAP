@@ -7,6 +7,7 @@ import { ORGANISATION_LOOKUP_READERS } from '../../common/lookup/lookup-requirem
 import type { PermissionLevel } from '../../permissions/permissions.service';
 import type { PortfolioClassificationService } from '../../portfolio/portfolio-classification.service';
 import type { PortfolioSkillsService } from '../../portfolio/portfolio-skills.service';
+import { weeklyCapacity } from '../../portfolio/services/portfolio-planning-prepare';
 import type { TeamMemberConfigService } from '../../portfolio/team-member-config.service';
 import type { AiScreenLanguage } from '../ai-unread-families';
 import type { AiWithheldField } from './ai-filter.types';
@@ -43,7 +44,7 @@ const SKILL_LEVEL_MIN = 1;
 const SKILL_LEVEL_MAX = 4;
 
 /** What a contributor's figures mean, with every result. */
-export const AI_CONTRIBUTOR_NOTE = '`availability_days` is the project availability the contributor declares, in days per month. '
+export const AI_CONTRIBUTOR_NOTE = '`availability_days` is the project availability the contributor declares, in days per month. Give its weekly equivalent from `availability_days_per_week` as on the contributor profile. '
   + '`avg_project_days` is the average of the project days logged per month over the last six months, as the list card shows it; null when nothing was logged. '
   + 'A contributor is a person of the workspace with a portfolio profile: `name` is that person, their MEM-n when the person has no name. '
   + '`updated_at` is the date of the last change of the contributor\'s portfolio profile (a save that changes nothing keeps it); '
@@ -76,6 +77,7 @@ export type AiContributorRow = {
   manager_ref: string | null;
   employment_type: string | null;
   availability_days: number;
+  availability_days_per_week: number;
   skills: AiContributorSkill[];
   skill_count: number;
   avg_project_days: number | null;
@@ -206,6 +208,7 @@ export async function readContributors(services: AiContributorServices, opts: Ai
     // The list names a manager who has neither a first nor a last name by their email, as the
     // page's title does for a contributor without one. That is not a name: the assistant names
     // people by their reference and states no email, so it reads the flag beside it.
+    const availability = Number.isFinite(Number(item.project_availability)) ? Number(item.project_availability) : 5;
     const managerName = nameOrNull(item.manager_name);
     const manager = managerName && item.manager_has_name === true
       ? managerName
@@ -220,7 +223,8 @@ export async function readContributors(services: AiContributorServices, opts: Ai
       manager,
       manager_ref: managerRef,
       employment_type: nameOrNull(item.employment_type_name),
-      availability_days: Number.isFinite(Number(item.project_availability)) ? Number(item.project_availability) : 5,
+      availability_days: availability,
+      availability_days_per_week: Number(weeklyCapacity(availability).toFixed(1)),
       skills: named,
       skill_count: own.length,
       avg_project_days: average == null ? null : Number(average),
