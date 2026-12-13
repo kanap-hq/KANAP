@@ -351,6 +351,7 @@ async function testRemovedProjects(h: Harness, runner: QueryRunner, s: Seed) {
   const exploration = { excludedProjectIds: [s.projects.b] };
   const proposed = await call(h, runner, s.tenantId, s.users.admin, 'proposePlanningRoadmap', exploration);
   assert.equal(byId(proposed, s.projects.b), undefined, 'proposing leaves B out');
+  assert.deepEqual(proposed.excludedProjectIds, [s.projects.b]);
   const before = { versions: (await versions(runner, s.tenantId)).length, a: await storedDates(runner, s.projects.a) };
   const body = await refused(
     call(h, runner, s.tenantId, s.users.admin, 'validatePlanningRoadmap', validationOf(proposed, exploration)),
@@ -442,6 +443,12 @@ async function testRights(h: Harness, runner: QueryRunner, s: Seed) {
     assert.ok(!text.includes(hidden), `Business Contributor: nothing of ${hidden}`);
   }
   assert.equal(byId(bc, s.projects.a)?.name, 'Refonte du portail', 'Business Contributor: her own project');
+  const removed = await call(h, runner, s.tenantId, s.users.bc, 'proposePlanningRoadmap', {
+    excludedProjectIds: [s.projects.b, s.projects.a, randomUUID()],
+  });
+  assert.deepEqual(removed.excludedProjectIds, [s.projects.a], 'only a readable project can be restored by name');
+  assert.equal(removed.projects.length, bc.projects.length - 1, 'a masked project still counts');
+  assert.ok(!JSON.stringify(removed).includes(s.projects.b));
   assert.equal(bc.version?.validatedBy, null, 'Business Contributor: the author of the version is not named');
   assert.ok((bc.version?.number ?? 0) > 0);
 

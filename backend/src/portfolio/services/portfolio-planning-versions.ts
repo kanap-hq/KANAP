@@ -92,10 +92,15 @@ export async function proposeRoadmap(reader: RoadmapReader, body: unknown): Prom
   const loaded = await loadPlanningData(reader, today, inForce);
   const readable = await readableRoadmapProjects(reader, loaded.input.projects.map((p) => p.id));
   const data = applyExploration(loaded, inForce, exploration, readable.byParticipation ? readable.ids : null);
-  return presentRoadmap(computeRoadmap(data.input, 'propose'), data, {
+  const proposal = presentRoadmap(computeRoadmap(data.input, 'propose'), data, {
     readableProjectIds: readable.ids,
     readsPersons: hasLevel(reader.access, 'portfolio_reports', 'reader'),
   });
+  // An excluded project has no row from which the screen could learn that access was lost.
+  if (exploration.excludedProjectIds?.length) {
+    proposal.excludedProjectIds = [...new Set(exploration.excludedProjectIds.filter((id) => readable.ids.has(id)))];
+  }
+  return proposal;
 }
 
 /** What validating writes with: the project's own update, and the audit log. */
