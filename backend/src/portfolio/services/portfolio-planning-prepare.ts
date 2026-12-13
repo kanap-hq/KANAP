@@ -135,6 +135,10 @@ const DEFAULT_AVAILABILITY = 5;
 const STARTED_STATUSES = new Set<PlanningProjectStatus>(['in_progress', 'in_testing']);
 const ENTERING_STATUSES = new Set<PlanningProjectStatus>(['waiting_list', 'planned', 'in_progress', 'in_testing']);
 
+export function remainingFraction(progress: number | null): number {
+  return 1 - Math.min(100, Math.max(0, progress ?? 0)) / 100;
+}
+
 /** Days a month into days a week (10 days a month give 2.31). */
 export function weeklyCapacity(daysPerMonth: number | null): number {
   return daysPerMonth && daysPerMonth > 0 ? (daysPerMonth * 12) / 52 : 0;
@@ -218,7 +222,7 @@ export function preparePlanning(input: PlanningInput): PreparedPlanning {
       } else status.set(p.id, 'nothing');
       continue;
     }
-    const left = 1 - Math.min(100, Math.max(0, p.progress ?? 0)) / 100;
+    const left = remainingFraction(p.progress);
     if (!settings.countBusinessEffort) notCountedBusinessDays += Math.max(0, p.effortBusiness ?? 0) * left;
     const sides: Array<{ name: PlanningSideName; side: PlanningSide; effort: number }> = [{ name: 'it', side: p.it, effort: p.effortIt ?? 0 }];
     if (settings.countBusinessEffort) sides.push({ name: 'business', side: p.business, effort: p.effortBusiness ?? 0 });

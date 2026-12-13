@@ -27,6 +27,8 @@ export type FundingMember = {
   after_days: number | null;
   before_pct: number;
   after_pct: number | null;
+  /** Positive means more work left for planning, negative means less. */
+  remaining_delta_days: number | null;
   logged_days: number;
 };
 
