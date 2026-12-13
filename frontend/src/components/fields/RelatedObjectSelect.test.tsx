@@ -87,11 +87,11 @@ describe('related object type picker', () => {
 });
 
 describe('task project picker', () => {
-  function renderProjectPicker() {
+  function renderProjectPicker(onChangeId = vi.fn()) {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <ThemeProvider theme={createAppTheme('light')}>
-          <RelatedObjectSelect relationType="project" relationId={null} onChangeId={() => undefined} onChangeType={() => undefined} hideLabel />
+          <RelatedObjectSelect relationType="project" relationId={null} onChangeId={onChangeId} onChangeType={() => undefined} hideLabel />
         </ThemeProvider>
       </QueryClientProvider>,
     );
@@ -103,6 +103,19 @@ describe('task project picker', () => {
     await waitFor(() => expect(mocked.get).toHaveBeenCalledWith('/portfolio/projects', { params: { limit: 50, q: undefined, access: 'contributor' } }));
     fireEvent.mouseDown(screen.getByRole('combobox'));
     expect(await screen.findByRole('option', { name: 'Cellar' })).toBeTruthy();
+  });
+
+  it('distinguishes namesakes by reference and passes the original name and id', async () => {
+    mocked.get.mockResolvedValue({ data: { items: [
+      { id: 'p-1', name: 'Cellar', item_number: 4 },
+      { id: 'p-2', name: 'Cellar', item_number: 7 },
+    ] } } as never);
+    const changed = vi.fn();
+    renderProjectPicker(changed);
+    fireEvent.mouseDown(screen.getByRole('combobox'));
+    expect(await screen.findByRole('option', { name: 'PRJ-4 · Cellar' })).toBeVisible();
+    fireEvent.click(screen.getByRole('option', { name: 'PRJ-7 · Cellar' }));
+    expect(changed).toHaveBeenCalledWith('p-2', 'Cellar', 'project');
   });
 
   it('offers no project to a person who only reads projects', async () => {
