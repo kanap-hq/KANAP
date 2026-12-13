@@ -13,7 +13,7 @@ import { useAuth } from '../../auth/AuthContext';
 import DependencySelector from './components/DependencySelector';
 import RelationsSectionTitle from './components/RelationsSectionTitle';
 import StatusChangeDialog from './components/StatusChangeDialog';
-import { type ScoringEditorHandle } from './editors/ScoringEditor';
+import { useScoringAutosave } from './editors/useScoringAutosave';
 import { type EffortAllocationData } from './components/EffortAllocationTable';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { buildInlineImageUrl, resolveInlineImageTenantSlug } from '../../utils/inlineImageUrls';
@@ -293,10 +293,6 @@ export default function ProjectWorkspacePage() {
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [statusDialogOpen, setStatusDialogOpen] = React.useState(false);
   const [pendingStatus, setPendingStatus] = React.useState<string | null>(null);
-  const scoringEditorRef = React.useRef<ScoringEditorHandle>(null);
-  const scoringAutosaveTimerRef = React.useRef<number | null>(null);
-  const scoringAutosaveInFlightRef = React.useRef(false);
-  const [scoringDirty, setScoringDirty] = React.useState(false);
   const purposeEditorRef = React.useRef<IntegratedDocumentEditorHandle>(null);
   const [purposeDirty, setPurposeDirty] = React.useState(false);
   const classificationTouchedRef = React.useRef({
@@ -309,6 +305,11 @@ export default function ProjectWorkspacePage() {
   const { data: classificationDefaults, isLoading: classificationDefaultsLoading } = useClassificationDefaults();
 
   const canManage = hasLevel('portfolio_projects', 'manager');
+  const { scoringDirty, resetScoring, flushScoring, editorProps } = useScoringAutosave(
+    'portfolio-project', id,
+    !canManage || !projectMatchesCurrentRoute || data?.id !== form?.id,
+    setForm,
+  );
   // Tasks, time and managed documents: the project read says whether the server lets this person
   // contribute to this project (a Business Contributor only to the projects they take part in).
   const canContributeToProject = isCreate
@@ -337,23 +338,11 @@ export default function ProjectWorkspacePage() {
     // create skeleton needs an explicit reset.
     if (isCreate) setForm({ origin: 'fast_track' });
     setDirty(false);
-    setScoringDirty(false);
     setPurposeDirty(false);
     setSaveError(null);
-    if (scoringAutosaveTimerRef.current !== null) {
-      window.clearTimeout(scoringAutosaveTimerRef.current);
-      scoringAutosaveTimerRef.current = null;
-    }
-    scoringAutosaveInFlightRef.current = false;
-    scoringEditorRef.current?.reset?.();
+    resetScoring();
     void purposeEditorRef.current?.reset?.();
-  }, [recordKey, isCreate]);
-
-  React.useEffect(() => () => {
-    if (scoringAutosaveTimerRef.current !== null) {
-      window.clearTimeout(scoringAutosaveTimerRef.current);
-    }
-  }, []);
+  }, [recordKey, isCreate, resetScoring]);
 
   // Sync form with loaded data
   React.useEffect(() => {
@@ -548,19 +537,15 @@ export default function ProjectWorkspacePage() {
         return false;
       }
 
-      if (canManage) {
+      if (canManage && dirty) {
         const projectPayload = { ...form };
         delete projectPayload.purpose;
         // The loaded record still carries these dates. The API refuses them: the status sets them.
         delete projectPayload.actual_start;
         delete projectPayload.actual_end;
         await api.patch(`/portfolio/projects/${id}`, projectPayload);
-
-        // Save scoring editor data if dirty.
-        if (scoringEditorRef.current?.isDirty()) {
-          await scoringEditorRef.current.save();
-        }
       }
+      if (!(await flushScoring())) return false;
 
       if (purposeEditorRef.current?.isDirty()) {
         const ok = await purposeEditorRef.current.save();
@@ -568,7 +553,6 @@ export default function ProjectWorkspacePage() {
       }
 
       setDirty(false);
-      setScoringDirty(false);
       setPurposeDirty(false);
       await refetch();
       queryClient.invalidateQueries({ queryKey: ['portfolio-projects'] });
@@ -581,60 +565,6 @@ export default function ProjectWorkspacePage() {
     }
   };
 
-  const handleScoringAutosave = React.useCallback(async () => {
-    if (isCreate || !canManage) {
-      return;
-    }
-    if (scoringAutosaveInFlightRef.current) {
-      return;
-    }
-    const editor = scoringEditorRef.current;
-    if (!editor?.isDirty()) {
-      setScoringDirty(false);
-      return;
-    }
-
-    scoringAutosaveInFlightRef.current = true;
-    setSaveError(null);
-    try {
-      const nextScore = await editor.save();
-      const scoringPatch = {
-        ...editor.getSnapshot(),
-        priority_score: nextScore,
-      };
-      setForm((prev: any) => ({ ...prev, ...scoringPatch }));
-      setScoringDirty(false);
-      queryClient.setQueriesData({ queryKey: ['portfolio-project', id] }, (old: any) => (
-        old ? { ...old, ...scoringPatch } : old
-      ));
-      queryClient.invalidateQueries({ queryKey: ['portfolio-projects'] });
-    } catch (error) {
-      setSaveError(getApiErrorMessage(error, t, t('portfolio:workspace.project.messages.saveFailed')));
-    } finally {
-      scoringAutosaveInFlightRef.current = false;
-    }
-  }, [canManage, id, isCreate, queryClient, t]);
-
-  React.useEffect(() => {
-    if (scoringAutosaveTimerRef.current !== null) {
-      window.clearTimeout(scoringAutosaveTimerRef.current);
-      scoringAutosaveTimerRef.current = null;
-    }
-    if (!scoringDirty || isCreate || !canManage) return;
-
-    scoringAutosaveTimerRef.current = window.setTimeout(() => {
-      scoringAutosaveTimerRef.current = null;
-      void handleScoringAutosave();
-    }, 900);
-
-    return () => {
-      if (scoringAutosaveTimerRef.current !== null) {
-        window.clearTimeout(scoringAutosaveTimerRef.current);
-        scoringAutosaveTimerRef.current = null;
-      }
-    };
-  }, [canManage, handleScoringAutosave, isCreate, scoringDirty]);
-
   const handleReset = async () => {
     if (data) {
       setForm({ ...data });
@@ -642,10 +572,9 @@ export default function ProjectWorkspacePage() {
       setForm(isCreate ? { origin: 'fast_track' } : {});
     }
     setDirty(false);
-    setScoringDirty(false);
     setPurposeDirty(false);
     setSaveError(null);
-    scoringEditorRef.current?.reset?.();
+    resetScoring();
     await purposeEditorRef.current?.reset?.();
     classificationTouchedRef.current = {
       source_id: false,
@@ -1218,12 +1147,10 @@ export default function ProjectWorkspacePage() {
         {routeTab === 'scoring' && !isCreate && (
           <React.Suspense fallback={<WorkspaceTabLoadingFallback label={t('portfolio:workspace.project.loadingTabs.scoring')} />}>
             <ProjectScoringTab
+              key={form?.id}
               form={form}
               mandatoryBypassEnabled={portfolioSettings?.mandatory_bypass_enabled ?? false}
-              onDirtyChange={setScoringDirty}
-              onScoreChange={(newScore) => setForm((prev: any) => ({ ...prev, priority_score: newScore }))}
-              readOnly={!canManage}
-              scoringEditorRef={scoringEditorRef}
+              {...editorProps}
             />
           </React.Suspense>
         )}

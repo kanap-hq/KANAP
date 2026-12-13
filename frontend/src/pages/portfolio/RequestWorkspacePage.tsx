@@ -16,7 +16,7 @@ import { useAuth } from '../../auth/AuthContext';
 import ConvertToProjectDialog from './components/ConvertToProjectDialog';
 import StatusChangeDialog from './components/StatusChangeDialog';
 import RecommendationDialog from './components/RecommendationDialog';
-import { type ScoringEditorHandle } from './editors/ScoringEditor';
+import { useScoringAutosave } from './editors/useScoringAutosave';
 import DependencySelector from './components/DependencySelector';
 import RelationsSectionTitle from './components/RelationsSectionTitle';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
@@ -255,19 +255,19 @@ export default function RequestWorkspacePage() {
   const notify = useNotify();
   const [highlightLatestRecommendation, setHighlightLatestRecommendation] = React.useState(false);
   const [pendingStatus, setPendingStatus] = React.useState<string | null>(null);
-  const scoringEditorRef = React.useRef<ScoringEditorHandle>(null);
   const purposeEditorRef = React.useRef<IntegratedDocumentEditorHandle>(null);
   const risksEditorRef = React.useRef<IntegratedDocumentEditorHandle>(null);
-  const savedScoreRef = React.useRef<number | null>(null);
   const feasibilityAutosaveTimerRef = React.useRef<number | null>(null);
-  const scoringAutosaveTimerRef = React.useRef<number | null>(null);
-  const scoringAutosaveInFlightRef = React.useRef(false);
   const canManage = hasLevel('portfolio_requests', 'manager');
+  const { scoringDirty, resetScoring, flushScoring, editorProps } = useScoringAutosave(
+    'portfolio-request', id,
+    !canManage || !requestMatchesCurrentRoute || data?.id !== form?.id || form?.status === 'converted',
+    setForm,
+  );
   const canEditManagedDocs = hasLevel('portfolio_requests', 'member');
   const canAdmin = hasLevel('portfolio_requests', 'admin');
   const canCreateProject = hasLevel('portfolio_projects', 'member');
   const [tabDirty, setTabDirty] = React.useState(false);
-  const [scoringDirty, setScoringDirty] = React.useState(false);
   const [purposeDirty, setPurposeDirty] = React.useState(false);
   const [risksDirty, setRisksDirty] = React.useState(false);
   const requestDependenciesCount = Array.isArray(form?.dependencies) ? form.dependencies.length : 0;
@@ -297,33 +297,23 @@ export default function RequestWorkspacePage() {
     // (effect below) so the header/actions don't blank between items.
     if (isCreate) setForm({});
     setTabDirty(false);
-    setScoringDirty(false);
     setPurposeDirty(false);
     setRisksDirty(false);
     setSaveError(null);
-    savedScoreRef.current = null;
     if (feasibilityAutosaveTimerRef.current !== null) {
       window.clearTimeout(feasibilityAutosaveTimerRef.current);
       feasibilityAutosaveTimerRef.current = null;
     }
-    if (scoringAutosaveTimerRef.current !== null) {
-      window.clearTimeout(scoringAutosaveTimerRef.current);
-      scoringAutosaveTimerRef.current = null;
-    }
-    scoringAutosaveInFlightRef.current = false;
-    scoringEditorRef.current?.reset?.();
+    resetScoring();
     void Promise.all([
       purposeEditorRef.current?.reset?.(),
       risksEditorRef.current?.reset?.(),
     ]);
-  }, [recordKey, isCreate]);
+  }, [recordKey, isCreate, resetScoring]);
 
   React.useEffect(() => () => {
     if (feasibilityAutosaveTimerRef.current !== null) {
       window.clearTimeout(feasibilityAutosaveTimerRef.current);
-    }
-    if (scoringAutosaveTimerRef.current !== null) {
-      window.clearTimeout(scoringAutosaveTimerRef.current);
     }
   }, []);
 
@@ -341,16 +331,7 @@ export default function RequestWorkspacePage() {
   // Sync form with loaded data
   React.useEffect(() => {
     if (data && !isCreate) {
-      // If we just saved a score, use that instead of potentially stale data
-      if (savedScoreRef.current !== null) {
-        setForm({
-          ...data,
-          priority_score: savedScoreRef.current,
-        });
-        savedScoreRef.current = null;
-      } else {
-        setForm({ ...data });
-      }
+      setForm({ ...data });
     }
   }, [data, isCreate]);
 
@@ -545,7 +526,7 @@ export default function RequestWorkspacePage() {
         return false;
       }
 
-      if (canManage) {
+      if (canManage && tabDirty) {
         const requestPayload: Record<string, any> = {};
         const editableFields = ['feasibility_review'];
         for (const field of editableFields) {
@@ -556,12 +537,8 @@ export default function RequestWorkspacePage() {
         if (Object.keys(requestPayload).length > 0) {
           await api.patch(`/portfolio/requests/${id}`, requestPayload);
         }
-
-        // Save scoring data if the editor is dirty and store the score for the useEffect.
-        if (scoringEditorRef.current?.isDirty()) {
-          savedScoreRef.current = await scoringEditorRef.current.save();
-        }
       }
+      if (!(await flushScoring())) return false;
 
       if (purposeEditorRef.current?.isDirty()) {
         const ok = await purposeEditorRef.current.save();
@@ -573,7 +550,6 @@ export default function RequestWorkspacePage() {
       }
 
       setTabDirty(false);
-      setScoringDirty(false);
       setPurposeDirty(false);
       setRisksDirty(false);
       await refetch();
@@ -586,61 +562,6 @@ export default function RequestWorkspacePage() {
     }
   };
 
-  const handleScoringAutosave = React.useCallback(async () => {
-    if (isCreate || !canManage || form?.status === 'converted') {
-      return;
-    }
-    if (scoringAutosaveInFlightRef.current) {
-      return;
-    }
-    const editor = scoringEditorRef.current;
-    if (!editor?.isDirty()) {
-      setScoringDirty(false);
-      return;
-    }
-
-    scoringAutosaveInFlightRef.current = true;
-    setSaveError(null);
-    try {
-      const nextScore = await editor.save();
-      const scoringPatch = {
-        ...editor.getSnapshot(),
-        priority_score: nextScore,
-      };
-      savedScoreRef.current = nextScore;
-      setForm((prev: any) => ({ ...prev, ...scoringPatch }));
-      setScoringDirty(false);
-      queryClient.setQueriesData({ queryKey: ['portfolio-request', id] }, (old: any) => (
-        old ? { ...old, ...scoringPatch } : old
-      ));
-      queryClient.invalidateQueries({ queryKey: ['portfolio-requests'] });
-    } catch (error) {
-      setSaveError(getApiErrorMessage(error, t, t('portfolio:workspace.request.messages.saveFailed')));
-    } finally {
-      scoringAutosaveInFlightRef.current = false;
-    }
-  }, [canManage, form?.status, id, isCreate, queryClient, t]);
-
-  React.useEffect(() => {
-    if (scoringAutosaveTimerRef.current !== null) {
-      window.clearTimeout(scoringAutosaveTimerRef.current);
-      scoringAutosaveTimerRef.current = null;
-    }
-    if (!scoringDirty || isCreate || !canManage || form?.status === 'converted') return;
-
-    scoringAutosaveTimerRef.current = window.setTimeout(() => {
-      scoringAutosaveTimerRef.current = null;
-      void handleScoringAutosave();
-    }, 900);
-
-    return () => {
-      if (scoringAutosaveTimerRef.current !== null) {
-        window.clearTimeout(scoringAutosaveTimerRef.current);
-        scoringAutosaveTimerRef.current = null;
-      }
-    };
-  }, [canManage, form?.status, handleScoringAutosave, isCreate, scoringDirty]);
-
   const handleReset = async () => {
     if (data) {
       setForm({ ...data });
@@ -648,11 +569,10 @@ export default function RequestWorkspacePage() {
       setForm({});
     }
     setTabDirty(false);
-    setScoringDirty(false);
     setPurposeDirty(false);
     setRisksDirty(false);
     setSaveError(null);
-    scoringEditorRef.current?.reset?.();
+    resetScoring();
     await Promise.all([
       purposeEditorRef.current?.reset?.(),
       risksEditorRef.current?.reset?.(),
@@ -1316,14 +1236,10 @@ export default function RequestWorkspacePage() {
         {routeTab === 'scoring' && !isCreate && (
           <React.Suspense fallback={<WorkspaceTabLoadingFallback label={t('portfolio:workspace.request.loadingTabs.scoring')} />}>
             <RequestScoringTab
+              key={form?.id}
               form={form}
               mandatoryBypassEnabled={portfolioSettings?.mandatory_bypass_enabled ?? false}
-              onDirtyChange={setScoringDirty}
-              onScoreChange={(newScore) => {
-                setForm((prev: any) => ({ ...prev, priority_score: newScore }));
-              }}
-              readOnly={!canManage || form?.status === 'converted'}
-              scoringEditorRef={scoringEditorRef}
+              {...editorProps}
             />
           </React.Suspense>
         )}

@@ -34,7 +34,7 @@ interface Props {
 export type ScoringEditorHandle = {
   isDirty: () => boolean;
   getSnapshot: () => ScoringSnapshot;
-  save: () => Promise<number | null>;
+  save: (current?: () => boolean) => Promise<number | null>;
   reset: () => void;
 };
 
@@ -75,6 +75,7 @@ const ScoringEditor = forwardRef<ScoringEditorHandle, Props>(
     const [dirty, setDirty] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const skipNextPropSync = useRef(false);
+    const overrideToggled = useRef(false);
 
     // Load criteria once on mount
     useEffect(() => {
@@ -119,6 +120,7 @@ const ScoringEditor = forwardRef<ScoringEditorHandle, Props>(
     };
 
     const handleOverrideChange = (enabled: boolean) => {
+      overrideToggled.current = true;
       setOverride(enabled);
       setDirty(true);
       onDirtyChange?.(true);
@@ -156,11 +158,13 @@ const ScoringEditor = forwardRef<ScoringEditorHandle, Props>(
     useImperativeHandle(ref, () => ({
       isDirty: () => dirty,
       getSnapshot: buildSnapshot,
-      save: async (): Promise<number | null> => {
+      save: async (current = () => true): Promise<number | null> => {
+        if (readOnly || !current()) return null;
         setError(null);
         try {
           const path = `/portfolio/criteria/${family}/${recordId}`;
           let result = await api.post(`${path}/score`, { criteria_values: values });
+          if (!current()) return null;
           // A mandatory answer already clears the override when the API saves the criteria.
           if (override && !bypassActive) {
             result = await api.post(`${path}/override`, {
@@ -168,9 +172,11 @@ const ScoringEditor = forwardRef<ScoringEditorHandle, Props>(
               value: overrideVal,
               justification,
             });
-          } else if (initialOverride && !bypassActive) {
+          } else if (!bypassActive && overrideToggled.current && (result.data.priority_override ?? initialOverride)) {
+            // An earlier click may have enabled the override before its reply reached the form.
             result = await api.post(`${path}/override`, { enabled: false });
           }
+          if (!current()) return null;
           const rawScore = result.data.priority_score;
           const finalScore = rawScore == null ? null : Number(rawScore);
           if (bypassActive) {
@@ -179,17 +185,21 @@ const ScoringEditor = forwardRef<ScoringEditorHandle, Props>(
             setJustification('');
           }
           onScoreChange?.(finalScore);
+          overrideToggled.current = false;
           skipNextPropSync.current = true;
           setDirty(false);
           onDirtyChange?.(false);
 
           return finalScore;
         } catch (e: any) {
+          if (!current()) return null;
           setError(getApiErrorMessage(e, t, t('editors.scoring.messages.saveFailed')));
           throw e;
         }
       },
       reset: () => {
+        overrideToggled.current = false;
+        setError(null);
         setValues(initialValues || {});
         setOverride(initialOverride);
         setOverrideVal(initialOverrideValue ?? 50);
@@ -197,7 +207,7 @@ const ScoringEditor = forwardRef<ScoringEditorHandle, Props>(
         setDirty(false);
         onDirtyChange?.(false);
       },
-    }), [buildSnapshot, dirty, values, override, overrideVal, justification, family, recordId, bypassActive, initialOverride, initialValues, initialOverrideValue, initialJustification, onScoreChange, onDirtyChange, t]);
+    }), [buildSnapshot, readOnly, dirty, values, override, overrideVal, justification, family, recordId, bypassActive, initialOverride, initialValues, initialOverrideValue, initialJustification, onScoreChange, onDirtyChange, t]);
 
     return (
       <Stack spacing={3}>
