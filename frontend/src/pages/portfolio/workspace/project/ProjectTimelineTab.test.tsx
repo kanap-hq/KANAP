@@ -337,6 +337,33 @@ describe('ProjectTimelineTab schedule', () => {
   const strip = () => document.querySelector('.kanap-schedule-strip');
   const mark = (name: string) => strip()?.querySelector<HTMLElement>(`[data-mark="${name}"]`) ?? null;
 
+  it('flags only outlying dates, including a milestone dated by its phase, without changing them', async () => {
+    const milestone = MILESTONE_FORM.milestones[0];
+    renderTimeline({ canManage: false, form: {
+      ...SCHEDULED,
+      phases: [{ ...FORM.phases[0], planned_end: '2027-07-01' }],
+      milestones: [
+        { ...milestone, phase_id: 'phase-1' },
+        { ...milestone, id: 'm2', name: 'Early', target_date: '2027-03-07' },
+        { ...milestone, id: 'm3', name: 'Start', target_date: SCHEDULED.planned_start },
+        { ...milestone, id: 'm4', name: 'End', target_date: SCHEDULED.planned_end, phase_id: 'phase-1' },
+      ],
+    } });
+    await settle();
+    const flags = screen.getAllByRole('img', { name: 'Outside the planned project dates.' });
+    expect(flags.map((icon) => icon.closest('tr')?.querySelector('input')?.value)).toEqual(['Cadrage', 'Go live', 'Early']);
+    expect(patch).not.toHaveBeenCalled();
+  });
+
+  it('uses the available project boundary even if the other date is missing', async () => {
+    renderTimeline({ form: {
+      ...FORM, planned_end: '2027-06-30',
+      phases: [{ ...FORM.phases[0], planned_start: '2027-07-01' }],
+    } });
+    await settle();
+    expect(screen.getByRole('img', { name: 'Outside the planned project dates.' })).toBeVisible();
+  });
+
   it('opens on the schedule, then the phases, the milestones and the dates', async () => {
     renderTimeline({ form: SCHEDULED });
     await settle();

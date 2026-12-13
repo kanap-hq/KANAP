@@ -675,9 +675,9 @@ describe('FlowReport', { timeout: 20_000 }, () => {
 
     await waitFor(() => expect(screen.getByText('210.4 d')).toBeTruthy());
     expect(screen.getByText('Completed projects')).toBeTruthy();
-    const grid = screen.getByText('Median gap to planned end').closest('.ag-root') as HTMLElement;
+    const grid = screen.getByText('Median gap to baseline end').closest('.ag-root') as HTMLElement;
     expect(within(grid).getByText('210.4 d')).toBeTruthy();
-    expect(within(grid).getByText('32 d over 2 with a planned end')).toBeTruthy();
+    expect(within(grid).getByText('32 d over 2 projects')).toBeTruthy();
   });
 
   it('says so when nothing is open and nothing closed', async () => {

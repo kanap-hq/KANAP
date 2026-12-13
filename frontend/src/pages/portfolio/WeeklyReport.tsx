@@ -150,7 +150,7 @@ type WeeklyGroupBy = 'type' | 'person';
 
 type WeeklyReportResponse = {
   requests: WeeklyLists<WeeklyRequestRow>;
-  projects: WeeklyLists<WeeklyProjectRow>;
+  projects: WeeklyLists<WeeklyProjectRow> & { roadmapValidations?: { day: string; projectCount: number }[] };
   tasks: WeeklyLists<WeeklyTaskRow>;
   byPerson?: WeeklyByPerson;
 };
@@ -770,7 +770,8 @@ export default function WeeklyReport() {
     [requests, projects, tasks],
   );
 
-  const totalRows = allRows.length;
+  const validations = reportData?.projects.roadmapValidations ?? [];
+  const totalRows = allRows.length + validations.length;
 
   /** The label of a status for the object of the row: the same value can mean two things. */
   const getStatusLabel = useCallback((entity: WeeklyReportEntity, status: string) => {
@@ -1211,11 +1212,12 @@ export default function WeeklyReport() {
     : null;
 
   const countsFor = useCallback(
-    (lists: WeeklyLists<unknown>) =>
+    (lists: WeeklyLists<unknown> & { roadmapValidations?: unknown[] }) =>
       [
         t('reports.weekly.summary.created', { count: lists.created.length }),
         t('reports.weekly.summary.modified', { count: lists.modified.length }),
         t('reports.weekly.summary.closed', { count: lists.closed.length }),
+        ...(lists.roadmapValidations?.length ? [t('reports.weekly.validations', { count: lists.roadmapValidations.length })] : []),
       ].join(' · '),
     [t],
   );
@@ -1581,8 +1583,13 @@ export default function WeeklyReport() {
           counts={countsFor(projects)}
           collapsed={collapsedSections.projects}
           onToggle={() => toggleSection('projects')}
-          empty={LIST_KEYS.every((listKey) => projects[listKey].length === 0)}
+          empty={validations.length === 0 && LIST_KEYS.every((listKey) => projects[listKey].length === 0)}
         >
+          {validations.map(({ day, projectCount }, index) => (
+            <Typography key={index} sx={{ fontSize: 13 }}>
+              {t('reports.weekly.roadmap', { date: formatShortDate(day, locale), count: projectCount })}
+            </Typography>
+          ))}
           {LIST_KEYS.map((listKey) => (
             <WeeklyReportSubSection<WeeklyProjectRow>
               key={listKey}
