@@ -13,6 +13,7 @@ Navigieren Sie zu **Portfolio > Planung**.
 - Sie benötigen `portfolio_reports:reader` für den vorherigen Generator.
 - Sie benötigen `portfolio_projects:contributor`, um Projekttermine im Zeitstrahl zu ziehen und generierte Termine anzuwenden.
 - Sie benötigen `portfolio_projects:member`, um die Teamarbeit eines Projekts zu ändern.
+- Wer die Roadmap öffnen kann, kann auch einen Vorschlag ausprobieren. Zur Freigabe benötigen Sie sowohl `portfolio_planning:admin` als auch `portfolio_projects:member`.
 
 Wenn Sie Planung nicht im Menü sehen, bitten Sie Ihren Administrator, den erforderlichen Zugriff zu gewähren.
 
@@ -41,7 +42,19 @@ Eine Zeile aus vier Blöcken fasst die Roadmap zusammen:
 
 ### Einstellungen und Version
 
-Drei Einstellungen werden schreibgeschützt angezeigt: **Gleichzeitige Projekte pro Person** (1, 2 oder 3), **Pausieren eines Projekts erlauben** (um besser platzierte Projekte vorzulassen) und **Fachbereichs-Aufwand berücksichtigen**. Wenn der fachliche Aufwand nicht gezählt wird, stehen die ausgelassenen Tage daneben. Die Versionszeile nennt die geltende Version oder gibt an, dass noch keine validiert wurde.
+Beim Öffnen sind die drei Einstellungen schreibgeschützt. Die Einstellungen sind **Gleichzeitige Projekte pro Person** (1, 2 oder 3), **Pausieren eines Projekts erlauben** (um besser platzierte Projekte vorzulassen) und **Fachbereichs-Aufwand berücksichtigen**. Wenn der fachliche Aufwand nicht gezählt wird, stehen die ausgelassenen Tage daneben. Die Versionszeile nennt die geltende Version oder gibt an, dass noch keine validiert wurde. Mit **Plan vorschlagen** können Sie die Einstellungen ändern.
+
+### Einen Plan ausprobieren
+
+Beim Öffnen der Roadmap können Projekte, die noch nicht begonnen haben, frühestens zum geplanten Starttermin beginnen. Mit **Plan vorschlagen** können Sie diese Projekte vorziehen. Abhängigkeiten, Fristen und festgelegte früheste Starttermine gelten weiterhin. Sie können mehrere Pläne ausprobieren, ohne die Projekte zu ändern. Die Übersicht zeigt, wie viele Projekte früher, später oder in derselben Woche enden und wie viele Fristen der Plan einhält.
+
+- Ziehen Sie ein Projekt an einen anderen Rang oder fokussieren Sie die Zeile und drücken Sie **Alt + ↑** oder **Alt + ↓**. Die Termine werden neu berechnet. Die Linie unter jedem Balken zeigt die geplanten Termine zum Vergleich.
+- Um zu sehen, wie sich ein Projekt auf die anderen auswirkt, öffnen Sie seinen Seitenbereich und wählen Sie **Aus der Erkundung entfernen**. Mit **wieder aufnehmen** oberhalb der Übersicht nehmen Sie es wieder auf.
+- Ändern Sie die Einstellungen oder wählen Sie **Vergleichen**. Sie sehen, wie sich jede Einstellung auf das Ende der Roadmap, die durchschnittliche Projektdauer, eingehaltene Fristen, pausierte Projekte und ungenutzte Kapazität bei anstehender Arbeit auswirkt. Bei jedem Vergleich ändert sich nur eine Einstellung.
+
+Mit **Zurück zu den geplanten Terminen** verwerfen Sie den Entwurf. Um ihn zu übernehmen, nehmen Sie alle entfernten Projekte wieder auf, wählen Sie **Freigeben** und bestätigen Sie die Änderung. Damit speichern Sie die Reihenfolge und die Einstellungen als neue Version und aktualisieren die geplanten Termine im gesamten Portfolio. Laufende Projekte behalten ihren geplanten Start, es sei denn, er liegt nach dem vorgeschlagenen Ende. Projekte ohne berechneten Start behalten ihre Termine. Ergibt die Berechnung einen Start, aber kein Ende, wird das geplante Ende gelöscht.
+
+Wenn sich die Woche, die Version oder die berechneten Termine geändert haben, prüfen Sie vor der Freigabe einen neuen Vorschlag.
 
 ### Die Übersicht
 

@@ -13,6 +13,7 @@ Naviguez vers **Portefeuille > Planification**.
 - Vous avez besoin de `portfolio_reports:reader` pour le générateur précédent.
 - Vous avez besoin de `portfolio_projects:contributor` pour glisser les dates des projets dans la chronologie et appliquer les dates générées.
 - Vous avez besoin de `portfolio_projects:member` pour changer le travail en équipe d'un projet.
+- Toute personne qui peut ouvrir la feuille de route peut explorer une proposition. Pour la valider, vous devez disposer à la fois de `portfolio_planning:admin` et de `portfolio_projects:member`.
 
 Si vous ne voyez pas Planification dans le menu, demandez à votre administrateur de vous accorder l'accès requis.
 
@@ -41,11 +42,23 @@ Une ligne de quatre blocs résume la feuille de route :
 
 ### Paramètres et version
 
-Trois paramètres sont affichés en lecture seule : **Projets simultanés par personne** (1, 2 ou 3), **Autoriser la mise en pause** d'un projet (pour laisser passer des projets mieux classés) et **Compter la charge métier**. Quand la charge métier n'est pas comptée, les jours laissés de côté sont affichés à côté. La ligne de version nomme la version en vigueur, ou indique qu'aucune n'a encore été validée.
+À l’ouverture, vous pouvez consulter les réglages **Projets simultanés par personne** (1, 2 ou 3), **Autoriser la mise en pause** d'un projet (pour laisser passer des projets mieux classés) et **Compter la charge métier**. Si vous excluez la charge métier, le réglage indique combien de jours cela représente. La page indique la version en vigueur ou précise qu’aucun plan n’a encore été validé. Choisissez **Proposer un plan** pour modifier les réglages.
+
+### Explorer un plan
+
+Par défaut, la feuille de route respecte la date de début prévue des projets qui n’ont pas encore démarré. **Proposer un plan** permet de les avancer. Les dépendances, les échéances et les dates « Pas avant » restent en vigueur. Vous pouvez essayer plusieurs plans sans modifier les projets. La synthèse indique combien de projets finissent plus tôt, plus tard ou la même semaine, et combien d’échéances le plan respecte.
+
+- Faites glisser un projet pour changer son rang ou placez le focus sur sa ligne et appuyez sur **Alt + ↑** ou **Alt + ↓**. Les dates sont recalculées. Le trait sous chaque barre rappelle les dates prévues.
+- Pour voir l’effet d’un projet sur les autres, ouvrez son panneau et choisissez **Retirer de l’exploration**. Cliquez sur **Remettre** au-dessus du tableau pour le réintégrer.
+- Modifiez les réglages ou choisissez **Comparer** pour mesurer leur effet sur la fin de la feuille de route, la durée moyenne des projets, les échéances tenues, les projets mis en pause et la capacité inutilisée alors que du travail attend. Chaque comparaison fait varier un seul réglage.
+
+**Revenir aux dates prévues** abandonne l’exploration. Pour conserver le plan, remettez tous les projets retirés, puis choisissez **Valider** et confirmez. La validation enregistre le rang et les réglages dans une nouvelle version et actualise les dates prévues de tout le portefeuille. Un projet déjà commencé garde son début prévu, sauf si celui-ci tombe après la fin proposée. Un projet sans début calculé garde ses dates. Si le calcul donne un début mais aucune fin, la validation efface la fin prévue.
+
+Si la semaine, la version ou les dates calculées ont changé, examinez une nouvelle proposition avant de la valider.
 
 ### Le tableau
 
-Les projets sont listés par rang avec leur priorité et l'écart entre la fin calculée et la fin prévue. Chaque barre montre les semaines de travail, les semaines où un projet est décalé ou en pause (trait fin), les dates prévues (une ligne sous la barre) et l'échéance (un losange, plein quand elle est manquée). Les barres hachurées signalent un projet en retard. Sous les projets, la bande de charge montre la charge de chaque équipe sur sa capacité par semaine, et celle de chaque personne quand vous consultez les rapports du portefeuille. Passez de **Semaines** à **Mois** avec le bouton d'échelle.
+Les projets sont classés par rang avec leur priorité et l'écart entre la fin calculée et la fin prévue. Chaque barre montre les semaines de travail, les semaines où un projet est décalé ou en pause (trait fin), les dates prévues (une ligne sous la barre) et l'échéance (un losange, plein quand elle est manquée). Les barres hachurées signalent un projet en retard. Sous les projets, la bande de charge montre la charge de chaque équipe sur sa capacité par semaine, et celle de chaque personne quand vous consultez les rapports du portefeuille. Passez de **Semaines** à **Mois** avec le bouton d'échelle.
 
 ### Panneaux latéraux
 

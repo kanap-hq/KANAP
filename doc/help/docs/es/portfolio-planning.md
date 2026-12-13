@@ -13,6 +13,7 @@ Navegue a **Portafolio > Planificación**.
 - Necesita `portfolio_reports:reader` para el generador anterior.
 - Necesita `portfolio_projects:contributor` para arrastrar las fechas de los proyectos en el cronograma y aplicar las fechas generadas.
 - Necesita `portfolio_projects:member` para cambiar el trabajo en equipo de un proyecto.
+- Quien pueda abrir la hoja de ruta puede explorar una propuesta. Para validarla necesita tanto `portfolio_planning:admin` como `portfolio_projects:member`.
 
 Si no ve Planificación en el menú, solicite a su administrador que le otorgue el acceso requerido.
 
@@ -41,7 +42,19 @@ Una fila de cuatro bloques resume la hoja de ruta:
 
 ### Parámetros y versión
 
-Tres parámetros se muestran en solo lectura: **Proyectos simultáneos por persona** (1, 2 o 3), **Permitir poner un proyecto en pausa** (para dejar pasar proyectos mejor clasificados) y **Contar el esfuerzo de negocio**. Cuando el esfuerzo de negocio no se cuenta, los días que quedan fuera se muestran al lado. La línea de versión nombra la versión vigente, o indica que todavía no se ha validado ninguna.
+Al abrir la página, los tres parámetros son de solo lectura. Se muestran **Proyectos simultáneos por persona** (1, 2 o 3), **Permitir poner un proyecto en pausa** (para dejar pasar proyectos mejor clasificados) y **Contar el esfuerzo de negocio**. Cuando el esfuerzo de negocio no se cuenta, los días que quedan fuera se muestran al lado. La línea de versión nombra la versión vigente, o indica que todavía no se ha validado ninguna. Elija **Proponer un plan** para cambiar los parámetros.
+
+### Explorar un plan
+
+Al abrir la hoja de ruta, los proyectos que aún no han comenzado pueden empezar como pronto en la fecha de inicio prevista. **Proponer un plan** permite adelantarlos. Se mantienen las dependencias, las fechas límite y las restricciones de inicio. Puede probar varios planes sin modificar los proyectos. El resumen indica cuántos proyectos terminan antes, después o en la misma semana y cuántas fechas límite se cumplen.
+
+- Arrastre un proyecto para cambiar su posición o sitúe el foco en su fila y pulse **Alt + ↑** o **Alt + ↓**. Las fechas se vuelven a calcular. La línea bajo cada barra muestra las fechas previstas para que pueda compararlas.
+- Para ver cómo afecta un proyecto a los demás, abra su panel y elija **Retirar de la exploración**. Para recuperarlo, seleccione **Volver a incluir** encima del tablero.
+- Cambie los parámetros o elija **Comparar** para ver el efecto de cada uno en el fin de la hoja de ruta, la duración media de los proyectos, las fechas límite cumplidas, los proyectos en pausa y la capacidad sin utilizar mientras hay trabajo pendiente. En cada comparación solo varía un parámetro.
+
+**Volver a las fechas previstas** descarta la exploración. Para conservar el plan, vuelva a incluir todos los proyectos retirados, elija **Validar** y confirme. Se guardan el orden y los parámetros en una nueva versión y se actualizan las fechas previstas de todo el portafolio. Los proyectos ya iniciados conservan su inicio previsto, salvo si es posterior al fin propuesto. Los proyectos sin inicio calculado conservan sus fechas. Si se calcula un inicio pero no un fin, la validación borra la fecha de fin prevista.
+
+Si ha cambiado la semana, la versión o las fechas calculadas, revise una nueva propuesta antes de validarla.
 
 ### El tablero
 
