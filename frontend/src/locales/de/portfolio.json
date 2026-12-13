@@ -1744,8 +1744,8 @@
           "title": "Verspätete Projekte",
           "value": "{{late}} von {{total}}",
           "noneOf": "Keines von {{total}}",
-          "latest_one": "{{name}}: am spätesten, {{count}}\u00a0Woche Verspätung",
-          "latest_other": "{{name}}: am spätesten, {{count}}\u00a0Wochen Verspätung"
+          "latest_one": "{{name}}: das späteste, {{count}}\u00a0Woche Verspätung",
+          "latest_other": "{{name}}: das späteste, {{count}}\u00a0Wochen Verspätung"
         },
         "because": {
           "title": "Kritische Ressourcen",
