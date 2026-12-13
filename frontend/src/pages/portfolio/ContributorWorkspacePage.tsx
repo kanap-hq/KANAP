@@ -515,6 +515,13 @@ export default function ContributorWorkspacePage() {
     || ''
   );
   const notFound = !isLoading && !isError && !member && !isSelfRoute;
+  // The API zero-fills the 12-month window, so a contributor without time entries comes back
+  // with an entirely zero series: its chart would draw an axis of repeated zeros. Show the
+  // empty state for it, like for an absent series. A day on any activity, however small, keeps
+  // the chart.
+  const hasMonthlyLoad = (timeStats?.monthly ?? []).some(
+    (m) => m.projectDays || m.otherDays || m.totalDays,
+  );
   const view = member ?? selfPlaceholder();
   const teamName = view.team_id
     ? (teams.find((team) => team.id === view.team_id)?.name || view.team_name || '')
@@ -710,7 +717,7 @@ export default function ContributorWorkspacePage() {
                     value: formatFigure(timeStats?.averageProjectDays ?? 0, locale, 1),
                   })}
                 </Box>
-                {timeStats && (timeStats.monthly.length ? (
+                {timeStats && (hasMonthlyLoad ? (
                   <ChartCard
                     title={t('portfolio:workspace.contributor.sections.monthlyEffort')}
                     height={280}
