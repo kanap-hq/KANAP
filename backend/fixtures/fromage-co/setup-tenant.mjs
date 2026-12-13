@@ -2217,18 +2217,24 @@ async function ensurePortfolioCosts() {
   const licence = await spendIdByName(t('Workday HCM'));
   await apiPost(`${workday}/lines`, { id: licence });
   await apiPut(`${workday}/lines/${licence}/shares`, { year, pct: 100 });
+  const costs = await apiGet(workday);
   for (const [name, email] of [
     [t('Contractor · Workday project manager · TRV-500'), 'jan.bakker@kaasmeester.example'],
     [t('Contractor · Workday payroll consultant · TRV-500'), 'luca.ferrari@formaggio-supremo.example'],
   ]) {
     const id = await spendIdByName(name);
     await apiPost(`${workday}/lines`, { id });
-    await apiPut(`${workday}/lines/${id}/shares`, { year, pct: 100 });
+    // Both contractors have nine days on Workday. Set even the other project years: blank means 100%.
+    const { dailyRate } = CONTRIBUTORS.find((person) => person.email === email);
+    for (const fiscalYear of costs.years) {
+      const days = fiscalYear === year - 1 ? 3 : fiscalYear === year ? 6 : 0;
+      const share = days ? { amount: days * dailyRate } : { pct: 0 };
+      await apiPut(`${workday}/lines/${id}/shares`, { year: fiscalYear, ...share });
+    }
     await apiPut(`${workday}/lines/${id}/covered`, { user_ids: [await userIdByEmail(email)] });
   }
 
   // Workday was imported in progress. Freeze once, then add the training so the variance has a cause.
-  const costs = await apiGet(workday);
   if (costs.budget.can_freeze) await apiPost(`${workday}/baseline`, {});
   const label = t('Workday payroll training');
   if (!costs.items.some((item) => item.label === label)) {

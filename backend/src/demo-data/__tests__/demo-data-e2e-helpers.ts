@@ -771,8 +771,29 @@ async function checkPortfolioCosts(port: number, host: string, token: string, la
   assert.equal(workday.lines.length, 4);
   const external = workday.employment_types.find((type) => type.name === 'External');
   const contractors = workday.blocks.find((block) => block.employment_type_id === external?.id)?.people ?? [];
-  assert.deepEqual(contractors.map((person) => person.daily_rate).sort((a, b) => Number(a) - Number(b)), [880, 1050]);
-  assert.ok(contractors.every((person) => person.covered && person.rate_origin === 'contributor'));
+  assert.equal(contractors.length, 2);
+  const year = new Date().getFullYear();
+  for (const [name, rate, lineNumber] of [['Jan', 880, 111], ['Luca', 1050, 112]] as const) {
+    const person = contractors.find((p) => p.first_name === name);
+    const line = workday.lines.find((entry) => entry.item_number === lineNumber);
+    assert.ok(person?.covered && person.rate_origin === 'contributor');
+    assert.equal(person.daily_rate, rate);
+    assert.ok(line);
+    assert.deepEqual(line.covered_user_ids, [person.user_id]);
+    assert.ok(Math.abs(person.years.reduce((sum, row) => sum + row.estimate_days, 0) - 9) < 0.02);
+    for (const row of line.years) {
+      const days = row.year === year - 1 ? 3 : row.year === year ? 6 : 0;
+      assert.deepEqual(row.share, days ? { amount: days * rate } : { pct: 0 });
+    }
+    assert.equal(line.years.reduce((sum, row) => sum + row.amount, 0), 9 * rate);
+    for (const measure of ['estimate', 'at_completion'] as const) {
+      const time: number = person.years.reduce((sum, row) => sum + row[measure], 0);
+      const rest: number = line.years.reduce((sum, row) => sum + (row.counted?.[measure] ?? row.amount), 0);
+      // The service rounds each year's time to whole euros before subtracting it from the line.
+      assert.ok(Math.abs(time - 9 * rate) <= 1, `${name}: nine days in ${measure}`);
+      assert.equal(time + rest, Math.max(time, 9 * rate), `${name}: no double counting in ${measure}`);
+    }
+  }
   const shared = store.lines[0];
   assert.equal(grading.lines[0].id, shared.id);
   assert.ok(grading.lines[0].years.some((row) => row.pct === 5 && row.amount === 21000));
@@ -785,6 +806,11 @@ async function checkPortfolioCosts(port: number, host: string, token: string, la
 
   assert.equal(workday.budget.state, 'frozen');
   assert.equal(workday.budget.incomplete, null);
+  // HCM, shared staffing, 30 internal days and nine days per contractor. Up to one euro per person
+  // from rounding their time over the project's two or three fiscal years.
+  const budget = 230000 + 72000 + 30 * 480 + 9 * (880 + 1050);
+  assert.ok(Math.abs(workday.budget.baseline.total - budget) <= 4);
+  assert.ok(Math.abs(workday.totals.reduce((sum, row) => sum + row.at_completion, 0) - (budget + 12000)) <= 4);
   assert.deepEqual(workday.items.map((item) => item.label), [await datasetText(language, 'Workday payroll training')]);
   assert.ok(workday.items[0].category_id);
   assert.ok(workday.budget.variance?.causes.some((cause) => cause.kind === 'item' && cause.amount === 12000));

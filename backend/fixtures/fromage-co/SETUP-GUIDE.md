@@ -297,9 +297,12 @@ year.
 ## Portfolio costs
 
 The runner fills missing daily rates in EUR for the four standard
-contract types. On Workday Global Rollout
-(PRJ-5), Jan Bakker and Luca Ferrari have their own daily rates of 880 and
-1,050. Each contractor's budget line covers their time. Workday also counts
+contract types. On Workday Global Rollout (PRJ-5), Jan Bakker and Luca
+Ferrari have their own daily rates of 880 and 1,050. Workday takes nine
+days from each contract, three in the previous budget year and six in the
+current year. The shares total 7,920 on BL-111 and 9,450 on BL-112. Other
+project years have a 0% share. The cost of each person's time reduces the
+amount counted on their line, so each day counts once. Workday also includes
 its HCM licence and a share of IT Staff Augmentation. Fromage-as-a-Service
 (PRJ-3) uses another share, and AI Cheese Grading (REQ-1) includes 5% of
 that line in its estimate.
