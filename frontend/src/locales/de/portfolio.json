@@ -594,7 +594,7 @@
           "baselineEnd": "Beim Start geplantes Ende: {{date}}",
           "notBefore": "Nicht vor: {{date}}",
           "deadline": "Frist: {{date}}",
-          "deadlineMissed": "Frist überschritten: {{date}}",
+          "deadlineMissed": "Frist verfehlt: {{date}}",
           "today": "Heute: {{date}}",
           "legend": {
             "planned": "Geplant",
@@ -602,7 +602,7 @@
             "baseline": "Beim Start geplant",
             "notBefore": "Nicht vor",
             "deadline": "Frist",
-            "deadlineMissed": "Frist überschritten",
+            "deadlineMissed": "Frist verfehlt",
             "today": "Heute"
           }
         }
@@ -1603,10 +1603,10 @@
       },
       "legend": {
         "work": "Arbeit",
-        "wait": "Warten oder Pause",
-        "late": "Ende, das nicht hält",
+        "wait": "Verschoben oder pausiert",
+        "late": "Verspätet",
         "servedFirst": "Vorgezogen",
-        "inForce": "Geltende Termine",
+        "inForce": "Geplante Termine",
         "deadlineHeld": "Frist eingehalten",
         "deadlineMissed": "Frist verfehlt",
         "independent": "Jeder für sich",
@@ -1616,16 +1616,16 @@
       "tip": {
         "work": "Arbeit vom {{from}} bis {{to}}",
         "workUnknownEnd": "Arbeit ab {{from}}, Ende unbekannt",
-        "waiting_one": "Wartet {{count}} Woche auf einen Platz",
-        "waiting_other": "Wartet {{count}} Wochen auf einen Platz",
+        "waiting_one": "Um {{count}} Woche verschoben",
+        "waiting_other": "Um {{count}} Wochen verschoben",
         "paused_one": "{{count}} Woche pausiert",
         "paused_other": "{{count}} Wochen pausiert",
-        "inForce": "Geltende Termine: {{from}} bis {{to}}",
+        "inForce": "Geplante Termine: {{from}} bis {{to}}",
         "part": "{{who}}: {{from}} bis {{to}}",
         "deadlineHeld": "Frist {{date}}: eingehalten",
         "deadlineMissed_one": "Frist {{date}}: um {{count}} Woche verfehlt",
         "deadlineMissed_other": "Frist {{date}}: um {{count}} Wochen verfehlt",
-        "deadlineUnscheduled": "Frist {{date}}: hält nicht, das Projekt ist nicht eingeplant",
+        "deadlineUnscheduled": "Frist {{date}}: verfehlt, das Projekt ist nicht eingeplant",
         "weekOf": "Woche vom {{date}}",
         "cell": "{{period}}: {{load}} T Last, {{capacity}} T Kapazität ({{percent}})"
       },
@@ -1637,9 +1637,9 @@
         "late_other": "{{count}} Wochen Verspätung",
         "early_one": "{{count}} Woche früher",
         "early_other": "{{count}} Wochen früher",
-        "same": "hält das geltende Ende",
+        "same": "{{label}} eingehalten",
         "capacity": "Kapazität {{days}} Tage pro Woche",
-        "endInForce": "end in force"
+        "endInForce": "geplantes Ende"
       },
       "panel": {
         "whyTitle": "Warum dieses Datum",
@@ -1661,41 +1661,41 @@
         "team": "das Team {{name}}",
         "noTeam": "Personen ohne Team",
         "hiddenProject": "ein Projekt, das Sie nicht einsehen können",
-        "heldBy": "Gehalten von {{who}}.",
-        "heldByDays": "Gehalten von {{who}}: {{days}} T zu leisten, {{perWeek}} T pro Woche.",
-        "waited_one": "Hat {{count}} Woche auf einen Platz gewartet, gehalten von {{holders}}.",
-        "waited_other": "Hat {{count}} Wochen auf einen Platz gewartet, gehalten von {{holders}}.",
-        "waitedAlone_one": "Hat {{count}} Woche auf einen Platz gewartet.",
-        "waitedAlone_other": "Hat {{count}} Wochen auf einen Platz gewartet.",
-        "waitBeforeWork_one": "Hält seinen Platz ab dem {{start}}; seine erste Arbeitswoche ist die Woche vom {{firstWork}}, {{count}} Woche später.",
-        "waitBeforeWork_other": "Hält seinen Platz ab dem {{start}}; seine erste Arbeitswoche ist die Woche vom {{firstWork}}, {{count}} Wochen später.",
-        "paused_one": "{{count}} Woche pausiert, um besser platzierte Projekte vorzulassen: {{holders}}.",
-        "paused_other": "{{count}} Wochen pausiert, um besser platzierte Projekte vorzulassen: {{holders}}.",
-        "pausedAlone_one": "{{count}} Woche pausiert, um besser platzierte Projekte vorzulassen.",
-        "pausedAlone_other": "{{count}} Wochen pausiert, um besser platzierte Projekte vorzulassen.",
+        "heldBy": "Kritische Ressource: {{who}}.",
+        "heldByDays": "Kritische Ressource: {{who}} ({{days}} T zu leisten, {{perWeek}} T pro Woche).",
+        "waited_one": "Um {{count}} Woche verschoben durch {{holders}}.",
+        "waited_other": "Um {{count}} Wochen verschoben durch {{holders}}.",
+        "waitedAlone_one": "Um {{count}} Woche verschoben.",
+        "waitedAlone_other": "Um {{count}} Wochen verschoben.",
+        "waitBeforeWork_one": "Beginnt am {{start}}; seine erste Arbeitswoche ist die Woche vom {{firstWork}}, {{count}} Woche später.",
+        "waitBeforeWork_other": "Beginnt am {{start}}; seine erste Arbeitswoche ist die Woche vom {{firstWork}}, {{count}} Wochen später.",
+        "paused_one": "{{count}} Woche pausiert durch {{holders}}.",
+        "paused_other": "{{count}} Wochen pausiert durch {{holders}}.",
+        "pausedAlone_one": "{{count}} Woche pausiert.",
+        "pausedAlone_other": "{{count}} Wochen pausiert.",
         "holder": "{{project}} mit {{who}} ({{weeks}} Wo.)",
         "holderGrouped": "{{project}} mit {{who}}",
         "hiddenProjects_one": "ein Projekt, das Sie nicht einsehen können",
         "hiddenProjects_other": "{{count}} Projekte, die Sie nicht einsehen können",
         "holdersMore_one": "und {{count}} weiteres",
         "holdersMore_other": "und {{count}} weitere",
-        "servedFirst": "Vorgezogen: Auf seinem Rang hätte es seine Frist nicht eingehalten.",
+        "servedFirst": "Vorgezogen: Auf seinem Rang war seine Frist verfehlt.",
         "deadlineHeld": "Frist {{date}}: eingehalten.",
         "deadlineMissed_one": "Frist {{date}}: um {{count}} Woche verfehlt.",
         "deadlineMissed_other": "Frist {{date}}: um {{count}} Wochen verfehlt.",
-        "deadlineUnscheduled": "Frist {{date}}: hält nicht, das Projekt ist nicht eingeplant.",
+        "deadlineUnscheduled": "Frist {{date}}: verfehlt, das Projekt ist nicht eingeplant.",
         "deadlineMissing": "Es fehlen noch: {{list}}.",
         "deadlineMissingItem": "{{days}} T von {{who}}",
         "deadlineServedBefore": "Davor bediente Fristen: {{names}}.",
         "inForce": {
-          "none": "Kein geltendes Ende.",
-          "date": "Geltendes Ende: {{date}}.",
-          "holds": "Geltendes Ende am {{date}}: hält.",
-          "early_one": "Geltendes Ende am {{date}}: hält, {{count}} Woche früher.",
-          "early_other": "Geltendes Ende am {{date}}: hält, {{count}} Wochen früher.",
-          "late_one": "Geltendes Ende am {{date}}: hält nicht, {{count}} Woche mehr.",
-          "late_other": "Geltendes Ende am {{date}}: hält nicht, {{count}} Wochen mehr.",
-          "label": "End in force"
+          "none": "Kein geplantes Ende.",
+          "date": "{{label}}: {{date}}.",
+          "holds": "{{label}} am {{date}}: eingehalten.",
+          "early_one": "{{label}} am {{date}}: eingehalten, {{count}} Woche früher.",
+          "early_other": "{{label}} am {{date}}: eingehalten, {{count}} Wochen früher.",
+          "late_one": "{{label}} am {{date}}: um {{count}} Woche verspätet.",
+          "late_other": "{{label}} am {{date}}: um {{count}} Wochen verspätet.",
+          "label": "Geplantes Ende"
         },
         "sections": {
           "deadline": "Frist",
@@ -1716,10 +1716,10 @@
           "freeNow": "Mehr als die Hälfte der Verfügbarkeit ist ab dieser Woche frei.",
           "freeFrom": "Mehr als die Hälfte frei ab der Woche vom {{date}}.",
           "noLoad": "Kein gezählter Aufwand.",
-          "criticalFor": "Critical resource for: {{names}}."
+          "criticalFor": "Kritische Ressource für: {{names}}."
         },
-        "createCard": "Create",
-        "createCardFor": "Create the contributor card of {{name}}"
+        "createCard": "Erstellen",
+        "createCardFor": "Mitwirkendenprofil von {{name}} erstellen"
       },
       "arrival": {
         "project": "Dieses Projekt ist nicht in der Roadmap.",
@@ -1739,17 +1739,17 @@
         "hiddenProjects_one": "Projekt, das Sie nicht einsehen können",
         "hiddenProjects_other": "{{count}} Projekte, die Sie nicht einsehen können",
         "lateEnds": {
-          "title": "Enden, die nicht halten",
+          "title": "Verspätete Projekte",
           "value": "{{late}} von {{total}}",
           "noneOf": "Keines von {{total}}",
           "latest_one": "Spätestes, {{count}} Woche Verspätung: {{name}}",
           "latest_other": "Spätestes, {{count}} Wochen Verspätung: {{name}}"
         },
         "because": {
-          "title": "Verursacht durch",
+          "title": "Kritische Ressourcen",
           "holder_one": "{{name}} · {{count}} Projekt",
           "holder_other": "{{name}} · {{count}} Projekte",
-          "nobody": "Niemand"
+          "nobody": "Keine"
         },
         "end": {
           "title": "Ende der Roadmap",
@@ -1773,7 +1773,7 @@
         }
       },
       "settings": {
-        "maxParallel": "Gleichzeitig geführte Projekte pro Person",
+        "maxParallel": "Gleichzeitige Projekte pro Person",
         "allowPause": "Pausieren eines Projekts erlauben",
         "countBusinessEffort": "Fachbereichs-Aufwand berücksichtigen",
         "yes": "Ja",

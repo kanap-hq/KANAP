@@ -466,7 +466,7 @@
     },
     "fields": {
       "roadmap_settings": "Configuración de planificación",
-      "roadmap_max_parallel": "Proyectos llevados a la vez por persona",
+      "roadmap_max_parallel": "Proyectos simultáneos por persona",
       "roadmap_allow_pause": "Pausa permitida para respetar las prioridades",
       "roadmap_count_business_effort": "Esfuerzo de negocio contado",
       "roadmap_projects": "Proyectos de la versión",
