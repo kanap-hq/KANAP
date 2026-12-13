@@ -428,7 +428,10 @@ async function testRoadmapTool(h: Harness, runner: QueryRunner, s: Seed) {
     { project: first, code: 'effort_missing' }, { project: both, code: 'nobody_named' },
     { project: { ...both, ref: null, name: null }, code: 'nobody_named' },
   ], defaultAvailability: [both.heldBy[0]] } };
-  assert.equal(roadmapAnswer(excluded, { topic: 'missing' }, null).total, 3);
+  const gaps = roadmapAnswer(excluded, { topic: 'missing' }, null);
+  assert.equal(gaps.total, 3);
+  assert.match(gaps.summary, /without an effort estimate: 1\./);
+  assert.match(roadmapAnswer(page, { topic: 'missing' }, null).summary, /without a contributor profile: 1\./);
   assert.match(roadmapAnswer(excluded, { project: first.ref }, null).summary, /no effort estimate/);
   const deadlines = roadmapAnswer({ ...page, projects: [deadline, both] }, {}, null);
   assert.match(deadlines.week_basis!, /last Friday on or before/);

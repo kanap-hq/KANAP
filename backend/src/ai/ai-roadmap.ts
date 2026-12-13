@@ -11,7 +11,7 @@ export const ROADMAP_ACCESS_MESSAGE = 'Reading the portfolio roadmap requires re
 const REPORTS_REQUIRED = 'Individual workload and names require read access to Portfolio reports. Only team workload is available. Do not infer names from other records.';
 
 export const AiRoadmapInput = z.object({
-  topic: z.enum(['missing', 'version']).optional().describe('Use missing for items to complete, version for the last validation and current settings. Use alone or with offset.'),
+  topic: z.enum(['missing', 'version']).optional().describe('missing: estimates, assignments, missing contributor profiles or default capacity on this roadmap. version: last validation and settings. Use alone or with offset.'),
   project: z.string().trim().regex(/^PRJ-[1-9]\d*$/i).optional().describe('One project reference such as PRJ-4 to explain its dates or why it has none.'),
   team: z.string().trim().min(1).max(255).optional().describe('One portfolio team name for its planned load. "unassigned" covers people without a team.'),
   person: z.string().trim().min(1).max(255).optional().describe('One person by name or MEM-n for their planned load.'),
@@ -119,8 +119,10 @@ function missing(r: PlanningRoadmapResponse) {
   const { who, projects } = names(r);
   const lines: string[] = [];
   const { excluded, signals, withoutCard, defaultAvailability } = r.missing;
+  let estimates = 0;
   for (const { project, code } of excluded) {
     if (project.ref && (code === 'effort_missing' || code === 'nobody_named')) {
+      if (code === 'effort_missing') estimates++;
       lines.push(projectName(project) + ' ' + excludedReasons[code] + '.');
     }
   }
@@ -131,8 +133,10 @@ function missing(r: PlanningRoadmapResponse) {
   }
   for (const w of withoutCard) lines.push(w.personId ? who(w) + ' has no contributor profile.' : 'Missing contributor profiles among ' + who(w) + '.');
   for (const w of defaultAvailability) lines.push(w.personId ? who(w) + ' still has default project capacity.' : 'Check default capacity among ' + who(w) + '.');
-  const summary = lines.length ? 'Review these visible roadmap entries. A project may need more than one correction.'
-    : 'No entries to complete are visible to you.';
+  const count = (rows: PlanningRoadmapWho[]) => rows.reduce((n, w) => n + w.persons, 0);
+  const summary = `Visible roadmap only. Projects without an effort estimate: ${estimates}. `
+    + `People without a contributor profile: ${count(withoutCard)}. People with default capacity: ${count(defaultAvailability)}. `
+    + 'Lead-only assignments are separate from missing estimates. The directory covers a different population.';
   return { summary, lines };
 }
 
