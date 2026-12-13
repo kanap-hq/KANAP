@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,7 +18,12 @@ vi.mock('../../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 
 const TYPES = [{ id: 'internal', name: 'Internal team', is_system: false }];
 
-function renderRow(own: number | null, canEdit = true, employmentTypeId: string | null = 'internal') {
+function renderRow(
+  own: number | null,
+  canEdit = true,
+  employmentTypeId: string | null = 'internal',
+  extraProps: Partial<React.ComponentProps<typeof ContributorDailyCostRow>> = {},
+) {
   api.get.mockResolvedValue({
     data: {
       currency: 'EUR',
@@ -30,7 +35,7 @@ function renderRow(own: number | null, canEdit = true, employmentTypeId: string 
   return render(
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <ContributorDailyCostRow contributorId="mem-1" employmentTypeId={employmentTypeId} employmentTypes={TYPES} canEdit={canEdit} />
+        <ContributorDailyCostRow contributorId="mem-1" employmentTypeId={employmentTypeId} employmentTypes={TYPES} canEdit={canEdit} {...extraProps} />
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -87,5 +92,55 @@ describe('ContributorDailyCostRow', () => {
     renderRow(650, false);
     expect((await field()).readOnly).toBe(true);
     expect(screen.queryByRole('button', { name: 'workspace.costs.rate.useType' })).toBeNull();
+  });
+
+  it('reports the save state to the page: saving, then saved, then quiet after its linger', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const statuses: string[] = [];
+    try {
+      renderRow(null, true, 'internal', { onStatusChange: (status) => { statuses.push(status); } });
+      const input = await field();
+      fireEvent.change(input, { target: { value: '520' } });
+      fireEvent.blur(input);
+      await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+      expect(statuses[0]).toBe('saving');
+      await waitFor(() => expect(statuses).toContain('saved'));
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+      expect(statuses).toEqual(['saving', 'saved', 'idle']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not report an answer that is not the last one', async () => {
+    const statuses: string[] = [];
+    const putResolvers: Array<(value: unknown) => void> = [];
+    api.put.mockImplementation(() => new Promise((resolve) => { putResolvers.push(resolve); }));
+    renderRow(null, true, 'internal', { onStatusChange: (status) => { statuses.push(status); } });
+    const input = await field();
+    fireEvent.change(input, { target: { value: '520' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    // A second rate typed while the first request is still on its way.
+    fireEvent.change(input, { target: { value: '640' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
+
+    // The first (older) answer lands after the newer edit: it says nothing.
+    await act(async () => { putResolvers[0]({ data: {} }); });
+    expect(statuses).not.toContain('saved');
+    await act(async () => { putResolvers[1]({ data: {} }); });
+    await waitFor(() => expect(statuses).toContain('saved'));
+  });
+
+  it('reports the refusal of the last request, under the field and to the page', async () => {
+    const statuses: string[] = [];
+    api.put.mockRejectedValue(new Error('boom'));
+    renderRow(null, true, 'internal', { onStatusChange: (status) => { statuses.push(status); } });
+    const input = await field();
+    fireEvent.change(input, { target: { value: '520' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(statuses).toContain('error'));
+    expect(await screen.findByText('workspace.costs.rate.saveFailed')).toBeInTheDocument();
   });
 });
