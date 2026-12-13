@@ -42,7 +42,8 @@ export class PortfolioRoadmapController {
 
   /**
    * The roadmap proposed: the calculation with the starts freed, over the roadmap in force and an
-   * exploration (`rank`, `settings`, `excludedProjectIds`, each optional). The rights and the mask
+   * exploration (`rank`, `settings`, `excludedProjectIds`, `request`, each optional). A simulated
+   * request needs its own read access and cannot be validated. The rights and the mask
    * of the opening, checked by the service. Writes nothing: open to a frozen workspace.
    */
   @UseGuards(PermissionGuard)

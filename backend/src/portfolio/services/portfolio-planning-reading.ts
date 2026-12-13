@@ -115,6 +115,7 @@ export async function loadPlanningData(
   db: { tenantId: string; manager: EntityManager },
   today: string,
   inForce: RoadmapInForce,
+  simulation?: { project: PlanningProject; details: { name: string } },
 ): Promise<PlanningData> {
   const { tenantId, manager } = db;
   // Dates leave SQL as text: a `date` read by the driver lands on the day before outside UTC.
@@ -208,6 +209,12 @@ export async function loadPlanningData(
       deadline: r.deadline ?? null,
     };
   });
+
+  if (simulation) {
+    const active = new Set(ids);
+    projects.push({ ...simulation.project, blockers: simulation.project.blockers.filter((id) => active.has(id)) });
+    projectNames[simulation.project.id] = simulation.details.name;
+  }
 
   // Every person with a card, and every person named on a project read (without a card: no availability).
   const cards: PlanningData['cards'] = {};

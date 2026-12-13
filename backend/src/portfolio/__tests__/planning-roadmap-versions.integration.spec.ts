@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { NestFactory, Reflector } from '@nestjs/core';
-import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { DataSource, QueryRunner } from 'typeorm';
 import type { PlanningRoadmapResponse } from '../dto/planning-roadmap.dto';
 import type { PlanningInput } from '../services/portfolio-planning-prepare';
@@ -230,6 +230,70 @@ async function versions(runner: QueryRunner, tenantId: string) {
 async function storedDates(runner: QueryRunner, id: string) {
   const [row] = await runner.query(`SELECT to_char(planned_start, 'YYYY-MM-DD') AS start, to_char(planned_end, 'YYYY-MM-DD') AS end FROM portfolio_projects WHERE id = $1`, [id]);
   return row;
+}
+
+async function testRequest(h: Harness, runner: QueryRunner, s: Seed) {
+  const { tenantId, users, people, projects } = s;
+  const propose = (account: Account, body: unknown) =>
+    call(h, runner, tenantId, users[account], 'proposePlanningRoadmap', body);
+  const c = await insertId(runner,
+    `INSERT INTO portfolio_criteria (tenant_id, name, system_key) VALUES ($1, 'Estimate', 'time_estimation_it')`, [tenantId]);
+  const v = await insertId(runner,
+    `INSERT INTO portfolio_criterion_values (tenant_id, criterion_id, position, label) VALUES ($1, $2, 1, '10-20 MD')`, [tenantId, c]);
+  const request = await insertId(runner,
+    `INSERT INTO portfolio_requests (tenant_id, item_number, name, status, it_lead_id, requestor_id, criteria_values,
+       priority_score, priority_override, override_value, target_delivery_date)
+     VALUES ($1, 1, 'New service', 'candidate', $2, $3, $4, 1, true, 85, '2026-03-16')`,
+    [tenantId, people.x, users.bc, JSON.stringify({ [c]: v })]);
+  await runner.query(`INSERT INTO portfolio_request_team (tenant_id, request_id, role, user_id) VALUES ($1, $2, 'it_team', $3)`,
+    [tenantId, request, people.y]);
+  const converted = await insertId(runner,
+    `INSERT INTO portfolio_requests (tenant_id, item_number, name, status) VALUES ($1, 2, 'Served', 'converted')`, [tenantId]);
+  await runner.query('INSERT INTO portfolio_request_projects (tenant_id, request_id, project_id) VALUES ($1, $2, $3)',
+    [tenantId, converted, projects.a]);
+  await runner.query(
+    `INSERT INTO portfolio_request_dependencies (tenant_id, request_id, depends_on_project_id, depends_on_request_id)
+     VALUES ($1, $2, $3, NULL), ($1, $2, NULL, $4)`, [tenantId, request, projects.b, converted]);
+  const ref = 'REQ-1';
+  const input = { request: { ref } };
+  const before = await propose('admin', {});
+  const result = await propose('member', input);
+  assert.deepEqual(result.simulatedRequest, {
+    ref, name: 'New service', effortIt: 15, effortBusiness: null, targetDeliveryDate: '2026-03-16', unreadable: [],
+  });
+  const row = byId(result, ref)!;
+  assert.equal(row.ref, ref);
+  assert.equal(row.rank, 3, 'after the started project and the project scoring 90');
+  assert.equal(row.deadline, null);
+  assert.deepEqual(new Set(row.blockers), new Set([projects.a, projects.b]));
+  assert.ok(row.start! > byId(result, projects.b)!.end!);
+  const assigned = result.weeks.flatMap((w) => w.load.filter((l) => l.projectKey === ref));
+  assert.deepEqual(new Set(assigned.map((a) => a.who.personId)), new Set([people.x, people.y]));
+  const masked = await propose('bc', input);
+  assert.ok(byId(masked, ref)!.blockers.some((key) => key.startsWith('hidden-')));
+  for (const secret of [projects.b, 'Migration secrete', people.x, people.y]) assert.ok(!JSON.stringify(masked).includes(secret));
+  await refused(propose('planningOnlyAdmin', input), ForbiddenException, 'without requests');
+  for (const [account, key] of [['bcReports', ref], ['member', 'REQ-2'], ['member', 'REQ-99']] as const) {
+    const error = await refused(propose(account, { request: { ref: key } }), NotFoundException, 'outside scope or unavailable');
+    assert.equal(error.code, 'roadmap_request_unavailable');
+  }
+  await refused(call(h, runner, tenantId, users.admin, 'validatePlanningRoadmap', validationOf(before, input)),
+    BadRequestException, 'cannot validate a simulation with a request');
+  await runner.query(`UPDATE portfolio_criterion_values SET label = 'Large' WHERE tenant_id = $1 AND id = $2`, [tenantId, v]);
+  const unreadable = await propose('member', input);
+  assert.deepEqual(unreadable.simulatedRequest?.unreadable, ['it']);
+  assert.ok(unreadable.missing.excluded.some((e) => e.project.ref === ref && e.code === 'effort_missing'));
+  const refined = await propose('member', { request: { ref, effortIt: 3 }, rank: [ref, projects.s, projects.a] });
+  assert.equal(byId(refined, ref)?.rank, 1);
+  assert.ok(byId(refined, ref)!.end! < row.end!);
+  await runner.query(`UPDATE portfolio_requests SET criteria_values = '{}' WHERE tenant_id = $1 AND id = $2`, [tenantId, request]);
+  const missing = await propose('member', input);
+  assert.deepEqual(missing.simulatedRequest?.unreadable, []);
+  assert.ok(missing.missing.excluded.some((e) => e.project.ref === ref && e.code === 'effort_missing'));
+  await runner.query(`UPDATE portfolio_requests SET status = 'rejected' WHERE tenant_id = $1 AND id = $2`, [tenantId, request]);
+  await refused(propose('member', input), NotFoundException, 'rejected');
+  assert.deepEqual(await propose('admin', {}), before, 'simulation changes neither the roadmap nor its projects');
+  assert.deepEqual(await versions(runner, tenantId), []);
 }
 
 async function testValidateAndReopen(h: Harness, runner: QueryRunner, s: Seed) {
@@ -505,6 +569,7 @@ async function run() {
     try {
       const other = await seedOtherTenant(runner);
       const s = await seed(runner);
+      await testRequest(harness, runner, s);
       await testValidateAndReopen(harness, runner, s);
       await testConflicts(harness, runner, s);
       await testRemovedProjects(harness, runner, s);
