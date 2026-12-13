@@ -186,8 +186,7 @@ export default function InterfaceWorkspacePage() {
   const [error, setError] = React.useState<string | null>(null);
   const [createTitleError, setCreateTitleError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
-  // What the top bar says of the interface's saves: Saving while one is on its way, then Saved.
-  const { status: saveStatus, track } = useRecordSaveStatus();
+  const { status: saveStatus, track } = useRecordSaveStatus(id);
 
   React.useEffect(() => {
     if (routeTab === 'data-mapping') {
@@ -358,8 +357,8 @@ export default function InterfaceWorkspacePage() {
   // The top bar says the interface's saves: Saving while one is on its way, then Saved. What a draft
   // holds is not a save, and a draft shows no save state anyway.
   const persistPatch = React.useCallback(
-    (patch: Partial<InterfaceDetail>) => track(() => writePatch(patch)),
-    [track, writePatch],
+    (patch: Partial<InterfaceDetail>) => isCreate ? writePatch(patch) : track(writePatch(patch)),
+    [isCreate, track, writePatch],
   );
 
   const persistOwners = React.useCallback(async (ownerType: 'business' | 'it', userIds: string[]) => {

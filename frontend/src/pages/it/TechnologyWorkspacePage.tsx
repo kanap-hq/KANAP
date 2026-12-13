@@ -101,10 +101,9 @@ export default function TechnologyWorkspacePage() {
   const { hasLevel } = useAuth();
   const { byField, labelFor } = useItOpsEnumOptions();
   const [error, setError] = React.useState<string | null>(null);
-  // What the top bar says of the technology's saves: Saving while one is on its way, then Saved.
-  const { status: saveStatus, track } = useRecordSaveStatus();
-
   const routeId = String(params.id || '');
+  const { status: saveStatus, track } = useRecordSaveStatus(routeId);
+
   const routeTab: TabKey = TAB_KEYS.includes(params.tab as TabKey) && READY_TABS.has(params.tab as TabKey) ? params.tab as TabKey : 'overview';
   const canManage = hasLevel('infrastructure', 'member');
   const canDelete = hasLevel('infrastructure', 'admin');
@@ -199,8 +198,7 @@ export default function TechnologyWorkspacePage() {
     });
     // A caller that ignores the promise still leaves the rejection handled. The next edit waits for this one.
     saveQueue.current = run.then(() => undefined, () => undefined);
-    // The top bar says this save while it is on its way and once it landed.
-    return track(() => run);
+    return track(run);
   }, [queryClient, setCache, t, technology?.id, technologyQuery, track]);
 
   // Rule P7: the lifecycles still offered, plus the one the technology holds.

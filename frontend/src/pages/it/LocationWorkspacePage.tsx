@@ -118,8 +118,7 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
   // A refused name shows under the title.
   const [nameError, setNameError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
-  // What the top bar says of the site's saves: Saving while one is on its way, then Saved.
-  const { status: saveStatus, track } = useRecordSaveStatus();
+  const { status: saveStatus, track } = useRecordSaveStatus(routeId);
   const [operatingCompanyName, setOperatingCompanyName] = React.useState<string | null>(null);
   const [subLocationsCount, setSubLocationsCount] = React.useState(0);
   // The Relations tab badge: assets, applications and web links the caller can see.
@@ -267,10 +266,7 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
       };
       const result = saveChain.current.then(run, run);
       saveChain.current = result.catch(() => undefined);
-      // The top bar says this save while it is on its way and once it landed. A save the page holds
-      // back (a draft, no site yet) is not tracked. Its callers keep the promise they had: a refusal
-      // is reported on the page, it does not reach them.
-      return track(() => result).catch(() => undefined);
+      return track(result).catch(() => undefined);
     },
     [isCreate, load, locationId, t, track],
   );

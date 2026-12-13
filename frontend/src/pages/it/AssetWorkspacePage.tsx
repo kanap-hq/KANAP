@@ -494,8 +494,7 @@ function AssetWorkspaceRoute() {
   const supportSaveError = useOwnedBannerError(setError);
   const hardwareSaveError = useOwnedBannerError(setError);
   const [saving, setSaving] = React.useState(false);
-  // What the top bar says of the asset's saves: Saving while one is on its way, then Saved.
-  const { status: saveStatus, track } = useRecordSaveStatus();
+  const { status: saveStatus, track } = useRecordSaveStatus(routeId);
   const [assignments, setAssignments] = React.useState<AssignmentRow[]>([]);
   const [assignmentsError, setAssignmentsError] = React.useState<string | null>(null);
   const [groupable, setGroupable] = React.useState<GroupableSet[]>([]);
@@ -1530,10 +1529,7 @@ function AssetWorkspaceRoute() {
     };
     const previous = saveTail.current;
     const queued = previous ? previous.then(run, run) : run();
-    // The top bar says this save while it waits for its turn and is on its way, and once it landed.
-    // What the page holds back above (a draft, another asset on screen, a field Netbox keeps) never
-    // reaches the server, so it is not tracked and never says it was saved.
-    const result = track(() => queued);
+    const result = track(queued);
     const tail = queued.catch(() => undefined);
     saveTail.current = tail;
     void tail.then(() => {
