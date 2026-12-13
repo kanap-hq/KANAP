@@ -388,6 +388,7 @@ async function testRoadmapTool(h: Harness, runner: QueryRunner, s: Seed) {
     deadline: page.weekZero, deadlineGapWeeks: 3 };
   const both = { ...byRef(page, 'PRJ-57')!, deadline: page.weekZero, deadlineGapWeeks: 2 };
   const deadlines = roadmapAnswer({ ...page, projects: [deadline, both] }, {}, null);
+  assert.match(deadlines.week_basis!, /last Friday on or before/);
   assert.equal(deadlines.late_projects.total, 1);
   assert.match(deadlines.late_projects.items[0], /PRJ-57.*weeks? late/);
   assert.equal(deadlines.mandatory_deadlines_at_risk.total, 2);

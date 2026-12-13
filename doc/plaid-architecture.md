@@ -708,6 +708,8 @@ With no arguments, `get_roadmap` reports projects that finish after their
 planned finish in `late_projects`. The separate `mandatory_deadlines_at_risk`
 list covers missed or unconfirmed mandatory deadlines. Each has its own total.
 A project can appear in both lists. A `project` reference selects one finish.
+For forecasts, `week_basis` explains that delays count from the last Friday
+on or before the planned finish or deadline.
 A `team` name or a `person` name or MEM reference selects planned workload.
 The tool reports the week containing `week` (YYYY-MM-DD, this week by default)
 and lists work by project across the plan, or for that week alone when given.

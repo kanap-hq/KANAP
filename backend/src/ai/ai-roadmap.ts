@@ -147,6 +147,9 @@ export function roadmapAnswer(r: PlanningRoadmapResponse, input: Input, origin: 
   const answer = {
     page_url: (origin ?? '') + '/portfolio/planning?view=board' + ('link' in result ? result.link ?? '' : ''),
     as_of: r.today,
+    ...(!input.person && !input.team && result.lines !== null ? {
+      week_basis: 'Forecast finishes fall on Fridays. The roadmap counts weeks from the last Friday on or before the planned finish or deadline. Finishing on Friday after a Thursday deadline is one calendar day late and one week late on the roadmap.',
+    } : {}),
     ...(!r.readsPersons ? { access: REPORTS_REQUIRED } : {}),
     summary: result.summary,
   };
