@@ -1,7 +1,7 @@
 ---
 title: "Kadratis 26.12.2: packed with features"
 description: "Release 26.12.2 delivers the first version of project costs, deeply integrating your portfolio with the IT budget. It also brings linked values for analytics dimensions to speed up entry, applications and interfaces deployed per company, and a Helm chart to make Kubernetes installations easier."
-date: 2026-12-14
+date: 2026-12-13
 topic: release
 features: [portfolio, budget, it-landscape, ai]
 author: Friedrich

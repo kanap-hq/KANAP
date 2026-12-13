@@ -1,7 +1,7 @@
 ---
 title: "Kadratis 26.12.2: jede Menge Funktionen"
 description: "Die Version 26.12.2 liefert die erste Version der Projektkosten und verbindet Ihr Portfolio eng mit dem IT-Budget. Außerdem bringt sie verknüpfte Werte für die Analysedimensionen, die die Erfassung beschleunigen, je Unternehmen bereitgestellte Anwendungen und Schnittstellen sowie ein Helm-Chart, das Kubernetes-Installationen erleichtert."
-date: 2026-12-14
+date: 2026-12-13
 topic: release
 features: [portfolio, budget, it-landscape, ai]
 author: Friedrich

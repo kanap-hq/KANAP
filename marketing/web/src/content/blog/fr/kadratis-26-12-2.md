@@ -1,7 +1,7 @@
 ---
 title: "Kadratis 26.12.2 : le plein de fonctionnalités"
 description: "La version 26.12.2 livre la première version des coûts projet, en intégrant profondément votre portefeuille avec le budget de la DSI. Elle apporte aussi les valeurs liées des dimensions analytiques pour accélérer la saisie, des applications et interfaces déployées par société, et un chart Helm pour faciliter les installations Kubernetes."
-date: 2026-12-14
+date: 2026-12-13
 topic: release
 features: [portfolio, budget, it-landscape, ai]
 author: Friedrich
