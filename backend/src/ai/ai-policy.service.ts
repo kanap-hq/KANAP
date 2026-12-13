@@ -873,7 +873,7 @@ export class AiPolicyService {
     requested: Array<AiQueryEntityType | AiContextEntityType>,
     manager: EntityManager,
     stricter: ReadonlyArray<{ entityType: AiQueryEntityType | AiContextEntityType; level: PermissionLevel; unscopedOnly: boolean }> = [],
-  ): Promise<{ readable: Array<AiQueryEntityType | AiContextEntityType>; meeting: Set<string> }> {
+  ): Promise<{ readable: Array<AiQueryEntityType | AiContextEntityType>; meeting: Set<string>; canReadRoadmap: boolean }> {
     await this.assertSurfaceAccess(context, manager);
 
     let state: EffectivePermissionState | null = null;
@@ -911,7 +911,9 @@ export class AiPolicyService {
       if (!readable.includes(entityType)) continue;
       if (await reads(entityType, level, unscopedOnly || UNSCOPED_ONLY_ENTITY_TYPES.has(entityType))) meeting.add(entityType);
     }
-    return { readable, meeting };
+    // The roadmap needs both rights, already known from this permission read.
+    const canReadRoadmap = readable.includes('projects') && this.hasPermission(state, 'portfolio_planning', 'reader');
+    return { readable, meeting, canReadRoadmap };
   }
 
   /**

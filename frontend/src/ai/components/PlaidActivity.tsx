@@ -199,7 +199,7 @@ export function toolActivityPhase(toolName: string): ChatActivityPhase {
   ].includes(toolName)) {
     return 'searching_entities';
   }
-  if (['get_entity_detail', 'get_entity_context', 'get_entity_comments', 'get_record_history', 'describe_import_template'].includes(toolName)) {
+  if (['get_entity_detail', 'get_entity_context', 'get_entity_comments', 'get_record_history', 'get_roadmap', 'describe_import_template'].includes(toolName)) {
     return 'reading_context';
   }
   if (toolName === 'search_knowledge' || toolName === 'list_help_topics' || toolName === 'find_setting') return 'searching_knowledge';

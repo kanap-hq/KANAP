@@ -30,14 +30,29 @@ export const CONTRIBUTORS = [
   { email: 'amelie.rousseau@fromage-co.example', team: 'Development', availability: 15 },
   { email: 'hugo.mercier@fromage-co.example', team: 'Development', availability: 15 },
   { email: 'thomas.berger@fromage-co.example', team: 'Infrastructure', availability: 10 },
-  { email: 'jan.bakker@kaasmeester.example', team: 'Business Applications', availability: 20 },
-  { email: 'luca.ferrari@formaggio-supremo.example', team: 'Business Applications', availability: 10 },
+  { email: 'jan.bakker@kaasmeester.example', team: 'Business Applications', availability: 20, contract: 'External', dailyRate: 880 },
+  { email: 'luca.ferrari@formaggio-supremo.example', team: 'Business Applications', availability: 10, contract: 'External', dailyRate: 1050 },
   { email: 'maria.casanova@fromage-co.example', team: 'Business Applications', availability: 10 },
   { email: 'isabelle.moreau@fromage-co.example', team: 'Business Applications', availability: 10 },
   { email: 'jacques.dubois@fromage-co.example', team: 'Business Applications', availability: 10 },
   { email: 'catherine.blanc@fromage-co.example', team: 'Business Applications', availability: 10 },
   { email: 'enora.lefloch@fromage-co.example', team: null, availability: 5 },
 ];
+
+export const CONTRACT_RATES = { Internal: 480, External: 750, Apprentice: 180, Other: 400 };
+
+/** Workday's monthly reviews on the first Wednesday of the last six complete months. */
+export function workdayReviews(day, t) {
+  const [year, month] = day.split('-').map(Number);
+  return Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(Date.UTC(year, month - 1 - 6 + index, 1));
+    date.setUTCDate(1 + (3 - date.getUTCDay() + 7) % 7);
+    return {
+      day: date.toISOString().slice(0, 10),
+      notes: `${t('Workday payroll review')} (${index + 1}/6)`,
+    };
+  });
+}
 
 /** The people named on each project (besides its leads), per side. */
 export const PROJECT_TEAMS = {

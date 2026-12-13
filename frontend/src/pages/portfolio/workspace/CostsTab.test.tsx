@@ -751,6 +751,47 @@ describe('CostsTab: the budget band of a project', () => {
     ]);
   });
 
+  it('groups only changes below 0.1% of their own budget, replacing the sums with their details on expansion', async () => {
+    const causes = [
+      CAUSES[0], // New cost.
+      cause({ kind: 'time', employment_type_id: 'external' }, 'changed', 4000, 3997),
+      cause({ kind: 'hidden_lines', count: 2 }, 'changed', 3000, 3002),
+      cause({ kind: 'time', employment_type_id: 'internal' }, 'changed', 1000, 999), // Exactly 0.1%.
+      cause({ kind: 'item', item_id: 'i8', label: 'Travel' }, 'changed', 0, 1),
+    ];
+    renderTab('projects', withBudget(frozen({ variance: { budget: 18200, at_completion: 20699, amount: 2499, pct: 13.73, causes } })));
+    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.budget.causes {"total":4}' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const other = dialog.getByRole('button', { name: 'portfolio:workspace.costs.budget.otherVariances {"total":2}', expanded: false });
+    expect(dialog.getByText('Internal team')).toBeInTheDocument();
+    expect(dialog.getByText('Travel')).toBeInTheDocument();
+    expect(dialog.queryByText('Contractors')).toBeNull();
+    expect(within(other.closest('tr')!).getAllByRole('cell').slice(1).map((cell) => cell.textContent)).toEqual(['7,000', '6,999', '-1']);
+    fireEvent.click(other);
+    expect(other).toHaveAttribute('aria-expanded', 'true');
+    expect(dialog.queryByText('6,999')).toBeNull();
+    expect(dialog.getByText('Contractors')).toBeInTheDocument();
+    expect(dialog.getByText('portfolio:workspace.costs.rows.hiddenLines {"count":2}')).toBeInTheDocument();
+    expect(dialog.getByText('-3')).toBeInTheDocument();
+    expect(dialog.getByText('+2')).toBeInTheDocument();
+    fireEvent.click(other);
+    expect(dialog.queryByText('Contractors')).toBeNull();
+  });
+
+  it('keeps the details accessible when all causes are small and their changes cancel out', async () => {
+    const causes = [
+      cause({ kind: 'time', employment_type_id: 'internal' }, 'changed', 2000, 2001),
+      cause({ kind: 'time', employment_type_id: 'external' }, 'changed', 2000, 1999),
+    ];
+    renderTab('projects', withBudget(frozen({ variance: { budget: 18200, at_completion: 18200, amount: 0, pct: 0, causes } })));
+    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.budget.causes {"total":1}' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText('0')).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole('button', { name: /otherVariances/ }));
+    expect(dialog.getByText('+1')).toBeInTheDocument();
+    expect(dialog.getByText('-1')).toBeInTheDocument();
+  });
+
   it('names no person at the reader level: the time by contract type', async () => {
     renderTab('projects', withBudget(frozen({ variance: { budget: 18200, at_completion: 17200, amount: -1000, pct: -5.49, causes: [CAUSES[2], CAUSES[3]].map((one) => ({ ...one, amount: -one.amount })) } })));
     expect(await screen.findByText('-1,000 EUR (-5.5%)')).toHaveClass('kanap-variance-under');

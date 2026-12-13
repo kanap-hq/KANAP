@@ -250,6 +250,8 @@ La parte inferior de la pestaña muestra estas líneas:
 - **Previsto al lanzamiento**: las fechas planificadas tal como estaban cuando el proyecto pasó a **En curso**, con el día de ese paso. La columna **Desviación del fin** compara el fin planificado con este, como `N d de retraso` o `N d de adelanto`.
 - **Hoja de ruta**: el inicio y el fin que la hoja de ruta calcula hoy para el proyecto, y en **Desviación del fin** su fin frente al fin planificado. Aparece cuando usted puede consultar la planificación y los proyectos y la hoja de ruta calcula el proyecto. La etiqueta abre la hoja de ruta con el proyecto seleccionado.
 
+Al validar la hoja de ruta, las fases y los hitos conservan sus fechas. Un aviso junto al nombre señala una fecha anterior al inicio previsto del proyecto o posterior a su fin previsto. Un hito sin fecha objetivo toma el fin de la fase vinculada.
+
 ### Fases
 
 Los proyectos pueden empezar con una plantilla de fases o un plan de fases totalmente personalizado.
@@ -363,6 +365,8 @@ La **Desviación** es el aterrizaje previsto menos el presupuesto, en importe y 
 - una persona eliminada después aparece como **Persona eliminada**
 
 Una causa marcada como **nuevo** no estaba en el presupuesto; una marcada como **retirado** ya no está en el coste. Las causas suman la desviación. La lista muestra cada una con su presupuesto, su aterrizaje previsto y su importe con signo, de mayor a menor.
+
+El número junto a **Causas** indica cuántas filas se ven al abrir la lista. **Otras desviaciones** agrupa los aumentos y las reducciones inferiores al 0,1 % del presupuesto congelado de cada partida. Las partidas nuevas y las de presupuesto cero se muestran por separado. Despliegue el grupo para ver los importes individuales en lugar de la suma.
 
 El presupuesto conserva la moneda de reporting del día en que se congeló. Si su organización cambia después de moneda de reporting, el presupuesto se muestra en su propia moneda y un aviso ocupa el lugar de la desviación: nunca se comparan dos monedas. Vuelva a congelar el presupuesto para comparar en la nueva moneda.
 

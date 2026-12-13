@@ -7,7 +7,8 @@
 export type PhaseAnomalyCode =
   | 'phase_completed_with_open_tasks'
   | 'phase_end_before_task_end'
-  | 'phase_overdue';
+  | 'phase_overdue'
+  | 'outside_project_dates';
 
 export type PhaseAnomalySeverity = 'error' | 'warning';
 
@@ -16,10 +17,21 @@ export type PhaseAnomaly = {
   severity: PhaseAnomalySeverity;
 };
 
-type AnomalyPhase = {
-  status?: string | null;
+type PlannedDates = {
+  planned_start?: string | null;
   planned_end?: string | null;
 };
+
+type AnomalyPhase = PlannedDates & { status?: string | null };
+
+export function outsideProjectDates(project: PlannedDates, ...dates: (string | null | undefined)[]): boolean {
+  const start = project.planned_start?.slice(0, 10);
+  const end = project.planned_end?.slice(0, 10);
+  return dates.some((value) => {
+    const day = value?.slice(0, 10);
+    return !!day && ((!!start && day < start) || (!!end && day > end));
+  });
+}
 
 type AnomalyTask = {
   status?: string | null;
@@ -33,6 +45,7 @@ export function computePhaseAnomalies(
   phase: AnomalyPhase,
   tasks: AnomalyTask[],
   todayYmd: string,
+  project: PlannedDates,
 ): PhaseAnomaly[] {
   const anomalies: PhaseAnomaly[] = [];
   const status = phase?.status || 'pending';
@@ -56,6 +69,10 @@ export function computePhaseAnomalies(
   // Rule 3 — phase still open while its planned end is in the past: overdue.
   if (status !== 'completed' && plannedEnd && plannedEnd < todayYmd) {
     anomalies.push({ code: 'phase_overdue', severity: 'warning' });
+  }
+
+  if (outsideProjectDates(project, phase.planned_start, phase.planned_end)) {
+    anomalies.push({ code: 'outside_project_dates', severity: 'warning' });
   }
 
   return anomalies;

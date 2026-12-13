@@ -250,6 +250,8 @@ The bottom of the tab shows these lines:
 - **Planned at launch**: the planned dates as they were when the project moved to **In progress**, with the day of that move. The **End variance** column compares the planned end with this one, as `Nd late` or `Nd early`.
 - **Roadmap**: the start and end the roadmap computes for the project today, and in **End variance** its end against the planned end. It shows when you can read the planning and the projects and the roadmap computes the project. The label opens the roadmap with the project selected.
 
+Validating the roadmap leaves phases and milestones in place. A warning beside a name marks a date before the project’s planned start or after its planned end. A milestone without a target date uses the end of its linked phase.
+
 ### Phases
 
 Projects can start with a phase template or a fully custom phase plan.
@@ -362,6 +364,8 @@ The **Variance** is the expected landing less the budget, in amount and in perce
 - a person deleted since reads **Deleted person**
 
 A cause marked **new** was not in the budget; one marked **removed** is no longer in the cost. The causes add up to the variance. The list gives each one with its budget, its expected landing and its signed amount, the largest first.
+
+The number beside **Causes** counts the rows shown when you open the list. **Other variances** groups changes smaller than 0.1% of each item’s frozen budget, whether costs rose or fell. New items and items with a zero budget stay separate. Expand the group to see the individual amounts in place of their sum.
 
 The budget keeps the reporting currency of its day. If your organisation changes its reporting currency later, the budget shows in its own currency and a warning takes the place of the variance: two currencies are never compared. Freeze the budget again to compare in the new currency.
 

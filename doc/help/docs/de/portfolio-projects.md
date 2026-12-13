@@ -250,6 +250,8 @@ Der untere Teil des Reiters zeigt diese Zeilen:
 - **Beim Start geplant**: die geplanten Daten, wie sie waren, als das Projekt zu **In Bearbeitung** wechselte, mit dem Tag dieses Wechsels. Die Spalte **Abweichung beim Ende** vergleicht das geplante Ende mit diesem, als `N T zu spät` oder `N T zu früh`.
 - **Roadmap**: Beginn und Ende, die die Roadmap heute für das Projekt berechnet, und in **Abweichung beim Ende** ihr Ende gegenüber dem geplanten Ende. Sie erscheint, wenn Sie die Planung und die Projekte lesen dürfen und die Roadmap das Projekt berechnet. Die Beschriftung öffnet die Roadmap mit dem ausgewählten Projekt.
 
+Bei der Bestätigung der Roadmap bleiben Phasen und Meilensteine unverändert. Eine Warnung neben dem Namen kennzeichnet einen Termin vor dem geplanten Projektbeginn oder nach dem geplanten Projektende. Ohne Zieldatum gilt für einen Meilenstein das Ende der verknüpften Phase.
+
 ### Phasen
 
 Projekte können mit einer Phasenvorlage oder einem vollständig benutzerdefinierten Phasenplan beginnen.
@@ -363,6 +365,8 @@ Die **Abweichung** ist der erwartete Endwert minus das Budget, als Betrag und in
 - eine inzwischen gelöschte Person erscheint als **Gelöschte Person**
 
 Eine mit **neu** markierte Ursache war nicht im Budget; eine mit **entfernt** markierte ist nicht mehr in den Kosten. Die Ursachen ergeben zusammen die Abweichung. Die Liste zeigt jede mit ihrem Budget, ihrem erwarteten Endwert und ihrem Betrag samt Vorzeichen, die größte zuerst.
+
+Die Zahl neben **Ursachen** gibt an, wie viele Zeilen Sie beim Öffnen sehen. **Sonstige Abweichungen** fasst Erhöhungen und Senkungen von weniger als 0,1 % des eingefrorenen Budgets der jeweiligen Position zusammen. Neue Positionen und Positionen mit einem Budget von null bleiben einzeln sichtbar. Klappen Sie die Gruppe auf, um statt der Summe die Einzelbeträge zu sehen.
 
 Das Budget behält die Berichtswährung des Tages, an dem es eingefroren wurde. Ändert Ihre Organisation später ihre Berichtswährung, erscheint das Budget in seiner eigenen Währung und ein Hinweis ersetzt die Abweichung: Zwei Währungen werden nie verglichen. Frieren Sie das Budget neu ein, um in der neuen Währung zu vergleichen.
 

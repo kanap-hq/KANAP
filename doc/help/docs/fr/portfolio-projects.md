@@ -250,6 +250,8 @@ Le bas de l'onglet affiche ces lignes :
 - **Prévu au lancement** : les dates prévues telles qu'elles étaient au passage du projet à **En cours**, avec le jour de ce passage. La colonne **Écart sur la fin** compare la fin prévue avec celle-ci, sous la forme `Nj de retard` ou `Nj d'avance`.
 - **Feuille de route** : le début et la fin que la feuille de route calcule aujourd'hui pour le projet, et dans **Écart sur la fin** sa fin par rapport à la fin prévue. Elle apparaît quand vous pouvez consulter la planification et les projets et que la feuille de route calcule le projet. Le libellé ouvre la feuille de route avec le projet sélectionné.
 
+La validation de la feuille de route laisse les phases et les jalons en place. Un avertissement à côté du nom signale une date antérieure au début prévu du projet ou postérieure à sa fin prévue. Un jalon sans date cible reprend la fin de la phase liée.
+
 ### Phases
 
 Les projets peuvent démarrer avec un modèle de phases ou un plan de phases entièrement personnalisé.
@@ -363,6 +365,8 @@ L'**Écart** est l'atterrissage prévu moins le budget, en montant et en pourcen
 - une personne supprimée depuis s'affiche **Personne supprimée**
 
 Une cause marquée **nouveau** n'était pas dans le budget ; une cause marquée **retiré** n'est plus dans le coût. Les causes s'additionnent pour donner l'écart. La liste donne chacune avec son budget, son atterrissage prévu et son montant signé, la plus grande d'abord.
+
+Le nombre à côté de **Causes** correspond aux lignes visibles à l’ouverture. **Autres écarts** regroupe les hausses et les baisses inférieures à 0,1 % du budget figé de chaque poste. Les nouveaux postes et ceux dont le budget est nul restent distincts. Dépliez le groupe pour remplacer la somme par le détail des montants.
 
 Le budget garde la devise de reporting du jour où il a été figé. Si votre organisation change ensuite de devise de reporting, le budget s'affiche dans sa propre devise et un avertissement remplace l'écart : deux devises ne sont jamais comparées. Figez de nouveau le budget pour comparer dans la nouvelle devise.
 

@@ -449,7 +449,7 @@ export default function ContributorsPage() {
         title={t('contributors.dialog.title')}
         onClose={() => setAddDialogOpen(false)}
         onSave={handleAdd}
-        saveLabel={adding ? t('contributors.dialog.adding') : t('common:buttons.add')}
+        saveLabel={t('common:buttons.add')}
         saveDisabled={!selectedUserId}
         saveLoading={adding}
       >
