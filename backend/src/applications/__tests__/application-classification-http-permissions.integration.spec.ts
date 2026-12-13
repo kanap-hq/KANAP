@@ -136,6 +136,9 @@ async function main() {
     const clash = await request(settingsAdmin, '/it-ops/settings', { method: 'PATCH', body: JSON.stringify({ accessMethods: [{ code: 'web', label: 'Web' }, { label: 'web' }] }) });
     assert.equal(clash.status, 400);
     assert.match((clash.body as any).message, /clashes with/);
+    for (const suffix of ['', '?preset=reading']) {
+      assert.equal((await request(reader, '/applications/export' + suffix)).status, 403, 'both files need applications:admin');
+    }
     assert.equal((await request(reader, '/applications', { method: 'POST', body: JSON.stringify({ name: 'reader denied' }) })).status, 403);
     assert.equal((await request(reader, `/applications/${randomUUID()}/classification-review`, { method: 'POST', body: JSON.stringify({ expected_revision: 0 }) })).status, 403);
     assert.equal((await request(unrelated, '/applications/classification-catalog')).status, 403);

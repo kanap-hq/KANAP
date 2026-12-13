@@ -245,6 +245,7 @@ export default function CsvImportDialogV2({
               >
                 {t('csv.downloadTemplate')}
               </Button>
+              {entity === 'applications' && <InfoHint text={t('csv.applicationsTemplateHint')} />}
               {example && <ImportExampleButton example={example} onError={setError} />}
             </Box>
             <Divider sx={{ mb: 2 }} />

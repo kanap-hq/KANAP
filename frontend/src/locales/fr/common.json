@@ -566,6 +566,7 @@
     "fullExport": "Export complet",
     "customSelection": "Sélection personnalisée",
     "fieldsSelected": "{{selected}} champs sélectionnés sur {{total}}",
+    "applicationsTemplateHint": "Écrivez __ALL__ pour tout le groupe. Séparez les déploiements par un point-virgule et les sociétés par |.\nprod/Europe:Nord|Sud; qa",
     "downloadTemplate": "Télécharger le modèle",
     "downloadExample": "Télécharger un exemple",
     "uploadDescription": "Téléversez un CSV avec des séparateurs point-virgule et les titres de colonnes exactement identiques au modèle.",
@@ -721,6 +722,8 @@
     },
     "presets": {
       "applications": {
+        "full": "Export complet (réimportable)",
+        "reading": "Sociétés et déploiements (lecture seule)",
         "enrichment": "Enrichissement des données"
       },
       "assets": {

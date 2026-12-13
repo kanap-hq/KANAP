@@ -566,6 +566,7 @@
     "fullExport": "Exportación completa",
     "customSelection": "Selección personalizada",
     "fieldsSelected": "{{selected}} de {{total}} campos seleccionados",
+    "applicationsTemplateHint": "Escriba __ALL__ para todo el grupo. Separe los despliegues con un punto y coma y las empresas con |.\nprod/Europa:Norte|Sur; qa",
     "downloadTemplate": "Descargar plantilla",
     "downloadExample": "Descargar un ejemplo",
     "uploadDescription": "Cargue un CSV con separadores de punto y coma y títulos de columna exactos de la plantilla.",
@@ -721,6 +722,8 @@
     },
     "presets": {
       "applications": {
+        "full": "Exportación completa (para reimportar)",
+        "reading": "Empresas y despliegues (solo lectura)",
         "enrichment": "Enriquecimiento de datos"
       },
       "assets": {

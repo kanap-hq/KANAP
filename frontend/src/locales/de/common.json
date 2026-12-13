@@ -566,6 +566,7 @@
     "fullExport": "Vollständiger Export",
     "customSelection": "Benutzerdefinierte Auswahl",
     "fieldsSelected": "{{selected}} von {{total}} Feldern ausgewählt",
+    "applicationsTemplateHint": "Schreiben Sie __ALL__ für den gesamten Konzern. Trennen Sie Bereitstellungen mit einem Semikolon und Unternehmen mit |.\nprod/Europa:Nord|Süd; qa",
     "downloadTemplate": "Vorlage herunterladen",
     "downloadExample": "Beispiel herunterladen",
     "uploadDescription": "Laden Sie eine CSV-Datei mit Semikolon-Trennzeichen und exakten Spaltenüberschriften aus der Vorlage hoch.",
@@ -721,6 +722,8 @@
     },
     "presets": {
       "applications": {
+        "full": "Vollständiger Export (zum Reimport)",
+        "reading": "Unternehmen und Bereitstellungen (schreibgeschützt)",
         "enrichment": "Datenanreicherung"
       },
       "assets": {

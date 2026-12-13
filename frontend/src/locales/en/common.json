@@ -566,6 +566,7 @@
     "fullExport": "Full export",
     "customSelection": "Custom selection",
     "fieldsSelected": "{{selected}} of {{total}} fields selected",
+    "applicationsTemplateHint": "Use __ALL__ for the whole group. Separate deployments with a semicolon and companies with |.\nprod/Europe:North|South; qa",
     "downloadTemplate": "Download template",
     "downloadExample": "Download an example",
     "uploadDescription": "Upload a CSV with semicolon separators and exact column titles from the template.",
@@ -721,6 +722,8 @@
     },
     "presets": {
       "applications": {
+        "full": "Full export (for reimport)",
+        "reading": "Companies and deployments (read only)",
         "enrichment": "Data enrichment"
       },
       "assets": {
