@@ -4276,7 +4276,9 @@ export class AiQueryExecutor {
         { manager: context.manager },
       );
       const companies = await this.interfaceCompaniesRead(context, row);
-      return { ...this.toDetailResult(this.mapInterface(row), row), ...companies };
+      // A direct route can retain old associations for editing. Report only the active route.
+      const detail = row.integration_route_type === 'direct' ? { ...row, middleware_application_ids: [] } : row;
+      return { ...this.toDetailResult(this.mapInterface(row), detail), ...companies };
     }
 
     if (entityType === 'connections') {

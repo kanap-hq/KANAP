@@ -89,7 +89,8 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   const intf = (name: string) => insertId(runner,
     `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
      VALUES ($1, $2, 'Purpose', $3, $4, 'master_data', 'direct', 'active')`, [tenantId, name, billing, group]);
-  await intf('Computed feed');
+  const direct = await intf('Computed feed');
+  await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [tenantId, direct, broker]);
   const restricted = await intf('Restricted feed');
   await runner.query("UPDATE interfaces SET integration_route_type = 'via_middleware' WHERE tenant_id = $1 AND id = $2", [tenantId, restricted]);
   await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [tenantId, restricted, broker]);
@@ -180,6 +181,9 @@ async function testInterfaces(h: Harness, runner: QueryRunner, s: Seed) {
   assert.deepEqual([counts.North, counts.South], [2, 1], `grouped by company (${JSON.stringify(grouped.groups)})`);
   const detail = await h.executor.executeDetail(c, { entity_type: 'interfaces', entity_id: 'Restricted feed' });
   assert.deepEqual(detail.data.middleware, [{ reference: 'APP-3', name: 'Lonely' }]);
+  const direct = await h.executor.executeDetail(c, { entity_type: 'interfaces', entity_id: 'Computed feed' });
+  assert.deepEqual(direct.data.middleware, []);
+  assert.deepEqual(direct.data.middleware_application_ids, [], 'old associations are not part of a direct route');
   assert.deepEqual([detail.data.companies, detail.data.restricted_companies], [['North'], [{ name: 'North', out_of_rule: false }]], 'the detail');
 
   const without = ctx(runner, s, 'landscape');
