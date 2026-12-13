@@ -261,7 +261,7 @@ export default function CostBudgetBand({ id, status, data, budget, typeName, onE
                   </tr>
                 )}
               </tbody>
-              {expanded && <Box component="tbody" sx={{ '& td:first-child': { pl: '26px' } }}>{other.map(causeRow)}</Box>}
+              {expanded && <Box component="tbody" sx={{ '& td:first-of-type': { pl: '26px' } }}>{other.map(causeRow)}</Box>}
             </table>
           </Box>
         </KanapDialog>
