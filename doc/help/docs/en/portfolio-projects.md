@@ -250,6 +250,8 @@ The bottom of the tab shows these lines:
 - **Planned at launch**: the planned dates as they were when the project moved to **In progress**, with the day of that move. The **End variance** column compares the planned end with this one, as `Nd late` or `Nd early`.
 - **Roadmap**: the start and end the roadmap computes for the project today, and in **End variance** its end against the planned end. It shows when you can read the planning and the projects and the roadmap computes the project. The label opens the roadmap with the project selected.
 
+Validating the roadmap leaves phases and milestones in place. A warning beside a name marks a date before the project’s planned start or after its planned end. A milestone without a target date uses the end of its linked phase.
+
 ### Phases
 
 Projects can start with a phase template or a fully custom phase plan.

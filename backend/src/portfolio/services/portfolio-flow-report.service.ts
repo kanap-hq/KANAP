@@ -93,7 +93,7 @@ type EntitySpec = {
   openStatuses: readonly string[];
   /**
    * The live rows in scope, aliased `l`, exposing `id`, `created_at`, `status`, `task_type_id`,
-   * `planned_end`, `item_number` and `name`.
+   * `planned_end`, `baseline_end_date`, `item_number` and `name`.
    */
   liveSql: string;
   /** Business reference prefix and workspace route, for the stuck items. */
@@ -113,7 +113,7 @@ const ENTITIES: Record<EntityKey, EntitySpec> = {
     openStatuses: OPEN_STATUSES.tasks,
     liveSql: `
       SELECT t.id, t.created_at, t.status, t.task_type_id,
-             NULL::date AS planned_end, t.item_number, t.title AS name
+             NULL::date AS planned_end, NULL::date AS baseline_end_date, t.item_number, t.title AS name
       FROM tasks t
       LEFT JOIN portfolio_projects pp
         ON pp.id = t.related_object_id
@@ -134,7 +134,7 @@ const ENTITIES: Record<EntityKey, EntitySpec> = {
     openStatuses: OPEN_STATUSES.requests,
     liveSql: `
       SELECT r.id, r.created_at, r.status, NULL::uuid AS task_type_id,
-             NULL::date AS planned_end, r.item_number, r.name
+             NULL::date AS planned_end, NULL::date AS baseline_end_date, r.item_number, r.name
       FROM portfolio_requests r
       WHERE r.tenant_id = $1
     `,
@@ -151,7 +151,7 @@ const ENTITIES: Record<EntityKey, EntitySpec> = {
     openStatuses: OPEN_STATUSES.projects,
     liveSql: `
       SELECT p.id, p.created_at, p.status, NULL::uuid AS task_type_id,
-             p.planned_end, p.item_number, p.name
+             p.planned_end, p.baseline_end_date, p.item_number, p.name
       FROM portfolio_projects p
       WHERE p.tenant_id = $1
     `,
@@ -442,7 +442,7 @@ export class PortfolioFlowReportService {
         ORDER BY a.id, a.created_at ASC, a.aid ASC
       ),
       item AS (
-        SELECT l.id, l.status AS live_status, l.task_type_id, l.planned_end,
+        SELECT l.id, l.status AS live_status, l.task_type_id, l.baseline_end_date,
                COALESCE(ce.created_at, l.created_at) AS created_instant
         FROM live l
         LEFT JOIN create_ev ce ON ce.id = l.id
@@ -587,7 +587,7 @@ export class PortfolioFlowReportService {
         : `NULL::json`;
 
     // A cancelled project never ran, so it says nothing about how long a project takes: the
-    // duration and the gap to the planned end are read on the finished ones only.
+    // duration and the gap to the baseline end are read on the finished ones only.
     const done =
       key === 'projects'
         ? `
@@ -597,11 +597,11 @@ export class PortfolioFlowReportService {
             'measuredCount', COUNT(*) FILTER (WHERE lt.close_status = 'done' AND ${MEASURED}),
             'medianDays', ${medianOf(`lt.close_status = 'done'`)},
             'withPlannedEnd', COUNT(*) FILTER (
-              WHERE lt.close_status = 'done' AND lt.planned_end IS NOT NULL AND ${MEASURED}
+              WHERE lt.close_status = 'done' AND lt.baseline_end_date IS NOT NULL AND ${MEASURED}
             ),
             'medianOverrunDays', ROUND(
               percentile_cont(0.5) WITHIN GROUP (ORDER BY lt.overrun_days)
-                FILTER (WHERE lt.close_status = 'done' AND lt.planned_end IS NOT NULL AND ${MEASURED})::numeric,
+                FILTER (WHERE lt.close_status = 'done' AND lt.baseline_end_date IS NOT NULL AND ${MEASURED})::numeric,
               1
             )::float8
           )
@@ -621,9 +621,9 @@ export class PortfolioFlowReportService {
         ORDER BY e.id, e.created_at DESC, e.aid DESC
       ),
       lead_time AS (
-        SELECT i.id, i.task_type_id, i.planned_end, wl.status AS close_status, wl.action AS close_action,
+        SELECT i.id, i.task_type_id, i.baseline_end_date, wl.status AS close_status, wl.action AS close_action,
                EXTRACT(EPOCH FROM (wl.created_at - i.created_instant)) / 86400.0 AS days,
-               ((wl.created_at AT TIME ZONE $4)::date - i.planned_end) AS overrun_days
+               ((wl.created_at AT TIME ZONE $4)::date - i.baseline_end_date) AS overrun_days
         FROM window_last wl
         JOIN item i ON i.id = wl.id
         WHERE wl.status = ANY($3::text[])
