@@ -735,7 +735,7 @@ export default function InterfaceWorkspacePage() {
           variant="action"
           startIcon={<HubOutlinedIcon sx={{ fontSize: '14px !important' }} />}
           size="small"
-          onClick={() => navigate(`/it/interface-map?focusInterfaceId=${current.id}`)}
+          onClick={() => navigate(`/it/interface-map?focusInterfaceId=${workspaceRouteId}`)}
         >
           {t('workspace.interface.viewInMap')}
         </Button>

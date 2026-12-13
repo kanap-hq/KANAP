@@ -173,7 +173,7 @@ La pestaña Entornos gestiona los enlaces por entorno que convierten las plantil
 **Entornos**:
 
 - **Añadir entorno** (`applications:member`) ofrece los entornos donde las aplicaciones de origen y destino (y el middleware, en una ruta vía middleware) tienen todas un despliegue que un enlace puede unir (vea **Panel de enlace** más abajo). Los despliegues se crean en el espacio de trabajo Aplicaciones. Cuando ningún entorno cumple, el botón queda atenuado y su información emergente da el motivo, por ejemplo una aplicación sin despliegue.
-- Un entorno aparece en la matriz cuando usted lo añade o cuando tiene un enlace.
+- Añada al menos un enlace para conservar un entorno. Una columna sin enlaces desaparece al salir de la pestaña.
 - Para eliminar un entorno, haga clic en el icono de papelera de la cabecera de su columna. La confirmación indica el número de enlaces que se eliminan con él.
 - Una banda encima de la matriz muestra cada entorno con el número de tramos configurados sobre el total, por ejemplo `QA 2/3`. El punto es verde cuando todos los tramos están configurados, naranja cuando lo están algunos y gris cuando no lo está ninguno.
 
@@ -308,7 +308,7 @@ Con **Copiar enlaces de entorno** marcado, el diálogo muestra los enlaces antes
 | Grupos y reglas de mapeo | No |
 | Adjuntos | No |
 
-**Nomenclatura**: La copia recibe " - copia" añadido tanto al nombre como al código de interfaz. Un código de interfaz vacío permanece vacío. La copia recibe su propia referencia.
+La copia recibe su propia referencia. En español, su nombre termina en « - copia ». El código de interfaz conserva el sufijo técnico `-copy`. Un código vacío sigue vacío.
 
 ### Migración de versión (desde el versionado de aplicaciones)
 
@@ -329,6 +329,8 @@ Use esto al actualizar una aplicación a una nueva versión y necesite migrar in
 ---
 
 ## Preguntar al asistente
+
+Pregunte a Kad qué entornos tienen enlaces y cuántos tramos están enlazados en cada uno.
 
 [Kad](ai-assistant.md) lee las empresas de cada interfaz, calculadas o restringidas. También restringe una interfaz a algunas empresas, o quita la restricción, como una vista previa que usted aprueba. Cuando el cambio elimina enlaces, la vista previa los lista, y la aprobación los comprueba de nuevo. Ese cambio no se puede deshacer: cambie de nuevo las empresas con una nueva vista previa.
 

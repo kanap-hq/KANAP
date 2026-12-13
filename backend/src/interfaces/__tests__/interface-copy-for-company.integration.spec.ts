@@ -58,12 +58,24 @@ const bindingsOf = async (ctx: Ctx, id: string) => (await ctx.manager.query(
 
 async function testCopied() {
   await inWorld(async (ctx) => {
+    const coverage = await ctx.crud.get(ctx.intf, { include: 'environment_coverage' }, m(ctx));
+    assert.deepEqual(coverage.environment_coverage, {
+      total_legs: 1, environments: [{ environment: 'prod', linked_legs: 1 }, { environment: 'qa', linked_legs: 1 }],
+    });
     const plan = await ctx.crud.previewDuplicate(ctx.intf, { company_id: ctx.A }, m(ctx));
     assert.equal(plan.company.name, 'Armor SA');
     assert.deepEqual(plan.bindings.map((b) => [b.environment, b.copied, b.source?.id, b.target?.id]),
       [['prod', true, ctx.prodA, ctx.vaultA], ['qa', true, ctx.qa, ctx.vaultQa]], 'each binding moves onto the deployment of Armor');
     assert.deepEqual(plan.bindings[0].source?.companies.map((c) => c.id), [ctx.A], 'named with the pieces of its label');
-    const copy = await ctx.crud.duplicate(ctx.intf, ctx.tenantId, null, { ...m(ctx), copyBindings: true, companyId: ctx.A });
+    const [role] = await ctx.manager.query(
+      `INSERT INTO roles (tenant_id, role_name) VALUES ($1, 'Interface owner') RETURNING id`, [ctx.tenantId],
+    );
+    const [actor] = await ctx.manager.query(
+      `INSERT INTO users (tenant_id, role_id, email, first_name, last_name, locale)
+       VALUES ($1, $2, 'owner@example.test', 'Anne', 'Dupont', 'fr') RETURNING id`, [ctx.tenantId, role.id],
+    );
+    const copy = await ctx.crud.duplicate(ctx.intf, ctx.tenantId, actor.id, { ...m(ctx), copyBindings: true, companyId: ctx.A });
+    assert.equal(copy.name, 'Ledger to Vault - copie');
     const restriction = (await ctx.manager.query(`SELECT company_id::text AS id FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2`, [ctx.tenantId, copy.id]))
       .map((row: { id: string }) => row.id);
     assert.deepEqual(restriction, [ctx.A], 'the copy is restricted to Armor');

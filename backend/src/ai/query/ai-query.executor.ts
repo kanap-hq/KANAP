@@ -4272,7 +4272,7 @@ export class AiQueryExecutor {
     if (entityType === 'interfaces') {
       const row = await this.interfaces.get(
         entityId,
-        { include: 'relations,legs,attachments,middleware_applications' },
+        { include: 'relations,legs,attachments,middleware_applications,environment_coverage' },
         { manager: context.manager },
       );
       const companies = await this.interfaceCompaniesRead(context, row);
