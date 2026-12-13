@@ -99,7 +99,7 @@ describe('SampleDataPage', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/Fromage & Co, a fictional cheese maker/)).toBeInTheDocument();
     expect(within(dialog).getByText('4 companies in France, the Netherlands, Italy and the United States')).toBeInTheDocument();
-    expect(within(dialog).getByText('18 fictional users, who cannot sign in')).toBeInTheDocument();
+    expect(within(dialog).getByText('19 fictional users, who cannot sign in')).toBeInTheDocument();
     expect(within(dialog).getByText(/instances, interfaces and connections/)).toBeInTheDocument();
     expect(within(dialog).getByText(/budget of the current year/)).toBeInTheDocument();
     expect(await within(dialog).findByText('The starting company "Northwind Trading" is replaced by the sample companies.')).toBeInTheDocument();

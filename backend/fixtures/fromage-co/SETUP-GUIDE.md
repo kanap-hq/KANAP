@@ -106,13 +106,20 @@ its own: load the current dataset on a new tenant instead.
    file. A supplier or contact the file names and the tenant lacks stops the
    runner.
    **Demand scores**: after the requests import, the runner fills the default
-   criteria of three demands, in the workspace language. On the demand list, Cave Climate
-   Digital Twin scores 64, AI Cheese Grading scores 44 and Smart Packaging
-   Automation scores 26. Automated Warehouse Inventory stays unscored. A
+   criteria of the four demands, in the workspace language. On the demand list, Cave Climate
+   Digital Twin scores 64, AI Cheese Grading scores 44, Automated Warehouse
+   Inventory scores 38 and Smart Packaging Automation scores 26. A
    re-run writes the same choices and leaves the scores as they are. When
    the tenant's criteria differ from that default set, the runner
    leaves the scores as they are and continues.
-5. **Demo user passwords**: all 18 imported users get the required
+   **Project scores**: every open project gets its choices on the same
+   criteria (`PROJECT_SCORES` in `portfolio-story.mjs`), so the roadmap's
+   starting order is the planning mock-up's: started projects first, then
+   the others, each by score. A project that holds them already is left as
+   it is. The project converted from Cave Climate Digital Twin keeps its
+   demand's score. The two done projects stay unscored: the API refuses to
+   score a done or cancelled project.
+5. **Demo user passwords**: all 19 imported users get the required
    `--demo-password` so you can log in as e.g.
    `thomas.berger@fromage-co.example` during a demo. Pass `--demo-password ''`
    to create them without a password.
@@ -121,7 +128,8 @@ its own: load the current dataset on a new tenant instead.
    interface↔connection links, contract↔spend links, spend↔application links,
    contract↔application links, portfolio teams and capacity, project phases
    (the project converted from Cave Climate Digital Twin starts with its first
-   phase) and team members, company
+   phase) and team members, the people named on two requests, two dependencies
+   between projects, company
    allocations on selected spend/CAPEX versions. Then the IT landscape: the
    `PAR-VSPHERE-CL01` and `PAR-SQL-CL01` clusters and their members. The
    Paris vSphere landscape has the `PAR-SAN-01` storage array, its three ESXi
@@ -164,7 +172,7 @@ its own: load the current dataset on a new tenant instead.
    it is confirmed: see "AI prerequisites").
 
 Flags: `--skip-relations`, `--skip-agents`, `--org`, `--country`, `--year`,
-`--shift-years`, `--language` (see "Languages"), `--activation-token` (see below), `--netbox-test-cases`,
+`--shift-years`, `--today` (see "Dates and years"), `--language` (see "Languages"), `--activation-token` (see below), `--netbox-test-cases`,
 `--accept-included-model` (see "AI prerequisites"),
 `--contact-suppliers-only` (see "Linking the contacts to their suppliers").
 
@@ -250,15 +258,41 @@ the year the relative `y_*` budget columns are read against. A 29 February
 moved to a common year becomes the 28th. Years written inside a text (a note
 saying "2026 actuals") do not move. The files on disk never change.
 
+The portfolio is dated from the day of the load instead: the projects
+(`16-portfolio-projects.csv`), the requests (`17-portfolio-requests.csv`),
+the tasks of a project in `19-tasks.csv`, the project phases and the project
+converted from Cave Climate Digital Twin move by whole weeks, from the week of
+Monday 7 December 2026 to the week of the load. The days of the week stay as
+written, so the roadmap tells the same story whatever the day: Workday Global
+Rollout and Facturation électronique 2026 are due on 31 December and miss it by
+one and five weeks, even served first; three projects end later than planned
+(Facturation électronique 2026, Espace contrats fournisseurs, Endpoint
+Compliance Automation); simulating AI Cheese Grading pushes Digital Cheese
+Passport past its planned end; two projects wait for another one; Branch
+Network Segmentation starts no earlier than 15 February (the `deadline` and
+`not_before` columns; dates of the anchor week). The loader sets no
+scheduling mode: every project takes the default, together
+(`portfolio-story.mjs` holds the teams, contributor cards, scores and
+dependencies; `src/portfolio/__tests__/sample-roadmap-scenario.spec.ts`
+checks the story). `--today YYYY-MM-DD` (command line only) loads the
+portfolio as on that day; without it, the day of the run, on the server's
+clock (UTC in the API container): near midnight on a Sunday or Monday, a
+person in another time zone sees the roadmap a week before or after the
+load. The story is drawn for the days right after the load: progress does not
+move by itself, so each week later every gap grows by a week, and after four
+weeks other projects start to run late.
+
 Past events stay in the past whatever the day of the load. The incidents
 (`31-incidents.csv`, `32-incident-journal.csv`, `19b-incident-tasks.csv`) move
 one year less while their last day, 19 October, moved, is not yet past. The
-time booked on the Cave Climate Digital Twin project keeps its days once
-22 October, moved, is past; before, its five entries move back together so
-the last one falls on the day before the load.
+time booked on the Cave Climate Digital Twin project moves with the portfolio;
+when its last day, 22 October moved, is not yet past (a `--today` in the
+future), its five entries move back together so the last one falls on the
+day before the run.
 
-Without `--shift-years`, the runner behaves as before: the dates as written,
-and the `y_*` budget columns read against the current year.
+Without `--shift-years`, the runner behaves as before outside the portfolio:
+the dates as written, and the `y_*` budget columns read against the current
+year.
 
 ## Languages
 

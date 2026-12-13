@@ -1,0 +1,383 @@
+import * as assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { backendPath } from '../../common/__tests__/backend-root';
+import { PortfolioCriteriaService } from '../portfolio-criteria.service';
+import { DEFAULT_PROJECT_SCHEDULING_MODE } from '../portfolio-project.entity';
+import { NO_ROADMAP_IN_FORCE, READ_STATUSES } from '../services/portfolio-planning-reading';
+import { PlanningInput, PlanningProject, PlanningSide } from '../services/portfolio-planning-prepare';
+import { RoadmapResult, computeRoadmap } from '../services/portfolio-planning-roadmap';
+
+// The sample portfolio (fixtures/fromage-co) tells the roadmap's story whatever the day it is
+// loaded: its dates move by whole weeks from the week of the load (scripts/lib/fixture-csv.mjs).
+// The input of the calculation is built here as the loader writes it and the roadmap reads it
+// (portfolio-story.mjs, the CSV files, the converted cave project), on three simulated days: a
+// Friday, a Thursday and a Monday. The loader sets no scheduling mode: every project takes the
+// default, "together" (collaborative); the settings are the default ones. AI Cheese Grading is simulated as the project it would become: effort from its
+// two time estimations by the rule of the conversion, its leads and named people, no progress.
+
+type Row = Record<string, string>;
+type Sides = { it: string[]; business: string[] };
+type Scored = { name: string; values: Record<string, string> };
+type Criterion = { name: string; inverted: boolean; weight: number; values: string[] };
+type CsvModule = {
+  parseCsv: (content: string) => Row[];
+  portfolioWeekShift: (loadDay: string) => number;
+  shiftFixtureText: (name: string, content: string, shift: { years: number; weeks: number }) => string;
+  shiftIsoDateByWeeks: (value: string, weeks: number) => string | null;
+};
+type StoryModule = {
+  CONTRIBUTORS: Array<{ email: string; team: string | null; availability: number }>;
+  PROJECT_TEAMS: Record<string, Sides>;
+  REQUEST_TEAMS: Record<string, Sides>;
+  PROJECT_SCORES: Scored[];
+  PROJECT_DEPENDENCIES: Array<[string, string]>;
+  portfolioTeams: (t: (text: string) => string) => Array<{ key: string }>;
+};
+type SampleModule = {
+  CAVE_PROJECT: {
+    planned_start: string;
+    planned_end: string;
+    actual_start: string;
+    estimated_effort_it: number;
+    estimated_effort_business: number;
+    execution_progress: number;
+  };
+};
+type ScoresModule = {
+  DEFAULT_CRITERIA: Criterion[];
+  DEMAND_SCORES: Scored[];
+  demandScore: (criteria: unknown[], values: Record<string, string>) => number;
+};
+
+// The spec compiles to CommonJS. require() cannot load these ESM modules, so the import stays
+// inside a string and Node loads it.
+const importer = new Function('specifier', 'return import(specifier)') as <T>(specifier: string) => Promise<T>;
+const load = <T>(...parts: string[]) => importer<T>(pathToFileURL(backendPath(...parts)).href);
+const FIXTURES = backendPath('fixtures', 'fromage-co');
+const CAVE = 'Cave Climate Digital Twin';
+const GRADING = 'AI Cheese Grading';
+
+/** The days the spec loads the portfolio on: a Friday, a Thursday and a Monday. */
+const DAYS = ['2027-01-15', '2027-07-15', '2027-03-01'];
+
+/** The order of the planning mock-up: started projects, then the others, each by score. */
+const MOCK_UP_ORDER = [
+  'PRJ-16', 'PRJ-4', 'PRJ-5', 'PRJ-3', 'PRJ-15', 'PRJ-12', 'PRJ-10', 'PRJ-14',
+  'PRJ-13', 'PRJ-9', 'PRJ-11', 'PRJ-6', 'PRJ-7', 'PRJ-8',
+];
+
+const parseEffortFromLabel = (label: string): number | null =>
+  (PortfolioCriteriaService.prototype as unknown as { parseEffortFromLabel: (l: string) => number | null }).parseEffortFromLabel(label);
+
+interface Fixture {
+  csv: CsvModule;
+  story: StoryModule;
+  sample: SampleModule;
+  scores: ScoresModule;
+}
+
+async function fixture(): Promise<Fixture> {
+  return {
+    csv: await load<CsvModule>('scripts', 'lib', 'fixture-csv.mjs'),
+    story: await load<StoryModule>('fixtures', 'fromage-co', 'portfolio-story.mjs'),
+    sample: await load<SampleModule>('fixtures', 'fromage-co', 'sample-story.mjs'),
+    scores: await load<ScoresModule>('fixtures', 'fromage-co', 'demand-scores.mjs'),
+  };
+}
+
+/** The score the engine stores for these criteria labels (demand-scores.mjs, demandScore). */
+function scoreOf(f: Fixture, values: Record<string, string>): number {
+  const ids = (name: string) => f.scores.DEFAULT_CRITERIA.findIndex((c) => c.name === name);
+  const criteria = f.scores.DEFAULT_CRITERIA.map((c, i) => ({
+    id: `c${i}`,
+    name: c.name,
+    inverted: c.inverted,
+    weight: c.weight,
+    values: c.values.map((label, position) => ({ id: `c${i}v${position}`, label, position })),
+  }));
+  const selected: Record<string, string> = {};
+  for (const [name, label] of Object.entries(values)) {
+    const i = ids(name);
+    assert.ok(i >= 0 && f.scores.DEFAULT_CRITERIA[i].values.includes(label), `${name}: ${label}`);
+    selected[`c${i}`] = `c${i}v${f.scores.DEFAULT_CRITERIA[i].values.indexOf(label)}`;
+  }
+  return f.scores.demandScore(criteria, selected);
+}
+
+/**
+ * The input of the roadmap for a load on `loadDay`, read on `viewedOn` (the day of the load by
+ * default); with the simulated request on demand.
+ */
+function scenario(f: Fixture, loadDay: string, withRequest = false, viewedOn = loadDay): PlanningInput {
+  const weeks = f.csv.portfolioWeekShift(loadDay);
+  const rows = (name: string) =>
+    f.csv.parseCsv(f.csv.shiftFixtureText(name, readFileSync(path.join(FIXTURES, name), 'utf8'), { years: 0, weeks }));
+  const date = (value: string) => f.csv.shiftIsoDateByWeeks(value, weeks);
+  const teams = (name: string): Sides => f.story.PROJECT_TEAMS[name] ?? { it: [], business: [] };
+  const side = (lead: string, members: string[]): PlanningSide => ({ leadId: lead || null, memberIds: members });
+
+  const projectRows = rows('16-portfolio-projects.csv');
+  const idByName = new Map(projectRows.map((r, i) => [r.name, `PRJ-${i + 1}`]));
+  idByName.set(CAVE, `PRJ-${projectRows.length + 1}`);
+  const blockers = (name: string) =>
+    f.story.PROJECT_DEPENDENCIES.filter(([waiting]) => waiting === name).map(([, blocker]) => idByName.get(blocker) as string);
+  const scored = (name: string) => f.story.PROJECT_SCORES.find((s) => s.name === name);
+  const base = { mode: DEFAULT_PROJECT_SCHEDULING_MODE, notBefore: null, deadline: null };
+
+  const projects: PlanningProject[] = projectRows.map((r, i) => ({
+    ...base,
+    id: `PRJ-${i + 1}`,
+    itemNumber: i + 1,
+    status: r.status as PlanningProject['status'],
+    effortIt: Number(r.estimated_effort_it),
+    effortBusiness: Number(r.estimated_effort_business),
+    progress: Number(r.execution_progress),
+    score: scored(r.name) ? scoreOf(f, (scored(r.name) as Scored).values) : null,
+    plannedStart: r.planned_start || null,
+    plannedEnd: r.planned_end || null,
+    actualStart: r.actual_start || null,
+    it: side(r.it_lead_email, teams(r.name).it),
+    business: side(r.business_lead_email, teams(r.name).business),
+    blockers: blockers(r.name),
+    deadline: r.deadline || null,
+    notBefore: r.not_before || null,
+  }));
+
+  // The cave demand, converted by the loader: its leads, its score, the project's own dates and effort.
+  const requests = rows('17-portfolio-requests.csv');
+  const demand = (name: string) => {
+    const row = requests.find((r) => r.name === name) as Row;
+    const scores = (f.scores.DEMAND_SCORES.find((d) => d.name === name) as Scored).values;
+    return { row, scores };
+  };
+  const cave = demand(CAVE);
+  const c = f.sample.CAVE_PROJECT;
+  projects.push({
+    ...base,
+    id: idByName.get(CAVE) as string,
+    itemNumber: projectRows.length + 1,
+    status: 'in_progress',
+    effortIt: c.estimated_effort_it,
+    effortBusiness: c.estimated_effort_business,
+    progress: c.execution_progress,
+    score: scoreOf(f, cave.scores),
+    plannedStart: date(c.planned_start),
+    plannedEnd: date(c.planned_end),
+    actualStart: date(c.actual_start),
+    it: side(cave.row.it_lead_email, teams(CAVE).it),
+    business: side(cave.row.business_lead_email, teams(CAVE).business),
+    blockers: blockers(CAVE),
+  });
+
+  if (withRequest) {
+    const grading = demand(GRADING);
+    projects.push({
+      ...base,
+      id: 'REQ-1',
+      itemNumber: projectRows.length + 2,
+      status: 'planned',
+      effortIt: parseEffortFromLabel(grading.scores['Time estimation IT']),
+      effortBusiness: parseEffortFromLabel(grading.scores['Time estimation Business']),
+      progress: 0,
+      score: scoreOf(f, grading.scores),
+      plannedStart: null,
+      plannedEnd: null,
+      actualStart: null,
+      it: side(grading.row.it_lead_email, f.story.REQUEST_TEAMS[GRADING].it),
+      business: side(grading.row.business_lead_email, f.story.REQUEST_TEAMS[GRADING].business),
+      blockers: [],
+    });
+  }
+
+  // As the roadmap reads them: the open projects; every contributor card and every person named.
+  const read = projects.filter((p) => READ_STATUSES.includes(p.status));
+  const availability = new Map(f.story.CONTRIBUTORS.map((card) => [card.email, card.availability]));
+  const people = new Set(availability.keys());
+  for (const p of read) {
+    for (const s of [p.it, p.business]) {
+      if (s.leadId) people.add(s.leadId);
+      s.memberIds.forEach((id) => people.add(id));
+    }
+  }
+  return {
+    today: viewedOn,
+    people: [...people].map((id) => ({ id, availabilityDaysPerMonth: availability.get(id) ?? null })),
+    projects: read,
+    settings: NO_ROADMAP_IN_FORCE.settings,
+    keptRank: null,
+  };
+}
+
+const late = (r: RoadmapResult) =>
+  r.projects
+    .filter((p) => p.againstCurrent.code === 'late')
+    .map((p) => ({ project: p.projectId, weeks: p.againstCurrent.weeks, heldBy: p.againstCurrent.personId }));
+
+const get = (r: RoadmapResult, id: string) => {
+  const found = r.projects.find((p) => p.projectId === id);
+  assert.ok(found, id);
+  return found;
+};
+
+/** The Monday after a Friday. */
+const mondayAfter = (friday: string) => new Date(Date.parse(`${friday}T00:00:00Z`) + 3 * 86_400_000).toISOString().slice(0, 10);
+
+async function theScoresGiveTheOrderOfTheMockUp(f: Fixture) {
+  for (const day of DAYS) {
+    const input = scenario(f, day);
+    assert.equal(input.projects.length, 14, 'fourteen open projects');
+    const unscored = input.projects.filter((p) => p.score == null).map((p) => p.id);
+    assert.deepEqual(unscored, [], `${day}: every open project has a score`);
+    assert.deepEqual(computeRoadmap(input, 'open').order, MOCK_UP_ORDER, day);
+    // The simulated request enters above every project not started.
+    const withRequest = computeRoadmap(scenario(f, day, true), 'open').order;
+    assert.deepEqual(withRequest, [...MOCK_UP_ORDER.slice(0, 8), 'REQ-1', ...MOCK_UP_ORDER.slice(8)], day);
+  }
+  const csvProjects = f.csv.parseCsv(readFileSync(path.join(FIXTURES, '16-portfolio-projects.csv'), 'utf8'));
+  const open = csvProjects.filter((r) => r.status !== 'done' && r.status !== 'cancelled').map((r) => r.name).sort();
+  assert.deepEqual(f.story.PROJECT_SCORES.map((s) => s.name).sort(), open, 'a score for every open project of the file');
+}
+
+async function threeEndsDoNotHoldWhateverTheDay(f: Fixture) {
+  for (const day of DAYS) {
+    assert.deepEqual(late(computeRoadmap(scenario(f, day), 'open')), [
+      { project: 'PRJ-15', weeks: 5, heldBy: 'sophie.laurent@fromage-co.example' },
+      { project: 'PRJ-10', weeks: 2, heldBy: 'isabelle.moreau@fromage-co.example' },
+      { project: 'PRJ-14', weeks: 7, heldBy: 'sophie.laurent@fromage-co.example' },
+    ], day);
+  }
+}
+
+async function simulatingTheRequestPushesAProject(f: Fixture) {
+  for (const day of DAYS) {
+    const before = computeRoadmap(scenario(f, day), 'open');
+    const after = computeRoadmap(scenario(f, day, true), 'open');
+    const pushed = before.projects
+      .filter((p) => (get(after, p.projectId).end as string) > (p.end as string))
+      .map((p) => p.projectId);
+    // Marc Petit leads both the cave twin and the request: the twin ends later and still holds,
+    // Digital Cheese Passport waits for a place and no longer holds.
+    assert.deepEqual(pushed, ['PRJ-16', 'PRJ-7'], day);
+    assert.equal(get(after, 'PRJ-16').againstCurrent.code, 'holds', day);
+    assert.equal(get(before, 'PRJ-7').againstCurrent.code, 'holds', day);
+    assert.deepEqual(get(after, 'PRJ-7').againstCurrent, { code: 'late', weeks: 6, personId: 'marc.petit@fromage-co.example' }, day);
+    assert.deepEqual(late(after).map((l) => l.project), ['PRJ-15', 'PRJ-10', 'PRJ-14', 'PRJ-7'], day);
+  }
+}
+
+async function twoProjectsWaitForTheirPredecessor(f: Fixture) {
+  for (const day of DAYS) {
+    const input = scenario(f, day);
+    const r = computeRoadmap(input, 'open');
+    const free = computeRoadmap({ ...input, projects: input.projects.map((p) => ({ ...p, blockers: [] })) }, 'open');
+    const waiting = input.projects.filter((p) => p.blockers.length > 0);
+    assert.deepEqual(waiting.map((p) => [p.id, p.blockers]), [['PRJ-8', ['PRJ-6']], ['PRJ-9', ['PRJ-12']]], day);
+    for (const p of waiting) {
+      const blockerEnd = get(r, p.blockers[0]).end as string;
+      assert.equal(get(r, p.id).firstWork, mondayAfter(blockerEnd), `${day}: ${p.id} starts the week after ${p.blockers[0]} ends`);
+      assert.ok((get(free, p.id).firstWork as string) < (get(r, p.id).firstWork as string), `${day}: ${p.id} would start earlier`);
+    }
+  }
+}
+
+async function theLoaderLeavesTheModeToTheDefault() {
+  assert.equal(DEFAULT_PROJECT_SCHEDULING_MODE, 'collaborative');
+  const header = readFileSync(path.join(FIXTURES, '16-portfolio-projects.csv'), 'utf8').split(/\r?\n/)[0].split(';');
+  assert.ok(!header.includes('scheduling_mode'), 'the projects file sets no mode');
+  assert.ok(header.includes('deadline') && header.includes('not_before'));
+}
+
+async function theDeadlinesAndTheNotBefore(f: Fixture) {
+  for (const day of DAYS) {
+    const input = scenario(f, day);
+    const weeks = f.csv.portfolioWeekShift(day);
+    const anchorDay = (value: string) => f.csv.shiftIsoDateByWeeks(value, weeks);
+    const dated = input.projects.filter((p) => p.deadline || p.notBefore).map((p) => [p.id, p.deadline, p.notBefore]);
+    assert.deepEqual(dated, [
+      ['PRJ-5', anchorDay('2026-12-31'), null],
+      ['PRJ-13', null, anchorDay('2027-02-15')],
+      ['PRJ-15', anchorDay('2026-12-31'), null],
+    ], day);
+    const r = computeRoadmap(input, 'open');
+    // Both deadlines are served first and still do not hold: Sophie Laurent carries both.
+    const missed = ['PRJ-5', 'PRJ-15'].map((id) => {
+      const p = get(r, id);
+      return [id, p.servedFirst, p.deadlineGapWeeks, p.deadlineMissing.map((m) => m.personId).includes('sophie.laurent@fromage-co.example')];
+    });
+    assert.deepEqual(missed, [['PRJ-5', true, 1, true], ['PRJ-15', true, 5, true]], day);
+    // Branch Network Segmentation starts the week of its "not before", later than it could.
+    const free = computeRoadmap({ ...input, projects: input.projects.map((p) => ({ ...p, notBefore: null })) }, 'open');
+    assert.equal(get(r, 'PRJ-13').firstWork, anchorDay('2027-02-15'), day);
+    assert.ok((get(free, 'PRJ-13').firstWork as string) < (get(r, 'PRJ-13').firstWork as string), `${day}: PRJ-13 would start earlier`);
+  }
+}
+
+async function oneAvailabilityNeverEnteredAndEveryoneElseInATeam(f: Fixture) {
+  const atDefault = f.story.CONTRIBUTORS.filter((card) => card.availability === 5);
+  assert.deepEqual(atDefault.map((card) => card.email), ['enora.lefloch@fromage-co.example']);
+  const withoutTeam = f.story.CONTRIBUTORS.filter((card) => card.team == null);
+  assert.deepEqual(withoutTeam.map((card) => card.email), ['enora.lefloch@fromage-co.example']);
+  const keys = new Set(f.story.portfolioTeams((text) => text).map((team) => team.key));
+  for (const card of f.story.CONTRIBUTORS) assert.ok(card.team == null || keys.has(card.team), card.email);
+  assert.ok(f.story.CONTRIBUTORS.some((card) => card.availability > 10), 'some availabilities above 10 days');
+  // Every person named on a project or on a request has a contributor card.
+  const cards = new Set(f.story.CONTRIBUTORS.map((card) => card.email));
+  const input = scenario(f, DAYS[0], true);
+  const named = input.people.filter((p) => !cards.has(p.id)).map((p) => p.id);
+  assert.deepEqual(named, [], 'everyone named has a card');
+  const enora = input.projects.find((p) => p.id === 'PRJ-4') as PlanningProject;
+  assert.deepEqual(enora.business.memberIds, ['enora.lefloch@fromage-co.example'], 'Enora works on Zero Trust Fromage');
+  // She carries IT work on Project Fondue: with the default settings (business effort not
+  // counted), the roadmap names her availability as never entered, and her alone.
+  for (const day of DAYS) {
+    const signals = computeRoadmap(scenario(f, day), 'open').signals.filter((s) => s.code === 'default_availability');
+    assert.deepEqual(signals.map((s) => s.personId), ['enora.lefloch@fromage-co.example'], day);
+  }
+}
+
+/** The two time estimations of each project score are the ranges its effort falls in. */
+async function theTimeEstimationsFollowTheEffort(f: Fixture) {
+  const rows = f.csv.parseCsv(readFileSync(path.join(FIXTURES, '16-portfolio-projects.csv'), 'utf8'));
+  const inRange = (days: number, label: string) => {
+    const open = /^>(\d+)/.exec(label);
+    if (open) return days > Number(open[1]);
+    const range = /^(\d+)-(\d+)/.exec(label) as RegExpExecArray;
+    return days >= Number(range[1]) && days <= Number(range[2]);
+  };
+  for (const scored of f.story.PROJECT_SCORES) {
+    const row = rows.find((r) => r.name === scored.name) as Row;
+    assert.ok(inRange(Number(row.estimated_effort_it), scored.values['Time estimation IT']), `${scored.name}: IT`);
+    assert.ok(inRange(Number(row.estimated_effort_business), scored.values['Time estimation Business']), `${scored.name}: business`);
+  }
+}
+
+/** Seen a week after the load, the progress has not moved: the same projects, each a week later. */
+async function aWeekAfterTheLoadEveryGapGrowsByAWeek(f: Fixture) {
+  for (const day of DAYS) {
+    const weekLater = new Date(Date.parse(`${day}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
+    const r = computeRoadmap(scenario(f, day, false, weekLater), 'open');
+    assert.deepEqual(late(r).map((l) => [l.project, l.weeks]), [['PRJ-15', 6], ['PRJ-10', 3], ['PRJ-14', 8]], day);
+    assert.deepEqual(['PRJ-5', 'PRJ-15'].map((id) => get(r, id).deadlineGapWeeks), [2, 6], day);
+  }
+}
+
+async function main() {
+  const f = await fixture();
+  await theScoresGiveTheOrderOfTheMockUp(f);
+  await threeEndsDoNotHoldWhateverTheDay(f);
+  await simulatingTheRequestPushesAProject(f);
+  await twoProjectsWaitForTheirPredecessor(f);
+  await theLoaderLeavesTheModeToTheDefault();
+  await theDeadlinesAndTheNotBefore(f);
+  await theTimeEstimationsFollowTheEffort(f);
+  await aWeekAfterTheLoadEveryGapGrowsByAWeek(f);
+  await oneAvailabilityNeverEnteredAndEveryoneElseInATeam(f);
+  console.log('sample-roadmap-scenario.spec: ok');
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -16,12 +16,12 @@ La page n'est pas disponible sur l'hôte de la plateforme. Elle agit toujours su
 Le jeu décrit Fromage & Co, une fromagerie fictive :
 
 - **4 sociétés** en France, aux Pays-Bas, en Italie et aux États-Unis
-- **18 utilisateurs fictifs**, qui ne peuvent pas se connecter et ne reçoivent aucun e-mail
+- **19 utilisateurs fictifs**, qui ne peuvent pas se connecter et ne reçoivent aucun e-mail
 - **Des applications et leur cartographie** : instances, interfaces et connexions
 - **Des contrats, le budget de l'année en cours, des projets et des tâches**
 - **Des lignes budgétaires classées sur les [dimensions recommandées](analytics.md#dimensions-recommandees)** : chaque ligne a une nature de coût et un domaine IT, les lignes CAPEX et les lignes build ont un motif, et les lignes CAPEX ont une priorité. Le jeu ajoute aussi **Récurrence**, **Domaine métier** et **Référence budgétaire**, avec leurs valeurs, dans la langue de l'espace de travail
 
-Les dates suivent l'année en cours, si bien que le budget paraît toujours à jour. Le chargement prend environ deux minutes.
+Les dates suivent l'année en cours, si bien que le budget paraît toujours à jour. Les projets, les demandes et leurs tâches sont datés à partir du jour du chargement : la feuille de route a ainsi toujours une histoire à raconter, avec des projets en retard, des échéances intenables et une demande qui repousserait un autre projet. Le chargement prend environ deux minutes.
 
 Le jeu se charge dans la langue de l'espace de travail : anglais, français, allemand ou espagnol (anglais pour toute autre langue). Les titres, les descriptions, les étiquettes des tâches, les incidents et les documents sont traduits. Les types d'actifs ajoutés par le jeu sont nommés dans cette langue. Les noms des sociétés, des personnes, des fournisseurs et des applications restent tels quels, et quelques noms locaux des sociétés française, néerlandaise et italienne gardent leur langue. Après un effacement, un nouveau chargement se fait dans la même langue.
 

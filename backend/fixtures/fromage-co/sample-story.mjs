@@ -43,13 +43,16 @@ export const CONTRACT_APPLICATIONS = {
 };
 
 /**
- * The project converted from the Cave Climate Digital Twin demand. Dates of the dataset year,
- * moved like the dataset when they are sent. It started with its first phase, which is completed.
+ * The project converted from the Cave Climate Digital Twin demand. Dates of the portfolio, moved
+ * like the portfolio when they are sent. It started with its first phase, which is completed.
  */
 export const CAVE_PROJECT = {
   planned_start: '2026-02-01',
   planned_end: '2027-09-30',
   actual_start: '2026-02-01',
+  estimated_effort_it: 35,
+  estimated_effort_business: 12,
+  execution_progress: 30,
 };
 
 /** The cave project's phases: name, planned start, planned end, status. */
