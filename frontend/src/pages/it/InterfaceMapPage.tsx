@@ -533,7 +533,9 @@ export default function InterfaceMapPage() {
   const lifecycleSelectValue = lifecycles.length > 0 ? lifecycles : ['active'];
 
   const headerActions = (
-    <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', md: 'center' }}>
+    // The bar wraps instead of overflowing: at 1280 px a single row cut the middleware switch
+    // and gave the page a horizontal scrollbar. Same pattern as the company list filters.
+    <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', md: 'center' }} flexWrap="wrap" useFlexGap>
       <TextField
         select
         size="small"
