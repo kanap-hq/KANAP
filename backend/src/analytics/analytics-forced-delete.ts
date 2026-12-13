@@ -141,7 +141,7 @@ export async function deleteValuesAndLinks(
     await withLinkedValuesAudit(ctx, audit, await valuesLinkedTo(ctx, valueIds), () => manager.query(
       `DELETE FROM analytics_categories WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
       [tenantId, valueIds],
-    ));
+    ), valueIds);
   }
 
   // Keep the individual history rows in lock order. Date each affected record once.
