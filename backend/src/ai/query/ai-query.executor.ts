@@ -4,6 +4,7 @@ import { withApplicationDescriptions } from '../../applications/application-desc
 import { codedForbidden } from '../../auth/module-right-required';
 import { AccountsService } from '../../accounts/accounts.service';
 import { ChartOfAccountsService } from '../../accounts/chart-of-accounts.service';
+import { AnalyticsDimensionAmbiguity, analyticsDimensionByReference } from '../ai-analytics-dimensions-context';
 import { AnalyticsCategoriesService } from '../../analytics/analytics-categories.service';
 import { linkedValuesOf, type LinkedValueRow } from '../../analytics/analytics-linked-values.service';
 import { ApplicationsService } from '../../applications/services';
@@ -3242,6 +3243,29 @@ export class AiQueryExecutor {
     }
     const resolved = await resolveAiEntityReference(context.manager, context.tenantId, entityType, value);
     if (resolved) return resolved;
+
+    // A dimension's code can be another one's name, and a value name is unique only
+    // within a dimension. Check every exact match before the paged quick search.
+    if (entityType === 'analytics_axes' || entityType === 'analytics_categories') {
+      if (!this.policy) throw new BadRequestException('The analytics dimensions are not available.');
+      await this.policy.assertEntityTypeReadRight(context, entityType, context.manager);
+      if (entityType === 'analytics_axes') {
+        const axis = analyticsDimensionByReference(await loadAnalyticsAxes(context.manager, context.tenantId), value);
+        if (axis) return axis.id;
+        if (/^analytics:/i.test(value)) throw entityNotFound(entityType, value);
+      } else {
+        const matches: Array<{ id: string; axis: string }> = await context.manager.query(
+          `SELECT c.id, a.name AS axis
+             FROM analytics_categories c
+             JOIN analytics_axes a ON a.tenant_id = c.tenant_id AND a.id = c.axis_id
+            WHERE c.tenant_id = $1 AND lower(c.name) = lower($2)
+            ORDER BY a.sort_order, a.name`,
+          [context.tenantId, value],
+        );
+        if (matches.length > 1) throw new AnalyticsDimensionAmbiguity(value, matches.map((row) => row.axis));
+        if (matches.length === 1) return matches[0].id;
+      }
+    }
 
     if (entityType === 'accounts') {
       // An account's label is "number - name", so a number typed alone never matches one exactly,

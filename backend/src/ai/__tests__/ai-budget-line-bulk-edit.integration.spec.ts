@@ -404,6 +404,44 @@ async function testEveryField(harness: Harness) {
   });
 }
 
+async function testDimensionChoice(harness: Harness) {
+  await inSeed(harness, async (runner, seed) => {
+    const ctx = context(seed, runner, 'dimension-choice');
+    await ensureConversation(ctx);
+    const zone = await one(runner,
+      `INSERT INTO analytics_axes (tenant_id, code, name, applies_to) VALUES ($1, 'secteur', 'Zone', 'capex') RETURNING id`,
+      [seed.tenantId]);
+    await runner.query(`INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES ($1, $2, 'Nord')`, [seed.tenantId, zone]);
+    const change = { field: 'dimension', value: 'Nord' };
+    // OPEX only: whether named, selected by nature or selected indirectly, only Région offers Nord.
+    for (const criterion of [{ rows: ['BL-1', 'BL-2'] }, { filters: { nature: ['opex'] } }, { filters: { supplier: ['Beta'] } }]) {
+      const preview = await card(harness, ctx, { ...change, ...criterion });
+      assert.match(preview.changes.budget_line_bulk_edit.to, /Région → Nord/);
+    }
+    await rejects(() => harness.tools.execute(ctx, TOOL, { ...change, filters: { supplier: ['Acme'] } }),
+      /Ask the person which dimension/);
+
+    // Zone is one dimension's name and another one's code. A bare reference must never
+    // silently select the latter, even when clearing a cell.
+    await runner.query(`UPDATE analytics_axes SET code = 'zone' WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, seed.axis.id]);
+    const rows = ['BL-7'];
+    const set = await card(harness, ctx, { ...change, rows, dimension: 'analytics:zone' });
+    assert.match(set.changes.budget_line_bulk_edit.to, /Région → Nord/);
+    await approve(harness, ctx, set);
+    for (const value of ['Nord', null]) {
+      await rejects(() => harness.tools.execute(ctx, TOOL, { ...change, rows, dimension: 'Zone', value }),
+        /Ask the person which dimension/);
+    }
+    await rejects(() => harness.tools.execute(ctx, TOOL, { ...change, rows, dimension: 'analytics:Région' }),
+      /No dimension/);
+    const clear = await card(harness, ctx, { ...change, rows, dimension: 'analytics:zone', value: null });
+    assert.match(clear.changes.budget_line_bulk_edit.to, /Région →/);
+    await approve(harness, ctx, clear);
+    const other = await card(harness, ctx, { ...change, rows, dimension: 'analytics:secteur' });
+    assert.match(other.changes.budget_line_bulk_edit.to, /Zone → Nord/);
+  });
+}
+
 async function testCapAndListChanged(harness: Harness) {
   await inSeed(harness, async (runner, seed) => {
     const ctx = context(seed, runner, 'cap');
@@ -915,6 +953,7 @@ async function run() {
     await testFilterAsTheList(harness);
     await testReferencesAndRefusals(harness);
     await testEveryField(harness);
+    await testDimensionChoice(harness);
     await testCapAndListChanged(harness);
     await testLimitedPerson(harness);
     await testLinkedFields(harness);

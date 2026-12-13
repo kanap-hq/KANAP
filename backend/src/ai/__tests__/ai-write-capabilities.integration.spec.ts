@@ -1674,6 +1674,11 @@ async function testAnalyticsValueInANamedDimension(harness: Harness) {
       }),
       /^analytics category already has the requested values\.$/,
     );
+    await insertDimension(runner, seed.tenantId, 'sector', 'Zone');
+    const region = await insertDimension(runner, seed.tenantId, 'zone', 'Region');
+    assert.match(await refusal({ name: 'North', dimension: 'Zone' }), /Ask the person which dimension/);
+    assert.match(await refusal({ name: 'North', dimension: 'analytics:Region' }), /No analytics dimension/);
+    assert.equal((await create({ name: 'North', dimension: 'analytics:zone' })).row.axis_id, region);
   });
 }
 
