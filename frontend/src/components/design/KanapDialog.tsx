@@ -5,12 +5,12 @@ import {
   Box,
   Button,
   type ButtonProps,
-  CircularProgress,
   Dialog,
   IconButton,
   Typography,
 } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
+import { WorkingLabel } from './WorkingLabel';
 
 export type KanapDialogProps = {
   open: boolean;
@@ -249,9 +249,11 @@ export default function KanapDialog({
                 autoFocus={saveAutoFocus}
                 variant={saveVariant}
                 disabled={saveDisabled || saveLoading}
-                startIcon={saveLoading ? <CircularProgress color="inherit" size={14} /> : undefined}
+                aria-busy={saveLoading || undefined}
               >
-                {saveLabel}
+                {/* The spinner sits over the label, which keeps its place: the button neither
+                    grows nor changes its name while it works (like every other working button). */}
+                <WorkingLabel working={saveLoading}>{saveLabel}</WorkingLabel>
               </Button>
             ) : null}
           </Box>
