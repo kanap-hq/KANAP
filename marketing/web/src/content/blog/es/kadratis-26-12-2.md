@@ -12,7 +12,6 @@ translationKey: kadratis-26-12-2
 
 Kadratis seguía la carga de los proyectos en días y el presupuesto en importes, sin relacionar ambos. La 26.12.2 los reúne en el coste de cada proyecto, y aporta otras novedades:
 
-- Una pestaña Costes en los proyectos y las solicitudes: el tiempo valorado, la parte de las líneas presupuestarias vinculadas, los costes introducidos, con un presupuesto congelado al lanzamiento y una desviación seguida.
 - Las dimensiones analíticas proponen valores vinculados: elegir un valor completa los campos que dependen de él.
 - Las aplicaciones, las interfaces y los despliegues indican a qué empresas del grupo sirven.
 - Las instalaciones on-premise incorporan un chart de Helm para Kubernetes.

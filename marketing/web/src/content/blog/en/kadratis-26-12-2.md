@@ -12,7 +12,6 @@ translationKey: kadratis-26-12-2
 
 Kadratis tracked project workload in days and the budget in amounts, without linking the two. Release 26.12.2 brings them together in the cost of each project, along with other new features:
 
-- A Costs tab on projects and requests: valued time, the share of linked budget lines, costs entered by hand, with a budget frozen at launch and a tracked variance.
 - Analytics dimensions offer linked values: choosing a value fills the fields that depend on it.
 - Applications, interfaces and deployments say which companies of the group they serve.
 - On-premise installations gain a Helm chart for Kubernetes.

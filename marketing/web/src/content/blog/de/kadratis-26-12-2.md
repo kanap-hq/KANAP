@@ -12,7 +12,6 @@ translationKey: kadratis-26-12-2
 
 Kadratis verfolgte den Aufwand der Projekte in Tagen und das Budget in Beträgen, ohne beides zu verbinden. Die 26.12.2 führt sie in den Kosten jedes Projekts zusammen und bringt weitere Neuerungen:
 
-- Ein Reiter Kosten bei Projekten und Anfragen: die bewertete Zeit, der Anteil der verknüpften Budgetzeilen, die erfassten Kosten, mit einem beim Start eingefrorenen Budget und einer verfolgten Abweichung.
 - Die Analysedimensionen bieten verknüpfte Werte: Die Wahl eines Werts füllt die Felder, die davon abhängen.
 - Anwendungen, Schnittstellen und Bereitstellungen geben an, welchen Unternehmen des Konzerns sie dienen.
 - On-Premise-Installationen erhalten ein Helm-Chart für Kubernetes.
