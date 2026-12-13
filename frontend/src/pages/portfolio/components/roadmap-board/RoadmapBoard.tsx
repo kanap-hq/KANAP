@@ -542,9 +542,11 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
   const showTip = (element: HTMLElement, immediate: boolean, announce = false) => {
     const row = rowOf(element);
     const kind = element.dataset.tip;
-    if (!row || !kind) return;
+    if (!row) return;
     const extraRaw = kind === 'cell' ? element.dataset.col : element.dataset.part;
-    const text = describeRef.current(kind, row.dataset.row!, extraRaw == null || extraRaw === '' ? null : Number(extraRaw));
+    const text = element.dataset.tipText ?? (kind
+      ? describeRef.current(kind, row.dataset.row!, extraRaw == null || extraRaw === '' ? null : Number(extraRaw))
+      : '');
     tipAnchor.current = element;
     if (text) tip.current?.show(element, text, { immediate, announce });
     else tip.current?.hide();
@@ -554,7 +556,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
     tip.current?.hide();
   };
   const onPointerOver = (event: React.MouseEvent) => {
-    const target = event.target instanceof Element ? (event.target.closest('[data-tip]') as HTMLElement | null) : null;
+    const target = event.target instanceof Element ? (event.target.closest('[data-tip], [data-tip-text]') as HTMLElement | null) : null;
     if (target === tipAnchor.current) return;
     if (target) showTip(target, false);
     else hideTip();

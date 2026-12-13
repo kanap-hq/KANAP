@@ -76,14 +76,14 @@ export const ProjectRow = React.memo(function ProjectRow({
       tabIndex={tabbable ? 0 : -1}
     >
       <div className={row.requestLabel ? 'rb-left rb-request' : 'rb-left'}>
-        <span className="rb-rank" title={dragHint}>
+        <span className="rb-rank" data-tip-text={dragHint}>
           {dragHint && <DragIndicatorIcon sx={{ fontSize: 14 }} />}{row.rank}
         </span>
         <span className="rb-ref">
-          {row.ref && row.href ? <RouterLink to={row.href} tabIndex={-1} title={row.requestLabel ?? undefined}>{row.ref}</RouterLink> : null}
+          {row.ref && row.href ? <RouterLink to={row.href} tabIndex={-1} data-tip-text={row.requestLabel ?? undefined}>{row.ref}</RouterLink> : null}
         </span>
         <span className="rb-namecell">
-          <span className={row.hidden ? 'rb-name rb-muted' : 'rb-name'} title={row.requestLabel ? `${row.name} · ${row.requestLabel}` : row.name}>{row.name}</span>
+          <span className={row.hidden ? 'rb-name rb-muted' : 'rb-name'} data-tip-text={row.requestLabel ? `${row.name} · ${row.requestLabel}` : row.name}>{row.name}</span>
           {row.tags.map((tag) => <span key={tag} className="rb-tag">{tag}</span>)}
         </span>
         <span className="rb-score">{row.score}</span>
@@ -106,7 +106,7 @@ export const ProjectRow = React.memo(function ProjectRow({
         {row.deadline && (
           <span className={row.deadline.missed ? 'rb-diamond rb-missed' : 'rb-diamond'} data-tip="deadline" style={{ left: row.deadline.left }} />
         )}
-        {row.note && <span className="rb-note" title={row.note.text} style={{ left: row.note.left }}>{row.note.text}</span>}
+        {row.note && <span className="rb-note" data-tip-text={row.note.text} style={{ left: row.note.left }}>{row.note.text}</span>}
       </div>
     </div>
   );
@@ -164,7 +164,7 @@ export const BandRow = React.memo(function BandRow({
           {row.foldable ? (open ? <ExpandMoreIcon /> : <ChevronRightIcon />) : null}
         </span>
         <span className="rb-namecell">
-          <span className="rb-name" title={row.name}>{row.name}</span>
+          <span className="rb-name" data-tip-text={row.name}>{row.name}</span>
           {row.tag && <span className="rb-tag">{row.tag}</span>}
         </span>
         <span className="rb-end">{row.capacityText}</span>

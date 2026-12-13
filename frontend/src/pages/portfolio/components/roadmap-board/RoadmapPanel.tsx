@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Box, Button, IconButton, Link, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Box, Button, IconButton, Link, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import CloseIcon from '@mui/icons-material/Close';
 import type { TFunction } from 'i18next';
@@ -409,15 +409,16 @@ export default function RoadmapPanel({ roadmap, selection, onClose, onRemove, co
     : selection.kind === 'person' ? t(`${P}.person.title`) : t(`${K}.facts.toComplete.title`);
   return (
     <Box component="aside" ref={ref} tabIndex={-1} aria-label={label} sx={panelSx} data-testid="roadmap-panel">
-      <IconButton
-        size="small"
-        aria-label={t('common:buttons.close')}
-        title={t('common:buttons.close')}
-        onClick={onClose}
-        sx={{ position: 'absolute', top: 6, right: 6, zIndex: 1 }}
-      >
-        <CloseIcon fontSize="small" />
-      </IconButton>
+      <Tooltip title={t('common:buttons.close')}>
+        <IconButton
+          size="small"
+          aria-label={t('common:buttons.close')}
+          onClick={onClose}
+          sx={{ position: 'absolute', top: 6, right: 6, zIndex: 1 }}
+        >
+          <CloseIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
       <Box className="rp-scroll">
         {selection.kind === 'compare' && comparison}
         {selection.kind === 'project' && <ProjectPanel w={w} projectKey={selection.key} onRemove={onRemove} />}
