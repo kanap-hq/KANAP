@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../../../api';
 import { getApiErrorCode } from '../../../../utils/apiErrorMessage';
 import type { Exploration, RoadmapResponse } from './types';
-import { roadmapPath, useRoadmap } from './useRoadmap';
+import { roadmapPath, useRoadmap, useRequestSearchKey } from './useRoadmap';
 
 type Proposal = { roadmap: RoadmapResponse; input: Exploration; restart?: 'version' | 'comparison' };
 
@@ -58,12 +58,18 @@ export function useExploration() {
   const client = useQueryClient();
   const opening = useRoadmap();
   const { queryKey, tz } = opening;
+  const searchKey = useRequestSearchKey();
+  function clearOpening() {
+    // Participation can change while the simulation is open. Forget every search term.
+    client.removeQueries({ queryKey: ['relation-add', searchKey] });
+    void client.resetQueries({ queryKey, exact: true });
+  }
   // TanStack observes the last gesture only. While it runs, and on failure, keep the last
   // successful board together with the exact input that produced it.
   const calculation = useMutation({
     gcTime: 0,
     onError: (error) => {
-      if (lostAccess(error)) void client.resetQueries({ queryKey, exact: true });
+      if (lostAccess(error)) clearOpening();
     },
     mutationFn: async ({ input, previous, reference }: {
       input?: Exploration;
@@ -116,7 +122,7 @@ export function useExploration() {
       validation.reset();
       // A project the opening once named may now be masked. Hide that cache entry
       // before dropping the proposal, including while the new opening loads.
-      void client.resetQueries({ queryKey, exact: true });
+      clearOpening();
       calculation.reset();
     },
   };

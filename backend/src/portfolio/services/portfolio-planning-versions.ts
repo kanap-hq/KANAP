@@ -20,7 +20,6 @@ import { moduleRightRequired } from '../../auth/module-right-required';
 import type { AuditService } from '../../audit/audit.service';
 import { hasLevel } from '../../common/relations/relations-access';
 import { PlanningRoadmapResponse, RoadmapExploration, RoadmapExplorationSchema, RoadmapValidateSchema } from '../dto/planning-roadmap.dto';
-import { simulateRequest } from './portfolio-planning-request';
 import { todayIn } from './portfolio-flow-report.service';
 import { PlanningInput, PlanningProject, PlanningSettings, isStarted, preparePlanning, rankProjects } from './portfolio-planning-prepare';
 import { ServedFirstPart, mondayOf } from './portfolio-planning-calculation';
@@ -90,17 +89,17 @@ export async function proposeRoadmap(reader: RoadmapReader, body: unknown): Prom
   const exploration = parseRoadmapBody(RoadmapExplorationSchema, body);
   const today = todayIn(normalizeReportTimeZone(reader.tz));
   const inForce = await readRoadmapInForce(reader);
-  const simulation = exploration.request && await simulateRequest(reader, exploration.request);
-  const loaded = await loadPlanningData(reader, today, inForce, simulation);
-  const projectIds = loaded.input.projects.map((p) => p.id).filter((id) => id !== simulation?.details.ref);
+  const loaded = await loadPlanningData(reader, today, inForce, exploration.request);
+  const { simulatedRequest } = loaded;
+  const projectIds = loaded.input.projects.map((p) => p.id).filter((id) => id !== simulatedRequest?.ref);
   const readable = await readableRoadmapProjects(reader, projectIds);
-  if (simulation) readable.ids.add(simulation.details.ref);
+  if (simulatedRequest) readable.ids.add(simulatedRequest.ref);
   const data = applyExploration(loaded, inForce, exploration, readable.byParticipation ? readable.ids : null);
   const proposal = presentRoadmap(computeRoadmap(data.input, 'propose'), data, {
     readableProjectIds: readable.ids,
     readsPersons: hasLevel(reader.access, 'portfolio_reports', 'reader'),
   });
-  if (simulation) proposal.simulatedRequest = simulation.details;
+  if (simulatedRequest) proposal.simulatedRequest = simulatedRequest;
   // An excluded project has no row from which the screen could learn that access was lost.
   if (exploration.excludedProjectIds?.length) {
     proposal.excludedProjectIds = [...new Set(exploration.excludedProjectIds.filter((id) => readable.ids.has(id)))];

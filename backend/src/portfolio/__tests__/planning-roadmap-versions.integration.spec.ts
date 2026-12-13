@@ -292,6 +292,19 @@ async function testRequest(h: Harness, runner: QueryRunner, s: Seed) {
   const missing = await propose('member', input);
   assert.deepEqual(missing.simulatedRequest?.unreadable, []);
   assert.ok(missing.missing.excluded.some((e) => e.project.ref === ref && e.code === 'effort_missing'));
+  // A conversion committed as the active projects become visible invalidates the simulation.
+  const query = runner.query.bind(runner);
+  let convertedDuringRead = false;
+  runner.query = (async (sql: string, ...args: any[]) => {
+    if (!convertedDuringRead && sql.includes('FROM portfolio_projects p') && sql.includes('p.scheduling_mode')) {
+      convertedDuringRead = true;
+      await query("UPDATE portfolio_requests SET status = 'converted' WHERE tenant_id = $1 AND id = $2", [tenantId, request]);
+    }
+    return (query as any)(sql, ...args);
+  }) as typeof runner.query;
+  try { await refused(propose('member', input), NotFoundException, 'converted while reading the projects'); }
+  finally { runner.query = query; }
+  assert.ok(convertedDuringRead);
   await runner.query(`UPDATE portfolio_requests SET status = 'rejected' WHERE tenant_id = $1 AND id = $2`, [tenantId, request]);
   await refused(propose('member', input), NotFoundException, 'rejected');
   assert.deepEqual(await propose('admin', {}), before, 'simulation changes neither the roadmap nor its projects');

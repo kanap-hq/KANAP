@@ -321,15 +321,25 @@ describe('Roadmap exploration', () => {
     expect(screen.queryByText(/Payroll/)).toBeNull();
   });
 
-  it('discards the simulation when a comparison first detects loss of request access', async () => {
+  it('forgets previous search results when a comparison detects loss of request access', async () => {
+    await explore();
+    api.get.mockResolvedValueOnce({ data: { items: [{ id: 'r', item_number: 3, name: request.name }] } });
     api.post.mockResolvedValueOnce({ data: simulation });
-    renderAt('/portfolio/planning?view=board&request=REQ-3');
+    fireEvent.click(button('Simulate a request'));
+    fireEvent.click(await screen.findByRole('option', { name: /Payroll/ }));
     await screen.findByTestId('roadmap-panel');
     api.post.mockRejectedValue({ response: { status: 404, data: { code: 'roadmap_request_unavailable' } } });
     fireEvent.click(button('Compare'));
     await screen.findByRole('button', { name: 'Simulation' });
     expect(screen.queryByText(/Payroll/)).toBeNull();
-    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(api.get).toHaveBeenCalledTimes(3);
+    api.post.mockResolvedValueOnce({ data: proposal });
+    fireEvent.click(button('Simulation'));
+    await screen.findByText('Simulation · Nothing saved');
+    api.get.mockResolvedValueOnce({ data: { items: [{ id: 's', item_number: 4, name: 'Accounting' }] } });
+    fireEvent.click(button('Simulate a request'));
+    expect(await screen.findByRole('option', { name: /Accounting/ })).toBeVisible();
+    expect(screen.queryByText(/Payroll/)).toBeNull();
   });
 
   it('moves a rank with Alt and the arrows, keeps focus and validates only the confirmed dates and rank', async () => {

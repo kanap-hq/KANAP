@@ -8,7 +8,7 @@ import FormattedNumberField from '../../../../components/inputs/FormattedNumberF
 import RelationAddPicker from '../../../../components/workspace/RelationAddPicker';
 import { formatItemRef } from '../../../../utils/item-ref';
 import type { Exploration, RoadmapResponse } from './types';
-import { useRoadmapScope } from './useRoadmap';
+import { useRequestSearchKey } from './useRoadmap';
 
 const K = 'planning.board.request';
 
@@ -59,14 +59,14 @@ export default function RequestSimulation({ roadmap, change, disabled }: {
   roadmap: RoadmapResponse; change: Change; disabled: boolean;
 }) {
   const { t } = useTranslation('portfolio');
-  const scope = useRoadmapScope();
+  const searchKey = useRequestSearchKey();
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
   const [edit, setEdit] = React.useState(false);
   const request = roadmap.simulatedRequest;
   if (!request) return (
     <>
       <Button variant="action" disabled={disabled} onClick={(e) => setAnchor(e.currentTarget)}>{t(K + '.add')}</Button>
-      {anchor && <RelationAddPicker anchorEl={anchor} searchKey={'roadmap-requests:' + scope} search={availableRequests}
+      {anchor && <RelationAddPicker anchorEl={anchor} searchKey={searchKey} search={availableRequests}
         excludeIds={new Set()} placeholder={t(K + '.search')} ariaLabel={t(K + '.add')}
         onClose={() => setAnchor(null)} onPick={({ ref }) => {
           setAnchor(null);

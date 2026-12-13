@@ -14,6 +14,10 @@ export function useRoadmapScope() {
   ].join(':');
 }
 
+export function useRequestSearchKey() {
+  return 'roadmap-requests:' + useRoadmapScope();
+}
+
 /**
  * The roadmap on opening (`GET /portfolio/planning/roadmap`), read in the browser's time zone,
  * under one cache key for every screen that shows it.
