@@ -924,7 +924,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
           </>
         )}
       </Box>
-      <BoardTip ref={tip} />
+      <BoardTip ref={tip} onClose={hideTip} />
     </Box>
   );
 }

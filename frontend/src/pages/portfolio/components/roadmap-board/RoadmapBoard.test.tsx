@@ -154,6 +154,8 @@ describe('RoadmapBoard', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Simulated request');
     fireEvent.mouseOver(within(request).getByText(name));
     expect(await within(screen.getByRole('tooltip')).findByText(name + ' · Simulated request')).toBeVisible();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
     expect(ordinary).toHaveTextContent('no dates');
   });
 
