@@ -250,8 +250,9 @@ export default function ShareDialog({
       )}
       onClose={() => { if (!sending) onClose(); }}
       onSave={handleSend}
-      saveLabel={sending ? t('status.sending') : t('share.sendEmail')}
-      saveDisabled={sending || recipients.length === 0 || tooManyRecipients}
+      saveLabel={t('share.sendEmail')}
+      saveLoading={sending}
+      saveDisabled={recipients.length === 0 || tooManyRecipients}
       cancelLabel={t('buttons.close')}
     >
       <Stack spacing={2}>

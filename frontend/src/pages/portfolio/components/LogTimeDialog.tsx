@@ -155,9 +155,7 @@ export default function LogTimeDialog({
         : t('portfolio:dialogs.logTime.title.create')}
       onClose={handleClose}
       onSave={handleSubmit}
-      saveLabel={saving
-        ? t('common:status.saving')
-        : isEdit
+      saveLabel={isEdit
         ? t('common:buttons.saveChanges')
         : t('portfolio:dialogs.logTime.actions.logTime')}
       saveDisabled={totalHours <= 0 || !userId || !loggedAt}

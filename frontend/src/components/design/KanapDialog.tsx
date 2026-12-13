@@ -27,6 +27,7 @@ export type KanapDialogProps = {
   /** Extra footer buttons, rendered between Cancel and the main action. */
   secondaryActions?: React.ReactNode;
   onSave: () => void | Promise<void>;
+  /** Keep this action name stable while saving. The spinner and aria-busy convey progress. */
   saveLabel?: string;
   saveVariant?: ButtonProps['variant'];
   saveDisabled?: boolean;
