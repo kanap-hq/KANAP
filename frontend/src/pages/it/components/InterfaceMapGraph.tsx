@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { Box, useTheme } from '@mui/material';
+import type { Theme } from '@mui/material/styles';
 
 import { useTranslation } from 'react-i18next';
+import { getDotColor, getPillBg } from '../../../utils/statusColors';
+import { resolveKanapPalette } from '../../tasks/theme/taskDetailTokens';
 // --- Types ---
 
 export type MapGraphNode = {
@@ -63,6 +66,45 @@ export function resolveLinkLabel(link: MapGraphLink, mode: LinkLabelMode): strin
     if (text) return text;
   }
   return '';
+}
+
+/** The colors the map paints with, resolved from the theme: one code serves light and dark. */
+type MapPalette = {
+  background: string;
+  paper: string;
+  nodeStroke: string;
+  selectedStroke: string;
+  link: string;
+  linkSelected: string;
+  label: string;
+  halo: string;
+  nodeText: string;
+  countText: string;
+  mwFill: string;
+  mwStroke: string;
+  mwText: string;
+};
+
+function resolveMapPalette(theme: Theme): MapPalette {
+  // The app theme carries the resolved kanap palette; a bare MUI theme (a test without a
+  // provider) falls back on the same tokens, resolved by mode.
+  const mode = theme.palette.mode === 'dark' ? 'dark' : 'light';
+  const kanap = theme.palette.kanap ?? resolveKanapPalette(mode);
+  return {
+    background: theme.palette.background.default,
+    paper: theme.palette.background.paper,
+    nodeStroke: kanap.border.strong,
+    selectedStroke: theme.palette.primary.main,
+    link: kanap.text.tertiary,
+    linkSelected: kanap.text.primary,
+    label: kanap.text.primary,
+    halo: theme.palette.background.default,
+    nodeText: kanap.text.primary,
+    countText: kanap.text.tertiary,
+    mwFill: getPillBg('success', mode),
+    mwStroke: getDotColor('success', mode),
+    mwText: getDotColor('success', mode),
+  };
 }
 
 export type GraphControlsApi = {
@@ -149,6 +191,13 @@ export default function InterfaceMapGraph({
   const nodesDataRef = useRef<any[]>([]);
   const updatePositionsRef = useRef<(() => void) | null>(null);
   const labelModeRef = useRef<LinkLabelMode>(linkLabelMode);
+  const palette = useMemo(() => resolveMapPalette(theme), [theme]);
+  const paletteRef = useRef<MapPalette>(palette);
+  const selectedRef = useRef<{ nodeId?: string | null; linkId?: string | null }>({
+    nodeId: selectedNodeId,
+    linkId: selectedLinkId,
+  });
+  const paintRef = useRef<(() => void) | null>(null);
 
   // Resize observer
   useEffect(() => {
@@ -279,8 +328,9 @@ export default function InterfaceMapGraph({
     // --- SVG Structure ---
     const defs = svg.append('defs');
 
-    // Arrowheads
-    const createArrow = (id: string, color: string) => {
+    // Arrowheads: applyPaint below fills them, so the first paint, a rebuild and a theme
+    // change all end in the same place.
+    const createArrow = (id: string) => {
       defs.append('marker')
         .attr('id', id)
         .attr('viewBox', '0 -5 10 10')
@@ -290,12 +340,11 @@ export default function InterfaceMapGraph({
         .attr('markerHeight', 6)
         .attr('orient', 'auto')
         .append('path')
-        .attr('d', 'M0,-5L10,0L0,5')
-        .attr('fill', color);
+        .attr('d', 'M0,-5L10,0L0,5');
     };
 
-    createArrow('arrow-normal', '#64748B');
-    createArrow('arrow-selected', '#0F172A');
+    createArrow('arrow-normal');
+    createArrow('arrow-selected');
 
     const g = svg.append('g');
 
@@ -347,6 +396,16 @@ export default function InterfaceMapGraph({
           clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
           clonedSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
           clonedSvg.querySelectorAll('path.hit').forEach((el) => el.remove());
+
+          // The export stands alone: it carries the background of the theme it was exported
+          // from, so the drawing reads as it did on the screen, in light and in dark.
+          const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          bgRect.setAttribute('x', '0');
+          bgRect.setAttribute('y', '0');
+          bgRect.setAttribute('width', String(w));
+          bgRect.setAttribute('height', String(h));
+          bgRect.setAttribute('fill', paletteRef.current.background);
+          clonedSvg.insertBefore(bgRect, clonedSvg.firstChild);
 
           const serializer = new XMLSerializer();
           const svgString = serializer.serializeToString(clonedSvg);
@@ -434,7 +493,7 @@ export default function InterfaceMapGraph({
           bgRect.setAttribute('y', String(minY));
           bgRect.setAttribute('width', String(worldWidth));
           bgRect.setAttribute('height', String(worldHeight));
-          bgRect.setAttribute('fill', '#F8FAFC');
+          bgRect.setAttribute('fill', paletteRef.current.background);
           clonedSvg.insertBefore(bgRect, clonedSvg.firstChild);
 
           const serializer = new XMLSerializer();
@@ -460,7 +519,7 @@ export default function InterfaceMapGraph({
           img.onload = () => {
             ctx!.save();
             ctx!.scale(canvasScale, canvasScale);
-            ctx!.fillStyle = '#F8FAFC';
+            ctx!.fillStyle = paletteRef.current.background;
             ctx!.fillRect(0, 0, exportWidth, exportHeight);
             ctx!.drawImage(img, 0, 0);
             ctx!.restore();
@@ -506,10 +565,7 @@ export default function InterfaceMapGraph({
       .data(linksData)
       .enter().append('path')
       .attr('class', 'visual')
-      .attr('stroke', '#64748B')
-      .attr('stroke-width', 1.5)
       .attr('fill', 'none')
-      .attr('marker-end', 'url(#arrow-normal)')
       .style('pointer-events', 'none');
 
     const linkHit = linkGroup
@@ -534,11 +590,9 @@ export default function InterfaceMapGraph({
       .enter().append('text')
       .text((d: any) => resolveLinkLabel(d, labelModeRef.current))
       .attr('font-size', '10px')
-      .attr('fill', '#0F172A')
       .attr('text-anchor', 'middle')
       .attr('dominant-baseline', 'middle')
       .attr('paint-order', 'stroke')
-      .attr('stroke', '#F8FAFC')
       .attr('stroke-width', 3)
       .style('pointer-events', 'none');
 
@@ -568,9 +622,6 @@ export default function InterfaceMapGraph({
       .attr('y', -NODE_HEIGHT / 2)
       .attr('rx', 8)
       .attr('ry', 8)
-      .attr('fill', '#FFFFFF')
-      .attr('stroke', '#94A3B8')
-      .attr('stroke-width', 1)
       .style('filter', 'drop-shadow(0px 2px 4px rgba(0,0,0,0.1))');
 
     // Middleware Nodes
@@ -580,27 +631,65 @@ export default function InterfaceMapGraph({
       .attr('height', (d: any) => d.mwSize || MW_SIZE)
       .attr('x', (d: any) => -((d.mwSize || MW_SIZE) / 2))
       .attr('y', (d: any) => -((d.mwSize || MW_SIZE) / 2))
-      .attr('transform', 'rotate(45)')
-      .attr('fill', '#F0FDF4')
-      .attr('stroke', '#16A34A')
-      .attr('stroke-width', 2);
+      .attr('transform', 'rotate(45)');
 
     // Labels
     node.append('text')
+      .attr('class', 'node-name')
       .text((d: any) => d.name)
       .attr('text-anchor', 'middle')
       .attr('dy', (d: any) => d.isMiddleware ? '0.3em' : '-0.2em')
       .attr('font-size', (d: any) => d.isMiddleware ? '10px' : '14px')
-      .attr('font-weight', 'bold')
-      .attr('fill', (d: any) => d.isMiddleware ? '#14532D' : '#0F172A');
+      .attr('font-weight', 'bold');
 
     node.filter((d: any) => !d.isMiddleware)
       .append('text')
+      .attr('class', 'node-count')
       .text((d: any) => t('it:pages.maps.interfaceCount', { count: d.totalInterfaces }))
       .attr('text-anchor', 'middle')
       .attr('dy', '1.2em')
-      .attr('font-size', '12px')
-      .attr('fill', '#64748B');
+      .attr('font-size', '12px');
+
+    // --- Paint ---
+    // Every color of the map comes from here, one place for the first paint, a rebuild and a
+    // theme change. A rebuild paints the selection it already has: the selection effect does
+    // not run on a rebuild (its dependencies did not change), so without this the highlight
+    // of a selected node or link was lost when the data refreshed under the person.
+    const applyPaint = () => {
+      const p = paletteRef.current;
+      const { nodeId, linkId } = selectedRef.current;
+      const isNodeSelected = (d: any) => d.id === nodeId;
+      const isLinkSelected = (d: any) =>
+        (!!nodeId && (d.source.id === nodeId || d.target.id === nodeId)) ||
+        (!!linkId && d.id === linkId);
+
+      defs.select('#arrow-normal path').attr('fill', p.link);
+      defs.select('#arrow-selected path').attr('fill', p.linkSelected);
+
+      link
+        .attr('stroke', (d: any) => (isLinkSelected(d) ? p.linkSelected : p.link))
+        .attr('stroke-width', (d: any) => (isLinkSelected(d) ? 2 : 1.5))
+        .attr('marker-end', (d: any) => (isLinkSelected(d) ? 'url(#arrow-selected)' : 'url(#arrow-normal)'));
+
+      linkLabel
+        .attr('fill', p.label)
+        .attr('stroke', p.halo);
+
+      node.select('rect')
+        .attr('fill', (d: any) => (d.isMiddleware ? p.mwFill : p.paper))
+        .attr('stroke', (d: any) => {
+          if (d.isMiddleware) return p.mwStroke;
+          return isNodeSelected(d) ? p.selectedStroke : p.nodeStroke;
+        })
+        .attr('stroke-width', (d: any) => (isNodeSelected(d) ? 3 : d.isMiddleware ? 2 : 1));
+
+      node.selectAll('text.node-name')
+        .attr('fill', (d: any) => (d.isMiddleware ? p.mwText : p.nodeText));
+      node.selectAll('text.node-count')
+        .attr('fill', p.countText);
+    };
+    paintRef.current = applyPaint;
+    applyPaint();
 
     const computeLinkGeometry = (d: any) => {
       const sourceNode = d.source;
@@ -855,30 +944,12 @@ export default function InterfaceMapGraph({
     const svgEl = svgRef.current;
     const svg = d3.select(svgEl);
 
-    svg.selectAll('.nodes rect')
-      .attr('stroke', (d: any) => {
-        const isSelected = d.id === selectedNodeId;
-        if (d.isMiddleware) return isSelected ? '#14532D' : '#16A34A';
-        return isSelected ? theme.palette.primary.main : '#94A3B8';
-      })
-      .attr('stroke-width', (d: any) => d.id === selectedNodeId ? 3 : (d.isMiddleware ? 2 : 1));
-
-    svg.selectAll('.links path.visual')
-      .attr('stroke', (d: any) => {
-        const isNodeSelected = selectedNodeId && (d.source.id === selectedNodeId || d.target.id === selectedNodeId);
-        const isLinkSelected = selectedLinkId && d.id === selectedLinkId;
-        return (isNodeSelected || isLinkSelected) ? '#0F172A' : '#64748B';
-      })
-      .attr('stroke-width', (d: any) => {
-        const isNodeSelected = selectedNodeId && (d.source.id === selectedNodeId || d.target.id === selectedNodeId);
-        const isLinkSelected = selectedLinkId && d.id === selectedLinkId;
-        return (isNodeSelected || isLinkSelected) ? 2 : 1.5;
-      })
-      .attr('marker-end', (d: any) => {
-        const isNodeSelected = selectedNodeId && (d.source.id === selectedNodeId || d.target.id === selectedNodeId);
-        const isLinkSelected = selectedLinkId && d.id === selectedLinkId;
-        return (isNodeSelected || isLinkSelected) ? 'url(#arrow-selected)' : 'url(#arrow-normal)';
-      });
+    // The colors live in the build's applyPaint: sync what it reads, then paint. A theme
+    // change repaints in place (no rebuild), and a rebuild reads these refs at its end, so
+    // the highlight of a selection that survives a data refresh is painted too.
+    paletteRef.current = palette;
+    selectedRef.current = { nodeId: selectedNodeId, linkId: selectedLinkId };
+    paintRef.current?.();
 
     if (!autoCenter) return;
 
@@ -918,7 +989,7 @@ export default function InterfaceMapGraph({
 
     svg.transition().duration(300).call((zoom as any).translateTo, focusX, focusY);
 
-  }, [selectedNodeId, selectedLinkId, autoCenter, theme]);
+  }, [selectedNodeId, selectedLinkId, autoCenter, palette]);
 
   const handleBgClick = () => {
     if (onClearSelection) {
@@ -934,9 +1005,10 @@ export default function InterfaceMapGraph({
       sx={{
         width: '100%',
         height: '100%',
-        bgcolor: '#F8FAFC',
+        bgcolor: 'background.default',
         overflow: 'hidden',
-        border: '1px solid #E2E8F0',
+        border: '1px solid',
+        borderColor: 'divider',
         borderRadius: 2
       }}
       onClick={handleBgClick}

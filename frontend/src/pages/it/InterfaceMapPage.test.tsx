@@ -23,7 +23,6 @@ const catalog = vi.hoisted(() => ({ data: undefined }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () => catalog }));
 const enums = vi.hoisted(() => ({ settings: null, byField: {}, labelFor: () => '', entityName: (_code: string, fallback?: string) => fallback ?? '' }));
 vi.mock('../../hooks/useItOpsEnumOptions', () => ({ default: () => enums }));
-vi.mock('../../components/LightModeIsland', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 // The graph is a canvas: a button per node stands for a click on it, and one span per link
 // shows the label the real graph would draw for it, with the label mode the page passed.
 vi.mock('./components/InterfaceMapGraph', async () => {

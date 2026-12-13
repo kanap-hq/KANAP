@@ -1,8 +1,10 @@
 import { render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as d3 from 'd3';
+import { ThemeProvider } from '@mui/material';
 
 import InterfaceMapGraph, { MapGraphLink, MapGraphNode } from './InterfaceMapGraph';
+import { createAppTheme } from '../../../config/ThemeContext';
 
 // jsdom has no layout and no SVG geometry: the component measures its box through
 // clientWidth/clientHeight, and the zoom behaviour measures the map through the svg
@@ -329,5 +331,110 @@ describe('InterfaceMapGraph link labels', () => {
     const after = d3.zoomTransform(svgEl);
     expect({ k: after.k, x: after.x, y: after.y }).toEqual({ k: before.k, x: before.x, y: before.y });
     expect(labelOf(svgEl, 'if-s1')).toBe('REF-1');
+    // The selection keeps its highlight through the change.
+    expect(svgEl.querySelector('[data-node-id="solo-1"] rect')?.getAttribute('stroke-width')).toBe('3');
+    expect(svgEl.querySelector('[data-node-id="solo-2"] rect')?.getAttribute('stroke-width')).toBe('1');
+  });
+});
+
+describe('InterfaceMapGraph theme', () => {
+  beforeEach(() => {
+    simulations.length = 0;
+  });
+
+  it('keeps the highlight of a selection that survives a rebuild', () => {
+    const nodes = [makeNode('h-1', 'Alpha'), makeNode('h-2', 'Beta'), makeNode('h-3', 'Gamma')];
+    const links = [makeLink('lh-1', 'h-1', 'h-2'), makeLink('lh-2', 'h-2', 'h-3')];
+    const { container, rerender } = render(
+      <InterfaceMapGraph nodes={nodes} links={links} selectedNodeId="h-2" selectedLinkId="lh-1" autoCenter={false} />,
+    );
+    const svgEl = svgOf(container);
+    const buildsBefore = simulations.length;
+
+    expect(svgEl.querySelector('[data-node-id="h-2"] rect')?.getAttribute('stroke-width')).toBe('3');
+    expect(svgEl.querySelector('[data-node-id="h-1"] rect')?.getAttribute('stroke-width')).toBe('1');
+
+    // A data refresh under the person: new arrays, a new build, the same selection. The
+    // selection effect does not run on a rebuild (its dependencies did not change), so the
+    // build itself has to paint the highlight it finds in the selection.
+    rerender(
+      <InterfaceMapGraph
+        nodes={nodes.map((n) => ({ ...n }))}
+        links={links.map((l) => ({ ...l }))}
+        selectedNodeId="h-2"
+        selectedLinkId="lh-1"
+        autoCenter={false}
+      />,
+    );
+
+    expect(simulations.length).toBe(buildsBefore + 1);
+    expect(svgEl.querySelector('[data-node-id="h-2"] rect')?.getAttribute('stroke-width')).toBe('3');
+    expect(svgEl.querySelector('[data-node-id="h-1"] rect')?.getAttribute('stroke-width')).toBe('1');
+    const linkPath = Array.from(svgEl.querySelectorAll('.links path.visual'))
+      .find((el) => (el as any).__data__?.id === 'lh-1');
+    expect(linkPath?.getAttribute('stroke-width')).toBe('2');
+    expect(linkPath?.getAttribute('marker-end')).toBe('url(#arrow-selected)');
+  });
+
+  it('paints the theme it is under, light and dark, without rebuilding', () => {
+    const lightTheme = createAppTheme('light');
+    const darkTheme = createAppTheme('dark');
+    const nodes = [
+      makeNode('t-1', 'Alpha', { totalInterfaces: 2 }),
+      makeNode('t-mw', 'Broker', { isMiddleware: true, totalInterfaces: 4 }),
+    ];
+    const links = [makeLink('lt-1', 't-1', 't-mw')];
+    const { container, rerender } = render(
+      <ThemeProvider theme={lightTheme}>
+        <InterfaceMapGraph nodes={nodes} links={links} autoCenter={false} />
+      </ThemeProvider>,
+    );
+    const svgEl = svgOf(container);
+    const buildsBefore = simulations.length;
+
+    const appRect = () => svgEl.querySelector('[data-node-id="t-1"] rect');
+    const mwRect = () => svgEl.querySelector('[data-node-id="t-mw"] rect');
+    const appName = () => svgEl.querySelector('[data-node-id="t-1"] text.node-name');
+    const appCount = () => svgEl.querySelector('[data-node-id="t-1"] text.node-count');
+    const mwName = () => svgEl.querySelector('[data-node-id="t-mw"] text.node-name');
+    const linkPath = () => svgEl.querySelector('.links path.visual');
+    const labelText = () => svgEl.querySelector('.link-labels text');
+    const arrow = () => svgEl.querySelector('marker#arrow-normal path');
+
+    // Light: the kanap tokens, the same ones the rest of the app paints with.
+    expect(appRect()?.getAttribute('fill')).toBe('#FFFFFF');
+    expect(appRect()?.getAttribute('stroke')).toBe('#D1D5DB');
+    expect(mwRect()?.getAttribute('fill')).toBe('#F0FDF4');
+    expect(mwRect()?.getAttribute('stroke')).toBe('#15803D');
+    expect(appName()?.getAttribute('fill')).toBe('#111827');
+    expect(appCount()?.getAttribute('fill')).toBe('#6C7482');
+    expect(mwName()?.getAttribute('fill')).toBe('#15803D');
+    expect(linkPath()?.getAttribute('stroke')).toBe('#6C7482');
+    expect(labelText()?.getAttribute('fill')).toBe('#111827');
+    expect(labelText()?.getAttribute('stroke')).toBe('#FAFAFA');
+    expect(arrow()?.getAttribute('fill')).toBe('#6C7482');
+
+    rerender(
+      <ThemeProvider theme={darkTheme}>
+        <InterfaceMapGraph nodes={nodes} links={links} autoCenter={false} />
+      </ThemeProvider>,
+    );
+
+    // Dark: the reported defect was the map's white background in dark mode. The same
+    // drawing, painted with the dark tokens.
+    expect(appRect()?.getAttribute('fill')).toBe('#181A20');
+    expect(appRect()?.getAttribute('stroke')).toBe('rgba(255,255,255,0.16)');
+    expect(mwRect()?.getAttribute('fill')).toBe('rgba(34,197,94,0.12)');
+    expect(mwRect()?.getAttribute('stroke')).toBe('#4ADE80');
+    expect(appName()?.getAttribute('fill')).toBe('#E5E7EB');
+    expect(appCount()?.getAttribute('fill')).toBe('#818895');
+    expect(mwName()?.getAttribute('fill')).toBe('#4ADE80');
+    expect(linkPath()?.getAttribute('stroke')).toBe('#818895');
+    expect(labelText()?.getAttribute('fill')).toBe('#E5E7EB');
+    expect(labelText()?.getAttribute('stroke')).toBe('#0F1117');
+    expect(arrow()?.getAttribute('fill')).toBe('#818895');
+
+    // A theme change repaints in place: no rebuild, the view stays where the person left it.
+    expect(simulations.length).toBe(buildsBefore);
   });
 });

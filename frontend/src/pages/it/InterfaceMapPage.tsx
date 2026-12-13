@@ -14,6 +14,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
@@ -25,7 +26,6 @@ import GridOnIcon from '@mui/icons-material/GridOn';
 import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRight';
 import PageHeader from '../../components/PageHeader';
 import ClusterMark from '../../components/workspace/ClusterMark';
-import LightModeIsland from '../../components/LightModeIsland';
 import MultiChoiceField, { lookupFieldProps } from '../../components/fields/MultiChoiceField';
 import { useLookupPicker } from '../../hooks/useLookupPicker';
 import api from '../../api';
@@ -703,12 +703,14 @@ export default function InterfaceMapPage() {
         </Alert>
       )}
 	      {!isLoading && !isError && filteredGraph.nodes.length > 0 && (
-	        <LightModeIsland
+	        <Box
 	          sx={{
 	            height: `calc(100vh - 220px - ${STEP_LINE_HEIGHT})`,
 	            minHeight: 400,
 	            borderRadius: 2,
-	            border: (theme) => `1px solid ${theme.palette.divider}`,
+	            bgcolor: 'background.default',
+	            border: '1px solid',
+	            borderColor: 'divider',
 	            overflow: 'hidden',
 	            position: 'relative',
 	            display: 'flex',
@@ -720,7 +722,7 @@ export default function InterfaceMapPage() {
 	              left: 12,
 	              top: 12,
 	              zIndex: 2,
-	              bgcolor: 'rgba(248,250,252,0.9)',
+	              bgcolor: (theme) => alpha(theme.palette.background.paper, 0.9),
 	              borderRadius: 2,
 	              boxShadow: 1,
 	              p: 0.5,
@@ -1193,7 +1195,7 @@ export default function InterfaceMapPage() {
               )}
 	            </Box>
 	          )}
-	        </LightModeIsland>
+	        </Box>
 	      )}
 	    </Box>
 	  );
