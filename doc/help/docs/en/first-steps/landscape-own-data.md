@@ -34,7 +34,7 @@ These are the five steps of the **Your first five steps** tile on the home page,
 
 **IT landscape > Technologies**
 
-**What to do.** Click **New technology** and pick a product in the **Catalog**, for example your database. Then open an application, **Operations** tab, and under **Technologies** click **Add** to link the technology at its version.
+**What to do.** Click **New technology** and pick a product in the **Catalog**, for example your database. On the technology record, open **Applications**, click **Add** and select an application and a version.
 
 **What you see.** Your workspace already holds Windows Server and Ubuntu. A technology taken from the catalog comes with its versions and their end of support dates, kept up to date by Kadratis. The end of support then shows on the application, and **IT landscape > End of support** lists what reaches it.
 

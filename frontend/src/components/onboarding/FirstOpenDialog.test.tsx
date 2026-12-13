@@ -253,7 +253,7 @@ describe('AboutOnboardingLine', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Explore with the complete example' }));
     await screen.findByText('Erase everything and start over');
     const confirm = screen.getByRole('dialog');
-    expect(confirm).toHaveTextContent('The sample data loads once the workspace is empty.');
+    expect(confirm).toHaveTextContent('This workspace already contains data.');
     expect(within(confirm).getByRole('link', { name: 'See what the workspace holds' })).toHaveAttribute('href', '/admin/sample-data');
     const erase = within(confirm).getByRole('button', { name: 'Erase everything' });
     expect(erase).toBeDisabled();
@@ -344,6 +344,12 @@ describe('AboutOnboardingLine', () => {
       return !!root && !root.classList.contains('MuiModal-hidden');
     };
     expect(aboutOpen()).toBe(true);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
+    const question = await screen.findByRole('dialog', { name: `What brings you to ${PRODUCT_NAME}?` });
+    await waitFor(() => expect(aboutOpen()).toBe(false));
+    fireEvent.click(within(question).getByRole('button', { name: 'Close dialog' }));
+    await waitFor(() => expect(aboutOpen()).toBe(true));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
     fireEvent.click(await screen.findByRole('button', { name: 'The IT budget' }));

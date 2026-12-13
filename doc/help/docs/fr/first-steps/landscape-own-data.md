@@ -34,7 +34,7 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 **Cartographie > Technologies**
 
-**Le geste.** Cliquez sur **Nouvelle technologie** et choisissez un produit dans le **Catalogue**, par exemple votre base de données. Ouvrez ensuite une application, onglet **Exploitation**, et sous **Technologies** cliquez sur **Ajouter** pour lier la technologie à sa version.
+**Le geste.** Cliquez sur **Nouvelle technologie** et choisissez un produit dans le **Catalogue**, par exemple votre base de données. Dans la fiche de la technologie, ouvrez **Applications**, cliquez sur **Ajouter** et choisissez une application et une version.
 
 **Ce que vous lisez.** Votre espace de travail contient déjà Windows Server et Ubuntu. Une technologie prise dans le catalogue arrive avec ses versions et leurs dates de fin de support, que Kadratis tient à jour. La fin de support s'affiche alors sur l'application, et **Cartographie > Fins de support** liste ce qui l'atteint.
 
