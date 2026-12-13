@@ -936,8 +936,8 @@
         "recurrence": "Récurrence"
       },
       "hints": {
-        "cost_pool": "Ce que la dépense paie : matériel, logiciel, main-d'œuvre interne et externe… Les cost pools de TBM.",
-        "it_tower": "La partie de l'IT servie : calcul, stockage, réseau, poste de travail… Les towers IT de TBM.",
+        "cost_pool": "Classez les dépenses par nature selon le modèle TBM, par exemple matériel, logiciel ou main-d’œuvre.",
+        "it_tower": "Regroupez les dépenses par domaine IT selon le modèle TBM, par exemple calcul, stockage ou réseau.",
         "purpose": "Pourquoi la dépense est engagée : remplacement, capacité, conformité, croissance…",
         "priority": "Obligatoire, haute, moyenne ou basse.",
         "recurrence": "Récurrent ou ponctuel."

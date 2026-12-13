@@ -936,8 +936,8 @@
         "recurrence": "Recurrence"
       },
       "hints": {
-        "cost_pool": "What the money pays for: hardware, software, internal and external labor… The cost pools of TBM.",
-        "it_tower": "The part of IT it serves: compute, storage, network, end user… The IT towers of TBM.",
+        "cost_pool": "Classify spending by cost pool in the TBM model, such as hardware, software or labor.",
+        "it_tower": "Group spending by IT tower in the TBM model, such as compute, storage or networking.",
         "purpose": "Why the money is spent: replacement, capacity, compliance, growth…",
         "priority": "Mandatory, high, medium or low.",
         "recurrence": "Recurring or one-off."
