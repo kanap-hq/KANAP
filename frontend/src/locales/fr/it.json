@@ -749,6 +749,7 @@
     },
     "interfaces": {
       "title": "Interfaces",
+      "noMiddleware": "Sans middleware",
       "addInterface": "Ajouter une interface",
       "duplicateInterface": "Dupliquer l'interface",
       "alsoDeleteBindings": "Supprimer également les liaisons associées",

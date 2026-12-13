@@ -105,6 +105,10 @@ async function run() {
       () => controller.listByApplication(crm, { tenantId: t, userId: contributor, manager: runner.manager } as any),
       (err: any) => err?.getStatus?.() === 403,
     );
+    await assert.rejects(
+      () => controller.middlewareFilterValues({ tenantId: t, userId: contributor, manager: runner.manager } as any),
+      (err: any) => err?.getStatus?.() === 403,
+    );
     assert.equal(served, false, 'the list is never read for a Business Contributor');
     console.log('  ok Business Contributor');
   } finally {

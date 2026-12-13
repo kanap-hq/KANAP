@@ -21,7 +21,7 @@ process.env.AWS_ACCESS_KEY_ID ||= 'test';
 process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 
 type Harness = { app: any; dataSource: DataSource; executor: any; aggregates: any; tools: any };
-type Seed = { tenantId: string; users: Record<'landscape' | 'master', string> };
+type Seed = { tenantId: string; users: Record<'landscape' | 'master' | 'limited' | 'both', string> };
 
 async function createHarness(): Promise<Harness> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for ai-application-companies-read.integration.spec.ts.');
@@ -59,10 +59,15 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   const user = async (key: string, roleId: string) => insertId(runner,
     `INSERT INTO users (tenant_id, email, first_name, last_name, role_id, status) VALUES ($1, $2, $3, 'Tester', $4, 'enabled')`,
     [tenantId, `${key}-${tag}@example.test`, key, roleId]);
+  const limitedRole = await role('Business Contributor', ['applications']);
+  const extraRole = await role('Additional application reader', ['applications']);
   const users = {
+    limited: await user('Limited', limitedRole),
+    both: await user('Both', limitedRole),
     landscape: await user('Landscape', await role('IT Landscape Reader', ['applications', 'infrastructure'])),
     master: await user('Master', await role('Applications and master data', ['applications', 'companies', 'departments'])),
   };
+  await runner.query('INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES ($1, $2, $3)', [tenantId, users.both, extraRole]);
   const company = (name: string) => insertId(runner, `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Lorient')`, [tenantId, name]);
   const north = await company('North');
   const south = await company('South');
@@ -71,7 +76,7 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     `INSERT INTO applications (tenant_id, name, sequential_id, status, all_companies) VALUES ($1, $2, $3, 'enabled', $4)`, [tenantId, name, ref, all]);
   const billing = await app('Billing', 'APP-1');
   const group = await app('Group mail', 'APP-2', true);
-  await app('Lonely', 'APP-3');
+  const broker = await app('Lonely', 'APP-3');
   const link = (appId: string, companyId: string) => runner.query(
     `INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [tenantId, appId, companyId]);
   await link(billing, north);
@@ -89,13 +94,16 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   const intf = (name: string) => insertId(runner,
     `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
      VALUES ($1, $2, 'Purpose', $3, $4, 'master_data', 'direct', 'active')`, [tenantId, name, billing, group]);
-  await intf('Computed feed');
+  const direct = await intf('Computed feed');
+  await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [tenantId, direct, broker]);
   const restricted = await intf('Restricted feed');
+  await runner.query("UPDATE interfaces SET integration_route_type = 'via_middleware' WHERE tenant_id = $1 AND id = $2", [tenantId, restricted]);
+  await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [tenantId, restricted, broker]);
   await runner.query(`INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)`, [tenantId, restricted, north]);
   return { tenantId, users };
 }
 
-function ctx(runner: QueryRunner, s: Seed, user: 'landscape' | 'master') {
+function ctx(runner: QueryRunner, s: Seed, user: 'landscape' | 'master' | 'limited' | 'both') {
   return { tenantId: s.tenantId, userId: s.users[user], isPlatformHost: false, surface: 'mcp' as const, authMethod: 'api_key' as const, manager: runner.manager };
 }
 
@@ -160,12 +168,44 @@ async function testInterfaces(h: Harness, runner: QueryRunner, s: Seed) {
   assert.deepEqual(['Computed feed', 'Restricted feed'].map((name) => [byName.get(name)?.companies, byName.get(name)?.restricted_companies, byName.get(name)?.companies_out_of_rule]),
     [['North, South', null, false], ['North', 'North', false]], 'the effective companies and the restriction');
   const names = (result: any) => (result.items ?? []).map((item: any) => item.label.replace(/^INT-\d+ - /, '')).sort();
+  assert.equal(byName.get('Restricted feed').middleware, 'Lonely (APP-3)');
+  const limited = ctx(runner, s, 'limited');
+  for (const [tool, params] of [
+    ['get_filter_values', { fields: ['middleware'] }],
+    ['query_entities', {}],
+    ['aggregate_entities', { group_by: 'middleware' }],
+    ['get_entity_detail', { entity_id: 'INT-2' }],
+  ] as const) {
+    await assert.rejects(() => h.tools.execute(limited, tool, { entity_type: 'interfaces', ...params }),
+      (e: any) => e.getStatus?.() === 403, tool);
+  }
+  const both = ctx(runner, s, 'both');
+  const policy = h.app.get(require('../ai-policy.service').AiPolicyService);
+  assert.equal(await policy.canReadEntityType(limited, 'interfaces', runner.manager), false);
+  assert.deepEqual(await policy.listReadableEntityTypes(limited, ['applications', 'interfaces'], runner.manager), ['applications']);
+  assert.deepEqual(await policy.listReadableEntityTypes(both, ['applications', 'interfaces'], runner.manager), ['applications', 'interfaces']);
+  const unrestricted = await h.tools.execute(both, 'get_filter_values', { entity_type: 'interfaces', fields: ['middleware'] });
+  assert.deepEqual(unrestricted.values.middleware, ['APP-3', null]);
+  const options = await h.tools.execute(c, 'get_filter_values', { entity_type: 'interfaces', fields: ['middleware', 'integration_route_type'] });
+  assert.deepEqual(options.values.middleware, ['APP-3', null]);
+  assert.deepEqual(options.value_names.middleware, { 'APP-3': 'Lonely' });
+  assert.deepEqual(options.values.integration_route_type, ['direct', 'via_middleware']);
+  assert.deepEqual(names(await h.tools.execute({ ...c, surface: 'chat', authMethod: 'jwt' }, 'query_entities', {
+    entity_type: 'interfaces', filters: { middleware: ['APP-3'] },
+  })), ['Restricted feed']);
+  assert.deepEqual(names(await h.executor.execute(c, { entity_type: 'interfaces', filters: { middleware: [null] } })), ['Computed feed']);
+  const groupedByMiddleware = await h.aggregates.execute(c, { entity_type: 'interfaces', group_by: 'middleware' });
+  assert.equal(groupedByMiddleware.groups.length, 2);
   assert.deepEqual(names(await h.executor.execute(c, { entity_type: 'interfaces', filters: { companies: ['South'] } })), ['Computed feed'], 'a filter on an effective company');
   assert.deepEqual(names(await h.executor.execute(c, { entity_type: 'interfaces', filters: { restricted_companies: [null] } })), ['Computed feed'], 'without a restriction');
   const grouped: any = await h.aggregates.execute(c, { entity_type: 'interfaces', group_by: 'companies' });
   const counts = Object.fromEntries(grouped.groups.map((group: any) => [String(group.key ?? group.label ?? null), Number(group.count)]));
   assert.deepEqual([counts.North, counts.South], [2, 1], `grouped by company (${JSON.stringify(grouped.groups)})`);
   const detail = await h.executor.executeDetail(c, { entity_type: 'interfaces', entity_id: 'Restricted feed' });
+  assert.deepEqual(detail.data.middleware, [{ reference: 'APP-3', name: 'Lonely' }]);
+  const direct = await h.executor.executeDetail(c, { entity_type: 'interfaces', entity_id: 'Computed feed' });
+  assert.deepEqual(direct.data.middleware, []);
+  assert.deepEqual(direct.data.middleware_application_ids, [], 'old associations are not part of a direct route');
   assert.deepEqual([detail.data.companies, detail.data.restricted_companies], [['North'], [{ name: 'North', out_of_rule: false }]], 'the detail');
 
   const without = ctx(runner, s, 'landscape');

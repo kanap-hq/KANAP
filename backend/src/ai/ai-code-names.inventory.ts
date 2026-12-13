@@ -50,7 +50,7 @@ export const AI_NOT_CODE_FIELDS: Readonly<Record<string, Readonly<Record<string,
   },
   departments: { reference: REFERENCE, company: NAME },
   documents: { library: NAME, folder: NAME, type: NAME, owner: NAME },
-  interfaces: { companies: NAME, restricted_companies: NAME },
+  interfaces: { companies: NAME, restricted_companies: NAME, middleware: REFERENCE },
   incidents: {
     owner: NAME, reporter: NAME, asset: NAME, application: NAME, technology: NAME, detected_month: DATE_PART, resolved_month: DATE_PART,
   },
