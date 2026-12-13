@@ -997,7 +997,7 @@
         "before": "Jours avant",
         "after": "Jours après",
         "total": "Total en jours",
-        "availabilityDelta": "Jours disponibles en plus ou en moins",
+        "remainingDelta": "Variation du reste à faire (j)",
         "no_days": "Quantité en jours inconnue",
         "indicative": "Le calcul est indicatif.",
         "multiple_rows": "Plusieurs tarifs possibles.",

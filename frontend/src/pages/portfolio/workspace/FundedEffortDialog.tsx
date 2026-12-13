@@ -135,14 +135,14 @@ export default function FundedEffortDialog({ projectId, line, currency, person, 
         />}
         {current && preview.after_days != null && !readOnly && <>
           <table className="kanap-table">
-            <thead><tr><th>{t(preview.effort_type)}</th><th className="r">{t('before')}</th><th className="r">{t('after')}</th><th className="r">{t('availabilityDelta')}</th></tr></thead>
+            <thead><tr><th>{t(preview.effort_type)}</th><th className="r">{t('before')}</th><th className="r">{t('after')}</th><th className="r">{t('remainingDelta')}</th></tr></thead>
             <tbody>{preview.members.map(m => <tr key={m.user_id}>
               <td>{m.name}</td>
               <td className="r">{days(m.before_days)} · {percentText(m.before_pct, locale)}</td>
               <td className="r">{days(m.after_days)} · {m.after_pct == null ? DASH : percentText(m.after_pct, locale)}</td>
-              <td className="r">{m.after_days == null ? DASH : new Intl.NumberFormat(locale, {
+              <td className="r">{m.remaining_delta_days == null ? DASH : new Intl.NumberFormat(locale, {
                 signDisplay: 'exceptZero', maximumFractionDigits: 2,
-              }).format(m.before_days - m.after_days)}</td>
+              }).format(m.remaining_delta_days)}</td>
             </tr>)}</tbody>
             <tfoot><tr><td>{t('total')}</td><td className="r">{days(preview.before_days)}</td><td className="r">{days(preview.after_days)}</td><td /></tr></tfoot>
           </table>

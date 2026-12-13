@@ -22,6 +22,7 @@ export type FundingMember = {
   name: string;
   before_days: number;
   after_days: number | null;
+  remaining_delta_days: number | null;
   before_pct: number;
   after_pct: number | null;
   logged_days: number;

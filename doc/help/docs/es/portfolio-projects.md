@@ -415,7 +415,7 @@ Si una persona deja el equipo, vuelve a aplicarse su propia tarifa diaria.
 
 Abra la línea presupuestaria en **Origen** y elija **Comparar con la carga** para la persona. Necesita permisos de lectura del proyecto, del detalle de costes y del presupuesto. La comparación muestra los días contratados y la parte del proyecto por ejercicio. Despliegue el cálculo para ver los meses.
 
-El objetivo abarca todo el proyecto. Si se comparte la línea, falta la cantidad de días o la financiación es parcial, indique los días totales de la persona. Incluya el trabajo fuera de los meses financiados. Revise los días y la disponibilidad de cada persona antes de elegir **Ajustar la carga**. Los porcentajes enteros pueden variar ligeramente el reparto.
+El objetivo abarca todo el proyecto. Si se comparte la línea, falta la cantidad de días o la financiación es parcial, indique los días totales de la persona. Incluya el trabajo fuera de los meses financiados. Revise los días y el trabajo pendiente de cada persona antes de elegir **Ajustar la carga**. Los porcentajes enteros pueden variar ligeramente el reparto.
 
 Solo quienes pueden modificar la carga pueden confirmar. El equipo pasa a un reparto manual. El presupuesto, las tarifas, las fechas y el tiempo registrado se mantienen. El siguiente cálculo de la hoja de ruta utiliza la nueva carga.
 

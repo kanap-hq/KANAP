@@ -315,8 +315,8 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     revision: 'r1', applied: false, can_apply: true, effort_type: 'it', effort_types: ['it'], mode: 'auto',
     planned_days: 9, logged_days: 3, funded_days: 14, target_days: 14, before_days: 30, after_days: 35,
     members: [
-      { user_id: 'a', name: 'Alice Doe', before_days: 9, after_days: 14, before_pct: 30, after_pct: 40, logged_days: 3 },
-      { user_id: 'b', name: 'Bob Doe', before_days: 21, after_days: 21, before_pct: 70, after_pct: 60, logged_days: 0 },
+      { user_id: 'a', name: 'Alice Doe', before_days: 9, after_days: 14, remaining_delta_days: 3.5, before_pct: 30, after_pct: 40, logged_days: 3 },
+      { user_id: 'b', name: 'Bob Doe', before_days: 21, after_days: 21, remaining_delta_days: 0, before_pct: 70, after_pct: 60, logged_days: 0 },
     ],
     years: [{ year: YEAR, share: { pct: 50 }, basis: 'once', purchased_days: 28, funded_days: 14, months: [] }],
     warnings: ['manual'], blockers: [], other_projects: [],
@@ -334,7 +334,7 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
       .mockResolvedValueOnce({ data: { ...comparison, applied: true } });
     await compare();
     const save = () => screen.getByRole('button', { name: 'apply' });
-    expect(screen.getByText('-5')).toBeInTheDocument();
+    expect(screen.getByText('+3.5')).toBeInTheDocument();
     expect(post).toHaveBeenCalledTimes(1);
     const field = screen.getByRole('textbox', { name: 'target' });
     typeInto(field, '12,555');

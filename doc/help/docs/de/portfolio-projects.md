@@ -415,7 +415,7 @@ Verlässt eine Person das Team, gilt wieder ihr eigener Tagessatz.
 
 Öffnen Sie die Budgetzeile in der Spalte **Quelle** und wählen Sie für die Person **Mit dem Aufwand vergleichen**. Sie brauchen Leserechte für das Projekt, die Kostendetails und das Budget. Der Vergleich zeigt die eingekauften Tage und den Projektanteil pro Jahr. Klappen Sie die Berechnung für die Monatsansicht auf.
 
-Das Ziel gilt für das gesamte Projekt. Bei einer geteilten Zeile, fehlenden Tagesmengen oder einer Teilfinanzierung geben Sie die Gesamtzahl der Tage für diese Person ein. Berücksichtigen Sie auch Einsätze außerhalb der finanzierten Monate. Prüfen Sie vor **Aufwand anpassen** die Tage und die Verfügbarkeit aller Beteiligten. Ganze Prozentsätze können die Verteilung leicht verändern.
+Das Ziel gilt für das gesamte Projekt. Bei einer geteilten Zeile, fehlenden Tagesmengen oder einer Teilfinanzierung geben Sie die Gesamtzahl der Tage für diese Person ein. Berücksichtigen Sie auch Einsätze außerhalb der finanzierten Monate. Prüfen Sie vor **Aufwand anpassen** die Tage und den Restaufwand aller Beteiligten. Ganze Prozentsätze können die Verteilung leicht verändern.
 
 Nur Personen mit Bearbeitungsrechten für den Aufwand können bestätigen. Das Team wechselt dann zur manuellen Verteilung. Budget, Sätze, Termine und erfasste Zeiten bleiben gleich. Die nächste Berechnung der Roadmap berücksichtigt den neuen Aufwand.
 

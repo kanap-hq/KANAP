@@ -414,7 +414,7 @@ When someone leaves the team, their own daily rate applies again.
 
 Open the budget line in **Source**, then select **Compare with planned effort** for the person. You need detailed cost access and permission to read the project and the budget. The comparison shows the days purchased and the project share by year. Expand the calculation to see the months.
 
-The target covers the whole project. For a shared line, missing day quantities or partial funding, enter the person's total days yourself. Include work outside the funded months. Check each team member's days and availability before choosing **Adjust effort**. Whole percentages can shift the result slightly.
+The target covers the whole project. For a shared line, missing day quantities or partial funding, enter the person's total days yourself. Include work outside the funded months. Check each team member's days and remaining work before choosing **Adjust effort**. Whole percentages can shift the result slightly.
 
 Only people who can edit project effort can confirm. Confirmation switches that team to manual allocation. The budget, rates, dates and logged time stay the same. The next roadmap calculation uses the new effort.
 

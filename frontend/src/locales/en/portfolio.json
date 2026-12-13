@@ -997,7 +997,7 @@
         "before": "Days before",
         "after": "Days after",
         "total": "Total days",
-        "availabilityDelta": "Change in available days",
+        "remainingDelta": "Change in remaining days",
         "no_days": "No quantity in days",
         "indicative": "The calculation is indicative.",
         "multiple_rows": "Several rates could apply.",

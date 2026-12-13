@@ -997,7 +997,7 @@
         "before": "Tage vorher",
         "after": "Tage danach",
         "total": "Tage gesamt",
-        "availabilityDelta": "Änderung der verfügbaren Tage",
+        "remainingDelta": "Änderung der Resttage",
         "no_days": "Tagesmenge unbekannt",
         "indicative": "Die Berechnung ist unverbindlich.",
         "multiple_rows": "Mehrere mögliche Sätze.",

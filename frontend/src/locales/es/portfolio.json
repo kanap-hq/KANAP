@@ -997,7 +997,7 @@
         "before": "Días antes",
         "after": "Días después",
         "total": "Total en días",
-        "availabilityDelta": "Cambio en días disponibles",
+        "remainingDelta": "Cambio en días pendientes",
         "no_days": "Cantidad de días desconocida",
         "indicative": "El cálculo es orientativo.",
         "multiple_rows": "Hay varias tarifas posibles.",
