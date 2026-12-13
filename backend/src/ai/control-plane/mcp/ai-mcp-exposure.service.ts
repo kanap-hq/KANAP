@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ROADMAP_ACCESS_MESSAGE } from '../../ai-roadmap';
 import { AiPolicyService } from '../../ai-policy.service';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiProviderToolDef } from '../../providers/ai-provider.types';
@@ -109,6 +110,7 @@ export class AiMcpExposureService {
         message: `This key does not allow this tool: ${name}. An administrator of this workspace can create a key that includes it.`,
       };
     }
+    if (name === 'get_roadmap') return { reason: 'permission', effect: 'read', message: ROADMAP_ACCESS_MESSAGE };
     if (name === 'web_search') {
       return {
         reason: 'disabled',

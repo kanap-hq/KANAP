@@ -451,6 +451,7 @@
       "get_entity_detail": "Obtener detalle de entidad",
       "get_filter_values": "Obtener valores de filtro",
       "get_record_history": "Obtener historial",
+      "get_roadmap": "Consultar la hoja de ruta",
       "import_ticket": "Importar ticket",
       "import_glpi_ticket": "Importar ticket GLPI",
       "list_help_topics": "Explorar el manual de usuario",

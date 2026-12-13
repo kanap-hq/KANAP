@@ -175,6 +175,7 @@ The core read tools are:
 - `get_entity_detail`
 - `get_entity_context`
 - `get_entity_comments`
+- `get_roadmap` (forecast finishes and planned workload on the portfolio roadmap)
 - `get_record_history` (the History tab of one record, for the families that have one;
   the other families are refused in words)
 - `search_knowledge`
@@ -692,6 +693,27 @@ tab is refused in words with the list of the families that have one; the prompt
 says a history is never rebuilt from other data, the audit log included. The
 tool is in the MCP core read group. The chat shows its entries as the tab's
 first lines (`ToolResultRenderer`, phase `reading_context`).
+
+`get_roadmap` reads the portfolio roadmap on opening through `openRoadmap`, in the
+caller's time zone. Kad and MCP (core read group) offer it to readers of both
+Portfolio planning and Projects. The common AI access checks apply before
+listing or calling it, including the subscription check. The tool works from
+the same masked result as the page. A Business Contributor sees projects
+outside their participation counted without names or references. Reading
+Portfolio reports opens every project by name on the roadmap and adds named
+contributors. Without this right the tool gives team totals and refuses
+individual load requests, including a lookup by reference.
+
+With no arguments, `get_roadmap` reports late finishes and missed or
+unconfirmed mandatory deadlines. A `project` reference selects one finish.
+A `team` name or a `person` name or MEM reference selects planned workload.
+The tool reports the week containing `week` (YYYY-MM-DD, this week by default)
+and lists work by project across the plan, or for that week alone when given.
+Capacity is at least half free from the Monday after the last week over
+half capacity, using combined capacity for teams. If capacity is unknown
+or the load runs past the calculation horizon, it gives no release date.
+Replies include a roadmap link (`page_url`). Lists continue with `offset`
+set to `next_offset`, 25 projects per page.
 
 `list_help_topics` and `read_help_section` read the user manual of the running
 version through `AiHelpManualService` (`ai-help-manual.service.ts`). The API image
