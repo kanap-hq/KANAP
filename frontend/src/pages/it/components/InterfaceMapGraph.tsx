@@ -240,10 +240,14 @@ export default function InterfaceMapGraph({
 
     // The layout is settled before the first paint: the frame below needs the final positions,
     // and a map that spends seconds animating into an unframed view is the defect fixed here.
-    // d3 converges in about 300 ticks; the guard only protects against a stuck alpha.
+    // d3 converges in about 300 ticks, but a tick costs more the more nodes there are, so the
+    // budget keeps the one-time settle to a fraction of a second: ordinary maps (up to about
+    // 200 nodes) converge fully, very large maps stop a little early — the layout is then close
+    // to settled and the frame fits the positions it reached.
     simulation.stop();
+    const tickBudget = Math.min(300, Math.max(100, Math.round(60000 / Math.max(nodesData.length, 1))));
     let ticks = 0;
-    while (simulation.alpha() > simulation.alphaMin() && ticks < 1000) {
+    while (simulation.alpha() > simulation.alphaMin() && ticks < tickBudget) {
       simulation.tick();
       ticks += 1;
     }
