@@ -56,6 +56,7 @@ export interface RoadmapBoardProps {
   reveal?: boolean;
   onRevealed?: () => void;
   onMove?: (from: string, to: string) => void;
+  onRemove?: (project: RoadmapProject) => void;
 }
 
 type Ctx = { axis: Axis; index: LoadIndex; t: TFunction; locale: string; launch: RoadmapResponse['launch'] };
@@ -371,7 +372,7 @@ function Legend({ t, exploring }: { t: TFunction; exploring: boolean }) {
     { key: 'load', sx: (th) => ({ width: 10, height: 10, borderRadius: '2px', bgcolor: alpha(th.palette.kanap.roadmap.loadInk, 0.15) }) },
   ];
   return (
-    <Stack direction="row" flexWrap="wrap" sx={{ mb: 1, columnGap: 2, rowGap: 0.5 }}>
+    <Stack direction="row" flexWrap="wrap" sx={{ columnGap: 2, rowGap: 0.5 }}>
       {items.filter((item) => !exploring || item.key !== 'late').map((item) => (
         <Stack key={item.key} direction="row" alignItems="center" spacing={0.75}>
           <Box aria-hidden sx={item.sx} />
@@ -408,7 +409,7 @@ function isFocusVisible(element: Element): boolean {
  * The portfolio roadmap: the projects in rank order on a time axis, and under them, on the same
  * weeks, the load of each team and person. A function of the answer it is given: no request.
  */
-export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMove, reveal = false, onRevealed }: RoadmapBoardProps) {
+export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMove, onRemove, reveal = false, onRevealed }: RoadmapBoardProps) {
   const { t } = useTranslation('portfolio');
   const locale = useLocale();
   const theme = useTheme();
@@ -605,8 +606,16 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
     return true;
   };
 
-  const movable = onMove ? roadmap.projects.filter((p) => p.id) : [];
-  const dragging = React.useRef<string | null>(null);
+  const exploring = roadmap.launch === 'propose';
+  const movable = exploring && onMove ? roadmap.projects.filter((p) => p.id) : [];
+  const removeHint = exploring && onRemove ? t(`${K}.explore.remove`) : undefined;
+  const [dragging, setDragging] = React.useState<string | null>(null);
+  const dragged = dragging ? projectByKey.get(dragging) : null;
+  const showTarget = !!dragged?.id && !!removeHint;
+  const endDrag = () => {
+    setDragging(null);
+    projectZone.current?.querySelector('.rb-drop, .rb-drop-after')?.classList.remove('rb-drop', 'rb-drop-after');
+  };
   const moved = React.useRef<string | null>(null);
   const move = (from: string, to: string) => {
     const source = projectByKey.get(from)?.id;
@@ -619,6 +628,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
     onMove(source, target);
   };
   React.useLayoutEffect(() => {
+    setDragging(null);
     const zone = projectZone.current;
     const row = zone && moved.current && rowElement(zone, moved.current);
     if (zone && row && (row === document.activeElement || document.activeElement === document.body)) {
@@ -639,6 +649,11 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
       return;
     }
     if (event.key === 'Escape') {
+      if (dragging) {
+        event.stopPropagation();
+        endDrag();
+        return;
+      }
       if (selection) onSelect(null);
       hideTip();
       return;
@@ -768,7 +783,35 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
 
   return (
     <Box>
-      <Legend t={t} exploring={roadmap.launch === 'propose'} />
+      {/* Keep the legend in flow so even a wrapped legend gives way without shifting the rows. */}
+      <Box sx={{ mb: 1, position: showTarget ? 'sticky' : 'static', top: 0, zIndex: 4 }}>
+        <div style={{ visibility: showTarget ? 'hidden' : 'visible' }}>
+          <Legend t={t} exploring={exploring} />
+        </div>
+        {showTarget && (
+          <Box
+            sx={{
+              position: 'absolute', inset: 0, minHeight: 28, display: 'flex', alignItems: 'center', justifyContent: 'center',
+              bgcolor: 'kanap.bg.primary', color: 'kanap.text.secondary', fontSize: 13, fontWeight: 500,
+              border: '1px dashed', borderColor: 'kanap.border.fieldHover', borderRadius: '6px',
+              '&.rb-remove-over': { borderStyle: 'solid', borderColor: 'primary.main', bgcolor: 'primary.main', color: 'primary.contrastText' },
+            }}
+            onDragOver={(event) => {
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'move';
+              event.currentTarget.classList.add('rb-remove-over');
+            }}
+            onDragLeave={(event) => event.currentTarget.classList.remove('rb-remove-over')}
+            onDrop={(event) => {
+              event.preventDefault();
+              endDrag();
+              onRemove?.(dragged);
+            }}
+          >
+            {removeHint}
+          </Box>
+        )}
+      </Box>
       <Box sx={sx} style={gridVar}>
         <div
           ref={projectZone}
@@ -781,34 +824,30 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
           onDragStart={(event) => {
             const row = rowOf(event.target);
             if (!row?.draggable || event.target !== row) return;
-            dragging.current = row.dataset.row!;
+            setDragging(row.dataset.row!);
             event.dataTransfer.effectAllowed = 'move';
             event.dataTransfer.setData('text/plain', row.querySelector('.rb-ref')?.textContent ?? '');
             hideTip();
           }}
           onDragOver={(event) => {
             const row = rowOf(event.target);
-            if (!dragging.current || !row?.draggable) return;
+            if (!dragged || !row?.draggable) return;
             event.preventDefault();
             event.dataTransfer.dropEffect = 'move';
-            const source = projectByKey.get(dragging.current);
             const target = projectByKey.get(row.dataset.row!);
-            if (source && target && source !== target) {
-              row.classList.add(source.rank < target.rank ? 'rb-drop-after' : 'rb-drop');
+            if (target && dragged !== target) {
+              row.classList.add(dragged.rank < target.rank ? 'rb-drop-after' : 'rb-drop');
             }
           }}
           onDragLeave={(event) => rowOf(event.target)?.classList.remove('rb-drop', 'rb-drop-after')}
           onDrop={(event) => {
             const row = rowOf(event.target);
-            if (!dragging.current || !row?.draggable) return;
+            if (!dragged || !row?.draggable) return;
             event.preventDefault();
-            row.classList.remove('rb-drop', 'rb-drop-after');
-            move(dragging.current, row.dataset.row!);
+            endDrag();
+            move(dragged.key, row.dataset.row!);
           }}
-          onDragEnd={() => {
-            dragging.current = null;
-            projectZone.current?.querySelector('.rb-drop, .rb-drop-after')?.classList.remove('rb-drop', 'rb-drop-after');
-          }}
+          onDragEnd={endDrag}
           onKeyDown={onProjectKey}
           onFocus={onProjectFocus}
           onBlur={onZoneBlur}
@@ -827,6 +866,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
                 selected={row.key === selectedProject}
                 dimmed={dimmed?.has(row.key) ?? false}
                 moveHint={movable.length > 1 && projectByKey.get(row.key)?.id ? t(`${K}.explore.move`) : undefined}
+                removeHint={projectByKey.get(row.key)?.id ? removeHint : undefined}
                 tabbable={row.key === tabbableProject}
               />
             ))}

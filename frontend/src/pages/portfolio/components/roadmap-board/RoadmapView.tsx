@@ -13,7 +13,7 @@ import RoadmapBoard from './RoadmapBoard';
 import RoadmapPanel from './RoadmapPanel';
 import { RoadmapFacts, RoadmapSettings } from './RoadmapSummary';
 import { arrivalOf, personLoad, type ArrivalMiss } from './panels';
-import type { Exploration, RoadmapScale, RoadmapSelection } from './types';
+import type { Exploration, RoadmapProject, RoadmapScale, RoadmapSelection } from './types';
 import { moveProject, useExploration } from './useExploration';
 import { useRoadmapScope } from './useRoadmap';
 
@@ -155,6 +155,9 @@ function RoadmapContent() {
     if (selection?.kind === 'compare') select(null);
     calculate(next);
   };
+  const remove = input && !pending && !restart ? ({ id, name, ref }: RoadmapProject) => {
+    if (id) change({ ...input, removed: [...input.removed, { id, name, ref }] });
+  } : undefined;
   const canOpenContributors = data.readsPersons && hasLevel('portfolio_settings', 'reader');
   const missText = miss && (miss.kind === 'contributor' ? t('planning.board.arrival.contributor')
     : miss.code === 'unknown' ? t('planning.board.arrival.project')
@@ -213,9 +216,7 @@ function RoadmapContent() {
           roadmap={data}
           selection={selection}
           onClose={close}
-          onRemove={input && !pending && !restart ? ({ id, name, ref }) => {
-            if (id) change({ ...input, removed: [...input.removed, { id, name, ref }] });
-          } : undefined}
+          onRemove={remove}
           comparison={input && <RoadmapComparison roadmap={data} input={input} tz={tz} onOutdated={(reference) => { select(null); outdated(reference); }} />}
           focusOnOpen={arrival}
           canOpenContributors={canOpenContributors}
@@ -331,6 +332,7 @@ function RoadmapContent() {
         selection={selection}
         onSelect={select}
         onMove={input && !pending && !restart ? (from, to) => change(moveProject(data, input, from, to)) : undefined}
+        onRemove={remove}
         reveal={reveal}
         onRevealed={() => setReveal(false)}
       />

@@ -48,6 +48,7 @@ export const ProjectRow = React.memo(function ProjectRow({
   selected,
   dimmed,
   moveHint,
+  removeHint,
   tabbable,
 }: {
   row: ProjectRowView;
@@ -56,23 +57,25 @@ export const ProjectRow = React.memo(function ProjectRow({
   /** The selected person does not work on it. */
   dimmed: boolean;
   moveHint?: string;
+  removeHint?: string;
   tabbable: boolean;
 }) {
   const barClass = row.late ? 'rb-bar rb-late' : row.servedFirst ? 'rb-bar rb-first' : 'rb-bar';
+  const dragHint = moveHint ?? removeHint;
   return (
     <div
       className={dimmed ? 'rb-row rb-dim' : 'rb-row'}
       role="option"
       data-row={row.key}
-      draggable={!!moveHint}
+      draggable={!!dragHint}
       aria-keyshortcuts={moveHint ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
       aria-selected={selected}
       aria-label={row.label}
       tabIndex={tabbable ? 0 : -1}
     >
       <div className="rb-left">
-        <span className="rb-rank" title={moveHint}>
-          {moveHint && <DragIndicatorIcon sx={{ fontSize: 14 }} />}{row.rank}
+        <span className="rb-rank" title={dragHint}>
+          {dragHint && <DragIndicatorIcon sx={{ fontSize: 14 }} />}{row.rank}
         </span>
         <span className="rb-ref">
           {row.ref && row.href ? <RouterLink to={row.href} tabIndex={-1}>{row.ref}</RouterLink> : null}

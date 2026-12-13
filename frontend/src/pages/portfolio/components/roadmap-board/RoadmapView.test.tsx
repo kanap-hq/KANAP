@@ -283,10 +283,60 @@ describe('Roadmap exploration', () => {
     expect(row('Project 2')).toHaveClass('rb-drop-after');
     fireEvent.drop(row('Project 2'), { dataTransfer });
     fireEvent.dragEnd(row('Project 1'));
+    expect(screen.queryByText('Remove from exploration')).toBeNull();
     await waitFor(() => expect(row('Project 1')).toHaveAccessibleName(/rank 2/i));
     fireEvent.click(button('Back to planned dates'));
     await waitFor(() => expect(row('Project 1')).toHaveAccessibleName(/rank 1/i));
+    expect(row('Project 1')).toHaveAttribute('draggable', 'false');
     expect(api.post.mock.calls.map(([url]) => url)).toEqual([path + '/propose', path + '/propose']);
+  });
+
+  it('can drop the only readable project out of the exploration and restore it', async () => {
+    auth.member = auth.reports = false;
+    const restricted = { ...data, launch: 'propose', readsPersons: false, persons: [] };
+    api.post.mockResolvedValueOnce({ data: restricted })
+      .mockResolvedValueOnce({ data: { ...restricted, projects: [data.projects[1]], excludedProjectIds: ['a'] } })
+      .mockResolvedValueOnce({ data: restricted });
+    await explore();
+    const dataTransfer = { setData: vi.fn() };
+    fireEvent.dragStart(row('cannot read'), { dataTransfer });
+    expect(screen.queryByText('Remove from exploration')).toBeNull();
+    const project = row('Project 12');
+    expect(project).not.toHaveAttribute('aria-keyshortcuts');
+    fireEvent.dragStart(project, { dataTransfer });
+    const zone = screen.getByText('Remove from exploration');
+    expect(zone).toBeVisible();
+    fireEvent.dragOver(zone, { dataTransfer });
+    expect(zone).toHaveClass('rb-remove-over');
+    fireEvent.drop(zone, { dataTransfer });
+    expect(screen.queryByText('Remove from exploration')).toBeNull();
+    const restore = await screen.findByRole('button', { name: 'Restore PRJ-12 Project 12' });
+    expect(api.post.mock.calls[1][1].excludedProjectIds).toEqual(['a']);
+    fireEvent.click(restore);
+    await screen.findByRole('option', { name: /Project 12/ });
+    expect(api.post.mock.calls[2][1].excludedProjectIds).toEqual([]);
+    expect(JSON.stringify(api.post.mock.calls)).not.toContain('hidden-1');
+  });
+
+  it('ignores links, leaving the target, cancelled drags and drops outside it', async () => {
+    await explore();
+    const dataTransfer = { setData: vi.fn() };
+    const project = row('Project 1');
+    fireEvent.dragStart(within(project).getByRole('link'), { dataTransfer });
+    expect(screen.queryByText('Remove from exploration')).toBeNull();
+    fireEvent.dragStart(project, { dataTransfer });
+    const zone = screen.getByText('Remove from exploration');
+    fireEvent.dragOver(zone, { dataTransfer });
+    fireEvent.dragLeave(zone);
+    expect(zone).not.toHaveClass('rb-remove-over');
+    fireEvent.drop(document.body, { dataTransfer });
+    fireEvent.dragEnd(project);
+    expect(zone).not.toBeInTheDocument();
+    fireEvent.dragStart(project, { dataTransfer });
+    fireEvent.dragOver(screen.getByText('Remove from exploration'), { dataTransfer });
+    fireEvent.keyDown(project, { key: 'Escape' });
+    expect(screen.queryByText('Remove from exploration')).toBeNull();
+    expect(api.post).toHaveBeenCalledTimes(1);
   });
 
   it('does not flash a formerly readable name while returning to planned dates', async () => {
