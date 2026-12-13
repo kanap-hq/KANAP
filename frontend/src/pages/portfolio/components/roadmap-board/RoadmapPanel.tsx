@@ -11,6 +11,7 @@ import { formatDecimal } from '../../../../i18n/formatters';
 import { useLocale } from '../../../../i18n/useLocale';
 import { buildItemPath } from '../../../../utils/item-ref';
 import { formatDay, toDay } from './geometry';
+import { joinNames } from './listFormat';
 import {
   completionHref,
   personLoad,
@@ -62,10 +63,9 @@ function holdersText(w: Words, holders: PlaceHolding[]): string {
     // Several projects that cannot be read, put together, are said without weeks: theirs do not add up.
     .map((h) => ((h.hiddenCount ?? 0) > 1
       ? w.t(`${P}.holderGrouped`, { project: w.t(`${P}.hiddenProjects`, { count: h.hiddenCount }), who: whoText(w, h.who) })
-      : w.t(`${P}.holder`, { project: projectText(w, h.project), who: whoText(w, h.who), weeks: h.weeks })))
-    .join(', ');
+      : w.t(`${P}.holder`, { project: projectText(w, h.project), who: whoText(w, h.who), weeks: h.weeks })));
   const rest = holders.length - 3;
-  return rest > 0 ? `${shown} ${w.t(`${P}.holdersMore`, { count: rest })}` : shown;
+  return joinNames(rest > 0 ? [...shown, w.t(`${P}.holdersMore`, { count: rest })] : shown, w.locale);
 }
 
 /** A project as a list names it: reference and name, a link when the page gives one. */
@@ -150,11 +150,11 @@ function ProjectPanel({ w, projectKey }: { w: Words; projectKey: string }) {
         ? { text: t(`${P}.deadlineUnscheduled`, { date: day(w, deadline.date) }), alert: true }
         : { text: t(`${P}.deadlineHeld`, { date: day(w, deadline.date) }) });
     if (notHeld && deadline.missing.length) {
-      const list = deadline.missing.map((m) => t(`${P}.deadlineMissingItem`, { days: days(w, m.days), who: whoText(w, m.who) })).join(', ');
+      const list = joinNames(deadline.missing.map((m) => t(`${P}.deadlineMissingItem`, { days: days(w, m.days), who: whoText(w, m.who) })), w.locale);
       deadlineLines.push({ text: t(`${P}.deadlineMissing`, { list }) });
     }
     if (notHeld && deadline.servedBefore.length) {
-      deadlineLines.push({ text: t(`${P}.deadlineServedBefore`, { names: deadline.servedBefore.map((m) => projectText(w, m)).join(', ') }) });
+      deadlineLines.push({ text: t(`${P}.deadlineServedBefore`, { names: joinNames(deadline.servedBefore.map((m) => projectText(w, m)), w.locale) }) });
     }
   }
 
@@ -244,11 +244,13 @@ function PersonPanel({ w, personId, canOpenContributors }: { w: Words; personId:
     person.daysPerWeek != null ? t(`${K}.daysPerWeek`, { days: days(w, person.daysPerWeek) }) : '',
     person.defaultAvailability ? t(`${P}.person.defaultAvailability`) : '',
   ].filter(Boolean).join(' · ');
-  const hiddenHeld = person.holds.filter((p) => !p.name).length;
-  const heldNames = [
-    ...person.holds.flatMap((p) => (p.name ? [p.name] : [])),
-    ...(hiddenHeld ? [t(`${K}.facts.hiddenProjects`, { count: hiddenHeld })] : []),
-  ].join(', ');
+  // Every project whose date she holds; those late because of her are marked so.
+  const mark = (text: string, late: boolean) => (late ? t(`${P}.lateMark`, { name: text }) : text);
+  const hiddenHeld = person.holds.filter((p) => !p.name);
+  const heldNames = joinNames([
+    ...person.holds.flatMap((p) => (p.name ? [mark(p.name, p.late)] : [])),
+    ...(hiddenHeld.length ? [mark(t(`${K}.facts.hiddenProjects`, { count: hiddenHeld.length }), hiddenHeld.some((p) => p.late))] : []),
+  ], w.locale);
   return (
     <>
       <Box className="rp-head">
@@ -264,7 +266,7 @@ function PersonPanel({ w, personId, canOpenContributors }: { w: Words; personId:
       <Box className="rp-sub">{sub}</Box>
       <Box sx={{ pt: 1 }} />
       {person.holds.length > 0 && (
-        <Typography className="rp-text rp-alert">{t(`${P}.person.criticalFor`, { names: heldNames })}</Typography>
+        <Typography className="rp-text">{t(`${P}.person.criticalFor`, { names: heldNames })}</Typography>
       )}
       {!person.busyToHorizon && (
         <Typography className="rp-text">

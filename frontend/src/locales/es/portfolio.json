@@ -572,7 +572,8 @@
           "varianceLate": "{{days}} d de retraso",
           "varianceEarly": "{{days}} d de adelanto",
           "baselineOn": "Previsto al lanzamiento ({{date}})",
-          "endVariance": "Desviación del fin"
+          "endVariance": "Desviación del fin",
+          "titleWithRoadmap": "Fechas reales, de lanzamiento y de la hoja de ruta"
         },
         "zoom": {
           "day": "Día",
@@ -1603,7 +1604,7 @@
       },
       "legend": {
         "work": "Trabajo",
-        "wait": "Aplazado o en pausa",
+        "wait": "Espera o pausa",
         "late": "Con retraso",
         "servedFirst": "Atendido primero",
         "inForce": "Fechas planificadas",
@@ -1616,8 +1617,8 @@
       "tip": {
         "work": "Trabajo del {{from}} al {{to}}",
         "workUnknownEnd": "Trabajo desde el {{from}}, fin desconocido",
-        "waiting_one": "Aplazado {{count}} semana",
-        "waiting_other": "Aplazado {{count}} semanas",
+        "waiting_one": "Espera {{count}} semana antes de su primera semana de trabajo",
+        "waiting_other": "Espera {{count}} semanas antes de su primera semana de trabajo",
         "paused_one": "En pausa durante {{count}} semana",
         "paused_other": "En pausa durante {{count}} semanas",
         "inForce": "Fechas planificadas: del {{from}} al {{to}}",
@@ -1658,7 +1659,7 @@
           "collaborative": "Juntos",
           "independent": "Cada uno por su cuenta"
         },
-        "team": "el equipo {{name}}",
+        "team": "equipo {{name}}",
         "noTeam": "personas sin equipo",
         "hiddenProject": "un proyecto que usted no puede consultar",
         "heldBy": "Recurso crítico: {{who}}.",
@@ -1673,19 +1674,19 @@
         "paused_other": "Puesto en pausa {{count}} semanas por {{holders}}.",
         "pausedAlone_one": "Puesto en pausa {{count}} semana.",
         "pausedAlone_other": "Puesto en pausa {{count}} semanas.",
-        "holder": "{{project}} con {{who}} ({{weeks}} sem.)",
-        "holderGrouped": "{{project}} con {{who}}",
+        "holder": "{{project}} ({{who}}, {{weeks}}\u00a0sem.)",
+        "holderGrouped": "{{project}} ({{who}})",
         "hiddenProjects_one": "un proyecto que usted no puede consultar",
         "hiddenProjects_other": "{{count}} proyectos que usted no puede consultar",
-        "holdersMore_one": "y {{count}} más",
-        "holdersMore_other": "y {{count}} más",
+        "holdersMore_one": "{{count}} más",
+        "holdersMore_other": "{{count}} más",
         "servedFirst": "Atendido primero: en su puesto, su fecha límite quedaba incumplida.",
         "deadlineHeld": "Fecha límite {{date}}: cumplida.",
         "deadlineMissed_one": "Fecha límite {{date}}: incumplida por {{count}} semana.",
         "deadlineMissed_other": "Fecha límite {{date}}: incumplida por {{count}} semanas.",
         "deadlineUnscheduled": "Fecha límite {{date}}: incumplida, el proyecto no está planificado.",
-        "deadlineMissing": "Aún falta: {{list}}.",
-        "deadlineMissingItem": "{{days}} d de {{who}}",
+        "deadlineMissing": "Queda por hacer: {{list}}.",
+        "deadlineMissingItem": "{{days}}\u00a0d ({{who}})",
         "deadlineServedBefore": "Fechas límite atendidas antes: {{names}}.",
         "inForce": {
           "none": "Sin fin planificado.",
@@ -1716,10 +1717,11 @@
           "freeNow": "Más de la mitad de su disponibilidad está libre desde esta semana.",
           "freeFrom": "Más de la mitad de su disponibilidad está libre desde la semana del {{date}}.",
           "noLoad": "Ningún esfuerzo contabilizado.",
-          "criticalFor": "Recurso crítico para: {{names}}."
+          "criticalFor": "Recurso crítico de: {{names}}."
         },
         "createCard": "Crear",
-        "createCardFor": "Crear el perfil de colaborador de {{name}}"
+        "createCardFor": "Crear el perfil de colaborador: {{name}}",
+        "lateMark": "{{name}} (con retraso)"
       },
       "arrival": {
         "project": "Este proyecto no está en la hoja de ruta.",
@@ -1737,39 +1739,39 @@
       "facts": {
         "none": "Ninguno",
         "hiddenProjects_one": "Proyecto que usted no puede consultar",
-        "hiddenProjects_other": "{{count}} proyectos que usted no puede consultar",
+        "hiddenProjects_other": "{{count}}\u00a0proyectos que usted no puede consultar",
         "lateEnds": {
           "title": "Proyectos con retraso",
           "value": "{{late}} de {{total}}",
           "noneOf": "Ninguno de {{total}}",
-          "latest_one": "El más tardío, {{count}} semana de retraso: {{name}}",
-          "latest_other": "El más tardío, {{count}} semanas de retraso: {{name}}"
+          "latest_one": "{{name}}: el más tardío, {{count}}\u00a0semana de retraso",
+          "latest_other": "{{name}}: el más tardío, {{count}}\u00a0semanas de retraso"
         },
         "because": {
           "title": "Recursos críticos",
-          "holder_one": "{{name}} · {{count}} proyecto",
-          "holder_other": "{{name}} · {{count}} proyectos",
+          "holder_one": "{{name}} · {{count}}\u00a0proyecto con retraso",
+          "holder_other": "{{name}} · {{count}}\u00a0proyectos con retraso",
           "nobody": "Ninguno"
         },
         "end": {
           "title": "Fin de la hoja de ruta",
           "noDate": "Sin fecha",
           "deadlinesMissed_one": "Fecha límite incumplida: {{names}}",
-          "deadlinesMissed_other": "{{count}} fechas límite incumplidas: {{names}}"
+          "deadlinesMissed_other": "{{count}}\u00a0fechas límite incumplidas: {{names}}"
         },
         "toComplete": {
           "title": "Por completar",
           "nothing": "Nada",
-          "effortMissing_one": "{{count}} proyecto sin esfuerzo",
-          "effortMissing_other": "{{count}} proyectos sin esfuerzo",
-          "leadOnly_one": "{{count}} proyecto con solo su responsable asignado",
-          "leadOnly_other": "{{count}} proyectos con solo su responsable asignado",
-          "nobodyNamed_one": "{{count}} proyecto sin nadie asignado",
-          "nobodyNamed_other": "{{count}} proyectos sin nadie asignado",
-          "withoutCard_one": "{{count}} persona sin perfil de colaborador",
-          "withoutCard_other": "{{count}} personas sin perfil de colaborador",
-          "defaultAvailability_one": "{{count}} disponibilidad con el valor por defecto",
-          "defaultAvailability_other": "{{count}} disponibilidades con el valor por defecto"
+          "effortMissing_one": "{{count}}\u00a0proyecto sin esfuerzo",
+          "effortMissing_other": "{{count}}\u00a0proyectos sin esfuerzo",
+          "leadOnly_one": "{{count}}\u00a0proyecto con solo su responsable asignado",
+          "leadOnly_other": "{{count}}\u00a0proyectos con solo su responsable asignado",
+          "nobodyNamed_one": "{{count}}\u00a0proyecto sin nadie asignado",
+          "nobodyNamed_other": "{{count}}\u00a0proyectos sin nadie asignado",
+          "withoutCard_one": "{{count}}\u00a0persona sin perfil de colaborador",
+          "withoutCard_other": "{{count}}\u00a0personas sin perfil de colaborador",
+          "defaultAvailability_one": "{{count}}\u00a0disponibilidad con el valor por defecto",
+          "defaultAvailability_other": "{{count}}\u00a0disponibilidades con el valor por defecto"
         }
       },
       "settings": {

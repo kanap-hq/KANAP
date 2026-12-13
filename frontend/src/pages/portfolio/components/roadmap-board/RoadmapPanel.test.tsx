@@ -104,8 +104,8 @@ describe('RoadmapPanel, why this date', () => {
       weeks: [{ monday: '2026-12-14', load: [{ who: apps, projectKey: 'a', days: 2 }] }],
     });
     renderPanel(data, { kind: 'project', key: 'a' });
-    expect(panel().textContent).toContain('Critical resource: the Applications team.');
-    expect(panel().textContent).toContain('Delayed 2 weeks by a project you cannot read with the Applications team (2 wk).');
+    expect(panel().textContent).toContain('Critical resource: Applications team.');
+    expect(panel().textContent).toContain('Delayed 2 weeks by a project you cannot read (Applications team, 2\u00a0wk).');
     expect(panel().textContent).not.toContain('Ada');
     expect(panel().textContent).not.toContain('to do');
     expect(within(panel()).getAllByRole('row')[1].textContent).toBe('Applications218 Dec 2026');
@@ -120,7 +120,7 @@ describe('RoadmapPanel, why this date', () => {
       ],
     });
     renderPanel(data, { kind: 'project', key: 'a' });
-    expect(panel().textContent).toContain('Delayed 4 weeks by Project 2 with Ada Lovelace (4 wk), Project 3 with Ada Lovelace (3 wk), Project 4 with Ada Lovelace (2 wk) and 1 other.');
+    expect(panel().textContent).toContain('Delayed 4 weeks by Project 2 (Ada Lovelace, 4\u00a0wk), Project 3 (Ada Lovelace, 3\u00a0wk), Project 4 (Ada Lovelace, 2\u00a0wk) and 1 other.');
     cleanup();
     const teams = roadmap({
       readsPersons: false, persons: [],
@@ -133,7 +133,7 @@ describe('RoadmapPanel, why this date', () => {
       weeks: [],
     });
     renderPanel(teams, { kind: 'project', key: 'a' });
-    expect(panel().textContent).toContain('Delayed 2 weeks by 2 projects you cannot read with the Applications team.');
+    expect(panel().textContent).toContain('Delayed 2 weeks by 2 projects you cannot read (Applications team).');
   });
 
   it('says a missed deadline, what it lacks and the deadlines served before it', () => {
@@ -146,7 +146,7 @@ describe('RoadmapPanel, why this date', () => {
     renderPanel(data, { kind: 'project', key: 'a' });
     expect(panel().textContent).toContain('Served first: at its rank, its deadline was missed.');
     expect(panel().textContent).toContain('Deadline of 31 Dec 2026: missed by 2 weeks.');
-    expect(panel().textContent).toContain('Still missing: 4 d of Ada Lovelace.');
+    expect(panel().textContent).toContain('Still to do: 4\u00a0d (Ada Lovelace).');
     expect(panel().textContent).toContain('Deadlines served before it: a project you cannot read.');
   });
 
@@ -159,7 +159,7 @@ describe('RoadmapPanel, why this date', () => {
     });
     renderPanel(data, { kind: 'project', key: 'a' });
     expect(panel().textContent).toContain('Deadline of 31 Dec 2026: missed, the project is not scheduled.');
-    expect(panel().textContent).toContain('Still missing: 6 d of Ada Lovelace.');
+    expect(panel().textContent).toContain('Still to do: 6\u00a0d (Ada Lovelace).');
     expect(panel().textContent).not.toContain('held.');
   });
 
@@ -168,6 +168,20 @@ describe('RoadmapPanel, why this date', () => {
     data.projects[0].score = null;
     renderPanel(data, { kind: 'project', key: 'a' });
     expect(panel().textContent).toContain('Priority—');
+  });
+
+  it('tells the wait for a place from the wait before the first week of work, each with its own number', () => {
+    const data = roadmap({
+      projects: [project('a', 1, {
+        start: '2026-12-07', firstWork: '2026-12-21',
+        parts: [{ who: [ada], start: '2026-12-07', firstWork: '2026-12-21', end: '2027-01-08', waitWeeks: 4, pausedWeeks: 0, waitHolders: [], pauseHolders: [] }],
+      })],
+    });
+    renderPanel(data, { kind: 'project', key: 'a' });
+    // The places lost before the start (the server's count), and the weeks between the start and
+    // the first week of work (what the bar draws thin, and its tooltip says).
+    expect(panel().textContent).toContain('Delayed 4 weeks.');
+    expect(panel().textContent).toContain('its first week of work is the week of 21 Dec 2026, 2 weeks later.');
   });
 
   it('titles the panel as a heading', () => {
@@ -181,7 +195,7 @@ describe('RoadmapPanel, person', () => {
     renderPanel(roadmap(), { kind: 'person', key: 'u-ada' });
     expect(within(panel()).getByRole('link', { name: 'MEM-4Ada Lovelace' })).toHaveAttribute('href', '/portfolio/contributors/MEM-4');
     expect(panel().textContent).toContain('Applications · 2.3 d/wk');
-    expect(panel().textContent).toContain('Critical resource for: Project 1, Project you cannot read.');
+    expect(panel().textContent).toContain('Critical resource of: Project 1 (late) and Project you cannot read (late).');
     expect(panel().textContent).toContain('More than half free from the week of 28 Dec 2026.');
     const rows = within(panel()).getAllByRole('row');
     expect(rows[1].textContent).toBe('PRJ-1Project 13.525 Dec 2026');
@@ -209,7 +223,7 @@ describe('RoadmapPanel, to complete', () => {
 
   it('lists each code with its completion links, hidden projects counted, nothing left to do left out', () => {
     renderPanel(data, { kind: 'missing', key: 'missing' });
-    expect(panel().textContent).toContain('2 projects without effort');
+    expect(panel().textContent).toContain('2\u00a0projects without effort');
     expect(within(panel()).getByRole('link', { name: 'PRJ-7No effort' })).toHaveAttribute('href', '/portfolio/projects/PRJ-7/effort');
     expect(panel().textContent).toContain('Project you cannot read');
     expect(within(panel()).getByRole('link', { name: 'PRJ-1Project 1' })).toHaveAttribute('href', '/portfolio/projects/PRJ-1/team');
@@ -236,7 +250,7 @@ describe('RoadmapPanel, a person without a contributor card', () => {
 
   it('offers to create the card to whoever may create contributor cards', () => {
     renderPanel(data, { kind: 'missing', key: 'missing' }, true, true);
-    expect(within(panel()).getByRole('link', { name: 'Create the contributor card of Linus Torvalds' }))
+    expect(within(panel()).getByRole('link', { name: 'Create the contributor card: Linus Torvalds' }))
       .toHaveAttribute('href', '/portfolio/contributors?add=u-linus');
   });
 

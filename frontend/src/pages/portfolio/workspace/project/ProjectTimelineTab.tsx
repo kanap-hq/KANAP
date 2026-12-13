@@ -1633,7 +1633,7 @@ export default function ProjectTimelineTab({
       <Box className="kanap-section" sx={sectionSx}>
         <Box className="kanap-section-head" sx={sectionHeadSx}>
           <Typography className="kanap-section-title" sx={sectionTitleSx}>
-            {t('workspace.project.timeline.summary.title')}
+            {t(roadmapRow ? 'workspace.project.timeline.summary.titleWithRoadmap' : 'workspace.project.timeline.summary.title')}
           </Typography>
         </Box>
 

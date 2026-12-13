@@ -572,7 +572,8 @@
           "varianceLate": "{{days}} T zu spät",
           "varianceEarly": "{{days}} T zu früh",
           "baselineOn": "Beim Start geplant ({{date}})",
-          "endVariance": "Abweichung beim Ende"
+          "endVariance": "Abweichung beim Ende",
+          "titleWithRoadmap": "Tatsächliche, beim Start geplante und Roadmap-Daten"
         },
         "zoom": {
           "day": "Tag",
@@ -1603,7 +1604,7 @@
       },
       "legend": {
         "work": "Arbeit",
-        "wait": "Verschoben oder pausiert",
+        "wait": "Wartezeit oder Pause",
         "late": "Verspätet",
         "servedFirst": "Vorgezogen",
         "inForce": "Geplante Termine",
@@ -1616,8 +1617,8 @@
       "tip": {
         "work": "Arbeit vom {{from}} bis {{to}}",
         "workUnknownEnd": "Arbeit ab {{from}}, Ende unbekannt",
-        "waiting_one": "Um {{count}} Woche verschoben",
-        "waiting_other": "Um {{count}} Wochen verschoben",
+        "waiting_one": "Wartet {{count}} Woche vor der ersten Arbeitswoche",
+        "waiting_other": "Wartet {{count}} Wochen vor der ersten Arbeitswoche",
         "paused_one": "{{count}} Woche pausiert",
         "paused_other": "{{count}} Wochen pausiert",
         "inForce": "Geplante Termine: {{from}} bis {{to}}",
@@ -1658,7 +1659,7 @@
           "collaborative": "Gemeinsam",
           "independent": "Jeder für sich"
         },
-        "team": "das Team {{name}}",
+        "team": "Team {{name}}",
         "noTeam": "Personen ohne Team",
         "hiddenProject": "ein Projekt, das Sie nicht einsehen können",
         "heldBy": "Kritische Ressource: {{who}}.",
@@ -1673,19 +1674,19 @@
         "paused_other": "{{count}} Wochen pausiert durch {{holders}}.",
         "pausedAlone_one": "{{count}} Woche pausiert.",
         "pausedAlone_other": "{{count}} Wochen pausiert.",
-        "holder": "{{project}} mit {{who}} ({{weeks}} Wo.)",
-        "holderGrouped": "{{project}} mit {{who}}",
+        "holder": "{{project}} ({{who}}, {{weeks}}\u00a0Wo.)",
+        "holderGrouped": "{{project}} ({{who}})",
         "hiddenProjects_one": "ein Projekt, das Sie nicht einsehen können",
         "hiddenProjects_other": "{{count}} Projekte, die Sie nicht einsehen können",
-        "holdersMore_one": "und {{count}} weiteres",
-        "holdersMore_other": "und {{count}} weitere",
+        "holdersMore_one": "{{count}} weiteres",
+        "holdersMore_other": "{{count}} weitere",
         "servedFirst": "Vorgezogen: Auf seinem Rang war seine Frist verfehlt.",
         "deadlineHeld": "Frist {{date}}: eingehalten.",
         "deadlineMissed_one": "Frist {{date}}: um {{count}} Woche verfehlt.",
         "deadlineMissed_other": "Frist {{date}}: um {{count}} Wochen verfehlt.",
         "deadlineUnscheduled": "Frist {{date}}: verfehlt, das Projekt ist nicht eingeplant.",
-        "deadlineMissing": "Es fehlen noch: {{list}}.",
-        "deadlineMissingItem": "{{days}} T von {{who}}",
+        "deadlineMissing": "Noch zu leisten: {{list}}.",
+        "deadlineMissingItem": "{{days}}\u00a0T ({{who}})",
         "deadlineServedBefore": "Davor bediente Fristen: {{names}}.",
         "inForce": {
           "none": "Kein geplantes Ende.",
@@ -1701,7 +1702,7 @@
           "deadline": "Frist",
           "blockers": "Wartet auf",
           "load": "Auslastung",
-          "projects": "Ihre Projekte"
+          "projects": "Projekte dieser Person"
         },
         "table": {
           "person": "Person",
@@ -1719,7 +1720,8 @@
           "criticalFor": "Kritische Ressource für: {{names}}."
         },
         "createCard": "Erstellen",
-        "createCardFor": "Mitwirkendenprofil von {{name}} erstellen"
+        "createCardFor": "Mitwirkendenprofil erstellen: {{name}}",
+        "lateMark": "{{name}} (verspätet)"
       },
       "arrival": {
         "project": "Dieses Projekt ist nicht in der Roadmap.",
@@ -1737,39 +1739,39 @@
       "facts": {
         "none": "Keine",
         "hiddenProjects_one": "Projekt, das Sie nicht einsehen können",
-        "hiddenProjects_other": "{{count}} Projekte, die Sie nicht einsehen können",
+        "hiddenProjects_other": "{{count}}\u00a0Projekte, die Sie nicht einsehen können",
         "lateEnds": {
           "title": "Verspätete Projekte",
           "value": "{{late}} von {{total}}",
           "noneOf": "Keines von {{total}}",
-          "latest_one": "Spätestes, {{count}} Woche Verspätung: {{name}}",
-          "latest_other": "Spätestes, {{count}} Wochen Verspätung: {{name}}"
+          "latest_one": "{{name}}: am spätesten, {{count}}\u00a0Woche Verspätung",
+          "latest_other": "{{name}}: am spätesten, {{count}}\u00a0Wochen Verspätung"
         },
         "because": {
           "title": "Kritische Ressourcen",
-          "holder_one": "{{name}} · {{count}} Projekt",
-          "holder_other": "{{name}} · {{count}} Projekte",
+          "holder_one": "{{name}} · {{count}}\u00a0verspätetes Projekt",
+          "holder_other": "{{name}} · {{count}}\u00a0verspätete Projekte",
           "nobody": "Keine"
         },
         "end": {
           "title": "Ende der Roadmap",
           "noDate": "Kein Datum",
           "deadlinesMissed_one": "Frist verfehlt: {{names}}",
-          "deadlinesMissed_other": "{{count}} Fristen verfehlt: {{names}}"
+          "deadlinesMissed_other": "{{count}}\u00a0Fristen verfehlt: {{names}}"
         },
         "toComplete": {
           "title": "Zu vervollständigen",
           "nothing": "Nichts",
-          "effortMissing_one": "{{count}} Projekt ohne Aufwand",
-          "effortMissing_other": "{{count}} Projekte ohne Aufwand",
-          "leadOnly_one": "{{count}} Projekt nur mit benannter Leitung",
-          "leadOnly_other": "{{count}} Projekte nur mit benannter Leitung",
-          "nobodyNamed_one": "{{count}} Projekt ohne benannte Person",
-          "nobodyNamed_other": "{{count}} Projekte ohne benannte Person",
-          "withoutCard_one": "{{count}} Person ohne Mitwirkendenprofil",
-          "withoutCard_other": "{{count}} Personen ohne Mitwirkendenprofil",
-          "defaultAvailability_one": "{{count}} Verfügbarkeit auf dem Standardwert",
-          "defaultAvailability_other": "{{count}} Verfügbarkeiten auf dem Standardwert"
+          "effortMissing_one": "{{count}}\u00a0Projekt ohne Aufwand",
+          "effortMissing_other": "{{count}}\u00a0Projekte ohne Aufwand",
+          "leadOnly_one": "{{count}}\u00a0Projekt nur mit benannter Leitung",
+          "leadOnly_other": "{{count}}\u00a0Projekte nur mit benannter Leitung",
+          "nobodyNamed_one": "{{count}}\u00a0Projekt ohne benannte Person",
+          "nobodyNamed_other": "{{count}}\u00a0Projekte ohne benannte Person",
+          "withoutCard_one": "{{count}}\u00a0Person ohne Mitwirkendenprofil",
+          "withoutCard_other": "{{count}}\u00a0Personen ohne Mitwirkendenprofil",
+          "defaultAvailability_one": "{{count}}\u00a0Verfügbarkeit auf dem Standardwert",
+          "defaultAvailability_other": "{{count}}\u00a0Verfügbarkeiten auf dem Standardwert"
         }
       },
       "settings": {

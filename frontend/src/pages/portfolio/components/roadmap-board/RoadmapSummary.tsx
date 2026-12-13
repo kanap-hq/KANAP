@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { formatDecimal } from '../../../../i18n/formatters';
 import { useLocale } from '../../../../i18n/useLocale';
 import { lateEnds, lateHolders, roadmapEnd, toComplete, type Holder } from './facts';
+import { joinNames, listParts } from './listFormat';
 import { formatDay, toDay } from './geometry';
 import type { RoadmapResponse, RoadmapWho } from './types';
 
@@ -119,8 +120,11 @@ export function RoadmapFacts({ roadmap, onToComplete, toCompleteOpen, onPerson }
     );
   };
   const becauseValue = holders.length ? holderNode(holders[0]) : t(`${F}.because.nobody`);
-  const becauseSub = holders.length > 1
-    ? holders.slice(1).map((holder, i) => <React.Fragment key={i}>{i > 0 ? ', ' : ''}{holderNode(holder)}</React.Fragment>)
+  const others = holders.slice(1);
+  const becauseSub = others.length
+    ? listParts(others.length, locale).map((part, i) => ('item' in part
+      ? <React.Fragment key={i}>{holderNode(others[part.item])}</React.Fragment>
+      : <React.Fragment key={i}>{part.text}</React.Fragment>))
     : '';
 
   const endValue = end.end ? formatDay(toDay(end.end), locale) : t(`${F}.end.noDate`);
@@ -131,7 +135,7 @@ export function RoadmapFacts({ roadmap, onToComplete, toCompleteOpen, onPerson }
     ...(hiddenMissed ? [t(`${F}.hiddenProjects`, { count: hiddenMissed })] : []),
   ];
   const endSub = end.deadlinesMissed.length
-    ? t(`${F}.end.deadlinesMissed`, { count: end.deadlinesMissed.length, names: missedNames.join(', ') })
+    ? t(`${F}.end.deadlinesMissed`, { count: end.deadlinesMissed.length, names: joinNames(missedNames, locale) })
     : '';
 
   const toCompleteLines = (['effortMissing', 'leadOnly', 'nobodyNamed', 'withoutCard', 'defaultAvailability'] as const)
@@ -139,14 +143,17 @@ export function RoadmapFacts({ roadmap, onToComplete, toCompleteOpen, onPerson }
     .map((code) => t(`${F}.toComplete.${code}`, { count: missing[code] }));
 
   return (
+    // Four on a line, two per line when the room is narrower (the properties panel open): each fact
+    // keeps the width to say its name. The dividers are the gap over the soft border colour.
+    <Box sx={{ containerType: 'inline-size', mb: 1.5 }}>
     <Box
       sx={(theme) => {
         const k = theme.palette.kanap;
         return {
-          display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', mb: 1.5,
-          border: `1px solid ${k.border.default}`, borderRadius: '8px', bgcolor: k.bg.primary, overflow: 'hidden',
-          '& .rf-fact': { px: '14px', py: '10px', minWidth: 0, borderRight: `1px solid ${k.border.soft}`, outline: 'none' },
-          '& .rf-fact:last-of-type': { borderRight: 0 },
+          display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '1px',
+          '@container (max-width: 879px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+          border: `1px solid ${k.border.default}`, borderRadius: '8px', bgcolor: k.border.soft, overflow: 'hidden',
+          '& .rf-fact': { px: '14px', py: '10px', minWidth: 0, bgcolor: k.bg.primary, outline: 'none' },
           '& .rf-fact:focus-visible': { boxShadow: `inset 0 0 0 2px ${theme.palette.primary.main}` },
           '& .rf-open': { cursor: 'pointer' },
           '& .rf-open:hover': { bgcolor: k.bg.hover },
@@ -176,6 +183,7 @@ export function RoadmapFacts({ roadmap, onToComplete, toCompleteOpen, onPerson }
         onOpen={toCompleteLines.length ? onToComplete : undefined}
         open={toCompleteOpen}
       />
+    </Box>
     </Box>
   );
 }

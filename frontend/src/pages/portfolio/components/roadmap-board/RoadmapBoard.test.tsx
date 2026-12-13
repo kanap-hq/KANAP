@@ -203,7 +203,7 @@ describe('RoadmapBoard', () => {
     }));
     const rows = bandRows();
     expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
-      'Applications, 2 persons, capacity 4.6 days a week',
+      'Applications, 2 people, capacity 4.6 days a week',
       'Infrastructure, 1 person, capacity 4.6 days a week',
     ]);
     expect(rows[0]).not.toHaveAttribute('aria-expanded');
@@ -279,13 +279,13 @@ describe('RoadmapBoard', () => {
     expect(drawn.querySelectorAll('.rb-wait')).toHaveLength(1);
     fireEvent.mouseOver(drawn.querySelector('.rb-wait')!);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 450)); });
-    expect(document.querySelector('[role="tooltip"]')).toHaveTextContent('Delayed 2 weeks');
+    expect(document.querySelector('[role="tooltip"]')).toHaveTextContent('Waits 2 weeks before its first week of work');
     expect(before.querySelector('.rb-wait')).toBeNull();
     fireEvent.mouseOver(before.querySelector('.rb-bar')!);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 450)); });
     const tooltip = document.querySelector('[role="tooltip"]');
     expect(tooltip).toHaveTextContent('Work from');
-    expect(tooltip).not.toHaveTextContent('Delayed');
+    expect(tooltip).not.toHaveTextContent('Waits');
   });
 
   it('dims the projects the selected person does not work on', () => {

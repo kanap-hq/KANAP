@@ -93,7 +93,7 @@ export const ProjectRow = React.memo(function ProjectRow({
         {row.deadline && (
           <span className={row.deadline.missed ? 'rb-diamond rb-missed' : 'rb-diamond'} data-tip="deadline" style={{ left: row.deadline.left }} />
         )}
-        {row.note && <span className="rb-note" style={{ left: row.note.left }}>{row.note.text}</span>}
+        {row.note && <span className="rb-note" title={row.note.text} style={{ left: row.note.left }}>{row.note.text}</span>}
       </div>
     </div>
   );

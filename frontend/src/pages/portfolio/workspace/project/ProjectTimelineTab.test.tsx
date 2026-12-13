@@ -517,6 +517,8 @@ describe('ProjectTimelineTab schedule', () => {
       expect(row.textContent).toContain(day('2027-07-16'));
       // 16 July against the planned end of 30 June.
       expect(row.textContent).toContain('16d late');
+      // The section then says it holds the roadmap's dates too.
+      expect(Array.from(document.querySelectorAll('.kanap-section-title')).map((title) => title.textContent)).toContain('Actual, launch and roadmap dates');
     });
 
     it('asks nothing and shows no line without the planning right', async () => {

@@ -37,6 +37,7 @@ import {
   type Run,
 } from './geometry';
 import { deadlineState } from './facts';
+import { joinNames } from './listFormat';
 import { projectsWithout } from './panels';
 import type { RoadmapProject, RoadmapResponse, RoadmapScale, RoadmapSelection, RoadmapWho } from './types';
 
@@ -119,8 +120,12 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
   let note: ProjectRowView['note'] = null;
   if (unscheduled) note = { left: 8, text: unscheduled };
   else if (p.servedFirst) {
+    // After the bar, or before it when the end of the track leaves no room: always whole.
+    const text = t(`${K}.tags.servedFirst`);
+    const width = text.length * 6.2 + 8;
     const right = Math.max(0, ...marks.map((m) => m.left + m.width), deadline ? deadline.left + 5 : 0);
-    note = { left: right + 10, text: t(`${K}.tags.servedFirst`) };
+    const first = marks.length ? Math.min(...marks.map((m) => m.left)) : 0;
+    note = { left: right + 10 + width <= axis.width ? right + 10 : Math.max(0, first - 10 - width), text };
   }
 
   const gapText = gap.kind === 'late' ? t(`${K}.gap.late`, { weeks: gap.weeks })
@@ -495,7 +500,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, reve
     const end = part ? part.end : p.end;
     const lines: string[] = [];
     if (dates.firstWork) {
-      if (part && end) lines.push(t(`${K}.tip.part`, { who: part.who.map(whoName).join(', '), from: day(dates.firstWork), to: day(end) }));
+      if (part && end) lines.push(t(`${K}.tip.part`, { who: joinNames(part.who.map(whoName), locale), from: day(dates.firstWork), to: day(end) }));
       else lines.push(end ? t(`${K}.tip.work`, { from: day(dates.firstWork), to: day(end) }) : t(`${K}.tip.workUnknownEnd`, { from: day(dates.firstWork) }));
     }
     // The tooltip says what the bar draws, counted the same way: weeks without work between the

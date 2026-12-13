@@ -68,9 +68,9 @@ describe('RoadmapFacts', () => {
       missing: { excluded: [], signals: [{ code: 'lead_only', projectKey: 'a' }], withoutCard: [], defaultAvailability: [{ personId: null, teamId: 't1', persons: 1 }] },
     })} />);
     expect(within(fact('Late projects')).getByText('2 of 3')).toBeInTheDocument();
-    expect(within(fact('Late projects')).getByText('Latest, 9 weeks late: Project you cannot read')).toBeInTheDocument();
+    expect(within(fact('Late projects')).getByText('Project you cannot read: the latest, 9 weeks late')).toBeInTheDocument();
     // The team, never its number of persons.
-    expect(within(fact('Critical resources')).getByText('Applications · 2 projects')).toBeInTheDocument();
+    expect(within(fact('Critical resources')).getByText('Applications · 2 late projects')).toBeInTheDocument();
     expect(within(fact('Roadmap end')).getByText('5 Mar 2027')).toBeInTheDocument();
     expect(within(fact('To complete')).getByText('1 project with only its lead named')).toBeInTheDocument();
     expect(within(fact('To complete')).getByText('1 availability left at the default')).toBeInTheDocument();
@@ -80,7 +80,7 @@ describe('RoadmapFacts', () => {
     renderIn(<RoadmapFacts roadmap={roadmap({
       projects: [project('a', 1, { end: '2027-01-15', againstCurrent: { code: 'late', weeks: 2, who: ada } })],
     })} />);
-    expect(within(fact('Critical resources')).getByText('Ada Lovelace · 1 project')).toBeInTheDocument();
+    expect(within(fact('Critical resources')).getByText('Ada Lovelace · 1 late project')).toBeInTheDocument();
   });
 
   it('opens the panel of a critical resource named, and leaves a team as text', () => {
@@ -89,7 +89,7 @@ describe('RoadmapFacts', () => {
       projects: [project('a', 1, { end: '2027-01-15', againstCurrent: { code: 'late', weeks: 2, who: ada } })],
     })} />);
     const name = within(fact('Critical resources')).getByRole('button', { name: 'Ada Lovelace' });
-    expect(fact('Critical resources').textContent).toContain('Ada Lovelace · 1 project');
+    expect(fact('Critical resources').textContent).toContain('Ada Lovelace · 1\u00a0late project');
     fireEvent.click(name);
     expect(onPerson).toHaveBeenCalledWith('u-ada');
     unmount();
@@ -111,7 +111,7 @@ describe('RoadmapFacts', () => {
         project('hidden-2', 3, { id: null, ref: null, name: null, deadline: '2026-12-18', deadlineGapWeeks: 3 }),
       ],
     })} />);
-    expect(within(fact('Roadmap end')).getByText('3 deadlines missed: Project 1, 2 projects you cannot read')).toBeInTheDocument();
+    expect(within(fact('Roadmap end')).getByText('3 deadlines missed: Project 1 and 2 projects you cannot read')).toBeInTheDocument();
   });
 
   it('lets a cut fact be reached by the keyboard and read whole in a tooltip, and only then', async () => {
@@ -119,7 +119,7 @@ describe('RoadmapFacts', () => {
       project(key, rank, { name, end, againstCurrent: { code: 'late', weeks: 25, who: ada } });
     // jsdom lays nothing out: the second line of the first fact says it is cut, the others not.
     const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains('rf-sub') && (this.textContent ?? '').startsWith('Latest') ? 80 : 0;
+      return this.classList.contains('rf-sub') && (this.textContent ?? '').startsWith('Segmentation') ? 80 : 0;
     });
     try {
       renderIn(<RoadmapFacts roadmap={roadmap({ projects: [late('a', 1, 'Segmentation du réseau des sites de production', '2027-01-22')] })} />);
@@ -127,7 +127,7 @@ describe('RoadmapFacts', () => {
       await waitFor(() => expect(cut).toHaveAttribute('tabindex', '0'));
       expect(fact('Critical resources')).not.toHaveAttribute('tabindex');
       fireEvent.mouseOver(cut);
-      await waitFor(() => expect(document.querySelector('[role="tooltip"]')).toHaveTextContent('Latest, 25 weeks late: Segmentation du réseau des sites de production'));
+      await waitFor(() => expect(document.querySelector('[role="tooltip"]')).toHaveTextContent('Segmentation du réseau des sites de production: the latest, 25 weeks late'));
     } finally {
       height.mockRestore();
     }

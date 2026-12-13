@@ -192,8 +192,11 @@ export interface PersonLoad {
   halfFreeFrom: string | null;
   /** Her load runs over half of her capacity up to the last week of the answer on a project without a calculated end: no date to give. */
   busyToHorizon: boolean;
-  /** The late ends she holds, in rank order. */
-  holds: ProjectMention[];
+  /**
+   * The projects whose date she holds (their critical resource), in rank order; `late` when the
+   * project is late because of her (the projects the "critical resources" fact counts).
+   */
+  holds: Array<ProjectMention & { late: boolean }>;
 }
 
 export function personLoad(roadmap: RoadmapResponse, personId: string): PersonLoad | null {
@@ -236,8 +239,13 @@ export function personLoad(roadmap: RoadmapResponse, personId: string): PersonLo
     busyToHorizon: busyUntil != null && busyUntil === lastWeek
       && roadmap.projects.some((p) => byProject.has(p.key) && !p.end),
     holds: roadmap.projects
-      .filter((p) => p.againstCurrent.code === 'late' && p.againstCurrent.who?.personId === personId)
-      .map((p) => ({ key: p.key, ref: p.ref, name: p.name })),
+      .filter((p) => p.heldBy.some((who) => who.personId === personId))
+      .map((p) => ({
+        key: p.key,
+        ref: p.ref,
+        name: p.name,
+        late: p.againstCurrent.code === 'late' && p.againstCurrent.who?.personId === personId,
+      })),
   };
 }
 

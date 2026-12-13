@@ -128,9 +128,9 @@ describe('whyDate', () => {
 describe('personLoad', () => {
   const data = roadmap({
     projects: [
-      project('a', 1, { againstCurrent: { code: 'late', weeks: 3, who: ada } }),
-      project('hidden-1', 2, { id: null, ref: null, name: null, againstCurrent: { code: 'late', weeks: 1, who: ada } }),
-      project('c', 3),
+      project('a', 1, { heldBy: [ada], againstCurrent: { code: 'late', weeks: 3, who: ada } }),
+      project('hidden-1', 2, { id: null, ref: null, name: null, heldBy: [ada], againstCurrent: { code: 'late', weeks: 1, who: ada } }),
+      project('c', 3, { heldBy: [ada] }),
     ],
     weeks: [
       { monday: '2026-12-07', load: [{ who: ada, projectKey: 'a', days: 2 }, { who: ada, projectKey: 'hidden-1', days: 0.3 }] },
@@ -162,8 +162,12 @@ describe('personLoad', () => {
     expect(personLoad(roadmap({ weeks, projects: [project('a', 1, { end: null, partialEnd: '2027-06-04' })] }), 'u-ada')!.busyToHorizon).toBe(true);
   });
 
-  it('names the late ends she holds, a hidden one without its name', () => {
-    expect(personLoad(data, 'u-ada')!.holds).toEqual([{ key: 'a', ref: 'PRJ-1', name: 'Project 1' }, { key: 'hidden-1', ref: null, name: null }]);
+  it('names every project whose date she holds, the late ones marked, a hidden one without its name', () => {
+    expect(personLoad(data, 'u-ada')!.holds).toEqual([
+      { key: 'a', ref: 'PRJ-1', name: 'Project 1', late: true },
+      { key: 'hidden-1', ref: null, name: null, late: true },
+      { key: 'c', ref: 'PRJ-3', name: 'Project 3', late: false },
+    ]);
   });
 
   it('answers nothing without the persons named', () => {
