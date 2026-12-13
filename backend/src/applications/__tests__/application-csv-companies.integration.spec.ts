@@ -176,9 +176,11 @@ async function testImportRefusesRowByRow() {
       'Delta,__ALL__,Ops',
       'Gamma,Old,',
       'Epsilon,South,Sales',
-      'Zeta,Nowhere,',
+      'Zeta,Société inconnue SA,',
       'Eta,COMP-1; South,Finance',
       'Beta,-,',
+      'Theta,North,Support',
+      'Iota,North,Finance · West',
     ];
     const check = await importCsv(ctx, lines.join('\n') + '\n', { dryRun: true });
     assert.equal(check.ok, false);
@@ -188,7 +190,12 @@ async function testImportRefusesRowByRow() {
       '5 departments APPLICATION_DEPARTMENT_OUTSIDE_COMPANIES',
       '6 companies APPLICATION_COMPANY_NOT_FOUND',
       '7 departments APPLICATION_DEPARTMENT_AMBIGUOUS',
-    ], 'each refusal for its row, coded as the writer\'s, the other rows read on');
+      '9 departments APPLICATION_DEPARTMENT_NOT_FOUND',
+      '10 departments APPLICATION_COMPANY_NOT_FOUND',
+    ].sort(), 'each refusal for its row, coded as the writer\'s, the other rows read on');
+    assert.equal(check.errors.find((error) => error.row === 6)?.params?.name, 'Société inconnue SA');
+    assert.equal(check.errors.find((error) => error.row === 9)?.params?.name, 'Support');
+    assert.equal(check.errors.find((error) => error.row === 10)?.params?.name, 'West');
     assert.equal(check.errors.find((error) => error.row === 4)?.params?.name, 'Old', 'the refusal names the company');
     assert.deepEqual(await audienceOf(ctx, ctx.apps.alpha), {
       all: false, companies: [ctx.companies.north, ctx.companies.south].sort(), departments: [ctx.departments.financeNorth, ctx.departments.opsSouth].sort(),
