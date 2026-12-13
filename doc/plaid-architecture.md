@@ -704,8 +704,10 @@ Portfolio reports opens every project by name on the roadmap and adds named
 contributors. Without this right the tool gives team totals and refuses
 individual load requests, including a lookup by reference.
 
-With no arguments, `get_roadmap` reports late finishes and missed or
-unconfirmed mandatory deadlines. A `project` reference selects one finish.
+With no arguments, `get_roadmap` reports projects that finish after their
+planned finish in `late_projects`. The separate `mandatory_deadlines_at_risk`
+list covers missed or unconfirmed mandatory deadlines. Each has its own total.
+A project can appear in both lists. A `project` reference selects one finish.
 A `team` name or a `person` name or MEM reference selects planned workload.
 The tool reports the week containing `week` (YYYY-MM-DD, this week by default)
 and lists work by project across the plan, or for that week alone when given.
@@ -713,7 +715,7 @@ Capacity is at least half free from the Monday after the last week over
 half capacity, using combined capacity for teams. If capacity is unknown
 or the load runs past the calculation horizon, it gives no release date.
 Replies include a roadmap link (`page_url`). Lists continue with `offset`
-set to `next_offset`, 25 projects per page.
+set to `next_offset`, 25 projects per list per page. The same offset advances both lists.
 
 `list_help_topics` and `read_help_section` read the user manual of the running
 version through `AiHelpManualService` (`ai-help-manual.service.ts`). The API image

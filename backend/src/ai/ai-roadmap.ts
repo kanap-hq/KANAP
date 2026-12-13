@@ -30,42 +30,44 @@ function days(n: number) {
   if (n > 0 && !rounded) return 'less than 0.01 days';
   return `${rounded} ${rounded === 1 ? 'day' : 'days'}`;
 }
-const late = (n: number) => `${n} week${n === 1 ? '' : 's'} late`;
+const weeks = (n: number) => `${n} week${n === 1 ? '' : 's'}`;
 const missesDeadline = (p: PlanningRoadmapProject) => !!p.deadline && (p.deadlineGapWeeks == null || p.deadlineGapWeeks > 0);
 
 function finishes(r: PlanningRoadmapResponse, ref?: string) {
   const people = new Map(r.persons.map((p) => [p.id, personName(p) || p.ref || 'Unnamed contributor']));
   const teams = new Map(r.teams.map((t) => [t.id, t.name]));
   const who = (w: PlanningRoadmapWho) => w.personId ? people.get(w.personId) : w.teamId ? teams.get(w.teamId) : 'People without a team';
-  const describe = (p: PlanningRoadmapProject) => {
+  const describe = (p: PlanningRoadmapProject, category: 'project' | 'finish' | 'deadline') => {
     const gap = p.againstCurrent;
     const words = [projectName(p) + (p.end ? ` is forecast to finish on ${p.end}.` : ' has no calculated finish.')];
-    if (p.plannedEnd) {
-      const delay = gap.code === 'late' && gap.weeks ? ', ' + late(gap.weeks) : '';
+    if (p.plannedEnd && category !== 'deadline') {
+      const delay = gap.code === 'late' && gap.weeks ? ', ' + weeks(gap.weeks) + ' late against that plan' : '';
       words.push(`Planned finish ${p.plannedEnd}${delay}.`);
     }
-    if (p.deadline) {
+    if (p.deadline && category !== 'finish') {
       const gapWeeks = p.deadlineGapWeeks;
-      const state = gapWeeks == null ? ' cannot be confirmed' : gapWeeks > 0 ? ', ' + late(gapWeeks) : ' holds';
-      words.push(`Mandatory deadline ${p.deadline}${state}.`);
+      if (gapWeeks == null) words.push(`Mandatory deadline ${p.deadline} cannot be confirmed.`);
+      else if (gapWeeks > 0) words.push(`The forecast exceeds the mandatory deadline of ${p.deadline} by ${weeks(gapWeeks)}.`);
+      else words.push(`Mandatory deadline ${p.deadline} holds.`);
+      if (gap.code === 'holds') words.push(`The planned finish of ${p.plannedEnd} still holds.`);
     }
     const holders = gap.who ? [gap.who] : p.heldBy;
-    if (holders.length) words.push(`The finish depends on ${holders.map(who).join(', ')}.`);
+    if (holders.length) words.push(`Critical resource for the finish is ${holders.map(who).join(', ')}.`);
     return words.join(' ');
   };
   if (ref) {
     const p = r.projects.find((item) => item.ref === ref);
     // Neither confirm that an unseen reference exists nor reflect it in a link.
-    return p ? { summary: describe(p), lines: [], link: '&project=' + p.ref }
+    return p ? { summary: describe(p, 'project'), lines: [], link: '&project=' + p.ref }
       : { summary: 'No calculated project with that reference is visible on the roadmap. It may be outside your access.', lines: null };
   }
   const ends = r.projects.filter((p) => p.end);
   const delayed = ends.filter((p) => p.againstCurrent.code === 'late');
   const missed = r.projects.filter(missesDeadline);
-  const affected = r.projects.filter((p) => p.againstCurrent.code === 'late' || missesDeadline(p));
   return {
-    summary: `Of ${ends.length} projects with a calculated finish, ${delayed.length} finish later than planned. ${missed.length} mandatory deadlines are missed or have no calculated finish.`,
-    lines: affected.map(describe),
+    summary: `Of ${ends.length} projects with a calculated finish, ${delayed.length} finish later than planned. The separate mandatory deadline check includes ${missed.length} missed or unconfirmed deadlines. The two lists can overlap.`,
+    lateProjects: delayed.map((p) => describe(p, 'finish')),
+    deadlines: missed.map((p) => describe(p, 'deadline')),
   };
 }
 
@@ -143,17 +145,24 @@ function load(r: PlanningRoadmapResponse, input: Input) {
 export function roadmapAnswer(r: PlanningRoadmapResponse, input: Input, origin: string | null) {
   const result = input.person || input.team ? load(r, input) : finishes(r, input.project?.toUpperCase());
   const answer = {
-    page_url: (origin ?? '') + '/portfolio/planning?view=board' + (result.link ?? ''),
+    page_url: (origin ?? '') + '/portfolio/planning?view=board' + ('link' in result ? result.link ?? '' : ''),
     as_of: r.today,
     ...(!r.readsPersons ? { access: REPORTS_REQUIRED } : {}),
     summary: result.summary,
   };
-  if (!result.lines) return { ...answer, complete: false };
   const offset = input.offset ?? 0;
-  const items = result.lines.slice(offset, offset + PAGE_SIZE);
-  const more = offset + items.length < result.lines.length;
-  return {
-    ...answer,
-    total: result.lines.length, items, complete: !more, truncated: more, next_offset: more ? offset + items.length : null,
-  };
+  const next = offset + PAGE_SIZE;
+  const page = (lines: string[]) => ({ total: lines.length, items: lines.slice(offset, next) });
+  const continuation = (more: boolean) => ({ complete: !more, truncated: more, next_offset: more ? next : null });
+  if ('lateProjects' in result && result.lateProjects) {
+    // The same offset advances each list. A combined total would count some projects twice.
+    return {
+      ...answer,
+      late_projects: page(result.lateProjects),
+      mandatory_deadlines_at_risk: page(result.deadlines),
+      ...continuation(next < result.lateProjects.length || next < result.deadlines.length),
+    };
+  }
+  if (!result.lines) return { ...answer, complete: false };
+  return { ...answer, ...page(result.lines), ...continuation(next < result.lines.length) };
 }

@@ -384,10 +384,23 @@ async function testRoadmapTool(h: Harness, runner: QueryRunner, s: Seed) {
 
   // A missed mandatory deadline counts separately, even if the planned finish holds.
   const first = byRef(page, 'PRJ-51')!;
-  const deadline = { ...first, deadline: page.weekZero, deadlineGapWeeks: 3 };
-  const deadlines = roadmapAnswer({ ...page, projects: [deadline] }, {}, null);
-  assert.match(deadlines.items[0], /Mandatory deadline .*3 weeks late/);
-  assert.match(deadlines.summary, /0 finish later than planned/);
+  const deadline = { ...first, plannedEnd: weekMonday(4, page.today), againstCurrent: { code: 'holds', weeks: -1, who: null },
+    deadline: page.weekZero, deadlineGapWeeks: 3 };
+  const both = { ...byRef(page, 'PRJ-57')!, deadline: page.weekZero, deadlineGapWeeks: 2 };
+  const deadlines = roadmapAnswer({ ...page, projects: [deadline, both] }, {}, null);
+  assert.equal(deadlines.late_projects.total, 1);
+  assert.match(deadlines.late_projects.items[0], /PRJ-57.*weeks? late/);
+  assert.equal(deadlines.mandatory_deadlines_at_risk.total, 2);
+  assert.match(deadlines.mandatory_deadlines_at_risk.items[0], /PRJ-51.*mandatory deadline .*3 weeks.*planned finish .*still holds/);
+  assert.match(deadlines.mandatory_deadlines_at_risk.items[1], /PRJ-57.*mandatory deadline .*2 weeks/);
+  assert.ok(!('total' in deadlines));
+  const large = { ...page, projects: [both, ...Array.from({ length: 25 }, (_, i) => ({ ...deadline, ref: 'PRJ-' + (100 + i) }))] };
+  const start = roadmapAnswer(large, {}, null);
+  assert.equal(start.next_offset, 25);
+  const end = roadmapAnswer(large, { offset: start.next_offset }, null);
+  assert.deepEqual(end.late_projects, { total: 1, items: [] });
+  assert.match(end.mandatory_deadlines_at_risk.items[0], /PRJ-124/);
+  assert.ok(end.complete);
   const unfinished = { ...deadline, end: null, deadlineGapWeeks: null };
   const load = roadmapAnswer({ ...page, projects: [unfinished], weeks: page.weeks.slice(0, 3) }, { person: 'MEM-72' }, null);
   assert.match(load.summary, /release date is unknown/);
@@ -420,7 +433,7 @@ async function testRoadmapTool(h: Harness, runner: QueryRunner, s: Seed) {
     }
     const hidden = await read('bcPlanning', { project: 'PRJ-57' });
     assert.deepEqual(hidden, await read('bcPlanning', { project: 'PRJ-999' }));
-    assert.match(masked.items[0], /Unnamed project.*Equipe Odet/);
+    assert.match(masked.late_projects.items[0], /Unnamed project.*Equipe Odet/);
     assert.match(team.summary, /10 days of planned work/);
     assert.ok(team.items.some((line: string) => line.includes('PRJ-53')));
     const text = JSON.stringify([masked, team, hidden]);
