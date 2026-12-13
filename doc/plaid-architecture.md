@@ -1119,7 +1119,19 @@ addresses a dimension as `analytics:<code>` (code matched case-insensitively and
 parsed before the usual field-key normalisation); every dimension is addressed this
 way, none has a key of its own. The value is given by
 name or id and is looked up within the addressed dimension only, so a name that
-exists in two dimensions is never ambiguous; `null` or an empty value clears it.
+exists in two dimensions is never ambiguous. A `null` or empty value clears it.
+When the person gives only a value name, the model passes `analytics_value` on
+create or update, or leaves out `dimension` on a bulk assignment. The tool looks
+up the exact name, ignoring case, among enabled values of enabled dimensions.
+On a single line the lookup accounts for the nature of the line. A bulk selection
+may cover both natures. One match follows the usual preview and approval.
+Several matches stop the preview and name the matching dimensions for clarification.
+Creating a value or clearing a cell always needs a dimension.
+
+The lookup is independent of the values already used on budget lines. Only an
+explicit null in the line detail identifies an empty cell. For readers of analytics
+values, `search_all` on both chat and MCP includes the dimension name and code
+with each value, like `query_entities`.
 The preview checks what the write gate checks and reuses its messages
 (`item-analytics.util.ts`): an unknown, disabled or other-type dimension and a
 disabled or other-type value are refused at once, except when the request leaves

@@ -373,7 +373,8 @@ The seven budget reports can also be narrowed to one value of a dimension, with 
 - Kad follows the same rules as the app: only enabled dimensions used for the line's type, only enabled values used for the line's type, and a line keeps a value it already has.
 - When Kad creates a line, it needs a value on each required dimension of the line's type. In a workspace created before the recommended dimensions, a CAPEX line needs **PP&E type**, **Investment type** and **Priority**.
 - Kad knows which dimensions are required. A new line needs a value on each of them, and Kad cannot clear the value of a required dimension. Kad refuses a request that breaks the rule and says why, for example "Cost pool is required for spend item creation."
-- Kad can also create a value in the dimension you name. When you ask Kad to create a value, or to set one on a line, without naming its dimension, Kad asks which dimension you mean.
+- If you ask Kad to assign “Production” to BL-3, the preview names the dimension that offers this value. If several dimensions offer it, Kad asks which one you mean before preparing the preview. If the value is unavailable, the line stays as it is.
+- To create a value or clear a cell, name the dimension.
 - Kad can set, change or remove a value's linked values, on a value it creates or updates. Ask for example: "Set the Activity of internal order 4100 to Projects". The preview names the field and the linked value. The same rules as on the value's page apply: only a field the dimension fills, and only an enabled value.
 - With read access to analytics, Kad also reads the settings of each dimension, its number of values and the lines that use it. Ask, for example: "Which dimensions are required?"
 - Kad and the MCP server read the linked fields of each dimension and the linked values of each value. Ask, for example: "Which activity does internal order 4100 belong to?"

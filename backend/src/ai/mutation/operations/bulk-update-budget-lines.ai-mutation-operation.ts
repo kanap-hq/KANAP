@@ -119,12 +119,12 @@ const NO_CRITERION = 'Name the lines to change: a filter of the budget lines (su
 
 export const BulkUpdateBudgetLinesInputSchema = z.object({
   field: z.enum(FIELDS)
-    .describe('The one field this card changes: cost_center, account, paying_company, supplier, owner_it, owner_business, run_build, or dimension (with `dimension`).'),
+    .describe('The one field this card changes: cost_center, account, paying_company, supplier, owner_it, owner_business, run_build, or dimension.'),
   value: z.union([z.string().trim().min(1).max(500), z.null()])
     .describe('The new value: a cost center code or name, an account number, a company or supplier name or reference, a person\'s name or email, run or build, a dimension value\'s name. '
       + 'null empties the field (not the account nor the paying company).'),
   dimension: z.string().trim().min(1).max(200).optional()
-    .describe('With field dimension: the dimension, by its code or its name. Required: when the person does not say which dimension, ask.'),
+    .describe('With field dimension: its code or name if the person specified one. Omit for a value alone. Required to clear.'),
   company: z.string().trim().min(1).max(300).optional()
     .describe('With field account, only when the account number is in several charts of accounts: the company whose chart holds it.'),
   rows: z.array(z.string().trim().min(1).max(40)).min(1).max(BULK_MAX_ROWS).optional()
@@ -193,7 +193,7 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
   readonly inputSummary = {
     field: 'One of cost_center, account, paying_company, supplier, owner_it, owner_business, run_build, dimension.',
     value: 'The new value by name, code, number or reference; null empties it (not account or paying_company).',
-    dimension: 'With field dimension: its code or name.',
+    dimension: 'With field dimension: its code or name only if specified. Required to clear.',
     company: 'With field account, when the number is in several charts: the company whose chart holds it.',
     rows: `Or: up to ${BULK_MAX_ROWS} line references (BL-12).`,
     filters: `Or: the query_entities filters of budget_lines (${ACCEPTED_FILTERS}).`,
@@ -204,7 +204,7 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
     fields: [CARD_FIELD],
     reversible: false,
     prompt_hint: 'Use `bulk_update_budget_lines` to change one field on several budget lines at once, as the "Change the selection" of the budget lines list: '
-      + 'cost center, account, paying company, supplier, IT owner, business owner, run or build, or the value of a dimension (`field: dimension` with `dimension`). One field per card; no amount. '
+      + 'cost center, account, paying company, supplier, IT owner, business owner, run or build, or the value of a dimension (`field: dimension`, omit `dimension` unless the person named it). One field per card; no amount. '
       + `Describe the lines with the query_entities filters of budget_lines (\`filters\`: ${ACCEPTED_FILTERS}; take the exact values from get_filter_values) or name them (\`rows\`: BL-12), not both; at most ${BULK_MAX_ROWS} lines. `
       + 'A filter covers the enabled lines of the list, unless it names the status. '
       + `${ONLY_NAMED_CRITERIA} A request on all the lines, with no other criterion, gets a question asking for one, and no card. `
@@ -609,10 +609,13 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
   private async resolveChange(context: AiExecutionContextWithManager, request: Request): Promise<ResolvedChange> {
     const { field, value } = request;
     if (field === 'dimension') {
-      const axis = await this.resolveDimension(context, request.dimension);
+      const match = !request.dimension && value !== null
+        ? await this.records.resolveUnqualifiedValue(context, await loadAnalyticsAxes(context.manager, context.tenantId), value)
+        : null;
+      const axis = match?.axis ?? await this.resolveDimension(context, request.dimension);
       const name = axis.name;
       if (value === null) return { changes: { analytics_values: { [axis.id]: null } }, dimension: name, valueLabel: null };
-      const found = await this.records.findDimensionValue(context, axis.id, value);
+      const found = match?.value ?? await this.records.findDimensionValue(context, axis.id, value);
       if (!found) throw new NotFoundException(`"${value}" is not a value of the dimension "${name}".`);
       return { changes: { analytics_values: { [axis.id]: found.id } }, dimension: name, valueLabel: found.name };
     }
