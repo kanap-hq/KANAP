@@ -45,7 +45,7 @@ function roadmap(over: Partial<RoadmapResponse> = {}): RoadmapResponse {
     settings: { maxParallel: 2, allowPause: true, countBusinessEffort: false },
     version: null, readsPersons: true,
     projects: [project('a', 1), project('hidden-1', 2, { id: null, ref: null, name: null, score: null })],
-    onHold: [], notCounted: { businessDays: 0 },
+    onHold: [], idleTotal: 0, notCounted: { businessDays: 0 },
     missing: { excluded: [], signals: [], withoutCard: [], defaultAvailability: [] },
     capacity: [{ who: ada, daysPerWeek: 2.3 }],
     weeks: [

@@ -5,10 +5,10 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { formatDecimal } from '../../../../i18n/formatters';
 import { useLocale } from '../../../../i18n/useLocale';
-import { lateEnds, lateHolders, roadmapEnd, toComplete, type Holder } from './facts';
+import { lateEnds, lateHolders, proposalFacts, roadmapEnd, toComplete, type Holder } from './facts';
 import { joinNames, listParts } from './listFormat';
 import { formatDay, toDay } from './geometry';
-import type { RoadmapResponse, RoadmapWho } from './types';
+import type { RoadmapResponse, RoadmapSettingsValue, RoadmapWho } from './types';
 
 const K = 'planning.board';
 
@@ -94,6 +94,7 @@ export function RoadmapFacts({ roadmap, onToComplete, toCompleteOpen, onPerson }
   const locale = useLocale();
   const F = `${K}.facts`;
 
+  const proposal = roadmap.launch === 'propose' ? proposalFacts(roadmap) : null;
   const ends = lateEnds(roadmap);
   const holders = lateHolders(roadmap);
   const end = roadmapEnd(roadmap);
@@ -173,9 +174,27 @@ export function RoadmapFacts({ roadmap, onToComplete, toCompleteOpen, onPerson }
         };
       }}
     >
-      <Fact title={t(`${F}.lateEnds.title`)} value={lateValue} sub={lateSub} alert={ends.late > 0} />
-      <Fact title={t(`${F}.because.title`)} value={becauseValue} sub={becauseSub} />
-      <Fact title={t(`${F}.end.title`)} value={endValue} sub={endSub} />
+      {proposal ? (
+        <>
+          <Fact
+            title={t(`${K}.explore.differences`)}
+            value={t(`${K}.explore.moved`, { earlier: proposal.earlier, later: proposal.later })}
+            sub={t(`${K}.explore.unchanged`, { count: proposal.unchanged })}
+          />
+          <Fact
+            title={t(`${K}.explore.deadlines`)}
+            value={t(`${K}.explore.held`, { held: proposal.held, total: proposal.deadlines })}
+            sub={endSub}
+            alert={proposal.held < proposal.deadlines}
+          />
+        </>
+      ) : (
+        <>
+          <Fact title={t(`${F}.lateEnds.title`)} value={lateValue} sub={lateSub} alert={ends.late > 0} />
+          <Fact title={t(`${F}.because.title`)} value={becauseValue} sub={becauseSub} />
+        </>
+      )}
+      <Fact title={t(`${F}.end.title`)} value={endValue} sub={proposal ? '' : endSub} />
       <Fact
         title={t(`${F}.toComplete.title`)}
         value={toCompleteLines[0] ?? t(`${F}.toComplete.nothing`)}
@@ -204,11 +223,18 @@ const segmentSx = (theme: Theme) => {
   };
 };
 
-function Setting({ label, value, options, children }: { label: string; value: string; options: Array<[string, string]>; children?: React.ReactNode }) {
+function Setting({ label, value, options, onChange, children }: {
+  label: string;
+  value: string;
+  options: Array<[string, string]>;
+  onChange?: (value: string) => void;
+  children?: React.ReactNode;
+}) {
   return (
     <Stack direction="row" alignItems="center" spacing={1}>
       <Typography sx={{ fontSize: 13, color: 'text.secondary', whiteSpace: 'nowrap' }}>{label}</Typography>
-      <ToggleButtonGroup size="small" exclusive disabled value={value} aria-label={label} sx={segmentSx}>
+      <ToggleButtonGroup size="small" exclusive disabled={!onChange} value={value}
+        onChange={(_, next) => { if (next != null) onChange?.(next); }} aria-label={label} sx={segmentSx}>
         {options.map(([v, text]) => <ToggleButton key={v} value={v}>{text}</ToggleButton>)}
       </ToggleButtonGroup>
       {children}
@@ -216,13 +242,18 @@ function Setting({ label, value, options, children }: { label: string; value: st
   );
 }
 
-/** The three settings of the roadmap in force, read only, and the version whose dates are in force. */
-export function RoadmapSettings({ roadmap, children }: { roadmap: RoadmapResponse; children?: React.ReactNode }) {
+/** The three settings of the proposal, or the read-only settings of the version in force. */
+export function RoadmapSettings({ roadmap, settings = roadmap.settings, onChange, children }: {
+  roadmap: RoadmapResponse;
+  settings?: RoadmapSettingsValue;
+  onChange?: (settings: RoadmapSettingsValue) => void;
+  children?: React.ReactNode;
+}) {
   const { t } = useTranslation('portfolio');
   const locale = useLocale();
   const S = `${K}.settings`;
   const yesNo: Array<[string, string]> = [['yes', t(`${S}.yes`)], ['no', t(`${S}.no`)]];
-  const { settings, version, notCounted } = roadmap;
+  const { version, notCounted } = roadmap;
   const author = version?.validatedBy ? [version.validatedBy.firstName, version.validatedBy.lastName].filter(Boolean).join(' ') : '';
   const date = version ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(version.validatedAt)) : '';
   const versionText = !version ? t(`${S}.noVersion`)
@@ -231,9 +262,12 @@ export function RoadmapSettings({ roadmap, children }: { roadmap: RoadmapRespons
 
   return (
     <Stack direction="row" alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 1.5, columnGap: 3, rowGap: 1 }}>
-      <Setting label={t(`${S}.maxParallel`)} value={String(settings.maxParallel)} options={[['1', '1'], ['2', '2'], ['3', '3']]} />
-      <Setting label={t(`${S}.allowPause`)} value={settings.allowPause ? 'yes' : 'no'} options={yesNo} />
-      <Setting label={t(`${S}.countBusinessEffort`)} value={settings.countBusinessEffort ? 'yes' : 'no'} options={yesNo}>
+      <Setting label={t(`${S}.maxParallel`)} value={String(settings.maxParallel)} onChange={onChange && ((v) => onChange({ ...settings, maxParallel: Number(v) }))}
+        options={[['1', '1'], ['2', '2'], ['3', '3']]} />
+      <Setting label={t(`${S}.allowPause`)} value={settings.allowPause ? 'yes' : 'no'}
+        onChange={onChange && ((v) => onChange({ ...settings, allowPause: v === 'yes' }))} options={yesNo} />
+      <Setting label={t(`${S}.countBusinessEffort`)} value={settings.countBusinessEffort ? 'yes' : 'no'}
+        onChange={onChange && ((v) => onChange({ ...settings, countBusinessEffort: v === 'yes' }))} options={yesNo}>
         {!settings.countBusinessEffort && notCounted.businessDays > 0 && (
           <Typography sx={{ fontSize: 12, color: 'text.secondary', whiteSpace: 'nowrap' }}>
             {t(`${S}.notCounted`, { days: formatDecimal(notCounted.businessDays, locale, 1) })}
@@ -242,7 +276,7 @@ export function RoadmapSettings({ roadmap, children }: { roadmap: RoadmapRespons
       </Setting>
       {/* The version and the page's own controls keep to the right, on the second line when it wraps. */}
       <Stack direction="row" alignItems="center" spacing={2} sx={{ ml: 'auto' }}>
-        <Typography sx={{ fontSize: 13, color: 'text.secondary', whiteSpace: 'nowrap' }}>{versionText}</Typography>
+        {roadmap.launch === 'open' && <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{versionText}</Typography>}
         {children}
       </Stack>
     </Stack>

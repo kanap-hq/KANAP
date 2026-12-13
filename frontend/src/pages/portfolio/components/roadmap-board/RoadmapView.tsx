@@ -1,30 +1,42 @@
 import React from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Box, CircularProgress, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { Box, Button, CircularProgress, Stack, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { useTranslation } from 'react-i18next';
+import KanapDialog from '../../../../components/design/KanapDialog';
+import { WorkingLabel } from '../../../../components/design/WorkingLabel';
 import { useAuth } from '../../../../auth/AuthContext';
 import PanelResizeHandle, { usePropertiesPanelWidth } from '../../../../components/workspace/PanelResizeHandle';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
+import RoadmapComparison from './RoadmapComparison';
 import RoadmapBoard from './RoadmapBoard';
 import RoadmapPanel from './RoadmapPanel';
 import { RoadmapFacts, RoadmapSettings } from './RoadmapSummary';
 import { arrivalOf, personLoad, type ArrivalMiss } from './panels';
-import type { RoadmapScale, RoadmapSelection } from './types';
-import { useRoadmap } from './useRoadmap';
+import type { Exploration, RoadmapProject, RoadmapScale, RoadmapSelection } from './types';
+import { moveProject, useExploration } from './useExploration';
+import { useRoadmapScope } from './useRoadmap';
 
 /** What the board keeps beside the panel: its frozen column (434), about eight weeks and its margins. */
 const BOARD_MIN_WIDTH = 700;
+const E = 'planning.board.explore';
 
 /**
  * The roadmap view of the planning page: the roadmap on opening, read in the browser's time zone,
- * its four facts, its settings and version in force, read only, then the board; beside them, the
+ * its four facts, its settings and the exploration on the same board; beside them, the
  * properties panel of the record pages (a column of the page, resizable) while something is selected.
  * `?project=PRJ-12` or `?contributor=MEM-4` selects that row on arrival and opens its panel.
  */
 export default function RoadmapView() {
-  const { t } = useTranslation('portfolio');
-  const { hasLevel } = useAuth();
+  // A proposal belongs to the reader and the permissions with which it was computed.
+  const scope = useRoadmapScope();
+  return <RoadmapContent key={scope} />;
+}
+
+function RoadmapContent() {
+  const { t } = useTranslation(['portfolio', 'errors']);
+  const { hasLevel, subscription } = useAuth();
+  const [confirm, setConfirm] = React.useState(false);
   const [scale, setScale] = React.useState<RoadmapScale>('week');
   const [selection, setSelection] = React.useState<RoadmapSelection>(null);
   const [miss, setMiss] = React.useState<ArrivalMiss | null>(null);
@@ -36,7 +48,10 @@ export default function RoadmapView() {
   const askedProject = searchParams.get('project');
   const askedContributor = searchParams.get('contributor');
 
-  const { data, isLoading, error } = useRoadmap();
+  const { opening, shown, requested, pending, failed, calculate, validation, conflict, restart, outdated, error, retry, back, tz } = useExploration();
+  const data = shown?.roadmap ?? opening.data;
+  const input = shown?.input;
+  const compareButton = React.useRef<HTMLButtonElement>(null);
 
   // The address is read once per reference asked, on the first answer: a refetch does not
   // reopen a panel the person closed.
@@ -76,13 +91,15 @@ export default function RoadmapView() {
     // The focus goes back to what opened the panel: its row, the "to complete" fact, or else the
     // row of the board that takes the Tab.
     const target = key ? document.querySelector<HTMLElement>(`[data-row="${key}"]`)
-      : selection?.kind === 'missing' ? document.querySelector<HTMLElement>('[data-fact="open"]') : null;
+      : selection?.kind === 'compare' ? compareButton.current
+        : selection?.kind === 'missing' ? document.querySelector<HTMLElement>('[data-fact="open"]') : null;
     (target ?? document.querySelector<HTMLElement>('.rb-row[tabindex="0"]'))?.focus({ preventScroll: true });
   }, [selection, select, searchParams, setSearchParams]);
 
   // A selection the answer no longer holds (after a reload) closes its panel.
   const vanished = !!data && !!selection && (
-    (selection.kind === 'project' && !data.projects.some((p) => p.key === selection.key))
+    (selection.kind === 'compare' && !shown)
+    || (selection.kind === 'project' && !data.projects.some((p) => p.key === selection.key))
     || (selection.kind === 'person' && !personLoad(data, selection.key)));
   React.useEffect(() => {
     if (vanished) select(null);
@@ -104,8 +121,10 @@ export default function RoadmapView() {
     observer?.observe(row);
     return () => observer?.disconnect();
   }, [panelOpen]);
-  const panelMax = rowWidth ? Math.min(panelWidth.max, Math.max(panelWidth.min, rowWidth - BOARD_MIN_WIDTH)) : panelWidth.max;
-  const panelShown = Math.min(panelWidth.width, panelMax);
+  // A comparison needs three date columns beside the row label. Keep the saved width for other panels.
+  const panelMin = selection?.kind === 'compare' ? Math.min(340, panelWidth.max) : panelWidth.min;
+  const panelMax = rowWidth ? Math.min(panelWidth.max, Math.max(panelMin, rowWidth - BOARD_MIN_WIDTH)) : panelWidth.max;
+  const panelShown = Math.max(panelMin, Math.min(panelWidth.width, panelMax));
 
   // The page's own column: the content scrolls on its own, the panel beside it keeps its height.
   const frame = (content: React.ReactNode, panel: React.ReactNode = null) => (
@@ -121,14 +140,24 @@ export default function RoadmapView() {
     </Box>
   );
 
-  if (isLoading) return frame(<CircularProgress size={20} />);
-  if (error || !data) {
+  if (opening.isLoading && !shown) return frame(<CircularProgress size={20} />);
+  if ((!shown && opening.error) || !data) {
     return frame(
       <Box role="alert" sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.secondary })}>
-        {getApiErrorMessage(error, t, t('planning.board.loadFailed'))}
+        {getApiErrorMessage(opening.error, t, t('planning.board.loadFailed'))}
       </Box>,
     );
   }
+  const canValidate = hasLevel('portfolio_planning', 'admin') && hasLevel('portfolio_projects', 'member')
+    && subscription?.access_allowed !== false && data.projects.every((p) => p.id);
+  const blocked = pending || failed || conflict || !!input?.removed.length || validation.isPending;
+  const change = (next: Exploration) => {
+    if (selection?.kind === 'compare') select(null);
+    calculate(next);
+  };
+  const remove = input && !pending && !restart ? ({ id, name, ref }: RoadmapProject) => {
+    if (id) change({ ...input, removed: [...input.removed, { id, name, ref }] });
+  } : undefined;
   const canOpenContributors = data.readsPersons && hasLevel('portfolio_settings', 'reader');
   const missText = miss && (miss.kind === 'contributor' ? t('planning.board.arrival.contributor')
     : miss.code === 'unknown' ? t('planning.board.arrival.project')
@@ -165,7 +194,7 @@ export default function RoadmapView() {
         <PanelResizeHandle
           ariaLabel={t('workspace.resizeProperties')}
           width={panelShown}
-          min={panelWidth.min}
+          min={panelMin}
           max={panelMax}
           onResize={(next) => panelWidth.setWidth(Math.min(next, panelMax))}
           onReset={panelWidth.reset}
@@ -187,6 +216,8 @@ export default function RoadmapView() {
           roadmap={data}
           selection={selection}
           onClose={close}
+          onRemove={remove}
+          comparison={input && <RoadmapComparison roadmap={data} input={input} tz={tz} onOutdated={(reference) => { select(null); outdated(reference); }} />}
           focusOnOpen={arrival}
           canOpenContributors={canOpenContributors}
           canCreateContributors={data.readsPersons && hasLevel('portfolio_settings', 'member')}
@@ -197,6 +228,40 @@ export default function RoadmapView() {
 
   return frame(
     <>
+      <Stack direction="row" alignItems="center" flexWrap="wrap" useFlexGap gap={1} sx={{ mb: 1.5 }}>
+        {input ? (
+          <>
+            <Box role="status" sx={{ fontSize: 13, color: 'text.secondary' }}>
+              {t(E + '.state')}
+              {pending && <CircularProgress size={12} sx={{ ml: 1 }} aria-label={t('common:status.loading')} />}
+            </Box>
+            <Button variant="action" sx={{ ml: 'auto' }} disabled={validation.isPending} onClick={() => {
+              select(null);
+              back();
+            }}>{t(E + '.back')}</Button>
+            {canValidate && (
+              <Button variant="action-primary" disabled={blocked} onClick={() => setConfirm(true)}>
+                {t(E + '.validate')}
+              </Button>
+            )}
+          </>
+        ) : (
+          <Button variant="action-primary" sx={{ ml: 'auto' }} disabled={pending} aria-busy={pending}
+            onClick={() => calculate()}>
+            <WorkingLabel working={pending}>{t(E + '.propose')}</WorkingLabel>
+          </Button>
+        )}
+      </Stack>
+      {(error || (restart && !pending)) && (
+        <Stack role="alert" direction="row" alignItems="center" gap={1} sx={{ mb: 1, fontSize: 13, color: 'kanap.danger' }}>
+          {restart && !failed
+            ? t(restart === 'comparison' ? E + '.outdated' : 'errors:roadmap_version_moved')
+            : getApiErrorMessage(error, t, t(failed ? E + '.failed' : 'common:messages.saveFailed'))}
+          {input && (failed || conflict) && (
+            <Button variant="action" onClick={retry}>{t(failed ? 'common:buttons.retry' : E + '.again')}</Button>
+          )}
+        </Stack>
+      )}
       <RoadmapFacts
         roadmap={data}
         toCompleteOpen={selection?.kind === 'missing'}
@@ -206,7 +271,17 @@ export default function RoadmapView() {
         }}
         onToComplete={() => (selection?.kind === 'missing' ? close() : select({ kind: 'missing', key: 'missing' }))}
       />
-      <RoadmapSettings roadmap={data}>
+      <RoadmapSettings
+        roadmap={data}
+        settings={input && requested?.settings}
+        onChange={input && requested && !restart ? (settings) => change({ ...requested, settings }) : undefined}
+      >
+        {input && (
+          <Button variant="action" ref={compareButton} aria-expanded={selection?.kind === 'compare'} disabled={pending || failed || conflict}
+            onClick={() => selection?.kind === 'compare' ? close() : select({ kind: 'compare', key: 'compare' })}>
+            {t(E + '.compare')}
+          </Button>
+        )}
         <ToggleButtonGroup
           size="small"
           exclusive
@@ -223,11 +298,41 @@ export default function RoadmapView() {
       {missText && (
         <Box role="status" sx={(theme) => ({ mb: 1, fontSize: 13, color: theme.palette.kanap.text.secondary })}>{missText}</Box>
       )}
+      {input && input.removed.length > 0 && (
+        <Stack direction="row" alignItems="center" useFlexGap gap={1} flexWrap="wrap" sx={{ mb: 1, fontSize: 13 }}>
+          {t(canValidate ? E + '.blocked' : E + '.removed')}
+          {input.removed.map((p) => (
+            <Button variant="action" key={p.id} disabled={pending || !!restart}
+              onClick={() => change({ ...input, removed: input.removed.filter((r) => r.id !== p.id) })}>
+              {t(E + '.restore', { name: [p.ref, p.name].filter(Boolean).join(' ') })}
+            </Button>
+          ))}
+        </Stack>
+      )}
+      {shown && canValidate && (
+        <KanapDialog
+          title={t(E + '.confirm')}
+          open={confirm}
+          onClose={() => { if (!validation.isPending) setConfirm(false); }}
+          saveLabel={t(E + '.validate')}
+          saveDisabled={blocked}
+          saveLoading={validation.isPending}
+          onSave={() => {
+            if (blocked) return;
+            validation.mutate(shown, { onSettled: () => setConfirm(false) });
+          }}
+        >
+          {t(E + '.write')}
+          {data.projects.some((p) => p.start && !p.end) && ' ' + t(E + '.clearEnd')}
+        </KanapDialog>
+      )}
       <RoadmapBoard
         roadmap={data}
         scale={scale}
         selection={selection}
         onSelect={select}
+        onMove={input && !pending && !restart ? (from, to) => change(moveProject(data, input, from, to)) : undefined}
+        onRemove={remove}
         reveal={reveal}
         onRevealed={() => setReveal(false)}
       />

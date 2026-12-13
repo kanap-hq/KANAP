@@ -115,12 +115,15 @@ export interface RoadmapResponse {
   version: RoadmapVersion | null;
   readsPersons: boolean;
   projects: RoadmapProject[];
+  /** Requested exclusions still readable and applied to this proposal. */
+  excludedProjectIds?: string[];
   onHold: Array<{ key: string; ref: string | null; name: string | null }>;
   /** Business days left out while business effort is not counted. */
   notCounted: { businessDays: number };
   missing: RoadmapMissing;
   capacity: Array<{ who: RoadmapWho; daysPerWeek: number }>;
   weeks: RoadmapWeek[];
+  idleTotal: number;
   teams: Array<{ id: string; name: string }>;
   persons: RoadmapPerson[];
 }
@@ -128,4 +131,14 @@ export interface RoadmapResponse {
 export type RoadmapScale = 'week' | 'month';
 
 /** The row the side panel explains (a project key, a person id), or the "to complete" fact. */
-export type RoadmapSelection = { kind: 'project' | 'person' | 'missing'; key: string } | null;
+export type RoadmapSelection = { kind: 'project' | 'person' | 'missing' | 'compare'; key: string } | null;
+
+export type RoadmapSettingsValue = RoadmapResponse['settings'];
+
+export interface Exploration {
+  settings: RoadmapSettingsValue;
+  rank?: string[];
+  /** Readable slots, including projects temporarily outside the calculation. */
+  slots: string[];
+  removed: Array<{ id: string; name: string | null; ref: string | null }>;
+}

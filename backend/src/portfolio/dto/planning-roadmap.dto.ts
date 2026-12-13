@@ -134,6 +134,8 @@ export interface PlanningRoadmapVersion {
 export interface PlanningRoadmapResponse {
   /** `open`: the starts in force kept; `propose`: freed. */
   launch: 'open' | 'propose';
+  /** On proposal with exclusions, only the requested projects the reader can still see and remove. */
+  excludedProjectIds?: string[];
   today: string;
   weekZero: string;
   settings: { maxParallel: number; allowPause: boolean; countBusinessEffort: boolean };

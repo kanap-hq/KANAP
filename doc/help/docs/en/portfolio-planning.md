@@ -13,6 +13,7 @@ Navigate to **Portfolio Management > Planning**.
 - You need `portfolio_reports:reader` for the previous generator.
 - You need `portfolio_projects:contributor` to drag project dates in the timeline and apply generated dates.
 - You need `portfolio_projects:member` to change a project's teamwork.
+- Anyone who can open the roadmap can run a simulation. To validate it, you need both `portfolio_planning:admin` and `portfolio_projects:member`.
 
 If you do not see Planning in the menu, ask your administrator to grant the required access.
 
@@ -41,7 +42,19 @@ A line of four blocks sums up the roadmap:
 
 ### Settings and version
 
-Three settings are shown read only: **Simultaneous projects per person** (1, 2 or 3), **Allow a project to be paused** (to let better-ranked projects through), and **Count business effort**. When business effort is not counted, the days left out are shown beside it. The version line names the version in force, or says that none was validated yet.
+When you open the roadmap, you can review **Simultaneous projects per person** (1, 2 or 3), **Allow a project to be paused** (to let better-ranked projects through), and **Count business effort**. The roadmap shows how many days of business effort the calculation leaves out. The version line identifies the current version or tells you that no plan has been validated yet. Choose **Simulation** to change the settings.
+
+### Running a simulation
+
+By default, the roadmap respects the planned start of each project that has yet to begin. **Simulation** lets them start earlier. Dependencies, deadlines and each project's earliest start constraint still apply. You can try different plans without changing any project. The summary now shows how many projects finish earlier, later or in the same week and how many deadlines the plan meets.
+
+- Drag a project to change its rank, or focus its row and press **Alt + ↑** or **Alt + ↓**. The board recalculates the dates. The line under each bar shows the planned dates for comparison.
+- To try the plan without a project, drag its row to **Remove from simulation**. This area appears above the board as you drag. You can also use the same action in the project panel. Choose **Restore** above the board to bring the project back.
+- Change the settings or choose **Compare** to see how each setting affects the roadmap end, average project duration, deadlines met, projects paused and unused capacity while work is waiting. Each comparison varies one setting and keeps the others fixed.
+
+Choose **Back to planned dates** to discard the simulation. To keep it, restore all removed projects, then choose **Validate** and confirm. This updates planned dates across the portfolio. The simulation becomes the current version of the roadmap. The next time you open it, the calculation uses the project order and the three settings from the simulation. Projects already underway keep their planned start unless it falls after the proposed end. A project with no calculated start keeps its dates. If it has a start but no calculated end, validation clears its planned end.
+
+If the week, version or calculated dates have changed, run the simulation again and review the result before validating it.
 
 ### The board
 

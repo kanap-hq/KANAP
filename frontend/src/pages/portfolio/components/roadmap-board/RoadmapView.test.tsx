@@ -1,14 +1,16 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../../config/ThemeContext';
+import errorsEn from '../../../../locales/en/errors.json';
 import portfolioEn from '../../../../locales/en/portfolio.json';
 import type { RoadmapProject, RoadmapResponse, RoadmapWho } from './types';
 
 function resolveKey(key: string): unknown {
+  if (key.startsWith('errors:')) return errorsEn[key.slice(7) as keyof typeof errorsEn];
   return key.split('.').reduce<any>((node, part) => (node == null ? undefined : node[part]), portfolioEn);
 }
 const translate = (key: string, opts?: Record<string, unknown>) => {
@@ -21,11 +23,16 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: translate, i18n: { language: 'en', resolvedLanguage: 'en' } }),
   initReactI18next: { type: '3rdParty', init: () => undefined },
 }));
-const api = vi.hoisted(() => ({ get: vi.fn() }));
+const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('../../../../api', () => ({ default: api }));
-const auth = vi.hoisted(() => ({ settings: true }));
+const auth = vi.hoisted(() => ({ settings: true, admin: true, member: true, reports: true }));
 vi.mock('../../../../auth/AuthContext', () => ({
-  useAuth: () => ({ hasLevel: (resource: string) => resource !== 'portfolio_settings' || auth.settings }),
+  useAuth: () => ({ hasLevel: (resource: string, level: string) => {
+    if (resource === 'portfolio_planning' && level === 'admin') return auth.admin;
+    if (resource === 'portfolio_projects' && level === 'member') return auth.member;
+    if (resource === 'portfolio_reports') return auth.reports;
+    return resource !== 'portfolio_settings' || auth.settings;
+  } }),
 }));
 
 import RoadmapView from './RoadmapView';
@@ -50,7 +57,7 @@ const data: RoadmapResponse = {
   version: null, readsPersons: true,
   projects: [project('a', 12), project('hidden-1', 13, { id: null, ref: null, name: null })],
   onHold: [{ key: 'h', ref: 'PRJ-20', name: 'Paused' }],
-  notCounted: { businessDays: 0 },
+  idleTotal: 0, notCounted: { businessDays: 0 },
   missing: {
     excluded: [{ project: { key: 'x', ref: 'PRJ-21', name: 'No effort' }, code: 'effort_missing' }],
     signals: [], withoutCard: [], defaultAvailability: [ada],
@@ -66,13 +73,13 @@ function Location() {
   return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
 }
 
-function renderAt(path: string) {
+function renderAt(path: string, onRender?: React.ProfilerOnRenderCallback) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <ThemeProvider theme={theme}>
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[path]}>
-          <RoadmapView />
+          {onRender ? <React.Profiler id="board" onRender={onRender}><RoadmapView /></React.Profiler> : <RoadmapView />}
           <Location />
         </MemoryRouter>
       </QueryClientProvider>
@@ -81,7 +88,8 @@ function renderAt(path: string) {
 }
 
 beforeEach(() => {
-  auth.settings = true;
+  auth.settings = auth.admin = auth.member = auth.reports = true;
+  api.post.mockReset();
   api.get.mockReset();
   api.get.mockResolvedValue({ data });
 });
@@ -208,5 +216,373 @@ describe('RoadmapView, a critical resource', () => {
     expect(screen.getByTestId('roadmap-panel')).toHaveAccessibleName('Person');
     const band = screen.getByRole('listbox', { name: 'Load by team and person' });
     expect(within(band).getAllByRole('option').find((row) => row.getAttribute('data-row') === 'p:u-ada')).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+describe('Roadmap exploration', () => {
+  const opening = {
+    ...data,
+    projects: [
+      project('a', 1, { againstCurrent: { code: 'holds', weeks: -2, who: null } }),
+      project('b', 2, { deadline: '2026-12-28', deadlineGapWeeks: 0 }),
+    ],
+  };
+  const proposal = { ...opening, launch: 'propose' as const };
+  const path = '/portfolio/planning/roadmap';
+  const button = (name: string) => screen.getByRole('button', { name });
+  const row = (name: string) => screen.getByRole('option', { name: new RegExp(name) });
+  const choose = (group: string, value: string) =>
+    fireEvent.click(within(screen.getByRole('group', { name: group })).getByRole('button', { name: value }));
+  async function explore() {
+    renderAt('/portfolio/planning');
+    fireEvent.click(await screen.findByRole('button', { name: 'Simulation' }));
+    await screen.findByText('Simulation · Nothing saved');
+  }
+  async function confirm() {
+    fireEvent.click(button('Validate'));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('update the planned dates');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Validate' }));
+  }
+  beforeEach(() => {
+    api.get.mockResolvedValue({ data: opening });
+    api.post.mockImplementation(async (_, body) => ({
+      data: {
+        ...proposal,
+        settings: body.settings ?? opening.settings,
+        excludedProjectIds: body.excludedProjectIds,
+        projects: (body.rank ?? ['a', 'b']).filter((id: string) => !body.excludedProjectIds?.includes(id))
+          .map((id: string, i: number) => ({ ...opening.projects.find((p) => p.id === id), rank: i + 1 })),
+      },
+    }));
+  });
+
+  it('moves a rank with Alt and the arrows, keeps focus and validates only the confirmed dates and rank', async () => {
+    await explore();
+    expect(screen.getByText('1 earlier · 0 later')).toBeVisible();
+    row('Project 2').focus();
+    fireEvent.keyDown(row('Project 2'), { altKey: true, key: 'ArrowUp' });
+    await waitFor(() => expect(row('Project 2')).toHaveAccessibleName(/rank 1/i));
+    expect(row('Project 2')).toHaveFocus();
+    expect(api.post).toHaveBeenCalledTimes(2);
+    api.post.mockResolvedValueOnce({ data: { ...opening, version: { number: 1, validatedAt: '2026-12-10', validatedBy: null } } });
+    await confirm();
+    await screen.findByText(/Version in force: 1/);
+    expect(api.get).toHaveBeenCalledTimes(1);
+    expect(api.post).toHaveBeenLastCalledWith(path + '/validate', {
+      rank: ['b', 'a'], settings: opening.settings, excludedProjectIds: [], basedOnVersion: null, weekZero: opening.weekZero,
+      proposal: ['b', 'a'].map((projectId) => ({ projectId, start: '2026-12-07', end: '2026-12-25' })),
+    }, { params: { tz: expect.any(String) } });
+  });
+
+  it('drags a row and drops the exploration without writing', async () => {
+    await explore();
+    const dataTransfer = { setData: vi.fn() };
+    fireEvent.dragStart(row('Project 1'), { dataTransfer });
+    fireEvent.dragOver(row('Project 2'), { dataTransfer });
+    expect(row('Project 2')).toHaveClass('rb-drop-after');
+    fireEvent.drop(row('Project 2'), { dataTransfer });
+    fireEvent.dragEnd(row('Project 1'));
+    expect(screen.queryByText('Remove from simulation')).toBeNull();
+    await waitFor(() => expect(row('Project 1')).toHaveAccessibleName(/rank 2/i));
+    fireEvent.click(button('Back to planned dates'));
+    await waitFor(() => expect(row('Project 1')).toHaveAccessibleName(/rank 1/i));
+    expect(row('Project 1')).toHaveAttribute('draggable', 'false');
+    expect(api.post.mock.calls.map(([url]) => url)).toEqual([path + '/propose', path + '/propose']);
+  });
+
+  it('can drop the only readable project out of the exploration and restore it', async () => {
+    auth.member = auth.reports = false;
+    const restricted = { ...data, launch: 'propose', readsPersons: false, persons: [] };
+    api.post.mockResolvedValueOnce({ data: restricted })
+      .mockResolvedValueOnce({ data: { ...restricted, projects: [data.projects[1]], excludedProjectIds: ['a'] } })
+      .mockResolvedValueOnce({ data: restricted });
+    await explore();
+    const dataTransfer = { setData: vi.fn() };
+    fireEvent.dragStart(row('cannot read'), { dataTransfer });
+    expect(screen.queryByText('Remove from simulation')).toBeNull();
+    const project = row('Project 12');
+    expect(project).not.toHaveAttribute('aria-keyshortcuts');
+    fireEvent.dragStart(project, { dataTransfer });
+    const zone = screen.getByText('Remove from simulation');
+    expect(zone).toBeVisible();
+    fireEvent.dragOver(zone, { dataTransfer });
+    expect(zone).toHaveClass('rb-remove-over');
+    fireEvent.drop(zone, { dataTransfer });
+    expect(screen.queryByText('Remove from simulation')).toBeNull();
+    const restore = await screen.findByRole('button', { name: 'Restore PRJ-12 Project 12' });
+    expect(api.post.mock.calls[1][1].excludedProjectIds).toEqual(['a']);
+    fireEvent.click(restore);
+    await screen.findByRole('option', { name: /Project 12/ });
+    expect(api.post.mock.calls[2][1].excludedProjectIds).toEqual([]);
+    expect(JSON.stringify(api.post.mock.calls)).not.toContain('hidden-1');
+  });
+
+  it('ignores links, leaving the target, cancelled drags and drops outside it', async () => {
+    await explore();
+    const dataTransfer = { setData: vi.fn() };
+    const project = row('Project 1');
+    fireEvent.dragStart(within(project).getByRole('link'), { dataTransfer });
+    expect(screen.queryByText('Remove from simulation')).toBeNull();
+    fireEvent.dragStart(project, { dataTransfer });
+    const zone = screen.getByText('Remove from simulation');
+    fireEvent.dragOver(zone, { dataTransfer });
+    fireEvent.dragLeave(zone);
+    expect(zone).not.toHaveClass('rb-remove-over');
+    fireEvent.drop(document.body, { dataTransfer });
+    fireEvent.dragEnd(project);
+    expect(zone).not.toBeInTheDocument();
+    fireEvent.dragStart(project, { dataTransfer });
+    fireEvent.dragOver(screen.getByText('Remove from simulation'), { dataTransfer });
+    fireEvent.keyDown(project, { key: 'Escape' });
+    expect(screen.queryByText('Remove from simulation')).toBeNull();
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not flash a formerly readable name while returning to planned dates', async () => {
+    auth.member = auth.reports = false;
+    const restricted = { ...data, readsPersons: false, persons: [] };
+    api.post.mockResolvedValueOnce({ data: { ...restricted, launch: 'propose' } });
+    // Record every commit, including one that might disappear before the spinner is drawn.
+    const named: boolean[] = [];
+    renderAt('/portfolio/planning', () => { named.push(document.body.textContent?.includes('Project 2') ?? false); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Simulation' }));
+    await screen.findByRole('option', { name: /cannot read/ });
+    expect(named).toContain(true);
+    named.length = 0;
+    let finish!: (value: unknown) => void;
+    api.get.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    fireEvent.click(button('Back to planned dates'));
+    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('Project 2')).toBeNull();
+    await screen.findByRole('progressbar');
+    expect(named).not.toContain(true);
+    await act(async () => finish({ data: restricted }));
+    await screen.findByRole('option', { name: /cannot read/ });
+    expect(named).not.toContain(true);
+  });
+
+  it('requires every removed project back before validating', async () => {
+    await explore();
+    fireEvent.click(row('Project 1'));
+    fireEvent.click(button('Remove from simulation'));
+    const restore = await screen.findByRole('button', { name: 'Restore PRJ-1 Project 1' });
+    expect(screen.getByText('Restore all removed projects before validating.')).toBeVisible();
+    expect(button('Validate')).toBeDisabled();
+    expect(api.post.mock.calls[1][1].excludedProjectIds).toEqual(['a']);
+    fireEvent.click(restore);
+    await waitFor(() => expect(button('Validate')).toBeEnabled());
+    expect(api.post.mock.calls[2][1].excludedProjectIds).toEqual([]);
+    expect(row('Project 1')).toBeVisible();
+  });
+
+  it.each(['admin', 'member'] as const)('explores without validation when missing %s', async (right) => {
+    auth[right] = false;
+    await explore();
+    expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull();
+    expect(button('Compare')).toBeEnabled();
+  });
+
+  it('skips masked projects in the order and never offers to remove them', async () => {
+    auth.member = auth.reports = false;
+    const restricted = { ...proposal, readsPersons: false, persons: [], projects: [opening.projects[0], data.projects[1], opening.projects[1]] };
+    api.get.mockResolvedValue({ data: { ...restricted, launch: 'open' } });
+    api.post.mockResolvedValue({ data: restricted });
+    await explore();
+    fireEvent.click(row('cannot read'));
+    expect(screen.queryByRole('button', { name: 'Remove from simulation' })).toBeNull();
+    fireEvent.keyDown(row('Project 1'), { altKey: true, key: 'ArrowDown' });
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+    expect(api.post.mock.calls[1][1].rank).toEqual(['b', 'a']);
+    expect(JSON.stringify(api.post.mock.calls)).not.toContain('hidden-1');
+  });
+
+  it.each([
+    ['roadmap_changed', 'Projects changed: 1 (PRJ-1)'],
+    ['roadmap_version_moved', 'Another roadmap was validated'],
+    ['roadmap_week_moved', 'A new week has started'],
+  ])('explains %s and recalculates without resubmitting', async (code, message) => {
+    await explore();
+    api.post.mockRejectedValueOnce({ response: { status: 409, data: { code, params: { total: 1, projects: 'PRJ-1' } } } });
+    await confirm();
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(button('Validate')).toBeDisabled();
+    fireEvent.click(button('Run simulation again'));
+    await waitFor(() => expect(button('Validate')).toBeEnabled());
+    if (code === 'roadmap_version_moved') expect(api.post.mock.calls[2][1]).toEqual({});
+    expect(api.post.mock.calls.map(([url]) => url)).toEqual([path + '/propose', path + '/validate', path + '/propose']);
+  });
+
+  it('compares one setting at a time on request, and stops comparing on a new gesture', async () => {
+    await explore();
+    expect(api.post).toHaveBeenCalledTimes(1);
+    fireEvent.click(button('Compare'));
+    const table = await screen.findByRole('table', { name: 'Simultaneous projects per person' });
+    expect(within(table).getAllByText('1 of 1')).toHaveLength(3);
+    expect(api.post.mock.calls.slice(1).map(([, body]) => body.settings)).toEqual([
+      { ...opening.settings, maxParallel: 1 }, { ...opening.settings, maxParallel: 3 },
+      { ...opening.settings, allowPause: false }, { ...opening.settings, countBusinessEffort: true }, opening.settings,
+    ]);
+    choose('Count business effort', 'Yes');
+    await waitFor(() => expect(button('Compare')).toBeEnabled());
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(api.post).toHaveBeenCalledTimes(7);
+  });
+
+  it('starts on current settings and requires a fresh proposal when another version appears during a gesture', async () => {
+    const version = { number: 2, validatedAt: '2026-12-10', validatedBy: null };
+    await explore();
+    expect(api.post.mock.calls[0][1]).toEqual({});
+    api.post.mockResolvedValueOnce({ data: { ...proposal, version } });
+    choose('Simultaneous projects per person', '1');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Another roadmap was validated');
+    expect(button('Validate')).toBeDisabled();
+    expect(button('3')).toBeDisabled();
+    api.post.mockResolvedValueOnce({ data: { ...proposal, version, settings: { ...opening.settings, maxParallel: 3 } } });
+    fireEvent.click(button('Run simulation again'));
+    await waitFor(() => expect(button('Validate')).toBeEnabled());
+    expect(api.post.mock.calls[2][1]).toEqual({});
+    expect(button('3')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('checks for portfolio changes after the last variant even when the version stays the same', async () => {
+    await explore();
+    let finish!: (value: unknown) => void;
+    api.post.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    fireEvent.click(button('Compare'));
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(5));
+    expect(api.post.mock.calls.slice(1).every(([, body]) => body.settings.maxParallel !== 2
+      || !body.settings.allowPause || body.settings.countBusinessEffort)).toBe(true);
+    api.post.mockResolvedValueOnce({ data: { ...proposal, idleTotal: 7 } });
+    await act(async () => finish({ data: proposal }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The portfolio, week or version has changed');
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(button('Validate')).toBeDisabled();
+    fireEvent.click(button('Run simulation again'));
+    await waitFor(() => expect(button('Validate')).toBeEnabled());
+    expect(api.post.mock.calls[6][1]).toEqual({});
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('drops removed names immediately when Compare reveals a loss of access', async () => {
+    auth.member = auth.reports = false;
+    await explore();
+    fireEvent.click(row('Project 2'));
+    fireEvent.click(button('Remove from simulation'));
+    await screen.findByRole('button', { name: 'Restore PRJ-2 Project 2' });
+    api.post.mockResolvedValue({ data: { ...data, launch: 'propose', readsPersons: false, persons: [], excludedProjectIds: [] } });
+    fireEvent.click(button('Compare'));
+    await screen.findByRole('alert');
+    expect(screen.queryByText(/Project 2/)).toBeNull();
+    expect(button('Compare')).toBeDisabled();
+  });
+
+  it('preserves a removed slot even when the first move is made after the removal', async () => {
+    const projects = ['a', 'b', 'c', 'd'].map((id, i) => project(id, i + 1));
+    api.post.mockImplementation(async (_, body) => ({
+      data: {
+        ...proposal, excludedProjectIds: body.excludedProjectIds,
+        projects: (body.rank ?? ['a', 'b', 'c', 'd']).filter((id: string) => !body.excludedProjectIds?.includes(id))
+          .map((id: string, i: number) => ({ ...projects.find((p) => p.id === id), rank: i + 1 })),
+      },
+    }));
+    await explore();
+    fireEvent.click(row('Project 2'));
+    fireEvent.click(button('Remove from simulation'));
+    const restore = await screen.findByRole('button', { name: 'Restore PRJ-2 Project 2' });
+    const dataTransfer = { setData: vi.fn() };
+    fireEvent.dragStart(row('Project 4'), { dataTransfer });
+    fireEvent.dragOver(row('Project 1'), { dataTransfer });
+    expect(row('Project 1')).toHaveClass('rb-drop');
+    fireEvent.drop(row('Project 1'), { dataTransfer });
+    await waitFor(() => expect(row('Project 4')).toHaveAccessibleName(/rank 1/i));
+    fireEvent.click(restore);
+    await waitFor(() => expect(button('Validate')).toBeEnabled());
+    expect(api.post.mock.calls[3][1].rank).toEqual(['d', 'b', 'a', 'c']);
+  });
+
+  it('forgets a removed project after participation is lost, including in the next request', async () => {
+    auth.member = auth.reports = false;
+    await explore();
+    fireEvent.keyDown(row('Project 2'), { altKey: true, key: 'ArrowUp' });
+    await waitFor(() => expect(row('Project 2')).toHaveAccessibleName(/rank 1/i));
+    fireEvent.click(row('Project 2'));
+    fireEvent.click(button('Remove from simulation'));
+    await screen.findByRole('button', { name: 'Restore PRJ-2 Project 2' });
+    api.post.mockResolvedValue({ data: { ...data, launch: 'propose', readsPersons: false, persons: [], excludedProjectIds: [] } });
+    choose('Simultaneous projects per person', '3');
+    await screen.findByRole('option', { name: /cannot read/ });
+    expect(screen.queryByText(/Project 2/)).toBeNull();
+    choose('Count business effort', 'Yes');
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(5));
+    expect(api.post.mock.calls[4][1]).toMatchObject({ rank: ['a'], excludedProjectIds: [] });
+  });
+
+  it('can retry a comparison failure without changing the displayed proposal', async () => {
+    await explore();
+    api.post.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.click(button('Compare'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not compare settings.');
+    fireEvent.click(button('common:buttons.retry'));
+    await screen.findByRole('table', { name: 'Count business effort' });
+    expect(button('2')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('clears a newly masked id from the order before comparing or changing settings', async () => {
+    auth.member = auth.reports = false;
+    await explore();
+    api.post.mockResolvedValue({ data: { ...data, launch: 'propose', readsPersons: false, persons: [] } });
+    fireEvent.keyDown(row('Project 1'), { altKey: true, key: 'ArrowDown' });
+    await screen.findByRole('option', { name: /cannot read/ });
+    fireEvent.click(button('Compare'));
+    await screen.findByRole('table', { name: 'Count business effort' });
+    for (const [, body] of api.post.mock.calls.slice(2)) expect(body.rank).toEqual(['a']);
+  });
+
+  it('confirms a cleared end and submits the actual week, version and null dates shown', async () => {
+    const version = { number: 7, validatedAt: '2026-12-10', validatedBy: null };
+    const plan = {
+      ...proposal, version, weekZero: '2026-12-14',
+      projects: [project('a', 1, { start: '2026-12-14', end: null }), project('b', 2, { start: null, end: null })],
+    };
+    api.post.mockResolvedValueOnce({ data: plan });
+    await explore();
+    fireEvent.click(button('Validate'));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('The simulation will become the current roadmap.');
+    expect(dialog).toHaveTextContent('its planned end will be cleared');
+    expect(api.post).toHaveBeenCalledTimes(1);
+    api.post.mockResolvedValueOnce({ data: opening });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Validate' }));
+    await screen.findByRole('button', { name: 'Simulation' });
+    expect(api.post.mock.calls[1][1]).toEqual({
+      settings: proposal.settings, basedOnVersion: 7, weekZero: '2026-12-14', excludedProjectIds: [],
+      proposal: [{ projectId: 'a', start: '2026-12-14', end: null }, { projectId: 'b', start: null, end: null }],
+    });
+  });
+
+  it('keeps the most recent settings when responses arrive out of order', async () => {
+    await explore();
+    let finish!: (value: unknown) => void;
+    api.post.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    choose('Simultaneous projects per person', '3');
+    await waitFor(() => expect(button('Validate')).toBeDisabled());
+    choose('Allow a project to be paused', 'No');
+    await waitFor(() => expect(button('Validate')).toBeEnabled());
+    await act(async () => finish({ data: proposal }));
+    expect(button('3')).toHaveAttribute('aria-pressed', 'true');
+    expect(api.post.mock.calls[2][1].settings).toEqual({ ...opening.settings, maxParallel: 3, allowPause: false });
+  });
+
+  it('keeps the last board on calculation failure and retries the failed change', async () => {
+    await explore();
+    api.post.mockRejectedValueOnce(new Error('offline'));
+    choose('Simultaneous projects per person', '1');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The plan could not be calculated.');
+    expect(button('Validate')).toBeDisabled();
+    expect(button('2')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(button('common:buttons.retry'));
+    await waitFor(() => expect(button('Validate')).toBeEnabled());
+    expect(button('1')).toHaveAttribute('aria-pressed', 'true');
   });
 });
