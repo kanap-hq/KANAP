@@ -133,6 +133,21 @@ describe('ContributorDailyCostRow', () => {
     await waitFor(() => expect(statuses).toContain('saved'));
   });
 
+  it('clears the status on leaving and ignores the eventual reply', async () => {
+    const onStatusChange = vi.fn();
+    let finish!: (value: unknown) => void;
+    api.put.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    const { unmount } = renderRow(null, true, 'internal', { onStatusChange });
+    const input = await field();
+    fireEvent.change(input, { target: { value: '520' } });
+    fireEvent.blur(input);
+    expect(onStatusChange).toHaveBeenLastCalledWith('saving');
+    unmount();
+    await act(async () => { finish({ data: {} }); });
+    expect(onStatusChange).toHaveBeenLastCalledWith('idle');
+    expect(onStatusChange).not.toHaveBeenCalledWith('saved');
+  });
+
   it('reports the refusal of the last request, under the field and to the page', async () => {
     const statuses: string[] = [];
     api.put.mockRejectedValue(new Error('boom'));

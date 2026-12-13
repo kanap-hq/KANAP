@@ -519,12 +519,12 @@ export default function ContributorWorkspacePage() {
     || ''
   );
   const notFound = !isLoading && !isError && !member && !isSelfRoute;
-  // The top bar shows one save state: a request on its way first, then a refusal, then the last
-  // success. The daily cost's state (its own route) joins the autosave controller's here.
-  const saveStatus: AutosaveStatus = autosaveStatus === 'saving' || rateSaveStatus === 'saving' ? 'saving'
+  // A rate save must never hide a conflict or signal success while another change is pending.
+  const saveStatus: AutosaveStatus = autosaveStatus === 'conflict' ? 'conflict'
     : autosaveStatus === 'error' || rateSaveStatus === 'error' ? 'error'
-      : autosaveStatus === 'saved' || rateSaveStatus === 'saved' ? 'saved'
-        : autosaveStatus;
+      : autosaveStatus === 'saving' || rateSaveStatus === 'saving' ? 'saving'
+        : autosaveStatus === 'pending' ? 'pending'
+          : rateSaveStatus === 'saved' ? 'saved' : autosaveStatus;
   const view = member ?? selfPlaceholder();
   const teamName = view.team_id
     ? (teams.find((team) => team.id === view.team_id)?.name || view.team_name || '')
@@ -680,6 +680,7 @@ export default function ContributorWorkspacePage() {
             onManagerPicked={(id, name) => setPickedManager(id && name ? { id, name } : null)}
             dailyCost={canReadRates && member?.id ? (
               <ContributorDailyCostRow
+                key={member.id}
                 contributorId={String(member.id)}
                 employmentTypeId={drawerValues.employment_type_id}
                 employmentTypes={employmentTypes}

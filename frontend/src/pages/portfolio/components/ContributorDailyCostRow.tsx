@@ -50,8 +50,11 @@ export default function ContributorDailyCostRow({
   const requestIdRef = React.useRef(0);
   const savedTimerRef = React.useRef<number | null>(null);
   React.useEffect(() => () => {
+    // A reply for the previous record must not update the next record's indicator.
+    requestIdRef.current++;
     if (savedTimerRef.current != null) window.clearTimeout(savedTimerRef.current);
-  }, []);
+    onStatusChange?.('idle');
+  }, [contributorId, onStatusChange]);
   if (!rates.data) return null;
 
   const { currency } = rates.data;
@@ -75,10 +78,9 @@ export default function ContributorDailyCostRow({
     try {
       if (next == null) await api.delete(`/portfolio/cost-rates/contributors/${contributorId}`);
       else await api.put(`/portfolio/cost-rates/contributors/${contributorId}`, { daily_rate: next });
-      // An older answer lands after a newer edit: the newer request speaks for the field.
+      await queryClient.invalidateQueries({ queryKey: COST_RATES_QUERY_KEY });
       if (requestId !== requestIdRef.current) return;
       setError(null);
-      await queryClient.invalidateQueries({ queryKey: COST_RATES_QUERY_KEY });
       onStatusChange?.('saved');
       savedTimerRef.current = window.setTimeout(() => {
         savedTimerRef.current = null;
