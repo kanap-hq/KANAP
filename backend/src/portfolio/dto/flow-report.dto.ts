@@ -127,11 +127,11 @@ export type LeadTime = {
 
 export type LeadTimeByType = { taskTypeId: string | null; taskTypeName: string | null; taskTypeCode: string | null } & LeadTime;
 
-/** Closings of finished projects, with how far off the planned end they landed. */
+/** Closings of finished projects, with how far off the baseline end they landed. */
 export type ProjectDoneLeadTime = LeadTime & {
-  /** Measured finished projects of the window that carried a planned end. */
+  /** Measured finished projects with a baseline end at launch. Field name kept for existing clients. */
   withPlannedEnd: number;
-  /** Median of (closing day − planned end) in days, positive when late. Null when none. */
+  /** Median of (closing day − baseline end) in days, positive when late. Null when none. */
   medianOverrunDays: number | null;
 };
 
