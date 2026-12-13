@@ -458,6 +458,30 @@ async function testRoadmapTool(h: Harness, runner: QueryRunner, s: Seed) {
     await assert.rejects(read('bcReports', { person: 'Maelys', team: 'Equipe Odet' }), /Choose at most/);
   }
 
+  const version = await insertId(runner,
+    `INSERT INTO portfolio_roadmap_versions (tenant_id, number, created_by, max_parallel, allow_pause, count_business_effort)
+     VALUES ($1, 1, $2, 2, true, false)`, [tenantId, s.people.x]);
+  await runner.query(
+    `INSERT INTO portfolio_roadmap_version_projects (tenant_id, version_id, project_id, rank, planned_end)
+     SELECT tenant_id, $2, id, 1, '2026-01-19' FROM portfolio_projects WHERE tenant_id = $1 AND item_number = 57`,
+    [tenantId, version]);
+  for (const surface of ['chat', 'mcp']) {
+    const history = (account: Account, input: object) => tools.execute({
+      tenantId, userId: s.users[account], manager: runner.manager, timeZone: 'Europe/Paris',
+      surface, authMethod: surface === 'chat' ? 'jwt' : 'api_key', isPlatformHost: false,
+    }, 'get_roadmap', input);
+    const saved = await history('bcReports', { history: '1' });
+    assert.equal(saved.items[0].end, '2026-01-19');
+    assert.equal(saved.items[0].project, 'PRJ-57');
+    assert.ok(!JSON.stringify(saved).includes(version));
+    assert.equal((await history('bcReports', { history: 'slipped' })).items[0].current_end, '2026-01-30');
+    assert.equal((await history('bcReports', { history: 'versions' })).items[0].number, 1);
+    assert.deepEqual((await history('bcPlanning', { history: '1' })).items, []);
+    assert.equal((await history('bcPlanning', { history: 'versions' })).items[0].author, null);
+    await assert.rejects(history('bcPlanning', { history: '1', team: 'A' }), /History/);
+    await assert.rejects(history('planningOnly', { history: 'versions' }), /Portfolio planning and Projects/);
+  }
+
   const { AiPolicyService } = require('../../ai/ai-policy.service');
   const billing = h.app.get(AiPolicyService).stripeConfig;
   const configured = billing.isConfigured;

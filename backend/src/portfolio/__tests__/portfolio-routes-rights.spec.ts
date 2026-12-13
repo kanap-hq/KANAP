@@ -85,6 +85,9 @@ async function testRoadmapReadingRoute() {
     const body = error.getResponse() as { code?: string; params?: { resource?: string } };
     assert.deepEqual([body.code, body.params?.resource], ['MODULE_RIGHT_REQUIRED', resource]);
   }
+  assert.deepEqual(levelOf(proto, 'getRoadmapVersions'), { resource: 'portfolio_planning', level: 'reader' });
+  assert.equal(Reflect.getMetadata(PATH_METADATA, proto.getRoadmapVersions), 'planning/roadmap/versions');
+  assert.equal(Reflect.getMetadata(METHOD_METADATA, proto.getRoadmapVersions), RequestMethod.GET);
 }
 
 /**

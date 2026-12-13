@@ -65,7 +65,7 @@ export function useExploration() {
       // The reference from Compare can be the first answer to reveal a change of access.
       // Show only what it still names, and require a fresh proposal before doing anything else.
       const roadmap = reference ?? await propose(input, tz);
-      const versionMoved = !!input && previous?.roadmap.version?.number !== roadmap.version?.number;
+      const versionMoved = !!input && (previous ? previous.roadmap : opening.data)?.version?.number !== roadmap.version?.number;
       const restart = reference ? 'comparison' : versionMoved ? 'version' : undefined;
       return { roadmap, input: visibleInput(input, roadmap), restart };
     },

@@ -60,6 +60,14 @@ Wenn sich die Woche, die Version oder die berechneten Termine geändert haben, s
 
 Die Projekte sind nach Rang aufgelistet, mit ihrer Priorität und der Abweichung zwischen berechnetem und geplantem Ende. Jeder Balken zeigt die Arbeitswochen, die Wochen, in denen ein Projekt verschoben oder pausiert ist (schmal), die geplanten Termine (eine Linie unter dem Balken) und die Frist (eine Raute, gefüllt, wenn sie verfehlt wird). Schraffierte Balken markieren ein verspätetes Projekt. Unter den Projekten zeigt das Auslastungsband die Auslastung jedes Teams im Verhältnis zu seiner Kapazität pro Woche, und die jeder Person, wenn Sie die Portfolio-Berichte lesen. Wechseln Sie mit dem Maßstab-Umschalter zwischen **Wochen** und **Monate**.
 
+### Gespeicherte Versionen ansehen
+
+Öffnen Sie nach der ersten Bestätigung **Versionen** in der Roadmap. Wählen Sie eine Version, um die gespeicherte Reihenfolge, die Einstellungen und die Termine der weiterhin zugänglichen Projekte zu sehen. **Vor der ersten Bestätigung** zeigt die ursprünglichen Plantermine. Ein Strich bedeutet, dass die Version keinen Termin für dieses Projekt enthält.
+
+**Spätere Endtermine** zeigt Projekte, deren heute geplantes Ende nach dem gespeicherten Ende liegt. Beide Termine müssen vorliegen. Der Filter gilt nur für die Tabelle.
+
+**Mit dieser Version simulieren** übernimmt die gesamte Reihenfolge und die Einstellungen mit aktuellen Projekten und Verfügbarkeiten. Prüfen Sie die neuen Termine vor der Bestätigung. Kad kann auch Versionen auflisten und Projekte mit verschobenem Endtermin seit der Bestätigung nennen.
+
 ### Seitenbereiche
 
 Klicken Sie auf ein Projekt, eine Person oder die Kennzahl **Zu vervollständigen**, um den Eigenschaftenbereich rechts auf der Seite zu öffnen, wie auf einer Datensatzseite. Die Übersicht nimmt die verbleibende Breite ein und bleibt bedienbar: Klicken Sie auf eine andere Zeile, um sie zu erklären. Ziehen Sie den Rand des Bereichs, um ihn zu verbreitern; die Breite bleibt erhalten. Schließen Sie den Bereich mit seinem Reiter, seinem Kreuz oder mit **Esc**.

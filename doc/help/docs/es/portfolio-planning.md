@@ -60,6 +60,14 @@ Si ha cambiado la semana, la versión o las fechas calculadas, repita la simulac
 
 Los proyectos se listan por puesto, con su prioridad y el desvío entre el fin calculado y el fin planificado. Cada barra muestra las semanas de trabajo, las semanas en que un proyecto está aplazado o en pausa (trazo fino), las fechas planificadas (una línea bajo la barra) y la fecha límite (un rombo, relleno cuando se incumple). Las barras rayadas marcan un proyecto con retraso. Bajo los proyectos, la banda de carga muestra la carga de cada equipo sobre su capacidad por semana, y la de cada persona cuando usted consulta los informes del portafolio. Cambie entre **Semanas** y **Meses** con el selector de escala.
 
+### Consultar las versiones guardadas
+
+Tras la primera validación, abre **Versiones** en la hoja de ruta. Elige una versión para consultar el orden, los ajustes y las fechas guardadas de los proyectos que aún puedes consultar. **Antes de la primera validación** muestra las fechas previstas originales. Un guion indica que la versión no guardó ninguna fecha para ese proyecto.
+
+**Finales aplazados** muestra los proyectos cuya fecha de fin prevista hoy es posterior a la guardada. Ambas fechas deben estar disponibles. El filtro solo afecta a la tabla.
+
+**Simular desde esta versión** recupera el orden completo y los ajustes con los proyectos y la disponibilidad actuales. Revisa las nuevas fechas antes de validar. Kad también puede enumerar las versiones e identificar los proyectos cuya fecha de fin prevista se ha retrasado desde la validación.
+
 ### Paneles laterales
 
 Haga clic en un proyecto, una persona o el indicador **Por completar** para abrir el panel de propiedades a la derecha de la página, como en la página de un registro. El tablero ocupa el ancho restante y sigue en uso: haga clic en otra fila para explicarla. Arrastre el borde del panel para ensancharlo; el ancho se conserva. Cierre el panel con su pestaña, su cruz o con **Esc**.

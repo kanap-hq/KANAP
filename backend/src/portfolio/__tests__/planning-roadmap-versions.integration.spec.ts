@@ -187,6 +187,19 @@ async function seed(runner: QueryRunner): Promise<Seed> {
 }
 
 /** A route as a request reaches it: the real permission guard, then the controller. */
+async function history(h: Harness, runner: QueryRunner, tenantId: string, userId: string, version?: number) {
+  const req: any = { user: { sub: userId }, queryRunner: runner, method: 'GET', tenant: { id: tenantId } };
+  const context = {
+    getHandler: () => h.Controller.prototype.getRoadmapVersions,
+    getClass: () => h.Controller,
+    switchToHttp: () => ({ getRequest: () => req }),
+  };
+  assert.equal(await h.guard.canActivate(context), true);
+  return h.controller.getRoadmapVersions({
+    tenantId, userId, isAdmin: req.isAdmin, permissions: req.permissions, manager: runner.manager, queryRunner: runner,
+  }, version);
+}
+
 async function call(h: Harness, runner: QueryRunner, tenantId: string, userId: string, method: 'getPlanningRoadmap' | 'proposePlanningRoadmap' | 'validatePlanningRoadmap', body?: unknown, guard = h.guard): Promise<PlanningRoadmapResponse> {
   const req: any = { user: { sub: userId }, queryRunner: runner, method: method === 'getPlanningRoadmap' ? 'GET' : 'POST', tenant: { id: tenantId } };
   const context = {
@@ -283,6 +296,7 @@ async function testValidateAndReopen(h: Harness, runner: QueryRunner, s: Seed) {
   await runner.query(`UPDATE portfolio_projects SET deadline = $2 WHERE tenant_id = $3 AND id = $1`, [s.projects.d, deadline, s.tenantId]);
   const opened = await call(h, runner, s.tenantId, s.users.admin, 'getPlanningRoadmap');
   assert.equal(opened.version, null, 'no version yet');
+  assert.deepEqual(await history(h, runner, s.tenantId, s.users.admin), { versions: [], snapshot: null });
   const proposed = await call(h, runner, s.tenantId, s.users.admin, 'proposePlanningRoadmap', {});
   assert.equal(proposed.launch, 'propose');
   assert.equal(byId(proposed, s.projects.d)?.servedFirst, true, 'D does not hold at its rank: served first');
@@ -346,6 +360,20 @@ async function testValidateAndReopen(h: Harness, runner: QueryRunner, s: Seed) {
   assert.deepEqual(shape(second), shape(again), 'second validation reopened: no gap');
   const all = await versions(runner, s.tenantId);
   assert.deepEqual(all.map((v: any) => v.number), [0, 1, 2]);
+  const latest = await history(h, runner, s.tenantId, s.users.admin);
+  assert.deepEqual(latest.versions.map((v: any) => v.number), [2, 1, 0]);
+  assert.equal(latest.versions[0].author, 'Admin Planif');
+  assert.equal(latest.versions[2].author, null);
+  assert.equal(latest.snapshot.number, 2);
+  assert.deepEqual(latest.snapshot.settings, second.settings);
+  const old = await history(h, runner, s.tenantId, s.users.admin, 0);
+  const initial = old.snapshot.projects.find((p: any) => p.id === s.projects.a);
+  assert.deepEqual([initial.start, initial.end], ['2027-03-01', '2027-04-30']);
+  assert.equal(initial.currentEnd, (await storedDates(runner, s.projects.a)).end);
+  assert.deepEqual(old.snapshot.projects.map((p: any) => p.id), v0.projects.map((p: any) => p.projectId));
+  assert.equal((await history(h, runner, s.tenantId, s.users.admin)).snapshot.number, 2);
+  await assert.rejects(() => history(h, runner, s.tenantId, s.users.admin, 5), { status: 404 });
+  await assert.rejects(() => history(h, runner, s.tenantId, s.users.admin, -1), { status: 400 });
   const order2 = all[2].projects.map((p: any) => p.projectId);
   assert.equal(order2.indexOf(s.projects.h), order2.indexOf(s.projects.s) - 1, 'H kept where the order sent placed it');
   assert.deepEqual(all[2].projects.find((p: any) => p.projectId === s.projects.h), { projectId: s.projects.h, rank: order2.indexOf(s.projects.h) + 1, start: null, end: null }, 'a project not computed: no dates in the version');
@@ -485,7 +513,10 @@ async function testRights(h: Harness, runner: QueryRunner, s: Seed) {
 
   // A Business Contributor who reads the planning: the proposal masked, persons by team.
   const bc = await call(h, runner, s.tenantId, s.users.bc, 'proposePlanningRoadmap', { rank: [s.projects.d, s.projects.a] });
-  const text = JSON.stringify(bc);
+  const past = await history(h, runner, s.tenantId, s.users.bc, 0);
+  assert.ok(past.versions.every((v: any) => v.author === null));
+  assert.ok(past.snapshot.projects.some((p: any) => p.id === s.projects.a));
+  const text = JSON.stringify([bc, past]);
   for (const hidden of [s.projects.b, 'Migration secrete', 'PRJ-62', s.projects.d, 'Echeance de cloture', s.people.x, 'Quemener', s.users.admin]) {
     assert.ok(!text.includes(hidden), `Business Contributor: nothing of ${hidden}`);
   }
@@ -538,6 +569,7 @@ async function testOtherTenant(h: Harness, runner: QueryRunner, s: Seed, other: 
     const theirs = await call(h, runner, other.tenantId, other.admin, 'getPlanningRoadmap');
     assert.equal(theirs.version, null, 'another workspace has no version in force');
     assert.deepEqual(theirs.projects, []);
+    assert.deepEqual(await history(h, runner, other.tenantId, other.admin), { versions: [], snapshot: null });
   } finally {
     await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [s.tenantId]);
   }

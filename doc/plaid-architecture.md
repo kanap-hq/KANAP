@@ -704,6 +704,11 @@ Portfolio reports opens every project by name on the roadmap and adds named
 contributors. Without this right the tool gives team totals and refuses
 individual load requests, including a lookup by reference.
 
+The `history` input uses the same masked version reader as the Versions dialog.
+Use `versions` for the list, a version number as text for its snapshot, or
+`slipped` for planned finishes later than those saved in the current version.
+Only visible projects are included. The optional offset pages through the result.
+
 With no arguments, `get_roadmap` reports projects that finish after their
 planned finish in `late_projects`. The separate `mandatory_deadlines_at_risk`
 list covers missed or unconfirmed mandatory deadlines. Each has its own total.
