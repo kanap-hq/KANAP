@@ -749,6 +749,7 @@
     },
     "interfaces": {
       "title": "Schnittstellen",
+      "noMiddleware": "Ohne Middleware",
       "addInterface": "Schnittstelle hinzufügen",
       "duplicateInterface": "Schnittstelle duplizieren",
       "alsoDeleteBindings": "Zugehörige Bindungen ebenfalls löschen",
