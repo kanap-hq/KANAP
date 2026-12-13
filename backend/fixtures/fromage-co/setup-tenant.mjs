@@ -755,8 +755,20 @@ async function recommendedColumns() {
     dimensions[column] = { code: item.axis_code, name: item.name, appliesTo: axis?.applies_to ?? null, names };
   }
   const ppeType = axes.find((axis) => lower(axis.code) === 'ppe_type');
-  if (ppeType) info(`${ppeType.name}: filled on the CAPEX lines from the cost pool (Hardware, else Software)`);
+  if (ppeType) {
+    const values = await listAllPages(`/analytics-categories?axis_id=${ppeType.id}&includeDisabled=true`);
+    const existing = new Set(values.map((value) => lower(value.name)));
+    const capex = files.find((file) => file.scope === 'capex');
+    for (const name of new Set(capex.rows.map(ppeTypeValue))) {
+      if (!existing.has(lower(name))) missingValues.push([ppeType.code, name]);
+    }
+    info(`${ppeType.name}: filled on the CAPEX lines from the cost pool (Hardware, else Software)`);
+  }
   return { dimensions, ppeType: ppeType ? ppeType.code : null, missingValues };
+}
+
+function ppeTypeValue(row) {
+  return lower(row['analytics:cost_pool']) === 'hardware' ? 'Hardware' : 'Software';
 }
 
 /**
@@ -774,7 +786,7 @@ function withTenantDimensions(rows, scope, { dimensions, ppeType }) {
   const mapped = rows.map((row) => {
     const out = {};
     if (scope === 'capex' && ppeType) {
-      out[`analytics:${ppeType}`] = lower(row['analytics:cost_pool']) === 'hardware' ? 'Hardware' : 'Software';
+      out[`analytics:${ppeType}`] = ppeTypeValue(row);
     }
     for (const [column, value] of Object.entries(row)) {
       const dimension = column.startsWith('analytics:') ? dimensions[column.slice('analytics:'.length)] : null;
