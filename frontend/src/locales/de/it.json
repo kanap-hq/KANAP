@@ -991,6 +991,7 @@
       "company": "Unternehmen",
       "allCompanies": "Alle Unternehmen",
       "infraServices": "Infrastrukturdienste",
+      "linkLabel": "Kantenbeschriftung",
       "showMiddleware": "Middleware anzeigen",
       "building": "Schnittstellenkarte für {{env}} wird erstellt…",
       "loadFailed": "Schnittstellenkarte konnte nicht geladen werden",

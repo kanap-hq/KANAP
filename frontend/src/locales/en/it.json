@@ -991,6 +991,7 @@
       "company": "Company",
       "allCompanies": "All companies",
       "infraServices": "Infrastructure services",
+      "linkLabel": "Link label",
       "showMiddleware": "Show middleware",
       "building": "Building interface map for {{env}}…",
       "loadFailed": "Failed to load interface map",

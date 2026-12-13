@@ -991,6 +991,7 @@
       "company": "Empresa",
       "allCompanies": "Todas las empresas",
       "infraServices": "Servicios de infraestructura",
+      "linkLabel": "Etiqueta de los enlaces",
       "showMiddleware": "Mostrar middleware",
       "building": "Creando el mapa de interfaces para {{env}}…",
       "loadFailed": "No se pudo cargar el mapa de interfaces",

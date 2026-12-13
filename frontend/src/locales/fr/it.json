@@ -991,6 +991,7 @@
       "company": "Société",
       "allCompanies": "Toutes les sociétés",
       "infraServices": "Services d'infrastructure",
+      "linkLabel": "Libellé des liens",
       "showMiddleware": "Afficher les middlewares",
       "building": "Construction de la carte des interfaces pour {{env}}…",
       "loadFailed": "Échec du chargement de la carte des interfaces",
