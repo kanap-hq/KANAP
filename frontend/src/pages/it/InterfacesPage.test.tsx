@@ -196,7 +196,7 @@ describe('InterfacesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'pages.interfaces.duplicateInterface' }));
     const dialogName = { name: 'it:pages.interfaces.duplicateDialogTitle' };
     fireEvent.click(screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' }));
-    await screen.findByRole('button', { name: 'it:pages.interfaces.duplicating' });
+    expect(await screen.findByRole('button', { name: 'it:pages.interfaces.duplicate', busy: true })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'labels.closeDialog' }));
     fireEvent.click(screen.getByRole('button', { name: 'buttons.cancel' }));

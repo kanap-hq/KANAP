@@ -56,6 +56,7 @@ describe('LogTimeDialog', () => {
 
     fireEvent.change(screen.getByLabelText(/^Hours/), { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Log time' }));
+    expect(screen.getByRole('button', { name: 'Log time', busy: true })).toBeDisabled();
 
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
     expect(api.post).toHaveBeenCalledWith('/portfolio/projects/p-1/time-entries', {
@@ -79,6 +80,7 @@ describe('LogTimeDialog', () => {
 
     expect(screen.getByDisplayValue(formatShortDate('2020-03-15', 'en'))).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(screen.getByRole('button', { name: 'Save changes', busy: true })).toBeDisabled();
 
     await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
     expect(api.patch).toHaveBeenCalledWith('/portfolio/projects/p-1/time-entries/e-1', {

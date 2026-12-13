@@ -218,7 +218,6 @@ export default function EffortAllocationDialog({
       title={t(`portfolio:dialogs.effortAllocation.title.${effortType}`)}
       onClose={handleClose}
       onSave={handleSubmit}
-      saveLabel={saving ? t('common:status.saving') : t('common:buttons.save')}
       saveDisabled={!isValid || sortedUsers.length === 0}
       saveLoading={saving}
       noValidate

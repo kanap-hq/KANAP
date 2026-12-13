@@ -85,7 +85,7 @@ export default function DeleteConfirmDialog({
       title={title || t('delete.confirmTitle')}
       onClose={() => { if (!loading) onClose(); }}
       onSave={() => onConfirm(cascadeOption ? { deleteRelated } : undefined)}
-      saveLabel={loading ? t('status.deleting') : confirmLabel ?? t('buttons.delete')}
+      saveLabel={confirmLabel ?? t('buttons.delete')}
       saveVariant="action-danger"
       saveLoading={loading}
       saveDisabled={confirmDisabled}

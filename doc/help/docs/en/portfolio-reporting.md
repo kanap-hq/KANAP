@@ -23,7 +23,7 @@ The Portfolio Reporting landing page lists available portfolio reports as cards,
 - **Time logged**: where the logged days go, month after month: projects or other work, team by team.
 
 **What is in progress**
-- **Flow and age**: what comes in and goes out week after week, how old the open work is, and how long a closing takes.
+- **Flow and age**: what comes in and goes out week after week, how old the open work is, and how long a closing takes. For completed projects, the median gap compares the closing day with the end date planned at launch. Only projects with a recorded closing transition and a launch end date count. Open projects still use their current planned end to flag a delay.
 - **Attention by contributor**: open, overdue and stalled tasks, team by team and person by person.
 
 **What comes next**
@@ -187,6 +187,8 @@ Each of the three sections holds the same three lists.
 
 An item created and closed inside the same period appears in both lists, with its own date in each. It never appears under Modified: Modified is what is left once creations and closures are accounted for.
 
+Each roadmap validation that updates dates appears once under **Projects**, with the day and the number of affected projects matching your filters. Other changes to these projects still appear in the usual lists.
+
 The creation counts as a status change. An import or an agent can create a task already done, or a request already rejected. Such an item is listed as created and as closed on the same day, even though nobody ever changed its status afterwards.
 
 Closed means different statuses per type:
@@ -262,8 +264,8 @@ Modified lists add the **Changes** column at the end.
 
 ### Exports
 
-- **CSV**: nine blocks in the order of the page, each with its own heading and header row.
-- **XLSX**: three sheets, Requests, Projects and Tasks. Rows run created, then modified, then closed, with a leading **Event** column that says which list a row comes from. The name cell links back to the item.
+- **CSV**: each list has its own block. Roadmap validations have a separate block when present.
+- **XLSX**: three sheets, Requests, Projects and Tasks. Rows run created, then modified, then closed, with a leading **Event** column that says which list a row comes from. The name cell links back to the item. Roadmap validations appear after the closed projects.
 
 Both exports carry the reference, the company, the origin of a project, the changes of a modified row and the event date. The closed rows also carry the creation day.
 
