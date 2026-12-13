@@ -333,7 +333,7 @@ Der Reiter **Kosten** zeigt, was das Projekt kostet, in der Berichtswährung. Er
 
 - **Schätzung**: der geschätzte Aufwand zu den Tageskosten jeder Person, plus der Anteil der Budgetzeilen und die erfassten Kosten
 - **Ist**: die auf dem Projekt und seinen Aufgaben erfasste Zeit, mal die Tageskosten der Person, die sie erfasst hat. Acht Stunden zählen als ein Tag. Einkäufe werden nicht verfolgt: Die Budgetzeilen und die erfassten Kosten tragen hier nichts bei
-- **Erwartete Gesamtkosten**: die Kosten der Zeit, wenn die Arbeit erledigt ist, plus der Anteil der Budgetzeilen und die erfassten Kosten. Die erfasste Zeit verbraucht zuerst die Schätzung: Der erwartete Endwert der Zeit einer Person liegt nur dann über ihrer Schätzung, wenn ihre erfasste Zeit darüber liegt
+- **Erwartete Gesamtkosten**: die Kosten der Zeit, wenn die Arbeit erledigt ist, plus der Anteil der Budgetzeilen und die erfassten Kosten. Die erfasste Zeit verbraucht zuerst die Schätzung: Die erwarteten Gesamtkosten der Arbeitszeit einer Person liegen nur dann über ihrer Schätzung, wenn ihre erfasste Zeit darüber liegt
 
 Oben sehen Sie [Budget und Abweichung](#cost-budget) für das gesamte Projekt. Wählen Sie ein Jahr, um die Tabelle zu filtern. **Gesamtes Projekt** zeigt alle Jahre zusammen.
 
@@ -341,7 +341,7 @@ Die Beträge werden bei jedem Öffnen des Reiters berechnet. Ändern Sie Tagesko
 
 ### Das Budget und die Abweichung { #cost-budget }
 
-Das Budget wird eingefroren, wenn das Projekt zum ersten Mal zu **In Bearbeitung** wechselt, zugleich mit dem Baseline-Aufwand. Es behält die Schätzung dieses Tages: die Zeit, die Budgetzeilen mit ihrem Anteil und die erfassten Kosten. Neue Tageskosten oder eine überarbeitete Zeile verändern danach den erwarteten Endwert, das Budget bleibt. Das Infosymbol neben dem Budget zeigt das Datum, wer es eingefroren hat und wie:
+Das Budget wird eingefroren, wenn das Projekt zum ersten Mal zu **In Bearbeitung** wechselt, zugleich mit dem Baseline-Aufwand. Es behält die Schätzung dieses Tages: die Zeit, die Budgetzeilen mit ihrem Anteil und die erfassten Kosten. Neue Tageskosten oder eine überarbeitete Zeile verändern danach die erwarteten Gesamtkosten, das Budget bleibt. Das Infosymbol neben dem Budget zeigt das Datum, wer es eingefroren hat und wie:
 
 
 - **Beim ersten Wechsel zu In Bearbeitung eingefroren**: durch den Statuswechsel
@@ -364,7 +364,7 @@ Die **Budgetabweichung** vergleicht die erwarteten Gesamtkosten mit dem eingefro
 - die Zeilen außerhalb Ihres Zugriffs, zusammen in einer Ursache mit ihrer Anzahl
 - eine inzwischen gelöschte Person erscheint als **Gelöschte Person**
 
-Eine mit **neu** markierte Ursache war nicht im Budget; eine mit **entfernt** markierte ist nicht mehr in den Kosten. Die Ursachen ergeben zusammen die Abweichung. Die Liste zeigt jede mit ihrem Budget, ihrem erwarteten Endwert und ihrem Betrag samt Vorzeichen, die größte zuerst.
+Eine mit **neu** markierte Ursache war nicht im Budget; eine mit **entfernt** markierte ist nicht mehr in den Kosten. Die Ursachen ergeben zusammen die Abweichung. Die Liste zeigt jede mit ihrem Budget, ihren erwarteten Gesamtkosten und ihrem Betrag samt Vorzeichen, die größte zuerst.
 
 **Sonstige Abweichungen** fasst Erhöhungen und Senkungen von weniger als 0,1 % des eingefrorenen Budgets der jeweiligen Position zusammen. Neue Positionen und Positionen mit einem Budget von null bleiben einzeln sichtbar. Klappen Sie die Gruppe auf, um statt der Summe die Einzelbeträge zu sehen.
 
@@ -403,7 +403,7 @@ Ein externer Dienstleister wird oft über eine Budgetzeile bezahlt und erfasst z
 
 Für eine abgedeckte Person gilt:
 
-- Hat sie für das Jahr Tageskosten, wird ihre Zeit wie bei allen anderen in ihrer eigenen Zeitzeile bewertet (Schätzung, Ist und erwarteter Endwert), und die Budgetzeile zählt nur den Rest ihres Anteils: ihren Anteil abzüglich der Schätzung der Person, nie unter null. Was ein Jahr der Zeile nicht abziehen kann, wird von ihren anderen Jahren abgezogen, das nächstgelegene zuerst. Die Tabelle **Budgetzeilen** zeigt weiterhin den vollen Anteil
+- Hat sie für das Jahr Tageskosten, wird ihre Zeit wie bei allen anderen in ihrer eigenen Zeitzeile bewertet (Schätzung, Ist und erwartete Gesamtkosten), und die Budgetzeile zählt nur den Rest ihres Anteils: ihren Anteil abzüglich der Schätzung der Person, nie unter null. Was ein Jahr der Zeile nicht abziehen kann, wird von ihren anderen Jahren abgezogen, das nächstgelegene zuerst. Die Tabelle **Budgetzeilen** zeigt weiterhin den vollen Anteil
 - Ohne Tageskosten für das Jahr tragen ihre Schätzung und ihre Restarbeit nichts bei: Die Zeile zählt an ihrer Stelle, und ihre erfasste Zeit bleibt im Ist
 - Decken mehrere Zeilen dieselbe Person ab, wird ihre Zeit nur von einer Zeile abgezogen: der Zeile ihres gewählten Tagessatzes, sonst der zuerst verknüpften Zeile
 

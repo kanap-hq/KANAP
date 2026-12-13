@@ -333,7 +333,7 @@ La pestaña **Costes** muestra lo que cuesta el proyecto, en la moneda de report
 
 - **Estimación**: el esfuerzo estimado al coste diario de cada persona, más la parte de las líneas presupuestarias y los costes introducidos
 - **Realizado**: el tiempo registrado en el proyecto y sus tareas, por el coste diario de quien lo registró. Ocho horas cuentan como un día. Las compras no se siguen: las líneas presupuestarias y los costes introducidos no suman nada aquí
-- **Coste final previsto**: el coste del tiempo una vez hecho el trabajo, más la parte de las líneas presupuestarias y los costes introducidos. El tiempo registrado consume primero la estimación: el aterrizaje previsto del tiempo de una persona solo supera su estimación cuando su tiempo registrado la supera
+- **Coste final previsto**: el coste del tiempo una vez hecho el trabajo, más la parte de las líneas presupuestarias y los costes introducidos. El tiempo registrado consume primero la estimación: el coste final previsto del tiempo de una persona solo supera su estimación cuando su tiempo registrado la supera
 
 El [presupuesto y la desviación](#cost-budget) de la parte superior abarcan todo el proyecto. Elija un ejercicio para filtrar la tabla. **Todo el proyecto** reúne todos los ejercicios.
 
@@ -341,7 +341,7 @@ Los importes se calculan cada vez que se abre la pestaña. Cambie un coste diari
 
 ### El presupuesto y la desviación { #cost-budget }
 
-El presupuesto se congela la primera vez que el proyecto pasa a **En curso**, al mismo tiempo que el esfuerzo de línea base. Guarda la estimación de ese día: el tiempo, las líneas presupuestarias con su parte y los costes introducidos. Un nuevo coste diario o una línea revisada mueven después el aterrizaje previsto, y el presupuesto se mantiene. El icono de información junto al presupuesto indica la fecha, quién lo congeló y cómo:
+El presupuesto se congela la primera vez que el proyecto pasa a **En curso**, al mismo tiempo que el esfuerzo de línea base. Guarda la estimación de ese día: el tiempo, las líneas presupuestarias con su parte y los costes introducidos. Un nuevo coste diario o una línea revisada mueven después el coste final previsto, y el presupuesto se mantiene. El icono de información junto al presupuesto indica la fecha, quién lo congeló y cómo:
 
 
 - **Congelado al pasar por primera vez a En curso**: por el cambio de estado
@@ -364,7 +364,7 @@ La **Desviación del presupuesto** compara el coste final previsto con el presup
 - las líneas fuera de su acceso, reunidas en una sola causa con su número
 - una persona eliminada después aparece como **Persona eliminada**
 
-Una causa marcada como **nuevo** no estaba en el presupuesto; una marcada como **retirado** ya no está en el coste. Las causas suman la desviación. La lista muestra cada una con su presupuesto, su aterrizaje previsto y su importe con signo, de mayor a menor.
+Una causa marcada como **nuevo** no estaba en el presupuesto; una marcada como **retirado** ya no está en el coste. Las causas suman la desviación. La lista muestra cada una con su presupuesto, su coste final previsto y su importe con signo, de mayor a menor.
 
 **Otras desviaciones** agrupa los aumentos y las reducciones inferiores al 0,1 % del presupuesto congelado de cada partida. Las partidas nuevas y las de presupuesto cero se muestran por separado. Despliegue el grupo para ver los importes individuales en lugar de la suma.
 
@@ -403,7 +403,7 @@ Un contratista externo a menudo se paga mediante una línea presupuestaria, mien
 
 Para una persona cubierta:
 
-- cuando tiene un coste diario para el ejercicio, su tiempo se valora en su propia fila de tiempo como el de cualquier otra persona (estimación, realizado y aterrizaje previsto), y la línea presupuestaria solo cuenta el resto de su parte: su parte menos la estimación de la persona, nunca por debajo de cero. Lo que un ejercicio de la línea no puede descontar se descuenta de sus otros ejercicios, empezando por el más cercano. La tabla **Líneas presupuestarias** sigue mostrando la parte entera
+- cuando tiene un coste diario para el ejercicio, su tiempo se valora en su propia fila de tiempo como el de cualquier otra persona (estimación, realizado y coste final previsto), y la línea presupuestaria solo cuenta el resto de su parte: su parte menos la estimación de la persona, nunca por debajo de cero. Lo que un ejercicio de la línea no puede descontar se descuenta de sus otros ejercicios, empezando por el más cercano. La tabla **Líneas presupuestarias** sigue mostrando la parte entera
 - sin coste diario para el ejercicio, su estimación y su trabajo restante no suman nada: la línea cuenta en su lugar, y su tiempo registrado se queda en el realizado
 - cuando varias líneas cubren a la misma persona, su tiempo se descuenta de una sola: la línea de su tarifa elegida o, si no, la primera línea vinculada
 

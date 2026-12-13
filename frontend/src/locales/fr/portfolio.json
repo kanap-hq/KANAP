@@ -948,7 +948,7 @@
       }
     },
     "costs": {
-      "hint": "Le nombre de jours multiplié par le coût journalier : celui du contributeur, sinon celui de son type de contrat. Estimation : la charge estimée, répartie comme l'onglet Charge la répartit. Réalisé : le temps saisi. Atterrissage prévu : le temps saisi consomme d'abord l'estimation, et ne la dépasse que quand le temps saisi la dépasse. L'estimation est répartie à parts égales sur les dates prévues ; ce qui reste, d'aujourd'hui à la fin prévue.",
+      "hint": "Le nombre de jours multiplié par le coût journalier : celui du contributeur, sinon celui de son type de contrat. Estimation : la charge estimée, répartie comme l'onglet Charge la répartit. Réalisé : le temps saisi. Coût final prévu : le temps saisi consomme d'abord l'estimation, et ne la dépasse que quand le temps saisi la dépasse. L'estimation est répartie à parts égales sur les dates prévues ; ce qui reste, d'aujourd'hui à la fin prévue.",
       "hintRequest": "La charge choisie dans l'évaluation, multipliée par le coût journalier du premier type de contrat intégré.",
       "loadError": "Les coûts n'ont pas pu être chargés.",
       "empty": "Aucune charge n'est estimée ni saisie sur ce projet pour le moment.",
@@ -1021,7 +1021,7 @@
       "figures": {
         "estimate": "Estimation",
         "actual": "Réalisé",
-        "atCompletion": "Atterrissage prévu"
+        "atCompletion": "Coût final prévu"
       },
       "budget": {
         "label": "Budget",
@@ -1104,7 +1104,7 @@
         },
         "fromBudgetFile": "Liée par le fichier budgétaire : compte comme une ligne entière.",
         "fxMissing": "Aucun taux de change pour {{year}} : non comptée.",
-        "counted": "Compté dans les totaux : {{estimate}} dans l'estimation, {{atCompletion}} dans l'atterrissage prévu. Le reste est sur les lignes de temps des membres que cette ligne couvre.",
+        "counted": "Compté dans les totaux : {{estimate}} dans l'estimation, {{atCompletion}} dans le coût final prévu. Le reste est sur les lignes de temps des membres que cette ligne couvre.",
         "fxMissingHidden": "Certaines de ces lignes n'ont pas de taux de change : non comptées.",
         "covers": "Couvre {{names}}",
         "edit": "Modifier la part de {{name}}",

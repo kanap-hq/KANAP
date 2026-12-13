@@ -333,7 +333,7 @@ The **Costs** tab shows what the project costs, in the reporting currency. It sh
 
 - **Estimate**: the estimated effort at each person's daily cost, plus the share of the budget lines and the entered costs
 - **Actual**: the time logged on the project and its tasks, times the daily cost of whoever logged it. Eight hours count as one day. Purchases are not followed: the budget lines and the entered costs add nothing here
-- **Forecast final cost**: the cost of the time once the work is done, plus the share of the budget lines and the entered costs. The time logged uses up the estimate first: the expected landing of a person's time goes above their estimate only when their time logged does
+- **Forecast final cost**: the cost of the time once the work is done, plus the share of the budget lines and the entered costs. The time logged uses up the estimate first: the forecast final cost of a person's time goes above their estimate only when their time logged does
 
 The [budget and variance](#cost-budget) at the top cover the whole project. Choose a year below to filter the table. Select **Whole project** to see all years together.
 
@@ -341,7 +341,7 @@ The figures are computed each time the tab opens. Change a daily cost or revise 
 
 ### The budget and the variance { #cost-budget }
 
-The budget is frozen the first time the project moves to **In progress**, at the same time as the baseline effort. It keeps the estimate of that day: the time, the budget lines with their share, and the entered costs. A new daily cost or a revised line then moves the expected landing, and the budget stays. The info icon beside the budget gives the date, who froze it and how:
+The budget is frozen the first time the project moves to **In progress**, at the same time as the baseline effort. It keeps the estimate of that day: the time, the budget lines with their share, and the entered costs. A new daily cost or a revised line then moves the forecast final cost, and the budget stays. The info icon beside the budget gives the date, who froze it and how:
 
 - **Frozen at the first move to In progress**: by the status change
 - **Frozen by hand**: a project already under way had no budget
@@ -363,7 +363,7 @@ A warning icon beside the budget means it could not count everything on the day 
 - the lines outside your access, on one cause with their count
 - a person deleted since reads **Deleted person**
 
-A cause marked **new** was not in the budget; one marked **removed** is no longer in the cost. The causes add up to the variance. The list gives each one with its budget, its expected landing and its signed amount, the largest first.
+A cause marked **new** was not in the budget; one marked **removed** is no longer in the cost. The causes add up to the variance. The list gives each one with its budget, its forecast final cost and its signed amount, the largest first.
 
 **Other variances** groups changes smaller than 0.1% of each item’s frozen budget, whether costs rose or fell. New items and items with a zero budget stay separate. Expand the group to see the individual amounts in place of their sum.
 
@@ -402,7 +402,7 @@ An external contractor is often paid through a budget line, while logging time o
 
 For a covered person:
 
-- when they have a daily cost for the year, their time is valued on their own row like anyone's (estimate, actual and expected landing), and the line counts only the rest of its share: its share less their estimate, never below zero, and what a year of the line cannot take off comes off its other years, the nearest first. The **Budget lines** table still shows the full share
+- when they have a daily cost for the year, their time is valued on their own row like anyone's (estimate, actual and forecast final cost), and the line counts only the rest of its share: its share less their estimate, never below zero, and what a year of the line cannot take off comes off its other years, the nearest first. The **Budget lines** table still shows the full share
 - without a daily cost for the year, their estimate and remaining work add nothing: the line counts instead, and their logged time stays in the actual
 - when several lines cover the same person, their time comes off one line only: the line of their chosen rate, or else the line linked first
 

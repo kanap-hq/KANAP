@@ -333,7 +333,7 @@ L'onglet **Coûts** montre ce que coûte le projet, dans la devise de reporting.
 
 - **Estimation** : la charge estimée au coût journalier de chaque personne, plus la part des lignes budgétaires et les coûts saisis
 - **Réalisé** : le temps saisi sur le projet et ses tâches, multiplié par le coût journalier de la personne qui l'a saisi. Huit heures comptent pour un jour. Les achats ne sont pas suivis : les lignes budgétaires et les coûts saisis n'ajoutent rien ici
-- **Coût final prévu** : le coût du temps une fois le travail fait, plus la part des lignes budgétaires et les coûts saisis. Le temps saisi consomme d'abord l'estimation : l'atterrissage prévu du temps d'une personne ne dépasse son estimation que quand son temps saisi la dépasse
+- **Coût final prévu** : le coût du temps une fois le travail fait, plus la part des lignes budgétaires et les coûts saisis. Le temps saisi consomme d'abord l'estimation : le coût final prévu du temps d'une personne ne dépasse son estimation que quand son temps saisi la dépasse
 
 Le [budget et l’écart](#cost-budget) en haut de page portent sur tout le projet. Choisissez un exercice pour filtrer le tableau. **Tout le projet** réunit les exercices.
 
@@ -341,7 +341,7 @@ Les montants sont calculés à chaque ouverture de l'onglet. Changez un coût jo
 
 ### Le budget et l'écart { #cost-budget }
 
-Le budget est figé au premier passage du projet à **En cours**, en même temps que la charge de référence. Il garde l'estimation de ce jour-là : le temps, les lignes budgétaires avec leur part et les coûts saisis. Un nouveau coût journalier ou une ligne révisée font ensuite bouger l'atterrissage prévu, et le budget reste. L'icône d'information à côté du budget donne la date, qui l'a figé et comment :
+Le budget est figé au premier passage du projet à **En cours**, en même temps que la charge de référence. Il garde l'estimation de ce jour-là : le temps, les lignes budgétaires avec leur part et les coûts saisis. Un nouveau coût journalier ou une ligne révisée font ensuite bouger le coût final prévu, et le budget reste. L'icône d'information à côté du budget donne la date, qui l'a figé et comment :
 
 
 - **Figé au premier passage En cours** : par le changement de statut
@@ -364,7 +364,7 @@ Une icône d'avertissement à côté du budget signale qu'il n'a pas pu tout com
 - les lignes hors de votre accès, réunies dans une seule cause avec leur nombre
 - une personne supprimée depuis s'affiche **Personne supprimée**
 
-Une cause marquée **nouveau** n'était pas dans le budget ; une cause marquée **retiré** n'est plus dans le coût. Les causes s'additionnent pour donner l'écart. La liste donne chacune avec son budget, son atterrissage prévu et son montant signé, la plus grande d'abord.
+Une cause marquée **nouveau** n'était pas dans le budget ; une cause marquée **retiré** n'est plus dans le coût. Les causes s'additionnent pour donner l'écart. La liste donne chacune avec son budget, son coût final prévu et son montant signé, la plus grande d'abord.
 
 **Autres écarts** regroupe les hausses et les baisses inférieures à 0,1 % du budget figé de chaque poste. Les nouveaux postes et ceux dont le budget est nul restent distincts. Dépliez le groupe pour remplacer la somme par le détail des montants.
 
@@ -403,7 +403,7 @@ Un prestataire externe est souvent payé par une ligne budgétaire, tout en sais
 
 Pour une personne couverte :
 
-- quand elle a un coût journalier pour l'exercice, son temps est valorisé sur sa propre ligne de temps comme pour tout le monde (estimation, réalisé et atterrissage prévu), et la ligne budgétaire ne compte que le reste de sa part : sa part moins l'estimation de la personne, jamais en dessous de zéro. Ce qu'un exercice de la ligne ne peut pas déduire est déduit de ses autres exercices, le plus proche d'abord. Le tableau **Lignes budgétaires** montre toujours la part entière
+- quand elle a un coût journalier pour l'exercice, son temps est valorisé sur sa propre ligne de temps comme pour tout le monde (estimation, réalisé et coût final prévu), et la ligne budgétaire ne compte que le reste de sa part : sa part moins l'estimation de la personne, jamais en dessous de zéro. Ce qu'un exercice de la ligne ne peut pas déduire est déduit de ses autres exercices, le plus proche d'abord. Le tableau **Lignes budgétaires** montre toujours la part entière
 - sans coût journalier pour l'exercice, son estimation et son reste à faire n'ajoutent rien : la ligne compte à leur place, et son temps saisi reste dans le réalisé
 - quand plusieurs lignes couvrent la même personne, son temps n'est déduit que d'une seule : la ligne de son tarif choisi, sinon la première ligne liée
 
