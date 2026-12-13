@@ -279,6 +279,10 @@ export default function InterfaceMapGraph({
       .force('link', d3.forceLink(linksData).id((d: any) => d.id).distance(200)) // Increased distance for parallel lines
       .force('charge', d3.forceManyBody().strength(-800))
       .force('center', d3.forceCenter(width / 2, height / 2))
+      // Disconnected groups repel each other indefinitely. Keep them close enough
+      // to read at the fitted scale, favouring the wider axis of the map.
+      .force('x', d3.forceX(width / 2).strength(0.055))
+      .force('y', d3.forceY(height / 2).strength(0.14))
       .force('collide', d3.forceCollide().radius((d: any) => (d.isMiddleware ? (d.mwSize || MW_SIZE) : NODE_WIDTH)));
     simulationRef.current = simulation;
 
