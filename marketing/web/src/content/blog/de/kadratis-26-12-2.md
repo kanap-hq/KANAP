@@ -51,7 +51,7 @@ Siehe [Verknüpfte Felder](https://doc.kadratis.com/de/analytics/#linked-fields)
 
 ## Konzerne mit mehreren Unternehmen: Wer nutzt was?
 
-![Der Reiter Bereitstellungen einer Anwendung mit zwei Produktionen, jede mit ihren Unternehmen und ihren Servern.](/screenshots/blog/deployments-per-company-2026-12-13.png)
+![Der Reiter Bereitstellungen einer Anwendung mit zwei Produktionen, jede mit ihren Unternehmen und ihren Servern.](/screenshots/blog/deployments-by-company-2026-12-13.png)
 
 In einem Konzern dient eine Anwendung nicht immer allen Tochtergesellschaften, und manchmal läuft sie in mehreren Instanzen: zum Beispiel eine MES-Installation pro Unternehmen oder pro Region.
 

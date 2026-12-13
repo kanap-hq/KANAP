@@ -51,7 +51,7 @@ Consulte [Campos vinculados](https://doc.kadratis.com/es/analytics/#linked-field
 
 ## Grupos multiempresa: ¿quién usa qué?
 
-![La pestaña Despliegues de una aplicación con dos producciones, cada una con sus empresas y sus servidores.](/screenshots/blog/deployments-per-company-2026-12-13.png)
+![La pestaña Despliegues de una aplicación con dos producciones, cada una con sus empresas y sus servidores.](/screenshots/blog/deployments-by-company-2026-12-13.png)
 
 En un grupo, una aplicación no siempre sirve a todas las filiales, y a veces funciona en varias instancias: una instalación del MES por empresa o por región, por ejemplo.
 

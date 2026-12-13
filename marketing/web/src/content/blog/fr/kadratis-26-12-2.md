@@ -51,7 +51,7 @@ Voir [Champs liés](https://doc.kadratis.com/fr/analytics/#linked-fields) dans l
 
 ## Groupes multi-sociétés : qui utilise quoi ?
 
-![L'onglet Déploiements d'une application avec deux productions, chacune avec ses sociétés et ses serveurs.](/screenshots/blog/deployments-per-company-2026-12-13.png)
+![L'onglet Déploiements d'une application avec deux productions, chacune avec ses sociétés et ses serveurs.](/screenshots/blog/deployments-by-company-2026-12-13.png)
 
 Dans un groupe, une application ne sert pas toujours toutes les filiales, et elle tourne parfois en plusieurs exemplaires : une installation du MES par société ou par région, par exemple.
 

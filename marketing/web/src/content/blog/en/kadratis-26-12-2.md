@@ -51,7 +51,7 @@ See [Linked fields](https://doc.kadratis.com/analytics/#linked-fields) in the An
 
 ## Multi-company groups: who uses what?
 
-![The Deployments tab of an application with two production deployments, each with its companies and its servers.](/screenshots/blog/deployments-per-company-2026-12-13.png)
+![The Deployments tab of an application with two production deployments, each with its companies and its servers.](/screenshots/blog/deployments-by-company-2026-12-13.png)
 
 In a group, an application does not always serve every subsidiary, and it sometimes runs as several instances: one MES installation per company or per region, for example.
 

@@ -1809,13 +1809,23 @@ const PAGES = {
     },
   },
   // Release 26.12.2: the Deployments tab of an application with two production deployments, each reserved to a company, each with a server.
-  'deployments-per-company-2026-12-13': {
+  'deployments-by-company-2026-12-13': {
     frame: 1280,
     path: '/it/applications/7ba96137-75d3-440d-88bc-6659dd6bcc5b/deployments',
     waitFor: 'main',
     async prepare(page) {
       await sleep(2500);
       await hideDevBadge(page);
+      // The "n severe" badge comes from the technologies on PAR-APP-01 (shared with other applications): leave it out of the shot.
+      await page.evaluate(() => {
+        for (const el of document.querySelectorAll('main *')) {
+          if (!el.children.length && /^\d+ severe$/.test(el.textContent?.trim() || '')) {
+            let box = el;
+            while (box.parentElement && box.parentElement.tagName !== 'MAIN' && box.parentElement.textContent.trim() === box.textContent.trim()) box = box.parentElement;
+            box.style.display = 'none';
+          }
+        }
+      });
     },
   },
   // Release 26.12.1: Copy budget columns, 2025 Budget -> 2026 Budget (+3 %, "Overwrite existing data"), preview filtered on
