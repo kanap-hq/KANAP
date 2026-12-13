@@ -566,7 +566,7 @@
     "fullExport": "Exportación completa",
     "customSelection": "Selección personalizada",
     "fieldsSelected": "{{selected}} de {{total}} campos seleccionados",
-    "applicationsTemplateHint": "Escriba __ALL__ para todo el grupo. Separe los despliegues con un punto y coma y las empresas con |.\nprod/Europa:Norte|Sur; qa",
+    "applicationsTemplateHint": "En Empresas, escriba Norte; Sur o __ALL__ para todo el grupo.\nEn Despliegues, escriba prod/Europa:Norte|Sur; qa",
     "downloadTemplate": "Descargar plantilla",
     "downloadExample": "Descargar un ejemplo",
     "uploadDescription": "Cargue un CSV con separadores de punto y coma y títulos de columna exactos de la plantilla.",
