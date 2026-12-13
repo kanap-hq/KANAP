@@ -59,7 +59,7 @@ import { listAllPages as paginatedList } from '../../scripts/lib/list-all-pages.
 import { analyticsValuesText, fixtureDimensions, resolveFixtureLanguage, withFixtureDimensionValues } from './fixture-dimensions.mjs';
 import { planDemandScores, planScores, sameCriteriaValues } from './demand-scores.mjs';
 import { rewriteIncidentTaskLinks } from './incident-task-links.mjs';
-import { CONTRIBUTORS, PROJECT_DEPENDENCIES, PROJECT_SCORES, PROJECT_TEAMS, REQUEST_TEAMS, portfolioTeams } from './portfolio-story.mjs';
+import { CONTRACT_RATES, CONTRIBUTORS, PROJECT_DEPENDENCIES, PROJECT_SCORES, PROJECT_TEAMS, REQUEST_TEAMS, portfolioTeams, workdayReviews } from './portfolio-story.mjs';
 import { CAVE_PROJECT, CONTRACT_APPLICATIONS, caveProjectPhases, serviceDeskAgentTexts } from './sample-story.mjs';
 import { datasetTranslator, isTranslatedFile, resolveDatasetLanguage } from './translations/translate.mjs';
 
@@ -243,8 +243,9 @@ const INCIDENT_FILES = new Set(['19b-incident-tasks.csv', '31-incidents.csv', '3
 const INCIDENTS_LAST_DAY = '2026-10-19';
 const INCIDENT_YEAR_SHIFT = shiftIsoDate(INCIDENTS_LAST_DAY, YEAR_SHIFT) < localDay() ? YEAR_SHIFT : YEAR_SHIFT - 1;
 
+const PORTFOLIO_DAY = options.today ?? localDay();
 /** Whole weeks the portfolio's dates move by: from the week of 7 December 2026 to the week of the load. */
-const PORTFOLIO_WEEKS = portfolioWeekShift(options.today ?? localDay());
+const PORTFOLIO_WEEKS = portfolioWeekShift(PORTFOLIO_DAY);
 
 /**
  * A dataset file as loaded: its dates moved by YEAR_SHIFT (INCIDENT_YEAR_SHIFT for the incidents),
@@ -1085,6 +1086,12 @@ async function ensureCaveRequestConverted() {
     return;
   }
   const projectId = await caveProjectId();
+  // The conversion copies the demand's line. A project converted with --skip-relations still needs it.
+  if (!options.skipRelations) {
+    const id = await spendIdByName(t('CaveGuard IoT Platform'));
+    await apiPost(`/portfolio/requests/${request.id}/costs/lines`, { id });
+    if (projectId) await apiPost(`/portfolio/projects/${projectId}/costs/lines`, { id });
+  }
   if (projectId) {
     if (request.status !== 'converted') {
       await apiPatch(`/portfolio/requests/${request.id}`, { status: 'converted' });
@@ -1945,7 +1952,17 @@ async function ensurePortfolioTeamsAndCapacity() {
     if (existingId) await apiPatch(`/portfolio/teams/${existingId}`, body);
     else await apiPost('/portfolio/teams', body);
   }
-  for (const { email, team, availability } of CONTRIBUTORS) {
+  const types = await getAll('/portfolio/employment-types');
+  // An otherwise empty workspace can already have contract rates of its own.
+  const rates = await apiGet('/portfolio/cost-rates');
+  for (const type of types) {
+    if (rates.employment_types.some((rate) => rate.employment_type_id === type.id)) continue;
+    const daily_rate = CONTRACT_RATES[type.name];
+    if (type.is_system && daily_rate != null) {
+      await apiPut(`/portfolio/cost-rates/employment-types/${type.id}`, { daily_rate });
+    }
+  }
+  for (const { email, team, availability, contract, dailyRate } of CONTRIBUTORS) {
     const userId = await userIdByEmail(email);
     if (!userId) {
       warn(`User '${email}' not found; no contributor card`);
@@ -1957,10 +1974,12 @@ async function ensurePortfolioTeamsAndCapacity() {
       warn(`Team '${team}' not found for '${email}'`);
       continue;
     }
-    await apiPost(`/portfolio/team-members/by-user/${userId}`, {
+    const card = await apiPost(`/portfolio/team-members/by-user/${userId}`, {
       team_id: teamId,
       project_availability: availability,
+      employment_type_id: types.find((type) => type.name === contract)?.id,
     });
+    if (dailyRate != null) await apiPut(`/portfolio/cost-rates/contributors/${card.id}`, { daily_rate: dailyRate });
   }
   ok('Portfolio teams and capacity ensured');
 }
@@ -2128,10 +2147,6 @@ async function ensureCaveProjectStory() {
   if (appId) await apiPost(`/portfolio/projects/${projectId}/applications/bulk-replace`, { application_ids: [appId] });
   else warn(`Application 'CaveGuard IoT' not found for '${CAVE_REQUEST_NAME}'`);
 
-  const spendId = await spendIdByName(t('CaveGuard IoT Platform'));
-  if (spendId) await apiPost(`/portfolio/projects/${projectId}/opex/bulk-replace`, { opex_ids: [spendId] });
-  else warn(`Spend item 'CaveGuard IoT Platform' not found for '${CAVE_REQUEST_NAME}'`);
-
   const tasks = items(await apiGet(`/portfolio/projects/${projectId}/tasks`));
   const taskIdByTitle = new Map(tasks.map((task) => [task.title, task.id]));
   const userIds = new Map();
@@ -2160,24 +2175,90 @@ async function ensureCaveProjectStory() {
     booked += 1;
   }
 
-  const projectEntries = items(await apiGet(`/portfolio/projects/${projectId}/time-entries`));
-  for (const entry of CAVE_PROJECT_TIME) {
-    if (projectEntries.some((row) => row.notes === entry.notes)) continue;
-    const userId = await userOf(entry.email);
+  booked += await ensureProjectTime(projectId, CAVE_PROJECT_TIME.map((entry) => ({ ...entry, day: bookedDay(entry.day) })));
+  ok(`'${CAVE_REQUEST_NAME}': effort and links ensured (${booked} time entries added)`);
+}
+
+async function ensureProjectTime(projectId, entries) {
+  const route = `/portfolio/projects/${projectId}/time-entries`;
+  const existing = await getAll(route);
+  const users = await getAll('/users?limit=1000');
+  let booked = 0;
+  for (const entry of entries) {
+    const userId = firstBy(users, (user) => lower(user.email) === entry.email);
     if (!userId) {
       warn(`Time entry '${entry.notes}' was not booked`);
       continue;
     }
-    await apiPost(`/portfolio/projects/${projectId}/time-entries`, {
+    if (existing.some((row) => row.user_id === userId && row.notes === entry.notes)) continue;
+    await apiPost(route, {
       user_id: userId,
       hours: entry.hours,
       category: entry.category,
       notes: entry.notes,
-      logged_at: bookedDay(entry.day),
+      logged_at: entry.day,
     });
     booked += 1;
   }
-  ok(`'${CAVE_REQUEST_NAME}': effort and links ensured (${booked} time entries added)`);
+  return booked;
+}
+
+async function ensurePortfolioCosts() {
+  const workdayId = await projectIdByName(t('Workday Global Rollout'));
+  const storeId = await projectIdByName(t('Fromage-as-a-Service'));
+  const gradingId = await idByName('/portfolio/requests?limit=1000&status=all', t('AI Cheese Grading'));
+  const workday = `/portfolio/projects/${workdayId}/costs`;
+  const staff = await spendIdByName(t('IT Staff Augmentation'));
+  const year = BUDGET_YEAR;
+  // The shared line has a part in both budget years. Without a share each project counts it whole.
+  for (const [route, current, previous] of [
+    [workday, 10, { amount: 30000 }],
+    [`/portfolio/projects/${storeId}/costs`, 30, { pct: 25 }],
+    [`/portfolio/requests/${gradingId}/costs`, 5, null],
+  ]) {
+    await apiPost(`${route}/lines`, { id: staff });
+    await apiPut(`${route}/lines/${staff}/shares`, { year, pct: current });
+    if (previous) await apiPut(`${route}/lines/${staff}/shares`, { year: year - 1, ...previous });
+  }
+  const licence = await spendIdByName(t('Workday HCM'));
+  await apiPost(`${workday}/lines`, { id: licence });
+  await apiPut(`${workday}/lines/${licence}/shares`, { year, pct: 100 });
+  const costs = await apiGet(workday);
+  for (const [name, email] of [
+    [t('Contractor · Workday project manager · TRV-500'), 'jan.bakker@kaasmeester.example'],
+    [t('Contractor · Workday payroll consultant · TRV-500'), 'luca.ferrari@formaggio-supremo.example'],
+  ]) {
+    const id = await spendIdByName(name);
+    await apiPost(`${workday}/lines`, { id });
+    // Both contractors have nine days on Workday. Set even the other project years: blank means 100%.
+    const { dailyRate } = CONTRIBUTORS.find((person) => person.email === email);
+    for (const fiscalYear of costs.years) {
+      const days = fiscalYear === year - 1 ? 3 : fiscalYear === year ? 6 : 0;
+      const share = days ? { amount: days * dailyRate } : { pct: 0 };
+      await apiPut(`${workday}/lines/${id}/shares`, { year: fiscalYear, ...share });
+    }
+    await apiPut(`${workday}/lines/${id}/covered`, { user_ids: [await userIdByEmail(email)] });
+  }
+
+  // Workday was imported in progress. Freeze once, then add the training so the variance has a cause.
+  if (costs.budget.can_freeze) await apiPost(`${workday}/baseline`, {});
+  const label = t('Workday payroll training');
+  if (!costs.items.some((item) => item.label === label)) {
+    const recommended = await apiGet('/analytics-axes/recommended');
+    const pool = recommended.items.find((axis) => axis.code === 'cost_pool');
+    const services = pool.values.find((value) => value.key === 'outside_services');
+    const category_id = firstBy(costs.nature_dimension.values, (value) => value.name === services.name);
+    await apiPost(`${workday}/items`, { label, category_id: category_id || null, amounts: { [year]: 12000 } });
+  }
+
+  const today = localDay();
+  const reviews = workdayReviews(PORTFOLIO_DAY < today ? PORTFOLIO_DAY : today, t);
+  const booked = await ensureProjectTime(workdayId, reviews.flatMap((review, index) => [
+    { ...review, email: index % 2 ? 'jan.bakker@kaasmeester.example' : 'luca.ferrari@formaggio-supremo.example', category: 'it', hours: 8 },
+    { ...review, email: 'sophie.laurent@fromage-co.example', category: 'it', hours: 4 },
+    { ...review, email: 'maria.casanova@fromage-co.example', category: 'business', hours: 4 },
+  ]));
+  ok(`Portfolio costs ensured (${booked} Workday time entries added)`);
 }
 
 const COMPANY_ALLOCATIONS = [
@@ -3021,6 +3102,7 @@ async function runRelations() {
   await ensureRequestTeams();
   await ensureProjectDependencies();
   await ensureCaveProjectStory();
+  await ensurePortfolioCosts();
   step('allocations');
   await ensureCompanyAllocations();
 }

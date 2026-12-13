@@ -7,7 +7,9 @@ import { DataSource, QueryRunner } from 'typeorm';
 import type { PlanningRoadmapResponse } from '../dto/planning-roadmap.dto';
 import type { PlanningInput } from '../services/portfolio-planning-prepare';
 import { weekFriday, weekMonday } from '../services/portfolio-planning-calculation';
-import { todayIn } from '../services/portfolio-flow-report.service';
+import AdmZip = require('adm-zip');
+import { PortfolioWeeklyReportService } from '../services/portfolio-weekly-report.service';
+import { PortfolioFlowReportService, todayIn } from '../services/portfolio-flow-report.service';
 
 // Proposing and validating the roadmap (`POST /portfolio/planning/roadmap/propose` and `/validate`),
 // through the real permission guard and the controller, in a rolled-back transaction:
@@ -232,6 +234,49 @@ async function storedDates(runner: QueryRunner, id: string) {
   return row;
 }
 
+async function testReports(runner: QueryRunner, s: Seed, today: string) {
+  const weekly = new PortfolioWeeklyReportService();
+  const opts = { manager: runner.manager };
+  const query = { tenantId: s.tenantId, timeZone: 'Europe/Paris', startDate: today, endDate: today, entities: ['project' as const] };
+  const { projects } = await weekly.list(query, opts);
+  assert.deepEqual(projects.roadmapValidations, [{ day: today, projectCount: 4 }]);
+  assert.deepEqual(projects.modified, [], 'validation alone does not fill the modified list');
+  const filtered = await weekly.list({ ...query, projectIds: [s.projects.a] }, opts);
+  assert.deepEqual(filtered.projects.roadmapValidations, [{ day: today, projectCount: 1 }]);
+  assert.equal((await weekly.list({ ...query, projectIds: [s.projects.h] }, opts)).projects.roadmapValidations, undefined);
+  const csv = await weekly.exportCsv(query, { ...opts, language: 'fr' });
+  assert.match(csv.content, /Feuille de route validée/);
+  const sheet = new AdmZip((await weekly.exportXlsx(query, null, { ...opts, language: 'en' })).content);
+  assert.match(sheet.readAsText('xl/worksheets/sheet1.xml'), /Projects with new dates: 4/);
+
+  await runner.query('SAVEPOINT reports');
+  // Another validation on the same day and a manual change on one of the rescheduled projects.
+  await runner.query(
+    `INSERT INTO audit_log (tenant_id, table_name, record_id, action, before_json, after_json, source_ref)
+     VALUES ($1,'portfolio_projects',$2,'update','{"name":"Old"}','{"name":"New"}',NULL),
+            ($1,'portfolio_projects',$2,'update','{"planned_end":null}','{"planned_end":"2027-01-08"}',$3)`,
+    [s.tenantId, s.projects.a, 'roadmap-version:' + randomUUID()],
+  );
+  const mixed = (await weekly.list(query, opts)).projects;
+  assert.deepEqual(mixed.roadmapValidations?.map((v) => v.projectCount).sort(), [1, 4]);
+  assert.deepEqual(mixed.modified.map((p) => p.changes?.fields.map((f) => f.key)), [['name']]);
+
+  // Two closings, only one baseline. The dates the roadmap just wrote do not measure slippage.
+  await runner.query(
+    `UPDATE portfolio_projects SET status = 'done', baseline_end_date = CASE WHEN id = $2 THEN $4::date - 3 END
+     WHERE tenant_id = $1 AND id IN ($2, $3)`, [s.tenantId, s.projects.a, s.projects.b, today],
+  );
+  await runner.query(
+    `INSERT INTO audit_log (tenant_id, table_name, record_id, action, before_json, after_json)
+     SELECT tenant_id,'portfolio_projects',id,'update','{"status":"in_progress"}','{"status":"done"}'
+     FROM portfolio_projects WHERE tenant_id = $1 AND id IN ($2, $3)`, [s.tenantId, s.projects.a, s.projects.b],
+  );
+  const flow = await new PortfolioFlowReportService().getReport(s.tenantId, { timeZone: query.timeZone }, opts);
+  assert.equal(flow.leadTime.projects.done.withPlannedEnd, 1);
+  assert.equal(flow.leadTime.projects.done.medianOverrunDays, 3);
+  await runner.query('ROLLBACK TO SAVEPOINT reports');
+}
+
 async function testValidateAndReopen(h: Harness, runner: QueryRunner, s: Seed) {
   const today = todayIn('Europe/Paris');
   const deadline = weekFriday(1, today);
@@ -288,6 +333,8 @@ async function testValidateAndReopen(h: Harness, runner: QueryRunner, s: Seed) {
   assert.ok(projectRows.every((row) => row.source === 'user' && row.source_ref === `roadmap-version:${v1.id}`), 'the project rows name the version');
   assert.deepEqual(audit.filter((row) => row.table_name === 'portfolio_roadmap_versions').map((row) => row.record_id), [v1.id], 'one row for the validation');
   assert.deepEqual(h.notified, [], 'no notification');
+
+  await testReports(runner, s, today);
 
   // A second validation: version 2, and no second version 0.
   // The order sent places H, on hold, at the top, above S.

@@ -584,6 +584,7 @@
         "anomalies": {
           "completedWithOpenTasks": "Phase marquée terminée alors que certaines tâches sont encore ouvertes.",
           "endBeforeTaskEnd": "Une tâche liée a une échéance postérieure à la date de fin de la phase.",
+          "outsideDates": "En dehors des dates prévues du projet.",
           "overdue": "La date de fin de la phase est dépassée mais elle n'est pas terminée."
         },
         "strip": {
@@ -2051,6 +2052,10 @@
     },
     "weekly": {
       "title": "Bilan de la période",
+      "validations_one": "{{count}} validation de la feuille de route",
+      "validations_other": "{{count}} validations de la feuille de route",
+      "roadmap_one": "{{date}} · Feuille de route validée · Dates mises à jour pour {{count}} projet",
+      "roadmap_other": "{{date}} · Feuille de route validée · Dates mises à jour pour {{count}} projets",
       "filters": {
         "startDate": "Date de début",
         "endDate": "Date de fin",
@@ -2262,15 +2267,15 @@
         "outcome": "Issue",
         "completed": "Terminés",
         "medianDuration": "Durée médiane",
-        "medianGap": "Écart médian à la fin prévue"
+        "medianGap": "Écart médian à la fin prévue au lancement"
       },
       "rows": {
         "noType": "Sans type",
         "total": "Total",
         "converted": "Converties",
         "rejected": "Rejetées",
-        "gapOver_one": "{{gap}} sur {{count}} avec une fin prévue",
-        "gapOver_other": "{{gap}} sur {{count}} avec une fin prévue"
+        "gapOver_one": "{{gap}} sur {{count}} projet",
+        "gapOver_other": "{{gap}} sur {{count}} projets"
       },
       "messages": {
         "loadFailed": "Impossible de charger les données du rapport."

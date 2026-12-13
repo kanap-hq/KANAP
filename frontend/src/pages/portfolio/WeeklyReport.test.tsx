@@ -198,6 +198,14 @@ describe('WeeklyReport', () => {
     expect(screen.queryByText('Closed (0)')).toBeNull();
   });
 
+  it('shows and exports the validation even when no individual project was edited', async () => {
+    mockApi(report({ projects: { ...emptyLists(), roadmapValidations: [{ day: '2026-09-16', projectCount: 4 }] } }));
+    renderReport();
+    expect(await screen.findByText(/Roadmap validated · Dates updated for 4 projects/)).toBeVisible();
+    expect(screen.getByText(/0 modified · 0 closed · 1 roadmap validation/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled();
+  });
+
   it('keeps an empty list to its heading and renders a grid only when there are rows', async () => {
     mockApi(report({ requests: { created: [requestRow()], modified: [], closed: [] } }));
     renderReport();
