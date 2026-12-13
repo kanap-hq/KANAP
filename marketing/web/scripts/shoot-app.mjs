@@ -1784,6 +1784,50 @@ const PAGES = {
       await sleep(1200);
     },
   },
+  // Release 26.12.2: the Costs tab of a project in progress (PRJ-16 Cave Climate Digital Twin): frozen budget, actual, expected landing
+  // and variance in the banner, then time by contract type, budget lines by nature, entered costs, total. Read-only on the page.
+  'project-costs-2026-12-13': {
+    frame: 1920,
+    path: '/portfolio/projects/PRJ-16/costs',
+    waitFor: 'main',
+    async prepare(page) {
+      await page.waitForFunction(() => /Freeze|Budget|Expected/i.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+      await sleep(2500);
+      await hideDevBadge(page);
+      await page.mouse.move(5, 900);
+      await sleep(800);
+    },
+  },
+  // Release 26.12.2: a value of an analytics dimension (IT service > Email) with its linked fields in the Properties panel.
+  'linked-values-2026-12-13': {
+    frame: 1280,
+    path: '/master-data/analytics/4f330935-b710-4e52-84f8-4d1af9de4bf0',
+    waitFor: 'main',
+    async prepare(page) {
+      await sleep(2500);
+      await hideDevBadge(page);
+    },
+  },
+  // Release 26.12.2: the Deployments tab of an application with two production deployments, each reserved to a company, each with a server.
+  'deployments-by-company-2026-12-13': {
+    frame: 1280,
+    path: '/it/applications/7ba96137-75d3-440d-88bc-6659dd6bcc5b/deployments',
+    waitFor: 'main',
+    async prepare(page) {
+      await sleep(2500);
+      await hideDevBadge(page);
+      // The "n severe" badge comes from the technologies on PAR-APP-01 (shared with other applications): leave it out of the shot.
+      await page.evaluate(() => {
+        for (const el of document.querySelectorAll('main *')) {
+          if (!el.children.length && /^\d+ severe$/.test(el.textContent?.trim() || '')) {
+            let box = el;
+            while (box.parentElement && box.parentElement.tagName !== 'MAIN' && box.parentElement.textContent.trim() === box.textContent.trim()) box = box.parentElement;
+            box.style.display = 'none';
+          }
+        }
+      });
+    },
+  },
   // Release 26.12.1: Copy budget columns, 2025 Budget -> 2026 Budget (+3 %, "Overwrite existing data"), preview filtered on
   // "To replace", the totals by currency at the foot of the grid. Never "Copy": the page is only read.
   'budget-copy-preview-2026-12-06': {
