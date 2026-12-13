@@ -167,6 +167,7 @@ const FINANCIAL_WRITE_TOOLS: AiToolName[] = [
   'prepare_mutation_plan',
   'write_financial_plan',
   // A project's or a request's costs: the share of a linked line, a cost entered by hand.
+  'adjust_funded_effort',
   'set_cost_share',
   'add_cost_item',
   'bulk_update_budget_lines',
@@ -1236,8 +1237,8 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   // reference: "Fixe la part de BL-12 sur PRJ-5 à 30 %", "Ajoute un coût saisi Formation à PRJ-5".
   const hasRecordCostWriteIntent = (!question || hasPoliteRequest)
     && hasReferenceInGroup(referencedTypes, new Set<AiQueryEntityType>(['projects', 'requests']))
-    && containsAny(text, [/\b(?:part|parts|share|shares|cout saisi|couts saisis|entered cost|entered costs|cost item)\b/])
-    && containsAny(writeText, [/\b(?:fixe|fixer|set|mets|mettre|passe|passer|ajoute|ajouter|add|change|changer|modifie|modifier)\b/]);
+    && containsAny(text, [/\b(?:charge|jours finances|funded effort|effort|part|parts|share|shares|cout saisi|couts saisis|entered cost|entered costs|cost item)\b/])
+    && containsAny(writeText, [/\b(?:ajuste|ajuster|adjust|fixe|fixer|set|mets|mettre|passe|passer|ajoute|ajouter|add|change|changer|modifie|modifier)\b/]);
   const hasApplicationBulkEditIntent = hasApplicationBulkEditWrite(raw, text);
   // Status changes the general verb list misses: "marque … comme" retired, "annule" on a contract
   // or a budget line. A technology declaration ("indique que … a … installé") and "make … the main

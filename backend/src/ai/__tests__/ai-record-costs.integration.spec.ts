@@ -682,6 +682,7 @@ async function testTheMcpServer(): Promise<void> {
     const server = await mcp(runner, s, 'member');
     try {
       for (const [tool, args] of [
+        ['adjust_funded_effort', { ref: 'PRJ-1', line: 'BL-1', person: 'Bob Spec', target_days: 11, effort_type: 'it' }],
         ['set_cost_share', { entity_type: 'projects', ref: 'PRJ-1', line: 'BL-1', year: Y, pct: 30 }],
         ['add_cost_item', { entity_type: 'projects', ref: 'PRJ-1', label: 'X', amounts: { [Y]: 1 } }],
       ] as const) {
@@ -758,6 +759,86 @@ async function testAFrozenWorkspaceOrAnExpiredTrial(): Promise<void> {
   console.log('ok - a frozen workspace and an expired trial: no cost read by Kad or MCP, no cost card, through the real checks');
 }
 
+
+async function testFundedEffort() {
+  const { PortfolioProjectsController } = require('../../portfolio/portfolio-projects.controller');
+  const { AiMutationPreviewService } = require('../ai-mutation-preview.service');
+  const http = app.get(PortfolioProjectsController);
+  await inTransaction(async (runner, s) => {
+    const { tenantId, project, lines } = s;
+    const user_id = await one(runner, "SELECT id FROM users WHERE tenant_id = $1 AND first_name = 'Bob'", [tenantId]);
+    await runner.query("UPDATE role_permissions rp SET level = 'member' FROM users u WHERE u.tenant_id = $1 AND u.id = $2 AND rp.tenant_id = u.tenant_id AND rp.role_id = u.role_id AND rp.resource = 'portfolio_projects'", [tenantId, s.users.member]);
+    await runner.query('UPDATE portfolio_project_opex SET covered_user_ids = $3 WHERE tenant_id = $1 AND project_id = $2',
+      [tenantId, project, JSON.stringify([user_id])]);
+    await runner.query('INSERT INTO portfolio_project_opex (tenant_id, project_id, opex_id) VALUES ($1, $2, $3)', [tenantId, s.unfrozen, lines.A]);
+    const args = { user_id, target_days: 14.11, effort_type: 'it' };
+    const caller = (account: Account) => ({ ...aiContext(runner, s, account), permissions: { ...s.permissions[account], portfolio_projects: 'member' } });
+    const ctx = caller('member');
+    const before = await http.compareFundedEffort('PRJ-1', lines.A, args, ctx);
+    assert.deepEqual(before.blockers, []);
+    assert.deepEqual(before.other_projects.map((p: any) => p.id), [s.unfrozen]);
+    assert.ok(before.warnings.includes('multiple_lines'));
+    assert.equal(before.target_days, 14.11);
+    assert.equal(before.after_days, 24.11);
+    assert.ok(before.warnings.includes('rounding'));
+    assert.equal(before.years[0].reason, 'no_days');
+    const reader = { ...ctx, permissions: { ...ctx.permissions, portfolio_projects: 'reader' } };
+    assert.deepEqual((await http.compareFundedEffort(project, lines.A, args, reader)).blockers, ['read_only']);
+    await assert.rejects(http.adjustFundedEffort(project, lines.A, { ...args, revision: before.revision }, reader), { status: 403 });
+    for (const account of ['reader', 'detailed'] as const) {
+      await assert.rejects(http.compareFundedEffort(project, lines.A, args, caller(account)), { status: 403 });
+    }
+    await runner.query("UPDATE user_data_access_nodes SET access = 'read' WHERE tenant_id = $1 AND user_id = $2", [tenantId, s.users.limited]);
+    await as(runner, s, 'limited', async () => {
+      const limited = caller('limited');
+      await assert.rejects(http.compareFundedEffort(project, lines.B, args, limited), { status: 404 });
+      const visible = await http.compareFundedEffort(project, lines.A, args, limited);
+      assert.ok(!visible.warnings.includes('multiple_lines'));
+      assert.ok(!JSON.stringify(visible).includes(lines.B));
+      assert.ok((await http.adjustFundedEffort(project, lines.A, { ...args, revision: visible.revision }, limited)).applied);
+    });
+    const participant = { ...ctx, userId: s.contributors.bcOnly };
+    await assert.rejects(http.compareFundedEffort(project, lines.A, args, participant), { status: 404 });
+    await runner.query("INSERT INTO portfolio_project_team (tenant_id, project_id, user_id, role) VALUES ($1, $2, $3, 'business_team')", [tenantId, project, participant.userId]);
+    const scoped = await http.compareFundedEffort(project, lines.A, args, participant);
+    assert.deepEqual(scoped.other_projects, []);
+    assert.ok(!JSON.stringify(scoped).includes(s.unfrozen));
+    const input = { line: 'BL-1', person: 'Bob Spec', target_days: 14.11, effort_type: 'it' };
+    const server = await mcp(runner, s, 'member');
+    try {
+      const reply = await server.call('get_entity_detail', { entity_type: 'projects', entity_id: 'PRJ-1', funded_effort: input });
+      assert.equal(reply.isError, false, reply.text);
+      assert.equal(reply.json.data.funded_effort.after_days, before.after_days);
+      assert.deepEqual(reply.json.data.funded_effort.members, before.members);
+    } finally { await server.close(); }
+    const kad = aiContext(runner, s, 'member');
+    const preview = await card(kad, 'adjust_funded_effort', { ...input, ref: 'PRJ-1' });
+    assert.equal(preview.status, 'pending');
+    assert.match(preview.summary, /Bob Spec/);
+    const original = await http.compareFundedEffort(project, lines.A, args, ctx);
+    assert.equal(original.before_days, 20);
+    await runner.query('UPDATE portfolio_project_opex SET shares = $4 WHERE tenant_id = $1 AND project_id = $2 AND opex_id = $3',
+      [tenantId, project, lines.A, JSON.stringify({ [Y]: { pct: 5 } })]);
+    const stale = await http.adjustFundedEffort(project, lines.A, { ...args, revision: original.revision }, ctx);
+    assert.equal(stale.applied, false);
+    assert.ok(stale.blockers.includes('stale'));
+    const cards = app.get(AiMutationPreviewService);
+    const refused = await cards.executePreview(kad, preview.preview_id);
+    assert.equal(refused.status, 'failed');
+    assert.match(refused.error_message, /changed/);
+    const fresh = await card(kad, 'adjust_funded_effort', { ...input, ref: 'PRJ-1' });
+    const result = await cards.executePreview(kad, fresh.preview_id);
+    assert.equal(result.status, 'executed', result.error_message);
+    const replay = await http.compareFundedEffort(project, lines.A, args, ctx);
+    assert.equal(replay.before_days, 24.11);
+    assert.equal(replay.after_days, replay.before_days);
+    assert.deepEqual(replay.blockers, ['no_change']);
+    const log = await runner.query("SELECT after_json FROM audit_log WHERE tenant_id = $1 AND record_id = $2 AND source_ref = $3", [tenantId, project, fresh.preview_id]);
+    assert.equal(log.length, 2);
+    assert.doesNotMatch(JSON.stringify(log), /currency|rate|line_id|unit_price|shares/);
+    assert.equal((await routeCosts(runner, s, 'member', 'projects', project) as any).budget.baseline.total, 18200);
+  });
+}
 async function run(): Promise<void> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for ai-record-costs.integration.spec.ts.');
   const { AppModule } = require('../../app.module');
@@ -777,6 +858,7 @@ async function run(): Promise<void> {
       ['language', testTheRightInThePersonsLanguage],
       ['limits', async () => testTheLimitsSpeakOfTheTab()],
       ['two writes', testTheTwoWrites],
+      ['funded effort', testFundedEffort],
       ['business contributors', testTheBusinessContributors],
       ['mcp', testTheMcpServer],
       ['frozen', testAFrozenWorkspaceOrAnExpiredTrial],

@@ -1,3 +1,4 @@
+import { aiFunding, fundingInput } from './mutation/operations/adjust-funded-effort.ai-mutation-operation';
 import { catalogRefusalForModel, hasPreviewCatalogCodes, previewCatalogNamesForModel } from './ai-catalog-refusal';
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { describeZodIssues, invalidInputMessage } from './control-plane/dispatcher/ai-input-validation.util';
@@ -102,6 +103,7 @@ const GetEntityContextInputSchema = z.object({
 });
 
 const GetEntityDetailInputSchema = z.object({
+  funded_effort: fundingInput.optional().describe('Projects only. Compare the purchased and planned days of one covered person on a linked line across all years. A null target requires an explicit total.'),
   entity_type: AiDetailEntityTypeSchema.describe(`The entity family of the record: one of ${AI_DETAIL_ENTITY_TYPES.join(', ')}.`),
   entity_id: z.string().trim().min(1)
     .describe('The UUID of the record, or its reference where the family has one, such as APP-4, AST-9, PRJ-12, REQ-7, T-42, DOC-3, INC-12, BL-5, TEC-3, SUP-3, COMP-1, CTCT-2, DEPT-4 or CTR-2 (a contract; MEM-n is a contributor), or a CVE id such as CVE-2024-3094 on vulnerabilities. A cost center, a working-day calendar or an analytics dimension is also named by its code, such as FR-TRV-500, FR or it_tower.'),
@@ -569,7 +571,13 @@ export class AiToolRegistry {
           readOnly: true,
           execute: async (context, input): Promise<AiEntityDetailDto> => {
             await this.policy.assertEntityTypeReadAccess(context, input.entity_type, context.manager);
-            return this.withPageUrls(context, await this.queryExecutor.executeDetail(context, input));
+            const detail = await this.queryExecutor.executeDetail(context, input);
+            if (input.funded_effort) {
+              if (input.entity_type !== 'projects') throw new BadRequestException('Funded effort is available on projects.');
+              const { comparison } = await aiFunding(context, this.policy, detail.entity.id, input.funded_effort);
+              detail.data.funded_effort = comparison;
+            }
+            return this.withPageUrls(context, detail);
           },
         },
       ],
