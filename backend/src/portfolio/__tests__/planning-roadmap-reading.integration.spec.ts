@@ -5,7 +5,7 @@ import { NestFactory, Reflector } from '@nestjs/core';
 import { ForbiddenException } from '@nestjs/common';
 import { DataSource, QueryRunner } from 'typeorm';
 import type { PlanningRoadmapResponse } from '../dto/planning-roadmap.dto';
-import { weekIndex } from '../services/portfolio-planning-calculation';
+import { weekIndex, weekMonday } from '../services/portfolio-planning-calculation';
 
 // The roadmap on opening (`GET /portfolio/planning/roadmap`), read through the real permission
 // guard and the controller, in a rolled-back transaction:
@@ -18,6 +18,10 @@ import { weekIndex } from '../services/portfolio-planning-calculation';
 //   database gives its starts and ends back.
 
 process.env.STRIPE_SECRET_KEY = '';
+process.env.AI_CHAT_ENABLED = 'true';
+process.env.AI_MCP_ENABLED = 'true';
+process.env.AI_SETTINGS_ENABLED = 'true';
+process.env.SETTINGS_ENCRYPTION_SECRET ||= 'test-ai-secret';
 process.env.JWT_SECRET ||= 'test-jwt-secret-of-at-least-32-characters';
 process.env.S3_ENDPOINT ||= 'http://127.0.0.1:9';
 process.env.S3_BUCKET ||= 'planning-roadmap-reading-spec';
@@ -353,6 +357,130 @@ async function testOtherTenantSeesNothing(h: Harness, runner: QueryRunner, s: Se
   }
 }
 
+// The same accounts and projects through Kad and the MCP read group, with the surface checks on.
+async function testRoadmapTool(h: Harness, runner: QueryRunner, s: Seed) {
+  const { AiToolRegistry } = require('../../ai/ai-tool.registry');
+  const { AiMcpExposureService } = require('../../ai/control-plane/mcp/ai-mcp-exposure.service');
+  const tools = h.app.get(AiToolRegistry);
+  const { tenantId } = s;
+  const model = await insertId(runner,
+    `INSERT INTO ai_model_configs (tenant_id, name, provider, model, endpoint_url, api_key_encrypted, supports_vision, is_default)
+     VALUES ($1, 'roadmap', 'custom', 'test-model', 'https://llm.example.test/v1', 'test-secret', true, true)`, [tenantId]);
+  await runner.query(
+    `INSERT INTO ai_settings (tenant_id, chat_enabled, mcp_enabled, chat_model_config_id) VALUES ($1, true, true, $2)`,
+    [tenantId, model]);
+  const ai = await role(runner, tenantId, 'AI reader', { ai_chat: 'reader', ai_mcp: 'reader' });
+  await runner.query(`INSERT INTO user_roles (tenant_id, user_id, role_id) SELECT tenant_id, id, $2 FROM users
+    WHERE tenant_id = $1 AND id = ANY($3::uuid[])`, [tenantId, ai, Object.values(s.users)]);
+  const page = await getRoadmap(h, runner, tenantId, s.users.portfolioMember);
+
+  // Two distinct team names may coincide when accents are ignored. An exact match wins.
+  const { roadmapAnswer } = require('../../ai/ai-roadmap');
+  const teams = [{ id: 'other', name: 'Etudes' }, { id: s.team, name: 'Études' }];
+  const teamLoad = (team: string) => roadmapAnswer({ ...page, teams }, { team }, null);
+  assert.match(teamLoad('Études').summary, /10 days of planned work/);
+  assert.match(teamLoad('Etudes').summary, /No project capacity/);
+  assert.match(teamLoad('Ètudes').summary, /Several teams match/);
+
+  // A missed mandatory deadline counts separately, even if the planned finish holds.
+  const first = byRef(page, 'PRJ-51')!;
+  const deadline = { ...first, plannedEnd: weekMonday(4, page.today), againstCurrent: { code: 'holds', weeks: -1, who: null },
+    deadline: page.weekZero, deadlineGapWeeks: 3 };
+  const both = { ...byRef(page, 'PRJ-57')!, deadline: page.weekZero, deadlineGapWeeks: 2 };
+  const deadlines = roadmapAnswer({ ...page, projects: [deadline, both] }, {}, null);
+  assert.match(deadlines.week_basis!, /last Friday on or before/);
+  assert.equal(deadlines.late_projects.total, 1);
+  assert.match(deadlines.late_projects.items[0], /PRJ-57.*weeks? late/);
+  assert.equal(deadlines.mandatory_deadlines_at_risk.total, 2);
+  assert.match(deadlines.mandatory_deadlines_at_risk.items[0], /PRJ-51.*mandatory deadline .*3 weeks.*planned finish .*still holds/);
+  assert.match(deadlines.mandatory_deadlines_at_risk.items[1], /PRJ-57.*mandatory deadline .*2 weeks/);
+  assert.ok(!('total' in deadlines));
+  const large = { ...page, projects: [both, ...Array.from({ length: 25 }, (_, i) => ({ ...deadline, ref: 'PRJ-' + (100 + i) }))] };
+  const start = roadmapAnswer(large, {}, null);
+  assert.equal(start.next_offset, 25);
+  const end = roadmapAnswer(large, { offset: start.next_offset }, null);
+  assert.deepEqual(end.late_projects, { total: 1, items: [] });
+  assert.match(end.mandatory_deadlines_at_risk.items[0], /PRJ-124/);
+  assert.ok(end.complete);
+  const unfinished = { ...deadline, end: null, deadlineGapWeeks: null };
+  const load = roadmapAnswer({ ...page, projects: [unfinished], weeks: page.weeks.slice(0, 3) }, { person: 'MEM-72' }, null);
+  assert.match(load.summary, /release date is unknown/);
+
+  for (const surface of ['chat', 'mcp']) {
+    const context = (account: Account) => ({
+      tenantId, userId: s.users[account], manager: runner.manager, timeZone: 'Europe/Paris',
+      surface, authMethod: surface === 'chat' ? 'jwt' : 'api_key', isPlatformHost: false,
+    });
+    const read = (account: Account, input = {}) => tools.execute(context(account), 'get_roadmap', input);
+    if (surface === 'mcp') {
+      const { buildMcpApiKeyPolicyRecord } = require('../../ai/control-plane/mcp/ai-mcp-access-policy');
+      const list = (account: Account) => h.app.get(AiMcpExposureService)
+        .listToolJsonSchemas(context(account), buildMcpApiKeyPolicyRecord(), 'mcp:tools:list');
+      assert.ok((await list('bcPlanning')).some((t: any) => t.name === 'get_roadmap'));
+      assert.ok(!(await list('planningOnly')).some((t: any) => t.name === 'get_roadmap'));
+      const { AiCapabilityDispatcherService } = require('../../ai/control-plane/dispatcher/ai-capability-dispatcher.service');
+      const dispatched = await h.app.get(AiCapabilityDispatcherService).execute(context('bcPlanning'), {
+        capabilityName: 'get_roadmap', input: {}, execution: { surface, trigger_kind: 'mcp_client' },
+      });
+      assert.deepEqual(dispatched.output, await read('bcPlanning'));
+    }
+    for (const account of ['noPortfolio', 'planningOnly'] as const) {
+      await assert.rejects(read(account), /Portfolio planning and Projects/);
+    }
+    const masked = await read('bcPlanning');
+    const team = await read('bcPlanning', { team: 'Équipe Odet' });
+    for (const person of ['MEM-73', 'Unknown']) {
+      await refusedNaming(read('bcPlanning', { person }), 'portfolio_reports', surface);
+    }
+    const hidden = await read('bcPlanning', { project: 'PRJ-57' });
+    assert.deepEqual(hidden, await read('bcPlanning', { project: 'PRJ-999' }));
+    assert.match(masked.late_projects.items[0], /Unnamed project.*Equipe Odet/);
+    assert.match(team.summary, /10 days of planned work/);
+    assert.ok(team.items.some((line: string) => line.includes('PRJ-53')));
+    const text = JSON.stringify([masked, team, hidden]);
+    for (const secret of [...s.foreignSecrets, ...s.personSecrets, 'hidden-', 'Ailleurs']) {
+      assert.ok(!text.includes(secret), `${surface}: concealed ${secret}`);
+    }
+
+    const namedTeam = await read('portfolioMember', { team: 'Equipe Odet' });
+    assert.equal(namedTeam.summary, team.summary);
+    const report = await read('bcReports', { project: 'prj-57' });
+    assert.match(report.summary, /PRJ-57 Inventaire en retard.*weeks? late.*Erwan Kerdoncuff/);
+    assert.ok(report.summary.includes(byRef(page, 'PRJ-57')!.end!));
+    assert.ok(report.page_url.endsWith('/portfolio/planning?view=board&project=PRJ-57'));
+    const person = await read('bcReports', { person: 'Maëlys Quemener' });
+    assert.match(person.summary, /6 days of planned work/);
+    assert.ok(person.summary.includes(weekMonday(4, page.today)), 'a lighter week before the last busy week is not a release');
+    assert.ok(person.page_url.endsWith('/portfolio/planning?view=board&contributor=MEM-71'));
+    const week = await read('bcReports', { person: 'MEM-71', week: weekMonday(3, page.today) });
+    assert.deepEqual(week.items, ['PRJ-52 Migration secrete takes 2 days that week.']);
+    assert.match((await read('bcReports', { person: 'Yuna' })).summary, /Availability is unknown/);
+    await assert.rejects(read('bcReports', { person: 'Maelys', team: 'Equipe Odet' }), /Choose at most/);
+  }
+
+  const { AiPolicyService } = require('../../ai/ai-policy.service');
+  const billing = h.app.get(AiPolicyService).stripeConfig;
+  const configured = billing.isConfigured;
+  billing.isConfigured = () => true;
+  try {
+    await runner.query(
+      `INSERT INTO subscriptions (tenant_id, status, plan_name, active_seats, collection_method, latest_invoice_status, latest_invoice_created)
+       VALUES ($1, 'past_due', 'Cloud', 1, 'charge_automatically', 'open', now() - interval '60 days')`, [tenantId]);
+    for (const reason of ['SUBSCRIPTION_FROZEN', 'TRIAL_EXPIRED']) {
+      if (reason === 'TRIAL_EXPIRED') await runner.query(
+        `UPDATE subscriptions SET status = 'trialing', trial_end = now() - interval '1 day' WHERE tenant_id = $1`, [tenantId]);
+      for (const surface of ['chat', 'mcp']) {
+        const ctx = { tenantId, userId: s.users.portfolioMember, manager: runner.manager, surface, isPlatformHost: false };
+        const blocked = (e: any) => e.getResponse?.().error === reason;
+        await assert.rejects(tools.listAvailableTools(ctx), blocked, surface);
+        await assert.rejects(tools.execute(ctx, 'get_roadmap', {}), blocked, surface);
+      }
+    }
+  } finally {
+    billing.isConfigured = configured;
+  }
+}
+
 async function run() {
   const harness = await createHarness();
   try {
@@ -366,6 +494,7 @@ async function run() {
       await testNumbers(harness, runner, s);
       await testRights(harness, runner, s);
       await testServiceHoldsItsRights(runner, s);
+      await testRoadmapTool(harness, runner, s);
       await testOtherTenantSeesNothing(harness, runner, s, other);
     } finally {
       await runner.rollbackTransaction();

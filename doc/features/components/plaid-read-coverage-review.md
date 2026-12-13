@@ -94,6 +94,7 @@ Entity-to-resource mapping:
 | `get_filter_values` | Discovers exact set-like filter values for supported AI fields. | Returns `fields_ignored` and `complete=false` when a field is unsupported. |
 | `get_entity_detail` | Returns one readable entity as an AI-safe detailed DTO. | One item at a time. Use after `query_entities` identifies the target item. |
 | `get_entity_context` | Relationship-rich context for applications, assets, projects, requests, and tasks. | Complements detail reads; not the generic detail mechanism. |
+| `get_roadmap` | Forecast finishes, delays, planned workload and availability on the portfolio roadmap. | Requires Portfolio planning and Projects. Portfolio reports allows named people and lifts the participation mask on the roadmap. |
 | `get_entity_comments` | Paginated comments for projects and tasks. | Uses `offset` and `limit`; request comments are not exposed yet. |
 | `search_knowledge` | Searches readable knowledge documents. | Uses `offset` and `limit`; library permissions apply. |
 | `get_document` | Reads one knowledge document's markdown DTO. | Attachment binary content, versions, and workflow/activity are not exposed here. |
@@ -108,7 +109,7 @@ Entity-to-resource mapping:
 | Connections | Search, query, aggregate, detail. | Covers connection identity, topology, lifecycle, source/destination, protocols, risk fields, legs in detail. |
 | Interfaces | Search, query, aggregate, detail. | Covers source/target apps, business process, data class/category, lifecycle, criticality, bindings and attachment metadata in detail. |
 | Locations | Search, query, aggregate, detail. | Covers location metadata, provider/hosting/country/city, sub-locations, contacts/links when included by service detail. |
-| Projects | Search, query, aggregate, detail, relationship context, comments. | Relationship context remains the richest project graph; reports, full activity pagination, and capacity planning are out of scope. |
+| Projects | Search, query, aggregate, detail, relationship context, comments. | The roadmap has its own read tool. Other reports and full activity pagination remain out of scope. |
 | Requests | Search, query, aggregate, detail, relationship context. | Request comments and full activity/decision pagination are not first-class AI reads yet. |
 | Tasks | Search, query, aggregate, detail, relationship context, comments. | Attachments/time entries are not fully surfaced as separate AI reads yet. |
 | Knowledge documents | Search, query, aggregate, detail, markdown document read. | Binary attachments are metadata-only; version history, workflow decisions, locks, and activity are not first-class AI reads. |
@@ -145,7 +146,7 @@ Incident linked groups are many-to-many, as the task linked groups are: the grou
 These areas are still not separate AI entity families in this stage:
 
 - App instances/deployments, app-asset assignments, interface bindings, interface mapping rules, connection legs/protocol rows, allocation rows, spend/CAPEX version rows, and other child/link tables. They are surfaced through parent detail where current services return them.
-- Portfolio planning, roadmap, capacity, weekly/status reports, dashboard views, and generated report outputs.
+- Weekly and status reports, dashboard views, and generated report outputs.
 - Currency snapshots, budget freeze/copy/reset operational state, and tenant/admin/platform settings (the rates and the currency settings are the `exchange_rates` family).
 - Audit logs (a record's own history is read through its History tab), billing/subscription records, auth settings, security events, notification preferences, and AI conversations outside the current runtime context.
 - A person's own access ("what can I see?"): their roles are in the chat's user context; their data access is not read for themselves.
