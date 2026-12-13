@@ -62,7 +62,11 @@ Choisissez **Simuler une demande** et cherchez la demande par nom ou référence
 
 La demande prend place selon son score, avec ses responsables, son équipe et ses dépendances envers les projets. La charge retenue correspond au milieu de chaque tranche ou à 1,5 fois le seuil pour une tranche ouverte. Par exemple, une estimation de 10 à 20 jours donne 15 jours. La date de livraison cible permet de vérifier la semaine de livraison sans modifier la priorité.
 
-Avec **Ajuster la charge**, essayez d’autres nombres de jours pour l’IT et le métier. Si l’estimation manque ou si une tranche est illisible, indiquez les jours avant de vérifier les dates. Ces changements valent uniquement pour cette simulation. Choisissez **Retirer la demande** avant de valider le plan. La simulation ne crée aucun projet.
+Dans **Charge de la demande**, vérifiez les jours IT et métier. Si vous pouvez lire les rapports du portefeuille, ajoutez ou retirez des contributeurs et modifiez leurs pourcentages. Le solde se répartit entre les autres contributeurs. **Répartir à parts égales** efface la répartition manuelle. **Réinitialiser** reprend les valeurs de la demande.
+
+Choisissez **Ajouter à la simulation**, même si une équipe manque. Quand une équipe a des jours sans contributeur, le travail de l’autre peut être planifié. La date de fin reste inconnue. Sans aucun contributeur, la demande apparaît dans **À compléter**. Les jours métier influencent les dates uniquement si la feuille de route les prend en compte.
+
+Utilisez **Ajuster la charge** pour revoir la simulation. La demande reste inchangée. Choisissez **Retirer la demande** avant de valider le plan. La simulation ne crée aucun projet.
 
 ### Le tableau
 

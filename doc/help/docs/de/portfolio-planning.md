@@ -62,7 +62,11 @@ Wählen Sie **Anfrage simulieren** und suchen Sie nach Name oder Referenz. Sie k
 
 Die Roadmap ordnet die Anfrage nach ihrer Prioritätsbewertung ein und übernimmt die Verantwortlichen, das Team und die Projektabhängigkeiten. Der Aufwand entspricht der Mitte des jeweiligen Bereichs oder dem 1,5-Fachen des Schwellenwerts bei einem nach oben offenen Bereich. Eine Schätzung von 10 bis 20 Tagen ergibt beispielsweise 15 Tage. Mit dem angestrebten Liefertermin prüfen Sie die Lieferwoche, ohne die Priorität zu ändern.
 
-Mit **Aufwand anpassen** probieren Sie andere Tageswerte für IT und Fachbereich aus. Fehlt die Schätzung oder ist ein Bereich nicht lesbar, geben Sie die Tage ein, bevor Sie die Termine prüfen. Diese Änderungen gelten nur für diese Simulation. Wählen Sie vor der Freigabe des Plans **Anfrage entfernen**. Die Simulation erstellt kein Projekt.
+Prüfen Sie unter **Aufwand der Anfrage** die Tage für IT und Fachbereich. Mit Leserechten für Portfolioberichte können Sie Mitwirkende hinzufügen oder entfernen und ihre Anteile ändern. Der Rest verteilt sich auf die übrigen Personen. **Gleichmäßig verteilen** hebt die manuelle Aufteilung auf. **Zurücksetzen** stellt die Werte der Anfrage wieder her.
+
+Wählen Sie **Zur Simulation hinzufügen**, auch wenn ein Team fehlt. Sind die Tage eines Teams niemandem zugewiesen, lässt sich die Arbeit des anderen Teams dennoch planen. Das Enddatum bleibt offen. Ist niemand zugewiesen, erscheint die Anfrage unter **Zu vervollständigen**. Die Tage des Fachbereichs wirken sich nur auf die Termine aus, wenn die Roadmap sie berücksichtigt.
+
+Mit **Aufwand anpassen** ändern Sie die Simulation. Die Anfrage bleibt unverändert. Wählen Sie vor der Freigabe des Plans **Anfrage entfernen**. Die Simulation erstellt kein Projekt.
 
 ### Die Übersicht
 

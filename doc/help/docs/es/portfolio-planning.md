@@ -62,7 +62,11 @@ Elija **Simular una solicitud** y busque por nombre o referencia. También puede
 
 La solicitud se incorpora según su puntuación de prioridad, con sus responsables, equipo y dependencias de proyectos. El esfuerzo corresponde al punto medio de cada intervalo o a 1,5 veces el umbral si el intervalo es abierto. Por ejemplo, una estimación de 10 a 20 días da 15 días. La fecha objetivo de entrega permite comprobar la semana de entrega sin cambiar la prioridad.
 
-Con **Ajustar el esfuerzo** puede probar otros valores en días para TI y negocio. Si falta la estimación o un intervalo es ilegible, indique los días antes de comprobar las fechas. Estos cambios solo se aplican a esta simulación. Elija **Retirar la solicitud** antes de validar el plan. La simulación no crea ningún proyecto.
+En **Esfuerzo de la solicitud**, revise los días de TI y negocio. Si puede leer los informes de cartera, añada o quite colaboradores y ajuste sus porcentajes. El resto se reparte entre los demás colaboradores. **Repartir a partes iguales** elimina el reparto manual. **Restablecer** recupera los valores de la solicitud.
+
+Elija **Añadir a la simulación** aunque falte un equipo. Si un equipo tiene días sin asignar, se puede planificar el trabajo del otro. La fecha de fin queda pendiente. Si no hay colaboradores, la solicitud aparece en **Por completar**. Los días de negocio solo afectan a las fechas cuando la hoja de ruta los tiene en cuenta.
+
+Use **Ajustar el esfuerzo** para revisar la simulación. La solicitud se mantiene sin cambios. Elija **Retirar la solicitud** antes de validar el plan. La simulación no crea ningún proyecto.
 
 ### El tablero
 

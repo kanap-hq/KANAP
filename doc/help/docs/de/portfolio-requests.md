@@ -355,7 +355,7 @@ Verwenden Sie verwaltete Dokumente für die zentrale Anfragen-Erzählung, die im
 
 ## Eine Anfrage in ein Projekt umwandeln
 
-Um vor der Entscheidung zu sehen, welche Projekte sich verschieben würden, wählen Sie in der Kopfzeile **Anfrage simulieren**. Die [Roadmap](portfolio-planning.md) zeigt die Auswirkungen, ohne die Anfrage umzuwandeln.
+Um vor der Entscheidung zu sehen, welche Projekte sich verschieben würden, wählen Sie in der Kopfzeile **Anfrage simulieren**. Prüfen Sie den Aufwand und die Mitwirkenden und wählen Sie **Zur Simulation hinzufügen**. Die [Roadmap](portfolio-planning.md) zeigt die Auswirkungen, ohne die Anfrage umzuwandeln.
 
 Sobald eine Anfrage **Genehmigt** erreicht, bietet der Arbeitsbereich **In Projekt umwandeln** in der Kopfzeile an, für eine Person, die Projekte anlegen darf.
 

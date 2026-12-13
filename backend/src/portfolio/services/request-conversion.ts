@@ -1,11 +1,22 @@
 import type { EntityManager } from 'typeorm';
 
-/** The midpoint of a time band, or its lower bound plus half for an open band. */
-export function parseEffortFromLabel(label: string): number | null {
+type Band = { min: number; max: number | null };
+
+function effortBand(label: string): Band | null {
   const open = label?.match(/^>(\d+)/);
-  if (open) return Number(open[1]) * 1.5;
+  if (open) return { min: Number(open[1]), max: null };
   const range = label?.match(/^(\d+)-(\d+)/);
-  return range ? (Number(range[1]) + Number(range[2])) / 2 : null;
+  return range ? { min: Number(range[1]), max: Number(range[2]) } : null;
+}
+
+/** The midpoint of a time band, or its lower bound plus half for an open band. */
+function estimate(band: Band): number {
+  return band.max == null ? band.min * 1.5 : (band.min + band.max) / 2;
+}
+
+export function parseEffortFromLabel(label: string): number | null {
+  const band = effortBand(label);
+  return band && estimate(band);
 }
 
 /** One read for both sides. A chosen band that disappeared or cannot be read differs from an empty answer. */
@@ -19,18 +30,20 @@ export async function requestEffort(manager: EntityManager, tenantId: string, va
        AND COALESCE($2::jsonb ->> c.id::text, '') <> ''`,
     [tenantId, JSON.stringify(values)],
   );
+  const bands: Partial<Record<'it' | 'business', Band>> = {};
   const unreadable: ('it' | 'business')[] = [];
   const effort = (side: 'it' | 'business') => {
     const row = rows.find((r) => r.system_key === 'time_estimation_' + side);
     if (!row) return null;
-    const days = parseEffortFromLabel(row.label ?? '');
-    if (days == null || !Number.isFinite(days)) {
+    const band = effortBand(row.label ?? '');
+    if (!band || !Number.isFinite(estimate(band))) {
       unreadable.push(side);
       return null;
     }
-    return days;
+    bands[side] = band;
+    return estimate(band);
   };
-  return { effortIt: effort('it'), effortBusiness: effort('business'), unreadable };
+  return { effortIt: effort('it'), effortBusiness: effort('business'), unreadable, bands };
 }
 
 /** Conversion and simulation both follow a direct project or the first project linked to a prerequisite request. */

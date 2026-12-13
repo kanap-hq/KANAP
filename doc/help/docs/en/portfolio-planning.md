@@ -62,7 +62,11 @@ Choose **Simulate a request** and search by name or reference. You can also use 
 
 The request joins the plan at its priority score, with its leads, team and project dependencies. Each time estimate uses the midpoint of the range, or 1.5 times the threshold for an open range. For example, 10 to 20 days gives 15 days. The target delivery date lets you check the delivery week without changing priority.
 
-Use **Adjust effort** to try different numbers of days for IT and the business. If the estimate is missing or a range cannot be read, enter the days before checking the dates. These changes apply only to this simulation. Choose **Remove request** before validating a plan. The simulation creates no project.
+In **Request effort**, check the IT and business days. If you can read portfolio reports, you can add or remove contributors and edit their percentages. The remaining share is distributed among the other contributors. **Split equally** clears the manual split. **Reset** restores the request values.
+
+Choose **Add to simulation** even if a team is missing. When a team has days but nobody assigned, the other team's work can still be scheduled. The end date stays unknown. If nobody is assigned, the request appears under **To complete**. Business days only affect dates when the roadmap counts them.
+
+Use **Adjust effort** to revise the simulation. The request stays unchanged. Choose **Remove request** before validating a plan. The simulation creates no project.
 
 ### The board
 

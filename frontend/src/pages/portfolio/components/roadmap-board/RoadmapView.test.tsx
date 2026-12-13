@@ -264,9 +264,65 @@ describe('Roadmap exploration', () => {
     projects: [...proposal.projects, project(request.ref, 3, { ref: request.ref, name: request.name })],
   };
 
-  it('simulates a request from its address and drops it before validating', async () => {
+  const draft = { ...request, bands: { it: { min: 10, max: 20 } }, it: [
+    { personId: 'marc', firstName: 'Marc', lastName: 'Petit', lead: true, pct: 100, availability: 10 },
+  ], business: [] };
+
+  it('leaves the opening untouched on cancel, including after clearing the team', async () => {
+    api.get.mockResolvedValueOnce({ data }).mockResolvedValueOnce({ data: draft });
+    renderAt('/portfolio/planning?view=board&request=REQ-3');
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Marc Petit' }));
+    expect(screen.getByText(/No contributor assigned for these 15 MD/)).toBeVisible();
+    expect(button('Add to simulation')).toBeEnabled();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByTestId('location')).not.toHaveTextContent('request=');
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('shares days, keeps the edits on reopening, and resets to the request', async () => {
+    api.get.mockResolvedValueOnce({ data }).mockResolvedValueOnce({ data: draft });
     api.post.mockResolvedValueOnce({ data: simulation });
     renderAt('/portfolio/planning?view=board&request=REQ-3');
+    const it = within(await screen.findByRole('group', { name: 'IT' }));
+    fireEvent.change(it.getByLabelText('IT effort (MD)'), { target: { value: '35' } });
+    fireEvent.click(it.getByRole('button', { name: 'Add contributor' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Ada Lovelace' }));
+    fireEvent.change(it.getByLabelText('Share for Marc Petit in %'), { target: { value: '60' } });
+    expect(it.getByText('21 MD')).toBeVisible();
+    expect(it.getByText('14 MD')).toBeVisible();
+    fireEvent.click(button('Add to simulation'));
+    await screen.findByTestId('roadmap-panel');
+    expect(api.post.mock.calls[0][1].request).toEqual({ ref: 'REQ-3', effortIt: 35, it: [
+      { personId: 'marc', pct: 60 }, { personId: 'u-ada', pct: 40 },
+    ] });
+    api.get.mockResolvedValueOnce({ data: draft });
+    fireEvent.click(button('Adjust effort'));
+    expect(await screen.findByText('21 MD')).toBeVisible();
+    fireEvent.click(button('Split equally'));
+    expect(screen.getAllByText('17.5 MD')).toHaveLength(2);
+    fireEvent.click(button('Reset'));
+    expect(screen.getByText('15 MD')).toBeVisible();
+    fireEvent.click(button('Remove Marc Petit'));
+    fireEvent.click(button('Recalculate'));
+    await waitFor(() => expect(api.post.mock.calls[1][1].request).toEqual({ ref: 'REQ-3', it: [] }));
+  });
+
+  it('keeps effort totals editable without showing a personal picker to readers of teams', async () => {
+    api.get.mockResolvedValueOnce({ data: { ...data, readsPersons: false, persons: [] } })
+      .mockResolvedValueOnce({ data: { ...request, bands: {} } });
+    renderAt('/portfolio/planning?view=board&request=REQ-3');
+    expect(await screen.findByLabelText('IT effort (MD)')).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Add contributor' })).toBeNull();
+  });
+
+  it('simulates a request from its address and drops it before validating', async () => {
+    api.post.mockResolvedValueOnce({ data: simulation });
+    api.get.mockResolvedValueOnce({ data }).mockResolvedValueOnce({ data: draft });
+    renderAt('/portfolio/planning?view=board&request=REQ-3');
+    const add = await screen.findByRole('button', { name: 'Add to simulation' });
+    expect(api.post).not.toHaveBeenCalled();
+    fireEvent.click(add);
     const panel = await screen.findByTestId('roadmap-panel');
     expect(api.post).toHaveBeenCalledTimes(1);
     expect(api.post.mock.calls[0][1].request).toEqual({ ref: request.ref });
@@ -283,28 +339,24 @@ describe('Roadmap exploration', () => {
   it('selects an eligible request, corrects an unreadable estimate and keeps it across settings', async () => {
     await explore();
     api.get.mockResolvedValueOnce({ data: { items: [{ id: 'r', item_number: 3, name: request.name }] } });
-    api.post.mockResolvedValueOnce({ data: {
-      ...proposal, simulatedRequest: { ...request, effortIt: null, unreadable: ['it'] },
-      missing: { ...proposal.missing, excluded: [{ project: { ...request, key: request.ref }, code: 'effort_missing' }] },
-    } });
+    api.get.mockResolvedValueOnce({ data: { ...draft, effortIt: null, unreadable: ['it'] } });
     fireEvent.click(button('Simulate a request'));
     fireEvent.click(await screen.findByRole('option', { name: /Payroll/ }));
-    const filter = JSON.parse(api.get.mock.calls[api.get.mock.calls.length - 1][1].params.filters);
+    const filter = JSON.parse(api.get.mock.calls.find(([url]) => url === '/portfolio/requests')![1].params.filters);
     expect(filter.status.values).toEqual(['pending_review', 'candidate', 'approved', 'on_hold']);
-    await screen.findByText(/Unreadable estimate/);
-    fireEvent.click(button('Adjust effort'));
-    expect(button('Recalculate')).toBeDisabled();
+    await screen.findByRole('button', { name: 'Add to simulation' });
     fireEvent.change(screen.getByLabelText('IT effort (MD)'), { target: { value: '12.5' } });
     api.post.mockResolvedValue({ data: { ...simulation, simulatedRequest: { ...request, effortIt: 12.5 } } });
-    fireEvent.click(button('Recalculate'));
+    fireEvent.click(button('Add to simulation'));
     await screen.findByTestId('roadmap-panel');
     choose('Simultaneous projects per person', '1');
-    await waitFor(() => expect(api.post.mock.calls).toHaveLength(4));
-    expect(api.post.mock.calls[api.post.mock.calls.length - 1][1].request).toEqual({ ref: 'REQ-3', effortIt: 12.5, effortBusiness: 0 });
+    await waitFor(() => expect(api.post.mock.calls).toHaveLength(3));
+    expect(api.post.mock.calls[api.post.mock.calls.length - 1][1].request).toEqual({ ref: 'REQ-3', effortIt: 12.5 });
   });
 
   it('does not open a request from its address without the right to read requests', async () => {
     auth.requests = false;
+    api.get.mockResolvedValueOnce({ data }).mockResolvedValueOnce({ data: draft });
     renderAt('/portfolio/planning?view=board&request=REQ-3');
     await screen.findByRole('button', { name: 'Simulation' });
     expect(screen.queryByRole('button', { name: 'Simulate a request' })).toBeNull();
@@ -313,7 +365,9 @@ describe('Roadmap exploration', () => {
 
   it('drops the previous request when the next calculation refuses access', async () => {
     api.post.mockResolvedValueOnce({ data: simulation });
+    api.get.mockResolvedValueOnce({ data }).mockResolvedValueOnce({ data: draft });
     renderAt('/portfolio/planning?view=board&request=REQ-3');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to simulation' }));
     await screen.findByTestId('roadmap-panel');
     api.post.mockRejectedValueOnce({ response: { status: 404, data: { code: 'roadmap_request_unavailable' } } });
     choose('Simultaneous projects per person', '1');
@@ -324,15 +378,17 @@ describe('Roadmap exploration', () => {
   it('forgets previous search results when a comparison detects loss of request access', async () => {
     await explore();
     api.get.mockResolvedValueOnce({ data: { items: [{ id: 'r', item_number: 3, name: request.name }] } });
+    api.get.mockResolvedValueOnce({ data: draft });
     api.post.mockResolvedValueOnce({ data: simulation });
     fireEvent.click(button('Simulate a request'));
     fireEvent.click(await screen.findByRole('option', { name: /Payroll/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to simulation' }));
     await screen.findByTestId('roadmap-panel');
     api.post.mockRejectedValue({ response: { status: 404, data: { code: 'roadmap_request_unavailable' } } });
     fireEvent.click(button('Compare'));
     await screen.findByRole('button', { name: 'Simulation' });
     expect(screen.queryByText(/Payroll/)).toBeNull();
-    expect(api.get).toHaveBeenCalledTimes(3);
+    expect(api.get).toHaveBeenCalledTimes(4);
     api.post.mockResolvedValueOnce({ data: proposal });
     fireEvent.click(button('Simulation'));
     await screen.findByText('Simulation · Nothing saved');

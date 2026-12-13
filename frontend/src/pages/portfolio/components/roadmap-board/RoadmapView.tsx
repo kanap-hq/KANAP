@@ -99,18 +99,14 @@ function RoadmapContent() {
     (target ?? document.querySelector<HTMLElement>('.rb-row[tabindex="0"]'))?.focus({ preventScroll: true });
   }, [selection, select, searchParams, setSearchParams]);
 
-  const handledRequest = React.useRef<string | null>(null);
-  React.useEffect(() => {
-    if (!askedRequest) { handledRequest.current = null; return; }
-    if (!opening.data || !canSimulate || handledRequest.current === askedRequest || !/^REQ-[1-9]\d{0,9}$/.test(askedRequest)) return;
-    handledRequest.current = askedRequest;
-    calculate({ request: { ref: askedRequest }, settings: opening.data.settings, slots: [], removed: [] });
+  const dismissRequest = () => {
+    if (!askedRequest) return;
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
       next.delete('request');
       return next;
     }, { replace: true });
-  }, [askedRequest, canSimulate, opening.data, calculate, setSearchParams]);
+  };
 
   // Select a newly scheduled request, including after completing an estimate.
   const scheduledRequest = data?.projects.find((p) => p.key === data.simulatedRequest?.ref)?.key;
@@ -182,7 +178,7 @@ function RoadmapContent() {
   };
   const simulate = (request: Exploration['request']) => {
     const current = input ?? { settings: data.settings, slots: [], removed: [] };
-    const keep = (id: string) => !!request || id !== current.request?.ref;
+    const keep = (id: string) => request?.ref === current.request?.ref || id !== current.request?.ref;
     change({ ...current, request, slots: current.slots.filter(keep), rank: current.rank?.filter(keep) });
   };
   const remove = input && !pending && !restart ? ({ id, name, ref }: RoadmapProject) => {
@@ -260,7 +256,8 @@ function RoadmapContent() {
   return frame(
     <>
       <Stack direction="row" alignItems="center" flexWrap="wrap" useFlexGap gap={1} sx={{ mb: 1.5 }}>
-        {canSimulate && <RequestSimulation roadmap={data} change={simulate}
+        {canSimulate && <RequestSimulation roadmap={data} change={simulate} current={input?.request}
+          asked={askedRequest} dismiss={dismissRequest} onLostAccess={back}
           disabled={pending || validation.isPending || !!restart} />}
         {input ? (
           <>

@@ -143,8 +143,10 @@ export type RoadmapSelection = { kind: 'project' | 'person' | 'missing' | 'compa
 
 export type RoadmapSettingsValue = RoadmapResponse['settings'];
 
+export type RequestShare = { personId: string; pct: number };
+
 export interface Exploration {
-  request?: { ref: string; effortIt?: number; effortBusiness?: number };
+  request?: { ref: string; effortIt?: number; effortBusiness?: number; it?: RequestShare[]; business?: RequestShare[] };
   settings: RoadmapSettingsValue;
   rank?: string[];
   /** Readable slots, including projects temporarily outside the calculation. */

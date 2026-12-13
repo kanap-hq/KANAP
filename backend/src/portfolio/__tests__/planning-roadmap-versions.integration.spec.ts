@@ -187,8 +187,8 @@ async function seed(runner: QueryRunner): Promise<Seed> {
 }
 
 /** A route as a request reaches it: the real permission guard, then the controller. */
-async function call(h: Harness, runner: QueryRunner, tenantId: string, userId: string, method: 'getPlanningRoadmap' | 'proposePlanningRoadmap' | 'validatePlanningRoadmap', body?: unknown, guard = h.guard): Promise<PlanningRoadmapResponse> {
-  const req: any = { user: { sub: userId }, queryRunner: runner, method: method === 'getPlanningRoadmap' ? 'GET' : 'POST', tenant: { id: tenantId } };
+async function call(h: Harness, runner: QueryRunner, tenantId: string, userId: string, method: 'getRequestDraft' | 'getPlanningRoadmap' | 'proposePlanningRoadmap' | 'validatePlanningRoadmap', body?: unknown, guard = h.guard): Promise<PlanningRoadmapResponse> {
+  const req: any = { user: { sub: userId }, queryRunner: runner, method: method.startsWith('get') ? 'GET' : 'POST', tenant: { id: tenantId } };
   const context = {
     getHandler: () => h.Controller.prototype[method],
     getClass: () => h.Controller,
@@ -257,6 +257,14 @@ async function testRequest(h: Harness, runner: QueryRunner, s: Seed) {
     `INSERT INTO portfolio_request_dependencies (tenant_id, request_id, depends_on_project_id, depends_on_request_id)
      VALUES ($1, $2, $3, NULL), ($1, $2, NULL, $4)`, [tenantId, request, projects.b, converted]);
   const ref = 'REQ-1';
+  const draft = (account: Account) => call(h, runner, tenantId, users[account], 'getRequestDraft', ref) as Promise<any>;
+  const source = await draft('member');
+  assert.deepEqual(source.bands.it, { min: 10, max: 20 });
+  assert.deepEqual(source.it.map((p: any) => [p.personId, p.pct, p.lead]), [[people.x, 10, true], [people.y, 90, false]]);
+  assert.deepEqual(source.business, []);
+  assert.equal((await draft('bc')).it, undefined);
+  await refused(draft('planningOnlyAdmin'), ForbiddenException, 'without requests');
+  await refused(draft('bcReports'), NotFoundException, 'outside scope');
   const input = { request: { ref } };
   const before = await propose('admin', {});
   const result = await propose('member', input);
@@ -271,6 +279,36 @@ async function testRequest(h: Harness, runner: QueryRunner, s: Seed) {
   assert.ok(row.start! > byId(result, projects.b)!.end!);
   const assigned = result.weeks.flatMap((w) => w.load.filter((l) => l.projectKey === ref));
   assert.deepEqual(new Set(assigned.map((a) => a.who.personId)), new Set([people.x, people.y]));
+  const x = { personId: people.x, pct: 100 };
+  const partial = { ref, effortIt: 35, effortBusiness: 15, it: [x], business: [] };
+  const settings = { countBusinessEffort: true };
+  const incomplete = await propose('member', { request: partial, settings });
+  assert.equal(byId(incomplete, ref)?.end, null);
+  assert.deepEqual(byId(incomplete, ref)?.reason, { code: 'unstaffed_side', side: 'business', days: 15 });
+  const total = (plan: PlanningRoadmapResponse) => plan.weeks.flatMap((w) => w.load)
+    .filter((l) => l.projectKey === ref && l.who.personId === people.x).reduce((sum, l) => sum + l.days, 0);
+  assert.equal(Math.round(total(incomplete)), 35);
+  const itOnly = await propose('member', { request: partial, settings: { countBusinessEffort: false } });
+  assert.ok(byId(itOnly, ref)?.end);
+  assert.equal(Math.round(total(itOnly)), 35);
+  const both = await propose('member', { request: { ...partial, business: [x] }, settings });
+  assert.equal(Math.round(total(both)), 50);
+  const empty = await propose('member', { request: { ...partial, it: [] }, settings });
+  assert.ok(empty.missing.excluded.some((e) => e.project.ref === ref && e.code === 'nobody_named'));
+  await refused(propose('bc', { request: partial }), ForbiddenException, 'individual override without reports');
+  for (const it of [[{ ...x, pct: 50 }], [{ ...x, pct: 50 }, { ...x, pct: 50 }], [{ ...x, personId: randomUUID() }]]) {
+    await refused(propose('member', { request: { ref, it } }), BadRequestException, 'invalid or unavailable contributors');
+  }
+  assert.deepEqual(await draft('member'), source, 'simulation never changes the request');
+  const newcomer = { personId: users.member, pct: 100 };
+  await refused(propose('member', { request: { ref, it: [newcomer] } }), BadRequestException, 'no contributor card');
+  await runner.query(
+    `INSERT INTO portfolio_team_member_configs (tenant_id, user_id, project_availability, item_number) VALUES ($1, $2, 8.7, 73)`,
+    [tenantId, users.member],
+  );
+  const replacement = await propose('member', { request: { ref, it: [newcomer] } });
+  assert.ok(replacement.weeks.some((w) => w.load.some((l) => l.projectKey === ref && l.who.personId === users.member)));
+  await runner.query('DELETE FROM portfolio_team_member_configs WHERE tenant_id = $1 AND user_id = $2', [tenantId, users.member]);
   const masked = await propose('bc', input);
   assert.ok(byId(masked, ref)!.blockers.some((key) => key.startsWith('hidden-')));
   for (const secret of [projects.b, 'Migration secrete', people.x, people.y]) assert.ok(!JSON.stringify(masked).includes(secret));

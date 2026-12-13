@@ -193,10 +193,20 @@ const ProjectExploration = z.object({
   excludedProjectIds: z.array(ProjectId).max(MAX_ROADMAP_LIST).optional(),
 }).strict();
 
-const RequestRef = z.string().regex(/^REQ-[1-9]\d{0,9}$/).refine((ref) => Number(ref.slice(4)) <= 2147483647);
+export const RequestRef = z.string().regex(/^REQ-[1-9]\d{0,9}$/).refine((ref) => Number(ref.slice(4)) <= 2147483647);
+// Omitted keeps the request team. An explicit empty side leaves its days unassigned.
+const SimulationShares = z.array(z.object({
+  personId: ProjectId, pct: z.number().int().min(0).max(100),
+}).strict()).max(MAX_ROADMAP_LIST).refine((rows) =>
+  !rows.length || (new Set(rows.map((row) => row.personId)).size === rows.length &&
+    rows.reduce((sum, row) => sum + row.pct, 0) === 100),
+  'Use distinct contributors with a total of 100 percent');
 const Days = z.number().min(0).max(99999999.99);
 export const RoadmapExplorationSchema = ProjectExploration.extend({
-  request: z.object({ ref: RequestRef, effortIt: Days.optional(), effortBusiness: Days.optional() }).strict().optional(),
+  request: z.object({
+    ref: RequestRef, effortIt: Days.optional(), effortBusiness: Days.optional(),
+    it: SimulationShares.optional(), business: SimulationShares.optional(),
+  }).strict().optional(),
   rank: z.array(z.union([ProjectId, RequestRef])).max(MAX_ROADMAP_LIST).optional(),
 }).refine((input) => !input.rank?.some((id) => id.startsWith('REQ-') && id !== input.request?.ref),
   'Only the simulated request can be ranked');

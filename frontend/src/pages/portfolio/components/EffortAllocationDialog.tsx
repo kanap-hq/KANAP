@@ -16,6 +16,7 @@ import { KanapDialog } from '../../../components/design';
 import api from '../../../api';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { formatUserName } from '../../../utils/userDisplay';
+import { distributeEvenly, distributeByCurrentWeights } from './effortDistribution';
 
 export interface EligibleUser {
   user_id: string;
@@ -87,41 +88,6 @@ export default function EffortAllocationDialog({
   const isValid = total === 100;
   const hasPinnedRows = pinnedUserIds.size > 0;
 
-  const distributeEvenly = React.useCallback((userIds: string[], totalPct: number): Record<string, number> => {
-    if (userIds.length === 0) return {};
-    const base = Math.floor(totalPct / userIds.length);
-    const remainder = totalPct - base * userIds.length;
-    return Object.fromEntries(userIds.map((id, index) => [id, base + (index < remainder ? 1 : 0)]));
-  }, []);
-
-  const distributeByCurrentWeights = React.useCallback((
-    userIds: string[],
-    totalPct: number,
-    weights: Record<string, number>,
-  ): Record<string, number> => {
-    if (userIds.length === 0) return {};
-    const weightTotal = userIds.reduce((sum, id) => sum + Math.max(0, weights[id] || 0), 0);
-    if (weightTotal <= 0) return distributeEvenly(userIds, totalPct);
-
-    const rows = userIds.map((id) => {
-      const exact = (Math.max(0, weights[id] || 0) / weightTotal) * totalPct;
-      return {
-        id,
-        value: Math.floor(exact),
-        remainder: exact - Math.floor(exact),
-      };
-    });
-    let remainder = totalPct - rows.reduce((sum, row) => sum + row.value, 0);
-    rows
-      .sort((a, b) => b.remainder - a.remainder || a.id.localeCompare(b.id))
-      .forEach((row) => {
-        if (remainder <= 0) return;
-        row.value += 1;
-        remainder -= 1;
-      });
-    return Object.fromEntries(rows.map((row) => [row.id, row.value]));
-  }, [distributeEvenly]);
-
   const redistributeWithPins = React.useCallback((
     nextAllocations: Record<string, number>,
     nextPinnedUserIds: Set<string>,
@@ -148,7 +114,7 @@ export default function EffortAllocationDialog({
       ...nextAllocations,
       ...flexibleAllocations,
     };
-  }, [distributeByCurrentWeights, sortedUsers, t]);
+  }, [sortedUsers, t]);
 
   const handleChange = (userId: string, value: string) => {
     const numValue = value === '' ? 0 : parseInt(value, 10);
