@@ -413,7 +413,7 @@ export class AnalyticsCategoriesService {
     try {
       // Its linked values go with it, and so do those of other values that point to it (their history says so).
       await withLinkedValuesAudit(ctx, this.audit, await valuesLinkedTo(ctx, [existing.id]), () =>
-        ctx.manager.query(`DELETE FROM analytics_categories WHERE tenant_id = $1 AND id = $2`, [ctx.tenantId, id]));
+        ctx.manager.query(`DELETE FROM analytics_categories WHERE tenant_id = $1 AND id = $2`, [ctx.tenantId, id]), [existing.id]);
     } catch (err: any) {
       if (err?.code === '23503') {
         throw new RecordInUseException('RECORD_IN_USE', 'value', existing.name, [], `${existing.name} is still used. Disable it instead.`);

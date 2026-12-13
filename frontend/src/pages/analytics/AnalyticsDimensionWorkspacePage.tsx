@@ -181,7 +181,7 @@ export default function AnalyticsDimensionWorkspacePage() {
 
   /** `force`: the values go too, and the lines lose their value on it (the confirmation said so). */
   const handleDelete = async (force: boolean) => {
-    if (!data || !canDelete) return;
+    if (!data || !canDelete || deleting) return;
     const recordId = data.id;
     setDeleting(true);
     setPageError(null);
@@ -425,6 +425,11 @@ export default function AnalyticsDimensionWorkspacePage() {
           saveLabel={confirmation.confirmLabel}
           saveVariant="action-danger"
           saveLoading={deleting}
+          footerLeft={deleting && (
+            <Typography role="status" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
+              {t('common:status.deleting')}
+            </Typography>
+          )}
         >
           <Typography data-testid="analytics-delete-confirmation" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
             {confirmation.body}

@@ -451,7 +451,7 @@ export class AnalyticsAxesService {
     try {
       // Its linked fields go with it, and so does the field of a dimension that fills it (whose history says so).
       await withLinkedFieldsAudit(ctx, this.audit, await dimensionsFilling(ctx, id), () =>
-        ctx.manager.query(`DELETE FROM analytics_axes WHERE tenant_id = $1 AND id = $2`, [ctx.tenantId, id]));
+        ctx.manager.query(`DELETE FROM analytics_axes WHERE tenant_id = $1 AND id = $2`, [ctx.tenantId, id]), id);
     } catch (err: any) {
       if (err?.code === '23503') {
         throw new RecordInUseException('RECORD_IN_USE', 'dimension', existing.name, [],
@@ -500,7 +500,7 @@ export class AnalyticsAxesService {
       axis_name: existing.name,
     });
     await withLinkedFieldsAudit(ctx, this.audit, await dimensionsFilling(ctx, id), () =>
-      ctx.manager.query(`DELETE FROM analytics_axes WHERE tenant_id = $1 AND id = $2`, [ctx.tenantId, id]));
+      ctx.manager.query(`DELETE FROM analytics_axes WHERE tenant_id = $1 AND id = $2`, [ctx.tenantId, id]), id);
     await this.audit.log(
       {
         table: 'analytics_axes',
