@@ -90,7 +90,7 @@ const SINGLE_IN_FILTER_BARS: Record<string, { count: number; reason: string }> =
   'components/agents/helpdeskTargeting.tsx': { count: 3, reason: 'the field of a criterion row, a priority floor and a time unit: one each' },
   'components/agents/monitoringTargeting.tsx': { count: 3, reason: 'the field of a criterion row, a severity floor and an acknowledgement state: one each' },
   'pages/it/ConnectionMapPage.tsx': { count: 1, reason: 'the depth of the map: one number' },
-  'pages/it/InterfaceMapPage.tsx': { count: 2, reason: 'the environment drawn and the depth: the map draws one of each' },
+  'pages/it/InterfaceMapPage.tsx': { count: 3, reason: 'the map shows one environment, one depth and one label format for its links' },
   'pages/it/VulnerabilitiesPage.tsx': { count: 3, reason: 'the state of a version (a field of its row, not a filter), the alerts and the publication window: one each' },
   'pages/it/workspace/InterfaceMappingTab.tsx': { count: 1, reason: 'the group whose rules are shown: one group edited at a time' },
   'pages/portfolio/PlanningPage.tsx': { count: 1, reason: 'the number of months shown: one span' },
