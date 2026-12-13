@@ -21,7 +21,7 @@ process.env.AWS_ACCESS_KEY_ID ||= 'test';
 process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 
 type Harness = { app: any; dataSource: DataSource; executor: any; aggregates: any; tools: any };
-type Seed = { tenantId: string; users: Record<'landscape' | 'master', string> };
+type Seed = { tenantId: string; users: Record<'landscape' | 'master' | 'limited' | 'both', string> };
 
 async function createHarness(): Promise<Harness> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for ai-application-companies-read.integration.spec.ts.');
@@ -59,10 +59,15 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   const user = async (key: string, roleId: string) => insertId(runner,
     `INSERT INTO users (tenant_id, email, first_name, last_name, role_id, status) VALUES ($1, $2, $3, 'Tester', $4, 'enabled')`,
     [tenantId, `${key}-${tag}@example.test`, key, roleId]);
+  const limitedRole = await role('Business Contributor', ['applications']);
+  const extraRole = await role('Additional application reader', ['applications']);
   const users = {
+    limited: await user('Limited', limitedRole),
+    both: await user('Both', limitedRole),
     landscape: await user('Landscape', await role('IT Landscape Reader', ['applications', 'infrastructure'])),
     master: await user('Master', await role('Applications and master data', ['applications', 'companies', 'departments'])),
   };
+  await runner.query('INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES ($1, $2, $3)', [tenantId, users.both, extraRole]);
   const company = (name: string) => insertId(runner, `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Lorient')`, [tenantId, name]);
   const north = await company('North');
   const south = await company('South');
@@ -98,7 +103,7 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   return { tenantId, users };
 }
 
-function ctx(runner: QueryRunner, s: Seed, user: 'landscape' | 'master') {
+function ctx(runner: QueryRunner, s: Seed, user: 'landscape' | 'master' | 'limited' | 'both') {
   return { tenantId: s.tenantId, userId: s.users[user], isPlatformHost: false, surface: 'mcp' as const, authMethod: 'api_key' as const, manager: runner.manager };
 }
 
@@ -164,6 +169,23 @@ async function testInterfaces(h: Harness, runner: QueryRunner, s: Seed) {
     [['North, South', null, false], ['North', 'North', false]], 'the effective companies and the restriction');
   const names = (result: any) => (result.items ?? []).map((item: any) => item.label.replace(/^INT-\d+ - /, '')).sort();
   assert.equal(byName.get('Restricted feed').middleware, 'Lonely (APP-3)');
+  const limited = ctx(runner, s, 'limited');
+  for (const [tool, params] of [
+    ['get_filter_values', { fields: ['middleware'] }],
+    ['query_entities', {}],
+    ['aggregate_entities', { group_by: 'middleware' }],
+    ['get_entity_detail', { entity_id: 'INT-2' }],
+  ] as const) {
+    await assert.rejects(() => h.tools.execute(limited, tool, { entity_type: 'interfaces', ...params }),
+      (e: any) => e.getStatus?.() === 403, tool);
+  }
+  const both = ctx(runner, s, 'both');
+  const policy = h.app.get(require('../ai-policy.service').AiPolicyService);
+  assert.equal(await policy.canReadEntityType(limited, 'interfaces', runner.manager), false);
+  assert.deepEqual(await policy.listReadableEntityTypes(limited, ['applications', 'interfaces'], runner.manager), ['applications']);
+  assert.deepEqual(await policy.listReadableEntityTypes(both, ['applications', 'interfaces'], runner.manager), ['applications', 'interfaces']);
+  const unrestricted = await h.tools.execute(both, 'get_filter_values', { entity_type: 'interfaces', fields: ['middleware'] });
+  assert.deepEqual(unrestricted.values.middleware, ['APP-3', null]);
   const options = await h.tools.execute(c, 'get_filter_values', { entity_type: 'interfaces', fields: ['middleware', 'integration_route_type'] });
   assert.deepEqual(options.values.middleware, ['APP-3', null]);
   assert.deepEqual(options.value_names.middleware, { 'APP-3': 'Lonely' });
