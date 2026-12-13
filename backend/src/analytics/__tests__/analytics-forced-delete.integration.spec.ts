@@ -1,6 +1,9 @@
 import 'dotenv/config';
 import * as assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { QueryRunner } from 'typeorm';
+import { writeAuditLog } from '../../audit/audit.service';
+import { RecordHistoryService } from '../../audit/record-history.service';
 import { resolveItemAnalyticsChanges } from '../../spend/item-analytics.util';
 import {
   context,
@@ -83,6 +86,11 @@ async function testForcedDimensionDelete() {
     await linkValue(runner, 'opex', tenantId, opex2, menu.id, starter.id);
     await linkValue(runner, 'capex', tenantId, capex, menu.id, dessert.id);
     await linkValue(runner, 'opex', tenantId, untouched, run.axis_id, run.id);
+    await writeAuditLog(runner.manager, {
+      table: 'spend_items', recordId: opex1, action: 'update',
+      before: { analytics_values: { [menu.id]: starter.id } },
+      after: { analytics_values: { [menu.id]: dessert.id } },
+    });
     assert.equal(await searchHolds(runner, 'opex', opex1, 'Zabaglione'), true, 'indexed before the delete');
     assert.equal(await searchHolds(runner, 'capex', capex, 'Zabaglione'), true, 'indexed before the delete');
     // The dimension is required: a new line without a value on it is refused.
@@ -147,6 +155,17 @@ async function testForcedDimensionDelete() {
       assert.ok(!(menu.id in row.after_json.analytics_values), 'after: none on the dimension');
     }
     assert.equal((await auditRows(runner, tenantId, 'spend_items', untouched)).length, 0);
+
+    // The line keeps both names, also on entries from before the deletion.
+    const history = new RecordHistoryService();
+    const reader = { tenantId, manager: runner.manager, userId: randomUUID(), isAdmin: false, permissions: { budget: 'reader' } };
+    const changes = async (id: string) => (await history.list(reader, 'spend_items', id)).items
+      .flatMap(item => item.changes).filter(change => change.field === 'dimension')
+      .map(change => [change.dimension, change.before, change.after]);
+    assert.deepEqual(await changes(opex1), [['Menu', 'Zabaglione', null], ['Menu', 'Gazpacho', 'Zabaglione']]);
+    assert.deepEqual(await changes(capex), [['Menu', 'Zabaglione', null]]);
+    await assert.rejects(history.list({ ...reader, permissions: {} }, 'spend_items', opex1),
+      (error: any) => error.getStatus() === 403);
 
     // The required dimension is gone: the write gate no longer asks for it.
     assert.deepEqual(await resolveItemAnalyticsChanges(runner.manager, 'opex', tenantId, {}, null), []);

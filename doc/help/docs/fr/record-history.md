@@ -48,6 +48,8 @@ L'historique liste aussi les modifications des éléments d'une fiche. Sur une l
 - les applications, technologies et actifs liés ;
 - les tâches.
 
+Après la suppression d’une dimension analytique ou d’une valeur, l’historique de la ligne budgétaire affiche encore son dernier nom si le journal d’audit l’a enregistré.
+
 Sur une colonne budgétaire construite en **Quantité et prix**, l'entrée d'une saisie dit aussi ce qui a changé dans le calcul, juste au-dessus de la modification des montants :
 
 - chaque propriété modifiée d'une ligne chiffrée : calendrier, quantité, unité, prix unitaire, prix par, fréquence, jours par mois ou période. La ligne est nommée par sa description, ou par son numéro quand elle n'en a pas. Par exemple : « Ligne chiffrée Consultant, calendrier : France → Allemagne » ;
