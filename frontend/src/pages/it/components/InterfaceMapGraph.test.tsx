@@ -56,10 +56,10 @@ const makeNode = (id: string, name: string, extra: Partial<MapGraphNode> = {}): 
   ...extra,
 });
 
-const makeLink = (id: string, source: string, target: string): MapGraphLink => ({
+const makeLink = (id: string, source: string, target: string, extra: Partial<MapGraphLink> = {}): MapGraphLink => ({
   id,
   interfaceDbId: id,
-  interfaceId: `IF-${id}`,
+  interfaceCode: `IF-${id}`,
   source,
   target,
   lifecycle: 'active',
@@ -68,6 +68,7 @@ const makeLink = (id: string, source: string, target: string): MapGraphLink => (
   hasMiddleware: false,
   integrationRouteType: 'api',
   bindingsCount: 1,
+  ...extra,
 });
 
 // The reported map: sixteen nodes in groups the forces push apart. Before the fix the
@@ -255,5 +256,78 @@ describe('InterfaceMapGraph framing', () => {
     const stopSpy = vi.spyOn(simulation, 'stop');
     unmount();
     expect(stopSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('InterfaceMapGraph link labels', () => {
+  beforeEach(() => {
+    simulations.length = 0;
+  });
+
+  const labelOf = (svgEl: SVGSVGElement, linkId: string) => {
+    const el = Array.from(svgEl.querySelectorAll('.link-labels text'))
+      .find((candidate) => (candidate as any).__data__?.id === linkId);
+    return el?.textContent ?? null;
+  };
+
+  it('shows the code by default, then the reference or the name as chosen', () => {
+    const links: MapGraphLink[] = [
+      { ...makeLink('if-1', 'p-1', 'p-2'), interfaceReference: 'REF-1', interfaceName: 'Orders sync' },
+    ];
+    const { container, rerender } = render(<InterfaceMapGraph nodes={PAIR_NODES} links={links} />);
+    const svgEl = svgOf(container);
+    expect(labelOf(svgEl, 'if-1')).toBe('IF-if-1');
+
+    rerender(<InterfaceMapGraph nodes={PAIR_NODES} links={links} linkLabelMode="reference" />);
+    expect(labelOf(svgEl, 'if-1')).toBe('REF-1');
+
+    rerender(<InterfaceMapGraph nodes={PAIR_NODES} links={links} linkLabelMode="name" />);
+    expect(labelOf(svgEl, 'if-1')).toBe('Orders sync');
+  });
+
+  it('falls back on the reference, then the code, then the name, and never shows a UUID', () => {
+    const nodes = [makeNode('f-1', 'Alpha'), makeNode('f-2', 'Beta')];
+    const links: MapGraphLink[] = [
+      // A blank code falls back on the reference.
+      { ...makeLink('l-blank', 'f-1', 'f-2'), interfaceCode: '   ', interfaceReference: 'REF-1', interfaceName: 'Orders sync' },
+      // No code and no reference: the name shows.
+      { ...makeLink('l-nocode', 'f-2', 'f-1'), interfaceCode: null, interfaceReference: null, interfaceName: 'Orders sync' },
+      // Nothing to show: an empty label. The UUID of the record never becomes one.
+      { ...makeLink('l-empty', 'f-1', 'f-2'), interfaceDbId: '2f1e7a3c-0000-0000-0000-000000000001', interfaceCode: null, interfaceReference: '  ', interfaceName: null },
+      // A blank name falls back on the reference, then the code.
+      { ...makeLink('l-name', 'f-2', 'f-1'), interfaceCode: 'CODE-9', interfaceReference: 'REF-9', interfaceName: '  ' },
+    ];
+    const { container, rerender } = render(<InterfaceMapGraph nodes={nodes} links={links} />);
+    const svgEl = svgOf(container);
+    expect(labelOf(svgEl, 'l-blank')).toBe('REF-1');
+    expect(labelOf(svgEl, 'l-nocode')).toBe('Orders sync');
+    expect(labelOf(svgEl, 'l-empty')).toBe('');
+    expect(svgEl.textContent).not.toContain('2f1e7a3c');
+
+    rerender(<InterfaceMapGraph nodes={nodes} links={links} linkLabelMode="name" />);
+    expect(labelOf(svgEl, 'l-name')).toBe('REF-9');
+  });
+
+  it('changes the labels without rebuilding the simulation or moving the view', () => {
+    const links: MapGraphLink[] = [
+      { ...makeLink('if-s1', 'solo-1', 'solo-2'), interfaceReference: 'REF-1', interfaceName: 'Orders sync' },
+    ];
+    const { container, rerender } = render(
+      <InterfaceMapGraph nodes={SMALL_NODES} links={links} selectedNodeId="solo-1" autoCenter={false} />,
+    );
+    const svgEl = svgOf(container);
+    const before = d3.zoomTransform(svgEl);
+    const buildsBefore = simulations.length;
+
+    rerender(
+      <InterfaceMapGraph nodes={SMALL_NODES} links={links} selectedNodeId="solo-1" autoCenter={false} linkLabelMode="reference" />,
+    );
+
+    // No new build, no move: the labels are repainted where they are, and what the person
+    // chose in the view (zoom, pan) survives the change.
+    expect(simulations.length).toBe(buildsBefore);
+    const after = d3.zoomTransform(svgEl);
+    expect({ k: after.k, x: after.x, y: after.y }).toEqual({ k: before.k, x: before.x, y: before.y });
+    expect(labelOf(svgEl, 'if-s1')).toBe('REF-1');
   });
 });

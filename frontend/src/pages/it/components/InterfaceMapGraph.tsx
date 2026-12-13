@@ -24,8 +24,12 @@ export type MapGraphNode = {
 export type MapGraphLink = {
   id: string;
   interfaceDbId: string;
+  /** Interface code (`interface_id`): blank or missing on many interfaces. */
+  interfaceCode?: string | null;
+  /** Business reference of the interface (`interface_reference`). */
   interfaceReference?: string | null;
-  interfaceId: string;
+  /** Name of the interface (`name`). */
+  interfaceName?: string | null;
   source: string | MapGraphNode;
   target: string | MapGraphNode;
   lifecycle: string;
@@ -44,6 +48,23 @@ export type MapGraphLink = {
   labelT?: number;
 };
 
+/** What the labels of the links show: the interface code, its business reference, or its name. */
+export type LinkLabelMode = 'code' | 'reference' | 'name';
+
+/**
+ * Label of a link: the chosen field first, then the reference, the code and the name for a
+ * value that is empty or blank. An interface UUID is never a label: it says nothing to the
+ * person, and the choice exists to show what does.
+ */
+export function resolveLinkLabel(link: MapGraphLink, mode: LinkLabelMode): string {
+  const chosen = mode === 'code' ? link.interfaceCode : mode === 'reference' ? link.interfaceReference : link.interfaceName;
+  for (const value of [chosen, link.interfaceReference, link.interfaceCode, link.interfaceName]) {
+    const text = typeof value === 'string' ? value.trim() : '';
+    if (text) return text;
+  }
+  return '';
+}
+
 export type GraphControlsApi = {
   zoomIn: () => void;
   zoomOut: () => void;
@@ -57,6 +78,7 @@ type Props = {
   links: MapGraphLink[];
   selectedNodeId?: string | null;
   selectedLinkId?: string | null;
+  linkLabelMode?: LinkLabelMode;
   frozen?: boolean;
   autoCenter?: boolean;
   onSelectNode?: (nodeId: string | null) => void;
@@ -107,6 +129,7 @@ export default function InterfaceMapGraph({
   links,
   selectedNodeId,
   selectedLinkId,
+  linkLabelMode = 'code',
   frozen = false,
   autoCenter = true,
   onSelectNode,
@@ -125,6 +148,7 @@ export default function InterfaceMapGraph({
   const alphaRef = useRef<number>(0.3);
   const nodesDataRef = useRef<any[]>([]);
   const updatePositionsRef = useRef<(() => void) | null>(null);
+  const labelModeRef = useRef<LinkLabelMode>(linkLabelMode);
 
   // Resize observer
   useEffect(() => {
@@ -508,7 +532,7 @@ export default function InterfaceMapGraph({
       .selectAll('text')
       .data(linksData)
       .enter().append('text')
-      .text((d: any) => d.interfaceId)
+      .text((d: any) => resolveLinkLabel(d, labelModeRef.current))
       .attr('font-size', '10px')
       .attr('fill', '#0F172A')
       .attr('text-anchor', 'middle')
@@ -814,6 +838,16 @@ export default function InterfaceMapGraph({
       if (simulationRef.current === simulation) simulationRef.current = null;
     };
   }, [nodes, links, dimensions, t]);
+
+  // The label of the links: text only. Changing the choice never rebuilds the simulation,
+  // moves the view, thaws the map or clears the selection: the labels are repainted in place.
+  useEffect(() => {
+    labelModeRef.current = linkLabelMode;
+    if (!svgRef.current) return;
+    d3.select(svgRef.current)
+      .selectAll('.link-labels text')
+      .text((d: any) => resolveLinkLabel(d, linkLabelMode));
+  }, [linkLabelMode]);
 
   // Selection Effect + optional auto-center
   useEffect(() => {
