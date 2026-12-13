@@ -53,6 +53,7 @@ export default function ProjectPropertyPanel({
   categories,
   classification,
   form,
+  focusSection = null,
   onCategoryChange,
   onCompanyChange,
   onLocalUpdate,
@@ -72,6 +73,16 @@ export default function ProjectPropertyPanel({
   const coreFieldsDisabled = !canManage;
   const [panelError, setPanelError] = React.useState<string | null>(null);
   const noneLabel = t('common:labels.none');
+  // Opened on the team (the `/team` address): the contributors' fields come into view, the first
+  // one takes the focus, once the project is loaded.
+  const teamRef = React.useRef<HTMLDivElement>(null);
+  const teamShown = React.useRef(false);
+  React.useEffect(() => {
+    if (focusSection !== 'team' || !form?.id || teamShown.current || !teamRef.current) return;
+    teamShown.current = true;
+    teamRef.current.scrollIntoView?.({ block: 'center' });
+    teamRef.current.querySelector<HTMLElement>('input, [role="combobox"], button')?.focus({ preventScroll: true });
+  }, [focusSection, form?.id]);
 
   const handleImmediateSave = React.useCallback(async (
     action: () => Promise<void>,
@@ -297,6 +308,7 @@ export default function ProjectPropertyPanel({
           />
         </PropertyRow>
 
+        <Box ref={teamRef} data-section="team">
         <PropertyRow label={t('workspace.project.fields.businessContributors')}>
           <TeamMemberMultiSelect
             label={t('workspace.project.fields.businessContributors')}
@@ -336,6 +348,7 @@ export default function ProjectPropertyPanel({
             textFieldSx={drawerFieldValueSx}
           />
         </PropertyRow>
+        </Box>
       </PropertyGroup>
 
       {/* Null for a person who does not read requests: the row is not shown. */}

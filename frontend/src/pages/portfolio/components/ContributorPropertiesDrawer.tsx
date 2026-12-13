@@ -11,7 +11,7 @@ import { useLocale } from '../../../i18n/useLocale';
 import { useCatalogLocale } from '../../../hooks/useLocalizedTaskTypes';
 import { employmentTypeLabel } from '../../../utils/employmentTypeLocalization';
 import { withCarriedStream, withCarriedValue } from '../../../utils/carriedStream';
-import { formatFigure } from '../figures';
+import { daysPerWeekFromMonth, formatFigure } from '../figures';
 import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 
 export type ContributorDrawerTeam = { id: string; name: string; is_active: boolean };
@@ -314,9 +314,14 @@ export default function ContributorPropertiesDrawer({
                 fontVariantNumeric: 'tabular-nums',
                 minWidth: 56,
                 textAlign: 'right',
+                display: 'flex',
+                flexDirection: 'column',
               })}
             >
               {t('portfolio:workspace.contributor.values.daysPerMonthShort', { count: formatFigure(availability, locale, 1) })}
+              <Box component="span" sx={(theme) => ({ fontSize: 11, color: theme.palette.kanap.text.tertiary })}>
+                {t('portfolio:workspace.contributor.values.daysPerWeekShort', { count: formatFigure(daysPerWeekFromMonth(availability), locale, 1) })}
+              </Box>
             </Box>
           </Box>
         </PropertyRow>

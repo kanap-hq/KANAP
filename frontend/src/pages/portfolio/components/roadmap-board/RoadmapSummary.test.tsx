@@ -27,10 +27,10 @@ const ada: RoadmapWho = { personId: 'u-ada', teamId: 't1', persons: 1 };
 
 function project(key: string, rank: number, over: Partial<RoadmapProject> = {}): RoadmapProject {
   return {
-    key, id: key, ref: `PRJ-${rank}`, name: `Project ${rank}`, score: null, status: 'planned', mode: 'collaborative',
+    key, id: key, ref: `PRJ-${rank}`, name: `Project ${rank}`, score: null, started: false, status: 'planned', mode: 'collaborative', blockers: [],
     plannedStart: null, plannedEnd: '2026-12-31', deadline: null, rank,
     start: '2026-12-07', firstWork: '2026-12-07', end: '2026-12-25', partialEnd: null, noDates: false, reason: null,
-    parts: [], servedFirst: false, deadlineGapWeeks: null, againstCurrent: { code: 'holds', weeks: 0, who: null },
+    parts: [], heldBy: [], servedFirst: false, deadlineGapWeeks: null, deadlineMissing: [], deadlineLateBecause: [], againstCurrent: { code: 'holds', weeks: 0, who: null },
     ...over,
   };
 }
@@ -43,7 +43,7 @@ function roadmap(over: Partial<RoadmapResponse> = {}): RoadmapResponse {
     missing: { excluded: [], signals: [], withoutCard: [], defaultAvailability: [] },
     capacity: [], weeks: [],
     teams: [{ id: 't1', name: 'Applications' }],
-    persons: [{ id: 'u-ada', firstName: 'Ada', lastName: 'Lovelace', teamId: 't1' }],
+    persons: [{ id: 'u-ada', firstName: 'Ada', lastName: 'Lovelace', ref: null, teamId: 't1' }],
     ...over,
   };
 }
@@ -67,10 +67,10 @@ describe('RoadmapFacts', () => {
       ],
       missing: { excluded: [], signals: [{ code: 'lead_only', projectKey: 'a' }], withoutCard: [], defaultAvailability: [{ personId: null, teamId: 't1', persons: 1 }] },
     })} />);
-    expect(within(fact('Ends that do not hold')).getByText('2 of 3')).toBeInTheDocument();
-    expect(within(fact('Ends that do not hold')).getByText('Latest, 9 weeks late: Project you cannot read')).toBeInTheDocument();
+    expect(within(fact('Late projects')).getByText('2 of 3')).toBeInTheDocument();
+    expect(within(fact('Late projects')).getByText('Project you cannot read: the latest, 9 weeks late')).toBeInTheDocument();
     // The team, never its number of persons.
-    expect(within(fact('Because of')).getByText('Applications · 2 projects')).toBeInTheDocument();
+    expect(within(fact('Critical resources')).getByText('Applications · 2 late projects')).toBeInTheDocument();
     expect(within(fact('Roadmap end')).getByText('5 Mar 2027')).toBeInTheDocument();
     expect(within(fact('To complete')).getByText('1 project with only its lead named')).toBeInTheDocument();
     expect(within(fact('To complete')).getByText('1 availability left at the default')).toBeInTheDocument();
@@ -80,7 +80,25 @@ describe('RoadmapFacts', () => {
     renderIn(<RoadmapFacts roadmap={roadmap({
       projects: [project('a', 1, { end: '2027-01-15', againstCurrent: { code: 'late', weeks: 2, who: ada } })],
     })} />);
-    expect(within(fact('Because of')).getByText('Ada Lovelace · 1 project')).toBeInTheDocument();
+    expect(within(fact('Critical resources')).getByText('Ada Lovelace · 1 late project')).toBeInTheDocument();
+  });
+
+  it('opens the panel of a critical resource named, and leaves a team as text', () => {
+    const onPerson = vi.fn();
+    const { unmount } = renderIn(<RoadmapFacts onPerson={onPerson} roadmap={roadmap({
+      projects: [project('a', 1, { end: '2027-01-15', againstCurrent: { code: 'late', weeks: 2, who: ada } })],
+    })} />);
+    const name = within(fact('Critical resources')).getByRole('button', { name: 'Ada Lovelace' });
+    expect(fact('Critical resources').textContent).toContain('Ada Lovelace · 1\u00a0late project');
+    fireEvent.click(name);
+    expect(onPerson).toHaveBeenCalledWith('u-ada');
+    unmount();
+    const team: RoadmapWho = { personId: null, teamId: 't1', persons: 2 };
+    renderIn(<RoadmapFacts onPerson={onPerson} roadmap={roadmap({
+      readsPersons: false, persons: [],
+      projects: [project('a', 1, { end: '2027-01-15', againstCurrent: { code: 'late', weeks: 2, who: team } })],
+    })} />);
+    expect(within(fact('Critical resources')).queryByRole('button')).toBeNull();
   });
 
   it('counts the hidden projects of a fact once instead of repeating their label', () => {
@@ -93,7 +111,7 @@ describe('RoadmapFacts', () => {
         project('hidden-2', 3, { id: null, ref: null, name: null, deadline: '2026-12-18', deadlineGapWeeks: 3 }),
       ],
     })} />);
-    expect(within(fact('Roadmap end')).getByText('3 deadlines missed: Project 1, 2 projects you cannot read')).toBeInTheDocument();
+    expect(within(fact('Roadmap end')).getByText('3 deadlines missed: Project 1 and 2 projects you cannot read')).toBeInTheDocument();
   });
 
   it('lets a cut fact be reached by the keyboard and read whole in a tooltip, and only then', async () => {
@@ -101,15 +119,15 @@ describe('RoadmapFacts', () => {
       project(key, rank, { name, end, againstCurrent: { code: 'late', weeks: 25, who: ada } });
     // jsdom lays nothing out: the second line of the first fact says it is cut, the others not.
     const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains('rf-sub') && (this.textContent ?? '').startsWith('Latest') ? 80 : 0;
+      return this.classList.contains('rf-sub') && (this.textContent ?? '').startsWith('Segmentation') ? 80 : 0;
     });
     try {
       renderIn(<RoadmapFacts roadmap={roadmap({ projects: [late('a', 1, 'Segmentation du réseau des sites de production', '2027-01-22')] })} />);
-      const cut = fact('Ends that do not hold');
+      const cut = fact('Late projects');
       await waitFor(() => expect(cut).toHaveAttribute('tabindex', '0'));
-      expect(fact('Because of')).not.toHaveAttribute('tabindex');
+      expect(fact('Critical resources')).not.toHaveAttribute('tabindex');
       fireEvent.mouseOver(cut);
-      await waitFor(() => expect(document.querySelector('[role="tooltip"]')).toHaveTextContent('Latest, 25 weeks late: Segmentation du réseau des sites de production'));
+      await waitFor(() => expect(document.querySelector('[role="tooltip"]')).toHaveTextContent('Segmentation du réseau des sites de production: the latest, 25 weeks late'));
     } finally {
       height.mockRestore();
     }
@@ -117,8 +135,8 @@ describe('RoadmapFacts', () => {
 
   it('says nothing to report on an empty roadmap', () => {
     renderIn(<RoadmapFacts roadmap={roadmap()} />);
-    expect(within(fact('Ends that do not hold')).getByText('None')).toBeInTheDocument();
-    expect(within(fact('Because of')).getByText('Nobody')).toBeInTheDocument();
+    expect(within(fact('Late projects')).getByText('None')).toBeInTheDocument();
+    expect(within(fact('Critical resources')).getByText('None')).toBeInTheDocument();
     expect(within(fact('Roadmap end')).getByText('No date')).toBeInTheDocument();
     expect(within(fact('To complete')).getByText('Nothing')).toBeInTheDocument();
   });
@@ -131,10 +149,10 @@ describe('RoadmapSettings', () => {
       version: { number: 3, validatedAt: '2026-12-10T12:00:00.000Z', validatedBy: { id: 'u-ada', firstName: 'Ada', lastName: 'Lovelace' } },
     })} />);
     const group = (name: string) => screen.getByRole('group', { name });
-    for (const name of ['Projects led at once per person', 'Allow a project to be paused', 'Count business effort']) {
+    for (const name of ['Simultaneous projects per person', 'Allow a project to be paused', 'Count business effort']) {
       within(group(name)).getAllByRole('button').forEach((button) => expect(button).toBeDisabled());
     }
-    expect(within(group('Projects led at once per person')).getByRole('button', { name: '2' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(group('Simultaneous projects per person')).getByRole('button', { name: '2' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(group('Allow a project to be paused')).getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(group('Count business effort')).getByRole('button', { name: 'No' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('103.6 d not counted')).toBeInTheDocument();

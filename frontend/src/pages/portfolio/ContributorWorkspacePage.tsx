@@ -7,7 +7,7 @@ import ChartCard from '../../components/reports/ChartCard';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useLocale } from '../../i18n/useLocale';
-import { formatFigure } from './figures';
+import { daysPerWeekFromMonth, formatFigure } from './figures';
 import useAutosave, { autosaveErrorMessage } from '../../hooks/useAutosave';
 import { sendPatchBuffer, usePatchBuffer } from '../../hooks/patchBuffer';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
@@ -32,6 +32,7 @@ import { orderContributors } from './contributorsOrdering';
 import ContributorDailyCostRow from './components/ContributorDailyCostRow';
 import { buildItemPath, formatItemRef } from '../../utils/item-ref';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
+import RoadmapLinkButton from './components/roadmap-board/RoadmapLinkButton';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { hasAnyPortfolioReader } from './portfolioReaderAccess';
@@ -603,6 +604,8 @@ export default function ContributorWorkspacePage() {
       )}
       <PortfolioMetadataItem label={t('portfolio:workspace.contributor.metadata.availability')} mono>
         {t('portfolio:workspace.contributor.values.daysPerMonthShort', { count: formatFigure(view.project_availability, locale, 1) })}
+        {' · '}
+        {t('portfolio:workspace.contributor.values.daysPerWeekShort', { count: formatFigure(daysPerWeekFromMonth(view.project_availability), locale, 1) })}
       </PortfolioMetadataItem>
       <PortfolioMetadataItem>
         {t('portfolio:workspace.contributor.values.skillCount', { count: skills.length })}
@@ -610,9 +613,13 @@ export default function ContributorWorkspacePage() {
     </>
   );
 
-  const showActions = !isLoading && !notFound && (canEdit || canDelete);
+  // A person's load on the roadmap is read with the planning, the projects and the portfolio reports.
+  const canSeeRoadmap = !!reference && hasLevel('portfolio_planning', 'reader') && hasLevel('portfolio_projects', 'reader')
+    && hasLevel('portfolio_reports', 'reader');
+  const showActions = !isLoading && !notFound && (canEdit || canDelete || canSeeRoadmap);
   const actions = showActions ? (
     <>
+      {canSeeRoadmap && reference && <RoadmapLinkButton kind="contributor" reference={reference} />}
       {canEdit && (
         <Button variant="action" onClick={() => setAddSkillOpen(true)}>
           {t('portfolio:workspace.contributor.actions.addSkill')}

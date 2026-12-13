@@ -103,7 +103,6 @@ const PortfolioProjectsPage = React.lazy(() => import('./pages/portfolio/Project
 const PortfolioProjectWorkspacePage = React.lazy(() => import('./pages/portfolio/ProjectWorkspacePage'));
 const PortfolioPlanningPage = React.lazy(() => import('./pages/portfolio/PlanningPage'));
 const PortfolioReportsPage = React.lazy(() => import('./pages/portfolio/ReportsPage'));
-const RoadmapBoardPage = React.lazy(() => import('./pages/portfolio/RoadmapBoardPage'));
 const CapacityHeatmapReport = React.lazy(() => import('./pages/portfolio/CapacityHeatmapReport'));
 const WeeklyReport = React.lazy(() => import('./pages/portfolio/WeeklyReport'));
 const FlowReport = React.lazy(() => import('./pages/portfolio/FlowReport'));
@@ -408,7 +407,6 @@ function AppRoutes() {
           <Route path="/portfolio/projects/:id" element={<PortfolioProjectWorkspacePage />} />
           <Route path="/portfolio/projects/:id/:tab" element={<PortfolioProjectWorkspacePage />} />
           <Route path="/portfolio/planning" element={<PortfolioPlanningPage />} />
-          <Route path="/portfolio/planning/roadmap" element={<RoadmapBoardPage />} />
           <Route path="/portfolio/reports" element={<PortfolioReportsPage />} />
           <Route path="/portfolio/reports/capacity-heatmap" element={<CapacityHeatmapReport />} />
           <Route path="/portfolio/reports/weekly" element={<WeeklyReport />} />

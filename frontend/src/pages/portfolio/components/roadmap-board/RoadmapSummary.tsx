@@ -1,11 +1,12 @@
 import React from 'react';
-import { Box, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
+import { Box, Link, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { formatDecimal } from '../../../../i18n/formatters';
 import { useLocale } from '../../../../i18n/useLocale';
-import { lateEnds, lateHolders, roadmapEnd, toComplete } from './facts';
+import { lateEnds, lateHolders, roadmapEnd, toComplete, type Holder } from './facts';
+import { joinNames, listParts } from './listFormat';
 import { formatDay, toDay } from './geometry';
 import type { RoadmapResponse, RoadmapWho } from './types';
 
@@ -31,7 +32,15 @@ function isCut(box: HTMLElement): boolean {
  * One fact: its title, its value on one line, a second line on two lines at most. When something
  * is still cut, the block takes the keyboard focus and shows the whole text in a tooltip.
  */
-function Fact({ title, value, sub, alert }: { title: string; value: string; sub: string; alert?: boolean }) {
+function Fact({ title, value, sub, alert, onOpen, open }: {
+  title: string;
+  value: React.ReactNode;
+  sub: React.ReactNode;
+  alert?: boolean;
+  /** Opens the side panel that details the fact. */
+  onOpen?: () => void;
+  open?: boolean;
+}) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [cut, setCut] = React.useState(false);
   React.useLayoutEffect(() => {
@@ -47,7 +56,23 @@ function Fact({ title, value, sub, alert }: { title: string; value: string; sub:
   const whole = cut ? <>{value}{sub ? <><br />{sub}</> : null}</> : '';
   return (
     <Tooltip title={whole} describeChild placement="bottom-start">
-      <Box ref={ref} className="rf-fact" tabIndex={cut ? 0 : undefined}>
+      <Box
+        ref={ref}
+        className={onOpen ? 'rf-fact rf-open' : 'rf-fact'}
+        data-fact={onOpen ? 'open' : undefined}
+        tabIndex={cut || onOpen ? 0 : undefined}
+        {...(onOpen ? {
+          role: 'button',
+          'aria-expanded': !!open,
+          onClick: onOpen,
+          onKeyDown: (event: React.KeyboardEvent) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onOpen();
+            }
+          },
+        } : {})}
+      >
         <Typography className="rf-title">{title}</Typography>
         <Typography className={alert ? 'rf-value rf-alert' : 'rf-value'}>{value}</Typography>
         <Typography className="rf-sub">{sub || '\u00a0'}</Typography>
@@ -57,7 +82,14 @@ function Fact({ title, value, sub, alert }: { title: string; value: string; sub:
 }
 
 /** The four facts above the roadmap, on one line: each number is counted in `facts.ts`. */
-export function RoadmapFacts({ roadmap }: { roadmap: RoadmapResponse }) {
+export function RoadmapFacts({ roadmap, onToComplete, toCompleteOpen, onPerson }: {
+  roadmap: RoadmapResponse;
+  /** Opens the panel of a critical resource named (with the portfolio reports). */
+  onPerson?: (personId: string) => void;
+  /** Opens (or closes) the "to complete" panel; offered when there is something to complete. */
+  onToComplete?: () => void;
+  toCompleteOpen?: boolean;
+}) {
   const { t } = useTranslation('portfolio');
   const locale = useLocale();
   const F = `${K}.facts`;
@@ -73,9 +105,27 @@ export function RoadmapFacts({ roadmap }: { roadmap: RoadmapResponse }) {
       : t(`${F}.lateEnds.noneOf`, { total: ends.withEnd });
   const lateSub = ends.latest ? t(`${F}.lateEnds.latest`, { name: projectName(ends.latest.name), count: ends.latest.weeks }) : '';
 
-  const holderText = (index: number) => t(`${F}.because.holder`, { name: whoName(holders[index].who, roadmap, t), count: holders[index].projects });
-  const becauseValue = holders.length ? holderText(0) : t(`${F}.because.nobody`);
-  const becauseSub = holders.slice(1).map((_, i) => holderText(i + 1)).join(', ');
+  // A person named is a button that opens her panel; a team is plain text.
+  const holderNode = (holder: Holder) => {
+    const name = whoName(holder.who, roadmap, t);
+    const personId = holder.who.personId;
+    if (!onPerson || !personId) return t(`${F}.because.holder`, { name, count: holder.projects });
+    const [before, after] = t(`${F}.because.holder`, { name: '\u0000', count: holder.projects }).split('\u0000');
+    return (
+      <React.Fragment key={personId}>
+        {before}
+        <Link component="button" type="button" className="rf-link" onClick={() => onPerson(personId)}>{name}</Link>
+        {after}
+      </React.Fragment>
+    );
+  };
+  const becauseValue = holders.length ? holderNode(holders[0]) : t(`${F}.because.nobody`);
+  const others = holders.slice(1);
+  const becauseSub = others.length
+    ? listParts(others.length, locale).map((part, i) => ('item' in part
+      ? <React.Fragment key={i}>{holderNode(others[part.item])}</React.Fragment>
+      : <React.Fragment key={i}>{part.text}</React.Fragment>))
+    : '';
 
   const endValue = end.end ? formatDay(toDay(end.end), locale) : t(`${F}.end.noDate`);
   // The projects named, then those the person cannot read, counted once.
@@ -85,7 +135,7 @@ export function RoadmapFacts({ roadmap }: { roadmap: RoadmapResponse }) {
     ...(hiddenMissed ? [t(`${F}.hiddenProjects`, { count: hiddenMissed })] : []),
   ];
   const endSub = end.deadlinesMissed.length
-    ? t(`${F}.end.deadlinesMissed`, { count: end.deadlinesMissed.length, names: missedNames.join(', ') })
+    ? t(`${F}.end.deadlinesMissed`, { count: end.deadlinesMissed.length, names: joinNames(missedNames, locale) })
     : '';
 
   const toCompleteLines = (['effortMissing', 'leadOnly', 'nobodyNamed', 'withoutCard', 'defaultAvailability'] as const)
@@ -93,15 +143,20 @@ export function RoadmapFacts({ roadmap }: { roadmap: RoadmapResponse }) {
     .map((code) => t(`${F}.toComplete.${code}`, { count: missing[code] }));
 
   return (
+    // Four on a line, two per line when the room is narrower (the properties panel open): each fact
+    // keeps the width to say its name. The dividers are the gap over the soft border colour.
+    <Box sx={{ containerType: 'inline-size', mb: 1.5 }}>
     <Box
       sx={(theme) => {
         const k = theme.palette.kanap;
         return {
-          display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', mb: 1.5,
-          border: `1px solid ${k.border.default}`, borderRadius: '8px', bgcolor: k.bg.primary,
-          '& .rf-fact': { px: '14px', py: '10px', minWidth: 0, borderRight: `1px solid ${k.border.soft}`, outline: 'none' },
-          '& .rf-fact:last-of-type': { borderRight: 0 },
+          display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '1px',
+          '@container (max-width: 879px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+          border: `1px solid ${k.border.default}`, borderRadius: '8px', bgcolor: k.border.soft, overflow: 'hidden',
+          '& .rf-fact': { px: '14px', py: '10px', minWidth: 0, bgcolor: k.bg.primary, outline: 'none' },
           '& .rf-fact:focus-visible': { boxShadow: `inset 0 0 0 2px ${theme.palette.primary.main}` },
+          '& .rf-open': { cursor: 'pointer' },
+          '& .rf-open:hover': { bgcolor: k.bg.hover },
           '& .rf-title, & .rf-value': { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
           // Two lines at most, then an ellipsis.
           '& .rf-sub': {
@@ -111,13 +166,24 @@ export function RoadmapFacts({ roadmap }: { roadmap: RoadmapResponse }) {
           '& .rf-title': { fontSize: 12, color: k.text.tertiary },
           '& .rf-value': { fontSize: 15, fontWeight: 500, color: k.text.primary, fontVariantNumeric: 'tabular-nums' },
           '& .rf-alert': { color: k.roadmap.late },
+          '& .rf-link': {
+            font: 'inherit', color: 'inherit', verticalAlign: 'baseline', textDecorationStyle: 'dotted', textUnderlineOffset: '3px',
+            '&:hover': { color: theme.palette.primary.main },
+          },
         };
       }}
     >
       <Fact title={t(`${F}.lateEnds.title`)} value={lateValue} sub={lateSub} alert={ends.late > 0} />
       <Fact title={t(`${F}.because.title`)} value={becauseValue} sub={becauseSub} />
       <Fact title={t(`${F}.end.title`)} value={endValue} sub={endSub} />
-      <Fact title={t(`${F}.toComplete.title`)} value={toCompleteLines[0] ?? t(`${F}.toComplete.nothing`)} sub={toCompleteLines.slice(1).join(', ')} />
+      <Fact
+        title={t(`${F}.toComplete.title`)}
+        value={toCompleteLines[0] ?? t(`${F}.toComplete.nothing`)}
+        sub={toCompleteLines.slice(1).join(', ')}
+        onOpen={toCompleteLines.length ? onToComplete : undefined}
+        open={toCompleteOpen}
+      />
+    </Box>
     </Box>
   );
 }

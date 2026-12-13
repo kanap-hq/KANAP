@@ -117,6 +117,7 @@ El encabezado del espacio de trabajo es una franja de control, no decoración.
 - El título del proyecto (haga clic para editar cuando tenga derechos de gestión)
 - Una fila de metadatos compacta: **Estado**, **Puntuación**, **Progreso**, **Responsable IT**, **Fin planificado** y **Origen** (o la referencia de la solicitud de origen para proyectos de origen-solicitud)
 - **Anterior** y **Siguiente** se mueven por el conjunto de resultados de la lista actual, no por todos los proyectos del sistema
+- El icono de la hoja de ruta abre **Planificación** con este proyecto seleccionado en la hoja de ruta y su panel «Por qué esta fecha» abierto. Aparece cuando usted puede consultar la planificación y los proyectos, para un proyecto que no está terminado ni cancelado
 - **Compartir** envía por correo la URL actual del proyecto con un mensaje opcional
 - **Crear** (luego **Listo**) y **Cancelar**, mientras el proyecto se está creando. Consulte [Crear o cancelar](#cancelling-a-creation)
 
@@ -243,10 +244,11 @@ Debajo de la línea, edite **Inicio planificado**, **Fin planificado**, **No ant
 
 ### Fechas reales y de lanzamiento
 
-La parte inferior de la pestaña muestra dos líneas:
+La parte inferior de la pestaña muestra estas líneas:
 
 - **Real**: fechas capturadas por eventos de ejecución (cuando el proyecto pasó a En curso y cuando alcanzó Completado). Solo lectura en el espacio de trabajo.
 - **Previsto al lanzamiento**: las fechas planificadas tal como estaban cuando el proyecto pasó a **En curso**, con el día de ese paso. La columna **Desviación del fin** compara el fin planificado con este, como `N d de retraso` o `N d de adelanto`.
+- **Hoja de ruta**: el inicio y el fin que la hoja de ruta calcula hoy para el proyecto, y en **Desviación del fin** su fin frente al fin planificado. Aparece cuando usted puede consultar la planificación y los proyectos y la hoja de ruta calcula el proyecto. La etiqueta abre la hoja de ruta con el proyecto seleccionado.
 
 ### Fases
 

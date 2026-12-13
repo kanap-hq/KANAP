@@ -116,6 +116,8 @@ El organigrama dibuja la línea jerárquica de sus colaboradores, construida a p
 
 Haga clic en una fila de colaborador para abrir su espacio de trabajo. El encabezado muestra la referencia del colaborador (`MEM-1`, `MEM-2`…, haga clic para copiarla), su nombre, su equipo, su disponibilidad y el número de competencias. La dirección de la página también usa esta referencia. Un enlace guardado con la forma anterior `CTR-1` sigue abriendo el colaborador. Use las flechas junto al enlace de retorno (o las teclas de flecha izquierda y derecha) para pasar al colaborador anterior o siguiente en el orden de la lista. Pulse **Esc** para volver a la lista.
 
+El icono de la hoja de ruta en el encabezado abre **Planificación** con esta persona seleccionada en la hoja de ruta y su panel de carga abierto. Aparece cuando usted puede consultar la planificación, los proyectos y los informes del portafolio.
+
 El espacio de trabajo tiene cuatro pestañas, **General**, **Competencias**, **Tiempo registrado** e **Historial**, además de un panel de propiedades a la derecha que reúne el puesto, el equipo, la disponibilidad y los valores predeterminados de clasificación. Abra o cierre el panel con la pestaña situada en su borde, o pulse **P**.
 
 Cada cambio se guarda automáticamente. Una breve nota «Guardando… / Guardado» aparece junto a los metadatos del encabezado mientras se escribe un cambio.
@@ -153,6 +155,8 @@ Lo que cuesta un día de esta persona, en la moneda de reporting, para la pesta�
 
 **Disponibilidad para proyectos**
 Use el deslizador para establecer cuántos días por mes esta persona puede trabajar en proyectos del portafolio. El rango es de 0 a 20 días, con incrementos de 0.5 días. El valor predeterminado es 5 días. El valor se guarda al soltar el deslizador.
+
+Bajo el valor, el panel muestra la misma disponibilidad en días por semana, la unidad con la que planifica la hoja de ruta (días por mes × 12 / 52, de modo que 10 días por mes son 2,3 días por semana). El encabezado del espacio de trabajo muestra ambos valores.
 
 **Valores predeterminados de clasificación**
 Establezca los valores de clasificación que se rellenan automáticamente en nuevas tareas, solicitudes y proyectos cuando los campos de clasificación están aún vacíos. Esto ahorra tiempo para colaboradores que trabajan consistentemente en la misma área.

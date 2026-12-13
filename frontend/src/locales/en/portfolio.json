@@ -213,6 +213,7 @@
         "skillCount_one": "{{count}} skill",
         "skillCount_other": "{{count}} skills",
         "daysPerMonthShort": "{{count}} d/mo",
+        "daysPerWeekShort": "{{count}} d/wk",
         "noManager": "No manager",
         "fromEntra": "From Microsoft Entra"
       },
@@ -567,10 +568,12 @@
           "actualTooltip": "Date when the project status was changed to In progress",
           "baseline": "Planned at launch",
           "baselineTooltip": "Planned dates as they were when the project moved to In progress",
+          "roadmap": "Roadmap",
           "varianceLate": "{{days}}d late",
           "varianceEarly": "{{days}}d early",
           "baselineOn": "Planned at launch ({{date}})",
-          "endVariance": "End variance"
+          "endVariance": "End variance",
+          "titleWithRoadmap": "Actual, launch and roadmap dates"
         },
         "zoom": {
           "day": "Day",
@@ -1183,7 +1186,7 @@
     }
   },
   "planning": {
-    "title": "Portfolio timeline",
+    "title": "Planning",
     "views": {
       "timeline": "Timeline",
       "generator": "Previous generator"
@@ -1565,7 +1568,7 @@
         "rank": "#",
         "project": "Project",
         "gap": "Gap",
-        "score": "Score"
+        "score": "Priority"
       },
       "projects": "Projects of the roadmap",
       "load": "Load by team and person",
@@ -1592,7 +1595,7 @@
       },
       "unscheduled": "Not scheduled: {{reason}}",
       "persons_one": "{{count}} person",
-      "persons_other": "{{count}} persons",
+      "persons_other": "{{count}} people",
       "daysPerWeek": "{{days}} d/wk",
       "empty": {
         "onHold": "Every project of the roadmap is on hold.",
@@ -1602,9 +1605,9 @@
       "legend": {
         "work": "Work",
         "wait": "Waiting or paused",
-        "late": "End that does not hold",
+        "late": "Late",
         "servedFirst": "Served first",
-        "inForce": "Dates in force",
+        "inForce": "Planned dates",
         "deadlineHeld": "Deadline held",
         "deadlineMissed": "Deadline missed",
         "independent": "Each on their own",
@@ -1614,69 +1617,165 @@
       "tip": {
         "work": "Work from {{from}} to {{to}}",
         "workUnknownEnd": "Work from {{from}}, end unknown",
-        "waiting_one": "Waiting {{count}} week for a place",
-        "waiting_other": "Waiting {{count}} weeks for a place",
+        "waiting_one": "Waits {{count}} week before its first week of work",
+        "waiting_other": "Waits {{count}} weeks before its first week of work",
         "paused_one": "Paused {{count}} week",
         "paused_other": "Paused {{count}} weeks",
-        "inForce": "Dates in force: {{from}} to {{to}}",
+        "inForce": "Planned dates: {{from}} to {{to}}",
         "part": "{{who}}: {{from}} to {{to}}",
         "deadlineHeld": "Deadline {{date}}: held",
         "deadlineMissed_one": "Deadline {{date}}: missed by {{count}} week",
         "deadlineMissed_other": "Deadline {{date}}: missed by {{count}} weeks",
+        "deadlineUnscheduled": "Deadline {{date}}: missed, the project is not scheduled",
         "weekOf": "Week of {{date}}",
         "cell": "{{period}}: {{load}} d of load, {{capacity}} d of capacity ({{percent}})"
       },
       "a11y": {
         "rank": "rank {{rank}}",
-        "score": "score {{score}}",
+        "score": "priority {{score}}",
         "ends": "ends on {{date}}",
         "late_one": "{{count}} week late",
         "late_other": "{{count}} weeks late",
         "early_one": "{{count}} week early",
         "early_other": "{{count}} weeks early",
-        "same": "holds its end in force",
-        "capacity": "capacity {{days}} days a week"
+        "same": "{{label}} held",
+        "capacity": "capacity {{days}} days a week",
+        "endInForce": "planned end"
       },
+      "panel": {
+        "whyTitle": "Why this date",
+        "rank": "Rank {{rank}}",
+        "started": "started",
+        "notStarted": "not started",
+        "fields": {
+          "priority": "Priority",
+          "status": "Status",
+          "mode": "Teamwork",
+          "start": "Start",
+          "firstWork": "First week of work",
+          "end": "End"
+        },
+        "modes": {
+          "collaborative": "Together",
+          "independent": "Each on their own"
+        },
+        "team": "{{name}} team",
+        "noTeam": "people without a team",
+        "hiddenProject": "a project you cannot read",
+        "heldBy": "Critical resource: {{who}}.",
+        "heldByDays": "Critical resource: {{who}} ({{days}} d to do, {{perWeek}} d a week).",
+        "waited_one": "Delayed {{count}} week by {{holders}}.",
+        "waited_other": "Delayed {{count}} weeks by {{holders}}.",
+        "waitedAlone_one": "Delayed {{count}} week.",
+        "waitedAlone_other": "Delayed {{count}} weeks.",
+        "waitBeforeWork_one": "Starts on {{start}}; its first week of work is the week of {{firstWork}}, {{count}} week later.",
+        "waitBeforeWork_other": "Starts on {{start}}; its first week of work is the week of {{firstWork}}, {{count}} weeks later.",
+        "paused_one": "Paused {{count}} week by {{holders}}.",
+        "paused_other": "Paused {{count}} weeks by {{holders}}.",
+        "pausedAlone_one": "Paused {{count}} week.",
+        "pausedAlone_other": "Paused {{count}} weeks.",
+        "holder": "{{project}} ({{who}}, {{weeks}}\u00a0wk)",
+        "holderGrouped": "{{project}} ({{who}})",
+        "hiddenProjects_one": "a project you cannot read",
+        "hiddenProjects_other": "{{count}} projects you cannot read",
+        "holdersMore_one": "{{count}} other",
+        "holdersMore_other": "{{count}} others",
+        "servedFirst": "Served first: at its rank, its deadline was missed.",
+        "deadlineHeld": "Deadline of {{date}}: held.",
+        "deadlineMissed_one": "Deadline of {{date}}: missed by {{count}} week.",
+        "deadlineMissed_other": "Deadline of {{date}}: missed by {{count}} weeks.",
+        "deadlineUnscheduled": "Deadline of {{date}}: missed, the project is not scheduled.",
+        "deadlineMissing": "Still to do: {{list}}.",
+        "deadlineMissingItem": "{{days}}\u00a0d ({{who}})",
+        "deadlineServedBefore": "Deadlines served before it: {{names}}.",
+        "inForce": {
+          "none": "No planned end.",
+          "date": "{{label}}: {{date}}.",
+          "holds": "{{label}} on {{date}}: held.",
+          "early_one": "{{label}} on {{date}}: held, {{count}} week early.",
+          "early_other": "{{label}} on {{date}}: held, {{count}} weeks early.",
+          "late_one": "{{label}} on {{date}}: late by {{count}} week.",
+          "late_other": "{{label}} on {{date}}: late by {{count}} weeks.",
+          "label": "Planned end"
+        },
+        "sections": {
+          "deadline": "Deadline",
+          "blockers": "Waits for",
+          "load": "Load",
+          "projects": "Their projects"
+        },
+        "table": {
+          "person": "Person",
+          "team": "Team",
+          "project": "Project",
+          "days": "Days",
+          "until": "Until"
+        },
+        "person": {
+          "title": "Person",
+          "defaultAvailability": "availability never entered",
+          "freeNow": "More than half of the availability is free from this week.",
+          "freeFrom": "More than half free from the week of {{date}}.",
+          "noLoad": "No counted effort.",
+          "criticalFor": "Critical resource of: {{names}}."
+        },
+        "createCard": "Create",
+        "createCardFor": "Create the contributor card: {{name}}",
+        "lateMark": "{{name}} (late)"
+      },
+      "arrival": {
+        "project": "This project is not in the roadmap.",
+        "contributor": "This person is not in the roadmap.",
+        "projectBecause": "This project is not in the roadmap: {{reason}}.",
+        "reasons": {
+          "on_hold": "it is on hold",
+          "effort_missing": "no effort entered",
+          "out_of_scope": "business effort only, not counted",
+          "nothing_left": "nothing left to do",
+          "nobody_named": "nobody named"
+        }
+      },
+      "seeInRoadmap": "See in the roadmap",
       "facts": {
         "none": "None",
         "hiddenProjects_one": "Project you cannot read",
-        "hiddenProjects_other": "{{count}} projects you cannot read",
+        "hiddenProjects_other": "{{count}}\u00a0projects you cannot read",
         "lateEnds": {
-          "title": "Ends that do not hold",
+          "title": "Late projects",
           "value": "{{late}} of {{total}}",
           "noneOf": "None of {{total}}",
-          "latest_one": "Latest, {{count}} week late: {{name}}",
-          "latest_other": "Latest, {{count}} weeks late: {{name}}"
+          "latest_one": "{{name}}: the latest, {{count}}\u00a0week late",
+          "latest_other": "{{name}}: the latest, {{count}}\u00a0weeks late"
         },
         "because": {
-          "title": "Because of",
-          "holder_one": "{{name}} · {{count}} project",
-          "holder_other": "{{name}} · {{count}} projects",
-          "nobody": "Nobody"
+          "title": "Critical resources",
+          "holder_one": "{{name}} · {{count}}\u00a0late project",
+          "holder_other": "{{name}} · {{count}}\u00a0late projects",
+          "nobody": "None"
         },
         "end": {
           "title": "Roadmap end",
           "noDate": "No date",
           "deadlinesMissed_one": "Deadline missed: {{names}}",
-          "deadlinesMissed_other": "{{count}} deadlines missed: {{names}}"
+          "deadlinesMissed_other": "{{count}}\u00a0deadlines missed: {{names}}"
         },
         "toComplete": {
           "title": "To complete",
           "nothing": "Nothing",
-          "effortMissing_one": "{{count}} project without effort",
-          "effortMissing_other": "{{count}} projects without effort",
-          "leadOnly_one": "{{count}} project with only its lead named",
-          "leadOnly_other": "{{count}} projects with only their lead named",
-          "nobodyNamed_one": "{{count}} project with nobody named",
-          "nobodyNamed_other": "{{count}} projects with nobody named",
-          "withoutCard_one": "{{count}} person without a contributor card",
-          "withoutCard_other": "{{count}} persons without a contributor card",
-          "defaultAvailability_one": "{{count}} availability left at the default",
-          "defaultAvailability_other": "{{count}} availabilities left at the default"
+          "effortMissing_one": "{{count}}\u00a0project without effort",
+          "effortMissing_other": "{{count}}\u00a0projects without effort",
+          "leadOnly_one": "{{count}}\u00a0project with only its lead named",
+          "leadOnly_other": "{{count}}\u00a0projects with only their lead named",
+          "nobodyNamed_one": "{{count}}\u00a0project with nobody named",
+          "nobodyNamed_other": "{{count}}\u00a0projects with nobody named",
+          "withoutCard_one": "{{count}}\u00a0person without a contributor card",
+          "withoutCard_other": "{{count}}\u00a0people without a contributor card",
+          "defaultAvailability_one": "{{count}}\u00a0availability left at the default",
+          "defaultAvailability_other": "{{count}}\u00a0availabilities left at the default"
         }
       },
       "settings": {
-        "maxParallel": "Projects led at once per person",
+        "maxParallel": "Simultaneous projects per person",
         "allowPause": "Allow a project to be paused",
         "countBusinessEffort": "Count business effort",
         "yes": "Yes",

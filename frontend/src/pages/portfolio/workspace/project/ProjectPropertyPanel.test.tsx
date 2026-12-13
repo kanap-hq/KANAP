@@ -22,7 +22,7 @@ vi.mock('../../../../components/fields/UserSelect', () => ({
 }));
 vi.mock('../../../../components/fields/CompanySelect', () => ({ default: () => null }));
 vi.mock('../../../../components/fields/DepartmentSelect', () => ({ default: () => null }));
-vi.mock('../../../../components/fields/TeamMemberMultiSelect', () => ({ default: () => null }));
+vi.mock('../../../../components/fields/TeamMemberMultiSelect', () => ({ default: (props: { label: string }) => <input aria-label={props.label} /> }));
 
 // A project saved before a stream had to belong to its category (lot I7a of 26.12.1): category
 // Business, stream "Ops" of IT. The picker shows it, its category in parentheses, without MUI's
@@ -48,7 +48,7 @@ const CATALOG = {
 
 function renderPanel(
   form: Record<string, unknown>,
-  handlers: { onCategoryChange?: (v: string) => void; onStreamChange?: (v: string) => void } = {},
+  handlers: { onCategoryChange?: (v: string) => void; onStreamChange?: (v: string) => void; focusSection?: 'team' } = {},
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 ) {
   return render(
@@ -60,6 +60,7 @@ function renderPanel(
             categories={CATALOG.categories.filter((category) => category.is_active)}
             classification={CATALOG}
             form={{ id: 'proj-1', status: 'in_progress', origin: 'fast_track', ...form }}
+            focusSection={handlers.focusSection ?? null}
             onCategoryChange={handlers.onCategoryChange ?? (() => {})}
             onCompanyChange={() => {}}
             onLocalUpdate={() => {}}
@@ -161,5 +162,31 @@ describe('ProjectPropertyPanel, the schedule kept on its tabs', () => {
       expect(screen.queryByText(`workspace.project.fields.${label}`)).toBeNull();
     }
     expect(screen.queryByText('workspace.project.schedulingModes.independent')).toBeNull();
+  });
+});
+
+describe('ProjectPropertyPanel, opened on the team', () => {
+  it('brings the contributors into view and gives the focus to the first of them', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      renderPanel({}, { focusSection: 'team' });
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll.mock.instances[0]).toBe(document.querySelector('[data-section="team"]'));
+      expect(document.activeElement).toBe(screen.getByLabelText('workspace.project.fields.businessContributors'));
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it('moves nothing when opened another way', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      renderPanel({});
+      expect(scroll).not.toHaveBeenCalled();
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
   });
 });

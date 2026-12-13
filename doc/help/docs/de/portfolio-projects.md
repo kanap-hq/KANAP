@@ -117,6 +117,7 @@ Die Arbeitsbereichs-Kopfzeile ist eine Steuerungsleiste, keine Dekoration.
 - Der Projekttitel (klicken zum Bearbeiten, wenn Sie Verwaltungsrechte haben)
 - Eine kompakte Metadatenzeile: **Status**, **Bewertung**, **Fortschritt**, **IT-Leiter**, **Geplantes Ende** und **Herkunft** (oder die Quell-Anfragen-Referenz für Projekte mit Anfragenherkunft)
 - **Vorherige** und **Nächste** bewegen sich durch das aktuelle Listenergebnis, nicht durch jedes Projekt im System
+- Das Roadmap-Symbol öffnet **Planung** mit diesem Projekt in der Roadmap ausgewählt und seinem Bereich „Warum dieses Datum“ geöffnet. Es erscheint, wenn Sie die Planung und die Projekte lesen dürfen, für ein Projekt, das weder abgeschlossen noch abgebrochen ist
 - **Teilen** sendet die aktuelle Projekt-URL per E-Mail mit einer optionalen Nachricht
 - **Erstellen** (dann **Fertig**) und **Abbrechen**, solange das Projekt erstellt wird. Siehe [Erstellen oder abbrechen](#cancelling-a-creation)
 
@@ -243,10 +244,11 @@ Unter der Linie bearbeiten Sie **Geplanter Start**, **Geplantes Ende**, **Nicht 
 
 ### Tatsächliche und beim Start geplante Daten
 
-Der untere Teil des Reiters zeigt zwei Zeilen:
+Der untere Teil des Reiters zeigt diese Zeilen:
 
 - **Tatsächlich**: Daten, die durch Ausführungsereignisse erfasst werden (wann das Projekt zu In Bearbeitung wechselte und wann es Erledigt erreichte). Schreibgeschützt im Arbeitsbereich.
 - **Beim Start geplant**: die geplanten Daten, wie sie waren, als das Projekt zu **In Bearbeitung** wechselte, mit dem Tag dieses Wechsels. Die Spalte **Abweichung beim Ende** vergleicht das geplante Ende mit diesem, als `N T zu spät` oder `N T zu früh`.
+- **Roadmap**: Beginn und Ende, die die Roadmap heute für das Projekt berechnet, und in **Abweichung beim Ende** ihr Ende gegenüber dem geplanten Ende. Sie erscheint, wenn Sie die Planung und die Projekte lesen dürfen und die Roadmap das Projekt berechnet. Die Beschriftung öffnet die Roadmap mit dem ausgewählten Projekt.
 
 ### Phasen
 

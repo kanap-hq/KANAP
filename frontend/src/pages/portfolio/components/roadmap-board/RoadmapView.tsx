@@ -1,40 +1,211 @@
 import React from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Box, CircularProgress, ToggleButton, ToggleButtonGroup } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { useTranslation } from 'react-i18next';
-import api from '../../../../api';
+import { useAuth } from '../../../../auth/AuthContext';
+import PanelResizeHandle, { usePropertiesPanelWidth } from '../../../../components/workspace/PanelResizeHandle';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import RoadmapBoard from './RoadmapBoard';
+import RoadmapPanel from './RoadmapPanel';
 import { RoadmapFacts, RoadmapSettings } from './RoadmapSummary';
-import type { RoadmapResponse, RoadmapScale, RoadmapSelection } from './types';
+import { arrivalOf, personLoad, type ArrivalMiss } from './panels';
+import type { RoadmapScale, RoadmapSelection } from './types';
+import { useRoadmap } from './useRoadmap';
+
+/** What the board keeps beside the panel: its frozen column (434), about eight weeks and its margins. */
+const BOARD_MIN_WIDTH = 700;
 
 /**
  * The roadmap view of the planning page: the roadmap on opening, read in the browser's time zone,
- * its four facts, its settings and version in force, read only, then the board.
+ * its four facts, its settings and version in force, read only, then the board; beside them, the
+ * properties panel of the record pages (a column of the page, resizable) while something is selected.
+ * `?project=PRJ-12` or `?contributor=MEM-4` selects that row on arrival and opens its panel.
  */
 export default function RoadmapView() {
   const { t } = useTranslation('portfolio');
+  const { hasLevel } = useAuth();
   const [scale, setScale] = React.useState<RoadmapScale>('week');
   const [selection, setSelection] = React.useState<RoadmapSelection>(null);
-  const tz = React.useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', []);
+  const [miss, setMiss] = React.useState<ArrivalMiss | null>(null);
+  /** A selection made by the address, still to bring into view and to give the focus to. */
+  const [arrival, setArrival] = React.useState(false);
+  /** A selection made outside the board (the address, a critical resource): its row still to bring into view. */
+  const [reveal, setReveal] = React.useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const askedProject = searchParams.get('project');
+  const askedContributor = searchParams.get('contributor');
 
-  const { data, isLoading, error } = useQuery<RoadmapResponse>({
-    queryKey: ['portfolio', 'planning', 'roadmap', tz],
-    queryFn: async () => (await api.get('/portfolio/planning/roadmap', { params: { tz } })).data,
-    retry: false,
-  });
+  const { data, isLoading, error } = useRoadmap();
 
-  if (isLoading) return <CircularProgress size={20} />;
+  // The address is read once per reference asked, on the first answer: a refetch does not
+  // reopen a panel the person closed.
+  const handled = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const asked = `${askedProject ?? ''}|${askedContributor ?? ''}`;
+    if (!data || handled.current === asked) return;
+    handled.current = asked;
+    const arrival = arrivalOf(data, { project: askedProject, contributor: askedContributor });
+    if (!arrival) return;
+    if ('selection' in arrival) {
+      setSelection(arrival.selection);
+      setArrival(true);
+      setReveal(true);
+      setMiss(null);
+    } else setMiss(arrival.miss);
+  }, [data, askedProject, askedContributor]);
+
+  const select = React.useCallback((next: RoadmapSelection) => {
+    setSelection(next);
+    setArrival(false);
+    setReveal(false);
+    setMiss(null);
+  }, []);
+  const close = React.useCallback(() => {
+    const key = selection?.kind === 'project' ? selection.key : selection?.kind === 'person' ? `p:${selection.key}` : null;
+    select(null);
+    // The address no longer asks for what was closed.
+    if (searchParams.has('project') || searchParams.has('contributor')) {
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        next.delete('project');
+        next.delete('contributor');
+        return next;
+      }, { replace: true });
+    }
+    // The focus goes back to what opened the panel: its row, the "to complete" fact, or else the
+    // row of the board that takes the Tab.
+    const target = key ? document.querySelector<HTMLElement>(`[data-row="${key}"]`)
+      : selection?.kind === 'missing' ? document.querySelector<HTMLElement>('[data-fact="open"]') : null;
+    (target ?? document.querySelector<HTMLElement>('.rb-row[tabindex="0"]'))?.focus({ preventScroll: true });
+  }, [selection, select, searchParams, setSearchParams]);
+
+  // A selection the answer no longer holds (after a reload) closes its panel.
+  const vanished = !!data && !!selection && (
+    (selection.kind === 'project' && !data.projects.some((p) => p.key === selection.key))
+    || (selection.kind === 'person' && !personLoad(data, selection.key)));
+  React.useEffect(() => {
+    if (vanished) select(null);
+  }, [vanished, select]);
+
+  // The properties panel of the record pages: its width kept in the browser, bounded by the row.
+  const rowRef = React.useRef<HTMLDivElement>(null);
+  const panelOpen = !!data && !!selection && !vanished;
+  const panelWidth = usePropertiesPanelWidth('kanap.planning.drawerWidth', () => rowRef.current, panelOpen);
+  // The board keeps its frozen column and a few weeks beside the panel: a narrower bound than a
+  // record page's, measured on the same row.
+  const [rowWidth, setRowWidth] = React.useState<number | null>(null);
+  React.useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!panelOpen || !row) return undefined;
+    const measure = () => setRowWidth(row.getBoundingClientRect().width || null);
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(row);
+    return () => observer?.disconnect();
+  }, [panelOpen]);
+  const panelMax = rowWidth ? Math.min(panelWidth.max, Math.max(panelWidth.min, rowWidth - BOARD_MIN_WIDTH)) : panelWidth.max;
+  const panelShown = Math.min(panelWidth.width, panelMax);
+
+  // The page's own column: the content scrolls on its own, the panel beside it keeps its height.
+  const frame = (content: React.ReactNode, panel: React.ReactNode = null) => (
+    <Box
+      ref={rowRef}
+      sx={{ flex: 1, minHeight: 380, display: 'flex', minWidth: 0 }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && selection) close();
+      }}
+    >
+      <Box sx={{ flex: 1, minWidth: 0, overflow: 'auto', px: 3, pb: 2, pr: panel ? '29px' : 3 }}>{content}</Box>
+      {panel}
+    </Box>
+  );
+
+  if (isLoading) return frame(<CircularProgress size={20} />);
   if (error || !data) {
-    return (
+    return frame(
       <Box role="alert" sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.secondary })}>
         {getApiErrorMessage(error, t, t('planning.board.loadFailed'))}
-      </Box>
+      </Box>,
     );
   }
-  return (
+  const canOpenContributors = data.readsPersons && hasLevel('portfolio_settings', 'reader');
+  const missText = miss && (miss.kind === 'contributor' ? t('planning.board.arrival.contributor')
+    : miss.code === 'unknown' ? t('planning.board.arrival.project')
+      : t('planning.board.arrival.projectBecause', { reason: t(`planning.board.arrival.reasons.${miss.code}`) }));
+
+  const panel = panelOpen && selection ? (
     <>
-      <RoadmapFacts roadmap={data} />
+      {/* The tab and the resize handle of the record pages, on the panel's left edge. */}
+      <Box sx={{ width: 0, position: 'relative', alignSelf: 'stretch' }}>
+        <Box
+          component="button"
+          type="button"
+          onClick={close}
+          aria-label={t('workspace.closeProperties')}
+          aria-expanded
+          sx={(theme) => ({
+            position: 'absolute', top: 0, right: 0, width: 26, height: 120, zIndex: 2, p: 0,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+            bgcolor: theme.palette.kanap.tab.bgActive,
+            border: `1px solid ${theme.palette.kanap.tab.borderActive}`, borderRight: 'none', borderRadius: '8px 0 0 8px',
+          })}
+        >
+          <Box
+            component="span"
+            sx={(theme) => ({
+              writingMode: 'vertical-rl', transform: 'rotate(180deg)', display: 'flex', alignItems: 'center', gap: '8px',
+              fontSize: '11px', fontWeight: 500, color: theme.palette.kanap.tab.fgActive, pointerEvents: 'none',
+            })}
+          >
+            <ChevronRightIcon sx={{ fontSize: 14 }} />
+            <span>{t('workspace.sidebarTitle')}</span>
+          </Box>
+        </Box>
+        <PanelResizeHandle
+          ariaLabel={t('workspace.resizeProperties')}
+          width={panelShown}
+          min={panelWidth.min}
+          max={panelMax}
+          onResize={(next) => panelWidth.setWidth(Math.min(next, panelMax))}
+          onReset={panelWidth.reset}
+          sx={{ left: 'auto', right: -3 }}
+        />
+      </Box>
+      <Box
+        data-testid="roadmap-panel-column"
+        // Inline: a drag gives a new width on each frame.
+        style={{ width: panelShown }}
+        sx={(theme) => ({
+          flexShrink: 0, alignSelf: 'stretch', overflow: 'hidden', pt: '10px',
+          borderLeft: `1px solid ${theme.palette.kanap.border.default}`, bgcolor: theme.palette.kanap.bg.drawer,
+        })}
+      >
+        <RoadmapPanel
+          // A new instance per selection: its scroll starts at the top.
+          key={`${selection.kind}:${selection.key}`}
+          roadmap={data}
+          selection={selection}
+          onClose={close}
+          focusOnOpen={arrival}
+          canOpenContributors={canOpenContributors}
+          canCreateContributors={data.readsPersons && hasLevel('portfolio_settings', 'member')}
+        />
+      </Box>
+    </>
+  ) : null;
+
+  return frame(
+    <>
+      <RoadmapFacts
+        roadmap={data}
+        toCompleteOpen={selection?.kind === 'missing'}
+        onPerson={(personId) => {
+          select({ kind: 'person', key: personId });
+          setReveal(true);
+        }}
+        onToComplete={() => (selection?.kind === 'missing' ? close() : select({ kind: 'missing', key: 'missing' }))}
+      />
       <RoadmapSettings roadmap={data}>
         <ToggleButtonGroup
           size="small"
@@ -49,7 +220,18 @@ export default function RoadmapView() {
           <ToggleButton value="month">{t('planning.board.scale.month')}</ToggleButton>
         </ToggleButtonGroup>
       </RoadmapSettings>
-      <RoadmapBoard roadmap={data} scale={scale} selection={selection} onSelect={setSelection} />
-    </>
+      {missText && (
+        <Box role="status" sx={(theme) => ({ mb: 1, fontSize: 13, color: theme.palette.kanap.text.secondary })}>{missText}</Box>
+      )}
+      <RoadmapBoard
+        roadmap={data}
+        scale={scale}
+        selection={selection}
+        onSelect={select}
+        reveal={reveal}
+        onRevealed={() => setReveal(false)}
+      />
+    </>,
+    panel,
   );
 }

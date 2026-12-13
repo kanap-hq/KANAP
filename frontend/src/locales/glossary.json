@@ -80,7 +80,7 @@
     "milestone": { "fr": "jalon", "de": "Meilenstein", "es": "hito", "note": "Project milestone" },
     "scoring": { "fr": "évaluation", "de": "Bewertung", "es": "evaluación", "note": "Project/request scoring" },
     "feasibility": { "fr": "faisabilité", "de": "Machbarkeit", "es": "viabilidad", "note": "Feasibility assessment" },
-    "roadmap": { "fr": "roadmap", "de": "Roadmap", "es": "hoja de ruta", "note": "Planning roadmap" },
+    "roadmap": { "fr": "feuille de route", "de": "Roadmap", "es": "hoja de ruta", "note": "Planning roadmap. French says 'feuille de route' (maintainer, 2026-12-12); the texts of the previous generator (planning.roadmap.*) keep 'roadmap'" },
     "capacity": { "fr": "capacité", "de": "Kapazität", "es": "capacidad", "note": "Contributor available days" },
     "dependency": { "fr": "dépendance", "de": "Abhängigkeit", "es": "dependencia", "note": "Work item dependency" }
   },

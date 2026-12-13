@@ -147,6 +147,13 @@ beforeEach(() => {
 const calledUrls = () => vi.mocked(api.get).mock.calls.map(([url]) => url);
 
 describe('ContributorsPage view switch', () => {
+  it('opens the add dialog on the person the address names, and writes nothing', async () => {
+    renderAt('/portfolio/contributors?add=user-42');
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('search').textContent).toBe(''));
+    expect(vi.mocked(api.post)).not.toHaveBeenCalled();
+  });
+
   it('opens on the list and leaves the skills catalogue unfetched', async () => {
     renderAt('/portfolio/contributors');
     await screen.findByText('Ada Lovelace');

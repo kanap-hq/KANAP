@@ -110,6 +110,9 @@ export default function PlanningPage() {
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
       next.set('view', view);
+      // A record asked by the address is selected once, on arrival: another view forgets it.
+      next.delete('project');
+      next.delete('contributor');
       return next;
     }, { replace });
   }, [setSearchParams]);
@@ -191,7 +194,8 @@ export default function PlanningPage() {
   });
 
   return (
-    <Box>
+    // The roadmap fills the page's height: its content and its properties panel are two columns.
+    <Box sx={planningView === 'board' ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } : undefined}>
       <PageHeader title={t('planning.title')} />
 
       {!canReadProjects && (
@@ -220,11 +224,7 @@ export default function PlanningPage() {
         </Stack>
       )}
 
-      {planningView === 'board' && (
-        <Box sx={{ px: 3, pb: 2 }}>
-          <RoadmapView />
-        </Box>
-      )}
+      {planningView === 'board' && <RoadmapView />}
 
       {planningView === 'timeline' && (
         <>

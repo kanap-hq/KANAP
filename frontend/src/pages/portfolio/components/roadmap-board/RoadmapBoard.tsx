@@ -36,6 +36,9 @@ import {
   type LoadIndex,
   type Run,
 } from './geometry';
+import { deadlineState } from './facts';
+import { joinNames } from './listFormat';
+import { projectsWithout } from './panels';
 import type { RoadmapProject, RoadmapResponse, RoadmapScale, RoadmapSelection, RoadmapWho } from './types';
 
 /** Width of the frozen column. */
@@ -49,6 +52,9 @@ export interface RoadmapBoardProps {
   scale: RoadmapScale;
   selection: RoadmapSelection;
   onSelect: (selection: RoadmapSelection) => void;
+  /** The selection comes from the page's address: bring its row into view once, then call `onRevealed`. */
+  reveal?: boolean;
+  onRevealed?: () => void;
 }
 
 type Ctx = { axis: Axis; index: LoadIndex; t: TFunction; locale: string; launch: RoadmapResponse['launch'] };
@@ -79,7 +85,9 @@ function markOf(axis: Axis, run: Run, part: number | null, parts: number): RowMa
 function deadlineText(p: RoadmapProject, ctx: Ctx): string {
   if (!p.deadline) return '';
   const date = formatDay(toDay(p.deadline), ctx.locale);
-  return (p.deadlineGapWeeks ?? 0) > 0
+  const state = deadlineState(p);
+  if (state === 'unscheduled') return ctx.t(`${K}.tip.deadlineUnscheduled`, { date });
+  return state === 'missed'
     ? ctx.t(`${K}.tip.deadlineMissed`, { date, count: p.deadlineGapWeeks })
     : ctx.t(`${K}.tip.deadlineHeld`, { date });
 }
@@ -104,7 +112,7 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
     const to = toDay(p.plannedEnd) + 1;
     if (to > from && from < axis.end) inForce = spanBox(axis, from, to, 0, 2);
   }
-  const deadline = p.deadline ? { left: xOf(axis, toDay(p.deadline) + 1), missed: (p.deadlineGapWeeks ?? 0) > 0 } : null;
+  const deadline = p.deadline ? { left: xOf(axis, toDay(p.deadline) + 1), missed: deadlineState(p) !== 'held' } : null;
 
   const unscheduled = gap.kind === 'unscheduled'
     ? (p.reason ? t(`${K}.unscheduled`, { reason: t(`${K}.reasons.${p.reason.code}`) }) : t(`${K}.gap.unscheduled`))
@@ -112,8 +120,12 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
   let note: ProjectRowView['note'] = null;
   if (unscheduled) note = { left: 8, text: unscheduled };
   else if (p.servedFirst) {
+    // After the bar, or before it when the end of the track leaves no room: always whole.
+    const text = t(`${K}.tags.servedFirst`);
+    const width = text.length * 6.2 + 8;
     const right = Math.max(0, ...marks.map((m) => m.left + m.width), deadline ? deadline.left + 5 : 0);
-    note = { left: right + 10, text: t(`${K}.tags.servedFirst`) };
+    const first = marks.length ? Math.min(...marks.map((m) => m.left)) : 0;
+    note = { left: right + 10 + width <= axis.width ? right + 10 : Math.max(0, first - 10 - width), text };
   }
 
   const gapText = gap.kind === 'late' ? t(`${K}.gap.late`, { weeks: gap.weeks })
@@ -129,7 +141,7 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
     ?? (gap.kind === 'unknownEnd' ? t(`${K}.gap.unknownEnd`) : t(`${K}.a11y.ends`, { date: formatDay(toDay(p.end!), locale) }));
   const gapPhrase = gap.kind === 'late' ? t(`${K}.a11y.late`, { count: gap.weeks })
     : gap.kind === 'early' ? t(`${K}.a11y.early`, { count: gap.weeks })
-      : gap.kind === 'same' ? t(`${K}.a11y.same`) : '';
+      : gap.kind === 'same' ? t(`${K}.a11y.same`, { label: t(`${K}.a11y.endInForce`) }) : '';
   const label = [
     hidden ? name : `${p.ref ?? ''} ${name}`.trim(),
     t(`${K}.a11y.rank`, { rank: p.rank }),
@@ -207,6 +219,7 @@ function boardSx(theme: Theme) {
   const k = theme.palette.kanap;
   const opaque = (tint: string) => ({ backgroundColor: k.bg.primary, backgroundImage: `linear-gradient(${tint}, ${tint})` });
   return {
+    position: 'relative',
     border: `1px solid ${k.border.default}`,
     borderRadius: '8px',
     bgcolor: k.bg.primary,
@@ -239,6 +252,8 @@ function boardSx(theme: Theme) {
     },
     '& .rb-row:hover .rb-left': opaque(k.bg.hover),
     '& .rb-row[aria-selected="true"] .rb-left': opaque(k.pill.bg),
+    // A project the selected person does not work on: faded, its frozen cell still opaque.
+    '& .rb-dim .rb-left > *, & .rb-dim .rb-time': { opacity: 0.32 },
     '& .rb-row:focus-visible .rb-left': { boxShadow: `inset 2px 0 0 ${theme.palette.primary.main}` },
     '& .rb-time': { position: 'relative', flex: 'none' },
     '& .rb-rank': { width: 26, flex: 'none', textAlign: 'right', fontSize: 12, color: k.text.tertiary, fontVariantNumeric: 'tabular-nums' },
@@ -310,7 +325,7 @@ const GridLayer = React.memo(function GridLayer({ axis, columns, today }: { axis
   );
 });
 
-const BoardHeader = React.memo(function BoardHeader({ axis, columns, locale, t }: { axis: Axis; columns: Column[]; locale: string; t: TFunction }) {
+const BoardHeader = React.memo(function BoardHeader({ axis, columns, locale, t, width }: { axis: Axis; columns: Column[]; locale: string; t: TFunction; width: number }) {
   const marks = React.useMemo(() => monthMarks(axis, columns, locale), [axis, columns, locale]);
   return (
     <div className="rb-head" aria-hidden>
@@ -321,7 +336,7 @@ const BoardHeader = React.memo(function BoardHeader({ axis, columns, locale, t }
         <span className="rb-score">{t(`${K}.columns.score`)}</span>
         <span className="rb-end">{t(`${K}.columns.gap`)}</span>
       </div>
-      <div className="rb-time" style={{ width: axis.width }}>
+      <div className="rb-time" style={{ width }}>
         {marks.map((mark) => <span key={mark.left} className="rb-month" style={{ left: mark.left, maxWidth: mark.width }}>{mark.label}</span>)}
         {axis.scale === 'week' && columns.map((column) => (
           <span key={column.start} className="rb-day" style={{ left: column.left, width: column.width }}>{dayOfMonth(column.start)}</span>
@@ -388,7 +403,7 @@ function isFocusVisible(element: Element): boolean {
  * The portfolio roadmap: the projects in rank order on a time axis, and under them, on the same
  * weeks, the load of each team and person. A function of the answer it is given: no request.
  */
-export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: RoadmapBoardProps) {
+export default function RoadmapBoard({ roadmap, scale, selection, onSelect, reveal = false, onRevealed }: RoadmapBoardProps) {
   const { t } = useTranslation('portfolio');
   const locale = useLocale();
   const theme = useTheme();
@@ -405,8 +420,15 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
       setTimelineWidth((prev) => (Math.abs(prev - next) > 1 ? next : prev));
     };
     measure();
+    // The page's properties panel opening or resized changes the board's width, not the window's.
+    const zone = projectZone.current;
+    const observer = typeof ResizeObserver === 'undefined' || !zone ? null : new ResizeObserver(measure);
+    if (zone) observer?.observe(zone);
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('resize', measure);
+      observer?.disconnect();
+    };
   }, [roadmap.projects.length]);
   const fillWidth = scale === 'month' ? timelineWidth : 0;
   const axis = React.useMemo(() => makeAxis(roadmap.weekZero, horizonWeeks(roadmap), scale, fillWidth), [roadmap, scale, fillWidth]);
@@ -432,6 +454,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
   );
 
   const selectedProject = selection?.kind === 'project' ? selection.key : null;
+  const dimmed = React.useMemo(() => (selection?.kind === 'person' ? projectsWithout(roadmap, selection.key) : null), [roadmap, selection]);
   /** Band rows of persons are keyed `p:<person id>`; a selected person is named by her id. */
   const selectedPerson = selection?.kind === 'person' ? `p:${selection.key}` : null;
   const [activeProject, setActiveProject] = React.useState<string | null>(null);
@@ -477,7 +500,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
     const end = part ? part.end : p.end;
     const lines: string[] = [];
     if (dates.firstWork) {
-      if (part && end) lines.push(t(`${K}.tip.part`, { who: part.who.map(whoName).join(', '), from: day(dates.firstWork), to: day(end) }));
+      if (part && end) lines.push(t(`${K}.tip.part`, { who: joinNames(part.who.map(whoName), locale), from: day(dates.firstWork), to: day(end) }));
       else lines.push(end ? t(`${K}.tip.work`, { from: day(dates.firstWork), to: day(end) }) : t(`${K}.tip.workUnknownEnd`, { from: day(dates.firstWork) }));
     }
     // The tooltip says what the bar draws, counted the same way: weeks without work between the
@@ -526,6 +549,23 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
       return next;
     });
   };
+  // A selection made by the page's address: unfold the person's team, then bring the row into
+  // view, once. A click never scrolls the page, and the team can be folded again.
+  React.useEffect(() => {
+    if (!reveal || (selection?.kind !== 'project' && selection?.kind !== 'person')) return;
+    const zone = selection.kind === 'project' ? projectZone.current : bandZone.current;
+    const key = selection.kind === 'project' ? selection.key : `p:${selection.key}`;
+    const row = rowElement(zone, key);
+    if (!row) {
+      const team = band.teams.find((candidate) => candidate.members.some((member) => member.key === key));
+      if (team && !open.has(team.team.key)) setOpenTeams(new Set([...open, team.team.key]));
+      return;
+    }
+    if (zone) revealRow(zone, row, selection.kind === 'project' ? HEADER_HEIGHT : 0);
+    zone?.scrollIntoView?.({ block: 'nearest' });
+    onRevealed?.();
+  }, [reveal, selection, bandRows.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const activateBandRow = (key: string) => {
     const row = bandRows.find((candidate) => candidate.key === key);
     if (!row) return;
@@ -683,7 +723,11 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
   if (roadmap.projects.length === 0) {
     const code = roadmap.onHold.length > 0 && roadmap.missing.excluded.length === 0 ? 'onHold'
       : roadmap.missing.excluded.length > 0 ? 'noEffort' : 'none';
-    return <Box sx={(th) => ({ fontSize: 13, color: th.palette.kanap.text.tertiary })}>{t(`${K}.empty.${code}`)}</Box>;
+    return (
+      <Box>
+        <Box sx={(th) => ({ fontSize: 13, color: th.palette.kanap.text.tertiary })}>{t(`${K}.empty.${code}`)}</Box>
+      </Box>
+    );
   }
 
   return (
@@ -707,13 +751,14 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
         >
           <div className="rb-inner">
             <GridLayer axis={axis} columns={columns} today={today} />
-            <BoardHeader axis={axis} columns={columns} locale={locale} t={t} />
+            <BoardHeader axis={axis} columns={columns} locale={locale} t={t} width={axis.width} />
             {projectRows.map((row) => (
               <ProjectRow
                 key={row.key}
                 row={row}
                 width={axis.width}
                 selected={row.key === selectedProject}
+                dimmed={dimmed?.has(row.key) ?? false}
                 tabbable={row.key === tabbableProject}
               />
             ))}

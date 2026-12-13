@@ -8,10 +8,10 @@ const team1: RoadmapWho = { personId: null, teamId: 't1', persons: 1 };
 
 function project(key: string, rank: number, over: Partial<RoadmapProject> = {}): RoadmapProject {
   return {
-    key, id: key, ref: `PRJ-${rank}`, name: `Project ${rank}`, score: null, status: 'planned', mode: 'collaborative',
+    key, id: key, ref: `PRJ-${rank}`, name: `Project ${rank}`, score: null, started: false, status: 'planned', mode: 'collaborative', blockers: [],
     plannedStart: null, plannedEnd: '2026-12-31', deadline: null, rank,
     start: '2026-12-07', firstWork: '2026-12-07', end: '2026-12-25', partialEnd: null, noDates: false, reason: null,
-    parts: [], servedFirst: false, deadlineGapWeeks: null, againstCurrent: { code: 'holds', weeks: 0, who: null },
+    parts: [], heldBy: [], servedFirst: false, deadlineGapWeeks: null, deadlineMissing: [], deadlineLateBecause: [], againstCurrent: { code: 'holds', weeks: 0, who: null },
     ...over,
   };
 }
@@ -61,8 +61,10 @@ describe('the four facts', () => {
       project('a', 1, { end: '2027-03-26', deadline: '2027-03-01', deadlineGapWeeks: 4 }),
       project('hidden-1', 2, { id: null, ref: null, name: null, end: '2027-01-08', deadline: '2027-02-01', deadlineGapWeeks: 0 }),
       project('c', 3, { end: null, partialEnd: '2027-06-04' }),
+      // A deadline without a calculated end does not hold.
+      project('d', 4, { start: null, firstWork: null, end: null, deadline: '2027-04-01', deadlineGapWeeks: null }),
     ]);
-    expect(roadmapEnd(r)).toEqual({ end: '2027-03-26', deadlinesMissed: [{ key: 'a', name: 'Project 1' }] });
+    expect(roadmapEnd(r)).toEqual({ end: '2027-03-26', deadlinesMissed: [{ key: 'a', name: 'Project 1' }, { key: 'd', name: 'Project 4' }] });
   });
 
   it('says nothing on an empty roadmap', () => {
@@ -73,7 +75,7 @@ describe('the four facts', () => {
   });
 
   it('counts what to complete by code, nothing left aside', () => {
-    const header = (key: string) => ({ key, name: null });
+    const header = (key: string) => ({ key, ref: null, name: null });
     const r = roadmap([], {
       missing: {
         excluded: [

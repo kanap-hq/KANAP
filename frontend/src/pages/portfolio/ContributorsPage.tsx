@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -129,6 +129,22 @@ export default function ContributorsPage() {
   const [storedView, setStoredView] = useLocalStorageState<ViewKey>(VIEW_STORAGE_KEY, 'list');
   const urlView = searchParams.get('view');
   const view: ViewKey = urlView === 'matrix' || urlView === 'org' || urlView === 'list' ? urlView : storedView;
+
+  // `?add=<user id>` (the roadmap's shortcut for a person without a card) opens the add dialog on
+  // that person; nothing is written before its Add. The address forgets it once read.
+  const askedUserId = searchParams.get('add');
+  useEffect(() => {
+    if (!askedUserId) return;
+    if (canEdit) {
+      setSelectedUserId(askedUserId);
+      setAddDialogOpen(true);
+    }
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('add');
+      return next;
+    }, { replace: true });
+  }, [askedUserId, canEdit, setSearchParams]);
 
   // Each view owns its own action (export for the matrix, print for the org
   // chart) and hands it up here, so it sits with the other page actions instead

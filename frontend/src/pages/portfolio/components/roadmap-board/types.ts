@@ -13,6 +13,13 @@ export interface RoadmapWho {
 
 export type RoadmapUnscheduledCode = 'no_availability' | 'blocked' | 'loop' | 'unstaffed_side' | 'beyond_horizon';
 
+/** A project that held a place a part waited for (or was paused for), with whom, for how many weeks. */
+export interface RoadmapHolder {
+  projectKey: string;
+  who: RoadmapWho;
+  weeks: number;
+}
+
 export interface RoadmapPart {
   who: RoadmapWho[];
   start: string | null;
@@ -20,6 +27,8 @@ export interface RoadmapPart {
   end: string | null;
   waitWeeks: number;
   pausedWeeks: number;
+  waitHolders: RoadmapHolder[];
+  pauseHolders: RoadmapHolder[];
 }
 
 export interface RoadmapProject {
@@ -30,10 +39,14 @@ export interface RoadmapProject {
   name: string | null;
   /** Priority score, shown beside the rank; null without one, and for a hidden project. */
   score: number | null;
+  /** In progress or in testing, with progress, or with an actual start. */
+  started: boolean;
   status: string;
   mode: 'collaborative' | 'independent';
   plannedStart: string | null;
   plannedEnd: string | null;
+  /** Keys of the projects this one waits for. */
+  blockers: string[];
   deadline: string | null;
   rank: number;
   /** Monday of the first week the project holds a place. */
@@ -46,8 +59,14 @@ export interface RoadmapProject {
   noDates: boolean;
   reason: { code: RoadmapUnscheduledCode } | null;
   parts: RoadmapPart[];
+  /** Who holds the date. */
+  heldBy: RoadmapWho[];
   servedFirst: boolean;
   deadlineGapWeeks: number | null;
+  /** The days each person (or team) still lacks to hold the deadline. */
+  deadlineMissing: Array<{ who: RoadmapWho; days: number }>;
+  /** Keys of the deadlines served before this one. */
+  deadlineLateBecause: string[];
   /** The calculated end against the end in force; `who` holds a late end (a person, or a team without the reports). */
   againstCurrent: { code: 'holds' | 'late' | 'no_end_in_force' | 'not_scheduled'; weeks: number | null; who: RoadmapWho | null };
 }
@@ -61,6 +80,8 @@ export interface RoadmapPerson {
   id: string;
   firstName: string | null;
   lastName: string | null;
+  /** `MEM-4`; null without a contributor card. */
+  ref: string | null;
   teamId: string | null;
 }
 
@@ -69,7 +90,7 @@ export type RoadmapExclusionCode = 'effort_missing' | 'out_of_scope' | 'nothing_
 /** What the calculation lacks, by code (`PlanningRoadmapMissing`). */
 export interface RoadmapMissing {
   /** Projects not computed (a project on hold is in `onHold`). */
-  excluded: Array<{ project: { key: string; name: string | null }; code: RoadmapExclusionCode }>;
+  excluded: Array<{ project: { key: string; ref: string | null; name: string | null }; code: RoadmapExclusionCode }>;
   /** lead_only: a side whose whole load goes to its lead, nobody else named. */
   signals: Array<{ code: 'lead_only' | 'started_without_progress'; projectKey: string }>;
   /** Persons with work and no contributor card. */
@@ -94,7 +115,7 @@ export interface RoadmapResponse {
   version: RoadmapVersion | null;
   readsPersons: boolean;
   projects: RoadmapProject[];
-  onHold: Array<{ key: string }>;
+  onHold: Array<{ key: string; ref: string | null; name: string | null }>;
   /** Business days left out while business effort is not counted. */
   notCounted: { businessDays: number };
   missing: RoadmapMissing;
@@ -106,4 +127,5 @@ export interface RoadmapResponse {
 
 export type RoadmapScale = 'week' | 'month';
 
-export type RoadmapSelection = { kind: 'project' | 'person'; key: string } | null;
+/** The row the side panel explains (a project key, a person id), or the "to complete" fact. */
+export type RoadmapSelection = { kind: 'project' | 'person' | 'missing'; key: string } | null;

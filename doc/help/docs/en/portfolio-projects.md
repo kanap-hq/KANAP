@@ -117,6 +117,7 @@ The workspace header is a control strip, not decoration.
 - The project title (click to edit when you have manage rights)
 - A compact metadata row: **Status**, **Score**, **Progress**, **IT Lead**, **Planned End**, and **Origin** (or the source request reference for request-origin projects)
 - **Previous** and **Next** move through the current list result set, not through every project in the system
+- The roadmap icon opens **Planning** with this project selected on the roadmap and its "why this date" panel open. It shows when you can read the planning and the projects, for a project that is not done or cancelled
 - **Share** emails the current project URL with an optional message
 - **Create** (then **Done**) and **Cancel**, while the project is being created. See [Creating or cancelling](#cancelling-a-creation)
 
@@ -243,10 +244,11 @@ Under the line, edit **Planned start**, **Planned end**, **Not before** and **De
 
 ### Actual and launch dates
 
-The bottom of the tab shows two lines:
+The bottom of the tab shows these lines:
 
 - **Actual**: dates captured by execution events (when the project moved to In progress and when it reached Done). Read-only in the workspace.
 - **Planned at launch**: the planned dates as they were when the project moved to **In progress**, with the day of that move. The **End variance** column compares the planned end with this one, as `Nd late` or `Nd early`.
+- **Roadmap**: the start and end the roadmap computes for the project today, and in **End variance** its end against the planned end. It shows when you can read the planning and the projects and the roadmap computes the project. The label opens the roadmap with the project selected.
 
 ### Phases
 

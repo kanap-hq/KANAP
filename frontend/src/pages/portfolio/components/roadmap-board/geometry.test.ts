@@ -19,10 +19,10 @@ import {
 import type { RoadmapProject, RoadmapWeek } from './types';
 
 const project = (over: Partial<RoadmapProject>): RoadmapProject => ({
-  key: 'p1', id: 'p1', ref: 'PRJ-1', name: 'One', score: null, status: 'planned', mode: 'collaborative',
+  key: 'p1', id: 'p1', ref: 'PRJ-1', name: 'One', score: null, started: false, status: 'planned', mode: 'collaborative', blockers: [],
   plannedStart: null, plannedEnd: null, deadline: null, rank: 1,
   start: '2026-12-07', firstWork: '2026-12-07', end: '2026-12-25', partialEnd: null, noDates: false, reason: null,
-  parts: [], servedFirst: false, deadlineGapWeeks: null, againstCurrent: { code: 'holds', weeks: 0, who: null },
+  parts: [], heldBy: [], servedFirst: false, deadlineGapWeeks: null, deadlineMissing: [], deadlineLateBecause: [], againstCurrent: { code: 'holds', weeks: 0, who: null },
   ...over,
 });
 

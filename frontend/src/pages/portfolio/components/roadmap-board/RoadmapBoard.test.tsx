@@ -34,11 +34,11 @@ const linus: RoadmapWho = { personId: 'u-linus', teamId: 't2', persons: 1 };
 
 function project(key: string, rank: number, over: Partial<RoadmapProject> = {}): RoadmapProject {
   return {
-    key, id: key, ref: `PRJ-${rank}`, name: `Project ${rank}`, score: null, status: 'planned', mode: 'collaborative',
+    key, id: key, ref: `PRJ-${rank}`, name: `Project ${rank}`, score: null, started: false, status: 'planned', mode: 'collaborative', blockers: [],
     plannedStart: null, plannedEnd: null, deadline: null, rank,
     start: '2026-12-07', firstWork: '2026-12-07', end: '2026-12-25', partialEnd: null, noDates: false, reason: null,
-    parts: [{ who: [ada], start: '2026-12-07', firstWork: '2026-12-07', end: '2026-12-25', waitWeeks: 0, pausedWeeks: 0 }],
-    servedFirst: false, deadlineGapWeeks: null, againstCurrent: { code: 'holds', weeks: 0, who: null },
+    parts: [{ who: [ada], start: '2026-12-07', firstWork: '2026-12-07', end: '2026-12-25', waitWeeks: 0, pausedWeeks: 0, waitHolders: [], pauseHolders: [] }],
+    heldBy: [], servedFirst: false, deadlineGapWeeks: null, deadlineMissing: [], deadlineLateBecause: [], againstCurrent: { code: 'holds', weeks: 0, who: null },
     ...over,
   };
 }
@@ -64,8 +64,8 @@ function roadmap(over: Partial<RoadmapResponse> = {}): RoadmapResponse {
       project('p-solo', 4, {
         mode: 'independent',
         parts: [
-          { who: [ada], start: '2026-12-07', firstWork: '2026-12-07', end: '2026-12-18', waitWeeks: 0, pausedWeeks: 0 },
-          { who: [linus], start: '2026-12-07', firstWork: '2026-12-14', end: '2026-12-25', waitWeeks: 1, pausedWeeks: 0 },
+          { who: [ada], start: '2026-12-07', firstWork: '2026-12-07', end: '2026-12-18', waitWeeks: 0, pausedWeeks: 0, waitHolders: [], pauseHolders: [] },
+          { who: [linus], start: '2026-12-07', firstWork: '2026-12-14', end: '2026-12-25', waitWeeks: 1, pausedWeeks: 0, waitHolders: [], pauseHolders: [] },
         ],
       }),
       project('p-none', 5, { start: null, firstWork: null, end: null, reason: { code: 'no_availability' }, againstCurrent: { code: 'not_scheduled', weeks: null, who: null } }),
@@ -80,9 +80,9 @@ function roadmap(over: Partial<RoadmapResponse> = {}): RoadmapResponse {
     ],
     teams: [{ id: 't1', name: 'Applications' }, { id: 't2', name: 'Infrastructure' }],
     persons: [
-      { id: 'u-ada', firstName: 'Ada', lastName: 'Lovelace', teamId: 't1' },
-      { id: 'u-grace', firstName: 'Grace', lastName: 'Hopper', teamId: 't1' },
-      { id: 'u-linus', firstName: 'Linus', lastName: 'Torvalds', teamId: 't2' },
+      { id: 'u-ada', firstName: 'Ada', lastName: 'Lovelace', ref: null, teamId: 't1' },
+      { id: 'u-grace', firstName: 'Grace', lastName: 'Hopper', ref: null, teamId: 't1' },
+      { id: 'u-linus', firstName: 'Linus', lastName: 'Torvalds', ref: null, teamId: 't2' },
     ],
     ...over,
   };
@@ -117,7 +117,7 @@ describe('RoadmapBoard', () => {
     renderBoard(data);
     const rows = projectRows();
     expect(rows[0].querySelector('.rb-score')?.textContent).toBe('44');
-    expect(rows[0].getAttribute('aria-label')).toContain('score 44');
+    expect(rows[0].getAttribute('aria-label')).toContain('priority 44');
     expect(rows[2].querySelector('.rb-score')?.textContent).toBe('');
   });
 
@@ -203,7 +203,7 @@ describe('RoadmapBoard', () => {
     }));
     const rows = bandRows();
     expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
-      'Applications, 2 persons, capacity 4.6 days a week',
+      'Applications, 2 people, capacity 4.6 days a week',
       'Infrastructure, 1 person, capacity 4.6 days a week',
     ]);
     expect(rows[0]).not.toHaveAttribute('aria-expanded');
@@ -266,11 +266,11 @@ describe('RoadmapBoard', () => {
         // Two weeks drawn as waiting (start 7 December, first work 21 December): said.
         project('p-drawn', 1, {
           start: '2026-12-07', firstWork: '2026-12-21', end: '2027-01-08',
-          parts: [{ who: [ada], start: '2026-12-07', firstWork: '2026-12-21', end: '2027-01-08', waitWeeks: 0, pausedWeeks: 0 }],
+          parts: [{ who: [ada], start: '2026-12-07', firstWork: '2026-12-21', end: '2027-01-08', waitWeeks: 0, pausedWeeks: 0, waitHolders: [], pauseHolders: [] }],
         }),
         // Waited two weeks before its start, nothing drawn: nothing said.
         project('p-before', 2, {
-          parts: [{ who: [ada], start: '2026-12-07', firstWork: '2026-12-07', end: '2026-12-25', waitWeeks: 2, pausedWeeks: 0 }],
+          parts: [{ who: [ada], start: '2026-12-07', firstWork: '2026-12-07', end: '2026-12-25', waitWeeks: 2, pausedWeeks: 0, waitHolders: [], pauseHolders: [] }],
         }),
       ],
       weeks: [],
@@ -279,17 +279,70 @@ describe('RoadmapBoard', () => {
     expect(drawn.querySelectorAll('.rb-wait')).toHaveLength(1);
     fireEvent.mouseOver(drawn.querySelector('.rb-wait')!);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 450)); });
-    expect(document.querySelector('[role="tooltip"]')).toHaveTextContent('Waiting 2 weeks for a place');
+    expect(document.querySelector('[role="tooltip"]')).toHaveTextContent('Waits 2 weeks before its first week of work');
     expect(before.querySelector('.rb-wait')).toBeNull();
     fireEvent.mouseOver(before.querySelector('.rb-bar')!);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 450)); });
     const tooltip = document.querySelector('[role="tooltip"]');
     expect(tooltip).toHaveTextContent('Work from');
-    expect(tooltip).not.toHaveTextContent('Waiting');
+    expect(tooltip).not.toHaveTextContent('Waits');
+  });
+
+  it('dims the projects the selected person does not work on', () => {
+    renderBoard(roadmap(), { selection: { kind: 'person', key: 'u-linus' } });
+    expect(projectRows().map((row) => row.classList.contains('rb-dim'))).toEqual([true, true, true, false, true]);
+  });
+
+  it('dims nothing for a selected project', () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <MemoryRouter>
+          <RoadmapBoard roadmap={roadmap()} scale="week" selection={{ kind: 'project', key: 'p-solo' }} onSelect={vi.fn()} />
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+    expect(projectRows().some((row) => row.classList.contains('rb-dim'))).toBe(false);
+    expect(projectRows()[3]).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('unfolds the team of a person selected by the address, once', () => {
+    const onRevealed = vi.fn();
+    render(
+      <ThemeProvider theme={theme}>
+        <MemoryRouter>
+          <RoadmapBoard roadmap={roadmap()} scale="week" selection={{ kind: 'person', key: 'u-linus' }} onSelect={vi.fn()} reveal onRevealed={onRevealed} />
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+    expect(bandRows().map((row) => row.getAttribute('data-row'))).toContain('p:u-linus');
+    expect(onRevealed).toHaveBeenCalled();
+  });
+
+  it('lets the team of the selected person fold, and never scrolls the page on a click', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      const { onSelect, rerender } = renderBoard(roadmap());
+      fireEvent.click(bandRows().find((row) => row.getAttribute('data-row') === 'p:u-ada')!);
+      expect(onSelect).toHaveBeenLastCalledWith({ kind: 'person', key: 'u-ada' });
+      rerender(
+        <ThemeProvider theme={theme}>
+          <MemoryRouter>
+            <RoadmapBoard roadmap={roadmap()} scale="week" selection={{ kind: 'person', key: 'u-ada' }} onSelect={onSelect} />
+          </MemoryRouter>
+        </ThemeProvider>,
+      );
+      fireEvent.click(projectRows()[1]);
+      fireEvent.click(bandRows()[0]);
+      expect(bandRows().map((row) => row.getAttribute('data-row'))).not.toContain('p:u-ada');
+      expect(scroll).not.toHaveBeenCalled();
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
   });
 
   it('says the cause when there is no project to draw', () => {
-    renderBoard(roadmap({ projects: [], onHold: [{ key: 'p-x' }] }));
+    renderBoard(roadmap({ projects: [], onHold: [{ key: 'p-x', ref: 'PRJ-9', name: 'Paused project' }] }));
     expect(screen.getByText('Every project of the roadmap is on hold.')).toBeInTheDocument();
     expect(screen.queryByRole('listbox')).toBeNull();
   });
@@ -327,7 +380,7 @@ describe('RoadmapBoard', () => {
       return project(`p-${i}`, i + 1, {
         start, firstWork: start, end,
         againstCurrent: i % 3 === 0 ? { code: 'late', weeks: 4, who: null } : { code: 'holds', weeks: -2, who: null },
-        parts: [{ who: [whos[i % 60]], start, firstWork: start, end, waitWeeks: 0, pausedWeeks: 0 }],
+        parts: [{ who: [whos[i % 60]], start, firstWork: start, end, waitWeeks: 0, pausedWeeks: 0, waitHolders: [], pauseHolders: [] }],
       });
     });
     const weeks = Array.from({ length: 150 }, (_, w) => ({
@@ -339,7 +392,7 @@ describe('RoadmapBoard', () => {
       weeks,
       capacity: whos.map((who) => ({ who, daysPerWeek: 2.3 })),
       teams: Array.from({ length: 10 }, (_, i) => ({ id: `t${i}`, name: `Team ${i}` })),
-      persons: whos.map((who, i) => ({ id: who.personId!, firstName: `Person`, lastName: String(i), teamId: who.teamId })),
+      persons: whos.map((who, i) => ({ id: who.personId!, firstName: `Person`, lastName: String(i), ref: null, teamId: who.teamId })),
     });
     const started = performance.now();
     renderBoard(data);
