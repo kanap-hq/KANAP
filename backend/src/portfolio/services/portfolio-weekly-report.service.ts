@@ -181,9 +181,12 @@ export type WeeklyByPerson = {
   unassigned: WeeklyPersonLists;
 };
 
+type RoadmapValidation = { day: string; projectCount: number };
+type ProjectLists = WeeklyLists<WeeklyProjectRow> & { roadmapValidations?: RoadmapValidation[] };
+
 export type WeeklyReportResult = {
   requests: WeeklyLists<WeeklyRequestRow>;
-  projects: WeeklyLists<WeeklyProjectRow>;
+  projects: ProjectLists;
   tasks: WeeklyLists<WeeklyTaskRow>;
   byPerson?: WeeklyByPerson;
 };
@@ -528,6 +531,7 @@ type RawProjectEventRow = RawEventRow & {
   origin_number: number | string | null;
   origin_name: string | null;
   origin_value: string | null;
+  validations: Array<{ ref: string; day: string }> | null;
 };
 
 type RawTaskEventRow = RawEventRow & {
@@ -573,7 +577,7 @@ export class PortfolioWeeklyReportService {
     const requests = covers(query, 'request')
       ? await this.fetchRequestLists(query, opts)
       : emptyLists<WeeklyRequestRow>();
-    const projects = covers(query, 'project')
+    const projects: ProjectLists = covers(query, 'project')
       ? await this.fetchProjectLists(query, opts)
       : emptyLists<WeeklyProjectRow>();
     const { lists: tasks, entries } = covers(query, 'task')
@@ -708,6 +712,10 @@ export class PortfolioWeeklyReportService {
           projects[listKey].map((row) => this.projectCells(row, listKey, words)),
         );
       });
+      if (projects.roadmapValidations) {
+        addBlock(labels.roadmap, [labels.columns.date, labels.projectsRescheduled],
+          projects.roadmapValidations.map((entry) => [dayCell(entry.day), entry.projectCount]));
+      }
     }
 
     if (!covers(query, 'task')) {
@@ -785,6 +793,14 @@ export class PortfolioWeeklyReportService {
         })),
       ),
     };
+
+    for (const entry of projects.roadmapValidations ?? []) {
+      const cells: SheetCellValue[] = Array(projectSheet.headers.length).fill(null);
+      cells[0] = labels.roadmap;
+      cells[cells.length - 2] = dayCell(entry.day);
+      cells[cells.length - 1] = `${labels.projectsRescheduled}${labels.labelSeparator}${entry.projectCount}`;
+      projectSheet.rows.push({ cells, linkPath: null });
+    }
 
     // Only the objects the report covers get a sheet.
     const sheets = [
@@ -963,7 +979,9 @@ export class PortfolioWeeklyReportService {
   private eventCtes(auditTable: string): string {
     return `
       period_events AS (
-        SELECT al.record_id, al.action, al.before_json, al.after_json, al.created_at, al.id, al.user_id
+        SELECT al.record_id, al.action, al.before_json, al.after_json, al.created_at, al.id, al.user_id,
+               CASE WHEN al.table_name = 'portfolio_projects' AND al.action = 'update'
+                      AND al.source_ref LIKE 'roadmap-version:%' THEN al.source_ref END AS roadmap_ref
         FROM audit_log al
         WHERE al.tenant_id = $1
           AND al.table_name = '${auditTable}'
@@ -1040,6 +1058,7 @@ export class PortfolioWeeklyReportService {
           SELECT jsonb_object_keys(COALESCE(pe.after_json, '{}'::jsonb))
         ) keys
         WHERE pe.action = 'update'
+          AND pe.roadmap_ref IS NULL
           AND (pe.before_json -> keys.k) IS DISTINCT FROM (pe.after_json -> keys.k)
           AND NOT (keys.k = ANY($6::text[]))
           AND left(keys.k, 2) <> '__'
@@ -1070,8 +1089,11 @@ export class PortfolioWeeklyReportService {
         SELECT
           pe.record_id,
           MIN(pe.created_at) FILTER (WHERE pe.action = 'create') AS created_at,
-          MAX(pe.created_at) FILTER (WHERE pe.action = 'update') AS modified_at,
-          COUNT(*) FILTER (WHERE pe.action = 'update') AS update_count
+          MAX(pe.created_at) FILTER (WHERE pe.action = 'update' AND pe.roadmap_ref IS NULL) AS modified_at,
+          COUNT(*) FILTER (WHERE pe.action = 'update' AND pe.roadmap_ref IS NULL) AS update_count
+          ${auditTable === 'portfolio_projects' ? `, jsonb_agg(DISTINCT jsonb_build_object(
+            'ref', pe.roadmap_ref, 'day', (pe.created_at AT TIME ZONE $4)::date::text
+          )) FILTER (WHERE pe.roadmap_ref IS NOT NULL) AS validations` : ''}
         FROM period_events pe
         GROUP BY pe.record_id
       )
@@ -1200,7 +1222,7 @@ export class PortfolioWeeklyReportService {
   private async fetchProjectLists(
     query: WeeklyReportQuery,
     opts?: ServiceOpts,
-  ): Promise<WeeklyLists<WeeklyProjectRow>> {
+  ): Promise<ProjectLists> {
     const mg = opts?.manager;
     if (!mg) return { created: [], modified: [], closed: [] };
 
@@ -1219,6 +1241,7 @@ export class PortfolioWeeklyReportService {
       WITH ${this.eventCtes('portfolio_projects')}
       SELECT
         p.id AS record_id,
+        a.validations,
         p.name,
         p.item_number,
         p.priority_score::numeric AS priority,
@@ -1257,7 +1280,16 @@ export class PortfolioWeeklyReportService {
       sqlParams,
     );
 
-    return this.bucket(rows, (row, listKey) => ({
+    // Only the projects left by the report filters count. The audit reference stays on the server.
+    const validations = new Map<string, RoadmapValidation>();
+    for (const row of rows) {
+      for (const { ref, day } of row.validations ?? []) {
+        const validation = validations.get(ref);
+        if (validation) validation.projectCount++;
+        else validations.set(ref, { day, projectCount: 1 });
+      }
+    }
+    const lists: ProjectLists = this.bucket(rows, (row, listKey) => ({
       projectId: row.record_id,
       ...this.commonFields(row, listKey, 'PRJ', '/portfolio/projects', 'summary', timeZone),
       priority: toNumber(row.priority),
@@ -1272,6 +1304,8 @@ export class PortfolioWeeklyReportService {
             },
       originValue: row.origin_value ?? null,
     }));
+    if (validations.size) lists.roadmapValidations = [...validations.values()].sort((a, b) => a.day.localeCompare(b.day));
+    return lists;
   }
 
   private async fetchTaskLists(

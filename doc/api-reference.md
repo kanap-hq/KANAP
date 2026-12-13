@@ -1768,6 +1768,7 @@ The cost of the time of a project or a request, recomputed at each read (nothing
     - `statuses`: comma-separated; matches the status reached, that is the status left by the last status event of the period. An item with no status event in the period matches none
     - `sourceIds`, `categoryIds`, `streamIds`, `taskTypeIds`, `projectIds`, `teamIds`: comma-separated UUIDs. `projectIds` and `teamIds` also narrow the logged time
   - Response: `{ requests, projects, tasks, byPerson? }`. Each of the first three is `{ created, modified, closed }`, a list of rows with `ref`, `itemPath`, `name`, `sourceId`/`sourceName`, `categoryId`/`categoryName`, `streamId`/`streamName`, `company`, `status`, `createdAt`, `eventAt` and `changes` (filled on `modified` only: `{ statusChain, fields[] }`). Projects add `projectId`, `priority`, `progress`, `origin`, `originValue`. Tasks add `taskId`, `taskTypeId`, `taskTypeName`, `taskTypeCode`, `priority`. Requests add `requestId`.
+  - When a roadmap validation changes planned dates, `projects.roadmapValidations` has one entry per validation, `{ day, projectCount }`. The count includes only matching projects. Their date updates are grouped here. Other edits stay in the regular lists.
   - `byPerson` (only with `groupBy=person`): `{ teams: [{ teamId, teamName, members: [{ userId, name, contributorRef, loggedDays, created, modified, closed }], totals }], unassigned }`. It covers tasks and logged time only.
 - GET `/portfolio/reports/weekly/filter-values`: options of the weekly report filters **[Requires: portfolio_reports:reader]**
   - No parameters. Active values only.
@@ -1775,11 +1776,12 @@ The cost of the time of a project or a request, recomputed at each read (nothing
 - GET `/portfolio/reports/weekly/export?<same parameters as weekly>&format=csv|xlsx&language=`: the report as a file **[Requires: portfolio_reports:reader]**
   - Same parameters and the same service call as `weekly`, same `400` on the dates. `format` is read in any case; `xlsx` gives a workbook, any other value or none gives CSV. `language` (else the user's locale) sets the words, the days, the decimal mark and the CSV separator. A parameter this route does not know is ignored.
   - File name `weekly-report-<startDate>_to_<endDate>.csv|xlsx`. Recorded as an export (the path ends with `/export`).
-  - CSV: one block per object and list (created, modified, closed), each with a heading and a header row. With `groupBy=person`, the tasks are one block by person.
+  - CSV: one block per object and list (created, modified, closed), each with a heading and a header row. With `groupBy=person`, the tasks are one block by person. Roadmap validations have a separate CSV block when present and appear on the Projects sheet in XLSX.
   - XLSX: one sheet per object covered (requests, projects, tasks), with an event column in place of the three lists. The reference cells link to the item, with absolute links when an application address is configured and relative ones otherwise.
 - GET `/portfolio/reports/filter-values`: project and team options for the report filters **[Requires: portfolio_reports:reader]**
   - Response: `{ projects: { id, ref, name, status }[], teams: { id, name }[] }`. Open projects come first. Served under the reports' own permission, so a report reader needs no access to the project list or the team settings.
 - GET `/portfolio/reports/flow?weeks=&months=&tz=&sourceIds=&categoryIds=&projectIds=&teamIds=`: flow report **[Requires: portfolio_reports:reader]**
+  - `leadTime.projects.done.medianOverrunDays` measures the median closing day minus the project end planned at launch. The existing `withPlannedEnd` field counts measured completions with that baseline. For open projects, `plannedEndPassed` still uses the current planned end.
   - `weeks` and `months` take the horizons the screen offers; any other value falls back to the default. Ids are comma-separated.
 - GET `/portfolio/reports/upcoming?taskDays=&projectDays=&requestDays=&tz=&projectIds=&teamIds=`: what is due soon **[Requires: portfolio_reports:reader]**
   - Each `...Days` takes the horizons the screen offers; any other value falls back to the default.

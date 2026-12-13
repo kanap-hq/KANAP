@@ -584,6 +584,7 @@
         "anomalies": {
           "completedWithOpenTasks": "Phase marked complete but some tasks are still open.",
           "endBeforeTaskEnd": "A linked task is due after the phase end date.",
+          "outsideDates": "Outside the planned project dates.",
           "overdue": "The phase end date has passed but it is not complete."
         },
         "strip": {
@@ -2116,6 +2117,10 @@
     },
     "weekly": {
       "title": "Period review",
+      "validations_one": "{{count}} roadmap validation",
+      "validations_other": "{{count}} roadmap validations",
+      "roadmap_one": "{{date}} · Roadmap validated · Dates updated for {{count}} project",
+      "roadmap_other": "{{date}} · Roadmap validated · Dates updated for {{count}} projects",
       "filters": {
         "startDate": "Start date",
         "endDate": "End date",
@@ -2327,15 +2332,15 @@
         "outcome": "Outcome",
         "completed": "Completed",
         "medianDuration": "Median duration",
-        "medianGap": "Median gap to planned end"
+        "medianGap": "Median gap to baseline end"
       },
       "rows": {
         "noType": "No type",
         "total": "Total",
         "converted": "Converted",
         "rejected": "Rejected",
-        "gapOver_one": "{{gap}} over {{count}} with a planned end",
-        "gapOver_other": "{{gap}} over {{count}} with a planned end"
+        "gapOver_one": "{{gap}} over {{count}} project",
+        "gapOver_other": "{{gap}} over {{count}} projects"
       },
       "messages": {
         "loadFailed": "Failed to load report data."
