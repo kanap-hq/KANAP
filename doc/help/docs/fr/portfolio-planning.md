@@ -42,7 +42,7 @@ Une ligne de quatre blocs résume la feuille de route :
 
 ### Paramètres et version
 
-À l’ouverture, vous pouvez consulter les réglages **Projets simultanés par personne** (1, 2 ou 3), **Autoriser la mise en pause** d'un projet (pour laisser passer des projets mieux classés) et **Compter la charge métier**. Si vous excluez la charge métier, le réglage indique combien de jours cela représente. La page indique la version en vigueur ou précise qu’aucun plan n’a encore été validé. Choisissez **Proposer un plan** pour modifier les réglages.
+À l’ouverture, vous pouvez consulter les paramètres **Projets simultanés par personne** (1, 2 ou 3), **Autoriser la mise en pause** d'un projet (pour laisser passer des projets mieux classés) et **Compter la charge métier**. Si vous excluez la charge métier, le paramètre indique combien de jours cela représente. La page indique la version en vigueur ou précise qu’aucun plan n’a encore été validé. Choisissez **Proposer un plan** pour modifier les paramètres.
 
 ### Explorer un plan
 
@@ -50,9 +50,9 @@ Par défaut, la feuille de route respecte la date de début prévue des projets 
 
 - Faites glisser un projet pour changer son rang ou placez le focus sur sa ligne et appuyez sur **Alt + ↑** ou **Alt + ↓**. Les dates sont recalculées. Le trait sous chaque barre rappelle les dates prévues.
 - Pour voir l’effet d’un projet sur les autres, ouvrez son panneau et choisissez **Retirer de l’exploration**. Cliquez sur **Remettre** au-dessus du tableau pour le réintégrer.
-- Modifiez les réglages ou choisissez **Comparer** pour mesurer leur effet sur la fin de la feuille de route, la durée moyenne des projets, les échéances tenues, les projets mis en pause et la capacité inutilisée alors que du travail attend. Chaque comparaison fait varier un seul réglage.
+- Modifiez les paramètres ou choisissez **Comparer** pour mesurer leur effet sur la fin de la feuille de route, la durée moyenne des projets, les échéances tenues, les projets mis en pause et la capacité inutilisée alors que du travail attend. Chaque comparaison fait varier un seul paramètre.
 
-**Revenir aux dates prévues** abandonne l’exploration. Pour conserver le plan, remettez tous les projets retirés, puis choisissez **Valider** et confirmez. La validation enregistre le rang et les réglages dans une nouvelle version et actualise les dates prévues de tout le portefeuille. Un projet déjà commencé garde son début prévu, sauf si celui-ci tombe après la fin proposée. Un projet sans début calculé garde ses dates. Si le calcul donne un début mais aucune fin, la validation efface la fin prévue.
+**Revenir aux dates prévues** abandonne l’exploration. Pour conserver le plan, remettez tous les projets retirés, puis choisissez **Valider** et confirmez. La validation enregistre le rang et les paramètres dans une nouvelle version et actualise les dates prévues de tout le portefeuille. Un projet déjà commencé garde son début prévu, sauf si celui-ci tombe après la fin proposée. Un projet sans début calculé garde ses dates. Si le calcul donne un début mais aucune fin, la validation efface la fin prévue.
 
 Si la semaine, la version ou les dates calculées ont changé, examinez une nouvelle proposition avant de la valider.
 
