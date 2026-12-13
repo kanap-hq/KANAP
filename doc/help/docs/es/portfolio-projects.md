@@ -364,6 +364,8 @@ La **Desviación** es el aterrizaje previsto menos el presupuesto, en importe y 
 
 Una causa marcada como **nuevo** no estaba en el presupuesto; una marcada como **retirado** ya no está en el coste. Las causas suman la desviación. La lista muestra cada una con su presupuesto, su aterrizaje previsto y su importe con signo, de mayor a menor.
 
+El número junto a **Causas** indica cuántas filas se ven al abrir la lista. **Otras desviaciones** agrupa los aumentos y las reducciones inferiores al 0,1 % del presupuesto congelado de cada partida. Las partidas nuevas y las de presupuesto cero se muestran por separado. Despliegue el grupo para ver los importes individuales en lugar de la suma.
+
 El presupuesto conserva la moneda de reporting del día en que se congeló. Si su organización cambia después de moneda de reporting, el presupuesto se muestra en su propia moneda y un aviso ocupa el lugar de la desviación: nunca se comparan dos monedas. Vuelva a congelar el presupuesto para comparar en la nueva moneda.
 
 Una solicitud no tiene presupuesto: su pestaña **Costes** muestra solo la estimación.

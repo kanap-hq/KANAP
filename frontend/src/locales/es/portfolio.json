@@ -986,6 +986,7 @@
         "causeAppeared": "{{name}} (nuevo)",
         "causeDisappeared": "{{name}} (retirado)",
         "causes": "Causas ({{total}})",
+        "otherVariances": "Otras desviaciones ({{total}})",
         "causesTitle": "Causas de la desviación",
         "cause": "Causa"
       },

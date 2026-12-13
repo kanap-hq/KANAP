@@ -364,6 +364,8 @@ L'**Écart** est l'atterrissage prévu moins le budget, en montant et en pourcen
 
 Une cause marquée **nouveau** n'était pas dans le budget ; une cause marquée **retiré** n'est plus dans le coût. Les causes s'additionnent pour donner l'écart. La liste donne chacune avec son budget, son atterrissage prévu et son montant signé, la plus grande d'abord.
 
+Le nombre à côté de **Causes** correspond aux lignes visibles à l’ouverture. **Autres écarts** regroupe les hausses et les baisses inférieures à 0,1 % du budget figé de chaque poste. Les nouveaux postes et ceux dont le budget est nul restent distincts. Dépliez le groupe pour remplacer la somme par le détail des montants.
+
 Le budget garde la devise de reporting du jour où il a été figé. Si votre organisation change ensuite de devise de reporting, le budget s'affiche dans sa propre devise et un avertissement remplace l'écart : deux devises ne sont jamais comparées. Figez de nouveau le budget pour comparer dans la nouvelle devise.
 
 Une demande n'a pas de budget : son onglet **Coûts** montre seulement l'estimation.
