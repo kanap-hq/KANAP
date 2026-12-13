@@ -137,6 +137,23 @@ describe('RoadmapBoard', () => {
     expect(rows[3].querySelector('.rb-span')).not.toBeNull();
   });
 
+  it('identifies a simulated request without crowding its name or implying its calculated dates are missing', () => {
+    const ref = 'REQ-3';
+    const name = 'Cave Climate Digital Twin';
+    renderBoard(roadmap({
+      launch: 'propose',
+      simulatedRequest: { ref, name, effortIt: 35, effortBusiness: 15, targetDeliveryDate: null, unreadable: [] },
+      projects: [project(ref, 1, { ref, name, noDates: true }), project('p-none', 2, { noDates: true })],
+    }));
+    const [request, ordinary] = projectRows();
+    expect(request).toHaveAccessibleName(/Simulated request/);
+    expect(request).not.toHaveAccessibleName(/no dates/);
+    expect(request).not.toHaveTextContent(/Simulated request|no dates/);
+    expect(within(request).getByRole('link', { name: ref })).toHaveAttribute('title', 'Simulated request');
+    expect(within(request).getByText(name)).toHaveAttribute('title', name + ' · Simulated request');
+    expect(ordinary).toHaveTextContent('no dates');
+  });
+
   it('hatches an end that does not hold and says the gap in text', () => {
     renderBoard(roadmap());
     const late = projectRows()[0];

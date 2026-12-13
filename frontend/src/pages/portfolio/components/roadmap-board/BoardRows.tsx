@@ -24,6 +24,7 @@ export interface ProjectRowView {
   href: string | null;
   name: string;
   hidden: boolean;
+  requestLabel: string | null;
   tags: string[];
   /** The priority score, rounded; empty without one or for a hidden project. */
   score: string;
@@ -74,15 +75,15 @@ export const ProjectRow = React.memo(function ProjectRow({
       aria-label={row.label}
       tabIndex={tabbable ? 0 : -1}
     >
-      <div className="rb-left">
+      <div className={row.requestLabel ? 'rb-left rb-request' : 'rb-left'}>
         <span className="rb-rank" title={dragHint}>
           {dragHint && <DragIndicatorIcon sx={{ fontSize: 14 }} />}{row.rank}
         </span>
         <span className="rb-ref">
-          {row.ref && row.href ? <RouterLink to={row.href} tabIndex={-1}>{row.ref}</RouterLink> : null}
+          {row.ref && row.href ? <RouterLink to={row.href} tabIndex={-1} title={row.requestLabel ?? undefined}>{row.ref}</RouterLink> : null}
         </span>
         <span className="rb-namecell">
-          <span className={row.hidden ? 'rb-name rb-muted' : 'rb-name'} title={row.name}>{row.name}</span>
+          <span className={row.hidden ? 'rb-name rb-muted' : 'rb-name'} title={row.requestLabel ? `${row.name} · ${row.requestLabel}` : row.name}>{row.name}</span>
           {row.tags.map((tag) => <span key={tag} className="rb-tag">{tag}</span>)}
         </span>
         <span className="rb-score">{row.score}</span>

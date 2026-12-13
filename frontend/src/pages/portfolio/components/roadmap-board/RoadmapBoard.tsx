@@ -136,10 +136,11 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
         : gap.kind === 'unknownEnd' ? t(`${K}.gap.unknownEnd`) : '';
   const request = ctx.request?.ref === p.key ? ctx.request : undefined;
   const target = request?.targetDeliveryDate;
+  const requestLabel = request ? t(`${K}.request.tag`) : null;
   const tags = [
-    ...(request ? [t(`${K}.request.tag`)] : []),
     ...(p.mode === 'independent' ? [t(`${K}.tags.independent`)] : []),
-    ...(p.noDates ? [t(`${K}.tags.noDates`)] : []),
+    // A simulated request has no saved dates by definition, even when it has a calculated end.
+    ...(p.noDates && !request ? [t(`${K}.tags.noDates`)] : []),
   ];
 
   const endPhrase = unscheduled
@@ -153,6 +154,7 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
     p.score == null ? '' : t(`${K}.a11y.score`, { score: formatDecimal(p.score, locale, 0) }),
     endPhrase,
     gapPhrase,
+    requestLabel,
     ...tags,
     p.servedFirst ? t(`${K}.tags.servedFirst`) : '',
     deadlineText(p, ctx),
@@ -166,6 +168,7 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
     href: !hidden && p.ref ? buildItemPath(request ? 'request' : 'project', p.ref) : null,
     name,
     hidden,
+    requestLabel,
     tags,
     score: p.score == null ? '' : formatDecimal(p.score, locale, 0),
     gapText,
@@ -271,6 +274,10 @@ function boardSx(theme: Theme) {
     '& .rb-ref': { width: 60, flex: 'none', fontFamily: MONO_FONT_FAMILY, fontSize: 12, color: k.text.tertiary, whiteSpace: 'nowrap' },
     '& .rb-ref a': { color: 'inherit', textDecoration: 'none' },
     '& .rb-ref a:hover': { textDecoration: 'underline' },
+    '& .rb-request .rb-ref a': {
+      color: k.text.secondary, outline: `1px dashed ${k.text.tertiary}`, outlineOffset: '3px', borderRadius: '2px',
+    },
+    '& .rb-request .rb-name': { fontWeight: 500 },
     // The name gives way to its tags ("each on their own", "8 persons"), which are never cut.
     '& .rb-namecell': { flex: 1, minWidth: 0, display: 'flex', alignItems: 'baseline' },
     '& .rb-name': { flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
