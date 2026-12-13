@@ -147,6 +147,22 @@ describe('VulnerabilitiesPage', () => {
     expect(screen.getByText('Forbidden')).toBeTruthy();
   });
 
+  it('formats the severity score in the language of the report', async () => {
+    const language = i18n.language;
+    await i18n.changeLanguage('fr');
+    try {
+      renderPage();
+      expect(column('cvss_score').valueFormatter({ value: 9.8 })).toBe('9,8');
+      expect(column('cvss_score').valueFormatter({ value: 0 })).toBe('0,0');
+      expect(column('cvss_score').valueFormatter({ value: null })).toBe('');
+      const Severity = column('severity').cellRenderer;
+      render(<ThemeProvider theme={createAppTheme('light')}><Severity data={ROW} /></ThemeProvider>);
+      expect(document.querySelector('[data-severity="critical"]')).toHaveTextContent('9,8');
+    } finally {
+      await i18n.changeLanguage(language);
+    }
+  });
+
   it('lists one row per technology, version and CVE, to review by default, with filters per column', async () => {
     renderPage();
     expect(grid.props!.endpoint).toBe('/vulnerabilities');
@@ -167,8 +183,8 @@ describe('VulnerabilitiesPage', () => {
     // The default set was then 1,219 px, past the old 1,100 px budget. The summary still takes the rest.
     const shown = (grid.props!.columns as any[]).filter((col) => !col.defaultHidden);
     expect(shown.map((col) => col.field ?? col.colId)).toEqual(['select', 'cve_id', 'severity', 'epss', 'summary', 'technology', 'version', 'match_sources', 'asset', 'application', 'state', 'published_at']);
-    // The Source column (130 px) brought it to 1,349 px, the Servers and Applications filters to 1,389 px.
-    expect(shown.reduce((sum, col) => sum + (col.width ?? col.minWidth), 0)).toBe(1389);
+    // The full publication date with a localized month and the year takes 35 more pixels.
+    expect(shown.reduce((sum, col) => sum + (col.width ?? col.minWidth), 0)).toBe(1424);
     expect(column('exploited').defaultHidden).toBe(true);
     expect(column('cvss_score').defaultHidden).toBe(true);
     expect(column('select')).toMatchObject({ suppressColumnsToolPanel: true, filter: false, sortable: false, width: 44 });

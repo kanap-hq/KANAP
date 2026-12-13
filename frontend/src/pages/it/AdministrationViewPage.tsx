@@ -562,7 +562,7 @@ function ZoneBand({ summary, selected, onSelect }: {
   onSelect: (code: string | null) => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
-  const { labelFor } = useItOpsEnumOptions();
+  const { labelFor, settings } = useItOpsEnumOptions();
   const zoneName = useZoneName();
   const zoneCounts = (zone: AdministrationZone) => {
     if (!zone.asset_counts.length && !zone.directory_services.length) {
@@ -597,7 +597,7 @@ function ZoneBand({ summary, selected, onSelect }: {
         <ZoneRow
           key={zone.code}
           name={zoneName(zone.code, summary.zones)}
-          description={zone.description}
+          description={settings?.adminZones?.find((item) => item.code === zone.code)?.description ?? zone.description}
           adminGroup={zone.admin_group}
           counts={zoneCounts(zone)}
           selected={selected === zone.code}
