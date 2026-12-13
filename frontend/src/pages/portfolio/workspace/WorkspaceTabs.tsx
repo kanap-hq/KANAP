@@ -79,12 +79,9 @@ export default function WorkspaceTabs({ tabs, activeTab, onTabChange, ariaLabel 
             pt: 0,
             px: 0,
             pb: '9px',
-            // Narrower rhythm below xl, as the top bar's tabs: beside an open properties panel
-            // the record row has 682 px at 1280, where 24/30 overflows French, German and
-            // Spanish. Badge tabs keep their +6 px so the count pill clears the next label.
-            mr: tab.badge != null
-              ? { xs: '22px', xl: '30px' }
-              : { xs: '16px', xl: '24px' },
+            // Keep space for the count badge when the properties panel narrows the tab row.
+            mr: tab.badge != null ? '22px' : '16px',
+            [theme.breakpoints.up('xl')]: { mr: tab.badge != null ? '30px' : '24px' },
             textTransform: 'none',
             minWidth: 'auto',
             fontSize: '14px',
