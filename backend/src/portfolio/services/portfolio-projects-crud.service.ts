@@ -21,7 +21,7 @@ import { ShareItemDto } from '../../notifications/dto/share-item.dto';
 import { shareRecipientsOf } from '../../notifications/share-recipients';
 import { displayName } from '../../common/display-name';
 import { captureBaselineOnce, PortfolioProjectsBaseService, ServiceOpts } from './portfolio-projects-base.service';
-import { readEffortAllocations } from './portfolio-effort-allocations';
+import { readEffortAllocations, replaceEffortAllocations } from './portfolio-effort-allocations';
 import { formatItemLabel } from '../utils/activity-labels';
 import { detectChanges, PROJECT_TRACKED_FIELDS, resolveDisplayNames } from '../../common/change-detection';
 import { normalizeMarkdownRichText } from '../../common/markdown-worker';
@@ -1203,6 +1203,15 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
 
   // ==================== EFFORT ALLOCATIONS ====================
 
+  /** All allocation writes lock the parent first, including the Costs tab. */
+  private async lockEffortProject(mg: EntityManager, projectId: string) {
+    const project = await mg.getRepository(PortfolioProject).findOne({
+      where: { id: projectId }, lock: { mode: 'for_no_key_update' },
+    });
+    if (!project) throw new NotFoundException('Project not found');
+    return project;
+  }
+
   /**
    * Get effort allocations for a project.
    * In auto mode: computes allocations based on business rules.
@@ -1227,7 +1236,7 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     opts?: ServiceOpts,
   ) {
     const mg = this.getManager(opts);
-    const project = await this.ensureProject(projectId, mg);
+    const project = await this.lockEffortProject(mg, projectId);
 
     // Validate sum = 100%
     const total = allocations.reduce((sum, a) => sum + a.allocation_pct, 0);
@@ -1247,7 +1256,7 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     const teamRole = effortType === 'it' ? 'it_team' : 'business_team';
 
     const teamMembers = await mg.query(
-      `SELECT user_id FROM portfolio_project_team WHERE project_id = $1 AND role = $2`,
+      `SELECT user_id FROM portfolio_project_team WHERE tenant_id = app_current_tenant() AND project_id = $1 AND role = $2`,
       [projectId, teamRole]
     );
 
@@ -1264,25 +1273,12 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
 
     const before = await this.effortAllocationState(mg, projectId, effortType);
 
-    // Delete existing allocations
-    await mg.query(
-      `DELETE FROM portfolio_project_effort_allocations WHERE project_id = $1 AND effort_type = $2`,
-      [projectId, effortType]
-    );
-
-    // Insert new allocations
-    for (const alloc of allocations) {
-      await mg.query(
-        `INSERT INTO portfolio_project_effort_allocations (tenant_id, project_id, user_id, effort_type, allocation_pct)
-         VALUES (app_current_tenant(), $1, $2, $3, $4)`,
-        [projectId, alloc.user_id, effortType, alloc.allocation_pct]
-      );
-    }
+    await replaceEffortAllocations(mg, projectId, effortType, allocations);
 
     // Set mode to manual
     const modeColumn = effortType === 'it' ? 'it_effort_allocation_mode' : 'business_effort_allocation_mode';
     await mg.query(
-      `UPDATE portfolio_projects SET ${modeColumn} = 'manual' WHERE id = $1`,
+      `UPDATE portfolio_projects SET ${modeColumn} = 'manual' WHERE tenant_id = app_current_tenant() AND id = $1`,
       [projectId]
     );
 
@@ -1302,19 +1298,15 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     opts?: ServiceOpts,
   ) {
     const mg = this.getManager(opts);
-    await this.ensureProject(projectId, mg);
+    await this.lockEffortProject(mg, projectId);
     const before = await this.effortAllocationState(mg, projectId, effortType);
 
-    // Delete stored allocations
-    await mg.query(
-      `DELETE FROM portfolio_project_effort_allocations WHERE project_id = $1 AND effort_type = $2`,
-      [projectId, effortType]
-    );
+    await replaceEffortAllocations(mg, projectId, effortType, []);
 
     // Set mode back to auto
     const modeColumn = effortType === 'it' ? 'it_effort_allocation_mode' : 'business_effort_allocation_mode';
     await mg.query(
-      `UPDATE portfolio_projects SET ${modeColumn} = 'auto' WHERE id = $1`,
+      `UPDATE portfolio_projects SET ${modeColumn} = 'auto' WHERE tenant_id = app_current_tenant() AND id = $1`,
       [projectId]
     );
 

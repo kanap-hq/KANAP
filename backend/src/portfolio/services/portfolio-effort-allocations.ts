@@ -132,3 +132,20 @@ export async function readEffortAllocations(mg: EntityManager, projectId: string
     estimated_effort: estimatedEffort ?? 0,
   };
 }
+
+/** Replace one team's shares in the caller's transaction, after locking its project. */
+export async function replaceEffortAllocations(
+  manager: EntityManager, projectId: string, type: 'it' | 'business',
+  allocations: { user_id: string; allocation_pct: number }[],
+) {
+  await manager.query(
+    `DELETE FROM portfolio_project_effort_allocations
+      WHERE tenant_id = app_current_tenant() AND project_id = $1 AND effort_type = $2`, [projectId, type],
+  );
+  if (allocations.length) await manager.query(
+    `INSERT INTO portfolio_project_effort_allocations (tenant_id, project_id, user_id, effort_type, allocation_pct)
+     SELECT app_current_tenant(), $1, a.user_id, $2, a.allocation_pct
+       FROM jsonb_to_recordset($3::jsonb) a(user_id uuid, allocation_pct int)`,
+    [projectId, type, JSON.stringify(allocations)],
+  );
+}
