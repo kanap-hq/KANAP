@@ -416,7 +416,11 @@ export interface BudgetFileReport {
     refusedDimensionValues?: Array<{ dimension: string; name: string | null; names: string[] }>;
   };
   supplierMessage: string | null;
-  snapshot: { lines: BudgetFileSnapshotLine[] };
+  snapshot: {
+    lines: BudgetFileSnapshotLine[];
+    /** A later dimension with the same code must not pick up a column this check skipped. */
+    ignoredDefault?: true;
+  };
   /** An .xlsx workbook of more than one sheet: the name of the sheet read, the first one. Absent otherwise. */
   firstSheetOnly?: string;
   /** For a limited person only: the check ran on the person's access ("Calculated on your access"). */

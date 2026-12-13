@@ -258,7 +258,7 @@ export type BudgetFileReport = {
   /** What the check matched before creating, and what it could not (absent when the file was refused before its rows). */
   matching?: BudgetFileMatching;
   supplierMessage: string | null;
-  snapshot: { lines: unknown[] };
+  snapshot: { lines: unknown[]; ignoredDefault?: true };
   /** An Excel workbook of several sheets: the name of the one read, the first. */
   firstSheetOnly?: string;
   /** The check followed a limited person's access, line by line. */

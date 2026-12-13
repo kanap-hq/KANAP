@@ -402,14 +402,16 @@ describe('BudgetFileImportDialog', () => {
     expect(screen.getByText('operations.budgetFile.andMore:{"count":3}')).toBeInTheDocument();
   });
 
-  it('turns a stale check into a plain sentence with a way to check again', async () => {
-    post.mockResolvedValueOnce({ data: report() });
+  it('sends the ignored column decision and offers a new check if stale', async () => {
+    const snapshot = { lines: [{ id: 'line-1' }], ignoredDefault: true as const };
+    post.mockResolvedValueOnce({ data: report({ snapshot }) });
     renderDialog();
     await screen.findByText('operations.budgetFile.ready');
     post.mockRejectedValueOnce({ response: { status: 409, data: { message: STALE_SENTENCE }, headers: {} } });
     fireEvent.click(screen.getByRole('button', { name: 'operations.budgetFile.load' }));
     expect(await screen.findByText('operations.budgetFile.stale')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'operations.budgetFile.load' })).toBeDisabled();
+    expect((lastCall()?.[1] as FormData).get('snapshot')).toBe(JSON.stringify(snapshot));
     post.mockResolvedValueOnce({ data: report() });
     fireEvent.click(screen.getByRole('button', { name: 'operations.budgetFile.checkAgain' }));
     await waitFor(() => expect(lastCall()?.[0]).toBe('/spend-items/budget-file/preflight'));

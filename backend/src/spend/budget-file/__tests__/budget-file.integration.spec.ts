@@ -882,6 +882,28 @@ async function testDimensionCells(runner: { query: Function; manager: EntityMana
     assert.deepEqual(await links(), ['Alpha | cost_pool | Licences', 'Alpha | nature | Hardware', 'Bravo | nature | Brand new value']);
   }
 
+  // The retired code can become an ordinary dimension between check and load, or the reverse.
+  const delayed = Buffer.from([headers.join(','), [ref(kind, alpha.n), 'Other', 'Delayed'].join(',')].join('\n'));
+  const checkDelayed = () => service.preflight(kind, delayed, caller, BUDGET_FILE_OPTIONS);
+  const loadDelayed = (snapshot: unknown) => service.importFile(kind, delayed, JSON.stringify(snapshot), caller, BUDGET_FILE_OPTIONS, {
+    items: lineServices(kind, audit), audit, freeze: noFreeze,
+  });
+  const stale = (err: unknown) => err instanceof ConflictException && err.message === PREFLIGHT_STALE;
+  const before = await links();
+  const skipped = await checkDelayed();
+  assert.equal(skipped.snapshot.ignoredDefault, true);
+  const replacement = await axis('default', 'Replacement', 4);
+  await assert.rejects(() => loadDelayed(skipped.snapshot), stale, 'the new dimension would refuse this value');
+  await value(replacement, 'Other');
+  await assert.rejects(() => loadDelayed(skipped.snapshot), stale, 'the new dimension would accept this value');
+  const active = await checkDelayed();
+  assert.equal(active.ok, true);
+  assert.deepEqual(active.snapshot, { lines: active.snapshot.lines }, 'the usual snapshot is unchanged');
+  assert.deepEqual(active.warnings.ignoredColumns, []);
+  await runner.query("UPDATE analytics_axes SET status = 'disabled', disabled_at = now() WHERE tenant_id = $1 AND id = $2", [tenantId, replacement]);
+  await assert.rejects(() => loadDelayed(active.snapshot), stale, 'the active column would now be skipped');
+  assert.deepEqual(await links(), before);
+
   const newValue = writeXlsx({
     language: 'en', sheets: [{ name: 'budget', headers: ['item_number', 'analytics:nature'], rows: [[ref(kind, alpha.n), 'New entry']] }],
   });

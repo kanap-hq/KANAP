@@ -2229,6 +2229,7 @@ function finish(input: PreflightInput, errors: Bag['errors'], bag: Bag, supplier
   });
   const errorCount = errors.length;
   const deletedCount = bag.deleted.length;
+  const ignoredDefault = input.read.ignoredColumns.some((header) => /^analytics\s*:\s*default$/i.test(header));
   return {
     ok: input.read.fileErrors.length === 0 && input.read.headerErrors.length === 0 && errorCount === 0 && deletedCount === 0,
     scope: input.scope,
@@ -2258,7 +2259,7 @@ function finish(input: PreflightInput, errors: Bag['errors'], bag: Bag, supplier
       duplicates: bag.duplicates.slice(0, PREFLIGHT_LIST_LIMIT),
       duplicatesCount: bag.duplicates.length,
       ignoredColumns: input.read.ignoredColumns,
-      ...(input.read.ignoredColumns.some((header) => /^analytics\s*:\s*default$/i.test(header)) ? {
+      ...(ignoredDefault ? {
         legacyDefault: {
           costPoolAvailable: input.catalog.dimensions.some((axis) => axis.code === COST_POOL_CODE)
             && !input.read.columns.some((column) => column.id === `analytics:${COST_POOL_CODE}`),
@@ -2283,7 +2284,7 @@ function finish(input: PreflightInput, errors: Bag['errors'], bag: Bag, supplier
     },
     supplierMessage: supplierNote,
     ...(read ? { matching: matchingOf(input, bag) } : {}),
-    snapshot: { lines: bag.snapshot },
+    snapshot: { lines: bag.snapshot, ...(ignoredDefault ? { ignoredDefault: true } : {}) },
     ...((input.read.sheetCount ?? 0) > 1 ? { firstSheetOnly: input.read.sheetName ?? '' } : {}),
     ...(input.access ? { dataAccessLimited: true as const } : {}),
   };
