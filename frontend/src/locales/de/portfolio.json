@@ -1186,7 +1186,7 @@
     "title": "Portfolio-Zeitstrahl",
     "views": {
       "timeline": "Zeitstrahl",
-      "roadmap": "Roadmap-Generator"
+      "generator": "Vorheriger Generator"
     },
     "navigation": {
       "backOneMonth": "Einen Monat zurück",
@@ -1551,6 +1551,140 @@
         "blockerIsOnHold": "{{blocker}} ist pausiert",
         "blockerHasExpiredFixedPlan": "{{blocker}} hat einen abgelaufenen festen Plan",
         "blockerIsUnschedulable": "{{blocker}} kann nicht eingeplant werden: {{reason}}"
+      }
+    },
+    "board": {
+      "title": "Roadmap",
+      "loadFailed": "Die Roadmap konnte nicht geladen werden.",
+      "scale": {
+        "label": "Maßstab",
+        "week": "Wochen",
+        "month": "Monate"
+      },
+      "columns": {
+        "rank": "#",
+        "project": "Projekt",
+        "gap": "Abweichung",
+        "score": "Score"
+      },
+      "projects": "Projekte der Roadmap",
+      "load": "Auslastung nach Team und Person",
+      "hiddenProject": "Projekt, das Sie nicht einsehen können",
+      "noTeam": "Kein Team",
+      "tags": {
+        "independent": "jeder für sich",
+        "noDates": "ohne Termine",
+        "servedFirst": "vorgezogen"
+      },
+      "gap": {
+        "late": "+{{weeks}} Wo.",
+        "early": "−{{weeks}} Wo.",
+        "same": "=",
+        "unknownEnd": "Ende unbekannt",
+        "unscheduled": "Nicht eingeplant"
+      },
+      "reasons": {
+        "no_availability": "niemand verfügbar",
+        "blocked": "wartet auf ein Projekt, das nie endet",
+        "loop": "Abhängigkeitsschleife",
+        "unstaffed_side": "auf einer Seite niemand benannt",
+        "beyond_horizon": "endet nach dem Horizont"
+      },
+      "unscheduled": "Nicht eingeplant: {{reason}}",
+      "persons_one": "{{count}} Person",
+      "persons_other": "{{count}} Personen",
+      "daysPerWeek": "{{days}} T/Woche",
+      "empty": {
+        "onHold": "Alle Projekte der Roadmap sind pausiert.",
+        "noEffort": "Kein Projekt hat noch Aufwand zu planen.",
+        "none": "Kein Projekt zu planen."
+      },
+      "legend": {
+        "work": "Arbeit",
+        "wait": "Warten oder Pause",
+        "late": "Ende, das nicht hält",
+        "servedFirst": "Vorgezogen",
+        "inForce": "Geltende Termine",
+        "deadlineHeld": "Frist eingehalten",
+        "deadlineMissed": "Frist verfehlt",
+        "independent": "Jeder für sich",
+        "today": "Heute",
+        "load": "Auslastung der Kapazität"
+      },
+      "tip": {
+        "work": "Arbeit vom {{from}} bis {{to}}",
+        "workUnknownEnd": "Arbeit ab {{from}}, Ende unbekannt",
+        "waiting_one": "Wartet {{count}} Woche auf einen Platz",
+        "waiting_other": "Wartet {{count}} Wochen auf einen Platz",
+        "paused_one": "{{count}} Woche pausiert",
+        "paused_other": "{{count}} Wochen pausiert",
+        "inForce": "Geltende Termine: {{from}} bis {{to}}",
+        "part": "{{who}}: {{from}} bis {{to}}",
+        "deadlineHeld": "Frist {{date}}: eingehalten",
+        "deadlineMissed_one": "Frist {{date}}: um {{count}} Woche verfehlt",
+        "deadlineMissed_other": "Frist {{date}}: um {{count}} Wochen verfehlt",
+        "weekOf": "Woche vom {{date}}",
+        "cell": "{{period}}: {{load}} T Last, {{capacity}} T Kapazität ({{percent}})"
+      },
+      "a11y": {
+        "rank": "Rang {{rank}}",
+        "score": "Score {{score}}",
+        "ends": "endet am {{date}}",
+        "late_one": "{{count}} Woche Verspätung",
+        "late_other": "{{count}} Wochen Verspätung",
+        "early_one": "{{count}} Woche früher",
+        "early_other": "{{count}} Wochen früher",
+        "same": "hält das geltende Ende",
+        "capacity": "Kapazität {{days}} Tage pro Woche"
+      },
+      "facts": {
+        "none": "Keine",
+        "hiddenProjects_one": "Projekt, das Sie nicht einsehen können",
+        "hiddenProjects_other": "{{count}} Projekte, die Sie nicht einsehen können",
+        "lateEnds": {
+          "title": "Enden, die nicht halten",
+          "value": "{{late}} von {{total}}",
+          "noneOf": "Keines von {{total}}",
+          "latest_one": "Spätestes, {{count}} Woche Verspätung: {{name}}",
+          "latest_other": "Spätestes, {{count}} Wochen Verspätung: {{name}}"
+        },
+        "because": {
+          "title": "Verursacht durch",
+          "holder_one": "{{name}} · {{count}} Projekt",
+          "holder_other": "{{name}} · {{count}} Projekte",
+          "nobody": "Niemand"
+        },
+        "end": {
+          "title": "Ende der Roadmap",
+          "noDate": "Kein Datum",
+          "deadlinesMissed_one": "Frist verfehlt: {{names}}",
+          "deadlinesMissed_other": "{{count}} Fristen verfehlt: {{names}}"
+        },
+        "toComplete": {
+          "title": "Zu vervollständigen",
+          "nothing": "Nichts",
+          "effortMissing_one": "{{count}} Projekt ohne Aufwand",
+          "effortMissing_other": "{{count}} Projekte ohne Aufwand",
+          "leadOnly_one": "{{count}} Projekt nur mit benannter Leitung",
+          "leadOnly_other": "{{count}} Projekte nur mit benannter Leitung",
+          "nobodyNamed_one": "{{count}} Projekt ohne benannte Person",
+          "nobodyNamed_other": "{{count}} Projekte ohne benannte Person",
+          "withoutCard_one": "{{count}} Person ohne Mitwirkendenprofil",
+          "withoutCard_other": "{{count}} Personen ohne Mitwirkendenprofil",
+          "defaultAvailability_one": "{{count}} Verfügbarkeit auf dem Standardwert",
+          "defaultAvailability_other": "{{count}} Verfügbarkeiten auf dem Standardwert"
+        }
+      },
+      "settings": {
+        "maxParallel": "Gleichzeitig geführte Projekte pro Person",
+        "allowPause": "Pausieren eines Projekts erlauben",
+        "countBusinessEffort": "Fachbereichs-Aufwand berücksichtigen",
+        "yes": "Ja",
+        "no": "Nein",
+        "notCounted": "{{days}} T nicht berücksichtigt",
+        "version": "Geltende Version: {{number}}, freigegeben am {{date}}",
+        "versionBy": "Geltende Version: {{number}}, freigegeben am {{date}} von {{name}}",
+        "noVersion": "Geltende Version: keine"
       }
     }
   },

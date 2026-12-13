@@ -216,6 +216,19 @@ export const kanapPalette = {
     fg: { light: '#1A6B7A', dark: '#4DB8C9' },
     fgActive: { light: '#FFFFFF', dark: '#0F1117' },
   },
+  /** The portfolio roadmap board. */
+  roadmap: {
+    /** A project's weeks of work. */
+    bar: { light: '#8A93A3', dark: '#737B8A' },
+    /** Weeks a project holds a place without working (waiting, paused): quieter than the work. */
+    wait: { light: '#CDD1D8', dark: '#3F4450' },
+    /** An end that does not hold, a deadline missed: text, border and hatching, 4.5:1 on every surface. */
+    late: { light: '#A15F00', dark: '#F0A830' },
+    /** Fill under the hatching of an end that does not hold. */
+    lateFill: { light: 'rgba(184, 110, 0, 0.16)', dark: 'rgba(240, 168, 48, 0.16)' },
+    /** Ink of the load cells, drawn at 3 % to 23 % opacity. */
+    loadInk: { light: '#111827', dark: '#FFFFFF' },
+  },
 } as const;
 
 /** Resolve a kanapPalette leaf to a concrete color string. */
@@ -288,6 +301,7 @@ export function resolveKanapPalette(mode: 'light' | 'dark') {
     schedule: resolveLeaf(kanapPalette.schedule, mode),
     sliderTrack: modeVal(kanapPalette.sliderTrack, mode),
     tab: resolveLeaf(kanapPalette.tab, mode),
+    roadmap: resolveLeaf(kanapPalette.roadmap, mode),
   };
 }
 

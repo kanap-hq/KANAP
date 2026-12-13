@@ -4,7 +4,7 @@
  * the portfolio reports, applied once to the whole response.
  *
  * - A project she may not read keeps its bars and its load, under an opaque key of the response
- *   (`hidden-1`, `hidden-2`...), the same wherever it appears; no name, reference or id.
+ *   (`hidden-1`, `hidden-2`...), the same wherever it appears; no name, reference, id or score.
  * - Without the portfolio reports no person is named: every person becomes her team (no team:
  *   `teamId` null), the persons of a team put together with their number, their days summed; the
  *   author of the version in force is not named.
@@ -18,7 +18,7 @@ import type {
   PlanningRoadmapWho,
 } from '../dto/planning-roadmap.dto';
 import type { PlaceHolder, UnscheduledReason } from './portfolio-planning-calculation';
-import type { PlanningInput, PlanningProject } from './portfolio-planning-prepare';
+import { type PlanningInput, type PlanningProject, isStarted } from './portfolio-planning-prepare';
 import type { RoadmapVersionHeader } from './portfolio-planning-reading';
 import type { RoadmapResult } from './portfolio-planning-roadmap';
 
@@ -95,6 +95,8 @@ export function presentRoadmap(result: RoadmapResult, data: PlanningData, view: 
       id: readable ? p.id : null,
       ref: readable ? `PRJ-${p.itemNumber}` : null,
       name: readable ? (data.projectNames[p.id] ?? null) : null,
+      score: readable ? p.score : null,
+      started: isStarted(p),
       status: p.status,
       mode: p.mode,
       plannedStart: p.plannedStart,
@@ -182,6 +184,7 @@ export function presentRoadmap(result: RoadmapResult, data: PlanningData, view: 
     })),
     idleTotal: result.idleTotal,
     maxFront: result.maxFront,
+    notCounted: { businessDays: result.notCounted.businessDays },
     missing: {
       excluded: result.excluded.flatMap((e) => {
         const p = projectById.get(e.projectId);

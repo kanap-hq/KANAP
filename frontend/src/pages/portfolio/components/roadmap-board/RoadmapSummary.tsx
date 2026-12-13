@@ -1,0 +1,184 @@
+import React from 'react';
+import { Box, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
+import type { Theme } from '@mui/material/styles';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
+import { formatDecimal } from '../../../../i18n/formatters';
+import { useLocale } from '../../../../i18n/useLocale';
+import { lateEnds, lateHolders, roadmapEnd, toComplete } from './facts';
+import { formatDay, toDay } from './geometry';
+import type { RoadmapResponse, RoadmapWho } from './types';
+
+const K = 'planning.board';
+
+/** A person by name, or a team (without the portfolio reports): never a number of persons. */
+function whoName(who: RoadmapWho, roadmap: RoadmapResponse, t: TFunction): string {
+  if (who.personId) {
+    const person = roadmap.persons.find((p) => p.id === who.personId);
+    const name = person ? [person.firstName, person.lastName].filter(Boolean).join(' ') : '';
+    if (name) return name;
+  }
+  return roadmap.teams.find((team) => team.id === who.teamId)?.name ?? t(`${K}.noTeam`);
+}
+
+/** Whether a line of the block is cut: its text taller or wider than its box. */
+function isCut(box: HTMLElement): boolean {
+  return Array.from(box.querySelectorAll<HTMLElement>('.rf-value, .rf-sub'))
+    .some((line) => line.scrollHeight > line.clientHeight + 1 || line.scrollWidth > line.clientWidth + 1);
+}
+
+/**
+ * One fact: its title, its value on one line, a second line on two lines at most. When something
+ * is still cut, the block takes the keyboard focus and shows the whole text in a tooltip.
+ */
+function Fact({ title, value, sub, alert }: { title: string; value: string; sub: string; alert?: boolean }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [cut, setCut] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box) return undefined;
+    const measure = () => setCut(isCut(box));
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [value, sub]);
+  const whole = cut ? <>{value}{sub ? <><br />{sub}</> : null}</> : '';
+  return (
+    <Tooltip title={whole} describeChild placement="bottom-start">
+      <Box ref={ref} className="rf-fact" tabIndex={cut ? 0 : undefined}>
+        <Typography className="rf-title">{title}</Typography>
+        <Typography className={alert ? 'rf-value rf-alert' : 'rf-value'}>{value}</Typography>
+        <Typography className="rf-sub">{sub || '\u00a0'}</Typography>
+      </Box>
+    </Tooltip>
+  );
+}
+
+/** The four facts above the roadmap, on one line: each number is counted in `facts.ts`. */
+export function RoadmapFacts({ roadmap }: { roadmap: RoadmapResponse }) {
+  const { t } = useTranslation('portfolio');
+  const locale = useLocale();
+  const F = `${K}.facts`;
+
+  const ends = lateEnds(roadmap);
+  const holders = lateHolders(roadmap);
+  const end = roadmapEnd(roadmap);
+  const missing = toComplete(roadmap);
+  const projectName = (name: string | null) => name ?? t(`${K}.hiddenProject`);
+
+  const lateValue = ends.withEnd === 0 ? t(`${F}.none`)
+    : ends.late > 0 ? t(`${F}.lateEnds.value`, { late: ends.late, total: ends.withEnd })
+      : t(`${F}.lateEnds.noneOf`, { total: ends.withEnd });
+  const lateSub = ends.latest ? t(`${F}.lateEnds.latest`, { name: projectName(ends.latest.name), count: ends.latest.weeks }) : '';
+
+  const holderText = (index: number) => t(`${F}.because.holder`, { name: whoName(holders[index].who, roadmap, t), count: holders[index].projects });
+  const becauseValue = holders.length ? holderText(0) : t(`${F}.because.nobody`);
+  const becauseSub = holders.slice(1).map((_, i) => holderText(i + 1)).join(', ');
+
+  const endValue = end.end ? formatDay(toDay(end.end), locale) : t(`${F}.end.noDate`);
+  // The projects named, then those the person cannot read, counted once.
+  const hiddenMissed = end.deadlinesMissed.filter((p) => p.name == null).length;
+  const missedNames = [
+    ...end.deadlinesMissed.flatMap((p) => (p.name == null ? [] : [p.name])),
+    ...(hiddenMissed ? [t(`${F}.hiddenProjects`, { count: hiddenMissed })] : []),
+  ];
+  const endSub = end.deadlinesMissed.length
+    ? t(`${F}.end.deadlinesMissed`, { count: end.deadlinesMissed.length, names: missedNames.join(', ') })
+    : '';
+
+  const toCompleteLines = (['effortMissing', 'leadOnly', 'nobodyNamed', 'withoutCard', 'defaultAvailability'] as const)
+    .filter((code) => missing[code] > 0)
+    .map((code) => t(`${F}.toComplete.${code}`, { count: missing[code] }));
+
+  return (
+    <Box
+      sx={(theme) => {
+        const k = theme.palette.kanap;
+        return {
+          display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', mb: 1.5,
+          border: `1px solid ${k.border.default}`, borderRadius: '8px', bgcolor: k.bg.primary,
+          '& .rf-fact': { px: '14px', py: '10px', minWidth: 0, borderRight: `1px solid ${k.border.soft}`, outline: 'none' },
+          '& .rf-fact:last-of-type': { borderRight: 0 },
+          '& .rf-fact:focus-visible': { boxShadow: `inset 0 0 0 2px ${theme.palette.primary.main}` },
+          '& .rf-title, & .rf-value': { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+          // Two lines at most, then an ellipsis.
+          '& .rf-sub': {
+            display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere',
+            fontSize: 12, color: k.text.secondary,
+          },
+          '& .rf-title': { fontSize: 12, color: k.text.tertiary },
+          '& .rf-value': { fontSize: 15, fontWeight: 500, color: k.text.primary, fontVariantNumeric: 'tabular-nums' },
+          '& .rf-alert': { color: k.roadmap.late },
+        };
+      }}
+    >
+      <Fact title={t(`${F}.lateEnds.title`)} value={lateValue} sub={lateSub} alert={ends.late > 0} />
+      <Fact title={t(`${F}.because.title`)} value={becauseValue} sub={becauseSub} />
+      <Fact title={t(`${F}.end.title`)} value={endValue} sub={endSub} />
+      <Fact title={t(`${F}.toComplete.title`)} value={toCompleteLines[0] ?? t(`${F}.toComplete.nothing`)} sub={toCompleteLines.slice(1).join(', ')} />
+    </Box>
+  );
+}
+
+/**
+ * Read only, the value chosen must still read at a glance: MUI marks it with a pale fill only.
+ * It keeps the primary text and a full border; the others stay tertiary.
+ */
+const segmentSx = (theme: Theme) => {
+  const k = theme.palette.kanap;
+  return {
+    '& .MuiToggleButton-root': { py: 0.25, px: 1.25, fontWeight: 400 },
+    '& .MuiToggleButton-root.Mui-disabled': { color: k.text.tertiary },
+    '& .MuiToggleButton-root.Mui-disabled.Mui-selected': {
+      color: k.text.primary, fontWeight: 500, bgcolor: k.bg.primary,
+      boxShadow: `inset 0 0 0 1px ${k.text.secondary}`,
+    },
+  };
+};
+
+function Setting({ label, value, options, children }: { label: string; value: string; options: Array<[string, string]>; children?: React.ReactNode }) {
+  return (
+    <Stack direction="row" alignItems="center" spacing={1}>
+      <Typography sx={{ fontSize: 13, color: 'text.secondary', whiteSpace: 'nowrap' }}>{label}</Typography>
+      <ToggleButtonGroup size="small" exclusive disabled value={value} aria-label={label} sx={segmentSx}>
+        {options.map(([v, text]) => <ToggleButton key={v} value={v}>{text}</ToggleButton>)}
+      </ToggleButtonGroup>
+      {children}
+    </Stack>
+  );
+}
+
+/** The three settings of the roadmap in force, read only, and the version whose dates are in force. */
+export function RoadmapSettings({ roadmap, children }: { roadmap: RoadmapResponse; children?: React.ReactNode }) {
+  const { t } = useTranslation('portfolio');
+  const locale = useLocale();
+  const S = `${K}.settings`;
+  const yesNo: Array<[string, string]> = [['yes', t(`${S}.yes`)], ['no', t(`${S}.no`)]];
+  const { settings, version, notCounted } = roadmap;
+  const author = version?.validatedBy ? [version.validatedBy.firstName, version.validatedBy.lastName].filter(Boolean).join(' ') : '';
+  const date = version ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(version.validatedAt)) : '';
+  const versionText = !version ? t(`${S}.noVersion`)
+    : author ? t(`${S}.versionBy`, { number: version.number, date, name: author })
+      : t(`${S}.version`, { number: version.number, date });
+
+  return (
+    <Stack direction="row" alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 1.5, columnGap: 3, rowGap: 1 }}>
+      <Setting label={t(`${S}.maxParallel`)} value={String(settings.maxParallel)} options={[['1', '1'], ['2', '2'], ['3', '3']]} />
+      <Setting label={t(`${S}.allowPause`)} value={settings.allowPause ? 'yes' : 'no'} options={yesNo} />
+      <Setting label={t(`${S}.countBusinessEffort`)} value={settings.countBusinessEffort ? 'yes' : 'no'} options={yesNo}>
+        {!settings.countBusinessEffort && notCounted.businessDays > 0 && (
+          <Typography sx={{ fontSize: 12, color: 'text.secondary', whiteSpace: 'nowrap' }}>
+            {t(`${S}.notCounted`, { days: formatDecimal(notCounted.businessDays, locale, 1) })}
+          </Typography>
+        )}
+      </Setting>
+      {/* The version and the page's own controls keep to the right, on the second line when it wraps. */}
+      <Stack direction="row" alignItems="center" spacing={2} sx={{ ml: 'auto' }}>
+        <Typography sx={{ fontSize: 13, color: 'text.secondary', whiteSpace: 'nowrap' }}>{versionText}</Typography>
+        {children}
+      </Stack>
+    </Stack>
+  );
+}

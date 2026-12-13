@@ -20,7 +20,8 @@ import { todayIn } from '../services/portfolio-flow-report.service';
 //   `roadmap_version_moved`); a change of data between proposing and validating (an effort) is
 //   refused (409 `roadmap_changed`, naming the project) and writes nothing;
 // - rights: a planning administrator validates; a Portfolio Member proposes and may not validate;
-//   a Business Contributor who reads the planning gets the proposal masked; without the planning,
+//   a Business Contributor who reads the planning gets the proposal masked (with the portfolio
+//   reports, everything named and every project ordered; validating still refused); without the planning,
 //   refused; the service itself refuses a planning administrator who is not a projects member;
 // - the start of a started project is not rewritten; the projects' audit rows carry the version;
 //   no notification goes out; another workspace reads neither versions nor their projects.
@@ -43,7 +44,7 @@ const PORTFOLIO_MEMBER: Perms = {
 };
 const BUSINESS_CONTRIBUTOR: Perms = { portfolio_requests: 'member', portfolio_projects: 'contributor', tasks: 'member', applications: 'reader', users: 'reader' };
 
-type Account = 'admin' | 'admin2' | 'member' | 'bc' | 'none' | 'planningOnlyAdmin';
+type Account = 'admin' | 'admin2' | 'member' | 'bc' | 'bcReports' | 'none' | 'planningOnlyAdmin';
 type Seed = {
   tenantId: string;
   users: Record<Account, string>;
@@ -144,6 +145,7 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     member: await role(runner, tenantId, 'Portfolio Member', PORTFOLIO_MEMBER),
     bc: await role(runner, tenantId, 'Business Contributor', BUSINESS_CONTRIBUTOR),
     planningReader: await role(runner, tenantId, 'Planning reader', { portfolio_planning: 'reader' }),
+    planningReports: await role(runner, tenantId, 'Planning and reports reader', { portfolio_planning: 'reader', portfolio_reports: 'reader' }),
     planningOnlyAdmin: await role(runner, tenantId, 'Planning administrator', { portfolio_planning: 'admin', portfolio_projects: 'reader' }),
     budget: await role(runner, tenantId, 'Budget reader', { budget: 'reader' }),
     tasks: await role(runner, tenantId, 'Task reader', { tasks: 'reader' }),
@@ -153,6 +155,7 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     admin2: await user(runner, tenantId, 'Seconde', 'Planif', [r.admin]),
     member: await user(runner, tenantId, 'Membre', 'Portefeuille', [r.member]),
     bc: await user(runner, tenantId, 'Contributeur', 'Planif', [r.bc, r.planningReader]),
+    bcReports: await user(runner, tenantId, 'Contributeur', 'Rapports', [r.bc, r.planningReports]),
     none: await user(runner, tenantId, 'Lecteur', 'Budget', [r.budget]),
     planningOnlyAdmin: await user(runner, tenantId, 'Admin', 'Planification', [r.planningOnlyAdmin]),
   };
@@ -176,6 +179,8 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   for (const own of [a, s]) {
     await runner.query(`INSERT INTO portfolio_project_team (tenant_id, project_id, user_id, role) VALUES ($1, $2, $3, 'business_team')`, [tenantId, own, users.bc]);
   }
+  // The Business Contributor who reads the reports takes part in A only.
+  await runner.query(`INSERT INTO portfolio_project_team (tenant_id, project_id, user_id, role) VALUES ($1, $2, $3, 'business_team')`, [tenantId, a, users.bcReports]);
   return { tenantId, users, people, projects: { a, b, d, s, h } };
 }
 
@@ -456,6 +461,17 @@ async function testRights(h: Harness, runner: QueryRunner, s: Seed) {
   await call(h, runner, s.tenantId, s.users.bc, 'proposePlanningRoadmap', { rank: [second, first] });
   const swapped = inForce.map((id) => (id === first ? second : id === second ? first : id));
   assert.deepEqual(lastOrder, swapped, 'Business Contributor: only her projects move');
+
+  // With the portfolio reports, which name every project, she explores the whole roadmap: B, a
+  // project she does not take part in, put first, moves first, named, with its score.
+  const bTop = [s.projects.b, ...inForce.filter((id) => id !== s.projects.b)];
+  const withReports = await call(h, runner, s.tenantId, s.users.bcReports, 'proposePlanningRoadmap', { rank: bTop });
+  assert.equal(lastOrder[0], s.projects.b, 'Business Contributor + reports: B moved first');
+  assert.equal(withReports.projects[0].id, s.projects.b, 'Business Contributor + reports: B first in the answer');
+  assert.deepEqual([withReports.projects[0].name, withReports.projects[0].ref, withReports.projects[0].score], ['Migration secrete', 'PRJ-62', 80]);
+  assert.ok(withReports.projects.every((p) => p.id && p.key === p.id), 'Business Contributor + reports: no hidden project');
+  // Validating stays out of her reach: it needs the planning administration.
+  await guardRefusal(s.users.bcReports, 'validatePlanningRoadmap', 'portfolio_planning', 'Business Contributor + reports validating');
 }
 
 async function testOtherTenant(h: Harness, runner: QueryRunner, s: Seed, other: Awaited<ReturnType<typeof seedOtherTenant>>) {

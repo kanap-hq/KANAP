@@ -123,6 +123,12 @@ export interface PreparedPlanning {
   excluded: PlanningExclusion[];
   signals: PlanningSignal[];
   shareGaps: PlanningShareGap[];
+  /**
+   * Business days left out when business effort is not counted: for each project that enters, its
+   * business effort times what is left of it (1 - progress), projects with business effort only
+   * included, rounded to one decimal; 0 when business effort is counted.
+   */
+  notCountedBusinessDays: number;
 }
 
 const DEFAULT_AVAILABILITY = 5;
@@ -202,6 +208,7 @@ export function preparePlanning(input: PlanningInput): PreparedPlanning {
   const days: Record<string, { it: Record<string, number>; biz: Record<string, number> }> = {};
   const unstaffedOf: Record<string, PlanningItem['unstaffed']> = {};
   const status = new Map<string, 'computed' | 'stalled' | 'nothing'>();
+  let notCountedBusinessDays = 0;
 
   for (const p of input.projects) {
     if (!ENTERING_STATUSES.has(p.status)) {
@@ -212,6 +219,7 @@ export function preparePlanning(input: PlanningInput): PreparedPlanning {
       continue;
     }
     const left = 1 - Math.min(100, Math.max(0, p.progress ?? 0)) / 100;
+    if (!settings.countBusinessEffort) notCountedBusinessDays += Math.max(0, p.effortBusiness ?? 0) * left;
     const sides: Array<{ name: PlanningSideName; side: PlanningSide; effort: number }> = [{ name: 'it', side: p.it, effort: p.effortIt ?? 0 }];
     if (settings.countBusinessEffort) sides.push({ name: 'business', side: p.business, effort: p.effortBusiness ?? 0 });
     const inScope = sides.reduce((a, s) => a + Math.max(0, s.effort), 0);
@@ -304,5 +312,6 @@ export function preparePlanning(input: PlanningInput): PreparedPlanning {
     };
   });
 
-  return { capacity, items, stalled: [...stalled], excluded, signals, shareGaps };
+  // Read as it is by the page, the assistant and the MCP server: one decimal, as the page shows it.
+  return { capacity, items, stalled: [...stalled], excluded, signals, shareGaps, notCountedBusinessDays: Math.round(notCountedBusinessDays * 10) / 10 };
 }

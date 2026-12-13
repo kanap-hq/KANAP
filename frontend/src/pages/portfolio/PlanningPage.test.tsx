@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,7 @@ import i18n from '../../i18n';
 import { createAppTheme } from '../../config/ThemeContext';
 import { KanapDialogProvider } from '../../components/design';
 
-const auth = vi.hoisted(() => ({ contributor: true }));
+const auth = vi.hoisted(() => ({ contributor: true, projects: true, reports: true }));
 const navigate = vi.hoisted(() => vi.fn());
 const api = vi.hoisted(() => ({
   get: vi.fn(),
@@ -24,8 +24,11 @@ const gantt = vi.hoisted(() => ({
 vi.mock('../../api', () => ({ default: api }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
-    hasLevel: (resource: string, level: string) =>
-      resource === 'portfolio_projects' && level === 'contributor' && auth.contributor,
+    hasLevel: (resource: string, level: string) => {
+      if (resource === 'portfolio_projects') return level === 'reader' ? auth.projects : level === 'contributor' && auth.contributor;
+      if (resource === 'portfolio_reports') return level === 'reader' && auth.reports;
+      return resource === 'portfolio_planning' && level === 'reader';
+    },
   }),
 }));
 vi.mock('react-router-dom', async () => {
@@ -33,6 +36,10 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, useNavigate: () => navigate };
 });
 vi.mock('@svar-ui/react-gantt/style.css', () => ({}));
+// The previous generator, reduced to its "Apply": what the page does with it is under test.
+vi.mock('./components/RoadmapGenerator', () => ({
+  default: ({ onApplied }: { onApplied?: () => void }) => <button type="button" onClick={() => onApplied?.()}>Apply generated dates</button>,
+}));
 vi.mock('@svar-ui/react-gantt', () => ({
   Gantt: (props: { readonly?: boolean; init?: (api: unknown) => void }) => {
     gantt.readonly = props.readonly;
@@ -72,13 +79,22 @@ const timeline = {
   viewStart: '2026-03-01',
 };
 
-function renderPage() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const emptyRoadmap = {
+  launch: 'open', today: '2026-12-09', weekZero: '2026-12-07',
+  settings: { maxParallel: 2, allowPause: true, countBusinessEffort: false }, version: null,
+  readsPersons: true, projects: [], onHold: [], notCounted: { businessDays: 0 },
+  missing: { excluded: [], signals: [], withoutCard: [], defaultAvailability: [] },
+  capacity: [], weeks: [], teams: [], persons: [],
+};
+
+// The existing tests are the timeline's: they open its view.
+function renderPage(path = '/portfolio/planning?view=timeline', staleTime = 0) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime } } });
   return render(
     <ThemeProvider theme={createAppTheme('light')}>
       <QueryClientProvider client={client}>
         <KanapDialogProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[path]}>
             <PlanningPage />
           </MemoryRouter>
         </KanapDialogProvider>
@@ -203,5 +219,108 @@ describe('Planning status filter', () => {
     expect(lastTimeline().getAll('status')).toEqual(['planned', 'in_progress', 'in_testing']);
     fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: i18n.t('portfolio:planning.filters.allCategories') }));
     await waitFor(() => expect(lastTimeline().has('category')).toBe(false));
+  });
+});
+
+describe('Planning page views', () => {
+  const urls = () => api.get.mock.calls.map(([url]) => String(url));
+  const viewButton = (name: string) => screen.queryByRole('button', { name });
+
+  beforeEach(async () => {
+    auth.contributor = true;
+    auth.projects = true;
+    auth.reports = true;
+    api.patch.mockReset();
+    api.patch.mockResolvedValue({ data: {} });
+    api.get.mockReset();
+    api.get.mockImplementation(async (url: string) => {
+      if (String(url) === '/portfolio/planning/roadmap') return { data: emptyRoadmap };
+      if (String(url).includes('/planning/timeline')) return { data: timeline };
+      return { data: [] };
+    });
+    await i18n.loadNamespaces(['portfolio', 'errors', 'admin']);
+    await i18n.changeLanguage('en');
+  });
+
+  it('opens on the roadmap and asks for nothing of the timeline', async () => {
+    renderPage('/portfolio/planning');
+    expect(await screen.findByText(i18n.t('portfolio:planning.board.facts.lateEnds.title'))).toBeInTheDocument();
+    expect(viewButton(i18n.t('portfolio:planning.board.title'))).toHaveAttribute('aria-pressed', 'true');
+    expect(viewButton(i18n.t('portfolio:planning.views.generator'))).toBeInTheDocument();
+    expect(urls()).toEqual(['/portfolio/planning/roadmap']);
+    expect(screen.queryByTestId('gantt')).toBeNull();
+  });
+
+  it('opens the roadmap for a view it does not know', async () => {
+    renderPage('/portfolio/planning?view=elsewhere');
+    expect(await screen.findByText(i18n.t('portfolio:planning.board.facts.lateEnds.title'))).toBeInTheDocument();
+    expect(urls()).toEqual(['/portfolio/planning/roadmap']);
+  });
+
+  it('offers the previous generator only with the portfolio reports', async () => {
+    auth.reports = false;
+    renderPage('/portfolio/planning?view=generator');
+    await screen.findByText(i18n.t('portfolio:planning.board.facts.lateEnds.title'));
+    expect(viewButton(i18n.t('portfolio:planning.views.generator'))).toBeNull();
+    expect(viewButton(i18n.t('portfolio:planning.views.timeline'))).toBeInTheDocument();
+  }, 10000);
+
+  // The app keeps answers 30 s: only an invalidation makes the roadmap read the dates again.
+  const roadmapCalls = () => urls().filter((url) => url === '/portfolio/planning/roadmap').length;
+  const timelineCalls = () => urls().filter((url) => url.includes('/planning/timeline')).length;
+  const openView = (key: string) => fireEvent.click(viewButton(i18n.t(key)) as HTMLElement);
+
+  it('reloads the roadmap after dates moved on the timeline', async () => {
+    renderPage('/portfolio/planning', 30_000);
+    await screen.findByText(i18n.t('portfolio:planning.board.facts.lateEnds.title'));
+    openView('portfolio:planning.views.timeline');
+    await screen.findByTestId('gantt');
+    await dragBar();
+    expect(api.patch).toHaveBeenCalled();
+    openView('portfolio:planning.board.title');
+    await waitFor(() => expect(roadmapCalls()).toBe(2));
+  });
+
+  it('reloads the roadmap after the previous generator applied dates, without reading the timeline', async () => {
+    renderPage('/portfolio/planning', 30_000);
+    await screen.findByText(i18n.t('portfolio:planning.board.facts.lateEnds.title'));
+    openView('portfolio:planning.views.generator');
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply generated dates' }));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(timelineCalls()).toBe(0);
+    openView('portfolio:planning.board.title');
+    await waitFor(() => expect(roadmapCalls()).toBe(2));
+  });
+
+  it('steps through the history between views, and writes the view it serves for an unknown one', async () => {
+    const router = createMemoryRouter([{ path: '/portfolio/planning', element: <PlanningPage /> }], { initialEntries: ['/portfolio/planning?view=elsewhere'] });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <QueryClientProvider client={client}>
+          <KanapDialogProvider>
+            <RouterProvider router={router} />
+          </KanapDialogProvider>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+    await screen.findByText(i18n.t('portfolio:planning.board.facts.lateEnds.title'));
+    await waitFor(() => expect(router.state.location.search).toBe('?view=board'));
+    openView('portfolio:planning.views.timeline');
+    await waitFor(() => expect(router.state.location.search).toBe('?view=timeline'));
+    await act(async () => { await router.navigate(-1); });
+    await waitFor(() => expect(router.state.location.search).toBe('?view=board'));
+    expect(viewButton(i18n.t('portfolio:planning.board.title'))).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('says the right missing without the projects, and sends nothing', async () => {
+    auth.projects = false;
+    auth.contributor = false;
+    auth.reports = false;
+    renderPage('/portfolio/planning');
+    expect(screen.getByRole('alert').textContent).toContain(i18n.t('admin:roles.resources.portfolio_projects'));
+    expect(viewButton(i18n.t('portfolio:planning.board.title'))).toBeNull();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(api.get).not.toHaveBeenCalled();
   });
 });

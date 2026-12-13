@@ -1,4 +1,4 @@
-import { Checkbox, Radio, RadioGroup, Switch } from '@mui/material';
+import { Checkbox, Radio, RadioGroup, Switch, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import { ThemeProvider } from '@mui/material/styles';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -132,6 +132,21 @@ describe('keyboard focus ring on the choice controls', () => {
     expect(small.outline).toBe(`2px solid ${theme.palette.primary.main}`);
     expect(small.outlineOffset).toBe('-2px');
     expect(small.borderRadius).toBe('10px');
+  });
+
+  it('rings a toggle button inside itself, over its neighbours in the group', () => {
+    const theme = createAppTheme('light');
+    render(
+      <ThemeProvider theme={theme}>
+        <ToggleButtonGroup exclusive value="a">
+          <ToggleButton value="a">A</ToggleButton>
+          <ToggleButton value="b">B</ToggleButton>
+        </ToggleButtonGroup>
+      </ThemeProvider>,
+    );
+    const ring = oneRing('MuiToggleButton-root', /MuiToggleButton-root:focus-visible$/);
+    expect(ring.outline).toBe(`2px solid ${theme.palette.primary.main}`);
+    expect(ring.outlineOffset).toBe('-2px');
   });
 
   it('takes the primary colour of the mode, in dark as in light', () => {

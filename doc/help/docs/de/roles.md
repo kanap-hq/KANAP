@@ -134,6 +134,8 @@ Ein Fachbereichs-Mitwirkender **kann nicht**:
 
 Diese Rolle schließt die Lücke zwischen schreibgeschütztem Zugriff (Leser) und vollem Projektmanagement (Mitglied) und ermöglicht es Fachbereichsbenutzern, aktiv beizutragen, ohne neue Projekte erstellen zu können.
 
+Auf der Roadmap der Seite [Planung](portfolio-planning.md), die zusätzlich Portfolio-Planung erfordert, sieht ein Fachbereichs-Mitwirkender die Projekte, an denen er nicht beteiligt ist, ohne ihren Namen. Mit der Stufe Leser auf Portfolio-Berichte werden dort alle Projekte benannt, wie in den Berichten. Die Auslastung jeder Person erfordert ebenfalls Portfolio-Berichte; ohne dieses Recht zeigt die Roadmap die Auslastung jedes Teams, unabhängig von seiner Größe.
+
 ## Die Rolle Kontakt
 
 Die Rolle **Kontakt** ist eine spezielle Systemrolle für Benutzer, die in Dropdown-Listen erscheinen, sich aber nicht anmelden müssen. Typische Verwendungen:
