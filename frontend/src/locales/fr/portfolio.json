@@ -1741,7 +1741,7 @@
         "lateEnds": {
           "title": "Projets en retard",
           "value": "{{late}} sur {{total}}",
-          "noneOf": "Aucune sur {{total}}",
+          "noneOf": "Aucun sur {{total}}",
           "latest_one": "Le plus tardif, {{count}} semaine de retard\u00a0: {{name}}",
           "latest_other": "Le plus tardif, {{count}} semaines de retard\u00a0: {{name}}"
         },
