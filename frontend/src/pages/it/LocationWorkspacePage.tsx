@@ -32,6 +32,7 @@ import { carryListFilters } from '../../lib/listContext';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
+import { useRecordSaveStatus } from './useRecordSaveStatus';
 
 import { CreationActions, saveEditsSince, useCreationLeave, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
 type TabKey = 'overview' | 'contacts' | 'relations' | typeof RECORD_HISTORY_TAB_KEY;
@@ -117,6 +118,8 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
   // A refused name shows under the title.
   const [nameError, setNameError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
+  // What the top bar says of the site's saves: Saving while one is on its way, then Saved.
+  const { status: saveStatus, track } = useRecordSaveStatus();
   const [operatingCompanyName, setOperatingCompanyName] = React.useState<string | null>(null);
   const [subLocationsCount, setSubLocationsCount] = React.useState(0);
   // The Relations tab badge: assets, applications and web links the caller can see.
@@ -255,6 +258,8 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
           if ('name' in patch && isDuplicateError(e)) setNameError(t('messages.locationNameTaken'));
           else setError(getApiErrorMessage(e, t, t('messages.saveLocationFailed')));
           await load();
+          // The save did not land. The page reports it above; the save state must not say otherwise.
+          throw e;
         } finally {
           savesPending.current -= 1;
           if (savesPending.current === 0) setSaving(false);
@@ -262,9 +267,12 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
       };
       const result = saveChain.current.then(run, run);
       saveChain.current = result.catch(() => undefined);
-      return result;
+      // The top bar says this save while it is on its way and once it landed. A save the page holds
+      // back (a draft, no site yet) is not tracked. Its callers keep the promise they had: a refusal
+      // is reported on the page, it does not reach them.
+      return track(() => result).catch(() => undefined);
     },
-    [isCreate, load, locationId, t],
+    [isCreate, load, locationId, t, track],
   );
 
   const listContextParams = React.useMemo(() => {
@@ -683,6 +691,7 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
         metadata={metadata}
         actions={actions}
         properties={drawerProperties}
+        saveStatus={isCreate ? undefined : saveStatus}
       >
         {data && (
           <>

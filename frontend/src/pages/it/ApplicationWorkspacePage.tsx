@@ -75,6 +75,7 @@ import ApplicationCriticalityMetadata from './components/ApplicationCriticalityM
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { CreationActions, CreationPreview, useCreationReturn, useRecordCreation, useTitleCreation } from '../../components/workspace/creation';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
+import { useRecordSaveStatus } from './useRecordSaveStatus';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { catalogOptionLabel, isHeldUnknown, offeredCatalogOptions } from '../../utils/catalogOffered';
 
@@ -1420,6 +1421,8 @@ export default function ApplicationWorkspacePage() {
   const currentApp = React.useRef(app);
   React.useEffect(() => { currentApp.current = app; }, [app]);
   const [classificationSaving, setClassificationSaving] = React.useState(false);
+  // What the top bar says of the application's saves: Saving while one is on its way, then Saved.
+  const { status: saveStatus, track } = useRecordSaveStatus();
   const patchApplication = React.useCallback(async (patch: Partial<ApplicationDetail>, applicationId?: string) => {
     const work = saveQueue.current.then(async () => {
       const current = currentApp.current;
@@ -1456,8 +1459,9 @@ export default function ApplicationWorkspacePage() {
     saveQueue.current = work;
     // Keep failed saves visible and block review; a subsequent edit can retry.
     void work.catch(() => { saveQueue.current = Promise.resolve(); });
-    return work;
-  }, [queryClient, updateApplicationCache, t]);
+    // The top bar says this save while it waits for its turn and is on its way, and once it landed.
+    return track(() => work);
+  }, [queryClient, track, updateApplicationCache, t]);
 
   // The name given in the header (Enter, Tab or Create) creates the application at once
   // (category and lifecycle take the server defaults); the page moves to it, every tab open, with
@@ -1581,6 +1585,7 @@ export default function ApplicationWorkspacePage() {
         activeTab={routeTab}
         tabs={tabs}
         onTabChange={handleTabChange}
+        saveStatus={isCreate ? undefined : saveStatus}
         drawerStorageKey="kanap.applications.drawerOpen"
         backLabel={t('pages.applications.title')}
         onBack={closeWorkspace}
