@@ -355,6 +355,8 @@ Use documentos gestionados para la narrativa principal de la solicitud que siemp
 
 ## Convertir una solicitud en proyecto
 
+Para ver qué proyectos se desplazarían antes de decidir, elija **Simular una solicitud** en el encabezado. La [hoja de ruta](portfolio-planning.md) muestra el efecto sin convertir la solicitud.
+
 Una vez que una solicitud alcanza **Aprobada**, el espacio de trabajo ofrece **Convertir en proyecto** en el encabezado, para una persona que puede crear proyectos.
 
 Una solicitud ya **Convertida** muestra sus proyectos en **Proyectos resultantes**. El encabezado no tiene el botón **Convertir en proyecto**. Otro proyecto para la misma necesidad se crea desde el portafolio y se vincula a la solicitud.

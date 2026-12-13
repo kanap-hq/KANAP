@@ -56,6 +56,14 @@ Choose **Back to planned dates** to discard the simulation. To keep it, restore 
 
 If the week, version or calculated dates have changed, run the simulation again and review the result before validating it.
 
+### Simulating a request
+
+Choose **Simulate a request** and search by name or reference. You can also use the roadmap icon on the request. You need read access to that request. Converted and rejected requests are excluded.
+
+The request joins the plan at its priority score, with its leads, team and project dependencies. Each time estimate uses the midpoint of the range, or 1.5 times the threshold for an open range. For example, 10 to 20 days gives 15 days. The target delivery date lets you check the delivery week without changing priority.
+
+Use **Adjust effort** to try different numbers of days for IT and the business. If the estimate is missing or a range cannot be read, enter the days before checking the dates. These changes apply only to this simulation. Choose **Remove request** before validating a plan. The simulation creates no project.
+
 ### The board
 
 Projects are listed in rank order with their priority and the gap between the computed end and the planned end. Each bar shows the weeks of work, the weeks a project is delayed or paused (thin), the planned dates (a line under the bar) and the deadline (a diamond, filled when it is missed). Hatched bars mark a late project. Under the projects, the load band shows each team's load on its capacity per week, and each person's when you read the portfolio reports. Switch between **Weeks** and **Months** with the scale toggle.

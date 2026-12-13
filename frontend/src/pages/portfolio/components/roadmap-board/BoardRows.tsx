@@ -36,6 +36,7 @@ export interface ProjectRowView {
   span: { left: number; width: number } | null;
   marks: RowMark[];
   inForce: { left: number; width: number } | null;
+  target: number | null;
   deadline: { left: number; missed: boolean } | null;
   /** A short label drawn on the timeline (served first, not scheduled), at `left`. */
   note: { left: number; text: string } | null;
@@ -100,6 +101,7 @@ export const ProjectRow = React.memo(function ProjectRow({
           />
         ))}
         {row.inForce && <span className="rb-inforce" style={row.inForce} />}
+        {row.target != null && <span className="rb-target" data-tip="target" style={{ left: row.target }} />}
         {row.deadline && (
           <span className={row.deadline.missed ? 'rb-diamond rb-missed' : 'rb-diamond'} data-tip="deadline" style={{ left: row.deadline.left }} />
         )}

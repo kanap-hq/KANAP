@@ -355,6 +355,8 @@ Use managed documents for core request narrative that should always travel with 
 
 ## Converting a request to a project
 
+To see which projects would move before making a decision, use **Simulate a request** in the header. The [roadmap](portfolio-planning.md) shows the effect without converting the request.
+
 Once a request reaches **Approved**, the workspace offers **Convert to project** in the header, for a person who may create projects.
 
 A request that is already **Converted** shows its projects under **Resulting projects**. The header has no **Convert to project** button. A further project for the same need is created from the portfolio and linked to the request.

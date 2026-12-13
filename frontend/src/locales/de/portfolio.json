@@ -1736,6 +1736,19 @@
           "nobody_named": "niemand benannt"
         }
       },
+      "request": {
+        "add": "Anfrage simulieren",
+        "search": "Name oder REQ-12",
+        "tag": "Simulierte Anfrage",
+        "remove": "Anfrage entfernen",
+        "edit": "Aufwand anpassen",
+        "apply": "Neu berechnen",
+        "unreadable": "Schätzung nicht lesbar. Passen Sie den Aufwand an.",
+        "band": "Geben Sie die Tage für diesen Bereich ein.",
+        "target": "Angestrebter Liefertermin {{date}}",
+        "held": "Lieferung bis zur Zielwoche des {{date}}.",
+        "missed": "Lieferung nach der Zielwoche des {{date}}."
+      },
       "explore": {
         "propose": "Simulation",
         "state": "Simulation · Nichts gespeichert",

@@ -59,7 +59,7 @@ export interface RoadmapBoardProps {
   onRemove?: (project: RoadmapProject) => void;
 }
 
-type Ctx = { axis: Axis; index: LoadIndex; t: TFunction; locale: string; launch: RoadmapResponse['launch'] };
+type Ctx = { axis: Axis; index: LoadIndex; t: TFunction; locale: string; launch: RoadmapResponse['launch']; request?: RoadmapResponse['simulatedRequest'] };
 
 /** First day after the week of `ymd`. */
 const weekAfter = (axis: Axis, ymd: string) => axis.origin + (Math.floor((toDay(ymd) - axis.origin) / 7) + 1) * 7;
@@ -134,7 +134,10 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
     : gap.kind === 'early' ? t(`${K}.gap.early`, { weeks: gap.weeks })
       : gap.kind === 'same' ? t(`${K}.gap.same`)
         : gap.kind === 'unknownEnd' ? t(`${K}.gap.unknownEnd`) : '';
+  const request = ctx.request?.ref === p.key ? ctx.request : undefined;
+  const target = request?.targetDeliveryDate;
   const tags = [
+    ...(request ? [t(`${K}.request.tag`)] : []),
     ...(p.mode === 'independent' ? [t(`${K}.tags.independent`)] : []),
     ...(p.noDates ? [t(`${K}.tags.noDates`)] : []),
   ];
@@ -153,13 +156,14 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
     ...tags,
     p.servedFirst ? t(`${K}.tags.servedFirst`) : '',
     deadlineText(p, ctx),
+    target ? t(`${K}.request.target`, { date: formatDay(toDay(target), locale) }) : '',
   ].filter(Boolean).join(', ');
 
   return {
     key: p.key,
     rank: p.rank,
     ref: hidden ? null : p.ref,
-    href: !hidden && p.ref ? buildItemPath('project', p.ref) : null,
+    href: !hidden && p.ref ? buildItemPath(request ? 'request' : 'project', p.ref) : null,
     name,
     hidden,
     tags,
@@ -172,6 +176,7 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
     marks,
     inForce,
     deadline,
+    target: target && toDay(target) >= axis.origin && toDay(target) < axis.end ? xOf(axis, toDay(target) + 1) : null,
     note,
     label,
   };
@@ -296,6 +301,7 @@ function boardSx(theme: Theme) {
     '& .rb-wait': { position: 'absolute', top: 12, height: 4, borderRadius: '2px', bgcolor: k.roadmap.wait },
     '& .rb-span': { position: 'absolute', top: 11, height: 6, borderRadius: '3px', bgcolor: alpha(k.roadmap.bar, 0.28) },
     '& .rb-inforce': { position: 'absolute', top: 22, height: 2, borderRadius: '1px', bgcolor: k.text.tertiary, opacity: 0.7 },
+    '& .rb-target': { position: 'absolute', top: 4, height: 20, width: 7, borderLeft: `2px dashed ${k.text.primary}` },
     '& .rb-diamond': {
       position: 'absolute', top: 9, width: 9, height: 9, ml: '-5px', transform: 'rotate(45deg)', boxSizing: 'border-box',
       bgcolor: k.bg.primary, border: `1.5px solid ${k.text.primary}`, zIndex: 1,
@@ -443,7 +449,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
   const today = xOf(axis, toDay(roadmap.today));
 
   const projectRows = React.useMemo(
-    () => roadmap.projects.map((p) => buildProjectRow(p, { axis, index, t, locale, launch: roadmap.launch })),
+    () => roadmap.projects.map((p) => buildProjectRow(p, { axis, index, t, locale, launch: roadmap.launch, request: roadmap.simulatedRequest })),
     [roadmap, axis, index, t, locale],
   );
   const band = React.useMemo(() => buildBandModel(roadmap, index, axis, columns, ink, t, locale), [roadmap, index, axis, columns, ink, t, locale]);
@@ -500,6 +506,9 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
     }
     const p = projectByKey.get(rowKey);
     if (!p) return '';
+    if (kind === 'target' && roadmap.simulatedRequest?.targetDeliveryDate) {
+      return t(`${K}.request.target`, { date: formatDay(toDay(roadmap.simulatedRequest.targetDeliveryDate), locale) });
+    }
     if (kind === 'deadline') return deadlineText(p, { axis, index, t, locale, launch: roadmap.launch });
     const part = extra == null ? null : p.parts[extra];
     const dates = part ?? p;

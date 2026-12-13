@@ -109,6 +109,14 @@ export interface RoadmapVersion {
 
 export interface RoadmapResponse {
   launch: 'open' | 'propose';
+  simulatedRequest?: {
+    ref: string;
+    name: string;
+    targetDeliveryDate: string | null;
+    effortIt: number | null;
+    effortBusiness: number | null;
+    unreadable: ('it' | 'business')[];
+  };
   today: string;
   weekZero: string;
   settings: { maxParallel: number; allowPause: boolean; countBusinessEffort: boolean };
@@ -136,6 +144,7 @@ export type RoadmapSelection = { kind: 'project' | 'person' | 'missing' | 'compa
 export type RoadmapSettingsValue = RoadmapResponse['settings'];
 
 export interface Exploration {
+  request?: { ref: string; effortIt?: number; effortBusiness?: number };
   settings: RoadmapSettingsValue;
   rank?: string[];
   /** Readable slots, including projects temporarily outside the calculation. */

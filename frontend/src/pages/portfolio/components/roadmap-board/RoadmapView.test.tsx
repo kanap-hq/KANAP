@@ -25,11 +25,12 @@ vi.mock('react-i18next', () => ({
 }));
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('../../../../api', () => ({ default: api }));
-const auth = vi.hoisted(() => ({ settings: true, admin: true, member: true, reports: true }));
+const auth = vi.hoisted(() => ({ settings: true, admin: true, member: true, reports: true, requests: true }));
 vi.mock('../../../../auth/AuthContext', () => ({
   useAuth: () => ({ hasLevel: (resource: string, level: string) => {
     if (resource === 'portfolio_planning' && level === 'admin') return auth.admin;
     if (resource === 'portfolio_projects' && level === 'member') return auth.member;
+    if (resource === 'portfolio_requests') return auth.requests;
     if (resource === 'portfolio_reports') return auth.reports;
     return resource !== 'portfolio_settings' || auth.settings;
   } }),
@@ -88,7 +89,7 @@ function renderAt(path: string, onRender?: React.ProfilerOnRenderCallback) {
 }
 
 beforeEach(() => {
-  auth.settings = auth.admin = auth.member = auth.reports = true;
+  auth.settings = auth.admin = auth.member = auth.reports = auth.requests = true;
   api.post.mockReset();
   api.get.mockReset();
   api.get.mockResolvedValue({ data });
@@ -255,6 +256,80 @@ describe('Roadmap exploration', () => {
           .map((id: string, i: number) => ({ ...opening.projects.find((p) => p.id === id), rank: i + 1 })),
       },
     }));
+  });
+
+  const request = { name: 'Payroll', ref: 'REQ-3', effortIt: 15, effortBusiness: null, targetDeliveryDate: '2026-12-10', unreadable: [] };
+  const simulation = {
+    ...proposal, simulatedRequest: request,
+    projects: [...proposal.projects, project(request.ref, 3, { ref: request.ref, name: request.name })],
+  };
+
+  it('simulates a request from its address and drops it before validating', async () => {
+    api.post.mockResolvedValueOnce({ data: simulation });
+    renderAt('/portfolio/planning?view=board&request=REQ-3');
+    const panel = await screen.findByTestId('roadmap-panel');
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post.mock.calls[0][1].request).toEqual({ ref: request.ref });
+    expect(row('Payroll')).toHaveAccessibleName(/Simulated request/);
+    expect(within(panel).getByRole('link')).toHaveAttribute('href', '/portfolio/requests/REQ-3');
+    expect(panel).toHaveTextContent('Delivery after the target week');
+    expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Remove request' }));
+    expect(await screen.findByRole('button', { name: 'Validate' })).toBeEnabled();
+    expect(api.post.mock.calls[1][1].request).toBeUndefined();
+    expect(screen.queryByText(/Payroll/)).toBeNull();
+  });
+
+  it('selects an eligible request, corrects an unreadable estimate and keeps it across settings', async () => {
+    await explore();
+    api.get.mockResolvedValueOnce({ data: { items: [{ id: 'r', item_number: 3, name: request.name }] } });
+    api.post.mockResolvedValueOnce({ data: {
+      ...proposal, simulatedRequest: { ...request, effortIt: null, unreadable: ['it'] },
+      missing: { ...proposal.missing, excluded: [{ project: { ...request, key: request.ref }, code: 'effort_missing' }] },
+    } });
+    fireEvent.click(button('Simulate a request'));
+    fireEvent.click(await screen.findByRole('option', { name: /Payroll/ }));
+    const filter = JSON.parse(api.get.mock.calls[api.get.mock.calls.length - 1][1].params.filters);
+    expect(filter.status.values).toEqual(['pending_review', 'candidate', 'approved', 'on_hold']);
+    await screen.findByText(/Unreadable estimate/);
+    fireEvent.click(button('Adjust effort'));
+    expect(button('Recalculate')).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('IT effort (MD)'), { target: { value: '12.5' } });
+    api.post.mockResolvedValue({ data: { ...simulation, simulatedRequest: { ...request, effortIt: 12.5 } } });
+    fireEvent.click(button('Recalculate'));
+    await screen.findByTestId('roadmap-panel');
+    choose('Simultaneous projects per person', '1');
+    await waitFor(() => expect(api.post.mock.calls).toHaveLength(4));
+    expect(api.post.mock.calls[api.post.mock.calls.length - 1][1].request).toEqual({ ref: 'REQ-3', effortIt: 12.5, effortBusiness: 0 });
+  });
+
+  it('does not open a request from its address without the right to read requests', async () => {
+    auth.requests = false;
+    renderAt('/portfolio/planning?view=board&request=REQ-3');
+    await screen.findByRole('button', { name: 'Simulation' });
+    expect(screen.queryByRole('button', { name: 'Simulate a request' })).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('drops the previous request when the next calculation refuses access', async () => {
+    api.post.mockResolvedValueOnce({ data: simulation });
+    renderAt('/portfolio/planning?view=board&request=REQ-3');
+    await screen.findByTestId('roadmap-panel');
+    api.post.mockRejectedValueOnce({ response: { status: 404, data: { code: 'roadmap_request_unavailable' } } });
+    choose('Simultaneous projects per person', '1');
+    expect(await screen.findByRole('alert')).toHaveTextContent('unavailable for simulation');
+    expect(screen.queryByText(/Payroll/)).toBeNull();
+  });
+
+  it('discards the simulation when a comparison first detects loss of request access', async () => {
+    api.post.mockResolvedValueOnce({ data: simulation });
+    renderAt('/portfolio/planning?view=board&request=REQ-3');
+    await screen.findByTestId('roadmap-panel');
+    api.post.mockRejectedValue({ response: { status: 404, data: { code: 'roadmap_request_unavailable' } } });
+    fireEvent.click(button('Compare'));
+    await screen.findByRole('button', { name: 'Simulation' });
+    expect(screen.queryByText(/Payroll/)).toBeNull();
+    expect(api.get).toHaveBeenCalledTimes(2);
   });
 
   it('moves a rank with Alt and the arrows, keeps focus and validates only the confirmed dates and rank', async () => {

@@ -1736,6 +1736,19 @@
           "nobody_named": "nadie asignado"
         }
       },
+      "request": {
+        "add": "Simular una solicitud",
+        "search": "Nombre o REQ-12",
+        "tag": "Solicitud simulada",
+        "remove": "Retirar la solicitud",
+        "edit": "Ajustar el esfuerzo",
+        "apply": "Volver a calcular",
+        "unreadable": "Estimación ilegible. Ajuste el esfuerzo.",
+        "band": "Introduzca los días de este intervalo.",
+        "target": "Fecha de entrega prevista {{date}}",
+        "held": "Entrega a tiempo para la semana del {{date}}.",
+        "missed": "Entrega posterior a la semana prevista del {{date}}."
+      },
       "explore": {
         "propose": "Simulación",
         "state": "Simulación · No se ha guardado nada",

@@ -355,6 +355,8 @@ Utilisez les documents managés pour le récit de demande de base qui doit toujo
 
 ## Convertir une demande en projet
 
+Pour voir quels projets se décaleraient avant de prendre une décision, utilisez **Simuler une demande** dans l’en-tête. La [feuille de route](portfolio-planning.md) montre l’effet de la demande sans la convertir.
+
 Une fois qu'une demande atteint **Approuvée**, l'espace de travail propose **Convertir en projet** dans l'en-tête, pour une personne qui peut créer des projets.
 
 Une demande déjà **Convertie** affiche ses projets sous **Projets résultants**. L'en-tête n'a pas le bouton **Convertir en projet**. Un autre projet pour le même besoin se crée depuis le portefeuille et se lie à la demande.

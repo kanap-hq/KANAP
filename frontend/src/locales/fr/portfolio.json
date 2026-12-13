@@ -1736,6 +1736,19 @@
           "nobody_named": "personne n'est nommé"
         }
       },
+      "request": {
+        "add": "Simuler une demande",
+        "search": "Nom ou REQ-12",
+        "tag": "Demande simulée",
+        "remove": "Retirer la demande",
+        "edit": "Ajuster la charge",
+        "apply": "Recalculer",
+        "unreadable": "Estimation illisible. Ajustez la charge.",
+        "band": "Indiquez les jours pour cette tranche.",
+        "target": "Livraison souhaitée le {{date}}",
+        "held": "Livraison dans les temps pour la semaine du {{date}}.",
+        "missed": "Livraison après la semaine cible du {{date}}."
+      },
       "explore": {
         "propose": "Simulation",
         "state": "Simulation · Rien n’est enregistré",

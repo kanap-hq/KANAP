@@ -1736,6 +1736,19 @@
           "nobody_named": "nobody named"
         }
       },
+      "request": {
+        "add": "Simulate a request",
+        "search": "Name or REQ-12",
+        "tag": "Simulated request",
+        "remove": "Remove request",
+        "edit": "Adjust effort",
+        "apply": "Recalculate",
+        "unreadable": "Unreadable estimate. Adjust the effort.",
+        "band": "Enter the days for this range.",
+        "target": "Target delivery date {{date}}",
+        "held": "Delivery by the target week of {{date}}.",
+        "missed": "Delivery after the target week of {{date}}."
+      },
       "explore": {
         "propose": "Simulation",
         "state": "Simulation · Nothing saved",
