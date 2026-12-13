@@ -1606,7 +1606,7 @@
         "wait": "Décalé ou en pause",
         "late": "En retard",
         "servedFirst": "Servi en premier",
-        "inForce": "Dates en vigueur",
+        "inForce": "Dates prévues",
         "deadlineHeld": "Échéance tenue",
         "deadlineMissed": "Échéance manquée",
         "independent": "Chacun pour soi",
@@ -1620,7 +1620,7 @@
         "waiting_other": "Décalé de {{count}} semaines",
         "paused_one": "En pause pendant {{count}} semaine",
         "paused_other": "En pause pendant {{count}} semaines",
-        "inForce": "Dates en vigueur\u00a0: du {{from}} au {{to}}",
+        "inForce": "Dates prévues\u00a0: du {{from}} au {{to}}",
         "part": "{{who}}\u00a0: du {{from}} au {{to}}",
         "deadlineHeld": "Échéance du {{date}}\u00a0: tenue",
         "deadlineMissed_one": "Échéance du {{date}}\u00a0: manquée de {{count}} semaine",
@@ -1639,7 +1639,7 @@
         "early_other": "{{count}} semaines d'avance",
         "same": "{{label}} tenue",
         "capacity": "capacité de {{days}} jours par semaine",
-        "endInForce": "fin en vigueur"
+        "endInForce": "fin prévue"
       },
       "panel": {
         "whyTitle": "Pourquoi cette date",
@@ -1688,14 +1688,14 @@
         "deadlineMissingItem": "{{days}}\u00a0j de {{who}}",
         "deadlineServedBefore": "Échéances servies avant elle\u00a0: {{names}}.",
         "inForce": {
-          "none": "Aucune fin en vigueur.",
+          "none": "Aucune fin prévue.",
           "date": "{{label}}\u00a0: {{date}}.",
           "holds": "{{label}} du {{date}}\u00a0: tenue.",
           "early_one": "{{label}} du {{date}}\u00a0: tenue, avec {{count}} semaine d'avance.",
           "early_other": "{{label}} du {{date}}\u00a0: tenue, avec {{count}} semaines d'avance.",
           "late_one": "{{label}} du {{date}}\u00a0: en retard de {{count}} semaine.",
           "late_other": "{{label}} du {{date}}\u00a0: en retard de {{count}} semaines.",
-          "label": "Fin en vigueur"
+          "label": "Fin prévue"
         },
         "sections": {
           "deadline": "Échéance",

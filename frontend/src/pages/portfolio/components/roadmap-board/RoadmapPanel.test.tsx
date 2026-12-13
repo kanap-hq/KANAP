@@ -79,7 +79,7 @@ describe('RoadmapPanel, why this date', () => {
     expect(panel().textContent).toContain('Priority44');
     expect(panel().textContent).toContain('Critical resource: Ada Lovelace (3.5 d to do, 2.3 d a week).');
     expect(panel().textContent).toContain('Starts on 7 Dec 2026; its first week of work is the week of 14 Dec 2026, 1 week later.');
-    expect(panel().textContent).toContain('End in force on 18 Dec 2026: late by 3 weeks.');
+    expect(panel().textContent).toContain('Planned end on 18 Dec 2026: late by 3 weeks.');
   });
 
   it('shows a hidden project without its name, its score or a link', () => {

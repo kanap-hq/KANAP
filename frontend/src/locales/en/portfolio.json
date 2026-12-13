@@ -1606,7 +1606,7 @@
         "wait": "Delayed or paused",
         "late": "Late",
         "servedFirst": "Served first",
-        "inForce": "Dates in force",
+        "inForce": "Planned dates",
         "deadlineHeld": "Deadline held",
         "deadlineMissed": "Deadline missed",
         "independent": "Each on their own",
@@ -1620,7 +1620,7 @@
         "waiting_other": "Delayed {{count}} weeks",
         "paused_one": "Paused {{count}} week",
         "paused_other": "Paused {{count}} weeks",
-        "inForce": "Dates in force: {{from}} to {{to}}",
+        "inForce": "Planned dates: {{from}} to {{to}}",
         "part": "{{who}}: {{from}} to {{to}}",
         "deadlineHeld": "Deadline {{date}}: held",
         "deadlineMissed_one": "Deadline {{date}}: missed by {{count}} week",
@@ -1639,7 +1639,7 @@
         "early_other": "{{count}} weeks early",
         "same": "{{label}} held",
         "capacity": "capacity {{days}} days a week",
-        "endInForce": "end in force"
+        "endInForce": "planned end"
       },
       "panel": {
         "whyTitle": "Why this date",
@@ -1688,14 +1688,14 @@
         "deadlineMissingItem": "{{days}} d of {{who}}",
         "deadlineServedBefore": "Deadlines served before it: {{names}}.",
         "inForce": {
-          "none": "No end in force.",
+          "none": "No planned end.",
           "date": "{{label}}: {{date}}.",
           "holds": "{{label}} on {{date}}: held.",
           "early_one": "{{label}} on {{date}}: held, {{count}} week early.",
           "early_other": "{{label}} on {{date}}: held, {{count}} weeks early.",
           "late_one": "{{label}} on {{date}}: late by {{count}} week.",
           "late_other": "{{label}} on {{date}}: late by {{count}} weeks.",
-          "label": "End in force"
+          "label": "Planned end"
         },
         "sections": {
           "deadline": "Deadline",

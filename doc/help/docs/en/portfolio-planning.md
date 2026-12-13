@@ -34,24 +34,24 @@ The view is part of the page address, so the browser's back button returns to th
 ### The four facts
 
 A line of four blocks sums up the roadmap:
-- **Late projects**: how many projects have a computed end after their end in force (their planned end), out of the projects that have an end, and the latest of them.
+- **Late projects**: how many projects have a computed end after their planned end, out of the projects that have an end, and the latest of them.
 - **Critical resources**: the people whose load sets the end of the late projects, the most projects first. Click a name to open that person's panel. Without the portfolio reports, the teams.
 - **Roadmap end**: the latest computed end, and the projects whose deadline is missed.
 - **To complete**: what the calculation lacks, such as projects without effort, projects with only their lead named, projects with nobody named, people without a contributor card, and availabilities left at the default. Click it to open the list in a side panel.
 
 ### Settings and version
 
-Three settings are shown read only: **Simultaneous projects per person** (1, 2 or 3), **Allow a project to be paused** (to let better-ranked projects through), and **Count business effort**. When business effort is not counted, the days left out are shown beside it. The version line names the version whose dates are in force, or says that none was validated yet.
+Three settings are shown read only: **Simultaneous projects per person** (1, 2 or 3), **Allow a project to be paused** (to let better-ranked projects through), and **Count business effort**. When business effort is not counted, the days left out are shown beside it. The version line names the version in force, or says that none was validated yet.
 
 ### The board
 
-Projects are listed in rank order with their priority and the gap between the computed end and the end in force. Each bar shows the weeks of work, the weeks a project is delayed or paused (thin), the dates in force (a line under the bar) and the deadline (a diamond, filled when it is missed). Hatched bars mark a late project. Under the projects, the load band shows each team's load on its capacity per week, and each person's when you read the portfolio reports. Switch between **Weeks** and **Months** with the scale toggle.
+Projects are listed in rank order with their priority and the gap between the computed end and the planned end. Each bar shows the weeks of work, the weeks a project is delayed or paused (thin), the planned dates (a line under the bar) and the deadline (a diamond, filled when it is missed). Hatched bars mark a late project. Under the projects, the load band shows each team's load on its capacity per week, and each person's when you read the portfolio reports. Switch between **Weeks** and **Months** with the scale toggle.
 
 ### Side panels
 
 Click a project, a person or the **To complete** fact to open the properties panel on the right of the page, as on a record page. The board takes the remaining width and stays in use: click another row to explain it. Drag the panel's edge to widen it; the width is kept. Close the panel with its tab, its cross or **Escape**.
 
-- **Why this date** (a project): rank, priority (**—** when the project has none), status, teamwork mode, start, first week of work and end; its critical resource, with the days left to do and their days per week; the weeks it was delayed or paused, and by which projects; the wait between the start and the first week of work; whether it was served first; its deadline, held or missed (a project without a calculated end misses it), and what it lacks; its end in force, held or late by a number of weeks; the projects it waits for; and the load of each person on it. The project name links to the project. Without the portfolio reports, the critical resource is a team.
+- **Why this date** (a project): rank, priority (**—** when the project has none), status, teamwork mode, start, first week of work and end; its critical resource, with the days left to do and their days per week; the weeks it was delayed or paused, and by which projects; the wait between the start and the first week of work; whether it was served first; its deadline, held or missed (a project without a calculated end misses it), and what it lacks; its planned end, held or late by a number of weeks; the projects it waits for; and the load of each person on it. The project name links to the project. Without the portfolio reports, the critical resource is a team.
 - **Person** (with the portfolio reports): availability in days per week, the projects the person works on with their days and the date their work on each ends, the week from which more than half of their availability is free again, and the late projects they are the critical resource of. The projects the person does not work on are dimmed on the board while they are selected. Without the portfolio reports, a team row only folds and unfolds.
 - **To complete**: one line per kind of gap, with the projects or people concerned. A project without effort links to its **Effort** tab, a project without people named to its team, and an availability left at the default to the contributor (when you can open contributors). Beside a person without a contributor card, **Create** opens the contributors page with its add dialog on that person, for whoever may add contributors. Projects you cannot read appear as a count.
 
