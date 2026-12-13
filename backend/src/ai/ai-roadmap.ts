@@ -60,8 +60,8 @@ function names(r: PlanningRoadmapResponse) {
 function why(r: PlanningRoadmapResponse, p: PlanningRoadmapProject, labels: ReturnType<typeof names>) {
   const { who, project } = labels;
   const lines: string[] = [];
-  if (p.notBefore) lines.push('Earliest permitted start ' + p.notBefore + '.');
-  if (!p.started && p.plannedStart) lines.push('The roadmap keeps the planned start of ' + p.plannedStart + ' as a lower bound.');
+  if (p.notBefore) lines.push('Earliest permitted start is the week of ' + mondayOf(p.notBefore) + '.');
+  if (!p.started && p.plannedStart) lines.push('The planned start sets a lower bound of the week of ' + mondayOf(p.plannedStart) + '.');
   if (p.blockers.length) lines.push('Depends on ' + [...new Set(p.blockers.map(project))].join(', ') + '.');
   if (p.reason) {
     const reason = p.reason;
@@ -69,12 +69,14 @@ function why(r: PlanningRoadmapResponse, p: PlanningRoadmapProject, labels: Retu
       blocked: 'A dependency has no calculated finish.',
       loop: 'A dependency cycle prevents scheduling.',
       beyond_horizon: 'The calculation horizon ends before the work can finish.',
-      no_availability: 'No project capacity for ' + (reason.who?.map(who).join(', ') || 'an assigned resource') + '.',
+      no_availability: r.readsPersons
+        ? 'No project capacity for ' + (reason.who?.map(who).join(', ') || 'an assigned resource') + '.'
+        : 'Some assigned people have no project capacity' + (reason.who?.length ? ' in ' + reason.who.map(who).join(', ') : '') + '.',
       unstaffed_side: 'No one is assigned to the ' + (reason.side === 'business' ? 'business' : 'IT') + ' work.',
     };
     lines.push(reasons[reason.code]);
   }
-  if (p.start) lines.push('Start ' + p.start + '.' + (p.firstWork && p.firstWork !== p.start ? ' Work first takes place the week of ' + p.firstWork + '.' : ''));
+  if (p.start) lines.push('Starts the week of ' + p.start + '.' + (p.firstWork && p.firstWork !== p.start ? ' Work first takes place the week of ' + p.firstWork + '.' : ''));
   if (p.servedFirst) lines.push('The project gets priority for its mandatory deadline.');
   const load = new Map<string, number>();
   for (const week of r.weeks) {
@@ -244,15 +246,16 @@ function load(r: PlanningRoadmapResponse, input: Input) {
   const availability = !capacity ? 'No project capacity is recorded. Availability is unknown.'
     : openEnded && busyUntil && busyUntil === horizon ? 'Load exceeds half capacity through the calculation horizon. The release date is unknown.'
       : `At least half of project capacity stays free from ${busyUntil ? weekMonday(1, busyUntil) : r.weekZero}.`;
-  const capacityText = days(capacity, input.person ? 1 : 2);
+  const precision = input.person ? 1 : 2;
+  const capacityText = days(capacity, precision);
   const detail = openEnded && horizon && monday > horizon ? 'This week is outside the calculation horizon.'
-    : `Week of ${monday} has ${days(selected)} planned out of ${capacityText}.`;
+    : `Week of ${monday} has ${days(selected, precision)} planned out of ${capacityText}.`;
   return {
     summary: `${label} has ${days(total)} of planned work on the roadmap. Project capacity is ${capacityText} per week. ${detail} ${availability}`,
     lines: projects.flatMap((p) => {
       const row = byProject.get(p.key)!;
       if (input.week && !row.selected) return [];
-      return [input.week ? `${projectName(p)} takes ${days(row.selected)} that week.`
+      return [input.week ? `${projectName(p)} takes ${days(row.selected, precision)} that week.`
         : `${projectName(p)} takes ${days(row.days)} through ${weekFriday(0, row.last)}.`];
     }),
     link,

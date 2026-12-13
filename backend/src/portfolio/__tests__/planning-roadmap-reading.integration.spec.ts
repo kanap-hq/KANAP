@@ -401,6 +401,19 @@ async function testRoadmapTool(h: Harness, runner: QueryRunner, s: Seed) {
 
   // A missed mandatory deadline counts separately, even if the planned finish holds.
   const first = byRef(page, 'PRJ-51')!;
+  const limited = roadmapAnswer({ ...page, teams, readsPersons: false, projects: [{ ...first,
+    start: null, reason: { code: 'no_availability', who: [{ teamId: s.team }] } }] }, { project: first.ref }, null);
+  assert.ok(limited.items.some((l: string) => /assigned people.*Études/.test(l)));
+  const midweek = roadmapAnswer({ ...page, projects: [{ ...first, started: false, start: '2026-12-14',
+    plannedStart: '2026-12-16', notBefore: '2026-12-16' }] }, { project: first.ref }, null);
+  assert.ok(midweek.items.some((l: string) => /Earliest.*week of 2026-12-14/.test(l)));
+  assert.ok(midweek.items.some((l: string) => /planned start.*week of 2026-12-14/.test(l)));
+  assert.ok(midweek.items.some((l: string) => /Starts the week of 2026-12-14/.test(l)));
+  const who = { personId: card.id, teamId: s.team };
+  const fullWeek = roadmapAnswer({ ...page, capacity: [{ who, daysPerWeek: 30 / 13 }],
+    weeks: [{ monday: page.weekZero, load: [{ projectKey: first.key, who, days: 30 / 13 }] }] }, { person: card.ref }, null);
+  assert.match(fullWeek.summary, /2\.3 days planned out of 2\.3 days/);
+
   const deadline = { ...first, plannedEnd: weekMonday(4, page.today), againstCurrent: { code: 'holds', weeks: -1, who: null },
     deadline: page.weekZero, deadlineGapWeeks: 3 };
   const both = { ...byRef(page, 'PRJ-57')!, deadline: page.weekZero, deadlineGapWeeks: 2 };
