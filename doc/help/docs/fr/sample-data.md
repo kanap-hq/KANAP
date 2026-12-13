@@ -21,6 +21,8 @@ Le jeu décrit Fromage & Co, une fromagerie fictive :
 - **Des contrats, le budget de l'année en cours, des projets et des tâches**
 - **Des lignes budgétaires classées sur les [dimensions recommandées](analytics.md#dimensions-recommandees)** : chaque ligne a une nature de coût et un domaine IT, les lignes CAPEX et les lignes build ont un motif, et les lignes CAPEX ont une priorité. Le jeu ajoute aussi **Récurrence**, **Domaine métier** et **Référence budgétaire**, avec leurs valeurs, dans la langue de l'espace de travail
 
+Dans le projet Workday, ouvrez l’onglet [Coûts](portfolio-projects.md#costs) pour comparer le budget figé, le réalisé sur six mois et le coût prévu à terminaison. Le coût de la formation a été ajouté après le gel du budget.
+
 Les dates suivent l'année en cours, si bien que le budget paraît toujours à jour. Les projets, les demandes et leurs tâches sont datés à partir du jour du chargement : la feuille de route a ainsi toujours une histoire à raconter, avec des projets en retard, des échéances intenables et une demande qui repousserait un autre projet. Le chargement prend environ deux minutes.
 
 Le jeu se charge dans la langue de l'espace de travail : anglais, français, allemand ou espagnol (anglais pour toute autre langue). Les titres, les descriptions, les étiquettes des tâches, les incidents et les documents sont traduits. Les types d'actifs ajoutés par le jeu sont nommés dans cette langue. Les noms des sociétés, des personnes, des fournisseurs et des applications restent tels quels, et quelques noms locaux des sociétés française, néerlandaise et italienne gardent leur langue. Après un effacement, un nouveau chargement se fait dans la même langue.
@@ -97,7 +99,7 @@ Une fois effacé, l'espace de travail est vide et la page propose **Charger les 
 - les paramètres d'IA
 - le journal d'audit
 
-**Ce qui revient aux valeurs par défaut** : les paramètres enregistrés sur l'espace de travail, à savoir les devises, les colonnes budgétaires et le catalogue de classification.
+**Ce qui revient aux valeurs par défaut** : les paramètres enregistrés sur l'espace de travail, à savoir les devises, les colonnes budgétaires et le catalogue de classification. Les taux journaliers des projets sont aussi effacés, y compris ceux que vous avez saisis avant de charger les données d’exemple.
 
 **Pour effacer** :
 
