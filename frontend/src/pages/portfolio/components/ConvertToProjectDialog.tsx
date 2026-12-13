@@ -126,9 +126,7 @@ export default function ConvertToProjectDialog({
       title={t('portfolio:dialogs.convertToProject.title')}
       onClose={onClose}
       onSave={handleSubmit}
-      saveLabel={saving
-        ? t('portfolio:dialogs.convertToProject.actions.converting')
-        : t('portfolio:dialogs.convertToProject.actions.create')}
+      saveLabel={t('portfolio:dialogs.convertToProject.actions.create')}
       saveDisabled={loadingEffort || !name.trim()}
       saveLoading={saving}
       noValidate
