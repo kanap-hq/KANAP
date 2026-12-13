@@ -223,7 +223,7 @@ function TeamEditor({ side, value, source, people, named, counted, update }: {
           }} />}
       </Stack>}
       {issue && <Box role="alert" sx={{ color: 'error.main' }}>{issue}</Box>}
-      {!issue && warnings.length > 0 && <Box role="status" sx={{ fontSize: 13, color: 'warning.main' }}>{warnings.join(' ')}</Box>}
+      {!issue && warnings.length > 0 && <Box role="status" sx={{ fontSize: 13, color: counted ? 'kanap.roadmap.late' : 'kanap.text.secondary' }}>{warnings.join(' ')}</Box>}
     </Stack>
   );
 }
