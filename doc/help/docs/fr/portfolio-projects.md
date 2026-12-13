@@ -331,9 +331,9 @@ L'onglet **Coûts** montre ce que coûte le projet, dans la devise de reporting.
 
 - **Estimation** : la charge estimée au coût journalier de chaque personne, plus la part des lignes budgétaires et les coûts saisis
 - **Réalisé** : le temps saisi sur le projet et ses tâches, multiplié par le coût journalier de la personne qui l'a saisi. Huit heures comptent pour un jour. Les achats ne sont pas suivis : les lignes budgétaires et les coûts saisis n'ajoutent rien ici
-- **Atterrissage prévu** : le coût du temps une fois le travail fait, plus la part des lignes budgétaires et les coûts saisis. Le temps saisi consomme d'abord l'estimation : l'atterrissage prévu du temps d'une personne ne dépasse son estimation que quand son temps saisi la dépasse
+- **Coût final prévu** : le coût du temps une fois le travail fait, plus la part des lignes budgétaires et les coûts saisis. Le temps saisi consomme d'abord l'estimation : l'atterrissage prévu du temps d'une personne ne dépasse son estimation que quand son temps saisi la dépasse
 
-Le bandeau du haut donne le budget, le réalisé et l'atterrissage prévu pour tout le projet, puis l'écart (voir [Le budget et l'écart](#cost-budget)). En dessous, un onglet par exercice. Les années sont celles des dates prévues (l'année en cours quand le projet n'en a pas), plus les années du temps, des parts et des coûts saisis.
+Le [budget et l’écart](#cost-budget) en haut de page portent sur tout le projet. Choisissez un exercice pour filtrer le tableau. **Tout le projet** réunit les exercices.
 
 Les montants sont calculés à chaque ouverture de l'onglet. Changez un coût journalier ou révisez une ligne budgétaire, et les montants suivent, années passées comprises.
 
@@ -354,7 +354,7 @@ Avec le niveau **Administrateur**, la flèche à côté du budget le fige de nou
 
 Une icône d'avertissement à côté du budget signale qu'il n'a pas pu tout compter le jour où il a été figé : une ligne budgétaire sans taux de change, ou des jours estimés sans coût journalier, ont compté pour 0. Son infobulle dit lequel. Figez de nouveau le budget une fois le taux ou le coût journalier renseigné.
 
-L'**Écart** est l'atterrissage prévu moins le budget, en montant et en pourcentage. Au-dessus du budget, il s'affiche en rouge ; en dessous, en vert. **Causes**, à côté, ouvre la liste de ses causes. Une cause compare une partie du coût d'aujourd'hui avec la même partie dans le budget :
+**Écart au budget** compare le coût final prévu au budget figé. Sélectionnez le montant pour voir les causes. Chaque ligne compare un coût à son budget initial.
 
 - une ligne budgétaire, par sa référence et son nom
 - un coût saisi, par son libellé
@@ -364,7 +364,7 @@ L'**Écart** est l'atterrissage prévu moins le budget, en montant et en pourcen
 
 Une cause marquée **nouveau** n'était pas dans le budget ; une cause marquée **retiré** n'est plus dans le coût. Les causes s'additionnent pour donner l'écart. La liste donne chacune avec son budget, son atterrissage prévu et son montant signé, la plus grande d'abord.
 
-Le nombre à côté de **Causes** correspond aux lignes visibles à l’ouverture. **Autres écarts** regroupe les hausses et les baisses inférieures à 0,1 % du budget figé de chaque poste. Les nouveaux postes et ceux dont le budget est nul restent distincts. Dépliez le groupe pour remplacer la somme par le détail des montants.
+**Autres écarts** regroupe les hausses et les baisses inférieures à 0,1 % du budget figé de chaque poste. Les nouveaux postes et ceux dont le budget est nul restent distincts. Dépliez le groupe pour remplacer la somme par le détail des montants.
 
 Le budget garde la devise de reporting du jour où il a été figé. Si votre organisation change ensuite de devise de reporting, le budget s'affiche dans sa propre devise et un avertissement remplace l'écart : deux devises ne sont jamais comparées. Figez de nouveau le budget pour comparer dans la nouvelle devise.
 
@@ -372,18 +372,15 @@ Une demande n'a pas de budget : son onglet **Coûts** montre seulement l'estimat
 
 ### La synthèse
 
-Le premier tableau fait le total de l'année :
+**Équipe** regroupe les coûts par type de contrat pour les lecteurs. À partir du niveau Lecteur détaillé, chaque personne a sa ligne. Dépliez son nom pour voir les jours prévus et saisis, le tarif journalier et le solde de chaque contrat individuel après déduction du temps.
 
-- **Temps** : le coût du temps, regroupé par type de contrat. Le niveau **Lecteur** voit ces groupes seuls. À partir de **Lecteur détaillé**, chaque groupe liste ses personnes, avec leurs jours et leur coût journalier. Le nom d'une personne ouvre son profil de contributeur, et une icône d'avertissement signale un coût journalier manquant : son infobulle dit ce qui manque. **Jours non valorisés** compte les jours qui n'ajoutent rien aux montants : ceux d'une personne au coût journalier nul ou sans coût, et le temps saisi ou estimé sans personne
-- **Lignes budgétaires** : ce que comptent les lignes liées, une ligne du tableau par valeur de la dimension **Nature de coût**, sous le nom que votre organisation lui a donné (voir [Dimensions recommandées](analytics.md#dimensions-recommandees)). Une ligne budgétaire prend sa propre valeur de cette dimension ; **Non classé** regroupe les autres. Puis les lignes que vous ne pouvez pas lire, sur une seule ligne du tableau avec leur nombre et leur montant : leur nom et leur référence ne s'affichent jamais
-- **Coûts saisis** : les coûts saisis à la main, une ligne du tableau par valeur de la même dimension, celle choisie pour chaque coût. Sans cette dimension, **Lignes budgétaires** et **Coûts saisis** montrent leur seul total
-- **Total**
+**Autres dépenses** réunit les coûts saisis et les lignes budgétaires sans rattachement individuel visible. Le solde d’un contrat partagé entre plusieurs personnes compte une seule fois. Les lignes hors de votre accès apparaissent sous un montant global.
 
 Le coût journalier d'une personne est celui de son profil de contributeur, sinon celui de son type de contrat (voir [Paramètres du portefeuille](portfolio-settings.md#daily-cost)). Pour le temps saisi d'un membre couvert, le prix de la ligne choisie dans sa liste **Tarif** passe en premier (voir [Membres couverts par une ligne](#membres-couverts-par-une-ligne)). L'estimation est répartie à parts égales sur les dates prévues, du début prévu à la fin prévue. Ce qui reste de l'estimation une fois le temps saisi compté est réparti d'aujourd'hui (ou du début prévu, s'il est plus tard) à la fin prévue.
 
 ### Lignes budgétaires
 
-Le tableau **Lignes budgétaires** liste, pour l'année affichée, les lignes liées au projet et les lignes qui nomment le projet dans le fichier budgétaire. Pour chaque ligne : sa référence et son nom, qui ouvrent la ligne pour les personnes qui lisent le budget, son fournisseur (seulement pour elles), son montant dans la colonne lue, la part du projet en pourcentage et le coût retenu pour le projet.
+Dans **Source**, sélectionnez une référence pour voir par exercice la part du projet, le temps déduit et le montant retenu. La déduction peut couvrir du temps sur un autre exercice. Si vous avez accès au budget, vous voyez aussi le fournisseur et pouvez ouvrir la ligne budgétaire.
 
 La colonne lue se choisit dans [Colonnes budgétaires](budget-operations.md#colonnes-budgetaires). Par défaut, c'est la colonne par défaut du budget, et elle suit cette colonne quand elle change. Les montants sont dans la devise de reporting. Une icône d'avertissement signale une année sans taux de change pour la devise de la ligne : ce montant n'est pas compté.
 
@@ -407,15 +404,14 @@ Pour une personne couverte :
 - quand elle a un coût journalier pour l'exercice, son temps est valorisé sur sa propre ligne de temps comme pour tout le monde (estimation, réalisé et atterrissage prévu), et la ligne budgétaire ne compte que le reste de sa part : sa part moins l'estimation de la personne, jamais en dessous de zéro. Ce qu'un exercice de la ligne ne peut pas déduire est déduit de ses autres exercices, le plus proche d'abord. Le tableau **Lignes budgétaires** montre toujours la part entière
 - sans coût journalier pour l'exercice, son estimation et son reste à faire n'ajoutent rien : la ligne compte à leur place, et son temps saisi reste dans le réalisé
 - quand plusieurs lignes couvrent la même personne, son temps n'est déduit que d'une seule : la ligne de son tarif choisi, sinon la première ligne liée
-- les lignes de temps indiquent **couvert par** et la référence de la ligne, ou **couvert par une ligne hors de votre accès** quand seules des lignes que vous ne pouvez pas lire la couvrent
 
 Dans la fenêtre de la part, chaque membre couvert reçoit aussi une liste **Tarif**. Gardez le coût de son profil de contributeur, ou choisissez une ligne en quantité et prix de la ligne budgétaire au prix par jour (voir [Quantité et prix](budget-lines.md#quantite-et-prix)). Son temps saisi est alors valorisé au prix de cette ligne, pour chaque exercice. Si cette ligne est introuvable sur un exercice, son temps prend son propre coût journalier, puis celui de son type de contrat, et l'onglet Coûts affiche un avertissement sur la personne. Un membre n'a qu'un tarif choisi par projet : une autre ligne liée ne peut pas lui en donner un second. Si la ligne est trouvée mais que sa devise n'a pas de taux de change pour l'exercice, son temps n'est pas valorisé.
 
-Une personne qui quitte l'équipe compte de nouveau à son coût journalier. Les membres couverts s'affichent à partir du niveau **Lecteur détaillé**, sous chaque ligne.
+Si une personne quitte l’équipe, son propre tarif journalier s’applique à nouveau.
 
 ### Coûts saisis
 
-Un coût saisi sert à ce qui n'est ni du temps ni une ligne budgétaire, par exemple une formation payée par un autre service. Il a un libellé, une valeur de la dimension **Nature de coût** (quand votre organisation l'a) et un montant par exercice. La fenêtre propose les années du projet ; un bouton au nom de l'année suivante, par exemple **Ajouter 2028**, ajoute une année de plus. Un montant vide laisse son année de côté.
+Utilisez **Ajouter** pour lier une ligne budgétaire ou saisir un coût. Un coût saisi sert à ce qui n'est ni du temps ni une ligne budgétaire, par exemple une formation payée par un autre service. Il a un libellé, une valeur de la dimension **Nature de coût** (quand votre organisation l'a) et un montant par exercice. La fenêtre propose les années du projet ; un bouton au nom de l'année suivante, par exemple **Ajouter 2028**, ajoute une année de plus. Un montant vide laisse son année de côté.
 
 ### Qui voit et modifie quoi
 

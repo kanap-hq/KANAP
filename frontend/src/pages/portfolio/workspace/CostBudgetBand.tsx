@@ -21,6 +21,9 @@ import { effortTabSx } from './project/effortTabSx';
 import { COSTS_QUERY_KEY, personName, type CostCause, type Figures, type ProjectBudget, type RecordCosts } from './costsTypes';
 
 const bandSx: SxProps<Theme> = (theme) => ({
+  '& .kanap-ov-main': { flexWrap: 'wrap', gap: '4px' },
+  '& .kanap-ov-label': { width: '100%' },
+  '& .kanap-ov-val': { fontSize: 18, fontVariantNumeric: 'tabular-nums' },
   // Over the effort tab's primary colour of a figure (`.kanap-ov-val`): above budget, below budget.
   '& .kanap-ov-val.kanap-variance-over': { color: theme.palette.kanap.danger },
   '& .kanap-ov-val.kanap-variance-under': { color: getDotColor('success', theme.palette.mode) },
@@ -135,7 +138,7 @@ export default function CostBudgetBand({ id, status, data, budget, typeName, onE
 
   const budgetFigure = budget.state === 'frozen'
     ? figure(
-      t('portfolio:workspace.costs.budget.label'),
+      t('portfolio:workspace.costs.breakdown.baseline'),
       <Box component="span" className="kanap-ov-val">{`${amount(budget.baseline.total)} ${budget.baseline.currency}`}</Box>,
       <>
         <InfoHint
@@ -161,7 +164,7 @@ export default function CostBudgetBand({ id, status, data, budget, typeName, onE
       </>,
     )
     : figure(
-      t('portfolio:workspace.costs.budget.label'),
+      t('portfolio:workspace.costs.breakdown.baseline'),
       <Box component="span" className="kanap-ov-val">{`${amount(sumOf(data.totals, 'estimate'))} ${data.currency}`}</Box>,
       <>
         <Box component="span" sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{t('portfolio:workspace.costs.budget.notFrozenMark')}</Box>
@@ -199,20 +202,22 @@ export default function CostBudgetBand({ id, status, data, budget, typeName, onE
   return (
     <Box className="kanap-effort-overview" sx={bandSx}>
       {budgetFigure}
-      {figure(t('portfolio:workspace.costs.figures.actual'), <Box component="span" className="kanap-ov-val">{`${amount(sumOf(data.totals, 'actual'))} ${data.currency}`}</Box>)}
-      {figure(t('portfolio:workspace.costs.figures.atCompletion'), <Box component="span" className="kanap-ov-val">{`${amount(sumOf(data.totals, 'at_completion'))} ${data.currency}`}</Box>)}
+      {figure(t('portfolio:workspace.costs.breakdown.logged'), <Box component="span" className="kanap-ov-val">{`${amount(sumOf(data.totals, 'actual'))} ${data.currency}`}</Box>)}
+      {figure(t('portfolio:workspace.costs.breakdown.forecast'), <Box component="span" className="kanap-ov-val">{`${amount(sumOf(data.totals, 'at_completion'))} ${data.currency}`}</Box>)}
       {budget.state === 'frozen' && budget.currency_changed && figure(
-        t('portfolio:workspace.costs.budget.variance'),
+        t('portfolio:workspace.costs.breakdown.variance'),
         warning(t('portfolio:workspace.costs.budget.currencyChanged')),
       )}
       {variance && figure(
-        t('portfolio:workspace.costs.budget.variance'),
-        <Box component="span" className={['kanap-ov-val', tone(variance.amount)].filter(Boolean).join(' ')}>{varianceText(variance)}</Box>,
-        rowCount > 0 && (
-          <Link component="button" type="button" underline="hover" sx={{ fontSize: 12 }} onClick={() => setCausesView('summary')}>
-            {t('portfolio:workspace.costs.budget.causes', { total: rowCount })}
+        t('portfolio:workspace.costs.breakdown.variance'),
+        rowCount > 0 ? (
+          <Link component="button" type="button" underline="hover" color="inherit"
+            aria-label={t('portfolio:workspace.costs.budget.causes', { total: rowCount })}
+            sx={{ display: 'inline-flex', alignItems: 'center' }} onClick={() => setCausesView('summary')}>
+            <Box component="span" className={['kanap-ov-val', tone(variance.amount)].filter(Boolean).join(' ')}>{varianceText(variance)}</Box>
+            <KeyboardArrowRightIcon sx={{ fontSize: 16 }} />
           </Link>
-        ),
+        ) : <Box component="span" className="kanap-ov-val">{varianceText(variance)}</Box>,
       )}
       {variance && (
         <KanapDialog
@@ -229,7 +234,7 @@ export default function CostBudgetBand({ id, status, data, budget, typeName, onE
                 <tr>
                   <th>{t('portfolio:workspace.costs.budget.cause')}</th>
                   <th className="r">{t('portfolio:workspace.costs.budget.label')}</th>
-                  <th className="r">{t('portfolio:workspace.costs.figures.atCompletion')}</th>
+                  <th className="r">{t('portfolio:workspace.costs.breakdown.forecast')}</th>
                   <th className="r">{t('portfolio:workspace.costs.budget.variance')}</th>
                 </tr>
               </thead>

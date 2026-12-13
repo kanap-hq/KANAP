@@ -168,15 +168,15 @@ describe('CostsTab', () => {
     renderTab('projects', DETAILED);
     expect(await screen.findByRole('table')).toBeInTheDocument();
     const alice = rowOf('Alice Doe');
-    // The daily cost sits inside the person's line (its quotes escaped by the test's t).
-    expect(alice.textContent).toMatch(/amount\\*":\\*"600\\*",\\*"currency\\*":\\*"EUR/);
-    // A cost of their own reads as any other: the amount per day, no mention.
-    expect(within(alice).getAllByRole('cell')[0].textContent).toMatch(/ · portfolio:workspace\.costs\.rate\.perDay \{"amount":"600","currency":"EUR"\}$/);
-    expect(within(alice).getAllByRole('cell').slice(1).map((cell) => cell.textContent)).toEqual(['6,000', '900', '5,400']);
-    expect(rowOf('Bob Doe').textContent).toMatch(/amount\\*":\\*"800/);
-    expect(rowOf('Carol Doe').textContent).toContain('portfolio:workspace.costs.rate.zero');
+    expect(alice).not.toHaveTextContent('rate.perDay');
+    expect(within(alice).getAllByRole('cell').slice(2).map((cell) => cell.textContent)).toEqual(['6,000', '900', '5,400']);
+    for (const name of ['Alice Doe', 'Bob Doe', 'Carol Doe']) fireEvent.click(screen.getByRole('button', { name }));
+    expect(screen.getByText(/rate.perDay .*"amount":"600"/)).toBeInTheDocument();
+    expect(screen.getByText(/rate.perDay .*"amount":"800"/)).toBeInTheDocument();
+    expect(screen.getByText('portfolio:workspace.costs.rate.zero')).toBeInTheDocument();
+    expect(screen.getAllByText(/personDays/)).toHaveLength(3);
     // A cost of zero is a choice: no warning.
-    expect(within(rowOf('Carol Doe')).queryByTestId('WarningAmberOutlinedIcon')).toBeNull();
+    expect(within(screen.getByRole('button', { name: 'Carol Doe' }).closest('tr')!).queryByTestId('WarningAmberOutlinedIcon')).toBeNull();
     expect(screen.getByRole('img', { name: /rows\.unvaluedWho .*Carol Doe, portfolio:workspace\.costs\.rows\.unassigned/ })).toBeInTheDocument();
   });
 
@@ -190,8 +190,7 @@ describe('CostsTab', () => {
     ];
     for (const [name, hint] of cases) {
       const row = rowOf(name);
-      // No text after the days: the warning stands alone.
-      expect(within(row).getAllByRole('cell')[0].textContent).toMatch(/ · $/);
+      expect(row).not.toHaveTextContent('rate.none');
       const mark = within(row).getByRole('img', { name: hint });
       expect(mark).toHaveAttribute('data-testid', 'WarningAmberOutlinedIcon');
       expect(mark).toHaveAttribute('tabindex', '0');
@@ -206,6 +205,7 @@ describe('CostsTab', () => {
 
   it('opens a contributor page from the name, only for a person who has one and a reader who may open it', async () => {
     const { unmount } = renderTab('projects', { ...DETAILED, blocks: [...DETAILED.blocks, ...MISSING.blocks] });
+    for (const name of ['Alice Doe', 'Ben Doe', 'Anna Doe']) fireEvent.click(await screen.findByRole('button', { name }));
     expect(await screen.findByRole('link', { name: 'Alice Doe' })).toHaveAttribute('href', '/portfolio/contributors/c-a');
     expect(screen.getByRole('link', { name: 'Ben Doe' })).toHaveAttribute('href', '/portfolio/contributors/c-b2');
     // No contributor page: the name stays a text.
@@ -216,6 +216,7 @@ describe('CostsTab', () => {
     rights.current = {};
     renderTab('projects', DETAILED);
     expect(await screen.findByRole('table')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Alice Doe' }));
     expect(screen.queryByRole('link')).toBeNull();
     expect(rowOf('Alice Doe')).toBeInTheDocument();
   });
@@ -314,15 +315,23 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     rights.current = { portfolio_costs: 'reader', budget: 'reader' };
     renderTab('projects', WITH_LINES);
     expect(await screen.findByText('Workday licence')).toBeInTheDocument();
-    // The column read, said once in the header of the line's amount.
-    expect(screen.getByRole('columnheader', { name: `portfolio:workspace.costs.lines.columns.line {"column":"ops:operations.budgetColumns.budget","year":${YEAR}}` })).toBeInTheDocument();
-    const staffing = within(lineRow('IT staffing')).getAllByRole('cell').map((cell) => cell.textContent);
-    expect(staffing).toEqual(expect.arrayContaining(['BL-7', '400,000', '10%', '40,000']));
-    expect(lineRow('Workday licence').textContent).toContain('Workday Inc');
-    // The natures, then the lines outside the reader's access, then the total.
-    expect(within(rowOf('Software')).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Software', '200,000', '—', '200,000']);
-    expect(rowOf('portfolio:workspace.costs.rows.unclassified')).toBeInTheDocument();
-    expect(within(rowOf('Team training')).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(expect.arrayContaining(['Team training', 'Services', '12,000']));
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(lineRow('IT staffing')).toHaveTextContent('40,000');
+    expect(lineRow('Team training')).toHaveTextContent('Services');
+    expect(lineRow('Team training')).toHaveTextContent('12,000');
+    fireEvent.click(screen.getByRole('button', { name: 'BL-7' }));
+    const detail = within(screen.getByRole('dialog'));
+    expect(detail.getByRole('columnheader', { name: 'portfolio:workspace.costs.lines.columns.line {"column":"ops:operations.budgetColumns.budget","year":' + YEAR + '}' })).toBeInTheDocument();
+    expect(detail.getByText('10%')).toBeInTheDocument();
+    expect(detail.getByText('400,000 EUR')).toBeInTheDocument();
+    expect(detail.getByText(/rows.unclassified/)).toBeInTheDocument();
+    fireEvent.click(detail.getByRole('button', { name: 'common:buttons.close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'BL-3' }));
+    expect(screen.getByText(/Workday Inc.*Software/)).toBeInTheDocument();
+    expect(screen.getByText(/breakdown.implicit/)).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'common:buttons.close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     for (const label of ['lines.link', 'items.add']) expect(screen.queryByRole('button', { name: `portfolio:workspace.costs.${label}` })).toBeNull();
     expect(screen.queryByRole('button', { name: /lines\.edit|lines\.unlink|items\.edit|items\.delete/ })).toBeNull();
     // A reader of the costs sees no person: no covered member, no team.
@@ -334,74 +343,65 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     renderTab('projects', WITH_LINES);
     expect(await screen.findByText('Workday licence')).toBeInTheDocument();
     const rows = screen.getAllByText('portfolio:workspace.costs.rows.hiddenLines {"count":2}').map((cell) => cell.closest('tr') as HTMLElement);
-    // In the lines and in the summary, so each adds up.
-    expect(rows).toHaveLength(2);
-    for (const row of rows) expect(row.textContent).toContain('30,000');
-    expect(rows[1].textContent).not.toMatch(/BL-/);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent('30,000');
+    expect(rows[0]).not.toHaveTextContent(/BL-/);
   });
 
-  it('keeps the budget lines and the entered costs apart in the summary, each by cost nature under its own total', async () => {
-    rights.current = { portfolio_costs: 'reader' };
+  it('combines other expenses and lets the reader fold the group independently', async () => {
     renderTab('projects', WITH_LINES);
-    expect(await screen.findByText('Workday licence')).toBeInTheDocument();
-    const rows = screen.getAllByRole('row').map((row) => within(row).queryAllByRole('cell').map((cell) => cell.textContent));
-    const at = (label: string) => rows.findIndex((cells) => cells[0] === label);
-    // Lines: Software 200 000 + unclassified 40 000 + 30 000 outside the access; entered costs: Services 12 000.
-    const lines = at('portfolio:workspace.costs.lines.title');
-    expect(rows[lines]).toEqual(['portfolio:workspace.costs.lines.title', '270,000', '—', '270,000']);
-    expect(rows.slice(lines + 1, lines + 4).map((cells) => cells[0])).toEqual([
-      'Software', 'portfolio:workspace.costs.rows.unclassified', 'portfolio:workspace.costs.rows.hiddenLines {"count":2}',
-    ]);
-    const items = at('portfolio:workspace.costs.items.title');
-    expect(rows[items]).toEqual(['portfolio:workspace.costs.items.title', '12,000', '—', '12,000']);
-    expect(rows[items + 1]).toEqual(['Services', '12,000', '—', '12,000']);
+    const group = await screen.findByRole('button', { name: /breakdown.expenses/ });
+    expect(within(group.closest('tr')!).getAllByRole('cell').slice(1).map(cell => cell.textContent)).toEqual(['282,000', '—', '282,000']);
+    fireEvent.click(group);
+    expect(screen.queryByText('Team training')).toBeNull();
+    expect(screen.queryByText('IT staffing')).toBeNull();
+    expect(screen.getByText('Internal team')).toBeInTheDocument();
+    expect(rowOf('rows.total')).toHaveTextContent('292,000');
+    fireEvent.click(group);
+    expect(screen.getByText('IT staffing')).toBeInTheDocument();
   });
 
-  it('shows the two totals alone without the cost nature dimension', async () => {
-    rights.current = { portfolio_costs: 'reader' };
+  it('identifies direct costs when there is no nature dimension', async () => {
     renderTab('projects', { ...WITH_LINES, nature_dimension: null, hidden_lines: null });
-    expect(await screen.findByText('Workday licence')).toBeInTheDocument();
-    const rows = screen.getAllByRole('row').map((row) => within(row).queryAllByRole('cell').map((cell) => cell.textContent));
-    const lines = rows.findIndex((cells) => cells[0] === 'portfolio:workspace.costs.lines.title');
-    expect(rows[lines + 1][0]).toBe('portfolio:workspace.costs.items.title');
-    expect(rows.some((cells) => cells[0] === 'portfolio:workspace.costs.rows.unclassified')).toBe(false);
+    await screen.findByText('Workday licence');
+    expect(lineRow('Team training')).toHaveTextContent('breakdown.direct');
+    expect(screen.queryByText(/rows.unclassified/)).toBeNull();
   });
 
-  it('counts in the summary what the lines keep once their covered members are valued, the lines table keeping the whole part', async () => {
-    rights.current = { portfolio_costs: 'reader' };
+  it('counts hidden and visible line balances once using separate estimates and forecasts', async () => {
     renderTab('projects', {
       ...WITH_LINES,
+      lines: LINES.map(line => line.id !== 'l1' ? line : { ...line,
+        years: line.years.map(entry => ({ ...entry, counted: { estimate: 150000, at_completion: 170000 } })) }),
       hidden_lines: { count: 2, years: [{ year: YEAR, amount: 30000, counted: { estimate: 21000, at_completion: 25000 } }], fx_missing: false },
-      natures: [
-        { origin: 'lines', category_id: 'soft', years: [{ year: YEAR, amount: 150000, at_completion: 170000 }] },
-        { origin: 'lines', category_id: null, years: [{ year: YEAR, amount: 40000 }] },
-        { origin: 'items', category_id: 'serv', years: [{ year: YEAR, amount: 12000 }] },
-      ],
+      totals: figures(233000, 2100, 256600),
     });
-    expect(await screen.findByText('Workday licence')).toBeInTheDocument();
-    const rowOf = (text: string) => screen.getAllByText(text).map((cell) => cell.closest('tr') as HTMLElement);
-    expect(within(rowOf('Software')[0]).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Software', '150,000', '—', '170,000']);
-    const [inSummary, inLines] = rowOf('portfolio:workspace.costs.rows.hiddenLines {"count":2}');
-    expect(inLines.textContent).toContain('30,000');
-    expect(within(inSummary).getAllByRole('cell').map((cell) => cell.textContent).slice(1)).toEqual(['21,000', '—', '25,000']);
+    await screen.findByText('Workday licence');
+    const amounts = (label: string) => within(rowOf(label)).getAllByRole('cell').slice(-3).map(c => c.textContent);
+    expect(amounts('Workday licence')).toEqual(['150,000', '—', '170,000']);
+    expect(amounts('rows.hiddenLines')).toEqual(['21,000', '—', '25,000']);
+    expect(amounts('breakdown.expenses')).toEqual(['223,000', '—', '247,000']);
   });
 
   it('opens a line from its reference and its name with a read of the budget, never the row outside the access', async () => {
     rights.current = { portfolio_costs: 'reader', budget: 'reader' };
     const { unmount } = renderTab('projects', WITH_LINES);
     expect(await screen.findByRole('link', { name: 'IT staffing' })).toHaveAttribute('href', '/ops/budget/BL-7');
-    expect(screen.getByRole('link', { name: 'BL-7' })).toHaveAttribute('href', '/ops/budget/BL-7');
+
     // A line the budget file attaches opens as well.
     expect(screen.getByRole('link', { name: 'Hosting' })).toHaveAttribute('href', '/ops/budget/BL-9');
     for (const node of screen.getAllByText('portfolio:workspace.costs.rows.hiddenLines {"count":2}')) {
       expect(within(node.closest('tr') as HTMLElement).queryByRole('link')).toBeNull();
     }
+    fireEvent.click(screen.getByRole('button', { name: 'BL-7' }));
+    expect(screen.getByRole('link', { name: 'BL-7' })).toHaveAttribute('href', '/ops/budget/BL-7');
     unmount();
 
-    // The costs right alone: the line is named, not opened.
+    // Opening the breakdown never grants access to the budget.
     rights.current = { portfolio_costs: 'member' };
     renderTab('projects', WITH_LINES);
     expect(await screen.findByText('IT staffing')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'BL-7' }));
     expect(screen.queryByRole('link', { name: /IT staffing|BL-7/ })).toBeNull();
   });
 
@@ -413,13 +413,16 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     const fromFile = lineRow('Hosting');
     expect(within(fromFile).getByRole('img', { name: 'portfolio:workspace.costs.lines.fromBudgetFile' })).toBeInTheDocument();
     expect(within(fromFile).getByRole('img', { name: `portfolio:workspace.costs.lines.fxMissing {"year":${YEAR}}` })).toBeInTheDocument();
-    expect(within(fromFile).queryByRole('button')).toBeNull();
+    expect(within(fromFile).queryByRole('button', { name: /lines.edit|lines.unlink/ })).toBeNull();
   });
 
   it('offers to link and unlink a line only with a read of the budget', async () => {
     rights.current = { portfolio_costs: 'member', budget: 'reader' };
     const { unmount } = renderTab('projects', WITH_LINES);
-    expect(await screen.findByRole('button', { name: 'portfolio:workspace.costs.lines.link' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'common:buttons.add' }));
+    const offer = await screen.findByRole('menuitem', { name: 'portfolio:workspace.costs.lines.link' });
+    fireEvent.keyDown(offer, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     fireEvent.click(within(lineRow('IT staffing')).getByRole('button', { name: 'portfolio:workspace.costs.lines.unlink {"name":"IT staffing"}' }));
     await waitFor(() => expect(del).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l2'));
     unmount();
@@ -427,7 +430,10 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     rights.current = { portfolio_costs: 'member' };
     renderTab('projects', WITH_LINES);
     expect(await screen.findByText('IT staffing')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'portfolio:workspace.costs.lines.link' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.add' }));
+    expect(screen.queryByRole('menuitem', { name: /lines.link/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     expect(screen.queryByRole('button', { name: /lines\.unlink/ })).toBeNull();
     // The share stays a gesture of the member of the costs.
     expect(within(lineRow('IT staffing')).getByRole('button', { name: 'portfolio:workspace.costs.lines.edit {"name":"IT staffing"}' })).toBeInTheDocument();
@@ -461,15 +467,44 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
   it('marks a person covered by a line the reader reads with its reference, and one covered out of view without a name', async () => {
     rights.current = { portfolio_costs: 'contributor' };
     renderTab('projects', DETAILED_LINES);
-    expect(await screen.findByText('Workday licence')).toBeInTheDocument();
-    // The person's row in the time (the line's row names them too).
-    const personRow = (name: string) => screen.getAllByText(name, { exact: false }).find((node) => node.tagName === 'TD')!.closest('tr') as HTMLElement;
-    expect(personRow('Alice Doe').textContent).toContain('portfolio:workspace.costs.rows.coveredBy {"lines":"BL-3"}');
-    expect(personRow('Bob Doe').textContent).toContain('portfolio:workspace.costs.rows.coveredByHidden');
-    expect(personRow('Bob Doe').textContent).not.toMatch(/BL-/);
-    // The detailed reader reads whom a line covers, and changes nothing.
+    await screen.findByText('Alice Doe');
+    expect(rowOf('Alice Doe')).toHaveTextContent('BL-3');
+    expect(rowOf('Bob Doe')).toHaveTextContent('rows.coveredByHidden');
+    expect(rowOf('Bob Doe')).not.toHaveTextContent(/BL-/);
+    expect(screen.queryByText('Workday licence')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'BL-3' }));
     expect(screen.getByText('portfolio:workspace.costs.lines.covers {"names":"Alice Doe"}')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /lines\.edit/ })).toBeNull();
+  });
+
+  it('shows a single project row for an individual contract and its deductions across years', async () => {
+    const next = YEAR + 1;
+    const time = person('a', 'Alice', 880, 'contributor', [4321, 2640, 4730, 4.91, 3, 5.38]);
+    time.years.push({ year: next, estimate: 343, actual: 0, at_completion: 3190, estimate_days: 0.39, actual_days: 0, at_completion_days: 3.63 });
+    renderTab('projects', {
+      ...DETAILED, years: [YEAR, next], unvalued: [], unassigned: [],
+      blocks: [{ employment_type_id: 'external', years: time.years, people: [time] }],
+      lines: [{ ...LINES[0], covered_user_ids: ['a'], years: [
+        { ...lineYear(191840, { pct: 100 }, 100, 191840), counted: { estimate: 187176, at_completion: 183920 } },
+        { ...lineYear(null, null, null, 0), year: next },
+      ] }],
+      totals: [...figures(191497, 2640, 188650), time.years[1]],
+    });
+    const row = await screen.findByRole('button', { name: 'Alice Doe' });
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(rowOf('Alice Doe')).toHaveTextContent('191,840');
+    fireEvent.click(screen.getByRole('button', { name: String(YEAR) }));
+    expect(rowOf('Alice Doe')).toHaveTextContent('191,497');
+    expect(rowOf('Alice Doe')).toHaveTextContent('188,650');
+    expect(screen.getAllByText('191,840 EUR')).toHaveLength(2);
+    fireEvent.click(row);
+    expect(rowOf('breakdown.included')).toHaveTextContent('4,321');
+    expect(rowOf('breakdown.net')).toHaveTextContent('187,176');
+    fireEvent.click(screen.getByRole('button', { name: 'BL-3' }));
+    expect(rowOf('breakdown.deducted')).toHaveTextContent('-4,664');
+    expect(screen.getByText(/otherYears.*343 EUR/)).toBeInTheDocument();
+    expect(screen.getByText(/otherYears.*3,190 EUR/)).toBeInTheDocument();
+    expect(put).not.toHaveBeenCalled();
   });
 
   it('lets a member tick the team members a project\'s line covers, with their contract type', async () => {
@@ -607,11 +642,11 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
           : { ...entry, daily_rate: null, rate_origin: 'line' as const, years: entry.years.map((y) => ({ ...y, actual: 0, fx_missing: true as const })) })),
       })),
     });
-    const personRow = async (name: string) => (await screen.findAllByText(name, { exact: false })).find((node) => node.tagName === 'TD')!.closest('tr') as HTMLElement;
-    const bob = await personRow('Bob Doe');
-    expect(within(bob).queryByRole('img')).toBeNull();
-    const alice = await personRow('Alice Doe');
-    expect(within(alice).getAllByRole('img', { name: /lines\.fxMissing/ }).length).toBe(2);
+    await screen.findByText('Bob Doe');
+    expect(within(rowOf('Bob Doe')).queryByRole('img')).toBeNull();
+    expect(within(rowOf('Alice Doe')).getByRole('img', { name: /lines.fxMissing/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Bob Doe'));
+    expect(screen.queryByText(/rate.perDay/)).toBeNull();
   });
 
   it('shows the rate of the year looked at', async () => {
@@ -625,10 +660,9 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
           : entry)),
       })),
     });
-    const cell = (await screen.findAllByText('Alice Doe', { exact: false })).find((node) => node.tagName === 'TD')!;
-    // The person's rate of another year (850) never shows on this one, valued at 650.
-    expect(cell.textContent).toContain('"amount":"650"');
-    expect(cell.textContent).not.toContain('"amount":"850"');
+    fireEvent.click(await screen.findByRole('button', { name: 'Alice Doe' }));
+    expect(screen.getByText(/rate.perDay/)).toHaveTextContent('"amount":"650"');
+    expect(screen.queryByText(/"amount":"850"/)).toBeNull();
   });
 
   it('says on a line that covers members valued on their own what it counts in the totals', async () => {
@@ -639,11 +673,15 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
         ? { ...line, years: line.years.map((entry) => ({ ...entry, counted: { estimate: 2173, at_completion: 1353 } })) }
         : line)),
     });
-    const hint = await screen.findByRole('img', { name: /lines\.counted/ });
-    expect(hint.getAttribute('aria-label')).toContain('"estimate":"2,173"');
-    expect(hint.getAttribute('aria-label')).toContain('"atCompletion":"1,353"');
-    // Only on the line that covers: one icon.
-    expect(screen.getAllByRole('img', { name: /lines\.counted/ })).toHaveLength(1);
+    const toggle = await screen.findByRole('button', { name: 'Alice Doe' });
+    expect(rowOf('Alice Doe')).toHaveTextContent('2,173');
+    expect(rowOf('Alice Doe')).toHaveTextContent('2,253');
+    fireEvent.click(toggle);
+    expect(rowOf('breakdown.net')).toHaveTextContent('1,353');
+    expect(rowOf('breakdown.included')).toHaveTextContent('900');
+    fireEvent.click(screen.getByRole('button', { name: /breakdown.calculation/ }));
+    expect(rowOf('breakdown.netLine')).toHaveTextContent('2,173');
+    expect(rowOf('breakdown.deducted')).toHaveTextContent('-197,827');
   });
 
   it('warns on a person whose chosen row is not found this year', async () => {
@@ -671,7 +709,8 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
   it('adds, changes and deletes an entered cost', async () => {
     rights.current = { portfolio_costs: 'member' };
     renderTab('projects', WITH_LINES);
-    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.items.add' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'common:buttons.add' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'portfolio:workspace.costs.items.add' }));
     let dialog = await screen.findByRole('dialog');
     typeInto(within(dialog).getByRole('textbox', { name: 'portfolio:workspace.costs.itemDialog.label' }), 'Licences');
     typeInto(within(dialog).getByRole('textbox', { name: `portfolio:workspace.costs.itemDialog.amountOf {"year":${YEAR}}` }), '500');
@@ -725,7 +764,7 @@ describe('CostsTab: the budget band of a project', () => {
     variance: { budget: 18200, at_completion: 21300, amount: 3100, pct: 17.03, causes: CAUSES },
     ...over,
   });
-  const band = () => screen.getByText('portfolio:workspace.costs.budget.label').closest('.kanap-effort-overview') as HTMLElement;
+  const band = () => screen.getByText('portfolio:workspace.costs.breakdown.baseline').closest('.kanap-effort-overview') as HTMLElement;
   const withBudget = (budget: ProjectBudget): TimeCosts => ({ ...READER, budget, totals: figures(10000, 2100, 21300) });
 
   it('shows the frozen budget, its photo in a tooltip, the variance and one link to its causes, and no gesture', async () => {
@@ -841,7 +880,7 @@ describe('CostsTab: the budget band of a project', () => {
       const view = renderTab('projects', withBudget({ state: 'not_frozen', can_freeze: canFreeze }), undefined, status);
       expect(await screen.findByText('10,000 EUR')).toBeInTheDocument();
       expect(within(band()).getByText('portfolio:workspace.costs.budget.notFrozenMark')).toBeInTheDocument();
-      expect(within(band()).queryByText('portfolio:workspace.costs.budget.variance')).toBeNull();
+      expect(within(band()).queryByText('portfolio:workspace.costs.breakdown.variance')).toBeNull();
       const why = within(band()).getByRole('img', { name: /budget\.notFrozenWhy\./ }).getAttribute('aria-label');
       const button = !!within(band()).queryByRole('button', { name: 'portfolio:workspace.costs.budget.freeze' });
       view.unmount();
@@ -892,7 +931,7 @@ describe('CostsTab: the budget band of a project', () => {
   it('leaves a request\'s band as it was: its estimate, no budget', async () => {
     renderTab('requests', { ...REQUEST, budget: frozen() });
     expect(await screen.findByText('10,000 EUR')).toBeInTheDocument();
-    expect(screen.queryByText('portfolio:workspace.costs.budget.label')).toBeNull();
+    expect(screen.queryByText('portfolio:workspace.costs.breakdown.baseline')).toBeNull();
     expect(screen.queryByText('18,200 EUR')).toBeNull();
   });
 });
