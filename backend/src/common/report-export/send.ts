@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { Response } from 'express';
 import type { EntityManager } from 'typeorm';
-import { completeExport } from '../../audit/export-events.interceptor';
+import { completeExport, type ExportParameters } from '../../audit/export-events.interceptor';
 import { DATA_ACCESS_HEADER } from '../../data-access/data-access';
 import { contentDisposition } from '../content-disposition';
 import { knownTimeZone } from '../csv-sheet/date';
@@ -56,11 +56,11 @@ export async function reportExportRequest(
 }
 
 /** The headers of the file, its audit row completed, then the body to send: `res.send(await reportExportBody(res, file))`. */
-export async function reportExportBody(res: Response, file: ReportExportFile): Promise<Buffer> {
+export async function reportExportBody(res: Response, file: ReportExportFile, parameters?: ExportParameters): Promise<Buffer> {
   res.setHeader('Content-Type', file.contentType);
   res.setHeader('Content-Disposition', contentDisposition(file.filename));
   if (file.limited) res.setHeader(DATA_ACCESS_HEADER, 'limited');
-  await completeExport(res, { rows: file.rows });
+  await completeExport(res, { rows: file.rows, parameters });
   return file.body;
 }
 

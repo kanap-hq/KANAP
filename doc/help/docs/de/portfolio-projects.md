@@ -304,7 +304,7 @@ Der Reiter **Aufwand** trennt den geschätzten Aufwand in:
 
 Jede Seite kann auf den entsprechenden Leiter und die Mitwirkenden verteilt werden. Zuweisungen hängen vom Team ab, das im Eigenschaftenbereich konfiguriert ist, sodass Teamänderungen auch hier Planungskonsequenzen haben.
 
-**Teamarbeit** oberhalb der Zuweisung legt fest, wie die Mitwirkenden die Arbeit teilen: Bei **Gemeinsam**, der Vorgabe für ein neues Projekt, arbeiten sie gleichzeitig daran; bei **Jeder für sich** bearbeitet jeder seinen Anteil, sobald er verfügbar ist. Der Roadmap-Generator folgt dieser Einstellung (siehe [Portfolio-Planung](portfolio-planning.md#teamwork)). Sie erfordert `portfolio_projects:member`.
+**Teamarbeit** oberhalb der Zuweisung legt fest, wie die Mitwirkenden die Arbeit teilen: Bei **Gemeinsam**, der Vorgabe für ein neues Projekt, arbeiten sie gleichzeitig daran; bei **Jeder für sich** bearbeitet jeder seinen Anteil, sobald er verfügbar ist. Die Roadmap berücksichtigt diese Einstellung (siehe [Portfolio-Planung](portfolio-planning.md#teamwork)). Sie erfordert `portfolio_projects:member`.
 
 ### Tatsächlicher Aufwand und Zeitprotokoll
 

@@ -11,7 +11,7 @@ vi.mock('react-i18next', () => {
   };
   return { useTranslation: () => translation };
 });
-vi.mock('../../api', () => ({ default: { get: vi.fn() } }));
+vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('../../utils/downloadBlob', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../utils/downloadBlob')>();
   return { ...actual, downloadBlob: vi.fn() };
@@ -71,6 +71,20 @@ describe('ReportExportButton', () => {
       responseType: 'blob',
     });
     expect(save.mock.calls[0][1]).toBe('time-logged-2026-10-27.xlsx');
+  });
+
+  it('posts the simulation separately from the table and format', async () => {
+    stubStorage();
+    vi.mocked(api.post).mockResolvedValueOnce({ data: new Blob(['x']) });
+    const body = { settings: { maxParallel: 2 } };
+    renderButton({ body, tables: [{ key: 'teams', label: 'Teams' }, { key: 'contributors', label: 'People' }] });
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Teams/ }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(api.post).toHaveBeenCalledWith('/portfolio/reports/time-logged/export', body, {
+      params: { months: 6, tz: 'Europe/Paris', format: 'csv', language: 'fr', table: 'teams' },
+      responseType: 'blob',
+    });
   });
 
   it('sends the browser zone when the screen sends none', async () => {

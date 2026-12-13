@@ -14,12 +14,12 @@ export function getIsoWeek(date: Date): { week: number; year: number } {
 /** Short week label in the reader's language: "W05" in English, "S05" in French and Spanish, "KW05" in German. */
 export function formatWeekLabel(t: TFunction, date: Date): string {
   const { week } = getIsoWeek(date);
-  return t('portfolio:planning.roadmap.occupation.week', { week: String(week).padStart(2, '0') });
+  return t('portfolio:planning.workload.week', { week: String(week).padStart(2, '0') });
 }
 
 /** Quarter label in the reader's language: "Q2 2026" in English, "T2 2026" in French. */
 export function formatQuarterLabel(t: TFunction, date: Date): string {
-  return t('portfolio:planning.roadmap.occupation.quarterYear', {
+  return t('portfolio:planning.workload.quarterYear', {
     quarter: Math.floor(date.getMonth() / 3) + 1,
     year: date.getFullYear(),
   });

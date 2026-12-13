@@ -3,23 +3,19 @@ import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
 import { ReadOnlyRoute, RequireLevel } from '../auth/require-level.decorator';
-import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
 import { requestContextMissing } from '../auth/module-right-required';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { reportExportBody, reportExportRequest, writeReportExport } from '../common/report-export';
-import { RoadmapApplyInput, RoadmapGenerateInput } from './dto/roadmap.dto';
-import { PortfolioRoadmapService } from './services/portfolio-roadmap.service';
 import { openRoadmap } from './services/portfolio-planning-reading';
 import { proposeRoadmap, validateRoadmap } from './services/portfolio-planning-versions';
 import { PortfolioProjectsCrudService } from './services/portfolio-projects-crud.service';
 import { AuditService } from '../audit/audit.service';
-import { ROADMAP_OCCUPATION_EXPORT_QUERY_KEYS, roadmapOccupationExport } from './services/roadmap-occupation-export';
+import { roadmapOccupationExport } from './services/roadmap-occupation-export';
 
 @UseGuards(JwtAuthGuard)
 @Controller('portfolio')
 export class PortfolioRoadmapController {
   constructor(
-    private readonly roadmapService: PortfolioRoadmapService,
     private readonly projectsCrud: PortfolioProjectsCrudService,
     private readonly audit: AuditService,
   ) {}
@@ -74,64 +70,29 @@ export class PortfolioRoadmapController {
     );
   }
 
+  /** The weekly loads of the opening (empty body) or a simulation (the same input as Propose). */
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_reports', 'reader')
-  @Post('reports/roadmap/generate')
-  generateRoadmap(
-    @Body() body: RoadmapGenerateInput,
-    @Tenant() ctx: TenantRequest,
-  ) {
-    return this.roadmapService.generateRoadmap(
-      ctx.tenantId,
-      body,
-      { manager: ctx.manager },
-    );
-  }
-
-  /**
-   * The occupation tables of a generation as a file: the body is the generate payload (validated the same
-   * way), the query `format`, `language`, `tz` and `table` (`contributors` or `teams`, the table of a CSV).
-   * The generation runs without the sensitivity reruns, which only rank the bottlenecks. The guard of
-   * `generate`. Recorded as an export (the path ends with `/export`).
-   */
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_reports', 'reader')
+  @ReadOnlyRoute()
   @Post('reports/roadmap/occupation/export')
   async exportRoadmapOccupation(
     @Query() query: Record<string, unknown>,
-    @Body() body: RoadmapGenerateInput,
+    @Body() body: unknown,
     @Tenant() ctx: TenantRequest,
     @Res() res: Response,
   ) {
-    const request = await reportExportRequest(query, ctx, ROADMAP_OCCUPATION_EXPORT_QUERY_KEYS);
-    const response = await this.roadmapService.generateRoadmap(ctx.tenantId, body, { manager: ctx.manager }, { skipSensitivity: true });
-    const exp = roadmapOccupationExport(response, response.options, request.language);
-    res.send(await reportExportBody(res, writeReportExport(exp, request)));
-  }
-
-  /**
-   * Writes the planned dates of the listed projects, as `PATCH /portfolio/projects/:id` does for
-   * one: the same level, and the same participation scope on each project (a Business Contributor
-   * changes the projects they take part in). One project outside it and nothing is written.
-   */
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'contributor')
-  @Post('projects/planning/roadmap/apply')
-  async applyRoadmapDates(
-    @Body() body: RoadmapApplyInput,
-    @Tenant() ctx: TenantRequest,
-  ) {
     if (!ctx.manager) throw requestContextMissing('Tenant context is not available');
-    const accessScope = await resolveBusinessContributorScopeForUser(
-      { manager: ctx.manager, userId: ctx.userId, tenantId: ctx.tenantId },
-      'portfolio_projects',
-      'contributor',
-    );
-    return this.roadmapService.applyDates(
-      ctx.tenantId,
-      body,
-      ctx.userId || null,
-      { manager: ctx.manager, accessScope },
-    );
+    const request = await reportExportRequest(query, ctx, ['table']);
+    const roadmap = body != null && typeof body === 'object' && !Array.isArray(body) && !Object.keys(body).length
+      ? await this.getPlanningRoadmap(ctx, request.timeZone)
+      : await this.proposePlanningRoadmap(ctx, body, request.timeZone);
+    const exp = roadmapOccupationExport(roadmap, request.language);
+    res.send(await reportExportBody(res, writeReportExport(exp, request), {
+      launch: roadmap.launch,
+      maxParallel: roadmap.settings.maxParallel,
+      allowPause: roadmap.settings.allowPause,
+      countBusinessEffort: roadmap.settings.countBusinessEffort,
+      excludedProjects: roadmap.excludedProjectIds?.length ?? 0,
+    }));
   }
 }

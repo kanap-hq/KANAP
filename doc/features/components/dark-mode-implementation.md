@@ -112,17 +112,9 @@ File: `frontend/src/components/LightModeIsland.tsx`
 
 Applied to targeted visualization surfaces where light rendering is preferred.
 
-### Important Scope Decision: Roadmap Generator
+### Portfolio roadmap
 
-In roadmap view, only the Gantt visualization region is forced light.
-
-- Dark mode remains active for roadmap controls/settings.
-- Gantt rendering block is wrapped in `LightModeIsland` inside `RoadmapGenerator`.
-
-Files:
-
-- `frontend/src/pages/portfolio/PlanningPage.tsx`
-- `frontend/src/pages/portfolio/components/RoadmapGenerator.tsx`
+The roadmap board and its controls follow the selected theme. The separate timeline uses the Gantt component.
 
 ## Print and Export Normalization
 
@@ -179,7 +171,7 @@ Examples:
 - Standard MUI pages render correctly in both modes.
 - AG Grid switches class correctly in both shared and one-off implementations.
 - Map/Gantt forced-light islands render legibly in dark mode.
-- Roadmap controls remain dark while roadmap Gantt remains light.
+- Check the roadmap and its controls in both themes.
 - Print output uses light AG Grid styling.
 - Capacity heatmap PNG export is light-mode in all app modes.
 - Frontend build passes (`npm run build`).

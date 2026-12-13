@@ -65,6 +65,9 @@ const EXPORT_ROW = Symbol('kanap.exportRow');
 
 type ExportRow = { id: string; tenantId: string; completed: boolean };
 
+/** Only values selected by the handler from the computed result. Never pass a request body. */
+export type ExportParameters = Record<string, string | number | boolean>;
+
 /**
  * Called by an export handler that answers itself (`@Res()`), after setting its headers and
  * before sending: writes the format of its Content-Type and, when given, the row count
@@ -72,12 +75,12 @@ type ExportRow = { id: string; tenantId: string; completed: boolean };
  * transaction, now. Once per request: later calls, and the interceptor's own step, do nothing.
  * Nothing on a request without an export row. Never rejects.
  */
-export async function completeExport(res: unknown, report: { rows?: number } = {}): Promise<void> {
+export async function completeExport(res: unknown, report: { rows?: number; parameters?: ExportParameters } = {}): Promise<void> {
   const req: any = (res as { req?: unknown } | null | undefined)?.req;
   const row: ExportRow | undefined = req && typeof req === 'object' ? req[EXPORT_ROW] : undefined;
   if (!row || row.completed) return;
   const rows = report.rows;
-  await completeExportRow(req, res, row, Number.isSafeInteger(rows) && (rows as number) >= 0 ? rows : undefined);
+  await completeExportRow(req, res, row, Number.isSafeInteger(rows) && (rows as number) >= 0 ? rows : undefined, report.parameters);
 }
 
 const logger = new Logger('ExportEventsInterceptor');
@@ -88,12 +91,13 @@ const SAVEPOINT = 'export_event_update';
  * in one UPDATE, and marks the row completed. Nothing when there is neither, or when the request
  * transaction is gone. Never rejects: a failed update is rolled back to its savepoint and logged.
  */
-async function completeExportRow(req: any, res: any, row: ExportRow, rows: number | undefined): Promise<void> {
+async function completeExportRow(req: any, res: any, row: ExportRow, rows: number | undefined, parameters?: ExportParameters): Promise<void> {
   row.completed = true;
-  const patch: { format?: string; rows?: number } = {};
+  const patch: { format?: string; rows?: number; parameters?: ExportParameters } = {};
   const format = exportFormatOfContentType(typeof res?.getHeader === 'function' ? res.getHeader('Content-Type') : undefined);
   if (format) patch.format = format;
   if (rows !== undefined) patch.rows = rows;
+  if (parameters) patch.parameters = parameters;
   if (patch.format === undefined && patch.rows === undefined) return;
   const runner = req?.queryRunner;
   if (!runner || runner.isReleased || !runner.manager) return;

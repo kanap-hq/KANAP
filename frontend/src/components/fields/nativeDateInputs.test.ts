@@ -21,10 +21,4 @@ describe('date inputs', () => {
       .map(([file]) => file);
     expect(offenders).toEqual([]);
   });
-
-  it('the roadmap start date and pin dates use the app date field', () => {
-    const roadmap = sources['../../pages/portfolio/components/RoadmapGenerator.tsx'];
-    expect(roadmap).toBeTruthy();
-    expect(roadmap.match(/<DateEUField\b/g)?.length).toBe(2);
-  });
 });

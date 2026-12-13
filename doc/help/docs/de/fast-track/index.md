@@ -177,7 +177,7 @@ Verwenden Sie die **Projekteigenschaften**-Seitenleiste, um die Kernrollen einzu
     - **Fähigkeiten**
     - **Klassifizierungs-Standardwerten** (Quelle, Kategorie, Stream, Unternehmen), damit neue Aufgaben und Anfragen automatisch vorausgefüllt werden
 
-    Ohne Team-, Verfügbarkeits- und Fähigkeitsdaten kann der Roadmap-Generator keine Kapazität berechnen, und Ihre Planung fliegt blind. Siehe die [Mitwirkende-Referenz](../portfolio-team-members.md).
+    Prüfen Sie die Verfügbarkeit jeder Person unter [Mitwirkende](../portfolio-team-members.md).
 
 Die gleiche Seitenleiste hält auch **Kerneigenschaften** und **Beziehungen** sichtbar, während Sie arbeiten, sodass Sie keine separaten Team- oder Beziehungen-Tabs mehr benötigen.
 
@@ -193,7 +193,7 @@ Verwenden Sie **Aufwand**, um den Aufwand zu bestätigen, der die Lieferplanung 
 - **Fachbereichs-Aufwand (PT)**: Gesamtpersonentage erwartet von Fachbereichs-Mitwirkenden
 
 !!! info "Diese Zahlen speisen die Roadmap"
-    Der Roadmap-Generator verwendet diese Aufwandsschätzungen, kombiniert mit der Mitwirkenden-Verfügbarkeit, um Projekte automatisch auf dem Zeitstrahl zu planen. Genauere Schätzungen = bessere Roadmaps.
+    Die Roadmap plant Projekte anhand des Restaufwands und der Verfügbarkeit der Mitwirkenden.
 
 ### Zeitstrahl-Tab: Phasenvorlage anwenden (Optional)
 
@@ -217,28 +217,15 @@ Bewegen Sie das Projekt durch die Status, während die Arbeit voranschreitet. In
 
 **Warteliste / Geplant** --> **In Bearbeitung** --> **Im Test** --> **Erledigt**
 
-### Zeit erfassen: Das ist entscheidend
+### Zeit erfassen
 
-!!! warning "Keine Zeiterfassung = keine automatische Planung"
-    Zeiterfassung dient nicht nur der Berichterstattung. Sie treibt direkt den Roadmap-Generator an.
+Erfasste Zeiten fließen in Projektkosten und Zeitberichte ein. Aktualisieren Sie auch den Fortschritt, damit die Roadmap den Restaufwand berücksichtigt.
 
 Es gibt zwei Stellen zur Zeiterfassung:
 
 1. **Aufwand-Tab**: Overhead-Zeit auf Projektebene erfassen (Besprechungen, Koordination, Management)
 2. **Aufgaben**: Aufgabenspezifische Zeit gegen einzelne Arbeitspakete erfassen
 
-Warum das wichtig ist:
-
-```
-Erfasste Zeit --> Mitwirkende-Zeitstatistiken --> Historische Kapazitätsdaten
-                                               --> Roadmap-Generator (historischer Modus)
-                                               --> Genaue zukünftige Planung
-```
-
-Der Roadmap-Generator hat einen **historischen Kapazitätsmodus**, der tatsächlich erfasste Zeit verwendet, um zu verstehen, wie viel jeder Mitwirkende pro Monat wirklich leistet (im Gegensatz zu seiner theoretischen Verfügbarkeit). Ohne Zeitdaten greift der Generator auf theoretische Schätzungen zurück, die fast immer optimistisch sind.
-
-!!! tip "Machen Sie es zur Gewohnheit"
-    Ermutigen Sie Teammitglieder, wöchentlich Zeit zu erfassen. Selbst grobe Einträge sind weit besser als nichts. Die Daten summieren sich im Laufe der Zeit und machen jede Roadmap-Iteration genauer.
 
 ### Status
 
@@ -304,7 +291,7 @@ Jede Information, die Sie eingeben, fließt in etwas Größeres ein. Deshalb loh
 
 ### Automatische Roadmap-Planung
 
-Der Roadmap-Generator nimmt Ihre Projektaufwandsschätzungen, Mitwirkenden-Verfügbarkeit und historische Zeitdaten, um **Projekte automatisch** über den Zeitstrahl zu planen. Keine manuelle Gantt-Diagramm-Akrobatik mehr.
+Die Roadmap plant Projekte anhand des Restaufwands und der Verfügbarkeit der Mitwirkenden.
 
 Siehe [Planungs-Referenz](../portfolio-planning.md).
 
@@ -336,7 +323,7 @@ Siehe [Berichte-Referenz](../portfolio-reporting.md).
 | Die Projekt-Pipeline sehen | Portfolio > Planung |
 | Team-Kapazität prüfen | Portfolio > Planung > Kapazitätsansicht, oder Portfolio > Berichte > Kapazitäts-Heatmap |
 | Zeit für ein Projekt erfassen | Projekt öffnen > Aufwand-Tab oder Aufgaben |
-| Eine Roadmap generieren | Portfolio > Planung > Roadmap-Generator |
+| Eine Roadmap simulieren | Portfolio > Planung > Roadmap > Simulation |
 | Berichte anzeigen | Portfolio > Berichte |
 | Bewertungsgewichte konfigurieren | Portfolio > Einstellungen > Bewertungskriterien |
 | Mitwirkende einrichten | Portfolio > Mitwirkende |

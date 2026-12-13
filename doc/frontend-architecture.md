@@ -169,23 +169,15 @@ The frontend implements automatic session management with sliding expiration:
 **Planning**
 - Page: `frontend/src/pages/portfolio/PlanningPage.tsx` (`/portfolio/planning`)
 - Gantt: `frontend/src/pages/portfolio/components/PortfolioGantt.tsx` (SVAR React Gantt)
-- Mode toggle in page header: `Timeline | Roadmap Generator`
+- Views in the page header are Roadmap and Timeline.
 - Data:
   - Timeline API: `GET /portfolio/projects/planning/timeline`
   - Query params from UI: `months`, optional `category`, repeated `status`
   - UI renders projects, dependencies, and optional milestones
-- Roadmap generator:
-  - Component: `frontend/src/pages/portfolio/components/RoadmapGenerator.tsx`
-  - Generate API: `POST /portfolio/reports/roadmap/generate`
-  - Apply API: `POST /portfolio/projects/planning/roadmap/apply`
-  - Default generation scope: `waiting_list`, `planned`, `in_progress`, `in_testing`
-  - "Recalculate already scheduled projects" defaults to enabled (scheduled items can move)
-  - Schedule table selection is scenario-defining: unchecking a row regenerates with `excludedProjectIds`, excluding that project from both schedule output and capacity consumption
-  - Schedule project titles are links to project Progress (`/portfolio/projects/:id/effort`)
-  - Bottlenecks tab: contributors ranked by `impactDays` with expandable per-contributor project breakdown (project start/end, total contribution days, spent days), sorted by planned start
-  - Occupation tab: weekly heatmap matrices with week-number columns; contributor view groups rows by team using merged team cells, and team view aggregates one row per team
-  - Apply action sends only selected rows; UI confirms before submit
-  - Read-only roadmap Gantt preview uses `monthOffset=0` to preserve the same 25/75 today positioning as main timeline and auto-expands `months` to keep the latest scheduled completion visible
+- Roadmap (default)
+  - Component `frontend/src/pages/portfolio/components/roadmap-board/RoadmapView.tsx` displays the computed schedule, workload and explanations.
+  - `GET /portfolio/planning/roadmap` reads the current schedule. `POST /portfolio/planning/roadmap/propose` simulates changes. `POST /portfolio/planning/roadmap/validate` checks the proposal and records the validated version.
+  - Report readers can export weekly contributor or team workload in CSV or both tables in Excel.
 - Controls:
   - Time range: 1 month, 3 months, 6 months, 1 year
   - Month navigation: previous, today reset, next

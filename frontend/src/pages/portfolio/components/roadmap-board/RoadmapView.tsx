@@ -8,6 +8,7 @@ import { WorkingLabel } from '../../../../components/design/WorkingLabel';
 import { useAuth } from '../../../../auth/AuthContext';
 import PanelResizeHandle, { usePropertiesPanelWidth } from '../../../../components/workspace/PanelResizeHandle';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
+import ReportExportButton from '../../../../components/reports/ReportExportButton';
 import RoadmapComparison from './RoadmapComparison';
 import RoadmapBoard from './RoadmapBoard';
 import RoadmapPanel from './RoadmapPanel';
@@ -48,7 +49,7 @@ function RoadmapContent() {
   const askedProject = searchParams.get('project');
   const askedContributor = searchParams.get('contributor');
 
-  const { opening, shown, requested, pending, failed, calculate, validation, conflict, restart, outdated, error, retry, back, tz } = useExploration();
+  const { exportBody, opening, shown, requested, pending, failed, calculate, validation, conflict, restart, outdated, error, retry, back, tz } = useExploration();
   const data = shown?.roadmap ?? opening.data;
   const input = shown?.input;
   const compareButton = React.useRef<HTMLButtonElement>(null);
@@ -281,6 +282,20 @@ function RoadmapContent() {
             onClick={() => selection?.kind === 'compare' ? close() : select({ kind: 'compare', key: 'compare' })}>
             {t(E + '.compare')}
           </Button>
+        )}
+        {data.readsPersons && hasLevel('portfolio_reports', 'reader') && (
+          <ReportExportButton
+            label={t('planning.workload.export')}
+            url="/portfolio/reports/roadmap/occupation/export"
+            params={{ tz }}
+            body={exportBody}
+            tables={[
+              { key: 'contributors', label: t('planning.workload.contributors') },
+              { key: 'teams', label: t('planning.workload.teams') },
+            ]}
+            fileBase="roadmap-occupation"
+            disabled={pending || failed || conflict || validation.isPending}
+          />
         )}
         <ToggleButtonGroup
           size="small"

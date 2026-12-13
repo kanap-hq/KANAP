@@ -10,7 +10,6 @@ export { PortfolioMilestonesService } from './portfolio-milestones.service';
 export { PortfolioTimesheetService } from './portfolio-timesheet.service';
 export { PortfolioAttachmentsService } from './portfolio-attachments.service';
 export { PortfolioStatusService } from './portfolio-status.service';
-export { PortfolioRoadmapService } from './portfolio-roadmap.service';
 
 // Main facade service
 export { PortfolioProjectsService } from './portfolio-projects.service';
