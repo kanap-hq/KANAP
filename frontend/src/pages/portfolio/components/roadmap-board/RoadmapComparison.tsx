@@ -41,16 +41,19 @@ export default function RoadmapComparison({ roadmap, input, tz, onOutdated }: {
     gcTime: 0,
     retry: false,
     queryFn: async ({ signal }) => {
-      const reference = propose(input, tz, signal);
-      const tables = await Promise.all(groups.map(async ({ field, values }) => Promise.all(values.map(async (value) => {
-        const current = settings[field] === value;
-        const variant = current ? await reference : await propose({ ...input, settings: { ...settings, [field]: value } }, tz, signal);
-        if (variant.weekZero !== roadmap.weekZero || variant.version?.number !== roadmap.version?.number) return null;
-        return proposalFacts(variant);
+      const sameVersion = (r: RoadmapResponse) => r.weekZero === roadmap.weekZero && r.version?.number === roadmap.version?.number;
+      const variants = await Promise.all(groups.map(async ({ field, values }) => Promise.all(values.map(async (value) => {
+        if (settings[field] === value) return undefined;
+        const variant = await propose({ ...input, settings: { ...settings, [field]: value } }, tz, signal);
+        return sameVersion(variant) ? proposalFacts(variant) : null;
       }))));
-      const baseline = await reference;
-      return tables.some((table) => table.includes(null)) || !sameProposal(baseline, roadmap)
-        ? { outdated: baseline } : { tables };
+      // Check the reference last, including changes made while a variant was running.
+      const baseline = await propose(input, tz, signal);
+      if (!sameVersion(baseline) || !sameProposal(baseline, roadmap) || variants.some((table) => table.includes(null))) {
+        return { outdated: baseline };
+      }
+      const current = proposalFacts(baseline);
+      return { tables: variants.map((table) => table.map((facts) => facts ?? current)) };
     },
   });
   React.useEffect(() => {
@@ -70,7 +73,7 @@ export default function RoadmapComparison({ roadmap, input, tz, onOutdated }: {
       {comparison.data?.tables?.map((group, i) => {
         const { field, values } = groups[i];
         const title = t(K + '.settings.' + field);
-        const columns = group.map((facts) => !facts ? [] : [
+        const columns = group.map((facts) => [
           facts.end ? date.format(new Date(facts.end)) : t(K + '.facts.end.noDate'),
           facts.weeks == null ? '–' : formatDecimal(facts.weeks, locale, 1),
           t(E + '.held', { held: facts.held, total: facts.deadlines }),

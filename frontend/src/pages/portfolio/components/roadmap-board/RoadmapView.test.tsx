@@ -73,13 +73,13 @@ function Location() {
   return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
 }
 
-function renderAt(path: string) {
+function renderAt(path: string, onRender?: React.ProfilerOnRenderCallback) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <ThemeProvider theme={theme}>
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[path]}>
-          <RoadmapView />
+          {onRender ? <React.Profiler id="board" onRender={onRender}><RoadmapView /></React.Profiler> : <RoadmapView />}
           <Location />
         </MemoryRouter>
       </QueryClientProvider>
@@ -285,8 +285,31 @@ describe('Roadmap exploration', () => {
     fireEvent.dragEnd(row('Project 1'));
     await waitFor(() => expect(row('Project 1')).toHaveAccessibleName(/rank 2/i));
     fireEvent.click(button('Back to planned dates'));
-    expect(row('Project 1')).toHaveAccessibleName(/rank 1/i);
+    await waitFor(() => expect(row('Project 1')).toHaveAccessibleName(/rank 1/i));
     expect(api.post.mock.calls.map(([url]) => url)).toEqual([path + '/propose', path + '/propose']);
+  });
+
+  it('does not flash a formerly readable name while returning to planned dates', async () => {
+    auth.member = auth.reports = false;
+    const restricted = { ...data, readsPersons: false, persons: [] };
+    api.post.mockResolvedValueOnce({ data: { ...restricted, launch: 'propose' } });
+    // Record every commit, including one that might disappear before the spinner is drawn.
+    const named: boolean[] = [];
+    renderAt('/portfolio/planning', () => { named.push(document.body.textContent?.includes('Project 2') ?? false); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Propose a plan' }));
+    await screen.findByRole('option', { name: /cannot read/ });
+    expect(named).toContain(true);
+    named.length = 0;
+    let finish!: (value: unknown) => void;
+    api.get.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    fireEvent.click(button('Back to planned dates'));
+    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('Project 2')).toBeNull();
+    await screen.findByRole('progressbar');
+    expect(named).not.toContain(true);
+    await act(async () => finish({ data: restricted }));
+    await screen.findByRole('option', { name: /cannot read/ });
+    expect(named).not.toContain(true);
   });
 
   it('requires every removed project back before validating', async () => {
@@ -347,8 +370,8 @@ describe('Roadmap exploration', () => {
     const table = await screen.findByRole('table', { name: 'Simultaneous projects per person' });
     expect(within(table).getAllByText('1 of 1')).toHaveLength(3);
     expect(api.post.mock.calls.slice(1).map(([, body]) => body.settings)).toEqual([
-      opening.settings, { ...opening.settings, maxParallel: 1 }, { ...opening.settings, maxParallel: 3 },
-      { ...opening.settings, allowPause: false }, { ...opening.settings, countBusinessEffort: true },
+      { ...opening.settings, maxParallel: 1 }, { ...opening.settings, maxParallel: 3 },
+      { ...opening.settings, allowPause: false }, { ...opening.settings, countBusinessEffort: true }, opening.settings,
     ]);
     choose('Count business effort', 'Yes');
     await waitFor(() => expect(button('Compare')).toBeEnabled());
@@ -372,10 +395,16 @@ describe('Roadmap exploration', () => {
     expect(button('3')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('does not compare different portfolios even if the version number has not changed', async () => {
+  it('checks for portfolio changes after the last variant even when the version stays the same', async () => {
     await explore();
-    api.post.mockResolvedValueOnce({ data: { ...proposal, idleTotal: 7 } });
+    let finish!: (value: unknown) => void;
+    api.post.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
     fireEvent.click(button('Compare'));
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(5));
+    expect(api.post.mock.calls.slice(1).every(([, body]) => body.settings.maxParallel !== 2
+      || !body.settings.allowPause || body.settings.countBusinessEffort)).toBe(true);
+    api.post.mockResolvedValueOnce({ data: { ...proposal, idleTotal: 7 } });
+    await act(async () => finish({ data: proposal }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The portfolio, week or version has changed');
     expect(screen.queryByRole('table')).toBeNull();
     expect(button('Validate')).toBeDisabled();

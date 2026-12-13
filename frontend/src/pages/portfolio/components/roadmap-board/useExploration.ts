@@ -106,8 +106,10 @@ export function useExploration() {
     retry: () => calculate(restart ? undefined : calculation.isError ? calculation.variables.input : shown?.input),
     back: () => {
       validation.reset();
+      // A project the opening once named may now be masked. Hide that cache entry
+      // before dropping the proposal, including while the new opening loads.
+      void client.resetQueries({ queryKey, exact: true });
       calculation.reset();
-      void opening.refetch();
     },
   };
 }
