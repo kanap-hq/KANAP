@@ -57,7 +57,7 @@ export interface RoadmapProject {
   end: string | null;
   partialEnd: string | null;
   noDates: boolean;
-  reason: { code: RoadmapUnscheduledCode } | null;
+  reason: { code: RoadmapUnscheduledCode; who?: RoadmapWho[] } | null;
   parts: RoadmapPart[];
   /** Who holds the date. */
   heldBy: RoadmapWho[];

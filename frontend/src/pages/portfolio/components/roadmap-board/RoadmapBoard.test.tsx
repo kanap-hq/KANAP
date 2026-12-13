@@ -189,7 +189,7 @@ describe('RoadmapBoard', () => {
 
   it('says why a project is not scheduled', () => {
     renderBoard(roadmap());
-    expect(within(projectRows()[4]).getByText('Not scheduled: nobody available')).toBeInTheDocument();
+    expect(within(projectRows()[4]).getByText('Not scheduled: a required contributor is unavailable')).toBeInTheDocument();
   });
 
   it('shows the teams alone when no person is named', () => {

@@ -120,7 +120,17 @@ function ProjectPanel({ w, projectKey, onRemove }: {
   ].filter(Boolean).join(' · ');
 
   const lines: Array<{ text: string; alert?: boolean }> = [];
-  if (!p.start) lines.push({ text: p.reason ? t(`${K}.unscheduled`, { reason: t(`${K}.reasons.${p.reason.code}`) }) : t(`${K}.gap.unscheduled`) });
+  if (p.reason?.code === 'no_availability' && roadmap.readsPersons && p.ref) {
+    for (const { personId } of p.reason.who ?? []) {
+      const name = personId && personName(roadmap, personId);
+      if (!name) continue;
+      const noCard = roadmap.missing.withoutCard.some((person) => person.personId === personId);
+      lines.push({ text: t(noCard ? `${P}.noContributorCard` : `${P}.noProjectCapacity`, { name }) });
+    }
+  }
+  if (!p.start && !lines.length) {
+    lines.push({ text: p.reason ? t(`${K}.unscheduled`, { reason: t(`${K}.reasons.${p.reason.code}`) }) : t(`${K}.gap.unscheduled`) });
+  }
   for (const holder of why.heldBy) {
     lines.push({
       text: holder.days != null && holder.perWeek != null

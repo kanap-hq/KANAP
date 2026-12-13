@@ -1589,7 +1589,7 @@
         "unscheduled": "Not scheduled"
       },
       "reasons": {
-        "no_availability": "nobody available",
+        "no_availability": "a required contributor is unavailable",
         "blocked": "waits for a project that never ends",
         "loop": "dependency loop",
         "unstaffed_side": "nobody named on one side",
@@ -1665,6 +1665,8 @@
         "noTeam": "people without a team",
         "hiddenProject": "a project you cannot read",
         "heldBy": "Critical resource: {{who}}.",
+        "noContributorCard": "{{name}} has no contributor card.",
+        "noProjectCapacity": "{{name}} has no availability for projects.",
         "heldByDays": "Critical resource: {{who}} ({{days}} d to do, {{perWeek}} d a week).",
         "waited_one": "Delayed {{count}} week by {{holders}}.",
         "waited_other": "Delayed {{count}} weeks by {{holders}}.",

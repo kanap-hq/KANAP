@@ -1589,7 +1589,7 @@
         "unscheduled": "Sin planificar"
       },
       "reasons": {
-        "no_availability": "nadie disponible",
+        "no_availability": "falta disponibilidad",
         "blocked": "espera un proyecto que nunca termina",
         "loop": "bucle de dependencias",
         "unstaffed_side": "nadie asignado en un lado",
@@ -1665,6 +1665,8 @@
         "noTeam": "personas sin equipo",
         "hiddenProject": "un proyecto que usted no puede consultar",
         "heldBy": "Recurso crítico: {{who}}.",
+        "noContributorCard": "{{name}} no tiene ficha de colaborador.",
+        "noProjectCapacity": "{{name}} no tiene disponibilidad para proyectos.",
         "heldByDays": "Recurso crítico: {{who}} ({{days}} d por hacer, {{perWeek}} d por semana).",
         "waited_one": "Aplazado {{count}} semana por {{holders}}.",
         "waited_other": "Aplazado {{count}} semanas por {{holders}}.",
