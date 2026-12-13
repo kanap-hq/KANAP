@@ -74,6 +74,32 @@ const MW_SIZE = 40;
 const LINK_SPACING = 10; // Space between parallel lines
 const LABEL_OFFSET = 0; // Distance from line to label (0 = embedded in line)
 
+// --- Framing ---
+
+// The wheel range of the map. The lower bound follows the frame below, so a map framed at 0.2
+// does not snap back to 0.3 the moment the wheel is turned.
+const ZOOM_MIN = 0.1;
+const ZOOM_MAX = 3;
+// The frame zooms out to show a spread-out map (the forces push unlinked groups apart) but never
+// zooms in past 100 %: a small map is already readable, and force layout centres it.
+const FIT_MAX_SCALE = 1;
+// Room kept around the nodes and their labels so nothing touches the edge of the map.
+const FIT_PADDING = 32;
+// Average glyph width of the map fonts, as a fraction of the font size. Long names are estimated
+// from it: the frame reads the positions, never the DOM (jsdom has no layout to measure).
+const TEXT_WIDTH_RATIO = 0.62;
+
+/** Half-width and half-height of a node with its label, in world units. */
+function nodeExtents(node: any): { hw: number; hh: number } {
+  const label = String(node.name ?? '');
+  if (node.isMiddleware) {
+    const size = node.mwSize || MW_SIZE;
+    const diamond = (size * Math.SQRT2) / 2; // the square is drawn rotated 45 degrees
+    return { hw: Math.max(diamond, (label.length * 10 * TEXT_WIDTH_RATIO) / 2 + 4), hh: diamond };
+  }
+  return { hw: Math.max(NODE_WIDTH / 2, (label.length * 14 * TEXT_WIDTH_RATIO) / 2 + 4), hh: NODE_HEIGHT / 2 };
+}
+
 // --- Component ---
 
 export default function InterfaceMapGraph({
@@ -212,6 +238,16 @@ export default function InterfaceMapGraph({
       .force('collide', d3.forceCollide().radius((d: any) => (d.isMiddleware ? (d.mwSize || MW_SIZE) : NODE_WIDTH)));
     simulationRef.current = simulation;
 
+    // The layout is settled before the first paint: the frame below needs the final positions,
+    // and a map that spends seconds animating into an unframed view is the defect fixed here.
+    // d3 converges in about 300 ticks; the guard only protects against a stuck alpha.
+    simulation.stop();
+    let ticks = 0;
+    while (simulation.alpha() > simulation.alphaMin() && ticks < 1000) {
+      simulation.tick();
+      ticks += 1;
+    }
+
     // --- SVG Structure ---
     const defs = svg.append('defs');
 
@@ -241,7 +277,7 @@ export default function InterfaceMapGraph({
     };
 
     const zoom = d3.zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.3, 3])
+      .scaleExtent([ZOOM_MIN, ZOOM_MAX])
       .on('zoom', zoomed);
 
     svg.call(zoom as any);
@@ -643,6 +679,42 @@ export default function InterfaceMapGraph({
     // --- Simulation Tick ---
     simulation.on('tick', updatePositions);
 
+    // --- First paint and framing ---
+    // The simulation is settled and stopped, so the positions are painted once here, then the
+    // view is framed on the content: every node, with its label, inside the map. The frame goes
+    // through the zoom behaviour, so the person's next wheel or drag continues from this view.
+    // It runs on this build only (new nodes, links or size), never on a plain re-render: a
+    // selection, a theme or a refresh of the same data leaves the chosen view alone.
+    const frameContent = () => {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      nodesData.forEach((n: any) => {
+        if (typeof n.x !== 'number' || typeof n.y !== 'number') return;
+        const { hw, hh } = nodeExtents(n);
+        minX = Math.min(minX, n.x - hw);
+        maxX = Math.max(maxX, n.x + hw);
+        minY = Math.min(minY, n.y - hh);
+        maxY = Math.max(maxY, n.y + hh);
+      });
+      if (!Number.isFinite(minX) || !Number.isFinite(maxX) || !Number.isFinite(minY) || !Number.isFinite(maxY)) {
+        return; // nothing to frame: an empty map keeps its view
+      }
+      const boxWidth = Math.max(maxX - minX + FIT_PADDING * 2, 1);
+      const boxHeight = Math.max(maxY - minY + FIT_PADDING * 2, 1);
+      const k = Math.max(Math.min(width / boxWidth, height / boxHeight, FIT_MAX_SCALE), ZOOM_MIN);
+      const centreX = (minX + maxX) / 2;
+      const centreY = (minY + maxY) / 2;
+      const transform = d3.zoomIdentity
+        .translate(width / 2, height / 2)
+        .scale(k)
+        .translate(-centreX, -centreY);
+      svg.call(zoom.transform as any, transform);
+    };
+    updatePositions();
+    frameContent();
+
     // --- Helper: Ray-Box Intersection ---
     function getBoxIntersection(p1x: number, p1y: number, p2x: number, p2y: number, node: any) {
       const mwSize = node.mwSize || MW_SIZE;
@@ -730,6 +802,13 @@ export default function InterfaceMapGraph({
       d.fx = null;
       d.fy = null;
     }
+
+    // The simulation belongs to this build: it stops when the map unmounts or when new nodes,
+    // links or size replace it, so no timer keeps ticking on a graph that is gone.
+    return () => {
+      simulation.stop();
+      if (simulationRef.current === simulation) simulationRef.current = null;
+    };
   }, [nodes, links, dimensions, t]);
 
   // Selection Effect + optional auto-center
