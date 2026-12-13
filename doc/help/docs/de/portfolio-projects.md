@@ -409,6 +409,14 @@ Im Fenster des Anteils erhält jedes abgedeckte Mitglied außerdem eine Liste **
 
 Verlässt eine Person das Team, gilt wieder ihr eigener Tagessatz.
 
+### Finanzierte Tage mit dem Aufwand vergleichen
+
+Öffnen Sie die Budgetzeile in der Spalte **Quelle** und wählen Sie für die Person **Mit dem Aufwand vergleichen**. Sie brauchen Leserechte für das Projekt, die Kostendetails und das Budget. Der Vergleich zeigt die eingekauften Tage und den Projektanteil pro Jahr. Klappen Sie die Berechnung für die Monatsansicht auf.
+
+Das Ziel gilt für das gesamte Projekt. Bei einer geteilten Zeile, fehlenden Tagesmengen oder einer Teilfinanzierung geben Sie die Gesamtzahl der Tage für diese Person ein. Berücksichtigen Sie auch Einsätze außerhalb der finanzierten Monate. Prüfen Sie vor **Aufwand anpassen** die Tage und die Verfügbarkeit aller Beteiligten. Ganze Prozentsätze können die Verteilung leicht verändern.
+
+Nur Personen mit Bearbeitungsrechten für den Aufwand können bestätigen. Das Team wechselt dann zur manuellen Verteilung. Budget, Sätze, Termine und erfasste Zeiten bleiben gleich. Die nächste Berechnung der Roadmap berücksichtigt den neuen Aufwand.
+
 ### Erfasste Kosten
 
 Mit **Hinzufügen** verknüpfen Sie eine Budgetzeile oder erfassen Kosten. Erfasste Kosten sind für das gedacht, was weder Zeit noch eine Budgetzeile ist, zum Beispiel eine Schulung, die eine andere Abteilung bezahlt. Ein Kostenposten hat eine Bezeichnung, einen Wert der Dimension **Kostenart** (wenn Ihre Organisation sie hat) und einen Betrag pro Geschäftsjahr. Das Fenster bietet die Jahre des Projekts an; eine Schaltfläche mit dem nächsten Jahr im Namen, zum Beispiel **2028 hinzufügen**, fügt ein weiteres Jahr hinzu. Ein leerer Betrag lässt sein Jahr weg.

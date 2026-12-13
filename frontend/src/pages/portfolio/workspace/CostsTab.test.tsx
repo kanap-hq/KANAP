@@ -311,6 +311,70 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
   const lineRow = (name: string) => screen.getByText(name).closest('tr') as HTMLElement;
   const typeInto = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
 
+  const comparison = {
+    revision: 'r1', applied: false, can_apply: true, effort_type: 'it', effort_types: ['it'], mode: 'auto',
+    planned_days: 9, logged_days: 3, funded_days: 14, target_days: 14, before_days: 30, after_days: 35,
+    members: [
+      { user_id: 'a', name: 'Alice Doe', before_days: 9, after_days: 14, before_pct: 30, after_pct: 40, logged_days: 3 },
+      { user_id: 'b', name: 'Bob Doe', before_days: 21, after_days: 21, before_pct: 70, after_pct: 60, logged_days: 0 },
+    ],
+    years: [{ year: YEAR, share: { pct: 50 }, basis: 'once', purchased_days: 28, funded_days: 14, months: [] }],
+    warnings: ['manual'], blockers: [], other_projects: [],
+  };
+  async function compare() {
+    rights.current = { portfolio_costs: 'contributor', budget: 'reader' };
+    renderTab('projects', DETAILED_LINES);
+    fireEvent.click(await screen.findByRole('button', { name: 'BL-3' }));
+    fireEvent.click(screen.getByRole('button', { name: /funding.compare/ }));
+    await screen.findByText(/summary.*planned/);
+  }
+
+  it('previews the complete allocation and only submits the current revision on confirmation', async () => {
+    post.mockResolvedValueOnce({ data: comparison }).mockResolvedValueOnce({ data: { ...comparison, revision: 'r2', target_days: 12.5 } })
+      .mockResolvedValueOnce({ data: { ...comparison, applied: true } });
+    await compare();
+    const save = () => screen.getByRole('button', { name: 'apply' });
+    expect(screen.getByText('-5')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
+    const field = screen.getByRole('textbox', { name: 'target' });
+    typeInto(field, '12,555');
+    expect(save()).toBeDisabled();
+    typeInto(field, '12,5');
+    expect(save()).toBeDisabled();
+    await waitFor(() => expect(save()).toBeEnabled());
+    expect(post).toHaveBeenCalledTimes(2);
+    fireEvent.click(save());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(post).toHaveBeenLastCalledWith('/portfolio/projects/rec-1/costs/lines/l1/effort/apply',
+      { user_id: 'a', effort_type: 'it', target_days: 12.5, revision: 'r2' }, expect.anything());
+  });
+
+  it('requires an explicit target on partial funding and a new preview after concurrent changes', async () => {
+    post.mockResolvedValueOnce({ data: { ...comparison, target_days: null, can_apply: false, blockers: ['target_required'], warnings: ['partial'] } })
+      .mockResolvedValueOnce({ data: comparison })
+      .mockResolvedValueOnce({ data: { ...comparison, can_apply: false, blockers: ['stale'] } });
+    await compare();
+    const save = () => screen.getByRole('button', { name: 'apply' });
+    expect(save()).toBeDisabled();
+    expect(screen.getByRole('textbox')).toHaveValue('');
+    typeInto(screen.getByRole('textbox'), '14');
+    await waitFor(() => expect(save()).toBeEnabled());
+    fireEvent.click(save());
+    expect(await screen.findByText('stale')).toBeInTheDocument();
+    expect(save()).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'refresh' })).toBeEnabled();
+  });
+
+  it('keeps the comparison read only when project editing is unavailable', async () => {
+    post.mockResolvedValueOnce({ data: { ...comparison, can_apply: false, blockers: ['read_only'] } });
+    await compare();
+    expect(screen.queryByRole('button', { name: 'apply' })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await screen.findByRole('button', { name: /funding.compare/ });
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
   it('shows a reader the lines with their share, the entered costs, the natures and the totals, and no write', async () => {
     rights.current = { portfolio_costs: 'reader', budget: 'reader' };
     renderTab('projects', WITH_LINES);

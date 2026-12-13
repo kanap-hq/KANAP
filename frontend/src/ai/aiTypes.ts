@@ -17,6 +17,7 @@ export type AiMutationWriteToolName =
   | 'create_document'
   | 'write_financial_plan'
   | 'set_cost_share'
+  | 'adjust_funded_effort'
   | 'add_cost_item'
   | 'update_master_data_record'
   | 'update_business_record'

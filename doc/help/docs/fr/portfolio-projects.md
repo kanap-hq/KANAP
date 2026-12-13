@@ -409,6 +409,14 @@ Dans la fenêtre de la part, chaque membre couvert reçoit aussi une liste **Tar
 
 Si une personne quitte l’équipe, son propre tarif journalier s’applique à nouveau.
 
+### Comparer les jours financés à la charge
+
+Dans **Source**, ouvrez la ligne budgétaire puis choisissez **Comparer avec la charge** pour la personne. Il faut pouvoir lire le projet, le détail des coûts et le budget. La comparaison indique les jours achetés et la part du projet par exercice. Dépliez le calcul pour voir les mois.
+
+La cible couvre tout le projet. Si la ligne est partagée, si la quantité en jours est inconnue ou si le financement est partiel, indiquez le total de jours de la personne. Incluez les interventions hors des mois financés. Vérifiez les jours et la disponibilité de chacun avant de choisir **Ajuster la charge**. Les pourcentages entiers peuvent modifier légèrement la répartition.
+
+Seules les personnes autorisées à modifier la charge peuvent confirmer. L’équipe concernée passe alors en répartition manuelle. Le budget, les tarifs, les dates et les temps saisis restent inchangés. Le prochain calcul de la feuille de route prend en compte la nouvelle charge.
+
 ### Coûts saisis
 
 Utilisez **Ajouter** pour lier une ligne budgétaire ou saisir un coût. Un coût saisi sert à ce qui n'est ni du temps ni une ligne budgétaire, par exemple une formation payée par un autre service. Il a un libellé, une valeur de la dimension **Nature de coût** (quand votre organisation l'a) et un montant par exercice. La fenêtre propose les années du projet ; un bouton au nom de l'année suivante, par exemple **Ajouter 2028**, ajoute une année de plus. Un montant vide laisse son année de côté.

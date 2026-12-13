@@ -409,6 +409,14 @@ En la ventana de la parte, cada miembro cubierto recibe también una lista **Tar
 
 Si una persona deja el equipo, vuelve a aplicarse su propia tarifa diaria.
 
+### Comparar los días financiados con la carga
+
+Abra la línea presupuestaria en **Origen** y elija **Comparar con la carga** para la persona. Necesita permisos de lectura del proyecto, del detalle de costes y del presupuesto. La comparación muestra los días contratados y la parte del proyecto por ejercicio. Despliegue el cálculo para ver los meses.
+
+El objetivo abarca todo el proyecto. Si se comparte la línea, falta la cantidad de días o la financiación es parcial, indique los días totales de la persona. Incluya el trabajo fuera de los meses financiados. Revise los días y la disponibilidad de cada persona antes de elegir **Ajustar la carga**. Los porcentajes enteros pueden variar ligeramente el reparto.
+
+Solo quienes pueden modificar la carga pueden confirmar. El equipo pasa a un reparto manual. El presupuesto, las tarifas, las fechas y el tiempo registrado se mantienen. El siguiente cálculo de la hoja de ruta utiliza la nueva carga.
+
 ### Costes introducidos
 
 Use **Añadir** para vincular una línea presupuestaria o introducir un coste. Un coste introducido sirve para lo que no es ni tiempo ni una línea presupuestaria, por ejemplo una formación pagada por otro departamento. Tiene una etiqueta, un valor de la dimensión **Tipo de coste** (cuando su organización la tiene) y un importe por ejercicio fiscal. La ventana ofrece los años del proyecto; un botón con el año siguiente en su nombre, por ejemplo **Añadir 2028**, añade un año más. Un importe vacío deja fuera su año.

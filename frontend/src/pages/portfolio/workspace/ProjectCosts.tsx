@@ -19,6 +19,7 @@ import { formatFigure } from '../figures';
 import { effortTabSx } from './project/effortTabSx';
 import { FxMissingMark, percentText, useCostLinesActions } from './CostLinesSection';
 import { useCostItemsActions } from './CostItemsSection';
+import FundedEffortDialog from './FundedEffortDialog';
 import CostBudgetBand from './CostBudgetBand';
 import { personName, type CostLine, type CostPerson, type Days, type RecordCosts } from './costsTypes';
 import { projectCostRows, sumCosts } from './projectCostRows';
@@ -310,7 +311,7 @@ export default function ProjectCosts({ id, data, status, columnLabel, typeName, 
         </Box>
       )}
       {detail && (
-        <ContractDetail line={detail} data={data} columnLabel={columnLabel} year={year} names={people}
+        <ContractDetail key={detail.id} projectId={id} line={detail} data={data} columnLabel={columnLabel} year={year} names={people}
           canOpen={canOpenLines} category={data.nature_dimension ? natureName(detail.category_id) : null} onClose={() => setDetailId(null)} />
       )}
       {lines.dialogs}
@@ -319,8 +320,8 @@ export default function ProjectCosts({ id, data, status, columnLabel, typeName, 
   );
 }
 
-function ContractDetail({ line, data, year, columnLabel, category, canOpen, names, onClose }: {
-  line: CostLine; data: RecordCosts; year: number | null; columnLabel: string; category: string | null;
+function ContractDetail({ projectId, line, data, year, columnLabel, category, canOpen, names, onClose }: {
+  projectId: string; line: CostLine; data: RecordCosts; year: number | null; columnLabel: string; category: string | null;
   canOpen: boolean; names: Map<string, string>; onClose: () => void;
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
@@ -332,6 +333,13 @@ function ContractDetail({ line, data, year, columnLabel, category, canOpen, name
   const person = people.length === 1 && line.covered_user_ids?.length === 1 ? people[0] : null;
   const unique = person && data.lines.filter(l => l.covered_user_ids?.includes(person.user_id)).length === 1 && !data.hidden_lines;
   const rows = line.years.filter(e => year === null || year === e.year);
+  const [selected, select] = React.useState<string | null>(null);
+  const candidates = canOpen && data.view === 'detailed' && line.source === 'link'
+    ? (line.covered_user_ids ?? []).filter(id => names.has(id)) : [];
+  if (selected && candidates.includes(selected)) {
+    return <FundedEffortDialog projectId={projectId} line={line} currency={data.currency}
+      person={{ id: selected, name: names.get(selected)! }} onClose={() => select(null)} onApplied={onClose} />;
+  }
   return (
     <KanapDialog open title={[ref, line.product_name].filter(Boolean).join(' · ')}
       subtitle={[line.supplier_name, category].filter(Boolean).join(' · ')}
@@ -375,6 +383,11 @@ function ContractDetail({ line, data, year, columnLabel, category, canOpen, name
             </table>
           );
         })}
+        {candidates.map(id => (
+          <Button key={id} variant="action" sx={{ alignSelf: 'flex-start' }} onClick={() => select(id)}>
+            {t('portfolio:workspace.costs.funding.compare')}{candidates.length > 1 && ' · ' + names.get(id)}
+          </Button>
+        ))}
         {canOpen && <RouterLink className="kanap-link-teal" to={pathOf('budget', line)}>{ref ?? line.product_name}</RouterLink>}
       </Stack>
     </KanapDialog>
