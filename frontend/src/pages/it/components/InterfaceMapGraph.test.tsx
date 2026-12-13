@@ -1,9 +1,9 @@
-import { render, waitFor } from '@testing-library/react';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as d3 from 'd3';
 import { ThemeProvider } from '@mui/material';
 
-import InterfaceMapGraph, { MapGraphLink, MapGraphNode } from './InterfaceMapGraph';
+import InterfaceMapGraph, { GraphControlsApi, MapGraphLink, MapGraphNode } from './InterfaceMapGraph';
 import { createAppTheme } from '../../../config/ThemeContext';
 
 // jsdom has no layout and no SVG geometry: the component measures its box through
@@ -18,6 +18,26 @@ Object.defineProperty(window.SVGSVGElement.prototype, 'height', { configurable: 
 
 const WIDTH = 1000;
 const HEIGHT = 600;
+
+// jsdom does not measure rendered SVG content. Use the positions computed by d3,
+// and allow tests to supply a measured drawing wider than the node rectangles.
+Object.defineProperty(SVGElement.prototype, 'getBBox', {
+  configurable: true,
+  value(this: SVGElement) {
+    const points = Array.from(this.querySelectorAll('[data-node-id]'), (el) => (el as any).__data__);
+    const xs = points.map(n => n.x);
+    const ys = points.map(n => n.y);
+    const x = Math.min(...xs) - 80;
+    const y = Math.min(...ys) - 25;
+    return { x, y, width: Math.max(...xs) + 80 - x, height: Math.max(...ys) + 25 - y };
+  },
+});
+let resize: () => void;
+vi.stubGlobal('ResizeObserver', class {
+  constructor(callback: () => void) { resize = callback; }
+  observe() {}
+  disconnect() {}
+});
 
 // Every simulation the component builds, so a test can watch the ones it replaces or
 // unmounts: the map must not leave a simulation ticking on a graph that is gone.
@@ -133,6 +153,37 @@ describe('InterfaceMapGraph framing', () => {
     expect(t.k).toBeLessThan(1);
 
     expectEveryCentreInside(screenCentres(svgEl));
+  });
+
+  it('fits a drawing wider than the usual zoom range and zooms from that scale', () => {
+    const { container } = render(<InterfaceMapGraph nodes={PAIR_NODES} links={PAIR_LINKS} />);
+    const svg = svgOf(container);
+    const viewport = svg.parentElement!;
+    const drawing = svg.querySelector('g')!;
+    Object.defineProperty(drawing, 'getBBox', { value: () => ({ x: -7200, y: 0, width: 14000, height: 500 }) });
+    Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: 900 });
+    resize();
+    const transform = d3.zoomTransform(svg);
+    expect(transform.k).toBeLessThan(0.1);
+    expect(transform.applyX(-7200)).toBeGreaterThanOrEqual(60);
+    expect(transform.applyX(6800)).toBeLessThanOrEqual(840);
+    fireEvent.wheel(svg, { deltaY: -10 });
+    expect(d3.zoomTransform(svg).k).toBeGreaterThan(transform.k);
+    expect(d3.zoomTransform(svg).k).toBeLessThan(0.1);
+  });
+
+  it('settles only once and keeps manual zoom on resize or label changes', () => {
+    const { container, rerender } = render(<InterfaceMapGraph nodes={SPREAD_NODES} links={SPREAD_LINKS} frozen />);
+    const svg = svgOf(container);
+    const initial = d3.zoomTransform(svg);
+    fireEvent.wheel(svg, { deltaY: -100 });
+    const manual = d3.zoomTransform(svg);
+    expect(manual.k).toBeGreaterThan(initial.k);
+    Object.defineProperty(svg.parentElement!, 'clientWidth', { value: 700 });
+    resize();
+    rerender(<InterfaceMapGraph nodes={SPREAD_NODES} links={SPREAD_LINKS} frozen linkLabelMode="name" />);
+    expect(d3.zoomTransform(svg)).toEqual(manual);
+    expect(simulations).toHaveLength(1);
   });
 
   it('frames isolated nodes that no link holds together', () => {
@@ -279,6 +330,7 @@ describe('InterfaceMapGraph link labels', () => {
     const { container, rerender } = render(<InterfaceMapGraph nodes={PAIR_NODES} links={links} />);
     const svgEl = svgOf(container);
     expect(labelOf(svgEl, 'if-1')).toBe('IF-if-1');
+    expect(svgEl.querySelector('path.hit title')?.textContent).toBe('Orders sync');
 
     rerender(<InterfaceMapGraph nodes={PAIR_NODES} links={links} linkLabelMode="reference" />);
     expect(labelOf(svgEl, 'if-1')).toBe('REF-1');
@@ -308,6 +360,41 @@ describe('InterfaceMapGraph link labels', () => {
 
     rerender(<InterfaceMapGraph nodes={nodes} links={links} linkLabelMode="name" />);
     expect(labelOf(svgEl, 'l-name')).toBe('REF-9');
+  });
+
+  it('serializes the chosen label and background as valid SVG for both exports', () => {
+    const theme = createAppTheme('dark');
+    const links = [makeLink('if-1', 'p-1', 'p-2', { interfaceName: 'Orders & returns' })];
+    let controls!: GraphControlsApi;
+    render(
+      <ThemeProvider theme={theme}>
+        <InterfaceMapGraph nodes={PAIR_NODES} links={links} linkLabelMode="name" onRegisterGraphControls={api => { controls = api; }} />
+      </ThemeProvider>,
+    );
+    const serializer = vi.spyOn(XMLSerializer.prototype, 'serializeToString');
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const original = window.URL;
+    vi.stubGlobal('URL', class extends original {
+      static createObjectURL() { return 'blob:map'; }
+      static revokeObjectURL() {}
+    });
+    try {
+      controls.exportSvg();
+      controls.exportPng();
+      expect(serializer.mock.results).toHaveLength(2);
+      for (const result of serializer.mock.results) {
+        const image = new DOMParser().parseFromString(result.value, 'image/svg+xml');
+        expect(image.documentElement.nodeName).toBe('svg');
+        expect(image.querySelector('.link-labels text')?.textContent).toBe('Orders & returns');
+        expect(image.documentElement.firstElementChild?.getAttribute('fill')).toBe(theme.palette.background.default);
+      }
+    } finally {
+      vi.stubGlobal('URL', original);
+      serializer.mockRestore();
+      canvas.mockRestore();
+      click.mockRestore();
+    }
   });
 
   it('changes the labels without rebuilding the simulation or moving the view', () => {

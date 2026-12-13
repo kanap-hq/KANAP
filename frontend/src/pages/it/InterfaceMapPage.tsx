@@ -538,9 +538,7 @@ export default function InterfaceMapPage() {
   const lifecycleSelectValue = lifecycles.length > 0 ? lifecycles : ['active'];
 
   const headerActions = (
-    // The bar wraps instead of overflowing: at 1280 px a single row cut the middleware switch
-    // and gave the page a horizontal scrollbar. Same pattern as the company list filters.
-    <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', md: 'center' }} flexWrap="wrap" useFlexGap>
+    <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 2, '& > *': { maxWidth: '100%' } }}>
       <TextField
         select
         size="small"
@@ -648,7 +646,7 @@ export default function InterfaceMapPage() {
         select
         size="small"
         label={t('pages.interfaceMap.linkLabel')}
-        sx={{ minWidth: 150 }}
+        sx={{ width: 184 }}
         value={linkLabelMode}
         onChange={(e) => setLinkLabelMode(e.target.value as LinkLabelMode)}
       >
@@ -677,7 +675,8 @@ export default function InterfaceMapPage() {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <PageHeader title={t('pages.interfaceMap.title')} actions={headerActions} />
+      <PageHeader title={t('pages.interfaceMap.title')} />
+      {headerActions}
       {isLoading && (
         <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Stack spacing={2} alignItems="center">
@@ -819,6 +818,8 @@ export default function InterfaceMapPage() {
             <Box
               sx={{
                 width: 360,
+                maxWidth: '80%',
+                overflowWrap: 'anywhere',
                 borderLeft: (theme) => `1px solid ${theme.palette.divider}`,
                 bgcolor: 'background.paper',
                 p: 2,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as d3 from 'd3';
 import { Box, useTheme } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
@@ -140,29 +140,11 @@ const LABEL_OFFSET = 0; // Distance from line to label (0 = embedded in line)
 
 // --- Framing ---
 
-// The wheel range of the map. The lower bound follows the frame below, so a map framed at 0.2
-// does not snap back to 0.3 the moment the wheel is turned.
 const ZOOM_MIN = 0.1;
 const ZOOM_MAX = 3;
-// The frame zooms out to show a spread-out map (the forces push unlinked groups apart) but never
-// zooms in past 100 %: a small map is already readable, and force layout centres it.
-const FIT_MAX_SCALE = 1;
-// Room kept around the nodes and their labels so nothing touches the edge of the map.
-const FIT_PADDING = 32;
-// Average glyph width of the map fonts, as a fraction of the font size. Long names are estimated
-// from it: the frame reads the positions, never the DOM (jsdom has no layout to measure).
-const TEXT_WIDTH_RATIO = 0.62;
-
-/** Half-width and half-height of a node with its label, in world units. */
-function nodeExtents(node: any): { hw: number; hh: number } {
-  const label = String(node.name ?? '');
-  if (node.isMiddleware) {
-    const size = node.mwSize || MW_SIZE;
-    const diamond = (size * Math.SQRT2) / 2; // the square is drawn rotated 45 degrees
-    return { hw: Math.max(diamond, (label.length * 10 * TEXT_WIDTH_RATIO) / 2 + 4), hh: diamond };
-  }
-  return { hw: Math.max(NODE_WIDTH / 2, (label.length * 14 * TEXT_WIDTH_RATIO) / 2 + 4), hh: NODE_HEIGHT / 2 };
-}
+// Keep the left-hand controls clear of the drawing at any zoom fitted by the map.
+const FIT_SIDE_PADDING = 60;
+const FIT_VERTICAL_PADDING = 16;
 
 // --- Component ---
 
@@ -183,7 +165,6 @@ export default function InterfaceMapGraph({
   const { t } = useTranslation(['it', 'common']);
   const svgRef = useRef<SVGSVGElement>(null);
   const theme = useTheme();
-  const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
   const zoomRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const simulationRef = useRef<d3.Simulation<any, any> | null>(null);
   const frozenRef = useRef<boolean>(frozen);
@@ -198,19 +179,6 @@ export default function InterfaceMapGraph({
     linkId: selectedLinkId,
   });
   const paintRef = useRef<(() => void) | null>(null);
-
-  // Resize observer
-  useEffect(() => {
-    const updateDimensions = () => {
-      if (svgRef.current?.parentElement) {
-        const { clientWidth, clientHeight } = svgRef.current.parentElement;
-        setDimensions({ width: clientWidth, height: clientHeight || 600 });
-      }
-    };
-    window.addEventListener('resize', updateDimensions);
-    updateDimensions();
-    return () => window.removeEventListener('resize', updateDimensions);
-  }, []);
 
   // Freeze / unfreeze simulation without rebuilding it
   useEffect(() => {
@@ -230,11 +198,14 @@ export default function InterfaceMapGraph({
   useEffect(() => {
     if (!svgRef.current) return;
 
-    const svg = d3.select(svgRef.current);
+    const svgEl = svgRef.current;
+    const container = svgEl.parentElement;
+    if (!container) return;
+    const svg = d3.select(svgEl);
     svg.selectAll('*').remove();
 
-    const width = dimensions.width;
-    const height = dimensions.height;
+    const width = container.clientWidth;
+    const height = container.clientHeight;
 
     // --- Data Preparation ---
     const nodesData: any[] = nodes.map(n => ({ ...n }));
@@ -311,19 +282,11 @@ export default function InterfaceMapGraph({
       .force('collide', d3.forceCollide().radius((d: any) => (d.isMiddleware ? (d.mwSize || MW_SIZE) : NODE_WIDTH)));
     simulationRef.current = simulation;
 
-    // The layout is settled before the first paint: the frame below needs the final positions,
-    // and a map that spends seconds animating into an unframed view is the defect fixed here.
-    // d3 converges in about 300 ticks, but a tick costs more the more nodes there are, so the
-    // budget keeps the one-time settle to a fraction of a second: ordinary maps (up to about
-    // 200 nodes) converge fully, very large maps stop a little early — the layout is then close
-    // to settled and the frame fits the positions it reached.
+    // Settle small maps before measuring them. Bound the work on larger maps by
+    // both the number of nodes and the number of links visited in each tick.
     simulation.stop();
-    const tickBudget = Math.min(300, Math.max(100, Math.round(60000 / Math.max(nodesData.length, 1))));
-    let ticks = 0;
-    while (simulation.alpha() > simulation.alphaMin() && ticks < tickBudget) {
-      simulation.tick();
-      ticks += 1;
-    }
+    const tickBudget = Math.max(1, Math.min(300, Math.floor(60000 / Math.max(nodesData.length, linksData.length, 1))));
+    simulation.tick(tickBudget);
 
     // --- SVG Structure ---
     const defs = svg.append('defs');
@@ -393,7 +356,6 @@ export default function InterfaceMapGraph({
           const clonedSvg = svgEl.cloneNode(true) as SVGSVGElement;
           clonedSvg.setAttribute('width', String(w));
           clonedSvg.setAttribute('height', String(h));
-          clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
           clonedSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
           clonedSvg.querySelectorAll('path.hit').forEach((el) => el.remove());
 
@@ -426,44 +388,24 @@ export default function InterfaceMapGraph({
           if (!gEl) return;
 
           const t = d3.zoomTransform(svgEl);
-          let minX = Infinity;
-          let maxX = -Infinity;
-          let minY = Infinity;
-          let maxY = -Infinity;
-
-          nodesDataRef.current.forEach((n) => {
-            const size = n.isMiddleware ? (n.mwSize || MW_SIZE) : NODE_WIDTH;
-            const height = n.isMiddleware ? (n.mwSize || MW_SIZE) : NODE_HEIGHT;
-            minX = Math.min(minX, n.x - size / 2);
-            maxX = Math.max(maxX, n.x + size / 2);
-            minY = Math.min(minY, n.y - height / 2);
-            maxY = Math.max(maxY, n.y + height / 2);
-          });
-
-          if (!isFinite(minX) || !isFinite(maxX) || !isFinite(minY) || !isFinite(maxY)) {
-            minX = 0;
-            minY = 0;
-            maxX = svgEl.clientWidth || 800;
-            maxY = svgEl.clientHeight || 600;
-          }
-
+          // Measure the actual drawing, including rotated text, in pre-zoom coordinates.
+          const bounds = gEl.getBBox();
           const padding = 40;
-          minX = Math.floor(minX - padding);
-          minY = Math.floor(minY - padding);
-          maxX = Math.ceil(maxX + padding);
-          maxY = Math.ceil(maxY + padding);
+          const minX = Math.floor(bounds.x - padding);
+          const minY = Math.floor(bounds.y - padding);
+          const maxX = Math.ceil(bounds.x + bounds.width + padding);
+          const maxY = Math.ceil(bounds.y + bounds.height + padding);
 
           const worldWidth = Math.max(maxX - minX, 1);
           const worldHeight = Math.max(maxY - minY, 1);
 
           const deviceScale = Math.max(1, Math.ceil(window.devicePixelRatio || 1));
-          const exportWidth = Math.round(worldWidth * t.k);
-          const exportHeight = Math.round(worldHeight * t.k);
+          const exportWidth = Math.max(1, Math.round(worldWidth * t.k));
+          const exportHeight = Math.max(1, Math.round(worldHeight * t.k));
 
           const clonedSvg = svgEl.cloneNode(true) as SVGSVGElement;
           clonedSvg.setAttribute('width', String(exportWidth));
           clonedSvg.setAttribute('height', String(exportHeight));
-          clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
           clonedSvg.setAttribute('viewBox', `${minX} ${minY} ${worldWidth} ${worldHeight}`);
           clonedSvg.style.width = `${exportWidth}px`;
           clonedSvg.style.height = `${exportHeight}px`;
@@ -582,6 +524,9 @@ export default function InterfaceMapGraph({
         if (onSelectLink) onSelectLink(d.id);
       });
 
+    // Keep full names readable on hover, even in a bundle of parallel links.
+    linkHit.append('title').text(d => resolveLinkLabel(d, 'name'));
+
     // --- Link Labels ---
     const linkLabel = g.append('g')
       .attr('class', 'link-labels')
@@ -640,7 +585,7 @@ export default function InterfaceMapGraph({
       .attr('text-anchor', 'middle')
       .attr('dy', (d: any) => d.isMiddleware ? '0.3em' : '-0.2em')
       .attr('font-size', (d: any) => d.isMiddleware ? '10px' : '14px')
-      .attr('font-weight', 'bold');
+      .attr('font-weight', 500);
 
     node.filter((d: any) => !d.isMiddleware)
       .append('text')
@@ -715,6 +660,9 @@ export default function InterfaceMapGraph({
           pathD: 'M0,0L0,0',
           midX: sourceX,
           midY: sourceY,
+          labelX: sourceX,
+          labelY: sourceY,
+          angleDeg: 0,
           nx: 0,
           ny: 0,
         };
@@ -796,41 +744,38 @@ export default function InterfaceMapGraph({
     // --- Simulation Tick ---
     simulation.on('tick', updatePositions);
 
-    // --- First paint and framing ---
-    // The simulation is settled and stopped, so the positions are painted once here, then the
-    // view is framed on the content: every node, with its label, inside the map. The frame goes
-    // through the zoom behaviour, so the person's next wheel or drag continues from this view.
-    // It runs on this build only (new nodes, links or size), never on a plain re-render: a
-    // selection, a theme or a refresh of the same data leaves the chosen view alone.
-    const frameContent = () => {
-      let minX = Infinity;
-      let maxX = -Infinity;
-      let minY = Infinity;
-      let maxY = -Infinity;
-      nodesData.forEach((n: any) => {
-        if (typeof n.x !== 'number' || typeof n.y !== 'number') return;
-        const { hw, hh } = nodeExtents(n);
-        minX = Math.min(minX, n.x - hw);
-        maxX = Math.max(maxX, n.x + hw);
-        minY = Math.min(minY, n.y - hh);
-        maxY = Math.max(maxY, n.y + hh);
-      });
-      if (!Number.isFinite(minX) || !Number.isFinite(maxX) || !Number.isFinite(minY) || !Number.isFinite(maxY)) {
-        return; // nothing to frame: an empty map keeps its view
-      }
-      const boxWidth = Math.max(maxX - minX + FIT_PADDING * 2, 1);
-      const boxHeight = Math.max(maxY - minY + FIT_PADDING * 2, 1);
-      const k = Math.max(Math.min(width / boxWidth, height / boxHeight, FIT_MAX_SCALE), ZOOM_MIN);
-      const centreX = (minX + maxX) / 2;
-      const centreY = (minY + maxY) / 2;
-      const transform = d3.zoomIdentity
-        .translate(width / 2, height / 2)
-        .scale(k)
-        .translate(-centreX, -centreY);
-      svg.call(zoom.transform as any, transform);
-    };
+    // A single SVG measurement includes the actual names, diamonds and parallel links.
+    // The transform also seeds the wheel and toolbar, even below their usual minimum.
     updatePositions();
-    frameContent();
+    let fitted: d3.ZoomTransform | undefined;
+    const fit = () => {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (!w || !h || !nodesData.length) return;
+      const box = g.node()!.getBBox();
+      if (!box.width || !box.height) return;
+      const k = Math.min(1,
+        Math.max(w - 2 * FIT_SIDE_PADDING, w / 2) / box.width,
+        Math.max(h - 2 * FIT_VERTICAL_PADDING, h / 2) / box.height);
+      zoom.scaleExtent([Math.min(k, ZOOM_MIN), ZOOM_MAX]);
+      fitted = d3.zoomIdentity.translate(w / 2, h / 2).scale(k)
+        .translate(-box.x - box.width / 2, -box.y - box.height / 2);
+      svg.call(zoom.transform, fitted);
+    };
+    fit();
+
+    // A resize changes the viewport, not the layout. Leave a manual zoom or pan
+    // alone. Opening the detail panel must not cancel the selection's centering.
+    let lastWidth = width;
+    let lastHeight = height;
+    const observer = new ResizeObserver(() => {
+      if (lastWidth === container.clientWidth && lastHeight === container.clientHeight) return;
+      lastWidth = container.clientWidth;
+      lastHeight = container.clientHeight;
+      const { nodeId, linkId } = selectedRef.current;
+      if (!fitted || (!nodeId && !linkId && d3.zoomTransform(svgEl) === fitted)) fit();
+    });
+    observer.observe(container);
 
     // --- Helper: Ray-Box Intersection ---
     function getBoxIntersection(p1x: number, p1y: number, p2x: number, p2y: number, node: any) {
@@ -920,13 +865,13 @@ export default function InterfaceMapGraph({
       d.fy = null;
     }
 
-    // The simulation belongs to this build: it stops when the map unmounts or when new nodes,
-    // links or size replace it, so no timer keeps ticking on a graph that is gone.
     return () => {
+      observer.disconnect();
+      svg.interrupt().on('.zoom', null);
       simulation.stop();
       if (simulationRef.current === simulation) simulationRef.current = null;
     };
-  }, [nodes, links, dimensions, t]);
+  }, [nodes, links, t]);
 
   // The label of the links: text only. Changing the choice never rebuilds the simulation,
   // moves the view, thaws the map or clears the selection: the labels are repainted in place.
@@ -938,23 +883,18 @@ export default function InterfaceMapGraph({
       .text((d: any) => resolveLinkLabel(d, linkLabelMode));
   }, [linkLabelMode]);
 
-  // Selection Effect + optional auto-center
+  // Painting and centering are independent. Changing the theme preserves manual zoom.
   useEffect(() => {
-    if (!svgRef.current) return;
-    const svgEl = svgRef.current;
-    const svg = d3.select(svgEl);
-
-    // The colors live in the build's applyPaint: sync what it reads, then paint. A theme
-    // change repaints in place (no rebuild), and a rebuild reads these refs at its end, so
-    // the highlight of a selection that survives a data refresh is painted too.
     paletteRef.current = palette;
     selectedRef.current = { nodeId: selectedNodeId, linkId: selectedLinkId };
     paintRef.current?.();
+  }, [selectedNodeId, selectedLinkId, palette]);
 
-    if (!autoCenter) return;
-
+  useEffect(() => {
+    const svgEl = svgRef.current;
     const zoom = zoomRef.current;
-    if (!zoom) return;
+    if (!svgEl || !zoom || !autoCenter) return;
+    const svg = d3.select(svgEl);
 
     let focusX: number | null = null;
     let focusY: number | null = null;
@@ -987,9 +927,9 @@ export default function InterfaceMapGraph({
 
     if (focusX == null || focusY == null) return;
 
-    svg.transition().duration(300).call((zoom as any).translateTo, focusX, focusY);
+    svg.transition().duration(200).call(zoom.translateTo, focusX, focusY);
 
-  }, [selectedNodeId, selectedLinkId, autoCenter, palette]);
+  }, [selectedNodeId, selectedLinkId, autoCenter]);
 
   const handleBgClick = () => {
     if (onClearSelection) {

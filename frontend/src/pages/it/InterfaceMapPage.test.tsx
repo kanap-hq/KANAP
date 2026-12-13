@@ -29,17 +29,12 @@ vi.mock('./components/InterfaceMapGraph', async () => {
   const actual = await vi.importActual<typeof import('./components/InterfaceMapGraph')>('./components/InterfaceMapGraph');
   return {
     resolveLinkLabel: actual.resolveLinkLabel,
-    default: (props: {
-      nodes: Array<{ id: string; name: string }>;
-      links: Array<{ id: string }>;
-      linkLabelMode?: string;
-      onSelectNode: (id: string) => void;
-    }) => (
+    default: (props: React.ComponentProps<typeof actual.default>) => (
       <div>
-        {props.nodes.map((node) => <button key={node.id} onClick={() => props.onSelectNode(node.id)}>{`node ${node.name}`}</button>)}
+        {props.nodes.map((node) => <button key={node.id} onClick={() => props.onSelectNode?.(node.id)}>{`node ${node.name}`}</button>)}
         {props.links.map((link) => (
           <span key={link.id} data-testid={`link-label-${link.id}`}>
-            {actual.resolveLinkLabel(link as any, (props.linkLabelMode ?? 'code') as any)}
+            {actual.resolveLinkLabel(link, props.linkLabelMode ?? 'code')}
           </span>
         ))}
       </div>
@@ -114,7 +109,7 @@ const LINKED_MAP = {
     integration_route_type: 'api',
     bindings_count: 1,
     has_middleware: false,
-    middleware_application_ids: [],
+    middleware_application_ids: [] as string[],
   }],
 };
 
@@ -392,7 +387,12 @@ describe('InterfaceMapPage link labels', () => {
   });
 
   it('labels the links of both views with the chosen field, and keeps the choice', async () => {
-    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', CODED_MAP);
+    const middleware = ['mw-1', 'mw-2'];
+    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', {
+      ...CODED_MAP,
+      nodes: [...CODED_MAP.nodes, ...middleware.map(id => ({ ...MAP.nodes[0], id, name: id, is_middleware: true }))],
+      interfaces: [{ ...CODED_MAP.interfaces[0], has_middleware: true, middleware_application_ids: middleware }],
+    });
     await screen.findByRole('button', { name: 'node CheeseTrack' });
     expect(labelOf('if-1')).toBe('IF-CODE-9');
     await choose('pages.interfaces.columns.reference');
@@ -402,12 +402,16 @@ describe('InterfaceMapPage link labels', () => {
 
     // The technical view: the segments of the interface carry the same fields.
     fireEvent.click(screen.getByText('pages.interfaceMap.showMiddleware'));
-    expect(labelOf('if-1-direct')).toBe('Orders');
+    const segments = ['if-1-mid-0', 'if-1-mid-1', 'if-1-sink'];
+    expect(segments.map(labelOf)).toEqual(['Orders', 'Orders', 'Orders']);
+    await choose('pages.interfaces.columns.interfaceCode');
+    expect(segments.map(labelOf)).toEqual(['IF-CODE-9', 'IF-CODE-9', 'IF-CODE-9']);
+    await choose('pages.interfaces.columns.reference');
 
     // A filter change keeps the choice too.
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'pages.interfaceMap.company' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Kaas BV' }));
-    await waitFor(() => expect(labelOf('if-1-direct')).toBe('Orders'));
+    await waitFor(() => expect(segments.map(labelOf)).toEqual(['IF-1', 'IF-1', 'IF-1']));
   });
 
   it('falls back on the reference when the interface has no code', async () => {
