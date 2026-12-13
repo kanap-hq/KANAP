@@ -1090,8 +1090,8 @@
       "missing": {
         "companies": "Manquantes : {{count}} sociétés ({{examples}}). Ajoutez-les dans Référentiel > Sociétés.",
         "companies_one": "Manquante : {{count}} société ({{examples}}). Ajoutez-la dans Référentiel > Sociétés.",
-        "accounts": "Manquants : {{count}} comptes ({{examples}}). Ajoutez-les dans Référentiel > Comptes.",
-        "accounts_one": "Manquant : {{count}} compte ({{examples}}). Ajoutez-le dans Référentiel > Comptes.",
+        "accounts": "Manquants : {{count}} comptes ({{examples}}). Ajoutez-les dans Référentiel > Plans comptables.",
+        "accounts_one": "Manquant : {{count}} compte ({{examples}}). Ajoutez-le dans Référentiel > Plans comptables.",
         "costCenters": "Manquants : {{count}} centres de coûts ({{examples}}). Ajoutez-les dans Référentiel > Centres de coûts.",
         "costCenters_one": "Manquant : {{count}} centre de coûts ({{examples}}). Ajoutez-le dans Référentiel > Centres de coûts.",
         "users": "Manquants : {{count}} utilisateurs ({{examples}}). Ajoutez-les ou activez-les dans Administration > Utilisateurs.",

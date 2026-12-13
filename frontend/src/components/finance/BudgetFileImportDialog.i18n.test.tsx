@@ -103,6 +103,11 @@ describe('BudgetFileImportDialog header refusals', () => {
     expect(screen.queryByText(/analytics:cost_pool/)).toBeNull();
   });
 
+  it('directs people to the charts of accounts for a missing account', async () => {
+    const missing = [{ type: 'accounts', count: 1, examples: ['9999'] }];
+    expect(await reportIn('fr', report(0, '0', { ok: false, missing }), /9999/)).toContain('Référentiel > Plans comptables');
+  });
+
   it('words a refused amount column in French, with its example', async () => {
     expect(await amountHeaderIn('fr', true)).toBe(
       'La colonne \u00ab\u00a0budget_27\u00a0\u00bb n\'est pas une colonne de montant valide. Une année s\'écrit sur quatre chiffres, par exemple budget_2027.',

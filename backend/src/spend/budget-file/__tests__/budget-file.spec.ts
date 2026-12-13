@@ -396,6 +396,8 @@ async function testCreateRules() {
   });
   const missing = await preflight('opex', 'item_number,name,company_name,account_number,currency\n,Widget,Other,1200,EUR\n', [], { cat });
   assert.ok(missing.missing.some((item) => item.message.startsWith('Missing: 1 company (Other): Master data > Companies')));
+  const account = await preflight('opex', 'item_number,name,company_name,account_number,currency\n,Widget,Acme,9999,EUR\n', [], { cat });
+  assert.equal(account.missing.find((item) => item.type === 'accounts')?.where, 'Master data > Charts of accounts');
   // Each error carries the code and values the interface translates.
   assert.deepEqual(
     missing.errors.map((error) => [error.column, error.code, error.params]),

@@ -1090,8 +1090,8 @@
       "missing": {
         "companies": "Fehlend: {{count}} Unternehmen ({{examples}}). Legen Sie sie unter Stammdaten > Unternehmen an.",
         "companies_one": "Fehlend: {{count}} Unternehmen ({{examples}}). Legen Sie es unter Stammdaten > Unternehmen an.",
-        "accounts": "Fehlend: {{count}} Konten ({{examples}}). Legen Sie sie unter Stammdaten > Konten an.",
-        "accounts_one": "Fehlend: {{count}} Konto ({{examples}}). Legen Sie es unter Stammdaten > Konten an.",
+        "accounts": "Fehlend: {{count}} Konten ({{examples}}). Legen Sie sie unter Stammdaten > Kontenpläne an.",
+        "accounts_one": "Fehlend: {{count}} Konto ({{examples}}). Legen Sie es unter Stammdaten > Kontenpläne an.",
         "costCenters": "Fehlend: {{count}} Kostenstellen ({{examples}}). Legen Sie sie unter Stammdaten > Kostenstellen an.",
         "costCenters_one": "Fehlend: {{count}} Kostenstelle ({{examples}}). Legen Sie sie unter Stammdaten > Kostenstellen an.",
         "users": "Fehlend: {{count}} Benutzer ({{examples}}). Legen Sie sie unter Administration > Benutzer an oder aktivieren Sie sie dort.",

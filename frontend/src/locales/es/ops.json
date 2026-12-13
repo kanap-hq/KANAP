@@ -1090,8 +1090,8 @@
       "missing": {
         "companies": "Faltan {{count}} empresas ({{examples}}). Añádalas en Datos maestros > Empresas.",
         "companies_one": "Falta {{count}} empresa ({{examples}}). Añádala en Datos maestros > Empresas.",
-        "accounts": "Faltan {{count}} cuentas ({{examples}}). Añádalas en Datos maestros > Cuentas.",
-        "accounts_one": "Falta {{count}} cuenta ({{examples}}). Añádala en Datos maestros > Cuentas.",
+        "accounts": "Faltan {{count}} cuentas ({{examples}}). Añádalas en Datos maestros > Planes de cuentas.",
+        "accounts_one": "Falta {{count}} cuenta ({{examples}}). Añádala en Datos maestros > Planes de cuentas.",
         "costCenters": "Faltan {{count}} centros de coste ({{examples}}). Añádalos en Datos maestros > Centros de coste.",
         "costCenters_one": "Falta {{count}} centro de coste ({{examples}}). Añádalo en Datos maestros > Centros de coste.",
         "users": "Faltan {{count}} usuarios ({{examples}}). Añádalos o actívelos en Administración > Usuarios.",
