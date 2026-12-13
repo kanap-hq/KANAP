@@ -29,6 +29,9 @@ import { Features } from '../../config/features';
 import { applyHttpMiddleware, applyTenancyAndPipeline } from '../../http-app';
 import { DemoDataService, DemoDataState } from '../demo-data.service';
 import { localTodayYmd } from '../../portfolio/services/portfolio-timesheet.service';
+import type { ProjectCosts } from '../../portfolio/portfolio-cost-baselines.service';
+import type { CostRates } from '../../portfolio/portfolio-cost-rates.service';
+import type { RecordCosts } from '../../portfolio/portfolio-costs.service';
 
 // What the sample data load specs end to end share (demo-data.e2e*.integration.spec.ts, each run
 // on its own): the whole application (AppModule with the HTTP wiring of main.ts, http-app.ts)
@@ -751,6 +754,54 @@ export async function checkIncidents(tenantId: string) {
   assert.equal(clusters, 0, 'no incident linked to a cluster');
 }
 
+/** The Costs tabs as the trial administrator reads them, also after a repeat load. */
+async function checkPortfolioCosts(port: number, host: string, token: string, language: string) {
+  const get = async <T>(path: string): Promise<T> => {
+    const result = await request(port, { method: 'GET', path: `/portfolio/${path}`, host, token });
+    assert.equal(result.status, 200, `${language}: ${path} (${result.status})`);
+    return result.body;
+  };
+  const rates = await get<CostRates>('cost-rates');
+  assert.equal(rates.employment_types.length, 4);
+  assert.equal(rates.contributors.length, 2);
+
+  const workday = await get<ProjectCosts>('projects/PRJ-5/costs');
+  const store = await get<ProjectCosts>('projects/PRJ-3/costs');
+  const grading = await get<RecordCosts>('requests/REQ-1/costs');
+  assert.equal(workday.lines.length, 4);
+  const external = workday.employment_types.find((type) => type.name === 'External');
+  const contractors = workday.blocks.find((block) => block.employment_type_id === external?.id)?.people ?? [];
+  assert.deepEqual(contractors.map((person) => person.daily_rate).sort((a, b) => Number(a) - Number(b)), [880, 1050]);
+  assert.ok(contractors.every((person) => person.covered && person.rate_origin === 'contributor'));
+  const shared = store.lines[0];
+  assert.equal(grading.lines[0].id, shared.id);
+  assert.ok(grading.lines[0].years.some((row) => row.pct === 5 && row.amount === 21000));
+  assert.equal(grading.totals.reduce((sum, row) => sum + row.estimate, 0), 90 * 480 + 21000);
+  assert.ok(shared.years.some((row) => row.pct === 30 && row.amount > 0));
+  const staff = workday.lines.find((line) => line.id === shared.id);
+  assert.ok(staff);
+  assert.ok(staff.years.some((row) => row.pct === 10 && row.amount > 0));
+  assert.ok(staff.years.some((row) => row.amount === 30000));
+
+  assert.equal(workday.budget.state, 'frozen');
+  assert.equal(workday.budget.incomplete, null);
+  assert.deepEqual(workday.items.map((item) => item.label), [await datasetText(language, 'Workday payroll training')]);
+  assert.ok(workday.items[0].category_id);
+  assert.ok(workday.budget.variance?.causes.some((cause) => cause.kind === 'item' && cause.amount === 12000));
+  const time = await get<Array<{ logged_at: string }>>('projects/PRJ-5/time-entries');
+  assert.equal(new Set(time.map((entry) => entry.logged_at.slice(0, 7))).size, 6);
+  assert.equal(workday.totals.reduce((sum, row) => sum + row.actual, 0), 3 * (880 + 1050) + 6 * 480);
+
+  const cave = await get<ProjectCosts>('projects/PRJ-16/costs');
+  const demand = await get<RecordCosts>('requests/REQ-3/costs');
+  assert.equal(cave.budget.state, 'frozen');
+  assert.equal(cave.budget.baseline.kind, 'first');
+  assert.equal(cave.budget.incomplete, null);
+  assert.equal(cave.budget.baseline.lines[0].id, demand.lines[0].id);
+  assert.ok(cave.budget.baseline.total > 65000, 'the frozen budget includes the line and estimated time');
+  assert.equal(cave.totals.reduce((sum, row) => sum + row.actual, 0), 8 * 480);
+}
+
 /** Counts that a second load of the portfolio story must leave unchanged. */
 export async function portfolioFingerprint(tenantId: string): Promise<Record<string, number>> {
   const [row] = await inTenant(tenantId, (m) => m.query(
@@ -875,6 +926,7 @@ export async function checkPortfolioStory(port: number, host: string, token: str
   const withoutProfile = contributors.filter((row: { hasContributorProfile?: boolean; contributorName?: string }) => row.hasContributorProfile === false);
   assert.deepEqual(withoutProfile.map((row: { contributorName?: string }) => row.contributorName), [], 'every capacity line has a contributor profile');
 
+  await checkPortfolioCosts(port, host, token, 'en');
   return portfolioFingerprint(tenantId);
 }
 
@@ -1080,6 +1132,7 @@ export async function checkLanguageNextToEnglish(other: 'fr' | 'de' | 'es') {
       if (language !== 'en') assert.notEqual(cave, 'Cave Climate Digital Twin', `${language}: the name is translated`);
       await assertContractApplications(t.tenantId, language);
       await assertCaveProjectDates(t.tenantId, cave, language);
+      await checkPortfolioCosts(served.port, `${t.slug}.lvh.me`, served.loaderEnvs.at(-1)!.KANAP_DEMO_TOKEN, language);
     }
     assert.deepEqual(countDifferences(counts.get('en')!, counts.get(other)!, ['audit_log']), [], `${other}: the rows of the English load`);
   } finally {

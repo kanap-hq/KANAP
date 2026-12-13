@@ -129,8 +129,8 @@ its own: load the current dataset on a new tenant instead.
    contract↔application links, portfolio teams and capacity, project phases
    (the project converted from Cave Climate Digital Twin starts with its first
    phase) and team members, the people named on two requests, two dependencies
-   between projects, company
-   allocations on selected spend/CAPEX versions. Then the IT landscape: the
+   between projects, project costs and company allocations on selected
+   spend/CAPEX versions. Then the IT landscape: the
    `PAR-VSPHERE-CL01` and `PAR-SQL-CL01` clusters and their members. The
    Paris vSphere landscape has the `PAR-SAN-01` storage array, its three ESXi
    hosts `PAR-ESX-01`, `PAR-ESX-02` and `PAR-ESX-05`, and the cluster. The
@@ -293,6 +293,26 @@ day before the run.
 Without `--shift-years`, the runner behaves as before outside the portfolio:
 the dates as written, and the `y_*` budget columns read against the current
 year.
+
+## Portfolio costs
+
+The runner fills missing daily rates in EUR for the four standard
+contract types. On Workday Global Rollout
+(PRJ-5), Jan Bakker and Luca Ferrari have their own daily rates of 880 and
+1,050. Each contractor's budget line covers their time. Workday also counts
+its HCM licence and a share of IT Staff Augmentation. Fromage-as-a-Service
+(PRJ-3) uses another share, and AI Cheese Grading (REQ-1) includes 5% of
+that line in its estimate.
+
+Workday arrives in progress. The runner freezes its budget once, then adds
+12,000 for payroll training. The monthly payroll reviews fall on the first
+Wednesday of the six complete months before the portfolio date, capped at
+the day of the run. The review number and the person identify each time
+entry on a repeat load.
+
+Cave Climate Digital Twin (REQ-3) carries the CaveGuard line into PRJ-16
+on conversion. Starting the project freezes the line and estimated time
+together. The actuals include both project and task time.
 
 ## Languages
 
