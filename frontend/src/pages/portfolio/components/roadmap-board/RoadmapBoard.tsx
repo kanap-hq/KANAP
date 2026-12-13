@@ -55,6 +55,7 @@ export interface RoadmapBoardProps {
   /** The selection comes from the page's address: bring its row into view once, then call `onRevealed`. */
   reveal?: boolean;
   onRevealed?: () => void;
+  onMove?: (from: string, to: string) => void;
 }
 
 type Ctx = { axis: Axis; index: LoadIndex; t: TFunction; locale: string; launch: RoadmapResponse['launch'] };
@@ -244,6 +245,9 @@ function boardSx(theme: Theme) {
       content: '""', position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none',
       border: `2px solid ${theme.palette.primary.main}`,
     },
+    '& .rb-row[draggable=true]': { cursor: 'grab', userSelect: 'none' },
+    '& .rb-row[draggable=true] .rb-rank': { display: 'flex', justifyContent: 'flex-end', alignItems: 'center' },
+    '& .rb-row.rb-drop .rb-left': { boxShadow: `inset 0 2px 0 ${theme.palette.primary.main}` },
     '& .rb-person': { height: 24 },
     '& .rb-left': {
       position: 'sticky', left: 0, zIndex: 2, width: LEFT_WIDTH, flex: 'none', boxSizing: 'border-box',
@@ -346,7 +350,7 @@ const BoardHeader = React.memo(function BoardHeader({ axis, columns, locale, t, 
   );
 });
 
-function Legend({ t }: { t: TFunction }) {
+function Legend({ t, exploring }: { t: TFunction; exploring: boolean }) {
   const items: Array<{ key: string; sx: (theme: Theme) => object }> = [
     { key: 'work', sx: (th) => ({ width: 14, height: 8, borderRadius: '2px', bgcolor: th.palette.kanap.roadmap.bar }) },
     { key: 'wait', sx: (th) => ({ width: 14, height: 4, borderRadius: '2px', bgcolor: th.palette.kanap.roadmap.wait }) },
@@ -367,7 +371,7 @@ function Legend({ t }: { t: TFunction }) {
   ];
   return (
     <Stack direction="row" flexWrap="wrap" sx={{ mb: 1, columnGap: 2, rowGap: 0.5 }}>
-      {items.map((item) => (
+      {items.filter((item) => !exploring || item.key !== 'late').map((item) => (
         <Stack key={item.key} direction="row" alignItems="center" spacing={0.75}>
           <Box aria-hidden sx={item.sx} />
           <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{t(`${K}.legend.${item.key}`)}</Typography>
@@ -403,7 +407,7 @@ function isFocusVisible(element: Element): boolean {
  * The portfolio roadmap: the projects in rank order on a time axis, and under them, on the same
  * weeks, the load of each team and person. A function of the answer it is given: no request.
  */
-export default function RoadmapBoard({ roadmap, scale, selection, onSelect, reveal = false, onRevealed }: RoadmapBoardProps) {
+export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMove, reveal = false, onRevealed }: RoadmapBoardProps) {
   const { t } = useTranslation('portfolio');
   const locale = useLocale();
   const theme = useTheme();
@@ -600,6 +604,29 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, reve
     return true;
   };
 
+  const movable = onMove ? roadmap.projects.filter((p) => p.id) : [];
+  const dragging = React.useRef<string | null>(null);
+  const moved = React.useRef<string | null>(null);
+  const move = (from: string, to: string) => {
+    const source = projectByKey.get(from)?.id;
+    const target = projectByKey.get(to)?.id;
+    if (!onMove || !source || !target || source === target) return;
+    hideTip();
+    setActiveProject(from);
+    moved.current = from;
+    rowElement(projectZone.current, from)?.focus({ preventScroll: true });
+    onMove(source, target);
+  };
+  React.useLayoutEffect(() => {
+    const zone = projectZone.current;
+    const row = zone && moved.current && rowElement(zone, moved.current);
+    if (zone && row && (row === document.activeElement || document.activeElement === document.body)) {
+      row.focus({ preventScroll: true });
+      revealRow(zone, row, HEADER_HEIGHT);
+    }
+    moved.current = null;
+  }, [roadmap]);
+
   const onProjectKey = (event: React.KeyboardEvent) => {
     const row = rowOf(event.target);
     if (!row) return;
@@ -613,6 +640,13 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, reve
     if (event.key === 'Escape') {
       if (selection) onSelect(null);
       hideTip();
+      return;
+    }
+    if (roadmap.launch === 'propose' && event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      event.preventDefault();
+      const index = movable.findIndex((p) => p.key === key);
+      const target = movable[index + (event.key === 'ArrowUp' ? -1 : 1)];
+      if (index >= 0 && target) move(key, target.key);
       return;
     }
     const keys = projectRows.map((item) => item.key);
@@ -667,6 +701,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, reve
     const zone = bandZone.current;
     if (activeCol == null || !zone || !zone.contains(document.activeElement)) return;
     const column = columns[activeCol];
+    if (!column) return;
     const span = zone.clientWidth - LEFT_WIDTH;
     if (column.left < zone.scrollLeft) zone.scrollLeft = column.left;
     else if (column.left + column.width > zone.scrollLeft + span) zone.scrollLeft = column.left + column.width - span;
@@ -732,7 +767,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, reve
 
   return (
     <Box>
-      <Legend t={t} />
+      <Legend t={t} exploring={roadmap.launch === 'propose'} />
       <Box sx={sx} style={gridVar}>
         <div
           ref={projectZone}
@@ -742,6 +777,33 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, reve
           style={{ maxHeight: hasBand ? '58vh' : '80vh', overflowX: hasBand ? 'hidden' : 'auto' }}
           onScroll={() => follow(projectZone.current, bandZone.current)}
           onWheel={onProjectWheel}
+          onDragStart={(event) => {
+            const row = rowOf(event.target);
+            if (!row?.draggable || event.target !== row) return;
+            dragging.current = row.dataset.row!;
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', row.querySelector('.rb-ref')?.textContent ?? '');
+            hideTip();
+          }}
+          onDragOver={(event) => {
+            const row = rowOf(event.target);
+            if (!dragging.current || !row?.draggable) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+            row.classList.add('rb-drop');
+          }}
+          onDragLeave={(event) => rowOf(event.target)?.classList.remove('rb-drop')}
+          onDrop={(event) => {
+            const row = rowOf(event.target);
+            if (!dragging.current || !row?.draggable) return;
+            event.preventDefault();
+            row.classList.remove('rb-drop');
+            move(dragging.current, row.dataset.row!);
+          }}
+          onDragEnd={() => {
+            dragging.current = null;
+            projectZone.current?.querySelector('.rb-drop')?.classList.remove('rb-drop');
+          }}
           onKeyDown={onProjectKey}
           onFocus={onProjectFocus}
           onBlur={onZoneBlur}
@@ -759,6 +821,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, reve
                 width={axis.width}
                 selected={row.key === selectedProject}
                 dimmed={dimmed?.has(row.key) ?? false}
+                moveHint={movable.length > 1 && projectByKey.get(row.key)?.id ? t(`${K}.explore.move`) : undefined}
                 tabbable={row.key === tabbableProject}
               />
             ))}
@@ -790,7 +853,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, reve
                     open={open.has(row.key)}
                     selected={row.key === selectedPerson}
                     tabbable={row.key === tabbableBand}
-                    focusBox={row.key === tabbableBand && activeCol != null ? { left: columns[activeCol].left, width: columns[activeCol].width } : null}
+                    focusBox={row.key === tabbableBand && activeCol != null && columns[activeCol] ? { left: columns[activeCol].left, width: columns[activeCol].width } : null}
                   />
                 ))}
               </div>

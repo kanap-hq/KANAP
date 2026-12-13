@@ -20,7 +20,7 @@ import {
   type PlaceHolding,
   type ProjectMention,
 } from './panels';
-import type { RoadmapResponse, RoadmapSelection, RoadmapWho } from './types';
+import type { RoadmapProject, RoadmapResponse, RoadmapSelection, RoadmapWho } from './types';
 
 const K = 'planning.board';
 const P = `${K}.panel`;
@@ -102,7 +102,11 @@ const panelSx = (theme: Theme) => {
   } as const;
 };
 
-function ProjectPanel({ w, projectKey }: { w: Words; projectKey: string }) {
+function ProjectPanel({ w, projectKey, onRemove }: {
+  w: Words;
+  projectKey: string;
+  onRemove?: (p: RoadmapProject) => void;
+}) {
   const { t, roadmap } = w;
   const why = whyDate(roadmap, projectKey);
   if (!why) return null;
@@ -178,6 +182,11 @@ function ProjectPanel({ w, projectKey }: { w: Words; projectKey: string }) {
         </Box>
       </Box>
       <Box className="rp-sub">{meta}</Box>
+      {p.id && onRemove && (
+        <Button sx={{ ml: '18px', mt: 1 }} variant="action" onClick={() => onRemove(p)}>
+          {t(`${K}.explore.remove`)}
+        </Button>
+      )}
       <PropertyGroup sx={{ pt: '8px' }}>
         {!why.hidden && (
           <PropertyRow label={t(`${P}.fields.priority`)}>{p.score != null ? formatDecimal(p.score, w.locale, 0) : '—'}</PropertyRow>
@@ -355,6 +364,8 @@ export interface RoadmapPanelProps {
   roadmap: RoadmapResponse;
   selection: NonNullable<RoadmapSelection>;
   onClose: () => void;
+  onRemove?: (p: RoadmapProject) => void;
+  comparison?: React.ReactNode;
   /** Take the keyboard focus once drawn (a panel opened by the page's address), so Escape closes it. */
   focusOnOpen?: boolean;
   /** Whether the person may open a contributor's page (the persons named, and the portfolio settings in read). */
@@ -368,7 +379,7 @@ export interface RoadmapPanelProps {
  * carries, or what to complete. The page gives it its column; closed by its cross and by Escape
  * (handled by the page).
  */
-export default function RoadmapPanel({ roadmap, selection, onClose, focusOnOpen = false, canOpenContributors, canCreateContributors = false }: RoadmapPanelProps) {
+export default function RoadmapPanel({ roadmap, selection, onClose, onRemove, comparison, focusOnOpen = false, canOpenContributors, canCreateContributors = false }: RoadmapPanelProps) {
   const { t } = useTranslation('portfolio');
   const locale = useLocale();
   const w: Words = { t, locale, roadmap };
@@ -377,7 +388,8 @@ export default function RoadmapPanel({ roadmap, selection, onClose, focusOnOpen 
   React.useEffect(() => {
     if (focusOnOpen) ref.current?.focus({ preventScroll: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const label = selection.kind === 'project' ? t(`${P}.whyTitle`)
+  const label = selection.kind === 'compare' ? t(`${K}.explore.compareTitle`)
+    : selection.kind === 'project' ? t(`${P}.whyTitle`)
     : selection.kind === 'person' ? t(`${P}.person.title`) : t(`${K}.facts.toComplete.title`);
   return (
     <Box component="aside" ref={ref} tabIndex={-1} aria-label={label} sx={panelSx} data-testid="roadmap-panel">
@@ -391,7 +403,8 @@ export default function RoadmapPanel({ roadmap, selection, onClose, focusOnOpen 
         <CloseIcon fontSize="small" />
       </IconButton>
       <Box className="rp-scroll">
-        {selection.kind === 'project' && <ProjectPanel w={w} projectKey={selection.key} />}
+        {selection.kind === 'compare' && comparison}
+        {selection.kind === 'project' && <ProjectPanel w={w} projectKey={selection.key} onRemove={onRemove} />}
         {selection.kind === 'person' && <PersonPanel w={w} personId={selection.key} canOpenContributors={canOpenContributors} />}
         {selection.kind === 'missing' && <ToCompletePanel w={w} canOpenContributors={canOpenContributors} canCreateContributors={canCreateContributors} />}
       </Box>

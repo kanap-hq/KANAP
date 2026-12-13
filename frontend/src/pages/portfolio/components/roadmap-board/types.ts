@@ -121,6 +121,7 @@ export interface RoadmapResponse {
   missing: RoadmapMissing;
   capacity: Array<{ who: RoadmapWho; daysPerWeek: number }>;
   weeks: RoadmapWeek[];
+  idleTotal: number;
   teams: Array<{ id: string; name: string }>;
   persons: RoadmapPerson[];
 }
@@ -128,4 +129,12 @@ export interface RoadmapResponse {
 export type RoadmapScale = 'week' | 'month';
 
 /** The row the side panel explains (a project key, a person id), or the "to complete" fact. */
-export type RoadmapSelection = { kind: 'project' | 'person' | 'missing'; key: string } | null;
+export type RoadmapSelection = { kind: 'project' | 'person' | 'missing' | 'compare'; key: string } | null;
+
+export type RoadmapSettingsValue = RoadmapResponse['settings'];
+
+export interface Exploration {
+  settings: RoadmapSettingsValue;
+  rank?: string[];
+  removed: Array<{ id: string; name: string | null; ref: string | null }>;
+}

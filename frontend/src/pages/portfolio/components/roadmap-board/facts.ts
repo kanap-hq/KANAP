@@ -3,6 +3,7 @@
  * one of these, and can be redone by hand from the response. A hidden project is counted, never
  * named (its name is null).
  */
+import { gapOf, toDay } from './geometry';
 import type { RoadmapProject, RoadmapResponse, RoadmapWho } from './types';
 
 export interface LateEnds {
@@ -96,5 +97,24 @@ export function toComplete(roadmap: RoadmapResponse): ToComplete {
     defaultAvailability: persons(defaultAvailability),
     leadOnly: new Set(signals.filter((s) => s.code === 'lead_only').map((s) => s.projectKey)).size,
     nobodyNamed: excluded.filter((e) => e.code === 'nobody_named').length,
+  };
+}
+
+export function proposalFacts(roadmap: RoadmapResponse) {
+  const gaps = roadmap.projects.map((p) => gapOf(p).kind);
+  const deadlines = roadmap.projects.filter((p) => p.deadline);
+  // From the first Monday to the last Friday, inclusive. No end means no duration.
+  const durations = roadmap.projects.flatMap((p) => p.start && p.end
+    ? [Math.floor((toDay(p.end) - toDay(p.start)) / 7) + 1] : []);
+  return {
+    earlier: gaps.filter((g) => g === 'early').length,
+    later: gaps.filter((g) => g === 'late').length,
+    unchanged: gaps.filter((g) => g === 'same').length,
+    held: deadlines.filter((p) => deadlineState(p) === 'held').length,
+    deadlines: deadlines.length,
+    paused: roadmap.projects.filter((p) => p.parts.some((part) => part.pausedWeeks > 0)).length,
+    weeks: durations.length ? durations.reduce((sum, weeks) => sum + weeks, 0) / durations.length : null,
+    end: roadmapEnd(roadmap).end,
+    idle: roadmap.idleTotal,
   };
 }

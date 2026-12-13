@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lateEnds, lateHolders, roadmapEnd, toComplete } from './facts';
+import { lateEnds, lateHolders, proposalFacts, roadmapEnd, toComplete } from './facts';
 import type { RoadmapProject, RoadmapResponse, RoadmapWho } from './types';
 
 const ada: RoadmapWho = { personId: 'u-ada', teamId: 't1', persons: 1 };
@@ -22,7 +22,7 @@ function roadmap(projects: RoadmapProject[], over: Partial<RoadmapResponse> = {}
   return {
     launch: 'open', today: '2026-12-09', weekZero: '2026-12-07',
     settings: { maxParallel: 2, allowPause: true, countBusinessEffort: false }, version: null,
-    readsPersons: true, projects, onHold: [], notCounted: { businessDays: 0 },
+    readsPersons: true, projects, onHold: [], idleTotal: 0, notCounted: { businessDays: 0 },
     missing: { excluded: [], signals: [], withoutCard: [], defaultAvailability: [] },
     capacity: [], weeks: [], teams: [], persons: [],
     ...over,
@@ -96,5 +96,24 @@ describe('the four facts', () => {
       },
     });
     expect(toComplete(r)).toEqual({ effortMissing: 2, withoutCard: 2, defaultAvailability: 2, leadOnly: 2, nobodyNamed: 1 });
+  });
+});
+
+describe('comparison figures', () => {
+  it('counts each paused project once, only known durations and only deadlines met', () => {
+    const part = {
+      who: [ada], start: '2026-12-07', firstWork: '2026-12-07', end: '2026-12-25',
+      waitWeeks: 0, pausedWeeks: 1, waitHolders: [], pauseHolders: [],
+    };
+    const plan = roadmap([
+      project('a', 1, { parts: [part, part], deadline: '2026-12-31', deadlineGapWeeks: -1 }),
+      project('b', 2, { end: '2026-12-11', deadline: '2026-12-04', deadlineGapWeeks: 1 }),
+      project('c', 3, { end: null, deadline: '2026-12-31', deadlineGapWeeks: null }),
+    ], { idleTotal: 7.5 });
+    expect(proposalFacts(plan)).toMatchObject({ end: '2026-12-25', weeks: 2, held: 1, deadlines: 3, paused: 1, idle: 7.5 });
+  });
+
+  it('has no end or average duration when there is no end in the result', () => {
+    expect(proposalFacts(roadmap([project('a', 1, { end: null })]))).toMatchObject({ end: null, weeks: null });
   });
 });

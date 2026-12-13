@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 
 /** A mark of a project row, in pixels: work, waiting for a place, or a pause. */
@@ -46,6 +47,7 @@ export const ProjectRow = React.memo(function ProjectRow({
   width,
   selected,
   dimmed,
+  moveHint,
   tabbable,
 }: {
   row: ProjectRowView;
@@ -53,6 +55,7 @@ export const ProjectRow = React.memo(function ProjectRow({
   selected: boolean;
   /** The selected person does not work on it. */
   dimmed: boolean;
+  moveHint?: string;
   tabbable: boolean;
 }) {
   const barClass = row.late ? 'rb-bar rb-late' : row.servedFirst ? 'rb-bar rb-first' : 'rb-bar';
@@ -61,12 +64,16 @@ export const ProjectRow = React.memo(function ProjectRow({
       className={dimmed ? 'rb-row rb-dim' : 'rb-row'}
       role="option"
       data-row={row.key}
+      draggable={!!moveHint}
+      aria-keyshortcuts={moveHint ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
       aria-selected={selected}
       aria-label={row.label}
       tabIndex={tabbable ? 0 : -1}
     >
       <div className="rb-left">
-        <span className="rb-rank">{row.rank}</span>
+        <span className="rb-rank" title={moveHint}>
+          {moveHint && <DragIndicatorIcon sx={{ fontSize: 14 }} />}{row.rank}
+        </span>
         <span className="rb-ref">
           {row.ref && row.href ? <RouterLink to={row.href} tabIndex={-1}>{row.ref}</RouterLink> : null}
         </span>

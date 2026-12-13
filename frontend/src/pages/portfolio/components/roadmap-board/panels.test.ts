@@ -21,7 +21,7 @@ function roadmap(over: Partial<RoadmapResponse> = {}): RoadmapResponse {
   return {
     launch: 'open', today: '2026-12-09', weekZero: '2026-12-07',
     settings: { maxParallel: 2, allowPause: true, countBusinessEffort: false },
-    version: null, readsPersons: true, projects: [], onHold: [], notCounted: { businessDays: 0 },
+    version: null, readsPersons: true, projects: [], onHold: [], idleTotal: 0, notCounted: { businessDays: 0 },
     missing: { excluded: [], signals: [], withoutCard: [], defaultAvailability: [] },
     capacity: [{ who: ada, daysPerWeek: 2.3 }, { who: linus, daysPerWeek: 4 }],
     weeks: [], teams: [{ id: 't1', name: 'Applications' }],

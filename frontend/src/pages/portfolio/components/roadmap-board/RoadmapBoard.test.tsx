@@ -71,7 +71,7 @@ function roadmap(over: Partial<RoadmapResponse> = {}): RoadmapResponse {
       project('p-none', 5, { start: null, firstWork: null, end: null, reason: { code: 'no_availability' }, againstCurrent: { code: 'not_scheduled', weeks: null, who: null } }),
     ],
     onHold: [],
-    notCounted: { businessDays: 0 },
+    idleTotal: 0, notCounted: { businessDays: 0 },
     missing: { excluded: [], signals: [], withoutCard: [], defaultAvailability: [] },
     capacity: [{ who: ada, daysPerWeek: 2.3 }, { who: grace, daysPerWeek: 2.3 }, { who: linus, daysPerWeek: 4.6 }],
     weeks: [
