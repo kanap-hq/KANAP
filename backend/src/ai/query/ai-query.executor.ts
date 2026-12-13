@@ -2055,6 +2055,7 @@ export class AiQueryExecutor {
         data_class: scalar(row.data_class),
         criticality: scalar(row.criticality),
         integration_route_type: scalar(row.integration_route_type),
+        middleware: scalar(row.middleware?.map((app: { name: string; reference: string }) => `${app.name} (${app.reference})`).join(', ')),
         contains_pii: row.contains_pii == null ? null : Boolean(row.contains_pii),
         bindings_count: numericScalar(row.bindings_count),
         environment_coverage: numericScalar(row.environment_coverage),
@@ -4801,7 +4802,7 @@ export class AiQueryExecutor {
       fieldsIgnored.add(fieldName);
     }
 
-    const valueNames = checkNamesFor.length ? await this.checkValueNames(context, checkNamesFor) : null;
+    let valueNames = checkNamesFor.length ? await this.checkValueNames(context, checkNamesFor) : null;
     if (dynamicFieldMap.size === 0) {
       const ignoredFields = Array.from(fieldsIgnored);
       return {
@@ -4862,6 +4863,10 @@ export class AiQueryExecutor {
         tenantId: context.tenantId,
         accessScope,
       }) as any;
+    } else if (input.entity_type === 'interfaces' && dynamicFieldMap.has('middleware')) {
+      const options = await this.interfaces.middlewareFilterValues({ manager: context.manager });
+      raw.middleware = options.map(option => option.value);
+      valueNames = { middleware: Object.fromEntries(options.flatMap(({ value, label }) => value && label ? [[value, label]] : [])) };
     } else if (input.entity_type === 'budget_lines') {
       const access = await aiBudgetListAccess(this.policy, context);
       raw = await this.budgetLines.summaryFilterValues(query, { manager: context.manager, access }) as any;
