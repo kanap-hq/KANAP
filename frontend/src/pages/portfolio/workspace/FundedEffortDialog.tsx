@@ -89,7 +89,7 @@ export default function FundedEffortDialog({ projectId, line, currency, person, 
     : 'pct' in s ? percentText(s.pct, locale) : formatAmount(s.amount, locale) + ' ' + currency;
   const monthName = new Intl.DateTimeFormat(locale, { month: 'short' });
   return (
-    <KanapDialog open title={t('compare')} subtitle={[person.name, refOf('budget', line.item_number), line.product_name].filter(Boolean).join(' · ')}
+    <KanapDialog open sx={{ maxWidth: 680 }} title={t('compare')} subtitle={[person.name, refOf('budget', line.item_number), line.product_name].filter(Boolean).join(' · ')}
       onClose={() => { if (!locked.current) onClose(); }} onSave={apply}
       showSave={!!preview && !readOnly} saveDisabled={!current || !preview?.can_apply} saveLoading={saving} saveLabel={t('apply')}>
       {failed && <Typography role="alert" color="error">{t('failed')}</Typography>}
