@@ -1097,10 +1097,12 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   // "Web" may be the name of the team whose planned work the person asks about.
   const searchText = /\b(feuille de route|roadmap|hoja de ruta|charge|workload|auslastung|carga|libere|available|disponible)\b/.test(text)
     ? text.replace(/\b(?:(?:equipe|team|equipo)[ -]+web|web[ -]+team)\b/g, 'team') : text;
+  // The latest *roadmap* version is the last one validated in this workspace.
+  const roadmapVersion = /\b(?:version de la feuille de route|roadmap version|version of (?:the )?roadmap)\b/.test(text);
   const needsWeb = containsAny(searchText, [
     // Not the bare word "forecast": it names a budget column; a weather forecast matches below.
     /\b(web|internet|online|google|site web|actualite|eol|end of life|weather|meteo)\b/,
-    wordsInOrder(/\b(?:latest|current|derniere)\b/, /\b(?:version|release)\b/),
+    ...(roadmapVersion ? [] : [wordsInOrder(/\b(?:latest|current|derniere)\b/, /\b(?:version|release)\b/)]),
     wordsInOrder(/\b(?:demain|today|tomorrow)\b/, /\b(?:meteo|weather|forecast)\b/),
   ]);
 
@@ -1394,6 +1396,8 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   if (needsWeb) {
     return { profile: PROFILES.web, explicitIntent: true };
   }
+
+  if (roadmapVersion) return { profile: PROFILES.read_query, explicitIntent: true };
 
   // A plural family is a list query even when it names a record: "Les incidents clos de APP-3",
   // "Liste les tâches en cours du projet PRJ-3".
