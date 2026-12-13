@@ -363,6 +363,8 @@ The **Variance** is the expected landing less the budget, in amount and in perce
 
 A cause marked **new** was not in the budget; one marked **removed** is no longer in the cost. The causes add up to the variance. The list gives each one with its budget, its expected landing and its signed amount, the largest first.
 
+The number beside **Causes** counts the rows shown when you open the list. **Other variances** groups changes smaller than 0.1% of each item’s frozen budget, whether costs rose or fell. New items and items with a zero budget stay separate. Expand the group to see the individual amounts in place of their sum.
+
 The budget keeps the reporting currency of its day. If your organisation changes its reporting currency later, the budget shows in its own currency and a warning takes the place of the variance: two currencies are never compared. Freeze the budget again to compare in the new currency.
 
 A request has no budget: its **Costs** tab shows the estimate only.

@@ -986,6 +986,7 @@
         "causeAppeared": "{{name}} (new)",
         "causeDisappeared": "{{name}} (removed)",
         "causes": "Causes ({{total}})",
+        "otherVariances": "Other variances ({{total}})",
         "causesTitle": "Causes of the variance",
         "cause": "Cause"
       },

@@ -364,6 +364,8 @@ Die **Abweichung** ist der erwartete Endwert minus das Budget, als Betrag und in
 
 Eine mit **neu** markierte Ursache war nicht im Budget; eine mit **entfernt** markierte ist nicht mehr in den Kosten. Die Ursachen ergeben zusammen die Abweichung. Die Liste zeigt jede mit ihrem Budget, ihrem erwarteten Endwert und ihrem Betrag samt Vorzeichen, die größte zuerst.
 
+Die Zahl neben **Ursachen** gibt an, wie viele Zeilen Sie beim Öffnen sehen. **Sonstige Abweichungen** fasst Erhöhungen und Senkungen von weniger als 0,1 % des eingefrorenen Budgets der jeweiligen Position zusammen. Neue Positionen und Positionen mit einem Budget von null bleiben einzeln sichtbar. Klappen Sie die Gruppe auf, um statt der Summe die Einzelbeträge zu sehen.
+
 Das Budget behält die Berichtswährung des Tages, an dem es eingefroren wurde. Ändert Ihre Organisation später ihre Berichtswährung, erscheint das Budget in seiner eigenen Währung und ein Hinweis ersetzt die Abweichung: Zwei Währungen werden nie verglichen. Frieren Sie das Budget neu ein, um in der neuen Währung zu vergleichen.
 
 Eine Anfrage hat kein Budget: Ihr Reiter **Kosten** zeigt nur die Schätzung.
