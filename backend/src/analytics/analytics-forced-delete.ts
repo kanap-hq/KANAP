@@ -1,5 +1,5 @@
 import { isUUID } from 'class-validator';
-import { AuditService } from '../audit/audit.service';
+import { type AuditEntry, AuditService } from '../audit/audit.service';
 import { lockBudgetLinesOfBothNatures } from '../spend/budget-locks';
 import { auditTableOf, BUDGET_NATURES, type BudgetNature } from '../spend/budget-nature';
 import { itemAnalyticsAuditFields, ItemAnalyticsValue, loadItemAnalyticsValues } from '../spend/item-analytics.util';
@@ -144,6 +144,8 @@ export async function deleteValuesAndLinks(
     ));
   }
 
+  // Keep the individual history rows in lock order. Date each affected record once.
+  const entries: AuditEntry[] = [];
   if (lineIds.length > 0) {
     // After every delete: `row_version` as the triggers (and any `ON DELETE SET NULL`) left it.
     const after = await loadItemAnalyticsValues(manager, 'opex', tenantId, lineIds);
@@ -154,34 +156,30 @@ export async function deleteValuesAndLinks(
     const versionById = new Map(versions.map((row) => [row.id, Number(row.row_version)]));
     for (const lineId of [...lineIds].sort()) {
       const line = lines.get(lineId)!;
-      await audit.log(
-        {
-          table: auditTableOf(line.nature, 'spend_items'),
-          recordId: lineId,
-          action: 'update',
-          before: { row_version: line.rowVersion, ...itemAnalyticsAuditFields(before.get(lineId) ?? []) },
-          after: { row_version: versionById.get(lineId) ?? line.rowVersion, ...itemAnalyticsAuditFields(after.get(lineId) ?? []), ...details },
-          ...entry,
-        },
-        { manager },
-      );
+      entries.push({
+        table: auditTableOf(line.nature, 'spend_items'),
+        recordId: lineId,
+        action: 'update',
+        before: { row_version: line.rowVersion, ...itemAnalyticsAuditFields(before.get(lineId) ?? []) },
+        after: { row_version: versionById.get(lineId) ?? line.rowVersion, ...itemAnalyticsAuditFields(after.get(lineId) ?? []), ...details },
+        ...entry,
+      });
     }
   }
 
   for (const value of values) {
     const counts = linesByValue.get(value.id) ?? { opex: 0, capex: 0 };
-    await audit.log(
-      {
-        table: 'analytics_categories',
-        recordId: value.id,
-        action: 'delete',
-        before: value,
-        after: { forced: true, lines: counts.opex + counts.capex, opex_lines: counts.opex, capex_lines: counts.capex },
-        ...entry,
-      },
-      { manager },
-    );
+    entries.push({
+      table: 'analytics_categories',
+      recordId: value.id,
+      action: 'delete',
+      before: value,
+      after: { forced: true, lines: counts.opex + counts.capex, opex_lines: counts.opex, capex_lines: counts.capex },
+      ...entry,
+    });
   }
+
+  await audit.logMany(entries, { manager });
 
   const natures = Array.from(lines.values());
   const opex = natures.filter((line) => line.nature === 'opex').length;

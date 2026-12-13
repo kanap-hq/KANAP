@@ -96,7 +96,16 @@ async function testForcedDimensionDelete() {
     await expectRefused(runner, /Menu still has 3 values\. Delete them first\./, () => axes.delete(menu.id, ctx));
     assert.equal(await linkCount(runner, tenantId, 'axis_id', menu.id), 3);
 
-    await axes.delete(menu.id, ctx, { force: true });
+    // Three lines and three values must not produce an audit INSERT apiece.
+    const query = runner.query.bind(runner);
+    let auditWrites = 0;
+    runner.query = (async (sql: string, ...args: any[]) => {
+      if (/^INSERT INTO "?audit_log"?/i.test(sql)) auditWrites++;
+      return (query as any)(sql, ...args);
+    }) as typeof runner.query;
+    try { await axes.delete(menu.id, ctx, { force: true }); }
+    finally { runner.query = query; }
+    assert.ok(auditWrites > 0 && auditWrites <= 3, 'one batch per kind of record at most');
 
     await expectRefused(runner, /Dimension not found\./, () => axes.get(menu.id, ctx));
     assert.equal(await linkCount(runner, tenantId, 'axis_id', menu.id), 0, 'the lines lost their value on it');

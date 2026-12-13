@@ -1,7 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { isUUID } from 'class-validator';
-import { AuditService } from '../audit/audit.service';
-import { touchUpdatedAt, touchUpdatedAtMany } from '../common/updated-at-trigger';
+import { type AuditEntry, AuditService } from '../audit/audit.service';
 import { analyticsAxisPhrase, isAxisActive } from './analytics-axes.util';
 import { AnalyticsContext, analyticsRefusal } from './analytics-context';
 
@@ -200,27 +199,23 @@ export async function withLinkedValuesAudit<T>(
   const before = await valueHistories(ctx, ids);
   const result = await write();
   const after = await valueHistories(ctx, ids);
-  const changed: string[] = [];
+  const entries: AuditEntry[] = [];
   for (const id of ids) {
     const was = before.get(id);
     const now = after.get(id);
     if (!was || !now || JSON.stringify(was) === JSON.stringify(now)) continue;
-    changed.push(id);
-    await audit.log(
-      {
-        table: 'analytics_categories',
-        recordId: id,
-        action: 'update',
-        before: was,
-        after: now,
-        userId: ctx.userId ?? null,
-        source: ctx.audit?.source,
-        sourceRef: ctx.audit?.sourceRef ?? null,
-      },
-      { manager: ctx.manager },
-    );
+    entries.push({
+      table: 'analytics_categories',
+      recordId: id,
+      action: 'update',
+      before: was,
+      after: now,
+      userId: ctx.userId ?? null,
+      source: ctx.audit?.source,
+      sourceRef: ctx.audit?.sourceRef ?? null,
+    });
   }
-  if (changed.length > 0) await touchUpdatedAtMany(ctx.manager, 'analytics_categories', changed);
+  await audit.logMany(entries, { manager: ctx.manager });
   return result;
 }
 
@@ -284,6 +279,7 @@ export async function withLinkedFieldsAudit<T>(
   const before = await fieldsStates(ctx, ids);
   const result = await write();
   const after = await fieldsStates(ctx, ids);
+  const entries: AuditEntry[] = [];
   for (const id of ids) {
     const was = before.get(id);
     const now = after.get(id);
@@ -297,22 +293,19 @@ export async function withLinkedFieldsAudit<T>(
       changes.push([{ linked_dimensions: null }, { linked_dimensions: target }]);
     }
     for (const [beforePayload, afterPayload] of changes) {
-      await audit.log(
-        {
-          table: 'analytics_axes',
-          recordId: id,
-          action: 'update',
-          before: beforePayload,
-          after: afterPayload,
-          userId: ctx.userId ?? null,
-          source: ctx.audit?.source,
-          sourceRef: ctx.audit?.sourceRef ?? null,
-        },
-        { manager: ctx.manager },
-      );
+      entries.push({
+        table: 'analytics_axes',
+        recordId: id,
+        action: 'update',
+        before: beforePayload,
+        after: afterPayload,
+        userId: ctx.userId ?? null,
+        source: ctx.audit?.source,
+        sourceRef: ctx.audit?.sourceRef ?? null,
+      });
     }
-    if (changes.length > 0) await touchUpdatedAt(ctx.manager, 'analytics_axes', id);
   }
+  await audit.logMany(entries, { manager: ctx.manager });
   return result;
 }
 
