@@ -235,8 +235,8 @@ describe('Roadmap exploration', () => {
     fireEvent.click(within(screen.getByRole('group', { name: group })).getByRole('button', { name: value }));
   async function explore() {
     renderAt('/portfolio/planning');
-    fireEvent.click(await screen.findByRole('button', { name: 'Propose a plan' }));
-    await screen.findByText('Exploration · Nothing saved');
+    fireEvent.click(await screen.findByRole('button', { name: 'Simulation' }));
+    await screen.findByText('Simulation · Nothing saved');
   }
   async function confirm() {
     fireEvent.click(button('Validate'));
@@ -283,7 +283,7 @@ describe('Roadmap exploration', () => {
     expect(row('Project 2')).toHaveClass('rb-drop-after');
     fireEvent.drop(row('Project 2'), { dataTransfer });
     fireEvent.dragEnd(row('Project 1'));
-    expect(screen.queryByText('Remove from exploration')).toBeNull();
+    expect(screen.queryByText('Remove from simulation')).toBeNull();
     await waitFor(() => expect(row('Project 1')).toHaveAccessibleName(/rank 2/i));
     fireEvent.click(button('Back to planned dates'));
     await waitFor(() => expect(row('Project 1')).toHaveAccessibleName(/rank 1/i));
@@ -300,16 +300,16 @@ describe('Roadmap exploration', () => {
     await explore();
     const dataTransfer = { setData: vi.fn() };
     fireEvent.dragStart(row('cannot read'), { dataTransfer });
-    expect(screen.queryByText('Remove from exploration')).toBeNull();
+    expect(screen.queryByText('Remove from simulation')).toBeNull();
     const project = row('Project 12');
     expect(project).not.toHaveAttribute('aria-keyshortcuts');
     fireEvent.dragStart(project, { dataTransfer });
-    const zone = screen.getByText('Remove from exploration');
+    const zone = screen.getByText('Remove from simulation');
     expect(zone).toBeVisible();
     fireEvent.dragOver(zone, { dataTransfer });
     expect(zone).toHaveClass('rb-remove-over');
     fireEvent.drop(zone, { dataTransfer });
-    expect(screen.queryByText('Remove from exploration')).toBeNull();
+    expect(screen.queryByText('Remove from simulation')).toBeNull();
     const restore = await screen.findByRole('button', { name: 'Restore PRJ-12 Project 12' });
     expect(api.post.mock.calls[1][1].excludedProjectIds).toEqual(['a']);
     fireEvent.click(restore);
@@ -323,9 +323,9 @@ describe('Roadmap exploration', () => {
     const dataTransfer = { setData: vi.fn() };
     const project = row('Project 1');
     fireEvent.dragStart(within(project).getByRole('link'), { dataTransfer });
-    expect(screen.queryByText('Remove from exploration')).toBeNull();
+    expect(screen.queryByText('Remove from simulation')).toBeNull();
     fireEvent.dragStart(project, { dataTransfer });
-    const zone = screen.getByText('Remove from exploration');
+    const zone = screen.getByText('Remove from simulation');
     fireEvent.dragOver(zone, { dataTransfer });
     fireEvent.dragLeave(zone);
     expect(zone).not.toHaveClass('rb-remove-over');
@@ -333,9 +333,9 @@ describe('Roadmap exploration', () => {
     fireEvent.dragEnd(project);
     expect(zone).not.toBeInTheDocument();
     fireEvent.dragStart(project, { dataTransfer });
-    fireEvent.dragOver(screen.getByText('Remove from exploration'), { dataTransfer });
+    fireEvent.dragOver(screen.getByText('Remove from simulation'), { dataTransfer });
     fireEvent.keyDown(project, { key: 'Escape' });
-    expect(screen.queryByText('Remove from exploration')).toBeNull();
+    expect(screen.queryByText('Remove from simulation')).toBeNull();
     expect(api.post).toHaveBeenCalledTimes(1);
   });
 
@@ -346,7 +346,7 @@ describe('Roadmap exploration', () => {
     // Record every commit, including one that might disappear before the spinner is drawn.
     const named: boolean[] = [];
     renderAt('/portfolio/planning', () => { named.push(document.body.textContent?.includes('Project 2') ?? false); });
-    fireEvent.click(await screen.findByRole('button', { name: 'Propose a plan' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Simulation' }));
     await screen.findByRole('option', { name: /cannot read/ });
     expect(named).toContain(true);
     named.length = 0;
@@ -365,7 +365,7 @@ describe('Roadmap exploration', () => {
   it('requires every removed project back before validating', async () => {
     await explore();
     fireEvent.click(row('Project 1'));
-    fireEvent.click(button('Remove from exploration'));
+    fireEvent.click(button('Remove from simulation'));
     const restore = await screen.findByRole('button', { name: 'Restore PRJ-1 Project 1' });
     expect(screen.getByText('Restore all removed projects before validating.')).toBeVisible();
     expect(button('Validate')).toBeDisabled();
@@ -390,7 +390,7 @@ describe('Roadmap exploration', () => {
     api.post.mockResolvedValue({ data: restricted });
     await explore();
     fireEvent.click(row('cannot read'));
-    expect(screen.queryByRole('button', { name: 'Remove from exploration' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove from simulation' })).toBeNull();
     fireEvent.keyDown(row('Project 1'), { altKey: true, key: 'ArrowDown' });
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
     expect(api.post.mock.calls[1][1].rank).toEqual(['b', 'a']);
@@ -407,7 +407,7 @@ describe('Roadmap exploration', () => {
     await confirm();
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
     expect(button('Validate')).toBeDisabled();
-    fireEvent.click(button('Propose again'));
+    fireEvent.click(button('Run simulation again'));
     await waitFor(() => expect(button('Validate')).toBeEnabled());
     if (code === 'roadmap_version_moved') expect(api.post.mock.calls[2][1]).toEqual({});
     expect(api.post.mock.calls.map(([url]) => url)).toEqual([path + '/propose', path + '/validate', path + '/propose']);
@@ -439,7 +439,7 @@ describe('Roadmap exploration', () => {
     expect(button('Validate')).toBeDisabled();
     expect(button('3')).toBeDisabled();
     api.post.mockResolvedValueOnce({ data: { ...proposal, version, settings: { ...opening.settings, maxParallel: 3 } } });
-    fireEvent.click(button('Propose again'));
+    fireEvent.click(button('Run simulation again'));
     await waitFor(() => expect(button('Validate')).toBeEnabled());
     expect(api.post.mock.calls[2][1]).toEqual({});
     expect(button('3')).toHaveAttribute('aria-pressed', 'true');
@@ -458,7 +458,7 @@ describe('Roadmap exploration', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The portfolio, week or version has changed');
     expect(screen.queryByRole('table')).toBeNull();
     expect(button('Validate')).toBeDisabled();
-    fireEvent.click(button('Propose again'));
+    fireEvent.click(button('Run simulation again'));
     await waitFor(() => expect(button('Validate')).toBeEnabled());
     expect(api.post.mock.calls[6][1]).toEqual({});
     expect(screen.queryByRole('alert')).toBeNull();
@@ -468,7 +468,7 @@ describe('Roadmap exploration', () => {
     auth.member = auth.reports = false;
     await explore();
     fireEvent.click(row('Project 2'));
-    fireEvent.click(button('Remove from exploration'));
+    fireEvent.click(button('Remove from simulation'));
     await screen.findByRole('button', { name: 'Restore PRJ-2 Project 2' });
     api.post.mockResolvedValue({ data: { ...data, launch: 'propose', readsPersons: false, persons: [], excludedProjectIds: [] } });
     fireEvent.click(button('Compare'));
@@ -488,7 +488,7 @@ describe('Roadmap exploration', () => {
     }));
     await explore();
     fireEvent.click(row('Project 2'));
-    fireEvent.click(button('Remove from exploration'));
+    fireEvent.click(button('Remove from simulation'));
     const restore = await screen.findByRole('button', { name: 'Restore PRJ-2 Project 2' });
     const dataTransfer = { setData: vi.fn() };
     fireEvent.dragStart(row('Project 4'), { dataTransfer });
@@ -507,7 +507,7 @@ describe('Roadmap exploration', () => {
     fireEvent.keyDown(row('Project 2'), { altKey: true, key: 'ArrowUp' });
     await waitFor(() => expect(row('Project 2')).toHaveAccessibleName(/rank 1/i));
     fireEvent.click(row('Project 2'));
-    fireEvent.click(button('Remove from exploration'));
+    fireEvent.click(button('Remove from simulation'));
     await screen.findByRole('button', { name: 'Restore PRJ-2 Project 2' });
     api.post.mockResolvedValue({ data: { ...data, launch: 'propose', readsPersons: false, persons: [], excludedProjectIds: [] } });
     choose('Simultaneous projects per person', '3');
@@ -549,11 +549,12 @@ describe('Roadmap exploration', () => {
     await explore();
     fireEvent.click(button('Validate'));
     const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('The simulation will become the current roadmap.');
     expect(dialog).toHaveTextContent('its planned end will be cleared');
     expect(api.post).toHaveBeenCalledTimes(1);
     api.post.mockResolvedValueOnce({ data: opening });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Validate' }));
-    await screen.findByRole('button', { name: 'Propose a plan' });
+    await screen.findByRole('button', { name: 'Simulation' });
     expect(api.post.mock.calls[1][1]).toEqual({
       settings: proposal.settings, basedOnVersion: 7, weekZero: '2026-12-14', excludedProjectIds: [],
       proposal: [{ projectId: 'a', start: '2026-12-14', end: null }, { projectId: 'b', start: null, end: null }],

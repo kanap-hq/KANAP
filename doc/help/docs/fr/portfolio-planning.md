@@ -13,7 +13,7 @@ Naviguez vers **Portefeuille > Planification**.
 - Vous avez besoin de `portfolio_reports:reader` pour le générateur précédent.
 - Vous avez besoin de `portfolio_projects:contributor` pour glisser les dates des projets dans la chronologie et appliquer les dates générées.
 - Vous avez besoin de `portfolio_projects:member` pour changer le travail en équipe d'un projet.
-- Toute personne qui peut ouvrir la feuille de route peut explorer une proposition. Pour la valider, vous devez disposer à la fois de `portfolio_planning:admin` et de `portfolio_projects:member`.
+- Toute personne qui peut ouvrir la feuille de route peut lancer une simulation. Pour la valider, vous devez disposer à la fois de `portfolio_planning:admin` et de `portfolio_projects:member`.
 
 Si vous ne voyez pas Planification dans le menu, demandez à votre administrateur de vous accorder l'accès requis.
 
@@ -42,19 +42,19 @@ Une ligne de quatre blocs résume la feuille de route :
 
 ### Paramètres et version
 
-À l’ouverture, vous pouvez consulter les paramètres **Projets simultanés par personne** (1, 2 ou 3), **Autoriser la mise en pause** d'un projet (pour laisser passer des projets mieux classés) et **Compter la charge métier**. Si vous excluez la charge métier, le paramètre indique combien de jours cela représente. La page indique la version en vigueur ou précise qu’aucun plan n’a encore été validé. Choisissez **Proposer un plan** pour modifier les paramètres.
+À l’ouverture, vous pouvez consulter les paramètres **Projets simultanés par personne** (1, 2 ou 3), **Autoriser la mise en pause** d'un projet (pour laisser passer des projets mieux classés) et **Compter la charge métier**. Si vous excluez la charge métier, le paramètre indique combien de jours cela représente. La page indique la version en vigueur ou précise qu’aucun plan n’a encore été validé. Choisissez **Simulation** pour modifier les paramètres.
 
-### Explorer un plan
+### Simuler un plan
 
-Par défaut, la feuille de route respecte la date de début prévue des projets qui n’ont pas encore démarré. **Proposer un plan** permet de les avancer. Les dépendances, les échéances et les dates « Pas avant » restent en vigueur. Vous pouvez essayer plusieurs plans sans modifier les projets. La synthèse indique combien de projets finissent plus tôt, plus tard ou la même semaine, et combien d’échéances le plan respecte.
+Par défaut, la feuille de route respecte la date de début prévue des projets qui n’ont pas encore démarré. **Simulation** permet de les avancer. Les dépendances, les échéances et les dates « Pas avant » restent en vigueur. Vous pouvez essayer plusieurs plans sans modifier les projets. La synthèse indique combien de projets finissent plus tôt, plus tard ou la même semaine, et combien d’échéances le plan respecte.
 
 - Faites glisser un projet pour changer son rang ou placez le focus sur sa ligne et appuyez sur **Alt + ↑** ou **Alt + ↓**. Les dates sont recalculées. Le trait sous chaque barre rappelle les dates prévues.
-- Pour essayer le plan sans un projet, commencez à faire glisser sa ligne. Déposez-la dans la zone **Retirer de l’exploration** qui apparaît au-dessus du tableau. Vous pouvez aussi utiliser le bouton du même nom dans le panneau du projet. Pour réintégrer le projet, cliquez sur **Remettre** au-dessus du tableau.
+- Pour essayer le plan sans un projet, commencez à faire glisser sa ligne. Déposez-la dans la zone **Retirer de la simulation** qui apparaît au-dessus du tableau. Vous pouvez aussi utiliser le bouton du même nom dans le panneau du projet. Pour réintégrer le projet, cliquez sur **Remettre** au-dessus du tableau.
 - Modifiez les paramètres ou choisissez **Comparer** pour mesurer leur effet sur la fin de la feuille de route, la durée moyenne des projets, les échéances tenues, les projets mis en pause et la capacité inutilisée alors que du travail attend. Chaque comparaison fait varier un seul paramètre.
 
-**Revenir aux dates prévues** abandonne l’exploration. Pour conserver le plan, remettez tous les projets retirés, puis choisissez **Valider** et confirmez. La validation enregistre le rang et les paramètres dans une nouvelle version et actualise les dates prévues de tout le portefeuille. Un projet déjà commencé garde son début prévu, sauf si celui-ci tombe après la fin proposée. Un projet sans début calculé garde ses dates. Si le calcul donne un début mais aucune fin, la validation efface la fin prévue.
+**Revenir aux dates prévues** abandonne la simulation. Pour conserver le plan, remettez tous les projets retirés, puis choisissez **Valider** et confirmez. La validation actualise les dates prévues dans les fiches des projets du portefeuille. La simulation devient la version en vigueur de la feuille de route. À la prochaine ouverture, le calcul reprend le classement des projets et les trois paramètres de la simulation. Un projet déjà commencé garde son début prévu, sauf si celui-ci tombe après la fin proposée. Un projet sans début calculé garde ses dates. Si le calcul donne un début mais aucune fin, la validation efface la fin prévue.
 
-Si la semaine, la version ou les dates calculées ont changé, examinez une nouvelle proposition avant de la valider.
+Si la semaine, la version ou les dates calculées ont changé, relancez la simulation et vérifiez le résultat avant de valider.
 
 ### Le tableau
 
