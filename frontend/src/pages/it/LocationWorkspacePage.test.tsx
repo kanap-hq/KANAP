@@ -146,6 +146,71 @@ describe('LocationWorkspacePage name refusals', () => {
   });
 });
 
+describe('LocationWorkspacePage save state', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocked.get.mockImplementation(async (url: string) => {
+      if (url === '/locations/loc-1') return { data: LOCATION };
+      return { data: [] };
+    });
+  });
+
+  /** Holds the write, so the test sees the state while it is on its way and chooses its end. */
+  function holdPatch() {
+    let settleLand: (value: { data: typeof LOCATION }) => void = () => undefined;
+    let settleRefuse: (reason: unknown) => void = () => undefined;
+    mocked.patch.mockImplementation(() => new Promise((resolve, fail) => {
+      settleLand = () => resolve({ data: LOCATION });
+      settleRefuse = fail;
+    }));
+    return {
+      land: (value: { data: typeof LOCATION }) => settleLand(value),
+      refuse: (reason: unknown) => settleRefuse(reason),
+    };
+  }
+
+  async function renameTo(name: string) {
+    fireEvent.click(await screen.findByText('Paris DC'));
+    const input = screen.getByDisplayValue('Paris DC');
+    fireEvent.change(input, { target: { value: name } });
+    fireEvent.blur(input);
+  }
+
+  it('says Saving, then Saved, in the top bar when a rename saves', async () => {
+    const write = holdPatch();
+    renderAt('/it/locations/loc-1/overview');
+    await renameTo('Lyon DC');
+    expect(await screen.findByText('common:status.saving')).toBeInTheDocument();
+    await act(async () => write.land({ data: LOCATION }));
+    expect(await screen.findByText('common:status.saved')).toBeInTheDocument();
+    expect(screen.queryByText('common:status.saving')).toBeNull();
+  });
+
+  it('takes Saved back when a second rename starts before it goes quiet', async () => {
+    const write = holdPatch();
+    renderAt('/it/locations/loc-1/overview');
+    await renameTo('Lyon DC');
+    expect(await screen.findByText('common:status.saving')).toBeInTheDocument();
+    await act(async () => write.land({ data: LOCATION }));
+    expect(await screen.findByText('common:status.saved')).toBeInTheDocument();
+
+    await renameTo('Rouen DC');
+    expect(await screen.findByText('common:status.saving')).toBeInTheDocument();
+    expect(screen.queryByText('common:status.saved')).toBeNull();
+  });
+
+  it('does not say Saved when the rename is refused', async () => {
+    const write = holdPatch();
+    renderAt('/it/locations/loc-1/overview');
+    await renameTo('Lyon DC');
+    expect(await screen.findByText('common:status.saving')).toBeInTheDocument();
+    await act(async () => write.refuse(duplicate));
+    expect(await screen.findByText('messages.locationNameTaken')).toBeInTheDocument();
+    expect(screen.queryByText('common:status.saved')).toBeNull();
+    expect(screen.queryByText('common:status.saving')).toBeNull();
+  });
+});
+
 describe('LocationWorkspacePage relations badge', () => {
   beforeEach(() => {
     vi.clearAllMocks();
