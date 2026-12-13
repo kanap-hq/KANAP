@@ -363,6 +363,23 @@ describe('Roadmap exploration', () => {
     expect(api.post).not.toHaveBeenCalled();
   });
 
+  it.each(['masked', 'refused'])('clears the named board immediately on a %s draft', async (kind) => {
+    api.get.mockResolvedValueOnce({ data: opening }).mockResolvedValueOnce({ data: draft });
+    api.post.mockResolvedValueOnce({ data: simulation });
+    renderAt('/portfolio/planning?view=board&request=REQ-3');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to simulation' }));
+    await screen.findByTestId('roadmap-panel');
+    if (kind === 'masked') api.get.mockResolvedValueOnce({ data: { ...request, bands: {} } });
+    else api.get.mockRejectedValueOnce({ response: { status: 403 } });
+    api.get.mockResolvedValueOnce({ data: { ...opening, readsPersons: false, persons: [], capacity: [], weeks: [] } });
+    fireEvent.click(button('Adjust effort'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('unavailable for simulation');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(/Payroll/)).toBeNull();
+    expect(screen.queryByText(/Ada Lovelace/)).toBeNull();
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
   it('drops the previous request when the next calculation refuses access', async () => {
     api.post.mockResolvedValueOnce({ data: simulation });
     api.get.mockResolvedValueOnce({ data }).mockResolvedValueOnce({ data: draft });

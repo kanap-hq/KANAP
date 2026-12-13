@@ -43,13 +43,19 @@ export default function RequestEffort(props: Props) {
       params: { ref: props.requestRef }, signal,
     })).data,
   });
+  // The participant or reporting rights can change without a new login. Drop the
+  // previously named board immediately, even when the draft itself is readable.
+  const revoked = lostAccess(draft.error) || (props.roadmap.readsPersons && !!draft.data && !draft.data.it);
+  const { close, onLostAccess } = props;
+  React.useEffect(() => {
+    if (!revoked) return;
+    close();
+    onLostAccess();
+  }, [revoked, close, onLostAccess]);
+  if (revoked) return null;
   if (draft.data && !draft.error) return <Editor {...props} source={draft.data} />;
-  const dismiss = () => {
-    props.close();
-    if (lostAccess(draft.error)) props.onLostAccess();
-  };
   return (
-    <KanapDialog open title={t(K + 'title')} showSave={false} onClose={dismiss} onSave={dismiss}>
+    <KanapDialog open title={t(K + 'title')} showSave={false} onClose={close} onSave={close}>
       {draft.error ? <Box role="alert">{getApiErrorMessage(draft.error, t, t('planning.board.loadFailed'))}</Box>
         : <CircularProgress size={20} />}
     </KanapDialog>

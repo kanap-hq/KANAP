@@ -54,6 +54,7 @@ function RoadmapContent() {
   const input = shown?.input;
   const canSimulate = hasLevel('portfolio_requests', 'reader');
   const askedRequest = searchParams.get('request');
+  const [requestUnavailable, setRequestUnavailable] = React.useState(false);
   const compareButton = React.useRef<HTMLButtonElement>(null);
 
   // The address is read once per reference asked, on the first answer: a refetch does not
@@ -173,6 +174,7 @@ function RoadmapContent() {
     && subscription?.access_allowed !== false && data.projects.every((p) => p.id);
   const blocked = !!data.simulatedRequest || pending || failed || conflict || !!input?.removed.length || validation.isPending;
   const change = (next: Exploration) => {
+    setRequestUnavailable(false);
     if (selection?.kind === 'compare') select(null);
     calculate(next);
   };
@@ -257,7 +259,7 @@ function RoadmapContent() {
     <>
       <Stack direction="row" alignItems="center" flexWrap="wrap" useFlexGap gap={1} sx={{ mb: 1.5 }}>
         {canSimulate && <RequestSimulation roadmap={data} change={simulate} current={input?.request}
-          asked={askedRequest} dismiss={dismissRequest} onLostAccess={back}
+          asked={askedRequest} dismiss={dismissRequest} onLostAccess={() => { setRequestUnavailable(true); back(); }}
           disabled={pending || validation.isPending || !!restart} />}
         {input ? (
           <>
@@ -282,6 +284,9 @@ function RoadmapContent() {
           </Button>
         )}
       </Stack>
+      {requestUnavailable && <Box role="alert" sx={{ mb: 1, fontSize: 13, color: 'kanap.danger' }}>
+        {t('errors:roadmap_request_unavailable')}
+      </Box>}
       {(error || (restart && !pending)) && (
         <Stack role="alert" direction="row" alignItems="center" gap={1} sx={{ mb: 1, fontSize: 13, color: 'kanap.danger' }}>
           {restart && !failed
