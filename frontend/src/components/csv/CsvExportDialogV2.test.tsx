@@ -110,6 +110,27 @@ describe('CsvExportDialogV2', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('offers the importable application file by default and sends the reading preset only on request', async () => {
+    get.mockResolvedValueOnce({ data: {
+      fields: [{ csvColumn: 'name', exportable: true, importable: true }],
+      presets: [{ name: 'reading', label: 'Companies and deployments (read only)', fields: ['name'] }],
+    } });
+    const onClose = vi.fn();
+    const dialog = (open: boolean) => <CsvExportDialogV2 open={open} onClose={onClose} endpoint="/applications" />;
+    const view = render(dialog(true));
+    const select = await screen.findByRole('combobox');
+    expect(select).toHaveTextContent('csv.presets.applications.full');
+    fireEvent.mouseDown(select);
+    fireEvent.click(await screen.findByRole('option', { name: 'Companies and deployments (read only)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'csv.exportData' }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/applications/export', expect.objectContaining({
+      params: expect.objectContaining({ scope: 'data', language: 'fr', preset: 'reading' }),
+    })));
+    view.rerender(dialog(false));
+    view.rerender(dialog(true));
+    expect(await screen.findByRole('combobox')).toHaveTextContent('csv.presets.applications.full');
+  });
+
   it('writes the file in the screen language, and says so', async () => {
     render(<CsvExportDialogV2 open onClose={() => undefined} endpoint="/assets" />);
     expect(await screen.findByText('csv.csvFileNoteFlexible')).toBeInTheDocument();

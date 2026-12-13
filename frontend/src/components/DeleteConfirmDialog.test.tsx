@@ -20,6 +20,28 @@ async function renderIn(lng: string, count: number) {
 }
 
 describe('DeleteConfirmDialog', () => {
+  it('keeps the confirmation label while deleting, including a custom action', async () => {
+    await i18n.changeLanguage('en');
+    for (const confirmLabel of [undefined, 'Delete anyway']) {
+      const dialog = (loading: boolean) => (
+        <I18nextProvider i18n={i18n}>
+          <ThemeProvider theme={createAppTheme('light')}>
+            <DeleteConfirmDialog
+              open onClose={() => undefined} onConfirm={() => undefined}
+              itemCount={1} loading={loading} confirmLabel={confirmLabel}
+            />
+          </ThemeProvider>
+        </I18nextProvider>
+      );
+      const { rerender, unmount } = render(dialog(false));
+      const name = confirmLabel ?? 'Delete';
+      expect(screen.getByRole('button', { name })).toBeEnabled();
+      rerender(dialog(true));
+      expect(screen.getByRole('button', { name, busy: true })).toBeDisabled();
+      unmount();
+    }
+  });
+
   it('speaks of one item in the singular', async () => {
     await renderIn('fr', 1);
     const dialog = screen.getByRole('dialog');

@@ -1,4 +1,5 @@
 import { AiEntityFilterRegistry } from '../ai-filter.types';
+import { middlewareJoins } from '../../../interfaces/interface-middleware';
 import { effectiveCompanyIdsSql, hasOutOfRuleSql } from '../../../interfaces/interface-companies';
 
 export const interfacesRegistry: AiEntityFilterRegistry = {
@@ -51,8 +52,20 @@ export const interfacesRegistry: AiEntityFilterRegistry = {
       description: 'Interface route type.',
       values: ['direct', 'via_middleware'],
       discoverable: true,
+      sortable: true,
+      groupable: true,
+    },
+    middleware: {
+      ai: 'middleware',
+      grid: 'middleware',
+      type: 'set',
+      description: 'Middleware applications on the interface. Use APP references from get_filter_values, which also gives the names. '
+        + 'Any selected application matches. [null] finds interfaces without middleware.',
+      dynamic: true,
+      discoverable: true,
       sortable: false,
       groupable: true,
+      aliases: ['eai', 'middleware_applications'],
     },
     source_application: {
       ai: 'source_application',
@@ -117,6 +130,7 @@ export const interfacesRegistry: AiEntityFilterRegistry = {
   sortFields: {
     label: 'name',
     interface_reference: 'interface_reference',
+    integration_route_type: 'integration_route_type',
     interface_id: 'interface_id',
     name: 'name',
     lifecycle: 'lifecycle',
@@ -137,6 +151,7 @@ export const interfacesRegistry: AiEntityFilterRegistry = {
       data_category: { expression: 'i.data_category' },
       data_class: { expression: 'i.data_class' },
       integration_route_type: { expression: 'i.integration_route_type' },
+      middleware: { expression: 'ma.sequential_id', joins: middlewareJoins('i') },
       source_application: {
         expression: 'sa.name',
         joins: ['LEFT JOIN applications sa ON sa.id = i.source_application_id AND sa.tenant_id = i.tenant_id'],
