@@ -1,3 +1,5 @@
+import type { CsvLanguage } from '../common/csv-sheet';
+import { assetEnvironmentLabel } from '../assets/asset-environments';
 import type { EntityManager } from 'typeorm';
 import { importCell } from '../common/csv/csv-import-cells';
 import { findCompany, type AudienceDirectory } from './application-audience-csv';
@@ -52,7 +54,7 @@ const rank = (environment: string) => {
 };
 
 /** The Deployments cell of each application, for the export: production first, then by name and companies. */
-export async function deploymentCellsOf(manager: EntityManager, tenantId: string, appIds: string[]): Promise<Map<string, string>> {
+export async function deploymentCellsOf(manager: EntityManager, tenantId: string, appIds: string[], readingLanguage?: CsvLanguage): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (appIds.length === 0) return out;
   const rows: Array<{ application_id: string; environment: string; name: string | null; companies: Array<{ name: string; item_number: number | null }> | null }> = await manager.query(
@@ -66,14 +68,19 @@ export async function deploymentCellsOf(manager: EntityManager, tenantId: string
     [tenantId, appIds],
   );
   const byApp = new Map<string, string[]>();
-  const entries = rows.map((row) => ({ ...row, text: deploymentEntry(row.environment, row.name, row.companies ?? []) }));
+  const entries = rows.map((row) => ({ ...row, text: deploymentEntry(row.environment, row.name, row.companies ?? [], readingLanguage) }));
   entries.sort((a, b) => rank(a.environment) - rank(b.environment) || a.text.localeCompare(b.text, undefined, { sensitivity: 'base' }));
   for (const entry of entries) byApp.set(entry.application_id, [...(byApp.get(entry.application_id) ?? []), entry.text]);
   for (const [appId, texts] of byApp) out.set(appId, texts.join(LIST_SEPARATOR));
   return out;
 }
 
-function deploymentEntry(environment: string, name: string | null, companies: Array<{ name: string; item_number: number | null }>): string {
+function deploymentEntry(environment: string, name: string | null, companies: Array<{ name: string; item_number: number | null }>, readingLanguage?: CsvLanguage): string {
+  if (readingLanguage) {
+    const label = assetEnvironmentLabel(environment, readingLanguage);
+    const title = name?.trim() ? `${label} (${name.trim()})` : label;
+    return companies.length ? `${title} · ${companies.map((company) => company.name).join(', ')}` : title;
+  }
   const head = name?.trim() ? `${environment}${NAME_MARK}${escapeName(name.trim())}` : environment;
   return companies.length > 0 ? `${head}${COMPANIES_MARK}${companies.map((company) => escapeName(company.name)).join(COMPANY_SEPARATOR)}` : head;
 }

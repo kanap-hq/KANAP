@@ -624,7 +624,7 @@ Aus der Anwendungsliste:
 
 **Format**: **CSV** oder **Excel (.xlsx)**, im Dialog gewählt und von Ihrem Browser gespeichert. Die Arbeitsmappe enthält dieselben Spalten wie die CSV-Datei auf einem Blatt, mit Zahlen und Datumsangaben als Werte, die Excel sortieren und filtern kann. Der Import liest beides; in einer Arbeitsmappe liest er das erste Blatt. Siehe [CSV- und Excel-Dateien](csv-files.md).
 
-**Spalten**: Die Datei beginnt mit `id` und der Referenz (`APP-12`), dann folgen die Spalten dem Arbeitsbereich, Registerkarte für Registerkarte. Ihre Titel stehen in der Sprache Ihrer Oberfläche, und der Import liest sie in jeder Sprache. Der Import ignoriert die Referenz.
+**Spalten**: Der vollständige Export beginnt mit `id` und der Referenz (`APP-12`), dann folgen die Spalten dem Arbeitsbereich, Registerkarte für Registerkarte. Ihre Titel stehen in der Sprache Ihrer Oberfläche, und der Import liest sie in jeder Sprache. Der Import ignoriert die Referenz.
 
 **Sprache der Werte**: Katalogwerte (Kategorie, Lebenszyklus, Kritikalität, Cyberkritikalität, Wiederherstellungswelle, Datenklasse, Zugriffsmethoden) und der Status werden so geschrieben, wie der Bildschirm sie zeigt, in der Sprache Ihres Bildschirms: `Active` auf Englisch, `Aktiv` auf Deutsch. Ein Name, den Ihre Organisation einem Wert unter **IT-Landschaft > Einstellungen** gegeben hat, bleibt unverändert.
 
@@ -632,8 +632,11 @@ Aus der Anwendungsliste:
 
 | Voreinstellung | Beschreibung |
 |--------|-------------|
-| **Vollständiger Export** | Alle exportierbaren Felder einschließlich berechneter/schreibgeschützter Daten (Zeitstempel, Datenhaltung, Benutzermetriken) |
-| **Datenanreicherung** | Nur importierbare Felder: ideal für Round-Trip-Bearbeitungs-Workflows |
+| **Vollständiger Export (zum Reimport)** | Alle Felder einschließlich berechneter Werte. Diese Option ist voreingestellt. |
+| **Datenanreicherung** | Nur Felder, die Sie bearbeiten und wieder importieren können. |
+| **Unternehmen und Bereitstellungen (schreibgeschützt)** | Referenz, Anwendung, Unternehmen, Abteilungen und Bereitstellungen. Die Datei enthält **Gesamter Konzern** und Bezeichnungen wie **Prod (Europa) · Nord, Süd**. Der Import lehnt diese Kopie ab. |
+
+In Dateien für den Reimport steht `__ALL__` für den gesamten Konzern. Das Hilfesymbol neben **Vorlage herunterladen** zeigt, wie Sie [Bereitstellungen](#csv-deployments) eingeben. Bei einem unbekannten Unternehmen oder einer unbekannten Abteilung nennt der Bericht den Namen und die zu korrigierende Zeile.
 
 **Vorlagen-Export**: Lädt nur Spaltenköpfe herunter: nützlich für die Vorbereitung von Importdateien mit der korrekten Struktur. Die Vorlage enthält alle importierbaren Felder, mit den Spaltentiteln des Exports in der Sprache Ihrer Oberfläche. Siehe [CSV- und Excel-Dateien](csv-files.md).
 

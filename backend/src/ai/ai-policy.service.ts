@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { codedForbidden, moduleRightRequired, requestContextMissing } from '../auth/module-right-required';
+import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
+import { businessContributorNoAccess, codedForbidden, moduleRightRequired, requestContextMissing } from '../auth/module-right-required';
 import { throwFeatureDisabled } from '../common/feature-gates';
 import { StripeConfigService } from '../billing/stripe';
 import { Subscription } from '../billing/subscription.entity';
@@ -412,16 +413,27 @@ export class AiPolicyService {
     return !!second && this.hasPermission(state, second.resource, second.level);
   }
 
+  // The interface screen requires unrestricted application read access, even for filter options.
+  private async interfacesRestricted(context: AiExecutionContext, manager: EntityManager): Promise<boolean> {
+    return !!(await resolveBusinessContributorScopeForUser({
+      manager, userId: context.userId, tenantId: context.tenantId,
+    }, 'applications', 'reader'));
+  }
+
   /**
    * The right of a family: its own right at `level` (the family's level when none is given), or,
    * at the family's own level, its second right. Refused in words with the screen it opens.
    */
   private async assertFamilyRight(
-    userId: string,
+    context: AiExecutionContext,
     entityType: AiQueryEntityType | AiContextEntityType,
     manager: EntityManager,
     level?: PermissionLevel,
   ): Promise<void> {
+    const { userId } = context;
+    if (entityType === 'interfaces' && await this.interfacesRestricted(context, manager)) {
+      throw businessContributorNoAccess('interfaces', 'Business Contributor cannot access interfaces');
+    }
     const resource = ENTITY_RESOURCE[entityType];
     const asked = entityReadLevel(entityType, level);
     const second = level === undefined ? ENTITY_SECOND_RIGHT[entityType] : undefined;
@@ -497,7 +509,7 @@ export class AiPolicyService {
   ): Promise<boolean> {
     if (!KNOWN_ENTITY_TYPES.has(entityType) || entityTypeFeature(entityType)) return false;
     try {
-      await this.assertFamilyRight(context.userId, entityType, manager, level);
+      await this.assertFamilyRight(context, entityType, manager, level);
       if (await this.isReservedFamilyClosed(context, entityType, manager)) return false;
       return true;
     } catch (error) {
@@ -848,7 +860,7 @@ export class AiPolicyService {
     entityType: AiQueryEntityType | AiContextEntityType,
     manager: EntityManager,
   ): Promise<void> {
-    await this.assertFamilyRight(context.userId, entityType, manager);
+    await this.assertFamilyRight(context, entityType, manager);
     const feature = entityTypeFeature(entityType);
     if (feature) throwFeatureDisabled(feature);
     if (await this.isReservedFamilyClosed(context, entityType, manager)) throw new DataAccessReservedException();
@@ -894,12 +906,14 @@ export class AiPolicyService {
         return true;
       }
     };
+    let interfacesRestricted: boolean | undefined;
     // `secondRight`: the family read at its own level, which its second right also opens.
     const reads = async (entityType: AiQueryEntityType | AiContextEntityType, level: PermissionLevel, unscopedOnly: boolean, secondRight = false) =>
       // Checked before the permissions: an administrator passes every permission check.
       KNOWN_ENTITY_TYPES.has(entityType) && !entityTypeFeature(entityType)
       && (this.hasPermission(state, ENTITY_RESOURCE[entityType], entityReadLevel(entityType, level))
         || (secondRight && this.holdsSecondRight(state, entityType)))
+      && (entityType !== 'interfaces' || !(interfacesRestricted ??= await this.interfacesRestricted(context, manager)))
       && (!unscopedOnly || !(await isLimited()));
 
     const readable: Array<AiQueryEntityType | AiContextEntityType> = [];

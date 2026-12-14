@@ -624,7 +624,7 @@ From the Applications list:
 
 **Format**: **CSV** or **Excel (.xlsx)**, chosen in the dialog and remembered in your browser. The workbook holds the same columns as the CSV on one sheet, with numbers and dates as values Excel can sort and filter. The import reads either; in a workbook, it reads the first sheet. See [CSV and Excel files](csv-files.md).
 
-**Columns**: the file starts with `id` and the reference (`APP-12`), then the columns follow the workspace, tab by tab. Their titles are in the language of your screen, and the import reads them in any language. The import ignores the reference.
+**Columns**: the full export starts with `id` and the reference (`APP-12`), then the columns follow the workspace, tab by tab. Their titles are in the language of your screen, and the import reads them in any language. The import ignores the reference.
 
 **Language of the values**: catalog values (category, lifecycle, criticality, cyber criticality, recovery wave, data class, access methods) and the status are written as the screen shows them, in the language of your screen: `Active` in English, `Actif` in French. A name your organization gave a value in **IT Landscape > Settings** stays as it is.
 
@@ -632,8 +632,11 @@ From the Applications list:
 
 | Preset | Description |
 |--------|-------------|
-| **Full Export** | All exportable fields including computed/read-only data (timestamps, data residency, user metrics) |
-| **Data Enrichment** | Only importable fields, ideal for round-trip editing workflows |
+| **Full export (for reimport)** | All fields, including calculated values. This is the default. |
+| **Data enrichment** | Only fields you can edit and import again. |
+| **Companies and deployments (read only)** | Reference, application, companies, departments and deployments. The file shows **Whole group** and names such as **Prod (Europe) · North, South**. The import rejects this copy. |
+
+In files for reimport, `__ALL__` means the whole group. The help icon beside **Download template** shows how to enter [deployments](#csv-deployments). If a company or department is unknown, the report gives its name and the row to correct.
 
 **Template export**: Downloads headers only, useful for preparing import files with the correct structure. The template includes all importable fields, with the column titles of the export in the language of your screen. See [CSV and Excel files](csv-files.md).
 
