@@ -94,7 +94,7 @@ Entity-to-resource mapping:
 | `get_filter_values` | Discovers exact set-like filter values for supported AI fields. | Returns `fields_ignored` and `complete=false` when a field is unsupported. |
 | `get_entity_detail` | Returns one readable entity as an AI-safe detailed DTO. | One item at a time. Use after `query_entities` identifies the target item. |
 | `get_entity_context` | Relationship-rich context for applications, assets, projects, requests, and tasks. | Complements detail reads; not the generic detail mechanism. |
-| `get_roadmap` | Forecast finishes, delays, planned workload and availability on the portfolio roadmap. | Requires Portfolio planning and Projects. Portfolio reports allows named people and lifts the participation mask on the roadmap. |
+| `get_roadmap` | Forecast finishes and their causes, missing data, current validation, planned workload and availability on the portfolio roadmap. | Requires Portfolio planning and Projects. Portfolio reports allows named people and lifts the participation mask on the roadmap. |
 | `get_entity_comments` | Paginated comments for projects and tasks. | Uses `offset` and `limit`; request comments are not exposed yet. |
 | `search_knowledge` | Searches readable knowledge documents. | Uses `offset` and `limit`; library permissions apply. |
 | `get_document` | Reads one knowledge document's markdown DTO. | Attachment binary content, versions, and workflow/activity are not exposed here. |

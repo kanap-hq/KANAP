@@ -629,7 +629,7 @@ export class AiToolRegistry {
         {
           name: 'get_roadmap',
           category: 'authoritative',
-          description: 'Reads the portfolio roadmap on opening. With no arguments, late_projects gives only projects finishing after their planned finish and the critical resource for each. mandatory_deadlines_at_risk separately lists missed or unconfirmed mandatory deadlines. A project may appear in both. A project gives its forecast finish. One team or person gives planned load by project and when at least half the capacity stays free. Only Portfolio reports readers see individuals. The tool measures no actual activity and gives no rankings. page_url links to the roadmap.',
+          description: 'Reads the portfolio roadmap on opening. With no arguments, late_projects gives only projects finishing after their planned finish and the critical resource for each. mandatory_deadlines_at_risk separately lists missed or unconfirmed mandatory deadlines. A project may appear in both. A project explains its date or why it has none, including dependencies, capacity and interruptions. Topic "missing" lists gaps in estimates, staffing, contributor profiles and default capacity on the roadmap. Topic "version" gives the last validation and current settings. One team or person gives planned load by project and when at least half the capacity stays free. Only Portfolio reports readers see individuals. The tool measures no actual activity and gives no rankings. page_url links to the roadmap.',
           inputSchema: AiRoadmapInput,
           inputSummary: fieldDescriptions(AiRoadmapInput),
           surfaces: ['chat', 'mcp'],
@@ -646,7 +646,7 @@ export class AiToolRegistry {
             }
             const tz = await timeZoneOf(manager, tenantId, userId, context.timeZone);
             const roadmap = await openRoadmap({ tenantId, userId, manager, access, tz });
-            return roadmapAnswer(roadmap, input, await this.mcpOrigin(context));
+            return roadmapAnswer(roadmap, input, await this.mcpOrigin(context), tz);
           },
         },
       ],

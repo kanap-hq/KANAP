@@ -240,6 +240,9 @@ async function testAReaderOfThePortfolioSettings(): Promise<void> {
       const detail = await server.call('get_entity_detail', { entity_type: 'contributors', entity_id: 'MEM-1' });
       assert.equal(detail.isError, false, detail.text);
       assert.equal(detail.json.entity.ref, 'MEM-1');
+      assert.equal(detail.json.data.availability_days, 12);
+      assert.equal(detail.json.data.availability_days_per_week, 2.8);
+      assert.equal(list.json.items[0].metadata.availability_days_per_week, 2.8);
       assert.deepEqual(detail.json.data.skills, [{ skill: 'SAP', category: 'ERP', level: 4, level_name: 'Expert' }]);
       assert.equal(typeof detail.json.entity.updated_at, 'string', 'the modification date in the detail');
       assert.match(detail.json.data.contributor_note, /date of the last change.*job title is kept on the person/);

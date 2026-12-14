@@ -382,11 +382,57 @@ async function testRoadmapTool(h: Harness, runner: QueryRunner, s: Seed) {
   assert.match(teamLoad('Etudes').summary, /No project capacity/);
   assert.match(teamLoad('Ètudes').summary, /Several teams match/);
 
+  const validatedVersion = { number: 2, validatedAt: '2026-12-10T23:10:00.000Z',
+    validatedBy: { id: 'private-id', firstName: 'Tanguy', lastName: 'Riouallon' } };
+  const current = roadmapAnswer({ ...page, version: validatedVersion }, { topic: 'version' }, null, 'Europe/Paris');
+  assert.match(current.summary, /Version 2.*2026-12-11.*Tanguy Riouallon/);
+  assert.match(current.summary, /2 simultaneous projects.*pauses allowed.*business effort excluded/);
+  assert.ok(!JSON.stringify(current).includes('private-id'));
+  const limitedVersion = roadmapAnswer({ ...page, version: validatedVersion, readsPersons: false }, { topic: 'version' }, null);
+  assert.doesNotMatch(limitedVersion.summary, /Tanguy|Riouallon/);
+  const none = { ...page, projects: [], missing: { excluded: [], signals: [], withoutCard: [], defaultAvailability: [], shareGaps: [] } };
+  assert.equal(roadmapAnswer(none, { topic: 'missing' }, null).total, 0);
+
+  const card = page.persons.find(p => p.ref === 'MEM-71')!;
+  const sameName = { ...card, id: 'duplicate', ref: 'MEM-81' };
+  const twoPeople = { ...page, persons: [...page.persons, sameName] };
+  assert.match(roadmapAnswer(twoPeople, { person: 'Maelys Quemener' }, null).summary, /Several people/);
+  assert.match(roadmapAnswer(twoPeople, { person: 'MEM-71' }, null).summary, /2 days per week/);
+
   // A missed mandatory deadline counts separately, even if the planned finish holds.
   const first = byRef(page, 'PRJ-51')!;
+  const limited = roadmapAnswer({ ...page, teams, readsPersons: false, projects: [{ ...first,
+    start: null, reason: { code: 'no_availability', who: [{ teamId: s.team }] } }] }, { project: first.ref }, null);
+  assert.ok(limited.items.some((l: string) => /assigned people.*Études/.test(l)));
+  const midweek = roadmapAnswer({ ...page, projects: [{ ...first, started: false, start: '2026-12-14',
+    plannedStart: '2026-12-16', notBefore: '2026-12-16' }] }, { project: first.ref }, null);
+  assert.ok(midweek.items.some((l: string) => /Earliest.*week of 2026-12-14/.test(l)));
+  assert.ok(midweek.items.some((l: string) => /planned start.*week of 2026-12-14/.test(l)));
+  assert.ok(midweek.items.some((l: string) => /Starts the week of 2026-12-14/.test(l)));
+  const who = { personId: card.id, teamId: s.team };
+  const fullWeek = roadmapAnswer({ ...page, capacity: [{ who, daysPerWeek: 30 / 13 }],
+    weeks: [{ monday: page.weekZero, load: [{ projectKey: first.key, who, days: 30 / 13 }] }] }, { person: card.ref }, null);
+  assert.match(fullWeek.summary, /2\.3 days planned out of 2\.3 days/);
+
   const deadline = { ...first, plannedEnd: weekMonday(4, page.today), againstCurrent: { code: 'holds', weeks: -1, who: null },
     deadline: page.weekZero, deadlineGapWeeks: 3 };
   const both = { ...byRef(page, 'PRJ-57')!, deadline: page.weekZero, deadlineGapWeeks: 2 };
+  const place = { projectKey: both.key, who: both.heldBy[0], weeks: 2 };
+  const part = { ...first.parts[0], waitWeeks: 2, pausedWeeks: 1, waitHolders: [place], pauseHolders: [place] };
+  const why = roadmapAnswer({ ...page, projects: [{ ...deadline, parts: [part, part],
+    deadlineMissing: [{ who: both.heldBy[0], days: 1.5 }], deadlineLateBecause: [both.key] }, both] }, { project: first.ref }, null);
+  assert.ok(why.items.some((l: string) => /Waited for a place for 2 weeks.*PRJ-57/.test(l)), 'longest wait across concurrent parts');
+  assert.ok(why.items.some((l: string) => /Paused for 1 week.*PRJ-57/.test(l)));
+  assert.ok(why.items.some((l: string) => /1.5 days more by the deadline/.test(l)));
+  const excluded = { ...none, missing: { ...none.missing, excluded: [
+    { project: first, code: 'effort_missing' }, { project: both, code: 'nobody_named' },
+    { project: { ...both, ref: null, name: null }, code: 'nobody_named' },
+  ], defaultAvailability: [both.heldBy[0]] } };
+  const gaps = roadmapAnswer(excluded, { topic: 'missing' }, null);
+  assert.equal(gaps.total, 3);
+  assert.match(gaps.summary, /without an effort estimate: 1\./);
+  assert.match(roadmapAnswer(page, { topic: 'missing' }, null).summary, /without a contributor profile: 1\./);
+  assert.match(roadmapAnswer(excluded, { project: first.ref }, null).summary, /no effort estimate/);
   const deadlines = roadmapAnswer({ ...page, projects: [deadline, both] }, {}, null);
   assert.match(deadlines.week_basis!, /last Friday on or before/);
   assert.equal(deadlines.late_projects.total, 1);
@@ -437,7 +483,14 @@ async function testRoadmapTool(h: Harness, runner: QueryRunner, s: Seed) {
     assert.match(masked.late_projects.items[0], /Unnamed project.*Equipe Odet/);
     assert.match(team.summary, /10 days of planned work/);
     assert.ok(team.items.some((line: string) => line.includes('PRJ-53')));
-    const text = JSON.stringify([masked, team, hidden]);
+    const restricted = await read('bcPlanning', { topic: 'missing' });
+    const visible = await read('bcPlanning', { project: 'PRJ-53' });
+    const text = JSON.stringify([masked, team, hidden, restricted, visible]);
+    assert.ok(!restricted.items.some((line: string) => /only the lead/.test(line)));
+    assert.ok(!visible.items.some((line: string) => /days per week/.test(line)), 'no individual capacity through a team');
+    assert.match((await read('bcPlanning', { topic: 'version' })).summary, /No roadmap has been validated/);
+    await assert.rejects(read('bcReports', { topic: 'version', project: 'PRJ-52' }), /Choose at most/);
+    await assert.rejects(read('noPortfolio', { topic: 'missing' }), /Portfolio planning and Projects/);
     for (const secret of [...s.foreignSecrets, ...s.personSecrets, 'hidden-', 'Ailleurs']) {
       assert.ok(!text.includes(secret), `${surface}: concealed ${secret}`);
     }
@@ -448,8 +501,19 @@ async function testRoadmapTool(h: Harness, runner: QueryRunner, s: Seed) {
     assert.match(report.summary, /PRJ-57 Inventaire en retard.*weeks? late.*Erwan Kerdoncuff/);
     assert.ok(report.summary.includes(byRef(page, 'PRJ-57')!.end!));
     assert.ok(report.page_url.endsWith('/portfolio/planning?view=board&project=PRJ-57'));
+    assert.ok(report.items.some((line: string) => /Erwan Kerdoncuff.*4 days.*2 days per week/.test(line)));
+    const why = await read('bcReports', { project: 'PRJ-52' });
+    assert.ok(why.items.some((line: string) => /Depends on PRJ-51 Refonte confidentielle/.test(line)));
+    const held = await read('bcReports', { project: 'PRJ-54' });
+    assert.match(held.summary, /on hold/);
+    const incomplete = await read('bcReports', { topic: 'missing' });
+    assert.equal(incomplete.total, 3);
+    assert.ok(incomplete.items.some((line: string) => /PRJ-52.*only the lead/.test(line)));
+    assert.ok(incomplete.items.some((line: string) => /Yuna Sanscarte.*no contributor profile/.test(line)));
+    assert.ok(incomplete.page_url.endsWith('/portfolio/planning?view=board'));
     const person = await read('bcReports', { person: 'Maëlys Quemener' });
     assert.match(person.summary, /6 days of planned work/);
+    assert.match(person.summary, /2 days per week/);
     assert.ok(person.summary.includes(weekMonday(4, page.today)), 'a lighter week before the last busy week is not a release');
     assert.ok(person.page_url.endsWith('/portfolio/planning?view=board&contributor=MEM-71'));
     const week = await read('bcReports', { person: 'MEM-71', week: weekMonday(3, page.today) });

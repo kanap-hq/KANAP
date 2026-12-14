@@ -712,17 +712,30 @@ Only visible projects are included. The optional offset pages through the result
 With no arguments, `get_roadmap` reports projects that finish after their
 planned finish in `late_projects`. The separate `mandatory_deadlines_at_risk`
 list covers missed or unconfirmed mandatory deadlines. Each has its own total.
-A project can appear in both lists. A `project` reference selects one finish.
+A project can appear in both lists. A `project` reference explains its forecast
+from the same dependencies, critical resources, waits, pauses and deadline
+constraints as the project panel. If there is no calculated date, it explains
+why. An unknown reference and a concealed one receive the same answer.
+
+Use `topic: missing` for the five checks on the roadmap's completion panel.
+Only readable projects appear by name or count. People appear by team for
+readers without Portfolio reports. Use `topic: version` to see the validation
+date in the caller's time zone and the active settings. Only readers of
+Portfolio reports see the author. A workspace without a validated version
+returns its default settings. These topics accept only `offset` alongside them.
 For forecasts, `week_basis` explains that delays count from the last Friday
 on or before the planned finish or deadline.
 A `team` name or a `person` name or MEM reference selects planned workload.
 The tool reports the week containing `week` (YYYY-MM-DD, this week by default)
 and lists work by project across the plan, or for that week alone when given.
+Project capacity is expressed in days per week. Contributor lookups also give
+`availability_days_per_week` alongside the original monthly `availability_days`
+field. Filters and sorting on that monthly field keep their units.
 Capacity is at least half free from the Monday after the last week over
 half capacity, using combined capacity for teams. If capacity is unknown
 or the load runs past the calculation horizon, it gives no release date.
 Replies include a roadmap link (`page_url`). Lists continue with `offset`
-set to `next_offset`, 25 projects per list per page. The same offset advances both lists.
+set to `next_offset`, 25 entries per list per page. The same offset advances both lists.
 
 `list_help_topics` and `read_help_section` read the user manual of the running
 version through `AiHelpManualService` (`ai-help-manual.service.ts`). The API image

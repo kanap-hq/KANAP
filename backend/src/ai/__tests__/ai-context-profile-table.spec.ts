@@ -82,6 +82,9 @@ const L9_REFERENCE_DATA_PHRASES: Array<{ prompt: string; profile: AiContextProfi
 
 const FIXTURE_ROWS: Row[] = [
   { prompt: 'Dans la feuille de route, quand l’équipe Web se libère-t-elle ?', profile: 'read_query', mode: 'read', tools: ['get_roadmap'] },
+  { prompt: 'Quelle est la dernière version de la feuille de route ?', profile: 'read_query', mode: 'read', tools: ['get_roadmap'] },
+  { prompt: 'What is the current roadmap version?', profile: 'read_query', mode: 'read', tools: ['get_roadmap'] },
+  { prompt: 'Pourquoi PRJ-5 finit-il si tard dans la feuille de route ?', profile: 'entity_inspection', mode: 'entity', tools: ['get_roadmap'] },
   { prompt: 'Search the web for an example roadmap', profile: 'web', mode: 'web', tools: ['web_search'] },
   // Incident administrator writes: an INC reference and an imperative verb.
   { prompt: 'Rouvre INC-3', profile: 'write_business', mode: 'write' },
