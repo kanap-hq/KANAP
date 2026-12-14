@@ -331,16 +331,16 @@ async function testTheBlockForFiveAccounts(): Promise<void> {
             assert.match(context.fields_withheld.find((entry: any) => entry.field === 'cost.people').reason, /Detailed reader/);
             // `budget.baseline.taken_by` names who froze the budget, as the Costs tab shows it to a
             // reader: a name, not a cost by person; the seed's member froze it, Alice and Bob did not.
-            for (const forbidden of ['Alice', 'Bob', 'daily_rate', 'rate_origin', '"people"', '"team"']) assert.ok(!costText.includes(forbidden), `${where}: no ${forbidden}`);
+            for (const forbidden of ['Alice', 'Bob', 'daily_rate', 'day_rate', 'rate_origin', '"people"', '"team"']) assert.ok(!costText.includes(forbidden), `${where}: no ${forbidden}`);
             if (family === 'projects') {
               assert.deepEqual(cost.time_by_contract_type.map((block: any) => [block.contract_type, block.years.find((e: any) => e.year === Y).estimate_amount]),
                 [['Internal', 5000], ['External', 8000]], `${where}: each contract type named, with its amount`);
             }
           } else if (family === 'projects') {
             const rates = cost.time_by_contract_type.flatMap((block: any) => block.people ?? []).map((p: any) => [p.first_name, p.daily_rate]).sort();
-            // A person's year holds amounts and days, each under its unit.
+            // A person's year holds amounts, days and the rate used.
             assert.deepEqual(Object.keys(cost.time_by_contract_type[0].people[0].years[0]).sort(),
-              ['actual_amount', 'actual_days', 'at_completion_amount', 'at_completion_days', 'estimate_amount', 'estimate_days', 'year'], `${where}: units`);
+              ['actual_amount', 'actual_days', 'at_completion_amount', 'at_completion_days', 'day_rate', 'day_rate_origin', 'estimate_amount', 'estimate_days', 'year'], `${where}: units`);
             assert.deepEqual(rates, [['Alice', 500], ['Bob', 800]], `${where}: each person with the rate the Costs tab shows`);
           }
           if (account === 'limited') {
@@ -396,14 +396,15 @@ async function testTheTimeZoneOfThePerson(): Promise<void> {
 }
 
 /**
- * Bob (External, 800 a day), covered by line A on the row "Senior consultant" priced 1 000 a day,
- * logs a day in Y: Kad and MCP read his actual at the row's price, as the Costs tab does.
+ * Bob (External, 800 a day), covered by line B on the row "Senior consultant" priced 1 000 a day,
+ * logs a day in Y and 7 hours in Y+1. Only the first year has a price on the line.
  */
 async function testTheRowOfACoveredMember(): Promise<void> {
   const { AiEntityService } = require('../ai-entity.service');
+  const { AiQueryExecutor } = require('../query/ai-query.executor');
   await inTransaction(async (runner, s) => {
     const [bob] = await runner.query(`SELECT id::text AS id FROM users WHERE tenant_id = $1 AND first_name = 'Bob'`, [s.tenantId]);
-    const [version] = await runner.query(`SELECT id::text AS id FROM spend_versions WHERE tenant_id = $1 AND spend_item_id = $2`, [s.tenantId, s.lines.A]);
+    const [version] = await runner.query(`SELECT id::text AS id FROM spend_versions WHERE tenant_id = $1 AND spend_item_id = $2`, [s.tenantId, s.lines.B]);
     const calendar = await one(runner, `INSERT INTO working_day_profiles (tenant_id, code, name) VALUES ($1, 'FR', 'France') RETURNING id`, [s.tenantId]);
     const round = await one(runner,
       `INSERT INTO spend_round_inputs (tenant_id, version_id, measure, period_start, period_end, method, fte) VALUES ($1, $2, 'planned', $3, $4, 'manual', 1) RETURNING id`,
@@ -413,20 +414,29 @@ async function testTheRowOfACoveredMember(): Promise<void> {
        VALUES ($1, $2, 1, 'Senior consultant', 'people', 1, 1000, 'per_day', 'per_month', $3, $4, $5) RETURNING row_key AS id`,
       [s.tenantId, round, calendar, `${Y}-01-01`, `${Y}-12-31`]);
     await runner.query(`UPDATE portfolio_project_opex SET covered_user_ids = $3::jsonb, covered_rate_rows = $4::jsonb WHERE tenant_id = $1 AND project_id = $2 AND opex_id = $5`,
-      [s.tenantId, s.project, JSON.stringify([bob.id]), JSON.stringify({ [bob.id]: { row_key: key, label: 'Senior consultant' } }), s.lines.A]);
-    await runner.query(`INSERT INTO portfolio_project_time_entries (tenant_id, project_id, category, user_id, hours, logged_at) VALUES ($1, $2, 'it', $3, 8, $4)`,
-      [s.tenantId, s.project, bob.id, `${Y}-03-02T10:00:00Z`]);
+      [s.tenantId, s.project, JSON.stringify([bob.id]), JSON.stringify({ [bob.id]: { row_key: key, label: 'Senior consultant' } }), s.lines.B]);
+    await runner.query(`INSERT INTO portfolio_project_time_entries (tenant_id, project_id, category, user_id, hours, logged_at) VALUES ($1, $2, 'it', $3, 8, $4), ($1, $2, 'it', $3, 7, $5)`,
+      [s.tenantId, s.project, bob.id, `${Y}-03-02T10:00:00Z`, `${Y + 1}-03-02T10:00:00Z`]);
     for (const surface of ['chat', 'mcp'] as const) {
-      const context = await app.get(AiEntityService).getEntityContext(aiContext(runner, s, 'member', surface), { entity_type: 'projects', entity_id: 'PRJ-1' });
-      const people = (context.cost.time_by_contract_type as any[]).flatMap((block) => block.people ?? []);
-      const person = people.find((entry: any) => entry.user_id === bob.id);
-      assert.equal(person.rate_origin, 'line', `${surface}: Bob's rate is the row's`);
-      assert.equal(person.daily_rate, 1000, `${surface}: the row's price`);
-      assert.equal(person.years.find((entry: any) => entry.year === Y).actual_amount, 1000, `${surface}: his day valued at the row`);
-      // R27: his 10 estimated days are on his row; line A (1 000, 10 %) gives them up, down to 0.
-      assert.equal(person.years.find((entry: any) => entry.year === Y).estimate_amount, 10000, `${surface}: his estimate on his row`);
-      const lineA = (context.cost.lines as any[]).find((line) => line.product_name === 'Line A');
-      assert.deepEqual(lineA.years.find((entry: any) => entry.year === Y).counted, { estimate_amount: 0, at_completion_amount: 0 }, `${surface}: line A counts the rest`);
+      const ctx = aiContext(runner, s, 'member', surface);
+      const input = { entity_type: 'projects', entity_id: 'PRJ-1' } as const;
+      const context = await app.get(AiEntityService).getEntityContext(ctx, input);
+      const detail = await app.get(AiQueryExecutor).executeDetail(ctx, input);
+      for (const { cost } of [context, detail]) {
+        const people = (cost.time_by_contract_type as any[]).flatMap((block) => block.people ?? []);
+        const person = people.find((entry: any) => entry.user_id === bob.id);
+        assert.equal(person.rate_origin, 'line');
+        assert.equal(person.daily_rate, 1000);
+        const first = person.years.find((entry: any) => entry.year === Y);
+        const next = person.years.find((entry: any) => entry.year === Y + 1);
+        assert.deepEqual([first.day_rate, first.day_rate_origin, first.actual_amount], [1000, 'line', 1000], `${surface}: line price`);
+        // 7 hours = 0.875 days. The amount uses the full precision even though the tab shows 0.88.
+        assert.equal(next.actual_days, 0.88);
+        assert.deepEqual([next.day_rate, next.day_rate_origin, next.actual_amount], [800, 'employment_type', 700], `${surface}: contract rate next year`);
+        assert.equal(first.estimate_amount, 10000, `${surface}: his estimate on his row`);
+      }
+      const lineB = (context.cost.lines as any[]).find((line) => line.product_name === 'Line B');
+      assert.deepEqual(lineB.years.find((entry: any) => entry.year === Y).counted, { estimate_amount: 0, at_completion_amount: 0 }, `${surface}: line B counts the rest`);
       assertSameFigures(context.cost, json(await routeCosts(runner, s, 'member', 'projects', s.project)), `${surface}: the Costs tab's figures`);
     }
     // Neither the rows of a line, nor the row chosen for a member, nor a row's key: at no level.
@@ -434,6 +444,13 @@ async function testTheRowOfACoveredMember(): Promise<void> {
       await as(runner, s, account, async () => {
         for (const surface of ['chat', 'mcp'] as const) {
           const context = await app.get(AiEntityService).getEntityContext(aiContext(runner, s, account, surface), { entity_type: 'projects', entity_id: 'PRJ-1' });
+          if (account === 'limited') {
+            const people = (context.cost.time_by_contract_type as any[]).flatMap((block) => block.people ?? []);
+            const person = people.find((entry: any) => entry.user_id === bob.id);
+            const first = person.years.find((entry: any) => entry.year === Y);
+            assert.deepEqual([first.day_rate, first.day_rate_origin, first.actual_amount], [null, 'none', 1000], `${surface}: restricted price, visible total`);
+            assert.equal(person.rate_row_missing_years, undefined);
+          }
           assert.ok(!/row_key|day_rates|covered_rate_rows/.test(JSON.stringify(context.cost)), `${account}, ${surface}: no row of the line in the block`);
           assert.ok(!JSON.stringify(context.cost).includes(key), `${account}, ${surface}: no key of a row`);
         }
@@ -441,6 +458,26 @@ async function testTheRowOfACoveredMember(): Promise<void> {
     }
   });
   console.log('ok - the actual of a covered member valued at the row of the line, as the Costs tab');
+}
+
+async function testUncostedDaysSinceFreeze(): Promise<void> {
+  const { PortfolioCostBaselinesService } = require('../../portfolio/portfolio-cost-baselines.service');
+  const { AiQueryExecutor } = require('../query/ai-query.executor');
+  await inTransaction(async (runner, s) => {
+    // All 50 days are unassigned at freeze. Then 35 move to the IT team with known rates.
+    const effort = (it: number) => runner.query(
+      `UPDATE portfolio_projects SET estimated_effort_it = $3, estimated_effort_business = $4
+        WHERE tenant_id = $1 AND id = $2`, [s.tenantId, s.project, it, 50 - it]);
+    await effort(0);
+    await app.get(PortfolioCostBaselinesService).redo(s.tenantId, s.project, { manager: runner.manager, userId: s.users.member });
+    await effort(35);
+    for (const surface of ['chat', 'mcp'] as const) {
+      const ctx = aiContext(runner, s, 'member', surface);
+      const { cost } = await app.get(AiQueryExecutor).executeDetail(ctx, { entity_type: 'projects', entity_id: 'PRJ-1' });
+      assert.equal(cost.budget.incomplete.unrated_days, 50, `${surface}: at freeze`);
+      assert.equal(cost.days_not_costed.reduce((sum: number, row: any) => sum + row.estimate_days, 0), 15, `${surface}: current estimate`);
+    }
+  });
 }
 
 /**
@@ -864,6 +901,7 @@ async function run(): Promise<void> {
       ['five accounts', testTheBlockForFiveAccounts],
       ['time zone', testTheTimeZoneOfThePerson],
       ['row of a covered member', testTheRowOfACoveredMember],
+      ['uncosted days since freeze', testUncostedDaysSinceFreeze],
       ['language', testTheRightInThePersonsLanguage],
       ['limits', async () => testTheLimitsSpeakOfTheTab()],
       ['two writes', testTheTwoWrites],

@@ -1,10 +1,10 @@
-import { Box, Stack, Typography } from '@mui/material';
+import { Box, Link, Stack, Typography } from '@mui/material';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mui/material/styles';
 import { AiMutationPreview } from '../aiTypes';
 import { getDotColor, getPillBg } from '../../utils/statusColors';
-import { getPreviewLabel } from '../utils/previewClassification';
+import { getPreviewLabel, getRoadmapPreviewUrl } from '../utils/previewClassification';
 import { getPreviewStatusColorKey, getPreviewStatusDisplay } from '../utils/previewStatus';
 
 type ArtifactPreviewChipProps = {
@@ -21,7 +21,8 @@ export default function ArtifactPreviewChip({ preview, active, onOpen }: Artifac
   const status = getPreviewStatusColorKey(statusDisplay);
   const label = getPreviewLabel(preview);
 
-  return (
+  const roadmapLink = getRoadmapPreviewUrl(preview);
+  const chip = (
     <Box
       role="button"
       tabIndex={0}
@@ -100,5 +101,15 @@ export default function ArtifactPreviewChip({ preview, active, onOpen }: Artifac
         {t(`ai:previewStatuses.${statusDisplay}`)}
       </Box>
     </Box>
+  );
+
+  if (!roadmapLink) return chip;
+  return (
+    <Stack direction="row" alignItems="center" flexWrap="wrap" spacing={1.5} useFlexGap>
+      {chip}
+      <Link href={roadmapLink} target="_blank" rel="noopener" variant="body2">
+        {t('ai:previewCard.openSimulation')}
+      </Link>
+    </Stack>
   );
 }

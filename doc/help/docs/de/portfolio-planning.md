@@ -58,6 +58,8 @@ Mit **Zurück zu den geplanten Terminen** verwerfen Sie die Simulation. Um sie z
 
 Wenn sich die Woche, die Version oder die berechneten Termine geändert haben, starten Sie die Simulation erneut und prüfen Sie das Ergebnis vor der Freigabe.
 
+Sie können auch Kad bitten, die Roadmap freizugeben. Fügen Sie den persönlichen Link ein oder antworten Sie direkt auf eine Simulation von Kad. Wählen Sie im Gespräch oder im Freigabebereich **Simulation öffnen**, um die Reihenfolge, die Einstellungen und die vorgeschlagenen Termine in einem neuen Tab zu prüfen. Wenn Sie den Vorschlag ablehnen, speichert Kad keine Version und die Projekttermine bleiben unverändert. Eine simulierte Anfrage, eine vorläufige Frist oder ein entferntes Projekt verhindert die Freigabe. Die Änderung einer Projektfrist erfordert eine eigene Freigabe.
+
 ### Eine Anfrage simulieren
 
 Wählen Sie **Anfrage simulieren** und suchen Sie nach Name oder Referenz. Sie können auch das Roadmap-Symbol in der Anfrage verwenden. Sie benötigen Lesezugriff auf die Anfrage. Umgewandelte und abgelehnte Anfragen sind ausgeschlossen.

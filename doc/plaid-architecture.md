@@ -694,6 +694,14 @@ says a history is never rebuilt from other data, the audit log included. The
 tool is in the MCP core read group. The chat shows its entries as the tab's
 first lines (`ToolResultRenderer`, phase `reading_context`).
 
+Kad offers `validate_roadmap` to planning administrators with project editing rights in chat.
+The approval card opens the exact personal simulation from the message or the preceding answer.
+A fresh proposal uses the current settings only on request. The server verifies the sealed
+simulation at preview and approval, rejects hypothetical requests and deadlines and requires
+the complete portfolio. The same transaction and workspace lock as the planning page protect
+the version and date updates. The version audit entry references the approval and project
+entries reference the version. MCP stays read-only. Project deadlines have a separate approval.
+
 `get_roadmap` reads the portfolio roadmap on opening through `openRoadmap`, in the
 caller's time zone. Kad and MCP (core read group) offer it to readers of both
 Portfolio planning and Projects. The common AI access checks apply before
@@ -837,6 +845,13 @@ which its Costs tab does not show: a request has an estimate only. The block hol
 and the cost at completion by fiscal year, by contract type and by cost nature,
 the linked budget lines with their share, the entered costs, and for a project
 the budget, frozen or not, with the variance and its causes.
+
+In detailed costs, each person's `years[].day_rate` and `day_rate_origin` come
+from the same rights-filtered result as the Costs tab. A missing row on the
+budget line can leave a contributor or contract rate in effect. The amounts
+use the original days before display rounding. The current uncosted estimate
+sums `days_not_costed[].estimate_days` across years. A project's
+`budget.incomplete.unrated_days` records the situation when the budget froze.
 
 What the person does not read is said in words, never as a zero:
 

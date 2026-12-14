@@ -32,6 +32,7 @@ const CONTRIBUTOR_WRITE_FAMILIES: Readonly<Record<string, readonly string[]>> = 
  * it, and its approval is refused if the right went away in between.
  */
 const ADMIN_WRITE_TOOLS: ReadonlySet<string> = new Set([
+  'validate_roadmap',
   'change_incident_state',
   'set_incident_confidentiality',
 ]);

@@ -18,6 +18,33 @@ lists:
 To upgrade across several versions, read every entry between your version and the target: the
 actions add up. The release process is described in `doc/releasing.md`.
 
+## 26.12.3 (2026-12-14) · Action required
+
+The portfolio roadmap shows which projects may finish late and whose availability determines the dates. Try a different order, a request or a deadline before saving a plan. Project costs now compare funded, planned and logged days for each contractor.
+
+### Changes
+- Planning opens on the roadmap. Projects can have a deadline, an earliest start and a team work mode. The roadmap shows individual workloads, explains delays and gives priority to projects with deadlines. Projects with no explicit choice of work mode default to working together, which can change their dates. (#2143, #2144, #2145, #2147, #2185)
+- In Simulation, drag projects to change the order, set projects aside, try different workloads and add a request even with an incomplete team. Copy a link to reopen a simulation. Clear trial deadlines before validating. Validation saves a version and updates planned dates. You can start a new simulation from a previous version. (#2149, #2160, #2165, #2183)
+- The roadmap replaces the previous generator. Its filters by stream, contributor, team or source, separate contributor and team views, selective application, future start setting and Gantt image export are retired. Export workloads to CSV or Excel. Timeline keeps phases and milestones, supports dark mode and exports a PNG. (#2177)
+- The weekly report groups date changes by roadmap validation. The flow report compares completion with the plan at launch. Project timelines flag phases and milestones outside planned dates. (#2153)
+- Kad and MCP explain dates, delays and available capacity and can simulate alternatives. In Kad, review the exact proposed roadmap before approving it. A proposal that has gone stale requires a fresh preview. (#2150, #2168, #2189, #2190)
+- Project Costs shows how much each contract adds after accounting for time. Compare days by year on a budget line and preview a change to one person's effort or the project's share. Other people's days, logged time, dates and contract amounts stay unchanged. Small variances are grouped and can be expanded. Missing rates or assignments are visible before the project budget is frozen. (#2151, #2182, #2187)
+- Filter interfaces by middleware, pattern and format across all legs. The map fits the selection, filters by company and labels links by code, reference or name. Applications have a separate export for reading company and deployment coverage. Use the complete export for reimport. (#2156, #2157, #2158, #2186)
+- New sample data illustrates planning constraints, contractor funding and project budgets. (#2146, #2154)
+
+### Fixes
+- Kad and MCP now show which daily rate applied in each year of a project and where it came from. Kad distinguishes days that had no cost at budget freeze from days that still have no cost in the current estimate. (#2192)
+- Budget imports flag retired columns and reject unknown values in closed dimensions. Kad asks for clarification when a value matches several dimensions. Removing a dimension is faster and preserves budget line history. Linked projects respect portfolio permissions in the budget list, search, filters, exports and assistant. (#2159, #2166, #2175, #2180)
+- Rapid scoring changes persist on requests and projects. Task pickers show project references. Empty monthly workloads are clearer. Kad uses consistent forecast cost wording. (#2152, #2169, #2170, #2172)
+- Record headers confirm successful edits, including contributor rate changes. Dialog buttons keep their size while saving. Compact tabs, themed tooltips and onboarding progress are easier to follow. (#2155, #2161, #2164, #2167, #2171, #2176, #2188)
+- Asset connections remain readable on narrow pages. Interfaces explain missing environments and map links. Creating or importing people checks email addresses regardless of case. (#2174, #2179, #2184)
+- Annual amounts, recommended dimensions, zone descriptions, dates and severity scores follow the selected language. Trial form content aligns with the page heading. (#2162, #2163, #2173, #2178)
+
+### On-premise
+- Action required: review custom roles that used to apply a plan. Viewing and simulating require read access to both Planning and Projects. To validate a roadmap, grant Planning at administrator level and Projects at member level or higher.
+- Migrations: run automatically at start (1856560000000-project-scheduling-constraints, 1856590000000-project-allocation-days).
+- Recommended: none
+
 ## 26.12.2 (2026-12-12) · Action required
 
 The cost of projects and requests, from the time logged to the linked budget lines, with a frozen budget and its variance. Linked values in analytics dimensions, every dimension handled the same way, companies on applications, interfaces and deployments, and many fixes.

@@ -418,7 +418,7 @@ function toDocumentRelation(type: AiEntitySummaryDto['type'], row: any): AiEntit
  * What get_entity_detail and get_entity_context say of a project's and a request's `cost` block
  * (`ai-record-costs.service.ts`), for Kad and the MCP server alike.
  */
-export const AI_COST_BLOCK_SENTENCE = 'The Costs tab (`cost`) uses reporting `currency`, amounts (`..._amount`, `amount`, `line_amount`, `daily_rate`) and days (`..._days`). Fiscal-year `totals` give estimate, actual and `at_completion_amount` (logged time consumes estimated effort first). The label in text and table headings is "Forecast final cost" (fr "Coût final prévu", de "Erwartete Gesamtkosten", es "Coste final previsto"). See `time_by_contract_type`, `days_not_costed` (days without a person or rate across all contracts), budget lines with shares and entered costs by nature and origin (`natures`, `origin`). Projects include budget, freeze status, variance and causes. Requests have estimates only. Without Portfolio costs access, `fields_withheld` explains why `cost` is unknown. Effort stays readable. Readers see no people or rates. Restricted lines form one `hidden_lines` row.';
+export const AI_COST_BLOCK_SENTENCE = 'The Costs tab (`cost`) uses reporting `currency`, amounts (`..._amount`, `amount`, `line_amount`, `daily_rate`) and days (`..._days`). A person’s `years[].day_rate` and `day_rate_origin` give the rate applied each year and its source. `daily_rate` is a reference. `rate_row_missing_years` concerns the line only. Null rates are unknown. Amounts use unrounded days, so multiplying displayed days by rates can differ. Fiscal-year `totals` give estimate, actual and `at_completion_amount` (logged time consumes estimated effort first). The label in text and table headings is "Forecast final cost" (fr "Coût final prévu", de "Erwartete Gesamtkosten", es "Coste final previsto"). See `time_by_contract_type`, `days_not_costed` (days without a person or rate across all contracts), budget lines with shares and entered costs by nature and origin (`natures`, `origin`). Projects include budget, freeze status, variance and causes. `budget.incomplete.unrated_days` is historical (at freeze). Current uncosted estimates are the sum of `days_not_costed[].estimate_days`. Requests have estimates only. Without Portfolio costs access, `fields_withheld` explains why `cost` is unknown. Effort stays readable. Readers see no people or rates. Restricted lines form one `hidden_lines` row.';
 
 @Injectable()
 export class AiToolRegistry {
@@ -1171,6 +1171,8 @@ export class AiToolRegistry {
       if (!writable) {
         continue;
       }
+      if (operation.toolName === 'validate_roadmap' && (context.surface !== 'chat'
+        || !canReadRoadmap || !await canWrite({ resource: 'portfolio_projects', level: 'member' }))) continue;
       if (!await this.isMutationOperationConfigured(operation.toolName, settings, context)) {
         continue;
       }

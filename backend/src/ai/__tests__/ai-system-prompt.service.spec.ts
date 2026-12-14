@@ -126,6 +126,17 @@ const baseParams = {
   },
 };
 
+async function testRoadmapApprovalGuidance() {
+  const service = new AiSystemPromptService();
+  const contextProfile = selectAiContextProfile('Valide cette simulation de la feuille de route');
+  const prompt = service.build({ ...baseParams, contextProfile, availableTools: [] });
+  assert.match(prompt, /validation is unavailable to this account/);
+  const writable = service.build({ ...baseParams, contextProfile, availableTools: [
+    { name: 'validate_roadmap', category: 'authoritative', description: 'Approval', input_summary: {}, read_only: false, surfaces: ['chat'] },
+  ] });
+  assert.doesNotMatch(writable, /validation is unavailable to this account/);
+}
+
 async function testWebSearchGuidanceIncludedWhenToolAvailable() {
   const service = new AiSystemPromptService();
 
@@ -837,6 +848,7 @@ async function run() {
   await testPromptRefusesUnsupportedWritesWithoutSubstitutePreview();
   await testAdminWriteBusinessPromptNamesTheIncidentAdministratorTools();
   await testStructuredReadGuidancePrefersQueryLayerTools();
+  await testRoadmapApprovalGuidance();
   await testWebSearchGuidanceIncludedWhenToolAvailable();
   await testWebSearchGuidanceAbsentWhenToolNotAvailable();
   await testToolResultContentIsDataNotInstructions();
