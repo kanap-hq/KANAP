@@ -1,3 +1,4 @@
+import TextTooltip from './workspace/TextTooltip';
 import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Box, Button, Checkbox, CircularProgress, FormControlLabel, Stack, TextField, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
@@ -849,13 +850,14 @@ const CheckboxSetFilter = React.forwardRef<any, CheckboxSetFilterProps>((props, 
                       />
                     )}
                     label={(
-                      <Typography
-                        noWrap
-                        title={label}
-                        sx={{ fontSize: 13, fontWeight: item.kind === 'group' ? 500 : undefined }}
-                      >
-                        {label}
-                      </Typography>
+                      <TextTooltip asChild title={label}>
+                        <Typography
+                          noWrap
+                          sx={{ fontSize: 13, fontWeight: item.kind === 'group' ? 500 : undefined }}
+                        >
+                          {label}
+                        </Typography>
+                      </TextTooltip>
                     )}
                     sx={{
                       height: '100%',

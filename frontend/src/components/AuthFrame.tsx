@@ -1,3 +1,4 @@
+import TextTooltip from './workspace/TextTooltip';
 import { AppBar, Box, IconButton, Toolbar, Tooltip, Typography } from '@mui/material';
 import DarkModeOutlinedIcon from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined';
@@ -66,9 +67,11 @@ export default function AuthFrame({ children }: AuthFrameProps) {
                   alt={PRODUCT_NAME}
                   sx={{ width: 32, height: 32, flexShrink: 0 }}
                 />
-                <Typography variant="h6" fontWeight={500} color="inherit" noWrap title={organisationName}>
-                  {organisationName}
-                </Typography>
+                <TextTooltip asChild title={organisationName}>
+                  <Typography variant="h6" fontWeight={500} color="inherit" noWrap>
+                    {organisationName}
+                  </Typography>
+                </TextTooltip>
               </>
             )}
           </Box>

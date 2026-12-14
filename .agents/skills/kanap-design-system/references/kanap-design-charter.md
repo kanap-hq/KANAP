@@ -1037,6 +1037,10 @@ Most form fields save on every change, optimistically update the UI, and show a 
 12. **No custom input components replacing MUI TextField.** Use theme overrides for styling.
 13. **No `FormControl` + `InputLabel`** on form fields. Use PropertyRow exclusively.
 14. **No `cursor: help`** on tooltipped elements. Let the tooltip work without visual cue.
+    Use `TextTooltip` for hover text. Keep the trigger's layout and accessible name with
+    `asChild`. Use `cutOnly` for a clipped label and let `RelationsTable` handle ordinary cut cells.
+    Preserve the themed tooltip for rich content and delegated interactions in dense diagrams.
+    A native HTML `title` bypasses the theme. Check hover, focus and Escape in both themes.
 15. **No save buttons for in-place editing.** All existing-entity workspace fields auto-save by default, including drawer fields, metadata controls, relations, linked URLs, and child-tab detail panels. Selects/dates/autocompletes/toggles save on change; titles save on blur; short text saves on blur or short debounce; long-form text saves on debounce. Ctrl+S may flush pending autosave, but it must not be required. Create forms, dialogs, composers, imports, and uploads still have explicit submit buttons.
 16. **No permanent toolbars** on rich text editors. Hide them, reveal on focus.
 17. **No auto-focus on form inputs at page load.** Let users orient themselves first. The one exception is a record the person has just created: the cursor goes to its description, else to the first field they may change (Record creation, `SKILL.md`).

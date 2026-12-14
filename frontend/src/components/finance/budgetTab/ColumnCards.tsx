@@ -1,3 +1,4 @@
+import TextTooltip from '../../workspace/TextTooltip';
 import React from 'react';
 import { Box, ButtonBase, Tooltip, Typography } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
@@ -119,9 +120,11 @@ export default function ColumnCards({ tab }: { tab: BudgetTabState }) {
               {frozen && <LockOutlinedIcon titleAccess={t('budgetTab.card.frozen')} sx={{ fontSize: 12, color: 'kanap.text.tertiary', flex: 'none' }} />}
               {toCheck && <EntryCheckDot text={toCheck} testId={`entry-check-${c.measure}`} focused={focusedCard === c.measure} />}
               {waits && (
-                <Box component="span" title={t('budgetTab.card.waiting')} sx={{ ml: 'auto', display: 'inline-flex' }}>
-                  <StatusDot color="warning.main" />
-                </Box>
+                <TextTooltip asChild title={t('budgetTab.card.waiting')}>
+                  <Box component="span" sx={{ ml: 'auto', display: 'inline-flex' }}>
+                    <StatusDot color="warning.main" />
+                  </Box>
+                </TextTooltip>
               )}
             </Box>
             <Typography

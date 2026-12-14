@@ -1,3 +1,4 @@
+import TextTooltip from '../workspace/TextTooltip';
 import React from 'react';
 import { Autocomplete, Box, TextField, CircularProgress } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
@@ -223,7 +224,7 @@ const ContactSelect = React.forwardRef<HTMLInputElement, ContactSelectProps>(fun
           <OptionWithHint
             key={(option as Contact).id}
             optionProps={props}
-            label={<Box component="span" className="kanap-autocomplete-option-primary" title={text}>{text}</Box>}
+            label={<TextTooltip asChild title={text}><Box component="span" className="kanap-autocomplete-option-primary">{text}</Box></TextTooltip>}
             trailing={reference ? (
               <Box component="span" sx={{ fontFamily: MONO_FONT_FAMILY, fontVariantNumeric: 'tabular-nums' }}>{reference}</Box>
             ) : null}

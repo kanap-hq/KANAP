@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import { classificationText } from '../../utils/applicationClassification';
 import React, { useEffect, useRef, useCallback, useMemo, useState } from 'react';
 import { Alert, Box, Button, Stack, Tooltip, Typography, RadioGroup, FormControlLabel, Radio, Link, useTheme } from '@mui/material';
@@ -624,37 +625,38 @@ export default function ApplicationsPage() {
             {name}
           </Link>
           {includedIn && (
-            <Box
-              component="span"
-              title={includedIn}
-              sx={{
-                display: 'block',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                fontSize: 11,
-                lineHeight: '14px',
-                color: 'kanap.text.tertiary',
-              }}
-            >
+            <TextTooltip asChild title={includedIn}>
               <Box
-                component="a"
-                href={buildSuiteHref(data)}
+                component="span"
                 sx={{
-                  color: 'inherit',
-                  textDecoration: 'none',
-                  cursor: 'pointer',
-                  '&:hover': { textDecoration: 'underline' },
-                  ...aboveCellLinkSx,
-                }}
-                onClick={(e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  handleInternalNavigate(e, buildSuiteHref(data));
+                  display: 'block',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  fontSize: 11,
+                  lineHeight: '14px',
+                  color: 'kanap.text.tertiary',
                 }}
               >
-                {includedIn}
+                <Box
+                  component="a"
+                  href={buildSuiteHref(data)}
+                  sx={{
+                    color: 'inherit',
+                    textDecoration: 'none',
+                    cursor: 'pointer',
+                    '&:hover': { textDecoration: 'underline' },
+                    ...aboveCellLinkSx,
+                  }}
+                  onClick={(e: React.MouseEvent) => {
+                    e.stopPropagation();
+                    handleInternalNavigate(e, buildSuiteHref(data));
+                  }}
+                >
+                  {includedIn}
+                </Box>
               </Box>
-            </Box>
+            </TextTooltip>
           )}
         </Box>
       );

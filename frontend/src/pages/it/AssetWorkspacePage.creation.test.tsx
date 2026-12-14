@@ -245,7 +245,7 @@ describe('An asset born complete', () => {
     // The site: its row of the properties panel and its menu in the metadata bar.
     expect(dimmed(screen.getByRole('textbox', { name: 'site' }))).toBe(false);
     expect(dimmed(siteLabel())).toBe(false);
-    const siteMenu = screen.getByTitle('workspace.asset.meta.editLocation');
+    const siteMenu = document.querySelector<HTMLButtonElement>('button[aria-description="workspace.asset.meta.editLocation"]')!;
     expect(dimmed(siteMenu)).toBe(false);
     expect(siteMenu.tagName).toBe('BUTTON');
     // The type: its row, empty with no type chosen for the person, and its item in the metadata bar.
@@ -253,7 +253,7 @@ describe('An asset born complete', () => {
     expect(typeField().value).toBe('');
     expect(dimmed(typeLabel())).toBe(false);
     expect(typeLabel().closest('[data-required-field]')).toBeTruthy();
-    const typeMenu = screen.getByTitle('workspace.asset.meta.editAssetType');
+    const typeMenu = document.querySelector<HTMLButtonElement>('button[aria-description="workspace.asset.meta.editAssetType"]')!;
     expect(dimmed(typeMenu)).toBe(false);
     expect(typeMenu.tagName).toBe('BUTTON');
     // With no type, the item says what it is: "not set" alone names nothing.
@@ -323,7 +323,7 @@ describe('An asset born complete', () => {
     await startNewAsset();
     await typeTitle('Web 1');
     pickSite();
-    const typeMenu = screen.getByTitle('workspace.asset.meta.editAssetType');
+    const typeMenu = document.querySelector<HTMLButtonElement>('button[aria-description="workspace.asset.meta.editAssetType"]')!;
     fireEvent.focusOut(screen.getByRole('textbox', { name: TITLE_FIELD }), { relatedTarget: typeMenu });
     fireEvent.click(typeMenu);
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Physical server' }));
@@ -335,7 +335,7 @@ describe('An asset born complete', () => {
   it('marks nothing when a choice in the metadata bar leaves the draft incomplete', async () => {
     await startNewAsset();
     await typeTitle('Web 1');
-    const siteMenu = screen.getByTitle('workspace.asset.meta.editLocation');
+    const siteMenu = document.querySelector<HTMLButtonElement>('button[aria-description="workspace.asset.meta.editLocation"]')!;
     fireEvent.focusOut(screen.getByRole('textbox', { name: TITLE_FIELD }), { relatedTarget: siteMenu });
     fireEvent.click(siteMenu);
     fireEvent.click(await screen.findByRole('menuitem', { name: /Paris/ }));
@@ -396,7 +396,7 @@ describe('An asset born complete', () => {
     await startNewAsset();
     await typeTitle('Web 1');
     await pickType();
-    const siteMenu = screen.getByTitle('workspace.asset.meta.editLocation');
+    const siteMenu = document.querySelector<HTMLButtonElement>('button[aria-description="workspace.asset.meta.editLocation"]')!;
     // A press on the bar takes the focus from the title: a leave of the title, which gives nothing.
     fireEvent.focusOut(screen.getByRole('textbox', { name: TITLE_FIELD }), { relatedTarget: siteMenu });
     fireEvent.click(siteMenu);

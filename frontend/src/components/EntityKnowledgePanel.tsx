@@ -1,3 +1,4 @@
+import TextTooltip from './workspace/TextTooltip';
 import React from 'react';
 import {
   Alert,
@@ -389,32 +390,37 @@ function SidebarKnowledgeGroupList({
                 >
                   {`DOC-${item.item_number}`}
                 </Typography>
-                <Typography variant="body2" sx={{ fontWeight: 500 }} noWrap title={item.title}>
-                  {item.title}
-                </Typography>
+                <TextTooltip asChild title={item.title}>
+                  <Typography variant="body2" sx={{ fontWeight: 500 }} noWrap>
+                    {item.title}
+                  </Typography>
+                </TextTooltip>
               </Box>
               <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
-                <IconButton
-                  size="small"
-                  component="a"
-                  href={`/knowledge/DOC-${item.item_number}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={t('knowledgePanel.openKnowledge')}
-                >
-                  <OpenInNewIcon fontSize="small" />
-                </IconButton>
-                {showUnlink && (
+                <TextTooltip asChild title={t('knowledgePanel.openKnowledge')}>
                   <IconButton
                     size="small"
-                    color="error"
-                    aria-label={t('knowledgePanel.unlinkDocument')}
-                    title={t('knowledgePanel.unlinkDocument')}
-                    onClick={() => onUnlink(item.id)}
-                    disabled={unlinkPending}
+                    component="a"
+                    href={`/knowledge/DOC-${item.item_number}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t('knowledgePanel.openKnowledge')}
                   >
-                    <DeleteIcon fontSize="small" />
+                    <OpenInNewIcon fontSize="small" />
                   </IconButton>
+                </TextTooltip>
+                {showUnlink && (
+                  <TextTooltip asChild title={t('knowledgePanel.unlinkDocument')}>
+                    <IconButton
+                      size="small"
+                      color="error"
+                      aria-label={t('knowledgePanel.unlinkDocument')}
+                      onClick={() => onUnlink(item.id)}
+                      disabled={unlinkPending}
+                    >
+                      <DeleteIcon fontSize="small" />
+                    </IconButton>
+                  </TextTooltip>
                 )}
               </Stack>
             </Stack>
@@ -424,19 +430,25 @@ function SidebarKnowledgeGroupList({
                 {item.status}
               </Typography>
               {group.key !== 'direct' && (
-                <Typography variant="caption" color="text.secondary" noWrap title={item.linked_via_label}>
-                  {item.linked_via_label}
-                </Typography>
+                <TextTooltip asChild title={item.linked_via_label}>
+                  <Typography variant="caption" color="text.secondary" noWrap>
+                    {item.linked_via_label}
+                  </Typography>
+                </TextTooltip>
               )}
-              <Typography variant="caption" color="text.secondary" noWrap title={formatShortInstantDate(item.updated_at || item.created_at, locale)}>
-                {formatShortInstantDate(item.updated_at || item.created_at, locale)}
-              </Typography>
+              <TextTooltip asChild title={formatShortInstantDate(item.updated_at || item.created_at, locale)}>
+                <Typography variant="caption" color="text.secondary" noWrap>
+                  {formatShortInstantDate(item.updated_at || item.created_at, locale)}
+                </Typography>
+              </TextTooltip>
             </Stack>
 
             {item.provenance.length > 0 && (
-              <Typography variant="caption" color="text.secondary" noWrap title={item.provenance.map(formatSourceLabel).join(', ')}>
-                {formatProvenanceSummary(item.provenance)}
-              </Typography>
+              <TextTooltip asChild title={item.provenance.map(formatSourceLabel).join(', ')}>
+                <Typography variant="caption" color="text.secondary" noWrap>
+                  {formatProvenanceSummary(item.provenance)}
+                </Typography>
+              </TextTooltip>
             )}
           </Stack>
         </Paper>

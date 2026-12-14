@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import {
   Box,
@@ -488,22 +489,23 @@ export default function PortfolioDetailWorkspaceShell({
                 }}
               >
                 {itemReference && (
-                  <Box
-                    component="span"
-                    onClick={onCopyReference}
-                    title={t('workspace.project.actions.copyReference')}
-                    sx={(theme) => ({
-                      fontFamily: MONO_FONT_FAMILY,
-                      ...taskDetailTypography.idPrefix,
-                      color: theme.palette.kanap.text.secondary,
-                      mr: '14px',
-                      cursor: onCopyReference ? 'pointer' : 'default',
-                      flexShrink: 0,
-                      '&:hover': onCopyReference ? { color: theme.palette.kanap.text.primary } : undefined,
-                    })}
-                  >
-                    {itemReference}
-                  </Box>
+                  <TextTooltip asChild title={t('workspace.project.actions.copyReference')}>
+                    <Box
+                      component="span"
+                      onClick={onCopyReference}
+                      sx={(theme) => ({
+                        fontFamily: MONO_FONT_FAMILY,
+                        ...taskDetailTypography.idPrefix,
+                        color: theme.palette.kanap.text.secondary,
+                        mr: '14px',
+                        cursor: onCopyReference ? 'pointer' : 'default',
+                        flexShrink: 0,
+                        '&:hover': onCopyReference ? { color: theme.palette.kanap.text.primary } : undefined,
+                      })}
+                    >
+                      {itemReference}
+                    </Box>
+                  </TextTooltip>
                 )}
                 <Box data-creation-title="" sx={{ flex: 1, minWidth: isCompact ? '100%' : 0, overflowWrap: 'anywhere' }}>
                   {titleEditor ?? (

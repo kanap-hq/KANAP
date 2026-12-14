@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import { Alert, Box, Stack } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -152,7 +153,7 @@ export default function TechnologyApplicationsTab({ technologyId, technologyRefe
 
   const rows = data?.items ?? [];
   const dash = '—';
-  const tertiary = (text: string, title?: string) => <Box component="span" title={title} sx={{ color: 'kanap.text.tertiary' }}>{text}</Box>;
+  const tertiary = (text: string, title?: string) => <TextTooltip asChild title={title}><Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{text}</Box></TextTooltip>;
   const criticality = (code: string | null) => (code
     ? catalog?.businessCriticalityLevels?.find((level) => level.code === code)?.label ?? t(`enums.criticality.${snakeToCamel(code)}`, { defaultValue: code })
     : dash);
@@ -162,7 +163,7 @@ export default function TechnologyApplicationsTab({ technologyId, technologyRefe
     return row.via_asset_name ? t('workspace.technology.applications.viaHost', { server: name, host: row.via_asset_name }) : name;
   };
   const versionText = (row: TechnologyApplicationRow) => (row.version_label
-    ? <span title={row.version_label}>{row.version_label}</span>
+    ? <TextTooltip title={row.version_label}>{row.version_label}</TextTooltip>
     : tertiary(dash, t('workspace.technology.versionPicker.unknown')));
   const editable = (row: TechnologyApplicationRow) => canManage && row.kind === 'declared' && !!row.link_id;
   const declaredApps = new Set(rows.filter((row) => row.kind === 'declared').map((row) => row.application_id));
@@ -175,7 +176,7 @@ export default function TechnologyApplicationsTab({ technologyId, technologyRefe
 
   const columns: Array<RelationsColumn<TechnologyApplicationRow>> = [
     { key: 'ref', header: t('workspace.technology.applications.columns.ref'), width: 64, render: (row) => <RelationRef>{row.application_reference ?? dash}</RelationRef> },
-    { key: 'name', header: t('workspace.technology.applications.columns.application'), render: (row) => <span title={row.application_name ?? undefined}>{row.application_name ?? dash}</span> },
+    { key: 'name', header: t('workspace.technology.applications.columns.application'), render: (row) => <TextTooltip title={row.application_name ?? undefined}>{row.application_name ?? dash}</TextTooltip> },
     {
       key: 'environment', header: t('workspace.technology.applications.columns.environment'), width: 110, hideOrder: 4,
       render: (row) => {
@@ -189,7 +190,7 @@ export default function TechnologyApplicationsTab({ technologyId, technologyRefe
       key: 'external', header: t('workspace.technology.applications.columns.externalFacing'), width: 64, hideOrder: 2,
       render: (row) => (row.external_facing ? t('workspace.technology.applications.yes') : tertiary(dash)),
     },
-    { key: 'server', header: t('workspace.technology.applications.columns.server'), width: 120, hideOrder: 3, render: (row) => <span title={server(row)}>{server(row)}</span> },
+    { key: 'server', header: t('workspace.technology.applications.columns.server'), width: 120, hideOrder: 3, render: (row) => <TextTooltip title={server(row)}>{server(row)}</TextTooltip> },
     {
       key: 'version', header: t('workspace.technology.applications.columns.version'), width: 64,
       render: (row) => (editable(row) ? (
@@ -210,7 +211,7 @@ export default function TechnologyApplicationsTab({ technologyId, technologyRefe
       key: 'itOwner', header: t('workspace.technology.applications.columns.itOwner'), width: 140, hideOrder: 1,
       render: (row) => {
         const names = row.it_owner_names.join(', ');
-        return names ? <span title={names}>{names}</span> : dash;
+        return names ? <TextTooltip title={names}>{names}</TextTooltip> : dash;
       },
     },
   ];

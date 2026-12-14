@@ -1,3 +1,4 @@
+import TextTooltip from './workspace/TextTooltip';
 import React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -173,9 +174,11 @@ export default function EntityTasksPanel({ entityType, entityId, entityAddress, 
           {title}
         </Typography>
         {hasActiveFilters && (
-          <IconButton size="small" onClick={clearFilters} title={t('portfolio:shared.entityTasksPanel.clearFilters')}>
-            <ClearIcon fontSize="small" />
-          </IconButton>
+          <TextTooltip asChild title={t('portfolio:shared.entityTasksPanel.clearFilters')}>
+            <IconButton size="small" onClick={clearFilters} aria-label={t('portfolio:shared.entityTasksPanel.clearFilters')}>
+              <ClearIcon fontSize="small" />
+            </IconButton>
+          </TextTooltip>
         )}
         {!disabled && canCreateTask && (
           <Button startIcon={<AddIcon />} size="small" onClick={() => handleCreateTask()}>
@@ -242,23 +245,24 @@ export default function EntityTasksPanel({ entityType, entityId, entityAddress, 
             {filteredTasks.map((task) => (
               <TableRow key={task.id} hover>
                 <TableCell>
-                  <Typography
-                    variant="body2"
-                    component="a"
-                    noWrap
-                    title={task.title}
-                    onClick={() => navigate(buildTaskWorkspacePath(task))}
-                    sx={{
-                      display: 'block',
-                      maxWidth: 360,
-                      cursor: 'pointer',
-                      color: 'text.primary',
-                      textDecoration: 'none',
-                      '&:hover': { textDecoration: 'underline' },
-                    }}
-                  >
-                    {task.title}
-                  </Typography>
+                  <TextTooltip asChild title={task.title}>
+                    <Typography
+                      variant="body2"
+                      component="a"
+                      noWrap
+                      onClick={() => navigate(buildTaskWorkspacePath(task))}
+                      sx={{
+                        display: 'block',
+                        maxWidth: 360,
+                        cursor: 'pointer',
+                        color: 'text.primary',
+                        textDecoration: 'none',
+                        '&:hover': { textDecoration: 'underline' },
+                      }}
+                    >
+                      {task.title}
+                    </Typography>
+                  </TextTooltip>
                 </TableCell>
                 <TableCell>
                   {(() => {
@@ -282,36 +286,41 @@ export default function EntityTasksPanel({ entityType, entityId, entityAddress, 
                 </TableCell>
                 {isProject && (
                   <TableCell>
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      noWrap
-                      title={getPhaseLabel(task.phase_id)}
-                      sx={{ display: 'block', maxWidth: 260 }}
-                    >
-                      {getPhaseLabel(task.phase_id)}
-                    </Typography>
+                    <TextTooltip asChild title={getPhaseLabel(task.phase_id)}>
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        noWrap
+                        sx={{ display: 'block', maxWidth: 260 }}
+                      >
+                        {getPhaseLabel(task.phase_id)}
+                      </Typography>
+                    </TextTooltip>
                   </TableCell>
                 )}
                 <TableCell>
                   {formatShortDate(task.due_date, locale, { empty: '-' })}
                 </TableCell>
                 <TableCell align="right">
-                  <IconButton
-                    size="small"
-                    title={t('portfolio:shared.entityTasksPanel.actions.openTask')}
-                    onClick={() => navigate(buildTaskWorkspacePath(task))}
-                  >
-                    <OpenInNewIcon fontSize="small" />
-                  </IconButton>
-                  {!disabled && canDeleteTask && (
+                  <TextTooltip asChild title={t('portfolio:shared.entityTasksPanel.actions.openTask')}>
                     <IconButton
                       size="small"
-                      title={t('portfolio:shared.entityTasksPanel.actions.deleteTask')}
-                      onClick={() => handleDelete(task.id)}
+                      aria-label={t('portfolio:shared.entityTasksPanel.actions.openTask')}
+                      onClick={() => navigate(buildTaskWorkspacePath(task))}
                     >
-                      <DeleteIcon fontSize="small" />
+                      <OpenInNewIcon fontSize="small" />
                     </IconButton>
+                  </TextTooltip>
+                  {!disabled && canDeleteTask && (
+                    <TextTooltip asChild title={t('portfolio:shared.entityTasksPanel.actions.deleteTask')}>
+                      <IconButton
+                        size="small"
+                        aria-label={t('portfolio:shared.entityTasksPanel.actions.deleteTask')}
+                        onClick={() => handleDelete(task.id)}
+                      >
+                        <DeleteIcon fontSize="small" />
+                      </IconButton>
+                    </TextTooltip>
                   )}
                 </TableCell>
               </TableRow>

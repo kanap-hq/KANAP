@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
@@ -162,14 +163,15 @@ export default function SupplierContactsTab({ supplierId, supplierAddress, canMa
                       {contactName(link.contact) ?? link.contact.email}
                     </Box>
                     {canManage && (
-                      <IconButton
-                        size="small"
-                        aria-label={t('suppliers.contacts.removeLink')}
-                        title={t('suppliers.contacts.removeLink')}
-                        onClick={() => { void detach(link); }}
-                      >
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
+                      <TextTooltip asChild title={t('suppliers.contacts.removeLink')}>
+                        <IconButton
+                          size="small"
+                          aria-label={t('suppliers.contacts.removeLink')}
+                          onClick={() => { void detach(link); }}
+                        >
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </TextTooltip>
                     )}
                   </Box>
                 ))}

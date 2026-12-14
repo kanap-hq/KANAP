@@ -141,7 +141,7 @@ describe('ApplicationTechnologiesSection', () => {
 
     const java = within(rows[0] as HTMLElement);
     expect(java.getByText('runtime')).toBeTruthy();
-    expect(java.getByTitle('workspace.application.relations.versionUnknown').textContent).toBe('—');
+    expect(rows[0].querySelector('[aria-description="workspace.application.relations.versionUnknown"]')?.textContent).toBe('—');
     expect(java.getByText('workspace.application.relations.technologyLink.declared')).toBeTruthy();
     expect(within(rows[2] as HTMLElement).getByText('workspace.application.relations.technologyLink.both')).toBeTruthy();
     expect(within(rows[3] as HTMLElement).getByText('workspace.application.relations.viaHost(server=srv-etl-2,host=esx-01)')).toBeTruthy();
@@ -172,13 +172,13 @@ describe('ApplicationTechnologiesSection', () => {
     const rows = [...table.querySelectorAll('tbody tr')] as HTMLElement[];
     const extended = within(rows[0]).getByText(/2098/);
     expect(extended.getAttribute('data-state')).toBe('extended');
-    expect(extended.getAttribute('title')).toBe(
+    expect(extended.getAttribute('aria-description')).toBe(
       'pages.endOfSupport.states.extended_support · workspace.asset.technical.standardSupportEnds(date=11 Oct 2022) / workspace.asset.technical.extendedSupportEnds(date=12 Oct 2098)',
     );
     expect(within(rows[0]).queryByText(/2022/)).toBeNull();
     const ended = within(rows[1]).getByText(/2022/);
     expect(ended.getAttribute('data-state')).toBe('ended');
-    expect(ended.getAttribute('title')).toMatch(/^pages\.endOfSupport\.states\.out_of_support · /);
+    expect(ended.getAttribute('aria-description')).toMatch(/^pages\.endOfSupport\.states\.out_of_support · /);
     expect(getComputedStyle(ended).color).not.toBe(getComputedStyle(extended).color);
     expect(rows[2].querySelectorAll('td')[6]?.textContent).toBe('—');
   });
@@ -197,7 +197,7 @@ describe('ApplicationTechnologiesSection', () => {
     const rows = [...table.querySelectorAll('tbody tr')] as HTMLElement[];
     const ending = rows[0].querySelector('[data-state]') as HTMLElement;
     expect(ending.getAttribute('data-state')).toBe('ending_soon');
-    const title = ending.getAttribute('title') ?? '';
+    const title = ending.getAttribute('aria-description') ?? '';
     expect(title).toContain('workspace.application.relations.endsWithinMonths(count=12)');
     expect(title).toContain('workspace.asset.technical.standardSupportEnds(');
     expect(title).not.toContain('upcoming');
@@ -265,7 +265,7 @@ describe('ApplicationTechnologiesSection', () => {
     expect(widths[1]).toBe('');
     const fixed = widths.filter(Boolean).reduce((sum, width) => sum + parseInt(width, 10), 0);
     expect(fixed).toBeLessThanOrEqual(700);
-    expect(within(table).getByTitle('Tomcat').textContent).toBe('Tomcat');
+    expect(within(table).getByText('Tomcat').textContent).toBe('Tomcat');
   });
 
   it('removes a declared technology only, and keeps it as hosted when a server carries it', async () => {

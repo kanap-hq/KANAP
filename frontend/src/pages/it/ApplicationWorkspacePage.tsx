@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { classificationText } from '../../utils/applicationClassification';
@@ -1705,9 +1706,11 @@ export default function ApplicationWorkspacePage() {
                 onCancel={() => { if (isCreate) closeWorkspace(); else void creation.cancelCreation(); }}
               />
             ) : (
-              <IconButton aria-label={t('common:buttons.close')} title={t('common:buttons.close')} onClick={closeWorkspace} size="small">
-                <CloseIcon />
-              </IconButton>
+              <TextTooltip asChild title={t('common:buttons.close')}>
+                <IconButton aria-label={t('common:buttons.close')} onClick={closeWorkspace} size="small">
+                  <CloseIcon />
+                </IconButton>
+              </TextTooltip>
             )}
           </>
         )}

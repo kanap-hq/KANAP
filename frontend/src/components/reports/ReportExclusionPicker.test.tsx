@@ -99,7 +99,7 @@ describe('ReportExclusionPicker', () => {
     const long = 'A very long line name that a narrow list cuts with an ellipsis';
     render(<Harness options={[{ id: 'x', label: long }, ...MANY.slice(0, 5)]} />);
     open();
-    expect(screen.getByRole('option', { name: long })).toHaveAttribute('title', long);
+    expect(screen.getByRole('option', { name: long })).toHaveAttribute('aria-description', long);
   });
 
   it('searches every option, picks some and reads them by name', () => {

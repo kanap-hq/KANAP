@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Box, Button, Link as MLink, Menu, MenuItem, Stack, Tooltip, Typography } from '@mui/material';
 import { ICellRendererParams } from 'ag-grid-community';
@@ -64,17 +65,18 @@ function VulnerabilitiesCell({ data }: ICellRendererParams<TechnologyRow, any>) 
 function EditorVulnerabilitiesCell({ value }: ICellRendererParams<TechnologyRow, any>) {
   if (!value) return null;
   return (
-    <MLink
-      component={RouterLink}
-      to={`/it/vulnerabilities?editor=${encodeURIComponent(String(value))}`}
-      underline="hover"
-      title={String(value)}
-      data-testid="editor-vulnerabilities"
-      onClick={(event: React.MouseEvent) => event.stopPropagation()}
-      sx={{ fontSize: 13, color: 'kanap.text.primary', '&:hover': { color: 'primary.main' } }}
-    >
-      {String(value)}
-    </MLink>
+    <TextTooltip asChild title={String(value)}>
+      <MLink
+        component={RouterLink}
+        to={`/it/vulnerabilities?editor=${encodeURIComponent(String(value))}`}
+        underline="hover"
+        data-testid="editor-vulnerabilities"
+        onClick={(event: React.MouseEvent) => event.stopPropagation()}
+        sx={{ fontSize: 13, color: 'kanap.text.primary', '&:hover': { color: 'primary.main' } }}
+      >
+        {String(value)}
+      </MLink>
+    </TextTooltip>
   );
 }
 

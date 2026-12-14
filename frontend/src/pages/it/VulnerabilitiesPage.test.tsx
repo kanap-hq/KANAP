@@ -620,9 +620,9 @@ describe('VulnerabilitiesPage', () => {
     const detail = await screen.findByTestId('vulnerability-detail');
     expect(detail.textContent).toContain('3 servers, 1 in alerts');
     expect(detail.textContent).toContain('2 applications, 1 in alerts');
-    const quietVersion = detail.querySelector('[title="Version not recorded (potentially concerned) · Excluded from alerts"]') as HTMLElement;
+    const quietVersion = detail.querySelector('[aria-description="Version not recorded (potentially concerned) · Excluded from alerts"]') as HTMLElement;
     expect(getComputedStyle(quietVersion).color).toBe('rgb(108, 116, 130)');
-    expect(getComputedStyle(detail.querySelector('[title="9.0.80"]') as HTMLElement).color).not.toBe('rgb(108, 116, 130)');
+    expect(getComputedStyle(detail.querySelector('[aria-description="9.0.80"]') as HTMLElement).color).not.toBe('rgb(108, 116, 130)');
     const quiet = within(detail).getByRole('link', { name: 'SRV-QUIET' });
     const loud = within(detail).getByRole('link', { name: 'SRV-WEB-01' });
     // A server and an application open by their reference, a server without one by its id.

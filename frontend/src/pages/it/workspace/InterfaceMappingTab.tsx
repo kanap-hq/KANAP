@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React, { forwardRef, useImperativeHandle } from 'react';
 import {
   Alert,
@@ -1656,42 +1657,45 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
           if (!row) return null;
           return (
             <Box sx={{ minWidth: 0, width: '100%' }}>
-              <Typography
-                title={row.title}
-                sx={{
-                  ...mappingCellLineSx,
-                  fontSize: 13,
-                  fontWeight: 500,
-                  lineHeight: 1.35,
-                  color: 'kanap.text.primary',
-                }}
-              >
-                {row.title}
-              </Typography>
-              <Typography
-                title={row.source_text}
-                sx={{
-                  ...mappingCellLineSx,
-                  mt: 0.15,
-                  fontSize: 12,
-                  lineHeight: 1.35,
-                  color: 'kanap.text.secondary',
-                }}
-              >
-                {t('it:workspace.interface.mapping.sourceLine', { value: row.source_text })}
-              </Typography>
-              <Typography
-                title={row.target_text}
-                sx={{
-                  ...mappingCellLineSx,
-                  mt: 0.15,
-                  fontSize: 12,
-                  lineHeight: 1.35,
-                  color: 'kanap.text.secondary',
-                }}
-              >
-                {t('it:workspace.interface.mapping.targetLine', { value: row.target_text })}
-              </Typography>
+              <TextTooltip asChild title={row.title}>
+                <Typography
+                  sx={{
+                    ...mappingCellLineSx,
+                    fontSize: 13,
+                    fontWeight: 500,
+                    lineHeight: 1.35,
+                    color: 'kanap.text.primary',
+                  }}
+                >
+                  {row.title}
+                </Typography>
+              </TextTooltip>
+              <TextTooltip asChild title={row.source_text}>
+                <Typography
+                  sx={{
+                    ...mappingCellLineSx,
+                    mt: 0.15,
+                    fontSize: 12,
+                    lineHeight: 1.35,
+                    color: 'kanap.text.secondary',
+                  }}
+                >
+                  {t('it:workspace.interface.mapping.sourceLine', { value: row.source_text })}
+                </Typography>
+              </TextTooltip>
+              <TextTooltip asChild title={row.target_text}>
+                <Typography
+                  sx={{
+                    ...mappingCellLineSx,
+                    mt: 0.15,
+                    fontSize: 12,
+                    lineHeight: 1.35,
+                    color: 'kanap.text.secondary',
+                  }}
+                >
+                  {t('it:workspace.interface.mapping.targetLine', { value: row.target_text })}
+                </Typography>
+              </TextTooltip>
             </Box>
           );
         },
