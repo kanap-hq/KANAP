@@ -850,13 +850,15 @@ const CheckboxSetFilter = React.forwardRef<any, CheckboxSetFilterProps>((props, 
                       />
                     )}
                     label={(
-                      <TextTooltip asChild title={label}>
-                        <Typography
-                          noWrap
-                          sx={{ fontSize: 13, fontWeight: item.kind === 'group' ? 500 : undefined }}
-                        >
-                          {label}
-                        </Typography>
+                      <TextTooltip
+                        cutOnly
+                        title={label}
+                        sx={{
+                          display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                          fontSize: 13, fontWeight: item.kind === 'group' ? 500 : undefined,
+                        }}
+                      >
+                        {label}
                       </TextTooltip>
                     )}
                     sx={{
