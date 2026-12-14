@@ -28,7 +28,10 @@ const bandSx: SxProps<Theme> = (theme) => ({
     '@container (max-width: 380px)': { flexBasis: '100%' },
   },
   '& .kanap-ov-main': { flexWrap: 'wrap', gap: '4px' },
-  '& .kanap-ov-val': { fontSize: 16, fontVariantNumeric: 'tabular-nums' },
+  '& .kanap-ov-val': {
+    fontSize: 16, fontVariantNumeric: 'tabular-nums',
+    '@container (max-width: 460px)': { fontSize: 14 },
+  },
   // Over the effort tab's primary colour of a figure (`.kanap-ov-val`): above budget, below budget.
   '& .kanap-ov-val.kanap-variance-over': { color: theme.palette.kanap.danger },
   '& .kanap-ov-val.kanap-variance-under': { color: getDotColor('success', theme.palette.mode) },

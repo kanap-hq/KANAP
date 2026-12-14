@@ -133,7 +133,12 @@ export default function FundedEffortDialog(props: Props) {
   const money = (n: number) => formatDecimal(n, locale, 2) + ' ' + data.currency;
   const rows = preview?.annual ?? [];
   const options = canLink ? rows.filter(r => r.options) : [];
-  const row = options.find(r => r.year === exercise) ?? options.find(r => r.options?.[basis] != null && r[basis] !== r.funded) ?? options[0];
+  const row = options.find(r => r.year === exercise)
+    ?? options.find(r => r.options?.[basis] != null && r[basis] !== r.funded)
+    ?? options.find(r => r.options?.[basis] != null) ?? options[0];
+  const share = preview?.years.find(y => y.year === row?.year)?.share;
+  // The totals in the Costs tab are rounded to whole currency units.
+  const currentAmount = share && 'amount' in share ? share.amount : row?.amount;
   const amount = row?.options?.[basis];
   const current = preview && !pending && !invalid && !failed && !preview.blockers.includes('stale');
   const allowed = current && (action === 'share' ? amount != null && row[basis] !== row.funded
@@ -234,7 +239,8 @@ export default function FundedEffortDialog(props: Props) {
               </ToggleButtonGroup>
             </Stack>
             <Typography variant="body2" role="status">{amount == null ? t('limit', { amount: money(row.options.available) })
-              : t('shareImpact', { ref, year: row.year, from: money(row.amount), to: money(amount) })}</Typography>
+              : row[basis] === row.funded ? t('no_change')
+              : t('shareImpact', { ref, year: row.year, from: money(currentAmount), to: money(amount) })}</Typography>
             <Typography variant="caption" color="kanap.text.secondary">{t('onlyShare')}</Typography>
           </Stack>}
         </>}

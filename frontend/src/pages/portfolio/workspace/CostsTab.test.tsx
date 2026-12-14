@@ -350,6 +350,23 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
       { user_id: 'a', effort_type: 'it', target_days: 14, revision: 'r1' }, expect.anything());
   });
 
+  it('shows an already aligned share without a false difference and keeps cents when changing basis', async () => {
+    rights.current = { portfolio_costs: 'member', budget: 'reader' };
+    post.mockResolvedValueOnce({ data: {
+      ...comparison, years: [{ ...comparison.years[0], share: { amount: 6723.2 } }],
+      annual: [{ ...comparison.annual[1], planned: 7.64, funded: 7.64, amount: 6723,
+        options: { planned: 6723.2, actual: 2640, available: 8000 } }],
+    } });
+    renderTab('projects', DETAILED_LINES);
+    fireEvent.click(await screen.findByRole('button', { name: 'BL-3' }));
+    const modal = within(screen.getByRole('dialog'));
+    fireEvent.click(await modal.findByRole('button', { name: 'changeShare' }));
+    expect(modal.getByText('no_change')).toBeInTheDocument();
+    expect(modal.getByRole('button', { name: 'saveShare' })).toBeDisabled();
+    fireEvent.click(modal.getByRole('button', { name: /actual.*3/ }));
+    expect(modal.getByText(/shareImpact.*6,723\.2.*2,640/)).toBeInTheDocument();
+  });
+
   it('only confirms the selected year and basis, and refuses a price over the available amount', async () => {
     rights.current = { portfolio_costs: 'member', budget: 'reader' };
     post.mockResolvedValueOnce({ data: { ...comparison, annual: [{ ...comparison.annual[1],
