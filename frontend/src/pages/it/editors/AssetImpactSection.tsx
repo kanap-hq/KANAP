@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import { Box, Stack, Typography, useTheme } from '@mui/material';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -135,13 +136,13 @@ export default function AssetImpactSection({ assetId, isServer = true }: Props) 
       ? row.deployments.map((deployment) => deploymentLabelFull(t, deployment, environment(deployment.environment)))
       : row.environments.map(environment)).join(', ') },
     { key: 'criticality', header: t(k('columns.criticality')), width: 130, render: (row) => criticality(row.criticality) },
-    { key: 'via', header: t(k('columns.via')), width: 200, hideOrder: 1, wrap: true, render: (row) => <span title={viaNames(row)}>{viaNames(row, 'on')}</span> },
+    { key: 'via', header: t(k('columns.via')), width: 200, hideOrder: 1, wrap: true, render: (row) => <TextTooltip title={viaNames(row)}>{viaNames(row, 'on')}</TextTooltip> },
   ];
   const assetColumns: Array<RelationsColumn<ImpactAsset>> = [
     { key: 'ref', header: t(k('columns.reference')), width: 72, render: (row) => <RelationRef>{row.reference}</RelationRef> },
     { key: 'name', header: t(k('columns.name')), render: (row) => row.name },
     { key: 'type', header: t(k('columns.type')), width: 130, render: (row) => labelFor('serverKind', row.kind) || row.kind },
-    { key: 'via', header: t(k('columns.via')), width: 240, hideOrder: 1, wrap: true, render: (row) => <span title={path(row)}>{assetVia(row)}</span> },
+    { key: 'via', header: t(k('columns.via')), width: 240, hideOrder: 1, wrap: true, render: (row) => <TextTooltip title={path(row)}>{assetVia(row)}</TextTooltip> },
   ];
   const clusterColumns: Array<RelationsColumn<ImpactCluster>> = [
     { key: 'ref', header: t(k('columns.reference')), width: 72, render: (row) => <RelationRef>{row.reference}</RelationRef> },
@@ -149,22 +150,23 @@ export default function AssetImpactSection({ assetId, isServer = true }: Props) 
     {
       key: 'state', header: t(k('columns.state')), width: 280,
       render: (row) => (
-        <Box
-          component="span"
-          // What stands: the names of the fallen members are in "Via", the others are not in the answer.
-          title={row.state === 'degraded' ? t(k('state.degradedHint'), { count: row.members - row.fallen_members, members: row.members }) : undefined}
-          sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-        >
-          <StatusDot color={getDotColor(ASSET_IMPACT_CLUSTER_COLORS[row.state], theme.palette.mode)} />
-          {row.state === 'down' ? t(k('state.down')) : t(k('state.degraded'), { count: row.fallen_members, members: row.members })}
-        </Box>
+        <TextTooltip asChild title={row.state === 'degraded' ? t(k('state.degradedHint'), { count: row.members - row.fallen_members, members: row.members }) : undefined}>
+          <Box
+            component="span"
+            // What stands: the names of the fallen members are in "Via", the others are not in the answer.
+            sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          >
+            <StatusDot color={getDotColor(ASSET_IMPACT_CLUSTER_COLORS[row.state], theme.palette.mode)} />
+            {row.state === 'down' ? t(k('state.down')) : t(k('state.degraded'), { count: row.fallen_members, members: row.members })}
+          </Box>
+        </TextTooltip>
       ),
     },
     { key: 'via', header: t(k('columns.via')), width: 200, hideOrder: 1, wrap: true, render: (row) => viaNames(row) },
   ];
   const processColumns: Array<RelationsColumn<ImpactProcess>> = [
     { key: 'name', header: t(k('columns.name')), render: (row) => row.name },
-    { key: 'via', header: t(k('columns.via')), width: 280, wrap: true, render: (row) => <span title={viaNames(row)}>{viaNames(row)}</span> },
+    { key: 'via', header: t(k('columns.via')), width: 280, wrap: true, render: (row) => <TextTooltip title={viaNames(row)}>{viaNames(row)}</TextTooltip> },
   ];
 
   return (

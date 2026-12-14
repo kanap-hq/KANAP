@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import { Alert, Box, Button, MenuItem, Select, Slider, Typography } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
@@ -336,32 +337,33 @@ export default function UnifiedActivityForm({
           )}
 
           {/* Submit */}
-          <Button
-            variant="contained"
-            onMouseDown={(event) => {
-              // Keep the focus-within editor toolbar mounted so the footer does not
-              // shift before the click is dispatched.
-              event.preventDefault();
-            }}
-            onClick={handleSubmit}
-            title={t('portfolio:activity.actions.submitShortcut')}
-            disabled={submitting || readOnly || (!hasAnyAction && !feedbackLabel)}
-            sx={(theme) => ({
-              flexShrink: 0,
-              py: '7px',
-              px: '18px',
-              borderRadius: taskDetailTokens.borderRadius.submit,
-              ...taskDetailTypography.composerSubmit,
-              bgcolor: theme.palette.kanap.teal,
-              color: theme.palette.kanap.tealForeground,
-              textTransform: 'none',
-              '&:hover': { bgcolor: theme.palette.primary.dark },
-              '&.Mui-disabled': { opacity: 0.5 },
-              ...(feedbackLabel && { pointerEvents: 'none' }),
-            })}
-          >
-            {feedbackLabel || (submitting ? t('portfolio:workspace.task.activity.actions.submitting') : submitLabel)}
-          </Button>
+          <TextTooltip asChild title={t('portfolio:activity.actions.submitShortcut')}>
+            <Button
+              variant="contained"
+              onMouseDown={(event) => {
+                // Keep the focus-within editor toolbar mounted so the footer does not
+                // shift before the click is dispatched.
+                event.preventDefault();
+              }}
+              onClick={handleSubmit}
+              disabled={submitting || readOnly || (!hasAnyAction && !feedbackLabel)}
+              sx={(theme) => ({
+                flexShrink: 0,
+                py: '7px',
+                px: '18px',
+                borderRadius: taskDetailTokens.borderRadius.submit,
+                ...taskDetailTypography.composerSubmit,
+                bgcolor: theme.palette.kanap.teal,
+                color: theme.palette.kanap.tealForeground,
+                textTransform: 'none',
+                '&:hover': { bgcolor: theme.palette.primary.dark },
+                '&.Mui-disabled': { opacity: 0.5 },
+                ...(feedbackLabel && { pointerEvents: 'none' }),
+              })}
+            >
+              {feedbackLabel || (submitting ? t('portfolio:workspace.task.activity.actions.submitting') : submitLabel)}
+            </Button>
+          </TextTooltip>
         </Box>
       </Box>
     </Box>

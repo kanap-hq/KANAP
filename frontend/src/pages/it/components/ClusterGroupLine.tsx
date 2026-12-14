@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import { Box, Button } from '@mui/material';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 
@@ -15,9 +16,11 @@ export default function ClusterGroupLine({ text, actionLabel, onAssign, disabled
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, py: '2px' }}>
       <HubOutlinedIcon aria-hidden sx={{ fontSize: 14, color: 'kanap.text.tertiary', flexShrink: 0 }} />
-      <Box sx={(theme) => ({ flex: 1, minWidth: 0, fontSize: 12, color: theme.palette.kanap.text.secondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })} title={text}>
-        {text}
-      </Box>
+      <TextTooltip asChild title={text}>
+        <Box sx={(theme) => ({ flex: 1, minWidth: 0, fontSize: 12, color: theme.palette.kanap.text.secondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })}>
+          {text}
+        </Box>
+      </TextTooltip>
       <Button variant="action" size="small" onClick={onAssign} disabled={disabled}>
         {actionLabel}
       </Button>

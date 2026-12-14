@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import { Fragment, useCallback, useMemo, useState } from 'react';
 import { Box, Typography, Stack, Button, Checkbox, Divider, FormControlLabel, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, Tooltip } from '@mui/material';
 import { useTheme, type Theme } from '@mui/material/styles';
@@ -685,7 +686,7 @@ export default function BudgetSection({ tiles: tilesConfig, loading = false, lea
                         {line.ref && (
                           <Typography sx={{ fontFamily: 'monospace', fontSize: 11, color: 'kanap.text.secondary', whiteSpace: 'nowrap' }}>{line.ref}</Typography>
                         )}
-                        <Typography variant="body1" noWrap title={line.name} sx={{ flex: 1, minWidth: 0 }}>{line.name}</Typography>
+                        <TextTooltip asChild title={line.name}><Typography variant="body1" noWrap sx={{ flex: 1, minWidth: 0 }}>{line.name}</Typography></TextTooltip>
                         <Typography variant="body1" sx={{ minWidth: 72, textAlign: 'right' }}>{formatThousandsAmount(line.value, locale)}</Typography>
                       </Stack>
                     ))}
@@ -827,9 +828,11 @@ export default function BudgetSection({ tiles: tilesConfig, loading = false, lea
                   alignItems="center"
                   sx={ROW_LINK_SX}
                 >
-                  <Typography variant="body1" noWrap title={r.label ?? undefined} sx={{ flex: '0 1 45%', minWidth: 0, color: r.label ? 'inherit' : 'text.secondary' }}>
-                    {r.label ?? t('dashboard.noCostCenter')}
-                  </Typography>
+                  <TextTooltip asChild title={r.label ?? undefined}>
+                    <Typography variant="body1" noWrap sx={{ flex: '0 1 45%', minWidth: 0, color: r.label ? 'inherit' : 'text.secondary' }}>
+                      {r.label ?? t('dashboard.noCostCenter')}
+                    </Typography>
+                  </TextTooltip>
                   <Box sx={{ flex: 1, minWidth: 24, height: 4, borderRadius: '2px', bgcolor: 'kanap.sliderTrack', overflow: 'hidden' }}>
                     <Box sx={{ height: '100%', borderRadius: '2px', bgcolor: 'kanap.teal', width: `${largestCostCenter > 0 ? (r.value / largestCostCenter) * 100 : 0}%` }} />
                   </Box>

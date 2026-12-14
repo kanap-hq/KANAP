@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import { Box, Stack, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
@@ -131,14 +132,15 @@ function TermsTimeline({ timeline, urgent }: { timeline: ScheduleTimeline; urgen
         sx={{ position: 'relative', height: 104, minWidth: 560, my: '4px' }}
       >
         {timeline.window && (
-          <Box
-            title={t('contracts.timeline.window')}
-            sx={{
-              position: 'absolute', top: 24, height: 34, borderRadius: '4px',
-              left: pct(at(timeline.window.start)), width: pct(width(timeline.window.start, timeline.window.end)),
-              bgcolor: urgent ? alpha(k.orange, 0.16) : k.bg.hover,
-            }}
-          />
+          <TextTooltip asChild title={t('contracts.timeline.window')}>
+            <Box
+              sx={{
+                position: 'absolute', top: 24, height: 34, borderRadius: '4px',
+                left: pct(at(timeline.window.start)), width: pct(width(timeline.window.start, timeline.window.end)),
+                bgcolor: urgent ? alpha(k.orange, 0.16) : k.bg.hover,
+              }}
+            />
+          </TextTooltip>
         )}
         {timeline.segments.map((segment) => {
           const current = segment.kind === 'current' || segment.kind === 'upcoming';
@@ -146,20 +148,20 @@ function TermsTimeline({ timeline, urgent }: { timeline: ScheduleTimeline; urgen
           const next = segment.kind === 'next';
           const label = segmentLabel(segment.number, segment.kind);
           return (
-            <Box
-              key={segment.number}
-              title={`${label} · ${formatShortDate(segment.start, locale, { year: 'always' })} – ${formatShortDate(segment.end, locale, { year: 'always' })}`}
-              sx={{
-                position: 'absolute', top: 30, height: 22, borderRadius: '4px', px: '6px',
-                left: `calc(${pct(at(segment.start))} + 1px)`, width: `calc(${pct(width(segment.start, nextDay(segment.end)))} - 2px)`,
-                display: 'flex', alignItems: 'center', overflow: 'hidden', whiteSpace: 'nowrap', fontSize: 11,
-                bgcolor: projected || next ? 'transparent' : current ? k.text.secondary : k.border.strong,
-                border: projected ? `1px dashed ${k.text.secondary}` : next ? `1px solid ${k.text.secondary}` : 'none',
-                color: current ? k.bg.primary : k.text.secondary,
-              }}
-            >
-              {label}
-            </Box>
+            <TextTooltip asChild key={segment.number} title={`${label} · ${formatShortDate(segment.start, locale, { year: 'always' })} – ${formatShortDate(segment.end, locale, { year: 'always' })}`}>
+              <Box
+                sx={{
+                  position: 'absolute', top: 30, height: 22, borderRadius: '4px', px: '6px',
+                  left: `calc(${pct(at(segment.start))} + 1px)`, width: `calc(${pct(width(segment.start, nextDay(segment.end)))} - 2px)`,
+                  display: 'flex', alignItems: 'center', overflow: 'hidden', whiteSpace: 'nowrap', fontSize: 11,
+                  bgcolor: projected || next ? 'transparent' : current ? k.text.secondary : k.border.strong,
+                  border: projected ? `1px dashed ${k.text.secondary}` : next ? `1px solid ${k.text.secondary}` : 'none',
+                  color: current ? k.bg.primary : k.text.secondary,
+                }}
+              >
+                {label}
+              </Box>
+            </TextTooltip>
           );
         })}
         <Marker left={at(timeline.today)} color={k.text.primary} label={t('contracts.timeline.today')} position="top" />

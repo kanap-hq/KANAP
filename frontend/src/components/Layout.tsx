@@ -1,3 +1,4 @@
+import TextTooltip from './workspace/TextTooltip';
 import React from 'react';
 import { AppBar, Box, CircularProgress, Divider, Drawer, IconButton, LinearProgress, List, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Toolbar, Typography, Tooltip, Tabs, Tab, Menu, MenuItem } from '@mui/material';
 import type { TabsActions } from '@mui/material';
@@ -460,15 +461,16 @@ export default function Layout() {
     <Box className="kanap-app-shell" sx={{ display: 'flex', flexDirection: 'column', height: '100dvh' }}>
       <AppBar position="fixed" sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }}>
         <Toolbar>
-          <IconButton
-            edge="start"
-            onClick={() => setNavOpen((v) => !v)}
-            sx={{ mr: 1.5, color: 'text.secondary' }}
-            title={navOpen ? t('nav:topBar.collapseNav') : t('nav:topBar.expandNav')}
-            aria-label={navOpen ? t('nav:topBar.collapseNav') : t('nav:topBar.expandNav')}
-          >
-            <MenuIcon />
-          </IconButton>
+          <TextTooltip asChild title={navOpen ? t('nav:topBar.collapseNav') : t('nav:topBar.expandNav')}>
+            <IconButton
+              edge="start"
+              onClick={() => setNavOpen((v) => !v)}
+              sx={{ mr: 1.5, color: 'text.secondary' }}
+              aria-label={navOpen ? t('nav:topBar.collapseNav') : t('nav:topBar.expandNav')}
+            >
+              <MenuIcon />
+            </IconButton>
+          </TextTooltip>
           {/* The logo keeps one size whatever the room left by the section tabs: on a narrow
               window the tabs scroll instead. The workspace name gives way to the tabs: its
               large shrink factor makes it take nearly all of a shortfall, down to its minimum
@@ -491,16 +493,17 @@ export default function Layout() {
               />
             </Box>
           ) : (
-            <Typography
-              variant="h6"
-              component={Link}
-              to="/"
-              noWrap
-              title={organisationName}
-              sx={{ mr: { xs: 1, sm: 3 }, flexShrink: 1000, minWidth: 48, maxWidth: { xs: 140, md: 240 }, textDecoration: 'none', color: 'text.primary' }}
-            >
-              {organisationName}
-            </Typography>
+            <TextTooltip asChild title={organisationName}>
+              <Typography
+                variant="h6"
+                component={Link}
+                to="/"
+                noWrap
+                sx={{ mr: { xs: 1, sm: 3 }, flexShrink: 1000, minWidth: 48, maxWidth: { xs: 140, md: 240 }, textDecoration: 'none', color: 'text.primary' }}
+              >
+                {organisationName}
+              </Typography>
+            </TextTooltip>
           )}
           {!isPlatformHost && visibleWorkspaces.length > 0 && (
             <Tabs
@@ -566,15 +569,16 @@ export default function Layout() {
           {token && (
             <>
               <TrialChip />
-              <IconButton
-                size="small"
-                sx={{ color: 'text.secondary' }}
-                onClick={() => window.open(getDocUrl(location.pathname, locale, location.search), '_blank', 'noopener,noreferrer')}
-                title={t('nav:topBar.help')}
-                aria-label={t('nav:topBar.openDocs')}
-              >
-                <HelpOutlineIcon />
-              </IconButton>
+              <TextTooltip asChild title={t('nav:topBar.help')}>
+                <IconButton
+                  size="small"
+                  sx={{ color: 'text.secondary' }}
+                  onClick={() => window.open(getDocUrl(location.pathname, locale, location.search), '_blank', 'noopener,noreferrer')}
+                  aria-label={t('nav:topBar.openDocs')}
+                >
+                  <HelpOutlineIcon />
+                </IconButton>
+              </TextTooltip>
               <Tooltip title={t('nav:topBar.themeTooltip', { mode: themeModeLabel })}>
                 <IconButton
                   size="small"
@@ -585,9 +589,11 @@ export default function Layout() {
                   {themeModeIcon}
                 </IconButton>
               </Tooltip>
-              <IconButton onClick={openMenu} size="small" sx={{ color: 'text.secondary' }} title={t('nav:topBar.account')}>
-                <AccountCircleIcon />
-              </IconButton>
+              <TextTooltip asChild title={t('nav:topBar.account')}>
+                <IconButton onClick={openMenu} size="small" sx={{ color: 'text.secondary' }} aria-label={t('nav:topBar.account')}>
+                  <AccountCircleIcon />
+                </IconButton>
+              </TextTooltip>
               <Menu anchorEl={menuAnchor} open={!!menuAnchor} onClose={closeMenu} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
                 <Box sx={{ px: 2, py: 1, minWidth: 200 }}>
                   {accountLabel ? (

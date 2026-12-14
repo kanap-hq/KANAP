@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import { Alert, Box, IconButton, Stack, Tooltip, useTheme } from '@mui/material';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
@@ -141,9 +142,11 @@ export default function AssetTechnologiesSection({ assetId, canManage, isServer 
     { key: 'ref', header: t('workspace.asset.technologies.columns.ref'), width: 64, render: (row) => <RelationRef>{row.technology_reference ?? dash}</RelationRef> },
     { key: 'name', header: t('workspace.asset.technologies.columns.name'), render: (row) => (
       <Box component="span" sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75, minWidth: 0 }}>
-        <Box component="span" title={row.technology_name ?? undefined} sx={{ flexShrink: 0, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {row.technology_name ?? dash}
-        </Box>
+        <TextTooltip asChild title={row.technology_name ?? undefined}>
+          <Box component="span" sx={{ flexShrink: 0, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {row.technology_name ?? dash}
+          </Box>
+        </TextTooltip>
         {row.is_operating_system && (
           // In a narrow table the mark gives way before the name.
           <Box component="span" sx={{ color: 'kanap.text.tertiary', fontSize: 12, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -155,7 +158,7 @@ export default function AssetTechnologiesSection({ assetId, canManage, isServer 
     { key: 'family', header: t('workspace.asset.technologies.columns.family'), width: 180, hideOrder: 2,
       render: (row) => {
         const family = row.family ? labelFor('technologyFamily', row.family) || row.family : dash;
-        return <span title={family}>{family}</span>;
+        return <TextTooltip title={family}>{family}</TextTooltip>;
       },
     },
     {
@@ -177,35 +180,36 @@ export default function AssetTechnologiesSection({ assetId, canManage, isServer 
         const clip = { display: 'block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
         const editable = canManage && row.kind === 'installed' && !!row.link_id;
         if (!editable) {
-          return <Box component="span" title={title} sx={{ color, ...clip }}>{label}</Box>;
+          return <TextTooltip asChild title={title}><Box component="span" sx={{ color, ...clip }}>{label}</Box></TextTooltip>;
         }
         return (
-          <Box
-            component="button"
-            type="button"
-            title={title}
-            aria-label={t('workspace.asset.technologies.changeVersion', { name: row.technology_name ?? '' })}
-            onClick={(event) => {
-              event.stopPropagation();
-              openVersion(row, event.currentTarget);
-            }}
-            sx={{
-              all: 'unset',
-              ...clip,
-              color,
-              cursor: 'pointer',
-            }}
-          >
-            {label}
-          </Box>
+          <TextTooltip asChild title={title}>
+            <Box
+              component="button"
+              type="button"
+              aria-label={t('workspace.asset.technologies.changeVersion', { name: row.technology_name ?? '' })}
+              onClick={(event) => {
+                event.stopPropagation();
+                openVersion(row, event.currentTarget);
+              }}
+              sx={{
+                all: 'unset',
+                ...clip,
+                color,
+                cursor: 'pointer',
+              }}
+            >
+              {label}
+            </Box>
+          </TextTooltip>
         );
       },
     },
     {
-      key: 'via', header: <span title={t('workspace.asset.technologies.columns.viaHint')}>{t('workspace.asset.technologies.columns.via')}</span>, width: 140, wrap: true, hideOrder: 1,
+      key: 'via', header: <TextTooltip title={t('workspace.asset.technologies.columns.viaHint')}>{t('workspace.asset.technologies.columns.via')}</TextTooltip>, width: 140, wrap: true, hideOrder: 1,
       render: (row) => {
         if (row.via_assets && row.via_assets.length > 0) return <ViaAssetNames assets={row.via_assets} />;
-        return row.via_asset_name ? <span title={row.via_asset_name}>{row.via_asset_name}</span> : null;
+        return row.via_asset_name ? <TextTooltip title={row.via_asset_name}>{row.via_asset_name}</TextTooltip> : null;
       },
     },
   ];

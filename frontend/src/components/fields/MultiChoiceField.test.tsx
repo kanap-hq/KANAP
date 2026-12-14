@@ -605,13 +605,16 @@ describe('MultiChoiceField windowed', () => {
     return { onChange, listbox: screen.getByRole('listbox') };
   }
 
-  it('draws only the rows in view of 2,000 rows, the height of the others kept', () => {
+  it('draws only the rows in view of 2,000 rows, the height of the others kept', async () => {
     const { listbox } = renderLines();
     const drawn = within(listbox).getAllByRole('option');
     expect(drawn.length).toBeGreaterThan(10);
     expect(drawn.length).toBeLessThan(100);
     expect(drawn[0].textContent).toBe('Line 0000');
-    expect(drawn[0]).toHaveAttribute('title', 'Line 0000');
+    expect(drawn[0]).not.toHaveAttribute('title');
+    fireEvent.mouseOver(drawn[0]);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Line 0000');
+    fireEvent.mouseLeave(drawn[0]);
     const spacer = listbox.querySelector('li[aria-hidden]') as HTMLElement;
     expect(spacer.style.height).toBe(`${(LINES.length - drawn.length) * WINDOW_ROW_HEIGHT}px`);
     Object.defineProperty(listbox, 'scrollTop', { value: 1500 * WINDOW_ROW_HEIGHT, configurable: true });

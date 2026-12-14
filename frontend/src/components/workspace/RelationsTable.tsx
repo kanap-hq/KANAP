@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Button, IconButton, Typography, useTheme } from '@mui/material';
+import { Box, Button, IconButton, Tooltip, Typography, useTheme } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
@@ -270,18 +270,29 @@ function useElementWidth(element: HTMLElement | null) {
   return width;
 }
 
-/** On hover, a cell whose text is cut by the ellipsis shows it whole (unless its content has its own, `TextTooltip`). */
-function titleCutCell(event: React.MouseEvent) {
-  const cell = (event.target as HTMLElement).closest?.('td, th') as HTMLElement | null;
-  if (!cell || cell.querySelector('[title], [data-own-tooltip]')) return;
-  const text = cell.textContent?.trim() ?? '';
-  if (text && cell.scrollWidth > cell.clientWidth) {
-    cell.title = text;
-    cell.dataset.cutTitle = 'true';
-  } else if (cell.dataset.cutTitle) {
-    cell.removeAttribute('title');
-    delete cell.dataset.cutTitle;
-  }
+/** One delegated tooltip per table. Moving across cells does not re-render the rows. */
+function CutCellTooltip({ children }: { children: React.ReactElement }) {
+  const [cell, setCell] = React.useState<HTMLElement | null>(null);
+  const inspect = (event: React.SyntheticEvent) => {
+    const target = event.target instanceof Element ? event.target.closest<HTMLElement>('td, th') : null;
+    setCell(target && !target.querySelector('[data-own-tooltip], [title]') && target.scrollWidth > target.clientWidth
+      ? target : null);
+  };
+  const text = cell?.isConnected ? cell.textContent?.trim() : '';
+  return (
+    <Tooltip
+      title={text ? <span>{text}</span> : null}
+      describeChild
+      placement="bottom-start"
+      PopperProps={{ anchorEl: cell }}
+      onMouseOver={inspect}
+      onFocus={inspect}
+      onClose={() => setCell(null)}
+      disableInteractive
+    >
+      {children}
+    </Tooltip>
+  );
 }
 
 /**
@@ -499,143 +510,144 @@ export function RelationsTable<T>({ columns: allColumns, rows, rowKey, rowHref, 
   };
   return (
     <Box ref={setFrame} sx={{ width: '100%', overflowX: 'auto' }}>
-      <Box
-        component="table"
-        ref={tableRef}
-        aria-label={ariaLabel}
-        onMouseOver={titleCutCell}
-        style={naturalWidth != null && !stretch ? { width: naturalWidth } : undefined}
-        sx={{
-          width: '100%',
-          minWidth: fitted.minWidth != null ? fitted.minWidth + actionWidth + removeWidth : undefined,
-          borderCollapse: 'collapse',
-          tableLayout: 'fixed',
-          // One synchronous pass, before paint: columns size to their content, then the attribute goes.
-          '&[data-measure]': { tableLayout: 'auto !important', width: 'max-content !important', minWidth: '0 !important' },
-          '&[data-measure] col': { width: 'auto !important' },
-          '&[data-measure] a.relations-row-link, &[data-measure] [data-shrink]': {
-            display: 'inline !important',
-            overflow: 'visible !important',
-            textOverflow: 'clip !important',
-            width: 'auto !important',
-            maxWidth: 'none !important',
-            whiteSpace: 'nowrap !important',
-          },
-          '&[data-measure] :is(td, th)[colspan]': {
-            padding: '0 !important',
-            border: '0 !important',
-            fontSize: '0 !important',
-            lineHeight: '0 !important',
-          },
-          '&[data-measure] :is(td, th)[colspan] > *': { display: 'none !important' },
-          '& th': {
-            fontSize: 12,
-            fontWeight: 500,
-            color: 'kanap.text.tertiary',
-            textAlign: 'left',
-            p: '0 8px 6px 0',
-            borderBottom: `1px solid ${theme.palette.kanap.border.default}`,
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-          },
-          '& td': {
-            fontSize: 13,
-            color: 'kanap.text.primary',
-            p: '7px 8px 7px 0',
-            borderBottom: `1px solid ${theme.palette.kanap.border.soft}`,
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-          },
-          '& .r': { textAlign: 'right' },
-          '& td.w': { whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip', overflowWrap: 'anywhere' },
-          '& tfoot td': { fontWeight: 500, borderBottom: 'none', borderTop: `1px solid ${theme.palette.kanap.border.default}` },
-          '& tbody tr:hover td': { backgroundColor: theme.palette.kanap.bg.hover },
-          '& tbody tr[data-href]': { cursor: 'pointer' },
-          '& tbody tr:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
-          '& a.relations-row-link': {
-            display: 'block',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            color: 'inherit',
-            textDecoration: 'none',
-            '&:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2, borderRadius: '2px' },
-          },
-          '& .relations-remove': { opacity: 0, transition: 'opacity 120ms' },
-          '& tbody tr:hover .relations-remove, & .relations-remove:focus-visible': { opacity: 1 },
-        }}
-      >
-        <colgroup>
-          {columns.map((column, index) => {
-            const width = fitted.widths[index];
-            // Filling a wider section: the column without a width takes the surplus, past its cap.
-            if (stretch && column.width == null) return <col key={column.key} />;
-            return <col key={column.key} style={width ? { width } : undefined} />;
-          })}
-          {spacer && <col />}
-          {hasAction && <col style={{ width: actionWidth }} />}
-          {removeWidth > 0 && <col style={{ width: removeWidth }} />}
-        </colgroup>
-        {(rows.length > 0 || unfolded || foldedRows.length === 0) && (
-          <thead>
-            <tr>
-              {columns.map((column) => <th key={column.key} className={column.align === 'right' ? 'r' : undefined}>{column.header}</th>)}
-              {spacer && <th aria-hidden />}
-              {hasAction && <th aria-hidden />}
-              {removeWidth > 0 && <th aria-hidden />}
-            </tr>
-          </thead>
-        )}
-        <tbody>
-          {rows.map(renderRow)}
-          {foldedRows.length > 0 && (
-            <tr data-folded="">
-              <td colSpan={columns.length + (spacer ? 1 : 0) + (hasAction ? 1 : 0) + (removeWidth > 0 ? 1 : 0)}>
-                <Box
-                  component="button"
-                  type="button"
-                  aria-expanded={unfolded}
-                  onClick={() => setUnfolded((value) => !value)}
-                  sx={{
-                    all: 'unset',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 0.5,
-                    cursor: 'pointer',
-                    color: 'kanap.text.secondary',
-                    '&:hover': { color: 'kanap.text.primary' },
-                    '&:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2, borderRadius: '2px' },
-                  }}
-                >
-                  <KeyboardArrowRightIcon
-                    aria-hidden
-                    sx={{ fontSize: 16, transition: 'transform 120ms', transform: unfolded ? 'rotate(90deg)' : 'none' }}
-                  />
-                  {folded!.label}
-                </Box>
-              </td>
-            </tr>
-          )}
-          {unfolded && foldedRows.map(renderRow)}
-        </tbody>
-        {totals && totals.length > 0 && (
-          <tfoot>
-            {totals.map((total) => (
-              <tr key={total.key}>
-                {columns.map((column, index) => (
-                  <td key={column.key} className={column.align === 'right' ? 'r' : undefined}>
-                    {index === 0 ? total.label : total.cells[column.key] ?? null}
-                  </td>
-                ))}
-                {spacer && <td />}
-                {hasAction && <td />}
-                {removeWidth > 0 && <td />}
+      <CutCellTooltip>
+        <Box
+          component="table"
+          ref={tableRef}
+          aria-label={ariaLabel}
+          style={naturalWidth != null && !stretch ? { width: naturalWidth } : undefined}
+          sx={{
+            width: '100%',
+            minWidth: fitted.minWidth != null ? fitted.minWidth + actionWidth + removeWidth : undefined,
+            borderCollapse: 'collapse',
+            tableLayout: 'fixed',
+            // One synchronous pass, before paint: columns size to their content, then the attribute goes.
+            '&[data-measure]': { tableLayout: 'auto !important', width: 'max-content !important', minWidth: '0 !important' },
+            '&[data-measure] col': { width: 'auto !important' },
+            '&[data-measure] a.relations-row-link, &[data-measure] [data-shrink]': {
+              display: 'inline !important',
+              overflow: 'visible !important',
+              textOverflow: 'clip !important',
+              width: 'auto !important',
+              maxWidth: 'none !important',
+              whiteSpace: 'nowrap !important',
+            },
+            '&[data-measure] :is(td, th)[colspan]': {
+              padding: '0 !important',
+              border: '0 !important',
+              fontSize: '0 !important',
+              lineHeight: '0 !important',
+            },
+            '&[data-measure] :is(td, th)[colspan] > *': { display: 'none !important' },
+            '& th': {
+              fontSize: 12,
+              fontWeight: 500,
+              color: 'kanap.text.tertiary',
+              textAlign: 'left',
+              p: '0 8px 6px 0',
+              borderBottom: `1px solid ${theme.palette.kanap.border.default}`,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            },
+            '& td': {
+              fontSize: 13,
+              color: 'kanap.text.primary',
+              p: '7px 8px 7px 0',
+              borderBottom: `1px solid ${theme.palette.kanap.border.soft}`,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            },
+            '& .r': { textAlign: 'right' },
+            '& td.w': { whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip', overflowWrap: 'anywhere' },
+            '& tfoot td': { fontWeight: 500, borderBottom: 'none', borderTop: `1px solid ${theme.palette.kanap.border.default}` },
+            '& tbody tr:hover td': { backgroundColor: theme.palette.kanap.bg.hover },
+            '& tbody tr[data-href]': { cursor: 'pointer' },
+            '& tbody tr:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
+            '& a.relations-row-link': {
+              display: 'block',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              color: 'inherit',
+              textDecoration: 'none',
+              '&:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2, borderRadius: '2px' },
+            },
+            '& .relations-remove': { opacity: 0, transition: 'opacity 120ms' },
+            '& tbody tr:hover .relations-remove, & .relations-remove:focus-visible': { opacity: 1 },
+          }}
+        >
+          <colgroup>
+            {columns.map((column, index) => {
+              const width = fitted.widths[index];
+              // Filling a wider section: the column without a width takes the surplus, past its cap.
+              if (stretch && column.width == null) return <col key={column.key} />;
+              return <col key={column.key} style={width ? { width } : undefined} />;
+            })}
+            {spacer && <col />}
+            {hasAction && <col style={{ width: actionWidth }} />}
+            {removeWidth > 0 && <col style={{ width: removeWidth }} />}
+          </colgroup>
+          {(rows.length > 0 || unfolded || foldedRows.length === 0) && (
+            <thead>
+              <tr>
+                {columns.map((column) => <th key={column.key} className={column.align === 'right' ? 'r' : undefined}>{column.header}</th>)}
+                {spacer && <th aria-hidden />}
+                {hasAction && <th aria-hidden />}
+                {removeWidth > 0 && <th aria-hidden />}
               </tr>
-            ))}
-          </tfoot>
-        )}
-      </Box>
+            </thead>
+          )}
+          <tbody>
+            {rows.map(renderRow)}
+            {foldedRows.length > 0 && (
+              <tr data-folded="">
+                <td colSpan={columns.length + (spacer ? 1 : 0) + (hasAction ? 1 : 0) + (removeWidth > 0 ? 1 : 0)}>
+                  <Box
+                    component="button"
+                    type="button"
+                    aria-expanded={unfolded}
+                    onClick={() => setUnfolded((value) => !value)}
+                    sx={{
+                      all: 'unset',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 0.5,
+                      cursor: 'pointer',
+                      color: 'kanap.text.secondary',
+                      '&:hover': { color: 'kanap.text.primary' },
+                      '&:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2, borderRadius: '2px' },
+                    }}
+                  >
+                    <KeyboardArrowRightIcon
+                      aria-hidden
+                      sx={{ fontSize: 16, transition: 'transform 120ms', transform: unfolded ? 'rotate(90deg)' : 'none' }}
+                    />
+                    {folded!.label}
+                  </Box>
+                </td>
+              </tr>
+            )}
+            {unfolded && foldedRows.map(renderRow)}
+          </tbody>
+          {totals && totals.length > 0 && (
+            <tfoot>
+              {totals.map((total) => (
+                <tr key={total.key}>
+                  {columns.map((column, index) => (
+                    <td key={column.key} className={column.align === 'right' ? 'r' : undefined}>
+                      {index === 0 ? total.label : total.cells[column.key] ?? null}
+                    </td>
+                  ))}
+                  {spacer && <td />}
+                  {hasAction && <td />}
+                  {removeWidth > 0 && <td />}
+                </tr>
+              ))}
+            </tfoot>
+          )}
+        </Box>
+      </CutCellTooltip>
     </Box>
   );
 }

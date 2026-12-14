@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import { Alert, Box, IconButton, Tooltip, Typography, useTheme } from '@mui/material';
 import DnsOutlinedIcon from '@mui/icons-material/DnsOutlined';
@@ -195,7 +196,7 @@ export default function ApplicationTechnologiesSection({
   const technologyLink = (row: TechnologyRow) => (row.declared && row.hosted ? 'both' : row.declared ? 'declared' : 'hosted');
   const columns: Array<RelationsColumn<TechnologyRow>> = [
     { key: 'ref', header: t('workspace.application.relations.columns.ref'), width: 72, render: (row) => <RelationRef>{row.reference ?? dash}</RelationRef> },
-    { key: 'name', header: t('workspace.application.relations.columns.name'), render: (row) => <span title={row.name ?? undefined}>{row.name ?? dash}</span> },
+    { key: 'name', header: t('workspace.application.relations.columns.name'), render: (row) => <TextTooltip title={row.name ?? undefined}>{row.name ?? dash}</TextTooltip> },
     { key: 'family', header: t('workspace.application.relations.columns.family'), width: 150, hideOrder: 3, render: (row) => familyLabel(row.family) },
     {
       key: 'version', header: t('workspace.application.relations.columns.version'), width: 72,
@@ -203,33 +204,34 @@ export default function ApplicationTechnologiesSection({
         const declarations = canEdit ? row.declarations ?? [] : [];
         if (declarations.length === 0) {
           return row.versions.length > 0
-            ? <span title={row.versions.join(', ')}>{row.versions.join(', ')}</span>
-            : <Box component="span" title={t('workspace.application.relations.versionUnknown')} sx={{ color: 'kanap.text.tertiary' }}>{dash}</Box>;
+            ? <TextTooltip title={row.versions.join(', ')}>{row.versions.join(', ')}</TextTooltip>
+            : <TextTooltip asChild title={t('workspace.application.relations.versionUnknown')}><Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{dash}</Box></TextTooltip>;
         }
         // The declared versions change from here; the versions the servers carry change on their page.
         const declared = new Set(declarations.map((d) => d.version_label).filter(Boolean));
         const hostedOnly = row.versions.filter((label) => !declared.has(label));
         return (
-          <Box component="span" title={row.versions.join(', ') || undefined} sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <Box component="span" sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {declarations.map((declaration, index) => (
               <React.Fragment key={declaration.link_id}>
                 {index > 0 && ', '}
-                <Box
-                  component="button"
-                  type="button"
-                  title={declaration.version_label ?? t('workspace.application.relations.versionUnknown')}
-                  aria-label={t('workspace.application.relations.technologyServers.changeVersion', { name: row.name ?? '' })}
-                  onClick={(event: React.MouseEvent<HTMLElement>) => {
-                    event.stopPropagation();
-                    setVersionEdit({ row, declaration, anchor: event.currentTarget });
-                  }}
-                  sx={{ all: 'unset', cursor: 'pointer', color: declaration.version_label ? 'inherit' : 'kanap.text.tertiary' }}
-                >
-                  {declaration.version_label ?? dash}
-                </Box>
+                <TextTooltip asChild title={declaration.version_label ?? t('workspace.application.relations.versionUnknown')}>
+                  <Box
+                    component="button"
+                    type="button"
+                    aria-label={t('workspace.application.relations.technologyServers.changeVersion', { name: row.name ?? '' })}
+                    onClick={(event: React.MouseEvent<HTMLElement>) => {
+                      event.stopPropagation();
+                      setVersionEdit({ row, declaration, anchor: event.currentTarget });
+                    }}
+                    sx={{ all: 'unset', cursor: 'pointer', color: declaration.version_label ? 'inherit' : 'kanap.text.tertiary' }}
+                  >
+                    {declaration.version_label ?? dash}
+                  </Box>
+                </TextTooltip>
               </React.Fragment>
             ))}
-            {hostedOnly.length > 0 && `, ${hostedOnly.join(', ')}`}
+            {hostedOnly.length > 0 && <TextTooltip title={hostedOnly.join(', ')}>{`, ${hostedOnly.join(', ')}`}</TextTooltip>}
           </Box>
         );
       },
@@ -238,7 +240,7 @@ export default function ApplicationTechnologiesSection({
       key: 'link', header: t('workspace.application.relations.columns.link'), width: 120, hideOrder: 2,
       render: (row) => {
         const label = t(`workspace.application.relations.technologyLink.${technologyLink(row)}`);
-        return <span title={label}>{label}</span>;
+        return <TextTooltip title={label}>{label}</TextTooltip>;
       },
     },
     {
@@ -268,14 +270,15 @@ export default function ApplicationTechnologiesSection({
           : REPORT_STATE[state] ? t(`pages.endOfSupport.states.${REPORT_STATE[state]}`) : '';
         const title = [stateLabel, ends].filter(Boolean).join(' · ');
         return (
-          <Box
-            component="span"
-            title={title}
-            data-state={state}
-            sx={{ color: supportStateNeedsAttention(state) ? supportStateColor(state, theme) : 'inherit' }}
-          >
-            {formatSupportDate(row.support_end, lang)}
-          </Box>
+          <TextTooltip asChild title={title}>
+            <Box
+              component="span"
+              data-state={state}
+              sx={{ color: supportStateNeedsAttention(state) ? supportStateColor(state, theme) : 'inherit' }}
+            >
+              {formatSupportDate(row.support_end, lang)}
+            </Box>
+          </TextTooltip>
         );
       },
     },

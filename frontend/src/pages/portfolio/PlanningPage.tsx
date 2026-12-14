@@ -25,6 +25,7 @@ import TodayIcon from '@mui/icons-material/Today';
 import PageHeader from '../../components/PageHeader';
 import LightModeIsland from '../../components/LightModeIsland';
 import api from '../../api';
+import TextTooltip from '../../components/workspace/TextTooltip';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { useHeldChoices } from '../../components/fields/useHeldChoices';
 import { useAuth } from '../../auth/AuthContext';
@@ -240,19 +241,25 @@ export default function PlanningPage() {
           >
             {/* Time Navigation */}
             <ButtonGroup size="small" variant="outlined">
-              <Button onClick={() => setMonthOffset(o => o - 1)} title={t('planning.navigation.backOneMonth')}>
-                <ChevronLeftIcon fontSize="small" />
-              </Button>
-              <Button
-                onClick={() => setMonthOffset(0)}
-                disabled={monthOffset === 0}
-                title={t('planning.navigation.today')}
-              >
-                <TodayIcon fontSize="small" />
-              </Button>
-              <Button onClick={() => setMonthOffset(o => o + 1)} title={t('planning.navigation.forwardOneMonth')}>
-                <ChevronRightIcon fontSize="small" />
-              </Button>
+              <TextTooltip asChild title={t('planning.navigation.backOneMonth')}>
+                <Button onClick={() => setMonthOffset(o => o - 1)} aria-label={t('planning.navigation.backOneMonth')}>
+                  <ChevronLeftIcon fontSize="small" />
+                </Button>
+              </TextTooltip>
+              <TextTooltip asChild title={t('planning.navigation.today')}>
+                <Button
+                  onClick={() => setMonthOffset(0)}
+                  disabled={monthOffset === 0}
+                  aria-label={t('planning.navigation.today')}
+                >
+                  <TodayIcon fontSize="small" />
+                </Button>
+              </TextTooltip>
+              <TextTooltip asChild title={t('planning.navigation.forwardOneMonth')}>
+                <Button onClick={() => setMonthOffset(o => o + 1)} aria-label={t('planning.navigation.forwardOneMonth')}>
+                  <ChevronRightIcon fontSize="small" />
+                </Button>
+              </TextTooltip>
             </ButtonGroup>
 
             <Typography variant="body2" sx={{ color: 'text.secondary', minWidth: 140 }}>

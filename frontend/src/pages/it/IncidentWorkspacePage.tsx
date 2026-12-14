@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, Menu, MenuItem, Stack, TextField, Typography } from '@mui/material';
@@ -595,17 +596,18 @@ export function IncidentWorkspacePage() {
       )}
       {!isCreate && data && canEdit && !locked && (
         <>
-          <Button
-            variant="action"
-            size="small"
-            onClick={(event) => setStatusAnchor(event.currentTarget)}
-            disabled={!editable}
-            endIcon={<ArrowDropDownIcon sx={{ fontSize: '16px !important' }} />}
-            title={t('workspace.incident.actions.changeStatus')}
-          >
-            <StatusDot color={statusColor(data.status)} size={8} sx={{ mr: '6px' }} />
-            {incidentStatusLabel(t, data.status)}
-          </Button>
+          <TextTooltip asChild title={t('workspace.incident.actions.changeStatus')}>
+            <Button
+              variant="action"
+              size="small"
+              onClick={(event) => setStatusAnchor(event.currentTarget)}
+              disabled={!editable}
+              endIcon={<ArrowDropDownIcon sx={{ fontSize: '16px !important' }} />}
+            >
+              <StatusDot color={statusColor(data.status)} size={8} sx={{ mr: '6px' }} />
+              {incidentStatusLabel(t, data.status)}
+            </Button>
+          </TextTooltip>
           <Menu anchorEl={statusAnchor} open={!!statusAnchor} onClose={() => setStatusAnchor(null)}>
             {INCIDENT_STATUS_FLOW.map((status) => {
               const forward = isForwardStatusMove(data.status, status);

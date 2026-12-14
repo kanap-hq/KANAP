@@ -1,3 +1,4 @@
+import TextTooltip from '../components/workspace/TextTooltip';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -195,13 +196,15 @@ function NextDueCell({ data }: { data?: ContractRow }) {
   const days = daysFromToday(data.next_due_date);
   const when = days === 0 ? t('contracts.list.dueToday') : t('contracts.list.dueIn', { count: days });
   return (
-    <Box component="span" title={`${label} · ${when}`} sx={{ whiteSpace: 'nowrap' }}>
-      {label}
-      <Box component="span" sx={tertiarySx}>
-        {' · '}
-        {when}
+    <TextTooltip asChild title={`${label} · ${when}`}>
+      <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
+        {label}
+        <Box component="span" sx={tertiarySx}>
+          {' · '}
+          {when}
+        </Box>
       </Box>
-    </Box>
+    </TextTooltip>
   );
 }
 

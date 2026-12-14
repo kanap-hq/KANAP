@@ -1,3 +1,4 @@
+import TextTooltip from '../workspace/TextTooltip';
 import React from 'react';
 import TranslateIcon from '@mui/icons-material/Translate';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -708,9 +709,11 @@ export function EnumEditor<T extends EnumItem>({
               </Tooltip>
             )}
             {isLocked || isProtected ? (
-              <Typography component="span" sx={{ fontSize: 12, color: 'kanap.text.tertiary', lineHeight: '26px', ml: 0.5 }} title={isProtected ? t('enumEditor.protectedHint') : undefined}>
-                {t('enumEditor.locked')}
-              </Typography>
+              <TextTooltip asChild title={isProtected ? t('enumEditor.protectedHint') : undefined}>
+                <Typography component="span" sx={{ fontSize: 12, color: 'kanap.text.tertiary', lineHeight: '26px', ml: 0.5 }}>
+                  {t('enumEditor.locked')}
+                </Typography>
+              </TextTooltip>
             ) : (
               <Tooltip title={t('buttons.delete')} describeChild>
                 <IconButton aria-label={`${t('buttons.delete')} ${name}`} sx={{ ...iconSx, color: 'kanap.text.secondary' }} onClick={() => void requestRemoval(typedItem)}>

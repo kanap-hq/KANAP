@@ -212,7 +212,8 @@ function RowHint({ hint, keyboard, children }: { hint: string; keyboard: boolean
   const [hovered, setHovered] = React.useState(false);
   return (
     <Tooltip
-      title={hint}
+      title={<span>{hint}</span>}
+      aria-description={hint}
       placement="left"
       enterDelay={OPTION_HINT_DELAY_MS}
       enterNextDelay={OPTION_HINT_DELAY_MS}
@@ -835,7 +836,6 @@ export default function MultiChoiceField<T>({
                 {...optionProps}
                 aria-selected={ticked}
                 aria-describedby={hintId}
-                title={windowed ? fullText : undefined}
                 // A windowed list draws a few rows: a screen reader still hears where a row sits.
                 aria-setsize={windowed ? indexRef.current.size : undefined}
                 aria-posinset={windowed ? (indexRef.current.get(row) ?? 0) + 1 : undefined}
@@ -887,7 +887,7 @@ export default function MultiChoiceField<T>({
                       {decor.header}
                     </li>
                   ) : null}
-                  {hint ? <RowHint hint={hint} keyboard={locked && keyboardRow === row}>{line}</RowHint> : line}
+                  <RowHint hint={hint || fullText} keyboard={locked && keyboardRow === row}>{line}</RowHint>
                   {decor?.after ? <WindowSeparator /> : null}
                 </React.Fragment>
               );

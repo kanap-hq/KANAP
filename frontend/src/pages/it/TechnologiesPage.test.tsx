@@ -256,7 +256,7 @@ describe('TechnologiesPage', () => {
     const link = screen.getByTestId('vulnerabilities-to-review');
     expect(link.getAttribute('href')).toBe('/it/vulnerabilities?technology=TEC-3');
     expect(link.textContent).toBe('5 · 2');
-    expect(link.getAttribute('title')).toBe('pages.technologies.vulnerabilityCount');
+    expect(link.getAttribute('aria-description')).toBe('pages.technologies.vulnerabilityCount');
     expect(getComputedStyle(screen.getByTestId('vulnerabilities-severe')).color).toBe('rgb(180, 83, 9)'); // attention orange, light
     unmount();
     render(<ThemeProvider theme={theme}><MemoryRouter><Cell data={{ id: 'u2', reference: 'TEC-4', vulnerabilities_to_review: 3, vulnerabilities_severe: 0 }} /></MemoryRouter></ThemeProvider>);

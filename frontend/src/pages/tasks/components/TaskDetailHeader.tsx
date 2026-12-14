@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import {
   Box,
@@ -201,29 +202,30 @@ export default function TaskDetailHeader({
           {parentCrumb && (
             <>
               <Box component="span" sx={(theme) => ({ color: theme.palette.kanap.text.tertiary, flexShrink: 0 })}>/</Box>
-              <Typography
-                component="a"
-                href={parentCrumb.href}
-                title={parentCrumb.label}
-                onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
-                  if (isModifiedClick(e)) return;
-                  e.preventDefault();
-                  onParentClick(parentCrumb.href);
-                }}
-                sx={(theme) => ({
-                  color: theme.palette.primary.main,
-                  textDecoration: 'none',
-                  cursor: 'pointer',
-                  fontSize: '12px',
-                  minWidth: 0,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                  '&:hover': { textDecoration: 'underline', textUnderlineOffset: '2px' },
-                })}
-              >
-                {parentCrumb.label}
-              </Typography>
+              <TextTooltip asChild title={parentCrumb.label}>
+                <Typography
+                  component="a"
+                  href={parentCrumb.href}
+                  onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
+                    if (isModifiedClick(e)) return;
+                    e.preventDefault();
+                    onParentClick(parentCrumb.href);
+                  }}
+                  sx={(theme) => ({
+                    color: theme.palette.primary.main,
+                    textDecoration: 'none',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    minWidth: 0,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    '&:hover': { textDecoration: 'underline', textUnderlineOffset: '2px' },
+                  })}
+                >
+                  {parentCrumb.label}
+                </Typography>
+              </TextTooltip>
             </>
           )}
         </Box>
@@ -248,22 +250,23 @@ export default function TaskDetailHeader({
           <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: taskDetailTokens.titleStack.gap }}>
             <Box component="h1" sx={{ ...taskDetailTypography.title, m: 0, minWidth: 0, display: 'flex', alignItems: 'baseline' }}>
               {itemNumber && (
-                <Box
-                  component="span"
-                  onClick={() => navigator.clipboard.writeText(`T-${itemNumber}`)}
-                  title={t('portfolio:workspace.task.actions.copyReference')}
-                  sx={(theme) => ({
-                    fontFamily: MONO_FONT_FAMILY,
-                    ...taskDetailTypography.idPrefix,
-                    color: theme.palette.kanap.text.secondary,
-                    mr: '14px',
-                    cursor: 'pointer',
-                    flexShrink: 0,
-                    '&:hover': { color: theme.palette.kanap.text.primary },
-                  })}
-                >
-                  T-{itemNumber}
-                </Box>
+                <TextTooltip asChild title={t('portfolio:workspace.task.actions.copyReference')}>
+                  <Box
+                    component="span"
+                    onClick={() => navigator.clipboard.writeText(`T-${itemNumber}`)}
+                    sx={(theme) => ({
+                      fontFamily: MONO_FONT_FAMILY,
+                      ...taskDetailTypography.idPrefix,
+                      color: theme.palette.kanap.text.secondary,
+                      mr: '14px',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                      '&:hover': { color: theme.palette.kanap.text.primary },
+                    })}
+                  >
+                    T-{itemNumber}
+                  </Box>
+                </TextTooltip>
               )}
               <Box data-creation-title="" sx={{ flex: 1, minWidth: 0 }}>
                 <EditableTitle
@@ -299,14 +302,15 @@ export default function TaskDetailHeader({
                   itemNumber={itemNumber}
                 />
 
-                <Button
-                  variant="action"
-                  onClick={onConvertToRequest}
-                  disabled={!canConvertToRequest || hasConvertedRequest}
-                  title={convertDisabledTitle}
-                >
-                  {t('portfolio:actions.convertToRequest')}
-                </Button>
+                <TextTooltip asChild title={convertDisabledTitle}>
+                  <Button
+                    variant="action"
+                    onClick={onConvertToRequest}
+                    disabled={!canConvertToRequest || hasConvertedRequest}
+                  >
+                    {t('portfolio:actions.convertToRequest')}
+                  </Button>
+                </TextTooltip>
 
                 {canDelete && (
                   <DeleteIconButton onClick={onDelete} />

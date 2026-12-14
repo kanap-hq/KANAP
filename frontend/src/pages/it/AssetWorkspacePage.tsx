@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
 import {
   Alert,
@@ -1894,9 +1895,11 @@ function AssetWorkspaceRoute() {
           onCancel={() => { void cancelAction(); }}
         />
       ) : (
-        <IconButton onClick={() => { void handleClose(); }} title={t('common.close')} aria-label={t('common.close')} size="small">
-          <CloseIcon />
-        </IconButton>
+        <TextTooltip asChild title={t('common.close')}>
+          <IconButton onClick={() => { void handleClose(); }} aria-label={t('common.close')} size="small">
+            <CloseIcon />
+          </IconButton>
+        </TextTooltip>
       )}
     </>
   );

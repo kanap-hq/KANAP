@@ -104,7 +104,7 @@ describe('AssetImpactSection', () => {
     const assetRows = within(assets).getAllByRole('row').slice(1);
     expect(assetRows.map((row) => within(row).getAllByRole('cell')[1].textContent)).toEqual(['VM-01', 'WEB-01']);
     expect(within(assetRows[0]).getByText(`${P}.via.containsThisServer`)).toBeInTheDocument();
-    expect(within(assetRows[1]).getByText(`${P}.via.dependsOn(name=VM-01)`)).toHaveAttribute('title', 'ESX-01 › VM-01 › WEB-01');
+    expect(within(assetRows[1]).getByText(`${P}.via.dependsOn(name=VM-01)`)).toHaveAttribute('aria-description', 'ESX-01 › VM-01 › WEB-01');
     expect(within(assetRows[1]).getByText('kind:vm')).toBeInTheDocument();
 
     const clusters = screen.getByRole('table', { name: `${P}.sections.clusters` });
@@ -155,10 +155,10 @@ describe('AssetImpactSection', () => {
   it('says in a tooltip what stands in a degraded cluster', async () => {
     renderSection(impact());
     const clusters = await screen.findByRole('table', { name: `${P}.sections.clusters` });
-    expect(within(clusters).getByTitle(`${P}.state.degradedHint(count=1,members=3)`)).toHaveTextContent(`${P}.state.degraded(count=2,members=3)`);
+    expect(within(clusters).getByText(`${P}.state.degraded(count=2,members=3)`)).toHaveAttribute('aria-description', `${P}.state.degradedHint(count=1,members=3)`);
     // A cluster that is down has nothing left to say.
     const down = within(clusters).getByText(`${P}.state.down`);
-    expect(down.closest('[title]')).toBeNull();
+    expect(down.closest('[aria-description]')).toBeNull();
   });
 
   it('does not repeat the cluster of a member that is its only fallen member: it is in its membership', async () => {
@@ -178,7 +178,7 @@ describe('AssetImpactSection', () => {
     const own = { id: 'cl', reference: 'AST-9', name: 'VSPHERE-CL', state: 'degraded' as const, members: 2, fallen_members: 1, via: [{ id: 'host', name: 'ESX-01' }], via_total: 1 };
     renderSection(impact({ clusters: [{ ...own, applications: 2 }], totals: { assets: 2, applications: 1, clusters: 1, technologies: 1, processes: 1 } }));
     const clusters = await screen.findByRole('table', { name: `${P}.sections.clusters` });
-    expect(within(clusters).getByTitle(`${P}.state.degradedHint(count=1,members=2)`)).toHaveTextContent(`${P}.state.degraded(count=1,members=2)`);
+    expect(within(clusters).getByText(`${P}.state.degraded(count=1,members=2)`)).toHaveAttribute('aria-description', `${P}.state.degradedHint(count=1,members=2)`);
   });
 
   it('keeps a member\'s cluster that goes down, or that other fallen assets degrade', async () => {

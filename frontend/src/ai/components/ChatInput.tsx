@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React, { useCallback, useImperativeHandle, useRef, useState, forwardRef } from 'react';
 import { Box, IconButton, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import { fieldResetSx } from '../../theme/formSx';
@@ -508,50 +509,52 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
             </Typography>
 
             {isStreaming && onStop ? (
-              <IconButton
-                onClick={onStop}
-                aria-label={t('input.stop')}
-                title={t('input.stop')}
-                sx={(theme) => ({
-                  width: 28,
-                  height: 28,
-                  borderRadius: '6px',
-                  bgcolor: theme.palette.kanap.pill.bg,
-                  border: `1px solid ${theme.palette.kanap.pill.border}`,
-                  color: theme.palette.kanap.text.secondary,
-                  transition: 'background-color 120ms ease, color 120ms ease',
-                  '&:hover': {
-                    bgcolor: theme.palette.kanap.pill.hoverBg,
-                    color: theme.palette.kanap.text.primary,
-                  },
-                })}
-              >
-                <StopIcon sx={{ fontSize: 14 }} />
-              </IconButton>
-            ) : (
-              <IconButton
-                onClick={handleSend}
-                disabled={!canSend}
-                aria-label={t('input.send')}
-                title={t('input.send')}
-                sx={(theme) => ({
-                  width: 28,
-                  height: 28,
-                  borderRadius: '6px',
-                  bgcolor: canSend ? theme.palette.primary.main : theme.palette.kanap.pill.bg,
-                  color: canSend ? theme.palette.primary.contrastText : theme.palette.kanap.text.tertiary,
-                  transition: 'background-color 120ms ease, color 120ms ease',
-                  '&:hover': {
-                    bgcolor: canSend ? theme.palette.primary.dark : theme.palette.kanap.pill.hoverBg,
-                  },
-                  '&.Mui-disabled': {
+              <TextTooltip asChild title={t('input.stop')}>
+                <IconButton
+                  onClick={onStop}
+                  aria-label={t('input.stop')}
+                  sx={(theme) => ({
+                    width: 28,
+                    height: 28,
+                    borderRadius: '6px',
                     bgcolor: theme.palette.kanap.pill.bg,
-                    color: theme.palette.kanap.text.tertiary,
-                  },
-                })}
-              >
-                <SendIcon sx={{ fontSize: 18 }} />
-              </IconButton>
+                    border: `1px solid ${theme.palette.kanap.pill.border}`,
+                    color: theme.palette.kanap.text.secondary,
+                    transition: 'background-color 120ms ease, color 120ms ease',
+                    '&:hover': {
+                      bgcolor: theme.palette.kanap.pill.hoverBg,
+                      color: theme.palette.kanap.text.primary,
+                    },
+                  })}
+                >
+                  <StopIcon sx={{ fontSize: 14 }} />
+                </IconButton>
+              </TextTooltip>
+            ) : (
+              <TextTooltip asChild title={t('input.send')}>
+                <IconButton
+                  onClick={handleSend}
+                  disabled={!canSend}
+                  aria-label={t('input.send')}
+                  sx={(theme) => ({
+                    width: 28,
+                    height: 28,
+                    borderRadius: '6px',
+                    bgcolor: canSend ? theme.palette.primary.main : theme.palette.kanap.pill.bg,
+                    color: canSend ? theme.palette.primary.contrastText : theme.palette.kanap.text.tertiary,
+                    transition: 'background-color 120ms ease, color 120ms ease',
+                    '&:hover': {
+                      bgcolor: canSend ? theme.palette.primary.dark : theme.palette.kanap.pill.hoverBg,
+                    },
+                    '&.Mui-disabled': {
+                      bgcolor: theme.palette.kanap.pill.bg,
+                      color: theme.palette.kanap.text.tertiary,
+                    },
+                  })}
+                >
+                  <SendIcon sx={{ fontSize: 18 }} />
+                </IconButton>
+              </TextTooltip>
             )}
           </Stack>
 

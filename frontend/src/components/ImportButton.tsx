@@ -1,3 +1,4 @@
+import TextTooltip from './workspace/TextTooltip';
 import React from 'react';
 import {
   Button,
@@ -146,7 +147,7 @@ export default function ImportButton({
 
   return (
     <>
-      <span title={disabled ? (disabledTitle || '') : ''}>
+      <TextTooltip title={disabled ? (disabledTitle || '') : ''}>
         <Button
           size={size}
           variant={buttonVariant as any}
@@ -157,7 +158,7 @@ export default function ImportButton({
         >
           <WorkingLabel working={importing}>{t('import.button')}</WorkingLabel>
         </Button>
-      </span>
+      </TextTooltip>
       <input
         ref={inputRef}
         type="file"

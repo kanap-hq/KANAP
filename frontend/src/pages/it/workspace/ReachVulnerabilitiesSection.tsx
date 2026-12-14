@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import { Box, Link, Typography, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
@@ -215,7 +216,7 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
   // Beside the "Through" column the table is tight: a long name is cut by the ellipsis, whole on hover,
   // and the counts keep their fixed room.
   const indirectLeading = leading.map((column) => (column.key === 'technology'
-    ? { ...column, wrap: false, render: (row: ReachVulnerabilityRow) => <span title={row.technology.name}>{row.technology.name}</span> }
+    ? { ...column, wrap: false, render: (row: ReachVulnerabilityRow) => <TextTooltip title={row.technology.name}>{row.technology.name}</TextTooltip> }
     : column));
   const indirectColumns = [...indirectLeading, viaColumn, ...counts(indirectPageOf)];
   const carried = kind === 'asset' ? data.indirect ?? [] : [];

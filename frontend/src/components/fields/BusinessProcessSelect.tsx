@@ -1,3 +1,4 @@
+import TextTooltip from '../workspace/TextTooltip';
 import React from 'react';
 import { Autocomplete, Box, CircularProgress, TextField } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
@@ -60,28 +61,30 @@ const BusinessProcessSelect = React.forwardRef<HTMLInputElement, BusinessProcess
         </li>
       )}
       renderInput={(params) => (
-        <TextField
-          {...params}
-          placeholder={placeholder ?? (naked ? t('selects.notSet') : undefined)}
-          required={required}
-          helperText={helperText}
-          variant="standard"
-          inputRef={(node) => {
-            assignRef((params.inputProps as any)?.ref, node);
-            assignRef(ref, node ?? null);
-          }}
-          inputProps={{ ...params.inputProps, title: businessProcessPathTitle(selectedOption) }}
-          InputProps={{
-            ...params.InputProps,
-            endAdornment: (
-              <>
-                {picker.loading ? <CircularProgress color="inherit" size={16} /> : null}
-                {params.InputProps.endAdornment}
-              </>
-            ),
-          }}
-          sx={textFieldSx}
-        />
+        <TextTooltip asChild title={businessProcessPathTitle(selectedOption)}>
+          <TextField
+            {...params}
+            placeholder={placeholder ?? (naked ? t('selects.notSet') : undefined)}
+            required={required}
+            helperText={helperText}
+            variant="standard"
+            inputRef={(node) => {
+              assignRef((params.inputProps as any)?.ref, node);
+              assignRef(ref, node ?? null);
+            }}
+            inputProps={{ ...params.inputProps, 'aria-description': businessProcessPathTitle(selectedOption) }}
+            InputProps={{
+              ...params.InputProps,
+              endAdornment: (
+                <>
+                  {picker.loading ? <CircularProgress color="inherit" size={16} /> : null}
+                  {params.InputProps.endAdornment}
+                </>
+              ),
+            }}
+            sx={textFieldSx}
+          />
+        </TextTooltip>
       )}
       ListboxProps={naked ? { sx: drawerAutocompleteListboxSx } : undefined}
       noOptionsText={picker.loading ? t('selects.loadingEllipsis') : t('selects.noBusinessProcessesFound')}

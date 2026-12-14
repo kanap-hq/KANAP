@@ -249,8 +249,8 @@ describe('ContractsPage', () => {
     expect(within(stopping.container).getByText(/contracts\.deadlines\.endsOn \{"date":/)).toBeInTheDocument();
     expect(within(stopping.container).queryByText(/contracts\.deadlines\.cancelUntil/)).toBeNull();
     expect(within(stopping.container).getByText(/contracts\.list\.dueIn \{"count":19\}/)).toBeInTheDocument();
-    expect(stopping.container.querySelector('span')?.getAttribute('title')).toMatch(/contracts\.deadlines\.endsOn/);
-    expect(stopping.container.querySelector('span')?.getAttribute('title')).toMatch(/contracts\.list\.dueIn \{"count":19\}/);
+    expect(stopping.container.querySelector('span')?.getAttribute('aria-description')).toMatch(/contracts\.deadlines\.endsOn/);
+    expect(stopping.container.querySelector('span')?.getAttribute('aria-description')).toMatch(/contracts\.list\.dueIn \{"count":19\}/);
     // A tacit renewal with a notice period: the next due date is the cancellation deadline, before the term ends.
     const renewing = renderCell('next_due_date', {
       id: 'c-renew',
