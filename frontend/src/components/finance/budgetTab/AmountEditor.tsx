@@ -39,6 +39,7 @@ export default function AmountEditor({ tab, i18nPrefix, disabled }: { tab: Budge
         <PanelField label={t('budgetTab.annualAmount')} width={150}>
           <FormattedNumberField
             value={spreadAmount}
+            restAsLocale
             onChange={(e) => onSpreadAmountChange(e.target.value as unknown as number | '')}
             onBlur={commitSpreadAmount}
             onKeyDown={(e) => { if (e.key === 'Enter') commitSpread(); }}
