@@ -1,3 +1,4 @@
+import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
 import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -384,6 +385,7 @@ export default function ProjectWorkspacePage() {
     return result;
   }, [refetch]);
 
+  const { status: saveStatus, track } = useRecordSaveStatus(id);
   const persistPanelPatch = React.useCallback(async (patch: Record<string, any>) => {
     if (!isCreate && !canManage) {
       setSaveError(t('portfolio:workspace.project.messages.permissionSavePanel'));
@@ -400,7 +402,7 @@ export default function ProjectWorkspacePage() {
 
     setSaveError(null);
     try {
-      await api.patch(`/portfolio/projects/${id}`, patch);
+      await track(api.patch(`/portfolio/projects/${id}`, patch));
       queryClient.setQueriesData({ queryKey: ['portfolio-project', id] }, (old: any) => (
         old ? { ...old, ...patch } : old
       ));
@@ -411,7 +413,7 @@ export default function ProjectWorkspacePage() {
       setSaveError(getApiErrorMessage(error, t, t('portfolio:workspace.project.messages.savePanelFailed')));
       await reloadForm();
     }
-  }, [canManage, id, isCreate, queryClient, refetch, reloadForm, t]);
+  }, [canManage, id, isCreate, queryClient, refetch, reloadForm, t, track]);
 
   /**
    * The costs and the History after a write that moves the status, the dates, the effort or the
@@ -873,6 +875,7 @@ export default function ProjectWorkspacePage() {
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <PortfolioDetailWorkspaceShell
+        saveStatus={isCreate ? undefined : saveStatus}
         notices={(error || saveError) ? (
           <>
             {!!error && <Alert severity="error">{t('portfolio:workspace.project.messages.loadFailed')}</Alert>}

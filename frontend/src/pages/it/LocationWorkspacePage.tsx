@@ -32,7 +32,7 @@ import { carryListFilters } from '../../lib/listContext';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
-import { useRecordSaveStatus } from './useRecordSaveStatus';
+import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
 
 import { CreationActions, saveEditsSince, useCreationLeave, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
 type TabKey = 'overview' | 'contacts' | 'relations' | typeof RECORD_HISTORY_TAB_KEY;

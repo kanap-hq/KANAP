@@ -98,7 +98,7 @@ import { deploymentLabelFull, type DeploymentLabelPieces } from '../../utils/dep
 import DeploymentLabel from './components/DeploymentLabel';
 import DeploymentCompaniesField, { type DeploymentCompaniesValue, type DeploymentCompany } from './components/DeploymentCompaniesField';
 import { ApplicationFeedbackProvider, type ApplicationFeedback } from './applicationFeedback';
-import { useRecordSaveStatus } from './useRecordSaveStatus';
+import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
 const MarkdownEditor = React.lazy(() => import('../../components/MarkdownEditor'));
 type IpAddressEntry = { type: string; ip: string; subnet_cidr: string | null };
 

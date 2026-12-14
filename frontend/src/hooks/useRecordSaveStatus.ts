@@ -1,5 +1,5 @@
 import React from 'react';
-import type { AutosaveStatus } from '../../hooks/useAutosave';
+import type { AutosaveStatus } from './useAutosave';
 
 const SAVED_LINGER_MS = 1500;
 

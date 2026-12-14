@@ -19,6 +19,7 @@ import { useLocalizedTaskTypes } from '../../hooks/useLocalizedTaskTypes';
 import { useAuth } from '../../auth/AuthContext';
 import TaskActivity from './components/TaskActivity';
 import TaskAttachments, { TaskAttachment } from './components/TaskAttachments';
+import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
 import TaskDetailHeader from './components/TaskDetailHeader';
 import TaskPropertiesDrawer from './components/TaskPropertiesDrawer';
 import { taskDetailTokens, type PriorityLevel } from './theme/taskDetailTokens';
@@ -284,6 +285,7 @@ export default function TaskWorkspacePage() {
     stream_id: false,
     company_id: false,
   });
+  const { status: saveStatus, track } = useRecordSaveStatus(id);
   const sidebarSaveQueueRef = React.useRef<Promise<void>>(Promise.resolve());
   const pendingSidebarPatchCountRef = React.useRef(0);
   const hydratedTaskIdRef = React.useRef<string | null>(null);
@@ -866,7 +868,7 @@ export default function TaskWorkspacePage() {
 
     setError(null);
     pendingSidebarPatchCountRef.current += 1;
-    sidebarSaveQueueRef.current = sidebarSaveQueueRef.current.then(async () => {
+    const save = sidebarSaveQueueRef.current.then(async () => {
       try {
         const { endpoint, payload, nextType, nextId, isRelationPatch } = buildSidebarPatchRequest(snapshot, requestPatch);
         const res = await api.patch(endpoint, payload);
@@ -894,9 +896,12 @@ export default function TaskWorkspacePage() {
         pendingSidebarPatchCountRef.current = Math.max(0, pendingSidebarPatchCountRef.current - 1);
         setError(getApiErrorMessage(saveError, t, t('portfolio:workspace.task.messages.saveFailed')));
         await refetch();
+        return false;
       }
+      return true;
     });
-  }, [applyFormPatch, buildSidebarPatchRequest, invalidateTaskRelationQueries, isCreate, liveTask, queryClient, refetch, t, task]);
+    sidebarSaveQueueRef.current = track(save).then(() => undefined);
+  }, [applyFormPatch, buildSidebarPatchRequest, invalidateTaskRelationQueries, isCreate, liveTask, queryClient, refetch, t, task, track]);
 
   const handleEditSidebarPatch = React.useCallback((patch: Record<string, any>) => {
     if (!canManageCurrentTask) return;
@@ -959,14 +964,14 @@ export default function TaskWorkspacePage() {
       const endpoint = isProject && task.related_object_id
         ? `/portfolio/projects/${task.related_object_id}/tasks/${task.id}`
         : `/tasks/${task.id}`;
-      await api.patch(endpoint, { title: trimmed });
+      await track(api.patch(endpoint, { title: trimmed }));
       setDirty(false);
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['task-activities', task.id] });
     } catch (err) {
       setError(getApiErrorMessage(err, t, t('portfolio:workspace.task.messages.saveFailed')));
     }
-  }, [task, saving, canManageCurrentTask, waitForSidebarSaves, queryClient, t]);
+  }, [task, saving, canManageCurrentTask, waitForSidebarSaves, queryClient, t, track]);
 
   // Description autosave: patches only the description field
   const handleDescriptionAutosave = React.useCallback(async (descToSave: string) => {
@@ -1677,6 +1682,7 @@ export default function TaskWorkspacePage() {
   return (
     <Box ref={workspaceRef} data-workspace-shell="" onKeyDownCapture={followCreationFields} sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <TaskDetailHeader
+        saveStatus={isCreate ? undefined : saveStatus}
         taskId={task?.id ?? ''}
         itemNumber={task?.item_number ?? null}
         title={title}
