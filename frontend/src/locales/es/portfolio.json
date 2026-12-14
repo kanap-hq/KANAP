@@ -1048,7 +1048,8 @@
         "variance": "Desviación",
         "currencyChanged": "La moneda de reporting ha cambiado desde que se congeló el presupuesto.",
         "incompleteFx": "Faltaba un tipo de cambio: una línea presupuestaria contó como 0.",
-        "incompleteDays": "{{days}} días estimados no tenían coste diario y contaron como 0.",
+        "redoHint": "Tras la corrección, puede volver a congelar el presupuesto.",
+        "incompleteDays": "{{days}} días estimados contaron como cero por falta de asignación o de coste diario.",
         "deletedPerson": "Persona eliminada",
         "causeAppeared": "{{name}} (nuevo)",
         "causeDisappeared": "{{name}} (retirado)",
@@ -1064,6 +1065,7 @@
         "noType": "Sin tipo de contrato",
         "unassigned": "Sin persona",
         "unvalued": "Días no valorados",
+        "unassignedHint": "Estos días no están asignados a nadie.",
         "unvaluedHint": "Los días de una persona con un coste diario de cero o sin coste, y el tiempo registrado o estimado sin persona.",
         "unvaluedWho": "Días no valorados: {{names}}.",
         "total": "Total ({{currency}})",
@@ -1081,6 +1083,7 @@
         "none": "Sin coste diario",
         "zero": "No valorado",
         "toSet": "Coste por definir",
+        "explicitZero": "Coste diario fijado en cero.",
         "notContributorHint": "Sin perfil de colaborador.",
         "noTypeHint": "Sin tipo de contrato ni coste diario.",
         "typeWithoutCostHint": "El tipo de contrato {{type}} no tiene coste diario.",
@@ -1089,7 +1092,7 @@
         "useType": "Usar el coste del tipo de contrato",
         "invalid": "Introduzca un importe de 0 o más, con dos decimales como máximo.",
         "saveFailed": "No se pudo guardar el coste diario.",
-        "rowMissingHint": "La línea valorada elegida para esta persona no se encuentra en {{year}}: su tiempo se valora a su propio coste diario o al de su tipo de contrato."
+        "rowMissingHint": "La línea no tiene tarifa en {{year}}. Tarifa aplicada al tiempo · {{rate}}"
       },
       "writeFailed": "No se pudo guardar el cambio.",
       "lines": {
@@ -1103,6 +1106,8 @@
           "share": "Parte",
           "cost": "Coste"
         },
+        "denied": "No tiene acceso a las líneas presupuestarias.",
+        "noneAvailable": "No hay líneas presupuestarias activas en su ámbito.",
         "fromBudgetFile": "Vinculada por el archivo de presupuesto: cuenta como línea completa.",
         "fxMissing": "Sin tipo de cambio para {{year}}: no se cuenta.",
         "counted": "Contado en los totales: {{estimate}} en la estimación, {{atCompletion}} en el coste final previsto. El resto está en las filas de tiempo de los miembros que cubre esta línea.",
@@ -2430,6 +2435,8 @@
     "statusChange": {
       "title": "Cambiar estado",
       "summary": "{{currentStatus}} → {{newStatus}}",
+      "freezeBudget": "La estimación actual pasará a ser el presupuesto del proyecto. Los cambios posteriores afectarán al coste final previsto.",
+      "zeroDays": "Los días sin valorar contarán como cero.",
       "formalDecision": "Registrar como decisión formal",
       "actions": {
         "confirm": "Cambiar estado"

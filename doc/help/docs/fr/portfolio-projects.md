@@ -348,7 +348,9 @@ Le budget est figé au premier passage du projet à **En cours**, en même temps
 - **Figé à la main** : un projet déjà lancé n'avait pas de budget
 - **Figé de nouveau** : un administrateur des coûts l'a remplacé
 
-Un projet sans budget le fige à son prochain passage à **En cours**, quel que soit son statut d'avant. Un projet qui a un budget le garde à chaque changement de statut suivant.
+Un projet sans budget le fige à son prochain passage à **En cours**, quel que soit son statut d'avant. Un projet qui a un budget le garde à chaque changement de statut suivant. Si vous avez accès aux coûts, la confirmation indique quand l’estimation actuelle deviendra le budget et signale les jours estimés qui compteront pour zéro.
+
+Dans la vue détaillée, dépliez **Jours non valorisés** pour en connaître les raisons et accéder, selon vos droits, à la fiche concernée ou à la répartition de la charge. Si votre périmètre ne contient aucune ligne budgétaire active, vous pouvez en créer une dans un nouvel onglet si vos droits le permettent.
 
 Tant que le budget n'est pas figé, le bandeau montre l'estimation du jour suivie de **(non figé)**, et aucun écart. L'icône d'information à côté dit pourquoi : le projet n'est pas encore passé **En cours**, il était déjà lancé avant que le budget puisse être figé (par exemple un projet importé en cours), ou il s'est terminé sans budget. Avec le niveau **Membre** sur Coûts du portefeuille, **Figer le budget** fige l'estimation du jour. Rien n'est perdu, donc aucune confirmation n'est demandée. Le bouton s'affiche sur un projet en cours, en test ou suspendu.
 
@@ -407,7 +409,7 @@ Pour une personne couverte :
 - sans coût journalier pour l'exercice, son estimation et son reste à faire n'ajoutent rien : la ligne compte à leur place, et son temps saisi reste dans le réalisé
 - quand plusieurs lignes couvrent la même personne, son temps n'est déduit que d'une seule : la ligne de son tarif choisi, sinon la première ligne liée
 
-Dans la fenêtre de la part, chaque membre couvert reçoit aussi une liste **Tarif**. Gardez le coût de son profil de contributeur, ou choisissez une ligne en quantité et prix de la ligne budgétaire au prix par jour (voir [Quantité et prix](budget-lines.md#quantite-et-prix)). Son temps saisi est alors valorisé au prix de cette ligne, pour chaque exercice. Si cette ligne est introuvable sur un exercice, son temps prend son propre coût journalier, puis celui de son type de contrat, et l'onglet Coûts affiche un avertissement sur la personne. Un membre n'a qu'un tarif choisi par projet : une autre ligne liée ne peut pas lui en donner un second. Si la ligne est trouvée mais que sa devise n'a pas de taux de change pour l'exercice, son temps n'est pas valorisé.
+Dans la fenêtre de la part, chaque membre couvert reçoit aussi une liste **Tarif**. Gardez le coût de son profil de contributeur, ou choisissez une ligne en quantité et prix de la ligne budgétaire au prix par jour (voir [Quantité et prix](budget-lines.md#quantite-et-prix)). Son temps saisi est alors valorisé au prix de cette ligne, pour chaque exercice. Si cette ligne est introuvable sur un exercice, son temps prend son propre coût journalier, puis celui de son type de contrat, et l’avertissement près de son nom indique le tarif appliqué même si l’exercice ne contient que des jours prévus. Un membre n'a qu'un tarif choisi par projet : une autre ligne liée ne peut pas lui en donner un second. Si la ligne est trouvée mais que sa devise n'a pas de taux de change pour l'exercice, son temps n'est pas valorisé.
 
 Si une personne quitte l’équipe, son propre tarif journalier s’applique à nouveau.
 

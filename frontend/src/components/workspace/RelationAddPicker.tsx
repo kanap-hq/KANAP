@@ -26,6 +26,9 @@ type Props = {
   search: (q: string, signal?: AbortSignal) => Promise<RelationOption[]>;
   /** Rows already linked: never offered. */
   excludeIds: ReadonlySet<string>;
+  /** Before exclusions, with no search text. A failed read must never offer creation. */
+  emptyList?: React.ReactNode;
+  readError?: (error: unknown) => string;
   placeholder: string;
   ariaLabel: string;
   onPick: (option: RelationOption) => void;
@@ -58,7 +61,7 @@ const itemSx = pickerItemSx;
  * footer button links them). Arrow down moves into the list, Enter in the field takes the first
  * match, Escape closes.
  */
-export default function RelationAddPicker({ anchorEl, searchKey, search, excludeIds, placeholder, ariaLabel, onPick, onClose, multiple, action }: Props) {
+export default function RelationAddPicker({ anchorEl, searchKey, search, excludeIds, placeholder, ariaLabel, onPick, onClose, multiple, action, emptyList, readError }: Props) {
   const { t } = useTranslation('common');
   const [text, setText] = React.useState('');
   const [ticked, setTicked] = React.useState<Map<string, RelationOption>>(() => new Map());
@@ -83,16 +86,18 @@ export default function RelationAddPicker({ anchorEl, searchKey, search, exclude
   };
   const listRef = React.useRef<HTMLUListElement | null>(null);
   const q = useDebouncedValue(text.trim(), LOOKUP_DEBOUNCE_MS);
-  const { data, isFetching } = useQuery({
+  const { data, isFetching, error } = useQuery({
     queryKey: ['relation-add', searchKey, q],
     queryFn: ({ signal }) => search(q, signal),
-    staleTime: 30_000,
+    staleTime: emptyList ? 0 : 30_000,
+    ...(readError && { retry: false }),
     placeholderData: (previous) => previous,
   });
-  const options = React.useMemo(() => (data ?? []).filter((option) => !excludeIds.has(option.id)), [data, excludeIds]);
+  const failed = !!readError && !!error;
+  const options = React.useMemo(() => failed ? [] : (data ?? []).filter((option) => !excludeIds.has(option.id)), [data, excludeIds, failed]);
   const loading = !data && isFetching;
   const settled = !isFetching && q === text.trim();
-  const actionLabel = action && settled ? action.label(q, options) : null;
+  const actionLabel = action && settled && !failed ? action.label(q, options) : null;
 
   const focusFirst = () => {
     const first = listRef.current?.querySelector<HTMLElement>('[role="option"]');
@@ -135,6 +140,10 @@ export default function RelationAddPicker({ anchorEl, searchKey, search, exclude
       <Box sx={{ maxHeight: 300, overflowY: 'auto' }}>
         {loading ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={18} /></Box>
+        ) : failed ? (
+          <Typography role="alert" sx={{ p: 1, fontSize: 13, color: 'kanap.danger' }}>{readError(error)}</Typography>
+        ) : emptyList && settled && !q && data?.length === 0 ? (
+          emptyList
         ) : options.length === 0 && actionLabel === null ? (
           <Typography sx={{ px: 1, py: 1.25, fontSize: 13, color: 'kanap.text.secondary' }}>{t('filters.noResults')}</Typography>
         ) : (

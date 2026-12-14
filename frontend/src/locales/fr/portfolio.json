@@ -1048,7 +1048,8 @@
         "variance": "Écart",
         "currencyChanged": "La devise de reporting a changé depuis que le budget a été figé.",
         "incompleteFx": "Un taux de change manquait : une ligne budgétaire a compté pour 0.",
-        "incompleteDays": "{{days}} jours estimés n'avaient pas de coût journalier et ont compté pour 0.",
+        "redoHint": "Après correction, vous pouvez figer de nouveau le budget.",
+        "incompleteDays": "{{days}} jours estimés ont compté pour zéro faute d’affectation ou de coût journalier.",
         "deletedPerson": "Personne supprimée",
         "causeAppeared": "{{name}} (nouveau)",
         "causeDisappeared": "{{name}} (retiré)",
@@ -1064,6 +1065,7 @@
         "noType": "Sans type de contrat",
         "unassigned": "Sans personne",
         "unvalued": "Jours non valorisés",
+        "unassignedHint": "Ces jours ne sont attribués à personne.",
         "unvaluedHint": "Les jours d'une personne au coût journalier nul ou sans coût, et le temps saisi ou estimé sans personne.",
         "unvaluedWho": "Jours non valorisés : {{names}}.",
         "total": "Total ({{currency}})",
@@ -1081,6 +1083,7 @@
         "none": "Aucun coût journalier",
         "zero": "Non valorisé",
         "toSet": "Coût à renseigner",
+        "explicitZero": "Coût journalier fixé à zéro.",
         "notContributorHint": "Pas de profil de contributeur.",
         "noTypeHint": "Ni type de contrat ni coût journalier.",
         "typeWithoutCostHint": "Le type de contrat {{type}} n'a pas de coût journalier.",
@@ -1089,7 +1092,7 @@
         "useType": "Reprendre le coût du type de contrat",
         "invalid": "Saisissez un montant de 0 ou plus, avec deux décimales au plus.",
         "saveFailed": "Le coût journalier n'a pas pu être enregistré.",
-        "rowMissingHint": "La ligne chiffrée choisie pour cette personne est introuvable en {{year}} : son temps est valorisé à son propre coût journalier ou à celui de son type de contrat."
+        "rowMissingHint": "Tarif de la ligne absent en {{year}}. Tarif appliqué au temps · {{rate}}"
       },
       "writeFailed": "La modification n'a pas pu être enregistrée.",
       "lines": {
@@ -1103,6 +1106,8 @@
           "share": "Part",
           "cost": "Coût"
         },
+        "denied": "Vous n’avez pas accès aux lignes budgétaires.",
+        "noneAvailable": "Aucune ligne budgétaire active dans votre périmètre.",
         "fromBudgetFile": "Liée par le fichier budgétaire : compte comme une ligne entière.",
         "fxMissing": "Aucun taux de change pour {{year}} : non comptée.",
         "counted": "Compté dans les totaux : {{estimate}} dans l'estimation, {{atCompletion}} dans le coût final prévu. Le reste est sur les lignes de temps des membres que cette ligne couvre.",
@@ -2430,6 +2435,8 @@
     "statusChange": {
       "title": "Changer le statut",
       "summary": "{{currentStatus}} → {{newStatus}}",
+      "freezeBudget": "L’estimation actuelle deviendra le budget du projet. Les changements ultérieurs modifieront le coût final prévu.",
+      "zeroDays": "Les jours non valorisés compteront pour zéro.",
       "formalDecision": "Enregistrer comme décision formelle",
       "actions": {
         "confirm": "Changer le statut"

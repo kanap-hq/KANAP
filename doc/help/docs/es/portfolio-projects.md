@@ -348,7 +348,9 @@ El presupuesto se congela la primera vez que el proyecto pasa a **En curso**, al
 - **Congelado manualmente**: un proyecto ya iniciado no tenía presupuesto
 - **Congelado de nuevo**: un administrador de los costes lo sustituyó
 
-Un proyecto sin presupuesto lo congela en su próximo paso a **En curso**, sea cual sea su estado anterior. Un proyecto con presupuesto lo conserva en todos los cambios de estado posteriores.
+Un proyecto sin presupuesto lo congela en su próximo paso a **En curso**, sea cual sea su estado anterior. Un proyecto con presupuesto lo conserva en todos los cambios de estado posteriores. Si tiene acceso a los costes, la confirmación indica cuándo la estimación actual pasará a ser el presupuesto y avisa si hay días estimados que contarán como cero.
+
+En la vista detallada, despliegue **Días no valorados** para conocer los motivos y acceder, según sus permisos, a la ficha o al reparto del esfuerzo. Si no hay líneas presupuestarias activas en su ámbito, puede crear una en otra pestaña si tiene permiso.
 
 Mientras el presupuesto no esté congelado, la banda muestra la estimación de hoy seguida de **(no congelado)**, y ninguna desviación. El icono de información junto a ella indica por qué: el proyecto aún no ha pasado a **En curso**, ya estaba iniciado antes de que el presupuesto pudiera congelarse (por ejemplo, un proyecto importado en curso) o terminó sin presupuesto. Con el nivel **Miembro** en Costes del portafolio, **Congelar el presupuesto** congela la estimación de hoy. No se pierde nada, así que no se pide confirmación. El botón aparece en un proyecto en curso, en pruebas o en pausa.
 
@@ -407,7 +409,7 @@ Para una persona cubierta:
 - sin coste diario para el ejercicio, su estimación y su trabajo restante no suman nada: la línea cuenta en su lugar, y su tiempo registrado se queda en el realizado
 - cuando varias líneas cubren a la misma persona, su tiempo se descuenta de una sola: la línea de su tarifa elegida o, si no, la primera línea vinculada
 
-En la ventana de la parte, cada miembro cubierto recibe también una lista **Tarifa**. Conserve el coste de su perfil de colaborador, o elija una línea de cantidad y precio de la línea presupuestaria con precio por día (vea [Cantidad y precio](budget-lines.md#cantidad-y-precio)). Su tiempo registrado se valora entonces al precio de esa línea, para cada ejercicio. Si esa línea no se encuentra en un ejercicio, su tiempo toma su propio coste diario, después el de su tipo de contrato, y la pestaña Costes muestra un aviso sobre la persona. Un miembro solo tiene una tarifa elegida por proyecto: otra línea vinculada no puede darle una segunda. Si la línea se encuentra pero su moneda no tiene tipo de cambio para el ejercicio, su tiempo no se valora.
+En la ventana de la parte, cada miembro cubierto recibe también una lista **Tarifa**. Conserve el coste de su perfil de colaborador, o elija una línea de cantidad y precio de la línea presupuestaria con precio por día (vea [Cantidad y precio](budget-lines.md#cantidad-y-precio)). Su tiempo registrado se valora entonces al precio de esa línea, para cada ejercicio. Si esa línea no se encuentra en un ejercicio, su tiempo toma su propio coste diario, después el de su tipo de contrato, y el aviso junto a su nombre muestra la tarifa aplicada aunque solo haya días previstos en ese ejercicio. Un miembro solo tiene una tarifa elegida por proyecto: otra línea vinculada no puede darle una segunda. Si la línea se encuentra pero su moneda no tiene tipo de cambio para el ejercicio, su tiempo no se valora.
 
 Si una persona deja el equipo, vuelve a aplicarse su propia tarifa diaria.
 

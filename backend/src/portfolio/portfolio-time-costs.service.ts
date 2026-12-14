@@ -44,6 +44,7 @@ export type CostPerson = {
   first_name: string;
   last_name: string;
   contributor_id: string | null;
+  contributor_ref?: string;
   daily_rate: number | null;
   rate_origin: RateOrigin;
   /**
@@ -58,7 +59,7 @@ export type CostPerson = {
    */
   covered_by_hidden?: true;
   /**
-   * The years the person logged time while the row of the line chosen for them is not found there
+   * The years the person has planned or logged work while the row of the line chosen for them is not found there
    * (renamed nor kept, deleted, a year without it): that time takes the next rate of the order.
    */
   rate_row_missing_years?: number[];
@@ -140,6 +141,7 @@ export type CostsReadOptions = {
   writesCosts?: boolean;
   /** The reader has `budget:reader`: the lines carry their supplier (the costs service; absent: not). */
   readsBudget?: boolean;
+  readsContributors?: boolean;
 };
 
 type PersonWork = {
@@ -153,6 +155,7 @@ type PersonRateRow = {
   first_name: string | null;
   last_name: string | null;
   contributor_id: string | null;
+  contributor_number: number | null;
   employment_type_id: string | null;
   own_rate: string | null;
   type_rate: string | null;
@@ -333,6 +336,7 @@ export class PortfolioTimeCostsService {
       years: opts.years ?? [],
       covered: opts.covered ?? new Set(),
       lineRates: opts.lineRates ?? new Map(),
+      readsContributors: opts.readsContributors === true,
       chosen: opts.chosen ?? new Set(),
       coveredAmounts: opts.coveredAmounts ?? new Map(),
     });
@@ -409,7 +413,7 @@ export class PortfolioTimeCostsService {
     if (!userIds.length) return new Map();
     const rows: PersonRateRow[] = await manager.query(
       `SELECT u.id::text AS user_id, u.first_name, u.last_name,
-              tmc.id::text AS contributor_id, tmc.employment_type_id::text AS employment_type_id,
+              tmc.id::text AS contributor_id, tmc.item_number AS contributor_number, tmc.employment_type_id::text AS employment_type_id,
               own.daily_rate AS own_rate, tr.daily_rate AS type_rate
          FROM users u
          LEFT JOIN portfolio_team_member_configs tmc ON tmc.tenant_id = $1 AND tmc.user_id = u.id
@@ -441,6 +445,7 @@ export class PortfolioTimeCostsService {
       years: readonly number[];
       covered: ReadonlySet<string>;
       lineRates: ReadonlyMap<string, ReadonlyMap<number, number | null>>;
+      readsContributors: boolean;
       chosen: ReadonlySet<string>;
       coveredAmounts: Map<string, Map<number, { estimate: number; at_completion: number }>>;
     },
@@ -483,7 +488,7 @@ export class PortfolioTimeCostsService {
       for (const year of years) {
         const days = daysOf(entry, year);
         const yearRate = rateIn(year);
-        if (extra.chosen.has(userId) && days[1] > 0 && !byLine?.has(year)) missing.push(year);
+        if (extra.chosen.has(userId) && days.some(day => day > 0) && !byLine?.has(year)) missing.push(year);
         // Each amount of the person rounded once; the block and the totals add these. A covered person
         // with a daily rate that year is valued as any other, and the line gives up as much (R27);
         // without one, their estimate and cost at completion are the line's (D9): nothing here, nor unvalued.
@@ -517,6 +522,7 @@ export class PortfolioTimeCostsService {
         first_name: row?.first_name ?? '',
         last_name: row?.last_name ?? '',
         contributor_id: row?.contributor_id ?? null,
+        ...(extra.readsContributors && row?.contributor_number ? { contributor_ref: `MEM-${row.contributor_number}` } : {}),
         daily_rate: rate,
         rate_origin: origin,
         ...(covered ? { covered: true as const } : {}),

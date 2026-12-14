@@ -161,6 +161,7 @@ export default function CostBudgetBand({ id, status, data, budget, typeName, onE
           budget.incomplete.unrated_days > 0
             ? t('portfolio:workspace.costs.budget.incompleteDays', { days: formatFigure(budget.incomplete.unrated_days, locale, 1) })
             : null,
+          budget.can_redo ? t('portfolio:workspace.costs.budget.redoHint') : null,
         ].filter(Boolean).join(' '))}
         {budget.can_redo && (
           <Tooltip title={t('portfolio:workspace.costs.budget.redo')}>

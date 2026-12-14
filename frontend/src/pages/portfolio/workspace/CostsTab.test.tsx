@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { KanapDialogProvider } from '../../../components/design';
 import { createAppTheme } from '../../../config/ThemeContext';
 import CostsTab from './CostsTab';
+import StatusChangeDialog from '../components/StatusChangeDialog';
 import type { CostCause, ProjectBudget, RecordCosts } from './costsTypes';
 
 type TimeCosts = RecordCosts;
@@ -27,7 +28,7 @@ const rights = vi.hoisted(() => ({ current: {} as Record<string, string> }));
 vi.mock('../../../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string, level: string) => {
-      const rank: Record<string, number> = { reader: 1, contributor: 2, member: 3, admin: 4 };
+      const rank: Record<string, number> = { reader: 1, contributor: 2, member: 3, manager: 4, admin: 5 };
       return (rank[rights.current[resource]] ?? 0) >= (rank[level] ?? 9);
     },
   }),
@@ -71,6 +72,7 @@ const person = (id: string, first: string, rate: number | null, origin: 'contrib
   first_name: first,
   last_name: 'Doe',
   contributor_id: contributor,
+  contributor_ref: contributor ? (id === 'a' ? 'MEM-1' : id === 'b2' ? 'MEM-2' : 'MEM-3') : undefined,
   daily_rate: rate,
   rate_origin: origin,
   years: [{ year: YEAR, estimate: row[0], actual: row[1], at_completion: row[2], estimate_days: row[3], actual_days: row[4], at_completion_days: row[5] }],
@@ -203,11 +205,89 @@ describe('CostsTab', () => {
     expect(screen.queryByText(/rate\.(none|toSet|notContributor$)/)).toBeNull();
   });
 
+  it('offers the right correction for unvalued days, within the reader’s access', async () => {
+    rights.current = { portfolio_settings: 'member' };
+    const { unmount } = renderTab('projects', MISSING);
+    const expand = async () => fireEvent.click(await screen.findByRole('button', { name: /rows.unvalued$/ }));
+    await expand();
+    expect(screen.getByRole('link', { name: /addContributor/ })).toHaveAttribute('href', '/portfolio/contributors');
+    expect(screen.getByRole('link', { name: 'Ben Doe' })).toHaveAttribute('href', '/portfolio/contributors/MEM-2');
+    expect(screen.getByRole('link', { name: /employmentTypes/ })).toHaveAttribute('href', '/portfolio/settings/contract-types');
+    expect(screen.getByText(/rate.noTypeHint/)).toBeInTheDocument();
+    unmount();
+
+    rights.current = {};
+    const second = renderTab('projects', MISSING);
+    await expand();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText(/rate.notContributorHint/)).toBeInTheDocument();
+    second.unmount();
+
+    renderTab('projects', DETAILED);
+    await expand();
+    expect(rowOf('rate.explicitZero').children[1]).toHaveTextContent('"value":"5"');
+    expect(rowOf('rows.unassignedHint').children[1]).toHaveTextContent('"value":"2"');
+    expect(screen.getByRole('link', { name: /labels.progress/ })).toHaveAttribute('href', '/effort');
+  });
+
+  it('offers a new line in another tab only on an empty list, not an empty search or a denied read', async () => {
+    rights.current = { budget: 'manager', portfolio_costs: 'member' };
+    const pick = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'common:buttons.add' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: /lines.link/ }));
+    };
+    const { unmount } = renderTab('projects', DETAILED);
+    await screen.findByRole('table');
+    get.mockResolvedValue({ data: { items: [] } });
+    await pick();
+    expect(await screen.findByText(/lines.noneAvailable/)).toBeInTheDocument();
+    for (const nature of ['opex', 'capex']) {
+      const link = screen.getByRole('link', { name: 'ops:budget.' + nature });
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('href', '/ops/budget/new?nature=' + nature);
+    }
+    fireEvent.change(screen.getByPlaceholderText('common:selects.searchBudgetLines'), { target: { value: 'absent' } });
+    expect(await screen.findByText(/filters.noResults/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /ops:budget/ })).toBeNull();
+    unmount();
+    renderTab('projects', DETAILED);
+    await screen.findByRole('table');
+    get.mockRejectedValue({ response: { status: 403 } });
+    await pick();
+    expect(await screen.findByRole('alert')).toHaveTextContent('lines.denied');
+    expect(screen.queryByRole('link', { name: /ops:budget/ })).toBeNull();
+  });
+
+  it('warns before a first freeze only, including estimates without a rate', async () => {
+    const show = (id?: string) => render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ThemeProvider theme={createAppTheme('light')}>
+          <KanapDialogProvider>
+            <StatusChangeDialog open currentStatus="on_hold" newStatus="in_progress" costProjectId={id}
+              onConfirm={vi.fn()} onCancel={vi.fn()} />
+          </KanapDialogProvider>
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    show().unmount();
+    expect(get).not.toHaveBeenCalled();
+    get.mockResolvedValueOnce({ data: READER });
+    const first = show('rec-1');
+    expect(await screen.findByText(/statusChange.freezeBudget/)).toHaveTextContent('statusChange.zeroDays');
+    first.unmount();
+    get.mockResolvedValueOnce({ data: { ...READER, budget: { state: 'frozen' } } });
+    show('rec-2');
+    await waitFor(() => expect(screen.getByRole('button', { name: /actions.confirm/ })).toBeEnabled());
+    expect(screen.queryByText(/statusChange.freezeBudget/)).toBeNull();
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('opens a contributor page from the name, only for a person who has one and a reader who may open it', async () => {
     const { unmount } = renderTab('projects', { ...DETAILED, blocks: [...DETAILED.blocks, ...MISSING.blocks] });
     for (const name of ['Alice Doe', 'Ben Doe', 'Anna Doe']) fireEvent.click(await screen.findByRole('button', { name }));
-    expect(await screen.findByRole('link', { name: 'Alice Doe' })).toHaveAttribute('href', '/portfolio/contributors/c-a');
-    expect(screen.getByRole('link', { name: 'Ben Doe' })).toHaveAttribute('href', '/portfolio/contributors/c-b2');
+    expect(await screen.findByRole('link', { name: 'Alice Doe' })).toHaveAttribute('href', '/portfolio/contributors/MEM-1');
+    expect(screen.getByRole('link', { name: 'Ben Doe' })).toHaveAttribute('href', '/portfolio/contributors/MEM-2');
     // No contributor page: the name stays a text.
     expect(screen.queryByRole('link', { name: /Anna/ })).toBeNull();
     expect(rowOf('Anna Doe')).toBeInTheDocument();
@@ -798,10 +878,10 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
       ...DETAILED_LINES,
       blocks: DETAILED_LINES.blocks.map((block) => ({
         ...block,
-        people: block.people?.map((entry) => (entry.user_id === 'a' ? { ...entry, rate_row_missing_years: [YEAR] } : entry)),
+        people: block.people?.map((entry) => (entry.user_id === 'a' ? { ...entry, years: entry.years.map(y => ({ ...y, day_rate: 730 })), rate_row_missing_years: [YEAR] } : entry)),
       })),
     });
-    expect(await screen.findByRole('img', { name: `portfolio:workspace.costs.rate.rowMissingHint {"year":${YEAR}}` })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: /rowMissingHint .*730/ })).toBeInTheDocument();
   });
 
   it('has no covered member on a request', async () => {
