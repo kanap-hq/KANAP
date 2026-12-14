@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1571,9 +1572,11 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
                 onCancel={() => { if (isCreate) void closeWorkspace(); else void cancelLine(); }}
               />
             ) : (
-              <IconButton aria-label={t('common:buttons.close')} title={t('common:buttons.close')} size="small" onClick={() => { void closeWorkspace(); }}>
-                <CloseIcon />
-              </IconButton>
+              <TextTooltip asChild title={t('common:buttons.close')}>
+                <IconButton aria-label={t('common:buttons.close')} size="small" onClick={() => { void closeWorkspace(); }}>
+                  <CloseIcon />
+                </IconButton>
+              </TextTooltip>
             )}
           </>
         )}

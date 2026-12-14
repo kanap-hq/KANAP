@@ -59,6 +59,10 @@ export function classifyHeaders(headers: readonly string[], schema: CsvReadSchem
     if (analytics) {
       if (analytics.unknown) {
         slots.push(null);
+        if (schema.retiredDimensionCodes?.includes(analytics.code.toLowerCase())) {
+          ignoredColumns.push(header);
+          return;
+        }
         refuse(
           analytics.code === '' ? 'A dimension column has no code.' : `Unknown dimension '${analytics.code}'.`,
           analytics.code === '' ? { code: 'CSV_HEADER_DIMENSION_NO_CODE' } : { code: 'CSV_HEADER_UNKNOWN_DIMENSION', params: { code: analytics.code } },

@@ -783,6 +783,7 @@
   "COST_BASELINE_STATUS": "Das Budget kann nur bei einem Projekt in Bearbeitung, im Test oder pausiert eingefroren werden.",
   "COST_BASELINE_EXISTS": "Das Budget dieses Projekts ist bereits eingefroren.",
   "COST_BASELINE_MISSING": "Dieses Projekt hat kein eingefrorenes Budget, das neu eingefroren werden kann.",
+  "roadmap_request_unavailable": "Diese Anfrage kann nicht simuliert werden.",
   "roadmap_version_moved": "Während Ihrer Simulation wurde eine andere Roadmap freigegeben. Starten Sie die Simulation mit der aktuellen Version erneut.",
   "roadmap_validation_with_removed_projects": "Eine Roadmap, aus der Projekte herausgenommen wurden, kann nicht validiert werden. Nehmen Sie sie zuerst wieder auf.",
   "roadmap_week_moved": "Eine neue Woche hat begonnen. Starten Sie die Simulation vor der Freigabe erneut.",

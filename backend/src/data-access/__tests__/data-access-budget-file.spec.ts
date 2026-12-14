@@ -427,11 +427,11 @@ async function testDimensionValues(runner: QueryRunner, f: Fixture) {
   });
   await as(runner, f.persons.ulla, async (m) => {
     const report = await preflight(m, f, f.persons.ulla, csv(['item_number', closed], [{ item_number: f.ref.L4, [closed]: 'Closed new' }]));
-    assert.equal(report.ok, true, 'created for an unscoped person, as before');
-    assert.deepEqual(byCode(report.creates.dimensionValues), [{ dimension: f.a1, names: ['Closed new'] }]);
-    assert.equal('refusedDimensionValues' in report.creates, false);
+    assert.equal(report.ok, false, 'a closed list applies to all data scopes');
+    assert.deepEqual(report.creates.dimensionValues, []);
+    assert.deepEqual(byCode(report.creates.refusedDimensionValues), [{ dimension: f.a1, names: ['Closed new'] }]);
   });
-  console.log('  dimension values from the file: open created, closed refused to a limited person and created for an unscoped one: OK');
+  console.log('  dimension values from the file: open created, closed refused for both scopes: OK');
 }
 
 async function testPicker(runner: QueryRunner, f: Fixture) {
@@ -522,10 +522,10 @@ function testReservedOperations() {
 
 async function testUnscoped(runner: QueryRunner, f: Fixture) {
   await as(runner, f.persons.ulla, async (m) => {
-    const columns = ['item_number', 'name', 'company_name', 'account_number', 'currency', 'notes', `analytics:${f.a1}`];
+    const columns = ['item_number', 'name', 'company_name', 'account_number', 'currency', 'notes', `analytics:${f.a2}`];
     // L6 and L7 have no company: a file updates a line only with one (a rule of before).
     const rows = (['L1', 'L2', 'L3', 'L4', 'L5'] as Label[]).map((label) => ({ item_number: f.ref[label], notes: `Ulla ${label}` } as Record<string, string>));
-    rows[0][`analytics:${f.a1}`] = 'Ulla closed value';
+    rows[0][`analytics:${f.a2}`] = 'Ulla open value';
     rows.push({ name: 'DA 3C Ulla new', company_name: f.frName, account_number: '6000', currency: 'EUR' });
     const file = csv(columns, rows);
     const read = await readBudgetCsv(file, { language: 'en', dimensionCodes: [f.a1, f.a2] });
@@ -540,7 +540,7 @@ async function testUnscoped(runner: QueryRunner, f: Fixture) {
     assert.deepEqual([written.ok, (written as any).inserted, (written as any).updated, (written as any).createdDimensionValues], [true, 1, 5, true]);
     assert.equal(await notesOf(m, f.lines.L1), 'Ulla L1', 'a line no limited person of the example modifies');
   });
-  console.log('  unscoped: every line, closed values created, no access flag: the file of before: OK');
+  console.log('  unscoped: every line, open values created, no access flag: OK');
 }
 
 /**

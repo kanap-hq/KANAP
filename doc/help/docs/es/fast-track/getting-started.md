@@ -203,7 +203,7 @@ Mueva las tareas a través de los estados a medida que avanza el trabajo:
 
 ### Registre tiempo
 
-Para tareas de proyecto, el registro de tiempo es esencial: alimenta el generador de hoja de ruta y la planificación de capacidad.
+El tiempo registrado se utiliza en los costes de los proyectos y los informes de tiempo. Actualice también el progreso para que la hoja de ruta refleje el trabajo restante.
 
 1. Abra la tarea > haga clic en **Registrar tiempo** en la barra lateral
 2. Elija categoría: **IT** o **Negocio**
@@ -235,7 +235,7 @@ Navegue a **Portafolio > Colaboradores** y encuentre su nombre (o pida a su admi
 ### Por qué esto importa
 
 - **Equipo** > habilita los filtros de alcance "De mi equipo" en toda la aplicación
-- **Disponibilidad** > alimenta el generador de hoja de ruta y los mapas de calor de capacidad
+- La **disponibilidad** determina la capacidad de la hoja de ruta y los mapas de capacidad.
 - **Competencias** > ayuda a los jefes de proyecto a encontrar las personas adecuadas para el trabajo futuro
 
 !!! tip "Consejo"
@@ -268,7 +268,7 @@ Los mosaicos extraen información de sus asignaciones de tareas, roles en proyec
 Sus asignaciones de propiedad y pertenencia a equipo determinan lo que aparece en cada lista, haciendo que la aplicación se sienta personal, no abrumadora.
 
 ### Planificación de capacidad
-Su disponibilidad y registros de tiempo alimentan el generador de hoja de ruta y los mapas de calor de capacidad del módulo de Portafolio. Datos precisos aquí significan mejor planificación para todos.
+Actualice su disponibilidad para la planificación y registre el tiempo para el seguimiento de costes.
 
 ### Notificaciones
 El correo semanal y las notificaciones en tiempo real le mantienen informado sin revisar la aplicación constantemente.

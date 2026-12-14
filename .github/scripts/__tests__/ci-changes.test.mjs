@@ -70,7 +70,6 @@ test('files read across the two trees bring the other suite', (t) => {
     // The rights of the Roles screen, which Plaid reads (`backend/src/ai/ai-role-labels.ts`).
     'frontend/src/pages/admin/rolePermissionGroups.ts',
     'frontend/src/pages/portfolio/contributorsOrdering.ts', 'frontend/src/pages/portfolio/skillsMatrix.ts',
-    'frontend/src/pages/portfolio/roadmapOccupation.ts',
     // The version picker's copy of the version rule (`version-label-rule.integration.spec.ts`).
     'frontend/src/pages/it/components/versionLabelMatch.ts',
     // The label tables of the report exports are checked against these locale files.

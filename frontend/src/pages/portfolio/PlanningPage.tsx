@@ -1,8 +1,11 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useRef, useState, useCallback, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import {
   Box,
+  Paper,
+  IconButton,
+  Tooltip,
   FormControl,
   InputLabel,
   Select,
@@ -23,13 +26,13 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import TodayIcon from '@mui/icons-material/Today';
 import PageHeader from '../../components/PageHeader';
-import LightModeIsland from '../../components/LightModeIsland';
+import DownloadIcon from '@mui/icons-material/Download';
 import api from '../../api';
+import TextTooltip from '../../components/workspace/TextTooltip';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { useHeldChoices } from '../../components/fields/useHeldChoices';
 import { useAuth } from '../../auth/AuthContext';
 import { PortfolioGantt } from './components/PortfolioGantt';
-import RoadmapGenerator from './components/RoadmapGenerator';
 import RoadmapView from './components/roadmap-board/RoadmapView';
 import { moduleRightLabel, rightLevelLabel } from '../../utils/permissionLabels';
 import { useTranslation } from 'react-i18next';
@@ -73,9 +76,7 @@ interface Category {
 const formatViewPeriod = (monthOffset: number, months: number, locale: string): string => {
   const now = new Date();
   const pastMonths = Math.max(0, Math.round(months * 0.25));
-  const start = new Date(now);
-  start.setMonth(start.getMonth() + monthOffset - pastMonths);
-  start.setDate(1);
+  const start = new Date(now.getFullYear(), now.getMonth() + monthOffset - pastMonths, 1);
   const end = new Date(start);
   end.setMonth(end.getMonth() + months);
   end.setDate(0);
@@ -85,25 +86,16 @@ const formatViewPeriod = (monthOffset: number, months: number, locale: string): 
   return `${startStr} - ${endStr}`;
 };
 
-type PlanningView = 'board' | 'timeline' | 'generator';
+type PlanningView = 'board' | 'timeline';
 
-/**
- * The planning page: three views read from `?view=`, the roadmap by default, the timeline, and
- * the previous generator. The page needs the projects in read before any request (the routes of
- * the roadmap and of the timeline do); the previous generator, whose route needs only the
- * portfolio reports, is offered with both (product choice: no view without the projects).
- */
 export default function PlanningPage() {
   const { t } = useTranslation(['portfolio', 'errors', 'admin']);
   const { hasLevel } = useAuth();
   const canEditProjectDates = hasLevel('portfolio_projects', 'contributor');
   const canReadProjects = hasLevel('portfolio_projects', 'reader');
-  const views: PlanningView[] = canReadProjects
-    ? ['board', 'timeline', ...(hasLevel('portfolio_reports', 'reader') ? ['generator' as const] : [])]
-    : [];
   const [searchParams, setSearchParams] = useSearchParams();
   const asked = searchParams.get('view');
-  const planningView: PlanningView | null = canReadProjects ? (views.find((v) => v === asked) ?? 'board') : null;
+  const planningView: PlanningView | null = canReadProjects ? (asked === 'timeline' ? 'timeline' : 'board') : null;
   // A switch is a step of the history (Back returns to the previous view); a view the page
   // does not serve is replaced in the address by the one it serves.
   const setPlanningView = useCallback((view: PlanningView, replace = false) => {
@@ -113,6 +105,7 @@ export default function PlanningPage() {
       // A record asked by the address is selected once, on arrival: another view forgets it.
       next.delete('project');
       next.delete('contributor');
+      next.delete('request');
       return next;
     }, { replace });
   }, [setSearchParams]);
@@ -121,6 +114,7 @@ export default function PlanningPage() {
   }, [asked, planningView, setPlanningView]);
   const locale = useLocale();
   const [months, setMonths] = useState(3);
+  const exportTimeline = useRef<() => Promise<void>>(null);
   const [monthOffset, setMonthOffset] = useState(0); // Offset from current month
   // The categories ticked; none: every category.
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
@@ -168,7 +162,7 @@ export default function PlanningPage() {
     enabled: planningView === 'timeline',
   });
 
-  // Dates written from the timeline or the previous generator: both views that read them are
+  // Dates written from the timeline: both views that read them are
   // stale. An invalidation refetches only a query in use (never the timeline from another view);
   // the roadmap reloads when its view opens again.
   const queryClient = useQueryClient();
@@ -219,7 +213,6 @@ export default function PlanningPage() {
           >
             <ToggleButton value="board">{t('planning.board.title')}</ToggleButton>
             <ToggleButton value="timeline">{t('planning.views.timeline')}</ToggleButton>
-            {views.includes('generator') && <ToggleButton value="generator">{t('planning.views.generator')}</ToggleButton>}
           </ToggleButtonGroup>
         </Stack>
       )}
@@ -239,19 +232,25 @@ export default function PlanningPage() {
           >
             {/* Time Navigation */}
             <ButtonGroup size="small" variant="outlined">
-              <Button onClick={() => setMonthOffset(o => o - 1)} title={t('planning.navigation.backOneMonth')}>
-                <ChevronLeftIcon fontSize="small" />
-              </Button>
-              <Button
-                onClick={() => setMonthOffset(0)}
-                disabled={monthOffset === 0}
-                title={t('planning.navigation.today')}
-              >
-                <TodayIcon fontSize="small" />
-              </Button>
-              <Button onClick={() => setMonthOffset(o => o + 1)} title={t('planning.navigation.forwardOneMonth')}>
-                <ChevronRightIcon fontSize="small" />
-              </Button>
+              <TextTooltip asChild title={t('planning.navigation.backOneMonth')}>
+                <Button onClick={() => setMonthOffset(o => o - 1)} aria-label={t('planning.navigation.backOneMonth')}>
+                  <ChevronLeftIcon fontSize="small" />
+                </Button>
+              </TextTooltip>
+              <TextTooltip asChild title={t('planning.navigation.today')}>
+                <Button
+                  onClick={() => setMonthOffset(0)}
+                  disabled={monthOffset === 0}
+                  aria-label={t('planning.navigation.today')}
+                >
+                  <TodayIcon fontSize="small" />
+                </Button>
+              </TextTooltip>
+              <TextTooltip asChild title={t('planning.navigation.forwardOneMonth')}>
+                <Button onClick={() => setMonthOffset(o => o + 1)} aria-label={t('planning.navigation.forwardOneMonth')}>
+                  <ChevronRightIcon fontSize="small" />
+                </Button>
+              </TextTooltip>
             </ButtonGroup>
 
             <Typography variant="body2" sx={{ color: 'text.secondary', minWidth: 140 }}>
@@ -308,6 +307,18 @@ export default function PlanningPage() {
               label={t('planning.filters.milestones')}
               sx={{ ml: 1 }}
             />
+            {timelineData?.projects.some((project) => project.planned_start && project.planned_end) && !error && (
+              <Tooltip title={t('workspace.project.timeline.actions.exportPng')}>
+                <IconButton
+                  size="small"
+                  aria-label={t('workspace.project.timeline.actions.exportPng')}
+                  onClick={() => void exportTimeline.current?.()}
+                  sx={{ color: 'kanap.text.secondary' }}
+                >
+                  <DownloadIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            )}
           </Stack>
 
           {/* Content */}
@@ -325,8 +336,9 @@ export default function PlanningPage() {
             )}
 
             {!isLoading && !error && timelineData && (
-              <LightModeIsland sx={{ height: `calc(100vh - 320px - ${STEP_LINE_HEIGHT})`, minHeight: 320, overflow: 'hidden' }}>
+              <Paper variant="outlined" sx={{ height: `calc(100vh - 320px - ${STEP_LINE_HEIGHT})`, minHeight: 320, overflow: 'hidden' }}>
                 <PortfolioGantt
+                  exportRef={exportTimeline}
                   projects={timelineData.projects ?? []}
                   dependencies={timelineData.dependencies ?? []}
                   milestones={showMilestones ? (timelineData.milestones ?? []) : []}
@@ -335,16 +347,10 @@ export default function PlanningPage() {
                   monthOffset={monthOffset}
                   readOnly={!canEditProjectDates}
                 />
-              </LightModeIsland>
+              </Paper>
             )}
           </Box>
         </>
-      )}
-
-      {planningView === 'generator' && (
-        <Box sx={{ px: 3, pb: 2 }}>
-          <RoadmapGenerator onApplied={handleRefetch} />
-        </Box>
       )}
     </Box>
   );

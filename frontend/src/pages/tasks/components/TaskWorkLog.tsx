@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -224,38 +225,43 @@ export default function TaskWorkLog({ taskId, projectId, readOnly = false, relat
                   <TableCell>{entry.user_name || t('portfolio:workspace.task.workLog.values.unknownPerson')}</TableCell>
                   <TableCell align="right">{formatHours(entry.hours)}</TableCell>
                   <TableCell>
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{
-                        maxWidth: 200,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                      title={entry.notes || ''}
-                    >
-                      {entry.notes || t('portfolio:workspace.task.workLog.values.emptyNotes')}
-                    </Typography>
+                    <TextTooltip asChild title={entry.notes || ''}>
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{
+                          maxWidth: 200,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {entry.notes || t('portfolio:workspace.task.workLog.values.emptyNotes')}
+                      </Typography>
+                    </TextTooltip>
                   </TableCell>
                   {canManageForContext && !readOnly && (
                     <TableCell align="right">
                       {canEditEntry(entry) && (
                         <>
-                          <IconButton
-                            size="small"
-                            onClick={() => handleEdit(entry)}
-                            title={t('portfolio:workspace.task.workLog.actions.edit')}
-                          >
-                            <EditIcon fontSize="small" />
-                          </IconButton>
-                          <IconButton
-                            size="small"
-                            onClick={() => handleDelete(entry.id)}
-                            title={t('portfolio:workspace.task.workLog.actions.delete')}
-                          >
-                            <DeleteIcon fontSize="small" />
-                          </IconButton>
+                          <TextTooltip asChild title={t('portfolio:workspace.task.workLog.actions.edit')}>
+                            <IconButton
+                              size="small"
+                              onClick={() => handleEdit(entry)}
+                              aria-label={t('portfolio:workspace.task.workLog.actions.edit')}
+                            >
+                              <EditIcon fontSize="small" />
+                            </IconButton>
+                          </TextTooltip>
+                          <TextTooltip asChild title={t('portfolio:workspace.task.workLog.actions.delete')}>
+                            <IconButton
+                              size="small"
+                              onClick={() => handleDelete(entry.id)}
+                              aria-label={t('portfolio:workspace.task.workLog.actions.delete')}
+                            >
+                              <DeleteIcon fontSize="small" />
+                            </IconButton>
+                          </TextTooltip>
                         </>
                       )}
                     </TableCell>

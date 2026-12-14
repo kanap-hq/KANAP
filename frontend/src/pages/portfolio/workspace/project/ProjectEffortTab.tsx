@@ -1,3 +1,4 @@
+import TextTooltip from '../../../../components/workspace/TextTooltip';
 import React from 'react';
 import type { TFunction } from 'i18next';
 import {
@@ -540,17 +541,20 @@ export default function ProjectEffortTab({
                         );
                       const personName = [entry.user_first_name, entry.user_last_name].filter(Boolean).join(' ') || entry.user_email || '-';
                       const sourceContent = entry.source === 'task' && entry.task_id ? (
-                        <a
-                          className="kanap-link-subtle"
-                          href={buildItemPath('task', itemAddress('task', { id: entry.task_id, item_number: entry.task_item_number }))}
-                          title={entry.source_label}
-                        >
-                          {entry.source_label}
-                        </a>
+                        <TextTooltip asChild title={entry.source_label}>
+                          <a
+                            className="kanap-link-subtle"
+                            href={buildItemPath('task', itemAddress('task', { id: entry.task_id, item_number: entry.task_item_number }))}
+                          >
+                            {entry.source_label}
+                          </a>
+                        </TextTooltip>
                       ) : (
-                        <Box component="span" className="kanap-text-tertiary" title={entry.source_label}>
-                          {entry.source_label}
-                        </Box>
+                        <TextTooltip asChild title={entry.source_label}>
+                          <Box component="span" className="kanap-text-tertiary">
+                            {entry.source_label}
+                          </Box>
+                        </TextTooltip>
                       );
 
                       return (
@@ -568,44 +572,48 @@ export default function ProjectEffortTab({
                           <td>
                             {canEditEntry && (
                               <Stack direction="row" spacing={0}>
-                                <IconButton
-                                  size="small"
-                                  onClick={() => {
-                                    setEditingTimeEntry({
-                                      id: entry.id,
-                                      category: entry.category,
-                                      user_id: entry.user_id,
-                                      hours: entry.hours,
-                                      notes: entry.notes,
-                                      logged_at: entry.logged_at,
-                                    });
-                                    setLogTimeDialogOpen(true);
-                                  }}
-                                  title={t('actions.edit')}
-                                >
-                                  <EditIcon fontSize="small" />
-                                </IconButton>
-                                <IconButton
-                                  size="small"
-                                  onClick={async () => {
-                                    if (!(await dialogs.confirm({
-                                      message: t('dialogs.logTime.confirmDelete'),
-                                      confirmLabel: t('common:buttons.delete'),
-                                      intent: 'danger',
-                                    }))) return;
-                                    try {
-                                      await api.delete(`/portfolio/projects/${projectId}/time-entries/${entry.id}`);
-                                      await onRefetch();
-                                    } catch (error: any) {
-                                      onError(
-                                        getApiErrorMessage(error, t, t('workspace.project.effort.messages.deleteTimeEntryFailed')),
-                                      );
-                                    }
-                                  }}
-                                  title={t('common:buttons.delete')}
-                                >
-                                  <DeleteIcon fontSize="small" />
-                                </IconButton>
+                                <TextTooltip asChild title={t('actions.edit')}>
+                                  <IconButton
+                                    size="small"
+                                    onClick={() => {
+                                      setEditingTimeEntry({
+                                        id: entry.id,
+                                        category: entry.category,
+                                        user_id: entry.user_id,
+                                        hours: entry.hours,
+                                        notes: entry.notes,
+                                        logged_at: entry.logged_at,
+                                      });
+                                      setLogTimeDialogOpen(true);
+                                    }}
+                                    aria-label={t('actions.edit')}
+                                  >
+                                    <EditIcon fontSize="small" />
+                                  </IconButton>
+                                </TextTooltip>
+                                <TextTooltip asChild title={t('common:buttons.delete')}>
+                                  <IconButton
+                                    size="small"
+                                    onClick={async () => {
+                                      if (!(await dialogs.confirm({
+                                        message: t('dialogs.logTime.confirmDelete'),
+                                        confirmLabel: t('common:buttons.delete'),
+                                        intent: 'danger',
+                                      }))) return;
+                                      try {
+                                        await api.delete(`/portfolio/projects/${projectId}/time-entries/${entry.id}`);
+                                        await onRefetch();
+                                      } catch (error: any) {
+                                        onError(
+                                          getApiErrorMessage(error, t, t('workspace.project.effort.messages.deleteTimeEntryFailed')),
+                                        );
+                                      }
+                                    }}
+                                    aria-label={t('common:buttons.delete')}
+                                  >
+                                    <DeleteIcon fontSize="small" />
+                                  </IconButton>
+                                </TextTooltip>
                               </Stack>
                             )}
                           </td>

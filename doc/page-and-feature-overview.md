@@ -178,25 +178,18 @@ The Portfolio Management module (`/portfolio/*`) provides end-to-end IT portfoli
 ### Planning (`/portfolio/planning`)
 - Page: `frontend/src/pages/portfolio/PlanningPage.tsx`
 - Gantt component: `frontend/src/pages/portfolio/components/PortfolioGantt.tsx`
-- Purpose: Interactive schedule planning plus roadmap simulation/apply workflow for portfolio projects
+- Purpose: Plan portfolio dates and test changes against available capacity.
 - Modes:
   - **Timeline**: direct project date planning with draggable bars
-  - **Roadmap Generator**: scenario-based scheduling with bottlenecks and occupation analytics
+  - **Roadmap** displays the calculated dates and the effect of changes in a simulation.
 - Data:
   - Uses `GET /portfolio/projects/planning/timeline`
   - Displays projects, dependencies, and optional milestones
   - Supports filters by category and multi-status
-- Roadmap generator:
-  - Component: `frontend/src/pages/portfolio/components/RoadmapGenerator.tsx`
-  - Generate endpoint: `POST /portfolio/reports/roadmap/generate`
-  - Apply endpoint: `POST /portfolio/projects/planning/roadmap/apply`
-  - Default statuses: Waiting List, Planned, In Progress, In Testing
-  - "Recalculate already scheduled projects" is enabled by default; scheduled items may be recomputed
-  - Unchecking projects in the Schedule tab triggers regeneration and excludes those projects entirely from scenario/capacity
-  - Schedule project titles link to project Progress (`/portfolio/projects/:id/effort`)
-  - Bottlenecks tab provides contributor impact ranking with expandable per-contributor project contribution details (start/end, total contribution days, spent days), sorted by start date
-  - Occupation tab provides weekly heatmap matrices (week-number columns) for Contributors (grouped by team) and Teams (aggregated rows)
-  - Roadmap Gantt preview is read-only, keeps 25/75 today positioning, and auto-expands time range so latest scheduled completion remains visible
+- Roadmap (default)
+  - Component `frontend/src/pages/portfolio/components/roadmap-board/RoadmapView.tsx` displays the computed schedule, workload and explanations.
+  - `GET /portfolio/planning/roadmap` reads the current schedule. `POST /portfolio/planning/roadmap/propose` simulates changes. `POST /portfolio/planning/roadmap/validate` checks the proposal and records the validated version.
+  - Report readers can export weekly contributor or team workload in CSV or both tables in Excel.
 - Time controls:
   - Range presets: 1 month, 3 months, 6 months, 1 year
   - Month offset navigation (back/today/forward)
@@ -264,8 +257,9 @@ Portfolio workspaces use a shared activity system (modeled after Tasks):
 | GET | /portfolio/projects | List projects with filters |
 | GET | /portfolio/projects/planning/timeline | Planning timeline data (projects, dependencies, milestones) |
 | GET | /portfolio/planning/roadmap | Roadmap on opening, computed (planning and projects in read; foreign projects and persons masked by right) |
-| POST | /portfolio/reports/roadmap/generate | Generate roadmap scenario (schedule, bottlenecks, occupation) |
-| POST | /portfolio/projects/planning/roadmap/apply | Apply selected generated dates transactionally |
+| POST | /portfolio/planning/roadmap/propose | Simulate changes without saving |
+| POST | /portfolio/planning/roadmap/validate | Validate a proposal and save a version |
+| POST | /portfolio/reports/roadmap/occupation/export | Export weekly workload by person and team |
 | GET | /portfolio/projects/:id/tasks | List project tasks |
 | POST | /portfolio/projects/:id/attachments/inline | Upload inline image |
 | GET | /portfolio/projects/inline/:tenantSlug/:attachmentId | View inline image |

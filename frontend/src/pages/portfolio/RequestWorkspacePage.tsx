@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -21,6 +22,7 @@ import DependencySelector from './components/DependencySelector';
 import RelationsSectionTitle from './components/RelationsSectionTitle';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { buildInlineImageUrl, resolveInlineImageTenantSlug } from '../../utils/inlineImageUrls';
+import RoadmapLinkButton from './components/roadmap-board/RoadmapLinkButton';
 import { buildItemPath, formatItemRef, itemAddress } from '../../utils/item-ref';
 import useRecordEditorKey from '../../components/workspace/useRecordEditorKey';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
@@ -1063,6 +1065,12 @@ export default function RequestWorkspacePage() {
                 itemNumber={form?.item_number}
               />
             )}
+            {!isCreate && requestMatchesCurrentRoute && data?.item_number != null
+              && data.status !== 'converted' && data.status !== 'rejected'
+              && hasLevel('portfolio_requests', 'reader') && hasLevel('portfolio_projects', 'reader')
+              && hasLevel('portfolio_planning', 'reader') && (
+                <RoadmapLinkButton kind="request" reference={formatItemRef('request', data.item_number)} />
+              )}
             {!isCreate && form?.status === 'approved' && canCreateProject && (
               <Button
                 variant="action"
@@ -1085,14 +1093,15 @@ export default function RequestWorkspacePage() {
                 onCancel={() => { if (isCreate) void closeWorkspace(); else void cancelCreation(); }}
               />
             ) : (
-              <IconButton
-                aria-label={t('common:buttons.close')}
-                title={t('common:buttons.close')}
-                onClick={() => { void closeWorkspace(); }}
-                size="small"
-              >
-                <CloseIcon />
-              </IconButton>
+              <TextTooltip asChild title={t('common:buttons.close')}>
+                <IconButton
+                  aria-label={t('common:buttons.close')}
+                  onClick={() => { void closeWorkspace(); }}
+                  size="small"
+                >
+                  <CloseIcon />
+                </IconButton>
+              </TextTooltip>
             )}
           </>
         )}

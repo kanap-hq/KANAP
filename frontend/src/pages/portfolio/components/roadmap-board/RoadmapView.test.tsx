@@ -25,11 +25,12 @@ vi.mock('react-i18next', () => ({
 }));
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('../../../../api', () => ({ default: api }));
-const auth = vi.hoisted(() => ({ settings: true, admin: true, member: true, reports: true }));
+const auth = vi.hoisted(() => ({ settings: true, admin: true, member: true, reports: true, requests: true }));
 vi.mock('../../../../auth/AuthContext', () => ({
   useAuth: () => ({ hasLevel: (resource: string, level: string) => {
     if (resource === 'portfolio_planning' && level === 'admin') return auth.admin;
     if (resource === 'portfolio_projects' && level === 'member') return auth.member;
+    if (resource === 'portfolio_requests') return auth.requests;
     if (resource === 'portfolio_reports') return auth.reports;
     return resource !== 'portfolio_settings' || auth.settings;
   } }),
@@ -88,7 +89,7 @@ function renderAt(path: string, onRender?: React.ProfilerOnRenderCallback) {
 }
 
 beforeEach(() => {
-  auth.settings = auth.admin = auth.member = auth.reports = true;
+  auth.settings = auth.admin = auth.member = auth.reports = auth.requests = true;
   api.post.mockReset();
   api.get.mockReset();
   api.get.mockResolvedValue({ data });
@@ -255,6 +256,163 @@ describe('Roadmap exploration', () => {
           .map((id: string, i: number) => ({ ...opening.projects.find((p) => p.id === id), rank: i + 1 })),
       },
     }));
+  });
+
+  const request = { name: 'Payroll', ref: 'REQ-3', effortIt: 15, effortBusiness: null, targetDeliveryDate: '2026-12-10', unreadable: [] };
+  const simulation = {
+    ...proposal, simulatedRequest: request,
+    projects: [...proposal.projects, project(request.ref, 3, { ref: request.ref, name: request.name })],
+  };
+
+  const draft = { ...request, bands: { it: { min: 10, max: 20 } }, it: [
+    { personId: 'marc', firstName: 'Marc', lastName: 'Petit', lead: true, pct: 100, availability: 10 },
+  ], business: [] };
+
+  it('leaves the opening untouched on cancel, including after clearing the team', async () => {
+    api.get.mockResolvedValueOnce({ data }).mockResolvedValueOnce({ data: draft });
+    renderAt('/portfolio/planning?view=board&request=REQ-3');
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Marc Petit' }));
+    expect(screen.getByText(/No contributor assigned for these 15 MD/)).toBeVisible();
+    expect(button('Add to simulation')).toBeEnabled();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByTestId('location')).not.toHaveTextContent('request=');
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('shares days, keeps the edits on reopening, and resets to the request', async () => {
+    api.get.mockResolvedValueOnce({ data }).mockResolvedValueOnce({ data: draft });
+    api.post.mockResolvedValueOnce({ data: simulation });
+    renderAt('/portfolio/planning?view=board&request=REQ-3');
+    const it = within(await screen.findByRole('group', { name: 'IT' }));
+    fireEvent.change(it.getByLabelText('IT effort (MD)'), { target: { value: '35' } });
+    fireEvent.click(it.getByRole('button', { name: 'Add contributor' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Ada Lovelace' }));
+    fireEvent.change(it.getByLabelText('Share for Marc Petit in %'), { target: { value: '60' } });
+    expect(it.getByText('21 MD')).toBeVisible();
+    expect(it.getByText('14 MD')).toBeVisible();
+    fireEvent.click(button('Add to simulation'));
+    await screen.findByTestId('roadmap-panel');
+    expect(api.post.mock.calls[0][1].request).toEqual({ ref: 'REQ-3', effortIt: 35, it: [
+      { personId: 'marc', pct: 60 }, { personId: 'u-ada', pct: 40 },
+    ] });
+    api.get.mockResolvedValueOnce({ data: draft });
+    fireEvent.click(button('Adjust effort'));
+    expect(await screen.findByText('21 MD')).toBeVisible();
+    fireEvent.click(button('Split equally'));
+    expect(screen.getAllByText('17.5 MD')).toHaveLength(2);
+    fireEvent.click(button('Reset'));
+    expect(screen.getByText('15 MD')).toBeVisible();
+    fireEvent.click(button('Remove Marc Petit'));
+    fireEvent.click(button('Recalculate'));
+    await waitFor(() => expect(api.post.mock.calls[1][1].request).toEqual({ ref: 'REQ-3', it: [] }));
+  });
+
+  it('keeps effort totals editable without showing a personal picker to readers of teams', async () => {
+    api.get.mockResolvedValueOnce({ data: { ...data, readsPersons: false, persons: [] } })
+      .mockResolvedValueOnce({ data: { ...request, bands: {} } });
+    renderAt('/portfolio/planning?view=board&request=REQ-3');
+    expect(await screen.findByLabelText('IT effort (MD)')).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Add contributor' })).toBeNull();
+  });
+
+  it('simulates a request from its address and drops it before validating', async () => {
+    api.post.mockResolvedValueOnce({ data: simulation });
+    api.get.mockResolvedValueOnce({ data }).mockResolvedValueOnce({ data: draft });
+    renderAt('/portfolio/planning?view=board&request=REQ-3');
+    const add = await screen.findByRole('button', { name: 'Add to simulation' });
+    expect(api.post).not.toHaveBeenCalled();
+    fireEvent.click(add);
+    const panel = await screen.findByTestId('roadmap-panel');
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post.mock.calls[0][1].request).toEqual({ ref: request.ref });
+    expect(row('Payroll')).toHaveAccessibleName(/Simulated request/);
+    expect(within(panel).getByRole('link')).toHaveAttribute('href', '/portfolio/requests/REQ-3');
+    expect(panel).toHaveTextContent('Delivery after the target week');
+    expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Remove request' }));
+    expect(await screen.findByRole('button', { name: 'Validate' })).toBeEnabled();
+    expect(api.post.mock.calls[1][1].request).toBeUndefined();
+    expect(screen.queryByText(/Payroll/)).toBeNull();
+  });
+
+  it('selects an eligible request, corrects an unreadable estimate and keeps it across settings', async () => {
+    await explore();
+    api.get.mockResolvedValueOnce({ data: { items: [{ id: 'r', item_number: 3, name: request.name }] } });
+    api.get.mockResolvedValueOnce({ data: { ...draft, effortIt: null, unreadable: ['it'] } });
+    fireEvent.click(button('Simulate a request'));
+    fireEvent.click(await screen.findByRole('option', { name: /Payroll/ }));
+    const filter = JSON.parse(api.get.mock.calls.find(([url]) => url === '/portfolio/requests')![1].params.filters);
+    expect(filter.status.values).toEqual(['pending_review', 'candidate', 'approved', 'on_hold']);
+    await screen.findByRole('button', { name: 'Add to simulation' });
+    fireEvent.change(screen.getByLabelText('IT effort (MD)'), { target: { value: '12.5' } });
+    api.post.mockResolvedValue({ data: { ...simulation, simulatedRequest: { ...request, effortIt: 12.5 } } });
+    fireEvent.click(button('Add to simulation'));
+    await screen.findByTestId('roadmap-panel');
+    choose('Simultaneous projects per person', '1');
+    await waitFor(() => expect(api.post.mock.calls).toHaveLength(3));
+    expect(api.post.mock.calls[api.post.mock.calls.length - 1][1].request).toEqual({ ref: 'REQ-3', effortIt: 12.5 });
+  });
+
+  it('does not open a request from its address without the right to read requests', async () => {
+    auth.requests = false;
+    api.get.mockResolvedValueOnce({ data }).mockResolvedValueOnce({ data: draft });
+    renderAt('/portfolio/planning?view=board&request=REQ-3');
+    await screen.findByRole('button', { name: 'Simulation' });
+    expect(screen.queryByRole('button', { name: 'Simulate a request' })).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it.each(['masked', 'refused'])('clears the named board immediately on a %s draft', async (kind) => {
+    api.get.mockResolvedValueOnce({ data: opening }).mockResolvedValueOnce({ data: draft });
+    api.post.mockResolvedValueOnce({ data: simulation });
+    renderAt('/portfolio/planning?view=board&request=REQ-3');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to simulation' }));
+    await screen.findByTestId('roadmap-panel');
+    if (kind === 'masked') api.get.mockResolvedValueOnce({ data: { ...request, bands: {} } });
+    else api.get.mockRejectedValueOnce({ response: { status: 403 } });
+    api.get.mockResolvedValueOnce({ data: { ...opening, readsPersons: false, persons: [], capacity: [], weeks: [] } });
+    fireEvent.click(button('Adjust effort'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('unavailable for simulation');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(/Payroll/)).toBeNull();
+    expect(screen.queryByText(/Ada Lovelace/)).toBeNull();
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops the previous request when the next calculation refuses access', async () => {
+    api.post.mockResolvedValueOnce({ data: simulation });
+    api.get.mockResolvedValueOnce({ data }).mockResolvedValueOnce({ data: draft });
+    renderAt('/portfolio/planning?view=board&request=REQ-3');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to simulation' }));
+    await screen.findByTestId('roadmap-panel');
+    api.post.mockRejectedValueOnce({ response: { status: 404, data: { code: 'roadmap_request_unavailable' } } });
+    choose('Simultaneous projects per person', '1');
+    expect(await screen.findByRole('alert')).toHaveTextContent('unavailable for simulation');
+    expect(screen.queryByText(/Payroll/)).toBeNull();
+  });
+
+  it('forgets previous search results when a comparison detects loss of request access', async () => {
+    await explore();
+    api.get.mockResolvedValueOnce({ data: { items: [{ id: 'r', item_number: 3, name: request.name }] } });
+    api.get.mockResolvedValueOnce({ data: draft });
+    api.post.mockResolvedValueOnce({ data: simulation });
+    fireEvent.click(button('Simulate a request'));
+    fireEvent.click(await screen.findByRole('option', { name: /Payroll/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to simulation' }));
+    await screen.findByTestId('roadmap-panel');
+    api.post.mockRejectedValue({ response: { status: 404, data: { code: 'roadmap_request_unavailable' } } });
+    fireEvent.click(button('Compare'));
+    await screen.findByRole('button', { name: 'Simulation' });
+    expect(screen.queryByText(/Payroll/)).toBeNull();
+    expect(api.get).toHaveBeenCalledTimes(4);
+    api.post.mockResolvedValueOnce({ data: proposal });
+    fireEvent.click(button('Simulation'));
+    await screen.findByText('Simulation · Nothing saved');
+    api.get.mockResolvedValueOnce({ data: { items: [{ id: 's', item_number: 4, name: 'Accounting' }] } });
+    fireEvent.click(button('Simulate a request'));
+    expect(await screen.findByRole('option', { name: /Accounting/ })).toBeVisible();
+    expect(screen.queryByText(/Payroll/)).toBeNull();
   });
 
   it('moves a rank with Alt and the arrows, keeps focus and validates only the confirmed dates and rank', async () => {
@@ -584,5 +742,33 @@ describe('Roadmap exploration', () => {
     fireEvent.click(button('common:buttons.retry'));
     await waitFor(() => expect(button('Validate')).toBeEnabled());
     expect(button('1')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('reads a saved version, filters later finishes and simulates its full order without writing', async () => {
+    const version = { number: 2, validatedAt: '2026-12-10', validatedBy: null };
+    const settings = { ...opening.settings, maxParallel: 1 };
+    const versions = [2, 1, 0].map((number) => ({ number, savedAt: '2026-12-10', author: null }));
+    const projects = [
+      { id: 'b', ref: 'PRJ-2', name: 'Moved', start: null, end: '2026-12-01', currentEnd: '2026-12-28' },
+      { id: 'a', ref: 'PRJ-1', name: 'Unchanged', start: null, end: '2026-12-01', currentEnd: '2026-12-01' },
+    ];
+    api.get.mockResolvedValueOnce({ data: { ...opening, version } })
+      .mockResolvedValueOnce({ data: { versions, snapshot: { number: 2, projects: [], settings } } })
+      .mockResolvedValueOnce({ data: { versions, snapshot: { number: 1, projects, settings } } });
+    api.post.mockResolvedValueOnce({ data: { ...proposal, version, settings } });
+    renderAt('/portfolio/planning?view=board');
+    fireEvent.click(await screen.findByRole('button', { name: 'Versions' }));
+    fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Versions' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Version 1/ }));
+    expect(await screen.findByText('PRJ-1 Unchanged')).toBeVisible();
+    expect(api.get).toHaveBeenLastCalledWith(path + '/versions', expect.objectContaining({ params: { version: 1 } }));
+    fireEvent.click(button('Later finishes (1)'));
+    expect(screen.queryByText('PRJ-1 Unchanged')).toBeNull();
+    expect(screen.getByText('PRJ-2 Moved')).toBeVisible();
+    expect(api.post).not.toHaveBeenCalled();
+    fireEvent.click(button('Simulate from this version'));
+    expect(await screen.findByRole('button', { name: 'Validate' })).toBeEnabled();
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post.mock.calls[0].slice(0, 2)).toEqual([path + '/propose', { settings, rank: ['b', 'a'], excludedProjectIds: [] }]);
   });
 });

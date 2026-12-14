@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Checkbox, Link as MLink, MenuItem, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
@@ -507,51 +508,52 @@ function ZoneRow({ name, description, adminGroup, counts, selected, onSelect }: 
 }) {
   const { t } = useTranslation('it');
   return (
-    <Box
-      component="button"
-      type="button"
-      aria-pressed={selected}
-      title={t('pages.administrationView.filterZone', { name })}
-      onClick={onSelect}
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: { xs: '1fr', md: 'minmax(180px, 2fr) minmax(140px, 1.2fr) 3fr' },
-        columnGap: 2,
-        rowGap: 0.25,
-        alignItems: 'baseline',
-        width: '100%',
-        px: 1.5,
-        py: 0.75,
-        border: 0,
-        borderBottom: '1px solid',
-        borderColor: 'kanap.border.default',
-        borderLeft: '2px solid',
-        borderLeftColor: selected ? 'primary.main' : 'transparent',
-        bgcolor: selected ? 'action.selected' : 'transparent',
-        color: 'kanap.text.primary',
-        font: 'inherit',
-        fontSize: 13,
-        textAlign: 'left',
-        cursor: 'pointer',
-        '&:last-of-type': { borderBottom: 0 },
-        '&:hover': { bgcolor: selected ? 'action.selected' : 'action.hover' },
-        '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 },
-      }}
-    >
-      <Box sx={{ minWidth: 0 }}>
-        <Box sx={{ fontWeight: 500 }}>{name}</Box>
-        {description && <Box data-testid="zone-description" sx={{ ...quietSx, fontSize: 12 }}>{description}</Box>}
+    <TextTooltip asChild title={t('pages.administrationView.filterZone', { name })}>
+      <Box
+        component="button"
+        type="button"
+        aria-pressed={selected}
+        onClick={onSelect}
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { xs: '1fr', md: 'minmax(180px, 2fr) minmax(140px, 1.2fr) 3fr' },
+          columnGap: 2,
+          rowGap: 0.25,
+          alignItems: 'baseline',
+          width: '100%',
+          px: 1.5,
+          py: 0.75,
+          border: 0,
+          borderBottom: '1px solid',
+          borderColor: 'kanap.border.default',
+          borderLeft: '2px solid',
+          borderLeftColor: selected ? 'primary.main' : 'transparent',
+          bgcolor: selected ? 'action.selected' : 'transparent',
+          color: 'kanap.text.primary',
+          font: 'inherit',
+          fontSize: 13,
+          textAlign: 'left',
+          cursor: 'pointer',
+          '&:last-of-type': { borderBottom: 0 },
+          '&:hover': { bgcolor: selected ? 'action.selected' : 'action.hover' },
+          '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 },
+        }}
+      >
+        <Box sx={{ minWidth: 0 }}>
+          <Box sx={{ fontWeight: 500 }}>{name}</Box>
+          {description && <Box data-testid="zone-description" sx={{ ...quietSx, fontSize: 12 }}>{description}</Box>}
+        </Box>
+        <Box sx={{ minWidth: 0, color: 'kanap.text.secondary' }}>
+          {adminGroup && (
+            <>
+              <Box component="span" sx={{ ...quietSx, mr: 0.5 }}>{t('pages.administrationView.attributes.adminGroup')}</Box>
+              {adminGroup}
+            </>
+          )}
+        </Box>
+        <Box sx={{ minWidth: 0, color: 'kanap.text.secondary' }}>{counts}</Box>
       </Box>
-      <Box sx={{ minWidth: 0, color: 'kanap.text.secondary' }}>
-        {adminGroup && (
-          <>
-            <Box component="span" sx={{ ...quietSx, mr: 0.5 }}>{t('pages.administrationView.attributes.adminGroup')}</Box>
-            {adminGroup}
-          </>
-        )}
-      </Box>
-      <Box sx={{ minWidth: 0, color: 'kanap.text.secondary' }}>{counts}</Box>
-    </Box>
+    </TextTooltip>
   );
 }
 
@@ -562,7 +564,7 @@ function ZoneBand({ summary, selected, onSelect }: {
   onSelect: (code: string | null) => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
-  const { labelFor } = useItOpsEnumOptions();
+  const { labelFor, settings } = useItOpsEnumOptions();
   const zoneName = useZoneName();
   const zoneCounts = (zone: AdministrationZone) => {
     if (!zone.asset_counts.length && !zone.directory_services.length) {
@@ -597,7 +599,7 @@ function ZoneBand({ summary, selected, onSelect }: {
         <ZoneRow
           key={zone.code}
           name={zoneName(zone.code, summary.zones)}
-          description={zone.description}
+          description={settings?.adminZones?.find((item) => item.code === zone.code)?.description ?? zone.description}
           adminGroup={zone.admin_group}
           counts={zoneCounts(zone)}
           selected={selected === zone.code}
@@ -678,7 +680,7 @@ function DirectoriesSection({ zoneName }: { zoneName: (code: string | null) => s
   const directories = useDirectories();
   const domainName = (code: string, fallback: string) => (byField.domain || []).find((option) => option.code === code)?.label || fallback;
   // An absent value: a grey dash, "Not set" on hover (the convention of an unknown version in the Relations tab).
-  const notSet = <Box component="span" title={t('pages.administrationView.notSet')} sx={quietSx}>{'\u2014'}</Box>;
+  const notSet = <TextTooltip asChild title={t('pages.administrationView.notSet')}><Box component="span" sx={quietSx}>{'\u2014'}</Box></TextTooltip>;
   const count = (value: number | null) => (value == null ? notSet : value.toLocaleString());
   const direction = (value: DomainTrustDirection) => t(`pages.settings.trusts.directions.${value}`);
   type Service = AdministrationDirectories['services'][number];

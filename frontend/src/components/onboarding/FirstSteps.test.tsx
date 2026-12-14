@@ -611,6 +611,21 @@ describe('StepHint', () => {
     }
   });
 
+  it('clears a stale hint after finishing the path and returning home', async () => {
+    env.server = createFakeOnboardingServer({ angle: 'budget', mode: 'example' });
+    for (const key of ['budget_line', 'budget_report', 'budget_plaid', 'budget_import']) {
+      env.server.db.done.set(`budget/example/${key}`, '2026-11-02T09:20:00.000Z');
+    }
+    renderAt('/ops/budget?step=budget_overview', <>{page}<Go to="/" /><Go to="/ops/budget" /></>);
+    await screen.findByRole('button', { name: 'Finish' });
+    expect(screen.getByRole('region')).not.toHaveTextContent('1 of 5');
+    fireEvent.click(screen.getByRole('button', { name: 'go /' }));
+    await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'go /ops/budget' }));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/ops/budget'));
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+
   it('ends the path on the home page', async () => {
     env.server = createFakeOnboardingServer({ angle: 'budget', mode: 'example' });
     for (const key of ['budget_overview', 'budget_line', 'budget_report', 'budget_plaid']) {
@@ -745,12 +760,12 @@ describe('own data hints that point to another screen', () => {
   const oneSentence = (text: string) => expect(text.match(/[.!?](\s|$)/g)).toHaveLength(1);
 
   for (const [lng, files] of Object.entries(locales)) {
-    it(`names New technology, the application's Operations tab and the contract's Budget tab in ${lng}`, () => {
+    it(`names New technology, the technology's Applications tab and the contract's Budget tab in ${lng}`, () => {
       const steps = files.common.onboarding.firstSteps.steps;
       const technologies = steps.own_technologies.hint;
       const contract = steps.own_contract.hint;
       expect(technologies).toContain(files.it.pages.technologies.newTechnology);
-      expect(technologies).toContain(files.it.workspace.application.tabs.operations);
+      expect(technologies).toContain(files.it.workspace.technology.tabs.applications);
       expect(contract).toContain(files.ops.contracts.tabs.budget);
       oneSentence(technologies);
       oneSentence(contract);

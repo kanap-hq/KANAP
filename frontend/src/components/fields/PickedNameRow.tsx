@@ -1,3 +1,4 @@
+import TextTooltip from '../workspace/TextTooltip';
 import React from 'react';
 import { Box, IconButton } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
@@ -41,25 +42,26 @@ export default function PickedNameRow({ children, href, muted = false, title, on
         '@media (hover: none)': { '& .picked-name-remove': { opacity: 1 } },
       })}
     >
-      <Box
-        component={href ? RouterLink : 'span'}
-        {...(href ? { to: href } : {})}
-        title={title}
-        sx={{
-          flex: 1,
-          minWidth: 0,
-          fontSize: 13,
-          lineHeight: 1.5,
-          color: muted ? 'kanap.text.tertiary' : 'kanap.text.primary',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          textDecoration: 'none',
-          ...(href ? { '&:hover': { textDecoration: 'underline' } } : {}),
-        }}
-      >
-        {children}
-      </Box>
+      <TextTooltip asChild title={title}>
+        <Box
+          component={href ? RouterLink : 'span'}
+          {...(href ? { to: href } : {})}
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            fontSize: 13,
+            lineHeight: 1.5,
+            color: muted ? 'kanap.text.tertiary' : 'kanap.text.primary',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            textDecoration: 'none',
+            ...(href ? { '&:hover': { textDecoration: 'underline' } } : {}),
+          }}
+        >
+          {children}
+        </Box>
+      </TextTooltip>
       {onRemove && (
         <IconButton
           className="picked-name-remove"

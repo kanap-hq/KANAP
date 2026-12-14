@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React, { useMemo, useState } from 'react';
 import { Box, Link as MLink, MenuItem, Tab, Tabs, TextField, Typography, useTheme } from '@mui/material';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
@@ -268,7 +269,7 @@ function DeadlinesTable({ rows, applicationsVisible }: { rows: DeadlineRow[]; ap
                     ? <KeyboardArrowDownIcon sx={{ fontSize: 16, color: 'kanap.text.tertiary', verticalAlign: 'middle' }} />
                     : <KeyboardArrowRightIcon sx={{ fontSize: 16, color: 'kanap.text.tertiary', verticalAlign: 'middle' }} />)}
                 </td>
-                <td title={t(`pages.endOfSupport.types.${row.type}`)}>{t(`pages.endOfSupport.typesShort.${row.type}`)}</td>
+                <TextTooltip asChild title={t(`pages.endOfSupport.types.${row.type}`)}><td>{t(`pages.endOfSupport.typesShort.${row.type}`)}</td></TextTooltip>
                 <td>{own ? <RecordLink to={own}>{item}</RecordLink> : item}</td>
                 <td>{row.version ?? (row.milestone ? t(`pages.endOfSupport.milestones.${row.milestone}`) : '')}</td>
                 <td>{formatShortDate(row.date, locale, { year: 'always' })}</td>

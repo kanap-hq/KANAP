@@ -704,6 +704,11 @@ Portfolio reports opens every project by name on the roadmap and adds named
 contributors. Without this right the tool gives team totals and refuses
 individual load requests, including a lookup by reference.
 
+The `history` input uses the same masked version reader as the Versions dialog.
+Use `versions` for the list, a version number as text for its snapshot, or
+`slipped` for planned finishes later than those saved in the current version.
+Only visible projects are included. The optional offset pages through the result.
+
 With no arguments, `get_roadmap` reports projects that finish after their
 planned finish in `late_projects`. The separate `mandatory_deadlines_at_risk`
 list covers missed or unconfirmed mandatory deadlines. Each has its own total.
@@ -1132,7 +1137,22 @@ addresses a dimension as `analytics:<code>` (code matched case-insensitively and
 parsed before the usual field-key normalisation); every dimension is addressed this
 way, none has a key of its own. The value is given by
 name or id and is looked up within the addressed dimension only, so a name that
-exists in two dimensions is never ambiguous; `null` or an empty value clears it.
+exists in two dimensions is never ambiguous. A `null` or empty value clears it.
+When the person gives only a value name, the model passes `analytics_value` on
+create or update, or leaves out `dimension` on a bulk assignment. The tool looks
+up the exact name, ignoring case, among enabled values of enabled dimensions.
+The lookup respects the selected lines' natures, including those selected by a
+filter under the person's access. One match follows the usual preview and approval.
+Several matches stop the preview and name the matching dimensions for clarification.
+Creating a value or clearing a cell always needs a dimension. If one dimension's
+name is another one's code, the tool asks which one the person means. Kad then
+passes the explicit `analytics:<code>` key. The same rule applies to the choice
+of dimensions when aligning linked values.
+
+The lookup is independent of the values already used on budget lines. Only an
+explicit null in the line detail identifies an empty cell. For readers of analytics
+values, `search_all` on both chat and MCP includes the dimension name and code
+with each value, like `query_entities`.
 The preview checks what the write gate checks and reuses its messages
 (`item-analytics.util.ts`): an unknown, disabled or other-type dimension and a
 disabled or other-type value are refused at once, except when the request leaves
@@ -1365,9 +1385,9 @@ instruction tells it to propose a value only from those lists and to announce
 only the creations the counts hold. The person's choices live in the card's
 `mutation_input.choices` (`{ kind: 'unmatch', column, value }`,
 `{ kind: 'create_suppliers', value }`): the "Create missing suppliers" box,
-shown to a person who may create suppliers, opens ticked; a match undone makes
-the value created (or refused: a closed list stays closed to a limited
-person). A choice is posted to `POST
+shown to a person who may create suppliers, opens ticked. Undoing a dimension
+match creates a value only on an open list. A closed list refuses it for
+every role. A choice is posted to `POST
 /ai/conversations/:id/previews/:previewId/import-choices` (`{ choices }`, the
 whole list): with the surface checks (a frozen workspace refused), the import's
 rights, the person's pending card of that conversation locked as an approval

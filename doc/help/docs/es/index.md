@@ -34,7 +34,7 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 - [Tareas](tasks.md): Seguimiento de elementos de acción y tareas pendientes
 - [Solicitudes](portfolio-requests.md): Captura y evaluación de iniciativas entrantes
 - [Proyectos](portfolio-projects.md): Gestión integral de proyectos aprobados
-- [Planificación](portfolio-planning.md): Creación de escenarios de cronograma y generación de hojas de ruta
+- [Planificación](portfolio-planning.md): Comparar fechas y carga de trabajo de los proyectos
 - [Colaboradores](portfolio-team-members.md): Seguimiento de competencias, equipos y capacidad
 - [Informes](portfolio-reporting.md): Informes de capacidad y carga de trabajo
 - [Configuración](portfolio-settings.md): Configuración de criterios, equipos y evaluación

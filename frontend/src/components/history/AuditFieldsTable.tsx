@@ -1,3 +1,4 @@
+import TextTooltip from '../workspace/TextTooltip';
 import { Box, Typography } from '@mui/material';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import type { Translate } from '../../lib/audit/auditLogLabels';
@@ -71,20 +72,21 @@ function cellValue(value: unknown, field: string, context: AuditValueContext): R
 export function AuditValueCell({ value, field, context, colSpan }: { value: unknown; field: string; context: AuditValueContext; colSpan?: number }) {
   const display = cellValue(value, field, context);
   return (
-    <Box
-      component="td"
-      colSpan={colSpan}
-      sx={{
-        color: display.secondary ? 'kanap.text.secondary' : 'kanap.text.primary',
-        whiteSpace: display.text.includes('\n') ? 'pre-line' : undefined,
-      }}
-      title={display.title}
-    >
-      {/* A parameter or a value the app has no label for is shown as sent, in the technical style. */}
-      {display.parts
-        ? display.parts.map((part, index) => (part.raw ? <Box component="span" key={index} sx={unknownFieldSx}>{part.text}</Box> : part.text))
-        : display.text}
-    </Box>
+    <TextTooltip asChild title={display.title}>
+      <Box
+        component="td"
+        colSpan={colSpan}
+        sx={{
+          color: display.secondary ? 'kanap.text.secondary' : 'kanap.text.primary',
+          whiteSpace: display.text.includes('\n') ? 'pre-line' : undefined,
+        }}
+      >
+        {/* A parameter or a value the app has no label for is shown as sent, in the technical style. */}
+        {display.parts
+          ? display.parts.map((part, index) => (part.raw ? <Box component="span" key={index} sx={unknownFieldSx}>{part.text}</Box> : part.text))
+          : display.text}
+      </Box>
+    </TextTooltip>
   );
 }
 

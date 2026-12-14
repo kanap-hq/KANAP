@@ -1,3 +1,4 @@
+import TextTooltip from '../workspace/TextTooltip';
 import React from 'react';
 import {
   Alert,
@@ -252,9 +253,11 @@ export default function KnowledgeLinkPickerDialog({
                 })}
               >
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography noWrap title={document.title} sx={{ fontSize: 13, fontWeight: 500, color: 'kanap.text.primary' }}>
-                    {document.title || ref}
-                  </Typography>
+                  <TextTooltip asChild title={document.title}>
+                    <Typography noWrap sx={{ fontSize: 13, fontWeight: 500, color: 'kanap.text.primary' }}>
+                      {document.title || ref}
+                    </Typography>
+                  </TextTooltip>
                   <Typography sx={{ fontSize: 12, color: 'kanap.text.secondary', fontFamily: MONO_FONT_FAMILY }}>
                     {ref}
                   </Typography>

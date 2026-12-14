@@ -88,7 +88,7 @@ describe('EntityTasksPanel task creation', () => {
     renderPanel();
 
     expect(await screen.findByText('Relire le contrat')).toBeInTheDocument();
-    expect(screen.queryByTitle('Delete task')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete task' })).toBeNull();
   });
 
   it('offers task deletion with the tasks admin right', async () => {
@@ -97,7 +97,7 @@ describe('EntityTasksPanel task creation', () => {
     renderPanel();
 
     expect(await screen.findByText('Relire le contrat')).toBeInTheDocument();
-    expect(screen.getByTitle('Delete task')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete task' })).toBeInTheDocument();
   });
 
   it('renders a due date in the short French format', async () => {
@@ -278,7 +278,7 @@ describe('the status and phase filters of the tasks tab', () => {
     await close(listbox);
     expect(shown()).toEqual(['Open task', 'Done task']);
 
-    fireEvent.click(screen.getByTitle('Clear filters'));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     await waitFor(() => expect(search().toString()).toBe(''));
     expect(shown()).toEqual(['Open task', 'Task in progress', 'Done task', 'Cancelled task']);
   });

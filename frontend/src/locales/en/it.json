@@ -988,6 +988,9 @@
       "declaredTrust": "{{name}} ({{direction}}, declared on that domain)"
     },
     "interfaceMap": {
+      "unavailable": "This interface is unavailable.",
+      "filtered": "The current filters hide {{ref}}.",
+      "noBindings": "{{ref}} has no environment bindings yet.",
       "title": "Interface map",
       "company": "Company",
       "allCompanies": "All companies",
@@ -3193,6 +3196,7 @@
         "clickToAdd": "Click to add",
         "clickToEdit": "Click to edit",
         "legAndTemplate": "Leg and technical template",
+        "keepEnvironment": "Add a binding to keep this environment.",
         "deleteEnvironment": "Delete environment",
         "noLegs": "No legs defined for this interface yet.",
         "closePanel": "Close binding panel",

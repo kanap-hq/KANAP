@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import {
   Alert,
@@ -1350,53 +1351,55 @@ export default function InterfaceBindingsMatrix({
             </Typography>
           )}
           {deploymentLine && (
-            <Typography
-              sx={{
-                mt: 0.625,
-                fontSize: 12,
-                lineHeight: 1.35,
-                color: 'kanap.text.secondary',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-              title={deploymentLine}
-            >
-              {deploymentLine}
-            </Typography>
+            <TextTooltip asChild title={deploymentLine}>
+              <Typography
+                sx={{
+                  mt: 0.625,
+                  fontSize: 12,
+                  lineHeight: 1.35,
+                  color: 'kanap.text.secondary',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {deploymentLine}
+              </Typography>
+            </TextTooltip>
           )}
           {endpointLines.map((line) => (
-            <Typography
-              key={line}
-              sx={{
-                mt: 0.625,
-                fontSize: 12,
-                lineHeight: 1.35,
-                color: 'kanap.text.primary',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-              title={line}
-            >
-              {line}
-            </Typography>
+            <TextTooltip asChild key={line} title={line}>
+              <Typography
+                sx={{
+                  mt: 0.625,
+                  fontSize: 12,
+                  lineHeight: 1.35,
+                  color: 'kanap.text.primary',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {line}
+              </Typography>
+            </TextTooltip>
           ))}
           {connectionSummary && (
-            <Typography
-              sx={{
-                mt: 0.25,
-                fontSize: 12,
-                lineHeight: 1.35,
-                color: 'kanap.text.tertiary',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-              title={connectionSummary}
-            >
-              {connectionSummary}
-            </Typography>
+            <TextTooltip asChild title={connectionSummary}>
+              <Typography
+                sx={{
+                  mt: 0.25,
+                  fontSize: 12,
+                  lineHeight: 1.35,
+                  color: 'kanap.text.tertiary',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {connectionSummary}
+              </Typography>
+            </TextTooltip>
           )}
           {emptyDetails && canManage && (
             <Typography
@@ -1454,6 +1457,11 @@ export default function InterfaceBindingsMatrix({
                     </Tooltip>
                   )}
                 </Stack>
+                {manualEnvs.includes(env) && !bindings.some((b) => b.environment === env) && (
+                  <Typography sx={{ mt: 0.5, fontSize: 12, color: 'kanap.text.secondary' }}>
+                    {t('it:workspace.interface.bindings.keepEnvironment')}
+                  </Typography>
+                )}
               </TableCell>
             ))}
           </TableRow>

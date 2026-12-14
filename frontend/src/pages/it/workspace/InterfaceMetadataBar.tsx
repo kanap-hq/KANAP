@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import useApplicationClassificationCatalog from '../../../hooks/useApplicationClassificationCatalog';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -91,14 +92,15 @@ export default function InterfaceMetadataBar({
   // Each application opens its own page; the arrow stays text. Without both, the item leads to the Flow tab.
   const flowLinked = !!(sourceName && targetName && sourceApplicationId && targetApplicationId);
   const applicationLink = (applicationId: string, name: string) => (
-    <Box
-      component={RouterLink}
-      to={`${buildItemPath('application', applicationId)}/overview`}
-      title={t('it:workspace.interface.metadata.openApplication')}
-      sx={applicationLinkSx}
-    >
-      {name}
-    </Box>
+    <TextTooltip asChild title={t('it:workspace.interface.metadata.openApplication')}>
+      <Box
+        component={RouterLink}
+        to={`${buildItemPath('application', applicationId)}/overview`}
+        sx={applicationLinkSx}
+      >
+        {name}
+      </Box>
+    </TextTooltip>
   );
   const flowLabel = flowLinked
     ? <>{applicationLink(sourceApplicationId!, sourceName!)} -&gt; {applicationLink(targetApplicationId!, targetName!)}</>

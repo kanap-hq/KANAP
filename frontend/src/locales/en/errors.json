@@ -783,6 +783,7 @@
   "COST_BASELINE_STATUS": "The budget is frozen on a project in progress, in testing or on hold only.",
   "COST_BASELINE_EXISTS": "The budget of this project is already frozen.",
   "COST_BASELINE_MISSING": "This project has no frozen budget to take again.",
+  "roadmap_request_unavailable": "This request is unavailable for simulation.",
   "roadmap_version_moved": "Another roadmap was validated during your simulation. Run the simulation again to use the latest version.",
   "roadmap_validation_with_removed_projects": "A roadmap with projects left out cannot be validated. Put them back first.",
   "roadmap_week_moved": "A new week has started. Run the simulation again before validating.",

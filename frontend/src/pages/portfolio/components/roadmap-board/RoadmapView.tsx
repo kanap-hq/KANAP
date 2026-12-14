@@ -8,9 +8,12 @@ import { WorkingLabel } from '../../../../components/design/WorkingLabel';
 import { useAuth } from '../../../../auth/AuthContext';
 import PanelResizeHandle, { usePropertiesPanelWidth } from '../../../../components/workspace/PanelResizeHandle';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
+import ReportExportButton from '../../../../components/reports/ReportExportButton';
 import RoadmapComparison from './RoadmapComparison';
+import RequestSimulation from './RequestSimulation';
 import RoadmapBoard from './RoadmapBoard';
 import RoadmapPanel from './RoadmapPanel';
+import RoadmapVersions from './RoadmapVersions';
 import { RoadmapFacts, RoadmapSettings } from './RoadmapSummary';
 import { arrivalOf, personLoad, type ArrivalMiss } from './panels';
 import type { Exploration, RoadmapProject, RoadmapScale, RoadmapSelection } from './types';
@@ -36,6 +39,7 @@ export default function RoadmapView() {
 function RoadmapContent() {
   const { t } = useTranslation(['portfolio', 'errors']);
   const { hasLevel, subscription } = useAuth();
+  const [versionsOpen, setVersionsOpen] = React.useState(false);
   const [confirm, setConfirm] = React.useState(false);
   const [scale, setScale] = React.useState<RoadmapScale>('week');
   const [selection, setSelection] = React.useState<RoadmapSelection>(null);
@@ -48,9 +52,12 @@ function RoadmapContent() {
   const askedProject = searchParams.get('project');
   const askedContributor = searchParams.get('contributor');
 
-  const { opening, shown, requested, pending, failed, calculate, validation, conflict, restart, outdated, error, retry, back, tz } = useExploration();
+  const { exportBody, opening, shown, requested, pending, failed, calculate, validation, conflict, restart, outdated, error, retry, back, tz } = useExploration();
   const data = shown?.roadmap ?? opening.data;
   const input = shown?.input;
+  const canSimulate = hasLevel('portfolio_requests', 'reader');
+  const askedRequest = searchParams.get('request');
+  const [requestUnavailable, setRequestUnavailable] = React.useState(false);
   const compareButton = React.useRef<HTMLButtonElement>(null);
 
   // The address is read once per reference asked, on the first answer: a refetch does not
@@ -95,6 +102,24 @@ function RoadmapContent() {
         : selection?.kind === 'missing' ? document.querySelector<HTMLElement>('[data-fact="open"]') : null;
     (target ?? document.querySelector<HTMLElement>('.rb-row[tabindex="0"]'))?.focus({ preventScroll: true });
   }, [selection, select, searchParams, setSearchParams]);
+
+  const dismissRequest = () => {
+    if (!askedRequest) return;
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('request');
+      return next;
+    }, { replace: true });
+  };
+
+  // Select a newly scheduled request, including after completing an estimate.
+  const scheduledRequest = data?.projects.find((p) => p.key === data.simulatedRequest?.ref)?.key;
+  React.useEffect(() => {
+    if (scheduledRequest) {
+      select({ kind: 'project', key: scheduledRequest });
+      setReveal(true);
+    }
+  }, [scheduledRequest, select]);
 
   // A selection the answer no longer holds (after a reload) closes its panel.
   const vanished = !!data && !!selection && (
@@ -150,13 +175,20 @@ function RoadmapContent() {
   }
   const canValidate = hasLevel('portfolio_planning', 'admin') && hasLevel('portfolio_projects', 'member')
     && subscription?.access_allowed !== false && data.projects.every((p) => p.id);
-  const blocked = pending || failed || conflict || !!input?.removed.length || validation.isPending;
+  const blocked = !!data.simulatedRequest || pending || failed || conflict || !!input?.removed.length || validation.isPending;
   const change = (next: Exploration) => {
+    setRequestUnavailable(false);
     if (selection?.kind === 'compare') select(null);
     calculate(next);
   };
+  const simulate = (request: Exploration['request']) => {
+    const current = input ?? { settings: data.settings, slots: [], removed: [] };
+    const keep = (id: string) => request?.ref === current.request?.ref || id !== current.request?.ref;
+    change({ ...current, request, slots: current.slots.filter(keep), rank: current.rank?.filter(keep) });
+  };
   const remove = input && !pending && !restart ? ({ id, name, ref }: RoadmapProject) => {
-    if (id) change({ ...input, removed: [...input.removed, { id, name, ref }] });
+    if (id && id === input.request?.ref) simulate(undefined);
+    else if (id) change({ ...input, removed: [...input.removed, { id, name, ref }] });
   } : undefined;
   const canOpenContributors = data.readsPersons && hasLevel('portfolio_settings', 'reader');
   const missText = miss && (miss.kind === 'contributor' ? t('planning.board.arrival.contributor')
@@ -217,7 +249,7 @@ function RoadmapContent() {
           selection={selection}
           onClose={close}
           onRemove={remove}
-          comparison={input && <RoadmapComparison roadmap={data} input={input} tz={tz} onOutdated={(reference) => { select(null); outdated(reference); }} />}
+          comparison={input && <RoadmapComparison roadmap={data} input={input} tz={tz} onLostAccess={back} onOutdated={(reference) => { select(null); outdated(reference); }} />}
           focusOnOpen={arrival}
           canOpenContributors={canOpenContributors}
           canCreateContributors={data.readsPersons && hasLevel('portfolio_settings', 'member')}
@@ -229,6 +261,9 @@ function RoadmapContent() {
   return frame(
     <>
       <Stack direction="row" alignItems="center" flexWrap="wrap" useFlexGap gap={1} sx={{ mb: 1.5 }}>
+        {canSimulate && <RequestSimulation roadmap={data} change={simulate} current={input?.request}
+          asked={askedRequest} dismiss={dismissRequest} onLostAccess={() => { setRequestUnavailable(true); back(); }}
+          disabled={pending || validation.isPending || !!restart} />}
         {input ? (
           <>
             <Box role="status" sx={{ fontSize: 13, color: 'text.secondary' }}>
@@ -239,19 +274,30 @@ function RoadmapContent() {
               select(null);
               back();
             }}>{t(E + '.back')}</Button>
-            {canValidate && (
+            {canValidate && !data.simulatedRequest && (
               <Button variant="action-primary" disabled={blocked} onClick={() => setConfirm(true)}>
                 {t(E + '.validate')}
               </Button>
             )}
           </>
         ) : (
-          <Button variant="action-primary" sx={{ ml: 'auto' }} disabled={pending} aria-busy={pending}
-            onClick={() => calculate()}>
-            <WorkingLabel working={pending}>{t(E + '.propose')}</WorkingLabel>
-          </Button>
+          <Stack direction="row" gap={1} sx={{ ml: 'auto' }}>
+            {data.version && (
+              <Button variant="action" disabled={pending} onClick={() => setVersionsOpen(true)}>{t('planning.board.versions.title')}</Button>
+            )}
+            {versionsOpen && <RoadmapVersions close={() => setVersionsOpen(false)} simulate={(next) => {
+              select(null);
+              calculate(next);
+            }} />}
+            <Button variant="action-primary" disabled={pending} aria-busy={pending} onClick={() => calculate()}>
+              <WorkingLabel working={pending}>{t(E + '.propose')}</WorkingLabel>
+            </Button>
+          </Stack>
         )}
       </Stack>
+      {requestUnavailable && <Box role="alert" sx={{ mb: 1, fontSize: 13, color: 'kanap.danger' }}>
+        {t('errors:roadmap_request_unavailable')}
+      </Box>}
       {(error || (restart && !pending)) && (
         <Stack role="alert" direction="row" alignItems="center" gap={1} sx={{ mb: 1, fontSize: 13, color: 'kanap.danger' }}>
           {restart && !failed
@@ -281,6 +327,20 @@ function RoadmapContent() {
             onClick={() => selection?.kind === 'compare' ? close() : select({ kind: 'compare', key: 'compare' })}>
             {t(E + '.compare')}
           </Button>
+        )}
+        {data.readsPersons && hasLevel('portfolio_reports', 'reader') && (
+          <ReportExportButton
+            label={t('planning.workload.export')}
+            url="/portfolio/reports/roadmap/occupation/export"
+            params={{ tz }}
+            body={exportBody}
+            tables={[
+              { key: 'contributors', label: t('planning.workload.contributors') },
+              { key: 'teams', label: t('planning.workload.teams') },
+            ]}
+            fileBase="roadmap-occupation"
+            disabled={pending || failed || conflict || validation.isPending}
+          />
         )}
         <ToggleButtonGroup
           size="small"

@@ -10,7 +10,11 @@ import { useLocale } from '../../../i18n/useLocale';
 import { useCatalogLocale } from '../../../hooks/useLocalizedTaskTypes';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { employmentTypeLabel, type EmploymentTypeLike } from '../../../utils/employmentTypeLocalization';
+import type { AutosaveStatus } from '../../../hooks/useAutosave';
 import DailyCostField, { COST_RATES_QUERY_KEY, useCostRates } from './DailyCostField';
+
+/** How long the "Saved" state stays in the shared indicator before it goes quiet, as the page's autosave does. */
+const SAVED_LINGER_MS = 1500;
 
 /**
  * The daily cost of a contributor, for whoever reads the rates (`portfolio_costs:contributor`),
@@ -22,11 +26,18 @@ export default function ContributorDailyCostRow({
   employmentTypeId,
   employmentTypes,
   canEdit,
+  onStatusChange,
 }: {
   contributorId: string;
   employmentTypeId: string | null;
   employmentTypes: ReadonlyArray<EmploymentTypeLike & { id: string }>;
   canEdit: boolean;
+  /**
+   * The save state of this field, for the page's shared indicator: `saving` while the request is on
+   * its way, then `saved`, or `error` while its refusal shows under the field. Only the last
+   * request's answer is reported: a rate typed while one is on its way replaces it.
+   */
+  onStatusChange?: (status: AutosaveStatus) => void;
 }) {
   const { t } = useTranslation('portfolio');
   const locale = useLocale();
@@ -34,6 +45,16 @@ export default function ContributorDailyCostRow({
   const queryClient = useQueryClient();
   const rates = useCostRates(true);
   const [error, setError] = React.useState<string | null>(null);
+  // The last request's answer is the only one that speaks: an older one lands after a newer edit
+  // and must not show a success the newer edit has not earned.
+  const requestIdRef = React.useRef(0);
+  const savedTimerRef = React.useRef<number | null>(null);
+  React.useEffect(() => () => {
+    // A reply for the previous record must not update the next record's indicator.
+    requestIdRef.current++;
+    if (savedTimerRef.current != null) window.clearTimeout(savedTimerRef.current);
+    onStatusChange?.('idle');
+  }, [contributorId, onStatusChange]);
   if (!rates.data) return null;
 
   const { currency } = rates.data;
@@ -48,13 +69,27 @@ export default function ContributorDailyCostRow({
       : t('workspace.costs.rate.inheritedNone', { type: typeName });
 
   const save = async (next: number | null) => {
+    const requestId = ++requestIdRef.current;
+    if (savedTimerRef.current != null) {
+      window.clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = null;
+    }
+    onStatusChange?.('saving');
     try {
       if (next == null) await api.delete(`/portfolio/cost-rates/contributors/${contributorId}`);
       else await api.put(`/portfolio/cost-rates/contributors/${contributorId}`, { daily_rate: next });
-      setError(null);
       await queryClient.invalidateQueries({ queryKey: COST_RATES_QUERY_KEY });
+      if (requestId !== requestIdRef.current) return;
+      setError(null);
+      onStatusChange?.('saved');
+      savedTimerRef.current = window.setTimeout(() => {
+        savedTimerRef.current = null;
+        onStatusChange?.('idle');
+      }, SAVED_LINGER_MS);
     } catch (failure) {
+      if (requestId !== requestIdRef.current) return;
       setError(getApiErrorMessage(failure, t, t('workspace.costs.rate.saveFailed')));
+      onStatusChange?.('error');
     }
   };
 

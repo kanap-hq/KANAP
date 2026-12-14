@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -507,9 +508,11 @@ function SupplierEditor({ id, tab }: { id: string; tab: TabKey }) {
                 onDeleted={() => { setDeleted(true); navigate(withContext(SUPPLIERS_PATH)); }}
               />
             )}
-            <IconButton aria-label={t('common:buttons.close')} title={t('common:buttons.close')} size="small" onClick={close}>
-              <CloseIcon />
-            </IconButton>
+            <TextTooltip asChild title={t('common:buttons.close')}>
+              <IconButton aria-label={t('common:buttons.close')} size="small" onClick={close}>
+                <CloseIcon />
+              </IconButton>
+            </TextTooltip>
           </>
         )}
         properties={properties}

@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import {
   Box,
@@ -233,53 +234,54 @@ export default function TaskMetadataBar({
 
       {/* Project chip — clickable link to project workspace */}
       {isProjectTask && projectId && projectName && onNavigateToProject && (
-        <Box
-          component="a"
-          href={`/portfolio/projects/${projectId}`}
-          onClick={(e: React.MouseEvent) => { e.preventDefault(); onNavigateToProject(projectId); }}
-          title={projectName}
-          sx={{
-            ...metaItemClickableSx,
-            textDecoration: 'none',
-            color: theme.palette.kanap.text.primary,
-            '&:hover .kanap-meta-project-name': {
-              textDecoration: 'underline',
-              textDecorationThickness: '1px',
-              textUnderlineOffset: '2px',
-            },
-            '&:hover .kanap-meta-arrow': {
-              color: theme.palette.kanap.text.secondary,
-            },
-          }}
-        >
-          <Box component="span" sx={{ ...metaLabelSx, color: theme.palette.kanap.text.tertiary }}>
-            {t('context.project')}
-          </Box>
+        <TextTooltip asChild title={projectName}>
           <Box
-            component="span"
-            className="kanap-meta-project-name"
+            component="a"
+            href={`/portfolio/projects/${projectId}`}
+            onClick={(e: React.MouseEvent) => { e.preventDefault(); onNavigateToProject(projectId); }}
             sx={{
-              maxWidth: 150,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
+              ...metaItemClickableSx,
+              textDecoration: 'none',
+              color: theme.palette.kanap.text.primary,
+              '&:hover .kanap-meta-project-name': {
+                textDecoration: 'underline',
+                textDecorationThickness: '1px',
+                textUnderlineOffset: '2px',
+              },
+              '&:hover .kanap-meta-arrow': {
+                color: theme.palette.kanap.text.secondary,
+              },
             }}
           >
-            {projectName}
+            <Box component="span" sx={{ ...metaLabelSx, color: theme.palette.kanap.text.tertiary }}>
+              {t('context.project')}
+            </Box>
+            <Box
+              component="span"
+              className="kanap-meta-project-name"
+              sx={{
+                maxWidth: 150,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {projectName}
+            </Box>
+            <Box
+              component="span"
+              className="kanap-meta-arrow"
+              sx={{
+                color: theme.palette.kanap.text.tertiary,
+                fontSize: '11px',
+                ml: '2px',
+                transition: 'color 0.15s',
+              }}
+            >
+              ↗
+            </Box>
           </Box>
-          <Box
-            component="span"
-            className="kanap-meta-arrow"
-            sx={{
-              color: theme.palette.kanap.text.tertiary,
-              fontSize: '11px',
-              ml: '2px',
-              transition: 'color 0.15s',
-            }}
-          >
-            ↗
-          </Box>
-        </Box>
+        </TextTooltip>
       )}
     </Box>
   );

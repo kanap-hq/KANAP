@@ -1326,7 +1326,7 @@ export default function ConnectionMapPage() {
                                   const params = new URLSearchParams({
                                     environment: link.environment,
                                     lifecycles: link.interface_lifecycle || 'active',
-                                    focusInterfaceId: link.interface_id,
+                                    focusInterfaceId: link.interface_reference || link.interface_id,
                                     depth: '1',
                                   });
                                   if (roots.length > 0) params.set('rootIds', roots.join(','));

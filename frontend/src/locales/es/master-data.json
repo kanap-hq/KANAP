@@ -936,8 +936,8 @@
         "recurrence": "Recurrencia"
       },
       "hints": {
-        "cost_pool": "Lo que paga el gasto: hardware, software, personal interno y externo… Los cost pools de TBM.",
-        "it_tower": "La parte de TI a la que sirve: cómputo, almacenamiento, red, puesto de trabajo… Las IT towers de TBM.",
+        "cost_pool": "Clasifique el gasto por tipo de coste según el modelo TBM, por ejemplo, hardware, software o personal.",
+        "it_tower": "Agrupe el gasto por área de TI según el modelo TBM, por ejemplo, cómputo, almacenamiento o redes.",
         "purpose": "Por qué se gasta el dinero: sustitución, capacidad, conformidad, crecimiento…",
         "priority": "Obligatoria, alta, media o baja.",
         "recurrence": "Recurrente o puntual."

@@ -1,3 +1,4 @@
+import TextTooltip from './workspace/TextTooltip';
 import React, { useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react';
 import { Button, IconButton } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
@@ -94,26 +95,27 @@ const DateFloatingFilter = React.forwardRef<IFloatingFilter, FloatingFilterProps
     // in an ellipsis and the clear button stays in the box (a flex row grew to the text's width and
     // pushed it out of the column).
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: 4, width: '100%' }}>
-      <Button
-        size="small"
-        variant="text"
-        title={text || undefined}
-        aria-label={[t('filters.filterColumn', { column: columnName }).trim(), text].filter(Boolean).join(': ')}
-        onClick={() => props.showParentFilter?.()}
-        sx={{
-          textTransform: 'none',
-          minWidth: 0,
-          px: 0.5,
-          justifyContent: 'flex-start',
-          overflow: 'hidden',
-          whiteSpace: 'nowrap',
-          textOverflow: 'ellipsis',
-          display: 'block',
-          textAlign: 'left',
-        }}
-      >
-        {text}
-      </Button>
+      <TextTooltip asChild title={text || undefined}>
+        <Button
+          size="small"
+          variant="text"
+          aria-label={[t('filters.filterColumn', { column: columnName }).trim(), text].filter(Boolean).join(': ')}
+          onClick={() => props.showParentFilter?.()}
+          sx={{
+            textTransform: 'none',
+            minWidth: 0,
+            px: 0.5,
+            justifyContent: 'flex-start',
+            overflow: 'hidden',
+            whiteSpace: 'nowrap',
+            textOverflow: 'ellipsis',
+            display: 'block',
+            textAlign: 'left',
+          }}
+        >
+          {text}
+        </Button>
+      </TextTooltip>
       {model && (
         <IconButton
           size="small"

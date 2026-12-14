@@ -63,7 +63,7 @@ async function testOlderTenant() {
       [tenantId],
     );
     assert.deepEqual([costPool.name, costPool.applies_to, costPool.required, costPool.n], ['Nature de coût', null, false, 8]);
-    assert.match(costPool.description, /cost pools de la taxonomie TBM/);
+    assert.match(costPool.description, /par nature selon le modèle TBM/);
     const [former] = await runner.query(
       `SELECT name, (SELECT count(*)::int FROM analytics_categories c WHERE c.axis_id = a.id) AS n FROM analytics_axes a WHERE tenant_id = $1 AND id = $2`,
       [tenantId, formerDefault],

@@ -304,7 +304,7 @@ La pestaña **Esfuerzo** separa el esfuerzo estimado en:
 
 Cada lado puede asignarse entre el responsable y los colaboradores relevantes. Las asignaciones dependen del equipo configurado en el panel de propiedades, así que los cambios de equipo también tienen consecuencias de planificación aquí.
 
-**Trabajo en equipo**, encima de la asignación, indica cómo se reparten el trabajo los colaboradores: con **Juntos**, el valor por defecto de un proyecto nuevo, trabajan en él al mismo tiempo; con **Cada uno por su cuenta**, cada uno trabaja en su parte cuando está disponible. El generador de hoja de ruta sigue esta opción (consulte [Planificación del portafolio](portfolio-planning.md#teamwork)). Requiere `portfolio_projects:member`.
+**Trabajo en equipo**, encima de la asignación, indica cómo se reparten el trabajo los colaboradores: con **Juntos**, el valor por defecto de un proyecto nuevo, trabajan en él al mismo tiempo; con **Cada uno por su cuenta**, cada uno trabaja en su parte cuando está disponible. La hoja de ruta respeta esta opción (consulte [Planificación del portafolio](portfolio-planning.md#teamwork)). Requiere `portfolio_projects:member`.
 
 ### Esfuerzo real y registro de tiempo
 

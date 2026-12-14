@@ -200,6 +200,36 @@ async function testRightsAndEntityTypes(): Promise<void> {
   console.log('  rights and entity_types: OK');
 }
 
+async function testValueDimensions(): Promise<void> {
+  await inTransaction(async (runner) => withoutSurfaceChecks(async () => {
+    const s = await seed(runner);
+    const second = await insertId(runner,
+      `INSERT INTO analytics_axes (tenant_id, code, name) VALUES ($1, 'activity', 'Activity')`, [s.tenantId]);
+    await runner.query(
+      `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES ($1, $2, 'Production'), ($1, $3, 'Production')`,
+      [s.tenantId, s.ids.axis, second],
+    );
+    const reader = context(runner, s, s.reader);
+    const input = { query: 'Production', entity_types: ['analytics_categories'] };
+    const mcp = { ...reader, surface: 'mcp', authMethod: 'api_key' };
+    for (const ctx of [reader, mcp]) {
+      const result = await tools().execute(ctx, 'search_all', input);
+      assert.deepEqual(result.items.map((row: any) => row.metadata.axis).sort(), ['Activity', 'IT tower']);
+    }
+    const client = pg(runner);
+    const role = await seedRole(client, s.tenantId, 'Budget only');
+    await runner.query(
+      `INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1, $2, 'budget', 'reader')`,
+      [s.tenantId, role],
+    );
+    const restricted = { ...mcp, userId: await seedPerson(client, s.tenantId, 'all', role) };
+    const filtered = await tools().execute(restricted, 'search_all', { query: input.query });
+    assert.deepEqual(ofType(filtered, 'analytics_categories'), [], 'a budget reader cannot search master data');
+    await assert.rejects(() => tools().execute(restricted, 'query_entities', { entity_type: 'analytics_categories' }),
+      /You need the right to read analytics dimensions/);
+  }));
+}
+
 async function testDimensionCalendarAndRates(): Promise<void> {
   await inTransaction(async (runner) => withoutSurfaceChecks(async () => {
     const s = await seed(runner);
@@ -311,6 +341,7 @@ async function run(): Promise<void> {
       ['Group IT first', testGroupItFirst],
       ['rights and entity_types', testRightsAndEntityTypes],
       ['dimension, calendar and rates', testDimensionCalendarAndRates],
+      ['the dimension of homonymous values, chat and MCP', testValueDimensions],
       ['the words of the family', testTheWordsOfTheFamily],
       ['a family that fails', testAFamilyThatFails],
     ] as Array<[string, () => Promise<void>]>) {

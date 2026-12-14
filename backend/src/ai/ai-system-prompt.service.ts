@@ -417,10 +417,16 @@ export class AiSystemPromptService {
         (analyticsDimensions
           ? '\n`analytics_dimensions` lists the analytics dimensions a budget line can hold a value on, with the line types each is `used_for`. ' +
             'To set a line\'s value on a dimension, put its `key` in the `fields` of `create_business_record` or `update_business_record` with the value\'s name (null clears it); ' +
-            'a value missing from the dimension must be created first (`create_master_data_record`, analytics_categories with `dimension`) or asked for. ' +
+            'a missing value must be created first, only on request (`create_master_data_record`, analytics_categories with `dimension`). ' +
             'A `required` dimension must be given a value when creating a line. ' +
-            'No dimension is chosen for the user: when they give a value without saying which dimension, ask which one.'
-          : '') +
+            'When assigning a value without a named dimension, always pass the name alone in `analytics_value` (omit `dimension` in bulk), even if a search suggests one match. ' +
+            'A single exact match gives a preview naming the dimension. For several matches ask which of those dimensions before any preview. Never guess or retry on one of them. ' +
+            'No match means the value is unavailable for that line in this workspace. ' +
+            'To report current values read the budget line with get_entity_detail. Only an explicit null on that dimension means an empty cell. A missing field or refused read means you cannot tell. ' +
+            'Name dimensions and rights in words only, never their keys or codes.'
+          : params.analyticsDimensions
+            ? `\nThis workspace has no enabled analytics dimensions. An administrator can add one under ${aiScreenName(['masterData', 'analyticsDimensions'], params.currentUser.screenLanguage ?? null)}.`
+            : '') +
         '\n`time_zone` is the user time zone; `today` and `local_time` are the current date and time there. ' +
         'Date-time values in tool results are written in `time_zone` with an explicit UTC offset ' +
         '(for example 2026-06-02T07:50:00+02:00): quote them as given. ' +

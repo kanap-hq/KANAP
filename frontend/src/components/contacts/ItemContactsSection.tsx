@@ -1,3 +1,4 @@
+import TextTooltip from '../workspace/TextTooltip';
 import React from 'react';
 import {
   Alert,
@@ -170,13 +171,14 @@ export default function ItemContactsSection({ itemType, itemId, canManage, syncF
       header: t('labels.role'),
       width: 120,
       render: (link) => (
-        <Box
-          component="span"
-          sx={{ color: 'kanap.text.secondary' }}
-          title={link.origin === 'supplier' ? t('contacts.fromSupplier') : t('contacts.manuallyAdded')}
-        >
-          {t(roleLabelKey(link.role))}
-        </Box>
+        <TextTooltip asChild title={link.origin === 'supplier' ? t('contacts.fromSupplier') : t('contacts.manuallyAdded')}>
+          <Box
+            component="span"
+            sx={{ color: 'kanap.text.secondary' }}
+          >
+            {t(roleLabelKey(link.role))}
+          </Box>
+        </TextTooltip>
       ),
     },
     {
@@ -304,14 +306,15 @@ export default function ItemContactsSection({ itemType, itemId, canManage, syncF
           transformOrigin={{ vertical: 'top', horizontal: 'left' }}
           slotProps={{ paper: { sx: { p: 1, width: 380, mt: 0.5 } } }}
         >
-          <Typography
-            component="div"
-            title={picked.name}
-            sx={{ display: 'flex', alignItems: 'baseline', gap: 1, px: 1, pt: 0.25, pb: 0.75, fontSize: 13, fontWeight: 500, color: 'kanap.text.primary' }}
-          >
-            {picked.ref && <Box component="span" sx={{ fontSize: 12, fontWeight: 400, color: 'kanap.text.tertiary', flexShrink: 0 }}>{picked.ref}</Box>}
-            <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{picked.name}</Box>
-          </Typography>
+          <TextTooltip asChild title={picked.name}>
+            <Typography
+              component="div"
+              sx={{ display: 'flex', alignItems: 'baseline', gap: 1, px: 1, pt: 0.25, pb: 0.75, fontSize: 13, fontWeight: 500, color: 'kanap.text.primary' }}
+            >
+              {picked.ref && <Box component="span" sx={{ fontSize: 12, fontWeight: 400, color: 'kanap.text.tertiary', flexShrink: 0 }}>{picked.ref}</Box>}
+              <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{picked.name}</Box>
+            </Typography>
+          </TextTooltip>
           <MenuList autoFocus aria-label={t('labels.role')} dense disablePadding sx={{ py: 0.25 }}>
             {ROLES.map((role) => (
               <MenuItem key={role} onClick={() => pickRole(picked, role)} sx={pickerItemSx}>

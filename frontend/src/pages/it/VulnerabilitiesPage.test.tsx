@@ -147,6 +147,22 @@ describe('VulnerabilitiesPage', () => {
     expect(screen.getByText('Forbidden')).toBeTruthy();
   });
 
+  it('formats the severity score in the language of the report', async () => {
+    const language = i18n.language;
+    await i18n.changeLanguage('fr');
+    try {
+      renderPage();
+      expect(column('cvss_score').valueFormatter({ value: 9.8 })).toBe('9,8');
+      expect(column('cvss_score').valueFormatter({ value: 0 })).toBe('0,0');
+      expect(column('cvss_score').valueFormatter({ value: null })).toBe('');
+      const Severity = column('severity').cellRenderer;
+      render(<ThemeProvider theme={createAppTheme('light')}><Severity data={ROW} /></ThemeProvider>);
+      expect(document.querySelector('[data-severity="critical"]')).toHaveTextContent('9,8');
+    } finally {
+      await i18n.changeLanguage(language);
+    }
+  });
+
   it('lists one row per technology, version and CVE, to review by default, with filters per column', async () => {
     renderPage();
     expect(grid.props!.endpoint).toBe('/vulnerabilities');
@@ -167,8 +183,8 @@ describe('VulnerabilitiesPage', () => {
     // The default set was then 1,219 px, past the old 1,100 px budget. The summary still takes the rest.
     const shown = (grid.props!.columns as any[]).filter((col) => !col.defaultHidden);
     expect(shown.map((col) => col.field ?? col.colId)).toEqual(['select', 'cve_id', 'severity', 'epss', 'summary', 'technology', 'version', 'match_sources', 'asset', 'application', 'state', 'published_at']);
-    // The Source column (130 px) brought it to 1,349 px, the Servers and Applications filters to 1,389 px.
-    expect(shown.reduce((sum, col) => sum + (col.width ?? col.minWidth), 0)).toBe(1389);
+    // The full publication date with a localized month and the year takes 35 more pixels.
+    expect(shown.reduce((sum, col) => sum + (col.width ?? col.minWidth), 0)).toBe(1424);
     expect(column('exploited').defaultHidden).toBe(true);
     expect(column('cvss_score').defaultHidden).toBe(true);
     expect(column('select')).toMatchObject({ suppressColumnsToolPanel: true, filter: false, sortable: false, width: 44 });
@@ -604,9 +620,9 @@ describe('VulnerabilitiesPage', () => {
     const detail = await screen.findByTestId('vulnerability-detail');
     expect(detail.textContent).toContain('3 servers, 1 in alerts');
     expect(detail.textContent).toContain('2 applications, 1 in alerts');
-    const quietVersion = detail.querySelector('[title="Version not recorded (potentially concerned) · Excluded from alerts"]') as HTMLElement;
+    const quietVersion = detail.querySelector('[aria-description="Version not recorded (potentially concerned) · Excluded from alerts"]') as HTMLElement;
     expect(getComputedStyle(quietVersion).color).toBe('rgb(108, 116, 130)');
-    expect(getComputedStyle(detail.querySelector('[title="9.0.80"]') as HTMLElement).color).not.toBe('rgb(108, 116, 130)');
+    expect(getComputedStyle(detail.querySelector('[aria-description="9.0.80"]') as HTMLElement).color).not.toBe('rgb(108, 116, 130)');
     const quiet = within(detail).getByRole('link', { name: 'SRV-QUIET' });
     const loud = within(detail).getByRole('link', { name: 'SRV-WEB-01' });
     // A server and an application open by their reference, a server without one by its id.

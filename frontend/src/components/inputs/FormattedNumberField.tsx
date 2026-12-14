@@ -1,6 +1,6 @@
 import React from 'react';
 import { TextField, TextFieldProps } from '@mui/material';
-import { decimalMark } from '../../i18n/formatters';
+import { decimalMark, formatDecimal } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
 
 /**
@@ -42,6 +42,24 @@ function emittedString(cleaned: string): string {
   return trimmed === '' || trimmed === '-' ? '' : trimmed;
 }
 
+/**
+ * The value at rest, as the application writes amounts in the interface language: 18,000 in
+ * English, 18.000 in German and Spanish, 18 000 in French with the narrow space of the language.
+ * A decimal string is cleaned as a typed one first. `null` for a shape the field does not know:
+ * the input form shows then. The form returned is only ever shown, never read back as a value.
+ */
+function restPresentation(value: unknown, locale: string, decimals: number): string | null {
+  if (value === '' || value == null) return '';
+  if (typeof value === 'number') return Number.isFinite(value) ? formatDecimal(value, locale, decimals) : null;
+  if (typeof value === 'string') {
+    const cleaned = cleanTyped(value, decimals);
+    if (cleaned === '' || cleaned === '-') return '';
+    const n = Number(cleaned);
+    return Number.isFinite(n) ? formatDecimal(n, locale, decimals) : null;
+  }
+  return null;
+}
+
 export type FormattedNumberFieldProps = TextFieldProps & {
   /** Decimals kept while typing (default 2, amounts); extra ones are dropped. */
   decimals?: number;
@@ -56,6 +74,16 @@ export type FormattedNumberFieldProps = TextFieldProps & {
    * in French, German and Spanish, a point in English. What `onChange` emits still uses a point.
    */
   decimalSeparator?: '.' | ',';
+  /**
+   * For an amount read at a glance (the budget tab's annual amount): while the field is not
+   * focused it shows the value as the application writes amounts in the interface language
+   * (18,000 in English, 18.000 in German and Spanish, 18 000 in French), as the column cards do.
+   * On focus the field goes back to the input form (thousands grouped with spaces, the decimal
+   * mark of the language, trailing zeros as typed) and on blur back to the language. What
+   * `onChange` emits stays the cleaned input, whatever the form shown: a focus or a blur sends
+   * nothing. Off by default, so the exact quantities and prices keep the input form at all times.
+   */
+  restAsLocale?: boolean;
 };
 
 type Emitted = { value: number | string } | null;
@@ -66,15 +94,21 @@ const FormattedNumberField = React.forwardRef<HTMLDivElement, FormattedNumberFie
   onChange,
   inputProps,
   InputLabelProps,
+  onFocus,
+  onBlur,
   decimals = 2,
   emit = 'number',
   decimalSeparator,
+  restAsLocale = false,
   ...rest
 }, ref) {
   const locale = useLocale();
   // An explicit mark wins. With none, the application language decides.
   const separator = decimalSeparator ?? decimalMark(locale);
   const [text, setText] = React.useState<string>('');
+  // The field is being edited, so it shows the input form. A change means it too: in a browser an
+  // edit cannot arrive unfocused, and the input form is what the next keystroke reads.
+  const [focused, setFocused] = React.useState(false);
   // The value this field last sent. When the parent hands it back, the text the user typed stays as
   // typed ("400.10", "1."), instead of being rewritten from the parent's form of the same value.
   const emittedRef = React.useRef<Emitted>(null);
@@ -109,6 +143,7 @@ const FormattedNumberField = React.forwardRef<HTMLDivElement, FormattedNumberFie
   }, [value, separator]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFocused(true);
     const rawValue = e?.target?.value;
     const raw = typeof rawValue === 'number' ? String(rawValue) : rawValue ?? '';
     const cleaned = cleanTyped(raw, decimals);
@@ -120,13 +155,26 @@ const FormattedNumberField = React.forwardRef<HTMLDivElement, FormattedNumberFie
     (onChange as any)?.(synthetic);
   };
 
+  // At rest, `restAsLocale` shows the value as the language writes amounts; focused, or off, the
+  // input form. The form shown never feeds a value: `onChange` carries the cleaned input, and focus
+  // and blur send nothing.
+  const restText = restAsLocale && !focused ? restPresentation(value, locale, decimals) : null;
+
   return (
     <TextField
       {...rest}
       ref={ref}
       InputLabelProps={{ shrink: true, ...(InputLabelProps as any) }}
-      value={text}
+      value={restText ?? text}
       onChange={handleChange}
+      onFocus={(e) => {
+        setFocused(true);
+        onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        onBlur?.(e);
+      }}
       inputProps={{ inputMode: 'decimal', ...inputProps }}
     />
   );

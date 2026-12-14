@@ -10,7 +10,7 @@ import { KanapDialogProvider } from '../../components/design';
 import ContributorWorkspacePage from './ContributorWorkspacePage';
 
 vi.mock('../../api', () => ({
-  default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
+  default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn(), put: vi.fn() },
 }));
 
 // Mutable so a case can take a permission away or turn the tenant's SSO on.
@@ -346,6 +346,54 @@ describe('ContributorWorkspacePage autosave', () => {
   });
 });
 
+describe('ContributorWorkspacePage monthly effort chart', () => {
+  /** The API's 12-month window, zero-filled: what a contributor without time entries comes back with. */
+  function zeroMonthly() {
+    return Array.from({ length: 12 }, (_, i) => ({
+      yearMonth: `2025-${String(i + 1).padStart(2, '0')}`,
+      projectDays: 0,
+      otherDays: 0,
+      totalDays: 0,
+    }));
+  }
+
+  function mockTimeStats(monthly: unknown[]) {
+    const base = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url: string, config?: any) => (
+      url.endsWith('/time-stats')
+        ? { data: { userId: 'user-9', averageProjectDays: 0, monthly } }
+        : base(url, config)
+    ) as any);
+  }
+
+  it('shows the empty state when the 12 months are all zero, as for an absent series', async () => {
+    mockTimeStats(zeroMonthly());
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(await screen.findByText('portfolio:workspace.contributor.states.noTimeData')).toBeTruthy();
+    expect(screen.queryByTestId('chart')).toBeNull();
+  });
+
+  it('shows the empty state for an absent series', async () => {
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(await screen.findByText('portfolio:workspace.contributor.states.noTimeData')).toBeTruthy();
+    expect(screen.queryByTestId('chart')).toBeNull();
+  });
+
+  it('keeps the chart for a fractional day on a single month', async () => {
+    mockTimeStats(zeroMonthly().map((m, i) => (i === 5 ? { ...m, projectDays: 0.5, totalDays: 0.5 } : m)));
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(await screen.findByTestId('chart')).toBeTruthy();
+    expect(screen.queryByText('portfolio:workspace.contributor.states.noTimeData')).toBeNull();
+  });
+
+  it('keeps the chart when the load sits on a single activity', async () => {
+    mockTimeStats(zeroMonthly().map((m, i) => (i === 2 ? { ...m, otherDays: 1, totalDays: 1 } : m)));
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(await screen.findByTestId('chart')).toBeTruthy();
+    expect(screen.queryByText('portfolio:workspace.contributor.states.noTimeData')).toBeNull();
+  });
+});
+
 describe('ContributorWorkspacePage manager and employment type', () => {
   beforeEach(() => {
     vi.mocked(api.patch).mockResolvedValue({ data: { id: CONTRIBUTOR_ID } });
@@ -652,5 +700,102 @@ describe('ContributorWorkspacePage autosave on refused and busy saves', () => {
     await waitFor(() => expect(notesField().value).toBe('Initial notes'));
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     expect(api.patch).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe('ContributorWorkspacePage daily cost save feedback', () => {
+  beforeEach(() => {
+    vi.mocked(api.put).mockReset();
+    auth.levels = { portfolio_settings: 'admin', portfolio_costs: 'admin' };
+    mockGets();
+    const base = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url: string, config?: any) => (url === '/portfolio/cost-rates'
+      ? { data: { currency: 'EUR', employment_types: [], contributors: [] } }
+      : base(url, config)) as any);
+  });
+
+  /** The shared indicator of the top bar (`SaveStatus`), empty while nothing is said. */
+  const saveIndicator = () => document.querySelector('[data-save-status]') as HTMLElement;
+
+  const dailyCostInput = async () => (
+    await screen.findByRole('textbox', { name: /contributor\.fields\.dailyCost/ })
+  ) as HTMLInputElement;
+
+  it('shows the daily cost save in the top bar: saving, then saved', async () => {
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    const input = await dailyCostInput();
+    let resolvePut: (value: unknown) => void = () => undefined;
+    vi.mocked(api.put).mockImplementationOnce(() => new Promise((resolve) => { resolvePut = resolve; }));
+
+    fireEvent.change(input, { target: { value: '520' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith(`/portfolio/cost-rates/contributors/${CONTRIBUTOR_ID}`, { daily_rate: 520 }));
+    expect(saveIndicator()).toHaveTextContent('common:status.saving');
+    await act(async () => { resolvePut({ data: {} }); });
+    await waitFor(() => expect(saveIndicator()).toHaveTextContent('common:status.saved'));
+  });
+
+  it('never shows saved for an answer that is not the last one', async () => {
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    const input = await dailyCostInput();
+    const putResolvers: Array<(value: unknown) => void> = [];
+    vi.mocked(api.put).mockImplementation(() => new Promise((resolve) => { putResolvers.push(resolve); }));
+
+    fireEvent.change(input, { target: { value: '520' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    // A second rate typed while the first request is still on its way.
+    fireEvent.change(input, { target: { value: '640' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
+    expect(saveIndicator()).toHaveTextContent('common:status.saving');
+
+    // The first (older) answer lands after the newer edit: no success the newer edit has not earned.
+    await act(async () => { putResolvers[0]({ data: {} }); });
+    expect(saveIndicator()).toHaveTextContent('common:status.saving');
+    expect(saveIndicator()).not.toHaveTextContent('common:status.saved');
+
+    await act(async () => { putResolvers[1]({ data: {} }); });
+    await waitFor(() => expect(saveIndicator()).toHaveTextContent('common:status.saved'));
+  });
+
+  it('never shows saved for a refused save, and takes the refusal back on the next rate', async () => {
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    const input = await dailyCostInput();
+    vi.mocked(api.put).mockRejectedValueOnce(new Error('boom'));
+
+    fireEvent.change(input, { target: { value: '520' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    expect(saveIndicator()).not.toHaveTextContent('common:status.saved');
+    await waitFor(() => expect(saveIndicator()).toHaveTextContent('common:status.notSaved'));
+    // The refusal stays under the field, as it always was.
+    expect(await screen.findByText('workspace.costs.rate.saveFailed')).toBeInTheDocument();
+
+    // A new rate sent after the refusal takes the indicator back, and the field's refusal goes.
+    vi.mocked(api.put).mockResolvedValueOnce({ data: {} });
+    fireEvent.change(input, { target: { value: '640' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(saveIndicator()).toHaveTextContent('common:status.saved'));
+    await waitFor(() => expect(screen.queryByText('workspace.costs.rate.saveFailed')).toBeNull());
+  });
+
+  it('keeps the autosave state of the other fields in the same indicator', async () => {
+    // The job title needs `users:admin` on someone else's profile.
+    auth.levels = { portfolio_settings: 'admin', portfolio_costs: 'admin', users: 'admin' };
+    vi.mocked(api.patch).mockResolvedValue({ data: { id: CONTRIBUTOR_ID } });
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    const field = await jobTitleField();
+    await waitFor(() => expect(field.value).toBe('Cheese buyer'));
+
+    let resolvePatch: (value: unknown) => void = () => undefined;
+    vi.mocked(api.patch).mockImplementationOnce(() => new Promise((resolve) => { resolvePatch = resolve; }));
+    fireEvent.change(field, { target: { value: 'Head of cheese' } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1), { timeout: 2000 });
+    expect(saveIndicator()).toHaveTextContent('common:status.saving');
+    await act(async () => { resolvePatch({ data: { id: CONTRIBUTOR_ID } }); });
+    await waitFor(() => expect(saveIndicator()).toHaveTextContent('common:status.saved'));
   });
 });

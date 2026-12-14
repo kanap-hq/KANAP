@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
 import { Alert, Box, IconButton, LinearProgress, Typography, useTheme } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
@@ -275,9 +276,11 @@ export default function TechnologyWorkspacePage() {
         actions={(
           <>
             {canDelete && <TechnologyDeleteButton technology={technology} onDeleted={closeWorkspace} onError={setError} />}
-            <IconButton aria-label={t('common:buttons.close')} title={t('common:buttons.close')} onClick={closeWorkspace} size="small">
-              <CloseIcon />
-            </IconButton>
+            <TextTooltip asChild title={t('common:buttons.close')}>
+              <IconButton aria-label={t('common:buttons.close')} onClick={closeWorkspace} size="small">
+                <CloseIcon />
+              </IconButton>
+            </TextTooltip>
           </>
         )}
         properties={(

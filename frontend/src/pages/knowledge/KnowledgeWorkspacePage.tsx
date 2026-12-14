@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
 import {
   Alert,
@@ -2068,13 +2069,15 @@ export default function KnowledgeWorkspacePage() {
               {t('workspace.actions.done')}
             </Button>
           )}
-          <IconButton
-            size="small"
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            title={sidebarOpen ? t('workspace.actions.hideSidebar') : t('workspace.actions.showSidebar')}
-          >
-            {sidebarOpen ? <ChevronRightIcon /> : <MenuOpenIcon />}
-          </IconButton>
+          <TextTooltip asChild title={sidebarOpen ? t('workspace.actions.hideSidebar') : t('workspace.actions.showSidebar')}>
+            <IconButton
+              size="small"
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              aria-label={sidebarOpen ? t('workspace.actions.hideSidebar') : t('workspace.actions.showSidebar')}
+            >
+              {sidebarOpen ? <ChevronRightIcon /> : <MenuOpenIcon />}
+            </IconButton>
+          </TextTooltip>
         </Stack>
       </Stack>
 
@@ -2169,14 +2172,15 @@ export default function KnowledgeWorkspacePage() {
                 {showTitleMeta && (
                   <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
                     {!isCreate && doc?.item_number && (
-                      <Box
-                        component="span"
-                        sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: '0.8125rem', color: 'text.secondary', cursor: 'pointer' }}
-                        onClick={() => navigator.clipboard.writeText(`DOC-${doc.item_number}`)}
-                        title={t('workspace.messages.clickToCopyReference')}
-                      >
-                        DOC-{doc.item_number}
-                      </Box>
+                      <TextTooltip asChild title={t('workspace.messages.clickToCopyReference')}>
+                        <Box
+                          component="span"
+                          sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: '0.8125rem', color: 'text.secondary', cursor: 'pointer' }}
+                          onClick={() => navigator.clipboard.writeText(`DOC-${doc.item_number}`)}
+                        >
+                          DOC-{doc.item_number}
+                        </Box>
+                      </TextTooltip>
                     )}
                     {isManagedIntegratedDocument && (
                       <Typography variant="body2" color="text.secondary">{t('workspace.values.integrated')}</Typography>
@@ -2192,12 +2196,16 @@ export default function KnowledgeWorkspacePage() {
                             {currentStatusLabel}
                           </Typography>
                         </Box>
-                        <Typography variant="body2" color="text.secondary" title={currentDocumentTypeLabel}>
-                          {t('workspace.values.typeLabel', { value: currentDocumentTypeLabel })}
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary" title={currentOwnerLabel} sx={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {t('workspace.values.ownerLabel', { value: currentOwnerLabel })}
-                        </Typography>
+                        <TextTooltip asChild title={currentDocumentTypeLabel}>
+                          <Typography variant="body2" color="text.secondary">
+                            {t('workspace.values.typeLabel', { value: currentDocumentTypeLabel })}
+                          </Typography>
+                        </TextTooltip>
+                        <TextTooltip asChild title={currentOwnerLabel}>
+                          <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {t('workspace.values.ownerLabel', { value: currentOwnerLabel })}
+                          </Typography>
+                        </TextTooltip>
                       </>
                     )}
                   </Stack>
