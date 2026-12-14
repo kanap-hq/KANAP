@@ -137,6 +137,28 @@ describe('RoadmapBoard', () => {
     expect(rows[3].querySelector('.rb-span')).not.toBeNull();
   });
 
+  it('identifies a simulated request without crowding its name or implying its calculated dates are missing', async () => {
+    const ref = 'REQ-3';
+    const name = 'Cave Climate Digital Twin';
+    renderBoard(roadmap({
+      launch: 'propose',
+      simulatedRequest: { ref, name, effortIt: 35, effortBusiness: 15, targetDeliveryDate: null, unreadable: [] },
+      projects: [project(ref, 1, { ref, name, noDates: true }), project('p-none', 2, { noDates: true })],
+    }));
+    const [request, ordinary] = projectRows();
+    expect(request).toHaveAccessibleName(/Simulated request/);
+    expect(request).not.toHaveAccessibleName(/no dates/);
+    expect(request).not.toHaveTextContent(/Simulated request|no dates/);
+    expect(request.querySelector('[title]')).toBeNull();
+    fireEvent.mouseOver(within(request).getByRole('link', { name: ref }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Simulated request');
+    fireEvent.mouseOver(within(request).getByText(name));
+    expect(await within(screen.getByRole('tooltip')).findByText(name + ' · Simulated request')).toBeVisible();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(ordinary).toHaveTextContent('no dates');
+  });
+
   it('hatches an end that does not hold and says the gap in text', () => {
     renderBoard(roadmap());
     const late = projectRows()[0];
@@ -189,7 +211,7 @@ describe('RoadmapBoard', () => {
 
   it('says why a project is not scheduled', () => {
     renderBoard(roadmap());
-    expect(within(projectRows()[4]).getByText('Not scheduled: nobody available')).toBeInTheDocument();
+    expect(within(projectRows()[4]).getByText('Not scheduled: a required contributor is unavailable')).toBeInTheDocument();
   });
 
   it('shows the teams alone when no person is named', () => {

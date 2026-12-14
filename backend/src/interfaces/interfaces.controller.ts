@@ -99,6 +99,14 @@ export class InterfacesController {
     return this.svc.businessProcessFilterValues({ manager: ctx.manager });
   }
 
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'reader')
+  @Get('filter-values/middleware')
+  async middlewareFilterValues(@Tenant() ctx: TenantRequest) {
+    await this.assertUnrestrictedApplicationReader(ctx);
+    return this.svc.middlewareFilterValues({ manager: ctx.manager });
+  }
+
   // The Companies column's values (the effective companies by name, null for none); before ':id' too.
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'reader')

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Box, Button, IconButton, Link, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Box, Button, IconButton, Link, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import CloseIcon from '@mui/icons-material/Close';
 import type { TFunction } from 'i18next';
@@ -111,13 +111,26 @@ function ProjectPanel({ w, projectKey, onRemove }: {
   const why = whyDate(roadmap, projectKey);
   if (!why) return null;
   const p = why.project;
+  const request = roadmap.simulatedRequest?.ref === p.key ? roadmap.simulatedRequest : undefined;
+  const target = request?.targetDeliveryDate;
+  const missed = target && p.end && toDay(p.end) - 4 > toDay(target);
   const meta = [
     t(`${P}.rank`, { rank: p.rank }),
-    t(p.started ? `${P}.started` : `${P}.notStarted`),
+    t(request ? `${K}.request.tag` : p.started ? `${P}.started` : `${P}.notStarted`),
   ].filter(Boolean).join(' · ');
 
   const lines: Array<{ text: string; alert?: boolean }> = [];
-  if (!p.start) lines.push({ text: p.reason ? t(`${K}.unscheduled`, { reason: t(`${K}.reasons.${p.reason.code}`) }) : t(`${K}.gap.unscheduled`) });
+  if (p.reason?.code === 'no_availability' && roadmap.readsPersons && p.ref) {
+    for (const { personId } of p.reason.who ?? []) {
+      const name = personId && personName(roadmap, personId);
+      if (!name) continue;
+      const noCard = roadmap.missing.withoutCard.some((person) => person.personId === personId);
+      lines.push({ text: t(noCard ? `${P}.noContributorCard` : `${P}.noProjectCapacity`, { name }) });
+    }
+  }
+  if (!p.start && !lines.length) {
+    lines.push({ text: p.reason ? t(`${K}.unscheduled`, { reason: t(`${K}.reasons.${p.reason.code}`) }) : t(`${K}.gap.unscheduled`) });
+  }
   for (const holder of why.heldBy) {
     lines.push({
       text: holder.days != null && holder.perWeek != null
@@ -177,21 +190,21 @@ function ProjectPanel({ w, projectKey, onRemove }: {
       <Box className="rp-head">
         <Box component="h2" className="rp-title">
           {why.hidden ? t(`${K}.hiddenProject`) : (
-            <ProjectLabel project={{ key: p.key, ref: p.ref, name: p.name }} href={p.ref ? buildItemPath('project', p.ref) : null} />
+            <ProjectLabel project={{ key: p.key, ref: p.ref, name: p.name }} href={p.ref ? buildItemPath(request ? 'request' : 'project', p.ref) : null} />
           )}
         </Box>
       </Box>
       <Box className="rp-sub">{meta}</Box>
       {p.id && onRemove && (
         <Button sx={{ ml: '18px', mt: 1 }} variant="action" onClick={() => onRemove(p)}>
-          {t(`${K}.explore.remove`)}
+          {t(request ? `${K}.request.remove` : `${K}.explore.remove`)}
         </Button>
       )}
       <PropertyGroup sx={{ pt: '8px' }}>
         {!why.hidden && (
           <PropertyRow label={t(`${P}.fields.priority`)}>{p.score != null ? formatDecimal(p.score, w.locale, 0) : '—'}</PropertyRow>
         )}
-        <PropertyRow label={t(`${P}.fields.status`)}>{t(`statuses.project.${p.status}`)}</PropertyRow>
+        {!request && <PropertyRow label={t(`${P}.fields.status`)}>{t(`statuses.project.${p.status}`)}</PropertyRow>}
         <PropertyRow label={t(`${P}.fields.mode`)}>{t(`${P}.modes.${p.mode}`)}</PropertyRow>
         <PropertyRow label={t(`${P}.fields.start`)}>{p.start ? day(w, p.start) : t(`${K}.gap.unscheduled`)}</PropertyRow>
         <PropertyRow label={t(`${P}.fields.firstWork`)}>{p.firstWork ? day(w, p.firstWork) : t(`${K}.gap.unscheduled`)}</PropertyRow>
@@ -199,7 +212,10 @@ function ProjectPanel({ w, projectKey, onRemove }: {
       </PropertyGroup>
       <Typography component="h3" className="rp-section">{t(`${P}.whyTitle`)}</Typography>
       {lines.map((line, index) => <Typography key={index} className={line.alert ? 'rp-text rp-alert' : 'rp-text'}>{line.text}</Typography>)}
-      <Typography className={inForce.code === 'late' ? 'rp-text rp-alert' : 'rp-text'}>{inForceText}</Typography>
+      {!request && <Typography className={inForce.code === 'late' ? 'rp-text rp-alert' : 'rp-text'}>{inForceText}</Typography>}
+      {target && <Typography className={missed ? 'rp-text rp-alert' : 'rp-text'}>
+        {t(`${K}.request.${!p.end ? 'target' : missed ? 'missed' : 'held'}`, { date: day(w, target) })}
+      </Typography>}
       {deadlineLines.length > 0 && (
         <>
           <Typography component="h3" className="rp-section">{t(`${P}.sections.deadline`)}</Typography>
@@ -393,15 +409,16 @@ export default function RoadmapPanel({ roadmap, selection, onClose, onRemove, co
     : selection.kind === 'person' ? t(`${P}.person.title`) : t(`${K}.facts.toComplete.title`);
   return (
     <Box component="aside" ref={ref} tabIndex={-1} aria-label={label} sx={panelSx} data-testid="roadmap-panel">
-      <IconButton
-        size="small"
-        aria-label={t('common:buttons.close')}
-        title={t('common:buttons.close')}
-        onClick={onClose}
-        sx={{ position: 'absolute', top: 6, right: 6, zIndex: 1 }}
-      >
-        <CloseIcon fontSize="small" />
-      </IconButton>
+      <Tooltip title={t('common:buttons.close')}>
+        <IconButton
+          size="small"
+          aria-label={t('common:buttons.close')}
+          onClick={onClose}
+          sx={{ position: 'absolute', top: 6, right: 6, zIndex: 1 }}
+        >
+          <CloseIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
       <Box className="rp-scroll">
         {selection.kind === 'compare' && comparison}
         {selection.kind === 'project' && <ProjectPanel w={w} projectKey={selection.key} onRemove={onRemove} />}

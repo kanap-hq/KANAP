@@ -56,6 +56,18 @@ Par défaut, la feuille de route respecte la date de début prévue des projets 
 
 Si la semaine, la version ou les dates calculées ont changé, relancez la simulation et vérifiez le résultat avant de valider.
 
+### Simuler une demande
+
+Choisissez **Simuler une demande** et cherchez la demande par nom ou référence. Vous pouvez aussi utiliser l’icône de feuille de route sur sa fiche. Vous devez pouvoir lire la demande. Les demandes converties ou rejetées sont exclues.
+
+La demande prend place selon son score, avec ses responsables, son équipe et ses dépendances envers les projets. La charge retenue correspond au milieu de chaque tranche ou à 1,5 fois le seuil pour une tranche ouverte. Par exemple, une estimation de 10 à 20 jours donne 15 jours. La date de livraison cible permet de vérifier la semaine de livraison sans modifier la priorité.
+
+Dans **Charge de la demande**, vérifiez les jours IT et métier. Si vous pouvez lire les rapports du portefeuille, ajoutez ou retirez des contributeurs et modifiez leurs pourcentages. Le solde se répartit entre les autres contributeurs. **Répartir à parts égales** efface la répartition manuelle. **Réinitialiser** reprend les valeurs de la demande.
+
+Choisissez **Ajouter à la simulation**, même si une équipe manque. Quand une équipe a des jours sans contributeur, le travail de l’autre peut être planifié. La date de fin reste inconnue. Sans aucun contributeur, la demande apparaît dans **À compléter**. Les jours métier influencent les dates uniquement si la feuille de route les prend en compte.
+
+Utilisez **Ajuster la charge** pour revoir la simulation. La demande reste inchangée. Choisissez **Retirer la demande** avant de valider le plan. La simulation ne crée aucun projet.
+
 ### Le tableau
 
 Les projets sont classés par rang avec leur priorité et l'écart entre la fin calculée et la fin prévue. Chaque barre montre les semaines de travail, les semaines où un projet est décalé ou en pause (trait fin), les dates prévues (une ligne sous la barre) et l'échéance (un losange, plein quand elle est manquée). Les barres hachurées signalent un projet en retard. Sous les projets, la bande de charge montre la charge de chaque équipe sur sa capacité par semaine, et celle de chaque personne quand vous consultez les rapports du portefeuille. Passez de **Semaines** à **Mois** avec le bouton d'échelle.

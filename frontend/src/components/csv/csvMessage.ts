@@ -51,7 +51,10 @@ export function csvMessageText(item: CsvReportMessage, t: TFunction, columnName?
   const usages = Array.isArray(item.usages)
     ? refusalSentenceParams(item.code, item.usages, Array.isArray(item.applications) ? item.applications : undefined, t, language)
     : {};
-  return t(`errors:${item.code}`, { ...params, ...usages, defaultValue: item.message });
+  // A named value comes from the file. The same code without a name means a record disappeared.
+  const missingAudience = item.code === 'APPLICATION_COMPANY_NOT_FOUND' || item.code === 'APPLICATION_DEPARTMENT_NOT_FOUND';
+  const key = missingAudience && params?.name ? `${item.code}_csv` : item.code;
+  return t(`errors:${key}`, { ...params, ...usages, defaultValue: item.message });
 }
 
 /**

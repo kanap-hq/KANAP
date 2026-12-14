@@ -150,6 +150,23 @@ describe('RoadmapPanel, why this date', () => {
     expect(panel().textContent).toContain('Deadlines served before it: a project you cannot read.');
   });
 
+  it.each([
+    [true, true, 'Ada Lovelace has no contributor card.'],
+    [true, false, 'Ada Lovelace has no availability for projects.'],
+    [false, true, 'Not scheduled: a required contributor is unavailable'],
+  ] as const)('explains unavailable people within report rights (%s, %s)', (readsPersons, noCard, expected) => {
+    const data = roadmap({
+      readsPersons, weeks: [], capacity: [],
+      projects: [project('a', 1, {
+        start: null, firstWork: null, end: null, heldBy: [], reason: { code: 'no_availability', who: [ada] },
+      })],
+    });
+    data.missing.withoutCard = noCard ? [ada] : [];
+    renderPanel(data, { kind: 'project', key: 'a' });
+    expect(panel()).toHaveTextContent(expected);
+    if (!readsPersons) expect(panel()).not.toHaveTextContent('Ada Lovelace');
+  });
+
   it('never says held a deadline of a project without a calculated end', () => {
     const data = roadmap({
       projects: [project('a', 1, {

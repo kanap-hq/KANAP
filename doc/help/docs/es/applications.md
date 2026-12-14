@@ -624,7 +624,7 @@ Desde la lista de Aplicaciones:
 
 **Formato**: **CSV** o **Excel (.xlsx)**, elegido en el diálogo y recordado por su navegador. El libro contiene las mismas columnas que el CSV en una hoja, con los números y las fechas como valores que Excel puede ordenar y filtrar. La importación lee los dos; en un libro, lee la primera hoja. Consulte [Archivos CSV y Excel](csv-files.md).
 
-**Columnas**: el archivo empieza por `id` y la referencia (`APP-12`), y después las columnas siguen el espacio de trabajo, pestaña por pestaña. Sus títulos están en el idioma de su pantalla, y la importación los lee en cualquier idioma. La importación ignora la referencia.
+**Columnas**: la exportación completa empieza por `id` y la referencia (`APP-12`), y después las columnas siguen el espacio de trabajo, pestaña por pestaña. Sus títulos están en el idioma de su pantalla, y la importación los lee en cualquier idioma. La importación ignora la referencia.
 
 **Idioma de los valores**: los valores de catálogo (categoría, ciclo de vida, criticidad, criticidad cibernética, ola de recuperación, clase de datos, métodos de acceso) y el estado se escriben como los muestra la pantalla, en el idioma de su pantalla: `Active` en inglés, `Activo` en español. Un nombre que su organización dio a un valor en **Panorama IT > Configuración** se mantiene tal cual.
 
@@ -632,8 +632,11 @@ Desde la lista de Aplicaciones:
 
 | Preset | Descripción |
 |--------|-------------|
-| **Exportación completa** | Todos los campos exportables incluidos datos calculados/solo lectura (marcas de tiempo, residencia de datos, métricas de usuarios) |
-| **Enriquecimiento de datos** | Solo campos importables. Ideal para flujos de trabajo de edición de ida y vuelta |
+| **Exportación completa (para reimportar)** | Todos los campos, incluidos los valores calculados. Esta es la opción predeterminada. |
+| **Enriquecimiento de datos** | Solo los campos que puede editar y volver a importar. |
+| **Empresas y despliegues (solo lectura)** | Referencia, aplicación, empresas, departamentos y despliegues. El archivo muestra **Todo el grupo** y nombres como **Prod (Europa) · Norte, Sur**. La importación rechaza esta copia. |
+
+En los archivos para reimportar, `__ALL__` representa a todo el grupo. El icono de ayuda junto a **Descargar plantilla** muestra cómo introducir los [despliegues](#csv-deployments). Si se desconoce una empresa o un departamento, el informe indica su nombre y la fila que debe corregir.
 
 **Exportación de plantilla**: Descarga solo encabezados. Es útil para preparar archivos de importación con la estructura correcta. La plantilla incluye todos los campos importables, con los títulos de las columnas de la exportación en el idioma de su pantalla. Consulte [Archivos CSV y Excel](csv-files.md).
 

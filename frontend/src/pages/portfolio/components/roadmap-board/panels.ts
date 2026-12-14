@@ -313,6 +313,7 @@ export function toCompleteLines(roadmap: RoadmapResponse): ToCompleteLine[] {
 
 /** The address of a completion: null when the person cannot follow it. */
 export function completionHref(target: CompletionTarget, ref: string | null, canOpenContributors: boolean): string | null {
+  if (ref?.startsWith('REQ-')) return `/portfolio/requests/${ref}/scoring`;
   if (!ref || !target) return null;
   if (target === 'contributor') return canOpenContributors ? `/portfolio/contributors/${ref}` : null;
   return `/portfolio/projects/${ref}/${target}`;

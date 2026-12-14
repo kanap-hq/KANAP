@@ -12,16 +12,13 @@ Rendez-vous dans **Cartographie > Carte des interfaces** pour ouvrir la visualis
 
 ## Comprendre la visualisation
 
-La carte utilise une disposition de graphe à forces dirigées où :
+La carte cadre toutes les applications à l’ouverture et lorsqu’un filtre modifie les résultats. Chaque rectangle indique le nom de l’application et son nombre d’interfaces. Les flèches indiquent le sens des échanges.
 
-- **Les nœuds** représentent les applications
-- **Les arêtes** représentent les interfaces entre applications
-- **Les libellés des arêtes** affichent l'identifiant de l'interface sur chaque connexion
-- **La taille des nœuds** reflète combien d'interfaces touchent l'application
+Dans **Libellé des liens**, choisissez **Code d'interface** (par défaut), **Référence** ou **Nom**. Si une interface n’a pas de code, sa référence s’affiche à la place, par exemple `INT-8`. Vous conservez le zoom et la sélection en changeant de libellé.
 
 ### Vue Métier vs Technique
 
-Basculez entre les deux modes de vue avec le commutateur **Afficher le middleware** dans la barre d'outils.
+Basculez entre les deux modes de vue avec le commutateur **Afficher les middlewares** dans la barre d'outils.
 
 **Vue métier** (par défaut, commutateur désactivé) :
 
@@ -35,7 +32,7 @@ Basculez entre les deux modes de vue avec le commutateur **Afficher le middlewar
 - Développe chaque interface en son chemin de données réel (Source -> Middleware -> Cible)
 - Idéale pour comprendre l'architecture technique
 
-Une courte légende sous l'en-tête de page rappelle quelle vue est active.
+Chaque tronçon d’une même interface porte le même libellé. Votre choix s’applique aux deux vues et aux exports SVG et PNG.
 
 ---
 
@@ -94,7 +91,7 @@ Le panneau de contrôle sur le côté gauche de la carte fournit ces outils :
 | Zoom - | **Zoom arrière** | Diminuer le niveau de zoom |
 | Grille | **Aligner sur la grille** | Aligner tous les nœuds sur une grille pour des dispositions plus propres |
 | SVG | **Exporter en SVG** | Télécharger la vue actuelle comme image vectorielle |
-| PNG | **Exporter en PNG** | Télécharger la vue actuelle comme image matricielle |
+| PNG | **Exporter en PNG** | Télécharger la carte entière au format PNG |
 
 Les boutons gel et centrage automatique changent de couleur lorsqu'ils sont actifs, vous permettant de voir d'un coup d'œil s'ils sont activés ou non. Vous pouvez également zoomer avec la molette de la souris et faire un panoramique en cliquant et faisant glisser l'arrière-plan.
 
@@ -166,7 +163,7 @@ Pour l'interface sélectionnée et l'environnement courant :
 
 - **Commencez par Production** : Sélectionnez l'environnement Prod pour voir d'abord vos intégrations les plus critiques.
 - **Concentrez-vous sur des apps spécifiques** : Choisissez quelques apps dans le filtre Applications et utilisez la profondeur 1 ou 2 pour explorer le voisinage d'une application sans le paysage complet.
-- **Basculez en vue Technique** : Lors du dépannage, activez **Afficher le middleware** pour voir le chemin de données réel à travers les plateformes d'intégration.
+- **Basculez en vue Technique** : Lors du dépannage, activez **Afficher les middlewares** pour voir le chemin de données réel à travers les plateformes d'intégration.
 - **Exportez pour la documentation** : Utilisez SVG pour créer des diagrammes d'architecture vectoriels, ou PNG lorsque vous avez besoin d'une image matricielle.
 - **Alignez pour la clarté** : Après avoir glissé les nœuds en position, utilisez **Aligner sur la grille** pour créer des dispositions plus propres et mieux alignées.
 - **Liens directs pour le partage** : Copiez l'URL après avoir défini les filtres pour partager des vues spécifiques avec des collègues.

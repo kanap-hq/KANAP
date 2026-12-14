@@ -23,13 +23,24 @@ const catalog = vi.hoisted(() => ({ data: undefined }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () => catalog }));
 const enums = vi.hoisted(() => ({ settings: null, byField: {}, labelFor: () => '', entityName: (_code: string, fallback?: string) => fallback ?? '' }));
 vi.mock('../../hooks/useItOpsEnumOptions', () => ({ default: () => enums }));
-vi.mock('../../components/LightModeIsland', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-// The graph is a canvas: a button per node stands for a click on it.
-vi.mock('./components/InterfaceMapGraph', () => ({
-  default: (props: { nodes: Array<{ id: string; name: string }>; onSelectNode: (id: string) => void }) => (
-    <div>{props.nodes.map((node) => <button key={node.id} onClick={() => props.onSelectNode(node.id)}>{`node ${node.name}`}</button>)}</div>
-  ),
-}));
+// The graph is a canvas: a button per node stands for a click on it, and one span per link
+// shows the label the real graph would draw for it, with the label mode the page passed.
+vi.mock('./components/InterfaceMapGraph', async () => {
+  const actual = await vi.importActual<typeof import('./components/InterfaceMapGraph')>('./components/InterfaceMapGraph');
+  return {
+    resolveLinkLabel: actual.resolveLinkLabel,
+    default: (props: React.ComponentProps<typeof actual.default>) => (
+      <div>
+        {props.nodes.map((node) => <button key={node.id} onClick={() => props.onSelectNode?.(node.id)}>{`node ${node.name}`}</button>)}
+        {props.links.map((link) => (
+          <span key={link.id} data-testid={`link-label-${link.id}`}>
+            {actual.resolveLinkLabel(link, props.linkLabelMode ?? 'code')}
+          </span>
+        ))}
+      </div>
+    ),
+  };
+});
 
 const MAP = {
   environment: 'prod',
@@ -98,7 +109,7 @@ const LINKED_MAP = {
     integration_route_type: 'api',
     bindings_count: 1,
     has_middleware: false,
-    middleware_application_ids: [],
+    middleware_application_ids: [] as string[],
   }],
 };
 
@@ -142,6 +153,7 @@ function renderPage(entry = '/it/interface-map', map: typeof MAP | typeof LINKED
             <Route path="/it/applications/:id/:tab" element={<Where />} />
             <Route path="/it/connection-map" element={<Where />} />
             <Route path="/it/connections/:id/:tab" element={<Where />} />
+            <Route path="/it/interfaces/:id/:tab" element={<Where />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>
@@ -346,5 +358,91 @@ describe('InterfaceMapPage lifecycle filter', () => {
     fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'pages.maps.active' }));
     expect(within(screen.getByRole('listbox')).getByRole('option', { name: 'pages.maps.active' })).toHaveAttribute('aria-selected', 'true');
     expect(mapCalls()[mapCalls().length - 1]).toBe('active');
+  });
+});
+
+describe('InterfaceMapPage link labels', () => {
+  beforeEach(() => { get.mockReset(); });
+  const select = () => screen.getByRole('combobox', { name: 'pages.interfaceMap.linkLabel' });
+  const labelOf = (id: string) => screen.getByTestId(`link-label-${id}`).textContent;
+  const choose = async (optionName: string) => {
+    fireEvent.mouseDown(select());
+    fireEvent.click(await screen.findByRole('option', { name: optionName }));
+  };
+
+  // The same interface with its business code, next to LINKED_MAP which has none.
+  const CODED_MAP = {
+    ...LINKED_MAP,
+    interfaces: [{ ...LINKED_MAP.interfaces[0], interface_id: 'IF-CODE-9' }],
+  };
+
+  it('offers the code, the reference and the name, the code first', async () => {
+    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', CODED_MAP);
+    await screen.findByRole('button', { name: 'node CheeseTrack' });
+    expect(select().textContent).toBe('pages.interfaces.columns.interfaceCode');
+    fireEvent.mouseDown(select());
+    expect(await screen.findByRole('option', { name: 'pages.interfaces.columns.interfaceCode' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'pages.interfaces.columns.reference' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'common.name' })).toBeTruthy();
+  });
+
+  it('labels the links of both views with the chosen field, and keeps the choice', async () => {
+    const middleware = ['mw-1', 'mw-2'];
+    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', {
+      ...CODED_MAP,
+      nodes: [...CODED_MAP.nodes, ...middleware.map(id => ({ ...MAP.nodes[0], id, name: id, is_middleware: true }))],
+      interfaces: [{ ...CODED_MAP.interfaces[0], has_middleware: true, middleware_application_ids: middleware }],
+    });
+    await screen.findByRole('button', { name: 'node CheeseTrack' });
+    expect(labelOf('if-1')).toBe('IF-CODE-9');
+    await choose('pages.interfaces.columns.reference');
+    expect(labelOf('if-1')).toBe('IF-1');
+    await choose('common.name');
+    expect(labelOf('if-1')).toBe('Orders');
+
+    // The technical view: the segments of the interface carry the same fields.
+    fireEvent.click(screen.getByText('pages.interfaceMap.showMiddleware'));
+    const segments = ['if-1-mid-0', 'if-1-mid-1', 'if-1-sink'];
+    expect(segments.map(labelOf)).toEqual(['Orders', 'Orders', 'Orders']);
+    await choose('pages.interfaces.columns.interfaceCode');
+    expect(segments.map(labelOf)).toEqual(['IF-CODE-9', 'IF-CODE-9', 'IF-CODE-9']);
+    await choose('pages.interfaces.columns.reference');
+
+    // A filter change keeps the choice too.
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'pages.interfaceMap.company' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Kaas BV' }));
+    await waitFor(() => expect(segments.map(labelOf)).toEqual(['IF-1', 'IF-1', 'IF-1']));
+  });
+
+  it('falls back on the reference when the interface has no code', async () => {
+    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', LINKED_MAP);
+    await screen.findByRole('button', { name: 'node CheeseTrack' });
+    expect(labelOf('if-1')).toBe('IF-1');
+    await choose('common.name');
+    expect(labelOf('if-1')).toBe('Orders');
+  });
+
+  it('names the interface in the panel even when two share a name, whatever the choice', async () => {
+    const twins = {
+      ...LINKED_MAP,
+      nodes: [...LINKED_MAP.nodes, { ...LINKED_MAP.nodes[1], id: 'app-3', name: 'Warehouse' }],
+      interfaces: [
+        { ...LINKED_MAP.interfaces[0], id: 'if-1', interface_id: 'CODE-1', interface_reference: 'IF-1', name: 'Orders sync' },
+        { ...LINKED_MAP.interfaces[0], id: 'if-2', interface_id: 'CODE-2', interface_reference: 'IF-2', name: 'Orders sync', source_application_id: 'app-2', target_application_id: 'app-3' },
+      ],
+    };
+    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-2', twins);
+    await screen.findByRole('button', { name: 'node CheeseTrack' });
+
+    // Both links show the same name, the choice of the person.
+    await choose('common.name');
+    expect(labelOf('if-1')).toBe('Orders sync');
+    expect(labelOf('if-2')).toBe('Orders sync');
+
+    // The panel keeps the identity of the interface: its code, unique per tenant, and the
+    // button joins the right record even when two interfaces share a name.
+    expect(await screen.findByRole('heading', { name: 'CODE-2' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'pages.interfaceMap.openInterface' }));
+    expect(screen.getByTestId('where').textContent).toBe('/it/interfaces/IF-2/overview');
   });
 });
