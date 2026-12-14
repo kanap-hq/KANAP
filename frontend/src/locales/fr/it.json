@@ -749,6 +749,7 @@
     },
     "interfaces": {
       "title": "Interfaces",
+      "noMiddleware": "Sans middleware",
       "addInterface": "Ajouter une interface",
       "duplicateInterface": "Dupliquer l'interface",
       "alsoDeleteBindings": "Supprimer également les liaisons associées",
@@ -991,6 +992,7 @@
       "company": "Société",
       "allCompanies": "Toutes les sociétés",
       "infraServices": "Services d'infrastructure",
+      "linkLabel": "Libellé des liens",
       "showMiddleware": "Afficher les middlewares",
       "building": "Construction de la carte des interfaces pour {{env}}…",
       "loadFailed": "Échec du chargement de la carte des interfaces",

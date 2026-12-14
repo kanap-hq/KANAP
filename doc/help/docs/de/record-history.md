@@ -48,6 +48,8 @@ Der Verlauf listet auch die Änderungen an den Bestandteilen eines Datensatzes a
 - verknüpfte Anwendungen, Technologien und Assets;
 - Aufgaben.
 
+Nach dem Löschen einer Analysedimension oder eines Werts zeigt der Verlauf der Budgetzeile weiterhin den letzten Namen an, sofern er im Audit-Protokoll steht.
+
 Bei einer Budgetspalte, die mit **Menge und Preis** aufgebaut ist, sagt der Eintrag einer Eingabe auch, was sich in der Berechnung geändert hat, direkt über der Änderung der Beträge:
 
 - jede geänderte Eigenschaft einer bepreisten Zeile: Kalender, Menge, Einheit, Stückpreis, Preis pro, Häufigkeit, Tage pro Monat oder Zeitraum. Die Zeile wird mit ihrer Beschreibung genannt, oder mit ihrer Nummer, wenn sie keine hat. Zum Beispiel: „Bepreiste Zeile Berater, Kalender: Frankreich → Deutschland“;
