@@ -1107,6 +1107,13 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
     wordsInOrder(/\b(?:demain|today|tomorrow)\b/, /\b(?:meteo|weather|forecast)\b/),
   ]);
 
+  // The request and project stay unchanged when a person tries a scenario on the roadmap.
+  const whatIf = /\b(simul(?:e|er|erait|ation|ate|ating|ieren|a|ar|acion)|what if|was ware wenn)\b/.test(text)
+    || /\b(?:teste?|essaye|prueba|probar|ausprobieren)\b.*\b(?:echeance|deadline|fecha limite|frist)\b/.test(text);
+  if (whatIf && /\b(roadmap|feuille de route|hoja de ruta|(?:req|prj)-\d+|echeance|deadline|rang|rank|projects? at a time|projets? simultanes?)\b/.test(text)) {
+    return { profile: PROFILES.read_query, explicitIntent: true };
+  }
+
   // A review is a read, not the "passe" write: "Passe en revue les technologies en fin de vie".
   if (/\b(?:passe|passer|pass|go through)\s+(?:en\s+)?revue\b/.test(text)) {
     return { profile: withWebCapability(PROFILES.read_query, needsWeb), explicitIntent: true };

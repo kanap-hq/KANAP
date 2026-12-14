@@ -84,6 +84,8 @@ After the first validation, open **Versions** on the roadmap. Choose a version t
 
 **Simulate from this version** reuses the full order and settings with current projects and availability. Review the new dates before validating. Kad can also list versions and identify projects whose planned finish has moved later since validation.
 
+Ask Kad to try a deadline, move a project up the order, add a request or change a planning setting. For example, ask which projects would finish later with one project per person at a time. Kad compares two simulations for the same week. Open the personal link to review the result. The simulation saves no dates.
+
 ### Side panels
 
 Click a project, a person or the **To complete** fact to open the properties panel on the right of the page, as on a record page. The board takes the remaining width and stays in use: click another row to explain it. Drag the panel's edge to widen it; the width is kept. Close the panel with its tab, its cross or **Escape**.

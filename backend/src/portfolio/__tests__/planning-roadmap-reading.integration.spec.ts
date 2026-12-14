@@ -495,6 +495,28 @@ async function testRoadmapTool(h: Harness, runner: QueryRunner, s: Seed) {
       assert.ok(!text.includes(secret), `${surface}: concealed ${secret}`);
     }
 
+    const simulate = (account: Account, simulation: object) => read(account, { simulation });
+    const restrictedTrial = await simulate('bcPlanning', { max_parallel: 1 });
+    assert.equal(restrictedTrial.settings.maxParallel, 1);
+    assert.match(restrictedTrial.page_url, /#simulation=[a-zA-Z0-9_-]+$/);
+    for (const secret of [...s.foreignSecrets, ...s.personSecrets, 'hidden-', 'Ailleurs']) {
+      assert.ok(!JSON.stringify(restrictedTrial).includes(secret), surface + ' simulation concealed ' + secret);
+    }
+    await assert.rejects(simulate('noPortfolio', { max_parallel: 1 }), /Portfolio planning and Projects/);
+    for (const project of ['PRJ-57', 'PRJ-999']) {
+      await assert.rejects(simulate('bcPlanning', { project, deadline: page.weekZero }), /unavailable on the visible roadmap/);
+    }
+    await assert.rejects(read('bcReports', { simulation: {}, person: 'Erwan' }), /inside simulation/);
+    const changed = await simulate('bcReports', { project: 'PRJ-57', deadline: page.weekZero, allow_pause: false });
+    assert.equal(changed.settings.allowPause, false);
+    assert.ok(changed.items.some((line: string) => line.includes('PRJ-57') && line.includes(page.weekZero)));
+    assert.match(changed.page_url, /#simulation=[a-zA-Z0-9_-]+$/);
+    const rank = await simulate('bcReports', { project: 'PRJ-57', rank: 1 });
+    assert.ok(rank.items.some((line: string) => line.startsWith('PRJ-57 rank 1.')));
+    await assert.rejects(simulate('bcReports', { request: 'REQ-999' }));
+    await assert.rejects(simulate('bcReports', { max_parallel: 4 }));
+    await assert.rejects(simulate('bcReports', { it_days: 15 }));
+
     const namedTeam = await read('portfolioMember', { team: 'Equipe Odet' });
     assert.equal(namedTeam.summary, team.summary);
     const report = await read('bcReports', { project: 'prj-57' });

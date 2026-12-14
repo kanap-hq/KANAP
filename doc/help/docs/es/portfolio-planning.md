@@ -84,6 +84,8 @@ Tras la primera validación, abre **Versiones** en la hoja de ruta. Elige una ve
 
 **Simular desde esta versión** recupera el orden completo y los parámetros con los proyectos y la disponibilidad actuales. Revisa las nuevas fechas antes de validar. Kad también puede enumerar las versiones e identificar los proyectos cuya fecha de fin prevista se ha retrasado desde la validación.
 
+Pide a Kad que pruebe una fecha límite, adelante un proyecto en el orden, añada una solicitud o cambie un parámetro. Por ejemplo, ¿qué proyectos terminarían más tarde con un solo proyecto por persona a la vez? Kad compara dos simulaciones de la misma semana. Abre el enlace personal para revisar el resultado. La simulación no guarda fechas.
+
 ### Paneles laterales
 
 Haga clic en un proyecto, una persona o el indicador **Por completar** para abrir el panel de propiedades a la derecha de la página, como en la página de un registro. El tablero ocupa el ancho restante y sigue en uso: haga clic en otra fila para explicarla. Arrastre el borde del panel para ensancharlo; el ancho se conserva. Cierre el panel con su pestaña, su cruz o con **Esc**.
