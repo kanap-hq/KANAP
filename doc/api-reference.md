@@ -1809,41 +1809,9 @@ The cost of the time of a project or a request, recomputed at each read (nothing
   - One row per person and month: Team, Person, Month (`YYYY-MM`), Project days, Other days, Total days, from the same report call. `months` defaults to 6. A `months` other than 6 or 12, an unknown `tz`, a `projectIds` or `teamIds` value that is not an id or names no project (team) of the tenant, or any other query key is a `400`. The data route is lenient on ids; the export is not, so the Parameters sheet never lists a filter the file did not apply.
 - GET `/portfolio/reports/capacity-heatmap/contributor/:contributorId?statuses=...` — project breakdown for contributor **[Requires: portfolio_reports:reader]**
   - Response: `{ projects: ProjectBreakdownRow[] }`
-- POST `/portfolio/reports/roadmap/generate` — generate roadmap scenario (read-only simulation) **[Requires: portfolio_reports:reader]**
-  - Body:
-    - `startDate` (`YYYY-MM-DD`, required)
-    - `statuses` (`waiting_list|planned|in_progress|in_testing|on_hold|done`; default: `waiting_list,planned,in_progress,in_testing`)
-    - `capacityMode` (`theoretical|historical`, default `theoretical`)
-    - `parallelizationLimit` (`1..3`, default `1`)
-    - `optimizationMode` (`priority_focused|completion_focused`, default `priority_focused`)
-    - `includeAlreadyScheduled` (boolean, default `true`)
-    - `excludedProjectIds` (`uuid[]`, default `[]`)
-    - `contextSwitchPenaltyPct` (`0..0.5`, default `0.1`)
-    - `contextSwitchGrace` (`0..10`, default `1`)
-  - Response:
-    - `schedule[]`:
-      - `{ projectId, projectName, status, categoryId, executionProgress, priorityScore, plannedStart, plannedEnd, durationWeeks, remainingEffortDays, blockerProjectIds, contributorLoads[] }`
-      - `contributorLoads[]`: `{ contributorId, contributorName, days }`
-    - `unschedulable[]` (with reasons such as `missing_blocker_date`, `insufficient_capacity`, `missing_contributor_capacity`)
-    - `bottlenecks[]` (`impactDays` sensitivity)
-      - shape: `{ contributorId, contributorName, impactDays }`
-      - UI drilldown table (project start/end, total contribution, spent days) is derived client-side from `schedule[].contributorLoads` and `executionProgress`
-    - `occupation[]` (contributor/week effort/capacity/occupation + project breakdown)
-      - shape: `{ contributorId, contributorName, teamId, teamName, week, effortDays, capacityDays, occupationPct, projects[] }`
-      - `occupationPct` is rounded to the nearest integer
-    - `teamOccupation[]` (team/week aggregation)
-      - shape: `{ teamId, teamName, week, effortDays, capacityDays, occupationPct }`
-      - `occupationPct` is rounded to the nearest integer
-    - `roadmapEndDate`, `options`, `diagnostics`
-  - Behavioral notes:
-    - `includeAlreadyScheduled=true` allows recomputing projects that already have planned dates.
-    - `includeAlreadyScheduled=false` keeps those projects as frozen commitments that still consume capacity.
-    - `excludedProjectIds` excludes projects entirely from the scenario, including frozen-capacity consumption.
-    - Best effort is used for missing capacity: contributors without configured capacity are dropped per project; the project is unschedulable only if no contributor with capacity remains.
-    - For already started projects (past `actual_start`, fallback eligible past `planned_start`), the historical start is preserved while remaining effort is simulated forward.
-- POST `/portfolio/reports/roadmap/occupation/export?format=csv|xlsx&language=&tz=&table=contributors|teams`: the occupation tables of a roadmap generation as a file **[Requires: portfolio_reports:reader]**
-  - The body is the `generate` payload, validated the same way. The generation runs without the sensitivity reruns, which only rank the bottlenecks.
-  - CSV: one table, picked by `table` (required, `400` otherwise). XLSX: both tables (the `table` one first) and a Parameters sheet. Any other query key is a `400`. Recorded as an export (the path ends with `/export`).
+- POST `/portfolio/reports/roadmap/occupation/export?format=csv|xlsx&language=&tz=&table=contributors|teams` exports weekly planned workload. Requires read access to Portfolio reports, Planning and Projects. The audit entry includes the launch mode, effective settings and number of excluded projects.
+  - Send `{}` for the roadmap on opening. For a simulation send the same settings, rank and exclusions as for `/portfolio/planning/roadmap/propose`, including the settings even if unchanged. The server recalculates with current data in the selected time zone. Project dates stay unchanged.
+  - CSV requires a table. Excel contains both tables and the settings. Monday dates head the weekly percentages. Team load uses total available capacity. A zero capacity leaves a blank percentage.
 
 ## Portfolio Projects
 - GET `/portfolio/projects`, `/portfolio/projects/ids` and `/portfolio/projects/filter-values` share the same quick search (`q`) **[Requires: portfolio_projects:reader]**. It matches text in the name, status, origin, source, category, stream, company, department, leads and contributors. A `PRJ-n` reference or a bare number can also match the exact record number. The list and IDs exclude completed projects by default. Use `status=all` or a status column filter to include them.
@@ -1901,18 +1869,6 @@ The cost of the time of a project or a request, recomputed at each read (nothing
     - Cancelled projects are excluded.
     - Returned projects include items with planned dates, plus recently completed items still inside lookback (`planned_end` or `actual_end` >= `viewStart`).
     - Frontend visual windowing/scroll positioning is managed client-side.
-- POST `/portfolio/projects/planning/roadmap/apply` — apply generated roadmap dates to selected projects **[Requires: portfolio_projects:contributor]**. Each project is checked as `PATCH /portfolio/projects/:id` checks it: a Business Contributor changes the projects they take part in. A project outside their participation answers 404 and no date of the list is written.
-  - Body: `{ projects: Array<{ projectId: uuid, plannedStart: YYYY-MM-DD, plannedEnd: YYYY-MM-DD }> }`
-  - Validation:
-    - `projects` must contain at least one item
-    - duplicate `projectId` values are rejected
-    - each item requires `plannedStart <= plannedEnd`
-  - Behavior:
-    - all-or-nothing transaction; one failing project aborts the entire apply
-    - updates run through project update service path (same validation/audit behavior as manual edits)
-  - Success response: `{ updated: number }`
-  - Error response (HTTP 400):
-    - `{ message: "Roadmap apply failed", code: "ROADMAP_APPLY_FAILED", details: [{ projectId, error }] }`
 - GET `/portfolio/planning/roadmap?tz=Europe/Paris` — the roadmap on opening, computed from the portfolio **[Requires: portfolio_planning:reader and portfolio_projects:reader]**
   - Rights: the guard asks for `portfolio_planning:reader`, the route for `portfolio_projects:reader` too. A refusal is a 403 `MODULE_RIGHT_REQUIRED` whose `params.resource` names the right missing. A read: open to a frozen workspace.
   - Reads the projects waiting, planned, in progress, in testing and on hold, their leads, named persons, entered shares (manual mode only, as the Effort tab), dependencies (a blocker done or cancelled is dropped), the contributor cards and the teams. Today is the day in `tz` (UTC by default). The order, the three settings and the parts served first are those of the version in force (the validated version of the highest number, `portfolio_roadmap_versions`); without one, the default settings (2 projects at once, business effort not counted, pause allowed) and the starting order. The dates in force stay those of the projects.

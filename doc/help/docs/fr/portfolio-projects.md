@@ -304,7 +304,7 @@ L'onglet **Charge** sépare la charge estimée en :
 
 Chaque côté peut être ventilé entre le responsable concerné et les contributeurs. Les ventilations dépendent de l'équipe configurée dans le panneau Propriétés, donc les changements d'équipe ont également des conséquences sur la planification ici.
 
-**Travail en équipe**, au-dessus de la ventilation, dit comment les contributeurs se partagent le travail : avec **Ensemble**, le choix par défaut d'un nouveau projet, ils y travaillent en même temps ; avec **Chacun pour soi**, chacun travaille sa part quand il est disponible. Le générateur de roadmap suit ce choix (voir [Planification du portefeuille](portfolio-planning.md#teamwork)). Il demande `portfolio_projects:member`.
+**Travail en équipe**, au-dessus de la ventilation, dit comment les contributeurs se partagent le travail : avec **Ensemble**, le choix par défaut d'un nouveau projet, ils y travaillent en même temps ; avec **Chacun pour soi**, chacun travaille sa part quand il est disponible. La feuille de route suit ce choix (voir [Planification du portefeuille](portfolio-planning.md#teamwork)). Il demande `portfolio_projects:member`.
 
 ### Charge réelle et journal de temps
 

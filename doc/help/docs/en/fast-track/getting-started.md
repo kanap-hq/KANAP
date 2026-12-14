@@ -203,7 +203,7 @@ Move tasks through statuses as work advances:
 
 ### Log time
 
-For project tasks, time logging is essential: it feeds the roadmap generator and capacity planning.
+Time entries feed project costs and time reports. Update progress separately to keep the roadmap current.
 
 1. Open the task → click **Log Time** in the sidebar
 2. Choose category: **IT** or **Business**
@@ -235,7 +235,7 @@ Navigate to **Portfolio → Contributors** and find your name (or ask your admin
 ### Why this matters
 
 - **Team** → enables the "My Team's" scope filters across the app
-- **Availability** → feeds the roadmap generator and capacity heatmaps
+- **Availability** sets the capacity used by the roadmap and capacity heatmaps.
 - **Skills** → helps project managers find the right people for upcoming work
 
 !!! tip "Be realistic with availability"
@@ -268,7 +268,7 @@ Tiles pull from your task assignments, project roles, and time logs to give you 
 Your ownership assignments and team membership determine what surfaces in every list, making the app feel personal, not overwhelming.
 
 ### Capacity Planning
-Your availability and time logs feed into the Portfolio module's roadmap generator and capacity heatmaps. Accurate data here means better planning for everyone.
+Keep your availability up to date for planning and record your time for cost tracking.
 
 ### Notifications
 The weekly email and real-time notifications keep you in the loop without checking the app constantly.

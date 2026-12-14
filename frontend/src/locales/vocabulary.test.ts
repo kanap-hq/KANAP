@@ -75,9 +75,6 @@ function manualLines(): Array<{ language: Language; where: string; text: string 
   });
 }
 
-// Spanish "ajustes" also means adjustments: the overrides of a planning scenario keep it.
-const SPANISH_ADJUSTMENTS = /^portfolio:planning\.roadmap\./;
-
 // What the locale checks below forbid, in the manual: no "Admin >" path, no plural "réglages", no
 // "ajustes" (the manual names no planning adjustment). Whole words: the presets ("préréglages") stay.
 const MANUAL_FORBIDDEN: Partial<Record<Language, RegExp>> = {
@@ -102,7 +99,7 @@ describe('settings vocabulary', () => {
   });
 
   it('writes no "ajustes" for settings in Spanish', () => {
-    expect(valuesOf('es').filter(([key, text]) => /\bajustes\b/i.test(text) && !SPANISH_ADJUSTMENTS.test(key))).toEqual([]);
+    expect(valuesOf('es').filter(([, text]) => /\bajustes\b/i.test(text))).toEqual([]);
   });
 
   it('names the right budget_ops by its role editor name in the locale texts', () => {

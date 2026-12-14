@@ -749,7 +749,7 @@ The Tasks tab provides Jira-style task management within the project context:
 
 Interactive planning workspace (`/portfolio/planning`) with two modes:
 - **Timeline**: manual planning with editable project bars in Gantt
-- **Roadmap Generator**: automatic capacity-aware scheduling simulation with optional transactional apply
+- **Roadmap** opens by default and shows project dates and the workload they require.
 
 #### 5.4.1 Timeline Mode: Scope and Data
 
@@ -806,46 +806,15 @@ Interactive planning workspace (`/portfolio/planning`) with two modes:
   - Project row -> `/portfolio/projects/:id/overview`
   - Milestone row -> `/portfolio/projects/:projectId/timeline`
 
-#### 5.4.6 Roadmap Generator Mode
+#### 5.4.6 Roadmap
 
-The Roadmap Generator computes proposed project dates from remaining effort, contributor allocations, dependencies, and capacity assumptions.
+The roadmap uses remaining effort, individual availability, priority and dependencies. Opening it keeps the starts in force. Simulation frees the starts and lets readers change order, parallel projects per person, pauses and business effort. Removing a project from a simulation temporarily frees its capacity. Validation requires all projects back on the board.
 
-**Backend endpoints:**
-- `POST /portfolio/reports/roadmap/generate` (permission: `portfolio_reports:reader`)
-- `POST /portfolio/projects/planning/roadmap/apply` (permission: `portfolio_projects:contributor`)
+Readers need both Planning and Projects. Without Portfolio reports, workload appears by team. A Business Contributor without report access only sees names of projects they participate in. The schedule still takes other projects into account.
 
-**Generation controls:**
-- Start date (`YYYY-MM-DD`)
-- Status scope (default: Waiting List, Planned, In Progress, In Testing)
-- Capacity mode (`theoretical` or `historical`)
-- Parallelization limit (1..3)
-- Optimization mode (`priority_focused` or `completion_focused`)
-- "Recalculate already scheduled projects" (default enabled)
-- Context-switch penalty and grace parameters
+Validation requires Planning administrator and Projects member rights. The server checks the week, version and recalculated dates, then updates planned project dates and saves a version in one transaction. Phase and milestone dates stay unchanged.
 
-**Scenario behavior:**
-- In Schedule results, row selection defines scenario scope.
-- Unchecked rows are excluded entirely and do not consume capacity.
-- A category filter is available for roadmap Gantt preview display only (does not change generated schedule dates).
-- "Select Visible" / "Clear Visible Selection" operate on currently visible (filtered) Gantt projects only.
-- If "Recalculate already scheduled projects" is disabled, already-planned projects stay frozen and consume capacity without being re-timed.
-- Best effort with partial capacity: contributors without configured capacity are removed from that project; project is unschedulable only if no contributor with capacity remains.
-- For projects already started in the past (`actual_start`, fallback eligible `planned_start`), historical start is preserved and remaining work is scheduled forward.
-
-**Outputs:**
-- **Schedule** tab: proposed dates, selection controls, unschedulable reasons, read-only roadmap Gantt preview
-- **Bottlenecks** tab: contributor impact (`impactDays`) from sensitivity reruns, with expandable per-contributor project breakdown sorted by planned start date (project name, start/end dates, total contribution days, spent days); contribution/spent values are derived from schedule contributor loads and execution progress
-- **Occupation** tab: weekly matrix heatmaps (`week` buckets) for contributors and teams, with rounded occupation percentages per cell; contributor view is grouped by team with merged team labels and week-number columns
-
-**Roadmap Gantt behavior:**
-- Uses the same today-centered 25/75 positioning logic as Timeline (`monthOffset = 0`)
-- Auto-expands visible horizon so the latest scheduled completion remains reachable
-- Shows execution progress inside each project bar
-- Auto-sizes vertically to visible row count to avoid internal vertical scrolling in large scenarios
-
-**Apply behavior:**
-- Applies selected dates for currently visible projects only (after preview filtering)
-- Transactional all-or-nothing update path (if one project fails, no project dates are changed)
+Report readers can export the weekly workload from the current view, including a simulation. The server recalculates it and audits the export. See [the portfolio API](../../api-reference.md#portfolio-projects).
 
 #### 5.4.7 Deferred Planning Views (Not Yet Implemented)
 
