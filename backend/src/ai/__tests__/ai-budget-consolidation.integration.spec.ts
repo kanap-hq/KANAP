@@ -1,3 +1,4 @@
+import type { BudgetListAccess } from '../../spend/budget-list/budget-list.runtime';
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -200,7 +201,7 @@ const ENGINE_METHODS = ['summary', 'summaryTotals', 'summaryAggregate', 'summary
  * the engine without it, as before the lot (the consolidation fields then read null).
  */
 function spyEngine(service: any) {
-  const calls: Array<{ method: string; access: unknown }> = [];
+  const calls: Array<{ method: string; access: BudgetListAccess }> = [];
   const state = { strip: false };
   for (const method of ENGINE_METHODS) {
     const original = service[method];
@@ -259,7 +260,10 @@ async function testEngineAccess(harness: Harness, runner: QueryRunner, seed: See
       const methods = new Set(spy.calls.map((call) => call.method));
       assert.deepEqual([...methods].sort(), [...ENGINE_METHODS].sort(), `${who}: every engine method is called`);
       for (const call of spy.calls) {
-        assert.deepEqual(call.access, { accounts }, `${who}: ${call.method} receives the person's access`);
+        const { projects, ...rest } = call.access;
+        const scope = await projects?.(runner.manager, seed.tenantId);
+        assert.equal(scope, userId === seed.users.admin ? 'all' : undefined, `${who}: ${call.method} project scope`);
+        assert.deepEqual(rest, { accounts }, `${who}: ${call.method} receives the person's access`);
       }
       // Before the lot, the engine ran without the access: today's fields read the same.
       spy.state.strip = true;
