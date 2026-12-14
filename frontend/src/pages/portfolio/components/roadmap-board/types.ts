@@ -108,6 +108,8 @@ export interface RoadmapVersion {
 }
 
 export interface RoadmapResponse {
+  resumeToken?: string;
+  resumed?: Pick<Exploration, 'request' | 'rank' | 'trialDeadline'>;
   launch: 'open' | 'propose';
   simulatedRequest?: {
     ref: string;
@@ -146,6 +148,7 @@ export type RoadmapSettingsValue = RoadmapResponse['settings'];
 export type RequestShare = { personId: string; pct: number };
 
 export interface Exploration {
+  trialDeadline?: { projectId: string; date: string };
   request?: { ref: string; effortIt?: number; effortBusiness?: number; it?: RequestShare[]; business?: RequestShare[] };
   settings: RoadmapSettingsValue;
   rank?: string[];

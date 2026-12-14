@@ -48,7 +48,8 @@ export class PortfolioRoadmapController {
 
   /**
    * The roadmap proposed: the calculation with the starts freed, over the roadmap in force and an
-   * exploration (`rank`, `settings`, `excludedProjectIds`, `request`, each optional). A simulated
+   * exploration (`rank`, `settings`, `excludedProjectIds`, `trialDeadline`, `request`, each optional). With link=1, include a
+   * personal link token. A body with just `resume` rechecks the proposal behind that token. A simulated
    * request needs its own read access and cannot be validated. The rights and the mask
    * of the opening, checked by the service. Writes nothing: open to a frozen workspace.
    */
@@ -56,9 +57,9 @@ export class PortfolioRoadmapController {
   @RequireLevel('portfolio_planning', 'reader')
   @ReadOnlyRoute()
   @Post('planning/roadmap/propose')
-  proposePlanningRoadmap(@Tenant() ctx: TenantRequest, @Body() body: unknown, @Query('tz') tz?: string) {
+  proposePlanningRoadmap(@Tenant() ctx: TenantRequest, @Body() body: unknown, @Query('tz') tz?: string, @Query('link') link?: string) {
     if (!ctx.manager) throw requestContextMissing('Tenant context is not available');
-    return proposeRoadmap({ tenantId: ctx.tenantId, manager: ctx.manager, userId: ctx.userId, access: ctx, tz }, body);
+    return proposeRoadmap({ tenantId: ctx.tenantId, manager: ctx.manager, userId: ctx.userId, access: ctx, tz }, body, link === '1');
   }
 
   @UseGuards(PermissionGuard)
