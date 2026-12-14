@@ -99,6 +99,19 @@ describe('PreviewCard in French', () => {
     await i18n.changeLanguage('en');
   });
 
+  it('opens the exact pending roadmap in another tab without approving it', () => {
+    const page_url = '/portfolio/planning?view=board#simulation=test-token';
+    renderCard(preview({
+      tool_name: 'validate_roadmap',
+      target: { entity_type: 'roadmap', entity_id: null, ref: null, title: 'Ouvrir la simulation', page_url },
+      changes: { parallel: { label: 'Projets simultanés par personne', from: null, to: '2' } },
+    }));
+    const link = screen.getByRole('link', { name: 'Ouvrir la simulation' });
+    expect(link).toHaveAttribute('href', page_url);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(screen.getByText('Projets simultanés par personne')).toBeInTheDocument();
+  });
+
   it('shows a deletion card with what goes with the record, in French', () => {
     renderCard(preview({
       tool_name: 'delete_record',

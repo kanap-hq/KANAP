@@ -1,0 +1,113 @@
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+import { AuditService } from '../../../audit/audit.service';
+import { timeZoneOf } from '../../../common/csv-sheet';
+import type { PlanningRoadmapResponse } from '../../../portfolio/dto/planning-roadmap.dto';
+import { assertCanValidateRoadmap, proposeRoadmap, validateRoadmap } from '../../../portfolio/services/portfolio-planning-versions';
+import { PortfolioProjectsCrudService } from '../../../portfolio/services/portfolio-projects-crud.service';
+import { AiMutationPreview } from '../../ai-mutation-preview.entity';
+import { AiPolicyService } from '../../ai-policy.service';
+import { AiWriteLanguage } from '../../ai-write-texts';
+import { AiExecutionContextWithManager } from '../../ai.types';
+import { buildAiMutationAudit } from '../ai-mutation-audit.util';
+import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
+
+const input = z.object({
+  source: z.enum(['simulation', 'new_proposal']),
+}).strict();
+
+const words = {
+  en: ['Open simulation', 'Roadmap', 'Version', 'Scheduled projects', 'Projects without dates', 'Concurrent projects per person', 'Allow pauses', 'Include business effort', 'Yes', 'No', 'Approval saves the order and settings and updates planned dates. Deadlines stay unchanged.'],
+  fr: ['Ouvrir la simulation', 'Feuille de route', 'Version', 'Projets planifiés', 'Projets sans dates', 'Projets simultanés par personne', 'Autoriser les pauses', 'Compter la charge métier', 'Oui', 'Non', 'L’approbation enregistre le classement et les réglages et met à jour les dates prévues. Les échéances restent inchangées.'],
+  de: ['Simulation öffnen', 'Roadmap', 'Version', 'Geplante Projekte', 'Projekte ohne Termine', 'Gleichzeitige Projekte pro Person', 'Pausen erlauben', 'Fachaufwand einbeziehen', 'Ja', 'Nein', 'Die Freigabe speichert Reihenfolge und Einstellungen und aktualisiert die geplanten Termine. Fristen bleiben unverändert.'],
+  es: ['Abrir la simulación', 'Hoja de ruta', 'Versión', 'Proyectos planificados', 'Proyectos sin fechas', 'Proyectos simultáneos por persona', 'Permitir pausas', 'Contar la carga de negocio', 'Sí', 'No', 'La aprobación guarda el orden y los ajustes y actualiza las fechas previstas. Los plazos no cambian.'],
+};
+
+function checkProposal(p: PlanningRoadmapResponse) {
+  if (p.resumed?.trialDeadline || p.resumed?.request || p.simulatedRequest || p.resumed?.excludedProjectIds?.length) {
+    throw new BadRequestException('Remove simulated requests and trial deadlines and restore all projects before validation.');
+  }
+  if (!p.projects.length || p.projects.some((project) => !project.id)) {
+    throw new BadRequestException('A complete roadmap with readable projects is required.');
+  }
+}
+
+@Injectable()
+export class ValidateRoadmapAiMutationOperation implements AiMutationOperation<z.infer<typeof input>> {
+  readonly toolName = 'validate_roadmap' as const;
+  readonly description = 'Prepare approval of a complete portfolio roadmap. Changes planned dates only on approval. Never changes deadlines.';
+  readonly inputSchema = input;
+  readonly inputSummary = { source: 'simulation for a personal link in this message or preceding reply. new_proposal only when explicitly asked for a fresh proposal using the current settings.' };
+  readonly businessResource = 'portfolio_planning';
+  readonly writePreview = {
+    entity_type: 'roadmap',
+    fields: ['version', 'scheduled', 'undated', 'parallel', 'pauses', 'business'],
+    reversible: false,
+    prompt_hint: 'Use validate_roadmap only for an explicit request to validate the portfolio roadmap. Use source simulation for a link or the preceding simulation. Ask for the personal link if missing. Never substitute a new calculation. Use new_proposal only for an explicitly requested fresh proposal with current settings. The card links to the complete proposal. A deadline change needs its own approval.',
+  };
+
+  constructor(
+    private readonly policy: AiPolicyService,
+    private readonly projects: PortfolioProjectsCrudService,
+    private readonly audit: AuditService,
+  ) {}
+
+  private async writer(context: AiExecutionContextWithManager, zone?: string) {
+    if (context.surface !== 'chat') throw new ForbiddenException();
+    const { tenantId, userId, manager } = context;
+    const access = await this.policy.effectiveAccess(context, manager);
+    const tz = await timeZoneOf(manager, tenantId, userId, zone ?? context.timeZone);
+    const writer = { tenantId, userId, manager, access, tz };
+    assertCanValidateRoadmap(writer);
+    return writer;
+  }
+
+  async prepareCreatePreview(context: AiExecutionContextWithManager, { source }: z.infer<typeof input>): Promise<AiPreparedMutationPreview> {
+    const writer = await this.writer(context);
+    const links = context.roadmapLinks ?? [];
+    if ((source === 'simulation' && links.length !== 1) || (source === 'new_proposal' && links.length)) {
+      throw new BadRequestException('Ask for a single personal simulation link from the roadmap.');
+    }
+    const p = source === 'simulation' ? await proposeRoadmap(writer, { resume: links[0] }) : await proposeRoadmap(writer, {}, true);
+    checkProposal(p);
+    const resume = p.resumeToken ?? links[0];
+    if (!resume) throw new BadRequestException('The complete proposal could not be linked.');
+    const undated = p.projects.filter((r) => r.noDates).length;
+    return {
+      targetEntityType: 'roadmap', targetEntityId: null,
+      mutationInput: { resume, tz: writer.tz },
+      currentValues: { version: p.version?.number ?? null, scheduled: p.projects.length - undated, undated, ...p.settings },
+    };
+  }
+
+  presentPreview(preview: AiMutationPreview, language: AiWriteLanguage = 'en'): AiMutationPreviewPresentation {
+    const [open, title, version, scheduled, undated, parallel, pauses, business, yes, no, summary] = words[language];
+    const c = preview.current_values!;
+    const pending = preview.status === 'pending';
+    const value = (label: string, to: unknown) => ({ label, from: null, to: String(to) });
+    return {
+      target: {
+        entity_type: 'roadmap', entity_id: null, ref: null, title: pending ? open : title,
+        ...(pending ? { page_url: '/portfolio/planning?view=board#simulation=' + preview.mutation_input!.resume } : {}),
+      },
+      summary,
+      changes: {
+        version: { label: version, from: c.version == null ? null : String(c.version), to: String(Number(c.version ?? 0) + 1) },
+        scheduled: value(scheduled, c.scheduled), undated: value(undated, c.undated),
+        parallel: value(parallel, c.maxParallel), pauses: value(pauses, c.allowPause ? yes : no),
+        business: value(business, c.countBusinessEffort ? yes : no),
+      },
+    };
+  }
+
+  async executePreview(context: AiExecutionContextWithManager, preview: AiMutationPreview): Promise<void> {
+    const { resume, tz } = preview.mutation_input!;
+    const writer = await this.writer(context, String(tz));
+    const p = await proposeRoadmap(writer, { resume });
+    checkProposal(p);
+    await validateRoadmap(writer, {
+      ...p.resumed, weekZero: p.weekZero, basedOnVersion: p.version?.number ?? null,
+      proposal: p.projects.map(({ id, start, end }) => ({ projectId: id, start, end })),
+    }, { projects: this.projects, audit: this.audit, approval: buildAiMutationAudit(preview) });
+  }
+}

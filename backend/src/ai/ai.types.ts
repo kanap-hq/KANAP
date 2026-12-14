@@ -16,6 +16,7 @@ export type AiMutationWriteToolName =
   | 'create_document'
   | 'write_financial_plan'
   | 'adjust_funded_effort'
+  | 'validate_roadmap'
   | 'set_cost_share'
   | 'add_cost_item'
   | 'update_master_data_record'
@@ -206,6 +207,8 @@ export type AiExecutionContext = {
   surface: AiSurface;
   authMethod: AiAuthMethod;
   conversationId?: string | null;
+  /** A personal link in this chat turn or the preceding answer, never supplied by a tool call. */
+  roadmapLinks?: string[];
   requestId?: string | null;
   aiApiKeyId?: string | null;
   // Agent definition driving this execution, when the context belongs to an

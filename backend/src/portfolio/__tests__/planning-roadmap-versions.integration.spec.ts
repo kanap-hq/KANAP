@@ -39,7 +39,7 @@ type Perms = Record<string, string>;
 type Harness = { app: any; dataSource: DataSource; controller: any; Controller: any; guard: any; notified: string[] };
 
 const PORTFOLIO_ADMINISTRATOR: Perms = {
-  portfolio_requests: 'admin', portfolio_projects: 'admin', portfolio_planning: 'admin', portfolio_reports: 'admin', portfolio_settings: 'admin', tasks: 'member', users: 'reader',
+  ai_chat: 'member', portfolio_requests: 'admin', portfolio_projects: 'admin', portfolio_planning: 'admin', portfolio_reports: 'admin', portfolio_settings: 'admin', tasks: 'member', users: 'reader',
 };
 const PORTFOLIO_MEMBER: Perms = {
   portfolio_requests: 'member', portfolio_projects: 'member', portfolio_planning: 'member', portfolio_reports: 'reader', portfolio_settings: 'reader', tasks: 'member',
@@ -737,6 +737,63 @@ async function testOtherTenant(h: Harness, runner: QueryRunner, s: Seed, other: 
   }
 }
 
+async function testKad(h: Harness, runner: QueryRunner, s: Seed) {
+  const { AiToolRegistry } = require('../../ai/ai-tool.registry');
+  const { AiMutationPreviewService } = require('../../ai/ai-mutation-preview.service');
+  const { AiPolicyService } = require('../../ai/ai-policy.service');
+  const policy = h.app.get(AiPolicyService);
+  const surface = policy.assertSurfaceAccess;
+  const registry = h.app.get(AiToolRegistry);
+  const previews = h.app.get(AiMutationPreviewService);
+  const ctx = { tenantId: s.tenantId, manager: runner.manager, userId: s.users.admin, surface: 'chat',
+    authMethod: 'jwt', isPlatformHost: false, timeZone: 'Europe/Paris', conversationId: randomUUID() };
+  const proposal = (input: unknown) => callRoute(h, runner, s.tenantId, s.users.admin, 'proposePlanningRoadmap', input, h.guard, '1');
+  const prepare = (roadmapLinks: string[], overrides = {}) =>
+    registry.execute({ ...ctx, roadmapLinks, ...overrides }, 'validate_roadmap', { source: 'simulation' });
+  await runner.query('SAVEPOINT kad_approval');
+  try {
+    policy.assertSurfaceAccess = async () => undefined;
+    await runner.query(`INSERT INTO ai_conversations (id, tenant_id, user_id, title, provider, model, provider_source)
+      VALUES ($1, $2, $3, 'Portfolio', 'custom', 'test', 'custom')`, [ctx.conversationId, ctx.tenantId, ctx.userId]);
+    const p = await proposal({ settings: { maxParallel: 1, allowPause: false }, rank: [s.projects.b, s.projects.a] });
+    const resume = p.resumeToken!;
+    assert.ok(resume);
+    await assert.rejects(prepare([]));
+    await assert.rejects(prepare([resume, resume]));
+    await assert.rejects(prepare([resume], { surface: 'mcp', authMethod: 'api_key' }));
+    await assert.rejects(prepare([resume], { userId: s.users.planningOnlyAdmin }));
+    await assert.rejects(prepare([resume], { userId: s.users.admin2 }));
+    const trial = await proposal({ trialDeadline: { projectId: s.projects.b, date: p.weekZero } });
+    await assert.rejects(prepare([trial.resumeToken!]), /trial deadlines/);
+    const card = await prepare([resume]);
+    assert.equal(card.target.page_url, '/portfolio/planning?view=board#simulation=' + resume);
+    assert.equal(card.changes.parallel.to, '1');
+    assert.equal(card.changes.pauses.to, 'No');
+    assert.deepEqual(await versions(runner, s.tenantId), []);
+    const other = await registry.execute(ctx, 'validate_roadmap', { source: 'new_proposal' });
+    await runner.query('SAVEPOINT kad_access');
+    await runner.query("UPDATE role_permissions SET level = 'reader' WHERE tenant_id = $1 AND resource = 'portfolio_projects'", [s.tenantId]);
+    const denied = await previews.executePreview(ctx, other.preview_id);
+    assert.equal(denied.status, 'failed');
+    assert.deepEqual(await versions(runner, s.tenantId), []);
+    await runner.query('ROLLBACK TO SAVEPOINT kad_access');
+    const result = await previews.executePreview(ctx, card.preview_id);
+    assert.equal(result.status, 'executed', result.error_message);
+    assert.equal(result.target.page_url, undefined);
+    const saved = await versions(runner, s.tenantId);
+    assert.equal(saved[1].max_parallel, 1);
+    assert.equal((await previews.executePreview(ctx, card.preview_id)).status, 'executed');
+    assert.equal((await previews.executePreview(ctx, other.preview_id)).status, 'failed');
+    assert.deepEqual(await versions(runner, s.tenantId), saved);
+    const [audit] = await runner.query(`SELECT source, source_ref FROM audit_log
+      WHERE tenant_id = $1 AND table_name = 'portfolio_roadmap_versions' AND record_id = $2`, [s.tenantId, saved[1].id]);
+    assert.deepEqual(audit, { source: 'ai_chat', source_ref: card.preview_id });
+  } finally {
+    policy.assertSurfaceAccess = surface;
+    await runner.query('ROLLBACK TO SAVEPOINT kad_approval');
+  }
+}
+
 async function run() {
   const harness = await createHarness();
   try {
@@ -746,6 +803,7 @@ async function run() {
     try {
       const other = await seedOtherTenant(runner);
       const s = await seed(runner);
+      await testKad(harness, runner, s);
       await testRequest(harness, runner, s);
       await testValidateAndReopen(harness, runner, s);
       await testConflicts(harness, runner, s);

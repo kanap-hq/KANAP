@@ -1095,6 +1095,12 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   const text = normalizeText(raw);
   const referencedTypes = extractReferencedEntityTypes(raw);
   const hasUnknownReference = hasEntityReference(raw) && referencedTypes.size === 0;
+  const roadmapApproval = /\b(valid(?:e|er|ate|ar|a)|approuv(?:e|er)|approve|bestatige|freigeben|aprueba)\b/.test(text)
+    && /\b(feuille de route|roadmap|hoja de ruta|simulation du planning)\b/.test(text);
+  if (roadmapApproval && !/\b(comment|how|como|wie)\b/.test(text)) {
+    return { profile: buildProfile('write_business', 'write', 'roadmap approval', ['get_roadmap', 'validate_roadmap']), explicitIntent: true };
+  }
+
   // "Web" may be the name of the team whose planned work the person asks about.
   const searchText = /\b(feuille de route|roadmap|hoja de ruta|charge|workload|auslastung|carga|libere|available|disponible)\b/.test(text)
     ? text.replace(/\b(?:(?:equipe|team|equipo)[ -]+web|web[ -]+team)\b/g, 'team') : text;

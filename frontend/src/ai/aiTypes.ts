@@ -16,6 +16,7 @@ export type AiMutationWriteToolName =
   | 'create_business_record'
   | 'create_document'
   | 'write_financial_plan'
+  | 'validate_roadmap'
   | 'set_cost_share'
   | 'adjust_funded_effort'
   | 'add_cost_item'
@@ -219,6 +220,7 @@ export type AiMutationPreview = {
   tool_name: AiMutationWriteToolName;
   status: AiMutationPreviewStatus;
   target: {
+    page_url?: string;
     entity_type: string;
     entity_id: string | null;
     ref: string | null;

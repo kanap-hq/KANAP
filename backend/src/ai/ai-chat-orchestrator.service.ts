@@ -2726,6 +2726,11 @@ export class AiChatOrchestratorService {
     // Step 3: Provider streaming loop (NO DB transaction open)
     yield { type: 'activity', phase: 'analyzing', status: 'running' };
     let messages = [...providerMessages];
+    // Use the original text, before the model can shorten an opaque link. A pasted link wins.
+    const preceding = providerMessages.at(-2);
+    const linkText = latestPersonText.includes('#simulation=') ? latestPersonText
+      : preceding?.role === 'assistant' ? preceding.content : '';
+    const roadmapLinks = [...linkText.matchAll(/#simulation=([a-zA-Z0-9_-]*)/g)].map((match) => match[1]);
     let totalUsage: StreamUsage | undefined;
     let lastUsage: StreamUsage | undefined;
     let previousToolCallSignature: string | null = null;
@@ -3222,7 +3227,7 @@ export class AiChatOrchestratorService {
               if (trace) yield trace;
             }
             try {
-              result = await this.tenantExecutor.runWithContext({ ...context, conversationId }, async (ctx) => {
+              result = await this.tenantExecutor.runWithContext({ ...context, conversationId, roadmapLinks }, async (ctx) => {
                 const dispatched = await this.dispatcher.execute(ctx, {
                   capabilityName: executionToolName,
                   input: executionArgs,
