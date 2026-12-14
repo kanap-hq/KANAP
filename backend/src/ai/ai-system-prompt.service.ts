@@ -527,6 +527,11 @@ export class AiSystemPromptService {
       addSection('limits', 'Limits of what you read', limitsText(params.currentUser.screenLanguage ?? null, gap, reach));
     }
 
+    if (profile.toolNames.includes('validate_roadmap') && !params.availableTools.some((tool) => tool.name === 'validate_roadmap')) {
+      addSection('roadmap_approval', 'Roadmap approval',
+        'For a roadmap approval request, explain immediately that validation is unavailable to this account. It requires Planning administrator and Projects member access. Other accounts may have it. Do not query records, help or settings to try to validate.');
+    }
+
     if (profile.includeReadableEntityTypes && params.readableEntityTypes.length > 0) {
       addSection(
         'readable_entity_types',
