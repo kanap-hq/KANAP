@@ -109,8 +109,8 @@ export function describeSimulation(before: PlanningRoadmapResponse, after: Plann
   let met = 0;
   let uncertain = 0;
   for (const p of after.projects) {
-    if (!p.id || !p.ref) { masked = true; continue; }
-    const old = previous.get(p.id);
+    // The panel includes unnamed rows in the aggregate end and deadline counts.
+    // Never correlate their temporary keys across two calculations.
     if (p.deadline) {
       if (p.deadlineGapWeeks == null) uncertain++;
       else if (p.deadlineGapWeeks > 0) missed++;
@@ -118,6 +118,8 @@ export function describeSimulation(before: PlanningRoadmapResponse, after: Plann
     }
     if (p.end && (!last || p.end > last)) last = p.end;
     if (!p.end) unknown++;
+    if (!p.id || !p.ref) { masked = true; continue; }
+    const old = previous.get(p.id);
     if (old?.end && p.end) {
       if (p.end > old.end) later++;
       if (p.end < old.end) earlier++;
@@ -135,10 +137,11 @@ export function describeSimulation(before: PlanningRoadmapResponse, after: Plann
   const next = offset + 25;
   return {
     summary: 'Simulation only. No changes saved. Compared with a fresh proposal for the week of ' + after.weekZero
-      + ', ' + later + ' visible projects finish later and ' + earlier + ' earlier. Last known visible finish '
+      + (masked ? ', changes by project are incomplete because some rows are anonymous.' : ', ' + later + ' projects finish later and ' + earlier + ' earlier.')
+      + ' Last known finish across the whole roadmap '
       + (last ?? 'unknown') + '. Unknown finishes ' + unknown + '.'
       + ' Mandatory deadlines met ' + met + ', missed ' + missed + ', unconfirmed ' + uncertain + '.'
-      + (masked ? ' Some projects are outside your access.' : ''),
+      + (masked ? ' These totals include anonymous rows. Do not infer their identity.' : ''),
     settings: after.settings,
     ...(request && { request: { ref: request.ref, it_days: request.effortIt, business_days: request.effortBusiness } }),
     items: lines.slice(offset, next),

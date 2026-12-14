@@ -498,6 +498,8 @@ async function testRoadmapTool(h: Harness, runner: QueryRunner, s: Seed) {
     const simulate = (account: Account, simulation: object) => read(account, { simulation });
     const restrictedTrial = await simulate('bcPlanning', { max_parallel: 1 });
     assert.equal(restrictedTrial.settings.maxParallel, 1);
+    assert.match(restrictedTrial.summary, /Last known finish across the whole roadmap 20/);
+    assert.match(restrictedTrial.summary, /anonymous rows/);
     assert.match(restrictedTrial.page_url, /#simulation=[a-zA-Z0-9_-]+$/);
     for (const secret of [...s.foreignSecrets, ...s.personSecrets, 'hidden-', 'Ailleurs']) {
       assert.ok(!JSON.stringify(restrictedTrial).includes(secret), surface + ' simulation concealed ' + secret);
