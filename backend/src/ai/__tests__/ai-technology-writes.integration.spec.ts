@@ -2651,6 +2651,62 @@ async function testTechnologyAlertsUndoServicePacksExactly(harness: Harness) {
   });
 }
 
+/** The undo's final read alone diverges: the refusal names the restore, not a drift. */
+async function testTechnologyAlertsUndoFinalReadDiverges(harness: Harness) {
+  await withSeededTransaction(harness, async (runner, seed) => {
+    const ctx = context(seed, runner, 'technology-alerts-undo-final-read-success');
+    const preview = await executeToolPreview(harness, ctx, 'set_technology_vulnerability_alerts', {
+      technology: 'TEC-2', versions: [{ version: '1.26', alerts: false }],
+    });
+    await approvePreview(harness, ctx, preview);
+    const undo = await harness.tools.execute(ctx, 'undo_preview', { preview_id: preview.preview_id }) as any;
+    await approvePreview(harness, ctx, undo);
+    const [version] = await runner.query(
+      `SELECT vulnerability_alerts FROM technology_versions WHERE tenant_id = $1 AND id = $2`,
+      [seed.tenantId, seed.versions.nginx126],
+    );
+    assert.equal(version.vulnerability_alerts, null, 'the same undo succeeds when the last read agrees');
+  });
+
+  await withSeededTransaction(harness, async (runner, seed) => {
+    const ctx = context(seed, runner, 'technology-alerts-undo-final-read-diverges');
+    const preview = await executeToolPreview(harness, ctx, 'set_technology_vulnerability_alerts', {
+      technology: 'TEC-2', versions: [{ version: '1.26', alerts: false }],
+    });
+    await approvePreview(harness, ctx, preview);
+    const undo = await harness.tools.execute(ctx, 'undo_preview', { preview_id: preview.preview_id }) as any;
+    // The undo reads the alert state once before the writes and once for the equality check. Only
+    // the last read diverges: the version the undo put back to following the technology reads back
+    // with its exception, as a write that did not take.
+    const { AiMutationOperationRegistry } = require('../mutation/ai-mutation-operation.registry');
+    const alertsOperation: any = harness.app.get(AiMutationOperationRegistry).getOperation('set_technology_vulnerability_alerts');
+    const originalReadState = alertsOperation.readState;
+    let stateReads = 0;
+    alertsOperation.readState = async function (...args: any[]) {
+      stateReads++;
+      const state = await originalReadState.apply(this, args);
+      if (stateReads === 2) {
+        return {
+          ...state,
+          versions: state.versions.map((row: any) => (row.id === seed.versions.nginx126 ? { ...row, value: false } : row)),
+        };
+      }
+      return state;
+    };
+    try {
+      const failed = await approveFailingPreview(harness, ctx, undo);
+      assert.equal(
+        failed.error_message,
+        'The vulnerability alerts of TEC-2 - nginx could not be restored exactly.',
+        'the refusal names the restore it could not make, not a drift before the writes',
+      );
+    } finally {
+      alertsOperation.readState = originalReadState;
+    }
+    assert.equal(stateReads, 2, 'the undo reads the alert state once before the writes and once at the end');
+  });
+}
+
 /** A null exception carries the service packs too, and the card names them. */
 async function testTechnologyAlertsNullPropagationCard(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
@@ -2754,6 +2810,7 @@ async function run() {
     await testTechnologyAlerts(harness);
     await testTechnologyAlertsUndoOfAVersionException(harness);
     await testTechnologyAlertsUndoServicePacksExactly(harness);
+    await testTechnologyAlertsUndoFinalReadDiverges(harness);
     await testTechnologyAlertsNullPropagationCard(harness);
     await testTechnologyAlertsBaseAndPackRefused(harness);
     await testTechnologyDetailRead(harness);
