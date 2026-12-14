@@ -3357,6 +3357,12 @@ export class AiChatOrchestratorService {
               simulationLinks.set(JSON.stringify(parsedArgs?.simulation), result.page_url);
               result = { ...result, page_url: undefined, link_in_reply: true };
             }
+            // The chat and the panel already link to the exact proposal via the preview.
+            // Keep its personal token out of generated prose and the model's tool history.
+            if (tc.name === 'validate_roadmap' && result && typeof result === 'object' && 'target' in result
+              && result.target && typeof result.target === 'object' && 'page_url' in result.target) {
+              result = { ...result, target: { ...result.target, page_url: undefined } };
+            }
             const validation = buildStructuredToolResultValidation(tc.name, result);
             const toolContent = JSON.stringify({
               tool_call_id: tc.id,

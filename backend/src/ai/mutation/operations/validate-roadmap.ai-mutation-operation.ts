@@ -77,7 +77,7 @@ export class ValidateRoadmapAiMutationOperation implements AiMutationOperation<z
     entity_type: 'roadmap',
     fields: ['version', 'scheduled', 'undated', 'parallel', 'pauses', 'business'],
     reversible: false,
-    prompt_hint: 'Use validate_roadmap only for an explicit request to validate the portfolio roadmap. Use source simulation for a link or the preceding simulation. Ask for the personal link if missing. Never substitute a new calculation. Use new_proposal only for an explicitly requested fresh proposal with current settings. The card links to the complete proposal. A deadline change needs its own approval.',
+    prompt_hint: 'Use validate_roadmap only for an explicit request to validate the portfolio roadmap. Use source simulation for a link or the preceding simulation. Ask for the personal link if missing. Never substitute a new calculation. Use new_proposal only for an explicitly requested fresh proposal with current settings. The chat and approval panel already link to the complete proposal. Do not generate a link. A deadline change needs its own approval.',
   };
 
   constructor(

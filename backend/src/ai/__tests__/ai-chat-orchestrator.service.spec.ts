@@ -731,6 +731,36 @@ async function testSimulationLinkBelongsToTheReply() {
   assert.ok(!JSON.stringify(recordedRequests[1]).includes(page_url));
 }
 
+async function testApprovalLinkStaysOnThePreview() {
+  const page_url = '/portfolio/planning?view=board#simulation=' + 'A1_b'.repeat(220);
+  const name = 'validate_roadmap';
+  const card = {
+    preview_id: 'preview-1', tool_name: name, status: 'pending', changes: {},
+    target: { entity_type: 'roadmap', title: 'Roadmap', page_url },
+  };
+  const { orchestrator, persistedMessages, recordedRequests } = createOrchestrator({
+    availableTools: [{ name, category: 'mutation', description: 'Validate', input_summary: {}, read_only: false, surfaces: ['chat'] }],
+    providerEvents: [
+      { type: 'tool_call_start', id: 'tc-1', name },
+      { type: 'tool_call_delta', id: 'tc-1', arguments: '{"source":"new_proposal"}' },
+      { type: 'tool_call_end', id: 'tc-1' },
+      { type: 'done' },
+    ],
+    providerToolEvents: [{ type: 'text_delta', text: 'Preview ready.' }, { type: 'done' }],
+    toolResult: card,
+  });
+  const events = await collectEvents(orchestrator.stream({
+    context: { tenantId: 'tenant-1', userId: 'user-1', isPlatformHost: false, surface: 'chat', authMethod: 'jwt' },
+    userMessage: 'Validate a new roadmap proposal with the current settings.',
+  }));
+  const shown = events.find(e => e.type === 'preview');
+  assert.equal(shown?.target.page_url, page_url);
+  const stored = persistedMessages.find(m => m.role === 'tool').content;
+  assert.equal(JSON.parse(stored).result.preview_id, card.preview_id);
+  assert.ok(!stored.includes(page_url));
+  assert.ok(!JSON.stringify(recordedRequests[1]).includes(page_url));
+}
+
 async function testToolCallFlow() {
   const { orchestrator, providerCallCount, toolExecuteCount, recordedRequests } = createOrchestrator({
     providerEvents: [
@@ -5210,6 +5240,7 @@ async function run() {
   await testAnswerCutAtTheLongestAnswerSaysSo();
   await testAnswerEndedNormallyGetsNoNotice();
   await testSimulationLinkBelongsToTheReply();
+  await testApprovalLinkStaysOnThePreview();
   await testToolCallFlow();
   await testAssistantMessagesRecordTheirModelPricesAndCost();
   await testIncludedModelMessagesRecordAZeroCost();
