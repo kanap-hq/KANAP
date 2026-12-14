@@ -208,17 +208,15 @@ function ProjectPanel({ w, projectKey, onRemove, trialDeadline, onTrial }: Trial
       )}
       {p.id && !request && onTrial && (
         <Box sx={{ mx: '18px', mt: 1.5 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', mb: 0.5 }}>
-            <Typography className="rp-text">{t(`${K}.explore.trial`)}</Typography>
-            {trialDeadline?.projectId === p.id && (
-              <Button variant="action" onMouseDown={(e) => e.preventDefault()} onClick={() => onTrial(p.id!, '')}>
-                {t(`${K}.explore.clearDate`)}
-              </Button>
-            )}
-          </Box>
+          <Typography sx={{ fontSize: 13, mb: 0.5 }}>{t(`${K}.explore.trial`)}</Typography>
           <DateEUField hideLabel label={t(`${K}.explore.trial`)} size="small"
             valueYmd={trialDeadline?.projectId === p.id ? trialDeadline.date : ''}
             onChangeYmd={(date) => onTrial(p.id!, date)} />
+          {trialDeadline?.projectId === p.id && (
+            <Button variant="action" sx={{ mt: 0.5 }} onMouseDown={(e) => e.preventDefault()} onClick={() => onTrial(p.id!, '')}>
+              {t(`${K}.explore.clearDate`)}
+            </Button>
+          )}
         </Box>
       )}
       <PropertyGroup sx={{ pt: '8px' }}>
