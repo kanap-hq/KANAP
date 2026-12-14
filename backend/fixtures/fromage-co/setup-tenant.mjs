@@ -734,6 +734,8 @@ async function recommendedColumns() {
   const state = await apiGet('/analytics-axes/recommended');
   const axes = items(await apiGet('/analytics-axes'));
   const byKey = new Map(state.items.map((item) => [item.code, item]));
+  const missingValues = [];
+  const files = Object.entries(BUDGET_ITEM_FILES).map(([scope, file]) => ({ scope, rows: readCsv(file) }));
   const dimensions = {};
   for (const [column, key] of Object.entries(RECOMMENDED_COLUMNS)) {
     const item = byKey.get(key);
@@ -741,15 +743,32 @@ async function recommendedColumns() {
     const axis = axes.find((candidate) => candidate.id === item.axis_id);
     const names = new Map();
     for (const value of item.values) {
-      // A value the administrator renamed or deleted: the import creates the English one.
-      if (!value.name) info(`${item.name}: no value stands for '${value.english_name}'; the budget import creates it`);
+      // Older workspaces can have only part of a recommended list. Add just the values
+      // used by the examples, through the dimension import before the budget file.
+      if (!value.name && files.some(({ scope, rows }) =>
+        (!axis?.applies_to || axis.applies_to === scope)
+          && rows.some((row) => row[`analytics:${column}`] === value.english_name))) {
+        missingValues.push([item.axis_code, value.english_name]);
+      }
       names.set(lower(value.english_name), value.name ?? value.english_name);
     }
     dimensions[column] = { code: item.axis_code, name: item.name, appliesTo: axis?.applies_to ?? null, names };
   }
   const ppeType = axes.find((axis) => lower(axis.code) === 'ppe_type');
-  if (ppeType) info(`${ppeType.name}: filled on the CAPEX lines from the cost pool (Hardware, else Software)`);
-  return { dimensions, ppeType: ppeType ? ppeType.code : null };
+  if (ppeType) {
+    const values = await listAllPages(`/analytics-categories?axis_id=${ppeType.id}&includeDisabled=true`);
+    const existing = new Set(values.map((value) => lower(value.name)));
+    const capex = files.find((file) => file.scope === 'capex');
+    for (const name of new Set(capex.rows.map(ppeTypeValue))) {
+      if (!existing.has(lower(name))) missingValues.push([ppeType.code, name]);
+    }
+    info(`${ppeType.name}: filled on the CAPEX lines from the cost pool (Hardware, else Software)`);
+  }
+  return { dimensions, ppeType: ppeType ? ppeType.code : null, missingValues };
+}
+
+function ppeTypeValue(row) {
+  return lower(row['analytics:cost_pool']) === 'hardware' ? 'Hardware' : 'Software';
 }
 
 /**
@@ -767,7 +786,7 @@ function withTenantDimensions(rows, scope, { dimensions, ppeType }) {
   const mapped = rows.map((row) => {
     const out = {};
     if (scope === 'capex' && ppeType) {
-      out[`analytics:${ppeType}`] = lower(row['analytics:cost_pool']) === 'hardware' ? 'Hardware' : 'Software';
+      out[`analytics:${ppeType}`] = ppeTypeValue(row);
     }
     for (const [column, value] of Object.entries(row)) {
       const dimension = column.startsWith('analytics:') ? dimensions[column.slice('analytics:'.length)] : null;
@@ -928,9 +947,8 @@ async function importBudgetLines(scope, tenantDimensions, existingNumbers, langu
 }
 
 /** The OPEX and CAPEX lines through the budget file, then the refreshed index. */
-async function importBudgetItems(language) {
+async function importBudgetItems(language, tenantDimensions) {
   const before = await budgetItemIndex();
-  const tenantDimensions = await recommendedColumns();
   for (const scope of ['opex', 'capex']) {
     await importBudgetLines(scope, tenantDimensions, numbersByName(before, scope), language);
   }
@@ -1106,10 +1124,10 @@ async function ensureCaveRequestConverted() {
 }
 
 /** The data set's own dimension values, named in the tenant's seed language. English sends the file as it is. */
-async function importAnalyticsValues(language) {
+async function importAnalyticsValues(language, missingValues) {
   const name = '27-analytics-values.csv';
   info(`Importing ${name}`);
-  const text = analyticsValuesText(language, fixtureText(name));
+  const text = analyticsValuesText(language, fixtureText(name), missingValues);
   const result = await request('POST', '/analytics-categories/import?dryRun=false', undefined, {
     uploadBytes: Buffer.from(text, 'utf8'),
     uploadName: name,
@@ -2550,7 +2568,8 @@ async function runImports(language) {
   await ensureDemoUsers();
   step('budget-setup');
   await importCsv('26-cost-centers.csv', '/cost-centers/import');
-  await importAnalyticsValues(language);
+  const tenantDimensions = await recommendedColumns();
+  await importAnalyticsValues(language, tenantDimensions.missingValues);
   await importCsv('28-working-day-calendars.csv', '/working-day-profiles/import');
   step('applications');
   await importCsv('11-business-processes.csv', '/business-processes/import');
@@ -2558,7 +2577,7 @@ async function runImports(language) {
   step('contracts');
   await importCsv('13-contracts.csv', '/contracts/import');
   step('budget');
-  const budgetIndex = await importBudgetItems(language);
+  const budgetIndex = await importBudgetItems(language, tenantDimensions);
   await runBudget(budgetIndex);
   await linkContactsToSuppliers();
   step('portfolio');

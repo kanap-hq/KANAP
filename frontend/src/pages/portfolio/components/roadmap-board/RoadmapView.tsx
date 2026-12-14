@@ -12,6 +12,7 @@ import RoadmapComparison from './RoadmapComparison';
 import RequestSimulation from './RequestSimulation';
 import RoadmapBoard from './RoadmapBoard';
 import RoadmapPanel from './RoadmapPanel';
+import RoadmapVersions from './RoadmapVersions';
 import { RoadmapFacts, RoadmapSettings } from './RoadmapSummary';
 import { arrivalOf, personLoad, type ArrivalMiss } from './panels';
 import type { Exploration, RoadmapProject, RoadmapScale, RoadmapSelection } from './types';
@@ -37,6 +38,7 @@ export default function RoadmapView() {
 function RoadmapContent() {
   const { t } = useTranslation(['portfolio', 'errors']);
   const { hasLevel, subscription } = useAuth();
+  const [versionsOpen, setVersionsOpen] = React.useState(false);
   const [confirm, setConfirm] = React.useState(false);
   const [scale, setScale] = React.useState<RoadmapScale>('week');
   const [selection, setSelection] = React.useState<RoadmapSelection>(null);
@@ -278,10 +280,18 @@ function RoadmapContent() {
             )}
           </>
         ) : (
-          <Button variant="action-primary" sx={{ ml: 'auto' }} disabled={pending} aria-busy={pending}
-            onClick={() => calculate()}>
-            <WorkingLabel working={pending}>{t(E + '.propose')}</WorkingLabel>
-          </Button>
+          <Stack direction="row" gap={1} sx={{ ml: 'auto' }}>
+            {data.version && (
+              <Button variant="action" disabled={pending} onClick={() => setVersionsOpen(true)}>{t('planning.board.versions.title')}</Button>
+            )}
+            {versionsOpen && <RoadmapVersions close={() => setVersionsOpen(false)} simulate={(next) => {
+              select(null);
+              calculate(next);
+            }} />}
+            <Button variant="action-primary" disabled={pending} aria-busy={pending} onClick={() => calculate()}>
+              <WorkingLabel working={pending}>{t(E + '.propose')}</WorkingLabel>
+            </Button>
+          </Stack>
         )}
       </Stack>
       {requestUnavailable && <Box role="alert" sx={{ mb: 1, fontSize: 13, color: 'kanap.danger' }}>

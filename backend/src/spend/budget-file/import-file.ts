@@ -182,7 +182,7 @@ function assertFreshForLimited(prepared: Prepared, client: BudgetFileSnapshotLin
 export async function importBudgetFile(input: {
   scope: BudgetFileScope;
   file: Buffer;
-  snapshot: { lines: BudgetFileSnapshotLine[] };
+  snapshot: BudgetFileReport['snapshot'];
   manager: EntityManager;
   tenantId: string;
   userId: string | null;
@@ -252,6 +252,7 @@ interface Prepared {
 }
 
 async function prepare(input: {
+  snapshot: BudgetFileReport['snapshot'];
   scope: BudgetFileScope;
   file: Buffer;
   manager: EntityManager;
@@ -275,7 +276,7 @@ async function prepare(input: {
     dateOrder: input.dateOrder,
     decimalMark: input.decimalMark,
   });
-  return checkBudgetFile(input.manager, input.tenantId, {
+  const prepared = await checkBudgetFile(input.manager, input.tenantId, {
     scope: input.scope,
     read,
     language: input.language,
@@ -287,6 +288,9 @@ async function prepare(input: {
     matching: input.matching,
     allowedCurrencies: input.allowedCurrencies,
   });
+  // Check both before and after the lock, even if the new dimension would refuse a value.
+  if (input.snapshot.ignoredDefault !== prepared.report.snapshot.ignoredDefault) throw new ConflictException(PREFLIGHT_STALE);
+  return prepared;
 }
 
 function sameSnapshot(client: BudgetFileSnapshotLine[], fresh: BudgetFileSnapshotLine[]): boolean {
@@ -307,7 +311,7 @@ function sameSnapshot(client: BudgetFileSnapshotLine[], fresh: BudgetFileSnapsho
 }
 
 /** The snapshot the client sends back. A missing or broken one is a 400. */
-export function parseBudgetSnapshot(raw: unknown): { lines: BudgetFileSnapshotLine[] } {
+export function parseBudgetSnapshot(raw: unknown): BudgetFileReport['snapshot'] {
   let value = raw;
   if (typeof raw === 'string') {
     if (raw.trim() === '') throw new BadRequestException('The preflight snapshot is missing. Run the preflight again.');
@@ -321,7 +325,7 @@ export function parseBudgetSnapshot(raw: unknown): { lines: BudgetFileSnapshotLi
     throw new BadRequestException('The preflight snapshot is missing. Run the preflight again.');
   }
   const lines = (value as { lines: unknown[] }).lines.map(parseSnapshotLine);
-  return { lines };
+  return 'ignoredDefault' in value && value.ignoredDefault === true ? { lines, ignoredDefault: true } : { lines };
 }
 
 function parseSnapshotLine(raw: unknown): BudgetFileSnapshotLine {
@@ -986,12 +990,21 @@ async function createDimensionValues(
     for (const change of plan.analytics) {
       if (!change.createName) continue;
       const axisId = ids.get(`axis:${change.code}`);
-      if (!axisId) continue;
+      if (!axisId) throw new ConflictException(PREFLIGHT_STALE);
       wanted.set(`${change.code}:${change.createName.toLowerCase()}`, { axisId, code: change.code, name: change.createName });
     }
   }
   const rows = Array.from(wanted.values());
   if (rows.length === 0) return ids;
+  // The switch can change after the second check. Keep these dimensions open through the insert.
+  const axisIds = [...new Set(rows.map((row) => row.axisId))];
+  const open = await manager.query(
+    `SELECT id FROM analytics_axes
+      WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND open_values AND status = 'enabled'
+      ORDER BY id FOR SHARE`,
+    [tenantId, axisIds],
+  );
+  if (open.length !== axisIds.length) throw new ConflictException(PREFLIGHT_STALE);
   // New values go last in their dimension, in file order: positions after the dimension's highest.
   const inserted: Array<{ id: string; axis_id: string; name: string }> = await manager.query(
     `INSERT INTO analytics_categories (tenant_id, axis_id, name, status, sort_order)
