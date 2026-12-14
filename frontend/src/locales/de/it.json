@@ -749,6 +749,7 @@
     },
     "interfaces": {
       "title": "Schnittstellen",
+      "noMiddleware": "Ohne Middleware",
       "addInterface": "Schnittstelle hinzufügen",
       "duplicateInterface": "Schnittstelle duplizieren",
       "alsoDeleteBindings": "Zugehörige Bindungen ebenfalls löschen",
@@ -991,6 +992,7 @@
       "company": "Unternehmen",
       "allCompanies": "Alle Unternehmen",
       "infraServices": "Infrastrukturdienste",
+      "linkLabel": "Kantenbeschriftung",
       "showMiddleware": "Middleware anzeigen",
       "building": "Schnittstellenkarte für {{env}} wird erstellt…",
       "loadFailed": "Schnittstellenkarte konnte nicht geladen werden",

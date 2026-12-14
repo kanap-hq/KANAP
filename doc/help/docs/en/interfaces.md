@@ -38,10 +38,11 @@ The Interfaces grid shows your integration registry at a glance.
 **Default columns**:
 
 - **Reference**: The reference Kadratis assigns (`INT-4`)
-- **Interface code**: Your own short code, when set
 - **Name**: Interface name
 - **Environments**: Coloured dots showing which environments already have bindings configured (e.g., PROD, QA, DEV)
 - **Source App** and **Target App**: The connected applications
+- **Route type** shows whether the route is **Direct** or **Via middleware**.
+- **Middleware** lists the applications on the route in alphabetical order.
 - **Companies**: The companies of the interface (see [Companies of an interface](#companies-of-an-interface))
 - **Lifecycle**: Current status
 - **Criticality**: Business importance
@@ -50,6 +51,7 @@ The Interfaces grid shows your integration registry at a glance.
 **Additional columns** (via column chooser):
 
 - **Business process**: Linked business process
+- **Interface code**: Your own short code, when set
 - **Data category**: Type of data being transferred
 - **Contains PII**: Whether the interface handles personal data
 - **Restricted to**: The companies the interface is restricted to, when it is
@@ -59,8 +61,9 @@ The Interfaces grid shows your integration registry at a glance.
 
 **Filtering**:
 
-- Quick search across all text columns
+- Quick search by name, reference, interface code or business purpose
 - Column filters on the text columns
+- In **Middleware**, select one or more applications. Each interface that uses any of them appears once. The application reference (`APP-7`) distinguishes identical names. Select **No middleware** to find interfaces with no middleware assigned. Combine this filter with **Route type** to narrow the results.
 - **Companies** and **Restricted to** filter by company. **None** finds the interfaces without a company
 - **Company outside the applications** filters on **Yes** to find the restrictions to review
 - **Lifecycle**, **Criticality**, **Business process**, **Data category** and **Contains PII** use checkbox filters, so you can pick several values at once. The **Criticality** filter also offers **(Blank)** for interfaces without a criticality
