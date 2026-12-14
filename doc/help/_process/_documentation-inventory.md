@@ -28,6 +28,7 @@ _Note: Supplemental Fast Track guides are excluded from these route-based counts
 
 | Date | Doc File | Changes |
 |------|----------|---------|
+| 2026-12-13 | `portfolio-planning.md`, `portfolio-requests.md` (en, fr, de, es) | Explain how to simulate a request, adjust its effort and check the delivery week before conversion. |
 | 2026-12-13 | `portfolio-planning.md` (en, fr, de, es) | Explain how to explore a plan, compare settings, restore removed projects and validate a roadmap, including who can update dates and which dates change. |
 | 2026-12-13 | `portfolio-planning.md`, `portfolio-projects.md`, getting started and indexes (en, fr, de, es) | Document weekly workload exports from the roadmap and retire the former generator. |
 | 2026-12-12 | `portfolio-planning.md`, `portfolio-team-members.md`, `portfolio-projects.md` (en) | Planning opens on the **Roadmap**: the three views (Roadmap, Timeline, Previous generator) in the page address, the rights (planning and projects in read to open; portfolio reports to name the people and to lift the mask on projects), the four facts, the settings and version read only, the board, the three side panels (why this date, person, to complete) and the record pages' roadmap icon. The former generator is the **Previous generator**. Contributors: the availability in days per week beside the days per month, and the roadmap icon. Projects: the roadmap icon in the header. `doc-update-map.tsv` maps `roadmap-board/**`. |

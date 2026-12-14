@@ -2,12 +2,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../../../api';
 import { getApiErrorCode } from '../../../../utils/apiErrorMessage';
 import type { Exploration, RoadmapResponse } from './types';
-import { roadmapPath, useRoadmap } from './useRoadmap';
+import { roadmapPath, useRoadmap, useRequestSearchKey } from './useRoadmap';
 
 type Proposal = { roadmap: RoadmapResponse; input: Exploration; restart?: 'version' | 'comparison' };
 
-function body({ settings, rank, removed }: Exploration) {
-  return { settings, ...(rank && { rank }), excludedProjectIds: removed.map((p) => p.id) };
+function body({ settings, rank, removed, request }: Exploration) {
+  return { settings, ...(request && { request }), ...(rank && { rank }), excludedProjectIds: removed.map((p) => p.id) };
 }
 
 export async function propose(input: Exploration | undefined, tz: string, signal?: AbortSignal): Promise<RoadmapResponse> {
@@ -32,7 +32,7 @@ function visibleInput(input: Exploration | undefined, roadmap: RoadmapResponse):
   });
   const readable = new Set(slots);
   const rank = input?.rank?.filter((id) => readable.has(id));
-  return { settings: roadmap.settings, removed, rank, slots };
+  return { settings: roadmap.settings, removed, rank, slots, request: input?.request };
 }
 
 export function moveProject(roadmap: RoadmapResponse, input: Exploration, from: string, to: string) {
@@ -49,14 +49,28 @@ export function moveProject(roadmap: RoadmapResponse, input: Exploration, from: 
   return { ...input, rank, slots: rank };
 }
 
+export function lostAccess(error: unknown) {
+  const refusal = error as { response?: { status?: number } } | undefined;
+  return refusal?.response?.status === 403 || getApiErrorCode(refusal) === 'roadmap_request_unavailable';
+}
+
 export function useExploration() {
   const client = useQueryClient();
   const opening = useRoadmap();
   const { queryKey, tz } = opening;
+  const searchKey = useRequestSearchKey();
+  function clearOpening() {
+    // Participation can change while the simulation is open. Forget every search term.
+    client.removeQueries({ queryKey: ['relation-add', searchKey] });
+    void client.resetQueries({ queryKey, exact: true });
+  }
   // TanStack observes the last gesture only. While it runs, and on failure, keep the last
   // successful board together with the exact input that produced it.
   const calculation = useMutation({
     gcTime: 0,
+    onError: (error) => {
+      if (lostAccess(error)) clearOpening();
+    },
     mutationFn: async ({ input, previous, reference }: {
       input?: Exploration;
       previous?: Proposal;
@@ -65,12 +79,12 @@ export function useExploration() {
       // The reference from Compare can be the first answer to reveal a change of access.
       // Show only what it still names, and require a fresh proposal before doing anything else.
       const roadmap = reference ?? await propose(input, tz);
-      const versionMoved = !!input && previous?.roadmap.version?.number !== roadmap.version?.number;
+      const versionMoved = !!input && (previous ? previous.roadmap : opening.data)?.version?.number !== roadmap.version?.number;
       const restart = reference ? 'comparison' : versionMoved ? 'version' : undefined;
       return { roadmap, input: visibleInput(input, roadmap), restart };
     },
   });
-  const shown = calculation.data ?? calculation.variables?.previous;
+  const shown = lostAccess(calculation.error) ? undefined : calculation.data ?? calculation.variables?.previous;
   const validation = useMutation({
     mutationFn: async ({ input, roadmap }: Proposal) => {
       const payload = {
@@ -109,7 +123,7 @@ export function useExploration() {
       validation.reset();
       // A project the opening once named may now be masked. Hide that cache entry
       // before dropping the proposal, including while the new opening loads.
-      void client.resetQueries({ queryKey, exact: true });
+      clearOpening();
       calculation.reset();
     },
   };

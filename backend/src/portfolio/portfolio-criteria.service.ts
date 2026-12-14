@@ -1,3 +1,4 @@
+import { requestEffort } from './services/request-conversion';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, EntityManager } from 'typeorm';
@@ -1188,68 +1189,8 @@ export class PortfolioCriteriaService {
     tenantId: string,
     opts?: { manager?: EntityManager },
   ): Promise<{ estimated_effort_it: number | null; estimated_effort_business: number | null }> {
-    const mg = opts?.manager ?? this.repo.manager;
-    const criteriaRepo = mg.getRepository(PortfolioCriterion);
-    const valuesRepo = mg.getRepository(PortfolioCriterionValue);
-
-    // Find Time estimation criteria by system_key
-    const timeEstimationCriteria = await criteriaRepo.find({
-      where: [
-        { tenant_id: tenantId, system_key: 'time_estimation_it' },
-        { tenant_id: tenantId, system_key: 'time_estimation_business' },
-      ],
-    });
-
-    let estimatedEffortIt: number | null = null;
-    let estimatedEffortBusiness: number | null = null;
-
-    for (const criterion of timeEstimationCriteria) {
-      const selectedValueId = criteriaValues[criterion.id];
-      if (!selectedValueId) continue;
-
-      // Get the selected value
-      const selectedValue = await valuesRepo.findOne({ where: { id: selectedValueId } });
-      if (!selectedValue) continue;
-
-      // Parse the label to get effort
-      const effort = this.parseEffortFromLabel(selectedValue.label);
-
-      if (criterion.system_key === 'time_estimation_it') {
-        estimatedEffortIt = effort;
-      } else if (criterion.system_key === 'time_estimation_business') {
-        estimatedEffortBusiness = effort;
-      }
-    }
-
-    return {
-      estimated_effort_it: estimatedEffortIt,
-      estimated_effort_business: estimatedEffortBusiness,
-    };
-  }
-
-  /**
-   * Parse an effort range label (e.g., "10-20 MD", ">50 MD") to a single effort value.
-   * Uses middle of range for normal ranges, and low + 50% for open-ended ranges.
-   */
-  private parseEffortFromLabel(label: string): number | null {
-    if (!label) return null;
-
-    // Handle open-ended range like ">50 MD"
-    const openMatch = label.match(/^>(\d+)/);
-    if (openMatch) {
-      const low = parseInt(openMatch[1], 10);
-      return low + (low * 0.5); // e.g., >50 -> 75
-    }
-
-    // Handle normal range like "10-20 MD" or "0-10 MD"
-    const rangeMatch = label.match(/^(\d+)-(\d+)/);
-    if (rangeMatch) {
-      const low = parseInt(rangeMatch[1], 10);
-      const high = parseInt(rangeMatch[2], 10);
-      return (low + high) / 2; // e.g., 10-20 -> 15
-    }
-
-    return null;
+    const { effortIt, effortBusiness } = await requestEffort(opts?.manager ?? this.repo.manager, tenantId, criteriaValues);
+    return { estimated_effort_it: effortIt, estimated_effort_business: effortBusiness };
   }
 
   // ==================== DEFAULT CRITERIA SEEDING ====================
