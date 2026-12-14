@@ -4,6 +4,7 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
 import { readMiddleware } from '../interface-middleware';
+import { readEffectiveLegs, readInterfaceUsage, type EffectiveBinding } from '../interface-usage-read';
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
@@ -27,6 +28,9 @@ import { shareRecipientsOf } from '../../notifications/share-recipients';
 import { displayName } from '../../common/display-name';
 import { NotificationsService } from '../../notifications/notifications.service';
 import {
+  assertInterfaceUsageReader,
+  usageResponse,
+  type InterfaceDetailOptions,
   InterfacesBaseService,
   publicLeg,
   ServiceOpts,
@@ -59,6 +63,16 @@ const SPECIFICATION_SOURCE_FIELDS = [
 function specificationSourceText(value: unknown): string | null {
   if (value == null) return null;
   return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+/** Match the historical distinct-leg aggregate, including bindings still missing a parent. */
+function coverageByEnvironment(bindings: EffectiveBinding[]) {
+  const grouped = new Map<string, Set<string>>();
+  for (const { environment, interface_leg_id } of bindings) {
+    if (!grouped.has(environment)) grouped.set(environment, new Set());
+    grouped.get(environment)!.add(interface_leg_id);
+  }
+  return Array.from(grouped, ([environment, ids]) => ({ environment, linked_legs: ids.size }));
 }
 
 /**
@@ -122,19 +136,20 @@ export class InterfacesCrudService extends InterfacesBaseService {
   /**
    * Get a single interface by ID with optional relations.
    */
-  async get(id: string, query: any, opts?: ServiceOpts) {
+  async get(id: string, query: any, opts?: InterfaceDetailOptions) {
     const repo = this.getRepo(opts?.manager);
     const mg = opts?.manager ?? repo.manager;
+    if (opts?.usageReader) await assertInterfaceUsageReader(mg, opts.usageReader);
     const interfaceDbId = await this.resolveInterfaceIdentifier(id, mg);
     const include = this.parseInclude(query?.include);
     const qb = repo.createQueryBuilder('i');
-    qb.leftJoin('applications', 'sa', 'sa.id = i.source_application_id');
-    qb.leftJoin('applications', 'ta', 'ta.id = i.target_application_id');
-    qb.leftJoin('business_processes', 'bp', 'bp.id = i.business_process_id');
+    qb.leftJoin('applications', 'sa', 'sa.tenant_id = i.tenant_id AND sa.id = i.source_application_id');
+    qb.leftJoin('applications', 'ta', 'ta.tenant_id = i.tenant_id AND ta.id = i.target_application_id');
+    qb.leftJoin('business_processes', 'bp', 'bp.tenant_id = i.tenant_id AND bp.id = i.business_process_id');
     qb.addSelect('sa.name', 'source_name');
     qb.addSelect('ta.name', 'target_name');
     qb.addSelect('bp.name', 'business_process_name');
-    qb.where('i.id = :id', { id: interfaceDbId });
+    qb.where('i.tenant_id = app_current_tenant() AND i.id = :id', { id: interfaceDbId });
     const { raw, entities } = await qb.getRawAndEntities();
     const entity = entities[0];
     if (!entity) throw new NotFoundException('Interface not found');
@@ -143,19 +158,42 @@ export class InterfacesCrudService extends InterfacesBaseService {
     data.source_application_name = r.source_name || null;
     data.target_application_name = r.target_name || null;
     data.business_process_name = r.business_process_name || null;
+    if (r.source_name == null) data.source_application_id = null;
+    if (r.target_name == null) data.target_application_id = null;
+    if (r.business_process_name == null) data.business_process_id = null;
 
     const includeRelations = include.has('relations');
+    const where = { tenant_id: entity.tenant_id, interface_id: interfaceDbId };
+    const usage = opts?.usageReader && (include.has('instances') || include.has('environment_coverage'))
+      ? await readInterfaceUsage(mg, entity.tenant_id, [interfaceDbId]) : undefined;
 
     if (include.has('legs')) {
-      const legRepo = this.getLegRepo(mg);
-      data.legs = (await legRepo.find({
-        where: { tenant_id: entity.tenant_id, interface_id: interfaceDbId },
-        order: { order_index: 'ASC', created_at: 'ASC' },
-      })).map(publicLeg);
+      const legs = usage?.legs ?? await readEffectiveLegs(mg, entity.tenant_id, [interfaceDbId]);
+      data.legs = opts?.usageReader ? legs : legs.map(publicLeg);
     }
 
-    if (include.has('environment_coverage')) {
-      // Only counts. A binding can repeat a leg for several deployments.
+    if (usage) {
+      const { legs, bindings, paths } = usage;
+      const environments = coverageByEnvironment(bindings);
+      data.environment_count = environments.length;
+      data.interface_instance_count = paths.length;
+      data.usage_count = bindings.length;
+      data.configuration_count = new Set(bindings.map((row) => row.configuration_key)).size;
+      data.shared_leg_count = new Set(legs.map((leg) => leg.shared_leg_id).filter(Boolean)).size;
+      if (include.has('instances')) {
+        data.instances = paths.map((path) => ({ ...path, usages: path.usages.map(usageResponse) }));
+        data.unassigned_bindings = bindings.filter((row) => row.anomalies.includes('missing_interface_instance')).map(usageResponse);
+      }
+      if (include.has('environment_coverage')) {
+        data.environment_coverage = {
+          total_legs: legs.length, environments,
+          instances: paths.map(({ id, environment, covered_legs, total_legs, continuity }) => ({
+            interface_instance_id: id, environment, covered_legs, total_legs, continuity,
+          })),
+        };
+      }
+    } else if (include.has('environment_coverage')) {
+      // The public count alone needs neither deployment details nor company rules.
       const rows = await mg.query(
         `SELECT b.environment, count(DISTINCT b.interface_leg_id)::int AS linked_legs
          FROM interface_bindings b
@@ -164,14 +202,14 @@ export class InterfacesCrudService extends InterfacesBaseService {
         [entity.tenant_id, interfaceDbId],
       );
       data.environment_coverage = {
-        total_legs: data.legs?.length ?? await this.getLegRepo(mg).countBy({ tenant_id: entity.tenant_id, interface_id: interfaceDbId }),
+        total_legs: data.legs?.length ?? await this.getLegRepo(mg).countBy(where),
         environments: rows,
       };
     }
 
     if (includeRelations || include.has('owners')) {
       const repoOwner = mg.getRepository(InterfaceOwner);
-      data.owners = await repoOwner.find({ where: { interface_id: interfaceDbId } as any });
+      data.owners = await repoOwner.find({ where });
     }
     // The interface's companies (`interface-companies.ts`): the effective ones, always; its restriction,
     // each link with its company's name and its I2 flag, with the relations.
@@ -180,7 +218,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     if (includeRelations || include.has('companies')) {
       const repoCompany = mg.getRepository(InterfaceCompany);
       const byCompany = new Map((companies?.restriction ?? []).map((link) => [link.company_id, link]));
-      data.companies = (await repoCompany.find({ where: { interface_id: interfaceDbId } as any })).map((link) => ({
+      data.companies = (await repoCompany.find({ where })).map((link) => ({
         ...link,
         name: byCompany.get(link.company_id)?.name ?? null,
         out_of_rule: byCompany.get(link.company_id)?.out_of_rule ?? false,
@@ -188,37 +226,39 @@ export class InterfacesCrudService extends InterfacesBaseService {
     }
     if (includeRelations || include.has('dependencies')) {
       const repoDep = mg.getRepository(InterfaceDependency);
-      data.dependencies = await repoDep.find({ where: { interface_id: interfaceDbId } as any });
+      data.dependencies = await repoDep.find({ where });
     }
     if (includeRelations || include.has('key_identifiers')) {
       const repoKey = mg.getRepository(InterfaceKeyIdentifier);
       data.key_identifiers = await repoKey.find({
-        where: { interface_id: interfaceDbId } as any,
+        where,
         order: { created_at: 'ASC' as any },
       });
     }
     if (includeRelations || include.has('data_residency')) {
       const repoResidency = mg.getRepository(InterfaceDataResidency);
-      data.data_residency = await repoResidency.find({ where: { interface_id: interfaceDbId } as any });
+      data.data_residency = await repoResidency.find({ where });
     }
     if (includeRelations || include.has('links')) {
       const repoLink = mg.getRepository(InterfaceLink);
       data.links = await repoLink.find({
-        where: { interface_id: interfaceDbId } as any,
+        where,
         order: { created_at: 'DESC' as any },
       });
     }
     if (includeRelations || include.has('attachments')) {
       const repoAttachment = mg.getRepository(InterfaceAttachment);
       data.attachments = await repoAttachment.find({
-        where: { interface_id: interfaceDbId } as any,
+        where,
         order: { uploaded_at: 'DESC' as any },
       });
     }
 
     if (includeRelations || include.has('middleware_applications')) {
       const repoMw = this.getMiddlewareRepo(mg);
-      const rows = await repoMw.find({ where: { interface_id: interfaceDbId } as any });
+      const rows = await repoMw.createQueryBuilder('m')
+        .innerJoin('applications', 'a', 'a.tenant_id = m.tenant_id AND a.id = m.application_id')
+        .where(where).getMany();
       data.middleware_application_ids = rows.map((row) => row.application_id);
       data.middleware = (await readMiddleware(mg, entity.tenant_id, [entity.id])).get(entity.id) ?? [];
     }

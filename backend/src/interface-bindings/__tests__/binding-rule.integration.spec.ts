@@ -5,13 +5,18 @@ import { AppInstance } from '../../app-instances/app-instance.entity';
 import { Application } from '../../applications/application.entity';
 import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
+import { withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
 import { InterfaceEntity } from '../../interfaces/interface.entity';
 import { InterfaceLeg } from '../../interfaces/interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../../interfaces/interface-middleware-application.entity';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { Location } from '../../locations/location.entity';
-import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
+import { reject } from '../../migrations/__tests__/interface-instances.fixtures';
+import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { Tenant } from '../../tenants/tenant.entity';
+import {
+  bindingBreaks, bindingDeploymentChoices, cloneWorld, readInterfaceInstanceCompanies, readRuleWorld,
+} from '../binding-rule';
 import { InterfaceBinding } from '../interface-binding.entity';
 import { InterfaceBindingsService } from '../interface-bindings.service';
 
@@ -33,6 +38,8 @@ type W = {
   A: string; B: string; C: string;
   S: string; T: string; M: string;
   prodA: string; prodB: string; prodGroup: string; prodT: string; prodM: string;
+  app: (name: string, companies: string[]) => Promise<string>;
+  deployment: (appId: string, companies: string[], name?: string | null, environment?: string) => Promise<string>;
   intf: (source: string, target: string, restriction: string[], route?: 'direct' | 'via_middleware') => Promise<{ id: string; legs: string[] }>;
 };
 
@@ -60,8 +67,8 @@ async function inWorld(fn: (w: W) => Promise<void>) {
     const S = await app('Sirius', [A, B]);
     const T = await app('Talos', [A]);
     const M = await app('Mercure', [C]);
-    const deployment = async (appId: string, companies: string[], name: string | null = null) => {
-      const id = await one(`INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'prod', $3) RETURNING id`, [tenantId, appId, name]);
+    const deployment = async (appId: string, companies: string[], name: string | null = null, environment = 'prod') => {
+      const id = await one(`INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, $3, $4) RETURNING id`, [tenantId, appId, environment, name]);
       for (const companyId of companies) {
         await runner.query(`INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)`, [tenantId, appId, id, companyId]);
       }
@@ -93,7 +100,7 @@ async function inWorld(fn: (w: W) => Promise<void>) {
       if (route === 'via_middleware') await runner.query(`INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)`, [tenantId, id, M]);
       return { id, legs };
     };
-    await fn({ runner, tenantId, svc, A, B, C, S, T, M, prodA, prodB, prodGroup, prodT, prodM, intf });
+    await fn({ runner, tenantId, svc, A, B, C, S, T, M, prodA, prodB, prodGroup, prodT, prodM, intf, app, deployment });
   });
 }
 
@@ -167,9 +174,197 @@ async function testChoicesAndFlag() {
   });
 }
 
+const restrictPath = 'INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id) VALUES ($1,$2,$3)';
+const privateCell = `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id,
+  environment, source_instance_id, target_instance_id) VALUES ($1,$2,$3,$4,'prod',$5,$6) RETURNING id`;
+
+async function addPath(w: W, interfaceId: string, companyId?: string) {
+  const [path] = await w.runner.query(`INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle)
+    VALUES ($1,$2,'prod','active') RETURNING id`, [w.tenantId, interfaceId]);
+  if (companyId) await w.runner.query(restrictPath, [w.tenantId, path.id, companyId]);
+  return String(path.id);
+}
+
+async function testCompaniesAtBothEnds() {
+  await inWorld(async (w) => {
+    const target = await w.app('Laboratory', [w.A, w.B]);
+    const prodB = await w.deployment(target, [w.B]);
+    const group = await w.deployment(target, []);
+    const onlyB = await w.app('Dedicated laboratory', [w.B]);
+    const dedicated = await w.deployment(onlyB, [w.B]);
+    const empty = await w.app('No companies', []);
+    const emptyTarget = await w.app('No companies either', []);
+    const direct = async (source: string, dest: string, from: string, to: string, companyId?: string) => {
+      const intf = await w.intf(source, dest, []);
+      const path = await addPath(w, intf.id, companyId);
+      const [binding] = await w.runner.query(privateCell, [w.tenantId, intf.id, path, intf.legs[0], from, to]);
+      return { intf, path, binding };
+    };
+    const flows = [
+      await direct(w.S, target, w.prodA, prodB),
+      await direct(w.S, target, w.prodA, group),
+      await direct(w.S, target, w.prodA, prodB, w.A),
+      await direct(w.T, onlyB, w.prodT, dedicated),
+      await direct(w.T, onlyB, w.prodT, dedicated, w.A),
+      await direct(empty, emptyTarget, await w.deployment(empty, []), await w.deployment(emptyTarget, [])),
+    ];
+    const ids = flows.map(({ intf }) => intf.id);
+    const scopes = await readInterfaceInstanceCompanies(w.runner.manager, w.tenantId, ids);
+    const both = [w.A, w.B].sort();
+    assert.deepEqual(flows.map(({ path }) => scopes.get(path)), [
+      { effective_company_ids: both, restriction: [], provisional: false, out_of_rule: false },
+      { effective_company_ids: [w.A], restriction: [], provisional: false, out_of_rule: false },
+      { effective_company_ids: [w.A], restriction: [w.A], provisional: false, out_of_rule: true },
+      { effective_company_ids: both, restriction: [], provisional: false, out_of_rule: false },
+      { effective_company_ids: [w.A], restriction: [w.A], provisional: false, out_of_rule: false },
+      { effective_company_ids: [], restriction: [], provisional: false, out_of_rule: false },
+    ]);
+    const world = await readRuleWorld(w.runner.manager, w.tenantId, ids);
+    const cell = world.bindings.find((b) => b.id === flows[2].binding.id)!;
+    const after = cloneWorld(world);
+    after.interfaceInstances.get(flows[2].path)!.restriction.push(w.B);
+    assert.deepEqual(bindingBreaks(after, cell), []);
+    assert.deepEqual(bindingBreaks(world, cell), [{ side: 'target', deployment_id: prodB, application_id: target, companies: [w.A] }]);
+  });
+}
+
+async function testProvisionalAndObsolete() {
+  await inWorld(async (w) => {
+    const via = async (scope: string[], local?: string, leg = 0) => {
+      const intf = await w.intf(w.S, w.T, scope, 'via_middleware');
+      const path = await addPath(w, intf.id, local);
+      const ends = leg === 0 ? [w.prodA, w.prodM] : [w.prodM, w.prodT];
+      await w.runner.query(privateCell, [w.tenantId, intf.id, path, intf.legs[leg], ...ends]);
+      return { intf, path };
+    };
+    const flows = [
+      await via([w.A, w.B]), await via([w.A, w.B], w.B), await via([w.A], w.B, 1),
+      await via([w.C]), await via([w.A, w.B], undefined, 1),
+    ];
+    const ids = flows.map(({ intf }) => intf.id);
+    const read = () => readInterfaceInstanceCompanies(w.runner.manager, w.tenantId, ids);
+    const scopes = await read();
+    const both = [w.A, w.B].sort();
+    assert.deepEqual(flows.map(({ path }) => scopes.get(path)), [
+      { effective_company_ids: both, restriction: [], provisional: true, out_of_rule: false },
+      { effective_company_ids: [w.B], restriction: [w.B], provisional: true, out_of_rule: true },
+      { effective_company_ids: [w.B], restriction: [w.B], provisional: true, out_of_rule: true },
+      { effective_company_ids: [w.C], restriction: [], provisional: true, out_of_rule: true },
+      { effective_company_ids: both, restriction: [], provisional: true, out_of_rule: false },
+    ]);
+    const [{ intf, path }] = flows;
+    await w.runner.query(privateCell, [w.tenantId, intf.id, path, intf.legs[1], w.prodM, w.prodT]);
+    assert.deepEqual((await read()).get(path), {
+      effective_company_ids: [w.A], restriction: [], provisional: false, out_of_rule: false,
+    }, 'only the business deployments contribute');
+
+    await seedTenant(w.runner, 'foreign-scope');
+    assert.equal((await read()).size, 0);
+    const [foreign] = await w.runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city)
+      VALUES (app_current_tenant(), 'Other', 'FR', 'Brest') RETURNING id`);
+    await setTenant(w.runner, w.tenantId);
+    await reject(w.runner, restrictPath, [w.tenantId, path, foreign.id]);
+    assert.deepEqual((await read()).get(path)?.restriction, []);
+  });
+}
+
+async function testTwoProductionScopes() {
+  await inWorld(async (w) => {
+    const intf = await w.intf(w.S, w.T, [w.A, w.B]);
+    const a = await addPath(w, intf.id, w.A);
+    const b = await addPath(w, intf.id, w.B);
+    const cell = (path: string) => [w.tenantId, intf.id, path, intf.legs[0], w.prodGroup, w.prodT];
+    await w.runner.query(privateCell, cell(a));
+    assert.equal((await readInterfaceInstanceCompanies(w.runner.manager, w.tenantId, [intf.id])).has(b), false,
+      'an empty parent contributes no scope');
+    await withMultipleProductions(w.runner, async () => {
+      await w.runner.query(privateCell, cell(b));
+      const scopes = await readInterfaceInstanceCompanies(w.runner.manager, w.tenantId, [intf.id]);
+      assert.deepEqual(scopes.get(a)?.effective_company_ids, [w.A]);
+      assert.deepEqual(scopes.get(b)?.effective_company_ids, [w.B]);
+      const world = await readRuleWorld(w.runner.manager, w.tenantId, [intf.id]);
+      const choices = (path: string) => bindingDeploymentChoices(world, world.interfaces.get(intf.id)!, [], {
+        interface_instance_id: path, from_role: 'source', to_role: 'target', environment: 'prod',
+      });
+      assert.deepEqual(choices(a).source.map((d) => d.id).sort(), [w.prodA, w.prodGroup].sort());
+      assert.deepEqual(choices(b).source.map((d) => d.id).sort(), [w.prodB, w.prodGroup].sort());
+      assert.equal(choices(a).suggested_source_deployment_id, w.prodA);
+      assert.equal(choices(b).suggested_source_deployment_id, w.prodB);
+    });
+    await reject(w.runner, privateCell, cell(b), '23505');
+  });
+}
+
+async function testContextualChoices() {
+  await inWorld(async (w) => {
+    const intf = await w.intf(w.S, w.T, [w.A, w.B]);
+    const other = await w.intf(w.S, w.T, []);
+    const otherPath = await addPath(w, other.id);
+    const qaA = await w.deployment(w.S, [w.A], 'North', 'qa');
+    const qaTwin = await w.deployment(w.S, [w.A], 'West', 'qa');
+    const devTarget = await w.deployment(w.T, [], 'Trial', 'dev');
+    const world = await readRuleWorld(w.runner.manager, w.tenantId, [intf.id, other.id]);
+    const direct = { from_role: 'source', to_role: 'target', environment: 'qa' };
+    const choose = (overrides: Record<string, string> = {}) =>
+      bindingDeploymentChoices(world, world.interfaces.get(intf.id)!, [], { ...direct, ...overrides });
+    const qa = choose({ company_id: w.A });
+    assert.deepEqual(qa.source.map((d) => d.id), [qaA, qaTwin]);
+    assert.equal(qa.suggested_source_deployment_id, null, 'two deployments of the same company');
+    assert.deepEqual(qa.target, []);
+    const mixed = choose({ source_environment: 'prod', target_environment: 'dev', company_id: w.A });
+    assert.deepEqual(mixed.source.map((d) => d.id).sort(), [w.prodA, w.prodB, w.prodGroup].sort());
+    assert.equal(mixed.suggested_source_deployment_id, w.prodA);
+    assert.equal(mixed.suggested_target_deployment_id, devTarget);
+    assert.equal(choose({ source_environment: 'prod' }).suggested_source_deployment_id, null, 'no company preference');
+    const all = choose({ company_id: w.A, source_environment: 'all', target_environment: 'all' });
+    assert.equal(all.source.length, 5);
+    assert.deepEqual(all.target.map((d) => d.id), [w.prodT, devTarget]);
+    assert.equal(all.suggested_target_deployment_id, null, 'the environment must be chosen first');
+    assert.throws(() => choose({ company_id: w.C }), /company not found/);
+    const obsolete = await addPath(w, intf.id, w.C);
+    const scoped = await readRuleWorld(w.runner.manager, w.tenantId, [intf.id]);
+    const kept = bindingDeploymentChoices(scoped, scoped.interfaces.get(intf.id)!, [],
+      { ...direct, environment: 'prod', interface_instance_id: obsolete, company_id: w.C });
+    assert.equal(kept.source.length, 3, 'an obsolete local company is still a known company');
+    assert.throws(() => choose({ interface_instance_id: otherPath }), /instance not found/);
+  });
+}
+
+async function testMiddlewareChoicesAndEmptyScope() {
+  await inWorld(async (w) => {
+    const source = await w.app('No companies', []);
+    const target = await w.app('No companies either', []);
+    const from = await w.deployment(source, []);
+    const via = await w.intf(source, target, [], 'via_middleware');
+    const path = await addPath(w, via.id);
+    await w.runner.query(privateCell, [w.tenantId, via.id, path, via.legs[0], from, w.prodM]);
+    const scopes = await readInterfaceInstanceCompanies(w.runner.manager, w.tenantId, [via.id]);
+    assert.deepEqual(scopes.get(path), { effective_company_ids: [], restriction: [], provisional: true, out_of_rule: false });
+
+    const hub = await w.app('Hub', [w.A]);
+    const hubProd = await w.deployment(hub, []);
+    const hubQa = await w.deployment(hub, [], 'North', 'qa');
+    const hubTwin = await w.deployment(hub, [], 'West', 'qa');
+    const middleware = [w.M, hub];
+    const world = await readRuleWorld(w.runner.manager, w.tenantId, [via.id], middleware);
+    const leg = { interface_instance_id: path, from_role: 'middleware', to_role: 'middleware',
+      environment: 'prod', source_environment: 'qa', target_environment: 'prod' };
+    const choices = bindingDeploymentChoices(world, world.interfaces.get(via.id)!, middleware, leg);
+    assert.deepEqual(choices.source.map((d) => d.id), [hubQa, hubTwin]);
+    assert.deepEqual(choices.target.map((d) => d.id).sort(), [w.prodM, hubProd].sort());
+    assert.equal(choices.suggested_source_deployment_id, null, 'two deployments of one middleware');
+    assert.equal(choices.suggested_target_deployment_id, null, 'two middleware applications');
+  });
+}
+
 void runSpecs('binding-rule', [
   ['the source side', testSourceSide],
   ['the target side', testTargetSide],
   ['computed companies and the middleware', testComputedCompaniesAndMiddleware],
   ['deployments offered and the flag out of rule', testChoicesAndFlag],
+  ['companies served by both deployments and simulated changes', testCompaniesAtBothEnds],
+  ['partial paths, obsolete restrictions, middleware and tenant isolation', testProvisionalAndObsolete],
+  ['independent restrictions on two production paths', testTwoProductionScopes],
+  ['company preference, ties and independent physical environments', testContextualChoices],
+  ['incomplete empty scope and middleware choices', testMiddlewareChoicesAndEmptyScope],
 ]);

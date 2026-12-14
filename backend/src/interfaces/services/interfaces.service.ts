@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
+import type { EntityManager } from 'typeorm';
+import type { InterfaceDetailOptions, ServiceOpts } from './interfaces-base.service';
 import { AuditSourceOptions } from '../../audit/audit.service';
 import { InterfacesListService } from './interfaces-list.service';
 import { InterfacesCrudService } from './interfaces-crud.service';
@@ -8,12 +9,7 @@ import { InterfaceSyncService } from './interface-sync.service';
 import { InterfaceLink } from '../interface-link.entity';
 import type { InterfaceParents } from '../../applications/application-company-removal';
 
-/**
- * Options for service methods.
- */
-export interface ServiceOpts {
-  manager?: EntityManager;
-}
+export type { ServiceOpts } from './interfaces-base.service';
 
 /**
  * Main facade service for interfaces that delegates to specialized sub-services.
@@ -56,7 +52,7 @@ export class InterfacesService {
   // CRUD Operations (delegated to InterfacesCrudService)
   // =========================================================================
 
-  get(id: string, query: any, opts?: ServiceOpts) {
+  get(id: string, query: any, opts?: InterfaceDetailOptions) {
     return this.crudService.get(id, query, opts);
   }
 
@@ -100,7 +96,7 @@ export class InterfacesService {
   // Binding & Leg Operations (delegated to InterfaceBindingsManagementService)
   // =========================================================================
 
-  listLegs(interfaceId: string, opts?: ServiceOpts) {
+  listLegs(interfaceId: string, opts?: InterfaceDetailOptions) {
     return this.bindingsService.listLegs(interfaceId, opts);
   }
 

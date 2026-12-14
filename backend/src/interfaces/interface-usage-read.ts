@@ -1,0 +1,306 @@
+import type { EntityManager } from 'typeorm';
+import {
+  bindingsOutOfRule, deploymentOption, readInterfaceInstanceCompanies, readRuleWorld,
+  type BindingSide, type DeploymentOption, type InterfaceInstanceCompanies,
+} from '../interface-bindings/binding-rule';
+import type { InterfaceBinding } from '../interface-bindings/interface-binding.entity';
+import type { InterfaceInstance } from './interface-instance.entity';
+import type { InterfaceLeg } from './interface-leg.entity';
+import { ENVIRONMENTS, type EnvironmentValue, type RouteType } from './services/interfaces-base.service';
+
+type Provenance = 'shared' | 'private';
+
+export type EffectiveLeg = InterfaceLeg & {
+  provenance: Provenance;
+  shared_leg_name: string | null;
+  business_application_id: string | null;
+  middleware_application_id: string | null;
+};
+
+type EnvironmentFlags = {
+  cross_environment: boolean | null;
+  outside_interface_instance_environment: boolean | null;
+};
+
+type BindingRow = Omit<InterfaceBinding, 'tenant_id' | 'is_private'> & {
+  interface_instance_name: string | null;
+  interface_instance_lifecycle: string | null;
+  interface_lifecycle: string | null;
+  leg_shared_leg_id: string | null;
+  shared_leg_name: string | null;
+  leg_type: InterfaceLeg['leg_type'] | null;
+  order_index: number | null;
+  from_role: string | null;
+  to_role: string | null;
+  source_application_id: string | null;
+  target_application_id: string | null;
+  source_application_name: string | null;
+  target_application_name: string | null;
+  source_environment: string | null;
+  target_environment: string | null;
+  integration_tool_application_name: string | null;
+};
+
+export type EffectiveBinding = BindingRow & EnvironmentFlags & {
+  provenance: Provenance;
+  configuration_key: `shared:${string}` | `private:${string}`;
+  source_deployment: DeploymentOption | null;
+  target_deployment: DeploymentOption | null;
+  /** Rule I3 for this usage alone: one of its business-side deployments serves none of the requested companies. */
+  out_of_rule: boolean;
+  out_of_rule_sides: BindingSide[];
+  anomalies: string[];
+};
+
+/**
+ * `out_of_rule` (from `InterfaceInstanceCompanies`) concerns the whole path: rule I2 (including a local restriction
+ * outside the interface's companies) and rule I3 on its business ends. A usage's own I3 flag is `usages[].out_of_rule`.
+ */
+export type InterfacePath = Pick<InterfaceInstance, 'id' | 'interface_id' | 'name' | 'environment' | 'lifecycle'>
+  & InterfaceInstanceCompanies & EnvironmentFlags & {
+    interface_lifecycle: string | null;
+    usages: EffectiveBinding[];
+    usage_count: number;
+    covered_legs: number;
+    total_legs: number;
+    configuration_count: number;
+    used_environments: EnvironmentValue[];
+    continuity: 'continuous' | 'incomplete' | 'discontinuous';
+    anomalies: string[];
+  };
+
+// Choose the owner first. Even a null job or endpoint belongs to that owner.
+export const sharedLegJoin = 'LEFT JOIN interface_shared_legs sl ON sl.tenant_id = l.tenant_id AND sl.id = l.shared_leg_id';
+export function effectiveLegValue(field: 'trigger_type' | 'integration_pattern' | 'data_format' | 'job_name') {
+  return `CASE WHEN l.shared_leg_id IS NULL THEN l.${field} ELSE sl.${field} END`;
+}
+
+export async function readEffectiveLegs(
+  mg: EntityManager, tenantId: string, interfaceIds: string[],
+): Promise<EffectiveLeg[]> {
+  if (!interfaceIds.length) return [];
+  return mg.query(
+    `SELECT l.id, l.tenant_id, l.interface_id, l.shared_leg_id, l.leg_type, l.from_role, l.to_role,
+            l.order_index, l.created_at, l.updated_at, sl.name AS shared_leg_name,
+            sl.business_application_id, sl.middleware_application_id,
+            CASE WHEN l.shared_leg_id IS NULL THEN 'private' ELSE 'shared' END AS provenance,
+            ${effectiveLegValue('trigger_type')} AS trigger_type,
+            ${effectiveLegValue('integration_pattern')} AS integration_pattern,
+            ${effectiveLegValue('data_format')} AS data_format,
+            ${effectiveLegValue('job_name')} AS job_name
+       FROM interface_legs l ${sharedLegJoin}
+      WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[])
+      ORDER BY l.interface_id, l.order_index, l.created_at, l.id`,
+    [tenantId, interfaceIds],
+  );
+}
+
+const technicalFields = [
+  'status', 'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name',
+  'authentication_mode', 'monitoring_url', 'env_notes', 'integration_tool_application_id',
+] as const;
+
+export const sharedConfigJoin = 'LEFT JOIN interface_shared_configs sc ON sc.tenant_id = b.tenant_id AND sc.id = b.shared_config_id';
+export function effectiveBindingValue(field: typeof technicalFields[number]) {
+  return `CASE WHEN b.shared_config_id IS NULL THEN b.${field} ELSE sc.${field} END`;
+}
+
+type CheckedRow = BindingRow & {
+  route: RouteType | null;
+  expected_source: string | null;
+  expected_target: string | null;
+  source_middleware: boolean;
+  target_middleware: boolean;
+  business_application_id: string | null;
+  middleware_application_id: string | null;
+};
+
+export const interfaceLegRoles = {
+  direct: ['source', 'target'],
+  extract: ['source', 'middleware'],
+  transform: ['middleware', 'middleware'],
+  load: ['middleware', 'target'],
+} as const;
+
+function checkRoute(row: CheckedRow): string[] {
+  const issues: string[] = [];
+  if (row.interface_instance_lifecycle == null) issues.push('missing_interface_instance');
+  if (!row.source_application_id) issues.push('missing_source_deployment');
+  if (!row.target_application_id) issues.push('missing_target_deployment');
+  const type = row.leg_type;
+  if (!type || !Object.hasOwn(interfaceLegRoles, type)) return [...issues, 'missing_leg'];
+  const [from, to] = interfaceLegRoles[type];
+  if (row.from_role !== from || row.to_role !== to || row.route !== (type === 'direct' ? 'direct' : 'via_middleware')) {
+    issues.push('invalid_roles');
+  }
+  if (row.source_application_id && (from === 'source' ? row.source_application_id !== row.expected_source : !row.source_middleware)) {
+    issues.push('invalid_source_application');
+  }
+  if (row.target_application_id && (to === 'target' ? row.target_application_id !== row.expected_target : !row.target_middleware)) {
+    issues.push('invalid_target_application');
+  }
+  if (row.leg_shared_leg_id) {
+    const business = type === 'extract' ? row.source_application_id : row.target_application_id;
+    const middleware = type === 'extract' ? row.target_application_id : row.source_application_id;
+    if ((business && business !== row.business_application_id) || (middleware && middleware !== row.middleware_application_id)) {
+      issues.push('invalid_definition');
+    }
+  }
+  return issues;
+}
+
+function known(value: string | null): value is EnvironmentValue {
+  return ENVIRONMENTS.some((environment) => environment === value);
+}
+
+// SQL OR semantics: one confirmed difference is enough, unknown is never evidence of equality.
+function anyTrue(flags: (boolean | null)[]) {
+  return flags.includes(true) ? true : flags.includes(null) ? null : false;
+}
+
+function differs(a: string | null, b: string | null) {
+  return known(a) && known(b) ? a !== b : null;
+}
+
+/** One row per usage, including historical bindings still missing a parent or deployment. */
+export async function readEffectiveBindings(
+  mg: EntityManager, tenantId: string, interfaceIds: string[],
+): Promise<EffectiveBinding[]> {
+  if (!interfaceIds.length) return [];
+  const rows: CheckedRow[] = await mg.query(
+    `SELECT b.id, b.interface_id, b.interface_instance_id, b.interface_leg_id, b.environment,
+            b.shared_config_id, b.shared_leg_id, b.created_at, b.updated_at,
+            b.source_instance_id, b.target_instance_id,
+            ${technicalFields.map((field) => `${effectiveBindingValue(field)} AS ${field}`).join(', ')},
+            p.name AS interface_instance_name, p.lifecycle AS interface_instance_lifecycle,
+            i.lifecycle AS interface_lifecycle, i.integration_route_type AS route,
+            i.source_application_id AS expected_source, i.target_application_id AS expected_target,
+            l.leg_type, l.from_role, l.to_role, l.order_index, l.shared_leg_id AS leg_shared_leg_id,
+            sl.name AS shared_leg_name, sl.business_application_id, sl.middleware_application_id,
+            s.application_id AS source_application_id, t.application_id AS target_application_id,
+            s.environment AS source_environment, t.environment AS target_environment,
+            sa.name AS source_application_name, ta.name AS target_application_name,
+            tool.name AS integration_tool_application_name,
+            sm.id IS NOT NULL AS source_middleware, tm.id IS NOT NULL AS target_middleware
+       FROM interface_bindings b
+       LEFT JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
+       LEFT JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
+             AND p.interface_id = b.interface_id AND p.environment = b.environment
+       LEFT JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id AND l.interface_id = b.interface_id
+       ${sharedLegJoin}
+       ${sharedConfigJoin}
+       LEFT JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
+       LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
+       LEFT JOIN applications sa ON sa.tenant_id = b.tenant_id AND sa.id = s.application_id
+       LEFT JOIN applications ta ON ta.tenant_id = b.tenant_id AND ta.id = t.application_id
+       LEFT JOIN applications tool ON tool.tenant_id = b.tenant_id AND tool.id = ${effectiveBindingValue('integration_tool_application_id')}
+       LEFT JOIN interface_middleware_applications sm ON sm.tenant_id = b.tenant_id
+             AND sm.interface_id = b.interface_id AND sm.application_id = s.application_id
+       LEFT JOIN interface_middleware_applications tm ON tm.tenant_id = b.tenant_id
+             AND tm.interface_id = b.interface_id AND tm.application_id = t.application_id
+      WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])
+      ORDER BY b.interface_id, b.environment, l.order_index, b.created_at, b.id`,
+    [tenantId, interfaceIds],
+  );
+  if (!rows.length) return [];
+  // RuleWorld normally finds middleware through local legs. Keep the known ends of a broken leg as well.
+  const extraApps = rows.filter((row) => !row.leg_type)
+    .flatMap((row) => [row.source_application_id, row.target_application_id]).filter((id): id is string => !!id);
+  const world = await readRuleWorld(mg, tenantId, interfaceIds, extraApps);
+  const violations = bindingsOutOfRule(world);
+  const labels = new Map<string, DeploymentOption>();
+  function named(id: string) {
+    const deployment = world.deployments.get(id);
+    if (!deployment) return null;
+    if (!labels.has(id)) labels.set(id, deploymentOption(world, deployment));
+    return labels.get(id)!;
+  }
+  return rows.map((row) => {
+    const { route, expected_source, expected_target, source_middleware, target_middleware,
+      business_application_id, middleware_application_id, ...binding } = row;
+    const { environment, source_environment: source, target_environment: target } = row;
+    const anomalies = checkRoute(row);
+    if (!known(environment) || !known(source) || !known(target)) anomalies.push('unknown_environment');
+    const sides = (violations.get(row.id) ?? []).map((entry) => entry.side);
+    return {
+      ...binding,
+      provenance: row.shared_config_id ? 'shared' : 'private',
+      configuration_key: row.shared_config_id ? `shared:${row.shared_config_id}` : `private:${row.id}`,
+      source_deployment: named(row.source_instance_id),
+      target_deployment: named(row.target_instance_id),
+      cross_environment: differs(source, target),
+      outside_interface_instance_environment: anyTrue([differs(source, environment), differs(target, environment)]),
+      out_of_rule: sides.length > 0,
+      out_of_rule_sides: sides,
+      anomalies,
+    };
+  });
+}
+
+/** Continuity concerns actual deployments. A relay needs no transformation on the same deployment. */
+function continuity(usages: EffectiveBinding[]): InterfacePath['continuity'] {
+  if (usages.some((u) => u.anomalies.includes('missing_leg') || !u.source_application_id || !u.target_application_id)) return 'incomplete';
+  if (usages.some((u) => u.anomalies.some((code) => code.startsWith('invalid_')))) return 'discontinuous';
+  if (usages.some((u) => u.leg_type === 'direct')) return usages.length === 1 ? 'continuous' : 'discontinuous';
+  const steps = ['extract', 'transform', 'load'];
+  for (let i = 1; i < usages.length; i++) {
+    const previous = usages[i - 1];
+    const next = usages[i];
+    if (previous.order_index === next.order_index || steps.indexOf(previous.leg_type!) >= steps.indexOf(next.leg_type!)
+        || previous.target_instance_id !== next.source_instance_id) return 'discontinuous';
+  }
+  return usages[0].leg_type === 'extract' && usages[usages.length - 1].leg_type === 'load'
+    ? 'continuous' : 'incomplete';
+}
+
+/** Read the three related projections together for details which need the local legs too. */
+export async function readInterfaceUsage(mg: EntityManager, tenantId: string, interfaceIds: string[]) {
+  const legs = await readEffectiveLegs(mg, tenantId, interfaceIds);
+  const bindings = await readEffectiveBindings(mg, tenantId, interfaceIds);
+  const byInterfaceInstance = new Map<string, EffectiveBinding[]>();
+  for (const binding of bindings) {
+    const parent = binding.interface_instance_id;
+    // Keep an unassigned row in bindings without giving it a path by guessing from its environment.
+    if (!parent || binding.interface_instance_lifecycle == null) continue;
+    const usages = byInterfaceInstance.get(parent) ?? [];
+    usages.push(binding);
+    byInterfaceInstance.set(parent, usages);
+  }
+  const paths: InterfacePath[] = [];
+  if (!byInterfaceInstance.size) return { legs, bindings, paths };
+  const companies = await readInterfaceInstanceCompanies(mg, tenantId, interfaceIds);
+  const totals = new Map<string, number>();
+  for (const leg of legs) totals.set(leg.interface_id, (totals.get(leg.interface_id) ?? 0) + 1);
+  for (const [id, usages] of byInterfaceInstance) {
+    const first = usages[0];
+    const used = new Set(usages.flatMap((u) => [u.source_environment, u.target_environment]));
+    const scope = companies.get(id);
+    paths.push({
+      id, interface_id: first.interface_id, name: first.interface_instance_name, environment: first.environment,
+      lifecycle: first.interface_instance_lifecycle!, interface_lifecycle: first.interface_lifecycle,
+      usages, usage_count: usages.length,
+      covered_legs: new Set(usages.filter((u) => u.leg_type).map((u) => u.interface_leg_id)).size,
+      total_legs: totals.get(first.interface_id) ?? 0,
+      configuration_count: new Set(usages.map((u) => u.configuration_key)).size,
+      used_environments: ENVIRONMENTS.filter((environment) => used.has(environment)),
+      cross_environment: anyTrue(usages.map((u) => u.cross_environment)),
+      outside_interface_instance_environment: anyTrue(usages.map((u) => u.outside_interface_instance_environment)),
+      continuity: continuity(usages),
+      anomalies: [...new Set(usages.flatMap((u) => u.anomalies))],
+      ...(scope ?? { effective_company_ids: [], restriction: [], provisional: true, out_of_rule: true }),
+    });
+  }
+  const rank = (environment: string) => {
+    const at = ENVIRONMENTS.findIndex((known) => known === environment);
+    return at < 0 ? ENVIRONMENTS.length : at;
+  };
+  paths.sort((a, b) => a.interface_id.localeCompare(b.interface_id) || rank(a.environment) - rank(b.environment)
+    || (a.name ?? '').localeCompare(b.name ?? '', undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
+  return { legs, bindings, paths };
+}
+
+export async function readInterfacePaths(
+  mg: EntityManager, tenantId: string, interfaceIds: string[],
+): Promise<InterfacePath[]> {
+  return (await readInterfaceUsage(mg, tenantId, interfaceIds)).paths;
+}
