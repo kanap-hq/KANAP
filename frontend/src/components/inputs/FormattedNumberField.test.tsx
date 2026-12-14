@@ -21,19 +21,24 @@ function Host({
   emit,
   seen,
   decimalSeparator,
+  initial,
+  restAsLocale,
 }: {
   decimals?: number;
   emit?: 'number' | 'string';
   seen: unknown[];
   decimalSeparator?: '.' | ',';
+  initial?: number | string;
+  restAsLocale?: boolean;
 }) {
-  const [value, setValue] = React.useState<number | string>('');
+  const [value, setValue] = React.useState<number | string>(initial ?? '');
   return (
     <FormattedNumberField
       value={value}
       decimals={decimals}
       emit={emit}
       decimalSeparator={decimalSeparator}
+      restAsLocale={restAsLocale}
       onChange={(event) => {
         const next = event.target.value as unknown as number | string;
         seen.push(next);
@@ -45,7 +50,7 @@ function Host({
 }
 
 /** Types one character at a time, each keystroke on top of what the input shows. */
-function typeChars(text: string, props: { decimals?: number; emit?: 'number' | 'string'; decimalSeparator?: '.' | ',' }) {
+function typeChars(text: string, props: { decimals?: number; emit?: 'number' | 'string'; decimalSeparator?: '.' | ','; restAsLocale?: boolean }) {
   const seen: unknown[] = [];
   render(<Host {...props} seen={seen} />);
   const input = screen.getByLabelText('typed') as HTMLInputElement;
@@ -199,5 +204,92 @@ describe('FormattedNumberField', () => {
     fireEvent.change(input, { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'reset' }));
     expect(input.value).toBe('18.5');
+  });
+
+  describe('restAsLocale, the amount read at a glance (the budget annual amount)', () => {
+    it('reads at rest as the language writes amounts: 18,000 in English, 18.000 in German and Spanish, 18 000 in French', async () => {
+      const rests: Array<[string, string]> = [
+        ['en', '18,000'],
+        ['de', '18.000'],
+        ['es', '18.000'],
+        ['fr', '18 000'],
+      ];
+      for (const [locale, expected] of rests) {
+        await i18n.changeLanguage(locale);
+        const view = render(<Host initial={18000} restAsLocale seen={[]} />);
+        expect(screen.getByLabelText('typed')).toHaveValue(expected);
+        view.unmount();
+      }
+    });
+
+    it('keeps the decimals it has: 1,234.5 in English, 1 234,5 in French', async () => {
+      const en = render(<Host initial={1234.5} restAsLocale seen={[]} />);
+      expect(screen.getByLabelText('typed')).toHaveValue('1,234.5');
+      en.unmount();
+      await i18n.changeLanguage('fr');
+      render(<Host initial={1234.5} restAsLocale seen={[]} />);
+      expect(screen.getByLabelText('typed')).toHaveValue('1 234,5');
+    });
+
+    it('on focus it goes back to the input form, on blur back to the language, and sends nothing', () => {
+      const seen: unknown[] = [];
+      render(<Host initial={18000} restAsLocale seen={seen} />);
+      const input = screen.getByLabelText('typed') as HTMLInputElement;
+      expect(input.value).toBe('18,000');
+      fireEvent.focus(input);
+      expect(input.value).toBe('18 000');
+      fireEvent.blur(input);
+      expect(input.value).toBe('18,000');
+      expect(seen).toEqual([]);
+    });
+
+    it('the German rest 18.000 never becomes eighteen: focus shows the input form, blur the rest, nothing sent', async () => {
+      await i18n.changeLanguage('de');
+      const seen: unknown[] = [];
+      render(<Host initial={18000} restAsLocale seen={seen} />);
+      const input = screen.getByLabelText('typed') as HTMLInputElement;
+      expect(input.value).toBe('18.000');
+      fireEvent.focus(input);
+      expect(input.value).toBe('18 000');
+      fireEvent.blur(input);
+      expect(input.value).toBe('18.000');
+      expect(seen).toEqual([]);
+    });
+
+    it('typing keeps the input form and the value it sends, character by character', () => {
+      const { input, seen, last } = typeChars('1234.56', { restAsLocale: true });
+      expect(input.value).toBe('1 234.56');
+      expect(seen).toEqual([1, 12, 123, 1234, 1234, 1234.5, 1234.56]);
+      expect(last).toBe(1234.56);
+    });
+
+    it('blurring after typing shows the rest in the language, with no extra value sent', () => {
+      const { input, seen, last } = typeChars('18500.50', { restAsLocale: true });
+      expect(input.value).toBe('18 500.50');
+      expect(last).toBe(18500.5);
+      fireEvent.blur(input);
+      expect(input.value).toBe('18,500.5');
+      expect(seen).toHaveLength(8);
+    });
+
+    it('a minus survives typing and the rest', () => {
+      const { input, last } = typeChars('-400.5', { decimals: 4, restAsLocale: true });
+      expect(input.value).toBe('-400.5');
+      expect(last).toBe(-400.5);
+      fireEvent.blur(input);
+      expect(input.value).toBe('-400.5');
+    });
+
+    it('without the option the field keeps the input form at every moment', () => {
+      const seen: unknown[] = [];
+      render(<Host initial={18000} seen={seen} />);
+      const input = screen.getByLabelText('typed') as HTMLInputElement;
+      expect(input.value).toBe('18 000');
+      fireEvent.focus(input);
+      expect(input.value).toBe('18 000');
+      fireEvent.blur(input);
+      expect(input.value).toBe('18 000');
+      expect(seen).toEqual([]);
+    });
   });
 });

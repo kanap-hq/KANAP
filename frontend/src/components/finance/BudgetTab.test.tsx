@@ -476,6 +476,24 @@ describe('BudgetTab columns and cards', () => {
     expect(card('forecast').textContent).toContain('7 200');
   });
 
+  it('the annual amount reads at rest as the language writes it, as the card does', async () => {
+    localeState.value = 'de';
+    setupApi();
+    renderTab();
+    await waitForAmounts();
+
+    expect(card('planned')).toHaveTextContent('12.000');
+    expect(amountField()).toHaveValue('12.000');
+    // On focus the field goes back to the input form; on blur, to the language. Neither sends
+    // anything: an unchanged amount writes nothing.
+    fireEvent.focus(amountField());
+    expect(amountField()).toHaveValue('12 000');
+    fireEvent.blur(amountField());
+    expect(amountField()).toHaveValue('12.000');
+    await settle();
+    expect(bulkCalls()).toHaveLength(0);
+  });
+
   it("opens on the tenant's default column when it is not frozen", async () => {
     columnsSetting.current = { ...ALL_SHOWN, default_column: 'forecast' };
     setupApi({ frozen: ['revision'] });
@@ -518,7 +536,8 @@ describe('BudgetTab columns and cards', () => {
     setupApi();
     renderTab();
     await waitForAmounts();
-    expect(amountField()).toHaveValue('12 000');
+    // At rest the amount reads as the language writes it, as the card above does (here English).
+    expect(amountField()).toHaveValue('12,000');
 
     pick('committed');
     expect(card('committed')).toHaveAttribute('aria-pressed', 'true');
@@ -1012,7 +1031,8 @@ describe('BudgetTab modes', () => {
       kind: 'annual', year: YEAR, totals: { planned: '12500.00' }, spread_profile_name: 'flat', period_start: '2026-03-01', period_end: '2026-12-31',
     });
     expect(modeTab('Amount')).toHaveAttribute('aria-selected', 'true');
-    expect(amountField()).toHaveValue('12 500');
+    // The confirmed switch leaves the field at rest (nothing focuses it): the language form.
+    expect(amountField()).toHaveValue('12,500');
   });
 
   it('the question before an amount names the months the spread will cover, within the line dates', async () => {
@@ -1276,7 +1296,7 @@ describe('BudgetTab monthly result', () => {
     expect(bulkCalls()[0][1]).toMatchObject({ kind: 'monthly' });
     expect(bulkCalls()[1][1]).toMatchObject({ kind: 'annual', totals: { planned: '20000.00' } });
     await settle();
-    expect(amountField()).toHaveValue('20 000');
+    expect(amountField()).toHaveValue('20,000');
   });
 });
 
@@ -2606,11 +2626,11 @@ describe("BudgetTab others' changes (lot 3G)", () => {
     const server = setupApi();
     const { ref } = renderTab();
     await waitForAmounts();
-    await waitFor(() => expect(amountField()).toHaveValue('12 000'));
+    await waitFor(() => expect(amountField()).toHaveValue('12,000'));
     server.items.forEach((month) => { month.planned = '1100'; });
     changedByOthers.add(server.items);
     await act(async () => { await ref.current?.reloadFromServer(); });
-    await waitFor(() => expect(amountField()).toHaveValue('13 200'));
+    await waitFor(() => expect(amountField()).toHaveValue('13,200'));
 
     fireEvent.change(amountField(), { target: { value: '9000' } });
     server.items.forEach((month) => { month.planned = '1200'; });
@@ -2627,13 +2647,13 @@ describe('BudgetTab on the query cache', () => {
     const first = renderTab();
     await waitForAmounts();
     // The field formats its value in an effect: wait for it, never read it right after the load.
-    await waitFor(() => expect(amountField()).toHaveValue('12 000'));
+    await waitFor(() => expect(amountField()).toHaveValue('12,000'));
     const loads = amountLoads();
     first.unmount();
 
     renderTab(YEAR, {}, OPEX_FINANCE_CONFIG, first.queryClient);
     // First render: the cached year, no blank editor and no disabled fields while it refreshes.
-    expect(amountField()).toHaveValue('12 000');
+    expect(amountField()).toHaveValue('12,000');
     expect(amountField()).not.toBeDisabled();
     expect(card('planned')).toHaveTextContent('12,000');
     await waitFor(() => expect(amountLoads()).toBe(loads + 1));
