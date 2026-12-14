@@ -72,6 +72,14 @@ Utilisez **Ajuster la charge** pour revoir la simulation. La demande reste incha
 
 Les projets sont classés par rang avec leur priorité et l'écart entre la fin calculée et la fin prévue. Chaque barre montre les semaines de travail, les semaines où un projet est décalé ou en pause (trait fin), les dates prévues (une ligne sous la barre) et l'échéance (un losange, plein quand elle est manquée). Les barres hachurées signalent un projet en retard. Sous les projets, la bande de charge montre la charge de chaque équipe sur sa capacité par semaine, et celle de chaque personne quand vous consultez les rapports du portefeuille. Passez de **Semaines** à **Mois** avec le bouton d'échelle.
 
+### Consulter les versions
+
+Après la première validation, ouvrez **Versions** sur la feuille de route. Choisissez une version pour retrouver le classement, les paramètres et les dates enregistrés pour les projets que vous pouvez encore consulter. **Avant la première validation** montre les dates prévues à l’origine. Un tiret indique que la version ne contient pas de date pour ce projet.
+
+**Fins décalées** affiche les projets dont la fin prévue sur la fiche est aujourd’hui plus tardive que celle de la version choisie. Les deux dates doivent être renseignées. Ce filtre agit uniquement sur le tableau.
+
+**Simuler à partir de cette version** reprend le classement complet et les paramètres avec les projets et les disponibilités actuels. Vérifiez les nouvelles dates avant de valider. Kad peut aussi lister les versions et indiquer les projets dont la fin prévue a reculé depuis la validation.
+
 ### Panneaux latéraux
 
 Cliquez sur un projet, une personne ou l'indicateur **À compléter** pour ouvrir le panneau des propriétés à droite de la page, comme sur une fiche. Le tableau occupe la largeur restante et reste utilisable : cliquez sur une autre ligne pour l'expliquer. Faites glisser le bord du panneau pour l'élargir ; la largeur est conservée. Fermez le panneau avec son onglet, sa croix ou **Échap**.
