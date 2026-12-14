@@ -1357,9 +1357,9 @@ instruction tells it to propose a value only from those lists and to announce
 only the creations the counts hold. The person's choices live in the card's
 `mutation_input.choices` (`{ kind: 'unmatch', column, value }`,
 `{ kind: 'create_suppliers', value }`): the "Create missing suppliers" box,
-shown to a person who may create suppliers, opens ticked; a match undone makes
-the value created (or refused: a closed list stays closed to a limited
-person). A choice is posted to `POST
+shown to a person who may create suppliers, opens ticked. Undoing a dimension
+match creates a value only on an open list. A closed list refuses it for
+every role. A choice is posted to `POST
 /ai/conversations/:id/previews/:previewId/import-choices` (`{ choices }`, the
 whole list): with the surface checks (a frozen workspace refused), the import's
 rights, the person's pending card of that conversation locked as an approval

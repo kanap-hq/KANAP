@@ -198,6 +198,14 @@ async function testOldFiles() {
     assert.deepEqual(partial.warnings.ignoredColumns, ignored, `${scope}: ${header} ignored`);
     assert.equal(partial.changes.unchanged, 1, `${scope}: the line is read, unchanged`);
   }
+  const retired = await preflight('opex', 'item_number,analytics:default\nOPX-3,Other\n', [line()]);
+  assert.deepEqual(retired.warnings.legacyDefault, { costPoolAvailable: false });
+  assert.equal(retired.changes.unchanged, 1, 'a retired column never picks another dimension');
+
+  const current = await readBudgetCsv('item_number,analytics:default\nOPX-3,Other\n', { language: 'en', dimensionCodes: ['default'] });
+  assert.deepEqual(current.ignoredColumns, [], 'an enabled dimension with that code still reads back');
+  assert.equal(current.rows[0].cells['analytics:default'], 'Other');
+
   const dimensions = await readBudgetCsv('item_number,name,analytics:priority,currency\nCPX-3,Server,High,EUR\n', {
     language: 'en', dimensionCodes: ['ppe_type', 'investment_type', 'priority'],
   });
@@ -388,6 +396,8 @@ async function testCreateRules() {
   });
   const missing = await preflight('opex', 'item_number,name,company_name,account_number,currency\n,Widget,Other,1200,EUR\n', [], { cat });
   assert.ok(missing.missing.some((item) => item.message.startsWith('Missing: 1 company (Other): Master data > Companies')));
+  const account = await preflight('opex', 'item_number,name,company_name,account_number,currency\n,Widget,Acme,9999,EUR\n', [], { cat });
+  assert.equal(account.missing.find((item) => item.type === 'accounts')?.where, 'Master data > Charts of accounts');
   // Each error carries the code and values the interface translates.
   assert.deepEqual(
     missing.errors.map((error) => [error.column, error.code, error.params]),
@@ -523,7 +533,7 @@ async function testRequiredDimension() {
   const cat = catalog({
     companies: [{ id: 'c1', name: 'Acme', coaId: null, disabledAt: null }],
     dimensions: [
-      { code: 'menu', name: 'Menu', required: true, axisName: 'Menu', values: [{ id: 'm1', name: 'Fromage', disabledAt: null }] },
+      { code: 'menu', name: 'Menu', required: true, axisName: 'Menu', openValues: true, values: [{ id: 'm1', name: 'Fromage', disabledAt: null }] },
       { code: 'nature', name: 'Nature', required: false, axisName: 'Nature', values: [{ id: 'n1', name: 'Licences', disabledAt: null }] },
     ],
   });

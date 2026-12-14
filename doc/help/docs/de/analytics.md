@@ -48,7 +48,7 @@ Ein neuer Arbeitsbereich beginnt mit vier empfohlenen Dimensionen und ihren Wert
 
 Der Code einer Dimension benennt ihre Spalte in der Budgetdatei, zum Beispiel `analytics:it_tower`. Wenn Sie einen Code ändern, trägt eine vor der Änderung exportierte Datei noch den alten Spaltennamen und wird mit „Unknown dimension“ abgelehnt. Exportieren Sie eine neue Datei. Siehe [Ein Budget aus einer Tabellenkalkulation laden](budget-file.md).
 
-**Ältere Arbeitsbereiche** hatten eine Dimension mit dem Code `default`, die ihre ersten Analysewerte enthielt. Sie behält ihren Namen, ihre Werte und die Werte auf den Zeilen. Ihr Code wurde zu `cost_pool`, wenn sie den Namen der Kostenart trug, sonst zu einem aus ihrem Namen gebildeten Code. Hatte sie keinen Namen, erhielt sie die Bezeichnung, die sie anzeigte, in der Sprache des Arbeitsbereichs. Eine vor dieser Änderung exportierte Budgetdatei hat eine Spalte `analytics:default` und wird mit „Unknown dimension“ abgelehnt. Exportieren Sie eine neue Datei.
+**Ältere Arbeitsbereiche** hatten eine Dimension mit dem Code `default`, die ihre ersten Analysewerte enthielt. Sie behält ihren Namen, ihre Werte und die Werte auf den Zeilen. Ihr Code wurde zu `cost_pool`, wenn sie den Namen der Kostenart trug, sonst zu einem aus ihrem Namen gebildeten Code. Hatte sie keinen Namen, erhielt sie die Bezeichnung, die sie anzeigte, in der Sprache des Arbeitsbereichs. In älteren Budgetdateien überspringt Kadratis die frühere Spalte `analytics:default` mit einer Warnung. Ein neuer Export zeigt den aktuellen Spaltennamen.
 
 ---
 
@@ -213,7 +213,7 @@ Solange die Einstellung eingeschaltet ist, helfen Ihnen Zeilen unter dem Schalte
 
 Eine Dimension mit eingeschaltetem **Offene Werte** erhält neue Werte aus den Zeilen selbst: eine Budgetreferenz, einen Projektcode, eine Bestellnummer. Im Feld einer Zeile bietet die Eingabe eines nicht vorhandenen Namens **„…“ hinzufügen** an, das den Wert anlegt. Die Budgetdatei legt ihn auf dieselbe Weise an. Jede Person, die die Zeile bearbeiten kann, tut das, auch Personen mit begrenztem [Datenzugriff](data-access.md).
 
-Bei einer Dimension mit ausgeschaltetem Schalter werden Werte auf dieser Seite angelegt, und die Budgetdatei legt unbekannte Werte nur für Personen mit Zugriff auf alle Daten an. Der Schalter ist für Personen sichtbar, die Dimensionen bearbeiten können und Zugriff auf alle Daten haben.
+Ist **Offene Werte** deaktiviert, legen Sie neue Werte vor dem Laden der Budgetdatei auf dieser Seite an oder importieren Sie sie hier. Ein unbekannter Wert blockiert das Laden auch für Administratoren. Wer Dimensionen bearbeiten kann und Zugriff auf alle Daten hat, kann diese Einstellung ändern.
 
 ### Verknüpfte Felder { #linked-fields }
 
@@ -343,7 +343,7 @@ Im Bereich **Eigenschaften** einer OPEX- oder CAPEX-Zeile, und wenn Sie eine ers
 - Wählen Sie einen Wert, oder leeren Sie das Feld, um die Zeile in dieser Dimension ohne Wert zu lassen. Die Änderung wird sofort gespeichert.
 - Das Feld einer erforderlichen Dimension ist mit einem Sternchen markiert. Bei einer neuen Budgetzeile markiert **Erstellen** sie als fehlend, bis sie einen Wert hat. Bei einer Budgetzeile mit einem Wert hat das Feld keine Schaltfläche zum Leeren: Sie können nur einen anderen Wert wählen. Siehe [Erforderliche Dimensionen](#erforderliche-dimensionen).
 - Das Feld listet die aktivierten Werte seiner Dimension, die für diese Zeilenart verwendet werden. Ein deaktivierter Wert oder ein Wert, der nur für die andere Zeilenart gilt, bleibt auf den Zeilen sichtbar, die ihn haben. Siehe [OPEX- oder CAPEX-Werte](#opex-oder-capex-werte).
-- Bei einer Dimension mit [offenen Werten](#open-values) bietet das Feld **„…“ hinzufügen** für einen nicht vorhandenen Namen an. Bei den anderen Dimensionen kann das Feld keinen Wert anlegen: Legen Sie Werte auf der Seite Analysedimensionen an, oder lassen Sie sie von der Budgetdatei anlegen.
+- Bei einer Dimension mit [offenen Werten](#open-values) bietet das Feld **„…“ hinzufügen** für einen nicht vorhandenen Namen an. Bei anderen Dimensionen legen Sie den Wert zuerst auf der Seite Analysedimensionen an.
 - Ein Wert gilt für die ganze Zeile, über alle Jahre.
 - Können die Dimensionen nicht geladen werden, ersetzt eine Zeile diese Felder: „Die Dimensionen konnten nicht geladen werden.“
 

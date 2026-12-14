@@ -48,7 +48,7 @@ A new workspace starts with four recommended dimensions and their values, in the
 
 The code of a dimension names its column in the budget file, for example `analytics:it_tower`. When you change a code, a file exported before the change still has the old column name and is refused with "Unknown dimension". Export a fresh file. See [Load a budget from a spreadsheet](budget-file.md).
 
-**Older workspaces** had a dimension with the code `default`, which held their first analytics values. It keeps its name, its values and the values on the lines. Its code became `cost_pool` when it was named after the cost pool, and otherwise a code made from its name. If it had no name, it took the label it showed, in the workspace's language. A budget file exported before that change has an `analytics:default` column and is refused with "Unknown dimension". Export a fresh file.
+**Older workspaces** had a dimension with the code `default`, which held their first analytics values. It keeps its name, its values and the values on the lines. Its code became `cost_pool` when it was named after the cost pool, and otherwise a code made from its name. If it had no name, it took the label it showed, in the workspace's language. In an older budget file, Kadratis skips the retired `analytics:default` column with a warning. A fresh export shows the current column name.
 
 ---
 
@@ -213,7 +213,7 @@ While the setting is on, lines under the switch help you complete the existing l
 
 A dimension with **Open values** on takes new values from the lines themselves: a budget reference, a project code, an order number. In the field of a line, typing a name that does not exist offers **Add “…”**, which creates the value. The budget file creates it the same way. Anyone who can edit the line does it, including people with limited [data access](data-access.md).
 
-On a dimension with the switch off, values are created on this page, and the budget file creates unknown values only for people with access to all data. The switch is shown to people who can edit dimensions and have access to all data.
+With **Open values** off, add or import new values on this page before loading the budget file. An unknown value blocks the load even for administrators. People who can edit dimensions and have access to all data can change this setting.
 
 ### Linked fields
 
@@ -343,7 +343,7 @@ In the **Properties** panel of an OPEX or CAPEX line, and when you create one, e
 - Pick a value, or clear the field to leave the line without a value on that dimension. The change saves at once.
 - A required dimension's field is marked with an asterisk. On a new line, **Create** marks it as missing until it has a value. On a line that holds a value, the field offers no clear button: you can only pick another value. See [Required dimensions](#required-dimensions).
 - The field lists the enabled values of its dimension that are used for this kind of line. A disabled value, or a value used for the other kind of line only, stays shown on the lines that have it. See [OPEX or CAPEX values](#opex-or-capex-values).
-- On a dimension with [open values](#open-values), the field offers **Add “…”** for a name that does not exist. On the other dimensions, the field cannot create a value: create values on the Analytics dimensions page, or let the budget file create them.
+- On a dimension with [open values](#open-values), the field offers **Add “…”** for a name that does not exist. On other dimensions, add the value first on the Analytics dimensions page.
 - A value applies to the whole line, across all years.
 - If the dimensions cannot be loaded, one line replaces these fields: "Dimensions could not be loaded."
 

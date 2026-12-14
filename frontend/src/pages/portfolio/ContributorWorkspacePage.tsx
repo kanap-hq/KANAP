@@ -273,6 +273,9 @@ export default function ContributorWorkspacePage() {
     enabled: canViewTime && !!member?.id,
   });
 
+  // The API fills the rolling window with zeros even when there are no time entries.
+  const hasMonthlyLoad = timeStats?.monthly.some((m) => m.projectDays || m.otherDays || m.totalDays);
+
   const { data: teams = [] } = useQuery({
     queryKey: ['portfolio-teams'],
     queryFn: async () => (await api.get('/portfolio/teams')).data as ContributorDrawerTeam[],
@@ -710,7 +713,7 @@ export default function ContributorWorkspacePage() {
                     value: formatFigure(timeStats?.averageProjectDays ?? 0, locale, 1),
                   })}
                 </Box>
-                {timeStats && (timeStats.monthly.length ? (
+                {timeStats && (hasMonthlyLoad ? (
                   <ChartCard
                     title={t('portfolio:workspace.contributor.sections.monthlyEffort')}
                     height={280}
