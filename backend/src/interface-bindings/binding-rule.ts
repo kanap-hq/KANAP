@@ -1,14 +1,17 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { deploymentLabel, type DeploymentCompany, type DeploymentLabel } from '../app-instances/deployment-label';
+import { deploymentLabel, deploymentOfCompany, type DeploymentCompany, type DeploymentLabel } from '../app-instances/deployment-label';
 import { lockInterfaceWriteScope } from '../interfaces/interface-companies';
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
 import { deploymentLabelText } from '../app-instances/deployment-designation';
+import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
+
+export { interfaceInstanceCompaniesSql, readInterfaceInstanceCompanies, type InterfaceInstanceCompanies } from './interface-instance-companies';
 
 /**
  * Rule I3, the deployments of an interface's bindings, read by side: the deployment of the source
- * serves at least one of the interface's companies (its effective companies,
- * `interface_effective_company_ids`) among those of the source application, a shared deployment
+ * serves at least one of the requested companies (the interface instance's restriction, defaulting
+ * to `interface_effective_company_ids`) among those of the source application, a shared deployment
  * serving them all; the same for the target. A side whose application holds none of the interface's
  * companies is not constrained, nor are the deployments of the middleware.
  *
@@ -55,9 +58,12 @@ export type RuleInterface = {
 
 export type RuleDeployment = { id: string; application_id: string; environment: string; name: string | null; companies: DeploymentCompany[] };
 
+export type RuleInterfaceInstance = { id: string; interface_id: string; environment: string; restriction: string[] };
+
 export type RuleBinding = {
   id: string;
   interface_id: string;
+  interface_instance_id: string | null;
   interface_leg_id: string;
   leg_type: string;
   order_index: number;
@@ -76,6 +82,7 @@ export type RuleBinding = {
  */
 export type RuleWorld = {
   interfaces: Map<string, RuleInterface>;
+  interfaceInstances: Map<string, RuleInterfaceInstance>;
   applicationCompanies: Map<string, string[]>;
   deployments: Map<string, RuleDeployment>;
   bindings: RuleBinding[];
@@ -85,20 +92,25 @@ export type RuleWorld = {
 /** Reads the `RuleWorld` of the interfaces `interfaceIds` (plus the deployments of the applications `extraApplicationIds`), in five statements. */
 export async function readRuleWorld(mg: EntityManager, tenantId: string, interfaceIds: string[], extraApplicationIds: string[] = []): Promise<RuleWorld> {
   const ids = Array.from(new Set(interfaceIds));
-  const interfaces: RuleInterface[] = ids.length === 0 ? [] : await mg.query(
+  const interfaces: Array<RuleInterface & { paths: RuleInterfaceInstance[] }> = ids.length === 0 ? [] : await mg.query(
     `SELECT i.id::text AS id, i.interface_reference AS reference, i.name,
             i.source_application_id::text AS source_application_id, i.target_application_id::text AS target_application_id,
             COALESCE((SELECT array_agg(r.company_id::text ORDER BY r.company_id) FROM interface_companies r
-                       WHERE r.tenant_id = i.tenant_id AND r.interface_id = i.id), '{}'::text[]) AS restriction
+                       WHERE r.tenant_id = i.tenant_id AND r.interface_id = i.id), '{}'::text[]) AS restriction,
+            COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                       'id', p.id, 'interface_id', p.interface_id, 'environment', p.environment,
+                       'restriction', ${interfaceInstanceRestrictionSql('p')}))
+                        FROM interface_instances p
+                       WHERE p.tenant_id = i.tenant_id AND p.interface_id = i.id), '[]'::jsonb) AS paths
        FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`,
     [tenantId, ids],
   );
   const bindings: RuleBinding[] = ids.length === 0 ? [] : await mg.query(
     `SELECT b.id::text AS id, b.interface_id::text AS interface_id, b.interface_leg_id::text AS interface_leg_id,
-            l.leg_type, l.order_index, b.environment, l.from_role, l.to_role,
+            b.interface_instance_id, l.leg_type, l.order_index, b.environment, l.from_role, l.to_role,
             b.source_instance_id::text AS source_instance_id, b.target_instance_id::text AS target_instance_id
        FROM interface_bindings b
-       JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
+       JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id AND l.interface_id = b.interface_id
       WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])
       ORDER BY b.interface_id, b.environment, l.order_index, b.id`,
     [tenantId, ids],
@@ -107,7 +119,7 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
     ...interfaces.flatMap((intf) => [intf.source_application_id, intf.target_application_id]),
     ...extraApplicationIds,
   ].filter((id): id is string => !!id)));
-  const instanceIds = Array.from(new Set(bindings.flatMap((b) => [b.source_instance_id, b.target_instance_id])));
+  const appInstanceIds = Array.from(new Set(bindings.flatMap((b) => [b.source_instance_id, b.target_instance_id])));
   const deployments: Array<RuleDeployment & { companies: DeploymentCompany[] | null }> = await mg.query(
     `SELECT s.id::text AS id, s.application_id::text AS application_id, s.environment, s.name,
             (SELECT jsonb_agg(jsonb_build_object('id', c.id::text, 'name', c.name) ORDER BY lower(c.name), c.id)
@@ -118,7 +130,7 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
         AND (s.application_id = ANY($2::uuid[])
              OR s.application_id IN (SELECT w.application_id FROM app_instances w WHERE w.tenant_id = $1 AND w.id = ANY($3::uuid[])))
       ORDER BY s.application_id, s.environment, s.id`,
-    [tenantId, appIds, instanceIds],
+    [tenantId, appIds, appInstanceIds],
   );
   const allApps = Array.from(new Set([...appIds, ...deployments.map((d) => d.application_id)]));
   const held: Array<{ application_id: string; company_id: string }> = await mg.query(
@@ -134,7 +146,8 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
     [tenantId, companyIds],
   );
   return {
-    interfaces: new Map(interfaces.map((intf) => [intf.id, { ...intf, restriction: intf.restriction ?? [] }])),
+    interfaces: new Map(interfaces.map(({ paths, ...intf }) => [intf.id, intf])),
+    interfaceInstances: new Map(interfaces.flatMap((intf) => intf.paths).map((path) => [path.id, path])),
     applicationCompanies,
     deployments: new Map(deployments.map((d) => [d.id, { ...d, companies: d.companies ?? [] }])),
     bindings,
@@ -146,6 +159,7 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
 export function cloneWorld(world: RuleWorld): RuleWorld {
   return {
     interfaces: new Map([...world.interfaces].map(([id, intf]) => [id, { ...intf, restriction: [...intf.restriction] }])),
+    interfaceInstances: new Map([...world.interfaceInstances].map(([id, path]) => [id, { ...path, restriction: [...path.restriction] }])),
     applicationCompanies: new Map([...world.applicationCompanies].map(([id, list]) => [id, [...list]])),
     deployments: new Map([...world.deployments].map(([id, d]) => [id, { ...d, companies: [...d.companies] }])),
     bindings: [...world.bindings],
@@ -159,6 +173,11 @@ export function worldInterfaceCompanies(world: RuleWorld, intf: RuleInterface): 
   return effectiveCompanyIds(intf.restriction, of(intf.source_application_id), of(intf.target_application_id));
 }
 
+/** Keep even an obsolete local restriction. Removing it would silently widen the path. */
+function requestedCompanies(world: RuleWorld, intf: RuleInterface, path?: RuleInterfaceInstance): string[] {
+  return path?.restriction.length ? path.restriction : worldInterfaceCompanies(world, intf);
+}
+
 export type SideBreak = { side: BindingSide; deployment_id: string; application_id: string; companies: string[] };
 
 /**
@@ -168,13 +187,14 @@ export type SideBreak = { side: BindingSide; deployment_id: string; application_
 export function bindingBreaks(world: RuleWorld, binding: RuleBinding): SideBreak[] {
   const intf = world.interfaces.get(binding.interface_id);
   if (!intf) return [];
-  const effective = worldInterfaceCompanies(world, intf);
+  const path = binding.interface_instance_id ? world.interfaceInstances.get(binding.interface_instance_id) : undefined;
+  const effective = requestedCompanies(world, intf, path);
   const out: SideBreak[] = [];
   const ends: Array<[string, string]> = [[binding.from_role, binding.source_instance_id], [binding.to_role, binding.target_instance_id]];
-  for (const [role, instanceId] of ends) {
+  for (const [role, appInstanceId] of ends) {
     if (role !== 'source' && role !== 'target') continue;
     const appId = role === 'source' ? intf.source_application_id : intf.target_application_id;
-    const deployment = world.deployments.get(instanceId);
+    const deployment = world.deployments.get(appInstanceId);
     if (!appId || !deployment) continue;
     const appCompanies = world.applicationCompanies.get(appId) ?? [];
     if (servesInterface(deployment.companies.map((c) => c.id), effective, appCompanies)) continue;
@@ -204,14 +224,53 @@ export type BindingDeploymentChoices = {
   middleware: DeploymentOption[];
 };
 
+export type BindingDeploymentContext = {
+  interface_instance_id?: string | null;
+  environment: string;
+  company_id?: string | null;
+  from_role: string;
+  to_role: string;
+  source_environment?: string;
+  target_environment?: string;
+};
+
+/** Source and target here are positions on the selected leg, including a middleware position. */
+export type ContextualBindingDeploymentChoices = {
+  source: DeploymentOption[];
+  target: DeploymentOption[];
+  suggested_source_deployment_id: string | null;
+  suggested_target_deployment_id: string | null;
+};
+
+function suggestedDeployment(world: RuleWorld, choices: DeploymentOption[], companyId?: string): string | null {
+  const first = choices[0];
+  if (!first || choices.some((d) => d.application_id !== first.application_id || d.environment !== first.environment)) return null;
+  const applicationCompanyIds = world.applicationCompanies.get(first.application_id) ?? [];
+  if (!companyId || !applicationCompanyIds.includes(companyId)) return choices.length === 1 ? first.id : null;
+  const best = deploymentOfCompany(choices, { environment: first.environment, companyId, applicationCompanyIds });
+  return best.kind === 'one' ? best.deployment.id : null;
+}
+
 /**
  * The deployments a binding of the interface may name, by environment and side: those of the source
  * and of the target that keep rule I3, and every deployment of its middleware applications
  * (`middlewareApplicationIds`, not constrained). One entry per environment where one of them has a
- * deployment, production first; each list sorted by label.
+ * deployment, production first; each list sorted by label. With a leg context, filter each end
+ * independently. Company guides a suggestion within I3, it does not narrow the requested scope.
  */
-export function bindingDeploymentChoices(world: RuleWorld, intf: RuleInterface, middlewareApplicationIds: string[]): BindingDeploymentChoices[] {
-  const effective = worldInterfaceCompanies(world, intf);
+export function bindingDeploymentChoices(
+  world: RuleWorld, intf: RuleInterface, middlewareApplicationIds: string[],
+): BindingDeploymentChoices[];
+export function bindingDeploymentChoices(
+  world: RuleWorld, intf: RuleInterface, middlewareApplicationIds: string[], context: BindingDeploymentContext,
+): ContextualBindingDeploymentChoices;
+export function bindingDeploymentChoices(
+  world: RuleWorld, intf: RuleInterface, middlewareApplicationIds: string[], context?: BindingDeploymentContext,
+): BindingDeploymentChoices[] | ContextualBindingDeploymentChoices {
+  const path = context?.interface_instance_id != null ? world.interfaceInstances.get(context.interface_instance_id.toLowerCase()) : undefined;
+  if (context?.interface_instance_id != null && path?.interface_id !== intf.id) throw new NotFoundException('Interface instance not found');
+  if (path && path.environment !== context?.environment) throw new BadRequestException('Interface instance environment mismatch');
+  const effective = requestedCompanies(world, intf, path);
   const sideOf = (appId: string | null) => {
     if (!appId) return [];
     const appCompanies = world.applicationCompanies.get(appId) ?? [];
@@ -224,12 +283,30 @@ export function bindingDeploymentChoices(world: RuleWorld, intf: RuleInterface, 
     target: sideOf(intf.target_application_id),
     middleware: [...world.deployments.values()].filter((d) => middleware.has(d.application_id)),
   };
+  const options = (list: RuleDeployment[], environment: string) => list
+    .filter((d) => d.environment === environment || (context && environment === 'all'))
+    .map((d) => deploymentOption(world, d))
+    .sort((a, b) => environmentRank(a.environment) - environmentRank(b.environment)
+      || deploymentLabelText(a).localeCompare(deploymentLabelText(b), undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
+  if (context) {
+    const companyId = context.company_id?.toLowerCase() ?? (effective.length === 1 ? effective[0] : undefined);
+    if (context.company_id != null && (!companyId || !effective.includes(companyId) || !world.companyNames.has(companyId))) {
+      throw new NotFoundException('Interface company not found');
+    }
+    const forRole = (role: string, environment = context.environment) => {
+      if (role !== 'source' && role !== 'target' && role !== 'middleware') throw new BadRequestException('Invalid binding role');
+      return options(sides[role], environment);
+    };
+    const source = forRole(context.from_role, context.source_environment);
+    const target = forRole(context.to_role, context.target_environment);
+    return {
+      source, target,
+      suggested_source_deployment_id: suggestedDeployment(world, source, companyId),
+      suggested_target_deployment_id: suggestedDeployment(world, target, companyId),
+    };
+  }
   const environments = Array.from(new Set([...sides.source, ...sides.target, ...sides.middleware].map((d) => d.environment)))
     .sort((a, b) => environmentRank(a) - environmentRank(b) || a.localeCompare(b));
-  const options = (list: RuleDeployment[], environment: string) => list
-    .filter((d) => d.environment === environment)
-    .map((d) => deploymentOption(world, d))
-    .sort((a, b) => deploymentLabelText(a).localeCompare(deploymentLabelText(b), undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
   return environments.map((environment) => ({
     environment,
     source: options(sides.source, environment),
@@ -275,13 +352,13 @@ export async function assertBindingInRule(
     if (missing.some((id) => !world.deployments.has(id))) throw new BadRequestException('App instance not found');
   }
   const [broken] = bindingBreaks(world, {
-    id: '', interface_id: interfaceId, interface_leg_id: leg.id, leg_type: leg.leg_type, order_index: leg.order_index,
+    id: '', interface_id: interfaceId, interface_instance_id: null, interface_leg_id: leg.id, leg_type: leg.leg_type, order_index: leg.order_index,
     environment: ends.environment, from_role: leg.from_role, to_role: leg.to_role,
     source_instance_id: ends.source_instance_id, target_instance_id: ends.target_instance_id,
   });
   if (!broken) return;
   const deployment = deploymentOption(world, world.deployments.get(broken.deployment_id)!);
-  const companies = broken.companies.map((id) => ({ id, name: world.companyNames.get(id) ?? id }))
+  const companies = broken.companies.map((id) => ({ id, name: world.companyNames.get(id) ?? '' }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
   const label = deploymentLabelText(deployment);
   const names = companies.map((company) => company.name).join(', ');

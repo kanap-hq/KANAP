@@ -16,6 +16,7 @@ import { InterfaceMappingSet } from '../interface-mapping-set.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
 import { InterfaceMappingsService } from '../services/interface-mappings.service';
 import { InterfacesCrudService } from '../services/interfaces-crud.service';
+import { InterfaceBindingsManagementService } from '../services/interface-bindings.service';
 import { seedApps } from './interface-seed-helpers';
 
 export function services(mg: EntityManager) {
@@ -29,6 +30,7 @@ export function services(mg: EntityManager) {
   const mappings = new InterfaceMappingsService(intfs, legs, mg.getRepository(InterfaceMappingSet),
     mg.getRepository(InterfaceMappingGroup), mg.getRepository(InterfaceMappingRule), audit);
   return {
+    management: new InterfaceBindingsManagementService(intfs, legs, middleware, applications, bindings, settings, audit),
     bindings: new InterfaceBindingsService(bindings, intfs, legs, middleware, mg.getRepository(AppInstance), applications, audit, settings),
     crud: new InterfacesCrudService(intfs, legs, middleware, applications, bindings, settings, audit,
       { copyInterfaceSpecification: async () => {}, deleteForEntity: async () => {} } as any, mappings, {} as any),

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Raw, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { validate as isUuid } from 'uuid';
 import { lockInterfaceInstances } from '../interface-instance-write';
 import { InterfaceEntity } from '../interface.entity';
@@ -20,7 +20,10 @@ import { assertRestrictionAdds, interfaceBadRequest, lockInterfaceForRestriction
 import { assertWebLinkUrl } from '../../common/web-link-url';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
+import { readEffectiveLegs } from '../interface-usage-read';
 import {
+  assertInterfaceUsageReader,
+  type InterfaceDetailOptions,
   InterfacesBaseService,
   publicLeg,
   ServiceOpts,
@@ -55,13 +58,15 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
   /**
    * List legs for an interface.
    */
-  async listLegs(interfaceId: string, opts?: ServiceOpts) {
-    const repo = this.getLegRepo(opts?.manager);
-    const legs = await repo.find({
-      where: { tenant_id: Raw((column) => `${column} = app_current_tenant()`), interface_id: interfaceId },
-      order: { order_index: 'ASC', created_at: 'ASC' },
-    });
-    return { items: legs.map(publicLeg) };
+  async listLegs(interfaceId: string, opts?: InterfaceDetailOptions) {
+    const mg = this.getManager(opts);
+    if (opts?.usageReader) {
+      await assertInterfaceUsageReader(mg, opts.usageReader);
+      interfaceId = await this.resolveInterfaceIdentifier(interfaceId, mg);
+    }
+    const tenantId = opts?.usageReader?.tenantId ?? await this.resolveTenantId(mg);
+    const legs = await readEffectiveLegs(mg, tenantId, [interfaceId]);
+    return { items: opts?.usageReader ? legs : legs.map(publicLeg) };
   }
 
   /**

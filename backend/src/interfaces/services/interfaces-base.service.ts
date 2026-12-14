@@ -4,14 +4,37 @@ import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
+import type { EffectiveBinding } from '../interface-usage-read';
 import { Application } from '../../applications/application.entity';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { resolveOfferedCatalogCode } from '../../it-ops-settings/catalog-resolve';
 import { highestClassification, resolveClassificationOption } from '../../it-ops-settings/classification-catalog';
+import { isScopeUserId, resolveBusinessContributorScopeForUser } from '../../auth/business-contributor-scope';
+import { moduleRightRequired } from '../../auth/module-right-required';
+import type { TenantRequest } from '../../common/decorators/tenant.decorator';
+import { hasLevel } from '../../common/relations/relations-access';
 
 /** Keep the existing leg response while the sharing link is internal. */
-export function publicLeg({ shared_leg_id, ...leg }: InterfaceLeg) {
-  return leg;
+export function publicLeg(leg: InterfaceLeg) {
+  const { id, tenant_id, interface_id, leg_type, from_role, to_role, trigger_type,
+    integration_pattern, data_format, job_name, order_index, created_at, updated_at } = leg;
+  return { id, tenant_id, interface_id, leg_type, from_role, to_role, trigger_type,
+    integration_pattern, data_format, job_name, order_index, created_at, updated_at };
+}
+
+/** Preserve historical anomalies, without sending a key that could only resolve outside this tenant. */
+export function usageResponse(row: EffectiveBinding) {
+  const source = row.source_application_name == null ? null : row.source_deployment;
+  const target = row.target_application_name == null ? null : row.target_deployment;
+  return {
+    ...row,
+    interface_leg_id: row.leg_type ? row.interface_leg_id : null,
+    interface_instance_id: row.interface_instance_lifecycle == null ? null : row.interface_instance_id,
+    source_instance_id: source?.id ?? null, target_instance_id: target?.id ?? null,
+    source_application_id: source?.application_id ?? null, target_application_id: target?.application_id ?? null,
+    source_deployment: source, target_deployment: target,
+    integration_tool_application_id: row.integration_tool_application_name == null ? null : row.integration_tool_application_id,
+  };
 }
 
 /**
@@ -34,6 +57,19 @@ export type RouteType = (typeof ROUTE_TYPES)[number];
  */
 export interface ServiceOpts {
   manager?: EntityManager;
+}
+
+/** Only the server composes this context. Public routes pass the request manager alone. */
+export type InterfaceUsageReader = Pick<TenantRequest, 'tenantId' | 'userId' | 'permissions' | 'isAdmin'>;
+export type InterfaceDetailOptions = ServiceOpts & { usageReader?: InterfaceUsageReader };
+
+export async function assertInterfaceUsageReader(manager: EntityManager, reader: InterfaceUsageReader) {
+  const [scope] = await manager.query('SELECT app_current_tenant() AS tenant_id');
+  if (!reader.tenantId || scope.tenant_id !== reader.tenantId || !isScopeUserId(reader.userId)
+      || !hasLevel(reader, 'applications', 'reader')
+      || await resolveBusinessContributorScopeForUser({ ...reader, manager }, 'applications', 'reader')) {
+    throw moduleRightRequired('applications', 'reader');
+  }
 }
 
 /**

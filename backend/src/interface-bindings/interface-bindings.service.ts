@@ -13,7 +13,10 @@ import { ItOpsSettingsService, type ItOpsSettings } from '../it-ops-settings/it-
 import { resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
 import { InterfaceConnectionLink } from '../interface-connection-links/interface-connection-link.entity';
 import { Connection } from '../connections/connection.entity';
-import { assertBindingInRule, bindingDeploymentChoices, bindingsOutOfRule, deploymentOption, lockBindingWrite, readRuleWorld } from './binding-rule';
+import { assertBindingInRule, bindingDeploymentChoices, lockBindingWrite, readRuleWorld, type BindingDeploymentChoices } from './binding-rule';
+import { readEffectiveBindings } from '../interfaces/interface-usage-read';
+import { assertInterfaceUsageReader, usageResponse, type InterfaceDetailOptions, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
+import { readLegDeploymentChoices, type LegDeploymentContext } from './leg-deployment-choices';
 
 export type BindingLifecycle = string;
 
@@ -37,6 +40,26 @@ function bindingResponse(binding: InterfaceBinding) {
   const { interface_instance_id, shared_config_id, shared_leg_id, is_private, ...response } = binding;
   return response;
 }
+
+/** Only the fields of the historical list, even when the effective values come from a shared owner. */
+function publicBinding(row: ReturnType<typeof usageResponse>) {
+  return {
+    id: row.id, interface_id: row.interface_id, interface_leg_id: row.interface_leg_id,
+    leg_type: row.leg_type, order_index: row.order_index, environment: row.environment,
+    source_instance_id: row.source_instance_id, target_instance_id: row.target_instance_id,
+    status: normalizeBindingLifecycle(row.status),
+    source_endpoint: row.source_endpoint, target_endpoint: row.target_endpoint,
+    trigger_details: row.trigger_details, env_job_name: row.env_job_name,
+    authentication_mode: row.authentication_mode, monitoring_url: row.monitoring_url, env_notes: row.env_notes,
+    integration_tool_application_id: row.integration_tool_application_id,
+    created_at: row.created_at, updated_at: row.updated_at,
+    source_application_id: row.source_application_id, target_application_id: row.target_application_id,
+    source_deployment: row.source_deployment, target_deployment: row.target_deployment,
+    out_of_rule: row.out_of_rule, out_of_rule_sides: row.out_of_rule_sides,
+  };
+}
+
+type LegDeploymentOptions = { manager: EntityManager; usageReader: InterfaceUsageReader; context: LegDeploymentContext };
 
 function linkResponse({ shared_config_id, private_binding, ...link }: InterfaceConnectionLink) {
   return link;
@@ -168,80 +191,14 @@ export class InterfaceBindingsService {
    * `target_deployment`: id, application and the pieces of the label) and whether it breaks rule I3
    * (`out_of_rule`, `out_of_rule_sides`: a binding stored before the rule, flagged and never changed).
    */
-  async list(interfaceId: string, opts?: { manager?: EntityManager }) {
-    const intf = await this.ensureInterface(interfaceId, opts?.manager);
+  async list(interfaceId: string, opts?: InterfaceDetailOptions) {
     const mg = opts?.manager ?? this.repo.manager;
-    const rows: Array<{
-      id: string;
-      interface_id: string;
-      interface_leg_id: string;
-      leg_type: string;
-      order_index: number;
-      environment: string;
-      source_instance_id: string;
-      target_instance_id: string;
-      status: string;
-      source_endpoint: string | null;
-      target_endpoint: string | null;
-      trigger_details: string | null;
-      env_job_name: string | null;
-      authentication_mode: string | null;
-      monitoring_url: string | null;
-      env_notes: string | null;
-      integration_tool_application_id: string | null;
-      created_at: Date;
-      updated_at: Date;
-      source_application_id: string;
-      target_application_id: string;
-    }> = await mg.query(
-      `SELECT b.id,
-              b.interface_id,
-              b.interface_leg_id,
-              l.leg_type,
-              l.order_index,
-              b.environment,
-              b.source_instance_id,
-              b.target_instance_id,
-              b.status,
-              b.source_endpoint,
-              b.target_endpoint,
-              b.trigger_details,
-              b.env_job_name,
-              b.authentication_mode,
-              b.monitoring_url,
-              b.env_notes,
-              b.integration_tool_application_id,
-              b.created_at,
-              b.updated_at,
-              si.application_id AS source_application_id,
-              ti.application_id AS target_application_id
-       FROM interface_bindings b
-       JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
-       JOIN app_instances si ON si.tenant_id = b.tenant_id AND si.id = b.source_instance_id
-       JOIN app_instances ti ON ti.tenant_id = b.tenant_id AND ti.id = b.target_instance_id
-       WHERE b.tenant_id = $2 AND b.interface_id = $1
-       ORDER BY b.environment ASC, l.order_index ASC, b.created_at ASC`,
-      [intf.id, intf.tenant_id],
-    );
-    const world = await readRuleWorld(mg, intf.tenant_id, [intf.id]);
-    const outOfRule = bindingsOutOfRule(world);
-    const named = (id: string) => {
-      const deployment = world.deployments.get(String(id).toLowerCase());
-      return deployment ? deploymentOption(world, deployment) : null;
-    };
-    return {
-      items: rows.map((row) => {
-        const breaks = outOfRule.get(String(row.id)) ?? [];
-        return {
-          ...row,
-          status: normalizeBindingLifecycle(row.status),
-          source_deployment: named(row.source_instance_id),
-          target_deployment: named(row.target_instance_id),
-          out_of_rule: breaks.length > 0,
-          out_of_rule_sides: breaks.map((entry) => entry.side),
-        };
-      }),
-    };
+    if (opts?.usageReader) await assertInterfaceUsageReader(mg, opts.usageReader);
+    const intf = await this.ensureInterface(interfaceId, mg);
+    const rows = (await readEffectiveBindings(mg, intf.tenant_id, [intf.id])).map(usageResponse);
+    if (opts?.usageReader) return { items: rows };
+    // The historical inner joins required a local leg and two deployments, but no parent.
+    return { items: rows.filter((row) => row.interface_leg_id && row.source_instance_id && row.target_instance_id).map(publicBinding) };
   }
 
   /**
@@ -249,13 +206,20 @@ export class InterfaceBindingsService {
    * environment: the source's and the target's that keep rule I3, and every deployment of its
    * middleware applications, each with the pieces of its label (`binding-rule.ts`).
    */
-  async deploymentChoices(interfaceId: string, opts?: { manager?: EntityManager }) {
-    const intf = await this.ensureInterface(interfaceId, opts?.manager);
+  deploymentChoices(interfaceId: string, opts: LegDeploymentOptions): ReturnType<typeof readLegDeploymentChoices>;
+  deploymentChoices(interfaceId: string, opts?: { manager?: EntityManager }): Promise<{ items: BindingDeploymentChoices[] }>;
+  async deploymentChoices(interfaceId: string, opts?: LegDeploymentOptions | { manager?: EntityManager }) {
     const mg = opts?.manager ?? this.repo.manager;
-    const middleware = await this.getMiddlewareRepo(mg).find({ where: { interface_id: intf.id, tenant_id: intf.tenant_id } as any });
+    if (opts && 'usageReader' in opts) await assertInterfaceUsageReader(mg, opts.usageReader);
+    const intf = await this.ensureInterface(interfaceId, mg);
+    const middleware = await this.getMiddlewareRepo(mg).find({ where: { interface_id: intf.id, tenant_id: intf.tenant_id } });
     const middlewareIds = Array.from(new Set(middleware.map((row) => row.application_id)));
     const world = await readRuleWorld(mg, intf.tenant_id, [intf.id], middlewareIds);
     const ruled = world.interfaces.get(intf.id);
+    if (opts && 'usageReader' in opts) {
+      if (!ruled) throw new NotFoundException('Interface not found');
+      return readLegDeploymentChoices(mg, intf, world, ruled, middlewareIds, opts.context);
+    }
     return { items: ruled ? bindingDeploymentChoices(world, ruled, middlewareIds) : [] };
   }
 
