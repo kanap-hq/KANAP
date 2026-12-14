@@ -1,3 +1,4 @@
+import { visibleProject } from './budget-projects';
 import { compileAgFilterCondition, createParamNameGenerator } from '../../common/ag-grid-filtering';
 import type { FieldSql, ListConfig } from '../../common/list-engine/list-engine.types';
 import { bindNamed, SqlStatement } from '../../common/list-engine/sql-statement';
@@ -588,6 +589,7 @@ export class BudgetListConfig implements ListConfig {
       JOIN portfolio_projects p ON p.id = l.project_id AND p.tenant_id = ${stmt.tenant}
       LEFT JOIN portfolio_streams st ON st.id = p.stream_id AND st.tenant_id = p.tenant_id
       LEFT JOIN portfolio_categories pc ON pc.id = p.category_id AND pc.tenant_id = p.tenant_id
+      WHERE ${visibleProject(this.rt.projects, id => stmt.bind(id, 'uuid'))}
       GROUP BY l.item_id`);
   }
 
@@ -726,7 +728,10 @@ export class BudgetListConfig implements ListConfig {
     // Own keys only: a request key such as `constructor` or `__proto__` names no column.
     if (Object.prototype.hasOwnProperty.call(this.columns, key)) {
       const kind = this.columns[key];
-      const column = this.columnSql(key);
+      const column = key === 'project_id'
+        ? `(SELECT p.id FROM portfolio_projects p WHERE p.tenant_id = ${stmt.tenant} AND p.id = i.project_id
+              AND ${visibleProject(this.rt.projects, id => stmt.bind(id, 'uuid'))})`
+        : this.columnSql(key);
       switch (kind) {
         case 'uuid':
         case 'enum':

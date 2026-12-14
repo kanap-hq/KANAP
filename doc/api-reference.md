@@ -1198,6 +1198,8 @@ A dimension declares the fields it fills on a budget line: the line's Run or bui
 
 These neutral routes use the existing budget SQL list engine with an explicit `all` scope. The `/spend-items` routes retain their contract and OPEX behavior; a route of the list given `nature` (`opex` or `capex`) reads that nature only. All reads stay within the request's tenant. Consolidation fields retain the accounts reader gate used by the existing lists.
 
+The project, project stream and category columns include only projects the caller can read. A budget administrator without project access sees empty project fields. Business Contributors see their participating projects unless another role grants wider access. This applies to both link sources, filters, quick search, sorting, groupings, Kad and the project reference in the budget file. A blank project cell leaves the link unchanged on import.
+
 | Route | Required access | Response |
 |---|---|---|
 | GET `/budget-lines/summary` | `budget:reader` | `{ items, total, page, limit }` |

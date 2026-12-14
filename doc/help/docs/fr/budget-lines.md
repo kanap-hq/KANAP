@@ -131,7 +131,7 @@ La liste (dans **Budget > Lignes budgétaires**) contient les lignes OPEX et CAP
 - **Centre de coûts** : Le code et le nom du centre de coûts. Survolez-le pour voir son chemin complet dans l'arbre ; cliquez dessus pour ouvrir le centre de coûts
 - **Responsable budgétaire** : Le responsable budgétaire du centre de coûts de la ligne. Il vient du centre de coûts, et la ligne ne l'enregistre pas : changez le responsable budgétaire d'un centre de coûts et toutes ses lignes suivent
 - **Run ou build** : **Run** ou **Build**
-- **Projet** : Noms des projets liés dans l'onglet **Relations**
+- **Projet**. Seuls les projets liés que vous pouvez ouvrir apparaissent. La même règle vaut pour les flux et catégories de projet, les recherches, les filtres, les exports et Kad.
 - **Notes** : Notes internes
 - **Créé / Mis à jour** : Horodatages
 
