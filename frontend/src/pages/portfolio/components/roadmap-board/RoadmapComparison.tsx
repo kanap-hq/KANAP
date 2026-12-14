@@ -6,7 +6,7 @@ import { formatDecimal } from '../../../../i18n/formatters';
 import { useLocale } from '../../../../i18n/useLocale';
 import { proposalFacts } from './facts';
 import type { Exploration, RoadmapResponse } from './types';
-import { propose } from './useExploration';
+import { lostAccess, propose } from './useExploration';
 
 const K = 'planning.board';
 const E = K + '.explore';
@@ -15,16 +15,17 @@ const E = K + '.explore';
 // visibility) can change independently. Check the calculation shown before comparing.
 function sameProposal(a: RoadmapResponse, b: RoadmapResponse) {
   const snapshot = (r: RoadmapResponse) => JSON.stringify([
-    r.readsPersons, r.projects, r.missing, r.onHold, r.capacity, r.notCounted, r.idleTotal, r.excludedProjectIds ?? [],
+    r.readsPersons, r.simulatedRequest, r.projects, r.missing, r.onHold, r.capacity, r.notCounted, r.idleTotal, r.excludedProjectIds ?? [],
   ]);
   return snapshot(a) === snapshot(b);
 }
 
 /** Mounted only on Compare. Recompute the reference once, shared by all three tables. */
-export default function RoadmapComparison({ roadmap, input, tz, onOutdated }: {
+export default function RoadmapComparison({ roadmap, input, tz, onOutdated, onLostAccess }: {
   roadmap: RoadmapResponse;
   input: Exploration;
   tz: string;
+  onLostAccess: () => void;
   onOutdated: (reference: RoadmapResponse) => void;
 }) {
   const { t } = useTranslation('portfolio');
@@ -57,8 +58,9 @@ export default function RoadmapComparison({ roadmap, input, tz, onOutdated }: {
     },
   });
   React.useEffect(() => {
-    if (comparison.data?.outdated) onOutdated(comparison.data.outdated);
-  }, [comparison.data, onOutdated]);
+    if (lostAccess(comparison.error)) onLostAccess();
+    else if (comparison.data?.outdated) onOutdated(comparison.data.outdated);
+  }, [comparison.data, comparison.error, onOutdated, onLostAccess]);
   const date = new Intl.DateTimeFormat(locale, { year: '2-digit', month: 'numeric', day: 'numeric', timeZone: 'UTC' });
   return (
     <>

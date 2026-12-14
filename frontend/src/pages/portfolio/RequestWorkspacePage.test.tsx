@@ -42,6 +42,7 @@ vi.mock('./workspace/PortfolioDetailWorkspaceShell', () => ({
     <div>
       <h1>{props.title || props.titleFallback}</h1>
       <div data-testid="workspace-notices">{props.notices}</div>
+      {props.actions}
       <div role="tablist">
         {props.tabs.map((tab: any) => (
           <button key={tab.key} role="tab" disabled={tab.disabled} onClick={() => props.onTabChange(tab.key)}>{tab.label}</button>
@@ -106,6 +107,17 @@ describe('RequestWorkspacePage history', () => {
       if (url === '/portfolio/classification/all') return { data: { sources: [], categories: [], streams: [] } };
       return { data: {} };
     });
+  });
+
+  it('opens the simulation by request reference only while the request is eligible', async () => {
+    const { unmount } = renderPage('/portfolio/requests/REQ-4/history');
+    const link = await screen.findByRole('link', { name: 'planning.board.request.add' });
+    expect(link).toHaveAttribute('href', '/portfolio/planning?view=board&request=REQ-4');
+    unmount();
+    get.mockImplementation(async (url: string) => ({ data: url.endsWith('REQ-4') ? { ...REQUEST, status: 'converted' } : {} }));
+    renderPage('/portfolio/requests/REQ-4/history');
+    await screen.findByTestId('record-history');
+    expect(screen.queryByRole('link', { name: 'planning.board.request.add' })).toBeNull();
   });
 
   it('puts the History tab last and renders the request history on it', async () => {

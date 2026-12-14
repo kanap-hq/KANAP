@@ -151,6 +151,26 @@ async function testApprovedConvertsOnce() {
   });
 }
 
+async function testConvertedPrerequisites() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, requestId, userId } = await seed(runner);
+    const blocker = await one(runner, `INSERT INTO portfolio_projects (tenant_id, item_number, name, status)
+      VALUES ($1, 21, 'Prerequisite', 'planned') RETURNING id`, [tenantId]);
+    const converted = await one(runner, `INSERT INTO portfolio_requests (tenant_id, item_number, name, status)
+      VALUES ($1, 22, 'Prerequisite request', 'converted') RETURNING id`, [tenantId]);
+    await runner.query('INSERT INTO portfolio_request_projects (tenant_id, request_id, project_id) VALUES ($1, $2, $3)',
+      [tenantId, converted, blocker]);
+    await runner.query(
+      `INSERT INTO portfolio_request_dependencies (tenant_id, request_id, depends_on_project_id, depends_on_request_id)
+       VALUES ($1, $2, NULL, $3), ($1, $2, $4, NULL)`, [tenantId, requestId, converted, blocker]);
+    const project = await crudFor(runner).convertFromRequest(requestId, {}, tenantId, userId, { manager: runner.manager, userId });
+    const copied = await runner.query(
+      `SELECT depends_on_project_id, dependency_type, notes FROM portfolio_project_dependencies
+       WHERE tenant_id = $1 AND project_id = $2`, [tenantId, project.id]);
+    assert.deepEqual(copied, [{ depends_on_project_id: blocker, dependency_type: 'blocks', notes: null }]);
+  });
+}
+
 // The conversion copies the request's business processes in one insert, writes no entry of its own
 // for them, and the two links never meet again.
 async function testProcessesTravelWithTheConversion() {
@@ -199,5 +219,6 @@ async function testProcessesTravelWithTheConversion() {
 
 void runSpecs('request-convert-once.integration.spec', [
   ['an approved request converts once; a second conversion is a 400', testApprovedConvertsOnce],
+  ['a prerequisite linked directly and via a request counts once', testConvertedPrerequisites],
   ['the conversion copies the business processes, then the links live apart', testProcessesTravelWithTheConversion],
 ]);

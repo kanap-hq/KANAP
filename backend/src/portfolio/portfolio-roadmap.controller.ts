@@ -12,6 +12,7 @@ import { PortfolioRoadmapService } from './services/portfolio-roadmap.service';
 import { openRoadmap } from './services/portfolio-planning-reading';
 import { proposeRoadmap, validateRoadmap } from './services/portfolio-planning-versions';
 import { PortfolioProjectsCrudService } from './services/portfolio-projects-crud.service';
+import { requestDraft } from './services/portfolio-planning-request';
 import { AuditService } from '../audit/audit.service';
 import { ROADMAP_OCCUPATION_EXPORT_QUERY_KEYS, roadmapOccupationExport } from './services/roadmap-occupation-export';
 
@@ -42,7 +43,8 @@ export class PortfolioRoadmapController {
 
   /**
    * The roadmap proposed: the calculation with the starts freed, over the roadmap in force and an
-   * exploration (`rank`, `settings`, `excludedProjectIds`, each optional). The rights and the mask
+   * exploration (`rank`, `settings`, `excludedProjectIds`, `request`, each optional). A simulated
+   * request needs its own read access and cannot be validated. The rights and the mask
    * of the opening, checked by the service. Writes nothing: open to a frozen workspace.
    */
   @UseGuards(PermissionGuard)
@@ -52,6 +54,14 @@ export class PortfolioRoadmapController {
   proposePlanningRoadmap(@Tenant() ctx: TenantRequest, @Body() body: unknown, @Query('tz') tz?: string) {
     if (!ctx.manager) throw requestContextMissing('Tenant context is not available');
     return proposeRoadmap({ tenantId: ctx.tenantId, manager: ctx.manager, userId: ctx.userId, access: ctx, tz }, body);
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_planning', 'reader')
+  @Get('planning/roadmap/request')
+  getRequestDraft(@Tenant() ctx: TenantRequest, @Query('ref') ref: string) {
+    if (!ctx.manager) throw requestContextMissing('Tenant context is not available');
+    return requestDraft({ tenantId: ctx.tenantId, manager: ctx.manager, userId: ctx.userId, access: ctx, tz: undefined }, ref);
   }
 
   /**

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { backendPath } from '../../common/__tests__/backend-root';
-import { PortfolioCriteriaService } from '../portfolio-criteria.service';
+import { parseEffortFromLabel } from '../services/request-conversion';
 import { DEFAULT_PROJECT_SCHEDULING_MODE } from '../portfolio-project.entity';
 import { NO_ROADMAP_IN_FORCE, READ_STATUSES } from '../services/portfolio-planning-reading';
 import { PlanningInput, PlanningProject, PlanningSide } from '../services/portfolio-planning-prepare';
@@ -67,9 +67,6 @@ const MOCK_UP_ORDER = [
   'PRJ-16', 'PRJ-4', 'PRJ-5', 'PRJ-3', 'PRJ-15', 'PRJ-12', 'PRJ-10', 'PRJ-14',
   'PRJ-13', 'PRJ-9', 'PRJ-11', 'PRJ-6', 'PRJ-7', 'PRJ-8',
 ];
-
-const parseEffortFromLabel = (label: string): number | null =>
-  (PortfolioCriteriaService.prototype as unknown as { parseEffortFromLabel: (l: string) => number | null }).parseEffortFromLabel(label);
 
 interface Fixture {
   csv: CsvModule;

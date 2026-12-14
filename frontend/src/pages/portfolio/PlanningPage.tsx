@@ -113,6 +113,7 @@ export default function PlanningPage() {
       // A record asked by the address is selected once, on arrival: another view forgets it.
       next.delete('project');
       next.delete('contributor');
+      next.delete('request');
       return next;
     }, { replace });
   }, [setSearchParams]);
