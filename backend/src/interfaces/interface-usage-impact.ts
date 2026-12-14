@@ -1,3 +1,4 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { isScopeUserId, resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
 import { moduleRightRequired } from '../auth/module-right-required';
@@ -67,12 +68,17 @@ const impactQuery: Record<InterfaceUsageSubject['kind'], string> = {
         AND (b.id = x.interface_binding_id OR b.shared_config_id = x.shared_config_id)
      WHERE c.tenant_id = $1 AND c.id = $2`,
   mapping_rule: `
-    SELECT b.id, b.interface_instance_id, r.interface_id, b.interface_leg_id, b.shared_config_id, NULL::uuid
+    SELECT b.id, b.interface_instance_id, r.interface_id, COALESCE(b.interface_leg_id, r.applies_to_leg_id), b.shared_config_id, NULL::uuid
       FROM interface_mapping_rules r
-      JOIN interface_bindings b ON b.tenant_id = r.tenant_id AND b.interface_id = r.interface_id
+      LEFT JOIN interface_bindings b ON b.tenant_id = r.tenant_id AND b.interface_id = r.interface_id
        AND (r.applies_to_leg_id IS NULL OR r.applies_to_leg_id = b.interface_leg_id)
        AND (COALESCE(cardinality(r.environment_scope), 0) = 0 OR b.environment = ANY(r.environment_scope))
      WHERE r.tenant_id = $1 AND r.id = $2`,
+};
+
+const subjectTable: Record<InterfaceUsageSubject['kind'], string> = {
+  definition: 'interface_shared_legs', configuration: 'interface_shared_configs', deployment: 'app_instances',
+  connection: 'connections', mapping_rule: 'interface_mapping_rules',
 };
 
 const referenceKinds = ['binding', 'interface_instance', 'interface', 'interface_leg', 'shared_config', 'connection_link'];
@@ -87,9 +93,11 @@ function unused(key: 'interface_leg' | 'shared_config') {
 export async function readInterfaceUsageImpact(
   mg: EntityManager, tenantId: string, subject: InterfaceUsageSubject, access: InterfaceImpactAccess,
 ): Promise<InterfaceUsageImpact> {
+  if (!Object.hasOwn(subjectTable, subject.kind)) throw new BadRequestException('Invalid usage subject');
   const level = access.requiredLevel ?? 'reader';
   const caller = { manager: mg, tenantId, userId: access.userId, isAdmin: access.isAdmin };
-  if (access.tenantId !== tenantId || !isScopeUserId(access.userId) || !hasLevel(access, 'applications', level)
+  const [scope] = await mg.query('SELECT app_current_tenant() AS tenant_id');
+  if (access.tenantId !== tenantId || scope.tenant_id !== tenantId || !isScopeUserId(access.userId) || !hasLevel(access, 'applications', level)
       || await resolveBusinessContributorScopeForUser(caller, 'applications', level)) {
     throw moduleRightRequired('applications', level);
   }
@@ -97,6 +105,8 @@ export async function readInterfaceUsageImpact(
       || await resolveBusinessContributorScopeForUser(caller, 'infrastructure', 'reader'))) {
     throw moduleRightRequired('infrastructure', 'reader');
   }
+  const [found] = await mg.query(`SELECT 1 FROM ${subjectTable[subject.kind]} WHERE tenant_id = $1 AND id = $2`, [tenantId, subject.id]);
+  if (!found) throw new NotFoundException('Interface usage subject not found');
   const [impact]: InterfaceUsageImpact[] = await mg.query(
     `WITH refs(${referenceKinds.join(', ')}) AS (
        ${impactQuery[subject.kind]}

@@ -6,7 +6,7 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import type { QueryRunner } from 'typeorm';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { InterfaceBindingsController } from '../../interface-bindings/interface-bindings.controller';
-import { prepareSharing, reject, setTenant } from '../../migrations/__tests__/interface-instances.fixtures';
+import { insert, prepareSharing, reject, setTenant } from '../../migrations/__tests__/interface-instances.fixtures';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { InterfacesController } from '../interfaces.controller';
 import { InterfacesService } from '../services/interfaces.service';
@@ -110,13 +110,13 @@ async function twoSites() {
         NotFoundException);
       await runner.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[])',
         [w.tenantId, [w.labNorth.load, w.labSouth.extract]]);
+      // The readers check the partial paths. Here only the shape of the service response.
       const partial = await detail(w.labRoute.id);
-      const [north, south] = partial.instances.slice(0, 2).sort((a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name));
-      assert.deepEqual([north.provisional, north.effective_company_ids, south.provisional, south.effective_company_ids],
-        [true, [w.north], true, [w.south]]);
-      for (const coverage of partial.environment_coverage.instances.slice(0, 2)) {
-        assert.deepEqual([coverage.covered_legs, coverage.continuity], [1, 'incomplete']);
-      }
+      const [north, south] = partial.instances;
+      assert.deepEqual([north.effective_company_ids, south.effective_company_ids], [[w.north], [w.south]]);
+      assert.deepEqual(partial.environment_coverage.instances, partial.instances.map((p: typeof north) => ({
+        interface_instance_id: p.id, environment: p.environment, covered_legs: p.covered_legs, total_legs: p.total_legs,
+        continuity: p.continuity })));
     });
   });
 }
@@ -163,9 +163,14 @@ async function privateAndUnused() {
     const privateLeg = await choices();
     assert.deepEqual(ids(privateLeg), [w.shared, w.parallel, w.otherConfig].sort());
     assert.ok(privateLeg.every((c) => c.requires_definition));
-    await runner.query('UPDATE interface_bindings SET target_instance_id = $3 WHERE tenant_id = $1 AND id = $2',
-      [w.tenantId, w.first, w.targetDeployment]);
+    const relay = await insert(runner, "INSERT INTO applications (tenant_id, name) VALUES ($1, 'Second relay')", [w.tenantId]);
+    await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1,$2,$3)',
+      [w.tenantId, w.via, relay]);
+    await runner.query(`WITH d AS (INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1,$3,'qa') RETURNING id)
+      UPDATE interface_bindings SET target_instance_id = (SELECT id FROM d) WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.first, relay]);
     assert.deepEqual(await choices(), [], 'an incompatible private cell blocks attachment of the whole definition');
+    const replacing = await bindings.deploymentChoices(w.via, { ...opts, context: { ...context, interface_instance_id: w.prod } });
+    assert.deepEqual(ids(replacing.configurations), ids(privateLeg), 'the cell being replaced does not block its replacement');
   });
 }
 
@@ -268,6 +273,19 @@ async function historicalOrphans() {
       await runner.query('RELEASE SAVEPOINT missing_deployment');
     }
     await reject(runner, sql, args);
+    await runner.query('SAVEPOINT missing_application');
+    try {
+      await runner.query('ALTER TABLE app_instances DROP CONSTRAINT fk_app_instances_application');
+      await runner.query('UPDATE app_instances SET application_id = $3 WHERE tenant_id = $1 AND id = $2',
+        [w.tenantId, w.sourceDeployment, other.source]);
+      const [row] = (await bindings.list(w.via, { manager: runner.manager })).items;
+      assert.deepEqual([row.id, row.source_instance_id, row.source_deployment?.id, row.source_application_id],
+        [w.first, w.sourceDeployment, w.sourceDeployment, null], 'the deployment stays, its unknown application does not');
+      assert.ok(!JSON.stringify(row).includes(other.source));
+    } finally {
+      await runner.query('ROLLBACK TO SAVEPOINT missing_application');
+      await runner.query('RELEASE SAVEPOINT missing_application');
+    }
     await runner.query('UPDATE interface_bindings SET interface_instance_id = NULL WHERE tenant_id = $1 AND id = $2',
       [w.tenantId, w.first]);
     const full = await interfaces.get(w.via, query, admin);

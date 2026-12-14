@@ -321,6 +321,11 @@ async function testContextualChoices() {
     assert.deepEqual(all.target.map((d) => d.id), [w.prodT, devTarget]);
     assert.equal(all.suggested_target_deployment_id, null, 'the environment must be chosen first');
     assert.throws(() => choose({ company_id: w.C }), /company not found/);
+    const obsolete = await addPath(w, intf.id, w.C);
+    const scoped = await readRuleWorld(w.runner.manager, w.tenantId, [intf.id]);
+    const kept = bindingDeploymentChoices(scoped, scoped.interfaces.get(intf.id)!, [],
+      { ...direct, environment: 'prod', interface_instance_id: obsolete, company_id: w.C });
+    assert.equal(kept.source.length, 3, 'an obsolete local company is still a known company');
     assert.throws(() => choose({ interface_instance_id: otherPath }), /instance not found/);
   });
 }

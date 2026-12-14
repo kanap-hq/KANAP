@@ -140,7 +140,8 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
   );
   const applicationCompanies = new Map<string, string[]>(allApps.map((id) => [id, []]));
   for (const row of held) applicationCompanies.get(row.application_id)?.push(row.company_id);
-  const companyIds = Array.from(new Set([...held.map((row) => row.company_id), ...interfaces.flatMap((intf) => intf.restriction)]));
+  const companyIds = Array.from(new Set([...held.map((row) => row.company_id), ...interfaces.flatMap((intf) => intf.restriction),
+    ...interfaces.flatMap((intf) => intf.paths.flatMap((path) => path.restriction))]));
   const names: Array<{ id: string; name: string }> = await mg.query(
     `SELECT id::text AS id, name FROM companies WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
     [tenantId, companyIds],

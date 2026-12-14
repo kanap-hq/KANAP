@@ -28,10 +28,10 @@ type ConfigurationChoice = {
   environments: string[];
 };
 
-/** A definition must fit the whole local leg, including private cells under other parents. */
+/** A definition must fit the whole local leg, including private cells under other parents, except the cell the choice replaces. */
 async function configurations(
   mg: EntityManager, intf: InterfaceEntity, leg: EffectiveLeg, world: RuleWorld,
-  source: DeploymentOption[], target: DeploymentOption[], environment: string,
+  source: DeploymentOption[], target: DeploymentOption[], environment: string, interfaceInstanceId?: string,
 ): Promise<ConfigurationChoice[]> {
   if (!source.length || !target.length || (leg.leg_type !== 'extract' && leg.leg_type !== 'load')) return [];
   const extract = leg.leg_type === 'extract';
@@ -39,7 +39,7 @@ async function configurations(
   let middleware = leg.middleware_application_id;
   if (!leg.shared_leg_id) {
     for (const cell of world.bindings) {
-      if (cell.interface_leg_id !== leg.id) continue;
+      if (cell.interface_leg_id !== leg.id || (interfaceInstanceId && cell.interface_instance_id === interfaceInstanceId)) continue;
       const from = world.deployments.get(cell.source_instance_id);
       const to = world.deployments.get(cell.target_instance_id);
       const relay = (extract ? to : from)?.application_id;
@@ -134,6 +134,6 @@ export async function readLegDeploymentChoices(
     environment, interface_leg_id: leg.id, from_role: leg.from_role, to_role: leg.to_role, source, target,
     suggested_source_deployment_id: suggestion(source, choices.suggested_source_deployment_id, source_environment, requiredSource),
     suggested_target_deployment_id: suggestion(target, choices.suggested_target_deployment_id, target_environment, requiredTarget),
-    conflicts, configurations: await configurations(mg, intf, leg, world, source, target, environment),
+    conflicts, configurations: await configurations(mg, intf, leg, world, source, target, environment, interfaceInstanceId),
   };
 }

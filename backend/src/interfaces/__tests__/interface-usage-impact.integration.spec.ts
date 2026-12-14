@@ -1,12 +1,11 @@
 // @database-spec
 import 'dotenv/config';
 import 'reflect-metadata';
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { insert, prepareSharing, reject, setTenant } from '../../migrations/__tests__/interface-instances.fixtures';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { readInterfaceUsageImpact, type InterfaceImpactAccess, type InterfaceUsageSubject } from '../interface-usage-impact';
-import { readInterfacePaths } from '../interface-usage-read';
 import { seedFork } from './interface-usage-reference';
 
 async function testDirectReferences() {
@@ -41,6 +40,12 @@ async function testDirectReferences() {
     assert.deepEqual(withoutCell.interface_leg_ids, [w.extract]);
     assert.deepEqual(withoutCell.unused_interface_leg_ids, [w.extract]);
     assert.deepEqual(withoutCell.interface_instance_ids, [w.prod], 'the path retains its load only');
+    const [rule] = await runner.query('SELECT id FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2',
+      [w.tenantId, w.via]);
+    const idle = await impact('mapping_rule', rule.id);
+    assert.deepEqual([idle.binding_ids, idle.interface_ids, idle.interface_leg_ids, idle.unused_interface_leg_ids],
+      [[], [w.via], [w.extract], [w.extract]], 'a rule without usage keeps its interface and its leg');
+    await assert.rejects(impact('mapping_rule', randomUUID()), NotFoundException);
     const unused = await impact('connection', w.network);
     assert.deepEqual(unused.connection_link_ids, [link]);
     assert.deepEqual(unused.interface_ids, []);
@@ -57,7 +62,8 @@ async function testHistoricalReferences() {
     const other = await prepareSharing(runner);
     const { tenantId } = local;
     await setTenant(runner, tenantId);
-    const access = { tenantId, userId: randomUUID(), isAdmin: true };
+    const read = (tenant: string, subject: InterfaceUsageSubject) =>
+      readInterfaceUsageImpact(runner.manager, tenant, subject, { tenantId: tenant, userId: randomUUID(), isAdmin: true });
     const source = 'UPDATE interface_bindings SET source_instance_id = $3 WHERE tenant_id = $1 AND id = $2';
     const network = 'UPDATE interface_connection_links SET connection_id = $3 WHERE tenant_id = $1 AND connection_id = $2';
     const sourceArgs = [tenantId, local.first, other.sourceDeployment];
@@ -69,17 +75,15 @@ async function testHistoricalReferences() {
       await runner.query('ALTER TABLE interface_connection_links DROP CONSTRAINT fk_interface_connection_links_connection');
       await runner.query(source, sourceArgs);
       await runner.query(network, networkArgs);
-      const [path] = await readInterfacePaths(runner.manager, tenantId, [local.via]);
-      assert.equal(path.continuity, 'incomplete');
-      assert.deepEqual(path.usages.map((usage) => usage.id), [local.first, local.last]);
-      const [first] = path.usages;
-      assert.ok(first.anomalies.includes('missing_source_deployment'));
-      assert.deepEqual([first.source_deployment, first.source_application_id, first.source_environment], [null, null, null]);
-      for (const subject of [
-        { kind: 'deployment', id: other.sourceDeployment }, { kind: 'connection', id: other.network },
-      ] as const) {
-        const impact = await readInterfaceUsageImpact(runner.manager, tenantId, subject, access);
-        assert.ok(Object.values(impact).every((ids) => ids.length === 0));
+      const subjects = [
+        [{ kind: 'deployment', id: other.sourceDeployment }, [other.directBinding, other.first]],
+        [{ kind: 'connection', id: other.network }, [other.first]],
+      ] as const;
+      for (const [subject, own] of subjects) {
+        await setTenant(runner, other.tenantId);
+        assert.deepEqual((await read(other.tenantId, subject)).binding_ids, [...own].sort(), 'the orphan stays out');
+        await setTenant(runner, tenantId);
+        await assert.rejects(read(tenantId, subject), NotFoundException);
       }
     } finally {
       await runner.query('ROLLBACK TO SAVEPOINT orphaned');

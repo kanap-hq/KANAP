@@ -14,7 +14,7 @@ import { resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
 import { InterfaceConnectionLink } from '../interface-connection-links/interface-connection-link.entity';
 import { Connection } from '../connections/connection.entity';
 import { assertBindingInRule, bindingDeploymentChoices, lockBindingWrite, readRuleWorld, type BindingDeploymentChoices } from './binding-rule';
-import { readEffectiveBindings } from '../interfaces/interface-usage-read';
+import { readEffectiveBindings, type EffectiveBinding } from '../interfaces/interface-usage-read';
 import { assertInterfaceUsageReader, usageResponse, type InterfaceDetailOptions, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { readLegDeploymentChoices, type LegDeploymentContext } from './leg-deployment-choices';
 
@@ -42,11 +42,15 @@ function bindingResponse(binding: InterfaceBinding) {
 }
 
 /** Only the fields of the historical list, even when the effective values come from a shared owner. */
-function publicBinding(row: ReturnType<typeof usageResponse>) {
+function publicBinding(effective: EffectiveBinding) {
+  const row = usageResponse(effective);
+  // Both deployments are in this tenant here. Only an application it cannot resolve loses its id.
+  const named = (deployment: EffectiveBinding['source_deployment'], application: string | null) =>
+    deployment && (application == null ? { ...deployment, application_id: null } : deployment);
   return {
     id: row.id, interface_id: row.interface_id, interface_leg_id: row.interface_leg_id,
     leg_type: row.leg_type, order_index: row.order_index, environment: row.environment,
-    source_instance_id: row.source_instance_id, target_instance_id: row.target_instance_id,
+    source_instance_id: effective.source_instance_id, target_instance_id: effective.target_instance_id,
     status: normalizeBindingLifecycle(row.status),
     source_endpoint: row.source_endpoint, target_endpoint: row.target_endpoint,
     trigger_details: row.trigger_details, env_job_name: row.env_job_name,
@@ -54,7 +58,8 @@ function publicBinding(row: ReturnType<typeof usageResponse>) {
     integration_tool_application_id: row.integration_tool_application_id,
     created_at: row.created_at, updated_at: row.updated_at,
     source_application_id: row.source_application_id, target_application_id: row.target_application_id,
-    source_deployment: row.source_deployment, target_deployment: row.target_deployment,
+    source_deployment: named(effective.source_deployment, row.source_application_id),
+    target_deployment: named(effective.target_deployment, row.target_application_id),
     out_of_rule: row.out_of_rule, out_of_rule_sides: row.out_of_rule_sides,
   };
 }
@@ -195,10 +200,10 @@ export class InterfaceBindingsService {
     const mg = opts?.manager ?? this.repo.manager;
     if (opts?.usageReader) await assertInterfaceUsageReader(mg, opts.usageReader);
     const intf = await this.ensureInterface(interfaceId, mg);
-    const rows = (await readEffectiveBindings(mg, intf.tenant_id, [intf.id])).map(usageResponse);
-    if (opts?.usageReader) return { items: rows };
-    // The historical inner joins required a local leg and two deployments, but no parent.
-    return { items: rows.filter((row) => row.interface_leg_id && row.source_instance_id && row.target_instance_id).map(publicBinding) };
+    const rows = await readEffectiveBindings(mg, intf.tenant_id, [intf.id]);
+    if (opts?.usageReader) return { items: rows.map(usageResponse) };
+    // The historical inner joins required a local leg and two deployments of this tenant, but no parent.
+    return { items: rows.filter((row) => row.leg_type && row.source_deployment && row.target_deployment).map(publicBinding) };
   }
 
   /**

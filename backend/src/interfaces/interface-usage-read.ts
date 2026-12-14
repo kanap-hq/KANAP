@@ -46,11 +46,16 @@ export type EffectiveBinding = BindingRow & EnvironmentFlags & {
   configuration_key: `shared:${string}` | `private:${string}`;
   source_deployment: DeploymentOption | null;
   target_deployment: DeploymentOption | null;
+  /** Rule I3 for this usage alone: one of its business-side deployments serves none of the requested companies. */
   out_of_rule: boolean;
   out_of_rule_sides: BindingSide[];
   anomalies: string[];
 };
 
+/**
+ * `out_of_rule` (from `InterfaceInstanceCompanies`) concerns the whole path: rule I2 (including a local restriction
+ * outside the interface's companies) and rule I3 on its business ends. A usage's own I3 flag is `usages[].out_of_rule`.
+ */
 export type InterfacePath = Pick<InterfaceInstance, 'id' | 'interface_id' | 'name' | 'environment' | 'lifecycle'>
   & InterfaceInstanceCompanies & EnvironmentFlags & {
     interface_lifecycle: string | null;
@@ -85,7 +90,7 @@ export async function readEffectiveLegs(
             ${effectiveLegValue('job_name')} AS job_name
        FROM interface_legs l ${sharedLegJoin}
       WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[])
-      ORDER BY l.interface_id, l.order_index, l.id`,
+      ORDER BY l.interface_id, l.order_index, l.created_at, l.id`,
     [tenantId, interfaceIds],
   );
 }
@@ -285,6 +290,12 @@ export async function readInterfaceUsage(mg: EntityManager, tenantId: string, in
       ...(scope ?? { effective_company_ids: [], restriction: [], provisional: true, out_of_rule: true }),
     });
   }
+  const rank = (environment: string) => {
+    const at = ENVIRONMENTS.findIndex((known) => known === environment);
+    return at < 0 ? ENVIRONMENTS.length : at;
+  };
+  paths.sort((a, b) => a.interface_id.localeCompare(b.interface_id) || rank(a.environment) - rank(b.environment)
+    || (a.name ?? '').localeCompare(b.name ?? '', undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
   return { legs, bindings, paths };
 }
 

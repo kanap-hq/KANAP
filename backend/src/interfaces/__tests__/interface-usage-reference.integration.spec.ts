@@ -2,6 +2,7 @@
 import 'dotenv/config';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
+import { NotFoundException } from '@nestjs/common';
 import type { QueryRunner } from 'typeorm';
 import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { readInterfaceUsageImpact, type InterfaceUsageSubject } from '../interface-usage-impact';
@@ -174,11 +175,9 @@ async function tenantIsolation(runner: QueryRunner) {
     sameIds(paths.map(p => p.id), [own.labProd.id, own.labQa.id]);
     sameIds(bindings.map(u => u.id), [own.labProd.extract, own.labProd.load, own.labQa.extract, own.labQa.load]);
     sameIds(legs.map(l => l.id), [own.labRoute.extract, own.labRoute.transform, own.labRoute.load]);
-    const impact = checkImpact(runner, own.tenantId);
-    const hidden = await impact('connection', other.links[0].connection, [], [], []);
-    assert.deepEqual(hidden.interface_leg_ids, []);
-    assert.deepEqual(hidden.connection_link_ids, []);
-    assert.deepEqual(hidden.shared_config_ids, []);
+    const access = { tenantId: own.tenantId, userId: randomUUID(), isAdmin: true };
+    await assert.rejects(readInterfaceUsageImpact(runner.manager, own.tenantId,
+      { kind: 'connection', id: other.links[0].connection }, access), NotFoundException);
     assert.deepEqual(await readInterfaceUsage(runner.manager, other.tenantId, both), { legs: [], bindings: [], paths: [] });
   }
 }

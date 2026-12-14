@@ -23,6 +23,9 @@ async function testSeparateSites() {
       }
       const qa = paths.find((p) => p.id === w.labQa.id)!;
       assert.deepEqual([qa.covered_legs, qa.total_legs, qa.continuity], [2, 3, 'continuous']);
+      await runner.query("UPDATE interface_instances SET environment = 'dev' WHERE tenant_id = $1 AND id = $2", [w.tenantId, w.labQa.id]);
+      const ordered = await readInterfacePaths(runner.manager, w.tenantId, [w.labRoute.id]);
+      assert.deepEqual(ordered.map((p) => p.id), [w.labNorth.id, w.labSouth.id, w.labQa.id], 'catalogue order, then name');
     });
   });
 }
