@@ -1771,6 +1771,12 @@
         "missed": "Delivery after the target week of {{date}}."
       },
       "explore": {
+        "trial": "Trial deadline",
+        "trialActive": "{{project}} · Trial deadline {{date}}. Remove it before validating.",
+        "clearTrial": "Remove trial deadline",
+        "personalLink": "Copy my simulation link",
+        "copied": "Link copied",
+        "copyFailed": "Could not copy the link.",
         "propose": "Simulation",
         "state": "Simulation · Nothing saved",
         "back": "Back to planned dates",

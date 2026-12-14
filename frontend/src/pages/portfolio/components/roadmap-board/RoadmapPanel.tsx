@@ -5,6 +5,7 @@ import type { Theme } from '@mui/material/styles';
 import CloseIcon from '@mui/icons-material/Close';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import DateEUField from '../../../../components/fields/DateEUField';
 import { PropertyGroup, PropertyRow } from '../../../../components/design';
 import { MONO_FONT_FAMILY } from '../../../../config/ThemeContext';
 import { formatDecimal } from '../../../../i18n/formatters';
@@ -102,7 +103,12 @@ const panelSx = (theme: Theme) => {
   } as const;
 };
 
-function ProjectPanel({ w, projectKey, onRemove }: {
+type TrialProps = {
+  trialDeadline?: { projectId: string; date: string };
+  onTrial?: (projectId: string, date: string) => void;
+};
+
+function ProjectPanel({ w, projectKey, onRemove, trialDeadline, onTrial }: TrialProps & {
   w: Words;
   projectKey: string;
   onRemove?: (p: RoadmapProject) => void;
@@ -199,6 +205,14 @@ function ProjectPanel({ w, projectKey, onRemove }: {
         <Button sx={{ ml: '18px', mt: 1 }} variant="action" onClick={() => onRemove(p)}>
           {t(request ? `${K}.request.remove` : `${K}.explore.remove`)}
         </Button>
+      )}
+      {p.id && !request && onTrial && (
+        <Box sx={{ mx: '18px', mt: 1.5 }}>
+          <Typography className="rp-text">{t(`${K}.explore.trial`)}</Typography>
+          <DateEUField hideLabel label={t(`${K}.explore.trial`)} size="small"
+            valueYmd={trialDeadline?.projectId === p.id ? trialDeadline.date : ''}
+            onChangeYmd={(date) => onTrial(p.id!, date)} />
+        </Box>
       )}
       <PropertyGroup sx={{ pt: '8px' }}>
         {!why.hidden && (
@@ -376,7 +390,7 @@ function ToCompletePanel({ w, canOpenContributors, canCreateContributors }: { w:
   );
 }
 
-export interface RoadmapPanelProps {
+export interface RoadmapPanelProps extends TrialProps {
   roadmap: RoadmapResponse;
   selection: NonNullable<RoadmapSelection>;
   onClose: () => void;
@@ -395,7 +409,7 @@ export interface RoadmapPanelProps {
  * carries, or what to complete. The page gives it its column; closed by its cross and by Escape
  * (handled by the page).
  */
-export default function RoadmapPanel({ roadmap, selection, onClose, onRemove, comparison, focusOnOpen = false, canOpenContributors, canCreateContributors = false }: RoadmapPanelProps) {
+export default function RoadmapPanel({ roadmap, selection, onClose, onRemove, trialDeadline, onTrial, comparison, focusOnOpen = false, canOpenContributors, canCreateContributors = false }: RoadmapPanelProps) {
   const { t } = useTranslation('portfolio');
   const locale = useLocale();
   const w: Words = { t, locale, roadmap };
@@ -421,7 +435,7 @@ export default function RoadmapPanel({ roadmap, selection, onClose, onRemove, co
       </Tooltip>
       <Box className="rp-scroll">
         {selection.kind === 'compare' && comparison}
-        {selection.kind === 'project' && <ProjectPanel w={w} projectKey={selection.key} onRemove={onRemove} />}
+        {selection.kind === 'project' && <ProjectPanel w={w} projectKey={selection.key} onRemove={onRemove} trialDeadline={trialDeadline} onTrial={onTrial} />}
         {selection.kind === 'person' && <PersonPanel w={w} personId={selection.key} canOpenContributors={canOpenContributors} />}
         {selection.kind === 'missing' && <ToCompletePanel w={w} canOpenContributors={canOpenContributors} canCreateContributors={canCreateContributors} />}
       </Box>

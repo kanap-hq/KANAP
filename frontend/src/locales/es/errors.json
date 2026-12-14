@@ -783,6 +783,7 @@
   "COST_BASELINE_STATUS": "El presupuesto solo se congela en un proyecto en curso, en pruebas o en pausa.",
   "COST_BASELINE_EXISTS": "El presupuesto de este proyecto ya está congelado.",
   "COST_BASELINE_MISSING": "Este proyecto no tiene un presupuesto congelado que volver a congelar.",
+  "roadmap_simulation_unavailable": "Esta simulación no está disponible o ha cambiado. Inicie otra simulación.",
   "roadmap_request_unavailable": "Esta solicitud no se puede simular.",
   "roadmap_version_moved": "Se ha validado otra hoja de ruta durante la simulación. Repita la simulación con la última versión.",
   "roadmap_validation_with_removed_projects": "No se puede validar una hoja de ruta con proyectos excluidos. Vuelva a incluirlos primero.",

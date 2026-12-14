@@ -1771,6 +1771,12 @@
         "missed": "Lieferung nach der Zielwoche des {{date}}."
       },
       "explore": {
+        "trial": "Testtermin",
+        "trialActive": "{{project}} · Testtermin am {{date}}. Entfernen Sie ihn vor der Bestätigung.",
+        "clearTrial": "Testtermin entfernen",
+        "personalLink": "Meinen Simulationslink kopieren",
+        "copied": "Link kopiert",
+        "copyFailed": "Der Link konnte nicht kopiert werden.",
         "propose": "Simulation",
         "state": "Simulation · Nichts gespeichert",
         "back": "Zurück zu den geplanten Terminen",

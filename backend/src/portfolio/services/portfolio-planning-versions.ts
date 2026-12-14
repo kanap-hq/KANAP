@@ -13,6 +13,8 @@
  *   served first, dates); writes the dates through the project's own update (history, activity, no
  *   e-mail: neither a status nor a lead is in the body); then reopens the roadmap.
  */
+import { assertProjectScheduleDates } from '../project-schedule-rules';
+import { fingerprint, readSimulation, sealSimulation, unavailableSimulation } from './portfolio-planning-resume';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { ZodTypeAny, z } from 'zod';
 import { normalizeReportTimeZone } from '../../common/report-period';
@@ -79,14 +81,23 @@ export function applyExploration(data: PlanningData, inForce: RoadmapInForce, ex
     settings: { ...inForce.settings, ...exploration.settings },
     keptRank: inForce.keptRank,
   };
+  const trial = exploration.trialDeadline;
+  if (trial) {
+    const project = input.projects.find((p) => p.id === trial.projectId);
+    if (!project || !allowed(project.id)) throw unavailableSimulation();
+    assertProjectScheduleDates({ not_before: project.notBefore, deadline: trial.date });
+    input.projects = input.projects.map((p) => p === project ? { ...p, deadline: trial.date } : p);
+  }
   if (exploration.rank) input.keptRank = readable ? readerRank(input, exploration.rank, readable) : exploration.rank;
   return { ...data, input };
 }
 
 /** The roadmap proposed for one person: the rights and the mask of the opening, the starts freed. */
-export async function proposeRoadmap(reader: RoadmapReader, body: unknown): Promise<PlanningRoadmapResponse> {
+export async function proposeRoadmap(reader: RoadmapReader, body: unknown, withLink = false): Promise<PlanningRoadmapResponse> {
   assertCanReadRoadmap(reader.access);
-  const exploration = parseRoadmapBody(RoadmapExplorationSchema, body);
+  const saved = body && typeof body === 'object' && 'resume' in body && Object.keys(body).length === 1
+    ? readSimulation(reader, body.resume) : undefined;
+  const exploration = saved?.input ?? parseRoadmapBody(RoadmapExplorationSchema, body);
   const today = todayIn(normalizeReportTimeZone(reader.tz));
   const inForce = await readRoadmapInForce(reader);
   const loaded = await loadPlanningData(reader, today, inForce, exploration.request);
@@ -103,6 +114,14 @@ export async function proposeRoadmap(reader: RoadmapReader, body: unknown): Prom
   // An excluded project has no row from which the screen could learn that access was lost.
   if (exploration.excludedProjectIds?.length) {
     proposal.excludedProjectIds = [...new Set(exploration.excludedProjectIds.filter((id) => readable.ids.has(id)))];
+  }
+  if (saved && fingerprint(proposal) !== saved.digest) throw unavailableSimulation();
+  if (withLink || saved) {
+    // Removed rows have no names to restore. Never carry an unverified rank in a link.
+    const allVisible = !exploration.excludedProjectIds?.length && exploration.rank?.every((id) => readable.ids.has(id)) !== false;
+    if (saved && !allVisible) throw unavailableSimulation();
+    if (withLink && allVisible) proposal.resumeToken = sealSimulation(reader, exploration, proposal);
+    if (saved) proposal.resumed = exploration;
   }
   return proposal;
 }

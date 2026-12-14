@@ -6,12 +6,13 @@ import { roadmapPath, useRoadmap, useRequestSearchKey } from './useRoadmap';
 
 type Proposal = { roadmap: RoadmapResponse; input: Exploration; restart?: 'version' | 'comparison' };
 
-function body({ settings, rank, removed, request }: Exploration) {
-  return { settings, ...(request && { request }), ...(rank && { rank }), excludedProjectIds: removed.map((p) => p.id) };
+function body({ settings, rank, removed, request, trialDeadline }: Exploration) {
+  return { settings, ...(trialDeadline && { trialDeadline }), ...(request && { request }), ...(rank && { rank }), excludedProjectIds: removed.map((p) => p.id) };
 }
 
-export async function propose(input: Exploration | undefined, tz: string, signal?: AbortSignal): Promise<RoadmapResponse> {
-  const response = await api.post<RoadmapResponse>(roadmapPath + '/propose', input ? body(input) : {}, { params: { tz }, signal });
+export async function propose(input: Exploration | undefined, tz: string, signal?: AbortSignal, resume?: string): Promise<RoadmapResponse> {
+  const payload = resume !== undefined ? { resume } : input ? body(input) : {};
+  const response = await api.post<RoadmapResponse>(roadmapPath + '/propose', payload, { params: { tz, link: signal ? undefined : '1' }, signal });
   return response.data;
 }
 
@@ -32,7 +33,7 @@ function visibleInput(input: Exploration | undefined, roadmap: RoadmapResponse):
   });
   const readable = new Set(slots);
   const rank = input?.rank?.filter((id) => readable.has(id));
-  return { settings: roadmap.settings, removed, rank, slots, request: input?.request };
+  return { settings: roadmap.settings, removed, rank, slots, request: input?.request, trialDeadline: input?.trialDeadline };
 }
 
 export function moveProject(roadmap: RoadmapResponse, input: Exploration, from: string, to: string) {
@@ -51,7 +52,7 @@ export function moveProject(roadmap: RoadmapResponse, input: Exploration, from: 
 
 export function lostAccess(error: unknown) {
   const refusal = error as { response?: { status?: number } } | undefined;
-  return refusal?.response?.status === 403 || getApiErrorCode(refusal) === 'roadmap_request_unavailable';
+  return refusal?.response?.status === 403 || ['roadmap_request_unavailable', 'roadmap_simulation_unavailable'].includes(getApiErrorCode(refusal));
 }
 
 export function useExploration() {
@@ -71,14 +72,19 @@ export function useExploration() {
     onError: (error) => {
       if (lostAccess(error)) clearOpening();
     },
-    mutationFn: async ({ input, previous, reference }: {
+    mutationFn: async ({ input, previous, reference, resume }: {
+      resume?: string;
       input?: Exploration;
       previous?: Proposal;
       reference?: RoadmapResponse;
     }): Promise<Proposal> => {
       // The reference from Compare can be the first answer to reveal a change of access.
       // Show only what it still names, and require a fresh proposal before doing anything else.
-      const roadmap = reference ?? await propose(input, tz);
+      const roadmap = reference ?? await propose(input, tz, undefined, resume);
+      if (roadmap.resumed) {
+        const restored = { ...roadmap.resumed, settings: roadmap.settings, removed: [], slots: roadmap.resumed.rank ?? [] };
+        return { roadmap, input: visibleInput(restored, roadmap) };
+      }
       const versionMoved = !!input && (previous ? previous.roadmap : opening.data)?.version?.number !== roadmap.version?.number;
       const restart = reference ? 'comparison' : versionMoved ? 'version' : undefined;
       return { roadmap, input: visibleInput(input, roadmap), restart };
@@ -113,6 +119,10 @@ export function useExploration() {
   };
   return {
     opening, shown, calculate, validation, conflict, restart, tz,
+    resume: (token: string) => {
+      validation.reset();
+      calculation.mutate({ resume: token });
+    },
     outdated: (reference: RoadmapResponse) => calculation.mutate({ input: shown?.input, reference }),
     pending: calculation.isPending, failed: calculation.isError,
     requested: calculation.isPending ? calculation.variables.input : shown?.input,

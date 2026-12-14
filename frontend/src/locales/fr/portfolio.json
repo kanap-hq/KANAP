@@ -1771,6 +1771,12 @@
         "missed": "Livraison après la semaine cible du {{date}}."
       },
       "explore": {
+        "trial": "Échéance d’essai",
+        "trialActive": "{{project}} · Échéance d’essai au {{date}}. Retirez-la avant de valider.",
+        "clearTrial": "Retirer l’échéance d’essai",
+        "personalLink": "Copier mon lien de simulation",
+        "copied": "Lien copié",
+        "copyFailed": "Impossible de copier le lien.",
         "propose": "Simulation",
         "state": "Simulation · Rien n’est enregistré",
         "back": "Revenir aux dates prévues",

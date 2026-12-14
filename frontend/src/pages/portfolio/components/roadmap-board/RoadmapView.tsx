@@ -1,10 +1,14 @@
 import React from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Box, Button, CircularProgress, Stack, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { useMutation } from '@tanstack/react-query';
+import LinkIcon from '@mui/icons-material/Link';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Box, Button, IconButton, Tooltip, CircularProgress, Stack, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { useTranslation } from 'react-i18next';
 import KanapDialog from '../../../../components/design/KanapDialog';
 import { WorkingLabel } from '../../../../components/design/WorkingLabel';
+import { useLocale } from '../../../../i18n/useLocale';
+import { formatDay, toDay } from './geometry';
 import { useAuth } from '../../../../auth/AuthContext';
 import PanelResizeHandle, { usePropertiesPanelWidth } from '../../../../components/workspace/PanelResizeHandle';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
@@ -49,7 +53,25 @@ function RoadmapContent() {
   const askedProject = searchParams.get('project');
   const askedContributor = searchParams.get('contributor');
 
-  const { opening, shown, requested, pending, failed, calculate, validation, conflict, restart, outdated, error, retry, back, tz } = useExploration();
+  const exploration = useExploration();
+  const { opening, shown, requested, pending, failed, calculate, validation, conflict, restart, outdated, error, retry, back, tz } = exploration;
+  const { hash, pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const locale = useLocale();
+  const consumed = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!hash.startsWith('#simulation=')) { consumed.current = null; return; }
+    if (consumed.current === hash || !opening.data) return;
+    consumed.current = hash;
+    setConfirm(false);
+    setSelection(null);
+    navigate({ pathname, search, hash: '' }, { replace: true });
+    exploration.resume(hash.slice('#simulation='.length));
+  }, [hash, pathname, search, navigate, opening.data, exploration.resume]);
+  const copy = useMutation({
+    mutationFn: (token: string) => navigator.clipboard.writeText(
+      window.location.origin + '/portfolio/planning?view=board#simulation=' + token),
+  });
   const data = shown?.roadmap ?? opening.data;
   const input = shown?.input;
   const canSimulate = hasLevel('portfolio_requests', 'reader');
@@ -172,7 +194,9 @@ function RoadmapContent() {
   }
   const canValidate = hasLevel('portfolio_planning', 'admin') && hasLevel('portfolio_projects', 'member')
     && subscription?.access_allowed !== false && data.projects.every((p) => p.id);
-  const blocked = !!data.simulatedRequest || pending || failed || conflict || !!input?.removed.length || validation.isPending;
+  const trial = input?.trialDeadline;
+  const trialProject = trial && data.projects.find((p) => p.id === trial.projectId);
+  const blocked = !!trial || !!data.simulatedRequest || pending || failed || conflict || !!input?.removed.length || validation.isPending;
   const change = (next: Exploration) => {
     setRequestUnavailable(false);
     if (selection?.kind === 'compare') select(null);
@@ -185,7 +209,7 @@ function RoadmapContent() {
   };
   const remove = input && !pending && !restart ? ({ id, name, ref }: RoadmapProject) => {
     if (id && id === input.request?.ref) simulate(undefined);
-    else if (id) change({ ...input, removed: [...input.removed, { id, name, ref }] });
+    else if (id) change({ ...input, trialDeadline: trial?.projectId === id ? undefined : trial, removed: [...input.removed, { id, name, ref }] });
   } : undefined;
   const canOpenContributors = data.readsPersons && hasLevel('portfolio_settings', 'reader');
   const missText = miss && (miss.kind === 'contributor' ? t('planning.board.arrival.contributor')
@@ -246,6 +270,9 @@ function RoadmapContent() {
           selection={selection}
           onClose={close}
           onRemove={remove}
+          trialDeadline={trial}
+          onTrial={input && !pending && !restart && !validation.isPending ? (projectId, date) =>
+            change({ ...input, trialDeadline: date ? { projectId, date } : undefined }) : undefined}
           comparison={input && <RoadmapComparison roadmap={data} input={input} tz={tz} onLostAccess={back} onOutdated={(reference) => { select(null); outdated(reference); }} />}
           focusOnOpen={arrival}
           canOpenContributors={canOpenContributors}
@@ -271,7 +298,17 @@ function RoadmapContent() {
               select(null);
               back();
             }}>{t(E + '.back')}</Button>
-            {canValidate && !data.simulatedRequest && (
+            {data.resumeToken && !pending && !failed && !conflict && (
+              <Tooltip title={t(E + '.personalLink')}>
+                <IconButton size="small" aria-label={t(E + '.personalLink')} onClick={() => copy.mutate(data.resumeToken!)}>
+                  <LinkIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            )}
+            {data.resumeToken && copy.variables === data.resumeToken && (copy.isSuccess || copy.isError) && (
+              <Box role="status" sx={{ fontSize: 13 }}>{t(E + (copy.isSuccess ? '.copied' : '.copyFailed'))}</Box>
+            )}
+            {canValidate && !trial && !data.simulatedRequest && (
               <Button variant="action-primary" disabled={blocked} onClick={() => setConfirm(true)}>
                 {t(E + '.validate')}
               </Button>
@@ -284,6 +321,13 @@ function RoadmapContent() {
           </Button>
         )}
       </Stack>
+      {trial && input && (
+        <Stack direction="row" alignItems="center" gap={1} sx={{ mb: 1, fontSize: 13 }}>
+          {t(E + '.trialActive', { project: trialProject?.ref ?? '', date: formatDay(toDay(trial.date), locale) })}
+          <Button variant="action" disabled={pending || !!restart}
+            onClick={() => change({ ...input, trialDeadline: undefined })}>{t(E + '.clearTrial')}</Button>
+        </Stack>
+      )}
       {requestUnavailable && <Box role="alert" sx={{ mb: 1, fontSize: 13, color: 'kanap.danger' }}>
         {t('errors:roadmap_request_unavailable')}
       </Box>}

@@ -1771,6 +1771,12 @@
         "missed": "Entrega posterior a la semana prevista del {{date}}."
       },
       "explore": {
+        "trial": "Fecha límite de prueba",
+        "trialActive": "{{project}} · Fecha límite de prueba del {{date}}. Quítela antes de validar.",
+        "clearTrial": "Quitar la fecha de prueba",
+        "personalLink": "Copiar mi enlace de simulación",
+        "copied": "Enlace copiado",
+        "copyFailed": "No se pudo copiar el enlace.",
         "propose": "Simulación",
         "state": "Simulación · No se ha guardado nada",
         "back": "Volver a las fechas previstas",

@@ -132,6 +132,9 @@ export interface PlanningRoadmapVersion {
 }
 
 export interface PlanningRoadmapResponse {
+  /** Personal link for this proposal. Reopening returns only the rechecked inputs. */
+  resumeToken?: string;
+  resumed?: RoadmapExploration;
   /** `open`: the starts in force kept; `propose`: freed. */
   launch: 'open' | 'propose';
   /** Only on proposal. Its target date is indicative and never gives it precedence. */
@@ -203,6 +206,7 @@ const SimulationShares = z.array(z.object({
   'Use distinct contributors with a total of 100 percent');
 const Days = z.number().min(0).max(99999999.99);
 export const RoadmapExplorationSchema = ProjectExploration.extend({
+  trialDeadline: z.object({ projectId: ProjectId, date: z.string().refine(isCalendarDate) }).strict().optional(),
   request: z.object({
     ref: RequestRef, effortIt: Days.optional(), effortBusiness: Days.optional(),
     it: SimulationShares.optional(), business: SimulationShares.optional(),

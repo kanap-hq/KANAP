@@ -52,6 +52,10 @@ Beim Öffnen der Roadmap können Projekte, die noch nicht begonnen haben, frühe
 - Um den Plan ohne ein Projekt zu prüfen, ziehen Sie dessen Zeile in den Bereich **Aus der Simulation entfernen**. Er erscheint beim Ziehen oberhalb der Übersicht. Dieselbe Aktion finden Sie auch im Seitenbereich des Projekts. Mit **wieder aufnehmen** oberhalb der Übersicht fügen Sie das Projekt wieder hinzu.
 - Ändern Sie die Einstellungen oder wählen Sie **Vergleichen**. Sie sehen, wie sich jede Einstellung auf das Ende der Roadmap, die durchschnittliche Projektdauer, eingehaltene Fristen, pausierte Projekte und ungenutzte Kapazität bei anstehender Arbeit auswirkt. Bei jedem Vergleich ändert sich nur eine Einstellung.
 
+Wählen Sie ein Projekt aus und tragen Sie im Seitenbereich einen **Testtermin** ein. Prüfen Sie, welche Projekte zu spät enden. Sie können jeweils einen Termin testen. Mit **Testtermin entfernen** stellen Sie den ursprünglichen Termin wieder her und können den Plan wieder freigeben.
+
+Wählen Sie **Meinen Simulationslink kopieren**, um Ihre Annahmen mit demselben Konto erneut zu öffnen. Fügen Sie zuvor alle entfernten Projekte wieder hinzu. Der Link funktioniert, solange Ihre Rechte es erlauben und Woche, Version und Ergebnis unverändert sind.
+
 Mit **Zurück zu den geplanten Terminen** verwerfen Sie die Simulation. Um sie zu übernehmen, nehmen Sie alle entfernten Projekte wieder auf, wählen Sie **Freigeben** und bestätigen Sie die Änderung. Damit aktualisieren Sie die geplanten Termine im gesamten Portfolio. Die Simulation wird zur aktuellen Version der Roadmap. Beim nächsten Öffnen verwendet die Berechnung die Projektreihenfolge und die drei Einstellungen aus der Simulation. Laufende Projekte behalten ihren geplanten Start, es sei denn, er liegt nach dem vorgeschlagenen Ende. Projekte ohne berechneten Start behalten ihre Termine. Ergibt die Berechnung einen Start, aber kein Ende, wird das geplante Ende gelöscht.
 
 Wenn sich die Woche, die Version oder die berechneten Termine geändert haben, starten Sie die Simulation erneut und prüfen Sie das Ergebnis vor der Freigabe.

@@ -415,6 +415,40 @@ describe('Roadmap exploration', () => {
     expect(screen.queryByText(/Payroll/)).toBeNull();
   });
 
+  it('tries a deadline on a real project and restores validation when it is cleared', async () => {
+    await explore();
+    fireEvent.click(row('Project 1'));
+    const field = await screen.findByRole('textbox', { name: 'Trial deadline' });
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: '17012027' } });
+    fireEvent.blur(field);
+    await screen.findByText(/PRJ-1 · Trial deadline/);
+    expect(api.post.mock.calls[1][1].trialDeadline).toEqual({ projectId: 'a', date: '2027-01-17' });
+    expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull();
+    fireEvent.click(button('Remove trial deadline'));
+    await screen.findByRole('button', { name: 'Validate' });
+    expect(api.post.mock.calls[2][1].trialDeadline).toBeUndefined();
+  });
+
+  it('reopens a personal simulation only from the checked server response', async () => {
+    const trialDeadline = { projectId: 'b', date: '2027-01-18' };
+    api.post.mockResolvedValueOnce({ data: { ...proposal, resumed: { trialDeadline, rank: ['b', 'a'] } } });
+    renderAt('/portfolio/planning?view=board#simulation=personal');
+    await screen.findByText(/PRJ-2 · Trial deadline/);
+    expect(api.post.mock.calls[0][1]).toEqual({ resume: 'personal' });
+    expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull();
+    fireEvent.click(button('Remove trial deadline'));
+    await waitFor(() => expect(api.post.mock.calls[1][1].rank).toEqual(['b', 'a']));
+  });
+
+  it('reports an outdated simulation without proposing or validating a substitute', async () => {
+    api.post.mockRejectedValueOnce({ response: { status: 409, data: { code: 'roadmap_simulation_unavailable' } } });
+    renderAt('/portfolio/planning?view=board#simulation=outdated');
+    expect(await screen.findByText(/simulation is unavailable or has changed/)).toBeVisible();
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull();
+  });
+
   it('moves a rank with Alt and the arrows, keeps focus and validates only the confirmed dates and rank', async () => {
     await explore();
     expect(screen.getByText('1 earlier · 0 later')).toBeVisible();
