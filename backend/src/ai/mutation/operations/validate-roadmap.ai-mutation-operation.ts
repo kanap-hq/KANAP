@@ -19,9 +19,9 @@ const input = z.object({
 
 const words = {
   en: ['Open simulation', 'Roadmap', 'Version', 'Scheduled projects', 'Projects without dates', 'Concurrent projects per person', 'Allow pauses', 'Include business effort', 'Yes', 'No', 'Approval saves the order and settings and updates planned dates. Deadlines stay unchanged.'],
-  fr: ['Ouvrir la simulation', 'Feuille de route', 'Version', 'Projets planifiés', 'Projets sans dates', 'Projets simultanés par personne', 'Autoriser les pauses', 'Compter la charge métier', 'Oui', 'Non', 'L’approbation enregistre le classement et les réglages et met à jour les dates prévues. Les échéances restent inchangées.'],
+  fr: ['Ouvrir la simulation', 'Feuille de route', 'Version', 'Projets planifiés', 'Projets sans dates', 'Projets simultanés par personne', 'Autoriser les pauses', 'Compter la charge métier', 'Oui', 'Non', 'L’approbation enregistre le classement et les paramètres et met à jour les dates prévues. Les échéances restent inchangées.'],
   de: ['Simulation öffnen', 'Roadmap', 'Version', 'Geplante Projekte', 'Projekte ohne Termine', 'Gleichzeitige Projekte pro Person', 'Pausen erlauben', 'Fachaufwand einbeziehen', 'Ja', 'Nein', 'Die Freigabe speichert Reihenfolge und Einstellungen und aktualisiert die geplanten Termine. Fristen bleiben unverändert.'],
-  es: ['Abrir la simulación', 'Hoja de ruta', 'Versión', 'Proyectos planificados', 'Proyectos sin fechas', 'Proyectos simultáneos por persona', 'Permitir pausas', 'Contar la carga de negocio', 'Sí', 'No', 'La aprobación guarda el orden y los ajustes y actualiza las fechas previstas. Los plazos no cambian.'],
+  es: ['Abrir la simulación', 'Hoja de ruta', 'Versión', 'Proyectos planificados', 'Proyectos sin fechas', 'Proyectos simultáneos por persona', 'Permitir pausas', 'Contar la carga de negocio', 'Sí', 'No', 'La aprobación guarda el orden y la configuración y actualiza las fechas previstas. Los plazos no cambian.'],
 };
 
 function checkProposal(p: PlanningRoadmapResponse) {
