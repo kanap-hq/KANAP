@@ -1259,6 +1259,7 @@ export default function ProjectWorkspacePage() {
       </PortfolioDetailWorkspaceShell>
 
       <StatusChangeDialog
+        costProjectId={canViewCosts ? loadedProjectId ?? undefined : undefined}
         open={statusDialogOpen}
         currentStatus={form?.status || ''}
         newStatus={pendingStatus || ''}

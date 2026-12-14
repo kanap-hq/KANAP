@@ -348,7 +348,9 @@ Das Budget wird eingefroren, wenn das Projekt zum ersten Mal zu **In Bearbeitung
 - **Manuell eingefroren**: ein bereits laufendes Projekt hatte kein Budget
 - **Neu eingefroren**: ein Administrator der Kosten hat es ersetzt
 
-Ein Projekt ohne Budget friert es beim nächsten Wechsel zu **In Bearbeitung** ein, gleich aus welchem Status. Ein Projekt mit Budget behält es bei jedem späteren Statuswechsel.
+Ein Projekt ohne Budget friert es beim nächsten Wechsel zu **In Bearbeitung** ein, gleich aus welchem Status. Ein Projekt mit Budget behält es bei jedem späteren Statuswechsel. Wenn Sie die Kosten einsehen können, zeigt die Bestätigung, wann die aktuelle Schätzung zum Budget wird und ob geschätzte Tage mit null bewertet werden.
+
+Klappen Sie in der Detailansicht **Nicht bewertete Tage** auf. Dort sehen Sie die Gründe und gelangen je nach Berechtigung zum Profil oder zur Aufwandsverteilung. Gibt es in Ihrem Bereich keine aktive Budgetzeile, können Sie mit der entsprechenden Berechtigung eine in einem neuen Tab anlegen.
 
 Solange das Budget nicht eingefroren ist, zeigt das Band die heutige Schätzung, gefolgt von **(nicht eingefroren)**, und keine Abweichung. Das Infosymbol daneben sagt, warum: Das Projekt ist noch nicht zu **In Bearbeitung** gewechselt, es lief schon, bevor das Budget eingefroren werden konnte (zum Beispiel ein als laufend importiertes Projekt), oder es wurde ohne Budget beendet. Mit der Stufe **Mitglied** bei Portfolio-Kosten friert **Budget einfrieren** die heutige Schätzung ein. Dabei geht nichts verloren, daher gibt es keine Rückfrage. Die Schaltfläche erscheint bei einem Projekt in Bearbeitung, im Test oder pausiert.
 
@@ -407,7 +409,7 @@ Für eine abgedeckte Person gilt:
 - Ohne Tageskosten für das Jahr tragen ihre Schätzung und ihre Restarbeit nichts bei: Die Zeile zählt an ihrer Stelle, und ihre erfasste Zeit bleibt im Ist
 - Decken mehrere Zeilen dieselbe Person ab, wird ihre Zeit nur von einer Zeile abgezogen: der Zeile ihres gewählten Tagessatzes, sonst der zuerst verknüpften Zeile
 
-Im Fenster des Anteils erhält jedes abgedeckte Mitglied außerdem eine Liste **Tagessatz**. Behalten Sie die Kosten seines Mitwirkendenprofils, oder wählen Sie eine Zeile nach Menge und Preis der Budgetzeile mit Preis pro Tag (siehe [Menge und Preis](budget-lines.md#menge-und-preis)). Seine erfasste Zeit wird dann für jedes Geschäftsjahr zum Preis dieser Zeile bewertet. Ist diese Zeile in einem Jahr nicht vorhanden, nimmt seine Zeit seine eigenen Tageskosten, dann die seiner Vertragsart, und der Reiter Kosten zeigt eine Warnung bei der Person. Ein Mitglied hat pro Projekt nur einen gewählten Tagessatz: Eine andere verknüpfte Zeile kann ihm keinen zweiten geben. Wird die Zeile gefunden, hat ihre Währung aber keinen Wechselkurs für das Jahr, bleibt seine Zeit unbewertet.
+Im Fenster des Anteils erhält jedes abgedeckte Mitglied außerdem eine Liste **Tagessatz**. Behalten Sie die Kosten seines Mitwirkendenprofils, oder wählen Sie eine Zeile nach Menge und Preis der Budgetzeile mit Preis pro Tag (siehe [Menge und Preis](budget-lines.md#menge-und-preis)). Seine erfasste Zeit wird dann für jedes Geschäftsjahr zum Preis dieser Zeile bewertet. Ist diese Zeile in einem Jahr nicht vorhanden, nimmt seine Zeit seine eigenen Tageskosten, dann die seiner Vertragsart, und der Hinweis neben dem Namen zeigt den verwendeten Satz auch für Jahre mit ausschließlich geplanter Arbeit. Ein Mitglied hat pro Projekt nur einen gewählten Tagessatz: Eine andere verknüpfte Zeile kann ihm keinen zweiten geben. Wird die Zeile gefunden, hat ihre Währung aber keinen Wechselkurs für das Jahr, bleibt seine Zeit unbewertet.
 
 Verlässt eine Person das Team, gilt wieder ihr eigener Tagessatz.
 

@@ -5,10 +5,12 @@ import {
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { getDecisionOutcomeOptions } from '../../../utils/portfolioI18n';
+import { useRecordCosts } from '../workspace/useRecordCosts';
 import { KanapDialog } from '../../../components/design';
 
 interface StatusChangeDialogProps {
   open: boolean;
+  costProjectId?: string;
   currentStatus: string;
   newStatus: string;
   onConfirm: (options: {
@@ -25,12 +27,17 @@ const formatStatus = (status: string) =>
 
 export default function StatusChangeDialog({
   open,
+  costProjectId,
   currentStatus,
   newStatus,
   onConfirm,
   onCancel,
 }: StatusChangeDialogProps) {
   const { t } = useTranslation(['portfolio', 'common']);
+  const checkBudget = open && newStatus === 'in_progress' && currentStatus !== newStatus && costProjectId;
+  const costs = useRecordCosts('projects', checkBudget || undefined);
+  const firstBudget = checkBudget && !costs.isFetching && !costs.isError && costs.data?.budget?.state === 'not_frozen';
+  const zeroDays = costs.data?.unvalued?.some(year => year.estimate_days > 0);
   const [isDecision, setIsDecision] = useState(false);
   const [outcome, setOutcome] = useState('');
   const [context, setContext] = useState('');
@@ -72,6 +79,7 @@ export default function StatusChangeDialog({
       title={t('portfolio:dialogs.statusChange.title')}
       onClose={handleCancel}
       onSave={handleConfirm}
+      saveDisabled={!!checkBudget && costs.isFetching}
       saveLabel={t('portfolio:dialogs.statusChange.actions.confirm')}
     >
       <Stack spacing={2}>
@@ -80,6 +88,9 @@ export default function StatusChangeDialog({
             currentStatus: formatStatusLabel(currentStatus),
             newStatus: formatStatusLabel(newStatus),
           })}
+          {firstBudget && (
+            <div>{t('portfolio:dialogs.statusChange.freezeBudget')}{zeroDays && ' ' + t('portfolio:dialogs.statusChange.zeroDays')}</div>
+          )}
         </Alert>
 
         <FormControlLabel

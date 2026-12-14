@@ -1048,7 +1048,8 @@
         "variance": "Abweichung",
         "currencyChanged": "Die Berichtswährung hat sich geändert, seit das Budget eingefroren wurde.",
         "incompleteFx": "Ein Wechselkurs fehlte: Eine Budgetzeile wurde mit 0 gezählt.",
-        "incompleteDays": "{{days}} geschätzte Tage hatten keine Tageskosten und wurden mit 0 gezählt.",
+        "redoHint": "Nach der Korrektur können Sie das Budget erneut einfrieren.",
+        "incompleteDays": "{{days}} geschätzte Tage wurden ohne Zuordnung oder Tageskosten mit null bewertet.",
         "deletedPerson": "Gelöschte Person",
         "causeAppeared": "{{name}} (neu)",
         "causeDisappeared": "{{name}} (entfernt)",
@@ -1064,6 +1065,7 @@
         "noType": "Keine Vertragsart",
         "unassigned": "Keine Person",
         "unvalued": "Nicht bewertete Tage",
+        "unassignedHint": "Diese Tage sind niemandem zugeordnet.",
         "unvaluedHint": "Tage mit Tageskosten von null oder ohne Tageskosten und Zeit, die ohne Person erfasst oder geschätzt wurde.",
         "unvaluedWho": "Nicht bewertete Tage: {{names}}.",
         "total": "Gesamt ({{currency}})",
@@ -1081,6 +1083,7 @@
         "none": "Keine Tageskosten",
         "zero": "Nicht bewertet",
         "toSet": "Kosten festlegen",
+        "explicitZero": "Tageskosten auf null gesetzt.",
         "notContributorHint": "Kein Mitwirkendenprofil.",
         "noTypeHint": "Weder Vertragsart noch Tageskosten.",
         "typeWithoutCostHint": "Die Vertragsart {{type}} hat keine Tageskosten.",
@@ -1089,7 +1092,7 @@
         "useType": "Kosten der Vertragsart verwenden",
         "invalid": "Geben Sie einen Betrag von 0 oder mehr ein, mit höchstens zwei Nachkommastellen.",
         "saveFailed": "Die Tageskosten konnten nicht gespeichert werden.",
-        "rowMissingHint": "Die für diese Person gewählte bepreiste Zeile ist in {{year}} nicht vorhanden: Ihre Zeit wird zu ihren eigenen Tageskosten oder zu denen ihrer Vertragsart bewertet."
+        "rowMissingHint": "Kein Tagessatz in der Budgetzeile für {{year}}. Verwendeter Satz · {{rate}}"
       },
       "writeFailed": "Die Änderung konnte nicht gespeichert werden.",
       "lines": {
@@ -1103,6 +1106,8 @@
           "share": "Anteil",
           "cost": "Kosten"
         },
+        "denied": "Sie haben keinen Zugriff auf die Budgetzeilen.",
+        "noneAvailable": "Keine aktiven Budgetzeilen in Ihrem Zugriffsbereich.",
         "fromBudgetFile": "Über die Budgetdatei verknüpft: zählt als ganze Zeile.",
         "fxMissing": "Kein Wechselkurs für {{year}}: nicht gezählt.",
         "counted": "In den Summen gezählt: {{estimate}} in der Schätzung, {{atCompletion}} in den erwarteten Gesamtkosten. Der Rest steht in den Zeitzeilen der Mitglieder, die diese Zeile abdeckt.",
@@ -2423,6 +2428,8 @@
     "statusChange": {
       "title": "Status ändern",
       "summary": "{{currentStatus}} → {{newStatus}}",
+      "freezeBudget": "Die aktuelle Schätzung wird zum Projektbudget. Spätere Änderungen wirken sich auf die voraussichtlichen Endkosten aus.",
+      "zeroDays": "Unbewertete Tage zählen als null.",
       "formalDecision": "Als formelle Entscheidung erfassen",
       "actions": {
         "confirm": "Status ändern"
