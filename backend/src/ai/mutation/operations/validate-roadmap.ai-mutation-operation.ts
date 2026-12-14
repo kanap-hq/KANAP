@@ -1,6 +1,7 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { AuditService } from '../../../audit/audit.service';
+import { codedForbidden } from '../../../auth/module-right-required';
 import { timeZoneOf } from '../../../common/csv-sheet';
 import type { PlanningRoadmapResponse } from '../../../portfolio/dto/planning-roadmap.dto';
 import { assertCanValidateRoadmap, proposeRoadmap, validateRoadmap } from '../../../portfolio/services/portfolio-planning-versions';
@@ -53,7 +54,7 @@ export class ValidateRoadmapAiMutationOperation implements AiMutationOperation<z
   ) {}
 
   private async writer(context: AiExecutionContextWithManager, zone?: string) {
-    if (context.surface !== 'chat') throw new ForbiddenException();
+    if (context.surface !== 'chat') throw codedForbidden('AI_MCP_WRITE_UNAVAILABLE', 'MCP write access is not available.');
     const { tenantId, userId, manager } = context;
     const access = await this.policy.effectiveAccess(context, manager);
     const tz = await timeZoneOf(manager, tenantId, userId, zone ?? context.timeZone);
