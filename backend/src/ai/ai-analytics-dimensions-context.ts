@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { ANALYTICS_CSV_PREFIX, AnalyticsAxisInfo, axisAppliesTo, isAxisActive } from '../analytics/analytics-axes.util';
 
 /** One analytics dimension a budget line can be given a value on, as the prompt lists it. */
@@ -38,6 +39,36 @@ export function analyticsDimensionsAiContext(
       required: axis.required === true,
     }))
     .filter((entry) => entry.used_for.length > 0);
+}
+
+/** Keep a clarification distinct from a missing record, including on a history read. */
+export class AnalyticsDimensionAmbiguity extends BadRequestException {
+  constructor(ref: string, names: string[]) {
+    super(`"${ref}" matches several dimensions. Ask the person which dimension: ${names.join(', ')}.`);
+  }
+}
+
+/**
+ * A name can be another dimension's code. Count each dimension once even if both its name
+ * and its code match. The key analytics:<code> addresses only that code.
+ */
+export function analyticsDimensionByReference(
+  axes: readonly AnalyticsAxisInfo[],
+  ref: string,
+  allowId = false,
+): AnalyticsAxisInfo | undefined {
+  const wanted = ref.trim().toLowerCase();
+  if (wanted.startsWith(ANALYTICS_CSV_PREFIX)) {
+    const code = wanted.slice(ANALYTICS_CSV_PREFIX.length).trim();
+    return axes.find((axis) => axis.code.toLowerCase() === code);
+  }
+  const matches = new Map(axes
+    .filter((axis) => axis.code.toLowerCase() === wanted || axis.name.trim().toLowerCase() === wanted || (allowId && axis.id === wanted))
+    .map((axis) => [axis.id, axis]));
+  if (matches.size > 1) {
+    throw new AnalyticsDimensionAmbiguity(ref, Array.from(matches.values(), (axis) => axis.name));
+  }
+  return matches.values().next().value;
 }
 
 /**

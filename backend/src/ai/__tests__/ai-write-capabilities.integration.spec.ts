@@ -1222,8 +1222,8 @@ async function testItemDimensionValueThroughTheLinks(harness: Harness) {
 /**
  * Lot A: the AI writes any analytics dimension of an OPEX or CAPEX line through
  * `analytics:<code>`, the first one like the others, with the write gate's rules at
- * preview; a value given without its dimension is refused with the dimensions to choose
- * from (chantier DD). The preview stores the dimension id, so a rename between
+ * preview. A value alone must match exactly one applicable dimension.
+ * The preview stores the dimension id, so a rename between
  * preview and apply changes nothing; the edit conflict and the undo work per dimension.
  */
 async function testItemAnalyticsDimensions(harness: Harness) {
@@ -1256,6 +1256,9 @@ async function testItemAnalyticsDimensions(harness: Harness) {
     await value(nature, 'CAPEX only', { applies_to: 'capex' });
     const paris = await value(site, 'Paris');
     const siteLicences = await value(site, 'Licences');
+    await value(old, 'Services');
+    await value(site, 'Services', { disabled: true });
+    await value(pool, 'Monthly', { applies_to: 'capex' });
     const legacy = await value(old, 'Legacy');
     const monthly = await value(recurrence, 'Monthly');
     const servers = await value(assetClass, 'Servers');
@@ -1302,10 +1305,19 @@ async function testItemAnalyticsDimensions(harness: Harness) {
       };
       const change = (preview: any, field: string) => [preview.changes[field]?.label, preview.changes[field]?.from, preview.changes[field]?.to];
 
+      // Resolve an unqualified name against the picker before preparing a card, including
+      // unused values. Neither disabled matches nor the other nature's values participate.
+      assert.equal(await refusal({ analytics_value: 'LICENCES' }),
+        '"LICENCES" matches several dimensions. Ask the person which dimension before preparing a change: Nature de coût, Site.');
+      assert.match(await refusal({ analytics_value: 'Licen' }), /No available value named "Licen"/);
+      assert.match(await refusal({ analytics_value: 'Retired' }), /No available value/);
+      assert.match(await refusal({ analytics_value: null }), /Ask the person which dimension/);
+      assert.deepEqual(await links(), {}, 'no change for an ambiguous or missing name');
+
       // Create with several dimensions: the code is matched case-insensitively (its dash kept), the value by name.
       const created = await executeToolPreview(harness, ctx, 'create_business_record', {
         entity_type: entityType,
-        fields: { ...line.createFields, 'analytics:Nature-Cost': 'licences', 'analytics:site': 'Paris', [`analytics:${line.ownCode}`]: line.ownName },
+        fields: { ...line.createFields, 'analytics:Nature-Cost': 'licences', 'analytics:site': 'Paris', analytics_value: line.ownName },
       });
       assert.deepEqual(change(created, key(nature)), ['Nature de coût', null, 'Licences'], `${entityType}: the dimension's name and the value's name`);
       assert.deepEqual(change(created, key(site)), ['Site', null, 'Paris']);
@@ -1333,7 +1345,8 @@ async function testItemAnalyticsDimensions(harness: Harness) {
       // Update by name, then by id; a name present in two dimensions resolves within the addressed one.
       await setLink(nature, licences);
       await setLink(site, paris);
-      const byName = await update({ 'analytics:nature-cost': 'services' });
+      const byName = await update({ analytics_value: ' services ' });
+      assert.equal((await links())[nature], licences, 'the unique match still waits for approval');
       assert.deepEqual(change(byName, key(nature)), ['Nature de coût', 'Licences', 'Services'], `${entityType}: "from" and "to" are names`);
       await approvePreview(harness, ctx, byName);
       assert.equal((await links())[nature], services);
@@ -1379,7 +1392,7 @@ async function testItemAnalyticsDimensions(harness: Harness) {
       assert.equal(poolFailed.error_message, 'Budget class changed after the preview was created.');
       assert.equal(await refusal({ 'analytics:site': 'Paris', 'analytics:SITE': 'Paris' }), 'Field analytics:site was provided more than once.');
 
-      // A value without its dimension, or on a dimension the workspace does not have: refused with
+      // An unsupported key, or a dimension the workspace does not have: refused with
       // the enabled dimensions by name and key, so that Kad asks which one.
       const choice = 'Ask the person which dimension: Budget class (analytics:cost_pool), Nature de coût (analytics:nature-cost), '
         + 'Site (analytics:site), Recurrence (analytics:recurrence), Asset class (analytics:asset-class).';
@@ -1661,6 +1674,11 @@ async function testAnalyticsValueInANamedDimension(harness: Harness) {
       }),
       /^analytics category already has the requested values\.$/,
     );
+    await insertDimension(runner, seed.tenantId, 'sector', 'Zone');
+    const region = await insertDimension(runner, seed.tenantId, 'zone', 'Region');
+    assert.match(await refusal({ name: 'North', dimension: 'Zone' }), /Ask the person which dimension/);
+    assert.match(await refusal({ name: 'North', dimension: 'analytics:Region' }), /No analytics dimension/);
+    assert.equal((await create({ name: 'North', dimension: 'analytics:zone' })).row.axis_id, region);
   });
 }
 
