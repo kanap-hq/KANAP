@@ -1844,6 +1844,23 @@
           "defaultAvailability_other": "{{count}}\u00a0disponibilités laissées à la valeur par défaut"
         }
       },
+      "versions": {
+        "title": "Versions",
+        "resume": "Simuler à partir de cette version",
+        "before": "Avant la première validation",
+        "number": "Version {{number}}",
+        "active": "Version {{number}} en vigueur",
+        "all": "Tout afficher",
+        "later": "Fins décalées ({{total}})",
+        "rank": "Rang",
+        "project": "Projet",
+        "start": "Début enregistré",
+        "end": "Fin enregistrée",
+        "currentEnd": "Fin prévue aujourd’hui",
+        "hint": "La simulation reprend le classement et les paramètres de cette version avec les projets et les disponibilités actuels.",
+        "failed": "Impossible de charger cette version.",
+        "empty": "Aucun projet de cette version n’est visible."
+      },
       "settings": {
         "maxParallel": "Projets simultanés par personne",
         "allowPause": "Autoriser la mise en pause",

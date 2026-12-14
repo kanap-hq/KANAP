@@ -777,4 +777,32 @@ describe('Roadmap exploration', () => {
     await waitFor(() => expect(button('Validate')).toBeEnabled());
     expect(button('1')).toHaveAttribute('aria-pressed', 'true');
   });
+
+  it('reads a saved version, filters later finishes and simulates its full order without writing', async () => {
+    const version = { number: 2, validatedAt: '2026-12-10', validatedBy: null };
+    const settings = { ...opening.settings, maxParallel: 1 };
+    const versions = [2, 1, 0].map((number) => ({ number, savedAt: '2026-12-10', author: null }));
+    const projects = [
+      { id: 'b', ref: 'PRJ-2', name: 'Moved', start: null, end: '2026-12-01', currentEnd: '2026-12-28' },
+      { id: 'a', ref: 'PRJ-1', name: 'Unchanged', start: null, end: '2026-12-01', currentEnd: '2026-12-01' },
+    ];
+    api.get.mockResolvedValueOnce({ data: { ...opening, version } })
+      .mockResolvedValueOnce({ data: { versions, snapshot: { number: 2, projects: [], settings } } })
+      .mockResolvedValueOnce({ data: { versions, snapshot: { number: 1, projects, settings } } });
+    api.post.mockResolvedValueOnce({ data: { ...proposal, version, settings } });
+    renderAt('/portfolio/planning?view=board');
+    fireEvent.click(await screen.findByRole('button', { name: 'Versions' }));
+    fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Versions' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Version 1/ }));
+    expect(await screen.findByText('PRJ-1 Unchanged')).toBeVisible();
+    expect(api.get).toHaveBeenLastCalledWith(path + '/versions', expect.objectContaining({ params: { version: 1 } }));
+    fireEvent.click(button('Later finishes (1)'));
+    expect(screen.queryByText('PRJ-1 Unchanged')).toBeNull();
+    expect(screen.getByText('PRJ-2 Moved')).toBeVisible();
+    expect(api.post).not.toHaveBeenCalled();
+    fireEvent.click(button('Simulate from this version'));
+    expect(await screen.findByRole('button', { name: 'Validate' })).toBeEnabled();
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post.mock.calls[0].slice(0, 2)).toEqual([path + '/propose', { settings, rank: ['b', 'a'], excludedProjectIds: [] }]);
+  });
 });

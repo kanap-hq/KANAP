@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, ParseIntPipe, Controller, Get, Post, Query, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
@@ -10,6 +10,7 @@ import { reportExportBody, reportExportRequest, writeReportExport } from '../com
 import { RoadmapApplyInput, RoadmapGenerateInput } from './dto/roadmap.dto';
 import { PortfolioRoadmapService } from './services/portfolio-roadmap.service';
 import { openRoadmap } from './services/portfolio-planning-reading';
+import { readRoadmapHistory } from './services/portfolio-planning-history';
 import { proposeRoadmap, validateRoadmap } from './services/portfolio-planning-versions';
 import { PortfolioProjectsCrudService } from './services/portfolio-projects-crud.service';
 import { requestDraft } from './services/portfolio-planning-request';
@@ -39,6 +40,14 @@ export class PortfolioRoadmapController {
   getPlanningRoadmap(@Tenant() ctx: TenantRequest, @Query('tz') tz?: string) {
     if (!ctx.manager) throw requestContextMissing('Tenant context is not available');
     return openRoadmap({ tenantId: ctx.tenantId, manager: ctx.manager, userId: ctx.userId, access: ctx, tz });
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_planning', 'reader')
+  @Get('planning/roadmap/versions')
+  getRoadmapVersions(@Tenant() ctx: TenantRequest, @Query('version', new ParseIntPipe({ optional: true })) version?: number) {
+    if (!ctx.manager) throw requestContextMissing('Tenant context is not available');
+    return readRoadmapHistory({ tenantId: ctx.tenantId, manager: ctx.manager, userId: ctx.userId, access: ctx, tz: undefined }, version);
   }
 
   /**
