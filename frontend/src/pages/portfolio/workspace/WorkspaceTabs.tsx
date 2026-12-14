@@ -79,7 +79,9 @@ export default function WorkspaceTabs({ tabs, activeTab, onTabChange, ariaLabel 
             pt: 0,
             px: 0,
             pb: '9px',
-            mr: tab.badge != null ? '30px' : '24px',
+            // Keep space for the count badge when the properties panel narrows the tab row.
+            mr: tab.badge != null ? '22px' : '16px',
+            [theme.breakpoints.up('xl')]: { mr: tab.badge != null ? '30px' : '24px' },
             textTransform: 'none',
             minWidth: 'auto',
             fontSize: '14px',

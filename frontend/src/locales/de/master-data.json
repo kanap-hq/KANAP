@@ -936,8 +936,8 @@
         "recurrence": "Wiederkehr"
       },
       "hints": {
-        "cost_pool": "Wofür das Geld ausgegeben wird: Hardware, Software, internes und externes Personal… Die Cost Pools von TBM.",
-        "it_tower": "Der Teil der IT, dem es dient: Rechenleistung, Speicher, Netzwerk, Arbeitsplatz… Die IT Towers von TBM.",
+        "cost_pool": "Ordnen Sie Ausgaben nach dem TBM-Modell einer Kostenart zu, etwa Hardware, Software oder Personal.",
+        "it_tower": "Gruppieren Sie Ausgaben nach IT-Bereich im TBM-Modell, etwa Rechenleistung, Speicher oder Netzwerk.",
         "purpose": "Warum das Geld ausgegeben wird: Ersatz, Kapazität, Compliance, Wachstum…",
         "priority": "Zwingend, hoch, mittel oder niedrig.",
         "recurrence": "Wiederkehrend oder einmalig."
