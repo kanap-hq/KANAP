@@ -653,7 +653,7 @@ describe('AnalyticsWorkspacePage linked values', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'Run support' }));
     await waitFor(() => expect(mocked.setAnalyticsValueLinkedValue).toHaveBeenLastCalledWith('v-1', 'lf-act', { target_category_id: 'v-run' }));
     await waitFor(() => expect(picker).toHaveValue('Run support'));
-    fireEvent.click(within(picker.closest('.MuiAutocomplete-root') as HTMLElement).getByTitle('Clear'));
+    fireEvent.click(within(picker.closest('.MuiAutocomplete-root') as HTMLElement).getByLabelText('Clear'));
     await waitFor(() => expect(mocked.setAnalyticsValueLinkedValue).toHaveBeenLastCalledWith('v-1', 'lf-act', null));
     await waitFor(() => expect(picker).toHaveValue(''));
   });

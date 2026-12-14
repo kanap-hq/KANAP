@@ -2,7 +2,19 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import { alpha, createTheme } from '@mui/material/styles';
 import type { Theme, ThemeOptions } from '@mui/material/styles';
 import { resolveKanapPalette } from '../pages/tasks/theme/taskDetailTokens';
+import TextTooltip from '../components/workspace/TextTooltip';
 import { normalizeHexColor } from '../lib/hexColor';
+
+// Autocomplete supplies localized native titles for its clear and popup buttons.
+const PickerButton = React.forwardRef<HTMLButtonElement, React.ComponentPropsWithoutRef<'button'>>(
+  function PickerButton({ title, ...props }, ref) {
+    return (
+      <TextTooltip asChild title={title}>
+        <button type="button" disabled={props['aria-disabled'] === true} {...props} ref={ref} />
+      </TextTooltip>
+    );
+  },
+);
 
 const THEME_MODE_STORAGE_KEY = 'themeMode';
 
@@ -317,6 +329,12 @@ function getComponentOverrides(mode: PaletteMode): ThemeOptions['components'] {
       },
     },
     MuiAutocomplete: {
+      defaultProps: {
+        slotProps: {
+          clearIndicator: { component: PickerButton },
+          popupIndicator: { component: PickerButton },
+        },
+      },
       styleOverrides: {
         root: {
           // Autocomplete's own `.MuiAutocomplete-root .MuiInput-root { paddingBottom: 1 }`
