@@ -174,7 +174,7 @@ function assertNothingPersonal(answer: TimeCosts, seeded: Seeded) {
     'Alice', 'Martin', 'Bob', 'Durand', 'Carol', 'Petit', 'Dan', 'Moreau',
   ];
   for (const value of forbiddenStrings) assert.ok(!text.includes(value), `the reader's answer never holds ${value}`);
-  const forbiddenKeys = new Set(['people', 'efforts', 'unassigned', 'daily_rate', 'rate_origin', 'user_id', 'contributor_id', 'first_name', 'last_name']);
+  const forbiddenKeys = new Set(['people', 'efforts', 'unassigned', 'daily_rate', 'rate_origin', 'user_id', 'contributor_id', 'contributor_ref', 'first_name', 'last_name']);
   const rates = new Set([500, 600, 800, 999]);
   const walk = (value: unknown, path: string) => {
     if (typeof value === 'number') assert.ok(!rates.has(value), `${path}: ${value} is a rate`);
@@ -209,6 +209,11 @@ async function testProjectDetailed(seeded: Seeded) {
       ['Dan', null, dan.user, null, null, 'none'],
     ],
   );
+  assert.ok(Object.values(people).every(person => !('contributor_ref' in person)));
+  const linked = await inTenant(seeded.tenantId, (runner) => service().projectCosts(seeded.tenantId, seeded.project,
+    'detailed', { manager: runner.manager, today: TODAY, readsContributors: true }));
+  assert.deepEqual(linked.blocks.flatMap(block => block.people ?? []).map(person => person.contributor_ref),
+    ['MEM-1', 'MEM-3', 'MEM-2', undefined]);
   const row = (name: string, year: number) => people[name].years.find((entry) => entry.year === year);
   // Alice: 20 x 365/457 = 15.97 days, x 600 = 9 584.
   assert.deepEqual(row('Alice', 2026), { year: 2026, estimate: 9584, actual: 900, at_completion: 5850, estimate_days: 15.97, actual_days: 1.5, at_completion_days: 9.75, day_rate: 600, day_rate_origin: 'contributor' });

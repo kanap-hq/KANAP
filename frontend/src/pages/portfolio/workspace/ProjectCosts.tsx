@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Button, IconButton, Menu, MenuItem, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
+import { Box, Button, IconButton, Link, Menu, MenuItem, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
@@ -96,21 +96,50 @@ export default function ProjectCosts({ id, data, status, columnLabel, typeName, 
   const { team, expenses } = projectCostRows(data, year);
   const total = sumCosts(period(data.totals));
   const unvalued = sumDays(period(data.unvalued));
-  const unvaluedNames = team.flatMap(row => {
-    if (row.kind !== 'person') return [];
+  const missingReason = (p: CostPerson, typeId: string | null) => !p.contributor_id
+    ? t('portfolio:workspace.costs.rate.notContributorHint')
+    : typeId ? t('portfolio:workspace.costs.rate.typeWithoutCostHint', { type: typeName(typeId) })
+      : t('portfolio:workspace.costs.rate.noTypeHint');
+  const dayRate = (p: CostPerson, entry: CostPerson['years'][number]) =>
+    entry.day_rate === undefined ? p.daily_rate : entry.day_rate;
+  const unvaluedPeople = team.flatMap(row => {
+    if (row.kind !== 'person' || row.person.covered_by_hidden) return [];
     const p = row.person;
-    return period(p.years).some(entry => {
-      const rate = entry.day_rate === undefined ? p.daily_rate : entry.day_rate;
-      return p.covered_by_hidden && rate == null ? entry.actual_days > 0 && !entry.actual : !rate && hasDays(entry);
-    }) ? [personName(p)] : [];
+    const entries = period(p.years).filter(entry => {
+      const rate = dayRate(p, entry);
+      return !rate && (p.covered ? entry.actual_days > 0 : hasDays(entry));
+    });
+    if (!entries.length) return [];
+    const reasons = new Set(entries.map(entry => entry.fx_missing
+      ? t('portfolio:workspace.costs.lines.fxMissing', { year: entry.year })
+      : dayRate(p, entry) === 0
+        ? t('portfolio:workspace.costs.rate.explicitZero') : missingReason(p, row.typeId)));
+    const missingRate = entries.some(entry => !entry.fx_missing && dayRate(p, entry) == null);
+    const counts = sumDays(entries);
+    // For a covered person without a rate, the line already pays for planned and remaining work.
+    if (p.covered) counts.estimate_days = counts.at_completion_days = 0;
+    return [{ p, reasons, missingRate, typeId: row.typeId, counts }];
   });
-  if (data.unassigned && hasDays(sumDays(period(data.unassigned)))) unvaluedNames.push(t('portfolio:workspace.costs.rows.unassigned'));
+  const unassigned = sumDays(period(data.unassigned ?? []));
+  const unvaluedNames = unvaluedPeople.map(({ p }) => personName(p));
+  if (hasDays(unassigned)) unvaluedNames.push(t('portfolio:workspace.costs.rows.unassigned'));
+  const explainDays = data.view === 'detailed' && unvaluedNames.length > 0;
+  const daysLabel = t('portfolio:workspace.costs.rows.unvalued');
+  const dailyRate = (rate: number) => t('portfolio:workspace.costs.rate.perDay', {
+    amount: formatDecimal(rate, locale, 2), currency: data.currency,
+  });
   const empty = !team.length && !expenses.length && !hasDays(unvalued);
   const cells = (value: typeof total, time = true) => (
     <>
       <td className="r">{amount(value.estimate)}</td>
       <td className="r">{time ? amount(value.actual) : DASH}</td>
       <td className="r">{amount(value.at_completion)}</td>
+    </>
+  );
+  const dayCells = (counts: ReturnType<typeof sumDays>) => (
+    <>
+      {[counts.estimate_days, counts.actual_days, counts.at_completion_days].map((n, i) => <td className="r" key={i}>{days(n)}</td>)}
+      {canWrite && <td />}
     </>
   );
   const group = (key: 'team' | 'expenses', title: string) => (
@@ -154,10 +183,10 @@ export default function ProjectCosts({ id, data, status, columnLabel, typeName, 
     return p.covered_by_hidden ? t('portfolio:workspace.costs.rows.coveredByHidden') : typeName(typeId);
   };
   const rateFor = (p: CostPerson, entry: CostPerson['years'][number]) => {
-    const rate = entry.day_rate === undefined ? p.daily_rate : entry.day_rate;
+    const rate = dayRate(p, entry);
     if (rate == null) return null;
     return rate === 0 ? t('portfolio:workspace.costs.rate.zero')
-      : t('portfolio:workspace.costs.rate.perDay', { amount: formatDecimal(rate, locale, 2), currency: data.currency });
+      : dailyRate(rate);
   };
   return (
     <Stack spacing={2} sx={{
@@ -212,19 +241,20 @@ export default function ProjectCosts({ id, data, status, columnLabel, typeName, 
                 const years = period(p.years).filter(hasDays);
                 const open = expanded.has(p.user_id);
                 const name = personName(p);
-                const missing = years.some(entry => (entry.day_rate === undefined ? p.daily_rate : entry.day_rate) == null && !entry.fx_missing);
-                const hint = !p.contributor_id ? t('portfolio:workspace.costs.rate.notContributorHint')
-                  : typeId ? t('portfolio:workspace.costs.rate.typeWithoutCostHint', { type: typeName(typeId) })
-                    : t('portfolio:workspace.costs.rate.noTypeHint');
+                const missing = years.some(entry => dayRate(p, entry) == null && !entry.fx_missing);
+                const fallback = years.filter(e => p.rate_row_missing_years?.includes(e.year) && dayRate(p, e) != null);
                 return (
                   <React.Fragment key={p.user_id}>
                     <tr className="kanap-cost-block">
                       <td>
                         <Disclosure open={open} onClick={() => toggle(p.user_id)}>{name}</Disclosure>
-                        {missing && !p.covered_by_hidden && <Warning hint={hint} />}
+                        {missing && !p.covered_by_hidden && <Warning hint={missingReason(p, typeId)} />}
                         {years.map(e => e.fx_missing && <React.Fragment key={e.year}>{fx(e.year)}</React.Fragment>)}
-                        {p.rate_row_missing_years?.filter(y => year === null || y === year).map(y =>
-                          <Warning key={y} hint={t('portfolio:workspace.costs.rate.rowMissingHint', { year: y })} />)}
+                        {fallback.length > 0 && !p.covered_by_hidden && (
+                          <Warning hint={fallback.map(e => t('portfolio:workspace.costs.rate.rowMissingHint', {
+                            year: e.year, rate: rateFor(p, e) ?? t('portfolio:workspace.costs.rate.none'),
+                          })).join(' ')} />
+                        )}
                       </td>
                       <td>{visibleSource(p, typeId)}</td>{cells(row.amounts)}
                       {canWrite && <td className="cost-actions">{contracts.length === 1 && lineActions(contracts[0].line)}</td>}
@@ -247,9 +277,9 @@ export default function ProjectCosts({ id, data, status, columnLabel, typeName, 
                         {canWrite && <td className="cost-actions">{contracts.length > 1 && lineActions(c.line)}</td>}
                       </tr>
                     ))}
-                    {open && p.contributor_id && canOpenContributor && (
+                    {open && p.contributor_ref && canOpenContributor && (
                       <tr className="kanap-cost-sub"><td colSpan={canWrite ? 6 : 5}>
-                        <RouterLink className="kanap-cost-link" to={'/portfolio/contributors/' + p.contributor_id}>{name}</RouterLink>
+                        <RouterLink className="kanap-cost-link" to={'/portfolio/contributors/' + p.contributor_ref}>{name}</RouterLink>
                       </td></tr>
                     )}
                   </React.Fragment>
@@ -257,14 +287,46 @@ export default function ProjectCosts({ id, data, status, columnLabel, typeName, 
               })}
               {hasDays(unvalued) && (
                 <tr className="kanap-cost-block">
-                  <td colSpan={2}>{t('portfolio:workspace.costs.rows.unvalued')}{' '}
-                    <InfoHint text={data.view === 'detailed' && unvaluedNames.length
+                  <td colSpan={2}>
+                    {explainDays
+                      ? <Disclosure open={expanded.has('unvalued')} onClick={() => toggle('unvalued')}>{daysLabel}</Disclosure>
+                      : daysLabel}{' '}
+                    <InfoHint text={explainDays
                       ? t('portfolio:workspace.costs.rows.unvaluedWho', { names: unvaluedNames.join(', ') })
                       : t('portfolio:workspace.costs.rows.unvaluedHint')} placement="right" />
                   </td>
-                  {[unvalued.estimate_days, unvalued.actual_days, unvalued.at_completion_days].map((n, i) => <td className="r" key={i}>{days(n)}</td>)}
-                  {canWrite && <td />}
+                  {dayCells(unvalued)}
                 </tr>
+              )}
+              {hasDays(unvalued) && explainDays && expanded.has('unvalued') && (
+                <>
+                  {unvaluedPeople.map(({ p, reasons, missingRate, typeId, counts }) => (
+                    <tr className="kanap-cost-sub" key={p.user_id}>
+                      <td colSpan={2} style={{ whiteSpace: 'normal' }}>
+                        {canOpenContributor && p.contributor_ref
+                          ? <Link component={RouterLink} to={'/portfolio/contributors/' + p.contributor_ref}>{personName(p)}</Link>
+                          : personName(p)}
+                        {' · '}{[...reasons].join(' ')}{' '}
+                        {!p.contributor_id && hasLevel('portfolio_settings', 'member') && (
+                          <Link component={RouterLink} to="/portfolio/contributors">{t('portfolio:contributors.actions.addContributor')}</Link>
+                        )}
+                        {canOpenContributor && typeId && missingRate && (
+                          <Link component={RouterLink} to="/portfolio/settings/contract-types">{t('portfolio:settings.tabs.employmentTypes')}</Link>
+                        )}
+                      </td>
+                      {dayCells(counts)}
+                    </tr>
+                  ))}
+                  {hasDays(unassigned) && (
+                    <tr className="kanap-cost-sub">
+                      <td colSpan={2} style={{ whiteSpace: 'normal' }}>
+                        {t('portfolio:workspace.costs.rows.unassignedHint')}{' '}
+                        {unassigned.estimate_days > 0 && <Link component={RouterLink} relative="path" to="../effort">{t('portfolio:labels.progress')}</Link>}
+                      </td>
+                      {dayCells(unassigned)}
+                    </tr>
+                  )}
+                </>
               )}
               {expenses.length > 0 && group('expenses', t('portfolio:workspace.costs.breakdown.expenses'))}
               {expanded.has('expenses') && expenses.map(row => {

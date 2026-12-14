@@ -162,7 +162,10 @@ export class AiRecordCostsService {
     if (!hasLevel(access, 'portfolio_costs', 'reader')) return { fields_withheld: [noRight(words)] };
     const view = costsViewOf(access);
     // The person's time zone dates the hours logged and today, as the Costs tab's `?tz=` does.
-    const opts = { manager: context.manager, timeZone: context.timeZone, readsBudget: hasLevel(access, 'budget', 'reader') };
+    const opts = {
+      manager: context.manager, timeZone: context.timeZone, readsBudget: hasLevel(access, 'budget', 'reader'),
+      readsContributors: hasLevel(access, 'portfolio_settings', 'reader'),
+    };
     const cost = family === 'projects'
       ? await this.baselines.projectCosts(context.tenantId, recordId, view, opts, {
         member: hasLevel(access, 'portfolio_costs', 'member'),

@@ -1048,7 +1048,8 @@
         "variance": "Variance",
         "currencyChanged": "The reporting currency changed since the budget was frozen.",
         "incompleteFx": "An exchange rate was missing: a budget line counted 0.",
-        "incompleteDays": "{{days}} estimated days had no daily cost and counted 0.",
+        "redoHint": "Once corrected, you can freeze the budget again.",
+        "incompleteDays": "{{days}} estimated days counted as zero because they had no assignee or no daily cost.",
         "deletedPerson": "Deleted person",
         "causeAppeared": "{{name}} (new)",
         "causeDisappeared": "{{name}} (removed)",
@@ -1064,6 +1065,7 @@
         "noType": "No contract type",
         "unassigned": "No person",
         "unvalued": "Days not valued",
+        "unassignedHint": "These days have no assignee.",
         "unvaluedHint": "Days at a daily cost of zero or without one, and time logged or estimated for no person.",
         "unvaluedWho": "Days not valued: {{names}}.",
         "total": "Total ({{currency}})",
@@ -1081,6 +1083,7 @@
         "none": "No daily cost",
         "zero": "Not valued",
         "toSet": "Cost to set",
+        "explicitZero": "Daily cost set to zero.",
         "notContributorHint": "No contributor profile.",
         "noTypeHint": "No contract type or daily cost.",
         "typeWithoutCostHint": "Contract type {{type}} has no daily cost.",
@@ -1089,7 +1092,7 @@
         "useType": "Use the contract type's cost",
         "invalid": "Enter an amount of 0 or more, two decimals at most.",
         "saveFailed": "The daily cost could not be saved.",
-        "rowMissingHint": "The costed line chosen for this person is not found in {{year}}: their time is valued at their own daily cost or their contract type's."
+        "rowMissingHint": "No rate on the budget line for {{year}}. Rate used for time · {{rate}}"
       },
       "writeFailed": "The change could not be saved.",
       "lines": {
@@ -1103,6 +1106,8 @@
           "share": "Share",
           "cost": "Cost"
         },
+        "denied": "You do not have access to budget lines.",
+        "noneAvailable": "No active budget lines in your scope.",
         "fromBudgetFile": "Linked by the budget file: counts as a whole line.",
         "fxMissing": "No exchange rate for {{year}}: not counted.",
         "counted": "Counted in the totals: {{estimate}} in the estimate, {{atCompletion}} in the forecast final cost. The rest is on the rows of the members this line covers.",
@@ -2430,6 +2435,8 @@
     "statusChange": {
       "title": "Change status",
       "summary": "{{currentStatus}} → {{newStatus}}",
+      "freezeBudget": "The current estimate will become the project budget. Later changes will affect the forecast final cost.",
+      "zeroDays": "Unvalued days will count as zero.",
       "formalDecision": "Log as formal decision",
       "actions": {
         "confirm": "Change status"
