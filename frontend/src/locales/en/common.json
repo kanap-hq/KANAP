@@ -1715,7 +1715,7 @@
       "erasesExample": "The example is erased.",
       "confirmTitle": "Erase the example?",
       "failed": "Your answer could not be saved.",
-      "loadsAfterReset": "The sample data loads once the workspace is empty.",
+      "loadsAfterReset": "This workspace already contains data. To load the example, you must erase it first. Cancel to keep your data.",
       "seeContent": "See what the workspace holds"
     },
     "angles": {
@@ -1777,7 +1777,7 @@
         },
         "budget_report": {
           "title": "A report",
-          "hint": "Every report can be set in detail. Explore the filter options. From the results, open the budget lines concerned directly. Export the report as .pdf, .png or .xlsx."
+          "hint": "Filter the report and open a budget line from the results. You can export the table, save the chart as a PNG or print the report."
         },
         "budget_plaid": {
           "title": "A question for {{agent}}",
@@ -1834,7 +1834,7 @@
         },
         "own_technologies": {
           "title": "Your technologies",
-          "hint": "Add a technology with New technology, then link it to an application in its Operations tab."
+          "hint": "Click New technology, then open its Applications tab."
         },
         "own_assets": {
           "title": "Your assets",

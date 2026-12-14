@@ -5,6 +5,7 @@ import { loadLinkedValuesCatalog, type LinkedFieldRule } from '../../../analytic
 import { BULK_MAX_ROWS } from '../../../common/bulk-edit/bulk-edit';
 import type { LinkedAlignResult } from '../../../spend/budget-line-linked-align';
 import { BudgetLinesService } from '../../../spend/budget-lines.service';
+import { analyticsDimensionByReference } from '../../ai-analytics-dimensions-context';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiPolicyService } from '../../ai-policy.service';
 import {
@@ -80,7 +81,7 @@ export function linesByOutcome(dry: LinkedAlignResult): AiLinesByOutcomeDto {
 
 export const AlignBudgetLinesLinkedValuesInputSchema = z.object({
   fields: z.array(z.string().trim().min(1).max(200)).min(1).max(50).optional()
-    .describe('The linked fields to align: run_build, or the dimension a linked value fills, by its code or name. Omit to align every linked field.'),
+    .describe('The linked fields to align: run_build, or the dimension a linked value fills, by its code or name. Use analytics:<code> to disambiguate after asking. Omit to align every linked field.'),
   rows: z.array(z.string().trim().min(1).max(40)).min(1).max(BULK_MAX_ROWS).optional()
     .describe('The lines by reference (BL-12). Give rows or filters, not both.'),
   filters: z.record(z.string(), AI_BULK_FILTER_VALUE).optional()
@@ -185,7 +186,8 @@ export class AlignBudgetLinesLinkedValuesAiMutationOperation implements AiMutati
     const catalog = await loadLinkedValuesCatalog(context.manager, context.tenantId, []);
     if (catalog.fields.length === 0) throw new BadRequestException('This workspace has no linked fields: nothing to align.');
     const axes = await loadAnalyticsAxes(context.manager, context.tenantId);
-    const codes = new Map(axes.map((axis) => [axis.id, axis.code.toLowerCase()]));
+    const targetIds = new Set(catalog.fields.map((field) => field.target_axis_id));
+    const targets = axes.filter((axis) => targetIds.has(axis.id));
     const stored = (field: LinkedFieldRule): StoredField => ({
       id: field.id,
       field: field.field,
@@ -194,10 +196,12 @@ export class AlignBudgetLinesLinkedValuesAiMutationOperation implements AiMutati
     if (!names) return catalog.fields.map(stored);
     const chosen = new Map<string, StoredField>();
     for (const name of names) {
-      const wanted = name.toLowerCase();
-      const found = catalog.fields.find((field) => (field.field === 'run_build'
-        ? RUN_BUILD_NAMES.has(wanted)
-        : codes.get(field.target_axis_id!) === wanted || (field.target_axis_name ?? '').trim().toLowerCase() === wanted));
+      const dimension = analyticsDimensionByReference(targets, name);
+      const runBuild = RUN_BUILD_NAMES.has(name.toLowerCase()) && catalog.fields.some((field) => field.field === 'run_build');
+      if (dimension && runBuild) throw new BadRequestException(`Ask whether to align Run or build or the ${dimension.name} dimension.`);
+      const found = catalog.fields.find((field) => field.field === 'run_build'
+        ? runBuild
+        : dimension && field.target_axis_id === dimension.id);
       if (!found) {
         const known = catalog.fields.map((field) => (field.field === 'run_build' ? 'run_build' : field.target_axis_name)).join(', ');
         throw new NotFoundException(`"${name}" is not a linked field of this workspace. The linked fields: ${known}.`);

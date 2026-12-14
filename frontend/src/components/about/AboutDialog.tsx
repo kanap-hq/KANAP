@@ -11,7 +11,7 @@ export default function AboutDialog({ open, onClose }: { open: boolean; onClose:
 
   return (
     <KanapDialog
-      open={open}
+      open={open && !pathQuestion}
       keepMounted={pathQuestion}
       title={t('settings:about.title')}
       onClose={onClose}

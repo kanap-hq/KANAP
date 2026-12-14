@@ -627,6 +627,8 @@ export function getAiBusinessRecordBusinessResource(entityType: unknown): string
   return ENTITY_CONFIG[normalized].businessResource;
 }
 
+type DimensionValue = { id: string; name: string; applies_to: string | null; status: string; disabled_at: Date | string | null };
+
 /** A linked field of a budget line on Kad's card: `name`, the dimension filled (null for run or build). */
 type LinkedValuesCardEntry = { field: 'run_build' | 'dimension'; name: string | null; value: string; source: string; actual?: string };
 
@@ -673,9 +675,8 @@ function isAnalyticsDimensionField(fieldName: string): boolean {
 }
 
 /**
- * A line field that speaks of a dimension value without naming its dimension (`analytics_value`,
- * `dimension`, any `analytics…` key that is not `analytics:<code>`): refused with the dimensions to
- * choose from, so that Kad asks which one.
+ * Catch malformed dimension keys. Only the explicit `analytics_value` field requests a name
+ * lookup across dimensions: a typo in a dimension must never redirect a change to another one.
  */
 function isDimensionlessValueField(fieldName: string): boolean {
   return /^(analytics|dimension)/.test(normalizeFieldKey(fieldName));
@@ -812,7 +813,7 @@ export class AiBusinessRecordMutationSupportService {
         .filter(([, field]) => mode === 'create' || !field.createOnly)
         .map(([name]) => name);
       // The tenant's other analytics dimensions (listed per tenant in the prompt context).
-      if (isBudgetLineEntity(entityType)) fields.push(`${ANALYTICS_CSV_PREFIX}<dimension code>`);
+      if (isBudgetLineEntity(entityType)) fields.push(`${ANALYTICS_CSV_PREFIX}<dimension code>`, 'analytics_value');
       return `${entityType}: ${fields.join(', ')}`;
     });
   }
@@ -1169,7 +1170,10 @@ export class AiBusinessRecordMutationSupportService {
           .find(([name]) => normalizeFieldKey(name) === normalizeFieldKey(rawName));
         if (refused) throw new BadRequestException(refused[1]);
       }
-      const axis = scope ? await this.dimensionOfField(rawName, tenantAxes) : undefined;
+      const match = scope && rawName === 'analytics_value'
+        ? await this.resolveUnqualifiedValue(context, await tenantAxes(), rawValue, scope)
+        : null;
+      const axis = match?.axis ?? (scope ? await this.dimensionOfField(rawName, tenantAxes) : undefined);
       if (scope && (axis === null || (axis === undefined && isDimensionlessValueField(rawName)))) {
         // A value without its dimension, or on a dimension the workspace does not have: Kad asks which one.
         throw new BadRequestException(
@@ -1206,7 +1210,7 @@ export class AiBusinessRecordMutationSupportService {
       if (scope && axis && isAnalyticsDimensionField(resolved.name)) {
         // Every dimension of a line takes the gate's rules and shows the dimension's name.
         const currentId = (existing?.[resolved.name] as string | null | undefined) ?? null;
-        const dimension = await this.normalizeDimensionValue(context, scope, axis, rawValue, currentId);
+        const dimension = await this.normalizeDimensionValue(context, scope, axis, rawValue, currentId, match?.value);
         // A dimension the line may not change passes its current value as a no-op: nothing to create.
         if (dimension.locked && mode === 'create') continue;
         // The write gate's rule: a required dimension cannot lose the value the line holds.
@@ -1320,9 +1324,10 @@ export class AiBusinessRecordMutationSupportService {
     axis: AnalyticsAxisInfo,
     rawValue: unknown,
     currentId: string | null,
+    matched?: DimensionValue,
   ): Promise<{ value: string | null; displayValue: string | null; locked: boolean }> {
     const ref = Array.isArray(rawValue) && rawValue.length === 0 ? null : textOrNull(rawValue);
-    const value = ref ? await this.findDimensionValue(context, axis.id, ref) : null;
+    const value = matched ?? (ref ? await this.findDimensionValue(context, axis.id, ref) : null);
     const writable = dimensionWritable(axis, scope);
     if (ref && !value) {
       throw new BadRequestException(writable ? `"${ref}" is not a value of ${analyticsAxisPhrase(axis)}.` : lockedDimensionMessage(axis, scope));
@@ -1337,22 +1342,57 @@ export class AiBusinessRecordMutationSupportService {
     return { value: id, displayValue: value?.name ?? null, locked: !writable };
   }
 
+  /**
+   * Resolve a name the person gave without a dimension against the budget picker, including
+   * unused values. Bulk selections may span both natures. The normal preview still checks
+   * the chosen value for each line and stores the same ids as an explicit assignment.
+   */
+  async resolveUnqualifiedValue(
+    context: AiExecutionContextWithManager,
+    axes: AnalyticsAxisInfo[],
+    value: unknown,
+    scope?: ItemAnalyticsScope,
+  ): Promise<{ axis: AnalyticsAxisInfo; value: DimensionValue }> {
+    const offered = axes.filter((axis) => axis.status === 'enabled' && (!scope || axisAppliesTo(axis, scope)));
+    const name = typeof value === 'string' ? value.trim() : '';
+    if (!offered.length && scope && axes.some((axis) => axis.status === 'enabled')) {
+      throw new BadRequestException(`No enabled dimension applies to ${scope.toUpperCase()} lines in this workspace.`);
+    }
+    if (!name || !offered.length) throw new BadRequestException(analyticsDimensionChoiceText(offered));
+    const rows: Array<DimensionValue & { axis_id: string }> = await context.manager.query(
+      `SELECT axis_id, id, name, applies_to, status, disabled_at
+         FROM analytics_categories
+        WHERE tenant_id = $1 AND axis_id = ANY($2::uuid[]) AND lower(name) = lower($3)`,
+      [context.tenantId, offered.map((axis) => axis.id), name],
+    );
+    const byAxis = new Map(rows
+      .filter((row) => isValueActive(row) && (!scope || valueAppliesTo(row, scope)))
+      .map((row) => [row.axis_id, row]));
+    const matches = offered.filter((axis) => byAxis.has(axis.id));
+    if (!matches.length) {
+      throw new BadRequestException(`No available value named "${name}" in the applicable dimensions of this workspace. This says nothing about the values held by a line.`);
+    }
+    if (matches.length > 1) {
+      throw new BadRequestException(`"${name}" matches several dimensions. Ask the person which dimension before preparing a change: ${matches.map((axis) => axis.name).join(', ')}.`);
+    }
+    return { axis: matches[0], value: byAxis.get(matches[0].id)! };
+  }
+
   /** The value of one dimension named by `ref` (its id, or its name, unique within the dimension); also Kad's change in bulk. */
   async findDimensionValue(
     context: AiExecutionContextWithManager,
     axisId: string,
     ref: string,
-  ): Promise<{ id: string; name: string; applies_to: string | null; status: string; disabled_at: Date | string | null } | null> {
-    const rows: Array<{ id: string; name: string; applies_to: string | null; status: string; disabled_at: Date | string | null }> =
-      await context.manager.query(
-        `SELECT c.id::text AS id, c.name, c.applies_to, c.status::text AS status, c.disabled_at
-           FROM analytics_categories c
-          WHERE c.tenant_id = $1 AND c.axis_id = $2
-            AND (${isUuid(ref) ? 'c.id = $3 OR ' : ''}LOWER(c.name) = LOWER($3::text))
-          ORDER BY c.name
-          LIMIT 2`,
-        [context.tenantId, axisId, ref],
-      );
+  ): Promise<DimensionValue | null> {
+    const rows: DimensionValue[] = await context.manager.query(
+      `SELECT c.id::text AS id, c.name, c.applies_to, c.status::text AS status, c.disabled_at
+         FROM analytics_categories c
+        WHERE c.tenant_id = $1 AND c.axis_id = $2
+          AND (${isUuid(ref) ? 'c.id = $3 OR ' : ''}LOWER(c.name) = LOWER($3::text))
+        ORDER BY c.name
+        LIMIT 2`,
+      [context.tenantId, axisId, ref],
+    );
     return rows.find((row) => row.id.toLowerCase() === ref.toLowerCase()) ?? rows[0] ?? null;
   }
 

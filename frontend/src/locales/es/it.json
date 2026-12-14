@@ -988,6 +988,9 @@
       "declaredTrust": "{{name}} ({{direction}}, declarada en ese dominio)"
     },
     "interfaceMap": {
+      "unavailable": "Esta interfaz no está disponible.",
+      "filtered": "Los filtros actuales ocultan {{ref}}.",
+      "noBindings": "{{ref}} todavía no tiene enlaces de entorno.",
       "title": "Mapa de interfaces",
       "company": "Empresa",
       "allCompanies": "Todas las empresas",
@@ -3193,6 +3196,7 @@
         "clickToAdd": "Haga clic para añadir",
         "clickToEdit": "Haga clic para editar",
         "legAndTemplate": "Tramo y plantilla técnica",
+        "keepEnvironment": "Añade un enlace para conservar este entorno.",
         "deleteEnvironment": "Eliminar entorno",
         "noLegs": "Todavía no hay tramos definidos para esta interfaz.",
         "closePanel": "Cerrar el panel de enlace",
