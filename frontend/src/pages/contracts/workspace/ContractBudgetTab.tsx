@@ -230,12 +230,10 @@ export default function ContractBudgetTab({ contractId, readOnly, onChanged, ter
                   return (
                     <tr key={line.id} className="clickable" tabIndex={0} onClick={open} onKeyDown={(event) => { if (event.key === 'Enter') open(); }}>
                       <Box component="td" sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: '12px !important', color: 'kanap.text.tertiary !important' }}>{reference}</Box>
-                      <TextTooltip asChild title={line.product_name}>
-                        <Box component="td" sx={{ maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {line.product_name}
-                          {line.mismatches && line.mismatches.length > 0 ? <ContractLineMismatchMark mismatches={line.mismatches} /> : null}
-                        </Box>
-                      </TextTooltip>
+                      <Box component="td" sx={{ maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <TextTooltip title={line.product_name}>{line.product_name}</TextTooltip>
+                        {line.mismatches && line.mismatches.length > 0 ? <ContractLineMismatchMark mismatches={line.mismatches} /> : null}
+                      </Box>
                       <td><Chip size="small" label={t(`budget.${line.nature}`)} sx={budgetTypeChipSx} /></td>
                       <td>{line.company_name ?? ''}</td>
                       {showAmounts && <Box component="td" sx={amountCellSx}><LineAmount line={amountOf?.get(line.id)} year={choice.year} locale={locale} /></Box>}

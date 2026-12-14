@@ -10,7 +10,7 @@ type TextTooltipProps = { title?: string | null } & (
 /**
  * Keep the trigger's accessible name and its place in a flex row or table. MUI's describeChild
  * installs a browser title for strings, so pass the description as a node. A disabled button
- * cannot receive pointer events itself. RelationsTable leaves marked content alone.
+ * cannot receive pointer events itself. Keep its wrapper when enabled so the button stays mounted. RelationsTable leaves marked content alone.
  */
 export default function TextTooltip(props: TextTooltipProps) {
   const [cut, setCut] = React.useState(false);
@@ -34,7 +34,7 @@ export default function TextTooltip(props: TextTooltipProps) {
       aria-description={title || undefined}
       data-own-tooltip={props.title ? '' : undefined}
     >
-      {props.asChild && props.children.props.disabled
+      {props.asChild && 'disabled' in props.children.props
         ? <span style={{ display: 'inline-flex' }}>{trigger}</span>
         : trigger}
     </Tooltip>
