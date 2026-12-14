@@ -1,3 +1,4 @@
+import { effectiveAllocationPct } from '../utils/allocation-utils';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
@@ -162,7 +163,7 @@ export class PortfolioCapacityReportService {
       const projectIds = projectRows.map((p: any) => p.id);
       const manualAllocRows = await mg.query(
         `
-        SELECT project_id, user_id, effort_type, allocation_pct
+        SELECT project_id, user_id, effort_type, ${effectiveAllocationPct}
         FROM portfolio_project_effort_allocations
         WHERE tenant_id = $1
           AND project_id = ANY($2)
@@ -523,7 +524,7 @@ export class PortfolioCapacityReportService {
     const projectIds = projectRows.map((p: any) => p.id);
     const manualAllocRows = await mg.query(
       `
-      SELECT project_id, user_id, effort_type, allocation_pct
+      SELECT project_id, user_id, effort_type, ${effectiveAllocationPct}
       FROM portfolio_project_effort_allocations
       WHERE tenant_id = $1
         AND project_id = ANY($2)

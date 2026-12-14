@@ -72,20 +72,12 @@ type Props = {
   onError: (message: string | null) => void;
 };
 
-/**
- * The budget lines of the costs, for the year shown: the line's amount in the column read, its share
- * in percent and in amount, the cost kept. The lines outside the reader's access on one row (E3-5).
- * A member of the costs changes a linked line's share (and, on a project, the members it covers) in a
- * dialog; with a read of the budget, links and unlinks a line.
- */
-export default function CostLinesSection({ kind, id, data, year, columnLabel, canWrite, canLink, canOpenLines, teamNames, typeName, onError }: Props) {
+export function useCostLinesActions({ kind, id, data, columnLabel, typeName, onError }: Pick<Props, 'kind' | 'id' | 'data' | 'columnLabel' | 'typeName' | 'onError'>) {
   const { t } = useTranslation(['portfolio', 'common']);
-  const locale = useLocale();
   const queryClient = useQueryClient();
   const [picker, setPicker] = React.useState<HTMLElement | null>(null);
   const [editing, setEditing] = React.useState<CostLine | null>(null);
   const base = `/portfolio/${kind}/${id}/costs/lines`;
-  const amount = (value: number) => formatAmount(value, locale);
 
   const refresh = async (relations: boolean) => {
     await queryClient.invalidateQueries({ queryKey: COSTS_QUERY_KEY });
@@ -102,6 +94,55 @@ export default function CostLinesSection({ kind, id, data, year, columnLabel, ca
     await refresh(true);
   };
 
+  const unlink = (line: CostLine) => write(() => api.delete(`${base}/${line.id}`));
+  const dialogs = (
+    <>
+      {picker && (
+        <RelationAddPicker
+          anchorEl={picker}
+          searchKey={`costs-lines-${id}`}
+          search={searchBudgetLines(t)}
+          excludeIds={new Set(data.lines.map((line) => line.id))}
+          placeholder={t('common:selects.searchBudgetLines')}
+          ariaLabel={t('portfolio:workspace.costs.lines.link')}
+          onPick={(option) => {
+            setPicker(null);
+            void write(() => api.post(base, { id: option.id }));
+          }}
+          onClose={() => setPicker(null)}
+        />
+      )}
+      {editing && (
+        <LineShareDialog
+          kind={kind}
+          base={base}
+          line={editing}
+          data={data}
+          columnLabel={columnLabel}
+          typeName={typeName}
+          onClose={() => setEditing(null)}
+          onSaved={async () => {
+            setEditing(null);
+            await refresh(false);
+          }}
+        />
+      )}
+    </>
+  );
+  return { editing, setEditing, picker, setPicker, unlink, dialogs };
+}
+
+/**
+ * The budget lines of the costs, for the year shown: the line's amount in the column read, its share
+ * in percent and in amount, the cost kept. The lines outside the reader's access on one row (E3-5).
+ * A member of the costs changes a linked line's share (and, on a project, the members it covers) in a
+ * dialog; with a read of the budget, links and unlinks a line.
+ */
+export default function CostLinesSection({ kind, id, data, year, columnLabel, canWrite, canLink, canOpenLines, teamNames, typeName, onError }: Props) {
+  const { t } = useTranslation(['portfolio', 'common']);
+  const locale = useLocale();
+  const { setEditing, picker, setPicker, unlink, dialogs } = useCostLinesActions({ kind, id, data, columnLabel, typeName, onError });
+  const amount = (value: number) => formatAmount(value, locale);
   const hidden = data.hidden_lines;
   const hiddenYear = hidden?.years.find((entry) => entry.year === year);
   const empty = data.lines.length === 0 && !hidden;
@@ -178,7 +219,7 @@ export default function CostLinesSection({ kind, id, data, year, columnLabel, ca
                         <IconButton
                           size="small"
                           aria-label={t('portfolio:workspace.costs.lines.unlink', { name: line.product_name })}
-                          onClick={() => write(() => api.delete(`${base}/${line.id}`))}
+                          onClick={() => unlink(line)}
                           sx={{ p: '2px', color: 'kanap.text.tertiary' }}
                         >
                           <CloseIcon sx={{ fontSize: 16 }} />
@@ -205,36 +246,7 @@ export default function CostLinesSection({ kind, id, data, year, columnLabel, ca
           </tbody>
         </table>
       )}
-      {picker && (
-        <RelationAddPicker
-          anchorEl={picker}
-          searchKey={`costs-lines-${id}`}
-          search={searchBudgetLines(t)}
-          excludeIds={new Set(data.lines.map((line) => line.id))}
-          placeholder={t('common:selects.searchBudgetLines')}
-          ariaLabel={t('portfolio:workspace.costs.lines.link')}
-          onPick={(option) => {
-            setPicker(null);
-            void write(() => api.post(base, { id: option.id }));
-          }}
-          onClose={() => setPicker(null)}
-        />
-      )}
-      {editing && (
-        <LineShareDialog
-          kind={kind}
-          base={base}
-          line={editing}
-          data={data}
-          columnLabel={columnLabel}
-          typeName={typeName}
-          onClose={() => setEditing(null)}
-          onSaved={async () => {
-            setEditing(null);
-            await refresh(false);
-          }}
-        />
-      )}
+      {dialogs}
     </RelationsSection>
   );
 }

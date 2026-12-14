@@ -211,8 +211,10 @@ function AllocationBlock({
             </tr>
           ) : (
             allocations.map((allocation: AllocationUser) => {
+              const percent = allocation.allocation_days != null && estimatedEffort > 0
+                ? Math.round(allocation.allocation_days * 1000 / estimatedEffort) / 10 : allocation.allocation_pct;
               const mdValue = estimatedEffort > 0
-                ? Math.round((allocation.allocation_pct / 100) * estimatedEffort * 10) / 10
+                ? Math.round((allocation.allocation_days ?? (allocation.allocation_pct / 100) * estimatedEffort) * 10) / 10
                 : 0;
               const displayName = `${allocation.first_name || ''} ${allocation.last_name || ''}`.trim() || allocation.email;
 
@@ -231,7 +233,7 @@ function AllocationBlock({
                       </Box>
                     )}
                   </td>
-                  <td className="r">{formatFigure(allocation.allocation_pct, locale, 1)}%</td>
+                  <td className="r">{formatFigure(percent, locale, 1)}%</td>
                   <td className="r">{formatFigure(mdValue, locale, 1)}</td>
                 </tr>
               );

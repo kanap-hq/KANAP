@@ -1,3 +1,5 @@
+import { alignFunding, compareFunding } from './funded-share';
+import { fundedEffort } from './funded-effort.service';
 import { ImportRoute } from '../audit/security-events';
 import { languageOf } from '../common/csv-sheet';
 import {
@@ -791,6 +793,31 @@ export class PortfolioProjectsController {
       // The rows of a line and the choices: for whoever may save the link's dialog (its write's right).
       writesCosts: hasLevel(ctx, 'portfolio_costs', 'member'),
     }, { member: hasLevel(ctx, 'portfolio_costs', 'member'), admin: hasLevel(ctx, 'portfolio_costs', 'admin') });
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_costs', 'contributor')
+  @Post(':id/costs/lines/:lineId/effort/preview')
+  async compareFundedEffort(@Param('id') ref: string, @Param('lineId') lineId: string, @Body() body: unknown,
+    @Tenant() ctx: TenantRequest, @Query('tz') timeZone?: string) {
+    return compareFunding({ ...ctx, manager: this.requireManager(ctx), timeZone }, this.costs, await this.resolve(ref, ctx), lineId, body);
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_costs', 'member')
+  @Post(':id/costs/lines/:lineId/effort/align-budget')
+  async alignCostsShare(@Param('id') ref: string, @Param('lineId') lineId: string, @Body() body: unknown,
+    @Tenant() ctx: TenantRequest, @Query('tz') timeZone?: string) {
+    return alignFunding({ ...ctx, manager: this.requireManager(ctx), timeZone }, this.costs, this.costWrites,
+      await this.costsOwner(ref, ctx), lineId, body);
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_projects', 'member')
+  @Post(':id/costs/lines/:lineId/effort/apply')
+  async adjustFundedEffort(@Param('id') ref: string, @Param('lineId') lineId: string, @Body() body: unknown,
+    @Tenant() ctx: TenantRequest, @Query('tz') timeZone?: string) {
+    return fundedEffort({ ...ctx, manager: this.requireManager(ctx), timeZone }, await this.resolve(ref, ctx), lineId, body, true);
   }
 
   /** Freezes the budget of a project in progress, in testing or on hold that has none (E3-11). */

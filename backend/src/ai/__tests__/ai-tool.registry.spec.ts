@@ -1851,7 +1851,7 @@ async function testInvalidInputNamesTheFieldAndWhy() {
 
   const unknown = refusal('get_entity_detail', { entity_type: 'budget_lines', id: 'BL-102' });
   assert.match(unknown, /^Invalid input for get_entity_detail: /);
-  assert.match(unknown, /unknown field "id" \(accepted: entity_type, entity_id, year\)/, unknown);
+  assert.match(unknown, /unknown field "id" \(accepted: entity_type, entity_id, year, funded_effort\)/, unknown);
   assert.match(unknown, /missing required field "entity_id"/, unknown);
 
   const enumValue = refusal('get_entity_detail', { entity_type: 'spend_items', entity_id: 'BL-102' });

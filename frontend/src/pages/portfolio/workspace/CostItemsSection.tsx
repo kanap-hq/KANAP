@@ -26,18 +26,11 @@ type Props = {
   onError: (message: string | null) => void;
 };
 
-/**
- * The costs entered by hand, for the year shown: label, cost nature (when the organisation has the
- * dimension) and amount. A member of the costs adds, changes and deletes them; a delete needs no
- * question (a row inside the record, which affects nothing else).
- */
-export default function CostItemsSection({ kind, id, data, year, canWrite, natureName, onError }: Props) {
+export function useCostItemsActions({ kind, id, data, onError }: Pick<Props, 'kind' | 'id' | 'data' | 'onError'>) {
   const { t } = useTranslation(['portfolio', 'common']);
-  const locale = useLocale();
   const queryClient = useQueryClient();
   const [editing, setEditing] = React.useState<CostItem | 'new' | null>(null);
   const base = `/portfolio/${kind}/${id}/costs/items`;
-  const withNature = !!data.nature_dimension;
   // The dimension under its own name: an organisation may rename it.
   const natureLabel = data.nature_dimension?.name || t('portfolio:workspace.costs.items.columns.nature');
 
@@ -51,6 +44,36 @@ export default function CostItemsSection({ kind, id, data, year, canWrite, natur
     await queryClient.invalidateQueries({ queryKey: COSTS_QUERY_KEY });
   };
 
+  const dialogs = (
+    <>
+      {editing && (
+        <CostItemDialog
+          base={base}
+          item={editing === 'new' ? null : editing}
+          data={data}
+          natureLabel={natureLabel}
+          onClose={() => setEditing(null)}
+          onSaved={async () => {
+            setEditing(null);
+            await queryClient.invalidateQueries({ queryKey: COSTS_QUERY_KEY });
+          }}
+        />
+      )}
+    </>
+  );
+  return { editing, setEditing, remove, natureLabel, dialogs };
+}
+
+/**
+ * The costs entered by hand, for the year shown: label, cost nature (when the organisation has the
+ * dimension) and amount. A member of the costs adds, changes and deletes them; a delete needs no
+ * question (a row inside the record, which affects nothing else).
+ */
+export default function CostItemsSection({ kind, id, data, year, canWrite, natureName, onError }: Props) {
+  const { t } = useTranslation(['portfolio', 'common']);
+  const locale = useLocale();
+  const { setEditing, remove, natureLabel, dialogs } = useCostItemsActions({ kind, id, data, onError });
+  const withNature = !!data.nature_dimension;
   return (
     <RelationsSection
       title={t('portfolio:workspace.costs.items.title')}
@@ -93,19 +116,7 @@ export default function CostItemsSection({ kind, id, data, year, canWrite, natur
           </tbody>
         </table>
       )}
-      {editing && (
-        <CostItemDialog
-          base={base}
-          item={editing === 'new' ? null : editing}
-          data={data}
-          natureLabel={natureLabel}
-          onClose={() => setEditing(null)}
-          onSaved={async () => {
-            setEditing(null);
-            await queryClient.invalidateQueries({ queryKey: COSTS_QUERY_KEY });
-          }}
-        />
-      )}
+      {dialogs}
     </RelationsSection>
   );
 }

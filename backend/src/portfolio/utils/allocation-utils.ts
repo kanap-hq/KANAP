@@ -95,3 +95,20 @@ export function computeAutoAllocations(
     ...poolAllocations,
   ];
 }
+
+/** Read a complete role at a time. Manual percentages are a fallback for older
+ * projects and for allocations explicitly entered in the percentage editor. */
+export const effectiveAllocationPct = `COALESCE(
+  100 * allocation_days / NULLIF(SUM(allocation_days) OVER (PARTITION BY tenant_id, project_id, effort_type), 0),
+  allocation_pct
+)::float8 AS allocation_pct`;
+
+/** The project stores hundredths of a day. Keep each person's finer precision
+ * until someone explicitly changes the team's total, then scale proportionally. */
+export function dayWeights(rows: { allocation_days: number | null }[], total: number) {
+  const sum = rows.reduce((n, a) => n + Math.round((a.allocation_days ?? 0) * 10000), 0);
+  return (days?: number | null) => {
+    if (days == null || !sum) return undefined;
+    return Math.round(sum / 100) === Math.round(total * 100) ? days : Number((total * days * 10000 / sum).toFixed(4));
+  };
+}

@@ -31,6 +31,7 @@ import { UpdateTaskAssigneeAiMutationOperation } from './operations/update-task-
 import { UpdateTaskFieldsAiMutationOperation } from './operations/update-task-fields.ai-mutation-operation';
 import { UpdateTaskStatusAiMutationOperation } from './operations/update-task-status.ai-mutation-operation';
 import { WriteFinancialPlanAiMutationOperation } from './operations/write-financial-plan.ai-mutation-operation';
+import { AdjustFundedEffortAiMutationOperation } from './operations/adjust-funded-effort.ai-mutation-operation';
 import { SetCostShareAiMutationOperation } from './operations/set-cost-share.ai-mutation-operation';
 import { AddCostItemAiMutationOperation } from './operations/add-cost-item.ai-mutation-operation';
 import { AiMutationOperation } from './ai-mutation-operation.types';
@@ -46,6 +47,7 @@ export class AiMutationOperationRegistry {
     createMasterDataRecord: CreateMasterDataRecordAiMutationOperation,
     createBusinessRecord: CreateBusinessRecordAiMutationOperation,
     writeFinancialPlan: WriteFinancialPlanAiMutationOperation,
+    adjustEffort: AdjustFundedEffortAiMutationOperation,
     setCostShare: SetCostShareAiMutationOperation,
     addCostItem: AddCostItemAiMutationOperation,
     updateDocumentContent: UpdateDocumentContentAiMutationOperation,
@@ -85,6 +87,7 @@ export class AiMutationOperationRegistry {
       createMasterDataRecord,
       createBusinessRecord,
       writeFinancialPlan,
+      adjustEffort,
       setCostShare,
       addCostItem,
       updateDocumentContent,

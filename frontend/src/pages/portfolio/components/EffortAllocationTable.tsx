@@ -21,6 +21,7 @@ export interface AllocationUser {
   first_name: string;
   last_name: string;
   allocation_pct: number;
+  allocation_days?: number;
   is_lead: boolean;
   is_orphaned?: boolean;
 }
@@ -133,8 +134,10 @@ export default function EffortAllocationTable({
         </TableHead>
         <TableBody>
           {allocations.map((alloc) => {
+            const percent = alloc.allocation_days != null && estimatedEffort > 0
+              ? Math.round(alloc.allocation_days * 1000 / estimatedEffort) / 10 : alloc.allocation_pct;
             const mdValue = estimatedEffort > 0
-              ? Math.round((alloc.allocation_pct / 100) * estimatedEffort * 10) / 10
+              ? Math.round((alloc.allocation_days ?? (alloc.allocation_pct / 100) * estimatedEffort) * 10) / 10
               : 0;
             const displayName = `${alloc.first_name || ''} ${alloc.last_name || ''}`.trim() || alloc.email;
 
@@ -159,7 +162,7 @@ export default function EffortAllocationTable({
                   </Stack>
                 </TableCell>
                 <TableCell align="right">
-                  <Typography variant="body2">{alloc.allocation_pct}%</Typography>
+                  <Typography variant="body2">{percent}%</Typography>
                 </TableCell>
                 <TableCell align="right">
                   <Typography variant="body2">{mdValue}</Typography>

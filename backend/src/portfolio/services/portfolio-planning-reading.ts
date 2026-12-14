@@ -9,6 +9,7 @@
  * and its load, without its name, reference, id or score, unless she reads the portfolio reports,
  * which name every project. Without the portfolio reports, persons are put together by team.
  */
+import { effectiveAllocationPct } from '../utils/allocation-utils';
 import { EntityManager } from 'typeorm';
 import { resolveBusinessContributorScopeForUser } from '../../auth/business-contributor-scope';
 import { assertCanReadRoadmap } from './portfolio-planning-access';
@@ -147,7 +148,7 @@ export async function loadPlanningData(
      WHERE pt.tenant_id = $1 AND pt.project_id = ANY($2::uuid[])`,
   );
   const shareRows = await byProject(
-    `SELECT a.project_id, a.user_id, a.effort_type, a.allocation_pct
+    `SELECT a.project_id, a.user_id, a.effort_type, ${effectiveAllocationPct}
      FROM portfolio_project_effort_allocations a
      WHERE a.tenant_id = $1 AND a.project_id = ANY($2::uuid[])`,
   );

@@ -1,7 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { PortfolioProject } from '../portfolio-project.entity';
-import { computeAutoAllocations } from '../utils/allocation-utils';
+import { computeAutoAllocations, dayWeights } from '../utils/allocation-utils';
 
 /**
  * The effort allocations of a project (the Effort tab's), on `mg` (the request's manager: its tenant
@@ -107,13 +107,14 @@ export async function readEffortAllocations(mg: EntityManager, projectId: string
 
   // Manual mode - get stored allocations
   const storedAllocations = await mg.query(
-    `SELECT ea.user_id, ea.allocation_pct, u.email, u.first_name, u.last_name
+    `SELECT ea.user_id, ea.allocation_pct, ea.allocation_days::float8, u.email, u.first_name, u.last_name
      FROM portfolio_project_effort_allocations ea
-     JOIN users u ON u.id = ea.user_id
-     WHERE ea.project_id = $1 AND ea.effort_type = $2`,
+     JOIN users u ON u.tenant_id = ea.tenant_id AND u.id = ea.user_id
+     WHERE ea.tenant_id = app_current_tenant() AND ea.project_id = $1 AND ea.effort_type = $2`,
     [projectId, effortType]
   );
 
+  const days = dayWeights(storedAllocations, Number(estimatedEffort ?? 0));
   // Mark orphaned users (in stored but no longer eligible)
   const allocations = storedAllocations.map((a: any) => ({
     user_id: a.user_id,
@@ -121,6 +122,7 @@ export async function readEffortAllocations(mg: EntityManager, projectId: string
     first_name: a.first_name,
     last_name: a.last_name,
     allocation_pct: a.allocation_pct,
+    allocation_days: days(a.allocation_days),
     is_lead: a.user_id === leadId,
     is_orphaned: !eligibleUsers.has(a.user_id),
   }));
@@ -131,4 +133,21 @@ export async function readEffortAllocations(mg: EntityManager, projectId: string
     total_pct: allocations.reduce((sum: number, a: any) => sum + a.allocation_pct, 0),
     estimated_effort: estimatedEffort ?? 0,
   };
+}
+
+/** Replace one team's shares in the caller's transaction, after locking its project. */
+export async function replaceEffortAllocations(
+  manager: EntityManager, projectId: string, type: 'it' | 'business',
+  allocations: { user_id: string; allocation_pct: number; allocation_days?: number }[],
+) {
+  await manager.query(
+    `DELETE FROM portfolio_project_effort_allocations
+      WHERE tenant_id = app_current_tenant() AND project_id = $1 AND effort_type = $2`, [projectId, type],
+  );
+  if (allocations.length) await manager.query(
+    `INSERT INTO portfolio_project_effort_allocations (tenant_id, project_id, user_id, effort_type, allocation_pct, allocation_days)
+     SELECT app_current_tenant(), $1, a.user_id, $2, a.allocation_pct, a.allocation_days
+       FROM jsonb_to_recordset($3::jsonb) a(user_id uuid, allocation_pct int, allocation_days numeric)`,
+    [projectId, type, JSON.stringify(allocations)],
+  );
 }

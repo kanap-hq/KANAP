@@ -33,6 +33,7 @@ import { UpdateTaskStatusAiMutationOperation } from '../mutation/operations/upda
  */
 
 // presentPreview reads only the preview: the services it is built with are not needed here.
+import { AdjustFundedEffortAiMutationOperation } from '../mutation/operations/adjust-funded-effort.ai-mutation-operation';
 import { SetCostShareAiMutationOperation } from '../mutation/operations/set-cost-share.ai-mutation-operation';
 import { AddCostItemAiMutationOperation } from '../mutation/operations/add-cost-item.ai-mutation-operation';
 import { contentsCountText } from '../mutation/ai-company-removal-card';
@@ -1135,6 +1136,26 @@ function testFinancialPlanAndRelations() {
 
 // The two cost cards of a project or a request (lot E3c-2): the line or the label, the fiscal year,
 // the value before and after, in the person's language.
+function testFundedEffortCard() {
+  const operation = make(AdjustFundedEffortAiMutationOperation);
+  const card = preview({
+    tool_name: 'adjust_funded_effort', target_entity_type: 'projects',
+    mutation_input: { effort_type: 'it', target_days: 14 },
+    current_values: {
+      target_ref: 'PRJ-5', line: 'BL-111', person: 'Jan', funded_days: 9, before: 30, after: 35,
+      warnings: ['partial', 'outside_period'],
+      members: [{ name: 'Jan', logged_days: 3, before_days: 9, after_days: 14, before_pct: 30, after_pct: 40, remaining_delta_days: 3.5 }],
+    },
+  });
+  const fr = operation.presentPreview(card, 'fr');
+  assert.match(fr.summary, /Financement 9 jours.*Couverture partielle.*Temps saisi hors période financée/);
+  assert.match(fr.changes.member_0.to!, /Variation du reste à faire \+3,5 jours/);
+  const shared = { ...card, current_values: { ...card.current_values, funded_days: null, warnings: ['shared', 'partial'] } } as AiMutationPreview;
+  assert.match(summary(operation, shared, 'fr'), /Jours financés inconnus.*Ligne partagée entre plusieurs personnes/);
+  assert.match(summary(operation, shared, 'de'), /Finanzierte Tage unbekannt.*Budgetzeile für mehrere Personen/);
+  assert.match(summary(operation, shared, 'es'), /Días financiados desconocidos.*Línea compartida entre varias personas/);
+}
+
 function testCostCards() {
   const share = make(SetCostShareAiMutationOperation);
   const card = preview({
@@ -1692,6 +1713,7 @@ async function main() {
   testBusinessRecords();
   testFinancialPlanAndRelations();
   testCostCards();
+  testFundedEffortCard();
   testRelationRolesForTheCard();
   testAmountsForTheCard();
   testContentsCountText();

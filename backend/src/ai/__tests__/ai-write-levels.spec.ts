@@ -171,6 +171,7 @@ const TABLE: Record<AiMutationWriteToolName, Record<string, Row>> = {
     budget_lines: { resource: 'budget', level: 'member', route: [SpendVersionsController, 'upsertAmounts'] },
   },
   // The Costs tab of a project and a request (lot E3c-2): a line's share, a cost entered by hand.
+  adjust_funded_effort: { projects: { resource: 'portfolio_projects', level: 'member', route: [PortfolioProjectsController, 'adjustFundedEffort'] } },
   set_cost_share: {
     projects: { resource: 'portfolio_costs', level: 'member', route: [PortfolioProjectsController, 'setCostsShare'] },
     requests: { resource: 'portfolio_costs', level: 'member', route: [PortfolioRequestsController, 'setCostsShare'] },

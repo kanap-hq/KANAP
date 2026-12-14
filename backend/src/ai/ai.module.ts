@@ -196,6 +196,7 @@ import { UpdateTaskAssigneeAiMutationOperation } from './mutation/operations/upd
 import { UpdateTaskFieldsAiMutationOperation } from './mutation/operations/update-task-fields.ai-mutation-operation';
 import { UpdateTaskStatusAiMutationOperation } from './mutation/operations/update-task-status.ai-mutation-operation';
 import { WriteFinancialPlanAiMutationOperation } from './mutation/operations/write-financial-plan.ai-mutation-operation';
+import { AdjustFundedEffortAiMutationOperation } from './mutation/operations/adjust-funded-effort.ai-mutation-operation';
 import { SetCostShareAiMutationOperation } from './mutation/operations/set-cost-share.ai-mutation-operation';
 import { AddCostItemAiMutationOperation } from './mutation/operations/add-cost-item.ai-mutation-operation';
 import { AiAggregateExecutor } from './query/ai-aggregate.executor';
@@ -344,6 +345,7 @@ import { AiHelpManualService } from './ai-help-manual.service';
     PrepareImportMappingAiMutationOperation,
     CreateMasterDataRecordAiMutationOperation,
     WriteFinancialPlanAiMutationOperation,
+    AdjustFundedEffortAiMutationOperation,
     SetCostShareAiMutationOperation,
     AddCostItemAiMutationOperation,
     UpdateDocumentContentAiMutationOperation,
