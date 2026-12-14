@@ -757,7 +757,9 @@ export function PortfolioGantt({
         </div>
       </div>
     );
-    return <TextTooltip asChild title={tooltip}>{bar}</TextTooltip>;
+    return (
+      <TextTooltip asChild title={tooltip}>{bar}</TextTooltip>
+    );
   }, [onProjectClick, pinStartMode, milestoneStatusHex, projectStatusHex]);
 
   // Empty state
