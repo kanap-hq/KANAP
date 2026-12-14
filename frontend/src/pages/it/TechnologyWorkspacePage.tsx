@@ -32,6 +32,7 @@ import DeleteIconButton from '../../components/workspace/DeleteIconButton';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
+import { useRecordSaveStatus } from './useRecordSaveStatus';
 
 type TabKey = 'overview' | 'servers' | 'applications' | 'operations' | 'compliance' | 'relations' | typeof RECORD_HISTORY_TAB_KEY;
 const historyTab = retryableLazy(() => import('../../components/history/RecordHistoryTab'));
@@ -101,8 +102,9 @@ export default function TechnologyWorkspacePage() {
   const { hasLevel } = useAuth();
   const { byField, labelFor } = useItOpsEnumOptions();
   const [error, setError] = React.useState<string | null>(null);
-
   const routeId = String(params.id || '');
+  const { status: saveStatus, track } = useRecordSaveStatus(routeId);
+
   const routeTab: TabKey = TAB_KEYS.includes(params.tab as TabKey) && READY_TABS.has(params.tab as TabKey) ? params.tab as TabKey : 'overview';
   const canManage = hasLevel('infrastructure', 'member');
   const canDelete = hasLevel('infrastructure', 'admin');
@@ -197,8 +199,8 @@ export default function TechnologyWorkspacePage() {
     });
     // A caller that ignores the promise still leaves the rejection handled. The next edit waits for this one.
     saveQueue.current = run.then(() => undefined, () => undefined);
-    return run;
-  }, [queryClient, setCache, t, technology?.id, technologyQuery]);
+    return track(run);
+  }, [queryClient, setCache, t, technology?.id, technologyQuery, track]);
 
   // Rule P7: the lifecycles still offered, plus the one the technology holds.
   const heldLifecycle = technology?.lifecycle;
@@ -236,6 +238,7 @@ export default function TechnologyWorkspacePage() {
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <PortfolioDetailWorkspaceShell
         notices={error ? <Alert severity="error">{error}</Alert> : undefined}
+        saveStatus={saveStatus}
         activeTab={routeTab}
         tabs={tabs}
         onTabChange={(next) => navigate(`/it/technologies/${technology.reference}/${next}${listSearch ? `?${listSearch}` : ''}`)}

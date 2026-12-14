@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -34,7 +34,9 @@ vi.mock('../../hooks/useItOpsEnumOptions', () => ({
   }),
 }));
 // The shell's layout is covered by its own tests: here it lays its slots out plainly.
-vi.mock('../portfolio/workspace/PortfolioDetailWorkspaceShell', () => ({
+vi.mock('../portfolio/workspace/PortfolioDetailWorkspaceShell', async () => {
+  const { SaveStatus } = await import('../../components/design');
+  return {
   default: (props: any) => (
     <div>
       <div data-testid="reference">{props.itemReference}</div>
@@ -52,11 +54,14 @@ vi.mock('../portfolio/workspace/PortfolioDetailWorkspaceShell', () => ({
       <div>{props.metadata}</div>
       <div>{props.actions}</div>
       <div data-testid="workspace-notices">{props.notices}</div>
+      {/* The save state of the top bar, drawn as the real bar draws it. */}
+      <div data-testid="workspace-topbar-status"><SaveStatus status={props.saveStatus} /></div>
       <aside>{props.properties}</aside>
       <main>{props.children}</main>
     </div>
   ),
-}));
+  };
+});
 vi.mock('../../components/history/RecordHistoryTab', () => ({
   default: (props: { table: string; recordId: string }) => <div data-testid="record-history">{`${props.table}:${props.recordId}`}</div>,
 }));
@@ -314,6 +319,35 @@ describe('TechnologyWorkspacePage', () => {
     fireEvent.change(field, { target: { value: 'Engine of the finance applications' } });
     fireEvent.blur(field);
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/technologies/tech-1', { description: 'Engine of the finance applications' }));
+  });
+
+  /** Holds the write, so the test sees the state while it is on its way and chooses its end. */
+  function holdPatch() {
+    let settleLand: (value: unknown) => void = () => {};
+    patch.mockImplementation(() => new Promise((resolve) => {
+      settleLand = () => resolve({ data: DETAIL });
+    }));
+    return { land: (value: unknown) => settleLand(value) };
+  }
+
+  const topBar = () => screen.getByTestId('workspace-topbar-status').textContent;
+  const waitsForTopBar = (word: string) => waitFor(() => expect(topBar()).toBe(word));
+
+  function typeDescription(value: string) {
+    return screen.findByLabelText('workspace.technology.fields.description').then((field) => {
+      fireEvent.change(field, { target: { value } });
+      fireEvent.blur(field);
+    });
+  }
+
+  it('says Saving, then Saved, in the top bar when the description saves', async () => {
+    const write = holdPatch();
+    renderPage();
+    await typeDescription('Engine of the finance applications');
+    await waitsForTopBar('common:status.saving');
+    await act(async () => write.land({ data: DETAIL }));
+    await waitsForTopBar('common:status.saved');
+    expect(screen.queryByText('common:status.saving')).toBeNull();
   });
 
   it('adds a CPE identifier in the part:vendor:product form only', async () => {

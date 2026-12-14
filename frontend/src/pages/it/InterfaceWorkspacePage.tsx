@@ -46,6 +46,7 @@ import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTa
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import { CreationActions, focusWhenMounted, useCreationReturn, useDraftCreation, useMissingMarks } from '../../components/workspace/creation';
 import { useLeaveGuard } from '../../hooks/leaveGuard';
+import { useRecordSaveStatus } from './useRecordSaveStatus';
 
 type WorkspaceTabKey = 'overview' | 'flow' | 'environments' | 'data-mapping' | 'relations' | typeof RECORD_HISTORY_TAB_KEY;
 type LegacyTabKey = 'specification' | 'mapping' | 'technical' | 'functional' | 'ownership' | 'compliance';
@@ -186,6 +187,7 @@ export default function InterfaceWorkspacePage() {
   const [error, setError] = React.useState<string | null>(null);
   const [createTitleError, setCreateTitleError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
+  const { status: saveStatus, track } = useRecordSaveStatus(id);
 
   React.useEffect(() => {
     if (routeTab === 'data-mapping') {
@@ -323,7 +325,7 @@ export default function InterfaceWorkspacePage() {
     }
   }, [addToRecent, data?.id, data?.interface_reference, data?.name]);
 
-  const persistPatch = React.useCallback(async (patch: Partial<InterfaceDetail>) => {
+  const writePatch = React.useCallback(async (patch: Partial<InterfaceDetail>) => {
     if (isCreate) {
       applyLocalPatch(patch, { markCreateDirty: true });
       if (patch.name !== undefined && String(patch.name).trim()) setCreateTitleError(null);
@@ -352,6 +354,13 @@ export default function InterfaceWorkspacePage() {
       throw panelError;
     }
   }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, isCreate, replaceCurrent, t]);
+
+  // The top bar says the interface's saves: Saving while one is on its way, then Saved. What a draft
+  // holds is not a save, and a draft shows no save state anyway.
+  const persistPatch = React.useCallback(
+    (patch: Partial<InterfaceDetail>) => isCreate ? writePatch(patch) : track(writePatch(patch)),
+    [isCreate, track, writePatch],
+  );
 
   const persistOwners = React.useCallback(async (ownerType: 'business' | 'it', userIds: string[]) => {
     const current = getCurrentState();
@@ -823,6 +832,7 @@ export default function InterfaceWorkspacePage() {
         activeTab={routeTab}
         tabs={tabs}
         onTabChange={handleTabChange}
+        saveStatus={isCreate ? undefined : saveStatus}
         drawerStorageKey="kanap.interfaces.drawerOpen"
         backLabel={t('pages.interfaces.title')}
         onBack={() => { void closeWorkspace(); }}

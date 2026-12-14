@@ -98,6 +98,7 @@ import { deploymentLabelFull, type DeploymentLabelPieces } from '../../utils/dep
 import DeploymentLabel from './components/DeploymentLabel';
 import DeploymentCompaniesField, { type DeploymentCompaniesValue, type DeploymentCompany } from './components/DeploymentCompaniesField';
 import { ApplicationFeedbackProvider, type ApplicationFeedback } from './applicationFeedback';
+import { useRecordSaveStatus } from './useRecordSaveStatus';
 const MarkdownEditor = React.lazy(() => import('../../components/MarkdownEditor'));
 type IpAddressEntry = { type: string; ip: string; subnet_cidr: string | null };
 
@@ -494,6 +495,7 @@ function AssetWorkspaceRoute() {
   const supportSaveError = useOwnedBannerError(setError);
   const hardwareSaveError = useOwnedBannerError(setError);
   const [saving, setSaving] = React.useState(false);
+  const { status: saveStatus, track } = useRecordSaveStatus(routeId);
   const [assignments, setAssignments] = React.useState<AssignmentRow[]>([]);
   const [assignmentsError, setAssignmentsError] = React.useState<string | null>(null);
   const [groupable, setGroupable] = React.useState<GroupableSet[]>([]);
@@ -1527,14 +1529,15 @@ function AssetWorkspaceRoute() {
       }
     };
     const previous = saveTail.current;
-    const result = previous ? previous.then(run, run) : run();
-    const tail = result.catch(() => undefined);
+    const queued = previous ? previous.then(run, run) : run();
+    const result = track(queued);
+    const tail = queued.catch(() => undefined);
     saveTail.current = tail;
     void tail.then(() => {
       if (saveTail.current === tail) saveTail.current = null;
     });
     return result;
-  }, [assetVulnerabilitiesKey, isCreate, load, netboxManaged, netboxOwns, queryClient, t]);
+  }, [assetVulnerabilitiesKey, isCreate, load, netboxManaged, netboxOwns, queryClient, t, track]);
 
   // A field saves on blur. The banner already shows a refusal; the rejected promise must not
   // reach the console (a host name that duplicates another FQDN answers 409).
@@ -2250,6 +2253,7 @@ function AssetWorkspaceRoute() {
         activeTab={validTab}
         tabs={workspaceTabs}
         onTabChange={handleTabChange}
+        saveStatus={isCreate ? undefined : saveStatus}
         drawerStorageKey="kanap.assets.drawerOpen"
         backLabel={t('pages.assets.title')}
         onBack={isCreate ? leave : handleClose}

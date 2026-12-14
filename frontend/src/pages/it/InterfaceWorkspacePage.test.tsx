@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -9,11 +9,13 @@ import { KanapDialogProvider } from '../../components/design';
 import { resetCreationStore } from '../../components/workspace/creation/creationStore';
 import { clearCreationFieldFocus } from '../../components/workspace/creation/creationFieldFocus';
 import NavigationTracker, { resetNavigationTracker } from '../../components/navigation/NavigationTracker';
+import api from '../../api';
 import InterfaceWorkspacePage from './InterfaceWorkspacePage';
 
 const post = vi.fn();
 const get = vi.fn();
 const del = vi.fn();
+const patch = vi.mocked(api).patch;
 const auth = vi.hoisted(() => ({ admin: true }));
 vi.mock('../../api', () => ({
   default: {
@@ -76,6 +78,8 @@ vi.mock('../portfolio/workspace/PortfolioDetailWorkspaceShell', () => ({
       {props.titleError ? <div role="alert">{props.titleError}</div> : null}
       <div>{props.actions}</div>
       <div data-testid="workspace-notices">{props.notices}</div>
+      {/* The save state the page hands the top bar, as this stub shows what the page gives it. */}
+      <div data-testid="workspace-topbar-status">{props.saveStatus ?? ''}</div>
       <aside>{props.properties}</aside>
       <main>{props.children}</main>
     </div>
@@ -510,5 +514,63 @@ describe('InterfaceWorkspacePage delete', () => {
     expect(within(dialog).queryByRole('checkbox')).toBeNull();
     expect(within(dialog).getAllByRole('button').map((button) => button.textContent).filter(Boolean)).toEqual(['Close']);
     expect(del).not.toHaveBeenCalled();
+  });
+});
+
+describe('InterfaceWorkspacePage save state', () => {
+  beforeEach(async () => {
+    auth.admin = true;
+    await i18n.changeLanguage('en');
+    get.mockReset();
+    post.mockReset();
+    del.mockReset();
+    patch.mockReset();
+    get.mockImplementation(async (url: string) => (
+      url === '/interfaces/int-1' ? { data: INTERFACE } : { data: { items: [] } }
+    ));
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await i18n.changeLanguage('en');
+  });
+
+  /** Holds the write, so the test sees the state while it is on its way and chooses its end. */
+  function holdPatch() {
+    let settleLand: (value: unknown) => void = () => undefined;
+    patch.mockImplementation(() => new Promise((resolve) => {
+      settleLand = () => resolve({ data: INTERFACE });
+    }));
+    return { land: (value: unknown) => settleLand(value) };
+  }
+
+  /** Leaves the header title on a new name: one field, one write. */
+  async function renameTo(name: string) {
+    const title = await screen.findByLabelText('title');
+    fireEvent.change(title, { target: { value: name } });
+    fireEvent.blur(title);
+  }
+
+  it('says Saving, then Saved, in the top bar when a rename saves', async () => {
+    const write = holdPatch();
+    renderRecord();
+    await renameTo('Orders sync II');
+    expect(await screen.findByText('saving')).toBeInTheDocument();
+    await act(async () => write.land(undefined));
+    expect(await screen.findByText('saved')).toBeInTheDocument();
+    expect(screen.queryByText('saving')).toBeNull();
+  });
+
+  it('takes Saved back when a second rename starts before it goes quiet', async () => {
+    const write = holdPatch();
+    renderRecord();
+    await renameTo('Orders sync II');
+    expect(await screen.findByText('saving')).toBeInTheDocument();
+    await act(async () => write.land(undefined));
+    expect(await screen.findByText('saved')).toBeInTheDocument();
+
+    await renameTo('Orders sync III');
+    expect(await screen.findByText('saving')).toBeInTheDocument();
+    expect(screen.queryByText('saved')).toBeNull();
   });
 });

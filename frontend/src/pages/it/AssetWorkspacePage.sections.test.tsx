@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -1149,5 +1149,75 @@ describe('Asset workspace: section placement', () => {
       await invalidateTechnologyLinks(queryClient);
       await waitFor(() => expect(vulnerabilityCalls()).toBe(2));
     });
+  });
+});
+
+describe('Asset workspace: save state', () => {
+  beforeEach(() => {
+    i18nMock.t = (key: string) => key;
+    get.mockReset();
+    patch.mockReset();
+    post.mockReset();
+    del.mockReset();
+    wire.counts = { assets: 0, total: 0 };
+    wire.members = [];
+    wire.clusters = [];
+    wire.candidates = [];
+    wire.assignments = [];
+    wire.pauseRelations = null;
+    auth.grants.infrastructure = 'member';
+    auth.grants.applications = 'member';
+    features.vulnerabilityFeed = false;
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    }));
+  });
+
+  /** Holds the write, so the test sees the state while it is on its way and chooses its end. */
+  function holdPatch() {
+    let settleLand: (value: unknown) => void = () => {};
+    let settleRefuse: (reason: unknown) => void = () => {};
+    patch.mockImplementation(() => new Promise((resolve, fail) => {
+      settleLand = () => resolve({ data: { ...ASSET, is_cluster: true } });
+      settleRefuse = fail;
+    }));
+    return {
+      land: (value: unknown) => settleLand(value),
+      refuse: (reason: unknown) => settleRefuse(reason),
+    };
+  }
+
+  /** Turns the asset into a cluster: one switch, one write. */
+  async function makeItACluster() {
+    const toggle = await screen.findByRole('checkbox', { name: 'workspace.asset.meta.cluster' });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    fireEvent.click(toggle);
+  }
+
+  it('says Saving, then Saved, in the top bar when an asset becomes a cluster', async () => {
+    const write = holdPatch();
+    renderAt('/it/assets/asset-1/overview');
+    await makeItACluster();
+    expect(await screen.findByText('common:status.saving')).toBeInTheDocument();
+    await act(async () => write.land(undefined));
+    expect(await screen.findByText('common:status.saved')).toBeInTheDocument();
+    expect(screen.queryByText('common:status.saving')).toBeNull();
+  });
+
+  it('does not say Saved when the server refuses the change', async () => {
+    const write = holdPatch();
+    renderAt('/it/assets/asset-1/overview');
+    await makeItACluster();
+    expect(await screen.findByText('common:status.saving')).toBeInTheDocument();
+    await act(async () => write.refuse({ response: { status: 400, data: { code: 'cluster_has_members', params: { count: 2 } } } }));
+    expect(await screen.findByText('errors:cluster_has_members')).toBeInTheDocument();
+    expect(screen.queryByText('common:status.saved')).toBeNull();
+    expect(screen.queryByText('common:status.saving')).toBeNull();
   });
 });

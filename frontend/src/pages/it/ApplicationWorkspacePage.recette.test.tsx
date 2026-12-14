@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -286,5 +286,46 @@ describe('Application workspace, recette C1a', () => {
     expect(screen.getByRole('alert').textContent).toBe('messages.nameRequired');
     expect(input.isConnected && input.getAttribute('aria-invalid')).toBe('true');
     expect(mocked.patch).not.toHaveBeenCalled();
+  });
+
+  /** Holds the write, so the test sees the state while it is on its way and chooses its end. */
+  function holdPatch() {
+    let settleLand: (value: unknown) => void = () => undefined;
+    let settleRefuse: (reason: unknown) => void = () => undefined;
+    mocked.patch.mockImplementation(() => new Promise((resolve, fail) => {
+      settleLand = () => resolve({ data: { ...application, category: 'erp' } });
+      settleRefuse = fail;
+    }));
+    return {
+      land: (value: unknown) => settleLand(value),
+      refuse: (reason: unknown) => settleRefuse(reason),
+    };
+  }
+
+  /** Chooses a category the application does not hold: one field, one write. */
+  async function pickCategory() {
+    fireEvent.mouseDown((await screen.findByText('Business')).closest('[role="combobox"]') as HTMLElement);
+    fireEvent.click(await screen.findByRole('option', { name: 'ERP suite' }));
+  }
+
+  it('says Saving, then Saved, in the top bar when a category saves', async () => {
+    const write = holdPatch();
+    renderPage();
+    await pickCategory();
+    expect(await screen.findByText('common:status.saving')).toBeInTheDocument();
+    await act(async () => write.land(undefined));
+    expect(await screen.findByText('common:status.saved')).toBeInTheDocument();
+    expect(screen.queryByText('common:status.saving')).toBeNull();
+  });
+
+  it('does not say Saved when the category is refused', async () => {
+    const write = holdPatch();
+    renderPage();
+    await pickCategory();
+    expect(await screen.findByText('common:status.saving')).toBeInTheDocument();
+    await act(async () => write.refuse({ response: { status: 400, data: { code: 'catalog_value_retired', message: 'retired', params: { value: 'ERP suite', allowed: 'Business' } } } }));
+    expect((await screen.findAllByText('errors:catalog_value_no_longer_offered(value=ERP suite,allowed=Business)')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('common:status.saved')).toBeNull();
+    expect(screen.queryByText('common:status.saving')).toBeNull();
   });
 });
