@@ -1,4 +1,3 @@
-import TextTooltip from '../../../components/workspace/TextTooltip';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Gantt } from '@svar-ui/react-gantt';
@@ -6,6 +5,7 @@ import type { ITask, IApi } from '@svar-ui/react-gantt';
 import { Box, Typography, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import '@svar-ui/react-gantt/style.css';
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import api from '../../../api';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { getDotColor, MILESTONE_STATUS_COLORS, PROJECT_STATUS_COLORS } from '../../../utils/statusColors';
@@ -649,116 +649,115 @@ export function PortfolioGantt({
       return { type: seg.type, leftPct, widthPct, key: idx };
     }).filter(Boolean) as Array<{ type: 'gap' | 'on_hold'; leftPct: number; widthPct: number; key: number }> : [];
 
-    return (
-      <TextTooltip asChild title={tooltip}>
-        <div
-          onClick={(event) => {
-            if (!data._isProject || isReservation || !onProjectClick) return;
-            event.stopPropagation();
-            onProjectClick(String(data.id));
-          }}
-          style={{
-            position: 'relative',
-            height: '100%',
-            overflow: 'visible',
-            cursor: data._isProject && !isReservation && pinStartMode
-              ? 'grab'
-              : (data._isProject && onProjectClick ? 'pointer' : 'default'),
-          }}
-        >
-          {hasSleepLead && (
-            <>
-              <div
-                style={{
-                  position: 'absolute',
-                  left: `-${leadPct}%`,
-                  top: '50%',
-                  width: `${leadPct}%`,
-                  borderTop: `1px dashed ${color}`,
-                  opacity: 0.45,
-                  transform: 'translateY(-50%)',
-                  pointerEvents: 'none',
-                }}
-              />
-              <div
-                style={{
-                  position: 'absolute',
-                  left: `-${leadPct}%`,
-                  top: '50%',
-                  width: '6px',
-                  height: '6px',
-                  borderRadius: '50%',
-                  backgroundColor: color,
-                  opacity: 0.55,
-                  transform: 'translate(-50%, -50%)',
-                  pointerEvents: 'none',
-                }}
-              />
-            </>
-          )}
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              borderRadius: '4px',
-              background: isReservation
-                ? 'repeating-linear-gradient(135deg, rgba(96, 125, 139, 0.18) 0, rgba(96, 125, 139, 0.18) 6px, rgba(96, 125, 139, 0.08) 6px, rgba(96, 125, 139, 0.08) 12px)'
-                : `${color}40`,
-              overflow: 'hidden',
-              border: isReservation ? '1px dashed #78909c' : `1px solid ${color}`,
-            }}
-          >
-            {!isReservation && (
-              <div
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: `${progress}%`,
-                  backgroundColor: color,
-                }}
-              />
-            )}
-            {/* Inactive segment overlays */}
-            {segmentOverlays.map((overlay) => (
-              <div
-                key={overlay.key}
-                style={{
-                  position: 'absolute',
-                  left: `${overlay.leftPct}%`,
-                  top: 0,
-                  bottom: 0,
-                  width: `${overlay.widthPct}%`,
-                  background: overlay.type === 'gap'
-                    ? `repeating-linear-gradient(90deg, rgba(200,200,200,0.35) 0, rgba(200,200,200,0.35) 3px, transparent 3px, transparent 6px)`
-                    : `repeating-linear-gradient(135deg, rgba(158,158,158,0.4) 0, rgba(158,158,158,0.4) 4px, rgba(158,158,158,0.15) 4px, rgba(158,158,158,0.15) 8px)`,
-                  pointerEvents: 'none',
-                }}
-              />
-            ))}
-            {/* Text overlay */}
+    const bar = (
+      <div
+        onClick={(event) => {
+          if (!data._isProject || isReservation || !onProjectClick) return;
+          event.stopPropagation();
+          onProjectClick(String(data.id));
+        }}
+        style={{
+          position: 'relative',
+          height: '100%',
+          overflow: 'visible',
+          cursor: data._isProject && !isReservation && pinStartMode
+            ? 'grab'
+            : (data._isProject && onProjectClick ? 'pointer' : 'default'),
+        }}
+      >
+        {hasSleepLead && (
+          <>
             <div
               style={{
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center',
-                height: '100%',
-                paddingLeft: '8px',
-                color: '#333',
-                fontSize: '11px',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                textShadow: '0 0 3px #fff, 0 0 3px #fff',
+                position: 'absolute',
+                left: `-${leadPct}%`,
+                top: '50%',
+                width: `${leadPct}%`,
+                borderTop: `1px dashed ${color}`,
+                opacity: 0.45,
+                transform: 'translateY(-50%)',
+                pointerEvents: 'none',
               }}
-            >
-              {data.text}
-            </div>
+            />
+            <div
+              style={{
+                position: 'absolute',
+                left: `-${leadPct}%`,
+                top: '50%',
+                width: '6px',
+                height: '6px',
+                borderRadius: '50%',
+                backgroundColor: color,
+                opacity: 0.55,
+                transform: 'translate(-50%, -50%)',
+                pointerEvents: 'none',
+              }}
+            />
+          </>
+        )}
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            borderRadius: '4px',
+            background: isReservation
+              ? 'repeating-linear-gradient(135deg, rgba(96, 125, 139, 0.18) 0, rgba(96, 125, 139, 0.18) 6px, rgba(96, 125, 139, 0.08) 6px, rgba(96, 125, 139, 0.08) 12px)'
+              : `${color}40`,
+            overflow: 'hidden',
+            border: isReservation ? '1px dashed #78909c' : `1px solid ${color}`,
+          }}
+        >
+          {!isReservation && (
+            <div
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: `${progress}%`,
+                backgroundColor: color,
+              }}
+            />
+          )}
+          {/* Inactive segment overlays */}
+          {segmentOverlays.map((overlay) => (
+            <div
+              key={overlay.key}
+              style={{
+                position: 'absolute',
+                left: `${overlay.leftPct}%`,
+                top: 0,
+                bottom: 0,
+                width: `${overlay.widthPct}%`,
+                background: overlay.type === 'gap'
+                  ? `repeating-linear-gradient(90deg, rgba(200,200,200,0.35) 0, rgba(200,200,200,0.35) 3px, transparent 3px, transparent 6px)`
+                  : `repeating-linear-gradient(135deg, rgba(158,158,158,0.4) 0, rgba(158,158,158,0.4) 4px, rgba(158,158,158,0.15) 4px, rgba(158,158,158,0.15) 8px)`,
+                pointerEvents: 'none',
+              }}
+            />
+          ))}
+          {/* Text overlay */}
+          <div
+            style={{
+              position: 'relative',
+              display: 'flex',
+              alignItems: 'center',
+              height: '100%',
+              paddingLeft: '8px',
+              color: '#333',
+              fontSize: '11px',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              textShadow: '0 0 3px #fff, 0 0 3px #fff',
+            }}
+          >
+            {data.text}
           </div>
         </div>
-      </TextTooltip>
+      </div>
     );
+    return <TextTooltip asChild title={tooltip}>{bar}</TextTooltip>;
   }, [onProjectClick, pinStartMode, milestoneStatusHex, projectStatusHex]);
 
   // Empty state
