@@ -2,6 +2,8 @@
 
 The Interface Map is an interactive visualization of your application integration landscape. Applications appear as nodes and interfaces as connecting edges, giving you a bird's-eye view of how data flows across your systems for a given environment.
 
+When you open the map from a specific interface, it tells you whether that interface has no bindings or the current filters hide it.
+
 ## Where to find it
 
 Navigate to **IT Landscape > Interface Map** to open the visualization.
@@ -123,7 +125,7 @@ The map supports URL parameters for sharing specific views:
 |-----------|-------------|---------|
 | `environment` | Pre-select an environment | `prod`, `dev` |
 | `lifecycles` | Pre-select lifecycle filters (comma-separated) | `active,planned` |
-| `focusInterfaceId` | Highlight a specific interface | UUID |
+| `focusInterfaceId` | Highlight a specific interface | `INT-1` |
 | `companies` | Pre-select companies (comma-separated) | UUIDs |
 | `rootIds` | Pre-select applications to focus on (comma-separated) | UUIDs |
 | `depth` | Set the depth limit | `1`, `2`, `all` |

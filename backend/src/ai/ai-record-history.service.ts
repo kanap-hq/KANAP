@@ -11,6 +11,7 @@ import { resolveBudgetLine, resolveToUuid } from '../common/resolve-item-id';
 import { BUDGET_LINE_TABLE } from '../spend/budget-nature';
 import { PRODUCT_NAME } from '../config/product';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
+import { AnalyticsDimensionAmbiguity } from './ai-analytics-dimensions-context';
 import { entityNotFound, isUuid } from './ai-entity-reference.util';
 import { AiPolicyService, missingRightMessage } from './ai-policy.service';
 import { AiQueryExecutor } from './query/ai-query.executor';
@@ -323,6 +324,7 @@ export class AiRecordHistoryService {
       }
       return await this.queryExecutor.resolveDetailEntityId(context, entityType as AiQueryEntityType, value);
     } catch (error) {
+      if (error instanceof AnalyticsDimensionAmbiguity) throw error;
       // A malformed or unknown reference reads as every other read's "not found".
       if (error instanceof NotFoundException || error instanceof BadRequestException) throw entityNotFound(entityType, value);
       throw error;

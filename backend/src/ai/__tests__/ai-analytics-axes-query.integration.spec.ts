@@ -281,6 +281,22 @@ async function testRightTenantAndHistory(): Promise<void> {
     const page: any = await withoutSurfaceChecks(() => history.getRecordHistory(admin, { entity_type: 'analytics_axes', entity_id: 'tower', limit: 20 }));
     assert.deepEqual(page.items.map((item: any) => item.action), ['create']);
     assert.equal(page.entity.type, 'analytics_axes');
+
+    // The pool's name is another dimension's code. Both hold Network.
+    await runner.query(`UPDATE analytics_axes SET name = 'Tower' WHERE tenant_id = $1 AND id = $2`, [s.tenantId, s.axes.pool]);
+    await runner.query(`INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES ($1, $2, 'Network')`, [s.tenantId, s.axes.pool]);
+    for (const input of [
+      { entity_type: 'analytics_axes', entity_id: 'Tower' },
+      { entity_type: 'analytics_categories', entity_id: 'Network' },
+    ] as const) {
+      await assert.rejects(() => query.executeDetail(admin, input), /Ask the person which dimension/);
+      await assert.rejects(() => withoutSurfaceChecks(() => history.getRecordHistory(admin, input)), /Ask the person which dimension/);
+      const refused = await rejection(() => query.executeDetail(ctx, input));
+      assert.equal(refused.getStatus(), 403);
+      assert.doesNotMatch(refused.message, /IT tower|Network/);
+    }
+    const explicit = await query.executeDetail(admin, { entity_type: 'analytics_axes', entity_id: 'analytics:tower' });
+    assert.equal(explicit.entity.id, s.axes.tower);
   });
   console.log('ok - analytics_axes: refused in words without the right, another tenant invisible, history by code');
 }

@@ -2,6 +2,8 @@
 
 La Carte des interfaces est une visualisation interactive de votre paysage d'intégration applicative. Les applications apparaissent comme des nœuds et les interfaces comme des arêtes de connexion, vous donnant une vue d'ensemble de la circulation des données entre vos systèmes pour un environnement donné.
 
+Quand vous ouvrez la carte depuis une interface, elle indique si celle-ci n’a aucune liaison ou si les filtres actuels la masquent.
+
 ## Où la trouver
 
 Rendez-vous dans **Cartographie > Carte des interfaces** pour ouvrir la visualisation.
@@ -123,7 +125,7 @@ La carte prend en charge les paramètres URL pour partager des vues spécifiques
 |-----------|-------------|---------|
 | `environment` | Pré-sélectionner un environnement | `prod`, `dev` |
 | `lifecycles` | Pré-sélectionner les filtres de cycle de vie (séparés par virgules) | `active,planned` |
-| `focusInterfaceId` | Mettre en évidence une interface spécifique | UUID |
+| `focusInterfaceId` | Mettre en évidence une interface spécifique | `INT-1` |
 | `companies` | Pré-sélectionner des sociétés (séparées par virgules) | UUIDs |
 | `rootIds` | Pré-sélectionner les applications à mettre en avant (séparés par virgules) | UUIDs |
 | `depth` | Définir la limite de profondeur | `1`, `2`, `all` |

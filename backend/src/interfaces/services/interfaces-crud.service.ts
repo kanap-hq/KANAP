@@ -1,3 +1,4 @@
+import { languageOf } from '../../common/csv-sheet';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
@@ -149,6 +150,21 @@ export class InterfacesCrudService extends InterfacesBaseService {
         where: { interface_id: interfaceDbId } as any,
         order: { order_index: 'ASC' as any, created_at: 'ASC' as any },
       });
+    }
+
+    if (include.has('environment_coverage')) {
+      // Only counts. A binding can repeat a leg for several deployments.
+      const rows = await mg.query(
+        `SELECT b.environment, count(DISTINCT b.interface_leg_id)::int AS linked_legs
+         FROM interface_bindings b
+         WHERE b.tenant_id = $1 AND b.interface_id = $2
+         GROUP BY b.environment ORDER BY b.environment`,
+        [entity.tenant_id, interfaceDbId],
+      );
+      data.environment_coverage = {
+        total_legs: data.legs?.length ?? await this.getLegRepo(mg).countBy({ tenant_id: entity.tenant_id, interface_id: interfaceDbId }),
+        environments: rows,
+      };
     }
 
     if (includeRelations || include.has('owners')) {
@@ -648,7 +664,9 @@ export class InterfacesCrudService extends InterfacesBaseService {
     }
 
     // Generate new name
-    const newName = `${source.name} - copy`;
+    const language = await languageOf(mg, tenantId, userId, undefined);
+    const suffixByLanguage = { en: 'copy', fr: 'copie', de: 'Kopie', es: 'copia' };
+    const newName = `${source.name} - ${suffixByLanguage[language]}`;
 
     // Create the new interface entity
     const newInterface = repo.create({

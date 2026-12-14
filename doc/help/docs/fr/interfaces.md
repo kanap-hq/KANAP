@@ -173,7 +173,7 @@ L'onglet Environnements gère les liaisons par environnement qui transforment le
 **Environnements** :
 
 - **Ajouter un environnement** (`applications:member`) propose les environnements où les applications source et cible (et le middleware, pour une route via middleware) ont toutes un déploiement qu'une liaison peut relier (voir **Panneau de liaison** ci-dessous). Les déploiements se créent dans l'espace de travail Applications. Quand aucun environnement ne convient, le bouton reste grisé et son infobulle en donne la raison, par exemple une application sans déploiement.
-- Un environnement apparaît dans la matrice dès que vous l'ajoutez ou qu'il a une liaison.
+- Ajoutez au moins une liaison pour conserver un environnement. Une colonne sans liaison disparaît quand vous quittez l’onglet.
 - Pour supprimer un environnement, cliquez sur l'icône corbeille dans l'en-tête de sa colonne. La confirmation indique le nombre de liaisons supprimées avec lui.
 - Un bandeau au-dessus de la matrice montre chaque environnement avec le nombre de legs configurés sur le total, par exemple `QA 2/3`. Le point est vert quand chaque leg est configuré, orange quand certains le sont, et gris quand aucun ne l'est.
 
@@ -308,7 +308,7 @@ Avec **Copier les liaisons d'environnement** coché, la boîte de dialogue montr
 | Groupes et règles de mappage | Non |
 | Pièces jointes | Non |
 
-**Nommage** : La copie reçoit « - copy » ajouté à la fois au nom et au code d'interface. Un code d'interface vide le reste. La copie reçoit sa propre référence.
+La copie reçoit sa propre référence. En français, son nom se termine par « - copie ». Le code d’interface conserve le suffixe technique `-copy`. Un code vide reste vide.
 
 ### Migration de version (depuis le versionnage d'application)
 
@@ -324,11 +324,13 @@ Utilisez cela lors de la mise à niveau d'une application vers une nouvelle vers
 | Dépendances | Copiées | Non copiées |
 | Liaisons | Optionnel (déploiements inchangés, ou ceux de la société choisie) | Optionnel (déploiements mappés vers nouvelle app) |
 | Cycle de vie | Préservé | Réinitialisé à Proposé |
-| Suffixe de nom | « - copy » | « (new version) » |
+| Suffixe de nom | « - copie » | « (new version) » |
 
 ---
 
 ## Demander à l'assistant
+
+Demandez à Kad quels environnements ont des liaisons et combien de tronçons sont reliés dans chacun.
 
 [Kad](ai-assistant.md) lit les sociétés de chaque interface, calculées ou restreintes. Il restreint aussi une interface à certaines sociétés, ou efface la restriction, sous forme d'aperçu que vous approuvez. Quand la modification supprime des liaisons, l'aperçu les liste, et l'approbation les vérifie de nouveau. Une telle modification ne peut pas être annulée : changez de nouveau les sociétés par un nouvel aperçu.
 
