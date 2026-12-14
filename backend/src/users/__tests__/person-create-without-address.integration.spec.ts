@@ -60,7 +60,8 @@ async function testWithoutAddress(users: any, dataSource: DataSource, s: Seed) {
 
 /** An address that is not one: refused with the words the people file uses for it, nothing written. */
 async function testAddressThatIsNotAnAddress(users: any, dataSource: DataSource, s: Seed) {
-  for (const body of [{ email: 'abc' }, { email: 'ann@' }, { email: 'ann@example' }]) {
+  for (const body of [{ email: 'abc' }, { email: 'ann@' }, { email: 'ann@example' },
+    { email: 'ann@.example' }, { email: 'ann@example.' }, { email: 'ann@sub@example.com' }, { email: 'a nn@example.org' }]) {
     await inRequest(dataSource, s, async (runner) => {
       const before = await workspaceState(runner, s);
       const error = await caught(users.create(body, req(runner, s, 'admin')));

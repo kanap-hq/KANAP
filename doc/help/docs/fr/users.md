@@ -79,7 +79,7 @@ Les colonnes :
 
 | Colonne | Contenu |
 |---|---|
-| `email` | Obligatoire. Les lignes sont rapprochées par cette adresse, écrivez-la donc telle que l'espace de travail la contient |
+| `email` | Obligatoire. Les majuscules et minuscules sont équivalentes. Si plusieurs personnes ont cette adresse, la ligne est refusée. |
 | `first_name`, `last_name` | Le nom de la personne |
 | `role` | Le rôle à attribuer. Une nouvelle personne sans rôle reçoit le rôle **Contact** |
 | `company_name` | La société, par son nom. Facultatif |
