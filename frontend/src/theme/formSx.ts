@@ -137,6 +137,11 @@ export const textTabSx = (active: boolean) => ({
   color: active ? 'kanap.text.primary' : 'kanap.text.tertiary',
 });
 
+/** Segmented choices alongside a small form field. Allow longer translations to wrap. */
+export const compactToggleGroupSx = {
+  '& .MuiToggleButton-root': { minHeight: 31, px: 1.25, py: 0.5, fontSize: 12, lineHeight: 1.5 },
+} as const;
+
 /** Form-field `<Select>` in drawers and dialogs: full row width, 13px. The box comes from the theme. */
 export const drawerSelectSx = {
   width: '100%',

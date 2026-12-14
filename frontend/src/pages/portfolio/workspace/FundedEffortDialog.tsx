@@ -7,6 +7,7 @@ import { KanapDialog } from '../../../components/design';
 import { recordHistoryQueryKey } from '../../../components/history/recordHistoryTabKey';
 import { DASH, refOf, pathOf } from '../../../components/workspace/relations/helpers';
 import { formatAmount, formatDecimal } from '../../../i18n/formatters';
+import { compactToggleGroupSx } from '../../../theme/formSx';
 import { useLocale } from '../../../i18n/useLocale';
 import { viewerTimeZone } from '../../../lib/viewerTimeZone';
 import { effortTabSx } from './project/effortTabSx';
@@ -190,7 +191,7 @@ export default function FundedEffortDialog(props: Props) {
           </Typography>}
           {!failed && (editable || options.length > 0) && (
             <ToggleButtonGroup size="small" exclusive disabled={saving} value={action}
-              sx={{ alignSelf: 'flex-start' }}
+              sx={{ ...compactToggleGroupSx, alignSelf: 'flex-start' }}
               onChange={(_, value) => {
                 if (input !== undefined || type) { setInput(undefined); setType(undefined); setPending(true); }
                 choose(value);
@@ -222,12 +223,12 @@ export default function FundedEffortDialog(props: Props) {
               <Typography key={k} variant="body2" role="status">{t(k)}</Typography>)}
           </Stack>}
           {action === 'share' && !failed && row?.options && <Stack spacing={1.5}>
-            <Stack direction="row" flexWrap="wrap" alignItems="center" gap={1.5}>
+            <Stack direction="row" flexWrap="wrap" alignItems="flex-end" gap={1.5}>
               <TextField select size="small" sx={{ minWidth: 128 }} label={t('year')} value={row.year} disabled={saving}
                 onChange={event => setExercise(Number(event.target.value))}>
                 {options.map(o => <MenuItem key={o.year} value={o.year}>{o.year}</MenuItem>)}
               </TextField>
-              <ToggleButtonGroup exclusive size="small" value={basis} disabled={saving} onChange={(_, value) => value && setBasis(value)}>
+              <ToggleButtonGroup exclusive size="small" sx={compactToggleGroupSx} value={basis} disabled={saving} onChange={(_, value) => value && setBasis(value)}>
                 {(['planned', 'actual'] as const).map(key =>
                   <ToggleButton key={key} value={key}>{t(key)} · {days(row[key])} {t('unit')}</ToggleButton>)}
               </ToggleButtonGroup>

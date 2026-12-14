@@ -13,6 +13,7 @@ import InfoHint from '../../../components/workspace/InfoHint';
 import { RelationRef } from '../../../components/workspace/RelationsTable';
 import { DASH, pathOf, refOf } from '../../../components/workspace/relations/helpers';
 import { formatAmount, formatDecimal } from '../../../i18n/formatters';
+import { compactToggleGroupSx } from '../../../theme/formSx';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatFigure } from '../figures';
 import { effortTabSx } from './project/effortTabSx';
@@ -172,7 +173,7 @@ export default function ProjectCosts({ id, data, status, columnLabel, typeName, 
       <Stack direction="row" useFlexGap flexWrap="wrap" alignItems="center" justifyContent="space-between" gap={1}>
         <ToggleButtonGroup size="small" exclusive value={year ?? 'all'} onChange={(_, value) => {
           if (value !== null) setSelected(value === 'all' ? null : value);
-        }} sx={{ flexWrap: 'wrap' }}>
+        }} sx={{ ...compactToggleGroupSx, flexWrap: 'wrap' }}>
           <ToggleButton value="all">{t('portfolio:workspace.costs.breakdown.whole')}</ToggleButton>
           {data.years.map(y => <ToggleButton value={y} key={y}>{y}</ToggleButton>)}
         </ToggleButtonGroup>

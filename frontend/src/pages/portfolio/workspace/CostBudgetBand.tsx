@@ -21,9 +21,14 @@ import { effortTabSx } from './project/effortTabSx';
 import { COSTS_QUERY_KEY, personName, type CostCause, type Figures, type ProjectBudget, type RecordCosts } from './costsTypes';
 
 const bandSx: SxProps<Theme> = (theme) => ({
+  '&&': { containerType: 'inline-size', gap: '12px 20px', p: '12px 16px' },
+  '& .kanap-ov-group': {
+    maxWidth: '100%',
+    '@container (max-width: 640px)': { flexBasis: 'calc(50% - 10px)' },
+    '@container (max-width: 380px)': { flexBasis: '100%' },
+  },
   '& .kanap-ov-main': { flexWrap: 'wrap', gap: '4px' },
-  '& .kanap-ov-label': { width: '100%' },
-  '& .kanap-ov-val': { fontSize: 18, fontVariantNumeric: 'tabular-nums' },
+  '& .kanap-ov-val': { fontSize: 16, fontVariantNumeric: 'tabular-nums' },
   // Over the effort tab's primary colour of a figure (`.kanap-ov-val`): above budget, below budget.
   '& .kanap-ov-val.kanap-variance-over': { color: theme.palette.kanap.danger },
   '& .kanap-ov-val.kanap-variance-under': { color: getDotColor('success', theme.palette.mode) },
@@ -120,8 +125,8 @@ export default function CostBudgetBand({ id, status, data, budget, typeName, onE
 
   const figure = (label: string, value: React.ReactNode, extra?: React.ReactNode, below?: React.ReactNode) => (
     <Box className="kanap-ov-group">
+      <Box component="span" className="kanap-ov-label">{label}</Box>
       <Box className="kanap-ov-main">
-        <Box component="span" className="kanap-ov-label">{label}</Box>
         {value}
         {extra}
       </Box>
