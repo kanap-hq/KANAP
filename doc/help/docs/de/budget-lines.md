@@ -131,7 +131,7 @@ Die Liste (unter **Budget > Budgetzeilen**) enthält die OPEX- und CAPEX-Zeilen 
 - **Kostenstelle**: Code und Name der Kostenstelle. Fahren Sie mit der Maus darüber, um ihren vollständigen Pfad im Baum zu sehen; klicken Sie darauf, um die Kostenstelle zu öffnen
 - **Budgetverantwortlicher**: Der Budgetverantwortliche der Kostenstelle der Zeile. Er wird aus der Kostenstelle abgeleitet und nicht auf der Zeile gespeichert: Ändern Sie den Budgetverantwortlichen einer Kostenstelle, und alle ihre Zeilen folgen
 - **Run oder Build**: **Run** oder **Build**
-- **Projekt**: Namen der im Tab **Verknüpfungen** verknüpften Projekte
+- **Projekt**. Zeigt nur verknüpfte Projekte, die Sie öffnen dürfen. Das gilt auch für Projektströme und Kategorien, die Suche, Filter, Exporte und Kad.
 - **Notizen**: Interne Notizen
 - **Erstellt / Aktualisiert**: Zeitstempel
 

@@ -1,3 +1,5 @@
+import { visibleProject } from './budget-list/budget-projects';
+import type { BudgetListAccess } from './budget-list/budget-list.runtime';
 import { BadRequestException } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
 import { SpendItem } from './spend-item.entity';
@@ -223,7 +225,7 @@ export interface SummaryDeps {
   };
   fxRates: Pick<FxRateService, 'resolveRates' | 'convertValue'>;
   /** The caller's access beyond the list (the list engine's consolidation fields); none when absent. */
-  access?: { accounts: boolean };
+  access?: BudgetListAccess;
 }
 
 /**
@@ -951,8 +953,10 @@ export async function buildBudgetSummaryRows(
   const linkedValues = options.linkedValues ?? await evaluateLinkedValuesOfLines(manager, tenantId, itemIds);
 
   // Projects linked in the Relations panel, plus the legacy item field when set and not already linked.
-  const projectRows: Array<{ item_id: string; name: string; stream_name: string | null; category_name: string | null }> = await manager.query(
-    `SELECT l.item_id, p.name, pst.name AS stream_name, pc.name AS category_name
+  const visibility = await deps.access?.projects?.(manager, tenantId);
+  const projectArgs: unknown[] = [tenantId, itemIds];
+  const projectRows: Array<{ item_id: string; project_id: string; name: string; stream_name: string | null; category_name: string | null }> = await manager.query(
+    `SELECT l.item_id, p.id AS project_id, p.name, pst.name AS stream_name, pc.name AS category_name
      FROM (
        SELECT pl.${config.projectLink.itemColumn} AS item_id, pl.project_id
        FROM ${config.projectLink.table} pl
@@ -964,8 +968,9 @@ export async function buildBudgetSummaryRows(
      ) l
      JOIN portfolio_projects p ON p.id = l.project_id AND p.tenant_id = $1
      LEFT JOIN portfolio_streams pst ON pst.id = p.stream_id AND pst.tenant_id = p.tenant_id
-     LEFT JOIN portfolio_categories pc ON pc.id = p.category_id AND pc.tenant_id = p.tenant_id`,
-    [tenantId, itemIds],
+     LEFT JOIN portfolio_categories pc ON pc.id = p.category_id AND pc.tenant_id = p.tenant_id
+     WHERE ${visibleProject(visibility, id => '$' + projectArgs.push(id))}`,
+    projectArgs,
   );
   const projectsByItem = new Map<string, typeof projectRows>();
   for (const row of projectRows) {
@@ -1074,6 +1079,7 @@ export async function buildBudgetSummaryRows(
 
     const row: BudgetSummaryRow = {
       ...item,
+      ...(item.project_id && !projects.some(p => p.project_id === item.project_id) ? { project_id: null } : {}),
       ...(directContractIsHidden ? { contract_id: null } : {}),
       ...(directContractIsHidden || linkedContractIsHidden ? { contract_hidden: true } : {}),
       company_name: payingCompany?.name ?? null,

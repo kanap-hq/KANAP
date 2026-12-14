@@ -1,3 +1,4 @@
+import { projectReader } from '../budget-list/budget-projects';
 import type { Response } from 'express';
 import type { EntityManager } from 'typeorm';
 import { completeExport } from '../../audit/export-events.interceptor';
@@ -28,6 +29,7 @@ export async function budgetFileExportBody(
     manager: ctx.manager as EntityManager,
     tenantId: ctx.tenantId,
     userId: ctx.userId || null,
+    projects: projectReader(ctx),
   }, {
     language: query.language,
     amountYears: query.amountYears,

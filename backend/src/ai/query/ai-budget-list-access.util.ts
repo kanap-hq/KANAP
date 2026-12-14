@@ -12,5 +12,5 @@ export async function aiBudgetListAccess(
   policy: Pick<AiPolicyService, 'effectiveAccess'> | undefined,
   context: AiExecutionContextWithManager,
 ): Promise<BudgetListAccess> {
-  return budgetListAccess(policy ? await policy.effectiveAccess(context, context.manager) : null);
+  return budgetListAccess(policy ? { ...await policy.effectiveAccess(context, context.manager), userId: context.userId } : null);
 }

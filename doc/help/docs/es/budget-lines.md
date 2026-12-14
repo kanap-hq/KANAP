@@ -131,7 +131,7 @@ La lista (en **Presupuesto > Líneas presupuestarias**) reúne las líneas OPEX 
 - **Centro de coste**: El código y el nombre del centro de coste. Pase el cursor por encima para ver su ruta completa en el árbol; haga clic para abrir el centro de coste
 - **Responsable del presupuesto**: El responsable del presupuesto del centro de coste de la línea. Se deriva del centro de coste y no se almacena en la línea: cambie el responsable del presupuesto de un centro de coste y todas sus líneas lo siguen
 - **Run o build**: **Run** o **Build**
-- **Proyecto**: Nombres de los proyectos vinculados en la pestaña **Relaciones**
+- **Proyecto**. Solo aparecen los proyectos vinculados que puede abrir. La misma regla se aplica a los flujos y categorías de proyecto, las búsquedas, los filtros, las exportaciones y Kad.
 - **Notas**: Notas internas
 - **Creado / Actualizado**: Marcas de tiempo
 

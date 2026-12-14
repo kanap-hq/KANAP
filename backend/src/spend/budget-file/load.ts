@@ -1,3 +1,4 @@
+import { visibleProject, type ProjectVisibility } from '../budget-list/budget-projects';
 import { EntityManager } from 'typeorm';
 import { loadAnalyticsAxes } from '../../analytics/analytics-axes.util';
 import { toCents } from '../../common/amount';
@@ -107,10 +108,11 @@ export async function loadExportLines(
   scope: BudgetFileExportScope,
   tenantId: string,
   ids: readonly string[],
+  projects: ProjectVisibility = 'none',
 ): Promise<{ lines: StoredLine[]; dimensions: FileDimension[]; labels: Record<string, string> }> {
   const dimensions = await loadFileDimensions(manager, tenantId);
   const labels = await loadColumnLabels(manager, tenantId);
-  const lines = await loadLinesById(manager, scope, tenantId, ids);
+  const lines = await loadLinesById(manager, scope, tenantId, ids, projects);
   const byId = new Map(lines.map((line) => [line.id, line]));
   return {
     lines: ids.map((id) => byId.get(id)).filter((line): line is StoredLine => !!line),
@@ -218,13 +220,14 @@ async function loadLinesById(
   scope: BudgetFileExportScope,
   tenantId: string,
   ids: readonly string[],
+  projects: ProjectVisibility,
 ): Promise<StoredLine[]> {
   if (ids.length === 0) return [];
   const rows: ItemSql[] = await manager.query(
     `SELECT ${ITEM_COLUMNS} FROM ${LINES.items} i WHERE i.tenant_id = $1${scope === 'all' ? naturesAnd('i', BUDGET_NATURES) : natureAnd('i', scope)} AND i.id = ANY($2::uuid[])`,
     [tenantId, ids],
   );
-  return hydrate(manager, tenantId, rows);
+  return hydrate(manager, tenantId, rows, { projects });
 }
 
 interface ItemSql {
@@ -271,7 +274,7 @@ async function hydrate(
   manager: EntityManager,
   tenantId: string,
   rows: ItemSql[],
-  options: { withRounds?: boolean } = {},
+  options: { withRounds?: boolean; projects?: ProjectVisibility } = {},
 ): Promise<StoredLine[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
@@ -299,8 +302,11 @@ async function hydrate(
   const users: Array<{ id: string; email: string }> = await manager.query(
     `SELECT id::text AS id, email FROM users WHERE tenant_id = $1`, [tenantId],
   );
+  // Import reconciles stored values internally. Exports pass the caller's scope explicitly.
+  const args: unknown[] = [tenantId, rows.flatMap(r => r.project_id ? [r.project_id] : [])];
   const projects: Array<{ id: string; item_number: number }> = await manager.query(
-    `SELECT id::text AS id, item_number::int AS item_number FROM portfolio_projects WHERE tenant_id = $1`, [tenantId],
+    `SELECT p.id::text AS id, p.item_number::int AS item_number FROM portfolio_projects p
+      WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[]) AND ${visibleProject(options.projects ?? 'all', id => '$' + args.push(id))}`, args,
   );
   const companyName = new Map(companies.map((row) => [row.id, row.name]));
   const supplierById = new Map(suppliers.map((row) => [row.id, row]));

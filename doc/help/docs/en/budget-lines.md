@@ -131,7 +131,7 @@ The list (at **Budget > Budget lines**) holds the OPEX and CAPEX lines together.
 - **Cost center**: The code and name of the cost center. Hover it to see its full path in the tree; click it to open the cost center
 - **Budget holder**: The budget holder of the line's cost center. It is derived from the cost center, not stored on the line: change the budget holder of a cost center and every line on it follows
 - **Run or build**: **Run** or **Build**
-- **Project**: Names of the projects linked on the **Relations** tab
+- **Project**. Shows only linked projects you can open. The same rule applies to project streams and categories, searches, filters, exports and Kad.
 - **Notes**: Internal notes
 - **Created / Updated**: Timestamps
 

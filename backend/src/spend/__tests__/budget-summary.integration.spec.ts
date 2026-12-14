@@ -7,6 +7,8 @@ import { AiAggregateExecutor } from '../../ai/query/ai-aggregate.executor';
 import { getAiEntityRegistry } from '../../ai/query/registries';
 import { FIXED_SLOTS, SUMMARY_COLUMNS, SUMMARY_SCOPES } from '../spend-summary.builder';
 import * as budgetList from '../budget-list/budget-list.service';
+import { budgetListAccess } from '../budget-list/budget-list.runtime';
+import { loadExportLines } from '../budget-file/load';
 import { exportListQuery } from '../budget-file/export-file';
 import {
   assert,
@@ -217,7 +219,7 @@ async function testDateAndRefFilters(kind: Kind) {
 
 async function testQuickSearchAndFilterValues(kind: Kind) {
   await withFixture(kind, async (runner, { ids }, svc) => {
-    const opts = { manager: runner.manager };
+    const opts = { manager: runner.manager, access: budgetListAccess({ isAdmin: true }) };
     const byContract = await svc.summary({ ...ALL, q: 'zephyr' }, opts);
     assert.deepEqual(byContract.items.map((row: any) => row.id), [ids.alpha], `${kind}: quick search on a contract`);
     assert.equal(byContract.items[0].latest_contract_name, 'Zephyr agreement');
@@ -351,7 +353,7 @@ async function testTextFilterOnADate(kind: Kind) {
 
 async function testSeveralLinkedProjects(kind: Kind) {
   await withFixture(kind, async (runner, { tenantId, ids }, svc) => {
-    const opts = { manager: runner.manager };
+    const opts = { manager: runner.manager, access: budgetListAccess({ isAdmin: true }) };
     const [category] = await runner.query(`INSERT INTO portfolio_categories (tenant_id, name) VALUES ($1, 'Run') RETURNING id`, [tenantId]);
     // Both natures link their projects in portfolio_project_opex since lot Z1.
     const link = ['portfolio_project_opex', 'opex_id'];
@@ -376,12 +378,56 @@ async function testSeveralLinkedProjects(kind: Kind) {
       assert.equal(kept.items[0].project_stream_name, 'Digital, Infra');
     }
 
+    const person = await seedUser(runner, tenantId, 'summary@example.test');
+    await runner.query('UPDATE portfolio_projects SET category_id = $2 WHERE tenant_id = $1 AND item_number = 3', [tenantId, category.id]);
+    const [hidden] = await runner.query(
+      `SELECT id FROM portfolio_projects WHERE tenant_id = $1 AND item_number = 3`, [tenantId]);
+    await runner.query('UPDATE spend_items SET project_id = $3 WHERE tenant_id = $1 AND id = $2 AND nature = $4',
+      [tenantId, ids.charlie, hidden.id, kind]);
+    const noProjects = { manager: runner.manager, access: budgetListAccess({ userId: person, permissions: { budget: 'admin' } }) };
+    const filtered = { ...ALL, filters: filters({ project_name: { filterType: 'set', values: ['Borealis'] } }) };
+    const none = await svc.summary({ ...ALL, sort: 'project_name:ASC' }, noProjects);
+    assert.ok(none.items.every((r: any) => !r.project_id && !r.project_name && !r.project_stream_name && !r.project_category_name));
+    assert.equal((await svc.summaryIds(filtered, noProjects)).total, 0);
+    assert.equal((await svc.summaryIds({ ...ALL, q: 'borealis' }, noProjects)).total, 0);
+    assert.equal((await svc.summaryIds({ ...ALL, filters: filters({ project_id: { filterType: 'text', type: 'equals', filter: hidden.id } }) }, noProjects)).total, 0);
+    assert.equal((await loadExportLines(runner.manager, kind, tenantId, [ids.charlie])).lines[0].projectNumber, null);
+    assert.equal((await loadExportLines(runner.manager, kind, tenantId, [ids.charlie], 'all')).lines[0].projectNumber, 3);
+
     const entityType = 'budget_lines';
     const context = aiContext(runner, tenantId) as any;
-    const query: any = await queryExecutor(svc).execute(context, { entity_type: entityType, filters: { project_stream: ['Infra'] } });
+    context.userId = person;
+    const query: any = await queryExecutor(svc, true).execute(context, { entity_type: entityType, filters: { project_stream: ['Infra'] } });
     assert.deepEqual(query.items.map((item: any) => item.label), ['Charlie line'], `${kind}: the AI stream filter keeps the line too`);
-    const grouped: any = await aggregateExecutor().execute(context, { entity_type: entityType, group_by: 'project_stream', function: 'count' });
+    const grouped: any = await aggregateExecutor(true).execute(context, { entity_type: entityType, group_by: 'project_stream', function: 'count' });
     assert.ok(grouped.groups.some((group: any) => group.key === 'Digital, Infra' && group.count === 1), `${kind}: grouping keeps the combination`);
+    const blind: any = await aggregateExecutor().execute(context, { entity_type: entityType, group_by: 'project_stream', function: 'count' });
+    assert.doesNotMatch(JSON.stringify(blind.groups), /Digital|Infra/);
+    await runner.query(`UPDATE roles SET role_name = 'Business Contributor' WHERE tenant_id = $1
+      AND id = (SELECT role_id FROM users WHERE tenant_id = $1 AND id = $2)`, [tenantId, person]);
+    await runner.query('UPDATE portfolio_projects SET it_lead_id = $2 WHERE tenant_id = $1 AND item_number = 2', [tenantId, person]);
+    const limited = { manager: runner.manager, access: budgetListAccess({ userId: person, permissions: { portfolio_projects: 'reader' } }) };
+    const visible = await svc.summary({ ...ALL, q: 'Atlas', shape: 'grid' }, limited);
+    assert.equal(visible.items[0].project_name, 'Atlas');
+    assert.equal(visible.items[0].project_id, undefined, 'the grid omits the raw link');
+    const full = await svc.summary({ ...ALL, q: 'Atlas' }, limited);
+    assert.equal(full.items[0].project_id, null);
+    assert.equal(full.items[0].project_stream_name, 'Digital');
+    assert.equal((await svc.summaryIds(filtered, limited)).total, 0);
+    assert.equal((await svc.summaryIds({ ...ALL, q: 'Infra' }, limited)).total, 0);
+    const facets = await svc.summaryFilterValues({ ...ALL, fields: 'project_name,project_stream_name,project_category_name' }, limited);
+    assert.deepEqual(facets.project_category_name, [null]);
+    const scope = await limited.access.projects!(runner.manager, tenantId);
+    assert.equal((await loadExportLines(runner.manager, kind, tenantId, [ids.charlie], scope)).lines[0].projectNumber, null);
+    const hiddenFilter = { ...ALL, filters: filters({ project_category_name: { filterType: 'set', values: ['Run'] } }) };
+    assert.equal((await svc.summaryIds(hiddenFilter, limited)).total, 0);
+    assert.deepEqual(facets.project_name, ['Atlas', null]);
+    assert.deepEqual(facets.project_stream_name, ['Digital', null]);
+    const masked: any = await queryExecutor(svc, true).execute(context, { entity_type: entityType, filters: { project_stream: ['Infra'] } });
+    assert.deepEqual(masked.items, []);
+    const restricted: any = await aggregateExecutor(true).execute(context, { entity_type: entityType, group_by: 'project_stream', function: 'count' });
+    assert.doesNotMatch(JSON.stringify(restricted.groups), /Infra/);
+    assert.match(JSON.stringify(restricted.groups), /Digital/);
   });
 }
 
@@ -546,20 +592,20 @@ function partialBudgetLines(items: any): any {
   ]));
 }
 
-function queryExecutor(items?: unknown): AiQueryExecutor {
+function queryExecutor(items?: unknown, projects = false): AiQueryExecutor {
   const args: any[] = Array.from({ length: 25 }, () => ({}));
   // A real per-nature service presents CAPEX rows under its own API alias: the AI reads the
   // unified all-natures engine. A partial mock (no `get`) keeps its own list methods.
   args[1] = items && typeof (items as any).get === 'function' ? budgetReadService() : partialBudgetLines(items);
   args[22] = realAllocationCalculator();
-  args[23] = { canReadEntityType: async () => true, effectiveAccess: async () => ({ isAdmin: false, permissions: {} }) };
+  args[23] = { canReadEntityType: async () => true, effectiveAccess: async () => ({ isAdmin: false, permissions: projects ? { portfolio_projects: 'reader' } : {} }) };
   return new (AiQueryExecutor as any)(...args);
 }
 
-function aggregateExecutor(): AiAggregateExecutor {
+function aggregateExecutor(projects = false): AiAggregateExecutor {
   const args: any[] = Array.from({ length: 23 }, () => ({}));
   args[1] = budgetReadService();
-  args[21] = { canReadEntityType: async () => true, effectiveAccess: async () => ({ isAdmin: false, permissions: {} }) };
+  args[21] = { canReadEntityType: async () => true, effectiveAccess: async () => ({ isAdmin: false, permissions: projects ? { portfolio_projects: 'reader' } : {} }) };
   return new (AiAggregateExecutor as any)(...args);
 }
 
