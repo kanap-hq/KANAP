@@ -10,8 +10,12 @@ export function useRoadmapScope() {
   const { profile, hasLevel } = useAuth();
   return [
     profile?.id, hasLevel('portfolio_reports', 'reader'), hasLevel('portfolio_projects', 'member'),
-    hasLevel('portfolio_planning', 'admin'),
+    hasLevel('portfolio_planning', 'admin'), hasLevel('portfolio_requests', 'reader'),
   ].join(':');
+}
+
+export function useRequestSearchKey() {
+  return 'roadmap-requests:' + useRoadmapScope();
 }
 
 /**

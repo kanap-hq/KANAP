@@ -14,7 +14,7 @@ const HOVER_DELAY_MS = 400;
  * The one tooltip of a board zone, anchored to the bar, diamond or cell under the pointer or
  * the keyboard. Only this component renders when it moves: the board does not.
  */
-const BoardTip = React.forwardRef<BoardTipHandle>(function BoardTip(_props, ref) {
+const BoardTip = React.forwardRef<BoardTipHandle, { onClose: () => void }>(function BoardTip({ onClose }, ref) {
   const [tip, setTip] = React.useState<{ anchor: HTMLElement; text: string } | null>(null);
   const [spoken, setSpoken] = React.useState('');
   const timer = React.useRef<number | undefined>(undefined);
@@ -42,6 +42,7 @@ const BoardTip = React.forwardRef<BoardTipHandle>(function BoardTip(_props, ref)
       {tip && tip.anchor.isConnected && (
         <Tooltip
           open
+          onClose={onClose}
           title={tip.text}
           placement="top"
           PopperProps={{ anchorEl: tip.anchor }}

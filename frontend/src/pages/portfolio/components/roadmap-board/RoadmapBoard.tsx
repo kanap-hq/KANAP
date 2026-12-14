@@ -59,7 +59,7 @@ export interface RoadmapBoardProps {
   onRemove?: (project: RoadmapProject) => void;
 }
 
-type Ctx = { axis: Axis; index: LoadIndex; t: TFunction; locale: string; launch: RoadmapResponse['launch'] };
+type Ctx = { axis: Axis; index: LoadIndex; t: TFunction; locale: string; launch: RoadmapResponse['launch']; request?: RoadmapResponse['simulatedRequest'] };
 
 /** First day after the week of `ymd`. */
 const weekAfter = (axis: Axis, ymd: string) => axis.origin + (Math.floor((toDay(ymd) - axis.origin) / 7) + 1) * 7;
@@ -134,9 +134,13 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
     : gap.kind === 'early' ? t(`${K}.gap.early`, { weeks: gap.weeks })
       : gap.kind === 'same' ? t(`${K}.gap.same`)
         : gap.kind === 'unknownEnd' ? t(`${K}.gap.unknownEnd`) : '';
+  const request = ctx.request?.ref === p.key ? ctx.request : undefined;
+  const target = request?.targetDeliveryDate;
+  const requestLabel = request ? t(`${K}.request.tag`) : null;
   const tags = [
     ...(p.mode === 'independent' ? [t(`${K}.tags.independent`)] : []),
-    ...(p.noDates ? [t(`${K}.tags.noDates`)] : []),
+    // A simulated request has no saved dates by definition, even when it has a calculated end.
+    ...(p.noDates && !request ? [t(`${K}.tags.noDates`)] : []),
   ];
 
   const endPhrase = unscheduled
@@ -150,18 +154,21 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
     p.score == null ? '' : t(`${K}.a11y.score`, { score: formatDecimal(p.score, locale, 0) }),
     endPhrase,
     gapPhrase,
+    requestLabel,
     ...tags,
     p.servedFirst ? t(`${K}.tags.servedFirst`) : '',
     deadlineText(p, ctx),
+    target ? t(`${K}.request.target`, { date: formatDay(toDay(target), locale) }) : '',
   ].filter(Boolean).join(', ');
 
   return {
     key: p.key,
     rank: p.rank,
     ref: hidden ? null : p.ref,
-    href: !hidden && p.ref ? buildItemPath('project', p.ref) : null,
+    href: !hidden && p.ref ? buildItemPath(request ? 'request' : 'project', p.ref) : null,
     name,
     hidden,
+    requestLabel,
     tags,
     score: p.score == null ? '' : formatDecimal(p.score, locale, 0),
     gapText,
@@ -172,6 +179,7 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
     marks,
     inForce,
     deadline,
+    target: target && toDay(target) >= axis.origin && toDay(target) < axis.end ? xOf(axis, toDay(target) + 1) : null,
     note,
     label,
   };
@@ -266,6 +274,10 @@ function boardSx(theme: Theme) {
     '& .rb-ref': { width: 60, flex: 'none', fontFamily: MONO_FONT_FAMILY, fontSize: 12, color: k.text.tertiary, whiteSpace: 'nowrap' },
     '& .rb-ref a': { color: 'inherit', textDecoration: 'none' },
     '& .rb-ref a:hover': { textDecoration: 'underline' },
+    '& .rb-request .rb-ref a': {
+      color: k.text.secondary, outline: `1px dashed ${k.text.tertiary}`, outlineOffset: '3px', borderRadius: '2px',
+    },
+    '& .rb-request .rb-name': { fontWeight: 500 },
     // The name gives way to its tags ("each on their own", "8 persons"), which are never cut.
     '& .rb-namecell': { flex: 1, minWidth: 0, display: 'flex', alignItems: 'baseline' },
     '& .rb-name': { flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
@@ -296,6 +308,7 @@ function boardSx(theme: Theme) {
     '& .rb-wait': { position: 'absolute', top: 12, height: 4, borderRadius: '2px', bgcolor: k.roadmap.wait },
     '& .rb-span': { position: 'absolute', top: 11, height: 6, borderRadius: '3px', bgcolor: alpha(k.roadmap.bar, 0.28) },
     '& .rb-inforce': { position: 'absolute', top: 22, height: 2, borderRadius: '1px', bgcolor: k.text.tertiary, opacity: 0.7 },
+    '& .rb-target': { position: 'absolute', top: 4, height: 20, width: 7, borderLeft: `2px dashed ${k.text.primary}` },
     '& .rb-diamond': {
       position: 'absolute', top: 9, width: 9, height: 9, ml: '-5px', transform: 'rotate(45deg)', boxSizing: 'border-box',
       bgcolor: k.bg.primary, border: `1.5px solid ${k.text.primary}`, zIndex: 1,
@@ -443,7 +456,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
   const today = xOf(axis, toDay(roadmap.today));
 
   const projectRows = React.useMemo(
-    () => roadmap.projects.map((p) => buildProjectRow(p, { axis, index, t, locale, launch: roadmap.launch })),
+    () => roadmap.projects.map((p) => buildProjectRow(p, { axis, index, t, locale, launch: roadmap.launch, request: roadmap.simulatedRequest })),
     [roadmap, axis, index, t, locale],
   );
   const band = React.useMemo(() => buildBandModel(roadmap, index, axis, columns, ink, t, locale), [roadmap, index, axis, columns, ink, t, locale]);
@@ -500,6 +513,9 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
     }
     const p = projectByKey.get(rowKey);
     if (!p) return '';
+    if (kind === 'target' && roadmap.simulatedRequest?.targetDeliveryDate) {
+      return t(`${K}.request.target`, { date: formatDay(toDay(roadmap.simulatedRequest.targetDeliveryDate), locale) });
+    }
     if (kind === 'deadline') return deadlineText(p, { axis, index, t, locale, launch: roadmap.launch });
     const part = extra == null ? null : p.parts[extra];
     const dates = part ?? p;
@@ -526,9 +542,11 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
   const showTip = (element: HTMLElement, immediate: boolean, announce = false) => {
     const row = rowOf(element);
     const kind = element.dataset.tip;
-    if (!row || !kind) return;
+    if (!row) return;
     const extraRaw = kind === 'cell' ? element.dataset.col : element.dataset.part;
-    const text = describeRef.current(kind, row.dataset.row!, extraRaw == null || extraRaw === '' ? null : Number(extraRaw));
+    const text = element.dataset.tipText ?? (kind
+      ? describeRef.current(kind, row.dataset.row!, extraRaw == null || extraRaw === '' ? null : Number(extraRaw))
+      : '');
     tipAnchor.current = element;
     if (text) tip.current?.show(element, text, { immediate, announce });
     else tip.current?.hide();
@@ -538,7 +556,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
     tip.current?.hide();
   };
   const onPointerOver = (event: React.MouseEvent) => {
-    const target = event.target instanceof Element ? (event.target.closest('[data-tip]') as HTMLElement | null) : null;
+    const target = event.target instanceof Element ? (event.target.closest('[data-tip], [data-tip-text]') as HTMLElement | null) : null;
     if (target === tipAnchor.current) return;
     if (target) showTip(target, false);
     else hideTip();
@@ -906,7 +924,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
           </>
         )}
       </Box>
-      <BoardTip ref={tip} />
+      <BoardTip ref={tip} onClose={hideTip} />
     </Box>
   );
 }

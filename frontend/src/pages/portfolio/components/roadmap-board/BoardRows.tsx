@@ -24,6 +24,7 @@ export interface ProjectRowView {
   href: string | null;
   name: string;
   hidden: boolean;
+  requestLabel: string | null;
   tags: string[];
   /** The priority score, rounded; empty without one or for a hidden project. */
   score: string;
@@ -36,6 +37,7 @@ export interface ProjectRowView {
   span: { left: number; width: number } | null;
   marks: RowMark[];
   inForce: { left: number; width: number } | null;
+  target: number | null;
   deadline: { left: number; missed: boolean } | null;
   /** A short label drawn on the timeline (served first, not scheduled), at `left`. */
   note: { left: number; text: string } | null;
@@ -73,15 +75,15 @@ export const ProjectRow = React.memo(function ProjectRow({
       aria-label={row.label}
       tabIndex={tabbable ? 0 : -1}
     >
-      <div className="rb-left">
-        <span className="rb-rank" title={dragHint}>
+      <div className={row.requestLabel ? 'rb-left rb-request' : 'rb-left'}>
+        <span className="rb-rank" data-tip-text={dragHint}>
           {dragHint && <DragIndicatorIcon sx={{ fontSize: 14 }} />}{row.rank}
         </span>
         <span className="rb-ref">
-          {row.ref && row.href ? <RouterLink to={row.href} tabIndex={-1}>{row.ref}</RouterLink> : null}
+          {row.ref && row.href ? <RouterLink to={row.href} tabIndex={-1} data-tip-text={row.requestLabel ?? undefined}>{row.ref}</RouterLink> : null}
         </span>
         <span className="rb-namecell">
-          <span className={row.hidden ? 'rb-name rb-muted' : 'rb-name'} title={row.name}>{row.name}</span>
+          <span className={row.hidden ? 'rb-name rb-muted' : 'rb-name'} data-tip-text={row.requestLabel ? `${row.name} · ${row.requestLabel}` : row.name}>{row.name}</span>
           {row.tags.map((tag) => <span key={tag} className="rb-tag">{tag}</span>)}
         </span>
         <span className="rb-score">{row.score}</span>
@@ -100,10 +102,11 @@ export const ProjectRow = React.memo(function ProjectRow({
           />
         ))}
         {row.inForce && <span className="rb-inforce" style={row.inForce} />}
+        {row.target != null && <span className="rb-target" data-tip="target" style={{ left: row.target }} />}
         {row.deadline && (
           <span className={row.deadline.missed ? 'rb-diamond rb-missed' : 'rb-diamond'} data-tip="deadline" style={{ left: row.deadline.left }} />
         )}
-        {row.note && <span className="rb-note" title={row.note.text} style={{ left: row.note.left }}>{row.note.text}</span>}
+        {row.note && <span className="rb-note" data-tip-text={row.note.text} style={{ left: row.note.left }}>{row.note.text}</span>}
       </div>
     </div>
   );
@@ -161,7 +164,7 @@ export const BandRow = React.memo(function BandRow({
           {row.foldable ? (open ? <ExpandMoreIcon /> : <ChevronRightIcon />) : null}
         </span>
         <span className="rb-namecell">
-          <span className="rb-name" title={row.name}>{row.name}</span>
+          <span className="rb-name" data-tip-text={row.name}>{row.name}</span>
           {row.tag && <span className="rb-tag">{row.tag}</span>}
         </span>
         <span className="rb-end">{row.capacityText}</span>

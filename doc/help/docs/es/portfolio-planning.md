@@ -56,6 +56,18 @@ Al abrir la hoja de ruta, los proyectos que aún no han comenzado pueden empezar
 
 Si ha cambiado la semana, la versión o las fechas calculadas, repita la simulación y revise el resultado antes de validar.
 
+### Simular una solicitud
+
+Elija **Simular una solicitud** y busque por nombre o referencia. También puede usar el icono de la hoja de ruta en la solicitud. Necesita permiso de lectura sobre esa solicitud. Quedan excluidas las solicitudes convertidas o rechazadas.
+
+La solicitud se incorpora según su puntuación de prioridad, con sus responsables, equipo y dependencias de proyectos. El esfuerzo corresponde al punto medio de cada intervalo o a 1,5 veces el umbral si el intervalo es abierto. Por ejemplo, una estimación de 10 a 20 días da 15 días. La fecha objetivo de entrega permite comprobar la semana de entrega sin cambiar la prioridad.
+
+En **Esfuerzo de la solicitud**, revise los días de TI y negocio. Si puede leer los informes de cartera, añada o quite colaboradores y ajuste sus porcentajes. El resto se reparte entre los demás colaboradores. **Repartir a partes iguales** elimina el reparto manual. **Restablecer** recupera los valores de la solicitud.
+
+Elija **Añadir a la simulación** aunque falte un equipo. Si un equipo tiene días sin asignar, se puede planificar el trabajo del otro. La fecha de fin queda pendiente. Si no hay colaboradores, la solicitud aparece en **Por completar**. Los días de negocio solo afectan a las fechas cuando la hoja de ruta los tiene en cuenta.
+
+Use **Ajustar el esfuerzo** para revisar la simulación. La solicitud se mantiene sin cambios. Elija **Retirar la solicitud** antes de validar el plan. La simulación no crea ningún proyecto.
+
 ### El tablero
 
 Los proyectos se listan por puesto, con su prioridad y el desvío entre el fin calculado y el fin planificado. Cada barra muestra las semanas de trabajo, las semanas en que un proyecto está aplazado o en pausa (trazo fino), las fechas planificadas (una línea bajo la barra) y la fecha límite (un rombo, relleno cuando se incumple). Las barras rayadas marcan un proyecto con retraso. Bajo los proyectos, la banda de carga muestra la carga de cada equipo sobre su capacidad por semana, y la de cada persona cuando usted consulta los informes del portafolio. Cambie entre **Semanas** y **Meses** con el selector de escala.

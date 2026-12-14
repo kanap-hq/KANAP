@@ -351,6 +351,44 @@ async function testSettingWritesNeverChangeALine() {
   });
 }
 
+async function testConcurrentTargetDeletesAreAttributedOnce() {
+  await withRollback(async (runner) => {
+    const { tenantId, ctx, axes, values, linked, orders, activity, run, order1, activityField } =
+      await seedOrders(runner, 'link-overlap');
+    const other = await axes.create({ code: 'other', name: 'Autre' }, ctx);
+    const second = await values.create({ axis_id: other.id, name: 'Deux' }, null, ctx);
+    const field = await linked.addField(orders.id, { field: 'dimension', target_axis_id: other.id }, ctx);
+    await linked.setValueLink(order1.id, activityField.id, { target_category_id: run.id }, ctx);
+    await linked.setValueLink(order1.id, field.id, { target_category_id: second.id }, ctx);
+
+    // Reproduce a second deletion becoming visible between the two history reads.
+    const query = runner.query.bind(runner);
+    let valueRemoved = false;
+    let fieldRemoved = false;
+    runner.query = (async (sql: string, ...args: any[]) => {
+      if (!valueRemoved && /^DELETE FROM analytics_categories /.test(sql)) {
+        valueRemoved = true;
+        await values.delete(second.id, null, ctx);
+      }
+      if (!fieldRemoved && /^DELETE FROM analytics_axes /.test(sql)) {
+        fieldRemoved = true;
+        await axes.delete(other.id, ctx);
+      }
+      return (query as any)(sql, ...args);
+    }) as typeof runner.query;
+    try { await axes.delete(activity.id, ctx, { force: true }); }
+    finally { runner.query = query; }
+    assert.ok(valueRemoved && fieldRemoved);
+    const fields = await auditRows(runner, tenantId, 'analytics_axes', orders.id);
+    const links = await auditRows(runner, tenantId, 'analytics_categories', order1.id);
+    for (const id of [other.id, activity.id]) {
+      assert.equal(fields.filter((row: any) => row.before_json?.linked_dimensions === id).length, 1);
+      assert.equal(links.filter((row: any) =>
+        row.before_json?.analytics_values?.[id] && !row.after_json?.analytics_values?.[id]).length, 1);
+    }
+  });
+}
+
 async function testDeletesTakeLinkedValuesOnBothSides() {
   await withRollback(async (runner) => {
     const { tenantId, ctx, axes, values, linked, orders, activity, run, build, order1, order2, runBuildField, activityField } =
@@ -517,6 +555,7 @@ runSpecs('analytics-linked-values.integration.spec', [
   testRemovingAFieldDeletesItsLinkedValues,
   testSettingWritesNeverChangeALine,
   testDeletesTakeLinkedValuesOnBothSides,
+  testConcurrentTargetDeletesAreAttributedOnce,
   testBatchReader,
   testTenantIsolation,
 ]).catch((error) => {
