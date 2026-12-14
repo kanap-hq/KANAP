@@ -7,6 +7,7 @@ import { alignFunding, compareFunding } from '../funded-share';
 import type { PortfolioCostsService } from '../portfolio-costs.service';
 import { PortfolioCostWritesService } from '../portfolio-cost-writes.service';
 import { effectiveAllocationPct } from '../utils/allocation-utils';
+import { readEffortAllocations } from '../services/portfolio-effort-allocations';
 import { fundedEffort } from '../funded-effort.service';
 
 async function raceAdjustment() {
@@ -199,6 +200,27 @@ async function raceAdjustment() {
     assert.equal(enough.before_days, 35);
     assert.equal(enough.after_days, 24.01);
     assert.deepEqual(enough.blockers, []);
+
+    // A legacy allocation stores 40/34/26 percent of 35 days. Reopening the
+    // effort tab after a reduction must preserve 11.9 and 9.1, even though
+    // the nearest whole percentages of 30 days would give 12 and 9.
+    await race.seedWith(async r => {
+      await r.query(`UPDATE portfolio_project_effort_allocations SET allocation_days = NULL
+        WHERE tenant_id = $1 AND project_id = $2 AND effort_type = 'it'`, [tenantId, project]);
+    });
+    const alignDays = { ...args, target_days: 9 };
+    const legacy = await race.start(read, m => fundedEffort(ctx(m), project, line, alignDays));
+    assert.deepEqual(Object.fromEntries(legacy.members.map(m => [m.name, m.before_days])), {
+      'Jan Spec': 14, 'Sophie Spec': 11.9, 'Luca Spec': 9.1,
+    });
+    const aligned = await race.start(read, m =>
+      fundedEffort(ctx(m), project, line, { ...alignDays, revision: legacy.revision }, true));
+    assert.equal(aligned.applied, true);
+    const reopened = await race.start(read, m => readEffortAllocations(m, project, 'it'));
+    assert.equal(Number(reopened.estimated_effort), 30);
+    assert.deepEqual(Object.fromEntries(reopened.allocations.map((a: any) => [a.first_name, a.allocation_days])), {
+      Jan: 9, Sophie: 11.9, Luca: 9.1,
+    });
   });
 }
 
