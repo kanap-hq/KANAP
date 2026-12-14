@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { Fragment, useCallback, useEffect, useImperativeHandle, type Ref, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Gantt } from '@svar-ui/react-gantt';
+import { Gantt, WillowDark } from '@svar-ui/react-gantt';
 import type { ITask, IApi } from '@svar-ui/react-gantt';
 import { Box, Typography, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,8 @@ import { useLocale } from '../../../i18n/useLocale';
 import { buildItemPath, itemAddress } from '../../../utils/item-ref';
 import { formatQuarterLabel, formatWeekLabel } from '../../../lib/isoWeek';
 import { localTodayYmd } from '../../../lib/datetime';
+import { alpha } from '@mui/material/styles';
+import { exportProjectTimelineGanttAsPng } from './project-timeline-png';
 import { useKanapDialogs } from '../../../components/design';
 
 interface GanttProject {
@@ -56,6 +58,7 @@ interface ProjectMilestone {
 }
 
 interface Props {
+  exportRef?: Ref<() => Promise<void>>;
   projects: GanttProject[];
   dependencies: ProjectDependency[];
   milestones?: ProjectMilestone[];
@@ -125,6 +128,7 @@ const getWeekStartMondayLocal = (date: Date): Date => {
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export function PortfolioGantt({
+  exportRef,
   projects,
   dependencies,
   milestones = [],
@@ -139,7 +143,9 @@ export function PortfolioGantt({
   const { t } = useTranslation(['portfolio', 'errors']);
   const dialogs = useKanapDialogs();
   const locale = useLocale();
-  const mode = useTheme().palette.mode;
+  const theme = useTheme();
+  const mode = theme.palette.mode;
+  const ChartTheme = mode === 'dark' ? WillowDark : Fragment;
   const projectStatusHex = useCallback(
     (status: string) => getDotColor(PROJECT_STATUS_COLORS[status] ?? 'default', mode),
     [mode],
@@ -163,10 +169,8 @@ export function PortfolioGantt({
   const { startDate, endDate } = useMemo(() => {
     const now = new Date();
     const pastMonths = Math.max(0, Math.round(months * 0.25));
-    const start = new Date(now);
     // Keep roughly 25% of the range in the past around "today" when offset is 0.
-    start.setMonth(start.getMonth() + monthOffset - pastMonths);
-    start.setDate(1); // Start of month
+    const start = new Date(now.getFullYear(), now.getMonth() + monthOffset - pastMonths, 1);
 
     const end = new Date(start);
     // Exact window length: selected number of months
@@ -278,6 +282,36 @@ export function PortfolioGantt({
         type: DEPENDENCY_TYPE_MAP[d.dependency_type] ?? 'e2s',
       }));
   }, [dependencies, tasks]);
+
+  // The Gantt virtualizes rows. Draw the filtered data, including projects outside the viewport.
+  useImperativeHandle(exportRef, () => async () => {
+    const children = new Map<string, typeof tasks>();
+    for (const task of tasks) {
+      if (task.type !== 'milestone') continue;
+      const group = children.get(task.parent) ?? [];
+      group.push(task);
+      children.set(task.parent, group);
+    }
+    const rows = tasks.filter((task) => task.type === 'task')
+      .flatMap((project) => [project, ...(children.get(project.id) ?? [])])
+      .map((task) => ({
+        id: task.id, text: task.text, start: task.start, end: task.end, type: task.type,
+        progress: task._progress,
+        color: getDotColor((task.type === 'task' ? PROJECT_STATUS_COLORS : MILESTONE_STATUS_COLORS)[task._status], 'light'),
+      }));
+    try {
+      await exportProjectTimelineGanttAsPng({
+        rows, links, rangeStart: startDate,
+        rangeEnd: new Date(endDate.getFullYear(), endDate.getMonth() + 1, 1),
+        locale, fileName: `portfolio-timeline-${localTodayYmd()}`,
+      });
+    } catch (error) {
+      await dialogs.alert({
+        message: getApiErrorMessage(error, t, t('workspace.project.timeline.messages.exportFailed')),
+        intent: 'danger',
+      });
+    }
+  }, [tasks, links, startDate, endDate, locale, dialogs, t]);
 
   // Dynamic scales based on time range
   const scales = useMemo(() => {
@@ -701,7 +735,7 @@ export function PortfolioGantt({
             borderRadius: '4px',
             background: isReservation
               ? 'repeating-linear-gradient(135deg, rgba(96, 125, 139, 0.18) 0, rgba(96, 125, 139, 0.18) 6px, rgba(96, 125, 139, 0.08) 6px, rgba(96, 125, 139, 0.08) 12px)'
-              : `${color}40`,
+              : alpha(color, 0.25),
             overflow: 'hidden',
             border: isReservation ? '1px dashed #78909c' : `1px solid ${color}`,
           }}
@@ -743,12 +777,12 @@ export function PortfolioGantt({
               alignItems: 'center',
               height: '100%',
               paddingLeft: '8px',
-              color: '#333',
+              color: theme.palette.text.primary,
               fontSize: '11px',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
-              textShadow: '0 0 3px #fff, 0 0 3px #fff',
+              textShadow: `0 0 3px ${theme.palette.background.paper}, 0 0 3px ${theme.palette.background.paper}`,
             }}
           >
             {data.text}
@@ -756,7 +790,7 @@ export function PortfolioGantt({
         </div>
       </div>
     );
-  }, [onProjectClick, pinStartMode, milestoneStatusHex, projectStatusHex]);
+  }, [onProjectClick, pinStartMode, milestoneStatusHex, projectStatusHex, theme, t]);
 
   // Empty state
   if (tasks.length === 0) {
@@ -782,6 +816,7 @@ export function PortfolioGantt({
         height: '100%',
         minHeight: 0,
         overflow: 'hidden',
+        '& .wx-willow-dark-theme': { height: '100%', fontFamily: 'inherit' },
         '& .wx-gantt, & [class*="gantt"]': { height: '100%' },
         '& .wx-table .wx-grid .wx-body .wx-cell': {
           fontSize: '12px',
@@ -799,7 +834,7 @@ export function PortfolioGantt({
         },
         // Weekend day styling
         '& .weekend-day': {
-          backgroundColor: 'rgba(0, 0, 0, 0.04)',
+          backgroundColor: theme.palette.action.hover,
         },
         // Today cell styling (for day view)
         '& .today-cell': {
@@ -834,22 +869,24 @@ export function PortfolioGantt({
         } : {}),
       }}
     >
-      <Gantt
-        key={chartVersion}
-        tasks={tasks}
-        links={links}
-        readonly={ganttReadOnly}
-        scales={scales}
-        start={startDate}
-        end={endDate}
-        cellWidth={cellWidth}
-        cellHeight={38}
-        columns={columns}
-        autoScale={false}
-        highlightTime={highlightTime}
-        taskTemplate={taskTemplate}
-        init={handleInit}
-      />
+      <ChartTheme>
+        <Gantt
+          key={chartVersion}
+          tasks={tasks}
+          links={links}
+          readonly={ganttReadOnly}
+          scales={scales}
+          start={startDate}
+          end={endDate}
+          cellWidth={cellWidth}
+          cellHeight={38}
+          columns={columns}
+          autoScale={false}
+          highlightTime={highlightTime}
+          taskTemplate={taskTemplate}
+          init={handleInit}
+        />
+      </ChartTheme>
     </Box>
   );
 }

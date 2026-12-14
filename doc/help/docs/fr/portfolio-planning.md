@@ -101,6 +101,7 @@ Utilisez le mode Chronologie pour les modifications directes de planification.
 - Filtrer sur une ou plusieurs catégories et un ou plusieurs statuts
 - Choisir la fenêtre temporelle : 1 mois, 3 mois, 6 mois ou 1 an
 - Avancer/reculer dans le temps ou revenir à **Aujourd'hui**
+- Choisissez **Exporter en image** pour obtenir un PNG daté qui couvre toute la période choisie. Il reprend tous les projets filtrés, leurs dépendances et les jalons si vous les avez affichés.
 - Glisser les barres de projet pour mettre à jour les dates de début et de fin planifiées. Cela nécessite `portfolio_projects:contributor`. Avec `portfolio_projects:reader`, les barres restent en place et un double-clic ouvre le projet.
 
 ### Comportement d'affichage

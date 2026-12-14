@@ -59,6 +59,9 @@ vi.mock('@svar-ui/react-gantt', () => ({
 }));
 
 import PlanningPage from './PlanningPage';
+import { exportProjectTimelineGanttAsPng } from './components/project-timeline-png';
+
+vi.mock('./components/project-timeline-png', () => ({ exportProjectTimelineGanttAsPng: vi.fn() }));
 
 const timeline = {
   projects: [{
@@ -124,6 +127,32 @@ describe('Planning timeline dates', () => {
     gantt.onShowEditor = undefined;
     await i18n.loadNamespaces(['portfolio', 'errors']);
     await i18n.changeLanguage('en');
+  });
+
+  it('exports the filtered timeline and groups milestones with their project for a reader', async () => {
+    auth.contributor = false;
+    api.get.mockImplementation(async (url: string) => {
+      if (!String(url).includes('/planning/timeline')) return { data: [] };
+      return { data: {
+        ...timeline,
+        projects: [...timeline.projects, { ...timeline.projects[0], id: 'prj-2', name: 'Cellar' }],
+        dependencies: [{ id: 'a', depends_on_project_id: 'prj-1', project_id: 'prj-2', dependency_type: 'blocks' }],
+        milestones: [{ id: 'm', project_id: 'prj-1', name: 'Opening', target_date: '2026-03-16', status: 'pending' }],
+      } };
+    });
+    renderPage();
+    await screen.findByTestId('gantt');
+    const toggle = screen.getByRole('checkbox', { name: i18n.t('portfolio:planning.filters.milestones') });
+    if (!(toggle as HTMLInputElement).checked) fireEvent.click(toggle);
+    const button = screen.getByRole('button', { name: 'Export as image' });
+    fireEvent.click(button);
+    const calls = vi.mocked(exportProjectTimelineGanttAsPng).mock.calls;
+    expect(calls[0][0].rows.map((row) => row.text)).toEqual(['Cheese track', 'Opening', 'Cellar']);
+    expect(calls[0][0].links).toEqual([expect.objectContaining({ source: 'prj-1', target: 'prj-2' })]);
+    fireEvent.click(toggle);
+    fireEvent.click(button);
+    expect(calls[1][0].rows.map((row) => row.text)).toEqual(['Cheese track', 'Cellar']);
+    expect(api.patch).not.toHaveBeenCalled();
   });
 
   it('locks the chart for a reader and still opens the project', async () => {

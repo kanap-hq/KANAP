@@ -101,6 +101,7 @@ Use Timeline mode for direct planning edits.
 - Filter by one or more categories and statuses
 - Choose time window: 1 month, 3 months, 6 months, or 1 year
 - Move backward/forward in time or reset to **Today**
+- Choose **Export as image** for a dated PNG of the entire selected period. It includes all filtered projects, their dependencies and any milestones you chose to show.
 - Drag project bars to update planned start and end dates. This needs `portfolio_projects:contributor`. With `portfolio_projects:reader`, the bars stay in place and a double-click still opens the project.
 
 ### Display behavior

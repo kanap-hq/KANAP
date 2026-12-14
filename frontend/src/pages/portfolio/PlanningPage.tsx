@@ -1,8 +1,11 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useRef, useState, useCallback, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import {
   Box,
+  Paper,
+  IconButton,
+  Tooltip,
   FormControl,
   InputLabel,
   Select,
@@ -23,7 +26,7 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import TodayIcon from '@mui/icons-material/Today';
 import PageHeader from '../../components/PageHeader';
-import LightModeIsland from '../../components/LightModeIsland';
+import DownloadIcon from '@mui/icons-material/Download';
 import api from '../../api';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { useHeldChoices } from '../../components/fields/useHeldChoices';
@@ -72,9 +75,7 @@ interface Category {
 const formatViewPeriod = (monthOffset: number, months: number, locale: string): string => {
   const now = new Date();
   const pastMonths = Math.max(0, Math.round(months * 0.25));
-  const start = new Date(now);
-  start.setMonth(start.getMonth() + monthOffset - pastMonths);
-  start.setDate(1);
+  const start = new Date(now.getFullYear(), now.getMonth() + monthOffset - pastMonths, 1);
   const end = new Date(start);
   end.setMonth(end.getMonth() + months);
   end.setDate(0);
@@ -112,6 +113,7 @@ export default function PlanningPage() {
   }, [asked, planningView, setPlanningView]);
   const locale = useLocale();
   const [months, setMonths] = useState(3);
+  const exportTimeline = useRef<() => Promise<void>>(null);
   const [monthOffset, setMonthOffset] = useState(0); // Offset from current month
   // The categories ticked; none: every category.
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
@@ -298,6 +300,18 @@ export default function PlanningPage() {
               label={t('planning.filters.milestones')}
               sx={{ ml: 1 }}
             />
+            {timelineData?.projects.some((project) => project.planned_start && project.planned_end) && !error && (
+              <Tooltip title={t('workspace.project.timeline.actions.exportPng')}>
+                <IconButton
+                  size="small"
+                  aria-label={t('workspace.project.timeline.actions.exportPng')}
+                  onClick={() => void exportTimeline.current?.()}
+                  sx={{ color: 'kanap.text.secondary' }}
+                >
+                  <DownloadIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            )}
           </Stack>
 
           {/* Content */}
@@ -315,8 +329,9 @@ export default function PlanningPage() {
             )}
 
             {!isLoading && !error && timelineData && (
-              <LightModeIsland sx={{ height: `calc(100vh - 320px - ${STEP_LINE_HEIGHT})`, minHeight: 320, overflow: 'hidden' }}>
+              <Paper variant="outlined" sx={{ height: `calc(100vh - 320px - ${STEP_LINE_HEIGHT})`, minHeight: 320, overflow: 'hidden' }}>
                 <PortfolioGantt
+                  exportRef={exportTimeline}
                   projects={timelineData.projects ?? []}
                   dependencies={timelineData.dependencies ?? []}
                   milestones={showMilestones ? (timelineData.milestones ?? []) : []}
@@ -325,7 +340,7 @@ export default function PlanningPage() {
                   monthOffset={monthOffset}
                   readOnly={!canEditProjectDates}
                 />
-              </LightModeIsland>
+              </Paper>
             )}
           </Box>
         </>

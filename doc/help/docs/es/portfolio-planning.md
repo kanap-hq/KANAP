@@ -101,6 +101,7 @@ Use el modo Cronograma para ediciones directas de planificación.
 - Filtrar por una o varias categorías y uno o varios estados
 - Elegir ventana de tiempo: 1 mes, 3 meses, 6 meses o 1 año
 - Moverse hacia atrás/adelante en el tiempo o restablecer a **Hoy**
+- Elija **Exportar como imagen** para obtener un PNG con fecha de todo el período seleccionado. Incluye todos los proyectos filtrados, sus dependencias y los hitos que haya elegido mostrar.
 - Arrastrar barras de proyecto para actualizar las fechas planificadas de inicio y fin. Esto requiere `portfolio_projects:contributor`. Con `portfolio_projects:reader`, las barras permanecen en su sitio y un doble clic abre el proyecto.
 
 ### Comportamiento de visualización

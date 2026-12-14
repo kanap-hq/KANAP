@@ -101,6 +101,7 @@ Verwenden Sie den Zeitplan-Modus für direkte Planungsbearbeitungen.
 - Nach einer oder mehreren Kategorien und Status filtern
 - Zeitfenster wählen: 1 Monat, 3 Monate, 6 Monate oder 1 Jahr
 - Zeitlich vor-/zurücknavigieren oder auf **Heute** zurücksetzen
+- Wählen Sie **Als Bild exportieren** für eine PNG-Datei mit Datum für den gesamten gewählten Zeitraum. Sie enthält alle gefilterten Projekte, ihre Abhängigkeiten und die eingeblendeten Meilensteine.
 - Projektbalken ziehen, um geplante Start- und Endtermine zu aktualisieren. Dafür ist `portfolio_projects:contributor` erforderlich. Mit `portfolio_projects:reader` bleiben die Balken an ihrem Platz und ein Doppelklick öffnet das Projekt.
 
 ### Anzeigeverhalten

@@ -1,8 +1,6 @@
-// Renders the project timeline Gantt to a PNG by redrawing it from data onto a
-// canvas — the same approach as the roadmap generator export. This avoids any
-// DOM/SVG capture (the SVAR Gantt is HTML-based and virtualized), so the export
-// covers the FULL displayed range at the current period and milestone settings,
-// not just the on-screen viewport.
+// Redraw the complete filtered timeline from data, including rows outside the virtual viewport.
+import { formatShortDate } from '../../../lib/dateFormat';
+import { localTodayYmd } from '../../../lib/datetime';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -13,10 +11,12 @@ export type TimelineGanttRow = {
   end: Date;
   type: 'task' | 'milestone';
   color: string;
+  progress?: number;
 };
 
 type ExportParams = {
   rows: TimelineGanttRow[];
+  links?: { source: string; target: string }[];
   rangeStart: Date;
   rangeEnd: Date;
   locale: string;
@@ -36,6 +36,7 @@ const roundRect = (ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 export async function exportProjectTimelineGanttAsPng({
   rows,
+  links = [],
   rangeStart,
   rangeEnd,
   locale,
@@ -56,7 +57,8 @@ export async function exportProjectTimelineGanttAsPng({
 
   const xForMs = (ms: number) => leftWidth + ((ms - startMs) / totalMs) * chartWidth;
 
-  const scale = Math.max(1, Math.ceil(window.devicePixelRatio || 1));
+  // Keep large portfolios within the canvas dimension limit even on high-density screens.
+  const scale = Math.min(16384 / canvasHeight, Math.max(1, Math.ceil(window.devicePixelRatio || 1)));
   const canvas = document.createElement('canvas');
   canvas.width = canvasWidth * scale;
   canvas.height = canvasHeight * scale;
@@ -79,6 +81,15 @@ export async function exportProjectTimelineGanttAsPng({
   ctx.moveTo(leftWidth + 0.5, 0);
   ctx.lineTo(leftWidth + 0.5, canvasHeight);
   ctx.stroke();
+
+  // Date the image and paint alternate rows before the grid and today's marker.
+  ctx.fillStyle = '#334155';
+  ctx.font = '500 12px Arial, sans-serif';
+  ctx.fillText(formatShortDate(localTodayYmd(), locale, { year: 'always' }), 12, 25);
+  ctx.fillStyle = '#fcfdff';
+  for (let i = 1; i < rows.length; i += 2) {
+    ctx.fillRect(leftWidth, headerHeight + i * rowHeight, chartWidth, rowHeight);
+  }
 
   // Month header + vertical month gridlines.
   ctx.font = '500 12px Arial, sans-serif';
@@ -128,13 +139,10 @@ export async function exportProjectTimelineGanttAsPng({
     ctx.lineWidth = 1;
   }
 
+  const bars = new Map<string, { left: number; right: number; y: number }>();
   // Rows.
   rows.forEach((row, index) => {
     const rowY = headerHeight + (index * rowHeight);
-    if (index % 2 === 1) {
-      ctx.fillStyle = '#fcfdff';
-      ctx.fillRect(leftWidth, rowY, chartWidth, rowHeight);
-    }
 
     ctx.strokeStyle = '#edf0f4';
     ctx.beginPath();
@@ -149,9 +157,10 @@ export async function exportProjectTimelineGanttAsPng({
     ctx.clip();
     ctx.font = '400 12px Arial, sans-serif';
     ctx.fillStyle = '#334155';
-    ctx.fillText(row.text, 12, rowY + 22);
+    ctx.fillText(row.text, row.type === 'milestone' ? 28 : 12, rowY + 22);
     ctx.restore();
 
+    if (row.end.getTime() < startMs || row.start.getTime() >= endMs) return;
     if (row.type === 'milestone') {
       const cx = xForMs(row.start.getTime());
       const cy = rowY + rowHeight / 2;
@@ -167,14 +176,19 @@ export async function exportProjectTimelineGanttAsPng({
       return;
     }
 
-    const barX = xForMs(row.start.getTime());
-    const barEnd = xForMs(row.end.getTime());
+    const barX = xForMs(Math.max(startMs, row.start.getTime()));
+    const barEnd = xForMs(Math.min(endMs, row.end.getTime()));
+    bars.set(row.id, { left: barX, right: barEnd, y: rowY + rowHeight / 2 });
     const barWidth = Math.max(3, barEnd - barX);
     const barHeight = 20;
     const barY = rowY + (rowHeight - barHeight) / 2;
     ctx.fillStyle = row.color;
     roundRect(ctx, barX, barY, barWidth, barHeight, 4);
     ctx.fill();
+    if (row.progress != null && row.progress > 0) {
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(barX, barY + barHeight - 3, barWidth * Math.min(row.progress, 100) / 100, 3);
+    }
 
     if (barWidth > 60) {
       ctx.save();
@@ -187,6 +201,26 @@ export async function exportProjectTimelineGanttAsPng({
       ctx.restore();
     }
   });
+
+  // Finish-to-start dependencies. Keep the elbow between the two rows when the bars overlap.
+  ctx.strokeStyle = '#64748b';
+  for (const link of links) {
+    const from = bars.get(link.source);
+    const to = bars.get(link.target);
+    if (!from || !to) continue;
+    const middle = from.y + Math.sign(to.y - from.y) * rowHeight / 2;
+    ctx.beginPath();
+    ctx.moveTo(from.right, from.y);
+    ctx.lineTo(from.right + 5, from.y);
+    ctx.lineTo(from.right + 5, middle);
+    ctx.lineTo(to.left - 8, middle);
+    ctx.lineTo(to.left - 8, to.y);
+    ctx.lineTo(to.left, to.y);
+    ctx.lineTo(to.left - 4, to.y - 3);
+    ctx.moveTo(to.left, to.y);
+    ctx.lineTo(to.left - 4, to.y + 3);
+    ctx.stroke();
+  }
 
   await new Promise<void>((resolve, reject) => {
     canvas.toBlob((blob) => {
