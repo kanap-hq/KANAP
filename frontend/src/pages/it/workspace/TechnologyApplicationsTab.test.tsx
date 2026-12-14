@@ -101,7 +101,7 @@ describe('TechnologyApplicationsTab', () => {
     expect(first.getByText('2019')).toBeTruthy();
     expect(first.getByText('Ada Lovelace, Alan Turing')).toBeTruthy();
     expect(within(rows[1]).getByText(`${A}.viaHost(server=PAR-VM-01,host=ESX-01)`)).toBeTruthy();
-    expect(within(rows[1]).getByTitle('workspace.technology.versionPicker.unknown').textContent).toBe('—');
+    expect(within(rows[1]).getAllByText('—').some((item) => item.getAttribute('aria-description') === 'workspace.technology.versionPicker.unknown')).toBe(true);
     expect(within(rows[2]).getByText(`${A}.declared`)).toBeTruthy();
     // The count is of distinct applications.
     expect(screen.getByRole('region', { name: `${A}.title` }).querySelector('h2')?.parentElement?.textContent).toContain('2');

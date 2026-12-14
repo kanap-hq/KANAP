@@ -90,7 +90,7 @@ describe('ApplicationProcessesField', () => {
     picker.options = [{ id: 'bp-2', name: 'Aging', path: 'Production › Aging' }];
     renderField([{ id: 'bp-1', name: 'Aging', status: 'enabled', owner_name: null, path: 'Sales › Aging' }]);
     const chosen = await screen.findByText('Aging');
-    expect(chosen).toHaveAttribute('title', 'Sales › Aging');
+    expect(chosen).toHaveAttribute('aria-description', 'Sales › Aging');
     const input = screen.getByRole('combobox', { name: 'workspace.application.ownership.businessProcesses' });
     fireEvent.mouseDown(input);
     fireEvent.keyDown(input, { key: 'ArrowDown' });

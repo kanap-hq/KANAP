@@ -173,7 +173,10 @@ describe('AnalyticsCategorySelect', () => {
     const held = { value: 'v-lic', selectedOption: { id: 'v-lic', name: 'Licenses' } };
     const first = renderSelect({ ...held });
     let input = screen.getByRole('combobox');
-    expect(screen.getByTitle('Clear')).toBeInTheDocument();
+    const clear = screen.getByLabelText('Clear');
+    expect(clear).not.toHaveAttribute('title');
+    fireEvent.mouseOver(clear);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Clear');
     act(() => { input.focus(); });
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(first.onChange).toHaveBeenCalledWith(null);
@@ -181,7 +184,7 @@ describe('AnalyticsCategorySelect', () => {
 
     const second = renderSelect({ ...held, disableClearable: true });
     input = screen.getByRole('combobox');
-    expect(screen.queryByTitle('Clear')).toBeNull();
+    expect(screen.queryByLabelText('Clear')).toBeNull();
     act(() => { input.focus(); });
     fireEvent.keyDown(input, { key: 'Escape' });
     fireEvent.change(input, { target: { value: '' } });

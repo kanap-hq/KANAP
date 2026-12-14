@@ -1,3 +1,4 @@
+import TextTooltip from './TextTooltip';
 import { Box, Button, Tooltip, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -90,13 +91,14 @@ export default function OthersChangesNotice({ notice, gone = false, outdated, re
           </Button>
         </>
       ) : notice ? (
-        <Typography
-          data-testid="others-changes-notice"
-          title={message(notice)}
-          sx={{ fontSize: 12, color: 'kanap.text.tertiary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 320, minWidth: 0 }}
-        >
-          {message(notice)}
-        </Typography>
+        <TextTooltip asChild title={message(notice)}>
+          <Typography
+            data-testid="others-changes-notice"
+            sx={{ fontSize: 12, color: 'kanap.text.tertiary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 320, minWidth: 0 }}
+          >
+            {message(notice)}
+          </Typography>
+        </TextTooltip>
       ) : null}
     </Box>
   );

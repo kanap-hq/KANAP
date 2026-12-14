@@ -173,7 +173,7 @@ The Environments tab manages the per-environment bindings that turn the leg temp
 **Environments**:
 
 - **Add environment** (`applications:member`) offers the environments where the source and target applications (and the middleware, for a route via middleware) all have a deployment a binding can link (see **Binding panel** below). Deployments are created in the Applications workspace. When no environment qualifies, the button stays greyed and its tooltip says why, for example an application without a deployment.
-- An environment appears in the matrix once you add it or once it has a binding.
+- Add at least one binding to keep an environment. A column with no binding disappears when you leave the tab.
 - To delete an environment, click the trash icon in its column header. The confirmation gives the number of bindings deleted with it.
 - A strip above the matrix shows each environment with the number of legs configured out of the total, for example `QA 2/3`. The dot is green when every leg is configured, orange when some are, and grey when none is.
 
@@ -308,7 +308,7 @@ With **Copy environment bindings** ticked, the dialog shows the bindings before 
 | Mapping groups and rules | No |
 | Attachments | No |
 
-**Naming**: The copy gets " - copy" appended to both the name and the interface code. An empty interface code stays empty. The copy gets its own reference.
+The copy gets its own reference. Its name ends in “ - copy” in English, with a translated suffix in the other languages. The interface code keeps the technical suffix `-copy`. An empty code stays empty.
 
 ### Version Migration (from Application versioning)
 
@@ -329,6 +329,8 @@ Use this when upgrading an application to a new version and you need to migrate 
 ---
 
 ## Ask the assistant
+
+Ask Kad which environments have bindings and how many legs are linked in each one.
 
 [Kad](ai-assistant.md) reads the companies of each interface, computed or restricted. It also restricts an interface to some companies, or clears the restriction, as a preview that you approve. When the change deletes bindings, the preview lists them, and approving it checks them again. Such a change cannot be undone: change the companies again with a new preview.
 

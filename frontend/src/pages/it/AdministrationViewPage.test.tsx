@@ -25,13 +25,13 @@ vi.mock('react-router-dom', async (importOriginal) => ({ ...(await importOrigina
 vi.mock('../../utils/downloadBlob', () => ({ downloadBlob: download, extractFilenameFromDisposition: () => null }));
 const KINDS = vi.hoisted(() => [{ code: 'vm', label: 'Virtual machine' }, { code: 'physical', label: 'Physical server' }]);
 const zoneOptions = vi.hoisted(() => ({
-  adminZone: [{ code: 'tier_0', label: 'Niveau 0' }] as Array<{ code: string; label: string }>,
+  adminZone: [{ code: 'tier_0', label: 'Niveau 0' }] as Array<{ code: string; label: string; description?: string }>,
 }));
 vi.mock('../../hooks/useItOpsEnumOptions', () => {
   // The tenant translated a zone and a domain: the page shows the translated names.
   const byField = { adminZone: zoneOptions.adminZone, domain: [{ code: 'lab', label: 'Labo' }], serverKind: KINDS };
   const labelFor = (_field: string, code: string) => KINDS.find((kind) => kind.code === code)?.label ?? code;
-  const value = { settings: null, byField, labelFor };
+  const value = { settings: { adminZones: zoneOptions.adminZone }, byField, labelFor };
   return { default: () => value };
 });
 // The grid: its props, and the cells of `grid.rows` drawn inside the page, as AG Grid draws them
@@ -238,6 +238,13 @@ describe('AdministrationViewPage', () => {
     expect(screen.queryByTestId('grid')).toBeNull();
   });
 
+  it('prefers the localized zone description over the raw summary', async () => {
+    zoneOptions.adminZone[0].description = 'Socle de confiance';
+    renderPage();
+    expect(await screen.findByText('Socle de confiance')).toBeVisible();
+    expect(screen.queryByText('Identity core')).toBeNull();
+  });
+
   it('shows one compact row per zone, its description under its name, then No zone', async () => {
     renderPage();
     const band = await screen.findByRole('group', { name: 'Administration zones' });
@@ -251,8 +258,8 @@ describe('AdministrationViewPage', () => {
     // The description sits under the name, in the zone's first cell, in tertiary text.
     const description = within(rows[0]).getByTestId('zone-description');
     expect(description.previousElementSibling?.textContent).toBe('Niveau 0');
-    expect(rows[0].getAttribute('title')).toBe('Show the assets in Niveau 0.');
-    expect(rows[3].getAttribute('title')).toBe('Show the assets in No zone.');
+    expect(rows[0].getAttribute('aria-description')).toBe('Show the assets in Niveau 0.');
+    expect(rows[3].getAttribute('aria-description')).toBe('Show the assets in No zone.');
     expect(getComputedStyle(description).fontSize).toBe('12px');
   });
 

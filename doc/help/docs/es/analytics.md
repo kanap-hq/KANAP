@@ -48,7 +48,7 @@ Un espacio de trabajo nuevo empieza con cuatro dimensiones recomendadas y sus va
 
 El código de una dimensión da nombre a su columna en el archivo de presupuesto, por ejemplo `analytics:it_tower`. Si cambia un código, un archivo exportado antes del cambio lleva todavía el nombre de columna antiguo y se rechaza con «Unknown dimension». Exporte un archivo nuevo. Consulte [Cargar un presupuesto desde una hoja de cálculo](budget-file.md).
 
-**Espacios de trabajo más antiguos**: tenían una dimensión con el código `default`, que contenía sus primeros valores analíticos. Conserva su nombre, sus valores y los valores de las líneas. Su código pasó a ser `cost_pool` cuando llevaba el nombre del tipo de coste, y si no, un código formado a partir de su nombre. Si no tenía nombre, tomó la etiqueta que mostraba, en el idioma del espacio de trabajo. Un archivo de presupuesto exportado antes de este cambio tiene una columna `analytics:default` y se rechaza con «Unknown dimension». Exporte un archivo nuevo.
+**Espacios de trabajo más antiguos**: tenían una dimensión con el código `default`, que contenía sus primeros valores analíticos. Conserva su nombre, sus valores y los valores de las líneas. Su código pasó a ser `cost_pool` cuando llevaba el nombre del tipo de coste, y si no, un código formado a partir de su nombre. Si no tenía nombre, tomó la etiqueta que mostraba, en el idioma del espacio de trabajo. En un archivo de presupuesto antiguo, Kadratis omite la antigua columna `analytics:default` y le avisa. Una nueva exportación muestra el nombre actual de la columna.
 
 ---
 
@@ -213,7 +213,7 @@ Mientras el ajuste está activado, unas líneas bajo el interruptor le ayudan a 
 
 Una dimensión con **Valores abiertos** activado recibe valores nuevos desde las propias líneas: una referencia presupuestaria, un código de proyecto, un número de pedido. En el campo de una línea, escribir un nombre que no existe ofrece **Añadir «…»**, que crea el valor. El archivo de presupuesto lo crea del mismo modo. Lo hace cualquier persona que pueda editar la línea, incluidas las personas con el [acceso a los datos](data-access.md) limitado.
 
-En una dimensión con el interruptor desactivado, los valores se crean en esta página, y el archivo de presupuesto solo crea valores desconocidos para las personas con acceso a todos los datos. El interruptor se muestra a las personas que pueden editar las dimensiones y tienen acceso a todos los datos.
+Si desactiva **Valores abiertos**, añada o importe los valores nuevos en esta página antes de cargar el archivo de presupuesto. Un valor desconocido bloquea la carga incluso para los administradores. Las personas que pueden editar dimensiones y tienen acceso a todos los datos pueden cambiar este ajuste.
 
 ### Campos vinculados { #linked-fields }
 
@@ -343,7 +343,7 @@ En el panel de propiedades de una línea OPEX o CAPEX, y al crear una, cada dime
 - Elija un valor, o vacíe el campo para dejar la línea sin valor en esa dimensión. El cambio se guarda de inmediato.
 - El campo de una dimensión obligatoria está marcado con un asterisco. En una línea nueva, **Crear** la marca como faltante hasta que tenga un valor. En una línea que tiene un valor, el campo no tiene botón para vaciarlo: solo puede elegir otro valor. Consulte [Dimensiones obligatorias](#dimensiones-obligatorias).
 - El campo lista los valores activados de su dimensión que se usan para este tipo de línea. Un valor desactivado, o un valor solo para el otro tipo de línea, sigue mostrándose en las líneas que lo tienen. Consulte [Valores OPEX o CAPEX](#valores-opex-o-capex).
-- En una dimensión con [valores abiertos](#open-values), el campo ofrece **Añadir «…»** para un nombre que no existe. En las demás dimensiones, el campo no puede crear un valor: cree los valores en la página Dimensiones analíticas, o deje que los cree el archivo de presupuesto.
+- En una dimensión con [valores abiertos](#open-values), el campo ofrece **Añadir «…»** para un nombre que no existe. En las demás dimensiones, añada primero el valor en la página Dimensiones analíticas.
 - Un valor se aplica a toda la línea, en todos los años.
 - Si las dimensiones no se pueden cargar, una línea sustituye a estos campos: "No se pudieron cargar las dimensiones."
 
@@ -373,7 +373,8 @@ Los siete informes presupuestarios también se pueden limitar a un valor de una 
 - Kad aplica las mismas reglas que la aplicación: solo las dimensiones activadas usadas para el tipo de la línea, solo los valores activados usados para el tipo de la línea, y una línea conserva un valor que ya tiene.
 - Cuando Kad crea una línea, necesita un valor en cada dimensión obligatoria del tipo de la línea. En un espacio de trabajo creado antes de las dimensiones recomendadas, una línea CAPEX necesita **PP&E type**, **Investment type** y **Priority**.
 - Kad sabe qué dimensiones son obligatorias. Una línea nueva necesita un valor en cada una de ellas, y Kad no puede borrar el valor de una dimensión obligatoria. Kad rechaza una petición que no cumple la regla e indica el motivo, por ejemplo "Tipo de coste is required for spend item creation."
-- Kad también puede crear un valor en la dimensión que usted indique. Cuando pide a Kad que cree un valor, o que asigne uno a una línea, sin indicar su dimensión, Kad le pregunta de qué dimensión se trata.
+- Si pide a Kad que asigne «Producción» a BL-3, la vista previa indica la dimensión que ofrece ese valor. Si varias dimensiones lo ofrecen, Kad le pregunta cuál desea usar antes de preparar la vista previa. Si el valor no está disponible, la línea queda sin cambios.
+- Para crear un valor o vaciar una celda, indique la dimensión.
 - Kad puede definir, cambiar o quitar los valores vinculados de un valor, en un valor que crea o actualiza. Pida por ejemplo: «Pon la Actividad de la orden interna 4100 en Proyectos». La vista previa nombra el campo y el valor vinculado. Se aplican las mismas reglas que en la página del valor: solo un campo que la dimensión rellena, y solo un valor activo.
 - Con derecho de lectura sobre la analítica, Kad también lee la configuración de cada dimensión, su número de valores y las líneas que la usan. Pregunte, por ejemplo: «¿Qué dimensiones son obligatorias?»
 - Kad y el servidor MCP leen los campos vinculados de cada dimensión y los valores vinculados de cada valor. Pregunte, por ejemplo: «¿A qué actividad pertenece la orden interna 4100?»

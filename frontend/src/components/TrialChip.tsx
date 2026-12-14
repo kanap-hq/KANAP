@@ -1,5 +1,6 @@
+import TextTooltip from './workspace/TextTooltip';
 import React from 'react';
-import { Box, Tooltip, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext';
@@ -65,7 +66,7 @@ export default function TrialChip() {
   ) : (
     <Box component="span" sx={chipSx}>{label}</Box>
   );
-  return tooltip ? <Tooltip title={tooltip} describeChild>{chip}</Tooltip> : chip;
+  return tooltip ? <TextTooltip asChild title={tooltip}>{chip}</TextTooltip> : chip;
 }
 
 /** The same days left, in the account menu, below xl where the top bar has no room for the chip. */
@@ -75,19 +76,22 @@ export function TrialMenuLine({ onNavigate }: { onNavigate?: () => void }) {
   const { label, tooltip, isBillingAdmin } = trial;
   const sx = { display: { xs: 'block', xl: 'none' }, mt: 0.5 };
   return isBillingAdmin ? (
-    <Typography
-      variant="caption"
-      component={Link}
-      to="/admin/billing"
-      onClick={onNavigate}
-      title={tooltip || undefined}
-      sx={{ ...sx, color: 'text.secondary', textDecoration: 'none', '&:visited': { color: 'text.secondary' }, '&:hover': { color: 'text.primary', textDecoration: 'none' } }}
-    >
-      {label}
-    </Typography>
+    <TextTooltip asChild title={tooltip || undefined}>
+      <Typography
+        variant="caption"
+        component={Link}
+        to="/admin/billing"
+        onClick={onNavigate}
+        sx={{ ...sx, color: 'text.secondary', textDecoration: 'none', '&:visited': { color: 'text.secondary' }, '&:hover': { color: 'text.primary', textDecoration: 'none' } }}
+      >
+        {label}
+      </Typography>
+    </TextTooltip>
   ) : (
-    <Typography variant="caption" color="text.secondary" title={tooltip || undefined} sx={sx}>
-      {label}
-    </Typography>
+    <TextTooltip asChild title={tooltip || undefined}>
+      <Typography variant="caption" color="text.secondary" sx={sx}>
+        {label}
+      </Typography>
+    </TextTooltip>
   );
 }

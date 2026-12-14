@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -206,35 +207,37 @@ function ConversationItem({
               },
             })}
           >
-            <IconButton
-              size="small"
-              aria-label={renameLabel}
-              title={renameLabel}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={startRename}
-              sx={{
-                width: 22,
-                height: 22,
-                color: 'kanap.text.tertiary',
-                '&:hover': { color: 'primary.main', bgcolor: 'transparent' },
-              }}
-            >
-              <EditOutlinedIcon sx={{ fontSize: 15 }} />
-            </IconButton>
-            <IconButton
-              size="small"
-              aria-label={deleteLabel}
-              title={deleteLabel}
-              onClick={(e) => { e.stopPropagation(); onDelete(conversation.id); }}
-              sx={{
-                width: 22,
-                height: 22,
-                color: 'kanap.text.tertiary',
-                '&:hover': { color: 'kanap.danger', bgcolor: 'transparent' },
-              }}
-            >
-              <DeleteOutlineIcon sx={{ fontSize: 15 }} />
-            </IconButton>
+            <TextTooltip asChild title={renameLabel}>
+              <IconButton
+                size="small"
+                aria-label={renameLabel}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={startRename}
+                sx={{
+                  width: 22,
+                  height: 22,
+                  color: 'kanap.text.tertiary',
+                  '&:hover': { color: 'primary.main', bgcolor: 'transparent' },
+                }}
+              >
+                <EditOutlinedIcon sx={{ fontSize: 15 }} />
+              </IconButton>
+            </TextTooltip>
+            <TextTooltip asChild title={deleteLabel}>
+              <IconButton
+                size="small"
+                aria-label={deleteLabel}
+                onClick={(e) => { e.stopPropagation(); onDelete(conversation.id); }}
+                sx={{
+                  width: 22,
+                  height: 22,
+                  color: 'kanap.text.tertiary',
+                  '&:hover': { color: 'kanap.danger', bgcolor: 'transparent' },
+                }}
+              >
+                <DeleteOutlineIcon sx={{ fontSize: 15 }} />
+              </IconButton>
+            </TextTooltip>
           </Box>
         </>
       )}

@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -666,23 +667,27 @@ export default function AdminAiPage() {
                         <TableRow key={key.id}>
                           {key.credential_kind === 'oauth' ? (
                             <>
-                              <TableCell sx={KEY_LABEL_CELL_SX} title={keyName(key)}>
-                                {keyName(key)}
-                                {key.oauth_redirect_host ? (
-                                  <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{` · ${key.oauth_redirect_host}`}</Box>
-                                ) : null}
-                              </TableCell>
+                              <TextTooltip asChild title={keyName(key)}>
+                                <TableCell sx={KEY_LABEL_CELL_SX}>
+                                  {keyName(key)}
+                                  {key.oauth_redirect_host ? (
+                                    <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{` · ${key.oauth_redirect_host}`}</Box>
+                                  ) : null}
+                                </TableCell>
+                              </TextTooltip>
                               <TableCell>{t('aiAdmin.keys.kinds.oauth')}</TableCell>
                             </>
                           ) : (
                             <>
-                              <TableCell sx={KEY_LABEL_CELL_SX} title={`${key.label} · ${key.key_prefix}`}>
-                                {key.label}
-                                <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>
-                                  {' · '}
-                                  <Box component="code" sx={{ fontSize: '0.75rem' }}>{key.key_prefix}</Box>
-                                </Box>
-                              </TableCell>
+                              <TextTooltip asChild title={`${key.label} · ${key.key_prefix}`}>
+                                <TableCell sx={KEY_LABEL_CELL_SX}>
+                                  {key.label}
+                                  <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>
+                                    {' · '}
+                                    <Box component="code" sx={{ fontSize: '0.75rem' }}>{key.key_prefix}</Box>
+                                  </Box>
+                                </TableCell>
+                              </TextTooltip>
                               <TableCell>{t('aiAdmin.keys.kinds.apiKey')}</TableCell>
                             </>
                           )}

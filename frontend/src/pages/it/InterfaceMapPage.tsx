@@ -477,16 +477,30 @@ export default function InterfaceMapPage() {
     return () => { cancelled = true; };
   }, [selectedNode]);
 
+  // Old links carry a UUID. New ones carry the interface reference.
+  const focusMatch = focusInterfaceId && filteredGraph.links.find((link) =>
+    link.interfaceDbId === focusInterfaceId || link.interfaceReference === focusInterfaceId.toUpperCase());
   React.useEffect(() => {
-    if (!focusInterfaceId) return;
-    if (!graphData.links || graphData.links.length === 0) return;
-    const match = graphData.links.find((l) => l.interfaceDbId === focusInterfaceId);
-    if (match) {
-      setSelectedLinkId(match.id);
-      setSelectedNodeId(null);
-      setFocusInterfaceId(null);
-    }
-  }, [graphData.links, focusInterfaceId]);
+    if (!focusMatch || isFetching || isError) return;
+    setSelectedLinkId(focusMatch.id);
+    setSelectedNodeId(null);
+    setFocusInterfaceId(null);
+  }, [focusMatch, isFetching, isError]);
+
+  // An empty filtered graph alone cannot distinguish a hidden route from a missing binding.
+  const missingFocus = !!focusInterfaceId && !isFetching && !isError && !focusMatch;
+  const focus = useQuery({
+    queryKey: ['interface-map-focus', focusInterfaceId],
+    enabled: missingFocus && /^(?:INT-\d+|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(focusInterfaceId ?? ''),
+    queryFn: async ({ signal }) => {
+      const response = await api.get<{
+        interface_reference: string; environment_coverage?: { environments: unknown[] };
+      }>(`/interfaces/${focusInterfaceId}`, { params: { include: 'environment_coverage' }, signal });
+      return response.data;
+    },
+    retry: false,
+    gcTime: 0,
+  });
 
   const selectedLinkBindings = React.useMemo(() => {
     if (!data?.bindings || !selectedLink) return [];
@@ -696,7 +710,20 @@ export default function InterfaceMapPage() {
           {error instanceof Error ? error.message : t('pages.interfaceMap.loadFailed')}
         </Alert>
       )}
-      {!isLoading && !isError && filteredGraph.nodes.length === 0 && (
+      {missingFocus && !focus.isFetching && (
+        <Alert severity="info" sx={{ mb: 2 }} action={focus.data?.interface_reference && !focus.isError ? (
+          <Button size="small" color="inherit"
+            onClick={() => navigate(`/it/interfaces/${focus.data!.interface_reference}/environments`)}>
+            {t('workspace.interface.tabs.environments')}
+          </Button>
+        ) : undefined}>
+          {!focus.data?.interface_reference || !focus.data.environment_coverage?.environments || focus.isError ? t('pages.interfaceMap.unavailable')
+            : focus.data.environment_coverage.environments.length === 0
+              ? t('pages.interfaceMap.noBindings', { ref: focus.data.interface_reference })
+              : t('pages.interfaceMap.filtered', { ref: focus.data.interface_reference })}
+        </Alert>
+      )}
+      {!focusInterfaceId && !isLoading && !isError && filteredGraph.nodes.length === 0 && (
         <Alert severity="info" sx={{ mb: 2 }}>
           {t('pages.interfaceMap.empty')}
         </Alert>

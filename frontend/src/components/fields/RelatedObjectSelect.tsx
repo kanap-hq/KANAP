@@ -3,6 +3,7 @@ import { Autocomplete, TextField, CircularProgress, Stack, Box, Typography } fro
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
+import { formatItemRef } from '../../utils/item-ref';
 import { useAuth } from '../../auth/AuthContext';
 import { budgetLineLabel, type BudgetLineLabel } from '../finance/budgetLineLabel';
 import EnumAutocomplete from './EnumAutocomplete';
@@ -25,6 +26,7 @@ interface RelatedObjectSelectProps {
 interface RelatedOption {
   id: string;
   name: string;
+  label?: string;
 }
 
 const STANDALONE_VALUE = '__standalone__';
@@ -77,11 +79,15 @@ export default function RelatedObjectSelect({
         case 'project': {
           // The projects the person contributes to: the scope the project task routes check.
           if (!contributesToProjects) return [];
-          const res = await api.get<{ items: Array<{ id: string; name: string }> }>(
+          const res = await api.get<{ items: Array<{ id: string; name: string; item_number?: number }> }>(
             '/portfolio/projects',
             { params: { ...params, access: 'contributor' } }
           );
-          return (res.data?.items || []).map((p) => ({ id: p.id, name: p.name }));
+          return (res.data?.items || []).map((p) => ({
+            id: p.id,
+            name: p.name,
+            label: p.item_number ? `${formatItemRef('project', p.item_number)} · ${p.name}` : p.name,
+          }));
         }
         case BUDGET_VALUE: {
           const res = await api.get<{ items: Array<BudgetLineLabel & { id: string }> }>(
@@ -112,7 +118,7 @@ export default function RelatedObjectSelect({
 
   // Find selected item from items list. Always keep the current value in the
   // options so Autocomplete does not drop it when a typed search omits it.
-  const selectedItem = React.useMemo(() => {
+  const selectedItem = React.useMemo<RelatedOption | null>(() => {
     if (!relationId) return null;
     const match = items.find((i) => i.id === relationId);
     if (match) return match;
@@ -173,12 +179,12 @@ export default function RelatedObjectSelect({
           onInputChange={(_, val, reason) => {
             if (reason === 'input' || reason === 'clear') setInputValue(val);
           }}
-          getOptionLabel={(option) => option?.name || ''}
+          getOptionLabel={(option) => option.label ?? option.name}
           isOptionEqualToValue={(option, value) => option?.id === value?.id}
           renderOption={(props, option) => (
             <li {...props} key={option.id}>
               <Box>
-                <Typography variant="body2">{option.name}</Typography>
+                <Typography variant="body2">{option.label ?? option.name}</Typography>
               </Box>
             </li>
           )}

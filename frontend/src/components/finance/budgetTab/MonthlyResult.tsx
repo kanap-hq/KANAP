@@ -1,3 +1,4 @@
+import TextTooltip from '../../workspace/TextTooltip';
 import React from 'react';
 import { Box, Link, MenuItem, TextField, Typography } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
@@ -170,23 +171,23 @@ export default function MonthlyResult({ tab, i18nPrefix, currency }: { tab: Budg
                       }
                       const clickable = loaded && !loading && !readOnly && !isFrozen(col);
                       return (
-                        <Box
-                          component="td"
-                          key={col}
-                          data-testid={`cell-${col}-${mi + 1}`}
-                          data-waiting={waits ? 'true' : undefined}
-                          title={clickable && !waitingSet.has(col) ? t('budgetTab.result.cellHint') : undefined}
-                          onClick={clickable ? () => onCellClick(col, mi) : undefined}
-                          sx={{
-                            ...numCellSx,
-                            color: value === 0 ? 'kanap.text.tertiary' : 'kanap.text.primary',
-                            ...(col === activeCol ? { bgcolor: 'kanap.bg.hover' } : {}),
-                            ...(waits ? { bgcolor: conflictTint } : {}),
-                            ...(clickable ? { cursor: 'text', '&:hover': { bgcolor: waits ? conflictTint : 'kanap.bg.hover' } } : {}),
-                          }}
-                        >
-                          {cellText(value, locale)}
-                        </Box>
+                        <TextTooltip asChild key={col} title={clickable && !waitingSet.has(col) ? t('budgetTab.result.cellHint') : undefined}>
+                          <Box
+                            component="td"
+                            data-testid={`cell-${col}-${mi + 1}`}
+                            data-waiting={waits ? 'true' : undefined}
+                            onClick={clickable ? () => onCellClick(col, mi) : undefined}
+                            sx={{
+                              ...numCellSx,
+                              color: value === 0 ? 'kanap.text.tertiary' : 'kanap.text.primary',
+                              ...(col === activeCol ? { bgcolor: 'kanap.bg.hover' } : {}),
+                              ...(waits ? { bgcolor: conflictTint } : {}),
+                              ...(clickable ? { cursor: 'text', '&:hover': { bgcolor: waits ? conflictTint : 'kanap.bg.hover' } } : {}),
+                            }}
+                          >
+                            {cellText(value, locale)}
+                          </Box>
+                        </TextTooltip>
                       );
                     })}
                   </Box>

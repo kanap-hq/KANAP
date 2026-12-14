@@ -304,7 +304,7 @@ describe('EndOfSupportReportPage', () => {
     respond();
     renderPage();
     const cell = await screen.findByText('OS');
-    expect(cell.getAttribute('title')).toBe('Operating system');
+    expect(cell.getAttribute('aria-description')).toBe('Operating system');
   });
 
   it('hides the application column and lists without the applications right', async () => {

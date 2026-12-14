@@ -212,6 +212,8 @@ export type BudgetFileReport = {
     /** How many there are in all (absent from a report of before 26.11.8). */
     duplicatesCount?: number;
     ignoredColumns: string[];
+    /** An old export used analytics:default. The replacement code depends on the workspace. */
+    legacyDefault?: { costPoolAvailable: boolean };
     supplierNames: Array<{ line: number } & BudgetFileSentence>;
     /** company_name of another company than the cost center's; `code` names the sentence in `errors`. */
     costCenterCompanies?: Array<{
@@ -249,14 +251,14 @@ export type BudgetFileReport = {
   creates: {
     /** Unknown values the load will create; `name` is the dimension's name. */
     dimensionValues: Array<{ dimension: string; name?: string | null; names: string[] }>;
-    /** Unknown values of a closed list, refused to a limited person (their rows are errors too). Limited only. */
+    /** Unknown values of closed lists, refused on their rows. */
     refusedDimensionValues?: Array<{ dimension: string; name?: string | null; names: string[] }>;
     suppliers: Array<{ name: string; erpId: string | null }>;
   };
   /** What the check matched before creating, and what it could not (absent when the file was refused before its rows). */
   matching?: BudgetFileMatching;
   supplierMessage: string | null;
-  snapshot: { lines: unknown[] };
+  snapshot: { lines: unknown[]; ignoredDefault?: true };
   /** An Excel workbook of several sheets: the name of the one read, the first. */
   firstSheetOnly?: string;
   /** The check followed a limited person's access, line by line. */

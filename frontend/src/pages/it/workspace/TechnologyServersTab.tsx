@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import { Alert, Box, Stack, TextField } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -166,19 +167,19 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
   const stop = (event: React.SyntheticEvent) => event.stopPropagation();
   const versionClip = { display: 'block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
   const versionText = (row: TechnologyServerRow) => (row.version_label
-    ? <Box component="span" title={row.version_label} sx={versionClip}>{row.version_label}</Box>
-    : <Box component="span" title={t('workspace.technology.versionPicker.unknown')} sx={{ ...versionClip, color: 'kanap.text.tertiary' }}>{dash}</Box>);
+    ? <TextTooltip asChild title={row.version_label}><Box component="span" sx={versionClip}>{row.version_label}</Box></TextTooltip>
+    : <TextTooltip asChild title={t('workspace.technology.versionPicker.unknown')}><Box component="span" sx={{ ...versionClip, color: 'kanap.text.tertiary' }}>{dash}</Box></TextTooltip>);
 
   const columns: Array<RelationsColumn<TechnologyServerRow>> = [
     { key: 'ref', header: t('workspace.technology.servers.columns.ref'), width: 72, render: (row) => <RelationRef>{row.asset_reference ?? dash}</RelationRef> },
     {
       key: 'name', header: t('workspace.technology.servers.columns.server'),
       render: (row) => (
-        <span title={isRetiredServer(row) ? t('workspace.technology.servers.retired') : row.asset_name ?? undefined}>
+        <TextTooltip title={isRetiredServer(row) ? t('workspace.technology.servers.retired') : row.asset_name ?? undefined}>
           {row.is_cluster && <><ClusterMark />{' '}</>}
           {row.asset_name ?? dash}
           {isRetiredServer(row) && ` (${t('workspace.technology.servers.retiredShort')})`}
-        </span>
+        </TextTooltip>
       ),
     },
     {
@@ -187,7 +188,7 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
     },
     {
       key: 'os', header: t('workspace.technology.servers.columns.operatingSystem'), width: 150, hideOrder: 3,
-      render: (row) => muted(row, <span title={row.operating_system_label ?? undefined}>{row.operating_system_label ?? dash}</span>),
+      render: (row) => muted(row, <TextTooltip title={row.operating_system_label ?? undefined}>{row.operating_system_label ?? dash}</TextTooltip>),
     },
     {
       key: 'version', header: t('workspace.technology.servers.columns.version'), width: 128,
@@ -205,12 +206,12 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
       ) : muted(row, versionText(row))),
     },
     {
-      key: 'via', header: <span title={t('workspace.technology.servers.columns.viaHint')}>{t('workspace.technology.servers.columns.via')}</span>, width: 140, wrap: true, hideOrder: 2,
+      key: 'via', header: <TextTooltip title={t('workspace.technology.servers.columns.viaHint')}>{t('workspace.technology.servers.columns.via')}</TextTooltip>, width: 140, wrap: true, hideOrder: 2,
       render: (row) => {
         // Every asset that carries the line (a cluster's members), not only the first.
         const via = (row.via_assets ?? []).map((asset) => ({ id: asset.id, name: asset.name ?? dash, reference: asset.reference }));
         if (via.length > 0) return <ViaAssetNames assets={via} />;
-        return row.via_asset_name ? <span title={row.via_asset_name}>{row.via_asset_name}</span> : null;
+        return row.via_asset_name ? <TextTooltip title={row.via_asset_name}>{row.via_asset_name}</TextTooltip> : null;
       },
     },
     {
@@ -233,7 +234,7 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
             sx={tableCellTextFieldSx}
           />
         </Box>
-      ) : muted(row, <span title={row.notes ?? undefined}>{row.notes ?? ''}</span>)),
+      ) : muted(row, <TextTooltip title={row.notes ?? undefined}>{row.notes ?? ''}</TextTooltip>)),
     },
   ];
 

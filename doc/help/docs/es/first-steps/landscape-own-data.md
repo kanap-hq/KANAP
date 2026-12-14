@@ -34,7 +34,7 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 **Panorama IT > Tecnologías**
 
-**Qué hacer.** Haga clic en **Nueva tecnología** y elija un producto en el **Catálogo**, por ejemplo su base de datos. Abra después una aplicación, pestaña **Operaciones**, y en **Tecnologías** haga clic en **Añadir** para vincular la tecnología con su versión.
+**Qué hacer.** Haga clic en **Nueva tecnología** y elija un producto en el **Catálogo**, por ejemplo su base de datos. En la ficha de la tecnología, abra **Aplicaciones**, pulse **Añadir** y seleccione una aplicación y una versión.
 
 **Qué ve.** Su espacio de trabajo ya contiene Windows Server y Ubuntu. Una tecnología tomada del catálogo llega con sus versiones y sus fechas de fin de soporte, que Kadratis mantiene al día. El fin de soporte aparece entonces en la aplicación, y **Panorama IT > Fin de soporte** lista lo que lo alcanza.
 

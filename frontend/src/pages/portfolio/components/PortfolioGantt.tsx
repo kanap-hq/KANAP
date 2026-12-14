@@ -5,6 +5,7 @@ import type { ITask, IApi } from '@svar-ui/react-gantt';
 import { Box, Typography, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import '@svar-ui/react-gantt/style.css';
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import api from '../../../api';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { getDotColor, MILESTONE_STATUS_COLORS, PROJECT_STATUS_COLORS } from '../../../utils/statusColors';
@@ -588,16 +589,17 @@ export function PortfolioGantt({
     if (data.type === 'milestone') {
       const tooltip = `${data.text}\n${t('planning.gantt.tooltip.project')}: ${data._projectName || na}\n${t('planning.gantt.tooltip.status')}: ${data._statusLabel || data._status}\n${t('planning.gantt.tooltip.date')}: ${data.start ? formatDateShort(new Date(data.start)) : na}`;
       return (
-        <div
-          title={tooltip}
-          style={{
-            width: '16px',
-            height: '16px',
-            backgroundColor: color,
-            transform: 'rotate(45deg)',
-            margin: '0 auto',
-          }}
-        />
+        <TextTooltip asChild title={tooltip}>
+          <div
+            style={{
+              width: '16px',
+              height: '16px',
+              backgroundColor: color,
+              transform: 'rotate(45deg)',
+              margin: '0 auto',
+            }}
+          />
+        </TextTooltip>
       );
     }
 
@@ -647,9 +649,8 @@ export function PortfolioGantt({
       return { type: seg.type, leftPct, widthPct, key: idx };
     }).filter(Boolean) as Array<{ type: 'gap' | 'on_hold'; leftPct: number; widthPct: number; key: number }> : [];
 
-    return (
+    const bar = (
       <div
-        title={tooltip}
         onClick={(event) => {
           if (!data._isProject || isReservation || !onProjectClick) return;
           event.stopPropagation();
@@ -755,6 +756,9 @@ export function PortfolioGantt({
           </div>
         </div>
       </div>
+    );
+    return (
+      <TextTooltip asChild title={tooltip}>{bar}</TextTooltip>
     );
   }, [onProjectClick, pinStartMode, milestoneStatusHex, projectStatusHex]);
 

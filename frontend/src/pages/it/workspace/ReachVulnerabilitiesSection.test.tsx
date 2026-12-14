@@ -138,9 +138,9 @@ describe('ReachVulnerabilitiesSection', () => {
     expect(lines).toHaveLength(1);
     expect(within(lines[0]).getByRole('link', { name: 'PAR-SQL-01' }).getAttribute('href')).toBe('/it/assets/AST-1/overview');
     expect(within(lines[0]).getByRole('link', { name: 'PAR-SQL-02' }).getAttribute('href')).toBe('/it/assets/AST-2/overview');
-    expect(within(lines[0]).getByTitle('PAR-SQL-01, PAR-SQL-02')).toBeTruthy();
+    expect(lines[0].querySelector('[aria-description="PAR-SQL-01, PAR-SQL-02"]')).toBeTruthy();
     // A long technology name is cut by the ellipsis, whole on hover; the counts keep their fixed room.
-    expect(within(lines[0]).getByTitle('Microsoft SQL Server Enterprise Edition with a very long name')).toBeTruthy();
+    expect(lines[0].querySelector('[aria-description="Microsoft SQL Server Enterprise Edition with a very long name"]')).toBeTruthy();
     expect(lines[0].querySelector('td.w')?.textContent).toBe('9.0.80');
   });
 

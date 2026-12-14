@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Box, Button, Checkbox, Drawer, FormControlLabel, IconButton, Link as MLink, MenuItem, Stack, Switch, TextField, Tooltip, Typography,
@@ -38,6 +39,7 @@ import {
   SEVERITIES,
   ScoreSourceMark,
   SeverityCell,
+  formatCvssScore,
   SourceBadges,
   VULNERABILITY_STATES,
   VulnerabilityStateCell,
@@ -416,15 +418,16 @@ function VersionStateRow({ technologyId, cveId, version, canEdit, onSaved }: {
   };
   return (
     <Box component="li" sx={versionRowSx}>
-      <Box
-        sx={{
-          ...versionCellSx,
-          color: quiet ? 'kanap.text.tertiary' : version.potential ? 'kanap.text.secondary' : 'kanap.text.primary',
-        }}
-        title={quiet ? `${label} · ${t('pages.vulnerabilities.section.alerts.excluded')}` : label}
-      >
-        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</Box>
-      </Box>
+      <TextTooltip asChild title={quiet ? `${label} · ${t('pages.vulnerabilities.section.alerts.excluded')}` : label}>
+        <Box
+          sx={{
+            ...versionCellSx,
+            color: quiet ? 'kanap.text.tertiary' : version.potential ? 'kanap.text.secondary' : 'kanap.text.primary',
+          }}
+        >
+          <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</Box>
+        </Box>
+      </TextTooltip>
       {canEdit ? (
         <TextField
           select
@@ -577,24 +580,25 @@ export function FeedAgeLine({ items, now }: { items: FeedSourceStatus[] | null |
   if (!described) return null;
   const { text, warnings } = described;
   return (
-    <Box
-      data-testid="vulnerability-feed-age"
-      title={[text, ...warnings].join(' · ')}
-      sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, mb: 1, fontSize: 12, color: 'kanap.text.tertiary', whiteSpace: 'nowrap', overflow: 'hidden' }}
-    >
-      <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{text}</Box>
-      {warnings.length > 0 && (
-        <Box
-          component="span"
-          role="status"
-          data-feed-warning=""
-          sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: getDotColor('warning', mode), minWidth: 0, flexShrink: 1 }}
-        >
-          <WarningAmberOutlined aria-hidden sx={{ fontSize: 14, flexShrink: 0 }} />
-          <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{warnings.join(' · ')}</Box>
-        </Box>
-      )}
-    </Box>
+    <TextTooltip asChild title={[text, ...warnings].join(' · ')}>
+      <Box
+        data-testid="vulnerability-feed-age"
+        sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, mb: 1, fontSize: 12, color: 'kanap.text.tertiary', whiteSpace: 'nowrap', overflow: 'hidden' }}
+      >
+        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{text}</Box>
+        {warnings.length > 0 && (
+          <Box
+            component="span"
+            role="status"
+            data-feed-warning=""
+            sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: getDotColor('warning', mode), minWidth: 0, flexShrink: 1 }}
+          >
+            <WarningAmberOutlined aria-hidden sx={{ fontSize: 14, flexShrink: 0 }} />
+            <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{warnings.join(' · ')}</Box>
+          </Box>
+        )}
+      </Box>
+    </TextTooltip>
   );
 }
 
@@ -1332,7 +1336,11 @@ export default function VulnerabilitiesPage() {
       filterParams: { getValues: exploitedValues, searchable: false },
       valueFormatter: (p: { value?: boolean }) => (p.value ? t('pages.vulnerabilities.columns.exploitedYes') : t('pages.vulnerabilities.columns.exploitedNo')),
     },
-    { headerName: t('pages.vulnerabilities.columns.score'), field: 'cvss_score', width: 90, type: 'rightAligned', defaultHidden: true, filter: 'agNumberColumnFilter' },
+    {
+      headerName: t('pages.vulnerabilities.columns.score'), field: 'cvss_score', width: 90,
+      type: 'rightAligned', defaultHidden: true, filter: 'agNumberColumnFilter',
+      valueFormatter: (p: any) => formatCvssScore(p.value, locale),
+    },
     {
       headerName: t('pages.vulnerabilities.columns.epss'),
       field: 'epss',
@@ -1437,7 +1445,8 @@ export default function VulnerabilitiesPage() {
     {
       headerName: t('pages.vulnerabilities.columns.published'),
       field: 'published_at',
-      width: 105,
+      minWidth: 140,
+      width: 140,
       filter: 'agDateColumnFilter',
       valueFormatter: (p: any) => (p.value ? formatShortDate(p.value as string, locale, { year: 'always' }) : ''),
     },

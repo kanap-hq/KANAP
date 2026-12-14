@@ -336,7 +336,7 @@ describe('AuditLogsPage', () => {
 
     expect(screen.getByText('Identifier')).toBeTruthy();
     expect(screen.queryByText(id)).toBeNull();
-    expect(screen.getAllByTitle(id).length).toBeGreaterThan(0);
+    expect(document.querySelectorAll(`[aria-description="${id}"]`).length).toBeGreaterThan(0);
   });
 
   it('names the people of its fields from the detail, with no lookup a reader of the log may be refused', async () => {
@@ -957,8 +957,8 @@ describe('AuditLogsPage', () => {
     expect(within(dialog).getByText('Exported: Top lines report')).toBeTruthy();
     expect(within(dialog).getByText('Top lines report')).toBeTruthy();
     expect(within(dialog).getByText(cellText(parameters))).toBeTruthy();
-    expect(within(dialog).getByTitle(`${costCenterId} ${ctxId}`)).toBeTruthy();
-    expect(within(dialog).queryByTitle(ctxId)).toBeNull();
+    expect(dialog.querySelector(`[aria-description^="${costCenterId}"]`)).toHaveAttribute('aria-description', `${costCenterId}\n${ctxId}`);
+    expect(dialog.querySelector(`[aria-description="${ctxId}"]`)).toBeNull();
     expect(dialog.textContent).not.toContain(costCenterId);
     expect(dialog.textContent).not.toContain(ctxId);
     expect(within(dialog).queryByText('Route')).toBeNull();
@@ -985,7 +985,7 @@ describe('AuditLogsPage', () => {
       'Année : 2026',
       'Autres paramètres : ctx=Identifiant',
     ].join(' ')))).toBeTruthy();
-    expect(within(french).getByTitle(`${costCenterId} ${ctxId}`)).toBeTruthy();
+    expect(french.querySelector(`[aria-description^="${costCenterId}"]`)).toHaveAttribute('aria-description', `${costCenterId}\n${ctxId}`);
     expect(french.textContent).not.toContain(costCenterId);
     expect(french.textContent).not.toContain(ctxId);
   });

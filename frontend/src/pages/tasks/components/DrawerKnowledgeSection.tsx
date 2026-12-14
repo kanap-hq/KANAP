@@ -3,6 +3,7 @@
  * Shows linked docs as 1-line items with hover actions,
  * and provides `+ Link existing` / `+ New document ▾` teal links.
  */
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import {
   Box,
@@ -188,22 +189,23 @@ export default function DrawerKnowledgeSection({ taskId, canCreate }: DrawerKnow
                 <Box component="span" sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: 10, color: 'text.secondary', flexShrink: 0 }}>
                   {ref}
                 </Box>
-                <Box
-                  component="a"
-                  href={`/knowledge/${ref}`}
-                  target="_blank"
-                  rel="noopener"
-                  title={doc.title}
-                  sx={(theme) => ({
-                    color: theme.palette.kanap.text.primary,
-                    textDecoration: 'none',
-                    flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                    fontSize: 13, lineHeight: 1.3,
-                    '&:hover': { color: theme.palette.kanap.teal, textDecoration: 'underline', textUnderlineOffset: '2px' },
-                  })}
-                >
-                  {doc.title}
-                </Box>
+                <TextTooltip asChild title={doc.title}>
+                  <Box
+                    component="a"
+                    href={`/knowledge/${ref}`}
+                    target="_blank"
+                    rel="noopener"
+                    sx={(theme) => ({
+                      color: theme.palette.kanap.text.primary,
+                      textDecoration: 'none',
+                      flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                      fontSize: 13, lineHeight: 1.3,
+                      '&:hover': { color: theme.palette.kanap.teal, textDecoration: 'underline', textUnderlineOffset: '2px' },
+                    })}
+                  >
+                    {doc.title}
+                  </Box>
+                </TextTooltip>
                 <Box className="knowledge-actions" sx={{ display: 'flex', alignItems: 'center', gap: '4px', opacity: 0, transition: 'opacity 0.15s', flexShrink: 0 }}>
                   <Box
                     component="a"

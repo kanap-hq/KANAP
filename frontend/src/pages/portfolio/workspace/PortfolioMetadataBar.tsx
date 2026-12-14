@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import {
   Box,
@@ -32,50 +33,51 @@ export function PortfolioMetadataItem({
   title,
 }: MetadataItemProps) {
   return (
-    <Box
-      component={onClick && !disabled ? 'button' : 'span'}
-      type={onClick && !disabled ? 'button' : undefined}
-      title={title}
-      onClick={disabled ? undefined : onClick}
-      sx={[
-        (theme) => ({
-          ...metaItemSx,
-          border: 0,
-          p: 0,
-          bgcolor: 'transparent',
-          color: theme.palette.kanap.text.primary,
-          fontFamily: 'inherit',
-          cursor: onClick && !disabled ? 'pointer' : 'default',
-          minWidth: 0,
-          '&:hover': onClick && !disabled ? { color: theme.palette.kanap.text.primary } : undefined,
-        }),
-        ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
-      ]}
-    >
-      {label && (
+    <TextTooltip asChild title={title}>
+      <Box
+        component={onClick && !disabled ? 'button' : 'span'}
+        type={onClick && !disabled ? 'button' : undefined}
+        onClick={disabled ? undefined : onClick}
+        sx={[
+          (theme) => ({
+            ...metaItemSx,
+            border: 0,
+            p: 0,
+            bgcolor: 'transparent',
+            color: theme.palette.kanap.text.primary,
+            fontFamily: 'inherit',
+            cursor: onClick && !disabled ? 'pointer' : 'default',
+            minWidth: 0,
+            '&:hover': onClick && !disabled ? { color: theme.palette.kanap.text.primary } : undefined,
+          }),
+          ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
+        ]}
+      >
+        {label && (
+          <Box
+            component="span"
+            sx={(theme) => ({
+              ...taskDetailTypography.metaLabel,
+              color: theme.palette.kanap.text.tertiary,
+              whiteSpace: 'nowrap',
+            })}
+          >
+            {label}
+          </Box>
+        )}
         <Box
           component="span"
-          sx={(theme) => ({
-            ...taskDetailTypography.metaLabel,
-            color: theme.palette.kanap.text.tertiary,
+          sx={{
+            fontFamily: mono ? MONO_FONT_FAMILY : undefined,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
-          })}
+          }}
         >
-          {label}
+          {children}
         </Box>
-      )}
-      <Box
-        component="span"
-        sx={{
-          fontFamily: mono ? MONO_FONT_FAMILY : undefined,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {children}
       </Box>
-    </Box>
+    </TextTooltip>
   );
 }
 

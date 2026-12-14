@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Box, Button, Divider, IconButton, Stack, Tab, Tabs, Typography } from '@mui/material';
@@ -139,13 +140,14 @@ export default function AdminStandardAccountWorkspacePage() {
           <Button onClick={handleReset} disabled={!dirty}>{t('common:buttons.reset')}</Button>
           <Button variant="contained" onClick={() => void handleSave()} disabled={!dirty}>{t('common:buttons.save')}</Button>
           <Button onClick={handleNext} disabled={!hasNext}>{t('shared.labels.next')}</Button>
-          <IconButton
-            aria-label={t('common:buttons.close')}
-            title={t('common:buttons.close')}
-            onClick={() => { void handleClose(); }}
-          >
-            <CloseIcon />
-          </IconButton>
+          <TextTooltip asChild title={t('common:buttons.close')}>
+            <IconButton
+              aria-label={t('common:buttons.close')}
+              onClick={() => { void handleClose(); }}
+            >
+              <CloseIcon />
+            </IconButton>
+          </TextTooltip>
         </Stack>
       </Stack>
 

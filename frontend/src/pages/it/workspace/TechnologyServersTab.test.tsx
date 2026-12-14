@@ -89,7 +89,7 @@ describe('TechnologyServersTab', () => {
     expect(first.getByText('Windows Server 2019')).toBeTruthy();
     expect(first.getByText('2019')).toBeTruthy();
     // An unknown version is a greyed dash, worded on hover.
-    expect(within(rows[1]).getByTitle('workspace.technology.versionPicker.unknown').textContent).toBe('—');
+    expect(within(rows[1]).getAllByText('—').some((item) => item.getAttribute('aria-description') === 'workspace.technology.versionPicker.unknown')).toBe(true);
     expect(within(rows[1]).getByText('enums.environment.preProd')).toBeTruthy();
     // The deduced row names the server it is installed on.
     expect(within(rows[3]).getByText('PAR-DB-01')).toBeTruthy();
@@ -248,7 +248,7 @@ describe('TechnologyServersTab', () => {
   it('shows the Via column, explained on hover, only when a row is deduced', async () => {
     renderTab();
     const table = await screen.findByRole('table', { name: `${S}.title` });
-    expect(within(table).getByText(`${S}.columns.via`).getAttribute('title')).toBe(`${S}.columns.viaHint`);
+    expect(within(table).getByText(`${S}.columns.via`).getAttribute('aria-description')).toBe(`${S}.columns.viaHint`);
   });
 
   it('marks a cluster row with the cluster icon, and lists every asset that carries its line in Via', async () => {
@@ -298,8 +298,8 @@ describe('TechnologyServersTab', () => {
       row({ kind: 'carried', asset_id: 'vm1', asset_name: 'PAR-VM-01', asset_reference: 'AST-4', via_asset_id: 'db1', via_asset_name: 'PAR-DB-01', technology_version_id: 'v2019', version_label: '2019 (1809)' }),
     ]);
     const table = await screen.findByRole('table', { name: `${S}.title` });
-    expect(within(table).getByTitle('16.99-c2check').textContent).toBe('16.99-c2check');
-    expect(within(table).getByTitle('2019 (1809)').textContent).toBe('2019 (1809)');
+    expect(within(table).getByText('16.99-c2check').textContent).toBe('16.99-c2check');
+    expect(within(table).getByText('2019 (1809)').textContent).toBe('2019 (1809)');
     expect(table.querySelectorAll('col')[4].style.width).toBe('128px');
   });
 

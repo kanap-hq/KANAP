@@ -1,5 +1,6 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import TextTooltip from './TextTooltip';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -246,24 +247,27 @@ describe('RelationsTable at narrow width', () => {
     expect(getComputedStyle(table.parentElement!).overflowX).toBe('auto');
   });
 
-  it('shows a cut text whole on hover, and only while it is cut', () => {
+  it('shows a cut text whole on hover, and only while it is cut', async () => {
     renderTable();
     const cell = screen.getByText('PostgreSQL');
     const scroll = vi.spyOn(cell, 'scrollWidth', 'get').mockReturnValue(200);
     vi.spyOn(cell, 'clientWidth', 'get').mockReturnValue(80);
     fireEvent.mouseOver(cell);
-    expect(cell).toHaveAttribute('title', 'PostgreSQL');
+    expect(cell).not.toHaveAttribute('title');
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('PostgreSQL');
 
     scroll.mockReturnValue(80);
     fireEvent.mouseOver(cell);
-    expect(cell).not.toHaveAttribute('title');
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
   });
 
-  it('leaves the title of a cell content alone', () => {
-    renderTable({ columns: [{ key: 'name', header: 'Name', render: (row) => <span title={`${row.name} 16`}>{row.name}</span> }] });
+  it('shows only the more specific tooltip in a cut cell', async () => {
+    renderTable({ columns: [{ key: 'name', header: 'Name', render: (row) => <TextTooltip title={`${row.name} 16`}>{row.name}</TextTooltip> }] });
     const cell = screen.getByText('PostgreSQL').closest('td')!;
     vi.spyOn(cell, 'scrollWidth', 'get').mockReturnValue(200);
     fireEvent.mouseOver(screen.getByText('PostgreSQL'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('PostgreSQL 16');
+    expect(screen.getAllByRole('tooltip')).toHaveLength(1);
     expect(cell).not.toHaveAttribute('title');
   });
 });

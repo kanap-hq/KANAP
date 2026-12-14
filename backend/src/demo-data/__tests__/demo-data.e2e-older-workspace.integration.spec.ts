@@ -35,6 +35,19 @@ async function testOlderWorkspace() {
         [tenantId],
       );
       await ensureCapexDimensions(m, tenantId);
+      // Both closed lists lack one value. A local description on the other PP&E value must survive.
+      await m.query(
+        `UPDATE analytics_categories c SET description = 'Local label' FROM analytics_axes a
+          WHERE c.tenant_id = $1 AND a.tenant_id = c.tenant_id AND a.id = c.axis_id
+            AND a.code = 'ppe_type' AND c.name = 'Software'`,
+        [tenantId],
+      );
+      await m.query(
+        `DELETE FROM analytics_categories c USING analytics_axes a
+          WHERE c.tenant_id = $1 AND a.tenant_id = c.tenant_id AND a.id = c.axis_id
+            AND (a.code, c.name) IN (('priority', 'Mandatory'), ('ppe_type', 'Hardware'))`,
+        [tenantId],
+      );
     });
     await served.demo.load({ tenantId, actorId: a.ownerId, host: `${a.slug}.lvh.me` });
     const loaded = await waitForEnd(served.demo, tenantId);
@@ -64,11 +77,12 @@ async function testOlderWorkspace() {
       assert.deepEqual([count(code, 'opex'), count(code, 'capex')], [0, capex], `${code}: every CAPEX line`);
     }
     const ppe = await inTenant(tenantId, (m) => m.query(
-      `SELECT c.name, count(*)::int AS n FROM spend_item_analytics_values v
+      `SELECT c.name, c.description, count(*)::int AS n FROM spend_item_analytics_values v
          JOIN analytics_axes a ON a.id = v.axis_id AND a.tenant_id = v.tenant_id AND a.code = 'ppe_type'
          JOIN analytics_categories c ON c.id = v.category_id AND c.tenant_id = v.tenant_id
-        WHERE v.tenant_id = $1 GROUP BY c.name ORDER BY c.name`, [tenantId]));
+        WHERE v.tenant_id = $1 GROUP BY c.name, c.description ORDER BY c.name`, [tenantId]));
     assert.deepEqual(ppe.map((row: any) => [row.name, row.n]), [['Hardware', 8], ['Software', 7]], 'the PP&E type follows the cost pool');
+    assert.equal(ppe[1].description, 'Local label', 'the existing Software value is untouched');
   } finally {
     served.demo.stop();
     await served.app.close();

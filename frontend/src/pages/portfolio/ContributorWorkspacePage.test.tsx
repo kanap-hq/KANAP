@@ -346,6 +346,54 @@ describe('ContributorWorkspacePage autosave', () => {
   });
 });
 
+describe('ContributorWorkspacePage monthly effort chart', () => {
+  /** The API's 12-month window, zero-filled: what a contributor without time entries comes back with. */
+  function zeroMonthly() {
+    return Array.from({ length: 12 }, (_, i) => ({
+      yearMonth: `2025-${String(i + 1).padStart(2, '0')}`,
+      projectDays: 0,
+      otherDays: 0,
+      totalDays: 0,
+    }));
+  }
+
+  function mockTimeStats(monthly: unknown[]) {
+    const base = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url: string, config?: any) => (
+      url.endsWith('/time-stats')
+        ? { data: { userId: 'user-9', averageProjectDays: 0, monthly } }
+        : base(url, config)
+    ) as any);
+  }
+
+  it('shows the empty state when the 12 months are all zero, as for an absent series', async () => {
+    mockTimeStats(zeroMonthly());
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(await screen.findByText('portfolio:workspace.contributor.states.noTimeData')).toBeTruthy();
+    expect(screen.queryByTestId('chart')).toBeNull();
+  });
+
+  it('shows the empty state for an absent series', async () => {
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(await screen.findByText('portfolio:workspace.contributor.states.noTimeData')).toBeTruthy();
+    expect(screen.queryByTestId('chart')).toBeNull();
+  });
+
+  it('keeps the chart for a fractional day on a single month', async () => {
+    mockTimeStats(zeroMonthly().map((m, i) => (i === 5 ? { ...m, projectDays: 0.5, totalDays: 0.5 } : m)));
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(await screen.findByTestId('chart')).toBeTruthy();
+    expect(screen.queryByText('portfolio:workspace.contributor.states.noTimeData')).toBeNull();
+  });
+
+  it('keeps the chart when the load sits on a single activity', async () => {
+    mockTimeStats(zeroMonthly().map((m, i) => (i === 2 ? { ...m, otherDays: 1, totalDays: 1 } : m)));
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(await screen.findByTestId('chart')).toBeTruthy();
+    expect(screen.queryByText('portfolio:workspace.contributor.states.noTimeData')).toBeNull();
+  });
+});
+
 describe('ContributorWorkspacePage manager and employment type', () => {
   beforeEach(() => {
     vi.mocked(api.patch).mockResolvedValue({ data: { id: CONTRIBUTOR_ID } });

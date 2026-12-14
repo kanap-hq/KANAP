@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import { ReactNode } from 'react';
 import {
   Button,
@@ -108,23 +109,27 @@ export default function DashboardTile({
       <CardHeader
         avatar={<IconComponent sx={{ color: 'text.secondary' }} />}
         title={
-          <Typography variant="subtitle1" fontWeight={500} noWrap={hasSub} title={hasSub ? title : undefined}>
-            {title}
-          </Typography>
+          <TextTooltip asChild title={hasSub ? title : undefined}>
+            <Typography variant="subtitle1" fontWeight={500} noWrap={hasSub}>
+              {title}
+            </Typography>
+          </TextTooltip>
         }
         subheader={hasSub ? (
-          <Box title={subheaderLabel} sx={{ display: 'flex', minWidth: 0, alignItems: 'baseline' }}>
-            {subtitle && (
-              <Typography variant="body2" noWrap sx={{ minWidth: 0, color: 'kanap.text.secondary' }}>
-                {subtitle}
-              </Typography>
-            )}
-            {currency && (
-              <Typography component="span" variant="body2" sx={{ flexShrink: 0, color: 'kanap.text.secondary', whiteSpace: 'nowrap' }}>
-                {subtitle ? `\u00a0·\u00a0${currency}` : currency}
-              </Typography>
-            )}
-          </Box>
+          <TextTooltip asChild title={subheaderLabel}>
+            <Box sx={{ display: 'flex', minWidth: 0, alignItems: 'baseline' }}>
+              {subtitle && (
+                <Typography variant="body2" noWrap sx={{ minWidth: 0, color: 'kanap.text.secondary' }}>
+                  {subtitle}
+                </Typography>
+              )}
+              {currency && (
+                <Typography component="span" variant="body2" sx={{ flexShrink: 0, color: 'kanap.text.secondary', whiteSpace: 'nowrap' }}>
+                  {subtitle ? `\u00a0·\u00a0${currency}` : currency}
+                </Typography>
+              )}
+            </Box>
+          </TextTooltip>
         ) : undefined}
         action={action}
         // With a subtitle, the icon, the title and the action share the first line.

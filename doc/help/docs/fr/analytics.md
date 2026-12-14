@@ -48,7 +48,7 @@ Un nouvel espace de travail démarre avec quatre dimensions recommandées et leu
 
 Le code d'une dimension donne son nom à sa colonne dans le fichier budgétaire, par exemple `analytics:it_tower`. Si vous changez un code, un fichier exporté avant le changement porte encore l'ancien nom de colonne et il est refusé avec « Unknown dimension ». Exportez un nouveau fichier. Voir [Charger un budget depuis un tableur](budget-file.md).
 
-**Espaces de travail plus anciens** : ils avaient une dimension au code `default`, qui portait leurs premières valeurs analytiques. Elle garde son nom, ses valeurs et les valeurs posées sur les lignes. Son code est devenu `cost_pool` quand elle portait le nom de la nature de coût, et sinon un code tiré de son nom. Si elle n'avait pas de nom, elle a pris le libellé qu'elle affichait, dans la langue de l'espace de travail. Un fichier budgétaire exporté avant ce changement a une colonne `analytics:default` et il est refusé avec « Unknown dimension ». Exportez un nouveau fichier.
+**Espaces de travail plus anciens** : ils avaient une dimension au code `default`, qui portait leurs premières valeurs analytiques. Elle garde son nom, ses valeurs et les valeurs posées sur les lignes. Son code est devenu `cost_pool` quand elle portait le nom de la nature de coût, et sinon un code tiré de son nom. Si elle n'avait pas de nom, elle a pris le libellé qu'elle affichait, dans la langue de l'espace de travail. Dans un ancien fichier budget, Kadratis ignore la colonne historique `analytics:default` et vous avertit. Un nouvel export indique le nom actuel de la colonne.
 
 ---
 
@@ -213,7 +213,7 @@ Tant que le réglage est activé, des lignes sous l'interrupteur vous aident à 
 
 Une dimension dont l'interrupteur **Valeurs ouvertes** est allumé reçoit de nouvelles valeurs depuis les lignes elles-mêmes : une référence budgétaire, un code projet, un numéro de commande. Dans le champ d'une ligne, taper un nom qui n'existe pas propose **Ajouter « … »**, qui crée la valeur. Le fichier budget la crée de la même façon. Toute personne qui peut modifier la ligne le fait, y compris les personnes dont l'[accès aux données](data-access.md) est limité.
 
-Sur une dimension dont l'interrupteur est éteint, les valeurs se créent sur cette page, et le fichier budget ne crée les valeurs inconnues que pour les personnes qui ont accès à toutes les données. L'interrupteur est affiché aux personnes qui peuvent modifier les dimensions et qui ont accès à toutes les données.
+Si **Valeurs ouvertes** est désactivé, ajoutez ou importez les nouvelles valeurs sur cette page avant de charger le fichier budget. Une valeur inconnue bloque le chargement, même pour les administrateurs. Les personnes qui peuvent modifier les dimensions et ont accès à toutes les données peuvent changer ce réglage.
 
 ### Champs liés { #linked-fields }
 
@@ -343,7 +343,7 @@ Dans le panneau **Propriétés** d'une ligne OPEX ou CAPEX, et lorsque vous en c
 - Choisissez une valeur, ou videz le champ pour laisser la ligne sans valeur sur cette dimension. La modification s'enregistre aussitôt.
 - Le champ d'une dimension obligatoire est marqué d'un astérisque. Sur une nouvelle ligne, **Créer** la signale comme manquante tant qu'elle n'a pas de valeur. Sur une ligne qui porte une valeur, le champ n'a pas de bouton d'effacement : vous pouvez seulement choisir une autre valeur. Voir [Dimensions obligatoires](#dimensions-obligatoires).
 - Le champ liste les valeurs activées de sa dimension utilisées pour ce type de ligne. Une valeur désactivée, ou une valeur réservée à l'autre type de ligne, reste affichée sur les lignes qui l'ont. Voir [Valeurs OPEX ou CAPEX](#valeurs-opex-ou-capex).
-- Sur une dimension à [valeurs ouvertes](#open-values), le champ propose **Ajouter « … »** pour un nom qui n'existe pas. Sur les autres dimensions, le champ ne peut pas créer de valeur : créez les valeurs sur la page Dimensions analytiques, ou laissez le fichier budget les créer.
+- Sur une dimension à [valeurs ouvertes](#open-values), le champ propose **Ajouter « … »** pour un nom qui n'existe pas. Pour les autres dimensions, ajoutez d’abord la valeur sur la page Dimensions analytiques.
 - Une valeur s'applique à toute la ligne, sur toutes les années.
 - Si les dimensions ne peuvent pas être chargées, une ligne remplace ces champs : « Les dimensions n'ont pas pu être chargées. »
 
@@ -373,7 +373,8 @@ Les sept rapports budgétaires peuvent aussi être restreints à une valeur d'un
 - Kad applique les mêmes règles que l'application : uniquement les dimensions activées utilisées pour le type de la ligne, uniquement les valeurs activées utilisées pour le type de la ligne, et une ligne conserve une valeur qu'elle porte déjà.
 - Quand Kad crée une ligne, il lui faut une valeur sur chaque dimension obligatoire du type de la ligne. Dans un espace de travail créé avant les dimensions recommandées, une ligne CAPEX demande **PP&E type**, **Investment type** et **Priority**.
 - Kad sait quelles dimensions sont obligatoires. Une nouvelle ligne doit avoir une valeur sur chacune d'elles, et Kad ne peut pas effacer la valeur d'une dimension obligatoire. Kad refuse une demande qui enfreint la règle et en donne la raison, par exemple « Nature de coût is required for spend item creation. »
-- Kad peut aussi créer une valeur dans la dimension que vous nommez. Quand vous demandez à Kad de créer une valeur, ou d'en poser une sur une ligne, sans nommer sa dimension, Kad vous demande de quelle dimension il s'agit.
+- Si vous demandez à Kad d’affecter « Production » à BL-3, l’aperçu indique la dimension qui propose cette valeur. Si plusieurs dimensions la proposent, Kad vous demande laquelle choisir avant de préparer l’aperçu. Si la valeur est indisponible, la ligne reste inchangée.
+- Pour créer une valeur ou vider une cellule, indiquez la dimension.
 - Kad peut définir, modifier ou retirer les valeurs liées d'une valeur, sur une valeur qu'il crée ou met à jour. Demandez par exemple : « Mets l'Activité de l'ordre d'imputation 4100 sur Projets ». L'aperçu nomme le champ et la valeur liée. Les règles de la page de la valeur s'appliquent : seulement un champ que la dimension renseigne, et seulement une valeur active.
 - Avec le droit de lecture sur l'analytique, Kad lit aussi les paramètres de chaque dimension, son nombre de valeurs et les lignes qui l'utilisent. Demandez par exemple : « Quelles dimensions sont obligatoires ? »
 - Kad et le serveur MCP lisent les champs liés de chaque dimension et les valeurs liées de chaque valeur. Demandez par exemple : « À quelle activité appartient l'ordre d'imputation 4100 ? »

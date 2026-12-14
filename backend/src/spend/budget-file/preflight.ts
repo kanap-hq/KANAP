@@ -9,6 +9,7 @@ import {
 import { notApplicableDimensionMessage, requiredDimensionMessage } from '../item-analytics.util';
 import { AMOUNT_MEASURES, AmountMeasure, MEASURE_FREEZE_COLUMN } from '../amounts-write.util';
 import { columnsLeftToCheck, endOfValidityYear, roundConforms, type ColumnAfterWrite } from '../budget-line-entry-check';
+import { COST_POOL_CODE } from '../../analytics/recommended-dimensions.seed';
 import { expectedUnitsInWords } from '../../accounts/account-expected-units';
 import { formatCentsFixed } from '../../common/amount';
 import { endOfValidityFromDate, isActiveAt } from '../../common/status';
@@ -80,7 +81,7 @@ const ENUMS: Record<string, readonly string[]> = {
 
 const MISSING_LABELS: Record<string, { one: string; many: string; where: string }> = {
   companies: { one: 'company', many: 'companies', where: 'Master data > Companies' },
-  accounts: { one: 'account', many: 'accounts', where: 'Master data > Accounts' },
+  accounts: { one: 'account', many: 'accounts', where: 'Master data > Charts of accounts' },
   costCenters: { one: 'cost center', many: 'cost centers', where: 'Master data > Cost centers' },
   users: { one: 'user', many: 'users', where: 'Administration > Users' },
   projects: { one: 'project', many: 'projects', where: 'Portfolio > Projects' },
@@ -236,7 +237,7 @@ export function noLongerAvailableMessage(ref: string): string {
   return `${ref} is no longer available since the export.`;
 }
 
-/** An unknown value of a closed-list dimension, for a limited person. */
+/** An unknown value of a closed-list dimension. */
 export function closedDimensionValueMessage(name: string, code: string): string {
   return `Value '${name}' is not in the list of ${code}. Pick an existing value.`;
 }
@@ -1436,8 +1437,8 @@ function resolveAnalytics(
     try {
       const name = normalizeAnalyticsName(cell.text);
       const enabledValues = dimension.values.filter((value) => isActiveAt(value.disabledAt));
-      if (input.access && !dimension.openValues) {
-        // A closed list gets values from the dimension page only (spec §3.5, §4.2).
+      if (!dimension.openValues) {
+        // Even an administrator adds closed-list values separately, on the dimension page.
         const refused = bag.refusedDimensions.get(code) ?? new Map<string, string>();
         if (!refused.has(accentFreeKey(name))) refused.set(accentFreeKey(name), name);
         bag.refusedDimensions.set(code, refused);
@@ -2228,6 +2229,7 @@ function finish(input: PreflightInput, errors: Bag['errors'], bag: Bag, supplier
   });
   const errorCount = errors.length;
   const deletedCount = bag.deleted.length;
+  const ignoredDefault = input.read.ignoredColumns.some((header) => /^analytics\s*:\s*default$/i.test(header));
   return {
     ok: input.read.fileErrors.length === 0 && input.read.headerErrors.length === 0 && errorCount === 0 && deletedCount === 0,
     scope: input.scope,
@@ -2257,6 +2259,12 @@ function finish(input: PreflightInput, errors: Bag['errors'], bag: Bag, supplier
       duplicates: bag.duplicates.slice(0, PREFLIGHT_LIST_LIMIT),
       duplicatesCount: bag.duplicates.length,
       ignoredColumns: input.read.ignoredColumns,
+      ...(ignoredDefault ? {
+        legacyDefault: {
+          costPoolAvailable: input.catalog.dimensions.some((axis) => axis.code === COST_POOL_CODE)
+            && !input.read.columns.some((column) => column.id === `analytics:${COST_POOL_CODE}`),
+        },
+      } : {}),
       supplierNames: bag.supplierNames.slice(0, PREFLIGHT_LIST_LIMIT),
       costCenterCompanies: bag.costCenterCompanies.slice(0, PREFLIGHT_LIST_LIMIT),
       calculationLines: bag.calculationLines.slice(0, PREFLIGHT_LIST_LIMIT),
@@ -2272,11 +2280,11 @@ function finish(input: PreflightInput, errors: Bag['errors'], bag: Bag, supplier
         : [],
       supplierCount: input.createSuppliers && input.canCreateSuppliers ? bag.suppliers.size : 0,
       dimensionValueCount: [...bag.dimensions.values()].reduce((sum, names) => sum + names.size, 0),
-      ...(input.access ? { refusedDimensionValues: namesByDimension(input, bag.refusedDimensions) } : {}),
+      ...(input.access || bag.refusedDimensions.size ? { refusedDimensionValues: namesByDimension(input, bag.refusedDimensions) } : {}),
     },
     supplierMessage: supplierNote,
     ...(read ? { matching: matchingOf(input, bag) } : {}),
-    snapshot: { lines: bag.snapshot },
+    snapshot: { lines: bag.snapshot, ...(ignoredDefault ? { ignoredDefault: true } : {}) },
     ...((input.read.sheetCount ?? 0) > 1 ? { firstSheetOnly: input.read.sheetName ?? '' } : {}),
     ...(input.access ? { dataAccessLimited: true as const } : {}),
   };

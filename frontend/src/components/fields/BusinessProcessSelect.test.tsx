@@ -73,7 +73,9 @@ describe('BusinessProcessSelect', () => {
     wrap(<BusinessProcessSelect value="aging" onChange={() => undefined} />);
     const input = screen.getByRole('combobox');
     await waitFor(() => expect(input).toHaveValue('Aging'));
-    expect(input).toHaveAttribute('title', 'Production › Aging');
+    expect(input).not.toHaveAttribute('title');
+    fireEvent.mouseOver(input);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Production › Aging');
   });
 
   it('gives a top-level process no path tooltip', async () => {
