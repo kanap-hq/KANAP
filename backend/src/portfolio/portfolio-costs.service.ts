@@ -464,10 +464,11 @@ export class PortfolioCostsService {
         // C8: a row of a line the reader does not read gives neither its price nor where it comes from;
         // the time stays valued at it, as the totals are the same for every reader.
         const rateLine = computed.rateLine.get(person.user_id);
-        if (rateLine && !namedLines.has(rateLine) && person.rate_origin === 'line') {
+        if (rateLine && !namedLines.has(rateLine)) {
+          delete person.rate_row_missing_years;
+          if (person.rate_origin !== 'line') continue;
           person.daily_rate = null;
           person.rate_origin = 'none';
-          delete person.rate_row_missing_years;
           for (const entry of person.years) {
             delete entry.fx_missing;
             if (entry.day_rate_origin === 'line') {

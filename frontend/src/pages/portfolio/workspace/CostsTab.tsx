@@ -1,15 +1,13 @@
 import React from 'react';
 import { Box, Stack, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
+import { useRecordCosts } from './useRecordCosts';
 import { useTranslation } from 'react-i18next';
 import ProjectCosts from './ProjectCosts';
-import api from '../../../api';
 import { useAuth } from '../../../auth/AuthContext';
 import YearTabs from '../../../components/navigation/YearTabs';
 import InfoHint from '../../../components/workspace/InfoHint';
 import { formatAmount, formatDecimal } from '../../../i18n/formatters';
-import { viewerTimeZone } from '../../../lib/viewerTimeZone';
 import { useLocale } from '../../../i18n/useLocale';
 import { useCatalogLocale } from '../../../hooks/useLocalizedTaskTypes';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
@@ -21,7 +19,7 @@ import { effortTabSx } from './project/effortTabSx';
 import CostLinesSection, { FxMissingMark } from './CostLinesSection';
 import CostItemsSection from './CostItemsSection';
 
-import { COSTS_QUERY_KEY, personName, type CostPerson, type RecordCosts } from './costsTypes';
+import { personName, type CostPerson } from './costsTypes';
 
 type Person = CostPerson;
 
@@ -63,18 +61,7 @@ export default function CostsTab({ kind, id, status }: {
   const locale = useLocale();
   const catalogLocale = useCatalogLocale();
   const budgetColumns = useBudgetColumns();
-  const { data, error, isLoading } = useQuery<RecordCosts>({
-    queryKey: [...COSTS_QUERY_KEY, kind, id],
-    // The hours logged are dated in the reader's time zone, as on the time logged report.
-    queryFn: async () => (await api.get(`/portfolio/${kind}/${id}/costs`, { params: { tz: viewerTimeZone() } })).data,
-    enabled: !!id,
-    // A daily cost, a contract type, time, an estimate or a budget line changes elsewhere: read the
-    // costs again each time the tab shows and when the window regains focus. The amounts shown stay
-    // until then.
-    staleTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
-  });
+  const { data, error, isLoading } = useRecordCosts(kind, id);
   const currentYear = new Date().getFullYear();
   const [year, setYear] = React.useState(currentYear);
   const [writeError, setWriteError] = React.useState<string | null>(null);

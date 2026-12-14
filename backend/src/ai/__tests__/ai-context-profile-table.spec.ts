@@ -81,6 +81,12 @@ const L9_REFERENCE_DATA_PHRASES: Array<{ prompt: string; profile: AiContextProfi
 ];
 
 const FIXTURE_ROWS: Row[] = [
+  { prompt: 'Simule un projet à la fois sans pause et donne-moi le lien de la simulation.', profile: 'read_query', mode: 'read', tools: ['get_roadmap'] },
+  { prompt: 'Si on compte la charge métier dans le planning, combien de projets pourraient finir plus tard ?', profile: 'read_query', mode: 'read', tools: ['get_roadmap'] },
+  { prompt: 'Ajoute REQ-1 en simulation avec 15 jours IT, sans les attribuer.', profile: 'read_query', mode: 'read', tools: ['get_roadmap'] },
+  { prompt: 'Teste une échéance au 18 décembre pour PRJ-5 sans modifier sa fiche.', profile: 'read_query', mode: 'read', tools: ['get_roadmap'] },
+  { prompt: 'Dans une simulation, place PRJ-5 au premier rang.', profile: 'read_query', mode: 'read', tools: ['get_roadmap'] },
+  { prompt: 'Simulate one project at a time per person.', profile: 'read_query', mode: 'read', tools: ['get_roadmap'] },
   { prompt: 'Dans la feuille de route, quand l’équipe Web se libère-t-elle ?', profile: 'read_query', mode: 'read', tools: ['get_roadmap'] },
   { prompt: 'Quelle est la dernière version de la feuille de route ?', profile: 'read_query', mode: 'read', tools: ['get_roadmap'] },
   { prompt: 'What is the current roadmap version?', profile: 'read_query', mode: 'read', tools: ['get_roadmap'] },

@@ -2748,6 +2748,7 @@ export class AiChatOrchestratorService {
     // A write-preview tool returned an error in this turn (the server refused it).
     let writeToolRefusedThisTurn = false;
     let deletePreviewCountThisTurn = 0;
+    const simulationLinks = new Map<string, string>();
     let toolCallCountThisTurn = 0;
     let controlPlaneRunId: string | null = null;
     const searchAllProgress: SearchAllProgressState = {
@@ -3349,6 +3350,13 @@ export class AiChatOrchestratorService {
               };
             }
 
+            // Long opaque links are easy to corrupt when copied by the model. Keep the exact
+            // server URL in the reply and send only the calculation back to the model.
+            if (tc.name === 'get_roadmap' && result && typeof result === 'object' && 'page_url' in result
+              && typeof result.page_url === 'string' && result.page_url.includes('/portfolio/planning?view=board#simulation=')) {
+              simulationLinks.set(JSON.stringify(parsedArgs?.simulation), result.page_url);
+              result = { ...result, page_url: undefined, link_in_reply: true };
+            }
             const validation = buildStructuredToolResultValidation(tc.name, result);
             const toolContent = JSON.stringify({
               tool_call_id: tc.id,
@@ -3573,6 +3581,14 @@ export class AiChatOrchestratorService {
         accumulatedText += cut;
       }
 
+      if (simulationLinks.size && iterationFinishReason !== 'length') {
+        const label = { en: 'Open simulation', fr: 'Ouvrir la simulation', es: 'Abrir la simulación', de: 'Simulation öffnen' }[replyLanguage];
+        const links = [...simulationLinks.values()].map((url, i) =>
+          '[' + label + (simulationLinks.size > 1 ? ' ' + (i + 1) : '') + '](' + url + ')');
+        const suffix = '\n\n' + links.join(' · ');
+        accumulatedText += suffix;
+        if (!requiresWritePreviewGuard) yield { type: 'text_delta', text: suffix };
+      }
       if (requiresWritePreviewGuard && accumulatedText.length > 0) {
         yield { type: 'text_delta', text: accumulatedText };
       }

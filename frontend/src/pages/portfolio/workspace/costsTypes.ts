@@ -13,6 +13,7 @@ export type CostPerson = {
   last_name: string;
   /** Null for a person with time on the record but no contributor page. */
   contributor_id: string | null;
+  contributor_ref?: string;
   daily_rate: number | null;
   /** `line`: the row of a budget line chosen for the covered person (its price of the current year, else of the nearest). */
   rate_origin: 'line' | 'contributor' | 'employment_type' | 'none';
@@ -20,7 +21,7 @@ export type CostPerson = {
   covered?: true;
   /** Only lines outside the reader's data access cover them. */
   covered_by_hidden?: true;
-  /** The years the person logged time while the row chosen for them is not on the line: the next rate applies. */
+  /** The years with planned or logged work while the row chosen for them is not on the line: the next rate applies. */
   rate_row_missing_years?: number[];
   /**
    * `day_rate`, `day_rate_origin`: the rate the year is valued at and where it comes from (the tab

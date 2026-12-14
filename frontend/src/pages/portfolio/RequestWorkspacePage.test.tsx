@@ -9,6 +9,7 @@ import { KanapDialogProvider } from '../../components/design';
 import RequestWorkspacePage from './RequestWorkspacePage';
 
 const get = vi.hoisted(() => vi.fn());
+const patch = vi.hoisted(() => vi.fn());
 const navParams = vi.hoisted(() => [] as Array<{ extraParams?: Record<string, string | undefined> }>);
 
 const stableT = (key: string) => key;
@@ -19,7 +20,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ hasLevel: () => true, profile: { id: 'u-1' } }),
 }));
-vi.mock('../../api', () => ({ default: { get, post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
+vi.mock('../../api', () => ({ default: { get, post: vi.fn(), patch, delete: vi.fn() } }));
 vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('../../hooks/useRequestNav', () => ({
@@ -40,7 +41,8 @@ vi.mock('./workspace/portfolioRelations', () => ({
 vi.mock('./workspace/PortfolioDetailWorkspaceShell', () => ({
   default: (props: any) => (
     <div>
-      <h1>{props.title || props.titleFallback}</h1>
+      <button onClick={() => props.onTitleSave('Updated')}>rename</button>
+      <h1 data-save={props.saveStatus}>{props.title || props.titleFallback}</h1>
       <div data-testid="workspace-notices">{props.notices}</div>
       {props.actions}
       <div role="tablist">
@@ -107,6 +109,17 @@ describe('RequestWorkspacePage history', () => {
       if (url === '/portfolio/classification/all') return { data: { sources: [], categories: [], streams: [] } };
       return { data: {} };
     });
+  });
+
+  it('does not confirm a refused title change', async () => {
+    let fail!: (e: Error) => void;
+    patch.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject; }));
+    renderPage('/portfolio/requests/REQ-4/history');
+    await screen.findByRole('link', { name: 'planning.board.request.add' });
+    fireEvent.click(screen.getByText('rename'));
+    expect(document.querySelector('h1')).toHaveAttribute('data-save', 'saving');
+    fail(new Error('Refused'));
+    await waitFor(() => expect(document.querySelector('h1')).toHaveAttribute('data-save', 'idle'));
   });
 
   it('opens the simulation by request reference only while the request is eligible', async () => {

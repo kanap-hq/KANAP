@@ -86,6 +86,8 @@ Die Projekte sind nach Rang aufgelistet, mit ihrer Priorität und der Abweichung
 
 **Mit dieser Version simulieren** übernimmt die gesamte Reihenfolge und die Einstellungen mit aktuellen Projekten und Verfügbarkeiten. Prüfen Sie die neuen Termine vor der Bestätigung. Kad kann auch Versionen auflisten und Projekte mit verschobenem Endtermin seit der Bestätigung nennen.
 
+Bitten Sie Kad, eine Frist zu testen, ein Projekt vorzuziehen, eine Anfrage hinzuzufügen oder eine Einstellung zu ändern. Welche Projekte würden etwa später enden, wenn jede Person nur ein Projekt gleichzeitig bearbeitet? Kad vergleicht zwei Simulationen derselben Woche. Öffnen Sie den persönlichen Link, um das Ergebnis zu prüfen. Die Simulation speichert keine Termine.
+
 ### Seitenbereiche
 
 Klicken Sie auf ein Projekt, eine Person oder die Kennzahl **Zu vervollständigen**, um den Eigenschaftenbereich rechts auf der Seite zu öffnen, wie auf einer Datensatzseite. Die Übersicht nimmt die verbleibende Breite ein und bleibt bedienbar: Klicken Sie auf eine andere Zeile, um sie zu erklären. Ziehen Sie den Rand des Bereichs, um ihn zu verbreitern; die Breite bleibt erhalten. Schließen Sie den Bereich mit seinem Reiter, seinem Kreuz oder mit **Esc**.

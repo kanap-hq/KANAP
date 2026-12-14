@@ -712,6 +712,15 @@ Portfolio reports opens every project by name on the roadmap and adds named
 contributors. Without this right the tool gives team totals and refuses
 individual load requests, including a lookup by reference.
 
+With `simulation`, the tool compares two read-only proposals for the same week
+and version through `proposeRoadmap`. Use a project reference and `deadline`
+or `rank`, a request reference with optional `it_days`, `business_days` and
+`it` or `business` allocations, or the `max_parallel`, `allow_pause` and
+`count_business_effort` settings. Individual shares require Portfolio reports.
+An empty allocation array leaves the work unassigned. Names must match one
+visible person. The response has up to 25 lines per page and a personal
+simulation link when available. It saves neither records nor versions.
+
 The `history` input uses the same masked version reader as the Versions dialog.
 Use `versions` for the list, a version number as text for its snapshot, or
 `slipped` for planned finishes later than those saved in the current version.

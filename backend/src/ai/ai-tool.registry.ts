@@ -11,6 +11,7 @@ import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service
 import { AiMutationPreviewService } from './ai-mutation-preview.service';
 import { AiEntityService } from './ai-entity.service';
 import { AiPolicyService } from './ai-policy.service';
+import { simulateRoadmap } from './ai-roadmap-simulation';
 import { AiRoadmapInput, ROADMAP_ACCESS_MESSAGE, roadmapAnswer } from './ai-roadmap';
 import { roadmapHistoryAnswer } from './ai-roadmap-history';
 import { openRoadmap } from '../portfolio/services/portfolio-planning-reading';
@@ -629,7 +630,7 @@ export class AiToolRegistry {
         {
           name: 'get_roadmap',
           category: 'authoritative',
-          description: 'Reads the portfolio roadmap on opening. With no arguments, late_projects gives only projects finishing after their planned finish and the critical resource for each. mandatory_deadlines_at_risk separately lists missed or unconfirmed mandatory deadlines. A project may appear in both. A project explains its date or why it has none, including dependencies, capacity and interruptions. Topic "missing" lists gaps in estimates, staffing, contributor profiles and default capacity on the roadmap. Topic "version" gives the last validation and current settings. One team or person gives planned load by project and when at least half the capacity stays free. Only Portfolio reports readers see individuals. The tool measures no actual activity and gives no rankings. page_url links to the roadmap.',
+          description: 'Reads the portfolio roadmap on opening. Use simulation for a what-if without writes, including trying a deadline, rank, request or settings. Returns changed dates and a personal link. With no arguments, late_projects gives only projects finishing after their planned finish and the critical resource for each. mandatory_deadlines_at_risk separately lists missed or unconfirmed mandatory deadlines. A project may appear in both. A project explains its date or why it has none, including dependencies, capacity and interruptions. Topic "missing" lists gaps in estimates, staffing, contributor profiles and default capacity on the roadmap. Topic "version" gives the last validation and current settings. One team or person gives planned load by project and when at least half the capacity stays free. Only Portfolio reports readers see individuals. The tool measures no actual activity and gives no rankings. page_url links to the roadmap.',
           inputSchema: AiRoadmapInput,
           inputSummary: fieldDescriptions(AiRoadmapInput),
           surfaces: ['chat', 'mcp'],
@@ -637,6 +638,14 @@ export class AiToolRegistry {
           execute: async (context, input) => {
             const { tenantId, userId, manager } = context;
             const access = await this.policy.effectiveAccess(context, manager);
+            if (input.simulation) {
+              if (Object.keys(input).some(key => key !== 'simulation' && key !== 'offset')) {
+                throw new BadRequestException('Put the project and all assumptions inside simulation.');
+              }
+              const tz = await timeZoneOf(manager, tenantId, userId, context.timeZone);
+              return simulateRoadmap({ tenantId, userId, manager, access, tz }, input.simulation,
+                await this.mcpOrigin(context), input.offset ?? 0);
+            }
             if (input.history) {
               if (Object.keys(input).some((key) => key !== 'history' && key !== 'offset')) {
                 throw new BadRequestException('History takes only an optional offset.');

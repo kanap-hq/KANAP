@@ -1113,6 +1113,16 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
     wordsInOrder(/\b(?:demain|today|tomorrow)\b/, /\b(?:meteo|weather|forecast)\b/),
   ]);
 
+  // The request and project stay unchanged when a person tries a scenario on the roadmap.
+  const whatIf = /\b(simul(?:e|er|erait|ation|ate|ating|ieren|a|ar|acion)|what if|was ware wenn)\b/.test(text)
+    || /\b(?:teste?|essaye|prueba|probar|ausprobieren)\b.*\b(?:echeance|deadline|fecha limite|frist)\b/.test(text);
+  const settingsTrial = /\b(et si|si on|what if|wenn|y si)\b/.test(text)
+    && /\b(projets? (?:en parallele|a la fois)|charge metier|business effort|pauses?|simultaneous projects?)\b/.test(text);
+  if (settingsTrial || (whatIf && /\b(roadmap|feuille de route|hoja de ruta|(?:req|prj)-\d+|echeance|deadline|rang|rank|projects? at a time|projets? (?:simultanes?|a la fois)|sans pause)\b/.test(text))) {
+    // A masked project or request stays unavailable. No second lookup through the record directory.
+    return { profile: buildProfile('read_query', 'read', 'roadmap simulation', ['get_roadmap']), explicitIntent: true };
+  }
+
   // A review is a read, not the "passe" write: "Passe en revue les technologies en fin de vie".
   if (/\b(?:passe|passer|pass|go through)\s+(?:en\s+)?revue\b/.test(text)) {
     return { profile: withWebCapability(PROFILES.read_query, needsWeb), explicitIntent: true };

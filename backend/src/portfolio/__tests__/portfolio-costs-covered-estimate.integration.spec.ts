@@ -264,6 +264,7 @@ async function testTheDeductionCarriesOver() {
     assert.equal(bl87.years[0].counted!.at_completion, 8938 - membersSum('at_completion'));
     // Per year, the rate the year is valued at: the row in 2026, his own (400) in 2027.
     const hugo = person(valued, w.people.hugo);
+    assert.deepEqual(hugo.rate_row_missing_years, [2027], 'planned days need the fallback signal before anyone logs time');
     assert.deepEqual(hugo.years.map((entry) => [entry.year, entry.day_rate, entry.day_rate_origin]), [[2026, 410, 'line'], [2027, 400, 'contributor']]);
     // Carried by the line instead (no daily cost for either): the same totals over the two years.
     await runner.query(`DELETE FROM portfolio_cost_rates WHERE tenant_id = $1 AND user_id = ANY($2::uuid[])`, [w.tenantId, [w.people.hugo, w.people.amelie]]);

@@ -86,6 +86,8 @@ Après la première validation, ouvrez **Versions** sur la feuille de route. Cho
 
 **Simuler à partir de cette version** reprend le classement complet et les paramètres avec les projets et les disponibilités actuels. Vérifiez les nouvelles dates avant de valider. Kad peut aussi lister les versions et indiquer les projets dont la fin prévue a reculé depuis la validation.
 
+Demandez à Kad de tester une échéance, de remonter un projet dans le classement, d’ajouter une demande ou de changer un paramètre. Par exemple, quels projets finiraient plus tard avec un seul projet à la fois par personne ? Kad compare deux simulations de la même semaine. Ouvrez le lien personnel pour vérifier le résultat. La simulation n’enregistre aucune date.
+
 ### Panneaux latéraux
 
 Cliquez sur un projet, une personne ou l'indicateur **À compléter** pour ouvrir le panneau des propriétés à droite de la page, comme sur une fiche. Le tableau occupe la largeur restante et reste utilisable : cliquez sur une autre ligne pour l'expliquer. Faites glisser le bord du panneau pour l'élargir ; la largeur est conservée. Fermez le panneau avec son onglet, sa croix ou **Échap**.

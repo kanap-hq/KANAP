@@ -708,6 +708,29 @@ async function testRetriedIterationTokensGoWithTheNextAssistantMessage() {
   assert.equal(Number(billed.toFixed(6)), 1.8);
 }
 
+async function testSimulationLinkBelongsToTheReply() {
+  const page_url = '/portfolio/planning?view=board#simulation=' + 'A1_b'.repeat(220);
+  const { orchestrator, persistedMessages, recordedRequests } = createOrchestrator({
+    availableTools: [{ name: 'get_roadmap', category: 'authoritative', description: 'Simulate', input_summary: {}, read_only: true, surfaces: ['chat'] }],
+    providerEvents: [
+      { type: 'tool_call_start', id: 'tc-1', name: 'get_roadmap' },
+      { type: 'tool_call_delta', id: 'tc-1', arguments: '{"simulation":{"max_parallel":1}}' },
+      { type: 'tool_call_end', id: 'tc-1' },
+      { type: 'done' },
+    ],
+    providerToolEvents: [{ type: 'text_delta', text: 'Finishes in July.' }, { type: 'done' }],
+    toolResult: { page_url, summary: 'Simulation only.' },
+  });
+  const events = await collectEvents(orchestrator.stream({
+    context: { tenantId: 'tenant-1', userId: 'user-1', isPlatformHost: false, surface: 'chat', authMethod: 'jwt' },
+    userMessage: 'Simulate one project at a time per person.',
+  }));
+  const shown = events.flatMap(e => e.type === 'text_delta' ? [e.text] : []).join('');
+  assert.ok(shown.endsWith('](' + page_url + ')'));
+  assert.equal(persistedMessages.filter(m => m.role === 'assistant').at(-1).content, shown);
+  assert.ok(!JSON.stringify(recordedRequests[1]).includes(page_url));
+}
+
 async function testToolCallFlow() {
   const { orchestrator, providerCallCount, toolExecuteCount, recordedRequests } = createOrchestrator({
     providerEvents: [
@@ -5186,6 +5209,7 @@ async function run() {
   await testSimpleTextResponse();
   await testAnswerCutAtTheLongestAnswerSaysSo();
   await testAnswerEndedNormallyGetsNoNotice();
+  await testSimulationLinkBelongsToTheReply();
   await testToolCallFlow();
   await testAssistantMessagesRecordTheirModelPricesAndCost();
   await testIncludedModelMessagesRecordAZeroCost();

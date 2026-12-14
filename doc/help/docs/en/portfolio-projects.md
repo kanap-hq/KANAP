@@ -347,7 +347,9 @@ The budget is frozen the first time the project moves to **In progress**, at the
 - **Frozen by hand**: a project already under way had no budget
 - **Frozen again**: an administrator of the costs replaced it
 
-A project without a budget freezes it at its next move to **In progress**, whatever its status before. A project with a budget keeps it through every later status change.
+A project without a budget freezes it at its next move to **In progress**, whatever its status before. A project with a budget keeps it through every later status change. If you can read costs, the confirmation explains when the current estimate will become the budget and flags estimated days that will count as zero.
+
+In the detailed view, expand **Days not valued** to see why and open the relevant profile or effort allocation if you have access. If there are no active budget lines in your scope, you can create one in a new tab with the appropriate permission.
 
 Until the budget is frozen, the band shows today's estimate followed by **(not frozen)**, and no variance. The info icon beside it says why: the project has not moved to **In progress** yet, it was under way before the budget could be frozen (for example a project imported in progress), or it ended without one. With the **Member** level on Portfolio costs, **Freeze the budget** freezes today's estimate. Nothing is lost, so it asks nothing. The button shows on a project in progress, in testing or on hold.
 
@@ -406,7 +408,7 @@ For a covered person:
 - without a daily cost for the year, their estimate and remaining work add nothing: the line counts instead, and their logged time stays in the actual
 - when several lines cover the same person, their time comes off one line only: the line of their chosen rate, or else the line linked first
 
-In the share window, each covered member also gets a **Rate** list. Keep the cost of their contributor profile, or pick a quantity and price line of the budget line priced per day (see [Quantity and price](budget-lines.md#quantity-and-price)). Their logged time is then valued at that line's price, for each fiscal year. If that line cannot be found in a year, their time takes their own daily cost, then their contract type's, and the Costs tab shows a warning on the person. A member has one chosen rate per project: another linked line cannot give them a second one. If the line is found but its currency has no exchange rate for the year, their time is not valued.
+In the share window, each covered member also gets a **Rate** list. Keep the cost of their contributor profile, or pick a quantity and price line of the budget line priced per day (see [Quantity and price](budget-lines.md#quantity-and-price)). Their logged time is then valued at that line's price, for each fiscal year. If that line cannot be found in a year, their time takes their own daily cost, then their contract type's, and the warning next to their name shows the rate used even if they only have planned work that year. A member has one chosen rate per project: another linked line cannot give them a second one. If the line is found but its currency has no exchange rate for the year, their time is not valued.
 
 When someone leaves the team, their own daily rate applies again.
 

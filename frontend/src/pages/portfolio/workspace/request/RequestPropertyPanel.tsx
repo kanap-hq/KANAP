@@ -33,6 +33,7 @@ type RequestPropertyPanelProps = {
   focusSection?: Exclude<PanelSection, 'core'> | null;
   onCategoryChange: (value: string) => void;
   onCompanyChange: (value: string | null) => void;
+  trackSave?: (work: Promise<void>) => Promise<void>;
   onLocalUpdate: (updater: (prev: any) => any) => void;
   onRefetch: () => Promise<unknown>;
   onRequestorChange: (value: string | null) => void;
@@ -53,6 +54,7 @@ export default function RequestPropertyPanel({
   form,
   onCategoryChange,
   onCompanyChange,
+  trackSave,
   onLocalUpdate,
   onRefetch,
   onRequestorChange,
@@ -80,7 +82,8 @@ export default function RequestPropertyPanel({
       onLocalUpdate(optimisticUpdate);
     }
     try {
-      await action();
+      const work = action();
+      await (trackSave ? trackSave(work) : work);
       if (refetchOnSuccess) {
         await onRefetch();
       }
@@ -90,7 +93,7 @@ export default function RequestPropertyPanel({
       );
       await onRefetch();
     }
-  }, [onLocalUpdate, onRefetch, t]);
+  }, [trackSave, onLocalUpdate, onRefetch, t]);
 
   // An inactive source or category the record carries stays shown by its name.
   const sourceOptions = React.useMemo(() => withCarriedValue(sources, form?.source_id, classification?.sources), [classification?.sources, form?.source_id, sources]);
