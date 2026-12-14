@@ -384,6 +384,10 @@ async function testSeveralLinkedProjects(kind: Kind) {
       `SELECT id FROM portfolio_projects WHERE tenant_id = $1 AND item_number = 3`, [tenantId]);
     await runner.query('UPDATE spend_items SET project_id = $3 WHERE tenant_id = $1 AND id = $2 AND nature = $4',
       [tenantId, ids.charlie, hidden.id, kind]);
+    const reader = { portfolio_projects: 'reader' };
+    assert.equal(budgetListAccess({ permissions: reader }).projects, undefined);
+    assert.equal(budgetListAccess({ userId: 'invalid', permissions: reader }).projects, undefined);
+    assert.ok(budgetListAccess({ userId: '12345678-4321-1234-abcd-000000000001', permissions: reader }).projects);
     const noProjects = { manager: runner.manager, access: budgetListAccess({ userId: person, permissions: { budget: 'admin' } }) };
     const filtered = { ...ALL, filters: filters({ project_name: { filterType: 'set', values: ['Borealis'] } }) };
     const none = await svc.summary({ ...ALL, sort: 'project_name:ASC' }, noProjects);

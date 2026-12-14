@@ -1,6 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { isUUID } from 'class-validator';
-import { projectParticipantCondition, resolveBusinessContributorScopeForUser } from '../../auth/business-contributor-scope';
+import { isScopeUserId, projectParticipantCondition, resolveBusinessContributorScopeForUser } from '../../auth/business-contributor-scope';
 import { hasLevel } from '../../common/relations/relations-access';
 
 export type ProjectVisibility = 'all' | 'none' | { userId: string };
@@ -13,7 +12,7 @@ export function projectReader(ctx?: BudgetReader | null): ProjectReader | undefi
   if (!ctx || !hasLevel(ctx, 'portfolio_projects', 'reader')) return undefined;
   if (ctx.isAdmin) return async () => 'all';
   const userId = ctx.userId;
-  if (!userId || !isUUID(userId, '4')) return undefined;
+  if (!userId || !isScopeUserId(userId)) return undefined;
   let previous: { manager: EntityManager; tenantId: string; scope: Promise<ProjectVisibility> } | undefined;
   return (manager, tenantId) => {
     if (previous?.manager !== manager || previous.tenantId !== tenantId) {
