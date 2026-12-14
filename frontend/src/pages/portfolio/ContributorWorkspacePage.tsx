@@ -8,7 +8,7 @@ import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useLocale } from '../../i18n/useLocale';
 import { daysPerWeekFromMonth, formatFigure } from './figures';
-import useAutosave, { autosaveErrorMessage } from '../../hooks/useAutosave';
+import useAutosave, { autosaveErrorMessage, type AutosaveStatus } from '../../hooks/useAutosave';
 import { sendPatchBuffer, usePatchBuffer } from '../../hooks/patchBuffer';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { drawerMenuItemSx, longFormSurfaceFieldSx } from '../../theme/formSx';
@@ -339,6 +339,10 @@ export default function ContributorWorkspacePage() {
     onError: handleAutosaveError,
   });
 
+  // The daily cost saves on its own route (a PUT/DELETE on the rates, outside the patch buffer);
+  // its save state joins the autosave one in the shared indicator.
+  const [rateSaveStatus, setRateSaveStatus] = useState<AutosaveStatus>('idle');
+
   const flushPending = useCallback(() => sendPatchBuffer(
     patchBuffer,
     async (endpoint, patch) => {
@@ -518,6 +522,12 @@ export default function ContributorWorkspacePage() {
     || ''
   );
   const notFound = !isLoading && !isError && !member && !isSelfRoute;
+  // A rate save must never hide a conflict or signal success while another change is pending.
+  const saveStatus: AutosaveStatus = autosaveStatus === 'conflict' ? 'conflict'
+    : autosaveStatus === 'error' || rateSaveStatus === 'error' ? 'error'
+      : autosaveStatus === 'saving' || rateSaveStatus === 'saving' ? 'saving'
+        : autosaveStatus === 'pending' ? 'pending'
+          : rateSaveStatus === 'saved' ? 'saved' : autosaveStatus;
   const view = member ?? selfPlaceholder();
   const teamName = view.team_id
     ? (teams.find((team) => team.id === view.team_id)?.name || view.team_name || '')
@@ -651,7 +661,7 @@ export default function ContributorWorkspacePage() {
         onCopyReference={reference ? () => { void navigator.clipboard?.writeText(reference); } : undefined}
         nav={nav}
         metadata={isLoading || notFound ? undefined : metadata}
-        saveStatus={isLoading || notFound ? undefined : autosaveStatus}
+        saveStatus={isLoading || notFound ? undefined : saveStatus}
         actions={actions}
         properties={isLoading || notFound ? null : (
           <ContributorPropertiesDrawer
@@ -673,10 +683,12 @@ export default function ContributorWorkspacePage() {
             onManagerPicked={(id, name) => setPickedManager(id && name ? { id, name } : null)}
             dailyCost={canReadRates && member?.id ? (
               <ContributorDailyCostRow
+                key={member.id}
                 contributorId={String(member.id)}
                 employmentTypeId={drawerValues.employment_type_id}
                 employmentTypes={employmentTypes}
                 canEdit={hasLevel('portfolio_costs', 'admin')}
+                onStatusChange={setRateSaveStatus}
               />
             ) : undefined}
           />
