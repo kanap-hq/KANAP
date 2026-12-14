@@ -12,12 +12,9 @@ Navigieren Sie zu **IT-Landschaft > Schnittstellenkarte**, um die Visualisierung
 
 ## Die Visualisierung verstehen
 
-Die Karte verwendet ein kraftgerichtetes Graph-Layout, in dem:
+Beim Öffnen und bei geänderten Filterergebnissen passt die Karte den Ausschnitt so an, dass alle Anwendungen sichtbar sind. Jedes Rechteck zeigt eine Anwendung und die Anzahl ihrer Schnittstellen. Die Pfeile zeigen die Richtung des Datenflusses.
 
-- **Knoten** Anwendungen darstellen
-- **Kanten** Schnittstellen zwischen Anwendungen darstellen
-- **Kantenbeschriftungen** die Schnittstellen-ID auf jeder Verbindung anzeigen
-- **Knotengröße** widerspiegelt, wie viele Schnittstellen die Anwendung berühren
+Wählen Sie unter **Kantenbeschriftung** zwischen **Schnittstellencode** (Standard), **Referenz** und **Name**. Fehlt der Code, erscheint die Referenz, zum Beispiel `INT-8`. Zoom und Auswahl bleiben beim Wechsel der Beschriftung erhalten.
 
 ### Geschäftliche vs. technische Ansicht
 
@@ -35,7 +32,7 @@ Wechseln Sie zwischen den beiden Ansichtsmodi mit dem Schalter **Middleware anze
 - Erweitert jede Schnittstelle in ihren tatsächlichen Datenpfad (Quelle -> Middleware -> Ziel)
 - Am besten geeignet, um die technische Architektur zu verstehen
 
-Eine kurze Beschriftung unter der Seitenkopfzeile erinnert Sie daran, welche Ansicht aktiv ist.
+Alle Abschnitte einer Schnittstelle tragen dieselbe Beschriftung. Ihre Wahl gilt für beide Ansichten und für den SVG- und PNG-Export.
 
 ---
 
@@ -94,7 +91,7 @@ Das Steuerpanel auf der linken Seite der Karte bietet diese Werkzeuge:
 | Zoom - | **Verkleinern** | Zoom-Stufe verringern |
 | Raster | **Am Raster ausrichten** | Alle Knoten an einem Raster ausrichten für sauberere Layouts |
 | SVG | **SVG exportieren** | Aktuelle Ansicht als Vektorbild herunterladen |
-| PNG | **PNG exportieren** | Aktuelle Ansicht als Rasterbild herunterladen |
+| PNG | **PNG exportieren** | Gesamte Karte als Rasterbild herunterladen |
 
 Die Schaltflächen Einfrieren und Auto-Zentrieren ändern ihre Farbe, wenn sie aktiv sind, sodass Sie auf einen Blick erkennen können, ob sie ein- oder ausgeschaltet sind. Sie können auch mit dem Mausrad zoomen und durch Klicken und Ziehen des Hintergrunds verschieben.
 

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { readXlsxGrid } from '../../common/xlsx/read';
 import type { QueryRunner } from 'typeorm';
 import { CsvExportService } from '../../common/csv/csv-export.service';
 import { CsvImportService } from '../../common/csv/csv-import.service';
@@ -79,7 +80,7 @@ async function inTenant(fn: (ctx: Ctx) => Promise<void>) {
 
 function importCsv(ctx: Ctx, content: string | Buffer, params: Partial<CsvImportParams> = {}): Promise<CsvImportResult> {
   return ctx.csv.import(
-    { buffer: Buffer.isBuffer(content) ? content : Buffer.from(content), originalname: 'apps.csv' } as Express.Multer.File,
+    { buffer: Buffer.isBuffer(content) ? content : Buffer.from(content), originalname: Buffer.isBuffer(content) ? 'apps.xlsx' : 'apps.csv' } as Express.Multer.File,
     { dryRun: false, operation: 'upsert', ...params },
     { manager: ctx.runner.manager, tenantId: ctx.tenantId, access: { isAdmin: true, permissions: {} } },
   );
@@ -119,6 +120,27 @@ function rowsOf(content: string): Array<Record<string, string>> {
   return lines.slice(1).map((line) => Object.fromEntries(split(line).map((cell, i) => [header[i], cell])));
 }
 
+async function testReadingCopy() {
+  await inTenant(async (ctx) => {
+    const options = { manager: ctx.runner.manager, tenantId: ctx.tenantId, preset: 'reading' };
+    for (const [language, wholeGroup] of [['fr', 'Tout le groupe'], ['en', 'Whole group'], ['de', 'Gesamter Konzern'], ['es', 'Todo el grupo']] as const) {
+      const file = await ctx.csv.export({ ...options, language, query: { q: 'Beta' } });
+      const rows = rowsOf(file.content);
+      assert.equal(rows.length, 1, 'the copy follows the list search');
+      const cells = Object.values(rows[0]);
+      assert.equal(cells.length, 5);
+      assert.deepEqual(cells.slice(1, 3), ['Beta', wholeGroup]);
+      const refused = await importCsv(ctx, file.content, { dryRun: true });
+      assert.ok(refused.errors.some((error) => error.row === 0 && error.code === 'CSV_HEADER_MISSING_COLUMNS'), 'reading copy rejected before any row');
+    }
+    const workbook = await ctx.csv.export({ ...options, language: 'fr', format: 'xlsx' });
+    const grid = readXlsxGrid(workbook.content);
+    assert.ok(grid.rows.some((row) => row[2]?.kind === 'text' && row[2].value === 'Tout le groupe'));
+    const refused = await importCsv(ctx, workbook.content, { dryRun: true });
+    assert.ok(refused.errors.some((error) => error.row === 0 && error.code === 'CSV_HEADER_MISSING_COLUMNS'));
+  });
+}
+
 async function testExportImportsBackUnchanged() {
   await inTenant(async (ctx) => {
     const before = await Promise.all(Object.values(ctx.apps).map((id) => audienceOf(ctx, id)));
@@ -155,6 +177,10 @@ async function testReservedCharactersInNames() {
     await ctx.runner.query(`INSERT INTO application_departments (tenant_id, application_id, department_id) VALUES ($1, $2, $3)`, [ctx.tenantId, ctx.apps.gamma, lab.id]);
     const before = await Promise.all(Object.values(ctx.apps).map((id) => audienceOf(ctx, id)));
     const exported = await ctx.csv.export({ manager: ctx.runner.manager, tenantId: ctx.tenantId, language: 'en', scope: 'data' });
+    const copy = await ctx.csv.export({ manager: ctx.runner.manager, tenantId: ctx.tenantId, language: 'en', preset: 'reading' });
+    const delta = rowsOf(copy.content).find((row) => row['Application (read only)'] === 'Delta');
+    assert.equal(delta?.Companies, 'Nord; Est \\ SA');
+    assert.equal(delta?.Departments, 'R;D · Nord; Est \\ SA');
     const byName = new Map(rowsOf(exported.content).map((row) => [row.Name, row]));
     assert.equal(byName.get('Delta')?.Companies, 'Nord\\; Est \\\\ SA', 'its ; and \\ escaped');
     assert.equal(byName.get('Delta')?.Departments, 'R\\;D', 'a department\'s ; escaped');
@@ -176,9 +202,11 @@ async function testImportRefusesRowByRow() {
       'Delta,__ALL__,Ops',
       'Gamma,Old,',
       'Epsilon,South,Sales',
-      'Zeta,Nowhere,',
+      'Zeta,Société inconnue SA,',
       'Eta,COMP-1; South,Finance',
       'Beta,-,',
+      'Theta,North,Support',
+      'Iota,North,Finance · West',
     ];
     const check = await importCsv(ctx, lines.join('\n') + '\n', { dryRun: true });
     assert.equal(check.ok, false);
@@ -188,7 +216,12 @@ async function testImportRefusesRowByRow() {
       '5 departments APPLICATION_DEPARTMENT_OUTSIDE_COMPANIES',
       '6 companies APPLICATION_COMPANY_NOT_FOUND',
       '7 departments APPLICATION_DEPARTMENT_AMBIGUOUS',
-    ], 'each refusal for its row, coded as the writer\'s, the other rows read on');
+      '9 departments APPLICATION_DEPARTMENT_NOT_FOUND',
+      '10 departments APPLICATION_COMPANY_NOT_FOUND',
+    ].sort(), 'each refusal for its row, coded as the writer\'s, the other rows read on');
+    assert.equal(check.errors.find((error) => error.row === 6)?.params?.name, 'Société inconnue SA');
+    assert.equal(check.errors.find((error) => error.row === 9)?.params?.name, 'Support');
+    assert.equal(check.errors.find((error) => error.row === 10)?.params?.name, 'West');
     assert.equal(check.errors.find((error) => error.row === 4)?.params?.name, 'Old', 'the refusal names the company');
     assert.deepEqual(await audienceOf(ctx, ctx.apps.alpha), {
       all: false, companies: [ctx.companies.north, ctx.companies.south].sort(), departments: [ctx.departments.financeNorth, ctx.departments.opsSouth].sort(),
@@ -216,6 +249,7 @@ async function testImportRefusesRowByRow() {
 }
 
 runSpecs('application-csv-companies.integration.spec', [
+  ['reading copy', testReadingCopy],
   ['export imports back unchanged', testExportImportsBackUnchanged],
   ['reserved characters in names', testReservedCharactersInNames],
   ['import refuses row by row', testImportRefusesRowByRow],

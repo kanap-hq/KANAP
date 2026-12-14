@@ -381,6 +381,27 @@ export async function loadPageContext(
     markDeleted(deleted, 'analytics_category', collected.categories, rows);
   }
 
+  // A readable budget line already names its dimensions and values. If they have gone, recover
+  // just their last names from the deletion entries. Keep the deleted marker when no name survives.
+  if (entry.table === 'spend_items' && recordReadable) {
+    const axes = [...collected.axes].filter(axis => !dimensions.has(axis));
+    const values = [...collected.categories].filter(value => !categories.has(value));
+    if (axes.length || values.length) {
+      const names: Array<{ table_name: string; id: string; name: string }> = await reader.manager.query(
+        `SELECT DISTINCT ON (table_name, record_id) table_name, record_id::text AS id, before_json->>'name' AS name
+           FROM audit_log a
+          WHERE tenant_id = $1 AND action = 'delete' AND jsonb_typeof(before_json->'name') = 'string'
+            AND ((table_name = 'analytics_axes' AND record_id = ANY($2::uuid[]))
+              OR (table_name = 'analytics_categories' AND record_id = ANY($3::uuid[])))
+          ORDER BY table_name, record_id, created_at DESC, a.id DESC`,
+        [tenantId, axes, values],
+      );
+      for (const row of names) {
+        if (row.name.trim()) (row.table_name === 'analytics_axes' ? dimensions : categories).set(row.id, row.name);
+      }
+    }
+  }
+
   // A connection's endpoints and a segment's equipment store an entity code; the connection page
   // names it as its IT settings do, never the raw code.
   const entityLabels = new Map<string, string>();
