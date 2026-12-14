@@ -48,6 +48,8 @@ El historial también lista los cambios en los elementos de un registro. En una 
 - las aplicaciones, tecnologías y activos vinculados;
 - las tareas.
 
+Tras eliminar una dimensión analítica o un valor, el historial de la línea presupuestaria sigue mostrando su último nombre si consta en el registro de auditoría.
+
 En una columna de presupuesto construida con **Cantidad y precio**, la entrada de una introducción de importes también indica qué cambió en el cálculo, justo encima del cambio de importes:
 
 - cada propiedad modificada de una línea valorada: calendario, cantidad, unidad, precio unitario, precio por, frecuencia, días por mes o periodo. La línea se nombra por su descripción, o por su número cuando no tiene. Por ejemplo: «Línea valorada Consultor, calendario: Francia → Alemania»;
