@@ -252,7 +252,14 @@ async function testReservedCharactersInNames() {
     await ctx.runner.query(`INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'qa', 'Lab;2')`, [ctx.tenantId, ctx.apps.delta]);
     const { content, cells } = await exportedCells(ctx);
     assert.equal(cells.get('Delta'), 'prod/EU\\:West\\;1\\/a\\|b\\\\c:Est\\: Nord\\|Sud \\\\ SA; qa/Lab\\;2', 'each reserved character escaped');
+    const copy = await ctx.csv.export({ manager: ctx.runner.manager, tenantId: ctx.tenantId, language: 'fr', preset: 'reading' });
+    assert.ok(copy.content.includes('Prod (EU:West;1/a|b\\c) · Est: Nord|Sud \\ SA; QA (Lab;2)'), 'the reading copy keeps literal punctuation');
+    assert.ok(copy.content.includes('Prod · North, South'), 'a deployment names its companies');
     const before = await deploymentsOf(ctx, 'Delta');
+    const french = await ctx.csv.export({ manager: ctx.runner.manager, tenantId: ctx.tenantId, language: 'fr', preset: 'enrichment' });
+    const roundTrip = await importCsv(ctx, french.content, { dryRun: true });
+    assert.deepEqual(roundTrip.errors, [], 'French enrichment file with escaped names');
+    assert.equal(roundTrip.unchanged, 5);
     const check = await importCsv(ctx, content, { dryRun: true });
     assert.deepEqual(check.errors, [], 'the export imports back without an error');
     assert.deepEqual([check.inserted, check.updated, check.unchanged], [0, 0, 5], 'nothing changes');

@@ -566,6 +566,7 @@
     "fullExport": "Full export",
     "customSelection": "Custom selection",
     "fieldsSelected": "{{selected}} of {{total}} fields selected",
+    "applicationsTemplateHint": "In Companies, enter North; South or __ALL__ for the whole group.\nIn Deployments, enter prod/Europe:North|South; qa",
     "downloadTemplate": "Download template",
     "downloadExample": "Download an example",
     "uploadDescription": "Upload a CSV with semicolon separators and exact column titles from the template.",
@@ -721,6 +722,8 @@
     },
     "presets": {
       "applications": {
+        "full": "Full export (for reimport)",
+        "reading": "Companies and deployments (read only)",
         "enrichment": "Data enrichment"
       },
       "assets": {
