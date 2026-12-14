@@ -83,12 +83,13 @@ const BORN_EMPTY_AFTER_THE_COPIES: Record<string, string[]> = {
 };
 
 /**
- * The same, for a child table an application's history reads by its parent only: the companies a
- * deployment serves (`app_instance_companies`, created empty by 1856580000000: every deployment was
- * shared before it).
+ * Child labels read by parent only, with no earlier history. Deployments were shared before
+ * 1856580000000 introduced their companies. Migration 1856600000000 backfills interface instances
+ * from existing bindings without writing history entries for them.
  */
-const BORN_EMPTY_BY_PARENT_AFTER_THE_COPIES: Record<string, string[]> = {
+const NEW_PARENT_ONLY_LABELS: Record<string, string[]> = {
   applications: ['app_instance_companies'],
+  interfaces: ['interface_instances'],
 };
 
 /**
@@ -105,7 +106,7 @@ function migrationDating(): Record<string, Dating> {
     const copy: Dating = { own: [...dating.own].sort() };
     const born = BORN_EMPTY_AFTER_THE_COPIES[table] ?? [];
     const byRecord = [...new Set([...(dating.byRecord ?? []), ...born])].sort();
-    const byParent = [...new Set([...(dating.byParent ?? []), ...born, ...(BORN_EMPTY_BY_PARENT_AFTER_THE_COPIES[table] ?? [])])].sort();
+    const byParent = [...new Set([...(dating.byParent ?? []), ...born, ...(NEW_PARENT_ONLY_LABELS[table] ?? [])])].sort();
     if (byRecord.length) copy.byRecord = byRecord;
     if (byParent.length) copy.byParent = byParent;
     if (dating.byPayload && Object.keys(dating.byPayload).length) {

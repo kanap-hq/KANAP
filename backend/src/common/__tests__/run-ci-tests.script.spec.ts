@@ -80,7 +80,7 @@ function testRaceSpecPattern() {
 // The specs that refuse a developer's appdb: the race specs by name, the others by their marker.
 function testThrowawayOnly() {
   assert.equal(runner.throwawayOnly('src/spend/__tests__/spend-versions-race.integration.spec.ts'), true, 'a race spec');
-  for (const file of [
+  const expectedMarked = [
     'src/applications/__tests__/application-classification.integration.spec.ts',
     'src/applications/__tests__/application-classification-concurrency.integration.spec.ts',
     'src/applications/__tests__/application-classification-http-permissions.integration.spec.ts',
@@ -91,7 +91,9 @@ function testThrowawayOnly() {
     'src/installation/__tests__/installation-feed-settings.integration.spec.ts',
     'src/common/__tests__/startup-migrations-concurrency.spec.ts',
     'src/common/__tests__/startup-migrations-lock-session.spec.ts',
-  ]) {
+    'src/migrations/__tests__/interface-instances-links.integration.spec.ts',
+  ];
+  for (const file of expectedMarked) {
     assert.equal(runner.throwawayOnly(file), true, `marked: ${file}`);
     const source = fs.readFileSync(backendPath(file), 'utf8');
     assert.match(source, /assertThrowawayDatabase\(/, `the marker goes with the guard: ${file}`);
@@ -100,8 +102,8 @@ function testThrowawayOnly() {
   assert.equal(runner.throwawayOnly('src/spend/__tests__/version-totals.integration.spec.ts'), false);
   // This spec names the marker in its comments: it is not marked, so it runs on appdb.
   assert.equal(runner.throwawayOnly('src/common/__tests__/run-ci-tests.script.spec.ts'), false, 'naming the marker is not carrying it');
-  // Every spec that calls the guard (a statement of its own) carries the marker, so the runner leaves it out on appdb, and
-  // the five specs above are the only ones marked.
+  // Every spec that calls the guard carries the marker, so the runner leaves it out on appdb.
+  // Outside the race specs, only the specs above carry the marker.
   const guarded: string[] = [];
   const marked: string[] = [];
   (function walk(dir: string) {
@@ -117,7 +119,7 @@ function testThrowawayOnly() {
       }
     }
   })(backendPath('src'));
-  assert.equal(guarded.length, 10, guarded.join(', '));
+  assert.equal(guarded.length, expectedMarked.length, guarded.join(', '));
   for (const file of guarded) assert.equal(runner.throwawayOnly(file), true, `guarded and marked: ${file}`);
   assert.deepEqual(marked.sort(), [...guarded].sort(), 'the marked specs are the guarded ones');
 }

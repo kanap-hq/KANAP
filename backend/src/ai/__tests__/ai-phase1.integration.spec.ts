@@ -946,7 +946,7 @@ async function insertCrossTenantLeakShapes(
   await setCurrentTenant(runner, tenantB);
 
   const bridgeInstanceId = randomUUID();
-  await runner.query(
+  const insertBridgeDeployment = () => runner.query(
     `INSERT INTO app_instances (
        id, tenant_id, application_id, environment, lifecycle, sso_enabled, mfa_supported,
        status, base_url, notes, created_at, updated_at
@@ -960,6 +960,13 @@ async function insertCrossTenantLeakShapes(
       'Bridge instance from tenant B into tenant A application',
     ],
   );
+  await runner.query('SAVEPOINT cross_tenant_deployment');
+  await assert.rejects(insertBridgeDeployment, { code: '23503', constraint: 'fk_app_instances_application' });
+  await runner.query('ROLLBACK TO SAVEPOINT cross_tenant_deployment');
+
+  // Reproduce a legacy row predating the tenant-scoped key for the reads without RLS below.
+  await runner.query('ALTER TABLE app_instances DROP CONSTRAINT fk_app_instances_application');
+  await insertBridgeDeployment();
 
   await runner.query(
     `INSERT INTO application_projects (tenant_id, application_id, project_id, created_at)
@@ -2546,6 +2553,12 @@ async function testAiEntityServicePhase1TenantDefenseInDepth() {
     await runner.rollbackTransaction();
     await runner.release();
   }
+  const restored = await dataSource.query(
+    `SELECT 1 FROM pg_constraint
+      WHERE conrelid = 'app_instances'::regclass AND confrelid = 'applications'::regclass
+        AND conname = 'fk_app_instances_application' AND contype = 'f'`,
+  );
+  assert.equal(restored.length, 1, 'rollback restored the tenant-scoped deployment key');
 }
 
 async function testAiToolRegistryIsolationCoverageTracksRegisteredTools() {
