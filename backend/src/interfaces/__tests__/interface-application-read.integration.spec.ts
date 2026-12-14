@@ -10,6 +10,8 @@ import { readApplicationInterfaces, readMiddlewareLegInventory, type MiddlewareL
 import { parseInterfaceInstanceSelection, type InterfaceInstanceSelectionInput } from '../interface-instance-selection';
 import type { InterfaceUsageReader } from '../services/interfaces-base.service';
 import { InterfacesListService } from '../services/interfaces-list.service';
+import { InterfacesService } from '../services/interfaces.service';
+import { InterfacesController } from '../interfaces.controller';
 import { seedTenant, setCurrentTenant } from './interface-seed-helpers';
 import { seedMixedEnvironments, seedParallelRelays, seedTwoSites, withMultipleProductions } from './interface-usage-reference';
 
@@ -287,6 +289,37 @@ async function plan() {
   });
 }
 
+/** The service: the controller's answer without option, `readApplicationInterfaces` with the reader. */
+async function service() {
+  await inRolledBackTransaction(async (runner) => {
+    const w = await seedMixedEnvironments(runner);
+    await setCurrentTenant(runner, w.tenantId);
+    const { manager } = runner;
+    const list = new InterfacesListService(null as any, null as any, null as any, null as any, null as any, null as any);
+    const interfaces = new InterfacesService(list, undefined!, undefined!, undefined!);
+    const controller = new InterfacesController(interfaces, undefined!, undefined!, undefined!, runner.connection);
+    const usageReader = readerOf(w.tenantId);
+    const ctx = { ...usageReader, manager, userRoles: [] } as any;
+    for (const app of [w.records, w.hub]) {
+      const legacy = await controller.listByApplication(app, ctx);
+      assert.deepEqual(await interfaces.listByApplication(app, w.tenantId, { manager }), legacy);
+      assert.ok(legacy.items.length > 0 && legacy.items.every((item) => !('interface_instance_id' in item)), app);
+      assert.deepEqual(await interfaces.listByApplication(app, w.tenantId, { manager, usageReader }),
+        await readApplicationInterfaces(manager, w.tenantId, usageReader, app));
+      const qa = parseInterfaceInstanceSelection({ environment: 'qa' });
+      assert.deepEqual(await interfaces.listByApplication(app, w.tenantId, { manager, usageReader, interfaceInstanceSelection: qa }),
+        await readApplicationInterfaces(manager, w.tenantId, usageReader, app, qa));
+    }
+    await assert.rejects(interfaces.listByApplication(w.records, w.tenantId,
+      { manager, interfaceInstanceSelection: parseInterfaceInstanceSelection({}) }), /needs its usage reader/);
+    const contributor = await seedPerson(runner, w.tenantId, { first: 'Evan', last: 'Lee' },
+      { applications: 'reader' }, { exactRoleName: 'Business Contributor' });
+    await assert.rejects(controller.listByApplication(w.records, { ...ctx, userId: contributor.id }), ForbiddenException);
+    await assert.rejects(interfaces.listByApplication(w.records, w.tenantId,
+      { manager, usageReader: { ...usageReader, userId: contributor.id } }), ForbiddenException);
+  });
+}
+
 void runSpecs('interface-application-read', [
   ['§ 2.4 shared extraction under Prod to Prod, Prod deployment on QA', sharedExtraction],
   ['§ 2.1 two productions, § 2.5 each relay its legs', sitesAndRelays],
@@ -295,4 +328,5 @@ void runSpecs('interface-application-read', [
   ['unbound interface and historical parity', historicalParity],
   ['restricted contributor, foreign application, two tenants', access],
   ['constant queries for 1 and 200 usages', plan],
+  ['the service: historical without option, target with its reader', service],
 ]);

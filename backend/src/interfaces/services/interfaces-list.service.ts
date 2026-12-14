@@ -31,16 +31,24 @@ import {
   parseInterfaceInstanceSelection,
   type InterfaceInstanceSelection,
 } from '../interface-instance-selection';
+import { readApplicationInterfaces } from '../interface-application-read';
+import { readInterfaceMap, type InterfaceMap } from '../interface-map-read';
 import {
   assertInterfaceUsageReader,
   InterfacesBaseService,
   ServiceOpts,
   RouteType,
   type InterfaceDetailOptions,
+  type InterfaceUsageReader,
 } from './interfaces-base.service';
 
 /** Server-side only: the target projection of the list, and the interface instances it keeps. */
 export type InterfaceListOptions = InterfaceDetailOptions & { interfaceInstanceSelection?: InterfaceInstanceSelection };
+/** Options that ask for the target projection, and those that cannot. */
+export type TargetListOptions = InterfaceListOptions & { usageReader: InterfaceUsageReader };
+export type HistoricalListOptions = ServiceOpts & { usageReader?: undefined; interfaceInstanceSelection?: undefined };
+export type HistoricalInterfaceMap = ReturnType<InterfacesListService['historicalMap']>;
+export type HistoricalApplicationInterfaces = ReturnType<InterfacesListService['historicalByApplication']>;
 
 /**
  * Per interface, its kept instances (`selectionSql`): their attachments, their number and their usages,
@@ -510,12 +518,26 @@ export class InterfacesListService extends InterfacesBaseService {
     return none ? [...values, { value: null, label: null }] : values;
   }
 
+  /** The interfaces of an application; with a usage reader, one entry per interface instance and deployment. */
+  listByApplication(applicationId: string, tenantId: string, opts: TargetListOptions): ReturnType<typeof readApplicationInterfaces>;
+  listByApplication(applicationId: string, tenantId: string, opts?: HistoricalListOptions): HistoricalApplicationInterfaces;
+  listByApplication(applicationId: string, tenantId: string, opts?: InterfaceListOptions):
+    Promise<Awaited<ReturnType<typeof readApplicationInterfaces> | HistoricalApplicationInterfaces>>;
+  async listByApplication(applicationId: string, tenantId: string, opts?: InterfaceListOptions) {
+    if (opts?.usageReader) {
+      return readApplicationInterfaces(opts.manager ?? this.repo.manager, tenantId, opts.usageReader, applicationId,
+        opts.interfaceInstanceSelection);
+    }
+    if (opts?.interfaceInstanceSelection) throw new Error('An interface instance selection needs its usage reader.');
+    return this.historicalByApplication(applicationId, tenantId, opts);
+  }
+
   /**
    * The interfaces of an application: one row per interface and environment it is bound in, and
    * one row with `environment: null` for an interface the application is the source or target of
    * that has no binding yet. Count interfaces by distinct `id`.
    */
-  async listByApplication(applicationId: string, tenantId: string, opts?: ServiceOpts) {
+  private async historicalByApplication(applicationId: string, tenantId: string, opts?: ServiceOpts) {
     if (!tenantId) throw new Error('Tenant context is required');
     const appId = this.normalizeRequiredText(applicationId, 'applicationId');
     const mg = opts?.manager ?? this.repo.manager;
@@ -645,10 +667,27 @@ export class InterfacesListService extends InterfacesBaseService {
     return { items };
   }
 
+  /** The interface map; with a usage reader, the target projection, whose selection comes from the options only (Prod by default). */
+  getMap(query: any, tenantId: string, opts: TargetListOptions): Promise<InterfaceMap>;
+  getMap(query: any, tenantId: string, opts?: HistoricalListOptions): HistoricalInterfaceMap;
+  getMap(query: any, tenantId: string, opts?: InterfaceListOptions): Promise<InterfaceMap | Awaited<HistoricalInterfaceMap>>;
+  async getMap(query: any, tenantId: string, opts?: InterfaceListOptions) {
+    if (opts?.usageReader) {
+      const manager = opts.manager ?? this.repo.manager;
+      const settings = await this.itOpsSettings.getSettings(tenantId, { manager });
+      const lifecycles = this.normalizeLifecycleFilters(query?.lifecycles, (settings.lifecycleStates || []).map((item) => item.code));
+      const includeBindings = String(query?.includeBindings ?? 'true').toLowerCase() !== 'false';
+      const selection = opts.interfaceInstanceSelection ?? parseInterfaceInstanceSelection({ environment: 'prod' });
+      return readInterfaceMap(manager, tenantId, opts.usageReader, { selection, lifecycles, includeBindings });
+    }
+    if (opts?.interfaceInstanceSelection) throw new Error('An interface instance selection needs its usage reader.');
+    return this.historicalMap(query, tenantId, opts);
+  }
+
   /**
    * Get map data for interface visualization.
    */
-  async getMap(query: any, tenantId: string, opts?: ServiceOpts) {
+  private async historicalMap(query: any, tenantId: string, opts?: ServiceOpts) {
     if (!tenantId) {
       throw new Error('Tenant context is required');
     }

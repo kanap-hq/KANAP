@@ -94,7 +94,8 @@ async function mixedEnvironments() {
 
     // Sorting on a counter, ties by id: list, its pages and listIds agree, with and without an instance filter.
     for (const [input, sort, expected] of [
-      [{}, 'usage_count:DESC', [w.labRoute.id, w.pharmacyRoute.id, w.direct, empty]],
+      // Pharmacy and the witnessed direct route both count two usages: the id breaks the tie, as the product does.
+      [{}, 'usage_count:DESC', [w.labRoute.id, ...[w.pharmacyRoute.id, w.direct].sort(), empty]],
       [{ environment: 'qa' }, 'usage_count:ASC', null],
       [{}, 'environment_count:DESC', null],
     ] as Array<[InterfaceInstanceSelectionInput, string, string[] | null]>) {

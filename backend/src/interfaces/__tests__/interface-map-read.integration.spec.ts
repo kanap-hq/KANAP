@@ -10,6 +10,17 @@ import { parseInterfaceInstanceSelection, type InterfaceInstanceSelectionInput }
 import { readInterfaceMap, type InterfaceMap, type InterfaceMapOptions } from '../interface-map-read';
 import { readInterfaceUsage } from '../interface-usage-read';
 import { assertInterfaceUsageReader, type InterfaceUsageReader } from '../services/interfaces-base.service';
+import { Application } from '../../applications/application.entity';
+import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
+import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import { Location } from '../../locations/location.entity';
+import { Tenant } from '../../tenants/tenant.entity';
+import { InterfaceEntity } from '../interface.entity';
+import { InterfaceLeg } from '../interface-leg.entity';
+import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
+import { InterfacesController } from '../interfaces.controller';
+import { InterfacesListService } from '../services/interfaces-list.service';
+import { InterfacesService } from '../services/interfaces.service';
 import { seedTenant, setCurrentTenant } from './interface-seed-helpers';
 import {
   seedFork, seedMixedEnvironments, seedParallelRelays, seedTwoSites, withMultipleProductions,
@@ -239,6 +250,41 @@ async function plan(runner: QueryRunner) {
   assert.equal(totals[0], totals[1], 'the same queries for 1 and 200 instances');
 }
 
+/** The service: the controller's answer without option, `readInterfaceMap` with the reader; the query never selects. */
+async function service(runner: QueryRunner) {
+  const w = await seedMixedEnvironments(runner);
+  await setCurrentTenant(runner, w.tenantId);
+  const { manager } = runner;
+  const list = new InterfacesListService(manager.getRepository(InterfaceEntity), manager.getRepository(InterfaceLeg),
+    manager.getRepository(InterfaceMiddlewareApplication), manager.getRepository(Application), manager.getRepository(InterfaceBinding),
+    new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), {} as any));
+  const interfaces = new InterfacesService(list, undefined!, undefined!, undefined!);
+  const controller = new InterfacesController(interfaces, undefined!, undefined!, undefined!, runner.connection);
+  const usageReader = reader(w.tenantId);
+  const ctx = { ...usageReader, manager, userRoles: [] } as any;
+  const query = { environment: 'qa', lifecycles: 'active' };
+  const legacy: any = await controller.getMap(query as any, ctx);
+  assert.deepEqual(await interfaces.getMap(query, w.tenantId, { manager }), legacy);
+  assert.ok(legacy.interfaces.length > 0 && legacy.interfaces.every((i: any) => !('instances' in i)) && !('technical' in legacy));
+  const slipped = { ...query, used_environment: 'prod', usageReader: ctx,
+    interfaceInstanceSelection: parseInterfaceInstanceSelection({ environment: 'qa' }) };
+  assert.deepEqual(await interfaces.getMap(slipped, w.tenantId, { manager }), legacy);
+
+  const qa = { manager, usageReader, interfaceInstanceSelection: parseInterfaceInstanceSelection({ environment: 'qa' }) };
+  assert.deepEqual(await interfaces.getMap({}, w.tenantId, qa), await map(runner, w.tenantId, { environment: 'qa' }));
+  const prod = await map(runner, w.tenantId, { environment: 'prod' });
+  assert.deepEqual(await interfaces.getMap({}, w.tenantId, { manager, usageReader }), prod);
+  assert.deepEqual(await interfaces.getMap({ ...slipped, environment: 'all' }, w.tenantId, { manager, usageReader }), prod);
+  await assert.rejects(interfaces.getMap({}, w.tenantId, { manager, interfaceInstanceSelection: qa.interfaceInstanceSelection }),
+    /needs its usage reader/);
+
+  const contributor = await seedPerson(runner, w.tenantId, { first: 'Evan', last: 'Lee' },
+    { applications: 'reader' }, { exactRoleName: 'Business Contributor' });
+  await assert.rejects(controller.getMap(query as any, { ...ctx, userId: contributor.id }), ForbiddenException);
+  await assert.rejects(interfaces.getMap({}, w.tenantId, { manager, usageReader: { ...usageReader, userId: contributor.id } }),
+    ForbiddenException);
+}
+
 void runSpecs('interface-map-read', [
   ['§ 2.4 one extraction serves two attachments', () => inRolledBackTransaction(mixedEnvironments)],
   ['§ 2.5 parallel relays and documented passages', () => inRolledBackTransaction(parallelRelays)],
@@ -246,4 +292,5 @@ void runSpecs('interface-map-read', [
   ['§ 2.3 the Y both ways', () => inRolledBackTransaction(forks)],
   ['rights and two tenants', () => inRolledBackTransaction(access)],
   ['constant queries for 1 and 200 instances', () => inRolledBackTransaction(plan)],
+  ['the service: historical without option, target with its reader', () => inRolledBackTransaction(service)],
 ]);
