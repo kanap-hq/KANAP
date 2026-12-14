@@ -179,6 +179,19 @@ export function personEmailNotAnAddress(email: string): BadRequestException {
   });
 }
 
+// A new address has no row to lock. Claim its case-insensitive key until commit, before
+// checking availability in a fresh statement. Existing people are always locked first.
+// Imports take the keys in a common order, even when two files reverse the rows.
+async function claimAddresses(manager: EntityManager, addresses: string[]) {
+  if (!addresses.length) return;
+  await manager.query(
+    `SELECT pg_advisory_xact_lock(key)
+       FROM (SELECT DISTINCT hashtextextended('person-email:' || app_current_tenant()::text || ':' || lower(address), 0) AS key
+               FROM unnest($1::text[]) AS file(address) ORDER BY key) AS claims`,
+    [addresses],
+  );
+}
+
 /**
  * The address a request gives for a person, read before anything is written and in the same words for
  * whoever writes it: `createUser` (the route, the Microsoft sign-in, the trial activation, the sample
@@ -193,6 +206,7 @@ async function assertPersonEmailFree(repo: Repository<User>, email: unknown, exc
   // The address of an existing person, whatever their status and in any case, is refused and that
   // person left as they are. A caller that finds or creates looks the person up first (Microsoft
   // sign-in, the sample data script).
+  await claimAddresses(repo.manager, [value]);
   const lookup = repo
     .createQueryBuilder('u')
     .select('u.id')
@@ -1321,13 +1335,27 @@ export class UsersService {
 
     // The rows of the people the file names are locked before they are read (see lockPeople).
     const fileEmails = [...new Set(read.rows.map((row) => cellText(row, 'email', 'enrich')).filter((email) => email !== ''))];
-    const named: Array<{ id: string }> = fileEmails.length > 0
-      ? await (opts?.manager ?? repo.manager).query(
-        `SELECT id FROM users WHERE tenant_id = app_current_tenant() AND email = ANY($1::text[])`,
+    const matches = (): Promise<Array<{ id: string; address: string }>> => fileEmails.length
+      ? repo.manager.query(
+        `SELECT u.id, file.address FROM unnest($1::text[]) AS file(address)
+           JOIN users u ON u.tenant_id = app_current_tenant() AND lower(u.email) = lower(file.address)`,
         [fileEmails],
       )
-      : [];
-    await lockPeople(opts?.manager ?? repo.manager, named.map((row) => row.id));
+      : Promise.resolve([]);
+    const ids = new Set((await matches()).map((person) => person.id));
+    await lockPeople(repo.manager, [...ids]);
+    if (!dryRun) await claimAddresses(repo.manager, fileEmails);
+    // Re-read after waiting. A new match outside our locked rows needs a fresh check,
+    // never an update based on the previous person's permissions.
+    const byAddress = new Map<string, string[]>();
+    for (const { id, address } of await matches()) {
+      const group = byAddress.get(address) ?? [];
+      group.push(id);
+      byAddress.set(address, group);
+    }
+    const people = ids.size ? await repo.createQueryBuilder('u')
+      .where('u.tenant_id = app_current_tenant() AND u.id = ANY(:ids)', { ids: [...ids] }).getMany() : [];
+    const byId = new Map(people.map((person) => [person.id, person]));
 
     // The clearing rule of every import (D21 of 26.11.9, T-I6g): on a stored person a blank cell keeps
     // the value, role and status included, and `-` clears the first name, the last name, the company
@@ -1371,7 +1399,16 @@ export class UsersService {
       if (statusRaw && !['enabled','disabled','contact','invited'].includes(statusRaw)) {
         errors.push(rowError(line, 'status', 'CSV_ENUM_INVALID', `Invalid status '${statusRaw}'. Use 'contact', 'invited', 'enabled' or 'disabled'.`, { value: statusRaw, allowed: 'contact, invited, enabled, disabled' }));
       }
-      const existing = email ? await repo.findOne({ where: { email } }) : null;
+      const matchesForRow = byAddress.get(email) ?? [];
+      if (matchesForRow.length > 1) {
+        errors.push(rowError(line, 'email', 'CSV_NAME_AMBIGUOUS', 'Several people use this email address.', { value: email }));
+        continue;
+      }
+      const existing = byId.get(matchesForRow[0]) ?? null;
+      if (matchesForRow.length && !existing) {
+        errors.push(rowError(line, 'email', 'USER_EMAIL_TAKEN', USER_EMAIL_TAKEN_MESSAGE));
+        continue;
+      }
 
       // A new person without a role gets Contact; a stored one keeps their role.
       if (!roleName && !existing) roleName = 'Contact';

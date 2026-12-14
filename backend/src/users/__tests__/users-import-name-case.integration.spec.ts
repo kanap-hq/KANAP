@@ -202,9 +202,31 @@ async function testUnknownNameOnEveryRow() {
   });
 }
 
+async function testAddressCase() {
+  await withTenant(async (runner, tenantId) => {
+    const users = usersService(runner.manager, []);
+    const { people: [ada, grace] } = await seed(runner, tenantId);
+    const file = csv(`email,first_name\n${ada.email.toUpperCase()},Augusta`);
+    for (const dryRun of [true, false]) {
+      const result = await users.importCsv({ file, dryRun, roleGrant: ADMIN_ACTOR }, { manager: runner.manager });
+      assert.deepEqual([result.ok, result.inserted, result.updated], [true, 0, 1]);
+      const rows = await runner.query(
+        'SELECT id, email, first_name FROM users WHERE tenant_id = $1 AND lower(email) = $2', [tenantId, ada.email]);
+      assert.deepEqual(rows, [{ ...ada, first_name: dryRun ? 'Ada' : 'Augusta' }]);
+    }
+    // A pre-existing pair must never lead to a guessed update, even with an exact spelling.
+    await runner.query('UPDATE users SET email = $1 WHERE tenant_id = $2 AND id = $3', [ada.email.toUpperCase(), tenantId, grace.id]);
+    const ambiguous = await users.importCsv({ file, dryRun: false, roleGrant: ADMIN_ACTOR }, { manager: runner.manager });
+    assert.equal(ambiguous.ok, false);
+    assert.equal((ambiguous as Result).errors[0]?.code, 'CSV_NAME_AMBIGUOUS');
+    assert.equal((await runner.manager.getRepository(User).findOneByOrFail({ tenant_id: tenantId, id: grace.id })).first_name, 'Grace');
+  });
+}
+
 async function main() {
   await dataSource.initialize();
   try {
+    await testAddressCase();
     await testOtherCaseThenExact();
     await testUnknownNameOnEveryRow();
   } finally {

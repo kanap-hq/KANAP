@@ -51,8 +51,8 @@ async function testTakenAddressInAnotherCase(users: any, dataSource: DataSource,
 }
 
 /** Two creations of one address at the same time, on two connections: one person, the second refused. */
-async function testSameAddressAtOnce(users: any, dataSource: DataSource, s: Seed) {
-  const email = s.email('race');
+async function testSameAddressAtOnce(users: any, dataSource: DataSource, s: Seed, mixedCase: boolean) {
+  const email = s.email(mixedCase ? 'case-race' : 'race');
   const one = dataSource.createQueryRunner();
   const two = dataSource.createQueryRunner();
   await one.connect();
@@ -64,7 +64,7 @@ async function testSameAddressAtOnce(users: any, dataSource: DataSource, s: Seed
     }
     await users.create({ email, first_name: 'First', role_ids: [s.roles.budgetReader] }, req(one, s, 'ua'));
     let settled = false;
-    const second = caught(users.create({ email, first_name: 'Second', role_ids: [s.roles.budgetReader] }, req(two, s, 'admin')))
+    const second = caught(users.create({ email: mixedCase ? email.toUpperCase() : email, first_name: 'Second', role_ids: [s.roles.budgetReader] }, req(two, s, 'admin')))
       .finally(() => { settled = true; });
     await new Promise((resolve) => setTimeout(resolve, 300));
     assert.equal(settled, false, 'the second creation waits for the first');
@@ -78,7 +78,7 @@ async function testSameAddressAtOnce(users: any, dataSource: DataSource, s: Seed
     }
   }
   const rows = await withTenantExecution(dataSource, s.tenantId, (manager) => manager.query(
-    `SELECT first_name FROM users WHERE email = $1`, [email],
+    `SELECT first_name FROM users WHERE tenant_id = $1 AND lower(email) = lower($2)`, [s.tenantId, email],
   ));
   assert.deepEqual(rows, [{ first_name: 'First' }], 'one person created');
 }
@@ -86,7 +86,8 @@ async function testSameAddressAtOnce(users: any, dataSource: DataSource, s: Seed
 withSeededWorkspace('person-create-taken-address.integration.spec', async (users, dataSource, s) => {
   await testTakenAddressRefused(users, dataSource, s);
   await testTakenAddressInAnotherCase(users, dataSource, s);
-  await testSameAddressAtOnce(users, dataSource, s);
+  await testSameAddressAtOnce(users, dataSource, s, false);
+  await testSameAddressAtOnce(users, dataSource, s, true);
 }).catch((error) => {
   console.error(error);
   process.exit(1);

@@ -79,7 +79,7 @@ Die Spalten:
 
 | Spalte | Inhalt |
 |---|---|
-| `email` | Pflicht. Zeilen werden über diese Adresse zugeordnet, schreiben Sie sie also so, wie der Arbeitsbereich sie führt |
+| `email` | Pflicht. Groß- und Kleinschreibung spielen keine Rolle. Gehört die Adresse zu mehreren Personen, wird die Zeile abgelehnt. |
 | `first_name`, `last_name` | Der Name der Person |
 | `role` | Die zuzuweisende Rolle. Eine neue Person ohne Rolle erhält die Rolle **Contact** |
 | `company_name` | Das Unternehmen, über seinen Namen. Optional |
