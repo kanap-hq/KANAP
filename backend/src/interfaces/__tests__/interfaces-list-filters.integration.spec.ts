@@ -87,6 +87,8 @@ async function run() {
     };
     await through(tenantB, other.id, (await addMiddleware(tenantB, 'Other tenant')).id);
 
+    await runner.query("UPDATE interface_legs SET data_format = 'private_format' WHERE tenant_id = $1 AND interface_id = $2", [tenantB, other.id]);
+
     await setCurrentTenant(runner, tenantA);
     const catalogTenants: string[] = [];
     const svc = service(runner.manager, catalogTenants);
@@ -136,6 +138,30 @@ async function run() {
     assert.deepEqual(await svc.middlewareFilterValues(opts), [
       { value: alpha.ref, label: 'Alpha' }, { value: bridge.ref, label: 'Bridge' }, { value: null, label: null },
     ]);
+    // One flow uses XML twice and REST only on the last leg. Rates has no format.
+    await runner.query(`UPDATE interface_legs SET integration_pattern = 'soap_webservice', data_format = 'xml'
+                        WHERE tenant_id = $1 AND interface_id = $2`, [tenantA, invoices.id]);
+    await runner.query(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type,
+                          integration_pattern, data_format, order_index) VALUES
+                        ($1, $2, 'transform', 'middleware', 'middleware', 'event_based', '', 'xml', 1),
+                        ($1, $2, 'load', 'middleware', 'target', 'event_based', 'rest_api_sync', 'csv', 2)`, [tenantA, invoices.id]);
+    await runner.query("UPDATE interface_legs SET data_format = '' WHERE tenant_id = $1 AND interface_id = $2", [tenantA, rates.id]);
+    assert.deepEqual(await svc.flowFilterValues('integration_pattern', opts), ['rest_api_sync', 'soap_webservice']);
+    assert.deepEqual(await svc.flowFilterValues('data_format', opts), ['csv', 'json', 'xml', null]);
+    const rest = { integration_pattern: set('rest_api_sync') };
+    assert.deepEqual(await names({ ...rest, data_format: set('xml') }), ['Invoices']);
+    assert.deepEqual(await names({ integration_pattern: set(null) }), []);
+    assert.deepEqual(await names({ integration_pattern: set('soap_webservice', 'rest_api_sync') }), ['Invoices', 'Payslips', 'Rates']);
+    assert.deepEqual(await names({ data_format: set('csv', 'xml', 'json'), ...throughBridge }), ['Invoices', 'Payslips']);
+    assert.deepEqual(await names({ data_format: set('csv', null) }), ['Invoices', 'Rates']);
+    assert.deepEqual(await names({ data_format: set() }), []);
+    assert.deepEqual(await names({ data_format: set('private_format') }), []);
+    assert.deepEqual(await names({ integration_pattern: set('soap_webservice'), data_format: set('json') }), []);
+    const flowPage = await svc.list({ ...query({ data_format: set('xml', 'csv', 'json') }), limit: 1 }, opts);
+    assert.equal(flowPage.total, 2);
+    assert.deepEqual(flowPage.items[0].integration_pattern, ['soap_webservice', 'rest_api_sync']);
+    assert.deepEqual(flowPage.items[0].data_format, ['xml', 'csv']);
+    await assert.rejects(() => names({ data_format: { ...set('json'), mode: 'exclude' } }), /cannot exclude/);
     await assert.rejects(() => names({ middleware: { ...set(bridge.ref), mode: 'exclude' } }), /cannot exclude/);
 
     // Two values return both.

@@ -391,6 +391,8 @@ export const AI_CODE_LISTS = {
   adminZone: catalog('adminZones'),
   networkSegment: catalog('networkSegments'),
   technologyFamily: catalog('technologyFamilies'),
+  interfacePattern: catalog('interfacePatterns'),
+  interfaceFormat: catalog('interfaceFormats'),
   interfaceDataCategory: catalog('interfaceDataCategories'),
   environment: fixed('it:enums.environment', ENVIRONMENT_LABELS, { keys: camelKeys(ENVIRONMENT_LABELS) }),
   hostingModel: fixed('it:enums.hostingModel', HOSTING_MODEL_LABELS, { keys: camelKeys(HOSTING_MODEL_LABELS) }),
@@ -551,6 +553,8 @@ export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, Ai
     data_category: one(L.interfaceDataCategory),
     binding_environments: many(L.environment),
     integration_route_type: one(L.routeType),
+    integration_pattern: many(L.interfacePattern),
+    data_format: many(L.interfaceFormat),
   },
   connections: {
     status: one(L.lifecycle),
@@ -717,6 +721,7 @@ export const AI_NAMED_CHILD_FIELDS: Readonly<Record<string, Readonly<Record<stri
     linked_budget_lines: { nature: one(L.budgetNature) },
   },
   interfaces: {
+    legs: { integration_pattern: one(L.interfacePattern), data_format: one(L.interfaceFormat) },
     data_residency: { country_iso: one(L.country) },
   },
   technologies: {

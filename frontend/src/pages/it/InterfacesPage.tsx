@@ -44,6 +44,8 @@ type InterfaceRow = {
   source_application_name: string;
   target_application_name: string;
   integration_route_type: 'direct' | 'via_middleware';
+  integration_pattern: string[];
+  data_format: string[];
   middleware: Array<{ name: string; reference: string }>;
   lifecycle: string;
   criticality: string;
@@ -220,8 +222,8 @@ export default function InterfacesPage() {
     { value: 'false', label: t('enums.yesNo.no') },
   ];
 
-  // The first company and "+N", as the owners columns of the applications list.
-  const companiesText = (names?: string[] | null) => {
+  // The first label and "+N", as the owners columns of the applications list.
+  const firstLabel = (names?: string[] | null) => {
     const list = names ?? [];
     return list.length === 0 ? '—' : `${list[0]}${list.length > 1 ? ` +${list.length - 1}` : ''}`;
   };
@@ -229,6 +231,38 @@ export default function InterfacesPage() {
     filter: CheckboxSetFilter,
     floatingFilterComponent: CheckboxSetFloatingFilter,
     filterParams: { getValues: getCompanyValues, emptyLabel: t('pages.applications.noCompany') },
+  };
+
+  const flowColumn = (field: 'integration_pattern' | 'data_format'): EnhancedColDef<InterfaceRow> => {
+    const pattern = field === 'integration_pattern';
+    const label = (code: string) => labelFor(pattern ? 'interfacePattern' : 'interfaceFormat', code);
+    const labels = (row?: InterfaceRow) => row?.[field]?.map(label) ?? [];
+    return {
+      headerName: pattern ? t('workspace.interface.flow.pattern') : t('workspace.interface.flow.format'),
+      field,
+      width: pattern ? 240 : 160,
+      sortable: false,
+      valueFormatter: ({ data, api }) => {
+        const codes = data?.[field] ?? [];
+        // Never tuck the only match behind "+1" or a clipped format list.
+        const selected: string[] | undefined = codes.length > 1 ? api?.getFilterModel()[field]?.values : undefined;
+        const ordered = selected?.length
+          ? [...codes].sort((a, b) => Number(selected.includes(b)) - Number(selected.includes(a)))
+          : codes;
+        return pattern ? firstLabel(ordered.map(label)) : ordered.map(label).join(', ') || '—';
+      },
+      cellRendererParams: { tooltip: (row: InterfaceRow) => labels(row).join(', ') },
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: {
+        excludeMode: false,
+        getValues: async (): Promise<CheckboxSetFilterOption[]> => {
+          const { data } = await api.get<Array<string | null>>(`/interfaces/filter-values/flow/${field}`);
+          return data.map((value) => ({ value, label: value == null ? undefined : label(value) }));
+        },
+      },
+      cellRenderer: ClickToWorkspace,
+    };
   };
 
   const columns: EnhancedColDef<InterfaceRow>[] = [
@@ -287,12 +321,14 @@ export default function InterfacesPage() {
       filterParams: { getValues: getMiddlewareValues, emptyLabel: t('pages.interfaces.noMiddleware'), excludeMode: false },
       cellRenderer: ClickToWorkspace,
     },
+    flowColumn('integration_pattern'),
+    flowColumn('data_format'),
     {
       headerName: t('pages.interfaces.columns.companies'),
       field: 'companies',
       width: 200,
       sortable: false,
-      valueFormatter: (p) => companiesText(p.value as string[] | undefined),
+      valueFormatter: (p) => firstLabel(p.value as string[] | undefined),
       ...companyFilter,
       cellRenderer: ClickToWorkspace,
     },
@@ -350,7 +386,7 @@ export default function InterfacesPage() {
       field: 'restricted_companies',
       width: 200,
       sortable: false,
-      valueFormatter: (p) => companiesText(p.value as string[] | undefined),
+      valueFormatter: (p) => firstLabel(p.value as string[] | undefined),
       ...companyFilter,
       cellRenderer: ClickToWorkspace,
       defaultHidden: true,

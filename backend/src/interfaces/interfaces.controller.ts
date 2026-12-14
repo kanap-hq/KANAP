@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -105,6 +106,15 @@ export class InterfacesController {
   async middlewareFilterValues(@Tenant() ctx: TenantRequest) {
     await this.assertUnrestrictedApplicationReader(ctx);
     return this.svc.middlewareFilterValues({ manager: ctx.manager });
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'reader')
+  @Get('filter-values/flow/:field')
+  async flowFilterValues(@Tenant() ctx: TenantRequest, @Param('field') field: string) {
+    await this.assertUnrestrictedApplicationReader(ctx);
+    if (field !== 'integration_pattern' && field !== 'data_format') throw new BadRequestException('Unknown interface flow field.');
+    return this.svc.flowFilterValues(field, { manager: ctx.manager });
   }
 
   // The Companies column's values (the effective companies by name, null for none); before ':id' too.

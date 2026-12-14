@@ -43,6 +43,7 @@ The Interfaces grid shows your integration registry at a glance.
 - **Source App** and **Target App**: The connected applications
 - **Route type** shows whether the route is **Direct** or **Via middleware**.
 - **Middleware** lists the applications on the route in alphabetical order.
+- **Pattern** and **Format** show the values used across all legs. Hover over the cell to see the full list.
 - **Companies**: The companies of the interface (see [Companies of an interface](#companies-of-an-interface))
 - **Lifecycle**: Current status
 - **Criticality**: Business importance
@@ -64,6 +65,7 @@ The Interfaces grid shows your integration registry at a glance.
 - Quick search by name, reference, interface code or business purpose
 - Column filters on the text columns
 - In **Middleware**, select one or more applications. Each interface that uses any of them appears once. The application reference (`APP-7`) distinguishes identical names. Select **No middleware** to find interfaces with no middleware assigned. Combine this filter with **Route type** to narrow the results.
+- Select one or more values in **Pattern** or **Format**. Any selected value matches. Combining REST and XML finds interfaces that use both, even on different legs. Each interface appears once.
 - **Companies** and **Restricted to** filter by company. **None** finds the interfaces without a company
 - **Company outside the applications** filters on **Yes** to find the restrictions to review
 - **Lifecycle**, **Criticality**, **Business process**, **Data category** and **Contains PII** use checkbox filters, so you can pick several values at once. The **Criticality** filter also offers **(Blank)** for interfaces without a criticality

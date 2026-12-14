@@ -4,6 +4,7 @@ import { textSortKey } from '../../common/list-sort';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
 import { effectiveCompanyIdsSql, hasOutOfRuleSql, readInterfaceCompanies } from '../interface-companies';
+import { flowCodes, flowGroup, FlowField } from '../interface-flow-values';
 import { middlewareJoins, readMiddleware } from '../interface-middleware';
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
@@ -173,9 +174,23 @@ export class InterfacesListService extends InterfacesBaseService {
     }
 
     if (!filters || typeof filters !== 'object') return qb;
-    assertSetFilterModes(filters, (field) => field !== 'middleware' && !ENVIRONMENT_FILTER_FIELDS.has(field) && !(field in COMPANY_SET_FIELDS));
+    assertSetFilterModes(filters, (field) => !['middleware', 'integration_pattern', 'data_format'].includes(field)
+      && !ENVIRONMENT_FILTER_FIELDS.has(field) && !(field in COMPANY_SET_FIELDS));
     const nextParam = createParamNameGenerator('ifl');
     for (const [field, model] of Object.entries(filters)) {
+      if (field === 'integration_pattern' || field === 'data_format') {
+        // Each column matches independently, even when the matching legs differ.
+        const group = flowGroup(field);
+        const condition = compileAgFilterCondition(model, { expression: group.expression }, nextParam);
+        if (condition) {
+          qb.andWhere(
+            `i.id IN (SELECT i.id FROM interfaces i ${group.joins[0]}
+                       WHERE i.tenant_id = app_current_tenant() AND (${condition.sql}))`,
+            condition.params,
+          );
+        }
+        continue;
+      }
       if (field === 'middleware') {
         // Match any application of the route, without multiplying the list rows or their count.
         const condition = compileAgFilterCondition(model, { expression: 'ma.sequential_id' }, nextParam);
@@ -249,6 +264,8 @@ export class InterfacesListService extends InterfacesBaseService {
     qb.addSelect('sa.name', 'source_name');
     qb.addSelect('ta.name', 'target_name');
     qb.addSelect('bp.name', 'business_process_name');
+    qb.addSelect(flowCodes('integration_pattern'), 'integration_pattern');
+    qb.addSelect(flowCodes('data_format'), 'data_format');
 
     const total = await qb.clone().getCount();
     await this.applySort(qb, sort, opts?.manager ?? repo.manager);
@@ -318,6 +335,8 @@ export class InterfacesListService extends InterfacesBaseService {
       base.source_application_name = r.source_name || null;
       base.target_application_name = r.target_name || null;
       base.business_process_name = r.business_process_name || null;
+      base.integration_pattern = r.integration_pattern;
+      base.data_format = r.data_format;
       base.middleware = middleware.get(entity.id) ?? [];
       const agg = bindingsAgg[entity.id];
       base.bindings_count = agg?.total ?? 0;
@@ -367,6 +386,15 @@ export class InterfacesListService extends InterfacesBaseService {
        ORDER BY bp.name NULLS FIRST`,
     );
     return rows.map((row) => ({ value: row.id, label: row.id ? row.name : null }));
+  }
+
+  async flowFilterValues(field: FlowField, opts?: ServiceOpts): Promise<Array<string | null>> {
+    const group = flowGroup(field);
+    const rows: Array<{ code: string | null }> = await (opts?.manager ?? this.repo.manager).query(
+      `SELECT DISTINCT ${group.expression} AS code FROM interfaces i ${group.joins[0]}
+       WHERE i.tenant_id = app_current_tenant() ORDER BY code`,
+    );
+    return rows.map(({ code }) => code);
   }
 
   /** The reference keeps equally named applications distinct in saved views, even after a rename. */

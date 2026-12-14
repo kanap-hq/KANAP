@@ -100,6 +100,10 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   await runner.query("UPDATE interfaces SET integration_route_type = 'via_middleware' WHERE tenant_id = $1 AND id = $2", [tenantId, restricted]);
   await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [tenantId, restricted, broker]);
   await runner.query(`INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)`, [tenantId, restricted, north]);
+  await runner.query(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role,
+      trigger_type, integration_pattern, data_format, order_index) VALUES
+      ($1, $2, 'extract', 'source', 'middleware', 'event_based', 'soap_webservice', 'xml', 0),
+      ($1, $2, 'load', 'middleware', 'target', 'event_based', 'rest_api_sync', 'csv', 1)`, [tenantId, direct]);
   return { tenantId, users };
 }
 
@@ -171,7 +175,7 @@ async function testInterfaces(h: Harness, runner: QueryRunner, s: Seed) {
   assert.equal(byName.get('Restricted feed').middleware, 'Lonely (APP-3)');
   const limited = ctx(runner, s, 'limited');
   for (const [tool, params] of [
-    ['get_filter_values', { fields: ['middleware'] }],
+    ['get_filter_values', { fields: ['middleware', 'integration_pattern', 'data_format'] }],
     ['query_entities', {}],
     ['aggregate_entities', { group_by: 'middleware' }],
     ['get_entity_detail', { entity_id: 'INT-2' }],
@@ -186,7 +190,17 @@ async function testInterfaces(h: Harness, runner: QueryRunner, s: Seed) {
   assert.deepEqual(await policy.listReadableEntityTypes(both, ['applications', 'interfaces'], runner.manager), ['applications', 'interfaces']);
   const unrestricted = await h.tools.execute(both, 'get_filter_values', { entity_type: 'interfaces', fields: ['middleware'] });
   assert.deepEqual(unrestricted.values.middleware, ['APP-3', null]);
-  const options = await h.tools.execute(c, 'get_filter_values', { entity_type: 'interfaces', fields: ['middleware', 'integration_route_type'] });
+  const options = await h.tools.execute(c, 'get_filter_values', { entity_type: 'interfaces', fields: ['middleware', 'integration_route_type', 'integration_pattern', 'data_format'] });
+  assert.deepEqual(options.values.integration_pattern, ['rest_api_sync', 'soap_webservice', null]);
+  assert.deepEqual(options.values.data_format, ['csv', 'xml', null]);
+  assert.equal(byName.get('Computed feed').data_format, 'xml, csv');
+  assert.equal(byName.get('Computed feed').integration_pattern, 'soap_webservice, rest_api_sync');
+  assert.deepEqual(names(await h.tools.execute(c, 'query_entities', {
+    entity_type: 'interfaces', filters: { integration_pattern: ['rest_api_sync'], data_format: ['xml'] },
+  })), ['Computed feed']);
+  assert.deepEqual(names(await h.executor.execute(c, { entity_type: 'interfaces', filters: { data_format: [null] } })), ['Restricted feed']);
+  const groupedFormats = await h.aggregates.execute(c, { entity_type: 'interfaces', group_by: 'data_format' });
+  assert.equal(groupedFormats.groups.length, 3);
   assert.deepEqual(options.values.middleware, ['APP-3', null]);
   assert.deepEqual(options.value_names.middleware, { 'APP-3': 'Lonely' });
   assert.deepEqual(options.values.integration_route_type, ['direct', 'via_middleware']);
