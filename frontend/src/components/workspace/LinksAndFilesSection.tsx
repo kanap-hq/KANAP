@@ -1,3 +1,4 @@
+import TextTooltip from './TextTooltip';
 import React from 'react';
 import { Alert, Box, Button, IconButton, Stack, TextField } from '@mui/material';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
@@ -146,11 +147,13 @@ export default function LinksAndFilesSection({
     {
       key: 'detail', header: linksOnly ? t('linksAndFiles.columns.address') : t('linksAndFiles.columns.detail'), width: 180, hideOrder: 2,
       render: (row) => (
-        <Box component="span" sx={{ color: 'kanap.text.secondary' }} title={row.kind === 'link' ? row.link.url : undefined}>
-          {row.kind === 'link'
-            ? webLinkAnchor(row.link.url, urlDomain(row.link.url))
-            : row.file.size != null ? formatFileSize(row.file.size, lang) : '—'}
-        </Box>
+        <TextTooltip asChild title={row.kind === 'link' ? row.link.url : undefined}>
+          <Box component="span" sx={{ color: 'kanap.text.secondary' }}>
+            {row.kind === 'link'
+              ? webLinkAnchor(row.link.url, urlDomain(row.link.url))
+              : row.file.size != null ? formatFileSize(row.file.size, lang) : '—'}
+          </Box>
+        </TextTooltip>
       ),
     },
     {

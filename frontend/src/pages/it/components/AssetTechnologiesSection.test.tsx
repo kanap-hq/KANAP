@@ -93,7 +93,7 @@ describe('AssetTechnologiesSection', () => {
     expect(within(rows[1]).queryByText(`${K}.operatingSystem`)).toBeNull();
     expect(within(rows[0]).getByText('2019')).toBeTruthy();
     expect(within(rows[2]).getByText('virtualization')).toBeTruthy();
-    expect(within(rows[2]).getByTitle('workspace.technology.versionPicker.unknown').textContent).toBe('—');
+    expect(within(rows[2]).getAllByText('—').some((item) => item.closest('[aria-description="workspace.technology.versionPicker.unknown"]'))).toBe(true);
     expect(within(rows[2]).getByText('ESX-01')).toBeTruthy();
 
     fireEvent.click(within(rows[0]).getByText('SQL Server'));
@@ -103,7 +103,7 @@ describe('AssetTechnologiesSection', () => {
   it('shows the Via column, explained on hover, only when a technology is carried', async () => {
     renderSection();
     const table = await screen.findByRole('table', { name: `${K}.title` });
-    expect(within(table).getByText(`${K}.columns.via`).getAttribute('title')).toBe(`${K}.columns.viaHint`);
+    expect(within(table).getByText(`${K}.columns.via`).getAttribute('aria-description')).toBe(`${K}.columns.viaHint`);
   });
 
   it('names every asset that carries a version on one line, each a link to its page', async () => {
@@ -117,7 +117,7 @@ describe('AssetTechnologiesSection', () => {
     expect(rows).toHaveLength(2);
     expect(within(rows[1]).getByRole('link', { name: 'PAR-SQL-01' }).getAttribute('href')).toBe('/it/assets/AST-1/overview');
     expect(within(rows[1]).getByRole('link', { name: 'PAR-SQL-02' }).getAttribute('href')).toBe('/it/assets/AST-2/overview');
-    expect(within(rows[1]).getByTitle('PAR-SQL-01, PAR-SQL-02')).toBeTruthy();
+    expect(rows[1].querySelector('[aria-description="PAR-SQL-01, PAR-SQL-02"]')).toBeTruthy();
   });
 
   it('leaves the Via column out when every technology is installed', async () => {
@@ -232,8 +232,8 @@ describe('AssetTechnologiesSection', () => {
   it('changes the version of an installed row and colours it with the support dates', async () => {
     renderSection();
     const version = await screen.findByRole('button', { name: `${K}.changeVersion(name=SQL Server)` });
-    expect(version.getAttribute('title')).toContain('workspace.asset.technical.standardSupportEnds(date=');
-    expect(version.getAttribute('title')).toContain('workspace.asset.technical.extendedSupportEnds(date=');
+    expect(version.getAttribute('aria-description')).toContain('workspace.asset.technical.standardSupportEnds(date=');
+    expect(version.getAttribute('aria-description')).toContain('workspace.asset.technical.extendedSupportEnds(date=');
     fireEvent.click(version);
     fireEvent.click(await waitFor(() => picker().getByText('9.0')));
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/technologies/sql/assets/l-1', { technology_version_id: 't9' }));
@@ -252,10 +252,10 @@ describe('AssetTechnologiesSection', () => {
       },
     ]);
     const table = await screen.findByRole('table', { name: `${K}.title` });
-    const long = within(table).getByTitle(/^16\.99-c2check/);
-    expect(long.getAttribute('title')).toMatch(/^16\.99-c2check · /);
+    const long = within(table).getByText(/^16\.99-c2check/);
+    expect(long.getAttribute('aria-description')).toMatch(/^16\.99-c2check · /);
     expect(long.textContent).toBe('16.99-c2check');
-    expect(within(table).getByTitle('2019 (1809)').textContent).toBe('2019 (1809)');
+    expect(within(table).getByText('2019 (1809)').textContent).toBe('2019 (1809)');
     expect(table.querySelectorAll('col')[3].style.width).toBe('128px');
   });
 

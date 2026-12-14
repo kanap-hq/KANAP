@@ -2,33 +2,41 @@ import React from 'react';
 import { Box, Tooltip } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material';
 
+type TextTooltipProps = { title?: string | null } & (
+  | { asChild: true; children: React.ReactElement<{ disabled?: boolean }> }
+  | { asChild?: false; children: React.ReactNode; cutOnly?: boolean; sx?: SxProps<Theme> }
+);
+
 /**
- * A text with the app's tooltip, in place of the browser's own `title`. `cutOnly` shows it only
- * when the ellipsis cuts the text (a picker row); without it the tooltip always says more (a path).
- * `data-own-tooltip` tells a relations table that this cell already has one.
+ * Keep the trigger's accessible name and its place in a flex row or table. MUI's describeChild
+ * installs a browser title for strings, so pass the description as a node. A disabled button
+ * cannot receive pointer events itself. RelationsTable leaves marked content alone.
  */
-export default function TextTooltip({
-  title,
-  cutOnly = false,
-  sx,
-  children,
-}: {
-  title: string;
-  cutOnly?: boolean;
-  sx?: SxProps<Theme>;
-  children: React.ReactNode;
-}) {
+export default function TextTooltip(props: TextTooltipProps) {
   const [cut, setCut] = React.useState(false);
+  const cutOnly = !props.asChild && props.cutOnly;
+  const title = cutOnly && !cut ? null : props.title;
+  const trigger = props.asChild ? props.children : (
+    <Box
+      component="span"
+      sx={props.sx}
+      onMouseEnter={cutOnly ? (event) => setCut(event.currentTarget.scrollWidth > event.currentTarget.clientWidth) : undefined}
+    >
+      {props.children}
+    </Box>
+  );
+
   return (
-    <Tooltip title={!cutOnly || cut ? title : ''} describeChild placement="bottom-start">
-      <Box
-        component="span"
-        data-own-tooltip=""
-        sx={sx}
-        onMouseEnter={cutOnly ? (event: React.MouseEvent<HTMLElement>) => setCut(event.currentTarget.scrollWidth > event.currentTarget.clientWidth) : undefined}
-      >
-        {children}
-      </Box>
+    <Tooltip
+      title={title ? <span style={{ whiteSpace: 'pre-line' }}>{title}</span> : null}
+      describeChild
+      placement="bottom-start"
+      aria-description={title || undefined}
+      data-own-tooltip={props.title ? '' : undefined}
+    >
+      {props.asChild && props.children.props.disabled
+        ? <span style={{ display: 'inline-flex' }}>{trigger}</span>
+        : trigger}
     </Tooltip>
   );
 }

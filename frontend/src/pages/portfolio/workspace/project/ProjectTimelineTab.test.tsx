@@ -128,7 +128,7 @@ function renderTimeline({
 }
 
 async function openPhaseMenu() {
-  const add = await screen.findByTitle('Add task to phase');
+  const add = await screen.findByRole('button', { name: 'Add task to phase' });
   fireEvent.click(add);
   expect(await screen.findByText('Link existing task')).toBeInTheDocument();
 }
@@ -225,7 +225,7 @@ describe('ProjectTimelineTab deletion', () => {
 
   it('asks before deleting a phase, and sends the request only after Delete', async () => {
     const { onRefetch } = renderTimeline();
-    fireEvent.click(await screen.findByTitle('Delete phase'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete phase' }));
 
     expect(apiDelete).not.toHaveBeenCalled();
     const dialog = await expectDeleteConfirm('Delete this phase?');
@@ -234,7 +234,7 @@ describe('ProjectTimelineTab deletion', () => {
     expect(apiDelete).not.toHaveBeenCalled();
     expect(onRefetch).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByTitle('Delete phase'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete phase' }));
     const again = await expectDeleteConfirm('Delete this phase?');
     fireEvent.click(within(again).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(apiDelete).toHaveBeenCalledTimes(1));
@@ -282,7 +282,7 @@ describe('ProjectTimelineTab expanded phase', () => {
     expect(link).toHaveAttribute('href', '/portfolio/tasks/T-1');
     // The title is cut with an ellipsis when the table is narrow: the whole of it stays in the
     // native tooltip.
-    expect(link).toHaveAttribute('title', 'Write the specification');
+    expect(link).toHaveAttribute('aria-description', 'Write the specification');
   });
 
   it('puts the dates and the status of a task in the columns of its phase', async () => {

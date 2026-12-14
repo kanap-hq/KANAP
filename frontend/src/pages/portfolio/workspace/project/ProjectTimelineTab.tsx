@@ -1,3 +1,4 @@
+import TextTooltip from '../../../../components/workspace/TextTooltip';
 import React from 'react';
 import {
   Autocomplete,
@@ -687,31 +688,32 @@ function SortablePhaseRow({
               {expanded ? <KeyboardArrowDownIcon sx={{ fontSize: 18 }} /> : <KeyboardArrowRightIcon sx={{ fontSize: 18 }} />}
             </IconButton>
             {taskCount > 0 && (
-              <Box
-                component="span"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onToggleExpand();
-                }}
-                title={t('workspace.project.timeline.actions.expandPhase', { defaultValue: 'Show tasks' })}
-                sx={(theme) => ({
-                  minWidth: 18,
-                  height: 18,
-                  px: '5px',
-                  borderRadius: '9px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  fontSize: 11,
-                  fontWeight: 500,
-                  lineHeight: 1,
-                  color: theme.palette.kanap.text.secondary,
-                  bgcolor: theme.palette.kanap.bg.hover,
-                })}
-              >
-                {taskCount}
-              </Box>
+              <TextTooltip asChild title={t('workspace.project.timeline.actions.expandPhase', { defaultValue: 'Show tasks' })}>
+                <Box
+                  component="span"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onToggleExpand();
+                  }}
+                  sx={(theme) => ({
+                    minWidth: 18,
+                    height: 18,
+                    px: '5px',
+                    borderRadius: '9px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    fontSize: 11,
+                    fontWeight: 500,
+                    lineHeight: 1,
+                    color: theme.palette.kanap.text.secondary,
+                    bgcolor: theme.palette.kanap.bg.hover,
+                  })}
+                >
+                  {taskCount}
+                </Box>
+              </TextTooltip>
             )}
           </Box>
         </TableCell>
@@ -865,15 +867,17 @@ function SortablePhaseRow({
       </TableCell>
       <TableCell>
         <Stack className="phase-row-actions" direction="row" spacing={0}>
-          <IconButton
-            size="small"
-            disabled={!canManage}
-            sx={{ p: '2px' }}
-            title={t('workspace.project.timeline.actions.addTaskToPhase')}
-            onClick={(event) => setAddMenuAnchor(event.currentTarget)}
-          >
-            <AddIcon fontSize="small" />
-          </IconButton>
+          <TextTooltip asChild title={t('workspace.project.timeline.actions.addTaskToPhase')}>
+            <IconButton
+              size="small"
+              disabled={!canManage}
+              sx={{ p: '2px' }}
+              aria-label={t('workspace.project.timeline.actions.addTaskToPhase')}
+              onClick={(event) => setAddMenuAnchor(event.currentTarget)}
+            >
+              <AddIcon fontSize="small" />
+            </IconButton>
+          </TextTooltip>
           <Menu
             anchorEl={addMenuAnchor}
             open={Boolean(addMenuAnchor)}
@@ -903,29 +907,31 @@ function SortablePhaseRow({
               <ListItemText>{t('workspace.project.timeline.actions.linkExistingTask', { defaultValue: 'Link existing task' })}</ListItemText>
             </MenuItem>
           </Menu>
-          <IconButton
-            size="small"
-            disabled={!canManage}
-            sx={{ p: '2px' }}
-            title={t('workspace.project.timeline.actions.deletePhase')}
-            onClick={async () => {
-              if (!(await dialogs.confirm({
-                message: t('workspace.project.timeline.dialogs.confirmDeletePhase'),
-                confirmLabel: t('common:buttons.delete'),
-                intent: 'danger',
-              }))) return;
-              try {
-                await api.delete(`/portfolio/projects/${projectId}/phases/${phase.id}`);
-                await onRefetch();
-              } catch (error: any) {
-                onError(
-                  getApiErrorMessage(error, t, t('workspace.project.timeline.messages.deletePhaseFailed')),
-                );
-              }
-            }}
-          >
-            <DeleteIcon fontSize="small" />
-          </IconButton>
+          <TextTooltip asChild title={t('workspace.project.timeline.actions.deletePhase')}>
+            <IconButton
+              size="small"
+              disabled={!canManage}
+              sx={{ p: '2px' }}
+              aria-label={t('workspace.project.timeline.actions.deletePhase')}
+              onClick={async () => {
+                if (!(await dialogs.confirm({
+                  message: t('workspace.project.timeline.dialogs.confirmDeletePhase'),
+                  confirmLabel: t('common:buttons.delete'),
+                  intent: 'danger',
+                }))) return;
+                try {
+                  await api.delete(`/portfolio/projects/${projectId}/phases/${phase.id}`);
+                  await onRefetch();
+                } catch (error: any) {
+                  onError(
+                    getApiErrorMessage(error, t, t('workspace.project.timeline.messages.deletePhaseFailed')),
+                  );
+                }
+              }}
+            >
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          </TextTooltip>
           </Stack>
         </TableCell>
       </TableRow>
@@ -945,27 +951,28 @@ function SortablePhaseRow({
           <TableCell colSpan={2} />
           <TableCell>
             <Box sx={{ display: 'flex', alignItems: 'baseline', gap: '8px', minWidth: 0, pl: '8px' }}>
-              <Box
-                component="a"
-                href={`/portfolio/tasks/${task.item_number ? formatItemRef('task', task.item_number) : task.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={task.title}
-                sx={(theme) => ({
-                  flex: '1 1 auto',
-                  minWidth: 0,
-                  fontSize: 13,
-                  color: theme.palette.kanap.text.primary,
-                  cursor: 'pointer',
-                  textDecoration: 'none',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                  '&:hover': { textDecoration: 'underline' },
-                })}
-              >
-                {task.title}
-              </Box>
+              <TextTooltip asChild title={task.title}>
+                <Box
+                  component="a"
+                  href={`/portfolio/tasks/${task.item_number ? formatItemRef('task', task.item_number) : task.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  sx={(theme) => ({
+                    flex: '1 1 auto',
+                    minWidth: 0,
+                    fontSize: 13,
+                    color: theme.palette.kanap.text.primary,
+                    cursor: 'pointer',
+                    textDecoration: 'none',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    '&:hover': { textDecoration: 'underline' },
+                  })}
+                >
+                  {task.title}
+                </Box>
+              </TextTooltip>
               <AssigneeName name={task.assignee_name || null} />
             </Box>
           </TableCell>
@@ -1618,28 +1625,30 @@ export default function ProjectTimelineTab({
                       </Select>
                     </TableCell>
                     <TableCell>
-                      <IconButton
-                        size="small"
-                        disabled={!canManage || !!linkedPhase}
-                        title={linkedPhase ? t('workspace.project.timeline.messages.unlinkPhaseMilestoneFirst') : undefined}
-                        onClick={async () => {
-                          if (!(await dialogs.confirm({
-                            message: t('workspace.project.timeline.dialogs.confirmDeleteMilestone'),
-                            confirmLabel: t('common:buttons.delete'),
-                            intent: 'danger',
-                          }))) return;
-                          try {
-                            await api.delete(`/portfolio/projects/${projectId}/milestones/${milestone.id}`);
-                            await onRefetch();
-                          } catch (error: any) {
-                            onError(
-                              getApiErrorMessage(error, t, t('workspace.project.timeline.messages.deleteMilestoneFailed')),
-                            );
-                          }
-                        }}
-                      >
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
+                      <TextTooltip asChild title={linkedPhase ? t('workspace.project.timeline.messages.unlinkPhaseMilestoneFirst') : undefined}>
+                        <IconButton
+                          size="small"
+                          disabled={!canManage || !!linkedPhase}
+                          aria-label={t('common:buttons.delete')}
+                          onClick={async () => {
+                            if (!(await dialogs.confirm({
+                              message: t('workspace.project.timeline.dialogs.confirmDeleteMilestone'),
+                              confirmLabel: t('common:buttons.delete'),
+                              intent: 'danger',
+                            }))) return;
+                            try {
+                              await api.delete(`/portfolio/projects/${projectId}/milestones/${milestone.id}`);
+                              await onRefetch();
+                            } catch (error: any) {
+                              onError(
+                                getApiErrorMessage(error, t, t('workspace.project.timeline.messages.deleteMilestoneFailed')),
+                              );
+                            }
+                          }}
+                        >
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </TextTooltip>
                     </TableCell>
                   </TableRow>
                 );

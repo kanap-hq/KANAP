@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Button, MenuItem, Select, Stack, TextField, Typography, useTheme } from '@mui/material';
@@ -154,18 +155,20 @@ function RequirementRow({ item, reasons, readOnly, onSave }: {
   };
 
   return (
-    <tr title={updated}>
-      <Box component="td" sx={{ whiteSpace: 'normal !important', minWidth: 200 }}>{label}</Box>
+    <tr>
+      <TextTooltip asChild title={updated}><Box component="td" sx={{ whiteSpace: 'normal !important', minWidth: 200 }}>{label}</Box></TextTooltip>
       <Box component="td" sx={{ whiteSpace: 'normal !important', minWidth: 220, color: 'kanap.text.secondary !important' }}>
         {reasons.length === 0
           ? <Box component="span" sx={tertiarySx}>{t('contracts.compliance.notExpected')}</Box>
           : (
-            <Box component="span" title={reasons.length > 1 ? reasons.join('\n') : undefined}>
-              {reasons[0]}
-              {reasons.length > 1 && (
-                <Box component="span" sx={tertiarySx}>{` · ${t('contracts.compliance.moreReasons', { count: reasons.length - 1 })}`}</Box>
-              )}
-            </Box>
+            <TextTooltip asChild title={reasons.length > 1 ? reasons.join('\n') : undefined}>
+              <Box component="span">
+                {reasons[0]}
+                {reasons.length > 1 && (
+                  <Box component="span" sx={tertiarySx}>{` · ${t('contracts.compliance.moreReasons', { count: reasons.length - 1 })}`}</Box>
+                )}
+              </Box>
+            </TextTooltip>
           )}
       </Box>
       <Box component="td" sx={{ minWidth: 150 }}>

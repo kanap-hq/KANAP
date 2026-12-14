@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Box, Button, Checkbox, Drawer, FormControlLabel, IconButton, Link as MLink, MenuItem, Stack, Switch, TextField, Tooltip, Typography,
@@ -416,15 +417,16 @@ function VersionStateRow({ technologyId, cveId, version, canEdit, onSaved }: {
   };
   return (
     <Box component="li" sx={versionRowSx}>
-      <Box
-        sx={{
-          ...versionCellSx,
-          color: quiet ? 'kanap.text.tertiary' : version.potential ? 'kanap.text.secondary' : 'kanap.text.primary',
-        }}
-        title={quiet ? `${label} · ${t('pages.vulnerabilities.section.alerts.excluded')}` : label}
-      >
-        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</Box>
-      </Box>
+      <TextTooltip asChild title={quiet ? `${label} · ${t('pages.vulnerabilities.section.alerts.excluded')}` : label}>
+        <Box
+          sx={{
+            ...versionCellSx,
+            color: quiet ? 'kanap.text.tertiary' : version.potential ? 'kanap.text.secondary' : 'kanap.text.primary',
+          }}
+        >
+          <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</Box>
+        </Box>
+      </TextTooltip>
       {canEdit ? (
         <TextField
           select
@@ -577,24 +579,25 @@ export function FeedAgeLine({ items, now }: { items: FeedSourceStatus[] | null |
   if (!described) return null;
   const { text, warnings } = described;
   return (
-    <Box
-      data-testid="vulnerability-feed-age"
-      title={[text, ...warnings].join(' · ')}
-      sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, mb: 1, fontSize: 12, color: 'kanap.text.tertiary', whiteSpace: 'nowrap', overflow: 'hidden' }}
-    >
-      <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{text}</Box>
-      {warnings.length > 0 && (
-        <Box
-          component="span"
-          role="status"
-          data-feed-warning=""
-          sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: getDotColor('warning', mode), minWidth: 0, flexShrink: 1 }}
-        >
-          <WarningAmberOutlined aria-hidden sx={{ fontSize: 14, flexShrink: 0 }} />
-          <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{warnings.join(' · ')}</Box>
-        </Box>
-      )}
-    </Box>
+    <TextTooltip asChild title={[text, ...warnings].join(' · ')}>
+      <Box
+        data-testid="vulnerability-feed-age"
+        sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, mb: 1, fontSize: 12, color: 'kanap.text.tertiary', whiteSpace: 'nowrap', overflow: 'hidden' }}
+      >
+        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{text}</Box>
+        {warnings.length > 0 && (
+          <Box
+            component="span"
+            role="status"
+            data-feed-warning=""
+            sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: getDotColor('warning', mode), minWidth: 0, flexShrink: 1 }}
+          >
+            <WarningAmberOutlined aria-hidden sx={{ fontSize: 14, flexShrink: 0 }} />
+            <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{warnings.join(' · ')}</Box>
+          </Box>
+        )}
+      </Box>
+    </TextTooltip>
   );
 }
 

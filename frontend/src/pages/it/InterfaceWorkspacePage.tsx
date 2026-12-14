@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
 import {
   Alert,
@@ -764,14 +765,15 @@ export default function InterfaceWorkspacePage() {
           onCancel={() => { void (isCreate ? closeWorkspace() : creation.cancelCreation()); }}
         />
       ) : (
-        <IconButton
-          aria-label={t('common:buttons.close')}
-          title={t('common:buttons.close')}
-          onClick={() => { void closeWorkspace(); }}
-          size="small"
-        >
-          <CloseIcon />
-        </IconButton>
+        <TextTooltip asChild title={t('common:buttons.close')}>
+          <IconButton
+            aria-label={t('common:buttons.close')}
+            onClick={() => { void closeWorkspace(); }}
+            size="small"
+          >
+            <CloseIcon />
+          </IconButton>
+        </TextTooltip>
       )}
     </>
   );

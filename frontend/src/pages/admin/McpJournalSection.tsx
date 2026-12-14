@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React, { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
@@ -392,16 +393,20 @@ export default function McpJournalSection() {
                             </TableCell>
                             <TableCell sx={cellSx}>{itemPersonName(item)}</TableCell>
                             <TableCell sx={clippedCellSx}>{itemKeyName(item)}</TableCell>
-                            <TableCell sx={{ ...clippedCellSx, fontFamily: MONO_FONT_FAMILY, fontSize: 12 }} title={item.capability_name}>
-                              {item.capability_name}
-                            </TableCell>
-                            <TableCell sx={clippedCellSx} title={reason ? `${resultText(item)} · ${reason}` : undefined}>
-                              <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, verticalAlign: 'middle' }}>
-                                <StatusDot color={color} />
-                                <Box component="span" sx={{ color, fontWeight: 500 }}>{resultText(item)}</Box>
-                              </Box>
-                              {reason ? <Box component="span" sx={{ ...tertiarySx, fontSize: 12 }}>{` · ${reason}`}</Box> : null}
-                            </TableCell>
+                            <TextTooltip asChild title={item.capability_name}>
+                              <TableCell sx={{ ...clippedCellSx, fontFamily: MONO_FONT_FAMILY, fontSize: 12 }}>
+                                {item.capability_name}
+                              </TableCell>
+                            </TextTooltip>
+                            <TextTooltip asChild title={reason ? `${resultText(item)} · ${reason}` : undefined}>
+                              <TableCell sx={clippedCellSx}>
+                                <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, verticalAlign: 'middle' }}>
+                                  <StatusDot color={color} />
+                                  <Box component="span" sx={{ color, fontWeight: 500 }}>{resultText(item)}</Box>
+                                </Box>
+                                {reason ? <Box component="span" sx={{ ...tertiarySx, fontSize: 12 }}>{` · ${reason}`}</Box> : null}
+                              </TableCell>
+                            </TextTooltip>
                             <TableCell sx={{ ...cellSx, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }} align="right">
                               {item.duration_ms == null
                                 ? <Box component="span" sx={tertiarySx}>—</Box>

@@ -1,3 +1,4 @@
+import TextTooltip from './workspace/TextTooltip';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Box, Button, Stack, Typography } from '@mui/material';
@@ -144,9 +145,11 @@ export default function EntityTasksSection({ entityType, entityId, entityAddress
                     <Box component="td" sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: '12px !important', color: 'kanap.text.tertiary !important' }}>
                       {task.item_number ? formatItemRef('task', task.item_number) : ''}
                     </Box>
-                    <Box component="td" sx={{ maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis', color: closedTask ? 'kanap.text.tertiary !important' : undefined }} title={task.title}>
-                      {task.title}
-                    </Box>
+                    <TextTooltip asChild title={task.title}>
+                      <Box component="td" sx={{ maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis', color: closedTask ? 'kanap.text.tertiary !important' : undefined }}>
+                        {task.title}
+                      </Box>
+                    </TextTooltip>
                     <td>{assigneeName(task)}</td>
                     <td>{formatShortDate(task.due_date, locale)}</td>
                     <td>

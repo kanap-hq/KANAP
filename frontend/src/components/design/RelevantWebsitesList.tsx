@@ -1,3 +1,4 @@
+import TextTooltip from '../workspace/TextTooltip';
 import { useTranslation } from 'react-i18next';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { Box, IconButton, Typography } from '@mui/material';
@@ -115,46 +116,15 @@ export default function RelevantWebsitesList({
                 '&:hover': { bgcolor: theme.palette.kanap.bg.hover },
               })}
             >
-              <Box
-                component="button"
-                type="button"
-                disabled={!canEdit || !onEdit}
-                onClick={() => onEdit?.(index)}
-                title={name}
-                sx={(theme) => ({
-                  all: 'unset',
-                  display: 'block',
-                  minWidth: 0,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                  fontSize: 13,
-                  lineHeight: 1.4,
-                  color: theme.palette.kanap.text.primary,
-                  cursor: canEdit && onEdit ? 'pointer' : 'default',
-                  ...(canEdit && onEdit ? {
-                    '&:hover': {
-                      color: theme.palette.kanap.teal,
-                      textDecoration: 'underline',
-                    },
-                    '&:focus-visible': {
-                      borderRadius: '2px',
-                      outline: `2px solid ${theme.palette.kanap.teal}`,
-                      outlineOffset: 2,
-                    },
-                  } : {}),
-                })}
-              >
-                {name}
-              </Box>
-              {href ? (
-                <Typography
-                  component="a"
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={item.url}
+              <TextTooltip asChild title={name}>
+                <Box
+                  component="button"
+                  type="button"
+                  disabled={!canEdit || !onEdit}
+                  onClick={() => onEdit?.(index)}
                   sx={(theme) => ({
+                    all: 'unset',
+                    display: 'block',
                     minWidth: 0,
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -162,36 +132,70 @@ export default function RelevantWebsitesList({
                     fontSize: 13,
                     lineHeight: 1.4,
                     color: theme.palette.kanap.text.primary,
-                    textDecoration: 'none',
-                    '&:hover': {
-                      color: theme.palette.kanap.teal,
-                      textDecoration: 'underline',
-                    },
-                    '&:focus-visible': {
-                      borderRadius: '2px',
-                      outline: `2px solid ${theme.palette.kanap.teal}`,
-                      outlineOffset: 2,
-                    },
+                    cursor: canEdit && onEdit ? 'pointer' : 'default',
+                    ...(canEdit && onEdit ? {
+                      '&:hover': {
+                        color: theme.palette.kanap.teal,
+                        textDecoration: 'underline',
+                      },
+                      '&:focus-visible': {
+                        borderRadius: '2px',
+                        outline: `2px solid ${theme.palette.kanap.teal}`,
+                        outlineOffset: 2,
+                      },
+                    } : {}),
                   })}
                 >
-                  {item.url}
-                </Typography>
+                  {name}
+                </Box>
+              </TextTooltip>
+              {href ? (
+                <TextTooltip asChild title={item.url}>
+                  <Typography
+                    component="a"
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    sx={(theme) => ({
+                      minWidth: 0,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      fontSize: 13,
+                      lineHeight: 1.4,
+                      color: theme.palette.kanap.text.primary,
+                      textDecoration: 'none',
+                      '&:hover': {
+                        color: theme.palette.kanap.teal,
+                        textDecoration: 'underline',
+                      },
+                      '&:focus-visible': {
+                        borderRadius: '2px',
+                        outline: `2px solid ${theme.palette.kanap.teal}`,
+                        outlineOffset: 2,
+                      },
+                    })}
+                  >
+                    {item.url}
+                  </Typography>
+                </TextTooltip>
               ) : (
-                <Typography
-                  component="span"
-                  title={item.url}
-                  sx={(theme) => ({
-                    minWidth: 0,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    fontSize: 13,
-                    lineHeight: 1.4,
-                    color: theme.palette.kanap.text.secondary,
-                  })}
-                >
-                  {item.url}
-                </Typography>
+                <TextTooltip asChild title={item.url}>
+                  <Typography
+                    component="span"
+                    sx={(theme) => ({
+                      minWidth: 0,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      fontSize: 13,
+                      lineHeight: 1.4,
+                      color: theme.palette.kanap.text.secondary,
+                    })}
+                  >
+                    {item.url}
+                  </Typography>
+                </TextTooltip>
               )}
               <Box sx={{ width: 32, display: 'flex', justifyContent: 'center' }}>
                 {canDelete && onDelete && (

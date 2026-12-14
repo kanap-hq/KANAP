@@ -728,7 +728,7 @@ describe('Layout: All settings', () => {
   ])('sits in the account menu above the profile for %s, and opens the page', (_person, setUp) => {
     setUp();
     renderAt('/');
-    fireEvent.click(screen.getByTitle('nav:topBar.account'));
+    fireEvent.click(screen.getByRole('button', { name: 'nav:topBar.account' }));
     const menu = within(screen.getByRole('menu'));
     const items = menu.getAllByRole('menuitem').map((item) => item.textContent);
     expect(items.indexOf('nav:sidebar.admin.allSettings')).toBe(items.indexOf('nav:userMenu.myProfile') - 1);
@@ -830,7 +830,7 @@ describe('Layout user menu: about', () => {
   it('shows About KANAP after Logout, with the version, and opens the dialog', () => {
     access.version = '26.10.1';
     renderShell();
-    fireEvent.click(screen.getByTitle('nav:topBar.account'));
+    fireEvent.click(screen.getByRole('button', { name: 'nav:topBar.account' }));
 
     const item = within(screen.getByRole('menu')).getByRole('menuitem', { name: /settings:about\.title/ });
     expect(item).toHaveTextContent('26.10.1');
@@ -844,7 +844,7 @@ describe('Layout user menu: about', () => {
 
   it('shows no version next to the item while the version is unknown', () => {
     renderShell();
-    fireEvent.click(screen.getByTitle('nav:topBar.account'));
+    fireEvent.click(screen.getByRole('button', { name: 'nav:topBar.account' }));
 
     const item = within(screen.getByRole('menu')).getByRole('menuitem', { name: /settings:about\.title/ });
     expect(item).toHaveTextContent(/^settings:about\.title$/);
@@ -860,7 +860,7 @@ describe('Layout user menu: display name', () => {
 
   function openAccountMenu() {
     renderShell();
-    fireEvent.click(screen.getByTitle('nav:topBar.account'));
+    fireEvent.click(screen.getByRole('button', { name: 'nav:topBar.account' }));
     return within(screen.getByRole('menu'));
   }
 

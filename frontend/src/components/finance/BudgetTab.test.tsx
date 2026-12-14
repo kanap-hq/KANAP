@@ -2188,7 +2188,7 @@ describe('BudgetTab edit conflicts (lot 3D)', () => {
     expect(screen.getByTestId('budget-head-committed')).toHaveAttribute('data-waiting', 'true');
     expect(screen.getByTestId('budget-head-planned')).not.toHaveAttribute('data-waiting');
     expect(card('committed')).toHaveAttribute('data-waiting', 'true');
-    expect(within(card('committed')).getByTitle('Waiting for your choice')).toBeInTheDocument();
+    expect(card('committed').querySelector('[aria-description="Waiting for your choice"]')).toBeInTheDocument();
     expect(tableCell('committed', 3)).toHaveAttribute('data-waiting', 'true');
     expect(monthInput('committed', 3)).toHaveAttribute('readonly');
     expect(monthInput('committed', 3)).toHaveValue('450');

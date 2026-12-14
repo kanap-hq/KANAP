@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { createTheme } from '@mui/material/styles';
+import { alpha, createTheme } from '@mui/material/styles';
 import type { Theme, ThemeOptions } from '@mui/material/styles';
 import { resolveKanapPalette } from '../pages/tasks/theme/taskDetailTokens';
 import { normalizeHexColor } from '../lib/hexColor';
@@ -63,6 +63,20 @@ function getComponentOverrides(mode: PaletteMode): ThemeOptions['components'] {
   return {
     MuiCssBaseline: {
       styleOverrides: (theme) => ({
+        // AG Grid owns the popup and its position. Match the MUI text tooltip in both themes.
+        '.ag-theme-quartz .ag-tooltip, .ag-theme-quartz-dark .ag-tooltip': {
+          backgroundColor: alpha(theme.palette.grey[700], 0.92),
+          color: theme.palette.common.white,
+          border: 0,
+          borderRadius: 6,
+          boxShadow: 'none',
+          padding: '4px 8px',
+          fontSize: '0.75rem',
+          fontWeight: theme.typography.fontWeightMedium,
+          maxWidth: 300,
+          whiteSpace: 'pre-line',
+          overflowWrap: 'anywhere',
+        },
         // Prose links only: MUI Link components that are NOT inside a table,
         // navigation, or other component that manages its own color.
         // The MuiLink-underlineAlways/Hover classes identify standalone Link components.

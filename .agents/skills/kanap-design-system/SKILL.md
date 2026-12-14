@@ -78,6 +78,7 @@ KANAP uses MUI, but only through constrained patterns:
 
 Read [references/help-text.md](references/help-text.md) before adding or reviewing any interface text. In short:
 
+- Use `components/workspace/TextTooltip` for text on hover. Use `asChild` for an existing link, action or layout element and `cutOnly` for text that needs help only when it is truncated. Keep the control's accessible name. Avoid native HTML `title` for hover text.
 - The screen says what the person needs to act exactly once. Take the first option that works: nothing, a precise label or a data-shape placeholder, an `InfoHint` tooltip, collapsible help, and a visible sentence only when it must be read before acting (an irreversible consequence or a hidden blocking condition).
 - No help line under a field that repeats its label, no page subtitle, no dialog paragraph that explains the fields, no permanent tip alert.
 - An empty list, tab or section says in one line what goes there and offers the add action to people who may take it.

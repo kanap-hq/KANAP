@@ -139,7 +139,7 @@ describe('ApplicationsPage', () => {
     );
     // One quiet line under the name (the suite), cut with its full text on hover.
     const chip = screen.getByText(/pages\.applications\.includedIn/).parentElement!;
-    expect(chip).toHaveAttribute('title', 'pages.applications.includedIn Microsoft 365');
+    expect(chip).toHaveAttribute('aria-description', 'pages.applications.includedIn Microsoft 365');
     const style = window.getComputedStyle(chip);
     expect(style.whiteSpace).toBe('nowrap');
     expect(style.textOverflow).toBe('ellipsis');

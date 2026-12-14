@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -434,19 +435,20 @@ function ContactEditor({ id }: { id: string }) {
     <>
       {isCreate ? null : data.supplier_id ? (
         <PortfolioMetadataItem label={t('contacts.fields.supplier')}>
-          <Box
-            component={RouterLink}
-            to={`${SUPPLIERS_PATH}/${itemAddress('supplier', matching(data.supplier_option, data.supplier_id) ?? { id: data.supplier_id })}/overview`}
-            title={t('contacts.metadata.openSupplier')}
-            sx={(th) => ({
-              color: 'inherit',
-              textDecoration: 'none',
-              '&:hover': { color: th.palette.kanap.teal, textDecoration: 'underline', textUnderlineOffset: '2px' },
-            })}
-          >
-            {/* The name of a supplier just chosen comes with the reload that follows the save. */}
-            {data.supplier_name ?? '…'}
-          </Box>
+          <TextTooltip asChild title={t('contacts.metadata.openSupplier')}>
+            <Box
+              component={RouterLink}
+              to={`${SUPPLIERS_PATH}/${itemAddress('supplier', matching(data.supplier_option, data.supplier_id) ?? { id: data.supplier_id })}/overview`}
+              sx={(th) => ({
+                color: 'inherit',
+                textDecoration: 'none',
+                '&:hover': { color: th.palette.kanap.teal, textDecoration: 'underline', textUnderlineOffset: '2px' },
+              })}
+            >
+              {/* The name of a supplier just chosen comes with the reload that follows the save. */}
+              {data.supplier_name ?? '…'}
+            </Box>
+          </TextTooltip>
         </PortfolioMetadataItem>
       ) : (
         <PortfolioMetadataItem
@@ -675,9 +677,11 @@ function ContactEditor({ id }: { id: string }) {
                 onDeleted={() => { setDeletedId(id); navigate(withContext(LIST_PATH)); }}
               />
             )}
-            <IconButton aria-label={t('common:buttons.close')} title={t('common:buttons.close')} size="small" onClick={() => { void close(); }}>
-              <CloseIcon />
-            </IconButton>
+            <TextTooltip asChild title={t('common:buttons.close')}>
+              <IconButton aria-label={t('common:buttons.close')} size="small" onClick={() => { void close(); }}>
+                <CloseIcon />
+              </IconButton>
+            </TextTooltip>
           </>
         )}
         properties={properties}

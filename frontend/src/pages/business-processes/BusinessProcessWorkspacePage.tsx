@@ -1,3 +1,4 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -346,14 +347,15 @@ export default function BusinessProcessWorkspacePage() {
                 onCancel={() => { void cancelAction(); }}
               />
             ) : (
-              <IconButton
-                aria-label={t('common:buttons.close')}
-                title={t('common:buttons.close')}
-                onClick={close}
-                size="small"
-              >
-                <CloseIcon />
-              </IconButton>
+              <TextTooltip asChild title={t('common:buttons.close')}>
+                <IconButton
+                  aria-label={t('common:buttons.close')}
+                  onClick={close}
+                  size="small"
+                >
+                  <CloseIcon />
+                </IconButton>
+              </TextTooltip>
             )}
           </>
         )}

@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -233,18 +234,19 @@ export default function ContributorTimeLog({ contributorId }: ContributorTimeLog
                   <TableRow key={`${entry.source_type}-${entry.id}`} hover>
                     <TableCell>{formatShortDate(entry.logged_at, locale, { year: 'always', empty: '-' })}</TableCell>
                     <TableCell>
-                      <Typography
-                        variant="body2"
-                        sx={{
-                          maxWidth: 260,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                        title={entry.source_label}
-                      >
-                        {entry.source_label}
-                      </Typography>
+                      <TextTooltip asChild title={entry.source_label}>
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            maxWidth: 260,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {entry.source_label}
+                        </Typography>
+                      </TextTooltip>
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2" color="text.secondary">
@@ -253,38 +255,43 @@ export default function ContributorTimeLog({ contributorId }: ContributorTimeLog
                     </TableCell>
                     <TableCell align="right">{formatHours(Number(entry.hours) || 0)}</TableCell>
                     <TableCell>
-                      <Typography
-                        variant="body2"
-                        color="text.secondary"
-                        sx={{
-                          maxWidth: 320,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                        title={entry.notes || ''}
-                      >
-                        {entry.notes || t('portfolio:dialogs.contributorDrilldown.values.emptyNotes')}
-                      </Typography>
+                      <TextTooltip asChild title={entry.notes || ''}>
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{
+                            maxWidth: 320,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {entry.notes || t('portfolio:dialogs.contributorDrilldown.values.emptyNotes')}
+                        </Typography>
+                      </TextTooltip>
                     </TableCell>
                     {canSeeActions && (
                       <TableCell align="right">
                         {editable && (
                           <Stack direction="row" justifyContent="flex-end" spacing={0}>
-                            <IconButton
-                              size="small"
-                              onClick={() => (entry.source_type === 'task' ? openTaskEdit(entry) : openProjectEdit(entry))}
-                              title={t('portfolio:dialogs.contributorDrilldown.actions.edit')}
-                            >
-                              <EditIcon fontSize="small" />
-                            </IconButton>
-                            <IconButton
-                              size="small"
-                              onClick={() => handleDelete(entry)}
-                              title={t('portfolio:dialogs.contributorDrilldown.actions.delete')}
-                            >
-                              <DeleteIcon fontSize="small" />
-                            </IconButton>
+                            <TextTooltip asChild title={t('portfolio:dialogs.contributorDrilldown.actions.edit')}>
+                              <IconButton
+                                size="small"
+                                onClick={() => (entry.source_type === 'task' ? openTaskEdit(entry) : openProjectEdit(entry))}
+                                aria-label={t('portfolio:dialogs.contributorDrilldown.actions.edit')}
+                              >
+                                <EditIcon fontSize="small" />
+                              </IconButton>
+                            </TextTooltip>
+                            <TextTooltip asChild title={t('portfolio:dialogs.contributorDrilldown.actions.delete')}>
+                              <IconButton
+                                size="small"
+                                onClick={() => handleDelete(entry)}
+                                aria-label={t('portfolio:dialogs.contributorDrilldown.actions.delete')}
+                              >
+                                <DeleteIcon fontSize="small" />
+                              </IconButton>
+                            </TextTooltip>
                           </Stack>
                         )}
                       </TableCell>

@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import {
   Box,
@@ -378,40 +379,43 @@ export default function ConnectionPathSection({
                     ))}
                   </TextField>
                   {canManage && !isFirst && (
-                    <IconButton
-                      className="hop-move"
-                      size="small"
-                      onClick={() => void handleSwap(hop.id, sortedHops[idx - 1].id)}
-                      sx={{ opacity: 0, transition: 'opacity 120ms ease', p: 0.5 }}
-                      aria-label={t('workspace.connection.path.moveHopUp')}
-                      title={t('workspace.connection.path.moveUp')}
-                    >
-                      <KeyboardArrowUpIcon sx={{ fontSize: 16 }} />
-                    </IconButton>
+                    <TextTooltip asChild title={t('workspace.connection.path.moveUp')}>
+                      <IconButton
+                        className="hop-move"
+                        size="small"
+                        onClick={() => void handleSwap(hop.id, sortedHops[idx - 1].id)}
+                        sx={{ opacity: 0, transition: 'opacity 120ms ease', p: 0.5 }}
+                        aria-label={t('workspace.connection.path.moveHopUp')}
+                      >
+                        <KeyboardArrowUpIcon sx={{ fontSize: 16 }} />
+                      </IconButton>
+                    </TextTooltip>
                   )}
                   {canManage && !isLast && (
-                    <IconButton
-                      className="hop-move"
-                      size="small"
-                      onClick={() => void handleSwap(hop.id, sortedHops[idx + 1].id)}
-                      sx={{ opacity: 0, transition: 'opacity 120ms ease', p: 0.5 }}
-                      aria-label={t('workspace.connection.path.moveHopDown')}
-                      title={t('workspace.connection.path.moveDown')}
-                    >
-                      <KeyboardArrowDownIcon sx={{ fontSize: 16 }} />
-                    </IconButton>
+                    <TextTooltip asChild title={t('workspace.connection.path.moveDown')}>
+                      <IconButton
+                        className="hop-move"
+                        size="small"
+                        onClick={() => void handleSwap(hop.id, sortedHops[idx + 1].id)}
+                        sx={{ opacity: 0, transition: 'opacity 120ms ease', p: 0.5 }}
+                        aria-label={t('workspace.connection.path.moveHopDown')}
+                      >
+                        <KeyboardArrowDownIcon sx={{ fontSize: 16 }} />
+                      </IconButton>
+                    </TextTooltip>
                   )}
                   {canManage && (
-                    <IconButton
-                      className="hop-delete"
-                      size="small"
-                      onClick={() => void handleDeleteHop(hop.id)}
-                      sx={{ opacity: 0, transition: 'opacity 120ms ease', p: 0.5 }}
-                      aria-label={t('workspace.connection.path.removeHop')}
-                      title={t('common:buttons.remove')}
-                    >
-                      <DeleteOutlineIcon sx={{ fontSize: 15, color: 'kanap.danger' }} />
-                    </IconButton>
+                    <TextTooltip asChild title={t('common:buttons.remove')}>
+                      <IconButton
+                        className="hop-delete"
+                        size="small"
+                        onClick={() => void handleDeleteHop(hop.id)}
+                        sx={{ opacity: 0, transition: 'opacity 120ms ease', p: 0.5 }}
+                        aria-label={t('workspace.connection.path.removeHop')}
+                      >
+                        <DeleteOutlineIcon sx={{ fontSize: 15, color: 'kanap.danger' }} />
+                      </IconButton>
+                    </TextTooltip>
                   )}
                 </Stack>
 

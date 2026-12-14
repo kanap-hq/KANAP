@@ -1,3 +1,4 @@
+import TextTooltip from './TextTooltip';
 import React from 'react';
 import { Link } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
@@ -12,7 +13,7 @@ export type ViaAsset = { id: string; name: string; reference?: string | null };
 export default function ViaAssetNames({ assets, href }: { assets: ViaAsset[]; href?: (asset: ViaAsset) => string }) {
   if (assets.length === 0) return null;
   return (
-    <span title={assets.map((asset) => asset.name).join(', ')}>
+    <TextTooltip title={assets.map((asset) => asset.name).join(', ')}>
       {assets.map((asset, index) => (
         <React.Fragment key={asset.id}>
           {index > 0 && ', '}
@@ -27,6 +28,6 @@ export default function ViaAssetNames({ assets, href }: { assets: ViaAsset[]; hr
           </Link>
         </React.Fragment>
       ))}
-    </span>
+    </TextTooltip>
   );
 }

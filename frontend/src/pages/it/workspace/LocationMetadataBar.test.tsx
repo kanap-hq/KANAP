@@ -49,7 +49,7 @@ describe('LocationMetadataBar text fields', () => {
     const user = userEvent.setup();
     const onCityChange = vi.fn();
     renderBar({ category: 'on_prem', onCityChange });
-    await user.click(screen.getByTitle('workspace.location.meta.editCountryCity'));
+    await user.click(document.querySelector<HTMLButtonElement>('button[aria-description="workspace.location.meta.editCountryCity"]')!);
     const city = await screen.findByLabelText('pages.locations.columns.city');
     await user.click(city);
     await user.keyboard('Lorient');
@@ -65,7 +65,7 @@ describe('LocationMetadataBar text fields', () => {
     const user = userEvent.setup();
     const onRegionChange = vi.fn();
     renderBar({ category: 'cloud', onRegionChange });
-    await user.click(screen.getByTitle('workspace.location.meta.editProviderRegion'));
+    await user.click(document.querySelector<HTMLButtonElement>('button[aria-description="workspace.location.meta.editProviderRegion"]')!);
     const region = await screen.findByLabelText('workspace.location.fields.region');
     await user.click(region);
     await user.keyboard('Bretagne');

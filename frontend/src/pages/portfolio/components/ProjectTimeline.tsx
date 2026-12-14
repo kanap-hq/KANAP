@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
@@ -410,10 +411,11 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
     if (data.type === 'milestone') {
       const color = MILESTONE_COLORS[data._status] || MILESTONE_COLORS.pending;
       return (
-        <div
-          title={data.text}
-          style={{ width: '16px', height: '16px', backgroundColor: color, transform: 'rotate(45deg)', margin: '0 auto' }}
-        />
+        <TextTooltip asChild title={data.text}>
+          <div
+            style={{ width: '16px', height: '16px', backgroundColor: color, transform: 'rotate(45deg)', margin: '0 auto' }}
+          />
+        </TextTooltip>
       );
     }
 

@@ -1,3 +1,4 @@
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import useApplicationClassificationCatalog from '../../../hooks/useApplicationClassificationCatalog';
 import React from 'react';
 import {
@@ -588,23 +589,24 @@ export default function ConnectionOverviewTab({
                   <TableCell sx={{ fontSize: 13 }}>{row.target_endpoint || '—'}</TableCell>
                   <TableCell align="right" sx={{ p: 0, width: 36 }}>
                     {canManage && (
-                      <IconButton
-                        className="row-unlink"
-                        size="small"
-                        aria-label={t('workspace.connection.overview.unlinkBinding')}
-                        title={t('workspace.connection.overview.unlink')}
-                        disabled={unlinkingLinkId === row.id}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleUnlink(row);
-                        }}
-                        sx={{
-                          color: 'kanap.text.tertiary',
-                          '&:hover': { color: 'kanap.danger', bgcolor: 'transparent' },
-                        }}
-                      >
-                        <LinkOffIcon sx={{ fontSize: 16 }} />
-                      </IconButton>
+                      <TextTooltip asChild title={t('workspace.connection.overview.unlink')}>
+                        <IconButton
+                          className="row-unlink"
+                          size="small"
+                          aria-label={t('workspace.connection.overview.unlinkBinding')}
+                          disabled={unlinkingLinkId === row.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleUnlink(row);
+                          }}
+                          sx={{
+                            color: 'kanap.text.tertiary',
+                            '&:hover': { color: 'kanap.danger', bgcolor: 'transparent' },
+                          }}
+                        >
+                          <LinkOffIcon sx={{ fontSize: 16 }} />
+                        </IconButton>
+                      </TextTooltip>
                     )}
                   </TableCell>
                 </TableRow>
