@@ -713,7 +713,7 @@ async function testTargetChangedBeforeApproval(h: Harness, runner: QueryRunner, 
 async function testOwnDimensionValueComesWithItsList(h: Harness, runner: QueryRunner, s: Seed) {
   const admin = ctx(runner, s, 'admin');
   const dimensionOf = async (code: string, name: string, sortOrder: number, names: string[]) => {
-    const axis = await insertId(runner, `INSERT INTO analytics_axes (tenant_id, code, name, sort_order) VALUES ($1, $2, $3, $4)`, [s.tenantId, code, name, sortOrder]);
+    const axis = await insertId(runner, `INSERT INTO analytics_axes (tenant_id, code, name, sort_order, open_values) VALUES ($1, $2, $3, $4, true)`, [s.tenantId, code, name, sortOrder]);
     for (const [index, value] of names.entries()) {
       await runner.query(
         `INSERT INTO analytics_categories (tenant_id, axis_id, name, sort_order, disabled_at) VALUES ($1, $2, $3, $4, $5)`,
@@ -818,7 +818,16 @@ async function testUndoAMatch(h: Harness, runner: QueryRunner, s: Seed) {
   const attachment = attachEnglish(h);
   const card = await h.previews.createPreview(admin, 'prepare_import_mapping', { attachment_id: attachment, entity_type: 'budget_lines', columns: ENGLISH_MAPPING });
   const undo = [{ kind: 'unmatch', column: 'analytics:priority', value: 'Mandatory' }, { kind: 'unmatch', column: 'analytics:business_domain', value: 'Retail' }];
-  const next = await h.previews.replaceImportChoices(admin, card.preview_id, undo);
+  const refused = await h.previews.replaceImportChoices(admin, card.preview_id, undo);
+  assert.equal(refused.import_mapping.validation.ok, false);
+  assert.equal(refused.import_mapping.validation.new_dimension_values, 0);
+  assert.deepEqual(refused.import_mapping.validation.report.file.errors.map((error: any) => error.code),
+    Array(4).fill('BUDGET_FILE_DIMENSION_CLOSED'));
+  await runner.query(
+    `UPDATE analytics_axes SET open_values = true WHERE tenant_id = $1 AND code IN ('business_domain', 'priority')`,
+    [s.tenantId],
+  );
+  const next = await h.previews.replaceImportChoices(admin, refused.preview_id, undo);
   assert.notEqual(next.preview_id, card.preview_id);
   assert.equal(next.status, 'pending');
   assert.equal(next.replaces_preview_id, card.preview_id, 'the new card stands in for the one the conversation shows');
@@ -960,6 +969,22 @@ async function testScreenRoutes(h: Harness, runner: QueryRunner, s: Seed) {
     'analytics:business_domain|Supply chain→Chaîne logistique|server|translation',
   ]);
   assert.deepEqual(checked.creates.dimensionValues, [], 'the screen creates nothing either');
+  const unknown = Buffer.from(file.toString().replace('Retail', 'Unknown').replace('Consultíng', 'Consulting'));
+  const counts = await referenceCounts(runner, s);
+  for (const actor of [screen, screenCaller(h, runner, s, 'budget', false)]) {
+    const report = await actor.preflight(unknown);
+    assert.deepEqual(report.errors.map((error: any) => [error.line, error.column, error.code]),
+      [[3, 'analytics:business_domain', 'BUDGET_FILE_DIMENSION_CLOSED']]);
+    assert.equal(report.creates.dimensionValueCount, 0);
+    const forced = await actor.load(unknown, checked.snapshot);
+    assert.equal(forced.ok, false);
+    assert.equal(forced.errors[0].code, 'BUDGET_FILE_DIMENSION_CLOSED');
+  }
+  assert.deepEqual(await referenceCounts(runner, s), counts, 'a closed value blocks the whole file for every role');
+  await runner.query(
+    `UPDATE analytics_axes SET open_values = true WHERE tenant_id = $1 AND code IN ('business_domain', 'priority')`,
+    [s.tenantId],
+  );
   // The screen undoes a match of the business domain as any other: the value is then created.
   const domainUndone = await screen.preflight(file, JSON.stringify([{ kind: 'unmatch', column: 'analytics:business_domain', value: 'Retail' }]));
   assert.deepEqual(domainUndone.creates.dimensionValues, [{ dimension: 'business_domain', name: 'Domaine métier', names: ['Retail'] }]);

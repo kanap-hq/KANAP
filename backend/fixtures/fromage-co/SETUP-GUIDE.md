@@ -219,8 +219,9 @@ English tenant's seed does. Before the import, the runner reads
 `GET /analytics-axes/recommended`, which gives the tenant's value for each
 English name, and writes that one: a French tenant gets "Matériel" for
 "Hardware", and the import creates no English value next to it. A value that
-is not in the seed stops the runner. On a tenant whose administrator renamed a
-seeded value, the import creates the English one.
+is not in the seed stops the runner. When a recommended list lacks a value used
+by the examples, the runner adds its English name through the dimension value
+import before loading the budget. The budget file itself respects closed lists.
 
 A tenant created before the recommended dimensions has three required CAPEX
 dimensions (PP&E type, investment type, priority). The runner adds the cost pool

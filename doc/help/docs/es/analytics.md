@@ -48,7 +48,7 @@ Un espacio de trabajo nuevo empieza con cuatro dimensiones recomendadas y sus va
 
 El código de una dimensión da nombre a su columna en el archivo de presupuesto, por ejemplo `analytics:it_tower`. Si cambia un código, un archivo exportado antes del cambio lleva todavía el nombre de columna antiguo y se rechaza con «Unknown dimension». Exporte un archivo nuevo. Consulte [Cargar un presupuesto desde una hoja de cálculo](budget-file.md).
 
-**Espacios de trabajo más antiguos**: tenían una dimensión con el código `default`, que contenía sus primeros valores analíticos. Conserva su nombre, sus valores y los valores de las líneas. Su código pasó a ser `cost_pool` cuando llevaba el nombre del tipo de coste, y si no, un código formado a partir de su nombre. Si no tenía nombre, tomó la etiqueta que mostraba, en el idioma del espacio de trabajo. Un archivo de presupuesto exportado antes de este cambio tiene una columna `analytics:default` y se rechaza con «Unknown dimension». Exporte un archivo nuevo.
+**Espacios de trabajo más antiguos**: tenían una dimensión con el código `default`, que contenía sus primeros valores analíticos. Conserva su nombre, sus valores y los valores de las líneas. Su código pasó a ser `cost_pool` cuando llevaba el nombre del tipo de coste, y si no, un código formado a partir de su nombre. Si no tenía nombre, tomó la etiqueta que mostraba, en el idioma del espacio de trabajo. En un archivo de presupuesto antiguo, Kadratis omite la antigua columna `analytics:default` y le avisa. Una nueva exportación muestra el nombre actual de la columna.
 
 ---
 
@@ -213,7 +213,7 @@ Mientras el ajuste está activado, unas líneas bajo el interruptor le ayudan a 
 
 Una dimensión con **Valores abiertos** activado recibe valores nuevos desde las propias líneas: una referencia presupuestaria, un código de proyecto, un número de pedido. En el campo de una línea, escribir un nombre que no existe ofrece **Añadir «…»**, que crea el valor. El archivo de presupuesto lo crea del mismo modo. Lo hace cualquier persona que pueda editar la línea, incluidas las personas con el [acceso a los datos](data-access.md) limitado.
 
-En una dimensión con el interruptor desactivado, los valores se crean en esta página, y el archivo de presupuesto solo crea valores desconocidos para las personas con acceso a todos los datos. El interruptor se muestra a las personas que pueden editar las dimensiones y tienen acceso a todos los datos.
+Si desactiva **Valores abiertos**, añada o importe los valores nuevos en esta página antes de cargar el archivo de presupuesto. Un valor desconocido bloquea la carga incluso para los administradores. Las personas que pueden editar dimensiones y tienen acceso a todos los datos pueden cambiar este ajuste.
 
 ### Campos vinculados { #linked-fields }
 
@@ -343,7 +343,7 @@ En el panel de propiedades de una línea OPEX o CAPEX, y al crear una, cada dime
 - Elija un valor, o vacíe el campo para dejar la línea sin valor en esa dimensión. El cambio se guarda de inmediato.
 - El campo de una dimensión obligatoria está marcado con un asterisco. En una línea nueva, **Crear** la marca como faltante hasta que tenga un valor. En una línea que tiene un valor, el campo no tiene botón para vaciarlo: solo puede elegir otro valor. Consulte [Dimensiones obligatorias](#dimensiones-obligatorias).
 - El campo lista los valores activados de su dimensión que se usan para este tipo de línea. Un valor desactivado, o un valor solo para el otro tipo de línea, sigue mostrándose en las líneas que lo tienen. Consulte [Valores OPEX o CAPEX](#valores-opex-o-capex).
-- En una dimensión con [valores abiertos](#open-values), el campo ofrece **Añadir «…»** para un nombre que no existe. En las demás dimensiones, el campo no puede crear un valor: cree los valores en la página Dimensiones analíticas, o deje que los cree el archivo de presupuesto.
+- En una dimensión con [valores abiertos](#open-values), el campo ofrece **Añadir «…»** para un nombre que no existe. En las demás dimensiones, añada primero el valor en la página Dimensiones analíticas.
 - Un valor se aplica a toda la línea, en todos los años.
 - Si las dimensiones no se pueden cargar, una línea sustituye a estos campos: "No se pudieron cargar las dimensiones."
 
