@@ -173,6 +173,7 @@
     }
   },
   "previewCard": {
+    "openSimulation": "Ouvrir la simulation",
     "after": "Après",
     "amounts": {
       "column": "{{column}} : {{amount}}",

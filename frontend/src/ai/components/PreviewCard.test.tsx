@@ -103,13 +103,41 @@ describe('PreviewCard in French', () => {
     const page_url = '/portfolio/planning?view=board#simulation=test-token';
     renderCard(preview({
       tool_name: 'validate_roadmap',
-      target: { entity_type: 'roadmap', entity_id: null, ref: null, title: 'Ouvrir la simulation', page_url },
+      target: { entity_type: 'roadmap', entity_id: null, ref: null, title: 'Feuille de route', page_url },
       changes: { parallel: { label: 'Projets simultanés par personne', from: null, to: '2' } },
     }));
     const link = screen.getByRole('link', { name: 'Ouvrir la simulation' });
     expect(link).toHaveAttribute('href', page_url);
     expect(link).toHaveAttribute('target', '_blank');
     expect(screen.getByText('Projets simultanés par personne')).toBeInTheDocument();
+  });
+
+  it('keeps the chat simulation link separate from the panel button until rejection', () => {
+    const page_url = '/portfolio/planning?view=board#simulation=test-token';
+    const value = preview({
+      tool_name: 'validate_roadmap',
+      target: { entity_type: 'roadmap', entity_id: null, ref: null, title: 'Feuille de route', page_url },
+    });
+    const onOpen = vi.fn();
+    const chip = (item: AiMutationPreview) => (
+      <ThemeProvider theme={createAppTheme('light')}>
+        <ArtifactPreviewChip preview={item} onOpen={onOpen} />
+      </ThemeProvider>
+    );
+    const view = render(chip(value));
+    const link = screen.getByRole('link', { name: 'Ouvrir la simulation' });
+    expect(link).toHaveAttribute('href', page_url);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link.closest('[role="button"]')).toBeNull();
+    fireEvent.click(link);
+    expect(onOpen).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Ouvrir dans le panneau.*Feuille de route/ }));
+    expect(onOpen).toHaveBeenCalledWith(value.preview_id);
+    view.rerender(chip({ ...value, status: 'rejected' }));
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('Rejeté')).toBeInTheDocument();
+    view.rerender(chip({ ...value, target: { ...value.target, page_url: 'https://example.org' } }));
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('shows a deletion card with what goes with the record, in French', () => {

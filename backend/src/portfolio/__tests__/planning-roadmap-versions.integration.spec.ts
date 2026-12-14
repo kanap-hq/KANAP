@@ -786,6 +786,13 @@ async function testKad(h: Harness, runner: QueryRunner, s: Seed) {
     await assert.rejects(prepare([resume], { userId: s.users.admin2 }));
     const trial = await proposal({ trialDeadline: { projectId: s.projects.b, date: p.weekZero } });
     await assert.rejects(prepare([trial.resumeToken!]), /trial deadlines/);
+    const toReject = await prepare([resume]);
+    const rejected = await previews.rejectPreview({ ...ctx, screenLanguage: 'fr' }, toReject.preview_id);
+    assert.equal(rejected.status, 'rejected');
+    assert.equal(rejected.target.page_url, undefined);
+    assert.match(rejected.summary, /^Proposition rejetée.*Aucune version.*dates des projets restent inchangées/);
+    assert.deepEqual(await versions(runner, s.tenantId), []);
+    assert.equal((await previews.executePreview(ctx, toReject.preview_id)).status, 'rejected');
     const card = await prepare([resume]);
     assert.equal(card.target.page_url, '/portfolio/planning?view=board#simulation=' + resume);
     assert.equal(card.changes.parallel.to, '1');
@@ -799,8 +806,10 @@ async function testKad(h: Harness, runner: QueryRunner, s: Seed) {
     assert.deepEqual(await versions(runner, s.tenantId), []);
     await runner.query('ROLLBACK TO SAVEPOINT kad_access');
     const result = await previews.executePreview(ctx, card.preview_id);
-    assert.equal(result.status, 'executed', result.error_message);
+    assert.equal(result.status, 'executed', result.error_message ?? result.summary);
     assert.equal(result.target.page_url, undefined);
+    assert.match(result.summary, /^Roadmap saved/);
+    assert.match(denied.summary, /could not be saved/);
     const saved = await versions(runner, s.tenantId);
     assert.equal(saved[1].max_parallel, 1);
     assert.equal((await previews.executePreview(ctx, card.preview_id)).status, 'executed');

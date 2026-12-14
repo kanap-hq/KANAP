@@ -18,10 +18,43 @@ const input = z.object({
 }).strict();
 
 const words = {
-  en: ['Open simulation', 'Roadmap', 'Version', 'Scheduled projects', 'Projects without dates', 'Concurrent projects per person', 'Allow pauses', 'Include business effort', 'Yes', 'No', 'Approval saves the order and settings and updates planned dates. Deadlines stay unchanged.'],
-  fr: ['Ouvrir la simulation', 'Feuille de route', 'Version', 'Projets planifiés', 'Projets sans dates', 'Projets simultanés par personne', 'Autoriser les pauses', 'Compter la charge métier', 'Oui', 'Non', 'L’approbation enregistre le classement et les paramètres et met à jour les dates prévues. Les échéances restent inchangées.'],
-  de: ['Simulation öffnen', 'Roadmap', 'Version', 'Geplante Projekte', 'Projekte ohne Termine', 'Gleichzeitige Projekte pro Person', 'Pausen erlauben', 'Fachaufwand einbeziehen', 'Ja', 'Nein', 'Die Freigabe speichert Reihenfolge und Einstellungen und aktualisiert die geplanten Termine. Fristen bleiben unverändert.'],
-  es: ['Abrir la simulación', 'Hoja de ruta', 'Versión', 'Proyectos planificados', 'Proyectos sin fechas', 'Proyectos simultáneos por persona', 'Permitir pausas', 'Contar la carga de negocio', 'Sí', 'No', 'La aprobación guarda el orden y la configuración y actualiza las fechas previstas. Los plazos no cambian.'],
+  en: ['Roadmap', 'Version', 'Scheduled projects', 'Projects without dates', 'Concurrent projects per person', 'Allow pauses', 'Include business effort', 'Yes', 'No', 'Approval saves the order and settings and updates planned dates. Deadlines stay unchanged.'],
+  fr: ['Feuille de route', 'Version', 'Projets planifiés', 'Projets sans dates', 'Projets simultanés par personne', 'Autoriser les pauses', 'Compter la charge métier', 'Oui', 'Non', 'L’approbation enregistre le classement et les paramètres et met à jour les dates prévues. Les échéances restent inchangées.'],
+  de: ['Roadmap', 'Version', 'Geplante Projekte', 'Projekte ohne Termine', 'Gleichzeitige Projekte pro Person', 'Pausen erlauben', 'Fachaufwand einbeziehen', 'Ja', 'Nein', 'Die Freigabe speichert Reihenfolge und Einstellungen und aktualisiert die geplanten Termine. Fristen bleiben unverändert.'],
+  es: ['Hoja de ruta', 'Versión', 'Proyectos planificados', 'Proyectos sin fechas', 'Proyectos simultáneos por persona', 'Permitir pausas', 'Contar la carga de negocio', 'Sí', 'No', 'La aprobación guarda el orden y la configuración y actualiza las fechas previstas. Los plazos no cambian.'],
+};
+
+const outcomes = {
+  rejected: {
+    en: 'Proposal rejected. No roadmap version was saved and no project dates changed.',
+    fr: 'Proposition rejetée. Aucune version de la feuille de route n’a été enregistrée. Les dates des projets restent inchangées.',
+    de: 'Vorschlag abgelehnt. Keine Roadmap-Version wurde gespeichert. Die Projekttermine bleiben unverändert.',
+    es: 'Propuesta rechazada. No se ha guardado ninguna versión de la hoja de ruta. Las fechas de los proyectos no han cambiado.',
+  },
+  executed: {
+    en: 'Roadmap saved. Planned project dates have been updated. Deadlines are unchanged.',
+    fr: 'Feuille de route enregistrée. Les dates prévues des projets ont été mises à jour. Les échéances restent inchangées.',
+    de: 'Roadmap gespeichert. Die geplanten Projekttermine wurden aktualisiert. Die Fristen bleiben unverändert.',
+    es: 'Hoja de ruta guardada. Se han actualizado las fechas previstas de los proyectos. Los plazos no han cambiado.',
+  },
+  expired: {
+    en: 'Proposal expired. No changes were made.',
+    fr: 'Proposition expirée. Aucune modification n’a été appliquée.',
+    de: 'Vorschlag abgelaufen. Es wurden keine Änderungen vorgenommen.',
+    es: 'La propuesta ha caducado. No se ha aplicado ningún cambio.',
+  },
+  failed: {
+    en: 'The roadmap could not be saved.',
+    fr: 'La feuille de route n’a pas pu être enregistrée.',
+    de: 'Die Roadmap konnte nicht gespeichert werden.',
+    es: 'No se ha podido guardar la hoja de ruta.',
+  },
+  approved: {
+    en: 'Proposal approved. The roadmap is being saved.',
+    fr: 'Proposition approuvée. Enregistrement de la feuille de route en cours.',
+    de: 'Vorschlag genehmigt. Die Roadmap wird gespeichert.',
+    es: 'Propuesta aprobada. Se está guardando la hoja de ruta.',
+  },
 };
 
 function checkProposal(p: PlanningRoadmapResponse) {
@@ -82,16 +115,16 @@ export class ValidateRoadmapAiMutationOperation implements AiMutationOperation<z
   }
 
   presentPreview(preview: AiMutationPreview, language: AiWriteLanguage = 'en'): AiMutationPreviewPresentation {
-    const [open, title, version, scheduled, undated, parallel, pauses, business, yes, no, summary] = words[language];
+    const [title, version, scheduled, undated, parallel, pauses, business, yes, no, summary] = words[language];
     const c = preview.current_values!;
-    const pending = preview.status === 'pending';
+    const { status } = preview;
     const value = (label: string, to: unknown) => ({ label, from: null, to: String(to) });
     return {
       target: {
-        entity_type: 'roadmap', entity_id: null, ref: null, title: pending ? open : title,
-        ...(pending ? { page_url: '/portfolio/planning?view=board#simulation=' + preview.mutation_input!.resume } : {}),
+        entity_type: 'roadmap', entity_id: null, ref: null, title,
+        ...(status === 'pending' ? { page_url: '/portfolio/planning?view=board#simulation=' + preview.mutation_input!.resume } : {}),
       },
-      summary,
+      summary: status === 'pending' ? summary : outcomes[status][language],
       changes: {
         version: { label: version, from: c.version == null ? null : String(c.version), to: String(Number(c.version ?? 0) + 1) },
         scheduled: value(scheduled, c.scheduled), undated: value(undated, c.undated),

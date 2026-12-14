@@ -13,7 +13,7 @@ import { isApprovable } from '../previewApproval';
 import { MarkdownContent } from '../../components/MarkdownContent';
 import { getDotColor } from '../../utils/statusColors';
 import { getPreviewStatusColorKey, getPreviewStatusDisplay } from '../utils/previewStatus';
-import { getPreviewTitle } from '../utils/previewClassification';
+import { getPreviewTitle, getRoadmapPreviewUrl } from '../utils/previewClassification';
 import { usePreviewChangeLabels } from './previewChangeLabels';
 import ImportMappingPreview from './ImportMappingPreview';
 import { downloadServerExport } from '../../components/csv/serverExport';
@@ -156,9 +156,7 @@ function PreviewCard({
   const { fieldLabel, valueLabel, amountsLabel, classificationLabel, relationItemsLabel } = usePreviewChangeLabels(preview);
   // The reference shows once: the server's title often starts with it ("APP-36 - CheeseTrack").
   const title = getPreviewTitle(preview);
-  const roadmapLink = preview.tool_name === 'validate_roadmap' && preview.status === 'pending'
-    && preview.target.page_url?.startsWith('/portfolio/planning?view=board#simulation=')
-    ? preview.target.page_url : null;
+  const roadmapLink = getRoadmapPreviewUrl(preview);
   // The person's choices on a budget file's check, or on another import's (matches undone, rows that look
   // like an existing application): sent whole, answered by the card that replaces this one.
   const [choosing, setChoosing] = React.useState(false);
@@ -231,7 +229,7 @@ function PreviewCard({
                 })}
               >
                 {roadmapLink
-                  ? <Link href={roadmapLink} target="_blank" rel="noopener">{title}</Link>
+                  ? <Link href={roadmapLink} target="_blank" rel="noopener">{t('ai:previewCard.openSimulation')}</Link>
                   : title}
               </Typography>
             )}
