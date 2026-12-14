@@ -12,12 +12,9 @@ Navegue a **Panorama IT > Mapa de interfaces** para abrir la visualización.
 
 ## Comprender la visualización
 
-El mapa utiliza un diseño de grafo dirigido por fuerzas donde:
+Al abrir el mapa o al cambiar los resultados con un filtro, la vista se ajusta para mostrar todas las aplicaciones. Cada rectángulo muestra una aplicación y su número de interfaces. Las flechas indican la dirección del flujo de datos.
 
-- **Nodos** representan aplicaciones
-- **Aristas** representan interfaces entre aplicaciones
-- **Etiquetas de aristas** muestran el identificador de la interfaz en cada conexión
-- **El tamaño del nodo** refleja cuántas interfaces tocan la aplicación
+En **Etiqueta de los enlaces**, elija **Código de interfaz** (por defecto), **Referencia** o **Nombre**. Si una interfaz carece de código, aparece su referencia, por ejemplo `INT-8`. Al cambiar las etiquetas se mantienen el zoom y la selección.
 
 ### Vista de Negocio vs Técnica
 
@@ -35,7 +32,7 @@ Alterne entre los dos modos de vista con el conmutador **Mostrar middleware** en
 - Expande cada interfaz a su ruta de datos real (Origen -> Middleware -> Destino)
 - Mejor para comprender la arquitectura técnica
 
-Una breve leyenda bajo el encabezado de la página le recuerda qué vista está activa.
+Todos los tramos de una interfaz llevan la misma etiqueta. La elección se aplica a ambas vistas y a las exportaciones en SVG y PNG.
 
 ---
 
@@ -94,7 +91,7 @@ El panel de control en el lado izquierdo del mapa proporciona estas herramientas
 | Zoom - | **Alejar** | Disminuir el nivel de zoom |
 | Cuadrícula | **Ajustar a la cuadrícula** | Alinear todos los nodos a una cuadrícula para diseños más limpios |
 | SVG | **Exportar SVG** | Descargar la vista actual como imagen vectorial |
-| PNG | **Exportar PNG** | Descargar la vista actual como imagen rasterizada |
+| PNG | **Exportar PNG** | Descargar el mapa completo como imagen rasterizada |
 
 Los botones de congelar y auto-centrar cambian de color cuando están activos para que pueda ver de un vistazo si están activados o desactivados. También puede hacer zoom con la rueda del ratón y desplazarse haciendo clic y arrastrando el fondo.
 

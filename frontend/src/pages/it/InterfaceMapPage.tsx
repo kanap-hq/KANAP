@@ -14,6 +14,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
@@ -25,11 +26,10 @@ import GridOnIcon from '@mui/icons-material/GridOn';
 import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRight';
 import PageHeader from '../../components/PageHeader';
 import ClusterMark from '../../components/workspace/ClusterMark';
-import LightModeIsland from '../../components/LightModeIsland';
 import MultiChoiceField, { lookupFieldProps } from '../../components/fields/MultiChoiceField';
 import { useLookupPicker } from '../../hooks/useLookupPicker';
 import api from '../../api';
-import InterfaceMapGraph, { GraphControlsApi, MapGraphLink, MapGraphNode } from './components/InterfaceMapGraph';
+import InterfaceMapGraph, { GraphControlsApi, LinkLabelMode, MapGraphLink, MapGraphNode, resolveLinkLabel } from './components/InterfaceMapGraph';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 
 import { useTranslation } from 'react-i18next';
@@ -187,8 +187,9 @@ function buildBusinessGraph(data: InterfaceMapResponse): GraphData {
     .map((intf) => ({
       id: intf.id,
       interfaceDbId: intf.id,
+      interfaceCode: intf.interface_id || null,
       interfaceReference: intf.interface_reference || null,
-      interfaceId: intf.interface_reference || intf.interface_id || intf.id,
+      interfaceName: intf.name || null,
       source: intf.source_application_id,
       target: intf.target_application_id,
       lifecycle: intf.lifecycle,
@@ -209,8 +210,9 @@ function buildTechnicalGraph(data: InterfaceMapResponse): GraphData {
   for (const intf of data.interfaces) {
     const base: Omit<MapGraphLink, 'id' | 'source' | 'target' | 'parallelIndex' | 'parallelTotal'> = {
       interfaceDbId: intf.id,
+      interfaceCode: intf.interface_id || null,
       interfaceReference: intf.interface_reference || null,
-      interfaceId: intf.interface_reference || intf.interface_id || intf.id,
+      interfaceName: intf.name || null,
       lifecycle: intf.lifecycle,
       criticality: intf.criticality,
       containsPii: !!intf.contains_pii,
@@ -254,6 +256,9 @@ export default function InterfaceMapPage() {
   const companyPicker = useLookupPicker<{ id: string; name: string }>({ endpoint: '/companies/lookup', value: companyIds });
   const [focusInterfaceId, setFocusInterfaceId] = React.useState<string | null>(() => searchParams.get('focusInterfaceId'));
   const [viewMode, setViewMode] = React.useState<'business' | 'technical'>('business');
+  // What the links of the map are labelled with: the interface code (the default), its business
+  // reference or its name. Kept in the page, so a filter or a view change leaves it alone.
+  const [linkLabelMode, setLinkLabelMode] = React.useState<LinkLabelMode>('code');
   const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null);
   const [selectedLinkId, setSelectedLinkId] = React.useState<string | null>(null);
   const [isFrozen, setIsFrozen] = React.useState<boolean>(false);
@@ -533,7 +538,7 @@ export default function InterfaceMapPage() {
   const lifecycleSelectValue = lifecycles.length > 0 ? lifecycles : ['active'];
 
   const headerActions = (
-    <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', md: 'center' }}>
+    <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 2, '& > *': { maxWidth: '100%' } }}>
       <TextField
         select
         size="small"
@@ -637,6 +642,18 @@ export default function InterfaceMapPage() {
           </MenuItem>
         ))}
       </TextField>
+      <TextField
+        select
+        size="small"
+        label={t('pages.interfaceMap.linkLabel')}
+        sx={{ width: 184 }}
+        value={linkLabelMode}
+        onChange={(e) => setLinkLabelMode(e.target.value as LinkLabelMode)}
+      >
+        <MenuItem value="code">{t('pages.interfaces.columns.interfaceCode')}</MenuItem>
+        <MenuItem value="reference">{t('pages.interfaces.columns.reference')}</MenuItem>
+        <MenuItem value="name">{t('common.name')}</MenuItem>
+      </TextField>
       <FormControlLabel
         control={(
           <Switch
@@ -658,7 +675,8 @@ export default function InterfaceMapPage() {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <PageHeader title={t('pages.interfaceMap.title')} actions={headerActions} />
+      <PageHeader title={t('pages.interfaceMap.title')} />
+      {headerActions}
       {isLoading && (
         <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Stack spacing={2} alignItems="center">
@@ -684,12 +702,14 @@ export default function InterfaceMapPage() {
         </Alert>
       )}
 	      {!isLoading && !isError && filteredGraph.nodes.length > 0 && (
-	        <LightModeIsland
+	        <Box
 	          sx={{
 	            height: `calc(100vh - 220px - ${STEP_LINE_HEIGHT})`,
 	            minHeight: 400,
 	            borderRadius: 2,
-	            border: (theme) => `1px solid ${theme.palette.divider}`,
+	            bgcolor: 'background.default',
+	            border: '1px solid',
+	            borderColor: 'divider',
 	            overflow: 'hidden',
 	            position: 'relative',
 	            display: 'flex',
@@ -701,7 +721,7 @@ export default function InterfaceMapPage() {
 	              left: 12,
 	              top: 12,
 	              zIndex: 2,
-	              bgcolor: 'rgba(248,250,252,0.9)',
+	              bgcolor: (theme) => alpha(theme.palette.background.paper, 0.9),
 	              borderRadius: 2,
 	              boxShadow: 1,
 	              p: 0.5,
@@ -771,6 +791,7 @@ export default function InterfaceMapPage() {
 	              links={filteredGraph.links}
 	              selectedNodeId={selectedNodeId}
 	              selectedLinkId={selectedLinkId}
+	              linkLabelMode={linkLabelMode}
 	              frozen={isFrozen}
 	              autoCenter={autoCenterEnabled}
 	              onSelectNode={(id) => {
@@ -797,6 +818,8 @@ export default function InterfaceMapPage() {
             <Box
               sx={{
                 width: 360,
+                maxWidth: '80%',
+                overflowWrap: 'anywhere',
                 borderLeft: (theme) => `1px solid ${theme.palette.divider}`,
                 bgcolor: 'background.paper',
                 p: 2,
@@ -995,7 +1018,9 @@ export default function InterfaceMapPage() {
 
               {selectedLink && (
                 <Stack spacing={1}>
-                  <Typography variant="h6">{selectedLink.interfaceId}</Typography>
+                  {/* The panel names the interface itself, whatever the label choice on the map:
+                      its code is unique, while two interfaces can share a name. */}
+                  <Typography variant="h6">{resolveLinkLabel(selectedLink, 'code')}</Typography>
                   <Stack spacing={0.5}>
                     <Typography variant="body2">{t('pages.interfaceMap.criticalityValue', { value: businessLabel(selectedLink.criticality) })}</Typography>
                     <Typography variant="body2">{t('pages.interfaceMap.route', { value: routeTypeLabel(t, selectedLink.integrationRouteType) || '-' })}</Typography>
@@ -1171,7 +1196,7 @@ export default function InterfaceMapPage() {
               )}
 	            </Box>
 	          )}
-	        </LightModeIsland>
+	        </Box>
 	      )}
 	    </Box>
 	  );

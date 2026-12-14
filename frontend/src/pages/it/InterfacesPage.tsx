@@ -43,6 +43,8 @@ type InterfaceRow = {
   business_process_name?: string | null;
   source_application_name: string;
   target_application_name: string;
+  integration_route_type: 'direct' | 'via_middleware';
+  middleware: Array<{ name: string; reference: string }>;
   lifecycle: string;
   criticality: string;
   classification_incomplete?: boolean;
@@ -185,6 +187,14 @@ export default function InterfacesPage() {
     return (res.data || []).map((option) => ({ value: option.value, label: option.label ?? undefined }));
   }, []);
 
+  const getMiddlewareValues = useCallback(async (): Promise<CheckboxSetFilterOption[]> => {
+    const res = await api.get<Array<{ value: string | null; label: string | null }>>('/interfaces/filter-values/middleware');
+    return res.data.map(({ value, label }) => ({
+      value,
+      label: value == null ? t('pages.interfaces.noMiddleware') : `${label} (${value})`,
+    }));
+  }, [t]);
+
   // The companies the interfaces have by name, and "None" for those without any.
   const getCompanyValues = useCallback(async (): Promise<CheckboxSetFilterOption[]> => {
     const res = await api.get<Array<{ value: string | null; label: string | null }>>('/interfaces/filter-values/companies');
@@ -201,6 +211,10 @@ export default function InterfacesPage() {
     floatingFilterComponent: CheckboxSetFloatingFilter,
     filterParams: { values, searchable: false },
   });
+  const routeTypes = [
+    { value: 'direct', label: t('enums.routeType.direct') },
+    { value: 'via_middleware', label: t('enums.routeType.viaMiddleware') },
+  ];
   const yesNoValues: CheckboxSetFilterOption[] = [
     { value: 'true', label: t('enums.yesNo.yes') },
     { value: 'false', label: t('enums.yesNo.no') },
@@ -251,6 +265,26 @@ export default function InterfacesPage() {
       headerName: t('pages.interfaces.columns.targetApp'),
       field: 'target_application_name',
       width: 200,
+      cellRenderer: ClickToWorkspace,
+    },
+    {
+      headerName: t('workspace.interface.fields.routeType'),
+      field: 'integration_route_type',
+      width: 170,
+      ...setFilter(routeTypes),
+      valueFormatter: (p) => routeTypes.find((option) => option.value === p.value)?.label ?? '',
+      cellRenderer: ClickToWorkspace,
+    },
+    {
+      headerName: t('workspace.interface.flow.middleware'),
+      field: 'middleware',
+      width: 200,
+      sortable: false,
+      valueFormatter: (p) => p.data?.middleware?.map((app) => app.name).join(', ') || '—',
+      tooltipValueGetter: (p) => p.data?.middleware?.map((app) => `${app.name} (${app.reference})`).join(', '),
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: { getValues: getMiddlewareValues, emptyLabel: t('pages.interfaces.noMiddleware'), excludeMode: false },
       cellRenderer: ClickToWorkspace,
     },
     {
