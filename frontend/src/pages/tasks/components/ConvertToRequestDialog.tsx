@@ -78,9 +78,7 @@ export default function ConvertToRequestDialog({
       title={t('portfolio:dialogs.convertToRequest.title')}
       onClose={onClose}
       onSave={handleSubmit}
-      saveLabel={saving
-        ? t('portfolio:dialogs.convertToRequest.actions.converting')
-        : t('portfolio:dialogs.convertToRequest.actions.convert')}
+      saveLabel={t('portfolio:dialogs.convertToRequest.actions.convert')}
       saveDisabled={!name.trim()}
       saveLoading={saving}
       noValidate

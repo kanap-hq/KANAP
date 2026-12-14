@@ -48,6 +48,8 @@ The history also lists the changes made to the parts of a record. On a budget li
 - linked applications, technologies and assets;
 - tasks.
 
+When someone deletes an analytics dimension or value, the budget line history still shows the name recorded at deletion, if available.
+
 On a budget column built with **Quantity and price**, the entry of a budget input also says what changed in the calculation, just above the change of amounts:
 
 - each property that changed on a costed line: calendar, quantity, unit, unit price, price per, how often, days per month or period. The line is named by its description, or by its number when it has none. For example: "Costed line Consultant, calendar: France → Germany";

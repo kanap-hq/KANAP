@@ -1,7 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { isUUID } from 'class-validator';
-import { AuditService } from '../audit/audit.service';
-import { touchUpdatedAt, touchUpdatedAtMany } from '../common/updated-at-trigger';
+import { type AuditEntry, AuditService } from '../audit/audit.service';
 import { analyticsAxisPhrase, isAxisActive } from './analytics-axes.util';
 import { AnalyticsContext, analyticsRefusal } from './analytics-context';
 
@@ -195,32 +194,40 @@ export async function withLinkedValuesAudit<T>(
   audit: AuditService,
   valueIds: readonly string[],
   write: () => Promise<T>,
+  deletedTargets?: readonly string[],
 ): Promise<T> {
   const ids = Array.from(new Set(valueIds.map(normalizeId))).sort();
+  const removed = deletedTargets && new Set(deletedTargets.map(normalizeId));
   const before = await valueHistories(ctx, ids);
   const result = await write();
   const after = await valueHistories(ctx, ids);
-  const changed: string[] = [];
+  const entries: AuditEntry[] = [];
   for (const id of ids) {
     const was = before.get(id);
     const now = after.get(id);
-    if (!was || !now || JSON.stringify(was) === JSON.stringify(now)) continue;
-    changed.push(id);
-    await audit.log(
-      {
-        table: 'analytics_categories',
-        recordId: id,
-        action: 'update',
-        before: was,
-        after: now,
-        userId: ctx.userId ?? null,
-        source: ctx.audit?.source,
-        sourceRef: ctx.audit?.sourceRef ?? null,
-      },
-      { manager: ctx.manager },
-    );
+    if (!was || !now) continue;
+    // A concurrent delete can also change the same source. Only restore links to
+    // this operation's targets when constructing its before image.
+    let previous = was;
+    if (removed) {
+      previous = { ...now, analytics_values: { ...now.analytics_values } };
+      for (const [axis, value] of Object.entries(was.analytics_values)) {
+        if (removed.has(value) && !now.analytics_values[axis]) previous.analytics_values[axis] = value;
+      }
+    }
+    if (JSON.stringify(previous) === JSON.stringify(now)) continue;
+    entries.push({
+      table: 'analytics_categories',
+      recordId: id,
+      action: 'update',
+      before: previous,
+      after: now,
+      userId: ctx.userId ?? null,
+      source: ctx.audit?.source,
+      sourceRef: ctx.audit?.sourceRef ?? null,
+    });
   }
-  if (changed.length > 0) await touchUpdatedAtMany(ctx.manager, 'analytics_categories', changed);
+  await audit.logMany(entries, { manager: ctx.manager });
   return result;
 }
 
@@ -279,40 +286,41 @@ export async function withLinkedFieldsAudit<T>(
   audit: AuditService,
   axisIds: readonly string[],
   write: () => Promise<T>,
+  deletedTarget?: string,
 ): Promise<T> {
   const ids = Array.from(new Set(axisIds.map(normalizeId))).sort();
   const before = await fieldsStates(ctx, ids);
   const result = await write();
   const after = await fieldsStates(ctx, ids);
+  const entries: AuditEntry[] = [];
   for (const id of ids) {
     const was = before.get(id);
     const now = after.get(id);
     if (!was || !now) continue;
     const changes: Array<[Record<string, unknown>, Record<string, unknown>]> = [];
-    if (was.runBuild !== now.runBuild) changes.push([{ linked_run_build: was.runBuild }, { linked_run_build: now.runBuild }]);
+    if (!deletedTarget && was.runBuild !== now.runBuild) changes.push([{ linked_run_build: was.runBuild }, { linked_run_build: now.runBuild }]);
     for (const target of [...was.targets].filter((target) => !now.targets.has(target)).sort()) {
+      if (deletedTarget && target !== normalizeId(deletedTarget)) continue;
       changes.push([{ linked_dimensions: target }, { linked_dimensions: null }]);
     }
     for (const target of [...now.targets].filter((target) => !was.targets.has(target)).sort()) {
+      if (deletedTarget) continue;
       changes.push([{ linked_dimensions: null }, { linked_dimensions: target }]);
     }
     for (const [beforePayload, afterPayload] of changes) {
-      await audit.log(
-        {
-          table: 'analytics_axes',
-          recordId: id,
-          action: 'update',
-          before: beforePayload,
-          after: afterPayload,
-          userId: ctx.userId ?? null,
-          source: ctx.audit?.source,
-          sourceRef: ctx.audit?.sourceRef ?? null,
-        },
-        { manager: ctx.manager },
-      );
+      entries.push({
+        table: 'analytics_axes',
+        recordId: id,
+        action: 'update',
+        before: beforePayload,
+        after: afterPayload,
+        userId: ctx.userId ?? null,
+        source: ctx.audit?.source,
+        sourceRef: ctx.audit?.sourceRef ?? null,
+      });
     }
-    if (changes.length > 0) await touchUpdatedAt(ctx.manager, 'analytics_axes', id);
   }
+  await audit.logMany(entries, { manager: ctx.manager });
   return result;
 }
 

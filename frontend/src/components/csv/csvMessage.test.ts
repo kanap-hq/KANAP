@@ -26,6 +26,15 @@ const moved = {
 };
 
 describe('csvMessageText', () => {
+  it('names unknown values from application files and keeps the unnamed refusal for a missing record', () => {
+    const row = { row: 4, column: 'companies', code: 'APPLICATION_COMPANY_NOT_FOUND', message: '', params: { name: 'Société inconnue SA' } };
+    expect(csvMessageText(row, instance.getFixedT('fr'))).toBe("La société « Société inconnue SA » n'existe pas dans cet espace.");
+    expect(csvMessageText(row, instance.getFixedT('en'))).toBe('The company “Société inconnue SA” does not exist in this workspace.');
+    expect(csvMessageText({ ...row, params: undefined }, instance.getFixedT('fr'))).toBe(frErrors.APPLICATION_COMPANY_NOT_FOUND);
+    const department = { ...row, column: 'departments', code: 'APPLICATION_DEPARTMENT_NOT_FOUND', params: { name: 'Ventes · Nord' } };
+    expect(csvMessageText(department, instance.getFixedT('fr'))).toBe("Le département « Ventes · Nord » n'existe pas dans cet espace.");
+  });
+
   it('words the counts of a row in the interface language', () => {
     expect(csvMessageText(moved, instance.getFixedT('fr'))).toBe(
       'Le département « Finance » est utilisé par 2 utilisateurs et 1 ligne OPEX. Il ne peut pas changer de société.',

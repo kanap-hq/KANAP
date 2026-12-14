@@ -624,7 +624,7 @@ Depuis la liste des Applications :
 
 **Format** : **CSV** ou **Excel (.xlsx)**, choisi dans la fenêtre et mémorisé par votre navigateur. Le classeur contient les mêmes colonnes que le CSV sur une feuille, avec les nombres et les dates en valeurs qu'Excel sait trier et filtrer. L'import lit l'un ou l'autre ; dans un classeur, il lit la première feuille. Voir [Fichiers CSV et Excel](csv-files.md).
 
-**Colonnes** : le fichier commence par `id` et la référence (`APP-12`), puis les colonnes suivent l'espace de travail, onglet par onglet. Leurs titres sont dans la langue de votre écran, et l'import les lit dans toutes les langues. L'import ignore la référence.
+**Colonnes** : l’export complet commence par `id` et la référence (`APP-12`), puis les colonnes suivent l'espace de travail, onglet par onglet. Leurs titres sont dans la langue de votre écran, et l'import les lit dans toutes les langues. L'import ignore la référence.
 
 **Langue des valeurs** : les valeurs de catalogue (catégorie, cycle de vie, criticité, criticité cyber, vague de reprise, classification des données, méthodes d'accès) et le statut sont écrits comme l'écran les affiche, dans la langue de votre écran : `Active` en anglais, `Actif` en français. Un nom que votre organisation a donné à une valeur dans **Cartographie > Paramètres** reste tel quel.
 
@@ -632,8 +632,11 @@ Depuis la liste des Applications :
 
 | Préréglage | Description |
 |------------|-------------|
-| **Export complet** | Tous les champs exportables incluant les données calculées/lecture seule (horodatages, résidence des données, métriques utilisateurs) |
-| **Enrichissement de données** | Uniquement les champs importables : idéal pour les flux d'édition aller-retour |
+| **Export complet (réimportable)** | Tous les champs, y compris les valeurs calculées. Ce choix est proposé par défaut. |
+| **Enrichissement des données** | Uniquement les champs que vous pouvez modifier et réimporter. |
+| **Sociétés et déploiements (lecture seule)** | Référence, application, sociétés, départements et déploiements. Le fichier affiche **Tout le groupe** et des libellés comme **Prod (Europe) · Nord, Sud**. L’import refuse cette copie. |
+
+Dans les fichiers à réimporter, `__ALL__` désigne tout le groupe. L’icône d’aide à côté de **Télécharger le modèle** indique comment saisir les [déploiements](#csv-deployments). Si une société ou un département est inconnu, le rapport donne son nom et la ligne à corriger.
 
 **Export modèle** : Télécharge uniquement les en-têtes, utile pour préparer des fichiers d'import avec la bonne structure. Le modèle inclut tous les champs importables, avec les titres des colonnes de l'export dans la langue de votre écran. Voir [Fichiers CSV et Excel](csv-files.md).
 

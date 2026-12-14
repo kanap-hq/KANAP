@@ -19,7 +19,7 @@ import { richTextCell } from '../common/csv/rich-text-cell';
 import { sameApplicationDescription } from './application-description';
 import { sameStoredValue, sameStoredValues } from '../common/csv-sheet/unchanged';
 import { ItOpsSettings } from '../it-ops-settings/it-ops-settings.service';
-import { companiesCell, departmentsCell } from './application-audience-csv';
+import { companiesCell, departmentsCell, type ApplicationAudienceNames } from './application-audience-csv';
 
 const OWNER_COLUMN = /^(business|it)_owner_email_/;
 /** The columns a handler of `ApplicationsCsvService` writes, beside the owners. */
@@ -847,6 +847,11 @@ export const applicationCsvConfig: CsvEntityConfig = {
         'companies', 'departments', 'deployments',
       ],
     },
+    {
+      name: 'reading',
+      label: 'Companies and deployments (read only)',
+      fields: ['reference', 'name', 'companies', 'departments', 'deployments'],
+    },
   ],
 
   /**
@@ -955,4 +960,35 @@ export const applicationCsvConfig: CsvEntityConfig = {
     const settings = await requireImportCatalogs(context);
     for (const entity of entities) resolveApplicationCatalogs(entity, settings);
   },
+};
+
+const wholeGroup: Record<CsvLanguage, string> = {
+  en: 'Whole group', fr: 'Tout le groupe', de: 'Gesamter Konzern', es: 'Todo el grupo',
+};
+
+// A distinct title for the required name and no id: a reading copy cannot be imported by mistake,
+// even when a real company has the same name as the translated whole-group label.
+export const applicationReadingConfig: CsvEntityConfig = {
+  ...applicationCsvConfig,
+  entityName: 'application_reading',
+  headerLabels: {
+    ...APPLICATION_CSV_HEADERS,
+    name: {
+      en: 'Application (read only)', fr: 'Application (lecture seule)',
+      de: 'Anwendung (schreibgeschützt)', es: 'Aplicación (solo lectura)',
+    },
+  },
+  fields: applicationCsvConfig.fields.map((field): CsvFieldDefinition => {
+    if (field.csvColumn === 'companies') return {
+      ...field,
+      exportFn: ({ _audience }: { _audience?: ApplicationAudienceNames }, { language }) =>
+        _audience?.all_companies ? wholeGroup[language] : _audience?.companies.join('; ') ?? '',
+    };
+    if (field.csvColumn === 'departments') return {
+      ...field,
+      exportFn: ({ _audience }: { _audience?: ApplicationAudienceNames }) =>
+        _audience?.departments.map(({ name, company }) => `${name} · ${company}`).join('; ') ?? '',
+    };
+    return field;
+  }),
 };

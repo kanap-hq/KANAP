@@ -55,7 +55,7 @@ import {
   CsvResolverService,
 } from '../common/csv';
 import type { ExportFileFormat } from '../common/xlsx';
-import { applicationCsvConfig, changedApplicationColumns, csvOwnerKeys, csvResidencyCodes, sameKeys, usersByEmail } from './application-csv.config';
+import { applicationCsvConfig, applicationReadingConfig, changedApplicationColumns, csvOwnerKeys, csvResidencyCodes, sameKeys, usersByEmail } from './application-csv.config';
 import { inIdOrder } from '../common/pagination';
 import { applicationVulnerabilityCounts } from '../vulnerabilities/vulnerability-reach-counts';
 import {
@@ -196,9 +196,19 @@ export class ApplicationsCsvService {
     const matching = await this.listService.listIds({ ...opts.query, filters: JSON.stringify(filters), __classificationExport: true }, { manager, tenantId });
     if (!matching.ids.length) queryBuilder.andWhere('FALSE');
     else queryBuilder.andWhere('app.id = ANY(:ids)', { ids: matching.ids });
-    // In the list's order (its sort, the id breaking ties), as the screen shows them; each description
-    // as its page shows it (its document's text).
-    const applications = await withApplicationDescriptions(manager, tenantId, inIdOrder(await queryBuilder.getMany(), matching.ids));
+    const applications = inIdOrder(await queryBuilder.getMany(), matching.ids);
+    const appIds = applications.map((app) => app.id);
+    const reading = preset === 'reading';
+    const audiences = await audienceNamesOf(manager, tenantId, appIds);
+    const deployments = await deploymentCellsOf(manager, tenantId, appIds, reading ? opts.language : undefined);
+    for (const app of applications) {
+      Object.assign(app, { _audience: audiences.get(app.id), _deployments: deployments.get(app.id) ?? '' });
+    }
+    const options = { manager, tenantId, scope, fields, preset, language: opts.language, format: opts.format };
+    // The reading copy needs no descriptions, owner emails, catalogs or vulnerability data.
+    if (reading) return this.exportSvc.export(applicationReadingConfig, applications, options);
+
+    await withApplicationDescriptions(manager, tenantId, applications);
     // Users never see codes: catalog-backed columns are exported as names (import accepts either).
     const settings = await this.itOpsSettings.getSettings(tenantId, { manager });
     for (const app of applications) {
@@ -217,8 +227,6 @@ export class ApplicationsCsvService {
 
     // Load related data for export
     if (applications.length > 0) {
-      const appIds = applications.map((a) => a.id);
-
       // Load owners with user data
       const ownersWithUsers = await manager.query(`
         SELECT o.application_id, o.user_id, o.owner_type, u.email
@@ -258,30 +266,16 @@ export class ApplicationsCsvService {
       // Vulnerabilities to review and severe ones (shared module) of the applications the list
       // reads in the user's scope, empty for an application out of service.
       const vulnerabilityCounts = await applicationVulnerabilityCounts(manager, tenantId, appIds);
-      // The companies and departments by name, the whole group by its reserved word.
-      const audiences = await audienceNamesOf(manager, tenantId, appIds);
-      const deployments = await deploymentCellsOf(manager, tenantId, appIds);
-
       // Attach to applications
       for (const app of applications) {
         (app as any)._owners = ownersByApp.get(app.id) || [];
         (app as any)._dataResidency = residencyByApp.get(app.id) || [];
-        (app as any)._audience = audiences.get(app.id);
-        (app as any)._deployments = deployments.get(app.id) ?? '';
         (app as any)[VULNERABILITY_CSV_PROPERTY] = vulnerabilityListFields(vulnerabilityCounts.get(app.id));
       }
     }
 
     // Build CSV content - owner columns are now handled via COMPUTED fields in config
-    return this.exportSvc.export(csvConfigForVulnerabilityFeed(applicationCsvConfig), applications, {
-      manager,
-      tenantId,
-      scope,
-      fields,
-      preset,
-      language: opts.language,
-      format: opts.format,
-    });
+    return this.exportSvc.export(csvConfigForVulnerabilityFeed(applicationCsvConfig), applications, options);
   }
 
   /**

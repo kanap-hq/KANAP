@@ -55,22 +55,37 @@ async function run() {
     const apps = await seedApps(runner, tenantA);
     const [billing] = await runner.query(`INSERT INTO business_processes (tenant_id, name) VALUES ($1, 'Billing') RETURNING id`, [tenantA]);
     const [payroll] = await runner.query(`INSERT INTO business_processes (tenant_id, name) VALUES ($1, 'Payroll') RETURNING id`, [tenantA]);
-    await seedInterface(runner, tenantA, apps, {
+    const invoices = await seedInterface(runner, tenantA, apps, {
       name: 'Invoices', lifecycle: 'active', criticality: 'business_critical', data_category: 'transactional',
       contains_pii: true, business_process_id: billing.id,
     });
-    await seedInterface(runner, tenantA, apps, {
+    const payslips = await seedInterface(runner, tenantA, apps, {
       name: 'Payslips', lifecycle: 'deprecated', criticality: 'high', data_category: 'master_data',
       contains_pii: true, business_process_id: payroll.id,
     });
-    await seedInterface(runner, tenantA, apps, {
+    const rates = await seedInterface(runner, tenantA, apps, {
       name: 'Rates', lifecycle: 'proposed', criticality: 'low', data_category: 'reference_data',
     });
 
     // Another tenant's interface with the same values never shows.
     const tenantB = await seedTenant(runner, 'intf-b');
     const appsB = await seedApps(runner, tenantB);
-    await seedInterface(runner, tenantB, appsB, { name: 'Invoices B', lifecycle: 'active', criticality: 'business_critical' });
+    const other = await seedInterface(runner, tenantB, appsB, { name: 'Invoices B', lifecycle: 'active', criticality: 'business_critical' });
+
+    const addMiddleware = async (tenant: string, name: string) => {
+      const [app] = await runner.query(
+        'INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id, sequential_id AS ref', [tenant, name],
+      );
+      return app;
+    };
+    const through = async (tenant: string, id: string, ...applications: string[]) => {
+      await runner.query("UPDATE interfaces SET integration_route_type = 'via_middleware' WHERE tenant_id = $1 AND id = $2", [tenant, id]);
+      await runner.query(
+        `INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id)
+         SELECT $1, $2, unnest($3::uuid[])`, [tenant, id, applications],
+      );
+    };
+    await through(tenantB, other.id, (await addMiddleware(tenantB, 'Other tenant')).id);
 
     await setCurrentTenant(runner, tenantA);
     const catalogTenants: string[] = [];
@@ -89,6 +104,39 @@ async function run() {
     const set = (...values: Array<string | null>) => ({ filterType: 'set', values });
 
     assert.deepEqual(await names({}), ['Invoices', 'Payslips', 'Rates']);
+
+    assert.deepEqual(await svc.middlewareFilterValues(opts), [{ value: null, label: null }]);
+    const alpha = await addMiddleware(tenantA, 'Alpha');
+    const bridge = await addMiddleware(tenantA, 'Bridge');
+    const homonym = await addMiddleware(tenantA, 'Bridge');
+    await through(tenantA, invoices.id, bridge.id, alpha.id);
+    await through(tenantA, payslips.id, bridge.id);
+    await through(tenantA, rates.id, homonym.id);
+    assert.deepEqual(await svc.middlewareFilterValues(opts), [
+      { value: alpha.ref, label: 'Alpha' }, { value: bridge.ref, label: 'Bridge' }, { value: homonym.ref, label: 'Bridge' },
+    ]);
+    const throughBridge = { middleware: set(bridge.ref) };
+    assert.deepEqual(await names(throughBridge), ['Invoices', 'Payslips']);
+    assert.deepEqual(await names({ middleware: set(alpha.ref, bridge.ref) }), ['Invoices', 'Payslips']);
+    assert.deepEqual(await names({ middleware: set(homonym.ref) }), ['Rates']);
+    assert.deepEqual(await names({ middleware: set() }), []);
+    assert.deepEqual(await names({ middleware: set(null) }), []);
+    const first = await svc.list({ ...query(throughBridge), limit: 1 }, opts);
+    assert.equal(first.total, 2);
+    assert.deepEqual(first.items[0].middleware, [{ reference: alpha.ref, name: 'Alpha' }, { reference: bridge.ref, name: 'Bridge' }]);
+    const next = await svc.list({ ...query(throughBridge), page: 2, limit: 1 }, opts);
+    assert.deepEqual(next.items.map(row => row.name), ['Payslips']);
+    await runner.query("UPDATE interfaces SET integration_route_type = 'direct' WHERE tenant_id = $1 AND id = $2", [tenantA, rates.id]);
+    assert.deepEqual(await names({ middleware: set(homonym.ref) }), [], 'stale links on direct routes are ignored');
+    assert.deepEqual(await names({ middleware: set(null, alpha.ref) }), ['Invoices', 'Rates']);
+    assert.deepEqual(await names({ integration_route_type: set('via_middleware'), middleware: set(null, alpha.ref) }), ['Invoices']);
+    assert.deepEqual(await names({ integration_route_type: set('direct', 'via_middleware') }), ['Invoices', 'Payslips', 'Rates']);
+    assert.deepEqual(await names({ integration_route_type: set('direct'), ...throughBridge }), []);
+    assert.deepEqual((await svc.list(query({ middleware: set(null) }), opts)).items[0].middleware, []);
+    assert.deepEqual(await svc.middlewareFilterValues(opts), [
+      { value: alpha.ref, label: 'Alpha' }, { value: bridge.ref, label: 'Bridge' }, { value: null, label: null },
+    ]);
+    await assert.rejects(() => names({ middleware: { ...set(bridge.ref), mode: 'exclude' } }), /cannot exclude/);
 
     // Two values return both.
     assert.deepEqual(await names({ lifecycle: set('active', 'deprecated') }), ['Invoices', 'Payslips']);
@@ -138,6 +186,7 @@ async function run() {
       assert.deepEqual(paged, ids.ids, `pages for ${sort}`);
       return result.items.map((item: any) => item.name);
     };
+    assert.deepEqual((await sorted('integration_route_type:DESC')).slice(0, 2).sort(), ['Invoices', 'Payslips']);
     const ascending = await sorted('criticality:ASC');
     assert.deepEqual(ascending.slice(0, 3), ['Rates', 'Payslips', 'Invoices']);
     assert.deepEqual(ascending.slice(3).sort(), ['Legacy', 'Unset']);
