@@ -33,6 +33,7 @@ The portfolio roadmap shows which projects may finish late and whose availabilit
 - New sample data illustrates planning constraints, contractor funding and project budgets. (#2146, #2154)
 
 ### Fixes
+- Kad and MCP now show which daily rate applied in each year of a project and where it came from. Kad distinguishes days that had no cost at budget freeze from days that still have no cost in the current estimate. (#2192)
 - Budget imports flag retired columns and reject unknown values in closed dimensions. Kad asks for clarification when a value matches several dimensions. Removing a dimension is faster and preserves budget line history. Linked projects respect portfolio permissions in the budget list, search, filters, exports and assistant. (#2159, #2166, #2175, #2180)
 - Rapid scoring changes persist on requests and projects. Task pickers show project references. Empty monthly workloads are clearer. Kad uses consistent forecast cost wording. (#2152, #2169, #2170, #2172)
 - Record headers confirm successful edits, including contributor rate changes. Dialog buttons keep their size while saving. Compact tabs, themed tooltips and onboarding progress are easier to follow. (#2155, #2161, #2164, #2167, #2171, #2176, #2188)
