@@ -2651,6 +2651,45 @@ async function testTechnologyAlertsUndoServicePacksExactly(harness: Harness) {
   });
 }
 
+/** Reject an undo if the final read still shows the version exception. */
+async function testTechnologyAlertsUndoFinalReadDiverges(harness: Harness) {
+  await withSeededTransaction(harness, async (runner, seed) => {
+    const ctx = context(seed, runner, 'technology-alerts-undo-final-read-diverges');
+    const preview = await executeToolPreview(harness, ctx, 'set_technology_vulnerability_alerts', {
+      technology: 'TEC-2', versions: [{ version: '1.26', alerts: false }],
+    });
+    await approvePreview(harness, ctx, preview);
+    const undo = await harness.tools.execute(ctx, 'undo_preview', { preview_id: preview.preview_id }) as any;
+    // Only the second read, after the write, sees the old exception.
+    const { AiMutationOperationRegistry } = require('../mutation/ai-mutation-operation.registry');
+    const alertsOperation: any = harness.app.get(AiMutationOperationRegistry).getOperation('set_technology_vulnerability_alerts');
+    const originalReadState = alertsOperation.readState;
+    let stateReads = 0;
+    alertsOperation.readState = async function (...args: any[]) {
+      stateReads++;
+      const state = await originalReadState.apply(this, args);
+      if (stateReads === 2) {
+        return {
+          ...state,
+          versions: state.versions.map((row: any) => (row.id === seed.versions.nginx126 ? { ...row, value: false } : row)),
+        };
+      }
+      return state;
+    };
+    try {
+      const failed = await approveFailingPreview(harness, ctx, undo);
+      assert.equal(
+        failed.error_message,
+        'The vulnerability alerts of TEC-2 - nginx could not be restored exactly.',
+        'the final comparison reports the failed restoration',
+      );
+    } finally {
+      alertsOperation.readState = originalReadState;
+    }
+    assert.equal(stateReads, 2, 'the undo reads the alert state once before the writes and once at the end');
+  });
+}
+
 /** A null exception carries the service packs too, and the card names them. */
 async function testTechnologyAlertsNullPropagationCard(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
@@ -2754,6 +2793,7 @@ async function run() {
     await testTechnologyAlerts(harness);
     await testTechnologyAlertsUndoOfAVersionException(harness);
     await testTechnologyAlertsUndoServicePacksExactly(harness);
+    await testTechnologyAlertsUndoFinalReadDiverges(harness);
     await testTechnologyAlertsNullPropagationCard(harness);
     await testTechnologyAlertsBaseAndPackRefused(harness);
     await testTechnologyDetailRead(harness);
