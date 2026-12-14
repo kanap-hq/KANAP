@@ -70,7 +70,14 @@ export default function StepHint({ workspace }: {
   // was converted into).
   const step = screen ? found : null;
   const discover = state?.mode === 'example';
-  const shown = !!step && !!state;
+  // The home tile already shows completion. Drop the last hint so it cannot return on the next visit.
+  const finishedAtHome = workspace === 'home' && state?.completed && !paramKey;
+  const shown = !!step && !!state && !finishedAtHome;
+  React.useEffect(() => {
+    if (!finishedAtHome || !active) return;
+    writeActiveStep(null);
+    setActive(null);
+  }, [active, finishedAtHome]);
 
   // The object of the step may be created in a dialog, with no change of address.
   const waiting = !!step && step.automatic && !step.done_at;
@@ -135,7 +142,7 @@ export default function StepHint({ workspace }: {
     };
   }, [shown]);
 
-  if (!step || !state) return null;
+  if (!step || !state || !shown) return null;
 
   const title = t(stepTitleKey(step.key, state.angle));
   // Counted on the steps the first steps tile lists.
@@ -169,7 +176,9 @@ export default function StepHint({ workspace }: {
       }}
     >
       <Typography variant="body2" noWrap sx={{ flexShrink: 0, fontWeight: 500, color: 'text.primary' }}>
-        {rank}
+        {state.completed
+          ? t('onboarding.firstSteps.end.title', { path: t(`onboarding.about.angles.${state.angle ?? 'none'}`) })
+          : rank}
       </Typography>
       {inModule ? (
         <>

@@ -1454,6 +1454,11 @@ export default function InterfaceBindingsMatrix({
                     </Tooltip>
                   )}
                 </Stack>
+                {manualEnvs.includes(env) && !bindings.some((b) => b.environment === env) && (
+                  <Typography sx={{ mt: 0.5, fontSize: 12, color: 'kanap.text.secondary' }}>
+                    {t('it:workspace.interface.bindings.keepEnvironment')}
+                  </Typography>
+                )}
               </TableCell>
             ))}
           </TableRow>

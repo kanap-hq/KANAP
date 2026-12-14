@@ -38,6 +38,7 @@ import {
   SEVERITIES,
   ScoreSourceMark,
   SeverityCell,
+  formatCvssScore,
   SourceBadges,
   VULNERABILITY_STATES,
   VulnerabilityStateCell,
@@ -1332,7 +1333,11 @@ export default function VulnerabilitiesPage() {
       filterParams: { getValues: exploitedValues, searchable: false },
       valueFormatter: (p: { value?: boolean }) => (p.value ? t('pages.vulnerabilities.columns.exploitedYes') : t('pages.vulnerabilities.columns.exploitedNo')),
     },
-    { headerName: t('pages.vulnerabilities.columns.score'), field: 'cvss_score', width: 90, type: 'rightAligned', defaultHidden: true, filter: 'agNumberColumnFilter' },
+    {
+      headerName: t('pages.vulnerabilities.columns.score'), field: 'cvss_score', width: 90,
+      type: 'rightAligned', defaultHidden: true, filter: 'agNumberColumnFilter',
+      valueFormatter: (p: any) => formatCvssScore(p.value, locale),
+    },
     {
       headerName: t('pages.vulnerabilities.columns.epss'),
       field: 'epss',
@@ -1437,7 +1442,8 @@ export default function VulnerabilitiesPage() {
     {
       headerName: t('pages.vulnerabilities.columns.published'),
       field: 'published_at',
-      width: 105,
+      minWidth: 140,
+      width: 140,
       filter: 'agDateColumnFilter',
       valueFormatter: (p: any) => (p.value ? formatShortDate(p.value as string, locale, { year: 'always' }) : ''),
     },
