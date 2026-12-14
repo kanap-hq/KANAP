@@ -165,7 +165,13 @@ export function userEmailRequired(): BadRequestException {
 }
 
 /** The shape of an address, the one the people file reads (`importCsv`), for the same fault and the same words. */
-const PERSON_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function isPersonAddress(value: string) {
+  if (/\s/.test(value)) return false;
+  const at = value.indexOf('@');
+  if (at < 1 || at !== value.lastIndexOf('@')) return false;
+  const dot = value.indexOf('.', at + 2);
+  return dot >= 0 && dot < value.length - 1;
+}
 
 /** 400 `CSV_EMAIL_INVALID`: a new person whose address is not one, as the people file refuses it. */
 export function personEmailNotAnAddress(email: string): BadRequestException {
@@ -202,7 +208,7 @@ async function claimAddresses(manager: EntityManager, addresses: string[]) {
 async function assertPersonEmailFree(repo: Repository<User>, email: unknown, exceptUserId?: string): Promise<void> {
   const value = typeof email === 'string' ? email : '';
   if (!value.trim()) throw userEmailRequired();
-  if (!PERSON_EMAIL_RE.test(value)) throw personEmailNotAnAddress(value);
+  if (!isPersonAddress(value)) throw personEmailNotAnAddress(value);
   // The address of an existing person, whatever their status and in any case, is refused and that
   // person left as they are. A caller that finds or creates looks the person up first (Microsoft
   // sign-in, the sample data script).
@@ -1395,7 +1401,7 @@ export class UsersService {
       const statusRaw = text('status').toLowerCase();
 
       if (!email) errors.push(rowError(line, 'email', 'CSV_VALUE_REQUIRED', 'email is required'));
-      if (email && !PERSON_EMAIL_RE.test(email)) errors.push(rowError(line, 'email', 'CSV_EMAIL_INVALID', 'email must be valid', { value: email }));
+      if (email && !isPersonAddress(email)) errors.push(rowError(line, 'email', 'CSV_EMAIL_INVALID', 'email must be valid', { value: email }));
       if (statusRaw && !['enabled','disabled','contact','invited'].includes(statusRaw)) {
         errors.push(rowError(line, 'status', 'CSV_ENUM_INVALID', `Invalid status '${statusRaw}'. Use 'contact', 'invited', 'enabled' or 'disabled'.`, { value: statusRaw, allowed: 'contact, invited, enabled, disabled' }));
       }
