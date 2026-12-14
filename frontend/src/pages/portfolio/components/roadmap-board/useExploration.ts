@@ -113,16 +113,12 @@ export function useExploration() {
   const refusal = getApiErrorCode(validation.error);
   const restart = shown?.restart ?? (refusal === 'roadmap_version_moved' ? 'version' : undefined);
   const conflict = !!restart || refusal === 'roadmap_week_moved' || refusal === 'roadmap_changed';
-  const calculate = (input?: Exploration) => {
+  const calculate = (input?: Exploration, resume?: string) => {
     validation.reset();
-    calculation.mutate({ input, previous: shown });
+    calculation.mutate(resume === undefined ? { input, previous: shown } : { resume });
   };
   return {
     opening, shown, calculate, validation, conflict, restart, tz,
-    resume: (token: string) => {
-      validation.reset();
-      calculation.mutate({ resume: token });
-    },
     outdated: (reference: RoadmapResponse) => calculation.mutate({ input: shown?.input, reference }),
     pending: calculation.isPending, failed: calculation.isError,
     requested: calculation.isPending ? calculation.variables.input : shown?.input,

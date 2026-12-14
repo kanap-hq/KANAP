@@ -53,8 +53,9 @@ function RoadmapContent() {
   const askedProject = searchParams.get('project');
   const askedContributor = searchParams.get('contributor');
 
-  const exploration = useExploration();
-  const { opening, shown, requested, pending, failed, calculate, validation, conflict, restart, outdated, error, retry, back, tz } = exploration;
+  const { opening, shown, requested, pending, failed, calculate, validation, conflict, restart, outdated, error, retry, back, tz } = useExploration();
+  const data = shown?.roadmap ?? opening.data;
+  const input = shown?.input;
   const { hash, pathname, search } = useLocation();
   const navigate = useNavigate();
   const locale = useLocale();
@@ -66,14 +67,12 @@ function RoadmapContent() {
     setConfirm(false);
     setSelection(null);
     navigate({ pathname, search, hash: '' }, { replace: true });
-    exploration.resume(hash.slice('#simulation='.length));
-  }, [hash, pathname, search, navigate, opening.data, exploration.resume]);
+    calculate(undefined, hash.slice('#simulation='.length));
+  }, [hash, pathname, search, navigate, opening.data, calculate]);
   const copy = useMutation({
     mutationFn: (token: string) => navigator.clipboard.writeText(
       window.location.origin + '/portfolio/planning?view=board#simulation=' + token),
   });
-  const data = shown?.roadmap ?? opening.data;
-  const input = shown?.input;
   const canSimulate = hasLevel('portfolio_requests', 'reader');
   const askedRequest = searchParams.get('request');
   const [requestUnavailable, setRequestUnavailable] = React.useState(false);

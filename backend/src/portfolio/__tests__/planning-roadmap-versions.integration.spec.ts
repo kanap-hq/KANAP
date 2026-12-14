@@ -187,7 +187,11 @@ async function seed(runner: QueryRunner): Promise<Seed> {
 }
 
 /** A route as a request reaches it: the real permission guard, then the controller. */
-async function call(h: Harness, runner: QueryRunner, tenantId: string, userId: string, method: 'getPlanningRoadmap' | 'proposePlanningRoadmap' | 'validatePlanningRoadmap', body?: unknown, guard = h.guard, link?: string): Promise<PlanningRoadmapResponse> {
+async function call(h: Harness, runner: QueryRunner, tenantId: string, userId: string, method: 'getPlanningRoadmap' | 'proposePlanningRoadmap' | 'validatePlanningRoadmap', body?: unknown, guard = h.guard): Promise<PlanningRoadmapResponse> {
+  return callRoute(h, runner, tenantId, userId, method, body, guard);
+}
+
+async function callRoute(h: Harness, runner: QueryRunner, tenantId: string, userId: string, method: 'getPlanningRoadmap' | 'proposePlanningRoadmap' | 'validatePlanningRoadmap', body?: unknown, guard = h.guard, link?: string): Promise<PlanningRoadmapResponse> {
   const req: any = { user: { sub: userId }, queryRunner: runner, method: method === 'getPlanningRoadmap' ? 'GET' : 'POST', tenant: { id: tenantId } };
   const context = {
     getHandler: () => h.Controller.prototype[method],
@@ -287,7 +291,7 @@ async function testRequest(h: Harness, runner: QueryRunner, s: Seed) {
   await refused(call(h, runner, tenantId, users.admin, 'validatePlanningRoadmap', validationOf(trial, { trialDeadline })),
     BadRequestException, 'no validation with a trial deadline');
   assert.deepEqual(await propose('admin', {}), before, 'a trial does not change the stored deadline');
-  const original = await call(h, runner, tenantId, users.member, 'proposePlanningRoadmap', input, h.guard, '1');
+  const original = await callRoute(h, runner, tenantId, users.member, 'proposePlanningRoadmap', input, h.guard, '1');
   const result = await propose('member', input);
   assert.deepEqual(result.simulatedRequest, {
     ref, name: 'New service', effortIt: 15, effortBusiness: null, targetDeliveryDate: '2026-03-16', unreadable: [],
@@ -305,7 +309,7 @@ async function testRequest(h: Harness, runner: QueryRunner, s: Seed) {
   const settings = { countBusinessEffort: true };
   const incomplete = await propose('member', { request: partial, settings });
   const scenario = { trialDeadline, rank: [projects.b, projects.a], settings, request: partial };
-  const linked = await call(h, runner, tenantId, users.member, 'proposePlanningRoadmap', scenario, h.guard, '1');
+  const linked = await callRoute(h, runner, tenantId, users.member, 'proposePlanningRoadmap', scenario, h.guard, '1');
   const resume = linked.resumeToken!;
   assert.ok(resume && !resume.includes(people.x) && !resume.includes(projects.b));
   const reopened = await propose('member', { resume });
@@ -341,7 +345,7 @@ async function testRequest(h: Harness, runner: QueryRunner, s: Seed) {
   const replacement = await propose('member', { request: { ref, it: [newcomer] } });
   assert.ok(replacement.weeks.some((w) => w.load.some((l) => l.projectKey === ref && l.who.personId === users.member)));
   await runner.query('DELETE FROM portfolio_team_member_configs WHERE tenant_id = $1 AND user_id = $2', [tenantId, users.member]);
-  const hiddenRank = await call(h, runner, tenantId, users.bc, 'proposePlanningRoadmap',
+  const hiddenRank = await callRoute(h, runner, tenantId, users.bc, 'proposePlanningRoadmap',
     { rank: [projects.b, projects.a] }, h.guard, '1');
   assert.equal(hiddenRank.resumeToken, undefined, 'no hidden rank travels in a link');
   const masked = await propose('bc', input);
@@ -683,7 +687,7 @@ async function testRights(h: Harness, runner: QueryRunner, s: Seed) {
 }
 
 async function testOtherTenant(h: Harness, runner: QueryRunner, s: Seed, other: Awaited<ReturnType<typeof seedOtherTenant>>) {
-  const mine = await call(h, runner, s.tenantId, s.users.admin, 'proposePlanningRoadmap', {}, h.guard, '1');
+  const mine = await callRoute(h, runner, s.tenantId, s.users.admin, 'proposePlanningRoadmap', {}, h.guard, '1');
   assert.ok(mine.resumeToken);
   await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [other.tenantId]);
   try {
