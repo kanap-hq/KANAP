@@ -52,6 +52,7 @@ export type ServerConnectionRow = {
 };
 
 const denseTableSx = {
+  minWidth: 820,
   '& th': {
     fontSize: 12,
     fontWeight: 500,
