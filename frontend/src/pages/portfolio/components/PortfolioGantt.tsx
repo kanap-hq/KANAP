@@ -777,12 +777,12 @@ export function PortfolioGantt({
               alignItems: 'center',
               height: '100%',
               paddingLeft: '8px',
-              color: theme.palette.text.primary,
+              color: 'var(--timeline-label)',
               fontSize: '11px',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
-              textShadow: `0 0 3px ${theme.palette.background.paper}, 0 0 3px ${theme.palette.background.paper}`,
+              textShadow: '0 0 3px var(--timeline-halo), 0 0 3px var(--timeline-halo)',
             }}
           >
             {data.text}
@@ -790,7 +790,7 @@ export function PortfolioGantt({
         </div>
       </div>
     );
-  }, [onProjectClick, pinStartMode, milestoneStatusHex, projectStatusHex, theme, t]);
+  }, [onProjectClick, pinStartMode, milestoneStatusHex, projectStatusHex]);
 
   // Empty state
   if (tasks.length === 0) {
@@ -816,6 +816,8 @@ export function PortfolioGantt({
         height: '100%',
         minHeight: 0,
         overflow: 'hidden',
+        '--timeline-label': theme.palette.text.primary,
+        '--timeline-halo': theme.palette.background.paper,
         '& .wx-willow-dark-theme': { height: '100%', fontFamily: 'inherit' },
         '& .wx-gantt, & [class*="gantt"]': { height: '100%' },
         '& .wx-table .wx-grid .wx-body .wx-cell': {
