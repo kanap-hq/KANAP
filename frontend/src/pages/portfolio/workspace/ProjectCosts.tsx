@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Button, IconButton, Menu, MenuItem, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
+import { Box, Button, IconButton, Link, Menu, MenuItem, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
@@ -115,7 +115,10 @@ export default function ProjectCosts({ id, data, status, columnLabel, typeName, 
       : dayRate(p, entry) === 0
         ? t('portfolio:workspace.costs.rate.explicitZero') : missingReason(p, row.typeId)));
     const missingRate = entries.some(entry => !entry.fx_missing && dayRate(p, entry) == null);
-    return [{ p, reasons, missingRate, typeId: row.typeId }];
+    const counts = sumDays(entries);
+    // For a covered person without a rate, the line already pays for planned and remaining work.
+    if (p.covered) counts.estimate_days = counts.at_completion_days = 0;
+    return [{ p, reasons, missingRate, typeId: row.typeId, counts }];
   });
   const unassigned = sumDays(period(data.unassigned ?? []));
   const unvaluedNames = unvaluedPeople.map(({ p }) => personName(p));
@@ -131,6 +134,12 @@ export default function ProjectCosts({ id, data, status, columnLabel, typeName, 
       <td className="r">{amount(value.estimate)}</td>
       <td className="r">{time ? amount(value.actual) : DASH}</td>
       <td className="r">{amount(value.at_completion)}</td>
+    </>
+  );
+  const dayCells = (counts: ReturnType<typeof sumDays>) => (
+    <>
+      {[counts.estimate_days, counts.actual_days, counts.at_completion_days].map((n, i) => <td className="r" key={i}>{days(n)}</td>)}
+      {canWrite && <td />}
     </>
   );
   const group = (key: 'team' | 'expenses', title: string) => (
@@ -286,37 +295,38 @@ export default function ProjectCosts({ id, data, status, columnLabel, typeName, 
                       ? t('portfolio:workspace.costs.rows.unvaluedWho', { names: unvaluedNames.join(', ') })
                       : t('portfolio:workspace.costs.rows.unvaluedHint')} placement="right" />
                   </td>
-                  {[unvalued.estimate_days, unvalued.actual_days, unvalued.at_completion_days].map((n, i) => <td className="r" key={i}>{days(n)}</td>)}
-                  {canWrite && <td />}
+                  {dayCells(unvalued)}
                 </tr>
               )}
               {hasDays(unvalued) && explainDays && expanded.has('unvalued') && (
-                <tr className="kanap-cost-sub">
-                  <td colSpan={canWrite ? 6 : 5}>
-                    <Stack spacing={0.75} sx={{ whiteSpace: 'normal' }}>
-                      {unvaluedPeople.map(({ p, reasons, missingRate, typeId }) => (
-                        <Box key={p.user_id}>
-                          {canOpenContributor && p.contributor_ref
-                            ? <RouterLink to={'/portfolio/contributors/' + p.contributor_ref}>{personName(p)}</RouterLink>
-                            : personName(p)}
-                          {' · '}{[...reasons].join(' ')}{' '}
-                          {!p.contributor_id && hasLevel('portfolio_settings', 'member') && (
-                            <RouterLink to="/portfolio/contributors">{t('portfolio:contributors.actions.addContributor')}</RouterLink>
-                          )}
-                          {canOpenContributor && typeId && missingRate && (
-                            <RouterLink to="/portfolio/settings/contract-types">{t('portfolio:settings.tabs.employmentTypes')}</RouterLink>
-                          )}
-                        </Box>
-                      ))}
-                      {hasDays(unassigned) && (
-                        <Box>
-                          {t('portfolio:workspace.costs.rows.unassignedHint')}{' '}
-                          {unassigned.estimate_days > 0 && <RouterLink relative="path" to="../effort">{t('portfolio:labels.progress')}</RouterLink>}
-                        </Box>
-                      )}
-                    </Stack>
-                  </td>
-                </tr>
+                <>
+                  {unvaluedPeople.map(({ p, reasons, missingRate, typeId, counts }) => (
+                    <tr className="kanap-cost-sub" key={p.user_id}>
+                      <td colSpan={2} style={{ whiteSpace: 'normal' }}>
+                        {canOpenContributor && p.contributor_ref
+                          ? <Link component={RouterLink} to={'/portfolio/contributors/' + p.contributor_ref}>{personName(p)}</Link>
+                          : personName(p)}
+                        {' · '}{[...reasons].join(' ')}{' '}
+                        {!p.contributor_id && hasLevel('portfolio_settings', 'member') && (
+                          <Link component={RouterLink} to="/portfolio/contributors">{t('portfolio:contributors.actions.addContributor')}</Link>
+                        )}
+                        {canOpenContributor && typeId && missingRate && (
+                          <Link component={RouterLink} to="/portfolio/settings/contract-types">{t('portfolio:settings.tabs.employmentTypes')}</Link>
+                        )}
+                      </td>
+                      {dayCells(counts)}
+                    </tr>
+                  ))}
+                  {hasDays(unassigned) && (
+                    <tr className="kanap-cost-sub">
+                      <td colSpan={2} style={{ whiteSpace: 'normal' }}>
+                        {t('portfolio:workspace.costs.rows.unassignedHint')}{' '}
+                        {unassigned.estimate_days > 0 && <Link component={RouterLink} relative="path" to="../effort">{t('portfolio:labels.progress')}</Link>}
+                      </td>
+                      {dayCells(unassigned)}
+                    </tr>
+                  )}
+                </>
               )}
               {expenses.length > 0 && group('expenses', t('portfolio:workspace.costs.breakdown.expenses'))}
               {expanded.has('expenses') && expenses.map(row => {

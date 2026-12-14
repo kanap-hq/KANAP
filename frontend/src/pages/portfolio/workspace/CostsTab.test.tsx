@@ -225,7 +225,8 @@ describe('CostsTab', () => {
 
     renderTab('projects', DETAILED);
     await expand();
-    expect(screen.getByText(/rate.explicitZero/)).toBeInTheDocument();
+    expect(rowOf('rate.explicitZero').children[1]).toHaveTextContent('"value":"5"');
+    expect(rowOf('rows.unassignedHint').children[1]).toHaveTextContent('"value":"2"');
     expect(screen.getByRole('link', { name: /labels.progress/ })).toHaveAttribute('href', '/effort');
   });
 

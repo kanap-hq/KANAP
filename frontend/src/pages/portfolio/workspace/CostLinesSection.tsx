@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Checkbox, FormControlLabel, IconButton, MenuItem, Select, TextField, Tooltip, Typography } from '@mui/material';
+import { Box, Checkbox, FormControlLabel, IconButton, Link, MenuItem, Select, TextField, Tooltip, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
@@ -113,9 +113,9 @@ export function useCostLinesActions({ kind, id, data, columnLabel, typeName, onE
                 <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
                   {t('ops:budget.newLine')}
                   {(['opex', 'capex'] as const).map(nature => (
-                    <RouterLink key={nature} target="_blank" rel="noopener" to={`/ops/budget/new?nature=${nature}`}>
+                    <Link component={RouterLink} key={nature} target="_blank" rel="noopener" to={`/ops/budget/new?nature=${nature}`}>
                       {t(`ops:budget.${nature}`)}
-                    </RouterLink>
+                    </Link>
                   ))}
                 </Box>
               )}
