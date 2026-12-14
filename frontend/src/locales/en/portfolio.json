@@ -1579,7 +1579,7 @@
       "tags": {
         "independent": "each on their own",
         "noDates": "no dates",
-        "servedFirst": "served first"
+        "servedFirst": "deadline priority"
       },
       "gap": {
         "late": "+{{weeks}} wk",
@@ -1608,7 +1608,7 @@
         "work": "Work",
         "wait": "Waiting or paused",
         "late": "Late",
-        "servedFirst": "Served first",
+        "servedFirst": "Deadline priority",
         "inForce": "Planned dates",
         "deadlineHeld": "Deadline held",
         "deadlineMissed": "Deadline missed",
@@ -1684,7 +1684,7 @@
         "hiddenProjects_other": "{{count}} projects you cannot read",
         "holdersMore_one": "{{count}} other",
         "holdersMore_other": "{{count}} others",
-        "servedFirst": "Served first: at its rank, its deadline was missed.",
+        "servedFirst": "This project gets priority because it risks missing its deadline.",
         "deadlineHeld": "Deadline of {{date}}: held.",
         "deadlineMissed_one": "Deadline of {{date}}: missed by {{count}} week.",
         "deadlineMissed_other": "Deadline of {{date}}: missed by {{count}} weeks.",

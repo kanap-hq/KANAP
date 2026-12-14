@@ -1579,7 +1579,7 @@
       "tags": {
         "independent": "cada uno por su cuenta",
         "noDates": "sin fechas",
-        "servedFirst": "atendido primero"
+        "servedFirst": "prioridad por fecha límite"
       },
       "gap": {
         "late": "+{{weeks}} sem.",
@@ -1608,7 +1608,7 @@
         "work": "Trabajo",
         "wait": "Espera o pausa",
         "late": "Con retraso",
-        "servedFirst": "Atendido primero",
+        "servedFirst": "Prioridad por fecha límite",
         "inForce": "Fechas planificadas",
         "deadlineHeld": "Fecha límite cumplida",
         "deadlineMissed": "Fecha límite incumplida",
@@ -1684,7 +1684,7 @@
         "hiddenProjects_other": "{{count}} proyectos que usted no puede consultar",
         "holdersMore_one": "{{count}} más",
         "holdersMore_other": "{{count}} más",
-        "servedFirst": "Atendido primero: en su puesto, su fecha límite quedaba incumplida.",
+        "servedFirst": "Este proyecto tiene prioridad porque corre el riesgo de incumplir su fecha límite.",
         "deadlineHeld": "Fecha límite {{date}}: cumplida.",
         "deadlineMissed_one": "Fecha límite {{date}}: incumplida por {{count}} semana.",
         "deadlineMissed_other": "Fecha límite {{date}}: incumplida por {{count}} semanas.",

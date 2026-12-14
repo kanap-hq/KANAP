@@ -1579,7 +1579,7 @@
       "tags": {
         "independent": "chacun pour soi",
         "noDates": "sans dates",
-        "servedFirst": "servi en premier"
+        "servedFirst": "priorité liée à l’échéance"
       },
       "gap": {
         "late": "+{{weeks}}\u00a0sem.",
@@ -1608,7 +1608,7 @@
         "work": "Travail",
         "wait": "Attente ou pause",
         "late": "En retard",
-        "servedFirst": "Servi en premier",
+        "servedFirst": "Priorité liée à l’échéance",
         "inForce": "Dates prévues",
         "deadlineHeld": "Échéance tenue",
         "deadlineMissed": "Échéance manquée",
@@ -1684,7 +1684,7 @@
         "hiddenProjects_other": "{{count}} projets que vous ne pouvez pas consulter",
         "holdersMore_one": "{{count}} autre",
         "holdersMore_other": "{{count}} autres",
-        "servedFirst": "Servi en premier\u00a0: à son rang, son échéance était manquée.",
+        "servedFirst": "Le risque de dépasser l’échéance fixée pour ce projet le fait passer en priorité.",
         "deadlineHeld": "Échéance du {{date}}\u00a0: tenue.",
         "deadlineMissed_one": "Échéance du {{date}}\u00a0: manquée de {{count}} semaine.",
         "deadlineMissed_other": "Échéance du {{date}}\u00a0: manquée de {{count}} semaines.",

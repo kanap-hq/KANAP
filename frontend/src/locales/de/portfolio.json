@@ -1579,7 +1579,7 @@
       "tags": {
         "independent": "jeder für sich",
         "noDates": "ohne Termine",
-        "servedFirst": "vorgezogen"
+        "servedFirst": "vorrang wegen Frist"
       },
       "gap": {
         "late": "+{{weeks}} Wo.",
@@ -1608,7 +1608,7 @@
         "work": "Arbeit",
         "wait": "Wartezeit oder Pause",
         "late": "Verspätet",
-        "servedFirst": "Vorgezogen",
+        "servedFirst": "Vorrang wegen Frist",
         "inForce": "Geplante Termine",
         "deadlineHeld": "Frist eingehalten",
         "deadlineMissed": "Frist verfehlt",
@@ -1684,7 +1684,7 @@
         "hiddenProjects_other": "{{count}} Projekte, die Sie nicht einsehen können",
         "holdersMore_one": "{{count}} weiteres",
         "holdersMore_other": "{{count}} weitere",
-        "servedFirst": "Vorgezogen: Auf seinem Rang war seine Frist verfehlt.",
+        "servedFirst": "Dieses Projekt hat Vorrang, weil es seine Frist sonst verfehlen könnte.",
         "deadlineHeld": "Frist {{date}}: eingehalten.",
         "deadlineMissed_one": "Frist {{date}}: um {{count}} Woche verfehlt.",
         "deadlineMissed_other": "Frist {{date}}: um {{count}} Wochen verfehlt.",

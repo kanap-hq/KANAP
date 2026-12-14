@@ -144,7 +144,7 @@ describe('RoadmapPanel, why this date', () => {
       }), project('hidden-1', 2, { id: null, ref: null, name: null, score: null })],
     });
     renderPanel(data, { kind: 'project', key: 'a' });
-    expect(panel().textContent).toContain('Served first: at its rank, its deadline was missed.');
+    expect(panel().textContent).toContain('This project gets priority because it risks missing its deadline.');
     expect(panel().textContent).toContain('Deadline of 31 Dec 2026: missed by 2 weeks.');
     expect(panel().textContent).toContain('Still to do: 4\u00a0d (Ada Lovelace).');
     expect(panel().textContent).toContain('Deadlines served before it: a project you cannot read.');

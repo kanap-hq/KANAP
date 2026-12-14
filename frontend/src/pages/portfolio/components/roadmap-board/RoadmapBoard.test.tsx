@@ -198,7 +198,8 @@ describe('RoadmapBoard', () => {
     expect(row.querySelector('.rb-diamond.rb-missed')).not.toBeNull();
     expect(row).toHaveAccessibleName(/Deadline .*: missed by 2 weeks/);
     expect(row.querySelector('.rb-wait')).not.toBeNull();
-    expect(within(row).getByText('served first')).toBeInTheDocument();
+    expect(within(row).getByText('deadline priority')).toBeInTheDocument();
+    expect(row).toHaveAccessibleName(/deadline priority/);
   });
 
   it('names neither a project the person cannot read nor links it', () => {
