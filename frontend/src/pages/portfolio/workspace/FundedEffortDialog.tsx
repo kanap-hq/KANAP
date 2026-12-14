@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { KanapDialog } from '../../../components/design';
 import { recordHistoryQueryKey } from '../../../components/history/recordHistoryTabKey';
+import InfoHint from '../../../components/workspace/InfoHint';
 import { DASH, refOf, pathOf } from '../../../components/workspace/relations/helpers';
 import { formatAmount, formatDecimal } from '../../../i18n/formatters';
 import { compactToggleGroupSx } from '../../../theme/formSx';
@@ -189,7 +190,6 @@ export default function FundedEffortDialog(props: Props) {
         {!preview && pending && <Typography role="status">{t('loading')}</Typography>}
         {person && preview && <>
           <Days rows={rows} highlight={action === 'share' ? row?.year : year} />
-          <Typography variant="caption" color="kanap.text.secondary">{t('explain')}</Typography>
           {preview.warnings.includes('partial') && <Typography variant="body2">
             {t('partial')} {preview.warnings.filter(w => ['multiple_lines', 'shared', 'outside_period'].includes(w)).map(w => t(w)).join(' ')}
             {preview.years.filter(y => y.reason && y.reason !== 'shared').map(y => ' ' + y.year + ' · ' + t(y.reason!))}
@@ -238,10 +238,12 @@ export default function FundedEffortDialog(props: Props) {
                   <ToggleButton key={key} value={key}>{t(key)} · {days(row[key])} {t('unit')}</ToggleButton>)}
               </ToggleButtonGroup>
             </Stack>
-            <Typography variant="body2" role="status">{amount == null ? t('limit', { amount: money(row.options.available) })
-              : row[basis] === row.funded ? t('no_change')
-              : t('shareImpact', { ref, year: row.year, from: money(currentAmount), to: money(amount) })}</Typography>
-            <Typography variant="caption" color="kanap.text.secondary">{t('onlyShare')}</Typography>
+            <Stack direction="row" alignItems="center" gap={0.75}>
+              <Typography variant="body2" role="status">{amount == null ? t('limit', { amount: money(row.options.available) })
+                : row[basis] === row.funded ? t('no_change')
+                : t('shareImpact', { ref, year: row.year, from: money(currentAmount), to: money(amount) })}</Typography>
+              {amount != null && <InfoHint text={t('onlyShare')} placement="top" />}
+            </Stack>
           </Stack>}
         </>}
         {person && preview ? <Box component="details" sx={{ '& summary': { cursor: 'pointer', fontSize: 13, color: 'kanap.text.secondary' } }}>

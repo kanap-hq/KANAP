@@ -329,7 +329,7 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     rights.current = { portfolio_costs: 'contributor', budget: 'reader' };
     renderTab('projects', DETAILED_LINES);
     fireEvent.click(await screen.findByRole('button', { name: 'BL-3' }));
-    await screen.findByText('explain');
+    await within(screen.getByRole('dialog')).findByRole('columnheader', { name: 'days' });
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(within(screen.getByRole('dialog')).queryByText(/Bob Doe/)).toBeNull();
   }
@@ -362,9 +362,11 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     const modal = within(screen.getByRole('dialog'));
     fireEvent.click(await modal.findByRole('button', { name: 'changeShare' }));
     expect(modal.getByText('no_change')).toBeInTheDocument();
+    expect(modal.getByRole('img', { name: 'onlyShare' })).toBeInTheDocument();
     expect(modal.getByRole('button', { name: 'saveShare' })).toBeDisabled();
     fireEvent.click(modal.getByRole('button', { name: /actual.*3/ }));
     expect(modal.getByText(/shareImpact.*6,723\.2.*2,640/)).toBeInTheDocument();
+    expect(modal.getByRole('img', { name: 'onlyShare' })).toBeInTheDocument();
   });
 
   it('only confirms the selected year and basis, and refuses a price over the available amount', async () => {

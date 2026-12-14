@@ -998,7 +998,6 @@
         "actual": "Real",
         "gap": "Diferencia",
         "total": "Proyecto",
-        "explain": "Las diferencias se calculan respecto a los días presupuestados para este proyecto.",
         "changeDays": "Ajustar la carga",
         "changeShare": "Ajustar el presupuesto",
         "saveDays": "Confirmar la carga",

@@ -998,7 +998,6 @@
         "actual": "Logged",
         "gap": "Gap",
         "total": "Project",
-        "explain": "Gaps compare planned and logged days with this project’s budgeted days.",
         "changeDays": "Adjust effort",
         "changeShare": "Adjust budget",
         "saveDays": "Confirm effort",

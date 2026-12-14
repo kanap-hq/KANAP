@@ -998,7 +998,6 @@
         "actual": "Réalisé",
         "gap": "Écart",
         "total": "Projet",
-        "explain": "Les écarts sont calculés par rapport aux jours budgétés pour ce projet.",
         "changeDays": "Ajuster la charge",
         "changeShare": "Ajuster le budget",
         "saveDays": "Confirmer la charge",

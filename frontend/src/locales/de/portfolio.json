@@ -998,7 +998,6 @@
         "actual": "Erfasst",
         "gap": "Differenz",
         "total": "Projekt",
-        "explain": "Die Differenz bezieht sich auf die für dieses Projekt budgetierten Tage.",
         "changeDays": "Aufwand anpassen",
         "changeShare": "Budget anpassen",
         "saveDays": "Aufwand bestätigen",
