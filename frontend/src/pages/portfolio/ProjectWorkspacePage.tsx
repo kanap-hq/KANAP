@@ -1085,6 +1085,7 @@ export default function ProjectWorkspacePage() {
               const dropsDepartment = !!form?.department_id && (value || null) !== (form?.company_id || null);
               void persistPanelPatch(dropsDepartment ? { company_id: value, department_id: null } : { company_id: value });
             }}
+            trackSave={track}
             onLocalUpdate={applyPanelLocalUpdate}
             onRefetch={reloadForm}
             onSourceChange={(value) => {

@@ -1147,6 +1147,7 @@ export default function RequestWorkspacePage() {
               const dropsDepartment = !!form?.department_id && (value || null) !== (form?.company_id || null);
               void persistPanelPatch(dropsDepartment ? { company_id: value, department_id: null } : { company_id: value });
             }}
+            trackSave={track}
             onLocalUpdate={applyPanelLocalUpdate}
             onRefetch={refetch}
             onRequestorChange={(value) => { void persistPanelPatch({ requestor_id: value }); }}

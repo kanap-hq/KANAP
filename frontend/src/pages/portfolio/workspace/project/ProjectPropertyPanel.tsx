@@ -33,6 +33,7 @@ type ProjectPropertyPanelProps = {
   focusSection?: Exclude<PanelSection, 'core'> | null;
   onCategoryChange: (value: string) => void;
   onCompanyChange: (value: string | null) => void;
+  trackSave?: (work: Promise<void>) => Promise<void>;
   onLocalUpdate: (updater: (prev: any) => any) => void;
   onRefetch: () => Promise<unknown>;
   onSourceChange: (value: string) => void;
@@ -56,6 +57,7 @@ export default function ProjectPropertyPanel({
   focusSection = null,
   onCategoryChange,
   onCompanyChange,
+  trackSave,
   onLocalUpdate,
   onRefetch,
   onSourceChange,
@@ -94,7 +96,8 @@ export default function ProjectPropertyPanel({
       onLocalUpdate(optimisticUpdate);
     }
     try {
-      await action();
+      const work = action();
+      await (trackSave ? trackSave(work) : work);
       // The leads and contributors share the estimate: the Costs tab, shown beside this panel, follows.
       void queryClient.invalidateQueries({ queryKey: ['portfolio-costs'] });
       if (refetchOnSuccess) {
@@ -106,7 +109,7 @@ export default function ProjectPropertyPanel({
       );
       await onRefetch();
     }
-  }, [onLocalUpdate, onRefetch, queryClient, t]);
+  }, [trackSave, onLocalUpdate, onRefetch, queryClient, t]);
 
   // An inactive source or category the record carries stays shown by its name.
   const sourceOptions = React.useMemo(() => withCarriedValue(sources, form?.source_id, classification?.sources), [classification?.sources, form?.source_id, sources]);
