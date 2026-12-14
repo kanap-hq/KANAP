@@ -34,7 +34,7 @@ Das sind die fünf Schritte der Kachel **Ihre ersten fünf Schritte** auf der St
 
 **IT-Landschaft > Technologien**
 
-**Was Sie tun.** Klicken Sie auf **Neue Technologie** und wählen Sie ein Produkt im **Katalog**, zum Beispiel Ihre Datenbank. Öffnen Sie dann eine Anwendung, Reiter **Betrieb**, und klicken Sie unter **Technologien** auf **Hinzufügen**, um die Technologie mit ihrer Version zu verknüpfen.
+**Was Sie tun.** Klicken Sie auf **Neue Technologie** und wählen Sie ein Produkt im **Katalog**, zum Beispiel Ihre Datenbank. Öffnen Sie in der Technologie den Reiter **Anwendungen**, klicken Sie auf **Hinzufügen** und wählen Sie eine Anwendung und eine Version aus.
 
 **Was Sie sehen.** Ihr Arbeitsbereich enthält bereits Windows Server und Ubuntu. Eine Technologie aus dem Katalog kommt mit ihren Versionen und deren Supportende-Daten, die Kadratis aktuell hält. Das Supportende erscheint dann an der Anwendung, und **IT-Landschaft > Supportende** listet, was es erreicht.
 
