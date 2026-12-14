@@ -201,6 +201,10 @@ async function history(h: Harness, runner: QueryRunner, tenantId: string, userId
 }
 
 async function call(h: Harness, runner: QueryRunner, tenantId: string, userId: string, method: 'getPlanningRoadmap' | 'proposePlanningRoadmap' | 'validatePlanningRoadmap', body?: unknown, guard = h.guard): Promise<PlanningRoadmapResponse> {
+  return callRoute(h, runner, tenantId, userId, method, body, guard);
+}
+
+async function callRoute(h: Harness, runner: QueryRunner, tenantId: string, userId: string, method: 'getPlanningRoadmap' | 'proposePlanningRoadmap' | 'validatePlanningRoadmap', body?: unknown, guard = h.guard, link?: string): Promise<PlanningRoadmapResponse> {
   const req: any = { user: { sub: userId }, queryRunner: runner, method: method === 'getPlanningRoadmap' ? 'GET' : 'POST', tenant: { id: tenantId } };
   const context = {
     getHandler: () => h.Controller.prototype[method],
@@ -209,7 +213,7 @@ async function call(h: Harness, runner: QueryRunner, tenantId: string, userId: s
   };
   assert.equal(await guard.canActivate(context), true);
   const ctx = { tenantId, userId, isAdmin: req.isAdmin, permissions: req.permissions, manager: runner.manager, queryRunner: runner };
-  return method === 'getPlanningRoadmap' ? h.controller.getPlanningRoadmap(ctx, 'Europe/Paris') : h.controller[method](ctx, body ?? {}, 'Europe/Paris');
+  return method === 'getPlanningRoadmap' ? h.controller.getPlanningRoadmap(ctx, 'Europe/Paris') : h.controller[method](ctx, body ?? {}, 'Europe/Paris', link);
 }
 
 /** What the page sends to validate what it was proposed. */
@@ -291,6 +295,16 @@ async function testRequest(h: Harness, runner: QueryRunner, s: Seed) {
   await refused(draft('bcReports'), NotFoundException, 'outside scope');
   const input = { request: { ref } };
   const before = await propose('admin', {});
+  const trialDeadline = { projectId: projects.b, date: before.weekZero };
+  const trial = await propose('admin', { trialDeadline });
+  assert.equal(byId(trial, projects.b)?.deadline, before.weekZero);
+  assert.ok(byId(trial, projects.b)!.deadlineGapWeeks! > 0, 'an impossible deadline stays missed');
+  await refused(propose('bc', { trialDeadline }), ConflictException, 'a hidden project has no trial');
+  await refused(propose('admin', { trialDeadline: { ...trialDeadline, date: '2027-02-29' } }), BadRequestException, 'invalid trial');
+  await refused(call(h, runner, tenantId, users.admin, 'validatePlanningRoadmap', validationOf(trial, { trialDeadline })),
+    BadRequestException, 'no validation with a trial deadline');
+  assert.deepEqual(await propose('admin', {}), before, 'a trial does not change the stored deadline');
+  const original = await callRoute(h, runner, tenantId, users.member, 'proposePlanningRoadmap', input, h.guard, '1');
   const result = await propose('member', input);
   assert.deepEqual(result.simulatedRequest, {
     ref, name: 'New service', effortIt: 15, effortBusiness: null, targetDeliveryDate: '2026-03-16', unreadable: [],
@@ -307,6 +321,17 @@ async function testRequest(h: Harness, runner: QueryRunner, s: Seed) {
   const partial = { ref, effortIt: 35, effortBusiness: 15, it: [x], business: [] };
   const settings = { countBusinessEffort: true };
   const incomplete = await propose('member', { request: partial, settings });
+  const scenario = { trialDeadline, rank: [projects.b, projects.a], settings, request: partial };
+  const linked = await callRoute(h, runner, tenantId, users.member, 'proposePlanningRoadmap', scenario, h.guard, '1');
+  const resume = linked.resumeToken!;
+  assert.ok(resume && !resume.includes(people.x) && !resume.includes(projects.b));
+  const reopened = await propose('member', { resume });
+  assert.deepEqual(reopened.resumed, scenario);
+  assert.deepEqual(reopened.projects, linked.projects);
+  assert.equal(byId(reopened, ref)?.end, null);
+  await refused(propose('admin', { resume }), ConflictException, 'link belongs to another person');
+  await refused(propose('member', { resume: 'x' + resume }), ConflictException, 'altered link');
+  await refused(propose('member', { resume, rank: [] }), BadRequestException, 'cannot mix a link and new inputs');
   assert.equal(byId(incomplete, ref)?.end, null);
   assert.deepEqual(byId(incomplete, ref)?.reason, { code: 'unstaffed_side', side: 'business', days: 15 });
   const total = (plan: PlanningRoadmapResponse) => plan.weeks.flatMap((w) => w.load)
@@ -333,6 +358,9 @@ async function testRequest(h: Harness, runner: QueryRunner, s: Seed) {
   const replacement = await propose('member', { request: { ref, it: [newcomer] } });
   assert.ok(replacement.weeks.some((w) => w.load.some((l) => l.projectKey === ref && l.who.personId === users.member)));
   await runner.query('DELETE FROM portfolio_team_member_configs WHERE tenant_id = $1 AND user_id = $2', [tenantId, users.member]);
+  const hiddenRank = await callRoute(h, runner, tenantId, users.bc, 'proposePlanningRoadmap',
+    { rank: [projects.b, projects.a] }, h.guard, '1');
+  assert.equal(hiddenRank.resumeToken, undefined, 'no hidden rank travels in a link');
   const masked = await propose('bc', input);
   assert.ok(byId(masked, ref)!.blockers.some((key) => key.startsWith('hidden-')));
   for (const secret of [projects.b, 'Migration secrete', people.x, people.y]) assert.ok(!JSON.stringify(masked).includes(secret));
@@ -344,6 +372,7 @@ async function testRequest(h: Harness, runner: QueryRunner, s: Seed) {
   await refused(call(h, runner, tenantId, users.admin, 'validatePlanningRoadmap', validationOf(before, input)),
     BadRequestException, 'cannot validate a simulation with a request');
   await runner.query(`UPDATE portfolio_criterion_values SET label = 'Large' WHERE tenant_id = $1 AND id = $2`, [tenantId, v]);
+  await refused(propose('member', { resume: original.resumeToken }), ConflictException, 'changed source estimate');
   const unreadable = await propose('member', input);
   assert.deepEqual(unreadable.simulatedRequest?.unreadable, ['it']);
   assert.ok(unreadable.missing.excluded.some((e) => e.project.ref === ref && e.code === 'effort_missing'));
@@ -588,6 +617,9 @@ async function testDates(h: Harness, runner: QueryRunner, s: Seed) {
   const d = await seedDates(runner);
   try {
     const proposed = await call(h, runner, d.tenantId, d.admin, 'proposePlanningRoadmap', {});
+    const denied = await refused(call(h, runner, d.tenantId, d.admin, 'proposePlanningRoadmap',
+      { trialDeadline: { projectId: d.g, date: proposed.weekZero } }), BadRequestException, 'before the earliest start');
+    assert.equal(denied.code, 'not_before_after_deadline');
     const e = byId(proposed, d.e)!;
     assert.ok(e.start && e.end == null, 'E: a start, an unknown end');
     await call(h, runner, d.tenantId, d.admin, 'validatePlanningRoadmap', validationOf(proposed));
@@ -686,12 +718,16 @@ async function testRights(h: Harness, runner: QueryRunner, s: Seed) {
 }
 
 async function testOtherTenant(h: Harness, runner: QueryRunner, s: Seed, other: Awaited<ReturnType<typeof seedOtherTenant>>) {
+  const mine = await callRoute(h, runner, s.tenantId, s.users.admin, 'proposePlanningRoadmap', {}, h.guard, '1');
+  assert.ok(mine.resumeToken);
   await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [other.tenantId]);
   try {
     for (const table of ['portfolio_roadmap_versions', 'portfolio_roadmap_version_projects']) {
       const [{ n }] = await runner.query(`SELECT count(*)::int AS n FROM ${table}`);
       assert.equal(n, 0, `another workspace reads nothing of ${table}`);
     }
+    await refused(call(h, runner, other.tenantId, other.admin, 'proposePlanningRoadmap', { resume: mine.resumeToken }),
+      ConflictException, 'a personal link cannot cross workspaces');
     const theirs = await call(h, runner, other.tenantId, other.admin, 'getPlanningRoadmap');
     assert.equal(theirs.version, null, 'another workspace has no version in force');
     assert.deepEqual(theirs.projects, []);

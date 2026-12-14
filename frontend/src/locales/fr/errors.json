@@ -783,6 +783,7 @@
   "COST_BASELINE_STATUS": "Le budget se fige uniquement sur un projet en cours, en test ou suspendu.",
   "COST_BASELINE_EXISTS": "Le budget de ce projet est déjà figé.",
   "COST_BASELINE_MISSING": "Ce projet n'a pas de budget figé à refaire.",
+  "roadmap_simulation_unavailable": "Cette simulation est indisponible ou a changé. Lancez une nouvelle simulation.",
   "roadmap_request_unavailable": "Cette demande ne peut pas être simulée.",
   "roadmap_version_moved": "Une autre feuille de route a été validée pendant votre simulation. Relancez la simulation à partir de la dernière version.",
   "roadmap_validation_with_removed_projects": "Une feuille de route dont des projets ont été retirés ne peut pas être validée. Remettez-les d'abord.",
