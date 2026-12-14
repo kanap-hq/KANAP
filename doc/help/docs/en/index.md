@@ -34,7 +34,7 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 - [Tasks](tasks.md): Track action items and follow-ups
 - [Requests](portfolio-requests.md): Capture and evaluate incoming initiatives
 - [Projects](portfolio-projects.md): Manage approved projects end-to-end
-- [Planning](portfolio-planning.md): Build timeline scenarios and generate roadmap schedules
+- [Planning](portfolio-planning.md): Compare project dates and workload
 - [Contributors](portfolio-team-members.md): Track skills, teams, and capacity
 - [Reporting](portfolio-reporting.md): Capacity and workload reporting
 - [Settings](portfolio-settings.md): Configure criteria, teams, and scoring

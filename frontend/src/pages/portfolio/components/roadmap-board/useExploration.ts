@@ -112,6 +112,7 @@ export function useExploration() {
     calculation.mutate({ input, previous: shown });
   };
   return {
+    exportBody: shown ? body(shown.input) : {},
     opening, shown, calculate, validation, conflict, restart, tz,
     outdated: (reference: RoadmapResponse) => calculation.mutate({ input: shown?.input, reference }),
     pending: calculation.isPending, failed: calculation.isError,

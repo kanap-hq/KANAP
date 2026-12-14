@@ -145,7 +145,7 @@ async function run() {
     await runner.query(`INSERT INTO task_time_entries (tenant_id, task_id, hours, logged_at) VALUES ($1, $2, 2, now())`, [tenantId, seenTask]);
     const { TaskTimeEntriesService } = require('../../tasks/task-time-entries.service');
     const { PortfolioCapacityReportService } = require('../services/portfolio-capacity-report.service');
-    const { PortfolioRoadmapService } = require('../services/portfolio-roadmap.service');
+    const { openRoadmap } = require('../services/portfolio-planning-reading');
     const timeEntries = await app.get(TaskTimeEntriesService).listForProject(seenProject, { manager: runner.manager });
     assert.deepEqual(timeEntries.map((row: any) => row.task_item_number), [1], 'project time: the task number of each entry');
     assert.deepEqual((await dashboard.getMyLeadershipProjects('5', bc)).map((row: any) => row.item_number), [1], 'projects I lead: their numbers');
@@ -158,11 +158,12 @@ async function run() {
     const breakdown = await app.get(PortfolioCapacityReportService)
       .getContributorBreakdown(tenantId, bcId, ['in_progress'], { manager: runner.manager });
     assert.deepEqual(breakdown.projects.map((row: any) => row.projectItemNumber), [1], 'capacity: the numbers of the contributor projects');
-    const roadmap = await app.get(PortfolioRoadmapService)
-      .generateRoadmap(tenantId, { startDate: '2026-12-07', statuses: ['in_progress'] }, { manager: runner.manager }, { skipSensitivity: true });
-    const named = [...roadmap.schedule, ...roadmap.reservations, ...roadmap.unschedulable].map((row: any) => row.projectId);
-    assert.ok(named.includes(seenProject), 'roadmap: the project is named');
-    assert.deepEqual(roadmap.projectItemNumbers, { [seenProject]: 1 }, 'roadmap: the numbers of the projects it names, no other');
+    const roadmap = await openRoadmap({
+      tenantId, manager: runner.manager, userId: bcId, tz: 'UTC',
+      access: { isAdmin: false, permissions: { portfolio_planning: 'reader', portfolio_projects: 'reader' } },
+    });
+    const named = [...roadmap.projects, ...roadmap.onHold, ...roadmap.missing.excluded.map((e: any) => e.project)];
+    assert.equal(named.find(p => p.id === seenProject)?.ref, 'PRJ-1');
     console.log('  time entries, planning, capacity and roadmap rows carry the numbers: OK');
   } finally {
     await runner.rollbackTransaction();

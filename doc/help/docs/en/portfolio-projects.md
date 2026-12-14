@@ -304,7 +304,7 @@ The **Effort** tab separates estimated effort into:
 
 Each side can be allocated across the relevant lead and contributors. Allocations depend on the team configured in the Properties panel, so team changes have planning consequences here as well.
 
-**Teamwork**, above the allocation, says how the contributors share the work: with **Together**, the default for a new project, they work on it at the same time; with **Each on their own**, each one works on their share when available. The roadmap generator follows this setting (see [Portfolio Planning](portfolio-planning.md#teamwork)). It needs `portfolio_projects:member`.
+**Teamwork**, above the allocation, says how the contributors share the work: with **Together**, the default for a new project, they work on it at the same time; with **Each on their own**, each one works on their share when available. The roadmap follows this setting (see [Portfolio Planning](portfolio-planning.md#teamwork)). It needs `portfolio_projects:member`.
 
 ### Actual effort and time log
 

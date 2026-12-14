@@ -2,7 +2,7 @@ import * as assert from 'node:assert/strict';
 import { z } from 'zod';
 import { legacyFlattenError } from '../zod-error';
 import { CreateApplicationSchema } from '../../applications/dto/create-application.dto';
-import { RoadmapGenerateSchema } from '../../portfolio/dto/roadmap.dto';
+import { RoadmapExplorationSchema } from '../../portfolio/dto/planning-roadmap.dto';
 import { parseCreateIncident } from '../../incidents/dto/create-incident.dto';
 
 /**
@@ -30,9 +30,8 @@ async function run() {
   assert.equal(application.error!.issues.length, 1);
   assert.equal(application.error!.issues[0].code, 'too_big');
 
-  const roadmap = RoadmapGenerateSchema.safeParse({
-    startDate: '2026-01-05',
-    scenario: { projectOverrides: new Array(200_000).fill({}) },
+  const roadmap = RoadmapExplorationSchema.safeParse({
+    rank: new Array(200_000).fill('00000000-0000-4000-8000-000000000001'),
   });
   assert.equal(roadmap.success, false);
   assert.equal(roadmap.error!.issues.length, 1);

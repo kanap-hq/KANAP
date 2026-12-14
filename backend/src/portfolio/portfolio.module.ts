@@ -87,7 +87,6 @@ import {
   PortfolioTimesheetService,
   PortfolioAttachmentsService,
   PortfolioStatusService,
-  PortfolioRoadmapService,
 } from './services';
 import { UserTimeAggregateService } from './services/user-time-aggregate.service';
 import { PortfolioProjectCreationService } from './services/portfolio-project-creation.service';
@@ -223,7 +222,6 @@ const entities = [
     PortfolioTimesheetService,
     PortfolioAttachmentsService,
     PortfolioStatusService,
-    PortfolioRoadmapService,
     UserTimeAggregateService,
     PortfolioProjectCreationService,
     // Main facade service

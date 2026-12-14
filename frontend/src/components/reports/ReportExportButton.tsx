@@ -2,15 +2,12 @@ import React, { useState } from 'react';
 import { IconButton, Menu, MenuItem, Tooltip, Typography } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import { useTranslation } from 'react-i18next';
-import api from '../../api';
 import { drawerMenuItemSx } from '../../theme/formSx';
-import { downloadBlob, extractFilenameFromDisposition } from '../../utils/downloadBlob';
 import { ExportFormat, readExportFormat, writeExportFormat } from '../csv/exportFormat';
-import { screenLanguage } from '../csv/readings';
-import { browserTimeZone } from '../csv/serverExport';
+import { downloadServerExport } from '../csv/serverExport';
 
 /**
- * The table export of a report: the server builds the file (`GET <url>?format=csv|xlsx&language=…`,
+ * The table export of a report: the server builds the file (`<url>?format=csv|xlsx&language=…`,
  * common/report-export on the API) from the same parameters as the screen. The icon opens a compact
  * menu: CSV (one item per table when the report has several and none is chosen on the screen) or
  * Excel, the format last chosen in this browser highlighted. Every request carries `tz`: the screen's
@@ -19,6 +16,9 @@ import { browserTimeZone } from '../csv/serverExport';
 export type ReportTableExport = {
   /** The export route, `/portfolio/reports/time-logged/export`. */
   url: string;
+  /** A structured selection is sent in the body of a POST instead of a query string. */
+  body?: unknown;
+  label?: string;
   /** The screen's parameters, as the data route takes them. Empty values are not sent. */
   params: Record<string, string | number | null | undefined>;
   /** Several tables: CSV holds one, picked here (`table=<key>`); the workbook holds them all. */
@@ -31,6 +31,8 @@ export type ReportTableExport = {
 
 export default function ReportExportButton({
   url,
+  body,
+  label,
   params,
   tables,
   fileBase,
@@ -54,23 +56,10 @@ export default function ReportExportButton({
     setFailed(false);
     setRunning(true);
     try {
-      const query: Record<string, string | number> = {};
-      for (const [key, value] of Object.entries(params)) {
-        if (value !== undefined && value !== null && value !== '') query[key] = value;
-      }
-      query.format = format;
-      query.language = screenLanguage(i18n.resolvedLanguage || i18n.language);
-      // The Parameters sheet dates the file in the user's zone: the browser's, unless the screen sent one.
-      if (query.tz === undefined) {
-        const zone = browserTimeZone();
-        if (zone) query.tz = zone;
-      }
-      if (table) query.table = table;
-      const res = await api.get<Blob>(url, { params: query, responseType: 'blob' });
-      const headers = (res.headers ?? {}) as Record<string, unknown>;
-      const disposition = (headers['content-disposition'] ?? headers['Content-Disposition']) as string | undefined;
-      const name = extractFilenameFromDisposition(disposition) || `${fileBase}.${format}`;
-      downloadBlob(res.data instanceof Blob ? res.data : new Blob([res.data]), name);
+      await downloadServerExport({
+        url, format, body, fileBase, language: i18n.resolvedLanguage || i18n.language,
+        params: table ? { ...params, table } : params,
+      });
     } catch {
       setFailed(true);
     } finally {
@@ -89,13 +78,13 @@ export default function ReportExportButton({
           {t('reports.shared.exportFailed')}
         </Typography>
       )}
-      <Tooltip title={t('reports.shared.exportTable')}>
+      <Tooltip title={label ?? t('reports.shared.exportTable')}>
         <span>
           <IconButton
             size="small"
             onClick={open}
             disabled={disabled || running}
-            aria-label={t('reports.shared.exportTable')}
+            aria-label={label ?? t('reports.shared.exportTable')}
             aria-haspopup="menu"
             sx={{ color: 'kanap.text.secondary' }}
           >

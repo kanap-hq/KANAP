@@ -26,7 +26,6 @@ const EXEMPT: Record<string, string> = {
   'knowledge/knowledge.service.ts': "a document's classifications: checked there (a stream of another category is refused)",
   'portfolio/portfolio-classification.service.ts': 'the streams themselves, and the usages of one before it is deleted',
   'portfolio/team-member-config.controller.ts': 'hands the body to TeamMemberConfigService, which applies the rule',
-  'portfolio/services/portfolio-roadmap.service.ts': 'reads: the roadmap shows the stream, writes no record',
   'spend/allocation-save.ts': "a budget line's allocations: checked there (the department gives its company, a mismatch is refused)",
   'spend/budget-allocation-operations.ts': "copies a version's allocations, already saved under allocation-save.ts",
   'technologies/application-conversion.service.ts': "reads an application's departments to count its audience, writes none",

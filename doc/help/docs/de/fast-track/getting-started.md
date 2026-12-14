@@ -203,7 +203,7 @@ Bewegen Sie Aufgaben durch die Status, während die Arbeit voranschreitet:
 
 ### Zeit erfassen
 
-Für Projektaufgaben ist die Zeiterfassung essenziell: sie speist den Roadmap-Generator und die Kapazitätsplanung.
+Erfasste Zeiten fließen in Projektkosten und Zeitberichte ein. Aktualisieren Sie auch den Fortschritt, damit die Roadmap den Restaufwand berücksichtigt.
 
 1. Aufgabe öffnen > **Zeit erfassen** in der Seitenleiste klicken
 2. Kategorie wählen: **IT** oder **Fachbereich**
@@ -235,7 +235,7 @@ Navigieren Sie zu **Portfolio > Mitwirkende** und finden Sie Ihren Namen (oder b
 ### Warum das wichtig ist
 
 - **Team** > aktiviert die „Meines Teams"-Bereichsfilter in der gesamten App
-- **Verfügbarkeit** > speist den Roadmap-Generator und Kapazitäts-Heatmaps
+- Die **Verfügbarkeit** bestimmt die Kapazität für die Roadmap und die Kapazitätsübersicht.
 - **Fähigkeiten** > helfen Projektmanagern, die richtigen Personen für anstehende Arbeit zu finden
 
 !!! tip "Seien Sie realistisch mit der Verfügbarkeit"
@@ -268,7 +268,7 @@ Kacheln beziehen Daten aus Ihren Aufgabenzuweisungen, Projektrollen und Zeiterfa
 Ihre Verantwortlichkeitszuweisungen und Teammitgliedschaft bestimmen, was in jeder Liste auftaucht. Dadurch fühlt sich die App persönlich an, nicht überwältigend.
 
 ### Kapazitätsplanung
-Ihre Verfügbarkeit und Zeiterfassungen fließen in den Roadmap-Generator und die Kapazitäts-Heatmaps des Portfolio-Moduls ein. Genaue Daten hier bedeuten bessere Planung für alle.
+Aktualisieren Sie Ihre Verfügbarkeit für die Planung und erfassen Sie Ihre Zeit für die Kostenübersicht.
 
 ### Benachrichtigungen
 Die wöchentliche E-Mail und Echtzeit-Benachrichtigungen halten Sie auf dem Laufenden, ohne die App ständig prüfen zu müssen.

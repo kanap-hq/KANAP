@@ -177,7 +177,7 @@ Use la barra lateral de **Propiedades del proyecto** para configurar los roles p
     - **Competencias**
     - **Valores predeterminados de clasificación** (Origen, Categoría, Flujo, Empresa) para que las nuevas tareas y solicitudes se rellenen automáticamente
 
-    Sin datos de equipo, disponibilidad y competencias, el generador de hoja de ruta no puede calcular la capacidad, y su planificación estará volando a ciegas. Consulte la [referencia de Colaboradores](../portfolio-team-members.md).
+    Compruebe la disponibilidad de cada persona en [Colaboradores](../portfolio-team-members.md).
 
 La misma barra lateral también mantiene las **Propiedades principales** y **Relaciones** visibles mientras trabaja, así que ya no necesita pestañas separadas de Equipo o Relaciones.
 
@@ -193,7 +193,7 @@ Use **Esfuerzo** para confirmar el esfuerzo que impulsará la planificación de 
 - **Esfuerzo de negocio (MD)**: Total de días-persona esperados de los colaboradores de negocio
 
 !!! info "Información"
-    Estos números alimentan la hoja de ruta. El generador de hoja de ruta usa estas estimaciones de esfuerzo, combinadas con la disponibilidad de los colaboradores, para programar automáticamente los proyectos en el cronograma. Estimaciones más precisas = mejores hojas de ruta.
+    La hoja de ruta utiliza el esfuerzo restante y la disponibilidad de los colaboradores para planificar los proyectos.
 
 ### Pestaña Cronograma: aplicar una plantilla de fases (opcional)
 
@@ -217,28 +217,15 @@ Mueva el proyecto a través de los estados a medida que avanza el trabajo. En la
 
 **Lista de espera / Planificado** --> **En progreso** --> **En pruebas** --> **Completado**
 
-### Registre tiempo: esto es fundamental
+### Registrar tiempo
 
-!!! warning "Advertencia"
-    Sin registro de tiempo no hay programación automática. El registro de tiempo no es solo para informes: impulsa directamente el generador de hoja de ruta.
+El tiempo registrado se utiliza en los costes de los proyectos y los informes de tiempo. Actualice también el progreso para que la hoja de ruta refleje el trabajo restante.
 
 Hay dos lugares para registrar tiempo:
 
 1. **Pestaña Esfuerzo**: Registrar tiempo de gastos generales a nivel de proyecto (reuniones, coordinación, gestión)
 2. **Tareas**: Registrar tiempo específico de tarea contra elementos de trabajo individuales
 
-He aquí por qué esto importa:
-
-```
-Tiempo registrado --> Estadísticas de tiempo del colaborador --> Datos de capacidad histórica
-                                                              --> Generador de hoja de ruta (modo histórico)
-                                                              --> Programación futura precisa
-```
-
-El generador de hoja de ruta tiene un **modo de capacidad histórica** que usa el tiempo real registrado para entender cuánto entrega realmente cada colaborador por mes (a diferencia de su disponibilidad teórica). Sin datos de tiempo, el generador recurre a estimaciones teóricas, que casi siempre son optimistas.
-
-!!! tip "Consejo"
-    Anime a los miembros del equipo a registrar tiempo semanalmente. Incluso entradas aproximadas son mucho mejores que nada. Los datos se acumulan con el tiempo y hacen cada iteración de la hoja de ruta más precisa.
 
 ### Estados
 
@@ -304,7 +291,7 @@ Cada dato que introduce alimenta algo más grande. He aquí por qué vale la pen
 
 ### Programación automática de la hoja de ruta
 
-El generador de hoja de ruta toma sus estimaciones de esfuerzo de proyecto, disponibilidad de colaboradores y datos históricos de tiempo para **programar automáticamente proyectos** en el cronograma. No más gimnasia manual con diagramas Gantt.
+La hoja de ruta utiliza el esfuerzo restante y la disponibilidad de los colaboradores para planificar los proyectos.
 
 Consulte la [referencia de Planificación](../portfolio-planning.md).
 
@@ -336,7 +323,7 @@ Consulte la [referencia de Informes](../portfolio-reporting.md).
 | Ver la cartera de proyectos | Portafolio > Planificación |
 | Verificar la capacidad del equipo | Portafolio > Planificación > Vista de capacidad, o Portafolio > Informes > Mapa de calor de capacidad |
 | Registrar tiempo en un proyecto | Abrir proyecto > pestaña Esfuerzo o Tareas |
-| Generar una hoja de ruta | Portafolio > Planificación > Generador de hoja de ruta |
+| Simular una hoja de ruta | Portafolio > Planificación > Hoja de ruta > Simulación |
 | Ver informes | Portafolio > Informes |
 | Configurar pesos de evaluación | Portafolio > Configuración > Criterios de evaluación |
 | Configurar colaboradores | Portafolio > Colaboradores |
