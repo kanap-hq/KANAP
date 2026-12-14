@@ -16,6 +16,7 @@ import { InterfaceMiddlewareApplication } from '../interface-middleware-applicat
 import { InterfacesController } from '../interfaces.controller';
 import { InterfacesListService, type InterfaceListOptions } from '../services/interfaces-list.service';
 import { InterfacesService } from '../services/interfaces.service';
+import { services } from './interface-instance.fixtures';
 import { seedTenant, setCurrentTenant } from './interface-seed-helpers';
 import { seedMixedEnvironments, seedParallelRelays, seedTwoSites, withMultipleProductions } from './interface-usage-reference';
 
@@ -111,6 +112,15 @@ async function mixedEnvironments() {
       }
       assert.deepEqual(paged, ids, `pages for ${sort}`);
     }
+
+    // A usage without instance counts neither in the target list nor in the target detail.
+    await runner.query(`UPDATE interface_bindings SET interface_instance_id = NULL WHERE tenant_id = $1 AND id = (
+      SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_instance_id = $2 ORDER BY id LIMIT 1)`, [w.tenantId, w.labQa.id]);
+    const detail = await services(runner.manager).crud.get(w.labRoute.id, { include: 'instances' },
+      { manager: runner.manager, usageReader: l.usageReader });
+    const [environments, , usages] = (await l.counts({}))[lab];
+    assert.deepEqual([environments, usages], [2, 3]);
+    assert.deepEqual([detail.environment_count, detail.usage_count, detail.unassigned_bindings.length], [environments, usages, 1]);
   });
 }
 
@@ -162,6 +172,11 @@ async function parallelRelays() {
     const byB = (filters: Record<string, unknown> = {}) => ({ filters: JSON.stringify({ middleware: set(ref), ...filters }) });
     assert.deepEqual(await l.counts({}), { Movements: [1, 1, 2], Invoices: [1, 1, 2], Images: [1, 1, 2] });
     assert.deepEqual(await l.counts({}, byB()), { Invoices: [1, 1, 2] });
+    const [{ refC }] = await runner.query('SELECT sequential_id AS "refC" FROM applications WHERE tenant_id = $1 AND id = $2', [w.tenantId, w.c]);
+    const middleware = (...values: Array<string | null>) => ({ filters: JSON.stringify({ middleware: set(...values) }) });
+    assert.deepEqual(await l.counts({}, middleware(ref, refC)), { Invoices: [1, 1, 2], Images: [1, 1, 2] }, 'B or C');
+    await emptyInterface(runner, w.tenantId, 'Plain', w.a, w.c);
+    assert.deepEqual(await l.counts({}, middleware(null)), { Plain: [0, 0, 0] }, 'no middleware');
     const declared = await emptyInterface(runner, w.tenantId, 'Declared', w.tool, w.c, 'via_middleware');
     await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)',
       [w.tenantId, declared, w.b]);

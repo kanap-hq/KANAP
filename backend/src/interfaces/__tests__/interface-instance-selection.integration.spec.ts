@@ -1,6 +1,7 @@
 // @database-spec
 import 'dotenv/config';
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
 import type { EntityManager, QueryRunner } from 'typeorm';
 import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
@@ -116,10 +117,25 @@ async function mixedEnvironments(runner: QueryRunner) {
   await check({ cross_source_environment: 'prod', cross_target_environment: 'test' }, [test]);
   await check({ cross_source_environment: 'qa', cross_target_environment: 'test' }, []);
 
+  // A historical usage whose target deployment no longer resolves keeps its known end, and only that one.
+  const [{ source_instance_id: erpProd }] = await runner.query(
+    `SELECT source_instance_id FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.inventory]);
+  const missing = randomUUID();
+  await runner.query('SAVEPOINT missing_deployment');
+  try {
+    await runner.query('ALTER TABLE interface_bindings DROP CONSTRAINT fk_interface_bindings_target');
+    await runner.query('UPDATE interface_bindings SET target_instance_id = $3 WHERE tenant_id = $1 AND id = $2',
+      [w.tenantId, w.inventory, missing]);
+    await check({ environment: 'all', used_environment: 'prod' }, [w.labProd.id, ...qa, w.dev, test]);
+    await check({ app_instance_id: erpProd, app_instance_role: 'source' }, [w.dev]);
+    await check({ app_instance_id: missing }, []);
+  } finally {
+    await runner.query('ROLLBACK TO SAVEPOINT missing_deployment');
+    await runner.query('RELEASE SAVEPOINT missing_deployment');
+  }
+
   // An unknown environment is neither production nor a crossing nor a gap.
   await underSavepoint(runner, async () => {
-    const [{ source_instance_id: erpProd }] = await runner.query(
-      `SELECT source_instance_id FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.inventory]);
     await runner.query(`UPDATE app_instances SET environment = 'legacy' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, erpProd]);
     await check({ environment: 'all', used_environment: 'prod' }, [w.labProd.id, ...qa, test]);
     await check({ cross_environment: true }, [...qa, test]);

@@ -116,20 +116,24 @@ export function hasInterfaceInstanceFilter(selection: InterfaceInstanceSelection
 // An unknown environment is no environment: it never satisfies a use, a gap or a crossing.
 const KNOWN = `(${ENVIRONMENTS.map((environment) => `'${environment}'`).join(', ')})`;
 
-/** One usage of the instance `p` meets `condition` (`b` the binding, `l` its leg, `s` and `t` its deployments). */
+/**
+ * One usage of the instance `p` meets `condition` (`b` the binding, `l` its leg, `s` and `t` its deployments). A
+ * deployment that does not resolve in the tenant leaves its columns null: the known end still counts.
+ */
 function usage(condition: string): string {
   return `EXISTS (SELECT 1 FROM interface_bindings b
-      JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
-      JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
+      LEFT JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
+      LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
       LEFT JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id AND l.interface_id = b.interface_id
      WHERE b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id AND b.interface_id = p.interface_id
        AND b.environment = p.environment AND ${condition})`;
 }
 
 /** The end of one usage, with its role when given, is `value` (`source` and `target` name the end's column). */
-function end(role: InterfaceEndRole | null, source: string, target: string, value: string): string {
+function end(role: InterfaceEndRole | null, source: string, target: string, value: string, bind: (value: unknown) => string): string {
   if (role == null) return `${value} IN (${source}, ${target})`;
-  return `((l.from_role = '${role}' AND ${source} = ${value}) OR (l.to_role = '${role}' AND ${target} = ${value}))`;
+  const bound = bind(role);
+  return `((l.from_role = ${bound} AND ${source} = ${value}) OR (l.to_role = ${bound} AND ${target} = ${value}))`;
 }
 
 /**
@@ -160,11 +164,11 @@ export function interfaceInstanceSelectionSql(
   }
   if (selection.deployment) {
     const { appInstanceId, role } = selection.deployment;
-    where.push(usage(end(role, 'b.source_instance_id', 'b.target_instance_id', `${bind(appInstanceId)}::uuid`)));
+    where.push(usage(end(role, 's.id', 't.id', `${bind(appInstanceId)}::uuid`, bind)));
   }
   if (selection.application) {
     const { applicationId, role } = selection.application;
-    where.push(usage(end(role, 's.application_id', 't.application_id', `${bind(applicationId)}::uuid`)));
+    where.push(usage(end(role, 's.application_id', 't.application_id', `${bind(applicationId)}::uuid`, bind)));
   }
   if (selection.companyIds.length) {
     // An uncorrelated IN: the companies of the tenant's instances are computed once, not per instance.

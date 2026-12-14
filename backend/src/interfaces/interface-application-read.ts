@@ -56,8 +56,10 @@ export type ApplicationInterfaceEntry = {
  * The interfaces of an application: one entry per interface, interface instance and deployment of the application
  * that is an end of one of the instance's usages. An interface the historical tab lists without such a usage (an
  * unbound interface of its business ends, a declared middleware or an integration tool) keeps one entry without
- * instance, so the distinct interfaces are those of `listByApplication`. A selection with an instance filter keeps
- * only the entries of its instances.
+ * instance, so every interface of `listByApplication` is listed. One more is listed: an interface whose usage runs
+ * through a deployment of the application, though the application is no longer declared as its middleware. A
+ * deployment that does not resolve leaves the known end of its usage. A selection with an instance filter keeps only
+ * the entries of its instances.
  */
 export async function readApplicationInterfaces(
   mg: EntityManager, tenantId: string, reader: InterfaceUsageReader, applicationId: string,
@@ -89,8 +91,8 @@ export async function readApplicationInterfaces(
         AND (i.source_application_id = $2 OR i.target_application_id = $2
           OR EXISTS (SELECT 1 FROM interface_bindings b
                JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
-               JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
-               JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
+               LEFT JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
+               LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
                ${sharedConfigJoin}
               WHERE b.tenant_id = i.tenant_id AND b.interface_id = i.id
                 AND ($2 IN (s.application_id, t.application_id) OR ${tool} = $2
@@ -116,8 +118,8 @@ export async function readApplicationInterfaces(
              AND p.interface_id = b.interface_id AND p.environment = b.environment
        LEFT JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id AND l.interface_id = b.interface_id
        ${sharedConfigJoin}
-       JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
-       JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
+       LEFT JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
+       LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
        CROSS JOIN LATERAL (VALUES (s.id, s.application_id, l.from_role), (t.id, t.application_id, l.to_role))
              AS e(app_instance_id, application_id, role)
        LEFT JOIN applications tool ON tool.tenant_id = b.tenant_id AND tool.id = ${tool}

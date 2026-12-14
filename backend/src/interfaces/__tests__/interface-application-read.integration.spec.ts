@@ -86,6 +86,21 @@ async function sharedExtraction() {
     assert.deepEqual(sorted(kept.map((e) => e.interface_instance_id)), sorted([w.labQa.id, w.pharmacyQa.id]));
     const onProd = await sheet(runner, w.tenantId, w.records, { app_instance_id: w.sourceProd });
     assert.deepEqual(sorted(onProd.map((e) => e.interface_instance_id)), sorted([w.labProd.id, w.labQa.id]));
+
+    // A historical usage whose target deployment no longer resolves keeps its entry for the known source.
+    const [{ erp }] = await runner.query('SELECT source_application_id AS erp FROM interfaces WHERE tenant_id = $1 AND id = $2',
+      [w.tenantId, w.direct]);
+    await runner.query('SAVEPOINT missing_deployment');
+    try {
+      await runner.query('ALTER TABLE interface_bindings DROP CONSTRAINT fk_interface_bindings_target');
+      await runner.query('UPDATE interface_bindings SET target_instance_id = $3 WHERE tenant_id = $1 AND id = $2',
+        [w.tenantId, w.inventory, randomUUID()]);
+      const entries = await sheet(runner, w.tenantId, erp);
+      assert.deepEqual(entries.map((e) => [e.interface_instance_id, e.roles]), [[w.dev, ['source']]]);
+    } finally {
+      await runner.query('ROLLBACK TO SAVEPOINT missing_deployment');
+      await runner.query('RELEASE SAVEPOINT missing_deployment');
+    }
   });
 }
 
@@ -115,6 +130,11 @@ async function sitesAndRelays() {
       assert.deepEqual(byLeg(items, w.labRoute.load)!.private_cells.map((c) => c.interface_instance_id),
         [w.labNorth.id, w.labSouth.id, w.labQa.id]);
       assert.equal(items.length, 3);
+      // The hub no longer declared as middleware of INT-31: its usages still run through the hub, the entries stay.
+      await runner.query('DELETE FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2 AND application_id = $3',
+        [w.tenantId, w.labRoute.id, w.hub]);
+      assert.deepEqual((await sheet(runner, w.tenantId, w.hub)).filter((e) => e.id === w.labRoute.id)
+        .map((e) => e.interface_instance_id), [w.labNorth.id, w.labSouth.id, w.labQa.id]);
     });
 
     for (const transfer of [false, true]) {
