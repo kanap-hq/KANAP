@@ -1,3 +1,4 @@
+import type { ProjectReader } from '../budget-list/budget-projects';
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { languageOf, parseDateOrder, parseDecimalMark } from '../../common/csv-sheet';
@@ -65,6 +66,7 @@ export interface BudgetFileCaller {
   manager: EntityManager;
   tenantId: string;
   userId: string | null;
+  projects?: ProjectReader;
 }
 
 /**
@@ -144,7 +146,7 @@ export class BudgetFileService {
     const detail = parseDetail(options.detail);
     // The lines of the source list (one nature or explicitly both), each with its nature cell, read
     // under the person's policies: a limited person's file holds the lines they read, whole.
-    const loaded = await loadExportLines(manager, scope, caller.tenantId, ids);
+    const loaded = await loadExportLines(manager, scope, caller.tenantId, ids, await caller.projects?.(manager, caller.tenantId));
     const built = buildBudgetExport({
       language, years, columns, detail, lines: loaded.lines, dimensions: loaded.dimensions,
     });

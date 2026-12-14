@@ -79,7 +79,7 @@ The columns:
 
 | Column | Content |
 |---|---|
-| `email` | Required. Rows are matched on it, so write the address as the workspace holds it |
+| `email` | Required. Matching ignores upper and lower case. If several people share the address, the row is refused. |
 | `first_name`, `last_name` | The person's name |
 | `role` | The role to give. A new person without one gets the **Contact** role |
 | `company_name` | The company, by name. Optional |

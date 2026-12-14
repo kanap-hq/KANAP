@@ -79,7 +79,7 @@ Las columnas:
 
 | Columna | Contenido |
 |---|---|
-| `email` | Obligatoria. Las filas se emparejan por esta dirección, así que escríbala tal como la tiene el espacio de trabajo |
+| `email` | Obligatoria. La búsqueda ignora mayúsculas y minúsculas. Si varias personas tienen esa dirección, se rechaza la fila. |
 | `first_name`, `last_name` | El nombre de la persona |
 | `role` | El rol que se asignará. Una persona nueva sin rol recibe el rol **Contact** |
 | `company_name` | La empresa, por su nombre. Opcional |

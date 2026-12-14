@@ -1200,6 +1200,8 @@ A dimension declares the fields it fills on a budget line: the line's Run or bui
 
 These neutral routes use the existing budget SQL list engine with an explicit `all` scope. The `/spend-items` routes retain their contract and OPEX behavior; a route of the list given `nature` (`opex` or `capex`) reads that nature only. All reads stay within the request's tenant. Consolidation fields retain the accounts reader gate used by the existing lists.
 
+The project, project stream and category columns include only projects the caller can read. A budget administrator without project access sees empty project fields. Business Contributors see their participating projects unless another role grants wider access. This applies to both link sources, filters, quick search, sorting, groupings, Kad and the project reference in the budget file. A blank project cell leaves the link unchanged on import.
+
 | Route | Required access | Response |
 |---|---|---|
 | GET `/budget-lines/summary` | `budget:reader` | `{ items, total, page, limit }` |
@@ -2128,7 +2130,7 @@ POST  /spend-versions/v-2025/allocations/bulk-upsert []
 ### Users CSV
 - GET `/users/export?scope=template|data&language=…` → `text/csv`
 - POST `/users/import?dryRun=true|false&language=…&dateOrder=…&decimalMark=…` (multipart `file`)
-- Headers: `email, first_name, last_name, role, company_name, department_name, status` (`contact|invited|enabled|disabled`); only `email` is required, a column left out is never written. Upsert on `email`. On a stored person a blank cell keeps the value (role and status included) and `-` clears `first_name`, `last_name`, `company_name`, `department_name` (counted in `cleared`); `-` on `email`, `role` or `status` is `CSV_VALUE_CANNOT_BE_CLEARED`. A new person defaults to role `Contact` and status `contact`. `department_name` needs the row's `company_name`, or the stored person's company the row keeps. Same shared master-data contract as `/companies/import`.
+- Headers: `email, first_name, last_name, role, company_name, department_name, status` (`contact|invited|enabled|disabled`); only `email` is required, a column left out is never written. Match `email` without regard to case. Preserve the stored address on update. Several matching people cause `CSV_NAME_AMBIGUOUS`. On a stored person a blank cell keeps the value (role and status included) and `-` clears `first_name`, `last_name`, `company_name`, `department_name` (counted in `cleared`); `-` on `email`, `role` or `status` is `CSV_VALUE_CANNOT_BE_CLEARED`. A new person defaults to role `Contact` and status `contact`. `department_name` needs the row's `company_name`, or the stored person's company the row keeps. Same shared master-data contract as `/companies/import`.
 - A role the tenant does not have is created by the **load**, never by the check: a check answers `rolesToCreate` (distinct names) and writes nothing, and a refused file creates no role either.
 
 ## Roles (Admin)
