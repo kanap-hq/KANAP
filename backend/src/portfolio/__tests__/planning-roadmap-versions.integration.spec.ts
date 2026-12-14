@@ -321,6 +321,27 @@ async function testRequest(h: Harness, runner: QueryRunner, s: Seed) {
   const partial = { ref, effortIt: 35, effortBusiness: 15, it: [x], business: [] };
   const settings = { countBusinessEffort: true };
   const incomplete = await propose('member', { request: partial, settings });
+  const { simulateRoadmap } = await import('../../ai/ai-roadmap-simulation');
+  const simulationReader = {
+    tenantId, userId: users.member, manager: runner.manager, tz: 'Europe/Paris',
+    access: { isAdmin: false, permissions: PORTFOLIO_MEMBER },
+  };
+  const aiInput = {
+    request: ref, it_days: 35, business_days: 15, count_business_effort: true,
+    it: [{ person: 'Maelys Quemener', pct: 100 }], business: [],
+  };
+  const ai = await simulateRoadmap(simulationReader, aiInput, null);
+  assert.match(ai.page_url!, /#simulation=/);
+  const fromAi = await propose('member', { resume: ai.page_url!.split('#simulation=')[1] });
+  assert.deepEqual(fromAi.projects, incomplete.projects);
+  assert.deepEqual(fromAi.resumed, { request: partial, settings });
+  assert.ok(ai.items.some(line => /REQ-1.*finish unknown/.test(line)));
+  for (const hidden of [people.x, people.y, 'Maelys', 'Tanguy']) assert.ok(!JSON.stringify(ai).includes(hidden));
+  await assert.rejects(simulateRoadmap(simulationReader, { ...aiInput, it: [{ person: 'Unknown', pct: 100 }] }, null), /unambiguous/);
+  await assert.rejects(simulateRoadmap({ ...simulationReader, userId: users.bc,
+    access: { isAdmin: false, permissions: { ...BUSINESS_CONTRIBUTOR, portfolio_planning: 'reader' } },
+  }, aiInput, null), ForbiddenException);
+  await assert.rejects(simulateRoadmap(simulationReader, { request: 'REQ-2' }, null), NotFoundException);
   const scenario = { trialDeadline, rank: [projects.b, projects.a], settings, request: partial };
   const linked = await callRoute(h, runner, tenantId, users.member, 'proposePlanningRoadmap', scenario, h.guard, '1');
   const resume = linked.resumeToken!;

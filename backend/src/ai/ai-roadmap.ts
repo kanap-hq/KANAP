@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Simulation } from './ai-roadmap-simulation';
 import { moduleRightRequired } from '../auth/module-right-required';
 import { accentFreeKey, matchByName } from '../common/name-matching';
 import { isCalendarDate } from '../common/report-period';
@@ -11,6 +12,7 @@ export const ROADMAP_ACCESS_MESSAGE = 'Reading the portfolio roadmap requires re
 const REPORTS_REQUIRED = 'Individual workload and names require read access to Portfolio reports. Only team workload is available. Do not infer names from other records.';
 
 export const AiRoadmapInput = z.object({
+  simulation: Simulation.optional().describe('Read-only what-if, alone or with offset. Put project (PRJ-n), deadline (YYYY-MM-DD) or rank (1 first) inside simulation. For a request (REQ-n), optionally set it_days, business_days and it or business allocations (person, pct totaling 100, [] means unassigned). Settings: max_parallel 1 to 3, allow_pause, count_business_effort.'),
   topic: z.enum(['missing', 'version']).optional().describe('missing: estimates, assignments, missing contributor profiles or default capacity on this roadmap. version: last validation and settings. Use alone or with offset.'),
   project: z.string().trim().regex(/^PRJ-[1-9]\d*$/i).optional().describe('One project reference such as PRJ-4 to explain its dates or why it has none.'),
   team: z.string().trim().min(1).max(255).optional().describe('One portfolio team name for its planned load. "unassigned" covers people without a team.'),
