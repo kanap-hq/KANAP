@@ -6,6 +6,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
   Typography,
@@ -51,6 +52,7 @@ export type ServerConnectionRow = {
 };
 
 const denseTableSx = {
+  minWidth: 820,
   '& th': {
     fontSize: 12,
     fontWeight: 500,
@@ -209,56 +211,68 @@ export default function AssetConnectionsSection({ assetId }: { assetId: string }
   }
 
   return (
-    <Table size="small" sx={denseTableSx}>
-      <TableHead>
-        <TableRow>
-          <TableCell>{t('workspace.asset.connections.connectionId')}</TableCell>
-          <TableCell>{t('workspace.asset.connections.name')}</TableCell>
-          <TableCell>{t('workspace.asset.connections.topology')}</TableCell>
-          <TableCell>{t('workspace.asset.connections.protocols')}</TableCell>
-          <TableCell>{t('workspace.asset.connections.source')}</TableCell>
-          <TableCell>{t('workspace.asset.connections.destination')}</TableCell>
-          <TableCell>{t('workspace.asset.connections.lifecycle')}</TableCell>
-        </TableRow>
-      </TableHead>
-      <TableBody>
-        {connections.map((connection) => (
-          <TableRow key={connection.id} hover>
-            <TableCell>
-              <Button
-                size="small"
-                onClick={() => navigate(`/it/connections/${connection.connection_reference || connection.id}/overview`)}
-                sx={{ fontFamily: "'JetBrains Mono Variable', monospace", textTransform: 'none' }}
-              >
-                {connection.connection_reference}
-              </Button>
-            </TableCell>
-            <TableCell>
-              <Button size="small" onClick={() => navigate(`/it/connections/${connection.connection_reference || connection.id}/overview`)}>
-                {connection.name}
-              </Button>
-              {lineUnderName(connection)}
-            </TableCell>
-            <TableCell>{topologyLabel(connection.topology)}</TableCell>
-            <TableCell>
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 0.5 }}>
-                {protocolLabels(connection).map((protocol, index) => (
-                  <Box key={`${protocol}-${index}`} component="span" sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>{protocol}</Box>
-                ))}
-              </Box>
-            </TableCell>
-            {connection.topology === 'multi_server' ? (
-              <TableCell colSpan={2}>{serversCell(connection)}</TableCell>
-            ) : (
-              <>
-                <TableCell>{connection.source_label || '-'}</TableCell>
-                <TableCell>{connection.destination_label || '-'}</TableCell>
-              </>
-            )}
-            <TableCell>{labelFor('lifecycleStatus', connection.lifecycle) || connection.lifecycle}</TableCell>
+    <TableContainer
+      role="region"
+      aria-label={t('workspace.asset.connections.title')}
+      tabIndex={0}
+      onKeyDown={(event) => {
+        // Leave the arrow keys to native scrolling before the workspace changes records.
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        const table = event.currentTarget;
+        if (table.scrollWidth > table.clientWidth) event.stopPropagation();
+      }}
+    >
+      <Table size="small" sx={denseTableSx}>
+        <TableHead>
+          <TableRow>
+            <TableCell>{t('workspace.asset.connections.connectionId')}</TableCell>
+            <TableCell sx={{ minWidth: 192 }}>{t('workspace.asset.connections.name')}</TableCell>
+            <TableCell>{t('workspace.asset.connections.topology')}</TableCell>
+            <TableCell>{t('workspace.asset.connections.protocols')}</TableCell>
+            <TableCell sx={{ minWidth: 96 }}>{t('workspace.asset.connections.source')}</TableCell>
+            <TableCell sx={{ minWidth: 112 }}>{t('workspace.asset.connections.destination')}</TableCell>
+            <TableCell>{t('workspace.asset.connections.lifecycle')}</TableCell>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHead>
+        <TableBody>
+          {connections.map((connection) => (
+            <TableRow key={connection.id} hover>
+              <TableCell>
+                <Button
+                  size="small"
+                  onClick={() => navigate(`/it/connections/${connection.connection_reference || connection.id}/overview`)}
+                  sx={{ fontFamily: "'JetBrains Mono Variable', monospace", textTransform: 'none' }}
+                >
+                  {connection.connection_reference}
+                </Button>
+              </TableCell>
+              <TableCell>
+                <Button size="small" onClick={() => navigate(`/it/connections/${connection.connection_reference || connection.id}/overview`)}>
+                  {connection.name}
+                </Button>
+                {lineUnderName(connection)}
+              </TableCell>
+              <TableCell>{topologyLabel(connection.topology)}</TableCell>
+              <TableCell>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 0.5 }}>
+                  {protocolLabels(connection).map((protocol, index) => (
+                    <Box key={`${protocol}-${index}`} component="span" sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>{protocol}</Box>
+                  ))}
+                </Box>
+              </TableCell>
+              {connection.topology === 'multi_server' ? (
+                <TableCell colSpan={2}>{serversCell(connection)}</TableCell>
+              ) : (
+                <>
+                  <TableCell>{connection.source_label || '-'}</TableCell>
+                  <TableCell>{connection.destination_label || '-'}</TableCell>
+                </>
+              )}
+              <TableCell>{labelFor('lifecycleStatus', connection.lifecycle) || connection.lifecycle}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
   );
 }

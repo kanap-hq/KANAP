@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -56,6 +56,27 @@ describe('AssetConnectionsSection', () => {
   beforeEach(() => {
     apiGet.mockReset();
     settings.connectionTypes = [];
+  });
+
+  it('keeps horizontal arrows in a scrollable table and preserves workspace shortcuts when it fits', async () => {
+    renderSection([row()]);
+    const region = await screen.findByRole('region', { name: 'workspace.asset.connections.title' });
+    const shortcut = vi.fn();
+    window.addEventListener('keydown', shortcut);
+    try {
+      Object.defineProperty(region, 'scrollWidth', { value: 720 });
+      Object.defineProperty(region, 'clientWidth', { configurable: true, value: 505 });
+      expect(fireEvent.keyDown(region, { key: 'ArrowRight' })).toBe(true);
+      fireEvent.keyDown(region, { key: 'ArrowLeft' });
+      expect(shortcut).not.toHaveBeenCalled();
+      fireEvent.keyDown(region, { key: 'p' });
+      expect(shortcut).toHaveBeenCalledTimes(1);
+      Object.defineProperty(region, 'clientWidth', { value: 720 });
+      fireEvent.keyDown(region, { key: 'ArrowRight' });
+      expect(shortcut).toHaveBeenCalledTimes(2);
+    } finally {
+      window.removeEventListener('keydown', shortcut);
+    }
   });
 
   it('names the cluster an inherited connection goes through, with a link to it', async () => {
