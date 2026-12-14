@@ -1,3 +1,4 @@
+import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
 import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -359,6 +360,7 @@ export default function RequestWorkspacePage() {
     setForm((prev: any) => updater(prev || {}));
   }, []);
 
+  const { status: saveStatus, track } = useRecordSaveStatus(id);
   const persistPanelPatch = React.useCallback(async (patch: Record<string, any>) => {
     if (!isCreate && !canManage) {
       setSaveError(t('portfolio:workspace.request.messages.permissionSavePanel'));
@@ -375,13 +377,13 @@ export default function RequestWorkspacePage() {
 
     setSaveError(null);
     try {
-      await api.patch(`/portfolio/requests/${id}`, patch);
+      await track(api.patch(`/portfolio/requests/${id}`, patch));
       queryClient.invalidateQueries({ queryKey: ['portfolio-requests'] });
     } catch (error) {
       setSaveError(getApiErrorMessage(error, t, t('portfolio:workspace.request.messages.savePanelFailed')));
       await refetch();
     }
-  }, [canManage, id, isCreate, queryClient, refetch, t]);
+  }, [canManage, id, isCreate, queryClient, refetch, t, track]);
 
   const handleAddDependency = React.useCallback(async (target: DependencyTarget) => {
     const requestId = form?.id;
@@ -916,6 +918,7 @@ export default function RequestWorkspacePage() {
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <PortfolioDetailWorkspaceShell
+        saveStatus={isCreate ? undefined : saveStatus}
         notices={(error || saveError) ? (
           <>
             {!!error && <Alert severity="error">{t('portfolio:workspace.request.messages.loadFailed')}</Alert>}
@@ -1144,6 +1147,7 @@ export default function RequestWorkspacePage() {
               const dropsDepartment = !!form?.department_id && (value || null) !== (form?.company_id || null);
               void persistPanelPatch(dropsDepartment ? { company_id: value, department_id: null } : { company_id: value });
             }}
+            trackSave={track}
             onLocalUpdate={applyPanelLocalUpdate}
             onRefetch={refetch}
             onRequestorChange={(value) => { void persistPanelPatch({ requestor_id: value }); }}

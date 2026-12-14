@@ -38,7 +38,7 @@ vi.mock('./workspace/portfolioRelations', () => ({
 vi.mock('./workspace/PortfolioDetailWorkspaceShell', () => ({
   default: (props: any) => (
     <div>
-      <h1>{props.title || props.titleFallback}</h1>
+      <h1 data-save={props.saveStatus}>{props.title || props.titleFallback}</h1>
       <div data-testid="workspace-notices">{props.notices}</div>
       <div role="tablist">
         {props.tabs.map((tab: any) => <button key={tab.key} role="tab" disabled={tab.disabled}>{tab.label}</button>)}
@@ -111,6 +111,17 @@ describe('ProjectWorkspacePage, a stored stream of another category', () => {
       if (url === '/portfolio/classification/all') return { data: CATALOG };
       return { data: {} };
     });
+  });
+
+  it('shows the progress of a panel save until the server answers', async () => {
+    let finish!: () => void;
+    patch.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
+    renderPage('/portfolio/projects/PRJ-7/summary');
+    await waitFor(() => expect(panel.props?.form?.stream_id).toBe('ops-it'));
+    await act(async () => { panel.props.onUpdate({ department_id: 'dep-1' }); });
+    expect(document.querySelector('h1')).toHaveAttribute('data-save', 'saving');
+    await act(async () => { finish(); });
+    expect(document.querySelector('h1')).toHaveAttribute('data-save', 'saved');
   });
 
   it('hands the full lists to the panel, and saves another field alone', async () => {

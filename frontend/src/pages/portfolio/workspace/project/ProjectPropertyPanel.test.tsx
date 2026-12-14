@@ -48,7 +48,7 @@ const CATALOG = {
 
 function renderPanel(
   form: Record<string, unknown>,
-  handlers: { onCategoryChange?: (v: string) => void; onStreamChange?: (v: string) => void; focusSection?: 'team' } = {},
+  handlers: { trackSave?: (work: Promise<void>) => Promise<void>; onCategoryChange?: (v: string) => void; onStreamChange?: (v: string) => void; focusSection?: 'team' } = {},
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 ) {
   return render(
@@ -63,6 +63,7 @@ function renderPanel(
             focusSection={handlers.focusSection ?? null}
             onCategoryChange={handlers.onCategoryChange ?? (() => {})}
             onCompanyChange={() => {}}
+            trackSave={handlers.trackSave}
             onLocalUpdate={() => {}}
             onRefetch={async () => undefined}
             onSourceChange={() => {}}
@@ -147,9 +148,11 @@ describe('ProjectPropertyPanel, the costs beside it', () => {
     patch.mockResolvedValue({ data: {} });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const invalidate = vi.spyOn(client, 'invalidateQueries');
-    renderPanel({}, {}, client);
+    const trackSave = vi.fn((work: Promise<void>) => work);
+    renderPanel({}, { trackSave }, client);
     fireEvent.click(screen.getByRole('button', { name: 'workspace.project.fields.itLead' }));
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/portfolio/projects/proj-1', { it_lead_id: 'u-2' }));
+    expect(trackSave).toHaveBeenCalledOnce();
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['portfolio-costs'] }), { timeout: 2_000 });
   });
 });

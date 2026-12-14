@@ -161,6 +161,7 @@ vi.mock('react-router-dom', async (importOriginal) => ({
 vi.mock('./components/TaskDetailHeader', () => ({
   default: ({
     onClose,
+    saveStatus,
     onOriginClick,
     onParentClick,
     onNavigateToProject,
@@ -174,6 +175,7 @@ vi.mock('./components/TaskDetailHeader', () => ({
     hasConvertedRequest,
     convertDisabledTitle,
   }: {
+    saveStatus?: string;
     hasConvertedRequest?: boolean;
     convertDisabledTitle?: string;
     tabs?: Array<{ key: string; label: string }>;
@@ -192,6 +194,7 @@ vi.mock('./components/TaskDetailHeader', () => ({
     return (
       <div
         data-testid="task-detail-header"
+        data-save={saveStatus}
         data-converted={hasConvertedRequest ? 'true' : 'false'}
         data-convert-title={convertDisabledTitle ?? ''}
       >
@@ -505,6 +508,23 @@ describe('TaskWorkspacePage relation changes', () => {
     renderEditPage();
     const header = await screen.findByTestId('task-detail-header');
     expect(header).toHaveAttribute('data-convert-title', 'Already converted (REQ-7)');
+  });
+
+  it('keeps the task indicator busy through the queue and withholds success after a refusal', async () => {
+    let done!: () => void;
+    let fail!: (error: Error) => void;
+    vi.mocked(api.patch).mockImplementationOnce(() => new Promise<any>((resolve) => { done = () => resolve({ data: {} }); }))
+      .mockImplementationOnce(() => new Promise<any>((_resolve, reject) => { fail = reject; }));
+    renderEditPage();
+    fireEvent.click(await screen.findByText('Hand over'));
+    fireEvent.click(screen.getByText('Move to project B'));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    const header = screen.getByTestId('task-detail-header');
+    expect(header).toHaveAttribute('data-save', 'saving');
+    await act(async () => { done(); });
+    expect(header).toHaveAttribute('data-save', 'saving');
+    await act(async () => { fail(new Error('Refused')); });
+    expect(header).toHaveAttribute('data-save', 'idle');
   });
 
   it('uses the global move endpoint when moving a task into another project', async () => {

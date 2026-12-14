@@ -32,7 +32,7 @@ import DeleteIconButton from '../../components/workspace/DeleteIconButton';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
-import { useRecordSaveStatus } from './useRecordSaveStatus';
+import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
 
 type TabKey = 'overview' | 'servers' | 'applications' | 'operations' | 'compliance' | 'relations' | typeof RECORD_HISTORY_TAB_KEY;
 const historyTab = retryableLazy(() => import('../../components/history/RecordHistoryTab'));

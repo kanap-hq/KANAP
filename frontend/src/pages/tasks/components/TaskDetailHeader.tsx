@@ -1,3 +1,5 @@
+import { SaveStatus } from '../../../components/design/SaveStatus';
+import type { AutosaveStatus } from '../../../hooks/useAutosave';
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import {
@@ -26,6 +28,7 @@ function isModifiedClick(event: React.MouseEvent) {
 }
 
 interface TaskDetailHeaderProps {
+  saveStatus?: AutosaveStatus;
   // Task data
   taskId: string;
   itemNumber: number | null;
@@ -115,6 +118,7 @@ export default function TaskDetailHeader({
   onConvertToRequest,
   onDelete,
   onTitleChange,
+  saveStatus,
   onTitleSave,
   onMetadataPatch,
   canManage,
@@ -295,6 +299,7 @@ export default function TaskDetailHeader({
           <Box sx={{ display: 'flex', alignItems: 'center', gap: taskDetailTokens.actionPills.gap, flexShrink: 0, mt: '7px' }}>
             {creationActions ?? (
               <>
+                {saveStatus !== undefined && <SaveStatus status={saveStatus} />}
                 <SendLinkButton
                   itemType="task"
                   itemId={taskId}

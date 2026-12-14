@@ -76,7 +76,7 @@ import ApplicationCriticalityMetadata from './components/ApplicationCriticalityM
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { CreationActions, CreationPreview, useCreationReturn, useRecordCreation, useTitleCreation } from '../../components/workspace/creation';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
-import { useRecordSaveStatus } from './useRecordSaveStatus';
+import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { catalogOptionLabel, isHeldUnknown, offeredCatalogOptions } from '../../utils/catalogOffered';
 
