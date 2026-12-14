@@ -103,6 +103,7 @@ export default function FundedEffortDialog(props: Props) {
   const [pending, setPending] = React.useState(!!person);
   const [refresh, setRefresh] = React.useState(0);
   const [failed, setFailed] = React.useState(false);
+  const [shareHintOpen, setShareHintOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const locked = React.useRef(false);
   const target = input === undefined ? undefined : parseTargetDays(input);
@@ -175,6 +176,7 @@ export default function FundedEffortDialog(props: Props) {
   return (
     <KanapDialog open sx={{ maxWidth: 760 }} title={[name, ref, !name && line.product_name].filter(Boolean).join(' · ')}
       subtitle={[name && line.product_name, line.supplier_name, !name && category].filter(Boolean).join(' · ')}
+      disableEscapeKeyDown={action === 'share' && !failed && amount != null && shareHintOpen}
       onClose={() => { if (!locked.current) onClose(); }} onSave={apply}
       cancelLabel={action ? undefined : common('buttons.close')} showSave={!!action && !failed}
       saveDisabled={!allowed} saveLoading={saving} saveLabel={action === 'share' ? t('saveShare') : t('saveDays')}>
@@ -242,7 +244,7 @@ export default function FundedEffortDialog(props: Props) {
               <Typography variant="body2" role="status">{amount == null ? t('limit', { amount: money(row.options.available) })
                 : row[basis] === row.funded ? t('no_change')
                 : t('shareImpact', { ref, year: row.year, from: money(currentAmount), to: money(amount) })}</Typography>
-              {amount != null && <InfoHint text={t('onlyShare')} placement="top" />}
+              {amount != null && <InfoHint text={t('onlyShare')} placement="top" onOpenChange={setShareHintOpen} />}
             </Stack>
           </Stack>}
         </>}
