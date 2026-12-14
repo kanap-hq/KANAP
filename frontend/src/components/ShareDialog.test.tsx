@@ -311,7 +311,7 @@ describe('ShareDialog keyboard', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
     await closeRecipients(input);
     fireEvent.click(screen.getByRole('button', { name: 'share.sendEmail' }));
-    await screen.findByRole('button', { name: 'status.sending' });
+    expect(await screen.findByRole('button', { name: 'share.sendEmail', busy: true })).toBeDisabled();
 
     const dialog = screen.getByRole('dialog', { name: 'share.sendLink' });
     fireEvent.click(screen.getByRole('button', { name: 'labels.closeDialog' }));

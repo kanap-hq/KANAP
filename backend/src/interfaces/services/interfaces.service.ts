@@ -151,6 +151,10 @@ export class InterfacesService {
     return this.bindingsService.previewCompanies(interfaceId, companyIds, userId, opts);
   }
 
+  middlewareFilterValues(opts?: ServiceOpts) {
+    return this.listService.middlewareFilterValues(opts);
+  }
+
   companyFilterValues(opts?: ServiceOpts) {
     return this.listService.companyFilterValues(opts);
   }

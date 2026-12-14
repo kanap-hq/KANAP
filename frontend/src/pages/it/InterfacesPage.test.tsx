@@ -67,6 +67,35 @@ describe('InterfacesPage', () => {
     expect(typeof column('business_process_id').filterParams?.getValues).toBe('function');
   });
 
+  it('shows the route and filters each middleware application by reference, including namesakes', async () => {
+    render(<MemoryRouter><InterfacesPage /></MemoryRouter>);
+    const route = lastProps().columns.find((c) => c.field === 'integration_route_type') as any;
+    const middleware = lastProps().columns.find((c) => c.field === 'middleware') as any;
+    for (const column of [route, middleware]) {
+      expect(column.defaultHidden).toBeUndefined();
+      expect(column.filter).toBe(CheckboxSetFilter);
+    }
+    expect(route.filterParams.values).toEqual([
+      { value: 'direct', label: 'enums.routeType.direct' },
+      { value: 'via_middleware', label: 'enums.routeType.viaMiddleware' },
+    ]);
+    for (const { value, label } of route.filterParams.values) expect(route.valueFormatter({ value })).toBe(label);
+
+    const data = { middleware: [{ name: 'Alpha', reference: 'APP-1' }, { name: 'Bridge', reference: 'APP-2' }] };
+    expect(middleware.valueFormatter({ data })).toBe('Alpha, Bridge');
+    expect(middleware.tooltipValueGetter({ data })).toBe('Alpha (APP-1), Bridge (APP-2)');
+    expect(middleware.valueFormatter({ data: { middleware: [] } })).toBe('—');
+    vi.mocked(api.get).mockResolvedValueOnce({ data: [
+      { value: 'APP-2', label: 'Bridge' }, { value: 'APP-8', label: 'Bridge' }, { value: null, label: null },
+    ] });
+    expect(await middleware.filterParams.getValues()).toEqual([
+      { value: 'APP-2', label: 'Bridge (APP-2)' },
+      { value: 'APP-8', label: 'Bridge (APP-8)' },
+      { value: null, label: 'pages.interfaces.noMiddleware' },
+    ]);
+    expect(api.get).toHaveBeenLastCalledWith('/interfaces/filter-values/middleware');
+  });
+
   it('shows the companies of an interface: the first one and "+N", a dash for none', () => {
     render(<MemoryRouter><InterfacesPage /></MemoryRouter>);
     const column = lastProps().columns.find((c) => c.field === 'companies') as any;
@@ -116,7 +145,11 @@ describe('InterfacesPage', () => {
 
   it('carries sort, search and filters into the workspace link, so prev/next walks the filtered set', () => {
     render(<MemoryRouter><InterfacesPage /></MemoryRouter>);
-    const filters = { lifecycle: { filterType: 'set', values: ['active'] } };
+    const filters = {
+      lifecycle: { filterType: 'set', values: ['active'] },
+      integration_route_type: { filterType: 'set', values: ['via_middleware'] },
+      middleware: { filterType: 'set', values: ['APP-2', 'APP-8'] },
+    };
     act(() => {
       lastProps().onQueryStateChange({ sort: 'name:ASC', q: 'pay', filterModel: filters });
     });
@@ -163,7 +196,7 @@ describe('InterfacesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'pages.interfaces.duplicateInterface' }));
     const dialogName = { name: 'it:pages.interfaces.duplicateDialogTitle' };
     fireEvent.click(screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' }));
-    await screen.findByRole('button', { name: 'it:pages.interfaces.duplicating' });
+    expect(await screen.findByRole('button', { name: 'it:pages.interfaces.duplicate', busy: true })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'labels.closeDialog' }));
     fireEvent.click(screen.getByRole('button', { name: 'buttons.cancel' }));

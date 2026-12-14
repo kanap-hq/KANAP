@@ -140,7 +140,7 @@ export default function InterfaceDuplicateDialog({
       title={t('it:pages.interfaces.duplicateDialogTitle')}
       onClose={() => { if (!duplicating) onClose(); }}
       onSave={() => { void confirm(); }}
-      saveLabel={duplicating ? t('it:pages.interfaces.duplicating') : t('it:pages.interfaces.duplicate')}
+      saveLabel={t('it:pages.interfaces.duplicate')}
       saveLoading={duplicating}
     >
       {(error || previewFailure != null) && (

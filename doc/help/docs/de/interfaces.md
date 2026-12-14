@@ -38,10 +38,11 @@ Das Schnittstellenraster zeigt Ihr Integrationsverzeichnis auf einen Blick.
 **Standardspalten**:
 
 - **Referenz**: Die Referenz, die Kadratis vergibt (`INT-4`)
-- **Schnittstellencode**: Ihr eigener Kurzcode, sofern festgelegt
 - **Name**: Schnittstellenname
 - **Umgebungen**: Farbige Punkte, die zeigen, welche Umgebungen bereits Bindungen konfiguriert haben (z. B. PROD, QA, DEV)
 - **Quellanwendung** und **Zielanwendung**: Die verbundenen Anwendungen
+- **Routentyp** gibt an, ob die Daten direkt oder über Middleware fließen.
+- **Middleware** zeigt die beteiligten Middleware-Anwendungen in alphabetischer Reihenfolge.
 - **Unternehmen**: Die Unternehmen der Schnittstelle (siehe [Unternehmen einer Schnittstelle](#companies-of-an-interface))
 - **Lebenszyklus**: Aktueller Status
 - **Kritikalität**: Geschäftliche Bedeutung
@@ -50,6 +51,7 @@ Das Schnittstellenraster zeigt Ihr Integrationsverzeichnis auf einen Blick.
 **Zusätzliche Spalten** (über die Spaltenauswahl):
 
 - **Geschäftsprozess**: Verknüpfter Geschäftsprozess
+- **Schnittstellencode**: Ihr eigener Kurzcode, sofern festgelegt
 - **Datenkategorie**: Datentyp, der übertragen wird
 - **Enthält PII**: Ob die Schnittstelle personenbezogene Daten verarbeitet
 - **Beschränkt auf**: Die Unternehmen, auf die die Schnittstelle beschränkt ist, falls sie es ist
@@ -59,8 +61,9 @@ Das Schnittstellenraster zeigt Ihr Integrationsverzeichnis auf einen Blick.
 
 **Filterung**:
 
-- Schnellsuche über alle Textspalten
+- Schnellsuche nach Name, Referenz, Schnittstellencode oder Geschäftszweck
 - Spaltenfilter auf den Textspalten
+- Wählen Sie unter **Middleware** eine oder mehrere Anwendungen aus. Jede Schnittstelle, die mindestens eine davon nutzt, erscheint einmal. Die Referenz (`APP-7`) unterscheidet gleichnamige Anwendungen. Mit **Ohne Middleware** finden Sie Schnittstellen ohne zugewiesene Middleware. Kombinieren Sie diesen Filter mit **Routentyp**, um die Ergebnisse einzugrenzen.
 - **Unternehmen** und **Beschränkt auf** filtern nach Unternehmen. **Keine** findet die Schnittstellen ohne Unternehmen
 - **Unternehmen außerhalb der Anwendungen** filtert auf **Ja**, um die zu prüfenden Beschränkungen zu finden
 - **Lebenszyklus**, **Kritikalität**, **Geschäftsprozess**, **Datenkategorie** und **Enthält PII** verwenden Kontrollkästchen-Filter, sodass Sie mehrere Werte auf einmal wählen können. Der Filter **Kritikalität** bietet außerdem **(Leer)** für Schnittstellen ohne Kritikalität
