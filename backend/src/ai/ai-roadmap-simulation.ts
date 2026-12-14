@@ -5,7 +5,7 @@ import { accentFreeKey } from '../common/name-matching';
 import { isCalendarDate } from '../common/report-period';
 import { RequestRef, type PlanningRoadmapResponse, type RoadmapExploration } from '../portfolio/dto/planning-roadmap.dto';
 import type { RoadmapReader } from '../portfolio/services/portfolio-planning-reading';
-import { proposeRoadmap } from '../portfolio/services/portfolio-planning-versions';
+import { proposeRoadmap, RoadmapFinishComparison } from '../portfolio/services/portfolio-planning-versions';
 
 const shares = z.array(z.object({
   person: z.string().trim().min(1).max(255).describe('Exact full name or MEM-n on the roadmap or request.'),
@@ -46,7 +46,8 @@ function allocate(r: PlanningRoadmapResponse, side: NonNullable<Scenario['it']>)
 
 // Compare two proposals from the same week. Opening the page keeps planned starts fixed.
 export async function simulateRoadmap(reader: RoadmapReader, s: Scenario, origin: string | null, offset = 0) {
-  const before = await proposeRoadmap(reader, {});
+  const comparison = new RoadmapFinishComparison();
+  const before = await proposeRoadmap(reader, {}, false, comparison);
   let draft: PlanningRoadmapResponse | undefined;
   const trial: RoadmapExploration = {};
   if (s.project) {
@@ -81,12 +82,12 @@ export async function simulateRoadmap(reader: RoadmapReader, s: Scenario, origin
     rows.splice(s.rank - 1, 0, moving);
     trial.rank = rows.flatMap(p => p.id ? [p.id] : []);
   }
-  const after = await proposeRoadmap(reader, trial, true);
+  const after = await proposeRoadmap(reader, trial, true, comparison);
   if (after.weekZero !== before.weekZero || before.version?.number !== after.version?.number) {
     throw new ConflictException('The roadmap changed. Run the simulation again.');
   }
   if (s.project && !project(after, s.project)) throw unavailable();
-  return describeSimulation(before, after, s, origin, offset);
+  return describeSimulation(before, after, s, origin, offset, comparison);
 }
 
 function deadline(p: Row) {
@@ -96,12 +97,10 @@ function deadline(p: Row) {
   return ' Deadline ' + p.deadline + ' ' + outcome + '. ' + (p.servedFirst ? 'Priority required.' : 'No priority required.');
 }
 
-export function describeSimulation(before: PlanningRoadmapResponse, after: PlanningRoadmapResponse,
-  scenario: Scenario, origin: string | null, offset: number) {
+function describeSimulation(before: PlanningRoadmapResponse, after: PlanningRoadmapResponse,
+  scenario: Scenario, origin: string | null, offset: number, { later, earlier }: RoadmapFinishComparison) {
   const previous = new Map(before.projects.filter(p => p.id).map(p => [p.id, p]));
   const lines: string[] = [];
-  let later = 0;
-  let earlier = 0;
   let unknown = 0;
   let last: string | null = null;
   let masked = false;
@@ -120,10 +119,6 @@ export function describeSimulation(before: PlanningRoadmapResponse, after: Plann
     if (!p.end) unknown++;
     if (!p.id || !p.ref) { masked = true; continue; }
     const old = previous.get(p.id);
-    if (old?.end && p.end) {
-      if (p.end > old.end) later++;
-      if (p.end < old.end) earlier++;
-    }
     const changed = !old || old.start !== p.start || old.end !== p.end;
     if (!changed && p.ref !== scenario.project && !p.deadline) continue;
     const was = old && changed ? ' Previously ' + (old.start ?? 'unknown') + ' to ' + (old.end ?? 'unknown') + '.' : '';
@@ -137,11 +132,11 @@ export function describeSimulation(before: PlanningRoadmapResponse, after: Plann
   const next = offset + 25;
   return {
     summary: 'Simulation only. No changes saved. Compared with a fresh proposal for the week of ' + after.weekZero
-      + (masked ? ', changes by project are incomplete because some rows are anonymous.' : ', ' + later + ' projects finish later and ' + earlier + ' earlier.')
+      + ', ' + later + ' projects finish later and ' + earlier + ' earlier.'
       + ' Last known finish across the whole roadmap '
       + (last ?? 'unknown') + '. Unknown finishes ' + unknown + '.'
       + ' Mandatory deadlines met ' + met + ', missed ' + missed + ', unconfirmed ' + uncertain + '.'
-      + (masked ? ' These totals include anonymous rows. Do not infer their identity.' : ''),
+      + (masked ? ' These totals include anonymous rows. The list excludes them. Do not infer their identity or use the list to count changes.' : ''),
     settings: after.settings,
     ...(request && { request: { ref: request.ref, it_days: request.effortIt, business_days: request.effortBusiness } }),
     items: lines.slice(offset, next),

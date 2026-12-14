@@ -92,8 +92,31 @@ export function applyExploration(data: PlanningData, inForce: RoadmapInForce, ex
   return { ...data, input };
 }
 
+// Anonymous rows have temporary keys. Compare inside the calculation and expose only totals,
+// so a masked project cannot be linked across runs by its position, name or id.
+export class RoadmapFinishComparison {
+  readonly #before = new Map<string, string>();
+  private first = true;
+  later = 0;
+  earlier = 0;
+
+  include(rows: RoadmapProject[]) {
+    for (const { projectId, end } of rows) {
+      if (!end) continue;
+      if (this.first) this.#before.set(projectId, end);
+      else {
+        const previous = this.#before.get(projectId);
+        if (previous && end > previous) this.later++;
+        if (previous && end < previous) this.earlier++;
+      }
+    }
+    this.first = false;
+  }
+}
+
 /** The roadmap proposed for one person: the rights and the mask of the opening, the starts freed. */
-export async function proposeRoadmap(reader: RoadmapReader, body: unknown, withLink = false): Promise<PlanningRoadmapResponse> {
+export async function proposeRoadmap(reader: RoadmapReader, body: unknown, withLink = false,
+  compare?: RoadmapFinishComparison): Promise<PlanningRoadmapResponse> {
   assertCanReadRoadmap(reader.access);
   const saved = body && typeof body === 'object' && 'resume' in body && Object.keys(body).length === 1
     ? readSimulation(reader, body.resume) : undefined;
@@ -106,7 +129,9 @@ export async function proposeRoadmap(reader: RoadmapReader, body: unknown, withL
   const readable = await readableRoadmapProjects(reader, projectIds);
   if (simulatedRequest) readable.ids.add(simulatedRequest.ref);
   const data = applyExploration(loaded, inForce, exploration, readable.byParticipation ? readable.ids : null);
-  const proposal = presentRoadmap(computeRoadmap(data.input, 'propose'), data, {
+  const calculation = computeRoadmap(data.input, 'propose');
+  compare?.include(calculation.projects);
+  const proposal = presentRoadmap(calculation, data, {
     readableProjectIds: readable.ids,
     readsPersons: hasLevel(reader.access, 'portfolio_reports', 'reader'),
   });
