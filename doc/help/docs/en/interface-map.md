@@ -12,12 +12,9 @@ Navigate to **IT Landscape > Interface Map** to open the visualization.
 
 ## Understanding the visualization
 
-The map uses a force-directed graph layout where:
+The map fits all applications on screen when it opens and when a filter changes the results. Each rectangle shows an application and its interface count. Arrows show the direction of data flow.
 
-- **Nodes** represent applications
-- **Edges** represent interfaces between applications
-- **Edge labels** display the interface identifier on each connection
-- **Node size** reflects how many interfaces touch the application
+Use **Link label** to choose **Interface code** (the default), **Reference** or **Name**. If an interface has no code, its reference appears instead, for example `INT-8`. Changing labels preserves your zoom and selection.
 
 ### Business vs Technical view
 
@@ -35,7 +32,7 @@ Toggle between the two view modes with the **Show middleware** switch in the too
 - Expands each interface into its actual data path (Source -> Middleware -> Target)
 - Best for understanding the technical architecture
 
-A short caption under the page header reminds you which view is active.
+Every segment of an interface uses the same label. Your choice carries over between views and into SVG and PNG exports.
 
 ---
 
@@ -94,7 +91,7 @@ The control panel on the left side of the map provides these tools:
 | Zoom - | **Zoom out** | Decrease zoom level |
 | Grid | **Snap to grid** | Align all nodes to a grid for cleaner layouts |
 | SVG | **Export SVG** | Download the current view as a vector image |
-| PNG | **Export PNG** | Download the current view as a raster image |
+| PNG | **Export PNG** | Download the entire map as a raster image |
 
 The freeze and auto-center buttons change colour when active so you can tell at a glance whether they are on or off. You can also zoom with the mouse wheel and pan by clicking and dragging the background.
 

@@ -38,10 +38,11 @@ La grille Interfaces affiche votre registre d'intégration en un coup d'œil.
 **Colonnes par défaut** :
 
 - **Référence** : La référence attribuée par Kadratis (`INT-4`)
-- **Code d'interface** : Votre propre code court, s'il est renseigné
 - **Nom** : Nom de l'interface
 - **Environnements** : Points colorés montrant quels environnements ont déjà des liaisons configurées (ex. : PROD, QA, DEV)
 - **App source** et **App cible** : Les applications connectées
+- **Type de route** distingue les flux directs des flux qui passent par un middleware.
+- **Middleware** présente les applications intermédiaires par ordre alphabétique.
 - **Sociétés** : Les sociétés de l'interface (voir [Sociétés d'une interface](#companies-of-an-interface))
 - **Cycle de vie** : Statut actuel
 - **Criticité** : Importance métier
@@ -50,6 +51,7 @@ La grille Interfaces affiche votre registre d'intégration en un coup d'œil.
 **Colonnes supplémentaires** (via le sélecteur de colonnes) :
 
 - **Processus métier** : Processus métier lié
+- **Code d'interface** : Votre propre code court, s'il est renseigné
 - **Catégorie de données** : Type de données transférées
 - **Contient des PII** : Si l'interface manipule des données personnelles
 - **Restreint à** : Les sociétés auxquelles l'interface est restreinte, quand elle l'est
@@ -59,8 +61,9 @@ La grille Interfaces affiche votre registre d'intégration en un coup d'œil.
 
 **Filtrage** :
 
-- Recherche rapide sur toutes les colonnes texte
+- Recherche rapide par nom, référence, code d'interface ou finalité métier
 - Filtres de colonne sur les colonnes texte
+- Dans **Middleware**, cochez une ou plusieurs applications. Chaque interface qui passe par au moins une des applications cochées apparaît une seule fois. La référence (`APP-7`) distingue les applications de même nom. **Sans middleware** retrouve les interfaces sans application intermédiaire renseignée. Combinez ce filtre avec **Type de route** pour affiner les résultats.
 - **Sociétés** et **Restreint à** filtrent par société. **Aucune** retrouve les interfaces sans société
 - **Société hors des applications** filtre sur **Oui** pour retrouver les restrictions à revoir
 - **Cycle de vie**, **Criticité**, **Processus métier**, **Catégorie de données** et **Contient des PII** utilisent des filtres par cases à cocher : vous pouvez choisir plusieurs valeurs à la fois. Le filtre **Criticité** propose aussi **(Vide)** pour les interfaces sans criticité

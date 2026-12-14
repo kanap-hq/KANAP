@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
+import { readMiddleware } from '../interface-middleware';
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
@@ -201,6 +202,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
       const repoMw = this.getMiddlewareRepo(mg);
       const rows = await repoMw.find({ where: { interface_id: interfaceDbId } as any });
       data.middleware_application_ids = rows.map((row) => row.application_id);
+      data.middleware = (await readMiddleware(mg, entity.tenant_id, [entity.id])).get(entity.id) ?? [];
     }
 
     return data;

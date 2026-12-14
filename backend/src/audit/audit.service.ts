@@ -161,6 +161,11 @@ async function auditLogRow(manager: EntityManager, params: AuditEntry): Promise<
 export class AuditService {
   constructor(@InjectRepository(AuditLog) private readonly repo: Repository<AuditLog>) {}
 
+  /** The same audit and record dating for all the effects of one change, in the caller's transaction. */
+  async logMany(entries: AuditEntry[], opts: { manager: EntityManager }) {
+    await writeAuditLogs(opts.manager, entries);
+  }
+
   /**
    * `restored`: a budget column put back to the values its screen opened with (`spend/budget-column-restore.ts`).
    * Pass the request's `manager`: without it the row is written on the pool, outside the tenant's
