@@ -191,7 +191,7 @@ Utilisez la barre latérale **Propriétés du projet** pour configurer les rôle
     - Ses **compétences**
     - Ses **valeurs de classification par défaut** (Source, Catégorie, Flux, Société) pour que les nouvelles tâches et demandes soient pré-remplies automatiquement
 
-    Sans données d'équipe, de disponibilité et de compétences, le générateur de roadmap ne peut pas calculer la capacité, et votre planification naviguera à l'aveugle. Voir la [référence Contributeurs](../portfolio-team-members.md).
+    Vérifiez les disponibilités de chacun dans [Contributeurs](../portfolio-team-members.md).
 
 La même barre latérale garde aussi les **Propriétés principales** et les **Relations** visibles pendant que vous travaillez, vous n'avez donc plus besoin d'onglets séparés Équipe ou Relations.
 
@@ -209,7 +209,7 @@ Utilisez la **Charge** pour confirmer la charge qui pilotera la planification de
 - **Charge Métier (JH)** : Total de jours-homme attendus des contributeurs métier
 
 !!! info "Information : Ces chiffres alimentent la roadmap"
-    Le générateur de roadmap utilise ces estimations de charge, combinées à la disponibilité des contributeurs, pour planifier automatiquement les projets sur la chronologie. Des estimations plus précises = de meilleures roadmaps.
+    La feuille de route utilise la charge restante et les disponibilités des contributeurs pour planifier les projets.
 
 ### Onglet Chronologie : Appliquez un modèle de phases (optionnel)
 
@@ -237,30 +237,15 @@ Faites évoluer le projet à travers les statuts au fur et à mesure que le trav
 
 **Liste d'attente / Planifié** --> **En cours** --> **En test** --> **Terminé**
 
-### Saisissez du temps : C'est critique
+### Saisir du temps
 
-!!! warning "Avertissement : Pas de saisie de temps = pas de planification automatique"
-    La saisie de temps n'est pas que pour le reporting : elle alimente directement le générateur de roadmap.
+Les temps saisis alimentent les coûts des projets et les rapports de temps. Mettez aussi à jour l’avancement pour que la feuille de route reflète le travail restant.
 
 Il y a deux endroits pour saisir du temps :
 
 1. **Onglet Charge** : Saisissez le temps d'overhead projet (réunions, coordination, management)
 2. **Tâches** : Saisissez le temps spécifique aux tâches contre des éléments de travail individuels
 
-<!-- screenshot: Boîte de dialogue de saisie de temps -->
-
-Voici pourquoi c'est important :
-
-```
-Temps saisi --> Statistiques de temps du contributeur --> Données de capacité historiques
-                                                     --> Générateur de roadmap (mode historique)
-                                                     --> Planification future précise
-```
-
-Le générateur de roadmap a un **mode de capacité historique** qui utilise le temps réellement saisi pour comprendre combien chaque contributeur livre réellement par mois (par opposition à sa disponibilité théorique). Sans données de temps, le générateur se rabat sur des estimations théoriques, qui sont presque toujours optimistes.
-
-!!! tip "Conseil : Faites-en une habitude"
-    Encouragez les membres de l'équipe à saisir du temps chaque semaine. Même des entrées approximatives sont bien meilleures que rien. Les données se composent au fil du temps et rendent chaque itération de roadmap plus précise.
 
 ### Statuts
 
@@ -332,7 +317,7 @@ Chaque donnée que vous saisissez alimente quelque chose de plus grand. Voici po
 
 ### Planification automatique de roadmap
 
-Le générateur de roadmap prend vos estimations de charge de projet, la disponibilité des contributeurs et les données de temps historiques pour **planifier automatiquement les projets** sur la chronologie. Plus de gymnastique manuelle de diagrammes de Gantt.
+La feuille de route utilise la charge restante et les disponibilités des contributeurs pour planifier les projets.
 
 Voir la [référence Planification](../portfolio-planning.md).
 
@@ -364,7 +349,7 @@ Voir la [référence Rapports](../portfolio-reporting.md).
 | Voir le pipeline de projets | Portefeuille > Planification |
 | Vérifier la capacité de l'équipe | Portefeuille > Planification > Vue capacité, ou Portefeuille > Rapports > Planning de capacité |
 | Saisir du temps sur un projet | Ouvrir le projet > onglet Charge ou Tâches |
-| Générer une roadmap | Portefeuille > Planification > Générateur de roadmap |
+| Simuler une feuille de route | Portefeuille > Planification > Feuille de route > Simulation |
 | Consulter les rapports | Portefeuille > Rapports |
 | Configurer les pondérations d'évaluation | Portefeuille > Paramètres > Critères d'évaluation |
 | Configurer les contributeurs | Portefeuille > Contributeurs |

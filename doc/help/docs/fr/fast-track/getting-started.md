@@ -203,7 +203,7 @@ Faites évoluer les tâches à travers les statuts au fur et à mesure que le tr
 
 ### Saisissez du temps
 
-Pour les tâches projet, la saisie de temps est essentielle : elle alimente le générateur de roadmap et la planification de capacité.
+Les temps saisis alimentent les coûts des projets et les rapports de temps. Mettez aussi à jour l’avancement pour que la feuille de route reflète le travail restant.
 
 1. Ouvrez la tâche > cliquez sur **Saisir du temps** dans la barre latérale
 2. Choisissez la catégorie : **IT** ou **Métier**
@@ -235,7 +235,7 @@ Rendez-vous dans **Portefeuille > Contributeurs** et trouvez votre nom (ou deman
 ### Pourquoi c'est important
 
 - **Équipe** > active les filtres de périmètre « Mon équipe » dans toute l'application
-- **Disponibilité** > alimente le générateur de roadmap et les cartes de chaleur de capacité
+- La **disponibilité** détermine la capacité utilisée dans la feuille de route et les cartes de charge.
 - **Compétences** > aide les chefs de projet à trouver les bonnes personnes pour le travail à venir
 
 !!! tip "Conseil : Soyez réaliste avec la disponibilité"
@@ -268,7 +268,7 @@ Les tuiles exploitent vos assignations de tâches, rôles de projet et saisies d
 Vos assignations de propriété et votre appartenance à une équipe déterminent ce qui remonte dans chaque liste, ce qui rend l'application personnelle, pas écrasante.
 
 ### Planification de capacité
-Votre disponibilité et vos saisies de temps alimentent le générateur de roadmap et les cartes de chaleur de capacité du module Portefeuille. Des données précises ici signifient une meilleure planification pour tout le monde.
+Mettez à jour vos disponibilités pour la planification et saisissez votre temps pour le suivi des coûts.
 
 ### Notifications
 L'e-mail hebdomadaire et les notifications en temps réel vous tiennent informé sans vérifier l'application constamment.

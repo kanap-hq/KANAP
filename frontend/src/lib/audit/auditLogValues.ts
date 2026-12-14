@@ -2056,7 +2056,7 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
   // A report's CSV table, named as the report names it.
   table: {
     detailed: 'ops:reports.globalChargeback.detailedAllocations',
-    teams: 'portfolio:planning.roadmap.occupation.teams',
+    teams: 'portfolio:planning.workload.teams',
   },
   // A budget report's grouping: the cost center, the line or the supplier.
   group: {

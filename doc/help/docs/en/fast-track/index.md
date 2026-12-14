@@ -191,7 +191,7 @@ Use the **Project Properties** sidebar to set up the core roles:
     - **Skills**
     - **Classification defaults** (Source, Category, Stream, Company) so new tasks and requests are pre-filled automatically
 
-    Without team, availability, and skills data, the roadmap generator can't calculate capacity, and your planning will be flying blind. See the [Contributors reference](../portfolio-team-members.md).
+    Check each contributor's availability in [Contributors](../portfolio-team-members.md).
 
 The same sidebar also keeps **Core Properties** and **Relations** visible while you work, so you no longer need separate Team or Relations tabs.
 
@@ -209,7 +209,7 @@ Use **Effort** to confirm the effort that will drive delivery planning:
 - **Business Effort (MD)**: Total man-days expected from business contributors
 
 !!! info "These numbers feed the roadmap"
-    The roadmap generator uses these effort estimates, combined with contributor availability, to automatically schedule projects on the timeline. More accurate estimates = better roadmaps.
+    The roadmap uses remaining effort and contributor availability to schedule projects.
 
 ### Timeline Tab: Apply a Phase Template (Optional)
 
@@ -237,30 +237,15 @@ Move the project through statuses as work advances. In practice, most projects m
 
 **Waiting List / Planned** --> **In Progress** --> **In Testing** --> **Done**
 
-### Log Time: This is Critical
+### Log time
 
-!!! warning "No time logging = no automatic scheduling"
-    Time logging isn't just for reporting. It directly powers the roadmap generator.
+Time entries feed project costs and time reports. Update progress separately to keep the roadmap current.
 
 There are two places to log time:
 
 1. **Effort tab**: Log project-level overhead time (meetings, coordination, management)
 2. **Tasks**: Log task-specific time against individual work items
 
-<!-- screenshot: Time logging dialog -->
-
-Here's why this matters:
-
-```
-Time logged --> Contributor time statistics --> Historical capacity data
-                                            --> Roadmap generator (historical mode)
-                                            --> Accurate future scheduling
-```
-
-The roadmap generator has a **historical capacity mode** that uses actual logged time to understand how much each contributor really delivers per month (as opposed to their theoretical availability). Without time data, the generator falls back to theoretical estimates, which are almost always optimistic.
-
-!!! tip "Make it a habit"
-    Encourage team members to log time weekly. Even rough entries are far better than nothing. The data compounds over time and makes each roadmap iteration more accurate.
 
 ### Statuses
 
@@ -332,7 +317,7 @@ Every piece of data you enter feeds into something bigger. Here's why it's worth
 
 ### Automatic Roadmap Scheduling
 
-The roadmap generator takes your project effort estimates, contributor availability, and historical time data to **automatically schedule projects** across the timeline. No more manual Gantt chart gymnastics.
+The roadmap uses remaining effort and contributor availability to schedule projects.
 
 See [Planning reference](../portfolio-planning.md).
 
@@ -364,7 +349,7 @@ See [Reporting reference](../portfolio-reporting.md).
 | See the project pipeline | Portfolio > Planning |
 | Check team capacity | Portfolio > Planning > Capacity view, or Portfolio > Reporting > Capacity Heatmap |
 | Log time on a project | Open project > Effort tab or Tasks |
-| Generate a roadmap | Portfolio > Planning > Roadmap Generator |
+| Simulate a roadmap | Portfolio > Planning > Roadmap > Simulation |
 | View reports | Portfolio > Reporting |
 | Configure scoring weights | Portfolio > Settings > Scoring Criteria |
 | Set up contributors | Portfolio > Contributors |

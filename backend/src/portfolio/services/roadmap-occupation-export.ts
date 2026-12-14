@@ -1,270 +1,112 @@
 import type { CsvLanguage } from '../../common/csv-sheet/types';
-import { fillLabel, type ReportCell, type ReportColumn, type ReportExport } from '../../common/report-export';
-import type { RoadmapGenerateDto, RoadmapResponse } from '../dto/roadmap.dto';
-import { buildRoadmapOccupation, isoWeekParts, roundedMean } from '../shared/roadmapOccupation';
+import type { ReportCell, ReportColumn, ReportExport } from '../../common/report-export';
+import type { PlanningRoadmapResponse } from '../dto/planning-roadmap.dto';
+import { moduleRightRequired } from '../../auth/module-right-required';
 
-/**
- * The export of the roadmap occupation (`POST /portfolio/reports/roadmap/occupation/export`, the generate
- * payload as body): the two tables the screen draws, from the answer of the same generation and the same
- * code (`../shared/roadmapOccupation.ts`, a copy of the screen's module). Contributors grouped by team, then
- * teams; one column per week, the row's average last; an average row as the footer. Occupation values are
- * `percent` cells (the screen's rounded whole percent as a fraction, `0.85`), averages too.
- */
-
-/** The query keys of the export besides `format`, `language` and `tz`: `table` picks the CSV table. */
-export const ROADMAP_OCCUPATION_EXPORT_QUERY_KEYS = ['table'] as const;
-
-/** Where each label comes from in `frontend/src/locales/<lang>/portfolio.json` (checked by a spec). */
-export const ROADMAP_OCCUPATION_EXPORT_KEYS = {
-  contributorsSheet: 'planning.roadmap.occupation.contributors',
-  teamsSheet: 'planning.roadmap.occupation.teams',
-  team: 'planning.roadmap.occupation.team',
-  contributor: 'planning.roadmap.occupation.contributor',
-  average: 'planning.roadmap.occupation.average',
-  avg: 'planning.roadmap.occupation.avg',
-  weekYear: 'planning.roadmap.occupation.weekYear',
-  noTeam: 'planning.roadmap.occupation.noTeam',
-  startDate: 'planning.roadmap.fields.startDate',
-  statuses: 'planning.roadmap.fields.statuses',
-  capacityMode: 'planning.roadmap.fields.capacityMode',
-  constraintScope: 'planning.roadmap.fields.constraintScope',
-  parallelLimit: 'planning.roadmap.fields.parallelLimit',
-  recalculateScheduled: 'planning.roadmap.fields.recalculateScheduled',
-  contextSwitchGrace: 'planning.roadmap.fields.contextSwitchGrace',
-  capacityTheoretical: 'planning.roadmap.capacityModes.theoretical',
-  capacityHistorical: 'planning.roadmap.capacityModes.historical',
-  scopeFull: 'planning.roadmap.constraintScopes.full',
-  scopeItOnly: 'planning.roadmap.constraintScopes.itOnly',
-  priorityFocused: 'planning.roadmap.optimization.priorityFocused',
-  completionFocused: 'planning.roadmap.optimization.completionFocused',
-  percent: 'planning.roadmap.values.percent',
-  scenario: 'planning.roadmap.overrides.title',
-  statusWaitingList: 'statuses.project.waiting_list',
-  statusPlanned: 'statuses.project.planned',
-  statusInProgress: 'statuses.project.in_progress',
-  statusInTesting: 'statuses.project.in_testing',
-  yes: 'activity.history.values.yes',
-  no: 'activity.history.values.no',
-} as const;
-
-/** The words only the file has (the Parameters sheet), kept here in the four languages. */
-type FileOnlyLabels = { optimization: string; contextSwitchPenalty: string; excludedProjects: string };
-
-export type RoadmapOccupationExportLabels = Record<keyof typeof ROADMAP_OCCUPATION_EXPORT_KEYS, string> & FileOnlyLabels;
-
-export const ROADMAP_OCCUPATION_EXPORT_LABELS: Record<CsvLanguage, RoadmapOccupationExportLabels> = {
+export const ROADMAP_OCCUPATION_EXPORT_LABELS = {
   en: {
-    contributorsSheet: 'Contributors',
-    teamsSheet: 'Teams',
-    team: 'Team',
-    contributor: 'Contributor',
-    average: 'Average',
-    avg: 'Avg',
-    weekYear: 'W{{week}} {{year}}',
-    noTeam: 'No team',
-    startDate: 'Start date',
-    statuses: 'Statuses',
-    capacityMode: 'Capacity mode',
-    constraintScope: 'Constraint scope',
-    parallelLimit: 'Parallel limit',
-    recalculateScheduled: 'Recalculate already scheduled projects',
-    contextSwitchGrace: 'Context-switch grace',
-    capacityTheoretical: 'Theoretical',
-    capacityHistorical: 'Historical',
-    scopeFull: 'Full portfolio',
-    scopeItOnly: 'IT only',
-    priorityFocused: 'Priority focused',
-    completionFocused: 'Completion focused',
-    percent: '{{value}}%',
-    scenario: 'Scenario overrides',
-    statusWaitingList: 'Waiting list',
-    statusPlanned: 'Planned',
-    statusInProgress: 'In progress',
-    statusInTesting: 'In testing',
-    yes: 'Yes',
-    no: 'No',
-    optimization: 'Optimization',
-    contextSwitchPenalty: 'Context-switch penalty',
-    excludedProjects: 'Excluded projects',
+    contributorsSheet: 'Contributors', teamsSheet: 'Teams', team: 'Team', contributor: 'Contributor',
+    noTeam: 'No team', capacity: 'Days per week', average: 'Average', simulation: 'Simulation',
+    parallel: 'Simultaneous projects per person', pause: 'Allow pauses', business: 'Count business effort',
+    excluded: 'Excluded projects', yes: 'Yes', no: 'No',
   },
   fr: {
-    contributorsSheet: 'Contributeurs',
-    teamsSheet: 'Équipes',
-    team: 'Équipe',
-    contributor: 'Contributeur',
-    average: 'Moyenne',
-    avg: 'Moy.',
-    weekYear: 'S{{week}} {{year}}',
-    noTeam: 'Aucune équipe',
-    startDate: 'Date de début',
-    statuses: 'Statuts',
-    capacityMode: 'Mode de capacité',
-    constraintScope: 'Périmètre des contraintes',
-    parallelLimit: 'Limite de parallélisme',
-    recalculateScheduled: 'Recalculer les projets déjà planifiés',
-    contextSwitchGrace: 'Tolérance de changement de contexte',
-    capacityTheoretical: 'Théorique',
-    capacityHistorical: 'Historique',
-    scopeFull: 'Portefeuille complet',
-    scopeItOnly: 'IT uniquement',
-    priorityFocused: "Priorité d'abord",
-    completionFocused: "Achèvement d'abord",
-    percent: '{{value}} %',
-    scenario: 'Ajustements du scénario',
-    statusWaitingList: "Liste d'attente",
-    statusPlanned: 'Planifié',
-    statusInProgress: 'En cours',
-    statusInTesting: 'En test',
-    yes: 'Oui',
-    no: 'Non',
-    optimization: 'Optimisation',
-    contextSwitchPenalty: 'Pénalité de changement de contexte',
-    excludedProjects: 'Projets exclus',
+    contributorsSheet: 'Contributeurs', teamsSheet: 'Équipes', team: 'Équipe', contributor: 'Contributeur',
+    noTeam: 'Sans équipe', capacity: 'Jours par semaine', average: 'Moyenne', simulation: 'Simulation',
+    parallel: 'Projets simultanés par personne', pause: 'Autoriser la mise en pause', business: 'Compter la charge métier',
+    excluded: 'Projets retirés', yes: 'Oui', no: 'Non',
   },
   de: {
-    contributorsSheet: 'Mitwirkende',
-    teamsSheet: 'Teams',
-    team: 'Team',
-    contributor: 'Mitwirkender',
-    average: 'Durchschnitt',
-    avg: 'Ø',
-    weekYear: 'KW{{week}} {{year}}',
-    noTeam: 'Kein Team',
-    startDate: 'Startdatum',
-    statuses: 'Status',
-    capacityMode: 'Kapazitätsmodus',
-    constraintScope: 'Umfang der Einschränkungen',
-    parallelLimit: 'Parallelitätsgrenze',
-    recalculateScheduled: 'Bereits geplante Projekte neu berechnen',
-    contextSwitchGrace: 'Kontextwechsel-Toleranz',
-    capacityTheoretical: 'Theoretisch',
-    capacityHistorical: 'Historisch',
-    scopeFull: 'Gesamtes Portfolio',
-    scopeItOnly: 'Nur IT',
-    priorityFocused: 'Priorität zuerst',
-    completionFocused: 'Fertigstellung zuerst',
-    percent: '{{value}} %',
-    scenario: 'Szenario-Anpassungen',
-    statusWaitingList: 'Warteliste',
-    statusPlanned: 'Geplant',
-    statusInProgress: 'In Bearbeitung',
-    statusInTesting: 'Im Test',
-    yes: 'Ja',
-    no: 'Nein',
-    optimization: 'Optimierung',
-    contextSwitchPenalty: 'Kontextwechsel-Abzug',
-    excludedProjects: 'Ausgeschlossene Projekte',
+    contributorsSheet: 'Mitwirkende', teamsSheet: 'Teams', team: 'Team', contributor: 'Mitwirkende',
+    noTeam: 'Ohne Team', capacity: 'Tage pro Woche', average: 'Durchschnitt', simulation: 'Simulation',
+    parallel: 'Gleichzeitige Projekte pro Person', pause: 'Pausen erlauben', business: 'Fachlichen Aufwand berücksichtigen',
+    excluded: 'Ausgeschlossene Projekte', yes: 'Ja', no: 'Nein',
   },
   es: {
-    contributorsSheet: 'Colaboradores',
-    teamsSheet: 'Equipos',
-    team: 'Equipo',
-    contributor: 'Colaborador',
-    average: 'Promedio',
-    avg: 'Prom.',
-    weekYear: 'S{{week}} {{year}}',
-    noTeam: 'Sin equipo',
-    startDate: 'Fecha de inicio',
-    statuses: 'Estados',
-    capacityMode: 'Modo de capacidad',
-    constraintScope: 'Alcance de las restricciones',
-    parallelLimit: 'Límite de paralelismo',
-    recalculateScheduled: 'Recalcular los proyectos ya planificados',
-    contextSwitchGrace: 'Tolerancia de cambio de contexto',
-    capacityTheoretical: 'Teórica',
-    capacityHistorical: 'Histórica',
-    scopeFull: 'Cartera completa',
-    scopeItOnly: 'Solo IT',
-    priorityFocused: 'Prioridad primero',
-    completionFocused: 'Finalización primero',
-    percent: '{{value}} %',
-    scenario: 'Ajustes del escenario',
-    statusWaitingList: 'Lista de espera',
-    statusPlanned: 'Planificado',
-    statusInProgress: 'En curso',
-    statusInTesting: 'En pruebas',
-    yes: 'Sí',
-    no: 'No',
-    optimization: 'Optimización',
-    contextSwitchPenalty: 'Penalización por cambio de contexto',
-    excludedProjects: 'Proyectos excluidos',
+    contributorsSheet: 'Colaboradores', teamsSheet: 'Equipos', team: 'Equipo', contributor: 'Colaborador',
+    noTeam: 'Sin equipo', capacity: 'Días por semana', average: 'Media', simulation: 'Simulación',
+    parallel: 'Proyectos simultáneos por persona', pause: 'Permitir pausas', business: 'Contar el esfuerzo de negocio',
+    excluded: 'Proyectos excluidos', yes: 'Sí', no: 'No',
   },
-};
+} as const;
 
-/** The occupation tables of a generation, in the words of `language`. */
-export function roadmapOccupationExport(
-  response: Pick<RoadmapResponse, 'occupation' | 'teamOccupation'>,
-  options: RoadmapGenerateDto,
-  language: CsvLanguage,
-): ReportExport {
+type Load = { capacity: number; days: number[] };
+type Member = Load & { name: string };
+type Team = Load & { members: Member[] };
+
+/** Both tables use the same weeks and capacity as the roadmap. A team's percentage is
+ * its total effort over its total capacity, including people with no planned work. */
+type Workload = Pick<PlanningRoadmapResponse, 'launch' | 'readsPersons' | 'settings' | 'persons' | 'teams' | 'capacity' | 'weeks' | 'excludedProjectIds'>;
+
+export function roadmapOccupationExport(roadmap: Workload, language: CsvLanguage): ReportExport {
+  if (!roadmap.readsPersons) throw moduleRightRequired('portfolio_reports', 'reader', 'You cannot read individual workloads.');
   const labels = ROADMAP_OCCUPATION_EXPORT_LABELS[language];
-  const tables = buildRoadmapOccupation(
-    response.occupation,
-    response.teamOccupation,
-    { noTeam: labels.noTeam },
-    new Intl.Collator(language).compare,
-  );
-  const { weekKeys } = tables;
-  const percent = (value: number | null | undefined): ReportCell => (value == null ? null : { kind: 'percent', value: value / 100 });
-  const weekColumns = weekKeys.map((weekKey): ReportColumn => {
-    const parts = isoWeekParts(weekKey);
-    const header = fillLabel(fillLabel(labels.weekYear, 'week', String(parts.week).padStart(2, '0')), 'year', String(parts.year));
-    return { header, kind: 'percent' };
+  const { weeks, settings } = roadmap;
+  const empty = (): Load => ({ capacity: 0, days: weeks.map(() => 0) });
+  const teams = new Map<string | null, Team>();
+  const people = new Map(roadmap.persons.map(p => [p.id, p]));
+  const members = new Map<string, { member: Member; team: Team }>();
+  for (const { who, daysPerWeek } of roadmap.capacity) {
+    if (!who.personId) continue;
+    const person = people.get(who.personId);
+    const name = [person?.firstName, person?.lastName].filter(Boolean).join(' ') || person?.ref || '';
+    const team = teams.get(who.teamId) ?? { ...empty(), members: [] as Member[] };
+    const member = { ...empty(), capacity: daysPerWeek, name };
+    team.members.push(member);
+    team.capacity += daysPerWeek;
+    teams.set(who.teamId, team);
+    members.set(who.personId, { member, team });
+  }
+  weeks.forEach((week, i) => {
+    for (const { who, days } of week.load) {
+      const row = who.personId && members.get(who.personId);
+      if (!row) continue;
+      row.member.days[i] += days;
+      row.team.days[i] += days;
+    }
   });
-  const weekCells = (weekOccupation: Map<string, number | null>): ReportCell[] => [
-    ...weekKeys.map((weekKey) => percent(weekOccupation.get(weekKey))),
-    percent(roundedMean(weekKeys.map((weekKey) => weekOccupation.get(weekKey)))),
+
+  const columns: ReportColumn[] = [
+    { header: labels.capacity, kind: 'number', decimals: 2 },
+    ...weeks.map((week): ReportColumn => ({ header: week.monday, kind: 'percent' })),
+    { header: labels.average, kind: 'percent' },
   ];
-  const averageCells = (averages: Map<string, number | null>): ReportCell[] => weekCells(averages);
-
-  const contributorRows: ReportCell[][] = tables.contributorGroups.flatMap((group) => group.rows.map((row) => [
-    group.teamName,
-    row.contributorName,
-    ...weekCells(row.weekOccupation),
-  ]));
-  const teamRows: ReportCell[][] = tables.teamRows.map((row) => [row.teamName, ...weekCells(row.weekOccupation)]);
-  const average: ReportColumn = { header: labels.average, kind: 'percent' };
-
-  const statusLabel: Record<string, string> = {
-    waiting_list: labels.statusWaitingList,
-    planned: labels.statusPlanned,
-    in_progress: labels.statusInProgress,
-    in_testing: labels.statusInTesting,
+  const cells = ({ capacity, days }: Load): ReportCell[] => {
+    const share = (value: number): ReportCell => capacity > 0 ? { kind: 'percent', value: value / capacity } : null;
+    return [
+      { kind: 'number', value: capacity, decimals: 2 },
+      ...days.map(share),
+      days.length ? share(days.reduce((a, b) => a + b, 0) / days.length) : null,
+    ];
   };
-  const scenarioApplies = !!options.scenario
-    && (options.scenario.projectOverrides.length > 0 || options.scenario.scenarioProjects.length > 0);
-
+  const contributorRows: ReportCell[][] = [];
+  const teamRows: ReportCell[][] = [];
+  const collator = new Intl.Collator(language);
+  for (const { id, name } of [...roadmap.teams, { id: null, name: labels.noTeam }]) {
+    const team = teams.get(id);
+    if (!team || (id === null && !team.days.some(d => d > 0))) continue;
+    teamRows.push([name, ...cells(team)]);
+    for (const member of team.members.sort((a, b) => collator.compare(a.name, b.name))) {
+      contributorRows.push([name, member.name, ...cells(member)]);
+    }
+  }
+  const teamColumn: ReportColumn = { header: labels.team, kind: 'text' };
   return {
     fileBase: 'roadmap-occupation',
     limited: false,
     tables: [
       {
-        key: 'contributors',
-        sheet: labels.contributorsSheet,
-        columns: [{ header: labels.team, kind: 'text' }, { header: labels.contributor, kind: 'text' }, ...weekColumns, average],
-        rows: contributorRows,
-        footer: weekKeys.length === 0 ? [] : [[labels.avg, null, ...averageCells(tables.contributorAverages)]],
+        key: 'contributors', sheet: labels.contributorsSheet, rows: contributorRows,
+        columns: [teamColumn, { header: labels.contributor, kind: 'text' }, ...columns],
       },
-      {
-        key: 'teams',
-        sheet: labels.teamsSheet,
-        columns: [{ header: labels.team, kind: 'text' }, ...weekColumns, average],
-        rows: teamRows,
-        footer: weekKeys.length === 0 ? [] : [[labels.avg, ...averageCells(tables.teamAverages)]],
-      },
+      { key: 'teams', sheet: labels.teamsSheet, rows: teamRows, columns: [teamColumn, ...columns] },
     ],
     parameters: [
-      [labels.startDate, options.startDate],
-      [labels.statuses, options.statuses.map((status) => statusLabel[status] ?? status).join(', ')],
-      [labels.capacityMode, options.capacityMode === 'historical' ? labels.capacityHistorical : labels.capacityTheoretical],
-      [labels.constraintScope, options.capacityConstraintMode === 'it_only' ? labels.scopeItOnly : labels.scopeFull],
-      [labels.parallelLimit, String(options.parallelizationLimit)],
-      [labels.optimization, options.optimizationMode === 'completion_focused' ? labels.completionFocused : labels.priorityFocused],
-      [labels.recalculateScheduled, options.includeAlreadyScheduled ? labels.yes : labels.no],
-      [labels.contextSwitchPenalty, fillLabel(labels.percent, 'value', String(Math.round(options.contextSwitchPenaltyPct * 100)))],
-      [labels.contextSwitchGrace, String(options.contextSwitchGrace)],
-      [labels.excludedProjects, String(options.excludedProjectIds.length)],
-      [labels.scenario, scenarioApplies ? labels.yes : labels.no],
+      [labels.simulation, roadmap.launch === 'propose' ? labels.yes : labels.no],
+      [labels.parallel, String(settings.maxParallel)],
+      [labels.pause, settings.allowPause ? labels.yes : labels.no],
+      [labels.business, settings.countBusinessEffort ? labels.yes : labels.no],
+      [labels.excluded, String(roadmap.excludedProjectIds?.length ?? 0)],
     ],
   };
 }

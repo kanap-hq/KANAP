@@ -72,10 +72,13 @@ function testRouteLevels() {
  */
 async function testRoadmapReadingRoute() {
   const proto = PortfolioRoadmapController.prototype as any;
+  assert.deepEqual(levelOf(proto, 'exportRoadmapOccupation'), { resource: 'portfolio_reports', level: 'reader' });
+  assert.equal(Reflect.getMetadata(PATH_METADATA, proto.exportRoadmapOccupation), 'reports/roadmap/occupation/export');
+  assert.equal(Reflect.getMetadata(METHOD_METADATA, proto.exportRoadmapOccupation), RequestMethod.POST);
   assert.deepEqual(levelOf(proto, 'getPlanningRoadmap'), { resource: 'portfolio_planning', level: 'reader' });
   assert.equal(Reflect.getMetadata(PATH_METADATA, proto.getPlanningRoadmap), 'planning/roadmap');
   assert.equal(Reflect.getMetadata(METHOD_METADATA, proto.getPlanningRoadmap), RequestMethod.GET);
-  const controller = new PortfolioRoadmapController({} as any, {} as any, {} as any);
+  const controller = new PortfolioRoadmapController({} as any, {} as any);
   for (const [permissions, resource] of [
     [{ portfolio_planning: 'reader' }, 'portfolio_projects'],
     [{ portfolio_projects: 'admin' }, 'portfolio_planning'],
@@ -104,7 +107,7 @@ async function testRoadmapVersionRoutes() {
   assert.equal(Reflect.getMetadata(PATH_METADATA, proto.validatePlanningRoadmap), 'planning/roadmap/validate');
   assert.equal(Reflect.getMetadata(METHOD_METADATA, proto.validatePlanningRoadmap), RequestMethod.POST);
   assert.equal(Reflect.getMetadata(READ_ONLY_ROUTE_KEY, proto.validatePlanningRoadmap), undefined);
-  const controller = new PortfolioRoadmapController({} as any, {} as any, {} as any);
+  const controller = new PortfolioRoadmapController({} as any, {} as any);
   const error = await refusal(() => controller.validatePlanningRoadmap(
     { tenantId: 't', userId: 'u', isAdmin: false, permissions: { portfolio_planning: 'admin', portfolio_projects: 'contributor' }, manager: {} } as any, {}));
   assert.ok(error instanceof ForbiddenException);

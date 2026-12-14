@@ -34,7 +34,7 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 - [Aufgaben](tasks.md): Aktionspunkte und Folgemaßnahmen verfolgen
 - [Anfragen](portfolio-requests.md): Eingehende Initiativen erfassen und bewerten
 - [Projekte](portfolio-projects.md): Genehmigte Projekte durchgängig verwalten
-- [Planung](portfolio-planning.md): Zeitplan-Szenarien erstellen und Roadmap-Zeitpläne generieren
+- [Planung](portfolio-planning.md): Projekttermine und Auslastung vergleichen
 - [Mitwirkende](portfolio-team-members.md): Fähigkeiten, Teams und Kapazität verfolgen
 - [Berichte](portfolio-reporting.md): Berichte zu Kapazität und Auslastung
 - [Einstellungen](portfolio-settings.md): Kriterien, Teams und Bewertung konfigurieren

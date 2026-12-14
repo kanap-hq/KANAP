@@ -6,7 +6,6 @@ import { from, lastValueFrom } from 'rxjs';
 import type { EntityManager, QueryRunner } from 'typeorm';
 import { ExportEventsInterceptor } from '../../audit/export-events.interceptor';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
-import { parseRoadmapGenerate } from '../dto/roadmap.dto';
 import { PortfolioRoadmapController } from '../portfolio-roadmap.controller';
 import { TeamMemberConfigController } from '../team-member-config.controller';
 
@@ -68,7 +67,8 @@ async function auditRow(
     [w.tenantId, path],
   );
   assert.equal(rows.length, 1, `one export row for ${path}`);
-  return { format: rows[0].after.format, rows: rows[0].after.rows };
+  const { format, rows: count, parameters } = rows[0].after;
+  return parameters ? { format, rows: count, parameters } : { format, rows: count };
 }
 
 async function testSkillsMatrix() {
@@ -103,34 +103,42 @@ async function testSkillsMatrix() {
 async function testRoadmapOccupation() {
   await inRolledBackTransaction(async (runner) => {
     const w = await seedWorld(runner);
-    const payload = { startDate: '2026-01-05' };
-    const entry = (contributorId: string, teamId: string | null, week: string, occupationPct: number) => ({
-      contributorId, contributorName: contributorId, teamId, teamName: teamId, week, effortDays: 1, capacityDays: 1, occupationPct, projects: [],
-    });
-    const occupation = [
-      entry('Ann', 'Apps', '2026-01-05', 80), entry('Ann', 'Apps', '2026-01-12', 60),
-      entry('Bob', 'Data', '2026-01-05', 100), entry('Cyd', 'Data', '2026-01-12', 40),
-    ];
-    const teamOccupation = [
-      { teamId: 'Apps', teamName: 'Apps', week: '2026-01-05', effortDays: 1, capacityDays: 1, occupationPct: 80 },
-      { teamId: 'Data', teamName: 'Data', week: '2026-01-05', effortDays: 1, capacityDays: 1, occupationPct: 100 },
-    ];
-    const http = new PortfolioRoadmapController({
-      generateRoadmap: async (_tenantId: string, body: unknown, _opts: unknown, runOpts: unknown) => {
-        assert.deepEqual(runOpts, { skipSensitivity: true }, 'the export skips the sensitivity reruns');
-        return { occupation, teamOccupation, options: parseRoadmapGenerate(body) };
-      },
-    } as any, {} as any, {} as any);
+    const http = new PortfolioRoadmapController({} as any, {} as any);
+    const people = ['Ann', 'Bob', 'Cyd'].map((name, i) => ({ id: name, firstName: name, teamId: i ? 'Apps' : 'Data' }));
+    const response = {
+      launch: 'open', settings: { maxParallel: 2, allowPause: true, countBusinessEffort: false },
+      readsPersons: true, persons: people, teams: ['Apps', 'Data'].map(name => ({ id: name, name })),
+      capacity: people.map(p => ({ who: { personId: p.id, teamId: p.teamId }, daysPerWeek: 3 })),
+      weeks: [{ monday: '2026-01-05', load: [] }],
+    };
+    http.getPlanningRoadmap = async (_ctx, tz) => {
+      assert.equal(tz, 'Europe/Paris');
+      return response as any;
+    };
+    http.proposePlanningRoadmap = async (_ctx, input, tz) => {
+      assert.equal(tz, 'Europe/Paris');
+      assert.deepEqual(input, { settings: { maxParallel: 1 } });
+      return { ...response, launch: 'propose', settings: { ...response.settings, maxParallel: 1 }, excludedProjectIds: ['private'] } as any;
+    };
     for (const [format, table, rows] of [['xlsx', 'contributors', 5], ['csv', 'teams', 2]] as const) {
       await inSavepoint(runner, async () => {
-        const query = { format, language: 'en', tz: 'UTC', table };
+        const payload = format === 'csv' ? { settings: { maxParallel: 1 } } : {};
+        const query = { format, language: 'en', tz: 'Europe/Paris', table };
         const row = await auditRow(
           runner.manager, w, '/portfolio/reports/roadmap/occupation/export', query,
           PortfolioRoadmapController, PortfolioRoadmapController.prototype.exportRoadmapOccupation,
-          (res, ctx) => http.exportRoadmapOccupation(query, payload as any, ctx as any, res as any),
+          (res, ctx) => http.exportRoadmapOccupation(query, payload, ctx as any, res as any),
         );
-        // xlsx: three contributors and two teams; CSV: the teams table only. Average rows are footers.
-        assert.deepEqual(row, { format, rows });
+        // xlsx: three contributors and two teams; CSV: the teams table only.
+        assert.deepEqual(row, {
+          format, rows,
+          parameters: {
+            launch: format === 'csv' ? 'propose' : 'open',
+            maxParallel: format === 'csv' ? 1 : 2,
+            allowPause: true, countBusinessEffort: false,
+            excludedProjects: format === 'csv' ? 1 : 0,
+          },
+        });
       });
     }
   });
