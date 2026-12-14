@@ -1715,7 +1715,7 @@
       "erasesExample": "L'exemple est effacé.",
       "confirmTitle": "Effacer l'exemple ?",
       "failed": "Votre réponse n'a pas pu être enregistrée.",
-      "loadsAfterReset": "Les données d'exemple se chargent une fois l'espace de travail vidé.",
+      "loadsAfterReset": "Cet espace contient déjà des données. Pour charger l’exemple, vous devez d’abord les effacer. Annulez pour les conserver.",
       "seeContent": "Voir ce que contient l'espace de travail"
     },
     "angles": {
@@ -1777,7 +1777,7 @@
         },
         "budget_report": {
           "title": "Un rapport",
-          "hint": "Tous les rapports sont paramétrables en détail. Explorez les options de filtrage. Depuis les résultats, ouvrez directement les lignes budgétaires concernées. Exportez le rapport en .pdf, .png ou en .xlsx."
+          "hint": "Filtrez le rapport et ouvrez une ligne budgétaire depuis les résultats. Vous pouvez exporter le tableau, enregistrer le graphique en PNG ou imprimer le rapport."
         },
         "budget_plaid": {
           "title": "Une question à {{agent}}",
@@ -1834,7 +1834,7 @@
         },
         "own_technologies": {
           "title": "Vos technologies",
-          "hint": "Ajoutez-en par Nouvelle technologie et liez-les à une application, onglet Exploitation."
+          "hint": "Cliquez sur Nouvelle technologie, puis ouvrez son onglet Applications."
         },
         "own_assets": {
           "title": "Vos actifs",
