@@ -23,6 +23,12 @@ export function getPreviewTitle(preview: AiMutationPreview): string | null {
   return stripped && stripped !== title ? stripped : title;
 }
 
+export function getRoadmapPreviewUrl(preview: AiMutationPreview): string | null {
+  const url = preview.target?.page_url;
+  return preview.tool_name === 'validate_roadmap' && preview.status === 'pending'
+    && url?.startsWith('/portfolio/planning?view=board#simulation=') ? url : null;
+}
+
 export function getPreviewLabel(preview: AiMutationPreview): string {
   const ref = preview.target?.ref?.trim();
   const title = getPreviewTitle(preview);

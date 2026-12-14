@@ -2726,6 +2726,11 @@ export class AiChatOrchestratorService {
     // Step 3: Provider streaming loop (NO DB transaction open)
     yield { type: 'activity', phase: 'analyzing', status: 'running' };
     let messages = [...providerMessages];
+    // Use the original text, before the model can shorten an opaque link. A pasted link wins.
+    const preceding = providerMessages.at(-2);
+    const linkText = latestPersonText.includes('#simulation=') ? latestPersonText
+      : preceding?.role === 'assistant' ? preceding.content : '';
+    const roadmapLinks = [...linkText.matchAll(/#simulation=([a-zA-Z0-9_-]*)/g)].map((match) => match[1]);
     let totalUsage: StreamUsage | undefined;
     let lastUsage: StreamUsage | undefined;
     let previousToolCallSignature: string | null = null;
@@ -3223,7 +3228,7 @@ export class AiChatOrchestratorService {
               if (trace) yield trace;
             }
             try {
-              result = await this.tenantExecutor.runWithContext({ ...context, conversationId }, async (ctx) => {
+              result = await this.tenantExecutor.runWithContext({ ...context, conversationId, roadmapLinks }, async (ctx) => {
                 const dispatched = await this.dispatcher.execute(ctx, {
                   capabilityName: executionToolName,
                   input: executionArgs,
@@ -3351,6 +3356,12 @@ export class AiChatOrchestratorService {
               && typeof result.page_url === 'string' && result.page_url.includes('/portfolio/planning?view=board#simulation=')) {
               simulationLinks.set(JSON.stringify(parsedArgs?.simulation), result.page_url);
               result = { ...result, page_url: undefined, link_in_reply: true };
+            }
+            // The chat and the panel already link to the exact proposal via the preview.
+            // Keep its personal token out of generated prose and the model's tool history.
+            if (tc.name === 'validate_roadmap' && result && typeof result === 'object' && 'target' in result
+              && result.target && typeof result.target === 'object' && 'page_url' in result.target) {
+              result = { ...result, target: { ...result.target, page_url: undefined } };
             }
             const validation = buildStructuredToolResultValidation(tc.name, result);
             const toolContent = JSON.stringify({

@@ -253,6 +253,7 @@ const entities = [
     PortfolioRoadmapController,
   ],
   exports: [
+    PortfolioProjectsCrudService,
     PortfolioRequestsService,
     PortfolioProjectsService,
     // The assistant links a project's or a request's applications, assets and lines through it.

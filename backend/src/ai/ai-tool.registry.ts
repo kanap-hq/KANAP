@@ -1171,6 +1171,8 @@ export class AiToolRegistry {
       if (!writable) {
         continue;
       }
+      if (operation.toolName === 'validate_roadmap' && (context.surface !== 'chat'
+        || !canReadRoadmap || !await canWrite({ resource: 'portfolio_projects', level: 'member' }))) continue;
       if (!await this.isMutationOperationConfigured(operation.toolName, settings, context)) {
         continue;
       }

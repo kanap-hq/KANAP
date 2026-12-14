@@ -33,6 +33,7 @@ import { IncidentsController } from '../../incidents/incidents.controller';
 import { IncidentsTasksController } from '../../incidents/incidents-tasks.controller';
 import { KnowledgeController } from '../../knowledge/knowledge.controller';
 import { LocationsController } from '../../locations/locations.controller';
+import { PortfolioRoadmapController } from '../../portfolio/portfolio-roadmap.controller';
 import { PortfolioProjectsController } from '../../portfolio/portfolio-projects.controller';
 import { PortfolioRequestsController } from '../../portfolio/portfolio-requests.controller';
 import { BudgetLinesController } from '../../spend/budget-lines.controller';
@@ -119,6 +120,7 @@ const one = (resource: string, route: [Controller, string]): Record<string, Row>
 
 /** Operation x family -> module and level, with the screen route that makes the same change. */
 const TABLE: Record<AiMutationWriteToolName, Record<string, Row>> = {
+  validate_roadmap: { '': { resource: 'portfolio_planning', level: 'admin', route: [PortfolioRoadmapController, 'validatePlanningRoadmap'] } },
   create_business_record: recordRows('create'),
   update_business_record: recordRows('update'),
   add_incident_note: {

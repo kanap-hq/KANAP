@@ -694,6 +694,14 @@ says a history is never rebuilt from other data, the audit log included. The
 tool is in the MCP core read group. The chat shows its entries as the tab's
 first lines (`ToolResultRenderer`, phase `reading_context`).
 
+Kad offers `validate_roadmap` to planning administrators with project editing rights in chat.
+The approval card opens the exact personal simulation from the message or the preceding answer.
+A fresh proposal uses the current settings only on request. The server verifies the sealed
+simulation at preview and approval, rejects hypothetical requests and deadlines and requires
+the complete portfolio. The same transaction and workspace lock as the planning page protect
+the version and date updates. The version audit entry references the approval and project
+entries reference the version. MCP stays read-only. Project deadlines have a separate approval.
+
 `get_roadmap` reads the portfolio roadmap on opening through `openRoadmap`, in the
 caller's time zone. Kad and MCP (core read group) offer it to readers of both
 Portfolio planning and Projects. The common AI access checks apply before

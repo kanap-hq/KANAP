@@ -155,6 +155,7 @@ export async function proposeRoadmap(reader: RoadmapReader, body: unknown, withL
 export interface RoadmapWriters {
   projects: Pick<PortfolioProjectsCrudService, 'update'>;
   audit: Pick<AuditService, 'log'>;
+  approval?: { source: 'ai_chat'; sourceRef: string };
 }
 
 type VersionRow = { projectId: string; rank: number; start: string | null; end: string | null };
@@ -219,13 +220,17 @@ async function insertVersion(
  * Validates the roadmap proposed. Needs the planning and the projects as a member (the projects of
  * the whole portfolio get their dates: such a person reads them all), checked here as on the route.
  */
-export async function validateRoadmap(writer: RoadmapReader, body: unknown, writers: RoadmapWriters): Promise<PlanningRoadmapResponse> {
+export function assertCanValidateRoadmap(writer: RoadmapReader) {
   if (!hasLevel(writer.access, 'portfolio_planning', 'admin')) {
     throw moduleRightRequired('portfolio_planning', 'admin', 'You cannot validate the roadmap.');
   }
   if (!hasLevel(writer.access, 'portfolio_projects', 'member')) {
     throw moduleRightRequired('portfolio_projects', 'member', 'You cannot change the dates of every project.');
   }
+}
+
+export async function validateRoadmap(writer: RoadmapReader, body: unknown, writers: RoadmapWriters): Promise<PlanningRoadmapResponse> {
+  assertCanValidateRoadmap(writer);
   const validation = parseRoadmapBody(RoadmapValidateSchema, body);
   // Leaving projects out is an exploration only: a version holds the whole portfolio.
   if (validation.excludedProjectIds?.length) {
@@ -311,7 +316,7 @@ export async function validateRoadmap(writer: RoadmapReader, body: unknown, writ
 
   // The dates, project by project (`writtenDates`): a project not scheduled keeps its dates; one
   // whose end is unknown gets its start and loses its end (a former end may precede it).
-  const audit = { source: 'user', sourceRef: `roadmap-version:${versionId}` };
+  const audit = { source: writers.approval?.source ?? 'user', sourceRef: `roadmap-version:${versionId}` };
   let changed = 0;
   for (const r of result.projects) {
     const w = written.get(r.projectId);
@@ -325,6 +330,7 @@ export async function validateRoadmap(writer: RoadmapReader, body: unknown, writ
     changed += 1;
   }
   await writers.audit.log({
+    ...writers.approval,
     table: 'portfolio_roadmap_versions',
     recordId: versionId,
     action: 'create',

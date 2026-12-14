@@ -58,6 +58,8 @@ Choisissez **Copier le lien** pour retrouver vos hypothèses avec le même compt
 
 Si la semaine, la version ou les dates calculées ont changé, relancez la simulation et vérifiez le résultat avant de valider.
 
+Vous pouvez aussi demander à Kad de valider la feuille de route. Collez le lien personnel ou répondez directement à une simulation de Kad. Dans la conversation ou le panneau d’approbation, choisissez **Ouvrir la simulation** pour vérifier le classement, les paramètres et les dates proposées dans un nouvel onglet. Si vous rejetez la proposition, Kad n’enregistre aucune version et les dates des projets restent inchangées. Une demande simulée, une échéance temporaire ou un projet retiré empêche la validation. Modifier l’échéance d’un projet demande une approbation distincte.
+
 ### Simuler une demande
 
 Choisissez **Simuler une demande** et cherchez la demande par nom ou référence. Vous pouvez aussi utiliser l’icône de feuille de route sur sa fiche. Vous devez pouvoir lire la demande. Les demandes converties ou rejetées sont exclues.

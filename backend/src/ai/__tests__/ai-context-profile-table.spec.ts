@@ -93,6 +93,8 @@ const FIXTURE_ROWS: Row[] = [
   { prompt: 'Pourquoi PRJ-5 finit-il si tard dans la feuille de route ?', profile: 'entity_inspection', mode: 'entity', tools: ['get_roadmap'] },
   { prompt: 'Search the web for an example roadmap', profile: 'web', mode: 'web', tools: ['web_search'] },
   // Incident administrator writes: an INC reference and an imperative verb.
+  { prompt: 'Valide la simulation de la feuille de route', profile: 'write_business', mode: 'write', tools: ['validate_roadmap'] },
+  { prompt: 'Approve this roadmap', profile: 'write_business', mode: 'write', tools: ['validate_roadmap'] },
   { prompt: 'Rouvre INC-3', profile: 'write_business', mode: 'write' },
   { prompt: 'Annule INC-3', profile: 'write_business', mode: 'write' },
   { prompt: 'Reopen INC-3', profile: 'write_business', mode: 'write' },
