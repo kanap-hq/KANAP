@@ -2,7 +2,7 @@ import React from 'react';
 import { useMutation } from '@tanstack/react-query';
 import LinkIcon from '@mui/icons-material/Link';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Box, Button, IconButton, Tooltip, CircularProgress, Stack, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { Box, Button, CircularProgress, Stack, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { useTranslation } from 'react-i18next';
 import KanapDialog from '../../../../components/design/KanapDialog';
@@ -299,14 +299,12 @@ function RoadmapContent() {
               select(null);
               back();
             }}>{t(E + '.back')}</Button>
-            {data.resumeToken && !pending && !failed && !conflict && (
-              <Tooltip title={t(E + '.personalLink')}>
-                <IconButton size="small" aria-label={t(E + '.personalLink')} onClick={() => copy.mutate(data.resumeToken!)}>
-                  <LinkIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            )}
-            {data.resumeToken && copy.variables === data.resumeToken && (copy.isSuccess || copy.isError) && (
+            <Button variant="action" startIcon={<LinkIcon />}
+              disabled={!data.resumeToken || pending || failed || conflict || copy.isPending || !!input.removed.length}
+              onClick={() => data.resumeToken && copy.mutate(data.resumeToken)}>
+              {t(E + '.personalLink')}
+            </Button>
+            {data.resumeToken && !pending && !failed && !conflict && copy.variables === data.resumeToken && (copy.isSuccess || copy.isError) && (
               <Box role="status" sx={{ fontSize: 13 }}>{t(E + (copy.isSuccess ? '.copied' : '.copyFailed'))}</Box>
             )}
             {canValidate && !trial && !data.simulatedRequest && (

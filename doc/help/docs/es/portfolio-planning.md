@@ -52,9 +52,9 @@ Al abrir la hoja de ruta, los proyectos que aún no han comenzado pueden empezar
 - Para probar el plan sin un proyecto, empiece a arrastrar su fila. Suéltela en la zona **Retirar de la simulación** que aparece encima del tablero. También puede usar el botón del mismo nombre en el panel del proyecto. Para recuperarlo, seleccione **Volver a incluir** encima del tablero.
 - Cambie los parámetros o elija **Comparar** para ver el efecto de cada uno en el fin de la hoja de ruta, la duración media de los proyectos, las fechas límite cumplidas, los proyectos en pausa y la capacidad sin utilizar mientras hay trabajo pendiente. En cada comparación solo varía un parámetro.
 
-Para probar otra fecha, seleccione un proyecto e introduzca una **Fecha límite de prueba** en su panel. Compruebe qué proyectos se retrasan. Puede probar una fecha a la vez. **Quitar la fecha de prueba** recupera la fecha del proyecto y permite volver a validar el plan.
+Seleccione un proyecto e introduzca una fecha en **Probar una fecha límite**. Compruebe qué proyectos se retrasan. Puede probar una fecha a la vez. **Borrar fecha** recupera la fecha límite del proyecto y conserva los demás ajustes de la simulación.
 
-Elija **Copiar mi enlace de simulación** para volver a abrir la simulación con la misma cuenta. Reincorpore primero los proyectos que haya quitado. El enlace funciona mientras sus permisos lo permitan y se mantengan la semana, la versión y el resultado del cálculo.
+Elija **Copiar enlace** para volver a abrir la simulación con la misma cuenta. Reincorpore primero los proyectos que haya quitado. El enlace funciona mientras sus permisos lo permitan y se mantengan la semana, la versión y el resultado del cálculo.
 
 **Volver a las fechas previstas** descarta la simulación. Para conservar el plan, vuelva a incluir todos los proyectos retirados, elija **Validar** y confirme. Se actualizan las fechas previstas de todo el portafolio. La simulación pasa a ser la versión vigente de la hoja de ruta. Cuando vuelva a abrirla, el cálculo usará el orden de los proyectos y los tres parámetros de la simulación. Los proyectos ya iniciados conservan su inicio previsto, salvo si es posterior al fin propuesto. Los proyectos sin inicio calculado conservan sus fechas. Si se calcula un inicio pero no un fin, la validación borra la fecha de fin prevista.
 

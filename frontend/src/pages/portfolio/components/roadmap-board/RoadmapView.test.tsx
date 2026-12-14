@@ -418,16 +418,18 @@ describe('Roadmap exploration', () => {
   it('tries a deadline on a real project and restores validation when it is cleared', async () => {
     await explore();
     fireEvent.click(row('Project 1'));
-    const field = await screen.findByRole('textbox', { name: 'Trial deadline' });
+    const field = await screen.findByRole('textbox', { name: 'Test a deadline' });
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: '17012027' } });
     fireEvent.blur(field);
     await screen.findByText(/PRJ-1 · Trial deadline/);
     expect(api.post.mock.calls[1][1].trialDeadline).toEqual({ projectId: 'a', date: '2027-01-17' });
     expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull();
-    fireEvent.click(button('Remove trial deadline'));
+    fireEvent.click(button('Clear date'));
     await screen.findByRole('button', { name: 'Validate' });
     expect(api.post.mock.calls[2][1].trialDeadline).toBeUndefined();
+    expect(screen.queryByRole('button', { name: 'Clear date' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Test a deadline' })).toHaveValue('');
   });
 
   it('reopens a personal simulation only from the checked server response', async () => {
@@ -559,7 +561,8 @@ describe('Roadmap exploration', () => {
     fireEvent.click(row('Project 1'));
     fireEvent.click(button('Remove from simulation'));
     const restore = await screen.findByRole('button', { name: 'Restore PRJ-1 Project 1' });
-    expect(screen.getByText('Restore all removed projects before validating.')).toBeVisible();
+    expect(screen.getByText('Restore all removed projects before copying the link or validating.')).toBeVisible();
+    expect(button('Copy link')).toBeDisabled();
     expect(button('Validate')).toBeDisabled();
     expect(api.post.mock.calls[1][1].excludedProjectIds).toEqual(['a']);
     fireEvent.click(restore);

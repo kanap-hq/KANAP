@@ -52,9 +52,9 @@ By default, the roadmap respects the planned start of each project that has yet 
 - To try the plan without a project, drag its row to **Remove from simulation**. This area appears above the board as you drag. You can also use the same action in the project panel. Choose **Restore** above the board to bring the project back.
 - Change the settings or choose **Compare** to see how each setting affects the roadmap end, average project duration, deadlines met, projects paused and unused capacity while work is waiting. Each comparison varies one setting and keeps the others fixed.
 
-To test a deadline, select a project and enter a **Trial deadline** in its panel. Check which projects finish late. You can try one deadline at a time. **Remove trial deadline** restores the deadline from the project and lets you validate the plan again.
+Select a project and enter a date under **Test a deadline**. Check which projects finish late. You can try one deadline at a time. **Clear date** restores the project's deadline and keeps the other simulation settings.
 
-Choose **Copy my simulation link** to reopen your assumptions with the same account. Restore any removed projects first. The link opens only if your access still allows it and the same week, version and calculation still apply.
+Choose **Copy link** to reopen your assumptions with the same account. Restore any removed projects first. The link opens only if your access still allows it and the same week, version and calculation still apply.
 
 Choose **Back to planned dates** to discard the simulation. To keep it, restore all removed projects, then choose **Validate** and confirm. This updates planned dates across the portfolio. The simulation becomes the current version of the roadmap. The next time you open it, the calculation uses the project order and the three settings from the simulation. Projects already underway keep their planned start unless it falls after the proposed end. A project with no calculated start keeps its dates. If it has a start but no calculated end, validation clears its planned end.
 
