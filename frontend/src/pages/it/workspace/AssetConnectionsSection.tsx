@@ -210,7 +210,17 @@ export default function AssetConnectionsSection({ assetId }: { assetId: string }
   }
 
   return (
-    <TableContainer role="region" aria-label={t('workspace.asset.connections.title')} tabIndex={0}>
+    <TableContainer
+      role="region"
+      aria-label={t('workspace.asset.connections.title')}
+      tabIndex={0}
+      onKeyDown={(event) => {
+        // Leave the arrow keys to native scrolling before the workspace changes records.
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        const table = event.currentTarget;
+        if (table.scrollWidth > table.clientWidth) event.stopPropagation();
+      }}
+    >
       <Table size="small" sx={denseTableSx}>
         <TableHead>
           <TableRow>
