@@ -846,6 +846,13 @@ and the cost at completion by fiscal year, by contract type and by cost nature,
 the linked budget lines with their share, the entered costs, and for a project
 the budget, frozen or not, with the variance and its causes.
 
+In detailed costs, each person's `years[].day_rate` and `day_rate_origin` come
+from the same rights-filtered result as the Costs tab. A missing row on the
+budget line can leave a contributor or contract rate in effect. The amounts
+use the original days before display rounding. The current uncosted estimate
+sums `days_not_costed[].estimate_days` across years. A project's
+`budget.incomplete.unrated_days` records the situation when the budget froze.
+
 What the person does not read is said in words, never as a zero:
 
 - no `portfolio_costs` right: no `cost`, and `fields_withheld` names `cost`
