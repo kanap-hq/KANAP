@@ -365,7 +365,8 @@ describe('AnalyticsDimensionWorkspacePage', () => {
   });
 
   it('asks "Delete anyway" before deleting a dimension used by lines, with the exact counts', async () => {
-    mocked.deleteAnalyticsAxis.mockResolvedValue(undefined);
+    let finish!: () => void;
+    mocked.deleteAnalyticsAxis.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
     renderAt('/master-data/analytics/dimensions/ax-nature/overview');
     await screen.findByTestId('analytics-dimension-usage');
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.delete' }));
@@ -379,8 +380,16 @@ describe('AnalyticsDimensionWorkspacePage', () => {
     expect(mocked.deleteAnalyticsAxis).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.delete' }));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'analytics.forceDelete.confirmAnyway' }));
-    await waitFor(() => expect(mocked.deleteAnalyticsAxis).toHaveBeenCalledWith('ax-nature', { force: true }));
+    const confirmation = within(await screen.findByRole('dialog'));
+    const submit = confirmation.getByRole('button', { name: 'analytics.forceDelete.confirmAnyway' });
+    fireEvent.click(submit);
+    expect(confirmation.getByRole('status')).toHaveTextContent('common:status.deleting');
+    expect(submit).toBeDisabled();
+    fireEvent.click(submit);
+    expect(mocked.deleteAnalyticsAxis).toHaveBeenCalledTimes(1);
+    expect(mocked.deleteAnalyticsAxis).toHaveBeenCalledWith('ax-nature', { force: true });
+    expect(navigateMock).not.toHaveBeenCalled();
+    await act(async () => finish());
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/master-data/analytics'));
   });
 

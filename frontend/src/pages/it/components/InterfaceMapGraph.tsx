@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as d3 from 'd3';
 import { Box, useTheme } from '@mui/material';
+import type { Theme } from '@mui/material/styles';
 
 import { useTranslation } from 'react-i18next';
+import { getDotColor, getPillBg } from '../../../utils/statusColors';
+import { resolveKanapPalette } from '../../tasks/theme/taskDetailTokens';
 // --- Types ---
 
 export type MapGraphNode = {
@@ -24,8 +27,12 @@ export type MapGraphNode = {
 export type MapGraphLink = {
   id: string;
   interfaceDbId: string;
+  /** Interface code (`interface_id`): blank or missing on many interfaces. */
+  interfaceCode?: string | null;
+  /** Business reference of the interface (`interface_reference`). */
   interfaceReference?: string | null;
-  interfaceId: string;
+  /** Name of the interface (`name`). */
+  interfaceName?: string | null;
   source: string | MapGraphNode;
   target: string | MapGraphNode;
   lifecycle: string;
@@ -44,6 +51,62 @@ export type MapGraphLink = {
   labelT?: number;
 };
 
+/** What the labels of the links show: the interface code, its business reference, or its name. */
+export type LinkLabelMode = 'code' | 'reference' | 'name';
+
+/**
+ * Label of a link: the chosen field first, then the reference, the code and the name for a
+ * value that is empty or blank. An interface UUID is never a label: it says nothing to the
+ * person, and the choice exists to show what does.
+ */
+export function resolveLinkLabel(link: MapGraphLink, mode: LinkLabelMode): string {
+  const chosen = mode === 'code' ? link.interfaceCode : mode === 'reference' ? link.interfaceReference : link.interfaceName;
+  for (const value of [chosen, link.interfaceReference, link.interfaceCode, link.interfaceName]) {
+    const text = typeof value === 'string' ? value.trim() : '';
+    if (text) return text;
+  }
+  return '';
+}
+
+/** The colors the map paints with, resolved from the theme: one code serves light and dark. */
+type MapPalette = {
+  background: string;
+  paper: string;
+  nodeStroke: string;
+  selectedStroke: string;
+  link: string;
+  linkSelected: string;
+  label: string;
+  halo: string;
+  nodeText: string;
+  countText: string;
+  mwFill: string;
+  mwStroke: string;
+  mwText: string;
+};
+
+function resolveMapPalette(theme: Theme): MapPalette {
+  // The app theme carries the resolved kanap palette; a bare MUI theme (a test without a
+  // provider) falls back on the same tokens, resolved by mode.
+  const mode = theme.palette.mode === 'dark' ? 'dark' : 'light';
+  const kanap = theme.palette.kanap ?? resolveKanapPalette(mode);
+  return {
+    background: theme.palette.background.default,
+    paper: theme.palette.background.paper,
+    nodeStroke: kanap.border.strong,
+    selectedStroke: theme.palette.primary.main,
+    link: kanap.text.tertiary,
+    linkSelected: kanap.text.primary,
+    label: kanap.text.primary,
+    halo: theme.palette.background.default,
+    nodeText: kanap.text.primary,
+    countText: kanap.text.tertiary,
+    mwFill: getPillBg('success', mode),
+    mwStroke: getDotColor('success', mode),
+    mwText: getDotColor('success', mode),
+  };
+}
+
 export type GraphControlsApi = {
   zoomIn: () => void;
   zoomOut: () => void;
@@ -57,6 +120,7 @@ type Props = {
   links: MapGraphLink[];
   selectedNodeId?: string | null;
   selectedLinkId?: string | null;
+  linkLabelMode?: LinkLabelMode;
   frozen?: boolean;
   autoCenter?: boolean;
   onSelectNode?: (nodeId: string | null) => void;
@@ -74,6 +138,14 @@ const MW_SIZE = 40;
 const LINK_SPACING = 10; // Space between parallel lines
 const LABEL_OFFSET = 0; // Distance from line to label (0 = embedded in line)
 
+// --- Framing ---
+
+const ZOOM_MIN = 0.1;
+const ZOOM_MAX = 3;
+// Keep the left-hand controls clear of the drawing at any zoom fitted by the map.
+const FIT_SIDE_PADDING = 60;
+const FIT_VERTICAL_PADDING = 16;
+
 // --- Component ---
 
 export default function InterfaceMapGraph({
@@ -81,6 +153,7 @@ export default function InterfaceMapGraph({
   links,
   selectedNodeId,
   selectedLinkId,
+  linkLabelMode = 'code',
   frozen = false,
   autoCenter = true,
   onSelectNode,
@@ -92,26 +165,20 @@ export default function InterfaceMapGraph({
   const { t } = useTranslation(['it', 'common']);
   const svgRef = useRef<SVGSVGElement>(null);
   const theme = useTheme();
-  const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
   const zoomRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const simulationRef = useRef<d3.Simulation<any, any> | null>(null);
   const frozenRef = useRef<boolean>(frozen);
   const alphaRef = useRef<number>(0.3);
   const nodesDataRef = useRef<any[]>([]);
   const updatePositionsRef = useRef<(() => void) | null>(null);
-
-  // Resize observer
-  useEffect(() => {
-    const updateDimensions = () => {
-      if (svgRef.current?.parentElement) {
-        const { clientWidth, clientHeight } = svgRef.current.parentElement;
-        setDimensions({ width: clientWidth, height: clientHeight || 600 });
-      }
-    };
-    window.addEventListener('resize', updateDimensions);
-    updateDimensions();
-    return () => window.removeEventListener('resize', updateDimensions);
-  }, []);
+  const labelModeRef = useRef<LinkLabelMode>(linkLabelMode);
+  const palette = useMemo(() => resolveMapPalette(theme), [theme]);
+  const paletteRef = useRef<MapPalette>(palette);
+  const selectedRef = useRef<{ nodeId?: string | null; linkId?: string | null }>({
+    nodeId: selectedNodeId,
+    linkId: selectedLinkId,
+  });
+  const paintRef = useRef<(() => void) | null>(null);
 
   // Freeze / unfreeze simulation without rebuilding it
   useEffect(() => {
@@ -131,11 +198,14 @@ export default function InterfaceMapGraph({
   useEffect(() => {
     if (!svgRef.current) return;
 
-    const svg = d3.select(svgRef.current);
+    const svgEl = svgRef.current;
+    const container = svgEl.parentElement;
+    if (!container) return;
+    const svg = d3.select(svgEl);
     svg.selectAll('*').remove();
 
-    const width = dimensions.width;
-    const height = dimensions.height;
+    const width = container.clientWidth;
+    const height = container.clientHeight;
 
     // --- Data Preparation ---
     const nodesData: any[] = nodes.map(n => ({ ...n }));
@@ -209,14 +279,25 @@ export default function InterfaceMapGraph({
       .force('link', d3.forceLink(linksData).id((d: any) => d.id).distance(200)) // Increased distance for parallel lines
       .force('charge', d3.forceManyBody().strength(-800))
       .force('center', d3.forceCenter(width / 2, height / 2))
+      // Disconnected groups repel each other indefinitely. Keep them close enough
+      // to read at the fitted scale, favouring the wider axis of the map.
+      .force('x', d3.forceX(width / 2).strength(0.055))
+      .force('y', d3.forceY(height / 2).strength(0.14))
       .force('collide', d3.forceCollide().radius((d: any) => (d.isMiddleware ? (d.mwSize || MW_SIZE) : NODE_WIDTH)));
     simulationRef.current = simulation;
+
+    // Settle small maps before measuring them. Bound the work on larger maps by
+    // both the number of nodes and the number of links visited in each tick.
+    simulation.stop();
+    const tickBudget = Math.max(1, Math.min(300, Math.floor(60000 / Math.max(nodesData.length, linksData.length, 1))));
+    simulation.tick(tickBudget);
 
     // --- SVG Structure ---
     const defs = svg.append('defs');
 
-    // Arrowheads
-    const createArrow = (id: string, color: string) => {
+    // Arrowheads: applyPaint below fills them, so the first paint, a rebuild and a theme
+    // change all end in the same place.
+    const createArrow = (id: string) => {
       defs.append('marker')
         .attr('id', id)
         .attr('viewBox', '0 -5 10 10')
@@ -226,12 +307,11 @@ export default function InterfaceMapGraph({
         .attr('markerHeight', 6)
         .attr('orient', 'auto')
         .append('path')
-        .attr('d', 'M0,-5L10,0L0,5')
-        .attr('fill', color);
+        .attr('d', 'M0,-5L10,0L0,5');
     };
 
-    createArrow('arrow-normal', '#64748B');
-    createArrow('arrow-selected', '#0F172A');
+    createArrow('arrow-normal');
+    createArrow('arrow-selected');
 
     const g = svg.append('g');
 
@@ -241,7 +321,7 @@ export default function InterfaceMapGraph({
     };
 
     const zoom = d3.zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.3, 3])
+      .scaleExtent([ZOOM_MIN, ZOOM_MAX])
       .on('zoom', zoomed);
 
     svg.call(zoom as any);
@@ -280,9 +360,18 @@ export default function InterfaceMapGraph({
           const clonedSvg = svgEl.cloneNode(true) as SVGSVGElement;
           clonedSvg.setAttribute('width', String(w));
           clonedSvg.setAttribute('height', String(h));
-          clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
           clonedSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
           clonedSvg.querySelectorAll('path.hit').forEach((el) => el.remove());
+
+          // The export stands alone: it carries the background of the theme it was exported
+          // from, so the drawing reads as it did on the screen, in light and in dark.
+          const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          bgRect.setAttribute('x', '0');
+          bgRect.setAttribute('y', '0');
+          bgRect.setAttribute('width', String(w));
+          bgRect.setAttribute('height', String(h));
+          bgRect.setAttribute('fill', paletteRef.current.background);
+          clonedSvg.insertBefore(bgRect, clonedSvg.firstChild);
 
           const serializer = new XMLSerializer();
           const svgString = serializer.serializeToString(clonedSvg);
@@ -303,44 +392,24 @@ export default function InterfaceMapGraph({
           if (!gEl) return;
 
           const t = d3.zoomTransform(svgEl);
-          let minX = Infinity;
-          let maxX = -Infinity;
-          let minY = Infinity;
-          let maxY = -Infinity;
-
-          nodesDataRef.current.forEach((n) => {
-            const size = n.isMiddleware ? (n.mwSize || MW_SIZE) : NODE_WIDTH;
-            const height = n.isMiddleware ? (n.mwSize || MW_SIZE) : NODE_HEIGHT;
-            minX = Math.min(minX, n.x - size / 2);
-            maxX = Math.max(maxX, n.x + size / 2);
-            minY = Math.min(minY, n.y - height / 2);
-            maxY = Math.max(maxY, n.y + height / 2);
-          });
-
-          if (!isFinite(minX) || !isFinite(maxX) || !isFinite(minY) || !isFinite(maxY)) {
-            minX = 0;
-            minY = 0;
-            maxX = svgEl.clientWidth || 800;
-            maxY = svgEl.clientHeight || 600;
-          }
-
+          // Measure the actual drawing, including rotated text, in pre-zoom coordinates.
+          const bounds = gEl.getBBox();
           const padding = 40;
-          minX = Math.floor(minX - padding);
-          minY = Math.floor(minY - padding);
-          maxX = Math.ceil(maxX + padding);
-          maxY = Math.ceil(maxY + padding);
+          const minX = Math.floor(bounds.x - padding);
+          const minY = Math.floor(bounds.y - padding);
+          const maxX = Math.ceil(bounds.x + bounds.width + padding);
+          const maxY = Math.ceil(bounds.y + bounds.height + padding);
 
           const worldWidth = Math.max(maxX - minX, 1);
           const worldHeight = Math.max(maxY - minY, 1);
 
           const deviceScale = Math.max(1, Math.ceil(window.devicePixelRatio || 1));
-          const exportWidth = Math.round(worldWidth * t.k);
-          const exportHeight = Math.round(worldHeight * t.k);
+          const exportWidth = Math.max(1, Math.round(worldWidth * t.k));
+          const exportHeight = Math.max(1, Math.round(worldHeight * t.k));
 
           const clonedSvg = svgEl.cloneNode(true) as SVGSVGElement;
           clonedSvg.setAttribute('width', String(exportWidth));
           clonedSvg.setAttribute('height', String(exportHeight));
-          clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
           clonedSvg.setAttribute('viewBox', `${minX} ${minY} ${worldWidth} ${worldHeight}`);
           clonedSvg.style.width = `${exportWidth}px`;
           clonedSvg.style.height = `${exportHeight}px`;
@@ -370,7 +439,7 @@ export default function InterfaceMapGraph({
           bgRect.setAttribute('y', String(minY));
           bgRect.setAttribute('width', String(worldWidth));
           bgRect.setAttribute('height', String(worldHeight));
-          bgRect.setAttribute('fill', '#F8FAFC');
+          bgRect.setAttribute('fill', paletteRef.current.background);
           clonedSvg.insertBefore(bgRect, clonedSvg.firstChild);
 
           const serializer = new XMLSerializer();
@@ -396,7 +465,7 @@ export default function InterfaceMapGraph({
           img.onload = () => {
             ctx!.save();
             ctx!.scale(canvasScale, canvasScale);
-            ctx!.fillStyle = '#F8FAFC';
+            ctx!.fillStyle = paletteRef.current.background;
             ctx!.fillRect(0, 0, exportWidth, exportHeight);
             ctx!.drawImage(img, 0, 0);
             ctx!.restore();
@@ -442,10 +511,7 @@ export default function InterfaceMapGraph({
       .data(linksData)
       .enter().append('path')
       .attr('class', 'visual')
-      .attr('stroke', '#64748B')
-      .attr('stroke-width', 1.5)
       .attr('fill', 'none')
-      .attr('marker-end', 'url(#arrow-normal)')
       .style('pointer-events', 'none');
 
     const linkHit = linkGroup
@@ -462,19 +528,20 @@ export default function InterfaceMapGraph({
         if (onSelectLink) onSelectLink(d.id);
       });
 
+    // Keep full names readable on hover, even in a bundle of parallel links.
+    linkHit.append('title').text(d => resolveLinkLabel(d, 'name'));
+
     // --- Link Labels ---
     const linkLabel = g.append('g')
       .attr('class', 'link-labels')
       .selectAll('text')
       .data(linksData)
       .enter().append('text')
-      .text((d: any) => d.interfaceId)
+      .text((d: any) => resolveLinkLabel(d, labelModeRef.current))
       .attr('font-size', '10px')
-      .attr('fill', '#0F172A')
       .attr('text-anchor', 'middle')
       .attr('dominant-baseline', 'middle')
       .attr('paint-order', 'stroke')
-      .attr('stroke', '#F8FAFC')
       .attr('stroke-width', 3)
       .style('pointer-events', 'none');
 
@@ -504,9 +571,6 @@ export default function InterfaceMapGraph({
       .attr('y', -NODE_HEIGHT / 2)
       .attr('rx', 8)
       .attr('ry', 8)
-      .attr('fill', '#FFFFFF')
-      .attr('stroke', '#94A3B8')
-      .attr('stroke-width', 1)
       .style('filter', 'drop-shadow(0px 2px 4px rgba(0,0,0,0.1))');
 
     // Middleware Nodes
@@ -516,27 +580,65 @@ export default function InterfaceMapGraph({
       .attr('height', (d: any) => d.mwSize || MW_SIZE)
       .attr('x', (d: any) => -((d.mwSize || MW_SIZE) / 2))
       .attr('y', (d: any) => -((d.mwSize || MW_SIZE) / 2))
-      .attr('transform', 'rotate(45)')
-      .attr('fill', '#F0FDF4')
-      .attr('stroke', '#16A34A')
-      .attr('stroke-width', 2);
+      .attr('transform', 'rotate(45)');
 
     // Labels
     node.append('text')
+      .attr('class', 'node-name')
       .text((d: any) => d.name)
       .attr('text-anchor', 'middle')
       .attr('dy', (d: any) => d.isMiddleware ? '0.3em' : '-0.2em')
       .attr('font-size', (d: any) => d.isMiddleware ? '10px' : '14px')
-      .attr('font-weight', 'bold')
-      .attr('fill', (d: any) => d.isMiddleware ? '#14532D' : '#0F172A');
+      .attr('font-weight', 500);
 
     node.filter((d: any) => !d.isMiddleware)
       .append('text')
+      .attr('class', 'node-count')
       .text((d: any) => t('it:pages.maps.interfaceCount', { count: d.totalInterfaces }))
       .attr('text-anchor', 'middle')
       .attr('dy', '1.2em')
-      .attr('font-size', '12px')
-      .attr('fill', '#64748B');
+      .attr('font-size', '12px');
+
+    // --- Paint ---
+    // Every color of the map comes from here, one place for the first paint, a rebuild and a
+    // theme change. A rebuild paints the selection it already has: the selection effect does
+    // not run on a rebuild (its dependencies did not change), so without this the highlight
+    // of a selected node or link was lost when the data refreshed under the person.
+    const applyPaint = () => {
+      const p = paletteRef.current;
+      const { nodeId, linkId } = selectedRef.current;
+      const isNodeSelected = (d: any) => d.id === nodeId;
+      const isLinkSelected = (d: any) =>
+        (!!nodeId && (d.source.id === nodeId || d.target.id === nodeId)) ||
+        (!!linkId && d.id === linkId);
+
+      defs.select('#arrow-normal path').attr('fill', p.link);
+      defs.select('#arrow-selected path').attr('fill', p.linkSelected);
+
+      link
+        .attr('stroke', (d: any) => (isLinkSelected(d) ? p.linkSelected : p.link))
+        .attr('stroke-width', (d: any) => (isLinkSelected(d) ? 2 : 1.5))
+        .attr('marker-end', (d: any) => (isLinkSelected(d) ? 'url(#arrow-selected)' : 'url(#arrow-normal)'));
+
+      linkLabel
+        .attr('fill', p.label)
+        .attr('stroke', p.halo);
+
+      node.select('rect')
+        .attr('fill', (d: any) => (d.isMiddleware ? p.mwFill : p.paper))
+        .attr('stroke', (d: any) => {
+          if (d.isMiddleware) return p.mwStroke;
+          return isNodeSelected(d) ? p.selectedStroke : p.nodeStroke;
+        })
+        .attr('stroke-width', (d: any) => (isNodeSelected(d) ? 3 : d.isMiddleware ? 2 : 1));
+
+      node.selectAll('text.node-name')
+        .attr('fill', (d: any) => (d.isMiddleware ? p.mwText : p.nodeText));
+      node.selectAll('text.node-count')
+        .attr('fill', p.countText);
+    };
+    paintRef.current = applyPaint;
+    applyPaint();
 
     const computeLinkGeometry = (d: any) => {
       const sourceNode = d.source;
@@ -562,6 +664,9 @@ export default function InterfaceMapGraph({
           pathD: 'M0,0L0,0',
           midX: sourceX,
           midY: sourceY,
+          labelX: sourceX,
+          labelY: sourceY,
+          angleDeg: 0,
           nx: 0,
           ny: 0,
         };
@@ -642,6 +747,39 @@ export default function InterfaceMapGraph({
 
     // --- Simulation Tick ---
     simulation.on('tick', updatePositions);
+
+    // A single SVG measurement includes the actual names, diamonds and parallel links.
+    // The transform also seeds the wheel and toolbar, even below their usual minimum.
+    updatePositions();
+    let fitted: d3.ZoomTransform | undefined;
+    const fit = () => {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (!w || !h || !nodesData.length) return;
+      const box = g.node()!.getBBox();
+      if (!box.width || !box.height) return;
+      const k = Math.min(1,
+        Math.max(w - 2 * FIT_SIDE_PADDING, w / 2) / box.width,
+        Math.max(h - 2 * FIT_VERTICAL_PADDING, h / 2) / box.height);
+      zoom.scaleExtent([Math.min(k, ZOOM_MIN), ZOOM_MAX]);
+      fitted = d3.zoomIdentity.translate(w / 2, h / 2).scale(k)
+        .translate(-box.x - box.width / 2, -box.y - box.height / 2);
+      svg.call(zoom.transform, fitted);
+    };
+    fit();
+
+    // A resize changes the viewport, not the layout. Leave a manual zoom or pan
+    // alone. Opening the detail panel must not cancel the selection's centering.
+    let lastWidth = width;
+    let lastHeight = height;
+    const observer = new ResizeObserver(() => {
+      if (lastWidth === container.clientWidth && lastHeight === container.clientHeight) return;
+      lastWidth = container.clientWidth;
+      lastHeight = container.clientHeight;
+      const { nodeId, linkId } = selectedRef.current;
+      if (!fitted || (!nodeId && !linkId && d3.zoomTransform(svgEl) === fitted)) fit();
+    });
+    observer.observe(container);
 
     // --- Helper: Ray-Box Intersection ---
     function getBoxIntersection(p1x: number, p1y: number, p2x: number, p2y: number, node: any) {
@@ -730,43 +868,37 @@ export default function InterfaceMapGraph({
       d.fx = null;
       d.fy = null;
     }
-  }, [nodes, links, dimensions, t]);
 
-  // Selection Effect + optional auto-center
+    return () => {
+      observer.disconnect();
+      svg.interrupt().on('.zoom', null);
+      simulation.stop();
+      if (simulationRef.current === simulation) simulationRef.current = null;
+    };
+  }, [nodes, links, t]);
+
+  // The label of the links: text only. Changing the choice never rebuilds the simulation,
+  // moves the view, thaws the map or clears the selection: the labels are repainted in place.
   useEffect(() => {
+    labelModeRef.current = linkLabelMode;
     if (!svgRef.current) return;
+    d3.select(svgRef.current)
+      .selectAll('.link-labels text')
+      .text((d: any) => resolveLinkLabel(d, linkLabelMode));
+  }, [linkLabelMode]);
+
+  // Painting and centering are independent. Changing the theme preserves manual zoom.
+  useEffect(() => {
+    paletteRef.current = palette;
+    selectedRef.current = { nodeId: selectedNodeId, linkId: selectedLinkId };
+    paintRef.current?.();
+  }, [selectedNodeId, selectedLinkId, palette]);
+
+  useEffect(() => {
     const svgEl = svgRef.current;
-    const svg = d3.select(svgEl);
-
-    svg.selectAll('.nodes rect')
-      .attr('stroke', (d: any) => {
-        const isSelected = d.id === selectedNodeId;
-        if (d.isMiddleware) return isSelected ? '#14532D' : '#16A34A';
-        return isSelected ? theme.palette.primary.main : '#94A3B8';
-      })
-      .attr('stroke-width', (d: any) => d.id === selectedNodeId ? 3 : (d.isMiddleware ? 2 : 1));
-
-    svg.selectAll('.links path.visual')
-      .attr('stroke', (d: any) => {
-        const isNodeSelected = selectedNodeId && (d.source.id === selectedNodeId || d.target.id === selectedNodeId);
-        const isLinkSelected = selectedLinkId && d.id === selectedLinkId;
-        return (isNodeSelected || isLinkSelected) ? '#0F172A' : '#64748B';
-      })
-      .attr('stroke-width', (d: any) => {
-        const isNodeSelected = selectedNodeId && (d.source.id === selectedNodeId || d.target.id === selectedNodeId);
-        const isLinkSelected = selectedLinkId && d.id === selectedLinkId;
-        return (isNodeSelected || isLinkSelected) ? 2 : 1.5;
-      })
-      .attr('marker-end', (d: any) => {
-        const isNodeSelected = selectedNodeId && (d.source.id === selectedNodeId || d.target.id === selectedNodeId);
-        const isLinkSelected = selectedLinkId && d.id === selectedLinkId;
-        return (isNodeSelected || isLinkSelected) ? 'url(#arrow-selected)' : 'url(#arrow-normal)';
-      });
-
-    if (!autoCenter) return;
-
     const zoom = zoomRef.current;
-    if (!zoom) return;
+    if (!svgEl || !zoom || !autoCenter) return;
+    const svg = d3.select(svgEl);
 
     let focusX: number | null = null;
     let focusY: number | null = null;
@@ -799,9 +931,9 @@ export default function InterfaceMapGraph({
 
     if (focusX == null || focusY == null) return;
 
-    svg.transition().duration(300).call((zoom as any).translateTo, focusX, focusY);
+    svg.transition().duration(200).call(zoom.translateTo, focusX, focusY);
 
-  }, [selectedNodeId, selectedLinkId, autoCenter, theme]);
+  }, [selectedNodeId, selectedLinkId, autoCenter]);
 
   const handleBgClick = () => {
     if (onClearSelection) {
@@ -817,9 +949,10 @@ export default function InterfaceMapGraph({
       sx={{
         width: '100%',
         height: '100%',
-        bgcolor: '#F8FAFC',
+        bgcolor: 'background.default',
         overflow: 'hidden',
-        border: '1px solid #E2E8F0',
+        border: '1px solid',
+        borderColor: 'divider',
         borderRadius: 2
       }}
       onClick={handleBgClick}
