@@ -11,12 +11,13 @@
  */
 import { EntityManager } from 'typeorm';
 import { resolveBusinessContributorScopeForUser } from '../../auth/business-contributor-scope';
-import { moduleRightRequired } from '../../auth/module-right-required';
+import { assertCanReadRoadmap } from './portfolio-planning-access';
 import { normalizeReportTimeZone } from '../../common/report-period';
 import { hasLevel } from '../../common/relations/relations-access';
 import type { TenantRequest } from '../../common/decorators/tenant.decorator';
 import { idsInScope } from '../portfolio-linked-reads';
-import type { PlanningRoadmapResponse } from '../dto/planning-roadmap.dto';
+import { simulateRequest } from './portfolio-planning-request';
+import type { PlanningRoadmapResponse, RoadmapExploration } from '../dto/planning-roadmap.dto';
 import type { ServedFirstPart } from './portfolio-planning-calculation';
 import type { PlanningInput, PlanningProject, PlanningProjectStatus, PlanningSettings, PlanningShare } from './portfolio-planning-prepare';
 import { RoadmapResult, computeRoadmap } from './portfolio-planning-roadmap';
@@ -98,25 +99,18 @@ export async function readRoadmapInForce(db: { tenantId: string; manager: Entity
 /** The statuses the roadmap reads: those computed, and on hold (listed, and a blocker that never finishes). */
 export const READ_STATUSES: PlanningProjectStatus[] = ['waiting_list', 'planned', 'in_progress', 'in_testing', 'on_hold'];
 
-/** Reading the roadmap needs the planning and the projects; the refusal names the right missing. */
-export function assertCanReadRoadmap(access: RoadmapAccess): void {
-  if (!hasLevel(access, 'portfolio_planning', 'reader')) {
-    throw moduleRightRequired('portfolio_planning', 'reader', 'You cannot read the roadmap.');
-  }
-  if (!hasLevel(access, 'portfolio_projects', 'reader')) {
-    throw moduleRightRequired('portfolio_projects', 'reader', 'You cannot read projects.');
-  }
-}
+export { assertCanReadRoadmap };
 
 const num = (v: unknown): number | null => (v == null || v === '' ? null : Number(v));
 
 /** Step 1: the input of the calculation, read in a few batched queries, and the names the response needs. */
 export async function loadPlanningData(
-  db: { tenantId: string; manager: EntityManager },
+  reader: RoadmapReader,
   today: string,
   inForce: RoadmapInForce,
-): Promise<PlanningData> {
-  const { tenantId, manager } = db;
+  request?: RoadmapExploration['request'],
+): Promise<PlanningData & Pick<PlanningRoadmapResponse, 'simulatedRequest'>> {
+  const { tenantId, manager } = reader;
   // Dates leave SQL as text: a `date` read by the driver lands on the day before outside UTC.
   const projectRows: Array<Record<string, any>> = await manager.query(
     `SELECT p.id, p.item_number, p.name, p.status, p.scheduling_mode, p.priority_score, p.execution_progress,
@@ -132,6 +126,9 @@ export async function loadPlanningData(
      ORDER BY p.item_number ASC`,
     [tenantId, READ_STATUSES],
   );
+  // A conversion may commit during the read. Check the request after the projects
+  // so a newly created project and its source request cannot both enter the plan.
+  const simulation = request && await simulateRequest(reader, request);
   const ids = projectRows.map((r) => r.id as string);
 
   type Rows = Array<Record<string, any>>;
@@ -209,6 +206,12 @@ export async function loadPlanningData(
     };
   });
 
+  if (simulation) {
+    const active = new Set(ids);
+    projects.push({ ...simulation.project, blockers: simulation.project.blockers.filter((id) => active.has(id)) });
+    projectNames[simulation.project.id] = simulation.details.name;
+  }
+
   // Every person with a card, and every person named on a project read (without a card: no availability).
   const cards: PlanningData['cards'] = {};
   for (const c of cardRows) cards[c.user_id] = { ref: Number(c.item_number), teamId: c.team_id ?? null, availability: Number(c.project_availability) };
@@ -241,7 +244,7 @@ export async function loadPlanningData(
     keptRank: inForce.keptRank,
     servedFirstInForce: inForce.servedFirstInForce,
   };
-  return { input, projectNames, cards, teams: teams.map((t) => ({ id: t.id, name: t.name })), version: inForce.version };
+  return { input, projectNames, cards, simulatedRequest: simulation?.details, teams: teams.map((t) => ({ id: t.id, name: t.name })), version: inForce.version };
 }
 
 /** Step 2: the calculation on opening (the starts in force are kept). */

@@ -93,7 +93,7 @@ export function presentRoadmap(result: RoadmapResult, data: PlanningData, view: 
     return {
       key: key(p.id),
       id: readable ? p.id : null,
-      ref: readable ? `PRJ-${p.itemNumber}` : null,
+      ref: readable ? (p.id.startsWith('REQ-') ? p.id : `PRJ-${p.itemNumber}`) : null,
       name: readable ? (data.projectNames[p.id] ?? null) : null,
       score: readable ? p.score : null,
       started: isStarted(p),
