@@ -1,6 +1,9 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('interface_mapping_rules')
+@Index(['tenant_id', 'mapping_set_id', 'interface_id'])
+@Index(['tenant_id', 'group_id', 'interface_id', 'mapping_set_id'])
+@Index(['tenant_id', 'applies_to_leg_id', 'interface_id'])
 @Index(['tenant_id', 'interface_id'])
 @Index(['tenant_id', 'mapping_set_id', 'order_index'])
 @Index(['tenant_id', 'group_id', 'order_index'])

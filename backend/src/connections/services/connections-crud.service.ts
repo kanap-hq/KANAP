@@ -523,59 +523,33 @@ export class ConnectionsCrudService extends ConnectionsBaseService {
     return { ...(await this.get(id, tenant, { manager: mg })), absorbed };
   }
 
-  /**
-   * Delete a connection.
-   */
   async delete(id: string, userId: string | null, opts?: ServiceOpts & { audit?: AuditSourceOptions }) {
-    const mg = opts?.manager ?? this.connRepo.manager;
-    const repo = this.getRepo(mg);
-    const existing = await repo.findOne({ where: { id } });
-    if (!existing) throw new NotFoundException('Connection not found');
-    await this.deleteLegsForConnection(id, { manager: mg });
-    await repo.delete(id);
-    await this.audit.log(
-      {
-        table: 'connections',
-        recordId: id,
-        action: 'delete',
-        before: existing,
-        after: null,
-        userId,
-        ...(opts?.audit ? { source: opts.audit.source, sourceRef: opts.audit.sourceRef ?? null } : {}),
-      },
-      { manager: mg },
-    );
+    const deleted = await this.deleteConnections([id], userId, opts);
+    if (!deleted.length) throw new NotFoundException('Connection not found');
     return { success: true };
   }
 
-  /**
-   * Bulk delete connections.
-   */
-  /** The list's bulk delete: the ids deleted, as every bulk delete answers (`BulkDeleteResult`). */
   async bulkDelete(ids: string[], userId: string | null, opts?: ServiceOpts): Promise<BulkDeleteResult> {
-    if (!Array.isArray(ids) || ids.length === 0) return { deleted: [], failed: [] };
-    const mg = opts?.manager ?? this.connRepo.manager;
-    const repo = this.getRepo(mg);
-    const existing = await repo.find({ where: { id: In(ids) } });
-    if (existing.length === 0) return { deleted: [], failed: [] };
-    for (const row of existing) {
-      await this.deleteLegsForConnection(row.id, { manager: mg });
-    }
-    await repo.delete(ids);
-    for (const row of existing) {
-      await this.audit.log(
-        { table: 'connections', recordId: row.id, action: 'delete', before: row, after: null, userId },
-        { manager: mg },
-      );
-    }
-    return { deleted: existing.map((row) => row.id), failed: [] };
+    if (!Array.isArray(ids) || !ids.length) return { deleted: [], failed: [] };
+    return { deleted: await this.deleteConnections(ids, userId, opts), failed: [] };
   }
 
-  /**
-   * Delete all legs for a connection (internal helper).
-   */
-  private async deleteLegsForConnection(connectionId: string, opts?: ServiceOpts) {
-    const legRepo = this.getLegRepo(opts?.manager);
-    await legRepo.delete({ connection_id: connectionId } as any);
+  private async deleteConnections(ids: string[], userId: string | null, opts?: ServiceOpts & { audit?: AuditSourceOptions }) {
+    const manager = opts?.manager ?? this.connRepo.manager;
+    const repo = this.getRepo(manager);
+    // Take the whole selection before deleting any leg or cascading to interface
+    // links, in the same order as an interface write that uses several connections.
+    const existing = await repo.createQueryBuilder('c')
+      .where('c.tenant_id = app_current_tenant() AND c.id = ANY(CAST(:ids AS uuid[]))', { ids })
+      .orderBy('c.id', 'ASC').setLock('pessimistic_write').getMany();
+    if (!existing.length) return [];
+    const tenant_id = existing[0].tenant_id;
+    const deleted = existing.map((row) => row.id);
+    await this.getLegRepo(manager).delete({ tenant_id, connection_id: In(deleted) });
+    await repo.delete({ tenant_id, id: In(deleted) });
+    await this.audit.logMany(existing.map((before) => ({
+      table: 'connections', recordId: before.id, action: 'delete', before, after: null, userId, ...opts?.audit,
+    })), { manager });
+    return deleted;
   }
 }

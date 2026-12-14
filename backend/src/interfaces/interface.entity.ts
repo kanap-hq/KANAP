@@ -1,6 +1,8 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('interfaces')
+@Index(['tenant_id', 'id'], { unique: true })
+@Index(['tenant_id', 'target_application_id'])
 @Index(['tenant_id', 'source_application_id', 'target_application_id'])
 @Index(['tenant_id', 'interface_reference'], { unique: true })
 @Index(['tenant_id', 'interface_id'], { unique: true })

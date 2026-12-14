@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, In, Raw, Repository } from 'typeorm';
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
@@ -9,9 +9,11 @@ import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.serv
 import { resolveOfferedCatalogCode } from '../../it-ops-settings/catalog-resolve';
 import { highestClassification, resolveClassificationOption } from '../../it-ops-settings/classification-catalog';
 
-/**
- * Criticality levels for interfaces.
- */
+/** Keep the existing leg response while the sharing link is internal. */
+export function publicLeg({ shared_leg_id, ...leg }: InterfaceLeg) {
+  return leg;
+}
+
 /**
  * Route types for interfaces.
  */
@@ -113,7 +115,7 @@ export abstract class InterfacesBaseService {
 
     if (uuidMatch) {
       const rows: Array<{ id: string }> = await mg.query(
-        `SELECT id::text AS id FROM interfaces WHERE id = $1 LIMIT 1`,
+        `SELECT id::text AS id FROM interfaces WHERE tenant_id = app_current_tenant() AND id = $1 LIMIT 1`,
         [normalized],
       );
       if (rows[0]?.id) return rows[0].id;
@@ -121,7 +123,7 @@ export abstract class InterfacesBaseService {
 
     if (referenceMatch) {
       const rows: Array<{ id: string }> = await mg.query(
-        `SELECT id::text AS id FROM interfaces WHERE upper(interface_reference) = upper($1) LIMIT 1`,
+        `SELECT id::text AS id FROM interfaces WHERE tenant_id = app_current_tenant() AND upper(interface_reference) = upper($1) LIMIT 1`,
         [referenceMatch[1]],
       );
       if (rows[0]?.id) return rows[0].id;
@@ -130,7 +132,7 @@ export abstract class InterfacesBaseService {
     const rows: Array<{ id: string }> = await mg.query(
       `SELECT id::text AS id
        FROM interfaces
-       WHERE upper(COALESCE(interface_id, '')) = upper($1)
+       WHERE tenant_id = app_current_tenant() AND upper(COALESCE(interface_id, '')) = upper($1)
        LIMIT 1`,
       [normalized],
     );
@@ -222,7 +224,7 @@ export abstract class InterfacesBaseService {
 
   protected async ensureApplication(id: string, manager?: EntityManager) {
     const repo = this.getAppRepo(manager);
-    const app = await repo.findOne({ where: { id } });
+    const app = await repo.findOne({ where: { id, tenant_id: Raw((column) => `${column} = app_current_tenant()`) } });
     if (!app) throw new BadRequestException('Application not found');
     return app;
   }
@@ -296,7 +298,7 @@ export abstract class InterfacesBaseService {
   protected async createDefaultLegs(intf: InterfaceEntity, tenantId: string, manager?: EntityManager) {
     const legRepo = this.getLegRepo(manager);
     // Clear any existing legs for safety
-    await legRepo.delete({ interface_id: intf.id } as any);
+    await legRepo.delete({ tenant_id: tenantId, interface_id: intf.id });
 
     const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, manager);
     const triggerDefault = (settings.interfaceTriggerTypes[0]?.code ?? 'event_based').toLowerCase();
@@ -377,12 +379,11 @@ export abstract class InterfacesBaseService {
     manager?: EntityManager,
   ) {
     const repo = this.getMiddlewareRepo(manager);
-    await repo.delete({ interface_id: intf.id } as any);
-    const ids = Array.from(new Set((middlewareApplicationIds || []).map((id) => String(id).trim()).filter(Boolean)));
+    await repo.delete({ tenant_id: intf.tenant_id, interface_id: intf.id });
+    const ids = Array.from(new Set((middlewareApplicationIds || []).map((id) => String(id).trim().toLowerCase()).filter(Boolean)));
     if (ids.length === 0) return;
-    for (const appId of ids) {
-      await this.ensureApplication(appId, manager);
-    }
+    const known = await this.getAppRepo(manager).countBy({ tenant_id: intf.tenant_id, id: In(ids) });
+    if (known !== ids.length) throw new BadRequestException('Application not found');
     const rows = ids.map((application_id) =>
       repo.create({
         tenant_id: intf.tenant_id,

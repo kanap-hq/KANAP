@@ -27,15 +27,15 @@ export const CREATION_CANCEL_KEPT: Readonly<Record<string, Readonly<Record<strin
     'analytics_linked_fields.target_axis_id>analytics_linked_values.field_id': LINKED_ELSEWHERE,
   },
   analytics_categories: {
-    'analytics_linked_values.axis_id': OWN_PAGE('its linked values'),
-    'analytics_linked_values.target_axis_id': LINKED_ELSEWHERE,
+    'analytics_linked_values.category_id': OWN_PAGE('its linked values'),
+    'analytics_linked_values.target_category_id': LINKED_ELSEWHERE,
   },
   applications: {
     'interfaces.source_application_id': `${DELETE_REFUSES} an application an interface comes from (APPLICATION_HAS_INTERFACES)`,
     'interfaces.target_application_id': `${DELETE_REFUSES} an application an interface goes to (APPLICATION_HAS_INTERFACES)`,
     'application_suites.application_id': OWN_PAGE('its suites, `bulkReplaceSuites`'),
-    'app_instances.application_id>interface_bindings.source_instance_id': `a binding names an instance of an interface's own applications: ${DELETE_REFUSES} (APPLICATION_HAS_INTERFACES)`,
-    'app_instances.application_id>interface_bindings.target_instance_id': `a binding names an instance of an interface's own applications: ${DELETE_REFUSES} (APPLICATION_HAS_INTERFACES)`,
+    'app_instances.application_id>interface_bindings.source_instance_id': `${DELETE_REFUSES} a deployment used by a binding (APPLICATION_HAS_INTERFACES)`,
+    'app_instances.application_id>interface_bindings.target_instance_id': `${DELETE_REFUSES} a deployment used by a binding (APPLICATION_HAS_INTERFACES)`,
   },
   assets: {
     'app_asset_assignments.asset_id': `${DELETE_REFUSES} an asset assigned to an application (ASSET_IN_USE)`,
@@ -58,6 +58,7 @@ export const CREATION_CANCEL_KEPT: Readonly<Record<string, Readonly<Record<strin
     'integrated_document_bindings.document_id': 'a managed document is provisioned by its record, not by the document\'s creator',
   },
   interfaces: {
+    'interface_instances.interface_id>interface_instance_companies.interface_instance_id': 'a local company restriction belongs to the interface instance, audited with it',
     'interface_middleware_applications.interface_id': 'written by the interface\'s own create and update, whose audit row the history reads',
     'interface_dependencies.interface_id': OWN_PAGE('its dependencies'),
   },

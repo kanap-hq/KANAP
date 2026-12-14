@@ -1,6 +1,7 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('interface_mapping_sets')
+@Index(['tenant_id', 'id', 'interface_id'], { unique: true })
 @Index(['tenant_id', 'interface_id', 'name'], { unique: true })
 @Index(['tenant_id', 'interface_id'], { unique: true, where: '"is_default" = true' })
 export class InterfaceMappingSet {

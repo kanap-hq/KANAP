@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import dataSource from '../../data-source';
 import { AuditLog } from '../../audit/audit.entity';
@@ -22,7 +22,7 @@ import { assert, describe, progress, runRaceSpecs, settle, sql, withRace, type O
 
 // Lot N1b (decision P17): "Cancel" of a connection being created and a link set on it by another
 // person (an interface binding, a document) at the same time, in both orders. The cancel locks the
-// connection FOR UPDATE; the link's insert takes its key share through the foreign key, so one
+// connection FOR UPDATE. An interface link locks it before insertion, a document takes its key share, so one
 // waits for the other:
 // - cancel first: the link waits, then fails on the connection gone (409 `parent_gone`);
 // - link first: the cancel waits, then reads the link under its lock and is refused (403
@@ -162,9 +162,10 @@ async function stateOf(race: Race, kind: LinkKind, connectionId: string) {
 
 function assertParentGone(outcome: Outcome, who: string) {
   assert.ok(!outcome.ok, `${who} must fail on the connection gone; it ${describe(outcome)}`);
-  const mapped = mapDatabaseError((outcome as { error: unknown }).error);
-  assert.equal(mapped?.code, 'parent_gone', `${who} must end as 409 parent_gone; it ended with ${describe(outcome)}`);
-  assert.equal(mapped?.exception.getStatus(), 409);
+  const { error } = outcome;
+  const exception = error instanceof ConflictException ? error : mapDatabaseError(error)?.exception;
+  assert.equal((exception?.getResponse() as any)?.code, 'parent_gone', `${who} must end as 409 parent_gone; it ended with ${describe(outcome)}`);
+  assert.equal(exception?.getStatus(), 409);
 }
 
 function assertCancelRefused(outcome: Outcome, who: string) {
@@ -186,7 +187,7 @@ async function cancelFirst(kind: LinkKind) {
       controller.cancelCreation(seeded.connectionId, { token: seeded.token }, reqOf(race.tenantId, seeded.creatorId, manager)));
     assert.equal(await progress(cancel, { party: canceller, gate: locked }), 'gated', 'the cancel holds the lock');
     const linking = race.start(linker, (manager) => link(kind, seeded, manager, race.tenantId));
-    assert.equal(await progress(linking, { party: linker }), 'blocked', 'the link waits for the lock through its foreign key');
+    assert.equal(await progress(linking, { party: linker }), 'blocked', 'the link waits for the connection lock');
     locked.release();
     const cancelled = await settle(cancel);
     assert.ok(cancelled.ok, `the cancel must succeed; it ${describe(cancelled)}`);
@@ -217,7 +218,29 @@ async function linkFirst(kind: LinkKind) {
   });
 }
 
+async function replaceLastLink() {
+  await withRace('replace-last-link', async (race) => {
+    const w = await seedRace(race, { creatorLinkedFirst: true });
+    const { bindings } = services();
+    const { id } = await race.readOne(
+      'SELECT id FROM interface_connection_links WHERE tenant_id = $1 AND connection_id = $2', [race.tenantId, w.connectionId]);
+    const writer = await race.open('removing the only link');
+    const waiter = await race.open('adding another link');
+    const held = race.gate(writer, { match: sql.deleteFrom('interface_connection_links'), when: 'after', label: 'deleted' });
+    const removing = race.start(writer, (manager) => bindings.deleteConnectionLink(w.firstBinding, id, w.creatorId, { manager }));
+    assert.equal(await progress(removing, { party: writer, gate: held }), 'gated');
+    const adding = race.start(waiter, (manager) => link('interface', w, manager, race.tenantId));
+    assert.equal(await progress(adding, { party: waiter }), 'blocked');
+    held.release();
+    await Promise.all([removing, adding]);
+    const row = await race.readOne('SELECT risk_mode FROM connections WHERE tenant_id = $1 AND id = $2', [race.tenantId, w.connectionId]);
+    assert.equal(row.risk_mode, 'derived', 'the replacement becomes a first link after the deletion commits');
+    assert.deepEqual(await stateOf(race, 'interface', w.connectionId), { connection: 1, links: 1 });
+  });
+}
+
 void runRaceSpecs('Connection cancel and links', [
+  ['adding a new first link during the last removal restores derived risk', replaceLastLink],
   ['cancel first, then an interface binding: the link fails on the connection gone', () => cancelFirst('interface')],
   ['cancel first, then a document: the link fails on the connection gone', () => cancelFirst('document')],
   ['an interface binding first, then the cancel: refused under the lock', () => linkFirst('interface')],

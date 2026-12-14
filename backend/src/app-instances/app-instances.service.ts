@@ -20,11 +20,13 @@ import { UUID_RE } from '../common/relations/relation-target';
 import type { DeploymentCompany } from './deployment-label';
 import {
   assertRemovalRuns,
+  bindingUsageFingerprint,
   COMPANY_REMOVAL_SOURCE,
   lockDeploymentRemoval,
   planDeploymentCompanyRemoval,
   runCompanyRemoval,
   type CompanyRemoval,
+  type InterfaceParents,
 } from '../applications/application-company-removal';
 
 /** `audit`: the source of a write made for someone else (the assistant's card), as the screen's otherwise. */
@@ -56,20 +58,17 @@ export function companySetKey(ids: readonly string[]): string {
 
 /**
  * The locks of an assistant's card on an application's deployments, taken at its approval before the
- * card is compared with the rows, in the order of the service's writers: the guided removal's locks
- * when the card changes the companies of the deployment `changingCompaniesOf` (`lockDeploymentRemoval`,
- * the applications `FOR UPDATE`; a deployment made shared included), then the application
- * `FOR NO KEY UPDATE` (`AppInstancesService.lockApplication`), then its deployments `FOR UPDATE` in id
- * order, which the screen's writers reach after the application. False when the application or that
- * deployment is gone.
+ * card is compared with the rows. A change of environment or companies locks both ends,
+ * the middleware and all deployments of this application together before the interfaces.
  */
 export async function lockApplicationDeployments(
   mg: EntityManager,
   tenantId: string,
   applicationId: string,
-  changingCompaniesOf: string | null,
+  changingDeployment: string | null,
 ): Promise<boolean> {
-  if (changingCompaniesOf && !(await lockDeploymentRemoval(mg, tenantId, changingCompaniesOf))) return false;
+  await mg.query('SELECT id FROM tenants WHERE id = $1 FOR SHARE', [tenantId]);
+  if (changingDeployment) return !!(await lockDeploymentRemoval(mg, tenantId, changingDeployment, applicationId, true));
   const app = await mg.query(`SELECT 1 FROM applications WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE`, [tenantId, applicationId]);
   if (app.length === 0) return false;
   await mg.query(`SELECT id FROM app_instances WHERE tenant_id = $1 AND application_id = $2 ORDER BY id FOR UPDATE`, [tenantId, applicationId]);
@@ -362,14 +361,14 @@ export class AppInstancesService {
     guided: { userId: string | null; fingerprint: string | null; audit?: AuditSourceOptions },
   ): Promise<{ audit: AuditSourceOptions | undefined; deleted: boolean }> {
     const removal = await planDeploymentCompanyRemoval(mg, tenantId, instance.id, next, guided.userId);
-    if (removal.items.length === 0) return { audit: guided.audit, deleted: false };
+    if (removal.items.length === 0 && !guided.fingerprint) return { audit: guided.audit, deleted: false };
     assertRemovalRuns(removal, guided.fingerprint, 'DEPLOYMENT');
     const audit = guided.audit?.source ? guided.audit : { source: COMPANY_REMOVAL_SOURCE, sourceRef: randomUUID() };
     await runCompanyRemoval(mg, tenantId, removal, {
       audit: this.audit,
       userId: guided.userId,
       source: audit,
-      deleteInterface: async () => {
+      deleteInterfaces: async () => {
         throw new Error('A deployment\'s removal deletes no interface.');
       },
     });
@@ -443,7 +442,10 @@ export class AppInstancesService {
    * `deployment_binding_environment_mismatch`); so is a leg that already has a binding in that
    * environment (409 `deployment_binding_environment_taken`): one binding per leg and environment.
    */
-  private async moveBindings(mg: EntityManager, tenantId: string, instanceId: string, environment: string, userId: string | null, audit: AuditSourceOptions | undefined) {
+  private async moveBindings(
+    mg: EntityManager, tenantId: string, deploymentId: string, environment: string,
+    userId: string | null, audit: AuditSourceOptions | undefined, parents: InterfaceParents,
+  ) {
     const [apart] = await mg.query(
       `SELECT 1 FROM interface_bindings b
          JOIN app_instances o ON o.tenant_id = b.tenant_id
@@ -451,7 +453,7 @@ export class AppInstancesService {
         WHERE b.tenant_id = $1 AND (b.source_instance_id = $2 OR b.target_instance_id = $2) AND b.environment <> $3
           AND o.id <> $2 AND o.environment <> $3
         LIMIT 1`,
-      [tenantId, instanceId, environment],
+      [tenantId, deploymentId, environment],
     );
     if (apart) {
       throw applicationConflict(
@@ -467,7 +469,7 @@ export class AppInstancesService {
                        WHERE o.tenant_id = b.tenant_id AND o.interface_leg_id = b.interface_leg_id
                          AND o.environment = $3 AND o.id <> b.id)
         LIMIT 1`,
-      [tenantId, instanceId, environment],
+      [tenantId, deploymentId, environment],
     );
     if (taken) {
       throw applicationConflict(
@@ -480,21 +482,25 @@ export class AppInstancesService {
     const bindings = await bindingsRepo
       .createQueryBuilder('b')
       .where('b.tenant_id = :tenantId', { tenantId })
-      .andWhere('(b.source_instance_id = :id OR b.target_instance_id = :id)', { id: instanceId })
+      .andWhere('(b.source_instance_id = :id OR b.target_instance_id = :id)', { id: deploymentId })
       .andWhere('b.environment <> :environment', { environment })
       .orderBy('b.id', 'ASC')
-      .setLock('pessimistic_write')
       .getMany();
-    for (const binding of bindings) {
-      const before = { ...binding };
-      binding.environment = environment;
-      binding.updated_at = new Date();
-      const saved = await bindingsRepo.save(binding);
-      await this.audit.log(
-        { table: 'interface_bindings', recordId: saved.id, action: 'update', before, after: saved, userId, source: audit?.source, sourceRef: audit?.sourceRef ?? null },
-        { manager: mg },
-      );
-    }
+    if (!bindings.length) return;
+    const destinations = await parents.resolve(bindings.map(({ interface_id }) => ({ interface_id, environment })));
+    const moved: InterfaceBinding[] = await mg.query(
+      `WITH changed AS (
+         UPDATE interface_bindings b SET environment = $2, interface_instance_id = m.parent_id, updated_at = clock_timestamp()
+           FROM unnest($3::uuid[], $4::uuid[]) AS m(id, parent_id)
+          WHERE b.tenant_id = $1 AND b.id = m.id RETURNING b.*
+       ) SELECT * FROM changed ORDER BY id`,
+      [tenantId, environment, bindings.map(({ id }) => id), destinations],
+    );
+    if (moved.length !== bindings.length) throw applicationConflict('retry', 'An interface changed meanwhile. Reload the page.');
+    await this.audit.logMany(moved.map((after, i) => ({
+      table: 'interface_bindings', recordId: after.id, action: 'update', before: bindings[i], after, userId, ...audit,
+      parent: { table: 'interfaces', id: after.interface_id },
+    })), { manager: mg });
   }
 
   /**
@@ -519,13 +525,13 @@ export class AppInstancesService {
     const environment = this.normalizeEnvironment(payload.environment ?? payload.env ?? payload.environment_id);
     const name = this.normalizeName(payload.name);
     const companyIds = this.companiesOf(payload) ?? [];
+    const lifecycle = await this.normalizeLifecycle(payload.lifecycle, app.tenant_id, mg, 'active');
     await this.lockApplication(mg, tenantId, app.id);
     await this.assertCompaniesOfApplication(mg, tenantId, app.id, companyIds);
     await this.assertDeploymentAvailable(mg, tenantId, app.id, { environment, companyIds, name }, null);
 
     const ssoEnabled = this.normalizeBoolean(payload.sso_enabled, app.sso_enabled);
     const mfaSupported = this.normalizeBoolean(payload.mfa_supported, app.mfa_supported);
-    const lifecycle = await this.normalizeLifecycle(payload.lifecycle, app.tenant_id, mg, 'active');
     const lifecycleState = this.resolveInstanceStatus({
       lifecycle,
       statusInput: payload.status,
@@ -587,12 +593,19 @@ export class AppInstancesService {
     const found = await this.findOrFail(instanceId, tenantId, mg);
     const askedCompanies = this.companiesOf(payload);
     const fingerprint = typeof payload.removal_fingerprint === 'string' && payload.removal_fingerprint.trim() ? payload.removal_fingerprint.trim() : null;
-    // Its companies asked for, one may leave: the guided removal's locks first, in their order; they
-    // cover the application's. Decided on the body alone: what leaves is read again under the locks.
-    if (askedCompanies !== undefined && !(await lockDeploymentRemoval(mg, tenantId, found.id))) {
-      throw new NotFoundException('App instance not found');
+    let parents: InterfaceParents | null = null;
+    if (payload.lifecycle !== undefined) await mg.query('SELECT id FROM tenants WHERE id = $1 FOR SHARE', [tenantId]);
+    if (askedCompanies !== undefined || payload.environment) {
+      const move = payload.environment ? { deploymentId: found.id, environment: this.normalizeEnvironment(payload.environment) } : null;
+      const previousUsage = move && await bindingUsageFingerprint(mg, tenantId, move);
+      parents = await lockDeploymentRemoval(mg, tenantId, found.id, found.application_id);
+      if (!parents) throw new NotFoundException('App instance not found');
+      if (move && previousUsage !== await bindingUsageFingerprint(mg, tenantId, move)) {
+        throw applicationConflict('retry', 'An interface changed meanwhile. Reload the page.');
+      }
+    } else {
+      await this.lockApplication(mg, tenantId, found.application_id);
     }
-    await this.lockApplication(mg, tenantId, found.application_id);
     // Read again under the lock: a write that held it may have changed the deployment.
     const existing = await this.findOrFail(instanceId, tenantId, mg);
     const before = { ...existing };
@@ -611,7 +624,10 @@ export class AppInstancesService {
     if (emptied) {
       // Its last company removed with the preview's fingerprint: the thread deletes it.
       const ran = await this.beforeDeploymentCompaniesRemoval(mg, tenantId, existing, { companyIds: [], shared: false }, { userId, fingerprint, audit });
-      if (ran.deleted) return { id: existing.id, deleted: true };
+      if (ran.deleted) {
+        await parents!.cleanup(userId, COMPANY_REMOVAL_SOURCE, ran.audit);
+        return { id: existing.id, deleted: true };
+      }
     }
     const environment = payload.environment && payload.environment !== existing.environment
       ? this.normalizeEnvironment(payload.environment)
@@ -626,12 +642,15 @@ export class AppInstancesService {
     // Measured on the companies it serves (a shared deployment serves the application's): the plan
     // says whether any leaves, a shared deployment given companies included.
     if (companiesChanged) {
-      audit =(await this.beforeDeploymentCompaniesRemoval(mg, tenantId, existing, { companyIds: nextCompanies, shared: payload.shared === true }, { userId, fingerprint, audit })).audit;
+      audit = (await this.beforeDeploymentCompaniesRemoval(mg, tenantId, existing, { companyIds: nextCompanies, shared: payload.shared === true }, { userId, fingerprint, audit })).audit;
     }
 
     if (environmentChanged) {
-      await this.moveBindings(mg, tenantId, existing.id, environment, userId, audit);
+      await this.moveBindings(mg, tenantId, existing.id, environment, userId, audit, parents!);
       existing.environment = environment as EnvironmentValue;
+    }
+    if (parents && (environmentChanged || companiesChanged)) {
+      await parents.cleanup(userId, environmentChanged ? 'deployment_environment' : COMPANY_REMOVAL_SOURCE, audit);
     }
     if (payload.name !== undefined) {
       existing.name = name;
@@ -699,14 +718,24 @@ export class AppInstancesService {
     const mg = opts?.manager ?? this.repo.manager;
     const repo = this.getRepo(mg);
     const tenantId = await this.tenantOf(mg, opts?.tenantId);
+    const found = await this.findOrFail(instanceId, tenantId, mg);
+    await this.lockApplication(mg, tenantId, found.application_id);
+    await mg.query('SELECT id FROM app_instances WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [tenantId, found.id]);
     const instance = await this.findOrFail(instanceId, tenantId, mg);
 
     const bindingsRepo = this.getBindingsRepo(mg);
-    const bindingCount = await bindingsRepo
+    const privateAndSharedUses = await bindingsRepo
       .createQueryBuilder('b')
       .where('b.tenant_id = :tenantId', { tenantId })
       .andWhere('(b.source_instance_id = :id OR b.target_instance_id = :id)', { id: instanceId })
       .getCount();
+    const [{ unused }] = await mg.query(
+      `SELECT count(*)::int AS unused FROM interface_shared_configs c
+        WHERE c.tenant_id = $1 AND (c.source_instance_id = $2 OR c.target_instance_id = $2)
+          AND NOT EXISTS (SELECT 1 FROM interface_bindings b WHERE b.tenant_id = c.tenant_id AND b.shared_config_id = c.id)`,
+      [tenantId, instanceId],
+    );
+    const bindingCount = privateAndSharedUses + unused;
     const assignmentsRepo = this.getAssignmentsRepo(mg);
     const assignmentCount = await assignmentsRepo.count({ where: { tenant_id: tenantId, app_instance_id: instanceId } as any });
     // Both counted, for one refusal the interface words (DEPLOYMENT_IN_USE): remove them first.

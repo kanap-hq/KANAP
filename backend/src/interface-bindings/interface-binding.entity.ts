@@ -3,6 +3,15 @@ import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 @Entity('interface_bindings')
 @Index(['tenant_id', 'interface_id'])
 @Index(['tenant_id', 'interface_leg_id', 'environment'], { unique: true })
+@Index(['tenant_id', 'interface_instance_id', 'interface_leg_id'], { unique: true })
+@Index(['tenant_id', 'id', 'is_private'], { unique: true })
+@Index(['tenant_id', 'interface_leg_id', 'interface_id'])
+@Index(['tenant_id', 'shared_leg_id', 'interface_leg_id'])
+@Index(['tenant_id', 'interface_instance_id', 'interface_id', 'environment'])
+@Index(['tenant_id', 'source_instance_id'])
+@Index(['tenant_id', 'target_instance_id'])
+@Index(['tenant_id', 'integration_tool_application_id'])
+@Index(['tenant_id', 'shared_config_id', 'shared_leg_id', 'source_instance_id', 'target_instance_id'])
 export class InterfaceBinding {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -15,6 +24,18 @@ export class InterfaceBinding {
 
   @Column('uuid')
   interface_leg_id!: string;
+
+  @Column('uuid', { nullable: true })
+  interface_instance_id!: string | null;
+
+  @Column('uuid', { nullable: true })
+  shared_config_id!: string | null;
+
+  @Column('uuid', { nullable: true })
+  shared_leg_id!: string | null;
+
+  @Column({ type: 'boolean', default: true, insert: false, update: false, select: false })
+  is_private!: boolean;
 
   @Column('text')
   environment!: string;
@@ -46,8 +67,8 @@ export class InterfaceBinding {
   @Column('text', { nullable: true })
   env_notes!: string | null;
 
-  @Column('text', { default: 'proposed' })
-  status!: string;
+  @Column('text', { default: 'proposed', nullable: true })
+  status!: string | null;
 
   @Column('uuid', { nullable: true })
   integration_tool_application_id!: string | null;

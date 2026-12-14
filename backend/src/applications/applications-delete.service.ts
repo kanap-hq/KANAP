@@ -1,7 +1,7 @@
 import { TechnologyCpeEvents } from '../technologies/technology-cpe-events';
 import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, Raw, Repository } from 'typeorm';
 import { Application } from './application.entity';
 import { ApplicationAttachment } from './application-attachment.entity';
 import { AuditService } from '../audit/audit.service';
@@ -13,6 +13,7 @@ import { checkIds, RecordInUseException, refusalDetails, refusalsFrom, type Dele
 import { withSavepoint } from '../common/savepoint.util';
 import { IntegratedDocumentsService } from '../knowledge/integrated-documents.service';
 import { assertNoHiddenLinks, hiddenLinksRefusals } from '../data-access/hidden-links';
+import { APPLICATION_INTERFACE_USES } from './application-interface-uses';
 
 @Injectable()
 export class ApplicationsDeleteService extends BaseDeleteService<Application> {
@@ -40,7 +41,7 @@ export class ApplicationsDeleteService extends BaseDeleteService<Application> {
     });
   }
 
-  /** The interfaces an application is the source or target of, which refuse its delete (disable it instead). */
+  /** Count each interface once, even when several of its steps run on this application. */
   private refusalOf(app: { name: string; interfaces: number }): RecordInUseException | null {
     if (app.interfaces === 0) return null;
     return new RecordInUseException('APPLICATION_HAS_INTERFACES', 'application', app.name, [{ type: 'interfaces', total: app.interfaces }]);
@@ -54,8 +55,7 @@ export class ApplicationsDeleteService extends BaseDeleteService<Application> {
   private async readCounts(ids: string[], manager: EntityManager): Promise<Array<{ id: string; name: string; interfaces: number; deployments: number; documents: number; description: number }>> {
     return manager.query(
       `SELECT a.id, a.name,
-              (SELECT count(*)::int FROM interfaces i
-                WHERE i.tenant_id = a.tenant_id AND (i.source_application_id = a.id OR i.target_application_id = a.id)) AS interfaces,
+              (SELECT count(*)::int FROM (${APPLICATION_INTERFACE_USES}) used) AS interfaces,
               (SELECT count(*)::int FROM app_instances d WHERE d.tenant_id = a.tenant_id AND d.application_id = a.id) AS deployments,
               (SELECT count(*)::int FROM integrated_document_bindings b
                 WHERE b.tenant_id = a.tenant_id AND b.source_entity_type = 'applications' AND b.source_entity_id = a.id
@@ -118,7 +118,7 @@ export class ApplicationsDeleteService extends BaseDeleteService<Application> {
     // write of its description holds it, then writes its document; the delete below removes the
     // documents, then the application. Locked first, the two wait for each other, never deadlock.
     await lockApplications(manager, [applicationId]);
-    const app = await appRepo.findOne({ where: { id: applicationId } as any });
+    const app = await appRepo.findOne({ where: { id: applicationId, tenant_id: Raw((column) => `${column} = app_current_tenant()`) } });
     if (!app) {
       throw new NotFoundException('Application not found');
     }
@@ -132,7 +132,7 @@ export class ApplicationsDeleteService extends BaseDeleteService<Application> {
 
     // Attachment paths are read before the DB cascade removes their rows; the
     // files go only once the delete has gone through, so a failed delete keeps them.
-    const attachments = await manager.getRepository(ApplicationAttachment).find({ where: { application_id: applicationId } as any });
+    const attachments = await manager.getRepository(ApplicationAttachment).find({ where: { tenant_id: app.tenant_id, application_id: applicationId } as any });
 
     // Its managed documents (overview and the other integrated slots) name it without a foreign
     // key: they go here, as an interface's or a request's do, audited under the actor. The
@@ -145,7 +145,7 @@ export class ApplicationsDeleteService extends BaseDeleteService<Application> {
     }
 
     // Delete the base application row (child rows cascade via FKs)
-    await appRepo.delete({ id: applicationId } as any);
+    await appRepo.delete({ id: applicationId, tenant_id: app.tenant_id });
 
     // Audit
     if (!opts?.skipAudit) {
@@ -191,7 +191,7 @@ export class ApplicationsDeleteService extends BaseDeleteService<Application> {
       } catch (e: any) {
         let name = 'Unknown';
         try {
-          const a = await withSavepoint(manager, () => appRepo.findOne({ where: { id } as any }));
+          const a = await withSavepoint(manager, () => appRepo.findOne({ where: { id, tenant_id: Raw((column) => `${column} = app_current_tenant()`) } }));
           if (a) name = a.name;
         } catch (err: any) {
           this.logger.warn(`Failed to fetch application name for error reporting: ${err?.message || 'Unknown error'}`);
@@ -210,6 +210,12 @@ async function lockApplications(manager: EntityManager, ids: string[]): Promise<
   if (wanted.length === 0) return;
   await manager.query(
     `SELECT id FROM applications WHERE tenant_id = app_current_tenant() AND id = ANY($1::uuid[]) ORDER BY id FOR UPDATE`,
+    [wanted],
+  );
+  // A binding can use an undeclared middleware deployment. Its FK takes the deployment's
+  // key, so wait on every deployment before reading the counts that decide the cascade.
+  await manager.query(
+    `SELECT id FROM app_instances WHERE tenant_id = app_current_tenant() AND application_id = ANY($1::uuid[]) ORDER BY id FOR UPDATE`,
     [wanted],
   );
 }

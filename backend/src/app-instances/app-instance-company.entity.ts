@@ -1,4 +1,4 @@
-import { Column, Entity, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import { Column, Entity, Index, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
 /**
  * A company a deployment serves, among those of its application (migration 1856580000000). A
@@ -6,6 +6,7 @@ import { Column, Entity, PrimaryGeneratedColumn, Unique } from 'typeorm';
  * `AppInstancesService` alone; the trigger on this table keeps `app_instances.company_set_key`.
  */
 @Entity('app_instance_companies')
+@Index(['tenant_id', 'app_instance_id', 'application_id'])
 @Unique('uq_app_instance_companies', ['tenant_id', 'app_instance_id', 'company_id'])
 export class AppInstanceCompany {
   @PrimaryGeneratedColumn('uuid')

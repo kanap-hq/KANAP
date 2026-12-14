@@ -1,6 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { deploymentLabel, type DeploymentCompany, type DeploymentLabel } from '../app-instances/deployment-label';
+import { lockInterfaceWriteScope } from '../interfaces/interface-companies';
+import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
 import { deploymentLabelText } from '../app-instances/deployment-designation';
 
 /**
@@ -236,18 +238,18 @@ export function bindingDeploymentChoices(world: RuleWorld, intf: RuleInterface, 
   }));
 }
 
-/**
- * The locks of a binding's write, before rule I3 is read: the interface's source and target
- * applications `FOR KEY SHARE` (a removal of their companies, `FOR UPDATE`, waits or is read), the
- * deployments named `FOR SHARE` in id order (a change of their companies waits or is read), then the
- * interface `FOR SHARE` (a write of its restriction, `FOR UPDATE`, the same). The order of the guided
- * removal's locks: applications, deployments, interfaces.
- */
-export async function lockBindingWrite(mg: EntityManager, tenantId: string, intf: { id: string; source_application_id: string | null; target_application_id: string | null }, instanceIds: string[]): Promise<void> {
-  const apps = Array.from(new Set([intf.source_application_id, intf.target_application_id].filter((id): id is string => !!id)));
-  if (apps.length > 0) await mg.query(`SELECT id FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR KEY SHARE`, [tenantId, apps]);
-  await mg.query(`SELECT id FROM app_instances WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR SHARE`, [tenantId, Array.from(new Set(instanceIds))]);
-  await mg.query(`SELECT id FROM interfaces WHERE tenant_id = $1 AND id = $2 FOR SHARE`, [tenantId, intf.id]);
+/** Lock both the old and requested ends before reading the binding and applying rule I3. */
+export async function lockBindingWrite(
+  mg: EntityManager, tenantId: string, interfaceId: string, bindingId: string | null,
+  payload: { source_instance_id?: string; target_instance_id?: string; integration_tool_application_id?: string } = {},
+) {
+  const found = await lockInterfaceWriteScope(mg, tenantId, [interfaceId], {
+    bindingId,
+    deploymentIds: [payload.source_instance_id, payload.target_instance_id].filter((id): id is string => !!id),
+    applicationIds: [payload.integration_tool_application_id],
+  });
+  if (!found) throw new NotFoundException('Interface not found');
+  return lockInterfaceInstances(mg, tenantId, [interfaceId]);
 }
 
 /**

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import * as assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { EntityManager, QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { DEFAULT_CLASSIFICATION_CATALOG } from '../../it-ops-settings/classification-catalog';
@@ -107,18 +108,25 @@ async function run() {
     await seedConnection(runner, tenantA, 'Manual top', { risk_mode: 'manual', criticality: 'alpha_top', data_class: 'open' });
     await seedConnection(runner, tenantA, 'Manual historical', { risk_mode: 'manual', criticality: 'historical-class', data_class: 'historical-data' });
 
-    // Tenant B links its own top interface to A's bare derived connection (foreign keys do
-    // not carry the tenant, so the row can exist) and to a connection of its own.
+    // Tenant B can link its own top interface only to its own connections.
     const tenantB = await seedTenant(runner, 'conn-b');
     const appsB = await seedApps(runner, tenantB);
     const topB = await seedInterface(runner, tenantB, appsB, { name: 'Tenant B feed', criticality: 'alpha_top', data_class: 'secret', contains_pii: true });
-    await link(runner, tenantB, topB.bindingId, derivedBare);
+    await runner.query('SAVEPOINT foreign_link');
+    await assert.rejects(link(runner, tenantB, topB.bindingId, derivedBare), { code: '23503' });
+    await runner.query('ROLLBACK TO SAVEPOINT foreign_link');
+    await runner.query('RELEASE SAVEPOINT foreign_link');
     const connectionB = await seedConnection(runner, tenantB, 'Tenant B derived', { risk_mode: 'derived', criticality: null });
     await link(runner, tenantB, topB.bindingId, connectionB);
 
     await setCurrentTenant(runner, tenantA);
     const svc = service(runner.manager);
     const opts = { manager: runner.manager };
+    const linkAll = (id: string, ids: string[]) => svc.bulkLinkInterfaceBindings(id, tenantA, ids, null, opts);
+    await assert.rejects(linkAll(derivedBare, [topCrit.bindingId, topB.bindingId]), /Binding not found/);
+    await assert.rejects(linkAll(derivedBare, [topCrit.bindingId, randomUUID()]), /Binding not found/);
+    await assert.rejects(linkAll(connectionB, [topCrit.bindingId]), /Connection not found/);
+    assert.deepEqual(await linkAll(derivedTop, [topCrit.bindingId, topClass.bindingId]), { linked: 0, skipped: 2 });
     const list = (filters: Record<string, unknown>, sort = 'name:ASC') =>
       svc.list(tenantA, { filters: JSON.stringify(filters), sort, limit: 100 }, opts);
     const ids = (filters: Record<string, unknown>, sort = 'name:ASC') =>

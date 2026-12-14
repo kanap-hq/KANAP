@@ -7,6 +7,8 @@ import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
  * `name_key`, which the database keeps and the entity does not map).
  */
 @Entity('app_instances')
+@Index(['tenant_id', 'id'], { unique: true })
+@Index(['tenant_id', 'id', 'application_id'], { unique: true })
 @Index(['tenant_id', 'environment'])
 @Index(['tenant_id', 'application_id'])
 export class AppInstance {

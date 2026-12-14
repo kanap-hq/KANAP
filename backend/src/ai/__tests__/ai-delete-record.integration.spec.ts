@@ -959,7 +959,17 @@ async function testConnectionDelete(h: Harness, runner: QueryRunner, s: Seed) {
   assert.match(await refusal(() => h.previews.createPreview(context, 'delete_record', {
     entity_type: 'connections', ref: 'CON-1', delete_related_bindings: true,
   })), /interfaces only/);
+  const first = await h.previews.createPreview(context, 'delete_record', { entity_type: 'connections', ref: 'CON-1' });
+  const [{ interface_binding_id }] = await runner.query(
+    'SELECT interface_binding_id FROM interface_connection_links WHERE tenant_id = $1 AND connection_id = $2', [s.tenantId, s.connection]);
+  await runner.query('DELETE FROM interface_connection_links WHERE tenant_id = $1 AND connection_id = $2', [s.tenantId, s.connection]);
+  await runner.query('INSERT INTO interface_connection_links (tenant_id, connection_id, interface_binding_id) VALUES ($1,$2,$3)',
+    [s.tenantId, s.connection, interface_binding_id]);
+  const refused = await h.previews.executePreview(context, first.preview_id);
+  assert.equal(refused.status, 'failed');
+  assert.equal(refused.error_message, 'Connection changed after the preview was created.');
   const preview = await h.previews.createPreview(context, 'delete_record', { entity_type: 'connections', ref: 'CON-1' });
+  assert.deepEqual(preview.changes, first.changes, 'replacing a link to the same interface does not change the displayed counts');
   assert.equal(preview.status, 'pending');
   assert.equal(preview.target.entity_type, 'connections');
   assert.equal(preview.target.entity_id, s.connection);

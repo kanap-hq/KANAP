@@ -2,6 +2,7 @@ import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('interface_companies')
 @Index(['tenant_id', 'interface_id'])
+@Index(['tenant_id', 'company_id'])
 @Index(['tenant_id', 'interface_id', 'company_id'], { unique: true })
 export class InterfaceCompany {
   @PrimaryGeneratedColumn('uuid')

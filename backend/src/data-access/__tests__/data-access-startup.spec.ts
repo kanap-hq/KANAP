@@ -250,6 +250,10 @@ async function testForeignRelations(admin: PgClient): Promise<void> {
     // The modification date triggers (1856270000000) came later: their WHEN clause names
     // contracts.cost_center_id, which lot 1's down() drops. The database of these migrations' time.
     await dropUpdatedAtTriggers(queryRunner);
+    // The later tenant-scoped restrictions reference the companies key this down() removes.
+    await admin.query('ALTER TABLE application_companies DROP CONSTRAINT fk_application_companies_company_id');
+    await admin.query('ALTER TABLE interface_companies DROP CONSTRAINT fk_interface_companies_company_id');
+    await admin.query('ALTER TABLE interface_instance_companies DROP CONSTRAINT fk_interface_instance_companies_company');
     await costBaselines.down(queryRunner);
     await costLines.down(queryRunner);
     await portfolioCosts.down(queryRunner);
@@ -272,6 +276,8 @@ async function testForeignRelations(admin: PgClient): Promise<void> {
     await portfolioCosts.up(queryRunner);
     await costLines.up(queryRunner);
     await costBaselines.up(queryRunner);
+    await admin.query(`ALTER TABLE interface_instance_companies ADD CONSTRAINT fk_interface_instance_companies_company
+      FOREIGN KEY (tenant_id, company_id) REFERENCES companies (tenant_id, id) ON DELETE RESTRICT`);
     assert.equal(await granted(admin, 'companies'), true, 'up() granted again');
     assert.deepEqual(await checkDataAccessAvailability(savepointSession(admin)), { available: true, missing: [] });
     const { rows } = await admin.query(

@@ -34,6 +34,7 @@ type Env = {
   m: EntityManager;
   tenantId: string;
   kad: AiRelationMutationSupportService;
+  owners: ApplicationsOwnersService;
   records: AiBusinessRecordMutationSupportService;
   company: (name: string) => Promise<string>;
   app: (name: string, companies: string[]) => Promise<string>;
@@ -51,7 +52,7 @@ async function inTenant(fn: (env: Env) => Promise<void>) {
       m.getRepository(Application), m.getRepository(InterfaceBinding), settings] as const;
     const interfacesCrud = new InterfacesCrudService(...repos, audit, { deleteForEntity: async () => {} } as any, {} as any, {} as any);
     const bindings = new InterfaceBindingsManagementService(...repos, audit);
-    const interfaces = { delete: interfacesCrud.delete.bind(interfacesCrud), bulkReplaceCompanies: bindings.bulkReplaceCompanies.bind(bindings), previewCompanies: bindings.previewCompanies.bind(bindings) };
+    const interfaces = { deleteForCompanyRemoval: interfacesCrud.deleteForCompanyRemoval.bind(interfacesCrud), bulkReplaceCompanies: bindings.bulkReplaceCompanies.bind(bindings), previewCompanies: bindings.previewCompanies.bind(bindings) };
     const owners = new ApplicationsOwnersService(m.getRepository(Application), audit, interfaces as any);
     const kad = new AiRelationMutationSupportService(audit, undefined as any, new AiTaskMutationSupportService(), settings,
       undefined, undefined, undefined, undefined, owners, interfaces as any);
@@ -88,7 +89,7 @@ async function inTenant(fn: (env: Env) => Promise<void>) {
         [tenantId, role, `${randomUUID().slice(0, 8)}@example.com`, roleId],
       );
     };
-    await fn({ m, tenantId, kad, records, company, app, intf, user });
+    await fn({ m, tenantId, kad, owners, records, company, app, intf, user });
   });
 }
 
@@ -197,7 +198,40 @@ async function testWholeGroup() {
   });
 }
 
+async function linkAfterApprovalCheck() {
+  await inTenant(async (env) => {
+    const { m: manager, tenantId, owners, kad } = env;
+    const company = await env.company('Armor');
+    const keep = await env.company('Breizh');
+    const source = await env.app('Xerus', [company, keep]);
+    const target = await env.app('Zephyr', [keep]);
+    const feed = await env.intf('Armor feed', source, target, [company]);
+    const one = async (sql: string, ...args: string[]) => String((await manager.query(sql + ' RETURNING id', [tenantId, ...args]))[0].id);
+    const deployment = (id: string) => one("INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1,$2,'prod')", id);
+    const leg = await one(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type,
+      integration_pattern, data_format, order_index) VALUES ($1,$2,'direct','source','target','schedule','batch','json',0)`, feed);
+    const binding = await one(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id,
+      target_instance_id) VALUES ($1,$2,$3,'prod',$4,$5)`, feed, leg, await deployment(source), await deployment(target));
+    const connection = await one("INSERT INTO connections (tenant_id, name, topology) VALUES ($1,'Network','server_to_server')");
+    const context = { manager, tenantId, userId: await env.user('Administrator', null) } as any;
+    const prepared = await kad.prepareUpdatePreview(context, { entity_type: 'applications', ref: source, relation: 'companies', remove: [company] });
+    // A connection writer can insert after Kad has read its comparison, before the removal locks the binding.
+    const read = owners.previewCompanyRemoval.bind(owners);
+    owners.previewCompanyRemoval = async (...args) => {
+      owners.previewCompanyRemoval = read;
+      const compared = await read(...args);
+      await one('INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) VALUES ($1,$2,$3)', binding, connection);
+      return compared;
+    };
+    await assert.rejects(kad.executePreview(context, preview(prepared)),
+      (error: any) => error.getResponse?.()?.code === 'APPLICATION_COMPANY_REMOVAL_CHANGED');
+    assert.deepEqual(await manager.query('SELECT connection_id FROM interface_connection_links WHERE tenant_id = $1', [tenantId]),
+      [{ connection_id: connection }]);
+  });
+}
+
 void runSpecs('ai-company-removal', [
+  ['a link added during approval cannot replace the approved fingerprint', linkAfterApprovalCheck],
   ['an interface\'s restriction written by Kad', testInterfaceRestriction],
   ['the whole group by Kad', testWholeGroup],
   ['an application\'s company removed by Kad', testApplicationCompanyRemoval],

@@ -23,7 +23,8 @@ import { InterfaceCompany } from '../../interfaces/interface-company.entity';
 import { InterfaceKeyIdentifier } from '../../interfaces/interface-key-identifier.entity';
 import { InterfaceLink } from '../../interfaces/interface-link.entity';
 import { InterfaceDataResidency } from '../../interfaces/interface-data-residency.entity';
-import { lockInterfaceApplications, restrictionKeptFor } from '../../interfaces/interface-companies';
+import { lockInterfaceWriteScope, restrictionKeptFor } from '../../interfaces/interface-companies';
+import { lockInterfaceInstances } from '../../interfaces/interface-instance-write';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { AuditService } from '../../audit/audit.service';
 import { ApplicationsBaseService, ServiceOpts } from './applications-base.service';
@@ -84,11 +85,17 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     const mg = this.getManager(opts);
     const repo = mg.getRepository(Application);
 
-    const catalog = await this.itOpsSettings.lockClassificationCatalog(await this.getCurrentTenantId(mg), mg);
-    const source = await repo.findOne({ where: { id: sourceId } });
+    const tenantId = await this.getCurrentTenantId(mg);
+    const catalog = await this.itOpsSettings.lockClassificationCatalog(tenantId, mg);
+    const source = await repo.findOne({ where: { tenant_id: tenantId, id: sourceId } });
     if (!source) throw new NotFoundException('Application not found');
     const name = normalizeApplicationName(body.name);
     await lockApplicationNames(mg, source.tenant_id);
+    if (body.interfaceIds?.length) {
+      // Protect the selected routes and the deployments they actually reference before
+      // taking the predecessor key and before copying any of those deployments.
+      await lockInterfaceWriteScope(mg, tenantId, body.interfaceIds, { copy: true, applicationIds: [sourceId] });
+    }
     await assertApplicationNameFree(mg, source.tenant_id, name);
     assertApplicationDates({ go_live_date: body.go_live_date, end_of_support_date: body.end_of_support_date });
 
@@ -176,8 +183,10 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
 
     if (body.interfaceIds?.length) {
       await this.migrateInterfacesInternal(
+        tenantId,
         sourceId,
         saved.id,
+        saved.name,
         body.interfaceIds,
         mg,
         instanceMapping,
@@ -482,8 +491,10 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
   }
 
   private async migrateInterfacesInternal(
+    tenantId: string,
     sourceAppId: string,
     targetAppId: string,
+    targetAppName: string,
     interfaceIds: string[],
     mg: EntityManager,
     instanceMapping: Map<string, string> = new Map(),
@@ -500,11 +511,10 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     const linkRepo = mg.getRepository(InterfaceLink);
     const dataResRepo = mg.getRepository(InterfaceDataResidency);
 
-    const targetApp = await mg.getRepository(Application).findOne({ where: { id: targetAppId } });
-    const targetAppName = targetApp?.name || 'new version';
+    const copiedBindings: InterfaceBinding[] = [];
 
     for (const ifaceId of interfaceIds) {
-      const original = await repo.findOne({ where: { id: ifaceId } });
+      const original = await repo.findOne({ where: { tenant_id: tenantId, id: ifaceId } });
       if (!original) continue;
 
       const isSource = original.source_application_id === sourceAppId;
@@ -513,7 +523,6 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
       const copyApps = [isSource ? targetAppId : original.source_application_id, isTarget ? targetAppId : original.target_application_id];
       // Rule I2: the copy keeps the companies of the restriction that belong to its applications. A
       // restriction left with none would widen the copy to its computed companies: not copied.
-      await lockInterfaceApplications(mg, original.tenant_id, copyApps);
       const restriction = await restrictionKeptFor(mg, original.tenant_id, ifaceId, copyApps);
       if (restriction.total > 0 && restriction.kept.length === 0) continue;
 
@@ -550,7 +559,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
 
       const legMapping = new Map<string, string>();
       const originalLegs = await legRepo.find({
-        where: { interface_id: ifaceId } as any,
+        where: { tenant_id: tenantId, interface_id: ifaceId },
         order: { order_index: 'ASC' } as any,
       });
       if (originalLegs.length > 0) {
@@ -573,7 +582,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         }
       }
 
-      const originalMiddlewareApps = await middlewareRepo.find({ where: { interface_id: ifaceId } as any });
+      const originalMiddlewareApps = await middlewareRepo.find({ where: { tenant_id: tenantId, interface_id: ifaceId } });
       if (originalMiddlewareApps.length > 0) {
         const copiedMiddlewareApps = originalMiddlewareApps.map(mw => middlewareRepo.create({
           tenant_id: mw.tenant_id,
@@ -583,7 +592,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         await middlewareRepo.save(copiedMiddlewareApps);
       }
 
-      const originalOwners = await ownerRepo.find({ where: { interface_id: ifaceId } as any });
+      const originalOwners = await ownerRepo.find({ where: { tenant_id: tenantId, interface_id: ifaceId } });
       if (originalOwners.length > 0) {
         const copiedOwners = originalOwners.map(o => ownerRepo.create({
           tenant_id: o.tenant_id,
@@ -602,7 +611,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         })));
       }
 
-      const originalKeyIds = await keyIdRepo.find({ where: { interface_id: ifaceId } as any });
+      const originalKeyIds = await keyIdRepo.find({ where: { tenant_id: tenantId, interface_id: ifaceId } });
       if (originalKeyIds.length > 0) {
         const copiedKeyIds = originalKeyIds.map(k => keyIdRepo.create({
           tenant_id: k.tenant_id,
@@ -614,7 +623,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         await keyIdRepo.save(copiedKeyIds);
       }
 
-      const originalLinks = await linkRepo.find({ where: { interface_id: ifaceId } as any });
+      const originalLinks = await linkRepo.find({ where: { tenant_id: tenantId, interface_id: ifaceId } });
       if (originalLinks.length > 0) {
         const copiedLinks = originalLinks.map(l => linkRepo.create({
           tenant_id: l.tenant_id,
@@ -626,7 +635,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         await linkRepo.save(copiedLinks);
       }
 
-      const originalDataRes = await dataResRepo.find({ where: { interface_id: ifaceId } as any });
+      const originalDataRes = await dataResRepo.find({ where: { tenant_id: tenantId, interface_id: ifaceId } });
       if (originalDataRes.length > 0) {
         const copiedDataRes = originalDataRes.map(r => dataResRepo.create({
           tenant_id: r.tenant_id,
@@ -649,7 +658,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
       );
 
       if (copyBindings && legMapping.size > 0) {
-        const originalBindings = await bindingRepo.find({ where: { interface_id: ifaceId } as any });
+        const originalBindings = await bindingRepo.find({ where: { tenant_id: tenantId, interface_id: ifaceId } });
 
         for (const binding of originalBindings) {
           const newLegId = legMapping.get(binding.interface_leg_id);
@@ -692,7 +701,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
             monitoring_url: null,
             env_notes: null,
           });
-          await bindingRepo.save(newBinding as any);
+          copiedBindings.push(newBinding);
         }
       }
 
@@ -710,6 +719,14 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
           { manager: mg },
         );
       }
+    }
+    // A skipped leg, deployment or restriction creates no empty parent. The copied
+    // interfaces own the new groups and their proposed lifecycle, independently of the source.
+    if (copiedBindings.length) {
+      const parents = await lockInterfaceInstances(mg, tenantId, copiedBindings.map((binding) => binding.interface_id));
+      const parentIds = await parents.resolve(copiedBindings);
+      copiedBindings.forEach((binding, i) => { binding.interface_instance_id = parentIds[i]; });
+      await bindingRepo.save(copiedBindings, { chunk: 500 });
     }
   }
 }

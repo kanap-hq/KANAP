@@ -52,7 +52,7 @@ describe('ApplicationDeleteButton', () => {
     const dialog = await screen.findByRole('dialog');
     expect(post).toHaveBeenCalledWith('/applications/delete-check', { ids: ['app-1'] });
     expect(within(dialog).getByText('Delete Billing hub?')).toBeInTheDocument();
-    expect(dialog).toHaveTextContent('source or target of 2 interfaces');
+    expect(dialog).toHaveTextContent('2 interfaces use this application. Disable the application or update the interfaces to stop using it.');
     expect(within(dialog).getAllByRole('button').map((button) => button.textContent).filter(Boolean)).toEqual(['Close']);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

@@ -1,7 +1,11 @@
+import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConnectionsService } from '../../connections/services/connections.service';
 import { ContactsService } from '../../contacts/contacts.service';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
+import { lockInterfaceForRestriction } from '../../interfaces/interface-companies';
+import { lockInterfaceInstances } from '../../interfaces/interface-instance-write';
+import { bindingUsageFingerprint } from '../../applications/application-company-removal';
 import { KnowledgeService } from '../../knowledge/knowledge.service';
 import { LocationsService } from '../../locations/locations.service';
 import { budgetLineReferenceNumbers } from '../../common/resolve-item-id';
@@ -43,6 +47,7 @@ export type AiDeleteTarget = {
 export type AiPreparedDelete = {
   target: AiDeleteTarget;
   impact: AiDeleteImpact;
+  bindingUsage?: string;
 };
 
 /** What the person asked besides the record: an interface's bindings may go with it, if they say so. */
@@ -221,7 +226,7 @@ export class AiDeleteMutationSupportService {
             title: found.label,
             updatedAt: isoTimestamp(found.row.updated_at),
           },
-          impact: await this.connectionImpact(context, found.id),
+          ...await this.connectionImpact(context, found.id),
         };
       }
       case 'interfaces': {
@@ -232,6 +237,7 @@ export class AiDeleteMutationSupportService {
           throw this.interfaceBindingsRefusal(found.label, bindings);
         }
         return {
+          bindingUsage: await bindingUsageFingerprint(context.manager, context.tenantId, { interfaceId: found.id }),
           target: {
             entityType,
             id: found.id,
@@ -611,7 +617,7 @@ export class AiDeleteMutationSupportService {
    * that lose it are named only for a reader of the applications, and its linked documents only
    * for a reader of the knowledge library; anyone else sees them counted among the other links.
    */
-  private async connectionImpact(context: AiExecutionContextWithManager, connectionId: string): Promise<AiDeleteImpact> {
+  private async connectionImpact(context: AiExecutionContextWithManager, connectionId: string) {
     const [row] = await context.manager.query(
       `SELECT
          (SELECT count(*)::int FROM connection_legs WHERE tenant_id = $1 AND connection_id = $2) AS hops,
@@ -621,6 +627,8 @@ export class AiDeleteMutationSupportService {
             FROM interface_connection_links l
             JOIN interface_bindings b ON b.tenant_id = l.tenant_id AND b.id = l.interface_binding_id
            WHERE l.tenant_id = $1 AND l.connection_id = $2) AS interfaces,
+         ARRAY(SELECT json_build_array(l.id, l.interface_binding_id, l.shared_config_id, l.notes)
+                 FROM interface_connection_links l WHERE l.tenant_id = $1 AND l.connection_id = $2 ORDER BY l.id) AS links,
          (SELECT count(*)::int FROM document_connections WHERE tenant_id = $1 AND connection_id = $2) AS documents`,
       [context.tenantId, connectionId],
     );
@@ -638,7 +646,9 @@ export class AiDeleteMutationSupportService {
       hidden += counts[family];
       delete counts[family];
     }
-    return hidden > 0 ? { counts, hidden } : { counts };
+    // Keep the card's public counts unchanged when several links belong to one interface.
+    const bindingUsage = createHash('sha256').update(JSON.stringify([context.tenantId, connectionId, row.links])).digest('hex');
+    return { impact: hidden > 0 ? { counts, hidden } : { counts }, bindingUsage };
   }
 
   /**
@@ -776,15 +786,26 @@ export class AiDeleteMutationSupportService {
         return;
       }
       case 'connections': {
+        await context.manager.query('SELECT id FROM connections WHERE tenant_id = $1 AND id = $2 FOR UPDATE',
+          [context.tenantId, targetId]);
         const found = await this.businessRecords.resolveRecordReference(context, 'connections', targetId);
         this.assertNotChanged(entityType, expectedUpdatedAt, isoTimestamp(found.row.updated_at));
-        this.assertImpactUnchanged(entityType, preview, await this.connectionImpact(context, found.id));
+        const { impact, bindingUsage } = await this.connectionImpact(context, found.id);
+        if (preview.mutation_input?.binding_usage !== bindingUsage) {
+          throw new ConflictException(`${LABELS[entityType]} changed after the preview was created.`);
+        }
+        this.assertImpactUnchanged(entityType, preview, impact);
         await this.connections.delete(found.id, context.userId, { manager: context.manager, audit });
         return;
       }
       case 'interfaces': {
+        await lockInterfaceForRestriction(context.manager, context.tenantId, targetId);
+        await lockInterfaceInstances(context.manager, context.tenantId, [targetId]);
         const found = await this.businessRecords.resolveRecordReference(context, 'interfaces', targetId);
         this.assertNotChanged(entityType, expectedUpdatedAt, isoTimestamp(found.row.updated_at));
+        if (preview.mutation_input?.binding_usage !== await bindingUsageFingerprint(context.manager, context.tenantId, { interfaceId: found.id })) {
+          throw new ConflictException(`${LABELS[entityType]} changed after the preview was created.`);
+        }
         const impact = await this.interfaceImpact(context, found.id);
         this.assertImpactUnchanged(entityType, preview, impact);
         const deleteRelatedBindings = preview.mutation_input?.delete_related_bindings === true;

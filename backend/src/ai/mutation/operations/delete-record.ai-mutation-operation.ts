@@ -106,7 +106,7 @@ export class DeleteRecordAiMutationOperation implements AiMutationOperation<Dele
     input: DeleteRecordInput,
   ): Promise<AiPreparedMutationPreview> {
     const deleteRelatedBindings = input.delete_related_bindings === true;
-    const { target, impact } = await this.support.prepare(context, input.entity_type, input.ref, {
+    const { target, impact, bindingUsage } = await this.support.prepare(context, input.entity_type, input.ref, {
       deleteRelatedBindings,
     });
     return {
@@ -116,6 +116,7 @@ export class DeleteRecordAiMutationOperation implements AiMutationOperation<Dele
         entity_type: target.entityType,
         ref: target.ref ?? target.id,
         ...(target.entityType === 'interfaces' ? { delete_related_bindings: deleteRelatedBindings } : {}),
+        ...(bindingUsage ? { binding_usage: bindingUsage } : {}),
       },
       currentValues: {
         target_ref: target.ref,

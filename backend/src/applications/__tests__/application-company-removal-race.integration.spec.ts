@@ -5,6 +5,7 @@ import type { EntityManager, QueryRunner } from 'typeorm';
 import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
+import { seedApps, seedInterface } from '../../interfaces/__tests__/interface-seed-helpers';
 import { InterfaceEntity } from '../../interfaces/interface.entity';
 import { InterfaceLeg } from '../../interfaces/interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../../interfaces/interface-middleware-application.entity';
@@ -169,7 +170,37 @@ async function sourceChangeDuringARestriction() {
   });
 }
 
+async function bulkEditWithoutEffects() {
+  await withRace('company-bulk-no-effects', async (race) => {
+    const { tenantId } = race;
+    const { source, company, connection } = await race.seedWith(async (runner) => {
+      const apps = await seedApps(runner, tenantId);
+      const { bindingId } = await seedInterface(runner, tenantId, apps, { name: 'Orders' });
+      const [{ id: company }, { id: removed }] = await runner.query(
+        "INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1,'A','FR','Brest'), ($1,'B','FR','Brest') RETURNING id", [tenantId]);
+      await holds(runner, tenantId, apps.source, [company, removed]);
+      await holds(runner, tenantId, apps.target, [company]);
+      const [{ id: connection }] = await runner.query(
+        "INSERT INTO connections (tenant_id, name, topology) VALUES ($1,'Orders','server_to_server') RETURNING id", [tenantId]);
+      await runner.query('INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) VALUES ($1,$2,$3)',
+        [tenantId, bindingId, connection]);
+      return { source: apps.source, company, connection };
+    });
+    const holder = await race.open('connection writer');
+    const bulk = await race.open('bulk edit');
+    const held = race.gate(holder, { match: sql.lockOn('connections'), when: 'after', label: 'connection held' });
+    const write = race.start(holder, (m) => m.query(
+      'SELECT id FROM connections WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [tenantId, connection]));
+    assert.equal(await progress(write, { party: holder, gate: held }), 'gated');
+    const edit = race.start(bulk, (manager) => services(manager).owners.bulkReplaceCompanies(source, [company], null, { manager }));
+    assert.equal(await progress(edit, { party: bulk }), 'settled', 'the check cannot remove bindings and takes no connection lock');
+    held.release();
+    await Promise.all([edit, write]);
+  });
+}
+
 void runRaceSpecs('application-company-removal-race', [
+  ['a bulk edit without effects can proceed while its connection is locked', bulkEditWithoutEffects],
   ['two removals of the same company', twoRemovalsOfTheSameCompany],
   ['a restriction written during a guided removal', restrictionDuringARemoval],
   ['a change of source during a restriction', sourceChangeDuringARestriction],

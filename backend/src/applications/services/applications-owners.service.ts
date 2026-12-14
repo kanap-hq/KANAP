@@ -544,20 +544,21 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
     guided: { userId: string | null; fingerprint: string | null; audit?: AuditSourceOptions; locked: ReadonlySet<string> },
   ): Promise<AuditSourceOptions | undefined> {
     if (removedCompanies.length === 0) return guided.audit;
-    await lockCompanyRemoval(mg, app.tenant_id, app.id, removedCompanies, guided.locked);
+    const parents = await lockCompanyRemoval(mg, app.tenant_id, app.id, guided.locked, guided.fingerprint);
     const removal = await planCompanyRemoval(mg, app.tenant_id, app.id, removedCompanies, guided.userId, addedCompanies);
-    if (removal.items.length === 0) return guided.audit;
+    if (removal.items.length === 0 && !guided.fingerprint) return guided.audit;
     assertRemovalRuns(removal, guided.fingerprint, 'APPLICATION');
     const audit = guided.audit?.source ? guided.audit : { source: COMPANY_REMOVAL_SOURCE, sourceRef: randomUUID() };
     await runCompanyRemoval(mg, app.tenant_id, removal, {
       audit: this.audit,
       userId: guided.userId,
       source: audit,
-      deleteInterface: async (id) => {
+      deleteInterfaces: async (ids) => {
         if (!this.interfaces) throw new Error('The delete of interfaces is not available.');
-        await this.interfaces.delete(id, guided.userId, { manager: mg, deleteRelatedBindings: true, audit });
+        await this.interfaces.deleteForCompanyRemoval(mg, ids, guided.userId, audit, parents);
       },
     });
+    await parents.cleanup(guided.userId, COMPANY_REMOVAL_SOURCE, audit);
     return audit;
   }
 

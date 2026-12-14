@@ -1,15 +1,15 @@
-import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { takenRefusal } from '../common/duplicate-name';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, In, Raw, Repository } from 'typeorm';
 import { InterfaceBinding } from './interface-binding.entity';
 import { InterfaceEntity } from '../interfaces/interface.entity';
 import { InterfaceLeg } from '../interfaces/interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../interfaces/interface-middleware-application.entity';
 import { AppInstance } from '../app-instances/app-instance.entity';
 import { Application } from '../applications/application.entity';
-import { AuditService } from '../audit/audit.service';
-import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
+import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
+import { ItOpsSettingsService, type ItOpsSettings } from '../it-ops-settings/it-ops-settings.service';
 import { resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
 import { InterfaceConnectionLink } from '../interface-connection-links/interface-connection-link.entity';
 import { Connection } from '../connections/connection.entity';
@@ -31,6 +31,18 @@ function bindingTaken(environment: string) {
     code: 'INTERFACE_BINDING_TAKEN', params: { environment },
   });
 }
+
+/** The legacy response has no internal parent or sharing keys. */
+function bindingResponse(binding: InterfaceBinding) {
+  const { interface_instance_id, shared_config_id, shared_leg_id, is_private, ...response } = binding;
+  return response;
+}
+
+function linkResponse({ shared_config_id, private_binding, ...link }: InterfaceConnectionLink) {
+  return link;
+}
+
+type WriteOptions = { manager?: EntityManager; audit?: AuditSourceOptions };
 
 @Injectable()
 export class InterfaceBindingsService {
@@ -75,14 +87,12 @@ export class InterfaceBindingsService {
   }
 
   // Status is stored as a lifecycle string on the binding
-  private async normalizeStatus(
+  private normalizeStatus(
     value: unknown,
-    tenantId: string,
-    manager?: EntityManager,
+    settings: ItOpsSettings,
     fallback: string = 'proposed',
     held?: string | null,
-  ): Promise<BindingLifecycle> {
-    const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, manager);
+  ): BindingLifecycle {
     const allowed = (settings.lifecycleStates || []).map((item) => item.code);
     const fallbackCode = this.pickLifecycleFallback(fallback, allowed);
     if (value === undefined || value === null || String(value).trim() === '') {
@@ -99,45 +109,58 @@ export class InterfaceBindingsService {
   }
 
   /** Rule P7: a retired mode, or one the catalog does not know, only on the binding that holds it. */
-  private async normalizeAuthMode(
+  private normalizeAuthMode(
     value: unknown,
-    tenantId: string,
-    manager?: EntityManager,
+    settings: ItOpsSettings,
     held?: string | null,
-  ): Promise<string | null> {
+  ): string | null {
     if (value == null || value === '') return null;
     const code = String(value || '').trim();
     if (!code) return null;
-    const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, manager);
     return resolveOfferedCatalogCode(code, settings.interfaceAuthModes || [], { held, what: 'authentication mode', list: 'interfaceAuthModes' });
   }
 
   private async ensureInterface(id: string, manager?: EntityManager) {
     const repo = this.getInterfaceRepo(manager);
-    const entity = await repo.findOne({ where: { id } });
+    const entity = await repo.findOne({ where: { id, tenant_id: Raw((column) => `${column} = app_current_tenant()`) } });
     if (!entity) throw new NotFoundException('Interface not found');
     return entity;
   }
 
-  private async ensureLeg(id: string, interfaceId: string, manager?: EntityManager) {
+  private async ensureLeg(id: string, interfaceId: string, tenantId: string, manager: EntityManager) {
     const repo = this.getLegRepo(manager);
-    const leg = await repo.findOne({ where: { id, interface_id: interfaceId } as any });
+    const leg = await repo.findOne({ where: { id, tenant_id: tenantId, interface_id: interfaceId } });
     if (!leg) throw new BadRequestException('Interface leg not found');
     return leg;
   }
 
-  private async ensureInstance(id: string, manager?: EntityManager) {
-    const repo = this.getInstanceRepo(manager);
-    const instance = await repo.findOne({ where: { id } });
-    if (!instance) throw new BadRequestException('App instance not found');
-    return instance;
+  private async deployments(sourceId: string, targetId: string, tenantId: string, mg: EntityManager) {
+    const rows = await this.getInstanceRepo(mg).findBy({ tenant_id: tenantId, id: In([sourceId, targetId]) });
+    const sourceDeployment = rows.find((row) => row.id === sourceId.toLowerCase());
+    const targetDeployment = rows.find((row) => row.id === targetId.toLowerCase());
+    if (!sourceDeployment || !targetDeployment) throw new BadRequestException('App instance not found');
+    return { sourceDeployment, targetDeployment };
   }
 
-  private async ensureIntegrationTool(id: string, manager?: EntityManager) {
-    const repo = this.getApplicationRepo(manager);
-    const app = await repo.findOne({ where: { id } });
+  private async ensureIntegrationTool(id: string, tenantId: string, manager: EntityManager) {
+    const app = await this.getApplicationRepo(manager).findOne({ where: { id, tenant_id: tenantId } });
     if (!app) throw new BadRequestException('Integration tool application not found');
     return app;
+  }
+
+  private async lockExisting(mg: EntityManager, bindingId: string, payload?: any) {
+    const [found] = await mg.query(
+      `SELECT tenant_id, interface_id FROM interface_bindings
+        WHERE tenant_id = app_current_tenant() AND id = $1`, [bindingId],
+    );
+    if (!found) throw new NotFoundException('Binding not found');
+    const parents = await lockBindingWrite(mg, found.tenant_id, found.interface_id, bindingId, payload);
+    // Apply patches to the row as it stands after the wait, including unrelated changes.
+    const existing = await this.getRepo(mg).findOne({
+      where: { tenant_id: found.tenant_id, id: bindingId, interface_id: found.interface_id },
+    });
+    if (!existing) throw new NotFoundException('Binding not found');
+    return { existing, parents };
   }
 
   /**
@@ -241,28 +264,30 @@ export class InterfaceBindingsService {
     payload: any,
     tenantId: string,
     userId: string | null,
-    opts?: { manager?: EntityManager },
+    opts?: WriteOptions,
   ) {
     const mg = opts?.manager ?? this.repo.manager;
     const repo = this.getRepo(mg);
     if (!payload || typeof payload !== 'object') throw new BadRequestException('Body is required');
     if (!tenantId) throw new BadRequestException('Tenant context is required');
 
-    const targetInterface = await this.ensureInterface(interfaceId, mg);
     if (!payload.interface_leg_id) throw new BadRequestException('interface_leg_id is required');
     if (!payload.source_instance_id) throw new BadRequestException('source_instance_id is required');
     if (!payload.target_instance_id) throw new BadRequestException('target_instance_id is required');
 
-    const leg = await this.ensureLeg(payload.interface_leg_id, interfaceId, mg);
-    const sourceInstance = await this.ensureInstance(payload.source_instance_id, mg);
-    const targetInstance = await this.ensureInstance(payload.target_instance_id, mg);
-
-    await this.validateInstanceAlignment(targetInterface, leg, sourceInstance, targetInstance, mg);
-    await lockBindingWrite(mg, tenantId, targetInterface, [sourceInstance.id, targetInstance.id]);
+    const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, mg);
+    const parents = await lockBindingWrite(mg, tenantId, interfaceId, null, payload);
+    const targetInterface = await this.ensureInterface(interfaceId, mg);
+    const leg = await this.ensureLeg(payload.interface_leg_id, interfaceId, tenantId, mg);
+    const { sourceDeployment, targetDeployment } = await this.deployments(
+      payload.source_instance_id, payload.target_instance_id, tenantId, mg,
+    );
+    await this.validateInstanceAlignment(targetInterface, leg, sourceDeployment, targetDeployment, mg);
     // A leg holds one binding per environment: a taken one is refused as such, before rule I3.
-    const environment = sourceInstance.environment;
+    const environment = sourceDeployment.environment;
     const duplicate = await repo.findOne({
       where: {
+        tenant_id: tenantId,
         interface_leg_id: leg.id,
         environment,
       } as any,
@@ -271,7 +296,7 @@ export class InterfaceBindingsService {
       throw bindingTaken(environment);
     }
     await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
-      source_instance_id: sourceInstance.id, target_instance_id: targetInstance.id, environment,
+      source_instance_id: sourceDeployment.id, target_instance_id: targetDeployment.id, environment,
     });
 
     const binding = repo.create({
@@ -279,26 +304,28 @@ export class InterfaceBindingsService {
       interface_id: interfaceId,
       interface_leg_id: leg.id,
       environment,
-      source_instance_id: sourceInstance.id,
-      target_instance_id: targetInstance.id,
+      source_instance_id: sourceDeployment.id,
+      target_instance_id: targetDeployment.id,
       source_endpoint: this.normalizeNullable(payload.source_endpoint),
       target_endpoint: this.normalizeNullable(payload.target_endpoint),
       trigger_details: this.normalizeNullable(payload.trigger_details),
       env_job_name: this.normalizeNullable(payload.env_job_name),
-      authentication_mode: await this.normalizeAuthMode(payload.authentication_mode, tenantId, mg),
+      authentication_mode: this.normalizeAuthMode(payload.authentication_mode, settings),
       monitoring_url: this.normalizeNullable(payload.monitoring_url),
       env_notes: this.normalizeNullable(payload.env_notes),
-      status: await this.normalizeStatus(payload.status, tenantId, mg, 'proposed'),
+      status: this.normalizeStatus(payload.status, settings),
       integration_tool_application_id: payload.integration_tool_application_id
-        ? (await this.ensureIntegrationTool(payload.integration_tool_application_id, mg)).id
+        ? (await this.ensureIntegrationTool(payload.integration_tool_application_id, tenantId, mg)).id
         : null,
     });
+    [binding.interface_instance_id] = await parents.resolve([binding]);
     const saved = await repo.save(binding);
     await this.audit.log(
-      { table: 'interface_bindings', recordId: saved.id, action: 'create', before: null, after: saved, userId },
+      { table: 'interface_bindings', recordId: saved.id, action: 'create', before: null, after: saved, userId, ...opts?.audit },
       { manager: mg },
     );
-    return saved;
+    await parents.cleanup(userId, 'binding_created', opts?.audit);
+    return bindingResponse(saved);
   }
 
   async update(
@@ -306,40 +333,34 @@ export class InterfaceBindingsService {
     payload: any,
     tenantId: string,
     userId: string | null,
-    opts?: { manager?: EntityManager },
+    opts?: WriteOptions,
   ) {
-    const repo = this.getRepo(opts?.manager);
+    const mg = opts?.manager ?? this.repo.manager;
+    const repo = this.getRepo(mg);
     if (!payload || typeof payload !== 'object') throw new BadRequestException('Body is required');
     if (!tenantId) throw new BadRequestException('Tenant context is required');
 
-    const existing = await repo.findOne({ where: { id: bindingId } });
-    if (!existing) throw new NotFoundException('Binding not found');
-    const targetInterface = await this.ensureInterface(existing.interface_id, opts?.manager);
-    const leg = await this.ensureLeg(existing.interface_leg_id, existing.interface_id, opts?.manager);
+    const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, mg);
+    const { existing, parents } = await this.lockExisting(mg, bindingId, payload);
+    if (existing.tenant_id !== tenantId) throw new NotFoundException('Binding not found');
     const before = { ...existing };
-
     if (payload.source_instance_id || payload.target_instance_id) {
-      const newSourceId = payload.source_instance_id ?? existing.source_instance_id;
-      const newTargetId = payload.target_instance_id ?? existing.target_instance_id;
-      const sourceInstance = await this.ensureInstance(newSourceId, opts?.manager);
-      const targetInstance = await this.ensureInstance(newTargetId, opts?.manager);
-      await this.validateInstanceAlignment(
-        targetInterface,
-        leg,
-        sourceInstance,
-        targetInstance,
-        opts?.manager ?? this.repo.manager,
+      const targetInterface = await this.ensureInterface(existing.interface_id, mg);
+      const leg = await this.ensureLeg(existing.interface_leg_id, existing.interface_id, tenantId, mg);
+      const { sourceDeployment, targetDeployment } = await this.deployments(
+        payload.source_instance_id ?? existing.source_instance_id,
+        payload.target_instance_id ?? existing.target_instance_id, tenantId, mg,
       );
+      await this.validateInstanceAlignment(targetInterface, leg, sourceDeployment, targetDeployment, mg);
       // Rule I3 when the binding names other deployments; a binding kept on its deployments stays as it is.
       // A taken environment is refused as such, before the rule (as on a creation).
-      const movesDeployments = newSourceId !== existing.source_instance_id || newTargetId !== existing.target_instance_id;
-      const mg = opts?.manager ?? this.repo.manager;
-      if (movesDeployments) await lockBindingWrite(mg, tenantId, targetInterface, [sourceInstance.id, targetInstance.id]);
+      const movesDeployments = sourceDeployment.id !== existing.source_instance_id || targetDeployment.id !== existing.target_instance_id;
 
-      const nextEnvironment = sourceInstance.environment;
+      const nextEnvironment = sourceDeployment.environment;
       if (nextEnvironment !== existing.environment) {
         const duplicate = await repo.findOne({
           where: {
+            tenant_id: tenantId,
             interface_leg_id: existing.interface_leg_id,
             environment: nextEnvironment,
           } as any,
@@ -350,12 +371,12 @@ export class InterfaceBindingsService {
       }
       if (movesDeployments) {
         await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
-          source_instance_id: sourceInstance.id, target_instance_id: targetInstance.id, environment: nextEnvironment,
+          source_instance_id: sourceDeployment.id, target_instance_id: targetDeployment.id, environment: nextEnvironment,
         });
       }
 
-      existing.source_instance_id = newSourceId;
-      existing.target_instance_id = newTargetId;
+      existing.source_instance_id = sourceDeployment.id;
+      existing.target_instance_id = targetDeployment.id;
       existing.environment = nextEnvironment;
     }
 
@@ -372,12 +393,7 @@ export class InterfaceBindingsService {
       existing.env_job_name = this.normalizeNullable(payload.env_job_name);
     }
     if (payload.authentication_mode !== undefined) {
-      existing.authentication_mode = await this.normalizeAuthMode(
-        payload.authentication_mode,
-        tenantId,
-        opts?.manager,
-        existing.authentication_mode,
-      );
+      existing.authentication_mode = this.normalizeAuthMode(payload.authentication_mode, settings, existing.authentication_mode);
     }
     if (payload.monitoring_url !== undefined) {
       existing.monitoring_url = this.normalizeNullable(payload.monitoring_url);
@@ -386,31 +402,35 @@ export class InterfaceBindingsService {
       existing.env_notes = this.normalizeNullable(payload.env_notes);
     }
     if (payload.status !== undefined) {
-      existing.status = await this.normalizeStatus(payload.status ?? existing.status, tenantId, opts?.manager, existing.status, existing.status);
+      existing.status = this.normalizeStatus(payload.status ?? existing.status, settings, existing.status ?? 'proposed', existing.status);
     }
     if (payload.integration_tool_application_id !== undefined) {
       existing.integration_tool_application_id = payload.integration_tool_application_id
-        ? (await this.ensureIntegrationTool(payload.integration_tool_application_id, opts?.manager)).id
+        ? (await this.ensureIntegrationTool(payload.integration_tool_application_id, tenantId, mg)).id
         : null;
+    }
+    if (!existing.interface_instance_id || existing.environment !== before.environment) {
+      [existing.interface_instance_id] = await parents.resolve([existing]);
     }
     existing.updated_at = new Date();
     const saved = await repo.save(existing);
     await this.audit.log(
-      { table: 'interface_bindings', recordId: saved.id, action: 'update', before, after: saved, userId },
-      { manager: opts?.manager },
+      { table: 'interface_bindings', recordId: saved.id, action: 'update', before, after: saved, userId, ...opts?.audit },
+      { manager: mg },
     );
-    return saved;
+    await parents.cleanup(userId, 'binding_moved', opts?.audit);
+    return bindingResponse(saved);
   }
 
-  async delete(bindingId: string, userId: string | null, opts?: { manager?: EntityManager }) {
-    const repo = this.getRepo(opts?.manager);
-    const binding = await repo.findOne({ where: { id: bindingId } });
-    if (!binding) throw new NotFoundException('Binding not found');
-    await repo.delete({ id: bindingId } as any);
+  async delete(bindingId: string, userId: string | null, opts?: WriteOptions) {
+    const mg = opts?.manager ?? this.repo.manager;
+    const { existing, parents } = await this.lockExisting(mg, bindingId);
+    await this.getRepo(mg).delete({ tenant_id: existing.tenant_id, id: bindingId });
     await this.audit.log(
-      { table: 'interface_bindings', recordId: bindingId, action: 'delete', before: binding, after: null, userId },
-      { manager: opts?.manager },
+      { table: 'interface_bindings', recordId: bindingId, action: 'delete', before: existing, after: null, userId, ...opts?.audit },
+      { manager: mg },
     );
+    await parents.cleanup(userId, 'binding_deleted', opts?.audit);
     return { deleted: true };
   }
 
@@ -422,7 +442,7 @@ export class InterfaceBindingsService {
     if (!tenantId) throw new BadRequestException('Tenant context is required');
     const mg = opts?.manager ?? this.repo.manager;
 
-    const binding = await this.getRepo(mg).findOne({ where: { id: bindingId } });
+    const binding = await this.getRepo(mg).findOne({ where: { tenant_id: tenantId, id: bindingId } });
     if (!binding) throw new NotFoundException('Binding not found');
 
     const rows: Array<{
@@ -451,10 +471,10 @@ export class InterfaceBindingsService {
          c.data_class,
          c.contains_pii
        FROM interface_connection_links l
-       JOIN connections c ON c.id = l.connection_id
-       WHERE l.interface_binding_id = $1
+       JOIN connections c ON c.tenant_id = l.tenant_id AND c.id = l.connection_id
+       WHERE l.tenant_id = $2 AND l.interface_binding_id = $1
        ORDER BY c.name ASC, c.connection_reference ASC`,
-      [bindingId],
+      [bindingId, tenantId],
     );
 
     return {
@@ -490,25 +510,30 @@ export class InterfaceBindingsService {
     if (!connectionId) throw new BadRequestException('connection_id is required');
 
     const mg = opts?.manager ?? this.repo.manager;
-    const binding = await this.getRepo(mg).findOne({ where: { id: bindingId } });
+    const binding = await this.getRepo(mg).findOne({
+      where: { tenant_id: tenantId, id: bindingId }, lock: { mode: 'for_key_share' },
+    });
     if (!binding) throw new NotFoundException('Binding not found');
 
     const connRepo = mg.getRepository(Connection);
-    const conn = await connRepo.findOne({ where: { id: connectionId } });
-    if (!conn) throw new BadRequestException('Connection not found');
+    const where = { tenant_id: tenantId, id: connectionId };
+    if (!await connRepo.existsBy(where)) throw new BadRequestException('Connection not found');
+    // Re-read the risk mode and the links after any concurrent last-link removal.
+    const conn = await connRepo.findOne({ where, lock: { mode: 'pessimistic_write' } });
+    if (!conn) throw new ConflictException({ code: 'parent_gone', message: 'The connection was deleted meanwhile. Reload the page.' });
 
     const linkRepo = this.getLinkRepo(mg);
     const existing = await linkRepo.findOne({
-      where: { interface_binding_id: bindingId, connection_id: connectionId } as any,
+      where: { tenant_id: tenantId, interface_binding_id: bindingId, connection_id: connectionId },
     });
     if (existing) {
-      return existing;
+      return linkResponse(existing);
     }
 
     // Determine if this will be the first link for the connection
     const beforeCountRows: Array<{ c: string }> = await mg.query(
-      `SELECT COUNT(*)::text AS c FROM interface_connection_links WHERE connection_id = $1`,
-      [connectionId],
+      `SELECT COUNT(*)::text AS c FROM interface_connection_links WHERE tenant_id = $2 AND connection_id = $1`,
+      [connectionId, tenantId],
     );
     const hadLinks = Number(beforeCountRows[0]?.c || '0') > 0;
 
@@ -545,7 +570,7 @@ export class InterfaceBindingsService {
       );
     }
 
-    return saved;
+    return linkResponse(saved);
   }
 
   async deleteConnectionLink(
@@ -557,38 +582,26 @@ export class InterfaceBindingsService {
     const mg = opts?.manager ?? this.repo.manager;
     const linkRepo = this.getLinkRepo(mg);
     const link = await linkRepo.findOne({
-      where: { id: linkId, interface_binding_id: bindingId } as any,
+      where: { id: linkId, interface_binding_id: bindingId, tenant_id: Raw((column) => `${column} = app_current_tenant()`) },
     });
     if (!link) throw new NotFoundException('Link not found');
     const connectionId = link.connection_id;
-    await linkRepo.delete({ id: linkId } as any);
-
-    if (connectionId) {
-      const remaining: Array<{ c: string }> = await mg.query(
-        `SELECT COUNT(*)::text AS c FROM interface_connection_links WHERE connection_id = $1`,
-        [connectionId],
+    const tenantId = link.tenant_id;
+    // Keep the connection before its links in the same order as guided removals.
+    const connRepo = mg.getRepository(Connection);
+    const conn = await connRepo.findOne({
+      where: { tenant_id: tenantId, id: connectionId }, lock: { mode: 'pessimistic_write' },
+    });
+    const removed = await linkRepo.delete({ tenant_id: tenantId, id: linkId, interface_binding_id: bindingId, connection_id: connectionId });
+    if (!removed.affected) throw new NotFoundException('Link not found');
+    if (conn?.risk_mode === 'derived' && !await linkRepo.existsBy({ tenant_id: tenantId, connection_id: connectionId })) {
+      const before = { ...conn };
+      conn.risk_mode = 'manual';
+      const saved = await connRepo.save(conn);
+      await this.audit.log(
+        { table: 'connections', recordId: connectionId, action: 'update', before, after: saved, userId },
+        { manager: mg },
       );
-      const count = Number(remaining[0]?.c || '0');
-      if (count === 0) {
-        const connRepo = mg.getRepository(Connection);
-        const conn = await connRepo.findOne({ where: { id: connectionId } });
-        if (conn && conn.risk_mode === 'derived') {
-          const before = { ...conn };
-          conn.risk_mode = 'manual';
-          const saved = await connRepo.save(conn);
-          await this.audit.log(
-            {
-              table: 'connections',
-              recordId: connectionId,
-              action: 'update',
-              before,
-              after: saved,
-              userId,
-            },
-            { manager: mg },
-          );
-        }
-      }
     }
 
     return { deleted: true };
@@ -606,7 +619,7 @@ export class InterfaceBindingsService {
     }
 
     const middlewareRepo = this.getMiddlewareRepo(manager);
-    const middleware = await middlewareRepo.find({ where: { interface_id: intf.id } as any });
+    const middleware = await middlewareRepo.find({ where: { interface_id: intf.id, tenant_id: intf.tenant_id } });
     const middlewareAppIds = new Set(middleware.map((m) => m.application_id));
 
     const matchesRole = (role: string, appId: string): boolean => {

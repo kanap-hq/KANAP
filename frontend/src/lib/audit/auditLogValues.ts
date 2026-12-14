@@ -467,6 +467,9 @@ const ORDINARY_VALUE_TABLES = new Set(['portfolio_sources', 'portfolio_categorie
  */
 const OMITTED_PATHS = new Set([
   'ai_settings.builtin_provider.key', 'platform_ai_config.disclosure_key',
+  // Interface environments are named by the environment itself, as on the History tab.
+  'interface_bindings.interface_instance_id', 'interface_bindings.shared_config_id', 'interface_bindings.shared_leg_id',
+  'interface_bindings.is_private', 'interface_legs.shared_leg_id', 'interface_instances.cause',
   'spend_allocations.rule_id', 'capex_allocations.rule_id', 'spend_versions.fx_rate_set_id', 'capex_versions.fx_rate_set_id',
 ]);
 

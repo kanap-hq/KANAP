@@ -49,16 +49,6 @@ export async function checkCopyCompany(
   return companyId;
 }
 
-/**
- * The deployments of the interface's source and target applications, `FOR SHARE` in id order, before
- * the plan reads them: a change of their companies waits for the copy, or the copy reads it.
- */
-export async function lockCopyDeployments(mg: EntityManager, tenantId: string, apps: Array<string | null>): Promise<void> {
-  const ids = apps.filter((id): id is string => !!id);
-  if (ids.length === 0) return;
-  await mg.query(`SELECT id FROM app_instances WHERE tenant_id = $1 AND application_id = ANY($2::uuid[]) ORDER BY id FOR SHARE`, [tenantId, ids]);
-}
-
 /** The plan of the bindings of `interfaceId` copied for `companyId` (checked by `checkCopyCompany`). */
 export async function planCopyForCompany(mg: EntityManager, tenantId: string, interfaceId: string, companyId: string): Promise<CopyForCompanyPlan> {
   const world = await readRuleWorld(mg, tenantId, [interfaceId]);

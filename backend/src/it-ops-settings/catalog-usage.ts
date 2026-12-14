@@ -37,10 +37,23 @@ const interfaces = (column: string): UsageSource => ({ record: 'interfaces', tab
 const connections = (...columns: string[]): UsageSource => ({ record: 'connections', table: 'connections', predicates: columns.map((column) => ({ kind: 'scalar', table: 'connections', column })) });
 const connectionLegs = (column: string, kind: 'scalar' | 'array' = 'scalar'): UsageSource => ({ record: 'connections', table: 'connections', predicates: [{ kind, table: 'connection_legs', column, recordId: 'connection_id' }] });
 const interfaceLegs = (column: string): UsageSource => ({ record: 'interfaces', table: 'interfaces', predicates: [{ kind: 'scalar', table: 'interface_legs', column, recordId: 'interface_id' }] });
+const sharedLegs = (column: string): UsageSource => ({ record: 'interfaces', table: 'interface_shared_legs', predicates: [{ kind: 'scalar', table: 'interface_shared_legs', column }] });
+const sharedConfigs = (column: string): UsageSource => ({ record: 'interface_bindings', table: 'interface_shared_configs', predicates: [{ kind: 'scalar', table: 'interface_shared_configs', column }] });
 
 export const CATALOG_USAGE: Record<string, UsageSource[]> = {
   applicationCategories: [applications('category')],
-  lifecycleStates: [applications('lifecycle'), assets('status'), technologies('lifecycle'), interfaces('lifecycle'), connections('lifecycle'), { record: 'app_instances', table: 'app_instances', predicates: [{ kind: 'scalar', table: 'app_instances', column: 'lifecycle' }] }, { record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column: 'status' }] }],
+  lifecycleStates: [
+    applications('lifecycle'), assets('status'), technologies('lifecycle'),
+    // A retained lifecycle on a path still protects the value. Count its interface just once.
+    { ...interfaces('lifecycle'), predicates: [
+      { kind: 'scalar', table: 'interfaces', column: 'lifecycle' },
+      { kind: 'scalar', table: 'interface_instances', column: 'lifecycle', recordId: 'interface_id' },
+    ] },
+    connections('lifecycle'),
+    { record: 'app_instances', table: 'app_instances', predicates: [{ kind: 'scalar', table: 'app_instances', column: 'lifecycle' }] },
+    { record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column: 'status' }] },
+    sharedConfigs('status'),
+  ],
   dataClasses: [applications('data_class'), interfaces('data_class'), connections('data_class')],
   businessCriticalityLevels: [applications('criticality'), interfaces('criticality'), connections('criticality')],
   cyberCriticalityLevels: [applications('cyber_criticality'), technologies('cyber_criticality')],
@@ -58,10 +71,10 @@ export const CATALOG_USAGE: Record<string, UsageSource[]> = {
   connectionTypes: [{ record: 'connections', table: 'connections', predicates: [{ kind: 'scalar', table: 'connection_protocols', column: 'connection_type_code', recordId: 'connection_id' }, { kind: 'array', table: 'connection_legs', column: 'protocol_codes', recordId: 'connection_id' }] }],
   pathHopFunctions: [connectionLegs('function_code')],
   interfaceDataCategories: [interfaces('data_category')],
-  interfaceTriggerTypes: [interfaceLegs('trigger_type')],
-  interfacePatterns: [interfaceLegs('integration_pattern')],
-  interfaceFormats: [interfaceLegs('data_format')],
-  interfaceAuthModes: [{ record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column: 'authentication_mode' }] }],
+  interfaceTriggerTypes: [interfaceLegs('trigger_type'), sharedLegs('trigger_type')],
+  interfacePatterns: [interfaceLegs('integration_pattern'), sharedLegs('integration_pattern')],
+  interfaceFormats: [interfaceLegs('data_format'), sharedLegs('data_format')],
+  interfaceAuthModes: [{ record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column: 'authentication_mode' }] }, sharedConfigs('authentication_mode')],
   incidentCategories: [{ record: 'incidents', table: 'incidents', predicates: [{ kind: 'scalar', table: 'incidents', column: 'category' }], listPath: { page: '/it/incidents', field: 'category' } }],
   networkSegments: [{ record: 'subnets', table: 'settings', predicates: [] }],
   technologyFamilies: [technologies('family')],
@@ -179,7 +192,11 @@ export async function countCatalogUsage(manager: EntityManager, tenantId: string
       const rows = await manager.query(usageSql(source), [tenantId, key.code]);
       count = Number(rows[0]?.count ?? 0);
     }
-    if (count > 0) items.push({ record: source.record, count, listPath: 'code' in key ? usageListPath(source, key.code) : undefined });
+    if (count > 0) {
+      const item = items.find((entry) => entry.record === source.record);
+      if (item) item.count += count;
+      else items.push({ record: source.record, count, listPath: 'code' in key ? usageListPath(source, key.code) : undefined });
+    }
   }
   return items;
 }

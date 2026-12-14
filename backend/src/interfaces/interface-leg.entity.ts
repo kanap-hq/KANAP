@@ -2,6 +2,9 @@ import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('interface_legs')
 @Index(['tenant_id', 'interface_id'])
+@Index(['tenant_id', 'shared_leg_id', 'leg_type'])
+@Index(['tenant_id', 'id', 'interface_id'], { unique: true })
+@Index(['tenant_id', 'id', 'shared_leg_id'], { unique: true })
 export class InterfaceLeg {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -12,6 +15,9 @@ export class InterfaceLeg {
   @Column('uuid')
   interface_id!: string;
 
+  @Column('uuid', { nullable: true })
+  shared_leg_id!: string | null;
+
   @Column('text')
   leg_type!: 'extract' | 'transform' | 'load' | 'direct';
 
@@ -21,14 +27,14 @@ export class InterfaceLeg {
   @Column('text')
   to_role!: string;
 
-  @Column('text')
-  trigger_type!: string;
+  @Column('text', { nullable: true })
+  trigger_type!: string | null;
 
-  @Column('text')
-  integration_pattern!: string;
+  @Column('text', { nullable: true })
+  integration_pattern!: string | null;
 
-  @Column('text')
-  data_format!: string;
+  @Column('text', { nullable: true })
+  data_format!: string | null;
 
   @Column('text', { nullable: true })
   job_name!: string | null;

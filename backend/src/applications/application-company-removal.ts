@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { ConflictException, ForbiddenException, HttpStatus } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import type { AuditService, AuditSourceOptions } from '../audit/audit.service';
+import type { AuditEntry, AuditService, AuditSourceOptions } from '../audit/audit.service';
 import type { AuditParent } from '../audit/audit-parent-rules';
-import { countEditedManagedDocuments } from '../common/creation/creation-changes';
+import { countEditedDocumentsByEntity } from '../common/creation/creation-changes';
 import { deploymentLabelText } from '../app-instances/deployment-designation';
 import {
   bindingBreaks,
@@ -13,7 +13,9 @@ import {
   type DeploymentOption,
   type RuleWorld,
 } from '../interface-bindings/binding-rule';
-import { outOfRuleSql } from '../interfaces/interface-companies';
+import { outOfRuleSql, readInterfaceWriteScope } from '../interfaces/interface-companies';
+import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
+import { RecordInUseException } from '../common/record-in-use';
 import { LEVEL_RANK, readRolesPermissions, type PermissionLevel } from '../permissions/permissions.service';
 
 /**
@@ -218,6 +220,15 @@ async function completeThread(
 
   // The bindings of the deployments deleted, in every interface, and those of the interfaces deleted.
   const deleted = [...deletedDeployments];
+  if (deleted.length) {
+    const [used] = await mg.query(
+      `SELECT d.environment, count(*)::int AS total FROM app_instances d
+         JOIN interface_shared_configs c ON c.tenant_id = d.tenant_id AND (c.source_instance_id = d.id OR c.target_instance_id = d.id)
+        WHERE d.tenant_id = $1 AND d.id = ANY($2::uuid[]) GROUP BY d.id, d.environment ORDER BY d.id LIMIT 1`,
+      [tenantId, deleted],
+    );
+    if (used) throw new RecordInUseException('DEPLOYMENT_IN_USE', 'deployment', used.environment, [{ type: 'interface_bindings', total: used.total }]);
+  }
   const ofDeployments: Array<{ id: string; interface_id: string; reference: string | null; name: string; environment: string; leg_type: string; order_index: number; source: string; target: string }> = deleted.length === 0 ? [] : await mg.query(
     `SELECT b.id::text AS id, b.interface_id::text AS interface_id, i.interface_reference AS reference, i.name, b.environment, l.leg_type, l.order_index,
             b.source_instance_id::text AS source, b.target_instance_id::text AS target
@@ -291,7 +302,8 @@ async function completeThread(
        FROM connections c
       WHERE c.tenant_id = $1
         AND EXISTS (SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = c.tenant_id AND l.connection_id = c.id AND l.interface_binding_id = ANY($2::uuid[]))
-        AND NOT EXISTS (SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = c.tenant_id AND l.connection_id = c.id AND l.interface_binding_id <> ALL($2::uuid[]))
+        AND NOT EXISTS (SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = c.tenant_id AND l.connection_id = c.id
+                         AND (l.interface_binding_id IS NULL OR l.interface_binding_id <> ALL($2::uuid[])))
       ORDER BY lower(c.name), c.id`,
     [tenantId, removedBindings],
   );
@@ -312,14 +324,18 @@ async function completeThread(
   const order = { binding: 0, deployment: 1, interface: 2 } as const;
   items.sort((a, b) => order[a.type] - order[b.type] || a.id.localeCompare(b.id));
   if (items.length === 0) return { ...emptyRemoval(companies), blockers };
-  return { companies, items, blockers, effects, fingerprint: fingerprintOf(companies, items, effects, { bindings: removedBindings, assignments: removedAssignments }) };
+  const usage = removedBindings.length ? await bindingUsageFingerprint(mg, tenantId, { bindingIds: removedBindings }) : null;
+  return { companies, items, blockers, effects, fingerprint: fingerprintOf(companies, items, effects, { bindings: removedBindings, assignments: removedAssignments, usage }) };
 }
 
-/** The interfaces of an application (source or target). */
-async function interfacesOfApplication(mg: EntityManager, tenantId: string, appId: string): Promise<string[]> {
+/** Include every deployment endpoint, even when the interface has no middleware declaration. */
+async function interfacesOfApplications(mg: EntityManager, tenantId: string, appIds: string[]): Promise<string[]> {
   const rows: Array<{ id: string }> = await mg.query(
-    `SELECT id::text AS id FROM interfaces WHERE tenant_id = $1 AND (source_application_id = $2 OR target_application_id = $2) ORDER BY id`,
-    [tenantId, appId],
+    `SELECT id FROM interfaces WHERE tenant_id = $1 AND (source_application_id = ANY($2::uuid[]) OR target_application_id = ANY($2::uuid[]))
+     UNION SELECT b.interface_id FROM app_instances d
+       JOIN interface_bindings b ON b.tenant_id = d.tenant_id AND (b.source_instance_id = d.id OR b.target_instance_id = d.id)
+      WHERE d.tenant_id = $1 AND d.application_id = ANY($2::uuid[]) ORDER BY id`,
+    [tenantId, appIds],
   );
   return rows.map((row) => row.id);
 }
@@ -382,7 +398,7 @@ export async function planCompanyRemoval(
   });
   await countInterfaceContents(mg, tenantId, items);
 
-  const world = await readRuleWorld(mg, tenantId, await interfacesOfApplication(mg, tenantId, appId), [appId]);
+  const world = await readRuleWorld(mg, tenantId, await interfacesOfApplications(mg, tenantId, [appId]), [appId]);
   const added = addedCompanyIds.filter((id) => !gone.has(id));
   for (const company of await companiesNamed(mg, tenantId, added.filter((id) => !world.companyNames.has(id)))) world.companyNames.set(company.id, company.name);
   const change: ThreadChange = { application: { id: appId, companyIds, added }, deployments: new Map(), interfaces: new Map() };
@@ -441,8 +457,10 @@ async function countInterfaceContents(mg: EntityManager, tenantId: string, items
        FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`,
     [tenantId, deleted.map((item) => item.id)],
   );
+  const byId = new Map(counts.map((row) => [row.id, row]));
+  const specifications = await countEditedDocumentsByEntity(mg, tenantId, 'interfaces', [...byId.keys()]);
   for (const item of deleted) {
-    const row = counts.find((count) => count.id === item.id);
+    const row = byId.get(item.id);
     item.contents = {
       legs: row?.legs ?? 0,
       bindings: row?.bindings ?? 0,
@@ -451,7 +469,7 @@ async function countInterfaceContents(mg: EntityManager, tenantId: string, items
       dependencies: row?.dependencies ?? 0,
       links: row?.links ?? 0,
       attachments: row?.attachments ?? 0,
-      specification: await countEditedManagedDocuments(mg, tenantId, 'interfaces', item.id),
+      specification: specifications.get(item.id) ?? 0,
       document_links: row?.document_links ?? 0,
     };
   }
@@ -534,12 +552,13 @@ function fingerprintOf(
   companies: CompanyRemovalCompany[],
   items: CompanyRemovalItem[],
   effects: CompanyRemovalEffects,
-  carried: { bindings: string[]; assignments: string[] },
+  carried: { bindings: string[]; assignments: string[]; usage: string | null },
 ): string {
   const shape = {
     companies: companies.map((company) => company.id).sort(),
     items: items.map((item) => [item.type, item.action, item.id, item.companies.map((company) => company.id).sort(), item.contents ?? null, item.binding?.side ?? null]),
     bindings: [...carried.bindings].sort(),
+    usage: carried.usage,
     assignments: [...carried.assignments].sort(),
     unbound_steps: effects.unbound_steps.map((step) => `${step.interface_id}|${step.environment}|${step.order_index}`).sort(),
     unlinked_connections: effects.unlinked_connections.map((connection) => connection.id).sort(),
@@ -547,127 +566,127 @@ function fingerprintOf(
   return createHash('sha256').update(JSON.stringify(shape)).digest('hex').slice(0, 32);
 }
 
-/** The interfaces of `appId` (source or target) and their other applications. */
-async function interfaceEnds(mg: EntityManager, tenantId: string, appId: string): Promise<{ interfaces: string[]; others: string[] }> {
-  const rows: Array<{ id: string; other: string | null }> = await mg.query(
-    `SELECT i.id::text AS id,
-            (CASE WHEN i.source_application_id = $2 THEN i.target_application_id ELSE i.source_application_id END)::text AS other
-       FROM interfaces i
-      WHERE i.tenant_id = $1 AND (i.source_application_id = $2 OR i.target_application_id = $2)`,
-    [tenantId, appId],
+/**
+ * A sibling added or removed since the preview changes whether the group disappears.
+ * Include only the affected groups, not unrelated environments of the same interface.
+ * The legacy group key remains stable when another write fills a previously null parent.
+ */
+export async function bindingUsageFingerprint(
+  mg: EntityManager, tenantId: string,
+  selection: { bindingIds: string[] } | { interfaceId: string } | { deploymentId: string; environment: string },
+): Promise<string> {
+  const rows = await mg.query(
+    `WITH touched AS (
+       SELECT interface_id, environment FROM interface_bindings WHERE tenant_id = $1 AND
+         (id = ANY($2::uuid[]) OR interface_id = $3 OR source_instance_id = $4 OR target_instance_id = $4)
+     ), groups AS (
+       SELECT interface_id, environment FROM touched
+       UNION SELECT interface_id, $5::text FROM touched WHERE $5::text IS NOT NULL
+     )
+     SELECT b.id, b.interface_id, b.environment, b.interface_leg_id, b.shared_config_id,
+            b.source_endpoint, b.target_endpoint, b.trigger_details, b.env_job_name, b.authentication_mode,
+            b.monitoring_url, b.env_notes, b.status, b.integration_tool_application_id,
+            b.source_instance_id, s.environment AS source_environment, b.target_instance_id, t.environment AS target_environment,
+            p.name, coalesce(p.lifecycle, i.lifecycle) AS lifecycle,
+            ARRAY(SELECT r.company_id FROM interface_instance_companies r
+                   WHERE r.tenant_id = b.tenant_id AND r.interface_instance_id = p.id ORDER BY r.company_id) AS companies,
+            ARRAY(SELECT json_build_array(l.id, l.connection_id, l.notes) FROM interface_connection_links l
+                   WHERE l.tenant_id = b.tenant_id AND l.interface_binding_id = b.id ORDER BY l.id) AS connections
+       FROM groups g JOIN interface_bindings b ON b.interface_id = g.interface_id AND b.environment = g.environment
+       JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
+       LEFT JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
+       LEFT JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
+       LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
+      WHERE b.tenant_id = $1 ORDER BY b.id`,
+    [tenantId, 'bindingIds' in selection ? selection.bindingIds : [], 'interfaceId' in selection ? selection.interfaceId : null,
+      'deploymentId' in selection ? selection.deploymentId : null, 'environment' in selection ? selection.environment : null],
   );
-  return {
-    interfaces: Array.from(new Set(rows.map((row) => row.id))).sort(),
-    others: Array.from(new Set(rows.map((row) => row.other).filter((id): id is string => !!id && id !== appId))),
-  };
+  return createHash('sha256').update(JSON.stringify([tenantId, rows])).digest('hex');
 }
 
-/**
- * The lock of an application whose companies `companyIds` a gesture may remove, before anything is
- * read under it: the application and the other applications of its interfaces (their companies give
- * the interfaces' computed companies), `FOR UPDATE` in one id order, the order of a restriction's
- * writer (`lockInterfaceApplications`, which takes them `FOR KEY SHARE`). Two removals that share an
- * interface, or a removal and a restriction's write, then wait for each other instead of each holding
- * one end. Returns the applications locked, or null when the application is gone.
- */
+export type InterfaceParents = Awaited<ReturnType<typeof lockInterfaceInstances>>;
+
+/** Lock the entire application set in one order, also for the import and bulk edits. */
+export async function lockApplicationsForRemoval(mg: EntityManager, tenantId: string, appIds: string[]): Promise<Set<string>> {
+  if (appIds.length === 0) return new Set();
+  const interfaceIds = await interfacesOfApplications(mg, tenantId, appIds);
+  const scope = await readInterfaceWriteScope(mg, tenantId, interfaceIds);
+  return lockApplications(mg, tenantId, [...appIds, ...scope.applicationIds]);
+}
+
+async function lockApplications(mg: EntityManager, tenantId: string, ids: string[]): Promise<Set<string>> {
+  const rows: { id: string }[] = await mg.query(
+    'SELECT id FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE',
+    [tenantId, [...new Set(ids)]],
+  );
+  return new Set(rows.map((row) => row.id));
+}
+
 export async function lockApplicationForRemoval(mg: EntityManager, tenantId: string, appId: string, companyIds: string[]): Promise<Set<string> | null> {
-  const others = companyIds.length > 0 ? (await interfaceEnds(mg, tenantId, appId)).others : [];
-  const rows: Array<{ id: string }> = await mg.query(
-    `SELECT id::text AS id FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`,
-    [tenantId, [appId, ...others]],
-  );
-  return rows.some((row) => row.id === appId) ? new Set(rows.map((row) => row.id)) : null;
+  const held = companyIds.length ? await lockApplicationsForRemoval(mg, tenantId, [appId]) : await lockApplications(mg, tenantId, [appId]);
+  return held.has(appId) ? held : null;
 }
 
-/** The lock of Kad's card on an application's companies: `lockApplicationForRemoval` for every company it holds. */
+/** Kad compares a company's removal with its approval under the writer's locks. */
 export async function lockApplicationCompanies(mg: EntityManager, tenantId: string, appId: string): Promise<boolean> {
-  const stored: Array<{ id: string }> = await mg.query(
-    `SELECT company_id::text AS id FROM application_companies WHERE tenant_id = $1 AND application_id = $2`,
-    [tenantId, appId],
+  return (await lockApplicationsForRemoval(mg, tenantId, [appId])).has(appId);
+}
+
+function changedScope(): never {
+  throw new ConflictException({ code: 'retry', message: 'The interface changed meanwhile. Reload the page.' });
+}
+
+/**
+ * Every affected interface is locked before the plan is re-read. When the scope grew while
+ * waiting, abort instead of taking a new application or deployment lock out of order.
+ */
+async function lockRemovalScope(
+  mg: EntityManager, tenantId: string, appId: string, held: ReadonlySet<string>,
+  { deploymentId, includeSiblings, lockLinks }: { deploymentId?: string; includeSiblings?: boolean; lockLinks: boolean },
+): Promise<InterfaceParents> {
+  const readIds = () => deploymentId
+    ? interfacesOfDeployment(mg, tenantId, deploymentId)
+    : interfacesOfApplications(mg, tenantId, [appId]);
+  const interfaceIds = await readIds();
+  const scope = await readInterfaceWriteScope(mg, tenantId, interfaceIds);
+  if (!held.has(appId) || scope.applicationIds.some((id) => !held.has(id))) changedScope();
+  const rows: { id: string }[] = await mg.query(
+    `SELECT id FROM app_instances
+      WHERE tenant_id = $1 AND (id = ANY($2::uuid[]) OR application_id = $3)
+      ORDER BY id FOR UPDATE`,
+    [tenantId, deploymentId ? [...scope.deploymentIds, deploymentId] : scope.deploymentIds,
+      deploymentId && !includeSiblings ? null : appId],
   );
-  return (await lockApplicationForRemoval(mg, tenantId, appId, stored.map((row) => row.id))) !== null;
-}
-
-/** Locks `ids` of `table` (`applications`, `app_instances`, `interfaces`) `FOR UPDATE`, in id order. */
-async function lockRows(mg: EntityManager, tenantId: string, table: 'applications' | 'app_instances' | 'interfaces', ids: string[]): Promise<void> {
-  if (ids.length === 0) return;
-  await mg.query(`SELECT id FROM ${table} WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`, [tenantId, Array.from(new Set(ids))]);
-}
-
-/** The deployments of an application and those the bindings of `interfaceIds` name. */
-async function deploymentsOf(mg: EntityManager, tenantId: string, appIds: string[], interfaceIds: string[]): Promise<string[]> {
-  const rows: Array<{ id: string }> = await mg.query(
-    `SELECT id::text AS id FROM app_instances WHERE tenant_id = $1 AND application_id = ANY($2::uuid[])
-     UNION SELECT unnest(ARRAY[b.source_instance_id, b.target_instance_id])::text FROM interface_bindings b
-      WHERE b.tenant_id = $1 AND b.interface_id = ANY($3::uuid[])`,
-    [tenantId, appIds, interfaceIds],
-  );
-  return rows.map((row) => row.id);
-}
-
-/**
- * Locks what the thread of removing `companyIds` from `appId` reads, before it is computed: the
- * application and the other applications of its interfaces, those not in `held` yet, `FOR UPDATE` in
- * id order (read again until none is missing: an interface written before the lock was taken may add
- * one), then its deployments and those its interfaces' bindings name, then those interfaces, each
- * `FOR UPDATE` in id order. `held`: the applications the writer locked already
- * (`lockApplicationForRemoval`); empty when the caller holds the application in a weaker mode (the
- * import), which this lock then makes `FOR UPDATE`, in the same order.
- */
-export async function lockCompanyRemoval(mg: EntityManager, tenantId: string, appId: string, companyIds: string[], held: ReadonlySet<string>): Promise<void> {
-  if (companyIds.length === 0) return;
-  const locked = new Set(held);
-  for (;;) {
-    const ends = await interfaceEnds(mg, tenantId, appId);
-    const missing = [appId, ...ends.others].filter((id) => !locked.has(id));
-    if (missing.length === 0) {
-      await lockRows(mg, tenantId, 'app_instances', await deploymentsOf(mg, tenantId, [appId], ends.interfaces));
-      await lockRows(mg, tenantId, 'interfaces', ends.interfaces);
-      return;
-    }
-    await lockRows(mg, tenantId, 'applications', missing);
-    for (const id of missing) locked.add(id);
+  const deployments = new Set(rows.map((row) => row.id));
+  if (deploymentId && !deployments.has(deploymentId)) changedScope();
+  const parents = await lockInterfaceInstances(mg, tenantId, interfaceIds, { lockLinks });
+  if (interfaceIds.join() !== (await readIds()).join()) changedScope();
+  if (interfaceIds.length) {
+    const current = await readInterfaceWriteScope(mg, tenantId, interfaceIds);
+    if (current.applicationIds.some((id) => !held.has(id)) || current.deploymentIds.some((id) => !deployments.has(id))) changedScope();
   }
+  return parents;
 }
 
-/**
- * Locks what the thread of a deployment's companies reads, before it is computed: its application and
- * the source and target applications of the interfaces of its bindings, `FOR UPDATE` in id order (read
- * again until none is missing), then the deployment, then those interfaces, `FOR UPDATE`. Taken by the
- * writer of the deployment before its own lock (`AppInstancesService.update`), whose
- * `FOR NO KEY UPDATE` it covers. False when the deployment is gone.
- */
-export async function lockDeploymentRemoval(mg: EntityManager, tenantId: string, instanceId: string): Promise<boolean> {
-  const locked = new Set<string>();
-  for (;;) {
-    const rows: Array<{ app: string | null; source: string | null; target: string | null; intf: string | null }> = await mg.query(
-      `SELECT d.application_id::text AS app, i.source_application_id::text AS source, i.target_application_id::text AS target, i.id::text AS intf
-         FROM app_instances d
-         LEFT JOIN interface_bindings b ON b.tenant_id = d.tenant_id AND (b.source_instance_id = d.id OR b.target_instance_id = d.id)
-         LEFT JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
-        WHERE d.tenant_id = $1 AND d.id = $2`,
-      [tenantId, instanceId],
-    );
-    if (rows.length === 0) return false;
-    const apps = Array.from(new Set(rows.flatMap((row) => [row.app, row.source, row.target]).filter((id): id is string => !!id)));
-    const missing = apps.filter((id) => !locked.has(id));
-    if (missing.length === 0) {
-      await lockRows(mg, tenantId, 'app_instances', [instanceId]);
-      await lockRows(mg, tenantId, 'interfaces', rows.map((row) => row.intf).filter((id): id is string => !!id));
-      return true;
-    }
-    await lockRows(mg, tenantId, 'applications', missing);
-    for (const id of missing) locked.add(id);
-  }
+/** An import or bulk change must check for effects, but cannot delete bindings.
+ * Avoid taking shared connections in application order across those rows. */
+export async function lockCompanyRemoval(
+  mg: EntityManager, tenantId: string, appId: string, held: ReadonlySet<string>, fingerprint: string | null,
+): Promise<InterfaceParents> {
+  const applications = held.size ? held : await lockApplicationsForRemoval(mg, tenantId, [appId]);
+  return lockRemovalScope(mg, tenantId, appId, applications, { lockLinks: !!fingerprint });
 }
 
-/**
- * Locks the deployments the bindings of the interface `interfaceId` name, `FOR UPDATE` in id order:
- * taken by the writer of its restriction between its applications and the interface itself, the order
- * of a binding's writer (`lockBindingWrite`).
- */
-export async function lockRestrictionDeployments(mg: EntityManager, tenantId: string, interfaceId: string): Promise<void> {
-  await lockRows(mg, tenantId, 'app_instances', await deploymentsOf(mg, tenantId, [], [interfaceId]));
+/** A change of companies or environment. Kad also compares this deployment's siblings. */
+export async function lockDeploymentRemoval(
+  mg: EntityManager, tenantId: string, deploymentId: string, applicationId: string, includeSiblings = false,
+): Promise<InterfaceParents | null> {
+  const ids = await interfacesOfDeployment(mg, tenantId, deploymentId);
+  const scope = await readInterfaceWriteScope(mg, tenantId, ids, { deploymentIds: [deploymentId] });
+  if (!scope.deploymentIds.includes(deploymentId)) return null;
+  const held = await lockApplications(mg, tenantId, [...scope.applicationIds, applicationId]);
+  if (!held.has(applicationId)) return null;
+  return lockRemovalScope(mg, tenantId, applicationId, held, { deploymentId, includeSiblings, lockLinks: true });
 }
 
 /** Where a removal starts: the codes of its refusals name it. */
@@ -712,11 +731,9 @@ export function assertRemovalRuns(removal: CompanyRemoval, fingerprint: string |
 }
 
 /**
- * Runs the thread, in the order bindings, deployments, interfaces: a binding is deleted; a deployment
- * loses its companies (one audit row of its set) or is deleted with its bindings and its server
- * assignments, each deletion audited; an interface loses its companies (one audit row of its
- * restriction) or is deleted by the delete of an interface (`deleteInterface`, with its bindings).
- * Every change carries the gesture's audit source.
+ * The whole-interface writer owns its cascade and audit. Delete those first, then batch
+ * remaining bindings, assignments, deployments and changes to company sets. The caller
+ * may still move surviving bindings in the same gesture before it cleans up the parents.
  */
 export async function runCompanyRemoval(
   mg: EntityManager,
@@ -726,68 +743,74 @@ export async function runCompanyRemoval(
     audit: AuditService;
     userId: string | null;
     source: AuditSourceOptions;
-    deleteInterface: (id: string) => Promise<void>;
+    deleteInterfaces: (ids: string[]) => Promise<void>;
   },
 ): Promise<void> {
-  const log = (table: string, recordId: string, action: 'update' | 'delete', before: unknown, after: unknown, parent?: AuditParent) =>
-    deps.audit.log({
-      table, recordId, action, before, after, userId: deps.userId,
-      source: deps.source.source, sourceRef: deps.source.sourceRef ?? null, ...(parent ? { parent } : {}),
-    }, { manager: mg });
-  // Audited as their own writers do (`InterfaceBindingsService.delete`, `AppAssetAssignmentsService.delete`).
-  const deleteRows = async (table: 'interface_bindings' | 'app_asset_assignments', rows: Array<Record<string, any>>) => {
-    for (const row of rows) {
-      await mg.query(`DELETE FROM ${table} WHERE tenant_id = $1 AND id = $2`, [tenantId, row.id]);
-      await log(table, row.id, 'delete', row, null);
-    }
-  };
-  for (const item of removal.items) {
-    if (item.type === 'binding') {
-      const rows = await mg.query(`SELECT * FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [tenantId, item.id]);
-      await deleteRows('interface_bindings', rows);
-      continue;
-    }
-    if (item.type === 'deployment') {
-      const [deployment] = await mg.query(`SELECT * FROM app_instances WHERE tenant_id = $1 AND id = $2`, [tenantId, item.id]);
-      if (!deployment) continue;
-      const parent: AuditParent = { table: 'applications', id: deployment.application_id };
-      if (item.action === 'delete') {
-        const bindings = await mg.query(
-          `SELECT * FROM interface_bindings WHERE tenant_id = $1 AND (source_instance_id = $2 OR target_instance_id = $2) ORDER BY id`,
-          [tenantId, item.id],
-        );
-        await deleteRows('interface_bindings', bindings);
-        const assignments = await mg.query(`SELECT * FROM app_asset_assignments WHERE tenant_id = $1 AND app_instance_id = $2 ORDER BY id`, [tenantId, item.id]);
-        await deleteRows('app_asset_assignments', assignments);
-        await mg.query(`DELETE FROM app_instances WHERE tenant_id = $1 AND id = $2`, [tenantId, item.id]);
-        await log('app_instances', item.id, 'delete', deployment, null);
-        continue;
-      }
-      const before: string[] = (await mg.query(
-        `SELECT company_id::text AS id FROM app_instance_companies WHERE tenant_id = $1 AND app_instance_id = $2`,
-        [tenantId, item.id],
-      )).map((row: { id: string }) => row.id);
-      const gone = new Set(item.companies.map((company) => company.id));
-      await mg.query(
-        `DELETE FROM app_instance_companies WHERE tenant_id = $1 AND app_instance_id = $2 AND company_id = ANY($3::uuid[])`,
-        [tenantId, item.id, [...gone]],
-      );
-      await log('app_instance_companies', item.id, 'update', [...before].sort(), before.filter((id) => !gone.has(id)).sort(), parent);
-      continue;
-    }
-    if (item.action === 'delete') {
-      await deps.deleteInterface(item.id);
-      continue;
-    }
-    const before: string[] = (await mg.query(
-      `SELECT company_id::text AS id FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2`,
-      [tenantId, item.id],
-    )).map((row: { id: string }) => row.id);
-    const gone = new Set(item.companies.map((company) => company.id));
-    await mg.query(
-      `DELETE FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2 AND company_id = ANY($3::uuid[])`,
-      [tenantId, item.id, [...gone]],
+  const deletedIds = (type: CompanyRemovalItem['type']) => removal.items
+    .filter((item) => item.type === type && item.action === 'delete').map((item) => item.id);
+  const interfaceIds = deletedIds('interface');
+  const deploymentIds = deletedIds('deployment');
+  const bindingIds = deletedIds('binding');
+  if (interfaceIds.length) await deps.deleteInterfaces(interfaceIds);
+
+  const entries: AuditEntry[] = [];
+  if (bindingIds.length || deploymentIds.length) {
+    const bindings = await mg.query(
+      `WITH removed AS (
+         DELETE FROM interface_bindings WHERE tenant_id = $1 AND
+           (id = ANY($2::uuid[]) OR source_instance_id = ANY($3::uuid[]) OR target_instance_id = ANY($3::uuid[]))
+         RETURNING *
+       ) SELECT * FROM removed ORDER BY id`,
+      [tenantId, bindingIds, deploymentIds],
     );
-    await log('interface_companies', item.id, 'update', [...before].sort(), before.filter((id) => !gone.has(id)).sort());
+    for (const before of bindings) {
+      entries.push({ table: 'interface_bindings', recordId: before.id, action: 'delete', before, parent: { table: 'interfaces', id: before.interface_id } });
+    }
   }
+  if (deploymentIds.length) {
+    const assignments = await mg.query(
+      `WITH removed AS (
+         DELETE FROM app_asset_assignments WHERE tenant_id = $1 AND app_instance_id = ANY($2::uuid[]) RETURNING *
+       ) SELECT r.*, d.application_id AS parent_id FROM removed r
+           JOIN app_instances d ON d.tenant_id = r.tenant_id AND d.id = r.app_instance_id ORDER BY r.id`,
+      [tenantId, deploymentIds],
+    );
+    for (const { parent_id, ...before } of assignments) {
+      entries.push({ table: 'app_asset_assignments', recordId: before.id, action: 'delete', before, parent: { table: 'applications', id: parent_id } });
+    }
+    const deployments = await mg.query(
+      `WITH removed AS (
+         DELETE FROM app_instances WHERE tenant_id = $1 AND id = ANY($2::uuid[]) RETURNING *
+       ) SELECT * FROM removed ORDER BY id`,
+      [tenantId, deploymentIds],
+    );
+    for (const before of deployments) {
+      entries.push({ table: 'app_instances', recordId: before.id, action: 'delete', before, parent: { table: 'applications', id: before.application_id } });
+    }
+  }
+  for (const type of ['deployment', 'interface'] as const) {
+    const changed = removal.items.filter((item) => item.type === type && item.action === 'remove_companies');
+    if (!changed.length) continue;
+    const table = type === 'deployment' ? 'app_instance_companies' : 'interface_companies';
+    const column = type === 'deployment' ? 'app_instance_id' : 'interface_id';
+    const pairs = changed.flatMap((item) => item.companies.map((company) => ({ id: item.id, company: company.id })));
+    // A data-modifying CTE and its outer SELECT see the same pre-delete company sets.
+    const sets = await mg.query(
+      `WITH removed AS (
+         DELETE FROM ${table} c USING unnest($2::uuid[], $3::uuid[]) AS x(id, company)
+          WHERE c.tenant_id = $1 AND c.${column} = x.id AND c.company_id = x.company
+          RETURNING c.${column}, c.company_id
+       ) SELECT c.${column} AS id, ${type === 'deployment' ? 'min(c.application_id::text)' : 'null'} AS parent_id,
+                array_agg(c.company_id ORDER BY c.company_id) AS before,
+                array_agg(c.company_id ORDER BY c.company_id) FILTER (WHERE r.company_id IS NULL) AS after
+           FROM ${table} c LEFT JOIN removed r ON r.${column} = c.${column} AND r.company_id = c.company_id
+          WHERE c.tenant_id = $1 AND c.${column} = ANY($2::uuid[]) GROUP BY c.${column} ORDER BY c.${column}`,
+      [tenantId, pairs.map((pair) => pair.id), pairs.map((pair) => pair.company)],
+    );
+    for (const row of sets) {
+      const parent: AuditParent | undefined = row.parent_id ? { table: 'applications', id: row.parent_id } : undefined;
+      entries.push({ table, recordId: row.id, action: 'update', before: row.before, after: row.after ?? [], parent });
+    }
+  }
+  await deps.audit.logMany(entries.map((entry) => ({ ...entry, userId: deps.userId, ...deps.source })), { manager: mg });
 }
