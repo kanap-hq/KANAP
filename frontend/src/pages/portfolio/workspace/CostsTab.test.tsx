@@ -366,7 +366,7 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     expect(post).toHaveBeenCalledTimes(1);
     fireEvent.click(save);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(post).toHaveBeenLastCalledWith('/portfolio/projects/rec-1/costs/lines/l1/effort/share',
+    expect(post).toHaveBeenLastCalledWith('/portfolio/projects/rec-1/costs/lines/l1/effort/align-budget',
       { user_id: 'a', year: YEAR, basis: 'actual', amount: 2640, revision: 'r1' }, expect.anything());
   });
 

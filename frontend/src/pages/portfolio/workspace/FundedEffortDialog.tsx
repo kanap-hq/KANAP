@@ -145,7 +145,7 @@ export default function FundedEffortDialog(props: Props) {
       const params = { tz: viewerTimeZone() };
       const args = { user_id: person, revision: preview.revision };
       if (action === 'share') {
-        await api.post(url + '/share', { ...args, year: row.year, basis, amount }, { params });
+        await api.post(url + '/align-budget', { ...args, year: row.year, basis, amount }, { params });
       } else {
         const { data: result } = await api.post<FundedEffortPreview>(url + '/apply', {
           ...args, effort_type: preview.effort_type, target_days: preview.target_days,

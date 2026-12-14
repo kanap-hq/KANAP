@@ -41,6 +41,7 @@
   "portfolio_cost_rates.daily_rate",
   "portfolio_criteria.weight",
   "portfolio_project_cost_baselines.total",
+  "portfolio_project_effort_allocations.allocation_days",
   "portfolio_project_team.allocation_percent",
   "portfolio_projects.actual_effort_business",
   "portfolio_projects.actual_effort_it",

@@ -805,7 +805,7 @@ export class PortfolioProjectsController {
 
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_costs', 'member')
-  @Post(':id/costs/lines/:lineId/effort/share')
+  @Post(':id/costs/lines/:lineId/effort/align-budget')
   async alignCostsShare(@Param('id') ref: string, @Param('lineId') lineId: string, @Body() body: unknown,
     @Tenant() ctx: TenantRequest, @Query('tz') timeZone?: string) {
     return alignFunding({ ...ctx, manager: this.requireManager(ctx), timeZone }, this.costs, this.costWrites,
