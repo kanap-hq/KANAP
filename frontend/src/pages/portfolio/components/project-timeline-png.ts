@@ -43,7 +43,8 @@ export async function exportProjectTimelineGanttAsPng({
   fileName,
 }: ExportParams): Promise<void> {
   const startMs = rangeStart.getTime();
-  const endMs = rangeEnd.getTime();
+  // Both Gantt views pass the last visible calendar day, inclusive.
+  const endMs = new Date(rangeEnd.getFullYear(), rangeEnd.getMonth(), rangeEnd.getDate() + 1).getTime();
   const totalMs = Math.max(MS_PER_DAY, endMs - startMs);
   const totalDays = Math.max(1, Math.round(totalMs / MS_PER_DAY));
 
@@ -128,7 +129,7 @@ export async function exportProjectTimelineGanttAsPng({
   // Today marker.
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  if (today.getTime() >= startMs && today.getTime() <= endMs) {
+  if (today.getTime() >= startMs && today.getTime() < endMs) {
     const todayX = xForMs(today.getTime());
     ctx.strokeStyle = '#ef5350';
     ctx.lineWidth = 2;
@@ -162,7 +163,7 @@ export async function exportProjectTimelineGanttAsPng({
 
     if (row.end.getTime() < startMs || row.start.getTime() >= endMs) return;
     if (row.type === 'milestone') {
-      const cx = xForMs(row.start.getTime());
+      const cx = Math.max(leftWidth + 7, Math.min(canvasWidth - 7, xForMs(row.start.getTime())));
       const cy = rowY + rowHeight / 2;
       const half = 7;
       ctx.fillStyle = row.color;

@@ -302,7 +302,7 @@ export function PortfolioGantt({
     try {
       await exportProjectTimelineGanttAsPng({
         rows, links, rangeStart: startDate,
-        rangeEnd: new Date(endDate.getFullYear(), endDate.getMonth() + 1, 1),
+        rangeEnd: endDate,
         locale, fileName: `portfolio-timeline-${localTodayYmd()}`,
       });
     } catch (error) {
@@ -819,6 +819,11 @@ export function PortfolioGantt({
         '--timeline-label': theme.palette.text.primary,
         '--timeline-halo': theme.palette.background.paper,
         '& .wx-willow-dark-theme': { height: '100%', fontFamily: 'inherit' },
+        // The task template paints status and progress. Willow's blue layer obscures both.
+        '& .wx-gantt .wx-bar.wx-task, & .wx-gantt .wx-bar.wx-task .wx-progress-percent': {
+          background: 'transparent',
+        },
+        '& .wx-gantt .wx-bar.wx-task .wx-progress-marker': { display: 'none' },
         '& .wx-gantt, & [class*="gantt"]': { height: '100%' },
         '& .wx-table .wx-grid .wx-body .wx-cell': {
           fontSize: '12px',
