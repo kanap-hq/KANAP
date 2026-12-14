@@ -41,7 +41,7 @@ import { SupplierContactsService } from '../../suppliers/supplier-contacts.servi
 import { AssetsService } from '../../assets/services/assets.service';
 import { LocationsService } from '../../locations/locations.service';
 import { ApplicationsOwnersService } from '../../applications/services/applications-owners.service';
-import { type CompanyRemoval, type CompanyRemovalItem } from '../../applications/application-company-removal';
+import { bindingUsageFingerprint, type CompanyRemoval, type CompanyRemovalItem } from '../../applications/application-company-removal';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
 import { assertRestrictionAdds } from '../../interfaces/interface-companies';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
@@ -629,6 +629,11 @@ export function pickDeployment<T extends NamedDeployment>(deployments: readonly 
 /** The deployment a card changes: created (`before` null), changed, or deleted (`after` null). */
 type DeploymentChange = { before: RelationItem | null; after: RelationItem | null };
 
+function deploymentMove({ before, after }: DeploymentChange) {
+  if (!before?.payload.id || !after || before.payload.environment === after.payload.environment) return null;
+  return { deploymentId: String(before.payload.id), environment: String(after.payload.environment) };
+}
+
 /**
  * The one deployment a card changes, so that the card names it and each field it changes; none when
  * the items are equal. A card that would change several is refused: the model asks once per deployment.
@@ -745,6 +750,7 @@ export class AiRelationMutationSupportService {
     const audience = await this.audienceEffects(context, config, target.id, currentItems, nextItems);
     // A card changes one deployment: deleted without a removal asked, its last company was removed.
     const card = await this.deploymentCard(context, config, currentItems, nextItems, (input.remove ?? []).length === 0);
+    const move = config.kind === 'app_deployments' && deploymentMove(deploymentChange(currentItems, nextItems));
     const assignmentDeployments = await this.assignmentDeployments(context, config, [...currentItems, ...nextItems]);
     return {
       targetEntityType: config.sourceEntity,
@@ -761,6 +767,7 @@ export class AiRelationMutationSupportService {
         ...(audience ? { audience_effects: audience } : {}),
         ...(thread ? { thread_removal: thread } : {}),
         ...(card ? { deployment_card: card } : {}),
+        ...(move ? { binding_usage: await bindingUsageFingerprint(context.manager, context.tenantId, move) } : {}),
         ...(assignmentDeployments ? { assignment_deployments: assignmentDeployments } : {}),
       },
       currentValues: {
@@ -808,6 +815,7 @@ export class AiRelationMutationSupportService {
     const detached = await this.detachedAssets(context, config, currentItems, previousItems, true);
     const audience = await this.audienceEffects(context, config, target.id, currentItems, previousItems);
     const card = await this.deploymentCard(context, config, currentItems, previousItems);
+    const move = config.kind === 'app_deployments' && deploymentMove(deploymentChange(currentItems, previousItems));
     const assignmentDeployments = await this.assignmentDeployments(context, config, [...currentItems, ...previousItems]);
     return {
       targetEntityType: config.sourceEntity,
@@ -824,6 +832,7 @@ export class AiRelationMutationSupportService {
         ...(audience ? { audience_effects: audience } : {}),
         ...(thread ? { thread_removal: thread } : {}),
         ...(card ? { deployment_card: card } : {}),
+        ...(move ? { binding_usage: await bindingUsageFingerprint(context.manager, context.tenantId, move) } : {}),
         ...(assignmentDeployments ? { assignment_deployments: assignmentDeployments } : {}),
       },
       currentValues: {
@@ -1035,8 +1044,12 @@ export class AiRelationMutationSupportService {
     // for this approval; the two never hold each other's rows.
     if (config.kind === 'app_deployments') {
       const change = deploymentChange(expectedItems, nextItems);
-      const changing = this.deploymentChangingCompanies(change) ?? this.deploymentDeletedWithCompanies(change);
+      const move = deploymentMove(change);
+      const changing = move?.deploymentId ?? this.deploymentChangingCompanies(change) ?? this.deploymentDeletedWithCompanies(change);
       if (!(await lockApplicationDeployments(context.manager, context.tenantId, preview.target_entity_id, changing))) {
+        throw new ConflictException(`The ${config.label} relation changed after the preview was created.`);
+      }
+      if (move && preview.mutation_input?.binding_usage !== await bindingUsageFingerprint(context.manager, context.tenantId, move)) {
         throw new ConflictException(`The ${config.label} relation changed after the preview was created.`);
       }
     }
@@ -1062,7 +1075,9 @@ export class AiRelationMutationSupportService {
     // writer, as the screen does (`ROW_AUDITED_RELATIONS`).
     const trace = screenTraceOf(config.sourceEntity, config.relation);
     const traceBefore = trace ? await trace.read(context, preview.target_entity_id) : null;
-    const written = await this.replaceRelationItems(context, config, preview.target_entity_id, expectedItems, nextItems, audit, sourceNature, threadFingerprint);
+    // The writer rechecks this exact approval after locking the bindings and connections.
+    const approvedFingerprint = audienceNow?.removal?.fingerprint ?? threadFingerprint;
+    const written = await this.replaceRelationItems(context, config, preview.target_entity_id, expectedItems, nextItems, audit, sourceNature, approvedFingerprint);
     if (trace) await trace.log(context, this.audit, audit, preview.target_entity_id, traceBefore, written);
     // R1: the host links the cluster replaces, removed after the cluster's own relations are in
     // place, with the preview's audit source.
@@ -2684,7 +2699,7 @@ export class AiRelationMutationSupportService {
     threadFingerprint: string | null = null,
   ): Promise<ReadonlySet<string> | null> {
     if (config.kind === 'simple' && SCREEN_SERVICE_RELATIONS.has(`${config.sourceEntity}.${config.relation}`)) {
-      if (config.sourceEntity === 'applications') await this.replaceApplicationAudience(context, config, sourceId, nextItems, audit);
+      if (config.sourceEntity === 'applications') await this.replaceApplicationAudience(context, config, sourceId, nextItems, audit, threadFingerprint);
       else if (config.sourceEntity === 'interfaces') await this.replaceInterfaceRestriction(context, config, sourceId, nextItems, audit, threadFingerprint);
       else await this.replaceThroughPortfolioTab(context, config, sourceId, expectedItems, nextItems, audit);
       return null;
@@ -2928,25 +2943,13 @@ export class AiRelationMutationSupportService {
     sourceId: string,
     nextItems: RelationItem[],
     audit: AiMutationAuditOptions,
+    removalFingerprint: string | null,
   ): Promise<void> {
     if (!this.applicationsOwners) throw new Error('The companies and departments of applications are not available.');
     const ids = nextItems.map((item) => String(item.payload[config.targetColumn] ?? '')).filter((id) => id !== '');
     const opts = { manager: context.manager, audit };
     if (config.relation === 'companies') {
-      // The thread the card showed (compared with it under the record's lock, `replaceUnderLock`): its
-      // fingerprint lets the writer run it whole, after it computes it again under its own locks.
-      const kept = new Set(ids.map((id) => id.toLowerCase()));
-      const stored: Array<{ id: string }> = await context.manager.query(
-        `SELECT company_id::text AS id FROM application_companies WHERE tenant_id = $1 AND application_id = $2`,
-        [context.tenantId, sourceId],
-      );
-      const removed = stored.map((row) => row.id).filter((id) => !kept.has(id));
-      const held = new Set(stored.map((row) => row.id));
-      const added = [...kept].filter((id) => !held.has(id));
-      const thread = removed.length > 0
-        ? await this.applicationsOwners.previewCompanyRemoval(sourceId, removed, added, context.userId, { manager: context.manager, tenantId: context.tenantId })
-        : null;
-      await this.applicationsOwners.bulkReplaceCompanies(sourceId, ids, context.userId, { ...opts, removalFingerprint: thread?.fingerprint ?? null });
+      await this.applicationsOwners.bulkReplaceCompanies(sourceId, ids, context.userId, { ...opts, removalFingerprint });
     } else {
       await this.applicationsOwners.bulkReplaceDepartments(sourceId, ids, context.userId, opts);
     }

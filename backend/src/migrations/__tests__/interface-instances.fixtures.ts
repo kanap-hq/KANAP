@@ -1,0 +1,111 @@
+import * as assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import type { QueryRunner } from 'typeorm';
+
+export async function setTenant(runner: QueryRunner, tenantId: string) {
+  await runner.query("SELECT set_config('app.current_tenant', $1, true)", [tenantId]);
+}
+
+export async function insert(runner: QueryRunner, sql: string, params: unknown[]): Promise<string> {
+  const [row] = await runner.query(`${sql} RETURNING id`, params);
+  return row.id;
+}
+
+export async function reject(runner: QueryRunner, sql: string, params: unknown[], code = '23503') {
+  await runner.query('SAVEPOINT rejected');
+  try {
+    await assert.rejects(() => runner.query(sql, params), (error: { code?: string }) =>
+      error.code === code || (code === '23503' && error.code === '23001'), sql);
+  } finally {
+    await runner.query('ROLLBACK TO SAVEPOINT rejected');
+    await runner.query('RELEASE SAVEPOINT rejected');
+  }
+}
+
+/** Raw inserts of an earlier writer. Empty, direct and incomplete middleware interfaces. */
+export async function seed(runner: QueryRunner) {
+  const tenantId = randomUUID();
+  await runner.query(`INSERT INTO tenants (id, name, slug, status, metadata, branding)
+    VALUES ($1,'Interface migration',$2,'active','{}','{}')`, [tenantId, `if-test-${tenantId.slice(0, 8)}`]);
+  await setTenant(runner, tenantId);
+  const one = (sql: string, ...args: unknown[]) => insert(runner, sql, [tenantId, ...args]);
+  const app = (name: string) => one('INSERT INTO applications (tenant_id, name) VALUES ($1, $2)', name);
+  const source = await app('Source');
+  const target = await app('Target');
+  const hub = await app('Hub');
+  const deployment = (appId: string, env: string) => one(
+    'INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, $3)', appId, env);
+  const sourceDeployment = await deployment(source, 'prod');
+  const targetDeployment = await deployment(target, 'prod');
+  const hubDeployment = await deployment(hub, 'qa');
+  const intf = (name: string, route = 'direct') => one(
+    `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id,
+      data_category, integration_route_type, lifecycle, updated_at)
+      VALUES ($1,$2,'A transfer',$3,$4,'reporting',$5,'old_lifecycle','2001-01-01')`, name, source, target, route);
+  const empty = await intf('Empty');
+  const direct = await intf('Direct');
+  const via = await intf('Via', 'via_middleware');
+  await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1,$2,$3)',
+    [tenantId, via, hub]);
+  const leg = (parent: string, kind: string, from: string, to: string, index: number) => one(
+    `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type,
+      integration_pattern, data_format, job_name, order_index)
+      VALUES ($1,$2,$3,$4,$5,'old_trigger','old_pattern','old_format','Night',$6)`, parent, kind, from, to, index);
+  const directLeg = await leg(direct, 'direct', 'source', 'target', 0);
+  const extract = await leg(via, 'extract', 'source', 'middleware', 0);
+  const transform = await leg(via, 'transform', 'middleware', 'middleware', 1);
+  const load = await leg(via, 'load', 'middleware', 'target', 2);
+  const bind = (parent: string, legId: string, env: string, from: string, to: string) => one(
+    `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment,
+      source_instance_id, target_instance_id, status, env_notes, updated_at)
+      VALUES ($1,$2,$3,$4,$5,$6,'old_status','Private','2002-01-01')`, parent, legId, env, from, to);
+  const directBinding = await bind(direct, directLeg, 'old_env', sourceDeployment, targetDeployment);
+  const first = await bind(via, extract, 'prod', sourceDeployment, hubDeployment);
+  const last = await bind(via, load, 'prod', hubDeployment, targetDeployment);
+  const connection = (name: string) => one(
+    "INSERT INTO connections (tenant_id, name, topology) VALUES ($1,$2,'server_to_server')", name);
+  const network = await connection('Network');
+  const backup = await connection('Backup');
+  await runner.query(`INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id, notes)
+    VALUES ($1,$2,$3,'Primary'), ($1,$2,$4,'Fallback')`, [tenantId, first, network, backup]);
+  const mapping = await one("INSERT INTO interface_mapping_sets (tenant_id, interface_id, name) VALUES ($1,$2,'Mapping')", via);
+  await runner.query(`INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, applies_to_leg_id, environment_scope)
+    VALUES ($1,$2,$3,'Rule',$4,'{prod}')`, [tenantId, via, mapping, extract]);
+  return { tenantId, source, target, hub, sourceDeployment, targetDeployment, hubDeployment,
+    empty, direct, via, directLeg, extract, transform, load, directBinding, first, last, network, backup, mapping };
+}
+
+export type World = Awaited<ReturnType<typeof seed>>;
+
+export async function prepareSharing(runner: QueryRunner) {
+  const w = await seed(runner);
+  const one = (sql: string, ...args: unknown[]) => insert(runner, sql, [w.tenantId, ...args]);
+  const path = (parent: string, environment: string) => one(
+    "INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) VALUES ($1,$2,$3,'active')", parent, environment);
+  const prod = await path(w.via, 'prod');
+  const qa = await path(w.via, 'qa');
+  const other = await path(w.direct, 'old_env');
+  await runner.query(`UPDATE interface_bindings SET interface_instance_id = CASE WHEN interface_id = $2 THEN $3::uuid ELSE $4::uuid END
+    WHERE tenant_id = $1`, [w.tenantId, w.via, prod, other]);
+  const definition = (name: string) => one(`INSERT INTO interface_shared_legs
+    (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type, integration_pattern, data_format)
+    VALUES ($1,$2,'extract',$3,$4,'scheduled','etl_batch','json')`, name, w.source, w.hub);
+  const leg = await definition('Shared extraction');
+  const alternative = await definition('Other extraction');
+  const config = (id: string) => one(`INSERT INTO interface_shared_configs
+    (tenant_id, shared_leg_id, source_instance_id, target_instance_id) VALUES ($1,$2,$3,$4)`,
+    id, w.sourceDeployment, w.hubDeployment);
+  const shared = await config(leg);
+  const parallel = await config(leg);
+  const otherConfig = await config(alternative);
+  await runner.query(`UPDATE interface_legs SET shared_leg_id = $3, trigger_type = NULL,
+    integration_pattern = NULL, data_format = NULL, job_name = NULL WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.extract, leg]);
+  const company = await one("INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1,'Site','FR','Quimper')");
+  await runner.query('INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id) VALUES ($1,$2,$3)',
+    [w.tenantId, prod, company]);
+  return { ...w, prod, qa, other, leg, alternative, shared, parallel, otherConfig, company };
+}
+
+export const SHARE = `UPDATE interface_bindings SET status = NULL, env_notes = NULL, shared_leg_id = $3,
+  shared_config_id = $4 WHERE tenant_id = $1 AND id = $2`;
+export const PRIVATE_LINK = `INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) VALUES ($1,$2,$3)`;

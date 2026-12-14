@@ -176,10 +176,11 @@ export class ApplicationConversionService {
   ): Promise<{ technology: { id: string; reference: string | null; name: string }; files: ConversionFiles }> {
     const { manager: mg, tenantId } = opts;
     const userId = opts.userId ?? null;
+    await mg.query('SELECT id FROM tenants WHERE id = $1 FOR SHARE', [tenantId]);
     const app = await this.readApplication(applicationId, opts, true);
     // Its instances too: an assignment or a binding written meanwhile waits, then fails on its key,
     // instead of going with the cascade unseen.
-    await mg.query(`SELECT id FROM app_instances WHERE tenant_id = $1 AND application_id = $2 FOR UPDATE`, [tenantId, app.id]);
+    await mg.query(`SELECT id FROM app_instances WHERE tenant_id = $1 AND application_id = $2 ORDER BY id FOR UPDATE`, [tenantId, app.id]);
     const family = String(body?.family ?? '').trim();
     if (!family) throw new BadRequestException('Family is required.');
     // Every count, whatever the caller reads: what moves is the whole set.
@@ -472,12 +473,18 @@ export class ApplicationConversionService {
     const [row]: CountRow[] = await opts.manager.query(
       `WITH inst AS (SELECT id, status, disabled_at FROM app_instances WHERE tenant_id = $1 AND application_id = $2)
        SELECT
-         (SELECT count(*)::int FROM interfaces i WHERE i.tenant_id = $1 AND (i.source_application_id = $2 OR i.target_application_id = $2)) AS interfaces,
-         (SELECT count(DISTINCT m.interface_id)::int FROM interface_middleware_applications m WHERE m.tenant_id = $1 AND m.application_id = $2) AS middleware,
-         (SELECT count(*)::int FROM interface_bindings b WHERE b.tenant_id = $1 AND b.integration_tool_application_id = $2) AS integration_tool,
+         (SELECT count(*)::int FROM interfaces i WHERE i.tenant_id = $1 AND (i.source_application_id = $2 OR i.target_application_id = $2))
+           + (SELECT count(*)::int FROM interface_shared_legs s WHERE s.tenant_id = $1 AND s.business_application_id = $2) AS interfaces,
+         (SELECT count(DISTINCT m.interface_id)::int FROM interface_middleware_applications m WHERE m.tenant_id = $1 AND m.application_id = $2)
+           + (SELECT count(*)::int FROM interface_shared_legs s WHERE s.tenant_id = $1 AND s.middleware_application_id = $2) AS middleware,
+         (SELECT count(*)::int FROM interface_bindings b WHERE b.tenant_id = $1 AND b.integration_tool_application_id = $2)
+           + (SELECT count(*)::int FROM interface_shared_configs c WHERE c.tenant_id = $1 AND c.integration_tool_application_id = $2) AS integration_tool,
          (SELECT count(*)::int FROM application_suites s WHERE s.tenant_id = $1 AND s.suite_id = $2) AS suite_components,
          (SELECT count(*)::int FROM interface_bindings b
-           WHERE b.tenant_id = $1 AND (b.source_instance_id IN (SELECT id FROM inst) OR b.target_instance_id IN (SELECT id FROM inst))) AS interface_bindings,
+           WHERE b.tenant_id = $1 AND (b.source_instance_id IN (SELECT id FROM inst) OR b.target_instance_id IN (SELECT id FROM inst)))
+           + (SELECT count(*)::int FROM interface_shared_configs c
+               WHERE c.tenant_id = $1 AND (c.source_instance_id IN (SELECT id FROM inst) OR c.target_instance_id IN (SELECT id FROM inst))
+                 AND NOT EXISTS (SELECT 1 FROM interface_bindings b WHERE b.tenant_id = c.tenant_id AND b.shared_config_id = c.id)) AS interface_bindings,
          (SELECT count(*)::int FROM technologies t WHERE t.tenant_id = $1 AND lower(btrim(t.name)) = lower(btrim($3))) AS name_taken,
          (SELECT count(DISTINCT (o.user_id, o.owner_type))::int FROM application_owners o
            WHERE o.tenant_id = $1 AND o.application_id = $2 AND o.owner_type IN ('business', 'it')) AS owners,

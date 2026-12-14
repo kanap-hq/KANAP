@@ -1732,7 +1732,7 @@ function instanceChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[]
 function subjectDeployment(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: PageContext): RecordHistorySubject['deployment'] | null {
   const id = kind === 'assignment'
     ? assignmentInstanceId(row)
-    : (kind === 'instance' || row.table_name === 'app_instance_companies') && isUuid(row.record_id) ? String(row.record_id).toLowerCase() : null;
+    : (row.table_name === 'app_instances' || row.table_name === 'app_instance_companies') && isUuid(row.record_id) ? String(row.record_id).toLowerCase() : null;
   const found = id ? ctx.instanceLabels?.get(id) : undefined;
   if (!found || (found.alone && !found.name)) return null;
   // Alone in its environment, its name is read and its companies left out.

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { languageOf } from '../../common/csv-sheet';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -14,7 +15,7 @@ import { InterfaceLink } from '../interface-link.entity';
 import { InterfaceAttachment } from '../interface-attachment.entity';
 import { InterfaceDataResidency } from '../interface-data-residency.entity';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
-import { InterfaceConnectionLink } from '../../interface-connection-links/interface-connection-link.entity';
+import { lockInterfaceInstances } from '../interface-instance-write';
 import { Application } from '../../applications/application.entity';
 import { AuditService, AuditSourceOptions } from '../../audit/audit.service';
 import { withSavepoint } from '../../common/savepoint.util';
@@ -27,14 +28,15 @@ import { displayName } from '../../common/display-name';
 import { NotificationsService } from '../../notifications/notifications.service';
 import {
   InterfacesBaseService,
+  publicLeg,
   ServiceOpts,
 } from './interfaces-base.service';
 import { markdownWorkBudget, normalizeMarkdownRichText } from '../../common/markdown-worker';
 import { checkIds, RecordInUseException, refusalDetails, refusalsFrom, type DeleteRefusal } from '../../common/record-in-use';
 import type { BulkDeleteResult } from '../../common/delete.types';
 import { touchUpdatedAt } from '../../common/updated-at-trigger';
-import { assertRestrictionFollowsApplications, lockInterfaceApplications, readInterfaceCompanies, restrictionKeptFor } from '../interface-companies';
-import { checkCopyCompany, lockCopyDeployments, planCopyForCompany, type CopyForCompanyPlan } from '../interface-copy-for-company';
+import { assertRestrictionFollowsApplications, lockInterfaceWriteScope, readInterfaceCompanies, restrictionKeptFor } from '../interface-companies';
+import { checkCopyCompany, planCopyForCompany, type CopyForCompanyPlan } from '../interface-copy-for-company';
 
 /**
  * Texts the specification document of an interface is built from
@@ -146,10 +148,10 @@ export class InterfacesCrudService extends InterfacesBaseService {
 
     if (include.has('legs')) {
       const legRepo = this.getLegRepo(mg);
-      data.legs = await legRepo.find({
-        where: { interface_id: interfaceDbId } as any,
-        order: { order_index: 'ASC' as any, created_at: 'ASC' as any },
-      });
+      data.legs = (await legRepo.find({
+        where: { tenant_id: entity.tenant_id, interface_id: interfaceDbId },
+        order: { order_index: 'ASC', created_at: 'ASC' },
+      })).map(publicLeg);
     }
 
     if (include.has('environment_coverage')) {
@@ -374,11 +376,24 @@ export class InterfacesCrudService extends InterfacesBaseService {
   async update(id: string, body: any, tenantId: string, userId: string | null, opts?: ServiceOpts & { audit?: AuditSourceOptions }) {
     const repo = this.getRepo(opts?.manager);
     if (!body || typeof body !== 'object') throw new BadRequestException('Body is required');
-    const interfaceDbId = await this.resolveInterfaceIdentifier(id, opts?.manager);
-    const existing = await repo.findOne({ where: { id: interfaceDbId } });
+    const mg = opts?.manager ?? repo.manager;
+    const interfaceDbId = await this.resolveInterfaceIdentifier(id, mg);
+    const has = (key: string) => Object.prototype.hasOwnProperty.call(body, key);
+    if (['integration_route_type', 'data_category', 'lifecycle', 'criticality', 'data_class'].some(has)) {
+      await this.itOpsSettings.lockSettingsForWrite(tenantId, mg);
+    }
+    const routing = ['integration_route_type', 'source_application_id', 'target_application_id', 'middleware_application_ids'].some(has);
+    if (routing) {
+      await lockInterfaceWriteScope(mg, tenantId, [interfaceDbId], {
+        applicationIds: [body.source_application_id, body.target_application_id,
+          ...Array.isArray(body.middleware_application_ids) ? body.middleware_application_ids : []],
+      });
+    }
+    const existing = await repo.findOne({
+      where: { tenant_id: tenantId, id: interfaceDbId }, lock: { mode: 'pessimistic_write' },
+    });
     if (!existing) throw new NotFoundException('Interface not found');
     const before = { ...existing };
-    const has = (key: keyof InterfaceEntity | string) => Object.prototype.hasOwnProperty.call(body, key);
     if (has('name')) {
       existing.name = this.normalizeRequiredText(body.name, 'name');
     }
@@ -410,9 +425,12 @@ export class InterfacesCrudService extends InterfacesBaseService {
     if (has('integration_route_type')) {
       const nextRoute = this.normalizeRouteType(body.integration_route_type);
       if (nextRoute !== existing.integration_route_type) {
-        // If route type changes, drop legs (bindings will cascade) and recreate defaults.
+        // Replacing the legs cascades to the bindings. Keep the environment identities until
+        // the replacement has finished so cleanup can record the actual removals once.
+        const parents = await lockInterfaceInstances(mg, tenantId, [existing.id]);
         existing.integration_route_type = nextRoute;
-        await this.createDefaultLegs(existing, tenantId, opts?.manager);
+        await this.createDefaultLegs(existing, tenantId, mg);
+        await parents.cleanup(userId, 'route_changed', opts?.audit);
       }
     }
     if (has('lifecycle')) {
@@ -460,7 +478,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     if (Array.isArray(body.middleware_application_ids)) {
       // The middleware applications are rows of their own, which the trigger of the interface does
       // not see: their change dates the interface, after the save (migration 1856270000000).
-      const stored = (await this.getMiddlewareRepo(opts?.manager).find({ where: { interface_id: existing.id } as any })).map((row) => row.application_id);
+      const stored = (await this.getMiddlewareRepo(opts?.manager).find({ where: { tenant_id: tenantId, interface_id: existing.id } })).map((row) => row.application_id);
       const next = Array.from(new Set((body.middleware_application_ids as unknown[]).map((value) => String(value).trim()).filter(Boolean)));
       const ids = (values: string[]) => values.map((value) => value.toLowerCase()).sort().join(',');
       middlewareChanged = ids(stored) !== ids(next);
@@ -503,25 +521,49 @@ export class InterfacesCrudService extends InterfacesBaseService {
     opts?: ServiceOpts & { deleteRelatedBindings?: boolean; audit?: AuditSourceOptions },
   ) {
     const mg = opts?.manager ?? this.repo.manager;
-    const repo = this.getRepo(mg);
-    const bindingRepo = this.getBindingRepo(mg);
-    const connectionLinkRepo = mg.getRepository(InterfaceConnectionLink);
     const interfaceDbId = await this.resolveInterfaceIdentifier(id, mg);
-    const existing = await repo.findOne({ where: { id: interfaceDbId } });
-    if (!existing) throw new NotFoundException('Interface not found');
+    const locked = await this.lockForDeletion(mg, [interfaceDbId]);
+    return this.deleteLocked(mg, locked.get(interfaceDbId), userId, opts);
+  }
 
-    const bindings = await bindingRepo.find({ where: { interface_id: interfaceDbId } as any });
+  /** One transaction and one cleanup owned by the guided removal, including all its deletions. */
+  async deleteForCompanyRemoval(
+    mg: EntityManager, ids: string[], userId: string | null, audit: AuditSourceOptions,
+    parents: Awaited<ReturnType<typeof lockInterfaceInstances>>,
+  ) {
+    const locked = await this.lockForDeletion(mg, ids, parents.interfaceIds);
+    for (const id of ids) await this.deleteLocked(mg, locked.get(id), userId, { deleteRelatedBindings: true, audit });
+  }
 
-    if (bindings.length > 0) {
-      if (!opts?.deleteRelatedBindings) throw bindingsRefusal(existing.name, bindings.length);
-      // Delete connection links first (they reference bindings)
-      const bindingIds = bindings.map(b => b.id);
-      if (bindingIds.length > 0) {
-        await connectionLinkRepo.delete({ interface_binding_id: In(bindingIds) } as any);
-      }
-      // Delete bindings
-      await bindingRepo.delete({ interface_id: interfaceDbId } as any);
+  private async lockForDeletion(mg: EntityManager, ids: string[], held?: ReadonlySet<string>) {
+    const locked = new Map<string, { existing: InterfaceEntity; count: number }>();
+    if (!ids.length) return locked;
+    const tenantId = await this.resolveTenantId(mg);
+    if (held) {
+      if (ids.some((id) => !held.has(id))) throw new NotFoundException('Interface not found');
+    } else {
+      await lockInterfaceWriteScope(mg, tenantId, ids);
+      await lockInterfaceInstances(mg, tenantId, ids);
     }
+    const records = await this.getRepo(mg).findBy({ tenant_id: tenantId, id: In(ids) });
+    const counts: { interface_id: string; n: number }[] = await mg.query(
+      `SELECT interface_id, count(*)::int AS n FROM interface_bindings
+        WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[]) GROUP BY interface_id`,
+      [tenantId, ids],
+    );
+    const byId = new Map(counts.map((row) => [row.interface_id, row.n]));
+    for (const existing of records) locked.set(existing.id, { existing, count: byId.get(existing.id) ?? 0 });
+    return locked;
+  }
+
+  private async deleteLocked(
+    mg: EntityManager, locked: { existing: InterfaceEntity; count: number } | undefined, userId: string | null,
+    opts?: { deleteRelatedBindings?: boolean; audit?: AuditSourceOptions },
+  ) {
+    if (!locked) throw new NotFoundException('Interface not found');
+    const { existing, count } = locked;
+    const interfaceDbId = existing.id;
+    if (count && !opts?.deleteRelatedBindings) throw bindingsRefusal(existing.name, count);
 
     // Its managed documents name it without a foreign key: they go here, audited under the actor.
     // The interface delete right (applications admin, as the list) covers them: the Knowledge
@@ -530,7 +572,9 @@ export class InterfacesCrudService extends InterfacesBaseService {
       manager: mg,
       checkAccess: false,
     });
-    await repo.delete({ id: interfaceDbId } as any);
+    // A whole interface has one delete entry. Its own foreign keys remove the
+    // environments, bindings and private connection links together.
+    await this.getRepo(mg).delete({ tenant_id: existing.tenant_id, id: interfaceDbId });
     await this.audit.log(
       {
         table: 'interfaces',
@@ -543,7 +587,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
       },
       { manager: mg },
     );
-    return { deleted: true, bindingsDeleted: bindings.length };
+    return { deleted: true, bindingsDeleted: count };
   }
 
   /**
@@ -570,26 +614,31 @@ export class InterfacesCrudService extends InterfacesBaseService {
     failed: BulkDeleteResult['failed'];
   }> {
     const mg = opts?.manager ?? this.repo.manager;
-    const repo = this.getRepo(mg);
-
-    const result: BulkDeleteResult = {
-      deleted: [],
-      failed: [],
-    };
-
-    for (const id of ids || []) {
-      try {
-        await withSavepoint(mg, () => this.delete(id, userId, { manager: mg, deleteRelatedBindings: opts?.deleteRelatedBindings }));
-        result.deleted.push(id);
-      } catch (error: any) {
-        let name = 'Unknown';
+    const result: BulkDeleteResult = { deleted: [], failed: [] };
+    const resolved = new Map(checkIds(ids).map((id) => [id, id]));
+    // Screen selections are ids. The single-record route also accepts business references.
+    for (const id of ids ?? []) {
+      const key = String(id).toLowerCase();
+      if (!resolved.has(key)) {
         try {
-          const row = await withSavepoint(mg, () => repo.findOne({ where: { id } }));
-          if (row) name = row.name;
-        } catch {}
+          resolved.set(key, await this.resolveInterfaceIdentifier(id, mg));
+        } catch (error) {
+          if (!(error instanceof NotFoundException)) throw error;
+        }
+      }
+    }
+    const locked = await this.lockForDeletion(mg, [...resolved.values()]);
+    for (const id of ids ?? []) {
+      const key = resolved.get(String(id).toLowerCase()) ?? '';
+      const row = locked.get(key);
+      try {
+        await withSavepoint(mg, () => this.deleteLocked(mg, row, userId, opts));
+        result.deleted.push(id);
+        locked.delete(key);
+      } catch (error: any) {
         result.failed.push({
           id,
-          name,
+          name: row?.existing.name ?? 'Unknown',
           reason: error?.message || 'Unknown error',
           ...refusalDetails(error),
         });
@@ -626,32 +675,33 @@ export class InterfacesCrudService extends InterfacesBaseService {
 
     // Fetch the source interface
     const sourceId = await this.resolveInterfaceIdentifier(id, mg);
-    const source = await repo.findOne({ where: { id: sourceId } });
+    const forCompany = opts?.companyId !== undefined && opts.companyId !== null && opts.companyId !== '';
+    await lockInterfaceWriteScope(mg, tenantId, [sourceId], {
+      copy: true, copyForCompany: forCompany && opts?.copyBindings,
+    });
+    const source = await repo.findOne({ where: { tenant_id: tenantId, id: sourceId } });
     if (!source) throw new NotFoundException('Interface not found');
 
-    // One connection for the request: these reads run one after the other.
-    const legs = await legRepo.find({ where: { interface_id: sourceId } as any, order: { order_index: 'ASC' as any } });
-    const owners = await mg.getRepository(InterfaceOwner).find({ where: { interface_id: sourceId } as any });
+    const where = { tenant_id: tenantId, interface_id: sourceId };
+    const legs = await legRepo.find({ where, order: { order_index: 'ASC' } });
+    const owners = await mg.getRepository(InterfaceOwner).find({ where });
     // Rule I2: the copy keeps the links of the restriction that are in rule.
-    await lockInterfaceApplications(mg, source.tenant_id, [source.source_application_id, source.target_application_id]);
-    const forCompany = opts?.companyId !== undefined && opts.companyId !== null && opts.companyId !== '';
     let companies: string[];
     let bindingPlan: CopyForCompanyPlan | null = null;
     if (forCompany) {
       const companyId = await checkCopyCompany(mg, source.tenant_id, source, opts?.companyId);
       companies = [companyId];
       if (opts?.copyBindings) {
-        await lockCopyDeployments(mg, source.tenant_id, [source.source_application_id, source.target_application_id]);
         bindingPlan = await planCopyForCompany(mg, source.tenant_id, sourceId, companyId);
       }
     } else {
       companies = (await restrictionKeptFor(mg, source.tenant_id, sourceId, [source.source_application_id, source.target_application_id])).kept;
     }
-    const dependencies = await mg.getRepository(InterfaceDependency).find({ where: { interface_id: sourceId } as any });
-    const keyIdentifiers = await mg.getRepository(InterfaceKeyIdentifier).find({ where: { interface_id: sourceId } as any });
-    const links = await mg.getRepository(InterfaceLink).find({ where: { interface_id: sourceId } as any });
-    const dataResidency = await mg.getRepository(InterfaceDataResidency).find({ where: { interface_id: sourceId } as any });
-    const middlewareApps = await this.getMiddlewareRepo(mg).find({ where: { interface_id: sourceId } as any });
+    const dependencies = await mg.getRepository(InterfaceDependency).find({ where });
+    const keyIdentifiers = await mg.getRepository(InterfaceKeyIdentifier).find({ where });
+    const links = await mg.getRepository(InterfaceLink).find({ where });
+    const dataResidency = await mg.getRepository(InterfaceDataResidency).find({ where });
+    const middlewareApps = await this.getMiddlewareRepo(mg).find({ where });
 
     let newInterfaceId: string | null = null;
     if (source.interface_id) {
@@ -700,26 +750,22 @@ export class InterfacesCrudService extends InterfacesBaseService {
     const savedInterface = await repo.save(newInterface);
     await this.readAssignedReference(savedInterface, mg);
 
-    // Copy legs with their customizations (but new IDs)
-    // Build leg mapping for binding copy
-    const legMapping = new Map<string, string>();
-    if (legs.length > 0) {
-      for (const leg of legs) {
-        const newLeg = legRepo.create({
-          tenant_id: tenantId,
-          interface_id: savedInterface.id,
-          leg_type: leg.leg_type,
-          from_role: leg.from_role,
-          to_role: leg.to_role,
-          trigger_type: leg.trigger_type,
-          integration_pattern: leg.integration_pattern,
-          data_format: leg.data_format,
-          job_name: leg.job_name,
-          order_index: leg.order_index,
-        });
-        const savedLeg = await legRepo.save(newLeg);
-        legMapping.set(leg.id, savedLeg.id);
-      }
+    // Allocate the new ids before inserting the legs so mappings retain their exact scope.
+    const legMapping = new Map(legs.map((leg) => [leg.id, randomUUID()]));
+    if (legs.length) {
+      await legRepo.insert(legs.map((leg) => ({
+        id: legMapping.get(leg.id),
+        tenant_id: tenantId,
+        interface_id: savedInterface.id,
+        leg_type: leg.leg_type,
+        from_role: leg.from_role,
+        to_role: leg.to_role,
+        trigger_type: leg.trigger_type,
+        integration_pattern: leg.integration_pattern,
+        data_format: leg.data_format,
+        job_name: leg.job_name,
+        order_index: leg.order_index,
+      })));
     }
 
     await this.interfaceMappings.cloneInterfaceMappings(sourceId, savedInterface.id, tenantId, userId, {
@@ -821,35 +867,28 @@ export class InterfacesCrudService extends InterfacesBaseService {
 
     // Copy bindings if requested (with cleared environment-specific fields)
     if (opts?.copyBindings && legMapping.size > 0) {
-      const originalBindings = await bindingRepo.find({ where: { interface_id: sourceId } as any });
-      for (const binding of originalBindings) {
+      const originalBindings = await bindingRepo.find({ where });
+      const plan = bindingPlan && new Map(bindingPlan.bindings.map((entry) => [entry.binding_id, entry]));
+      const copied = originalBindings.flatMap((binding) => {
         const newLegId = legMapping.get(binding.interface_leg_id);
-        if (!newLegId) continue;
-        // For a company: the deployments of its plan, or not copied.
-        const planned = bindingPlan?.bindings.find((entry) => entry.binding_id === String(binding.id).toLowerCase());
-        if (bindingPlan && (!planned || !planned.copied || !planned.source || !planned.target)) continue;
-
-        const newBinding = bindingRepo.create({
+        const planned = plan?.get(binding.id);
+        if (!newLegId || (plan && (!planned?.copied || !planned.source || !planned.target))) return [];
+        // Leave environment-specific fields at their empty defaults.
+        return [{
           tenant_id: tenantId,
           interface_id: savedInterface.id,
           interface_leg_id: newLegId,
           environment: binding.environment,
-          // The same deployments, or for a company those of its plan.
           source_instance_id: planned?.source?.id ?? binding.source_instance_id,
           target_instance_id: planned?.target?.id ?? binding.target_instance_id,
           integration_tool_application_id: binding.integration_tool_application_id,
-          // Reset status to proposed
           status: 'proposed',
-          // Clear environment-specific fields (must be configured fresh)
-          source_endpoint: null,
-          target_endpoint: null,
-          trigger_details: null,
-          env_job_name: null,
-          authentication_mode: null,
-          monitoring_url: null,
-          env_notes: null,
-        });
-        await bindingRepo.save(newBinding as any);
+        }];
+      });
+      if (copied.length) {
+        const parents = await lockInterfaceInstances(mg, tenantId, [savedInterface.id]);
+        const parentIds = await parents.resolve(copied);
+        await bindingRepo.insert(copied.map((binding, i) => ({ ...binding, interface_instance_id: parentIds[i] })));
       }
     }
 

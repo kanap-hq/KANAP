@@ -217,6 +217,8 @@ TENANT_TABLES=(
   interface_connection_links
   interface_data_residency
   interface_dependencies
+  interface_instance_companies
+  interface_instances
   interface_key_identifiers
   interface_legs
   interface_links
@@ -225,6 +227,8 @@ TENANT_TABLES=(
   interface_mapping_sets
   interface_middleware_applications
   interface_owners
+  interface_shared_configs
+  interface_shared_legs
   interfaces
   item_sequences
   location_contacts
@@ -361,10 +365,19 @@ should_skip() {
   return 1
 }
 
+# COPY FROM cannot write the generated deployment name key. PostgreSQL rebuilds it
+# from the exported name. Read the other columns in the CSV's usual table order.
+APP_INSTANCE_COLUMNS=$(psql_cmd -c "
+  SELECT string_agg(quote_ident(attname), ',' ORDER BY attnum)
+    FROM pg_attribute
+   WHERE attrelid = 'app_instances'::regclass AND attnum > 0 AND NOT attisdropped AND attgenerated = ''")
+
 # The rows of one tenant table.
 tenant_select() {
   local table="$1"
   case "$table" in
+    app_instances)
+      echo "SELECT ${APP_INSTANCE_COLUMNS} FROM app_instances WHERE tenant_id = '$TENANT_ID'" ;;
     # Through the parent criterion, so exports made before tenant_id was re-added
     # (migration 1853560000000) and after share one shape.
     portfolio_criterion_values)

@@ -101,6 +101,9 @@ async function testCompanyKeys() {
     // The replay runs on today's schema, where a deferred key points at `application_companies`
     // (migration 1856580000000): checked at once, a delete leaves no pending event before an ALTER.
     await runner.query('SET CONSTRAINTS ALL IMMEDIATE');
+    // The later tenant-scoped keys would prevent replaying these two single-column keys.
+    await runner.query('ALTER TABLE application_companies DROP CONSTRAINT fk_application_companies_company_id');
+    await runner.query('ALTER TABLE interface_companies DROP CONSTRAINT fk_interface_companies_company_id');
     await migration.down(runner);
     // users carried two identical keys before the migration.
     await runner.query(`ALTER TABLE users ADD CONSTRAINT users_company_dup_test FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE SET NULL`);

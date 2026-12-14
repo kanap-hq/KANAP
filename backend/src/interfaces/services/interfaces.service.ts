@@ -6,6 +6,7 @@ import { InterfacesCrudService } from './interfaces-crud.service';
 import { InterfaceBindingsManagementService } from './interface-bindings.service';
 import { InterfaceSyncService } from './interface-sync.service';
 import { InterfaceLink } from '../interface-link.entity';
+import type { InterfaceParents } from '../../applications/application-company-removal';
 
 /**
  * Options for service methods.
@@ -69,6 +70,10 @@ export class InterfacesService {
 
   delete(id: string, userId: string | null, opts?: ServiceOpts & { deleteRelatedBindings?: boolean; audit?: AuditSourceOptions }) {
     return this.crudService.delete(id, userId, opts);
+  }
+
+  deleteForCompanyRemoval(mg: EntityManager, ids: string[], userId: string | null, audit: AuditSourceOptions, parents: InterfaceParents) {
+    return this.crudService.deleteForCompanyRemoval(mg, ids, userId, audit, parents);
   }
 
   deleteCheck(ids: string[], opts?: ServiceOpts) {

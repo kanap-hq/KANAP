@@ -567,6 +567,8 @@ BEGIN
   FOR f IN
     SELECT p.proname FROM pg_proc p
     WHERE p.pronamespace = 'public'::regnamespace AND p.proname LIKE 'search\\_index\\_refresh\\_%'
+      -- Only the tenant refresh functions. The budget trigger helper takes a scope first.
+      AND p.pronargs = 2 AND p.proargtypes[0] = 'uuid'::regtype AND p.proargtypes[1] = 'uuid[]'::regtype
     ORDER BY 1
   LOOP
     EXECUTE format('SELECT %I(\$1, NULL)', f) USING '$SOURCE_TENANT_ID'::uuid;

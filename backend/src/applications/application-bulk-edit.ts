@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import type { EntityManager } from 'typeorm';
 import { applicationParticipantCondition, type ParticipationAccessScope } from '../auth/business-contributor-scope';
 import { codedErrorOf } from './application-rules';
+import { lockApplicationsForRemoval } from './application-company-removal';
 import {
   BULK_MAX_ROWS,
   BULK_REFUSAL_NOT_FOUND,
@@ -154,6 +155,7 @@ export async function bulkUpdateApplications(body: unknown, deps: ApplicationBul
       // catalog an update of one of them holds. The catalog's mode (`lockClassificationCatalog`):
       // the tenant's other inserts do not wait for the change.
       if (columns.length > 0) await manager.query(`SELECT id FROM tenants WHERE id = $1 FOR NO KEY UPDATE`, [tenantId]);
+      if (companies) await lockApplicationsForRemoval(manager, tenantId, ids);
       const params: unknown[] = [tenantId, ids];
       let where = '';
       if (deps.accessScope) {

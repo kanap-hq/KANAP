@@ -56,8 +56,9 @@ function creationFamilies(): { families: string[]; unlocked: string[] } {
 async function cascades(): Promise<Cascade[]> {
   return dataSource.query(
     `SELECT c.conrelid::regclass::text AS child, c.confrelid::regclass::text AS parent,
-            (SELECT a.attname FROM unnest(c.conkey) k(n) JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.n
-              WHERE a.attname <> 'tenant_id' LIMIT 1) AS column
+            (SELECT a.attname FROM unnest(c.conkey) WITH ORDINALITY AS k(n, position)
+               JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.n
+              WHERE a.attname <> 'tenant_id' ORDER BY k.position LIMIT 1) AS column
        FROM pg_constraint c
       WHERE c.contype = 'f' AND c.confdeltype = 'c' AND c.conrelid <> c.confrelid`,
   );
@@ -97,7 +98,10 @@ async function main() {
 
     const used = new Set<string>();
     const unclassified: string[] = [];
-    const towards = (parent: string, child: string) => all.filter((row) => row.parent === parent && row.child === child).length;
+    // Two composite keys can qualify the same parent column (the local leg and its shared
+    // definition). Each key is checked below, but only different columns mean different sides.
+    const towards = (parent: string, child: string) =>
+      new Set(all.filter((row) => row.parent === parent && row.child === child).map((row) => row.column)).size;
     for (const family of families) {
       const entry = recordHistoryEntry(family)!;
       const links = CREATION_CANCEL_LINKS[family] ?? [];

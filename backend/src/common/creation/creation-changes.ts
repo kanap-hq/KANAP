@@ -5,6 +5,7 @@ import { historyFields } from '../../audit/record-history/fields';
 import { deepEqual, isPlainObject } from '../../audit/record-history/values';
 import { creationCancelExpired } from './creation-token';
 import { assertNoCreationLinks } from './creation-links';
+import { lockInterfaceForRestriction } from '../../interfaces/interface-companies';
 
 /**
  * What was written on a record and its children since its creation, read before "Cancel creation"
@@ -97,8 +98,16 @@ export async function countEditedManagedDocuments(
   sourceEntityType: string,
   recordId: string,
 ): Promise<number> {
-  const [row]: Array<{ total: number }> = await manager.query(
-    `SELECT count(*)::int AS total
+  const counts = await countEditedDocumentsByEntity(manager, tenantId, sourceEntityType, [recordId]);
+  return counts.get(recordId.toLowerCase()) ?? 0;
+}
+
+/** The same read for a guided removal that may delete several interfaces at once. */
+export async function countEditedDocumentsByEntity(
+  manager: EntityManager, tenantId: string, sourceEntityType: string, recordIds: string[],
+): Promise<Map<string, number>> {
+  const rows: Array<{ id: string; total: number }> = await manager.query(
+    `SELECT b.source_entity_id AS id, count(*)::int AS total
        FROM integrated_document_bindings b
        JOIN documents d ON d.id = b.document_id AND d.tenant_id = b.tenant_id
        LEFT JOIN LATERAL (
@@ -107,12 +116,13 @@ export async function countEditedManagedDocuments(
           ORDER BY v.version_number ASC
           LIMIT 1
        ) first_version ON true
-      WHERE b.tenant_id = $1 AND b.source_entity_type = $2 AND b.source_entity_id = $3
+      WHERE b.tenant_id = $1 AND b.source_entity_type = $2 AND b.source_entity_id = ANY($3::uuid[])
         AND CASE WHEN first_version.content_markdown IS NULL THEN coalesce(d.content_markdown, '') ~ '\\S'
-                 ELSE btrim(coalesce(d.content_markdown, '')) <> btrim(first_version.content_markdown) END`,
-    [tenantId, sourceEntityType, recordId],
+                 ELSE btrim(coalesce(d.content_markdown, '')) <> btrim(first_version.content_markdown) END
+      GROUP BY b.source_entity_id`,
+    [tenantId, sourceEntityType, recordIds],
   );
-  return row?.total ?? 0;
+  return new Map(rows.map((row) => [row.id, row.total]));
 }
 
 /**
@@ -185,8 +195,12 @@ export async function assertCreatorAloneSinceCreation(
     const entry = recordHistoryEntry(table);
     if (!entry) throw new Error(`No record history entry for ${table}`);
     // A record not found is left to the delete, which reports it as its family does.
-    const locked = await manager.query(`SELECT 1 FROM ${entry.table} WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [tenantId, recordId]);
-    if (!locked.length) return;
+    if (table === 'interfaces') {
+      if (!(await lockInterfaceForRestriction(manager, tenantId, recordId))) return;
+    } else {
+      const locked = await manager.query(`SELECT 1 FROM ${entry.table} WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [tenantId, recordId]);
+      if (!locked.length) return;
+    }
   }
   if ((await countOtherAuthorsSinceCreation(manager, tenantId, table, recordId, userId)) > 0) throw creationCancelExpired();
   await assertNoCreationLinks(manager, tenantId, table, recordId, userId, { lock: options.lock });

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, Raw, Repository } from 'typeorm';
 import { validate as isUuid } from 'uuid';
+import { lockInterfaceInstances } from '../interface-instance-write';
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
@@ -15,12 +16,13 @@ import { InterfaceDataResidency } from '../interface-data-residency.entity';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { Application } from '../../applications/application.entity';
 import { AuditService, AuditSourceOptions } from '../../audit/audit.service';
-import { assertRestrictionAdds, interfaceBadRequest, lockInterfaceApplications, readInterfaceCompanies } from '../interface-companies';
+import { assertRestrictionAdds, interfaceBadRequest, lockInterfaceForRestriction, readInterfaceCompanies } from '../interface-companies';
 import { assertWebLinkUrl } from '../../common/web-link-url';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
 import {
   InterfacesBaseService,
+  publicLeg,
   ServiceOpts,
 } from './interfaces-base.service';
 import { readInterfaceRelations, setInterfaceRelation, type InterfaceRelationsDeps } from '../interface-relations';
@@ -28,7 +30,6 @@ import { effectiveConnectionAssetsSql } from '../../connections/effective-connec
 import {
   assertRemovalRuns,
   COMPANY_REMOVAL_SOURCE,
-  lockRestrictionDeployments,
   planRestrictionChange,
   runCompanyRemoval,
   type CompanyRemoval,
@@ -57,10 +58,10 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
   async listLegs(interfaceId: string, opts?: ServiceOpts) {
     const repo = this.getLegRepo(opts?.manager);
     const legs = await repo.find({
-      where: { interface_id: interfaceId } as any,
-      order: { order_index: 'ASC' as any, created_at: 'ASC' as any },
+      where: { tenant_id: Raw((column) => `${column} = app_current_tenant()`), interface_id: interfaceId },
+      order: { order_index: 'ASC', created_at: 'ASC' },
     });
-    return { items: legs };
+    return { items: legs.map(publicLeg) };
   }
 
   /**
@@ -81,10 +82,13 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
       throw new BadRequestException('items array is required');
     }
 
-    const existingInterface = await intfRepo.findOne({ where: { id: interfaceId } });
+    await this.itOpsSettings.lockSettingsForWrite(tenantId, mg);
+    const existingInterface = await intfRepo.findOne({
+      where: { tenant_id: tenantId, id: interfaceId }, lock: { mode: 'pessimistic_write' },
+    });
     if (!existingInterface) throw new NotFoundException('Interface not found');
 
-    const legs = await legRepo.find({ where: { interface_id: interfaceId } as any });
+    const legs = await legRepo.find({ where: { tenant_id: tenantId, interface_id: interfaceId } });
     if (legs.length === 0) {
       return { items: [] };
     }
@@ -158,14 +162,14 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
             return a.created_at.getTime() - b.created_at.getTime();
           }
           return a.order_index - b.order_index;
-        }),
+        }).map(publicLeg),
       };
     }
 
     await legRepo.save(toUpdate);
 
     const updatedLegs = await legRepo.find({
-      where: { interface_id: interfaceId } as any,
+      where: { tenant_id: tenantId, interface_id: interfaceId },
       order: { order_index: 'ASC' as any, created_at: 'ASC' as any },
     });
     await this.audit.log(
@@ -187,7 +191,7 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
       },
       { manager: mg },
     );
-    return { items: updatedLegs };
+    return { items: updatedLegs.map(publicLeg) };
   }
 
   /**
@@ -247,12 +251,12 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
         dst.is_cluster AS destination_is_cluster,
         ARRAY_REMOVE(ARRAY_AGG(DISTINCT cp.connection_type_code), NULL) AS protocol_codes
       FROM interface_connection_links l
-      JOIN interface_bindings b ON b.id = l.interface_binding_id
-      JOIN interface_legs leg ON leg.id = b.interface_leg_id
-      JOIN connections c ON c.id = l.connection_id
-      LEFT JOIN connection_protocols cp ON cp.connection_id = c.id
-      LEFT JOIN assets src ON src.id = c.source_asset_id
-      LEFT JOIN assets dst ON dst.id = c.destination_asset_id
+      JOIN interface_bindings b ON b.tenant_id = l.tenant_id AND b.id = l.interface_binding_id
+      JOIN interface_legs leg ON leg.tenant_id = b.tenant_id AND leg.id = b.interface_leg_id
+      JOIN connections c ON c.tenant_id = l.tenant_id AND c.id = l.connection_id
+      LEFT JOIN connection_protocols cp ON cp.tenant_id = c.tenant_id AND cp.connection_id = c.id
+      LEFT JOIN assets src ON src.tenant_id = c.tenant_id AND src.id = c.source_asset_id
+      LEFT JOIN assets dst ON dst.tenant_id = c.tenant_id AND dst.id = c.destination_asset_id
       WHERE c.tenant_id = $1
         AND b.interface_id = $2
     `;
@@ -447,7 +451,7 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
    * Replaces the restriction of an interface, by difference (the links kept keep their id and date).
    * Empty, the interface's companies are computed again: an explicit gesture, allowed. A company
    * added must be a company of the source or of the target (rule I2), checked with both applications
-   * locked (`lockInterfaceApplications`), then the deployments of its bindings, then the interface; a
+   * locked (`lockInterfaceForRestriction`), then the deployments of its bindings, then the interface; a
    * link already out of rule may stay or go. The bindings the new restriction would leave out of rule
    * I3 are the thread of a guided removal: deleted when `removalFingerprint` is the fingerprint of its
    * preview, refused otherwise (`assertRemovalRuns`, codes `INTERFACE_COMPANY_REMOVAL_*`). `audit`: the
@@ -461,22 +465,10 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
   ) {
     const mg = opts?.manager ?? this.repo.manager;
     const id = await this.resolveInterfaceIdentifier(interfaceId, mg);
-    const found = await this.getRepo(mg).findOne({ where: { id } });
-    if (!found) throw new NotFoundException('Interface not found');
-    const tenantId = found.tenant_id;
-    await lockInterfaceApplications(mg, tenantId, [found.source_application_id, found.target_application_id]);
-    await lockRestrictionDeployments(mg, tenantId, id);
-    const [intf]: Array<{ source_application_id: string | null; target_application_id: string | null }> = await mg.query(
-      `SELECT source_application_id::text AS source_application_id, target_application_id::text AS target_application_id
-         FROM interfaces WHERE tenant_id = $1 AND id = $2 FOR UPDATE`,
-      [tenantId, id],
-    );
+    const tenantId = await this.resolveTenantId(mg);
+    await lockInterfaceForRestriction(mg, tenantId, id);
+    const intf = await this.getRepo(mg).findOne({ where: { tenant_id: tenantId, id } });
     if (!intf) throw new NotFoundException('Interface not found');
-    if (intf.source_application_id !== found.source_application_id || intf.target_application_id !== found.target_application_id) {
-      throw new ConflictException('The applications of the interface changed meanwhile. Reload the page.');
-    }
-    // A binding written before the interface's lock may name a deployment not locked yet.
-    await lockRestrictionDeployments(mg, tenantId, id);
     const next = this.restrictionIds(companyIds);
     const stored: string[] = (await mg.query(
       `SELECT company_id::text AS company_id FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2`,
@@ -488,19 +480,21 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
     const removed = stored.filter((cid) => !nextSet.has(cid));
     await assertRestrictionAdds(mg, tenantId, intf, added);
     let audit = opts?.audit;
-    if (added.length > 0 || removed.length > 0) {
+    if (added.length > 0 || removed.length > 0 || opts?.removalFingerprint) {
+      const parents = await lockInterfaceInstances(mg, tenantId, [id]);
       const removal = await planRestrictionChange(mg, tenantId, id, next, userId ?? null);
-      if (removal.items.length > 0) {
+      if (removal.items.length > 0 || opts?.removalFingerprint) {
         assertRemovalRuns(removal, opts?.removalFingerprint ?? null, 'INTERFACE');
         audit = audit?.source ? audit : { source: COMPANY_REMOVAL_SOURCE, sourceRef: randomUUID() };
         await runCompanyRemoval(mg, tenantId, removal, {
           audit: this.audit,
           userId: userId ?? null,
           source: audit,
-          deleteInterface: async () => {
+          deleteInterfaces: async () => {
             throw new Error('A restriction\'s change deletes no interface.');
           },
         });
+        await parents.cleanup(userId, COMPANY_REMOVAL_SOURCE, audit);
       }
     }
     if (removed.length > 0) {

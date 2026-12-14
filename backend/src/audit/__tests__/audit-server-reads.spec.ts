@@ -188,6 +188,7 @@ const DECLARED_CODES: Readonly<Record<string, readonly string[]>> = {
   'applications.status': Object.keys(ENABLED_STATUS_LABELS.en),
   'app_instances.status': Object.keys(ENABLED_STATUS_LABELS.en),
   'interface_bindings.environment': EnvironmentTypes,
+  'interface_instances.environment': EnvironmentTypes,
 };
 
 /**

@@ -1,4 +1,6 @@
 import type { EntityManager } from 'typeorm';
+import { APPLICATION_INTERFACE_USES } from '../../applications/application-interface-uses';
+import { lockInterfaceInstances } from '../../interfaces/interface-instance-write';
 import { recordHistoryEntry } from '../../audit/record-history.inventory';
 import { creationCancelExpired } from './creation-token';
 
@@ -197,10 +199,17 @@ export async function assertNoCreationLinks(
 ): Promise<void> {
   const links = CREATION_CANCEL_LINKS[table] ?? [];
   if (options.lock) {
+    if (table === 'applications') {
+      await manager.query(
+        'SELECT id FROM app_instances WHERE tenant_id = $1 AND application_id = $2 ORDER BY id FOR UPDATE',
+        [tenantId, recordId],
+      );
+    }
+    if (table === 'interfaces') await lockInterfaceInstances(manager, tenantId, [recordId]);
     for (const { through } of links) {
-      if (!through) continue;
+      if (!through || (table === 'interfaces' && through.table === 'interface_bindings')) continue;
       identifiers(through.table, through.column);
-      await manager.query(`SELECT 1 FROM ${through.table} WHERE tenant_id = $1 AND ${through.column} = $2 FOR UPDATE`, [tenantId, recordId]);
+      await manager.query(`SELECT 1 FROM ${through.table} WHERE tenant_id = $1 AND ${through.column} = $2 ORDER BY id FOR UPDATE`, [tenantId, recordId]);
     }
     await manager.query(
       `SELECT 1 FROM documents d
@@ -213,6 +222,9 @@ export async function assertNoCreationLinks(
   const recordTable = recordHistoryEntry(table)?.table ?? table;
   identifiers(recordTable);
   const conditions = [...links.map((link) => linkCondition(link, recordTable)), managedEditedByOthers(recordTable)];
+  if (table === 'applications') {
+    conditions.push(`EXISTS (SELECT 1 FROM applications a WHERE a.tenant_id = $1 AND a.id = $2 AND EXISTS (${APPLICATION_INTERFACE_USES}))`);
+  }
   const [row]: Array<{ linked: boolean }> = await manager.query(
     `SELECT ${conditions.join(' OR ')} AS linked`,
     [tenantId, recordId, String(userId ?? '').toLowerCase()],

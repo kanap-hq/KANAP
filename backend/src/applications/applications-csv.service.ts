@@ -17,7 +17,7 @@ import { AppInstancesService } from '../app-instances/app-instances.service';
 import { AppInstance } from '../app-instances/app-instance.entity';
 import { InterfaceBinding } from '../interface-bindings/interface-binding.entity';
 import { AppAssetAssignment } from '../app-asset-assignments/app-asset-assignment.entity';
-import { planDeploymentCompanyRemoval } from './application-company-removal';
+import { lockApplicationsForRemoval, planDeploymentCompanyRemoval } from './application-company-removal';
 import {
   ApplicationIndex,
   applicationState,
@@ -427,6 +427,12 @@ export class ApplicationsCsvService {
     const decided = await this.decideLookalikes(rows, context);
     const targets = decided ? updateTargets(decided) : [];
     look.locked = new Set(targets);
+    if (rows.some(({ raw }) => raw.companies?.trim() || raw.deployments?.trim())) {
+      // Take both ends and the middleware together, before the import locks the selected
+      // applications. A subsequent audience or deployment write cannot invert that order.
+      const selected = rows.flatMap(({ found }) => found?.id ? [String(found.id)] : []);
+      await lockApplicationsForRemoval(context.manager, context.tenantId, [...targets, ...selected]);
+    }
     return targets;
   }
 

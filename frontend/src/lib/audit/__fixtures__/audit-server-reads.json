@@ -70,6 +70,7 @@
     "interface_companies",
     "interface_data_residency",
     "interface_dependencies",
+    "interface_instances",
     "interface_key_identifiers",
     "interface_legs",
     "interface_links",
@@ -1065,8 +1066,12 @@
       "id": null,
       "integration_tool_application_id": "application",
       "interface_id": "interface",
+      "interface_instance_id": null,
       "interface_leg_id": null,
+      "is_private": null,
       "monitoring_url": null,
+      "shared_config_id": null,
+      "shared_leg_id": null,
       "source_endpoint": null,
       "source_instance_id": null,
       "status": null,
@@ -1098,6 +1103,17 @@
       "related_interface_id": "interface",
       "tenant_id": null
     },
+    "interface_instances": {
+      "cause": null,
+      "created_at": null,
+      "environment": null,
+      "id": null,
+      "interface_id": "interface",
+      "lifecycle": null,
+      "name": null,
+      "tenant_id": null,
+      "updated_at": null
+    },
     "interface_key_identifiers": {
       "created_at": null,
       "destination_identifier": null,
@@ -1117,6 +1133,7 @@
       "job_name": null,
       "leg_type": null,
       "order_index": null,
+      "shared_leg_id": null,
       "tenant_id": null,
       "to_role": null,
       "trigger_type": null,
@@ -5289,11 +5306,23 @@
         "kind": "reference",
         "family": "interface"
       },
+      "interface_instance_id": {
+        "kind": "id"
+      },
       "interface_leg_id": {
         "kind": "id"
       },
+      "is_private": {
+        "kind": "boolean"
+      },
       "monitoring_url": {
         "kind": "text"
+      },
+      "shared_config_id": {
+        "kind": "id"
+      },
+      "shared_leg_id": {
+        "kind": "id"
       },
       "source_endpoint": {
         "kind": "text"
@@ -5390,6 +5419,57 @@
       },
       "tenant_id": {
         "kind": "id"
+      }
+    },
+    "interface_instances": {
+      "cause": {
+        "kind": "payload"
+      },
+      "created_at": {
+        "kind": "date"
+      },
+      "environment": {
+        "kind": "code",
+        "values": [
+          "dev",
+          "pre_prod",
+          "prod",
+          "qa",
+          "sandbox",
+          "test"
+        ]
+      },
+      "id": {
+        "kind": "id"
+      },
+      "interface_id": {
+        "kind": "reference",
+        "family": "interface"
+      },
+      "lifecycle": {
+        "kind": "code",
+        "values": [
+          "active",
+          "deprecated",
+          "proposed",
+          "retired"
+        ],
+        "catalog": "lifecycleStates",
+        "labels": {
+          "active": "Active",
+          "deprecated": "Deprecated",
+          "proposed": "Proposed",
+          "retired": "Retired"
+        }
+      },
+      "name": {
+        "kind": "text"
+      },
+      "tenant_id": {
+        "kind": "id"
+      },
+      "updated_at": {
+        "kind": "date"
       }
     },
     "interface_key_identifiers": {
@@ -5513,6 +5593,9 @@
       },
       "order_index": {
         "kind": "integer"
+      },
+      "shared_leg_id": {
+        "kind": "id"
       },
       "tenant_id": {
         "kind": "id"
@@ -9193,6 +9276,7 @@
     "interface_companies",
     "interface_data_residency",
     "interface_dependencies",
+    "interface_instances",
     "interface_key_identifiers",
     "interface_legs",
     "interface_links",
@@ -9462,6 +9546,8 @@
     "interface_connection_links",
     "interface_data_residency",
     "interface_dependencies",
+    "interface_instance_companies",
+    "interface_instances",
     "interface_key_identifiers",
     "interface_legs",
     "interface_links",
@@ -9470,6 +9556,8 @@
     "interface_mapping_sets",
     "interface_middleware_applications",
     "interface_owners",
+    "interface_shared_configs",
+    "interface_shared_legs",
     "interfaces",
     "item_sequences",
     "list_contexts",

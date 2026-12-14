@@ -6,6 +6,8 @@ import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { Application } from '../../applications/application.entity';
 import { ApplicationsDeleteService } from '../../applications/applications-delete.service';
+import { AuditLog } from '../../audit/audit.entity';
+import { AuditService } from '../../audit/audit.service';
 import { BusinessProcess } from '../../business-processes/business-process.entity';
 import { BusinessProcessesDeleteService } from '../../business-processes/business-processes-delete.service';
 import { Connection } from '../../connections/connection.entity';
@@ -50,7 +52,8 @@ async function testConnectionsBulkNamesTheDeletedIds() {
        VALUES ($1, 'Flow', 'point_to_point', 'CONN-1', 'internet', 'internet') RETURNING id`,
       [t],
     );
-    const svc = new ConnectionsCrudService(runner.manager.getRepository(Connection), null as any, null as any, null as any, null as any, null as any, noAudit);
+    const audit = new AuditService(runner.manager.getRepository(AuditLog));
+    const svc = new ConnectionsCrudService(runner.manager.getRepository(Connection), null as any, null as any, null as any, null as any, null as any, audit);
     const result = await svc.bulkDelete([row.id], null, { manager: runner.manager });
     assert.deepEqual(result, { deleted: [row.id], failed: [] });
   });

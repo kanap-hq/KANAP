@@ -110,6 +110,7 @@ async function testThreadAndRun() {
   await inTenant(async (ctx) => {
     const kept = await ctx.intf('Kept, Yole holds Armor', ctx.X, ctx.Y, [ctx.A]);
     const deleted = await ctx.intf('Deleted, Armor only', ctx.X, ctx.Z, [ctx.A]);
+    const alsoDeleted = await ctx.intf('Return, Armor only', ctx.Z, ctx.X, [ctx.A]);
     const narrowed = await ctx.intf('Narrowed', ctx.Z, ctx.X, [ctx.A, ctx.B]);
     const free = await ctx.intf('Without restriction', ctx.X, ctx.Z, []);
     await ctx.runner.query(`INSERT INTO interface_links (tenant_id, interface_id, kind, url) VALUES ($1, $2, 'doc', 'https://example.com/spec')`, [ctx.tenantId, deleted]);
@@ -117,14 +118,14 @@ async function testThreadAndRun() {
     const body = { company_ids: [ctx.B] };
     const { removal } = await ctx.owners.previewCompaniesAndDepartments(ctx.X, body, ctx.admin, m(ctx));
     const items = removal.items.map((item) => [item.id, item.action, item.companies.map((c) => c.name)]);
-    assert.deepEqual(items.sort(), [[deleted, 'delete', ['Armor']], [narrowed, 'remove_companies', ['Armor']]].sort(), 'the thread');
+    assert.deepEqual(items.sort(), [[deleted, 'delete', ['Armor']], [alsoDeleted, 'delete', ['Armor']], [narrowed, 'remove_companies', ['Armor']]].sort(), 'the thread');
     assert.equal((removal.items.find((item) => item.id === deleted)?.contents as InterfaceDeletionContents | undefined)?.links, 1, 'a deletion counts what goes with it');
     assert.deepEqual(removal.companies.map((c) => c.name), ['Armor']);
     assert.deepEqual(removal.blockers, [], 'an Administrator may delete interfaces');
     assert.ok(removal.fingerprint);
 
     await assert.rejects(() => ctx.owners.replaceCompaniesAndDepartments(ctx.X, body, ctx.admin, m(ctx)),
-      (error: any) => error.getStatus() === 409 && codeOf(error) === 'APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS' && error.getResponse().removal.items.length === 2,
+      (error: any) => error.getStatus() === 409 && codeOf(error) === 'APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS' && error.getResponse().removal.items.length === 3,
       'without the fingerprint: 409 with the thread');
     await assert.rejects(() => ctx.owners.bulkReplaceCompanies(ctx.X, [ctx.B], ctx.admin, m(ctx)),
       (error: any) => error.getStatus() === 409 && codeOf(error) === 'APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS', 'the former route never runs it');
@@ -133,6 +134,7 @@ async function testThreadAndRun() {
 
     await ctx.owners.replaceCompaniesAndDepartments(ctx.X, { ...body, removal_fingerprint: removal.fingerprint }, ctx.admin, m(ctx));
     assert.equal(await exists(ctx, deleted), false, 'its only company removed: the interface is deleted');
+    assert.equal(await exists(ctx, alsoDeleted), false);
     assert.deepEqual(await restrictionOf(ctx, narrowed), [ctx.B], 'Armor leaves the restriction');
     assert.deepEqual(await restrictionOf(ctx, kept), [ctx.A], 'Yole holds Armor: kept');
     assert.ok(await exists(ctx, free));
@@ -141,10 +143,10 @@ async function testThreadAndRun() {
     assert.deepEqual(companies, [ctx.B]);
     const audit: Array<{ table_name: string; action: string; source: string; source_ref: string }> = await ctx.runner.query(
       `SELECT table_name, action, source, source_ref FROM audit_log WHERE tenant_id = $1 AND record_id = ANY($2::uuid[]) ORDER BY table_name`,
-      [ctx.tenantId, [ctx.X, deleted, narrowed]],
+      [ctx.tenantId, [ctx.X, deleted, alsoDeleted, narrowed]],
     );
     assert.deepEqual(audit.map((row) => [row.table_name, row.action]),
-      [['application_companies', 'update'], ['interface_companies', 'update'], ['interfaces', 'delete']], 'one entry per change');
+      [['application_companies', 'update'], ['interface_companies', 'update'], ['interfaces', 'delete'], ['interfaces', 'delete']], 'one entry per change');
     assert.ok(audit.every((row) => row.source === 'company_removal' && row.source_ref === audit[0].source_ref && !!row.source_ref), 'one common cause');
   });
 }

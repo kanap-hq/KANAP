@@ -89,6 +89,12 @@ async function testNoDeploymentAndTie() {
     const forB = await ctx.crud.previewDuplicate(ctx.intf, { company_id: ctx.B }, m(ctx));
     assert.deepEqual(forB.bindings.map((b) => [b.environment, b.copied, b.reason, b.side]), [['prod', false, 'no_deployment', 'target'], ['qa', true, null, null]]);
     const copyB = await ctx.crud.duplicate(ctx.intf, ctx.tenantId, null, { ...m(ctx), copyBindings: true, companyId: ctx.B });
+    const copiedGroups = await ctx.manager.query(
+      `SELECT p.environment, count(b.id)::int AS n FROM interface_instances p
+         LEFT JOIN interface_bindings b ON b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id
+        WHERE p.tenant_id = $1 AND p.interface_id = $2 GROUP BY p.id`, [ctx.tenantId, copyB.id],
+    );
+    assert.deepEqual(copiedGroups, [{ environment: 'qa', n: 1 }], 'no empty parent for a skipped binding');
     assert.deepEqual(await bindingsOf(ctx, copyB.id), [['qa', ctx.qa, ctx.vaultQa]], 'only what the preview said is copied');
 
     // Two productions of Armor alone: a tie, the binding is left out with the candidates.

@@ -9,15 +9,17 @@ import { expectCodedRefusal } from '../../common/__tests__/coded-refusal';
 /** A manager whose every repository answers with the rows given. */
 function managerFinding(found: { one?: unknown; many?: unknown[] }): any {
   const repository = { findOne: async () => found.one ?? null, find: async () => found.many ?? [] };
-  // The binding's locks (`lockBindingWrite`) read through the manager; nothing to answer here.
-  return { getRepository: () => repository, query: async () => [] };
+  return { getRepository: () => repository, query: async (sql: string) =>
+    sql.includes('WITH endpoints') ? [{ applicationIds: [], deploymentIds: [] }] :
+    sql.includes('FROM interfaces') ? [{ id: 'interface-1' }] : [] };
 }
 
 async function testBindingTaken() {
   const svc: any = Object.create(InterfaceBindingsService.prototype);
   svc.ensureInterface = async (id: string) => ({ id });
   svc.ensureLeg = async (id: string) => ({ id });
-  svc.ensureInstance = async (id: string) => ({ id, environment: 'prod' });
+  svc.itOpsSettings = { getSettingsForWrite: async () => ({}) };
+  svc.deployments = async () => ({ sourceDeployment: { id: 'src', environment: 'prod' }, targetDeployment: { id: 'tgt', environment: 'prod' } });
   svc.validateInstanceAlignment = async () => undefined;
   const manager = managerFinding({ one: { id: 'other-binding' } });
   await expectCodedRefusal({

@@ -37,6 +37,7 @@ export const interfacesRecord = {
     interface_data_residency: 'set',
     interface_links: 'set',
     interface_bindings: 'binding',
+    interface_instances: 'instance',
     interface_mapping_sets: 'set',
     interface_mapping_groups: 'set',
     interface_mapping_rules: 'set',
@@ -53,7 +54,7 @@ export const interfacesRecord = {
     // in the payload and are read by their parent columns.
     interface_links: 'record',
   },
-  explicitParentLabels: [],
+  explicitParentLabels: ['interface_instances'],
   exclusions: [],
 } as const satisfies RecordHistoryRecord;
 
@@ -105,6 +106,7 @@ const INTERFACE_FIELDS: HistoryFields = {
 
 /** A flow leg, changed through the whole-set replacement of the Flow tab. */
 const INTERFACE_LEG_FIELDS: HistoryFields = {
+  shared_leg_id: hidden('technical link to a shared leg'),
   leg_type: shown(),
   from_role: shown(),
   to_role: shown(),
@@ -186,6 +188,10 @@ const INTERFACE_LINK_FIELDS: HistoryFields = {
  * the leg and instance ids are technical links the screen names by their own labels.
  */
 const INTERFACE_BINDING_FIELDS: HistoryFields = {
+  interface_instance_id: hidden('technical parent link, described by the environment'),
+  shared_config_id: hidden('technical link to a shared configuration'),
+  shared_leg_id: hidden('technical link to a shared leg'),
+  is_private: hidden('derived from the configuration link'),
   environment: shown(),
   status: shown(),
   source_endpoint: shown(),
@@ -199,6 +205,19 @@ const INTERFACE_BINDING_FIELDS: HistoryFields = {
   interface_leg_id: hidden('leg link, named by the Environments screen'),
   source_instance_id: hidden('deployment link, named by the Environments screen'),
   target_instance_id: hidden('deployment link, named by the Environments screen'),
+  interface_id: hidden('interface link', 'interface'),
+  id: hidden('identity'),
+  tenant_id: hidden('tenancy'),
+  created_at: hidden('timestamp'),
+  updated_at: hidden('timestamp'),
+};
+
+/* An environment removed with the last binding. The writer supplies the parent explicitly. */
+const INTERFACE_INSTANCE_FIELDS: HistoryFields = {
+  environment: shown(),
+  name: shown(),
+  lifecycle: shown(),
+  cause: hidden('operation recorded with the removal'),
   interface_id: hidden('interface link', 'interface'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
@@ -292,6 +311,7 @@ export const interfacesFields: Readonly<Record<string, HistoryFields>> = {
   interface_data_residency: INTERFACE_DATA_RESIDENCY_FIELDS,
   interface_links: INTERFACE_LINK_FIELDS,
   interface_bindings: INTERFACE_BINDING_FIELDS,
+  interface_instances: INTERFACE_INSTANCE_FIELDS,
   interface_mapping_sets: INTERFACE_MAPPING_SET_FIELDS,
   interface_mapping_groups: INTERFACE_MAPPING_GROUP_FIELDS,
   interface_mapping_rules: INTERFACE_MAPPING_RULE_FIELDS,

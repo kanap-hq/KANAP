@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { textSortKey } from '../../common/list-sort';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
@@ -516,12 +516,12 @@ export class ConnectionsListService extends ConnectionsBaseService {
          b.source_instance_id::text AS source_instance_id,
          b.target_instance_id::text AS target_instance_id
        FROM interface_connection_links l
-       JOIN interface_bindings b ON b.id = l.interface_binding_id
-       JOIN interface_legs leg ON leg.id = b.interface_leg_id
-       JOIN interfaces i ON i.id = b.interface_id
-       WHERE l.connection_id = $1
+       JOIN interface_bindings b ON b.tenant_id = l.tenant_id AND b.id = l.interface_binding_id
+       JOIN interface_legs leg ON leg.tenant_id = b.tenant_id AND leg.id = b.interface_leg_id
+       JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
+       WHERE l.connection_id = $1 AND l.tenant_id = $2
        ORDER BY i.name ASC, b.environment ASC, leg.order_index ASC`,
-      [connectionId],
+      [connectionId, tenantId],
     );
 
     // Each binding names its deployments, with the pieces of their labels: one environment may hold several.
@@ -661,30 +661,29 @@ export class ConnectionsListService extends ConnectionsBaseService {
   ): Promise<{ linked: number; skipped: number }> {
     const tenant = this.ensureTenantId(tenantId);
     const mg = opts?.manager ?? this.connRepo.manager;
-    await this.ensureConnection(connectionId, mg);
+    const cleanIds = Array.from(new Set((bindingIds || []).map((id) => String(id || '').trim().toLowerCase()).filter(Boolean)));
+    // A PATCH locks the bindings of the same interface in id order. Take the keys
+    // in that order before touching the connection, regardless of selection order.
+    const bindings: { id: string }[] = cleanIds.length ? await mg.query(
+      `SELECT id FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR KEY SHARE`,
+      [tenant, cleanIds],
+    ) : [];
+    if (bindings.length !== cleanIds.length) throw new NotFoundException('Binding not found');
+    const [connection] = await mg.query(
+      'SELECT id FROM connections WHERE tenant_id = $1 AND id = $2 FOR KEY SHARE', [tenant, connectionId],
+    );
+    if (!connection) throw new NotFoundException('Connection not found');
+    if (!bindings.length) return { linked: 0, skipped: 0 };
 
-    const cleanIds = Array.from(new Set((bindingIds || []).map((id) => String(id || '').trim()).filter(Boolean)));
-    if (cleanIds.length === 0) return { linked: 0, skipped: 0 };
-
-    let linked = 0;
-    let skipped = 0;
-    for (const bindingId of cleanIds) {
-      // INSERT ... ON CONFLICT DO NOTHING leverages the unique index
-      // (tenant_id, interface_binding_id, connection_id) on interface_connection_links.
-      const result = await mg.query(
-        `INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id)
-         VALUES ($1, $2, $3)
-         ON CONFLICT (tenant_id, interface_binding_id, connection_id) DO NOTHING
-         RETURNING id`,
-        [tenant, bindingId, connectionId],
-      );
-      if (result && result.length > 0) linked += 1;
-      else skipped += 1;
-    }
-
-    // Best-effort audit log; ignore failures so the link operation still returns.
+    const added = await mg.query(
+      `INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id)
+       SELECT $1, id, $2 FROM unnest($3::uuid[]) AS b(id) ORDER BY id
+       ON CONFLICT (tenant_id, interface_binding_id, connection_id) DO NOTHING
+       RETURNING id`,
+      [tenant, connectionId, cleanIds],
+    );
     void userId; // audit reserved for future use
-    return { linked, skipped };
+    return { linked: added.length, skipped: cleanIds.length - added.length };
   }
 
   /**

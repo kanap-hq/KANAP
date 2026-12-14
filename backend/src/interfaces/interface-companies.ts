@@ -84,28 +84,79 @@ export async function lockInterfaceApplications(mg: EntityManager, tenantId: str
   await mg.query(`SELECT id FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR KEY SHARE`, [tenantId, ids]);
 }
 
+type ScopeOptions = {
+  /** One binding for an edit, null for a new binding, absent for the whole interface. */
+  bindingId?: string | null;
+  deploymentIds?: string[];
+  applicationIds?: (string | null | undefined)[];
+  copyForCompany?: boolean;
+};
+
+/** Include the actual applications of old deployments, even an undeclared middleware. */
+export async function readInterfaceWriteScope(
+  mg: EntityManager, tenantId: string, interfaceIds: readonly string[], opts: ScopeOptions = {},
+): Promise<{ applicationIds: string[]; deploymentIds: string[] }> {
+  const [scope] = await mg.query(
+    `WITH endpoints AS (
+       SELECT unnest(ARRAY[source_application_id, target_application_id]) AS id
+         FROM interfaces WHERE tenant_id = $1 AND id = ANY($2::uuid[])
+     ), bindings AS (
+       SELECT source_instance_id, target_instance_id, integration_tool_application_id
+         FROM interface_bindings WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
+           AND ($3::boolean OR id = $4)
+     ), deployments AS (
+       SELECT id, application_id FROM app_instances
+        WHERE tenant_id = $1 AND (id = ANY($5::uuid[])
+          OR id IN (SELECT unnest(ARRAY[source_instance_id, target_instance_id]) FROM bindings)
+          OR ($6::boolean AND application_id IN (SELECT id FROM endpoints)))
+     ), apps AS (
+       SELECT id FROM endpoints
+       UNION SELECT application_id FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
+       UNION SELECT integration_tool_application_id FROM bindings
+       UNION SELECT application_id FROM deployments
+     )
+     SELECT ARRAY(SELECT id FROM apps WHERE id IS NOT NULL ORDER BY id) AS "applicationIds",
+            ARRAY(SELECT id FROM deployments ORDER BY id) AS "deploymentIds"`,
+    [tenantId, interfaceIds, opts.bindingId === undefined, opts.bindingId ?? null, opts.deploymentIds ?? [], !!opts.copyForCompany],
+  );
+  return scope;
+}
+
 /**
- * The locks of a restriction's write (`InterfaceBindingsManagementService.bulkReplaceCompanies`),
- * taken by Kad's approval before it compares the links: the applications, the deployments its
- * bindings name (`FOR UPDATE`, id order), then the interface `FOR UPDATE`: the order of a binding's
- * writer. False when the interface is gone.
+ * Applications, deployments, interfaces, always in id order. Re-read the scope in a
+ * fresh snapshot after any wait. A new endpoint cannot be locked out of order.
  */
+export async function lockInterfaceWriteScope(
+  mg: EntityManager, tenantId: string, interfaceIds: string[],
+  opts: ScopeOptions & { restriction?: boolean; copy?: boolean } = {},
+): Promise<boolean> {
+  const before = await readInterfaceWriteScope(mg, tenantId, interfaceIds, opts);
+  await lockInterfaceApplications(mg, tenantId, [...before.applicationIds, ...opts.applicationIds ?? []]);
+  if (before.deploymentIds.length) {
+    await mg.query(
+      `SELECT id FROM app_instances WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id
+       FOR ${opts.restriction ? 'UPDATE' : 'SHARE'}`, [tenantId, before.deploymentIds],
+    );
+  }
+  const rows = await mg.query(
+    `SELECT id FROM interfaces WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id
+     FOR ${opts.copy ? 'SHARE' : 'UPDATE'}`, [tenantId, interfaceIds],
+  );
+  if (!rows.length) return false;
+  const after = await readInterfaceWriteScope(mg, tenantId, interfaceIds, opts);
+  const added = (locked: string[], current: string[]) => {
+    const held = new Set(locked);
+    return current.some((id) => !held.has(id));
+  };
+  if (added(before.applicationIds, after.applicationIds) || added(before.deploymentIds, after.deploymentIds)) {
+    throw new ConflictException({ code: 'retry', message: 'The interface changed meanwhile. Reload the page.' });
+  }
+  return true;
+}
+
+/** Kad and the screen take the same locks before comparing a restriction with its preview. */
 export async function lockInterfaceForRestriction(mg: EntityManager, tenantId: string, interfaceId: string): Promise<boolean> {
-  const [intf] = await mg.query(
-    `SELECT source_application_id::text AS source, target_application_id::text AS target FROM interfaces WHERE tenant_id = $1 AND id = $2`,
-    [tenantId, interfaceId],
-  );
-  if (!intf) return false;
-  await lockInterfaceApplications(mg, tenantId, [intf.source, intf.target]);
-  await mg.query(
-    `SELECT id FROM app_instances
-      WHERE tenant_id = $1
-        AND id IN (SELECT unnest(ARRAY[b.source_instance_id, b.target_instance_id]) FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = $2)
-      ORDER BY id FOR UPDATE`,
-    [tenantId, interfaceId],
-  );
-  const rows = await mg.query(`SELECT 1 FROM interfaces WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [tenantId, interfaceId]);
-  return rows.length > 0;
+  return lockInterfaceWriteScope(mg, tenantId, [interfaceId], { restriction: true });
 }
 
 /**
@@ -174,9 +225,7 @@ export async function assertRestrictionAdds(
 /**
  * Rule I2 when an interface's source or target changes: a company of its restriction that was in rule
  * with the former applications and is a company of neither new one is refused. A link already out of
- * rule stays as it is (the change does not make it so). The locks of a restriction's write come
- * first, in its order: the former and the new applications, then the interface (409 when its
- * applications changed since `before` was read); a restriction written meanwhile is then read here.
+ * rule stays as it is. The caller has locked both pairs of applications and the interface.
  */
 export async function assertRestrictionFollowsApplications(
   mg: EntityManager,
@@ -185,15 +234,6 @@ export async function assertRestrictionFollowsApplications(
   before: { source_application_id: string | null; target_application_id: string | null },
   after: { source_application_id: string | null; target_application_id: string | null },
 ): Promise<void> {
-  await lockInterfaceApplications(mg, tenantId, [before.source_application_id, before.target_application_id, after.source_application_id, after.target_application_id]);
-  const [stored]: Array<{ source_application_id: string | null; target_application_id: string | null }> = await mg.query(
-    `SELECT source_application_id::text AS source_application_id, target_application_id::text AS target_application_id
-       FROM interfaces WHERE tenant_id = $1 AND id = $2 FOR UPDATE`,
-    [tenantId, interfaceId],
-  );
-  if (stored && (stored.source_application_id !== before.source_application_id || stored.target_application_id !== before.target_application_id)) {
-    throw new ConflictException('The applications of the interface changed meanwhile. Reload the page.');
-  }
   const links: Array<{ company_id: string }> = await mg.query(
     `SELECT company_id::text AS company_id FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2`,
     [tenantId, interfaceId],

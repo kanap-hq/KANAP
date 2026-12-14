@@ -53,18 +53,18 @@ type World = { X: string; Y: string; A: string; B: string; xAB: string; xGroup: 
  * shared QA. I1 Xerus → Yole restricted to Breizh, bound in production (Group → Yole B) and in QA
  * (QA A+B → Yole QA); I4 Xerus → Yole, without binding.
  */
-async function seedWorld(runner: QueryRunner, tenantId: string): Promise<World> {
+async function seedWorld(runner: QueryRunner, tenantId: string, suffix = ''): Promise<World> {
   const one = async (text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
   const company = (name: string) => one(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Brest') RETURNING id`, [tenantId, name]);
-  const A = await company('Armor');
-  const B = await company('Breizh');
+  const A = await company('Armor' + suffix);
+  const B = await company('Breizh' + suffix);
   const app = async (name: string) => {
     const id = await one(`INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id`, [tenantId, name]);
     for (const c of [A, B]) await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [tenantId, id, c]);
     return id;
   };
-  const X = await app('Xerus');
-  const Y = await app('Yole');
+  const X = await app('Xerus' + suffix);
+  const Y = await app('Yole' + suffix);
   const deployment = async (appId: string, environment: string, companies: string[], name: string | null = null) => {
     const id = await one(`INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, $3, $4) RETURNING id`, [tenantId, appId, environment, name]);
     for (const c of companies) await runner.query(`INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)`, [tenantId, appId, id, c]);
@@ -83,8 +83,8 @@ async function seedWorld(runner: QueryRunner, tenantId: string): Promise<World> 
        VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', 0) RETURNING id`, [tenantId, id]);
     return { id, leg };
   };
-  const I1 = await intf('I1');
-  const I4 = await intf('I4');
+  const I1 = await intf('I1' + suffix);
+  const I4 = await intf('I4' + suffix);
   await runner.query(`INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)`, [tenantId, I1.id, B]);
   for (const [environment, source, target] of [['prod', xGroup, yB], ['qa', xAB, yQa]]) {
     await runner.query(
@@ -189,7 +189,86 @@ async function companiesAskedTakeTheLocks() {
   });
 }
 
+/** A binding created while the deployment writer waits must survive its delete or move. */
+async function firstBindingDuringDeploymentWrite(action: 'delete' | 'move') {
+  await withRace(`binding-before-deployment-${action}`, async (race) => {
+    const w = await race.seedWith(async (runner) => {
+      const world = await seedWorld(runner, race.tenantId);
+      await runner.query("DELETE FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND environment = 'prod'",
+        [race.tenantId, world.I1]);
+      return world;
+    });
+    const adding = await race.open('first binding');
+    const editing = await race.open('deployment writer');
+    const gate = race.gate(adding, { label: 'binding inserted', when: 'after', match: sql.insertInto('interface_bindings') });
+    const added = race.start(adding, (manager) => services(manager).bindings.create(w.I4,
+      { interface_leg_id: w.i4Leg, source_instance_id: w.xGroup, target_instance_id: w.yB },
+      race.tenantId, null, { manager }));
+    assert.equal(await progress(added, { party: adding, gate }), 'gated');
+    const edit = race.start(editing, (manager): Promise<unknown> => {
+      const writer = services(manager).instances;
+      const opts = { manager, tenantId: race.tenantId };
+      return action === 'delete' ? writer.delete(w.yB, null, opts) : writer.update(w.yB, { environment: 'test' }, null, opts);
+    });
+    assert.equal(await progress(edit, { party: editing }), 'blocked');
+    gate.release();
+    assertSucceeded(await settle(added), 'binding');
+    const outcome = await settle(edit);
+    assert.ok(!outcome.ok && httpStatus(outcome.error) === 409);
+    assert.equal((outcome.error as any).getResponse().code, action === 'delete' ? 'DEPLOYMENT_IN_USE' : 'retry');
+    assert.deepEqual(await race.read(
+      `SELECT p.environment FROM interface_instances p
+         JOIN interface_bindings b ON b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id
+        WHERE p.tenant_id = $1 AND p.interface_id = $2`, [race.tenantId, w.I4]), [{ environment: 'prod' }]);
+  });
+}
+
+async function twoRemovalsSharingAConnection() {
+  await withRace('removals-one-connection', async (race) => {
+    const { tenantId } = race;
+    const { first, second, connection } = await race.seedWith(async (runner) => {
+      const a = await seedWorld(runner, tenantId);
+      const b = await seedWorld(runner, tenantId, ' II');
+      const [{ id: connection }] = await runner.query(
+        "INSERT INTO connections (tenant_id, name, topology) VALUES ($1, 'Orders', 'server_to_server') RETURNING id", [tenantId]);
+      await runner.query(
+        `INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id)
+         SELECT tenant_id, id, $2 FROM interface_bindings
+          WHERE tenant_id = $1 AND interface_id = ANY($3::uuid[]) AND environment = 'qa'`, [tenantId, connection, [a.I1, b.I1]]);
+      const preview = async (w: World) => {
+        const { manager } = runner;
+        const body = { company_ids: [w.A] };
+        const { removal } = await services(manager).instances.previewUpdate(w.xAB, body, null, { tenantId, manager });
+        assert.deepEqual(removal.effects.unlinked_connections, []);
+        assert.ok(removal.fingerprint);
+        return (m: EntityManager) => services(m).instances.update(w.xAB, { ...body, removal_fingerprint: removal.fingerprint },
+          null, { tenantId, manager: m });
+      };
+      return { first: await preview(a), second: await preview(b), connection };
+    });
+    const writer = await race.open('first removal');
+    const waiter = await race.open('second removal');
+    const held = race.gate(writer, { match: sql.lockOn('connections'), when: 'after', label: 'connection held' });
+    const one = race.start(writer, first);
+    assert.equal(await progress(one, { party: writer, gate: held }), 'gated');
+    const two = race.start(waiter, second);
+    assert.equal(await progress(two, { party: waiter }), 'blocked');
+    held.release();
+    assertSucceeded(await settle(one), 'first removal');
+    const outcome = await settle(two);
+    assert.ok(!outcome.ok && httpStatus(outcome.error) === 409);
+    const response = (outcome.error as any).getResponse();
+    assert.equal(response.code, 'DEPLOYMENT_COMPANY_REMOVAL_CHANGED');
+    assert.deepEqual(response.removal.effects.unlinked_connections.map((c: any) => c.id), [connection]);
+    assert.equal((await race.read(
+      'SELECT id FROM interface_connection_links WHERE tenant_id = $1 AND connection_id = $2', [tenantId, connection])).length, 1);
+  });
+}
+
 void runRaceSpecs('deployment-removal-race', [
+  ['two disjoint removals share a connection, the second preview expires', twoRemovalsSharingAConnection],
+  ['ordinary deletion rechecks a concurrent first binding', () => firstBindingDuringDeploymentWrite('delete')],
+  ['a deployment move rechecks a concurrent first binding', () => firstBindingDuringDeploymentWrite('move')],
   ['a change of companies takes the removal locks on its body', companiesAskedTakeTheLocks],
   ['a deployment removal and a restriction change', deploymentAndRestriction],
   ['a shared deployment given a company and a restriction change', sharedDeploymentAndRestriction],

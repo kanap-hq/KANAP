@@ -450,7 +450,42 @@ Every column that names a row by its id (`*_id`, `*_ids`, any `uuid` column othe
 - A migration adds a key with `ensureReferenceKey` (`common/migration-reference-keys.ts`). It succeeds on any data: rows that name a row missing in their tenant are deleted (`CASCADE` keys), cleared (nullable columns) or kept under a `NOT VALID` key (a `NOT NULL` reference with nothing to fall back on), counted per tenant in the log; a rerun validates a key once its rows are fixed. Precedents: `1854070000000`, `1854090000000`, `1854160000000`.
 - No key is possible on lists and polymorphic references. Their delete services clean them: a user leaves `tasks.owner_ids` and `viewer_ids`, a budget line or a contract deletes its tasks (`related_object_type`/`related_object_id`), an application, interface or request deletes its managed documents (`integrated_document_bindings`), and a company named in a year's default allocation method (`allocation_rules.company_ids`) cannot be deleted. Managed documents whose source record is already gone are released by the daily `attachment-orphan-cleanup` task, never deleted: unbound, moved to the unfiled documents of their library, kept with their files, one audit entry each. Records kept as written (`audit_log`, the AI activity tables, `search_index` maintained by triggers), identifiers of other systems, `tenant_id` (RLS and the tenant purge) and the dormant `capex_*` tables have no key either.
 - Every key that deletes or clears rows (`CASCADE`, `SET NULL`) has an index leading with its columns (migration `1854180000000`), unless its table stays tiny and is listed in `UNINDEXED_DELETING_KEY_TABLES` with the reason. Without it, deleting the parent row reads the whole child table, every tenant included; an index on `(tenant_id, column)` is read in full. The same spec checks it.
-- Known limit: the keys are single-column, on `id` alone. The migration repairs rows naming another tenant's row, and the application never writes one, but the database would accept such a row and cascade or clear it with the other tenant's parent. Keys on `(tenant_id, column)` into `(tenant_id, id)`, as for cost centers and analytics values, would refuse it.
+- Some older keys refer to `id` alone. The database could accept a reference to another tenant's row and cascade or clear it with that parent. Keys on `(tenant_id, column)` into `(tenant_id, id)`, as for cost centers, analytics values and interface bindings, refuse it.
+
+### Interface instances and shared configurations
+
+Migration `1856600000000` adds four tenant-scoped tables with forced RLS. Each
+`interface_instances` row represents one path of an interface. Its optional company
+restriction lives in `interface_instance_companies`. The two deployment keys of a
+binding still refer to `app_instances`. Its environment follows its interface instance
+through a composite foreign key. Changing the environment of a deployment leaves that
+assignment intact. The foreign keys along the path include the tenant, including the
+network connection and the mapping rule's local leg.
+
+An extract or load leg can reference `interface_shared_legs`. A binding on that leg
+can keep its own settings or use an `interface_shared_configs` row of the same
+definition. A change to that configuration's deployment pair cascades to its usages.
+A referenced deployment survives even when the configuration has no usages. The
+database rejects a private technical value on a shared row. Each network link names
+one owner. Its composite key to a private binding includes a fixed true value and the
+binding's checked `is_private` flag. This also serializes concurrent sharing and link
+creation. The tenant export carries both flags, so a transfer can verify them with
+triggers disabled.
+
+During the compatibility period the original leg and environment unique key remains
+in place alongside the new cell key. The migration attaches unassigned bindings in
+place to a single path per interface and environment. It copies lifecycle once and
+leaves private settings, dates, links and mapping scopes intact. The log gives
+per-tenant counts of anomalies. Unresolvable historical references remain under
+`NOT VALID` composite keys until a clean replay can validate them.
+
+An older server may change the environment of a private binding while its old parent
+remains in place. The temporary trigger `interface_bindings_legacy_environment`
+then clears the stale pointer. A cascade from the parent keeps the pointer. Before
+requiring `interface_instance_id` at cutover, drain older writers, reconcile again
+under the original unique key, remove empty parents, verify the counts and drop that
+trigger and `detach_legacy_interface_binding()`. A downgrade that removes the
+new data requires restoring the pre-upgrade backup.
 
 ### Business References
 A record's reference (`T-12`, `BL-4`, `SUP-3`) is a number per tenant, allocated in `item_sequences` (one row per tenant and type, `INSERT … ON CONFLICT … DO UPDATE … RETURNING`); the check `item_sequences_entity_type_check` lists the types, and a migration that adds one copies the list from the database. The prefix is never stored: the screens, the API and the search index (`ref_prefix`, `ref_number`, and the reference at weight A of the vector) add it.

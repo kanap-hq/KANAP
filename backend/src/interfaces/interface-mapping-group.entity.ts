@@ -1,6 +1,8 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('interface_mapping_groups')
+@Index(['tenant_id', 'id', 'interface_id', 'mapping_set_id'], { unique: true })
+@Index(['tenant_id', 'mapping_set_id', 'interface_id'])
 @Index(['tenant_id', 'interface_id'])
 @Index(['tenant_id', 'mapping_set_id', 'order_index'])
 export class InterfaceMappingGroup {

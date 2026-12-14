@@ -329,6 +329,7 @@ async function testCompanyKeysRestrictEveryKind() {
     'spend_items.paying_company_id': 'r',
     'application_companies.company_id': 'r',
     'interface_companies.company_id': 'r',
+    'interface_instance_companies.company_id': 'r',
     'portfolio_projects.company_id': 'r',
     'portfolio_requests.company_id': 'r',
     'portfolio_team_member_configs.default_company_id': 'r',
@@ -336,14 +337,24 @@ async function testCompanyKeysRestrictEveryKind() {
     'cost_centers.company_id': 'r',
     'company_metrics.company_id': 'c',
   };
-  const rows: Array<{ col: string; action: string }> = await dataSource.query(
-    `SELECT c.conrelid::regclass::text || '.' || a.attname AS col, c.confdeltype AS action
+  const rows: Array<{ child: string; action: string; columns: Record<string, string> }> = await dataSource.query(
+    `SELECT c.conrelid::regclass::text AS child, c.confdeltype AS action,
+            jsonb_object_agg(parent.attname, child.attname) AS columns
        FROM pg_constraint c
-       JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
-      WHERE c.contype = 'f' AND c.confrelid = 'companies'::regclass AND array_length(c.conkey, 1) = 1`,
+       CROSS JOIN LATERAL unnest(c.conkey, c.confkey) AS pair(child_num, parent_num)
+       JOIN pg_attribute child ON child.attrelid = c.conrelid AND child.attnum = pair.child_num
+       JOIN pg_attribute parent ON parent.attrelid = c.confrelid AND parent.attnum = pair.parent_num
+      WHERE c.contype = 'f' AND c.confrelid = 'companies'::regclass
+      GROUP BY c.oid, c.conrelid, c.confdeltype`,
   );
   const actual: Record<string, string[]> = {};
-  for (const row of rows) (actual[row.col] ??= []).push(row.action);
+  for (const row of rows) {
+    const col = `${row.child}.${row.columns.id}`;
+    (actual[col] ??= []).push(row.action);
+    if (['application_companies', 'interface_companies', 'interface_instance_companies'].includes(row.child)) {
+      assert.deepEqual(row.columns, { tenant_id: 'tenant_id', id: 'company_id' }, `${col}: the same key includes the tenant`);
+    }
+  }
   for (const [col, action] of Object.entries(expected)) {
     assert.deepEqual(actual[col], [action], `${col}: one key, ON DELETE ${action === 'r' ? 'RESTRICT' : 'CASCADE'}`);
   }
