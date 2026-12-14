@@ -1,3 +1,4 @@
+import { requestProjectDependencies } from './request-conversion';
 import { idsInScope } from '../portfolio-linked-reads';
 import { BadRequestException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
 import { linkedLineOf } from '../../spend/budget-nature';
@@ -1473,45 +1474,15 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     tenantId: string,
     mg: EntityManager,
   ) {
-    const deps = await mg.query(
-      `SELECT depends_on_request_id, depends_on_project_id, dependency_type, notes
-       FROM portfolio_request_dependencies WHERE request_id = $1`,
-      [requestId]
-    );
-
-    const projectDepRepo = mg.getRepository(PortfolioProjectDependency);
-
-    for (const dep of deps) {
-      let targetProjectId: string | null = null;
-
-      if (dep.depends_on_project_id) {
-        targetProjectId = dep.depends_on_project_id;
-      } else if (dep.depends_on_request_id) {
-        const converted = await mg.query(
-          `SELECT project_id FROM portfolio_request_projects WHERE request_id = $1 LIMIT 1`,
-          [dep.depends_on_request_id]
-        );
-        if (converted.length > 0) {
-          targetProjectId = converted[0].project_id;
-        }
-      }
-
-      if (targetProjectId) {
-        const existing = await projectDepRepo.findOne({
-          where: { project_id: projectId, depends_on_project_id: targetProjectId },
-        });
-
-        if (!existing) {
-          await projectDepRepo.save(projectDepRepo.create({
-            tenant_id: tenantId,
-            project_id: projectId,
-            depends_on_project_id: targetProjectId,
-            dependency_type: dep.dependency_type || 'blocks',
-            notes: dep.notes || null,
-          }));
-        }
-      }
-    }
+    const deps = await requestProjectDependencies(mg, tenantId, requestId);
+    if (!deps.length) return;
+    await mg.getRepository(PortfolioProjectDependency).insert(deps.map((dep) => ({
+      tenant_id: tenantId,
+      project_id: projectId,
+      depends_on_project_id: dep.project_id,
+      dependency_type: dep.dependency_type || 'blocks',
+      notes: dep.notes || undefined,
+    })));
   }
 
   /**
