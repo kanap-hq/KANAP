@@ -1,10 +1,15 @@
+import { effectiveLegValue, sharedLegJoin } from './interface-usage-read';
+
 export type FlowField = 'integration_pattern' | 'data_format';
 
-/** Distinct codes in order of first use. A partially filled route is blank only if all its legs are. */
+/**
+ * Distinct effective codes of the legs of `i` (the definition's when a leg has one), in order of first use.
+ * A partially filled route is blank only if all its legs are.
+ */
 export function flowCodes(field: FlowField): string {
-  return `ARRAY(SELECT l.${field} FROM interface_legs l
-    WHERE l.tenant_id = i.tenant_id AND l.interface_id = i.id AND btrim(l.${field}) <> ''
-    GROUP BY l.${field} ORDER BY min(l.order_index), l.${field})`;
+  return `ARRAY(SELECT e.code FROM (SELECT ${effectiveLegValue(field)} AS code, l.order_index
+      FROM interface_legs l ${sharedLegJoin} WHERE l.tenant_id = i.tenant_id AND l.interface_id = i.id) e
+    WHERE btrim(e.code) <> '' GROUP BY e.code ORDER BY min(e.order_index), e.code)`;
 }
 
 /** Keep interfaces without a value in the blank group, including those with no legs. */
