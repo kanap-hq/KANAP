@@ -127,6 +127,10 @@ const COMPANIES = [{ id: 'c-1', name: 'Fromage SA' }, { id: 'c-2', name: 'Kaas B
 
 function renderPage(entry = '/it/interface-map', map: typeof MAP | typeof LINKED_MAP = MAP) {
   get.mockImplementation(async (url: string, config?: { params?: { ids?: string } }) => {
+    if (url === '/interfaces/INT-4') return { data: { interface_reference: 'INT-4' } };
+    if (url === '/interfaces/INT-2' || url === '/interfaces/INT-3') {
+      return { data: { interface_reference: url.split('/').pop(), environment_coverage: { environments: url.endsWith('2') ? [] : [{ environment: 'qa', linked_legs: 1 }] } } };
+    }
     if (url === '/interfaces/map') return { data: map };
     if (url === '/companies/lookup') {
       const ids = config?.params?.ids ? config.params.ids.split(',') : null;
@@ -291,6 +295,19 @@ describe('InterfaceMapPage connection card', () => {
     expect(maps.map((locale) => locale.pages.interfaceMap.openConnection)).toEqual(
       maps.map((locale) => locale.pages.connectionMap.openConnection),
     );
+  });
+
+  it('opens the interface card by business reference', async () => {
+    renderPage('/it/interface-map?environment=dev&focusInterfaceId=INT-1', {
+      ...LINKED_MAP, interfaces: LINKED_MAP.interfaces.map((row) => ({ ...row, interface_reference: 'INT-1' })),
+    });
+    expect(await screen.findByRole('button', { name: 'pages.interfaceMap.openConnection' })).toBeVisible();
+  });
+
+  it.each([['INT-2', 'noBindings'], ['INT-3', 'filtered'], ['INT-4', 'unavailable']])('explains why %s is absent even with other routes', async (ref, reason) => {
+    renderPage('/it/interface-map?environment=dev&focusInterfaceId=' + ref, LINKED_MAP);
+    expect(await screen.findByText('pages.interfaceMap.' + reason)).toBeVisible();
+    expect(screen.queryByText('pages.interfaceMap.empty')).toBeNull();
   });
 
   it('opens the connection workspace from the card', async () => {

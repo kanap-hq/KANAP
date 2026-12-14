@@ -373,6 +373,15 @@ describe('InterfaceBindingsMatrix add environment', () => {
 
   afterEach(() => cleanup());
 
+  it('explains how to keep a newly added environment before the user leaves', async () => {
+    renderMatrix();
+    const add = await screen.findByRole('button', { name: 'Add environment' });
+    await waitFor(() => expect(add).toBeEnabled());
+    fireEvent.click(add);
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText('Add a binding to keep this environment.')).toBeVisible();
+  });
+
   const reasonOf = async () => {
     const button = await screen.findByRole('button', { name: 'Add environment' });
     await waitFor(() => expect(button).toBeDisabled());
