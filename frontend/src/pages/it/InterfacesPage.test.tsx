@@ -23,7 +23,8 @@ vi.mock('../../hooks/useItOpsEnumOptions', () => ({
       lifecycleStatus: [{ code: 'active', label: 'Active' }, { code: 'retired', label: 'Retired' }],
       interfaceDataCategory: [{ code: 'master_data', label: 'Master data' }],
     },
-    labelFor: (_field: string, code: string) => ({ active: 'Active', retired: 'Retired', master_data: 'Master data' } as Record<string, string>)[code] ?? code,
+    labelFor: (_field: string, code: string) => ({ active: 'Active', retired: 'Retired', master_data: 'Master data',
+      rest_api_sync: 'REST API', soap_webservice: 'SOAP web service', xml: 'XML', csv: 'CSV' } as Record<string, string>)[code] ?? code,
   }),
 }));
 const grid = vi.fn();
@@ -96,6 +97,27 @@ describe('InterfacesPage', () => {
     expect(api.get).toHaveBeenLastCalledWith('/interfaces/filter-values/middleware');
   });
 
+  it('filters on each flow code and shows the same labels in the cells and tooltips', async () => {
+    render(<MemoryRouter><InterfacesPage /></MemoryRouter>);
+    const pattern = lastProps().columns.find((c) => c.field === 'integration_pattern') as any;
+    const format = lastProps().columns.find((c) => c.field === 'data_format') as any;
+    const data = { integration_pattern: ['soap_webservice', 'rest_api_sync'], data_format: ['xml', 'csv'] };
+    expect(pattern.valueFormatter({ data })).toBe('SOAP web service +1');
+    expect(pattern.tooltipValueGetter({ data })).toBe('SOAP web service, REST API');
+    expect(format.valueFormatter({ data })).toBe('XML, CSV');
+    for (const column of [pattern, format]) {
+      expect(column.filter).toBe(CheckboxSetFilter);
+      expect(column.valueFormatter({ data: {} })).toBe('—');
+      const codes = data[column.field as keyof typeof data];
+      vi.mocked(api.get).mockResolvedValueOnce({ data: [...codes, 'custom', null] });
+      const values = await column.filterParams.getValues();
+      expect(api.get).toHaveBeenLastCalledWith(`/interfaces/filter-values/flow/${column.field}`);
+      expect(values.map((v: any) => v.value)).toEqual([...codes, 'custom', null]);
+      expect(values.slice(0, 2).map((v: any) => v.label).join(', ')).toBe(column.tooltipValueGetter({ data }));
+      expect(values[2].label).toBe('custom');
+    }
+  });
+
   it('shows the companies of an interface: the first one and "+N", a dash for none', () => {
     render(<MemoryRouter><InterfacesPage /></MemoryRouter>);
     const column = lastProps().columns.find((c) => c.field === 'companies') as any;
@@ -148,6 +170,8 @@ describe('InterfacesPage', () => {
     const filters = {
       lifecycle: { filterType: 'set', values: ['active'] },
       integration_route_type: { filterType: 'set', values: ['via_middleware'] },
+      integration_pattern: { filterType: 'set', values: ['rest_api_sync', 'soap_webservice'] },
+      data_format: { filterType: 'set', values: ['csv'] },
       middleware: { filterType: 'set', values: ['APP-2', 'APP-8'] },
     };
     act(() => {

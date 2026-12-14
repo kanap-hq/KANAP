@@ -151,6 +151,10 @@ export class InterfacesService {
     return this.bindingsService.previewCompanies(interfaceId, companyIds, userId, opts);
   }
 
+  flowFilterValues(field: 'integration_pattern' | 'data_format', opts?: ServiceOpts) {
+    return this.listService.flowFilterValues(field, opts);
+  }
+
   middlewareFilterValues(opts?: ServiceOpts) {
     return this.listService.middlewareFilterValues(opts);
   }

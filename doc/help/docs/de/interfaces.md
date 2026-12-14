@@ -43,6 +43,7 @@ Das Schnittstellenraster zeigt Ihr Integrationsverzeichnis auf einen Blick.
 - **Quellanwendung** und **Zielanwendung**: Die verbundenen Anwendungen
 - **Routentyp** gibt an, ob die Daten direkt oder über Middleware fließen.
 - **Middleware** zeigt die beteiligten Middleware-Anwendungen in alphabetischer Reihenfolge.
+- **Muster** und **Format** zeigen die Werte aller Teilstrecken. Bewegen Sie den Mauszeiger über die Zelle, um die vollständige Liste zu sehen.
 - **Unternehmen**: Die Unternehmen der Schnittstelle (siehe [Unternehmen einer Schnittstelle](#companies-of-an-interface))
 - **Lebenszyklus**: Aktueller Status
 - **Kritikalität**: Geschäftliche Bedeutung
@@ -64,6 +65,7 @@ Das Schnittstellenraster zeigt Ihr Integrationsverzeichnis auf einen Blick.
 - Schnellsuche nach Name, Referenz, Schnittstellencode oder Geschäftszweck
 - Spaltenfilter auf den Textspalten
 - Wählen Sie unter **Middleware** eine oder mehrere Anwendungen aus. Jede Schnittstelle, die mindestens eine davon nutzt, erscheint einmal. Die Referenz (`APP-7`) unterscheidet gleichnamige Anwendungen. Mit **Ohne Middleware** finden Sie Schnittstellen ohne zugewiesene Middleware. Kombinieren Sie diesen Filter mit **Routentyp**, um die Ergebnisse einzugrenzen.
+- Wählen Sie unter **Muster** oder **Format** einen oder mehrere Werte aus. Ein Treffer pro Spalte genügt. Die Kombination aus REST und XML findet auch Schnittstellen, die beides auf unterschiedlichen Teilstrecken verwenden. Jede Schnittstelle erscheint nur einmal.
 - **Unternehmen** und **Beschränkt auf** filtern nach Unternehmen. **Keine** findet die Schnittstellen ohne Unternehmen
 - **Unternehmen außerhalb der Anwendungen** filtert auf **Ja**, um die zu prüfenden Beschränkungen zu finden
 - **Lebenszyklus**, **Kritikalität**, **Geschäftsprozess**, **Datenkategorie** und **Enthält PII** verwenden Kontrollkästchen-Filter, sodass Sie mehrere Werte auf einmal wählen können. Der Filter **Kritikalität** bietet außerdem **(Leer)** für Schnittstellen ohne Kritikalität

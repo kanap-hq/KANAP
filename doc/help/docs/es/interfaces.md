@@ -43,6 +43,7 @@ La cuadrícula de Interfaces muestra su registro de integraciones de un vistazo.
 - **App de origen** y **App de destino**: Las aplicaciones conectadas
 - **Tipo de ruta** indica si el flujo es directo o pasa por middleware.
 - **Middleware** muestra las aplicaciones intermedias en orden alfabético.
+- **Patrón** y **Formato** reúnen los valores de todos los tramos. Pase el cursor sobre la celda para ver la lista completa.
 - **Empresas**: Las empresas de la interfaz (consulte [Empresas de una interfaz](#companies-of-an-interface))
 - **Ciclo de vida**: Estado actual
 - **Criticidad**: Importancia para el negocio
@@ -64,6 +65,7 @@ La cuadrícula de Interfaces muestra su registro de integraciones de un vistazo.
 - Búsqueda rápida por nombre, referencia, código de interfaz o finalidad empresarial
 - Filtros de columna en las columnas de texto
 - En **Middleware**, seleccione una o varias aplicaciones. Cada interfaz que utiliza al menos una de ellas aparece una sola vez. La referencia (`APP-7`) distingue las aplicaciones con el mismo nombre. Seleccione **Sin middleware** para buscar interfaces sin middleware asignado. Combine este filtro con **Tipo de ruta** para acotar los resultados.
+- En **Patrón** o **Formato** basta con que coincida uno de los valores seleccionados. Al combinar REST y XML, encontrará las interfaces que utilizan ambos, aunque sea en tramos distintos. Cada interfaz aparece una sola vez.
 - **Empresas** y **Restringida a** filtran por empresa. **Ninguna** encuentra las interfaces sin empresa
 - **Empresa fuera de las aplicaciones** filtra por **Sí** para encontrar las restricciones que revisar
 - **Ciclo de vida**, **Criticidad**, **Proceso de negocio**, **Categoría de datos** y **Contiene PII** usan filtros de casillas, así que puede elegir varios valores a la vez. El filtro **Criticidad** ofrece también **(Vacío)** para las interfaces sin criticidad

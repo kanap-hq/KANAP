@@ -1,4 +1,5 @@
 import { AiEntityFilterRegistry } from '../ai-filter.types';
+import { flowGroup } from '../../../interfaces/interface-flow-values';
 import { middlewareJoins } from '../../../interfaces/interface-middleware';
 import { effectiveCompanyIdsSql, hasOutOfRuleSql } from '../../../interfaces/interface-companies';
 
@@ -54,6 +55,28 @@ export const interfacesRegistry: AiEntityFilterRegistry = {
       discoverable: true,
       sortable: true,
       groupable: true,
+    },
+    integration_pattern: {
+      ai: 'integration_pattern',
+      grid: 'integration_pattern',
+      type: 'set',
+      description: 'Integration patterns on any leg. Pattern and format can match different legs. [null] finds interfaces without a pattern.',
+      dynamic: true,
+      discoverable: true,
+      sortable: false,
+      groupable: true,
+      aliases: ['pattern'],
+    },
+    data_format: {
+      ai: 'data_format',
+      grid: 'data_format',
+      type: 'set',
+      description: 'Data formats on any leg. [null] finds interfaces without a format.',
+      dynamic: true,
+      discoverable: true,
+      sortable: false,
+      groupable: true,
+      aliases: ['format'],
     },
     middleware: {
       ai: 'middleware',
@@ -151,6 +174,8 @@ export const interfacesRegistry: AiEntityFilterRegistry = {
       data_category: { expression: 'i.data_category' },
       data_class: { expression: 'i.data_class' },
       integration_route_type: { expression: 'i.integration_route_type' },
+      integration_pattern: flowGroup('integration_pattern'),
+      data_format: flowGroup('data_format'),
       middleware: { expression: 'ma.sequential_id', joins: middlewareJoins('i') },
       source_application: {
         expression: 'sa.name',

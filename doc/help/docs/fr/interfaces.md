@@ -43,6 +43,7 @@ La grille Interfaces affiche votre registre d'intégration en un coup d'œil.
 - **App source** et **App cible** : Les applications connectées
 - **Type de route** distingue les flux directs des flux qui passent par un middleware.
 - **Middleware** présente les applications intermédiaires par ordre alphabétique.
+- **Modèle** et **Format** regroupent les valeurs de tous les tronçons. Survolez la cellule pour voir la liste complète.
 - **Sociétés** : Les sociétés de l'interface (voir [Sociétés d'une interface](#companies-of-an-interface))
 - **Cycle de vie** : Statut actuel
 - **Criticité** : Importance métier
@@ -64,6 +65,7 @@ La grille Interfaces affiche votre registre d'intégration en un coup d'œil.
 - Recherche rapide par nom, référence, code d'interface ou finalité métier
 - Filtres de colonne sur les colonnes texte
 - Dans **Middleware**, cochez une ou plusieurs applications. Chaque interface qui passe par au moins une des applications cochées apparaît une seule fois. La référence (`APP-7`) distingue les applications de même nom. **Sans middleware** retrouve les interfaces sans application intermédiaire renseignée. Combinez ce filtre avec **Type de route** pour affiner les résultats.
+- Dans **Modèle** ou **Format**, il suffit qu’une des valeurs cochées soit présente. En combinant REST et XML, vous retrouvez les interfaces qui utilisent les deux, même sur des tronçons différents. Chaque interface apparaît une seule fois.
 - **Sociétés** et **Restreint à** filtrent par société. **Aucune** retrouve les interfaces sans société
 - **Société hors des applications** filtre sur **Oui** pour retrouver les restrictions à revoir
 - **Cycle de vie**, **Criticité**, **Processus métier**, **Catégorie de données** et **Contient des PII** utilisent des filtres par cases à cocher : vous pouvez choisir plusieurs valeurs à la fois. Le filtre **Criticité** propose aussi **(Vide)** pour les interfaces sans criticité
