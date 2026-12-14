@@ -777,7 +777,7 @@ export function PortfolioGantt({
               alignItems: 'center',
               height: '100%',
               paddingLeft: '8px',
-              color: 'var(--timeline-label)',
+              color: 'var(--timeline-ink)',
               fontSize: '11px',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -816,7 +816,7 @@ export function PortfolioGantt({
         height: '100%',
         minHeight: 0,
         overflow: 'hidden',
-        '--timeline-label': theme.palette.text.primary,
+        '--timeline-ink': theme.palette.text.primary,
         '--timeline-halo': theme.palette.background.paper,
         '& .wx-willow-dark-theme': { height: '100%', fontFamily: 'inherit' },
         // The task template paints status and progress. Willow's blue layer obscures both.
