@@ -2196,6 +2196,23 @@ export class AiEntityService {
     const result = aiSearchIndexEnabled()
       ? await this.searchAllIndexed(context, input, indexed, hits)
       : await this.searchAllLegacy(context, input, indexed, hits);
+    // The index holds only the value's name. Identify homonyms on both search paths using
+    // the same metadata as query_entities, only for the values the person may read.
+    const values = result.items.filter((item) => item.type === 'analytics_categories');
+    if (values.length) {
+      const rows = await context.manager.query<Array<{ id: string; axis: string; axis_code: string; applies_to: string | null }>>(
+        `SELECT c.id, a.name AS axis, a.code AS axis_code, c.applies_to
+           FROM analytics_categories c
+           JOIN analytics_axes a ON a.tenant_id = c.tenant_id AND a.id = c.axis_id
+          WHERE c.tenant_id = $1 AND c.id = ANY($2::uuid[])`,
+        [context.tenantId, values.map((item) => item.id)],
+      );
+      const dimensions = new Map(rows.map(({ id, ...metadata }) => [id, metadata]));
+      for (const item of values) {
+        const dimension = dimensions.get(item.id);
+        if (dimension) item.metadata = { ...item.metadata, ...dimension };
+      }
+    }
     // The profile's language, and whether the person reads the families of the administrators of
     // users, the chargeback reports and the reference data, are read only when the answer names an
     // unread family.

@@ -173,7 +173,7 @@ Der Reiter Umgebungen verwaltet die umgebungsspezifischen Bindungen, die die Leg
 **Umgebungen**:
 
 - **Umgebung hinzufügen** (`applications:member`) bietet die Umgebungen an, in denen Quell- und Zielanwendung (bei einer Route über Middleware auch die Middleware) alle eine Bereitstellung haben, die eine Bindung verbinden kann (siehe **Bindungsbereich** unten). Bereitstellungen legen Sie im Arbeitsbereich Anwendungen an. Passt keine Umgebung, bleibt die Schaltfläche ausgegraut und ihr Tooltip nennt den Grund, zum Beispiel eine Anwendung ohne Bereitstellung.
-- Eine Umgebung erscheint in der Matrix, sobald Sie sie hinzufügen oder sobald sie eine Bindung hat.
+- Fügen Sie mindestens eine Verknüpfung hinzu, um eine Umgebung zu behalten. Eine Spalte ohne Verknüpfung verschwindet beim Verlassen des Tabs.
 - Um eine Umgebung zu löschen, klicken Sie auf das Papierkorbsymbol in ihrem Spaltenkopf. Die Bestätigung nennt die Anzahl der Bindungen, die mit ihr gelöscht werden.
 - Ein Streifen über der Matrix zeigt jede Umgebung mit der Anzahl der konfigurierten Legs im Verhältnis zur Gesamtzahl, zum Beispiel `QA 2/3`. Der Punkt ist grün, wenn jeder Leg konfiguriert ist, orange, wenn einige konfiguriert sind, und grau, wenn keiner konfiguriert ist.
 
@@ -308,7 +308,7 @@ Ist **Umgebungs-Bindungen kopieren** angehakt, zeigt der Dialog die Bindungen, b
 | Mapping-Gruppen und -Regeln | Nein |
 | Anhänge | Nein |
 
-**Benennung**: Die Kopie erhält „ - copy" sowohl an den Namen als auch an den Schnittstellencode angehängt. Ein leerer Schnittstellencode bleibt leer. Die Kopie erhält eine eigene Referenz.
+Die Kopie erhält eine eigene Referenz. Auf Deutsch endet der Name mit „ - Kopie“. Der Schnittstellencode behält den technischen Zusatz `-copy`. Ein leerer Code bleibt leer.
 
 ### Versionsmigration (aus der Anwendungsversionierung)
 
@@ -324,11 +324,13 @@ Verwenden Sie dies beim Upgrade einer Anwendung auf eine neue Version, wenn Sie 
 | Abhängigkeiten | Kopiert | Nicht kopiert |
 | Bindungen | Optional (Bereitstellungen unverändert, oder die des gewählten Unternehmens) | Optional (Bereitstellungen der neuen App zugeordnet) |
 | Lebenszyklus | Erhalten | Auf Vorgeschlagen zurückgesetzt |
-| Namenssuffix | „ - copy" | „ (new version)" |
+| Namenssuffix | „ - Kopie" | „ (new version)" |
 
 ---
 
 ## Den Assistenten fragen
+
+Fragen Sie Kad, in welchen Umgebungen Verknüpfungen bestehen und wie viele Abschnitte jeweils verknüpft sind.
 
 [Kad](ai-assistant.md) liest die Unternehmen jeder Schnittstelle, berechnet oder beschränkt. Er beschränkt eine Schnittstelle auch auf einige Unternehmen oder hebt die Beschränkung auf, als Vorschau, die Sie genehmigen. Löscht die Änderung Bindungen, listet die Vorschau sie auf, und die Genehmigung prüft sie erneut. Eine solche Änderung kann nicht rückgängig gemacht werden: Ändern Sie die Unternehmen erneut mit einer neuen Vorschau.
 

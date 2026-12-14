@@ -2,6 +2,8 @@
 
 Die Schnittstellenkarte ist eine interaktive Visualisierung Ihrer Anwendungsintegrationslandschaft. Anwendungen erscheinen als Knoten und Schnittstellen als verbindende Kanten und geben Ihnen einen Überblick darüber, wie Daten für eine bestimmte Umgebung über Ihre Systeme fließen.
 
+Wenn Sie die Karte über eine Schnittstelle öffnen, zeigt sie an, ob Verknüpfungen fehlen oder die aktuellen Filter die Schnittstelle ausblenden.
+
 ## Wo Sie es finden
 
 Navigieren Sie zu **IT-Landschaft > Schnittstellenkarte**, um die Visualisierung zu öffnen.
@@ -123,7 +125,7 @@ Die Karte unterstützt URL-Parameter für die gemeinsame Nutzung bestimmter Ansi
 |-----------|-------------|---------|
 | `environment` | Eine Umgebung vorab auswählen | `prod`, `dev` |
 | `lifecycles` | Lebenszyklus-Filter vorab auswählen (komma-getrennt) | `active,planned` |
-| `focusInterfaceId` | Eine bestimmte Schnittstelle hervorheben | UUID |
+| `focusInterfaceId` | Eine bestimmte Schnittstelle hervorheben | `INT-1` |
 | `companies` | Unternehmen vorab auswählen (komma-getrennt) | UUIDs |
 | `rootIds` | Anwendungen zur Fokussierung vorab auswählen (komma-getrennt) | UUIDs |
 | `depth` | Das Tiefenlimit festlegen | `1`, `2`, `all` |
