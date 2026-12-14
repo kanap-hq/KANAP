@@ -412,11 +412,12 @@ When someone leaves the team, their own daily rate applies again.
 
 ### Compare funded days with planned effort
 
-Open the budget line in **Source**, then select **Compare with planned effort** for the person. You need detailed cost access and permission to read the project and the budget. The comparison shows the days purchased and the project share by year. Expand the calculation to see the months.
+Open a contributor’s budget line in **Source** to see days by year. The two gaps compare planned and logged days with the project’s budgeted days. A positive gap means the days exceed the budget. Expand **Amounts** to see how much the line adds after counting the person’s time once.
 
-The target covers the whole project. For a shared line, missing day quantities or partial funding, enter the person's total days yourself. Include work outside the funded months. Check each team member's days and remaining work before choosing **Adjust effort**. Whole percentages can shift the result slightly.
+- **Adjust effort** uses the funded days for the whole project. If coverage is partial, enter the person’s total, including any work outside the funded period. Check their new effort and the team total before confirming. The team switches to manual allocation. Everyone else keeps their days. The roadmap uses the new effort on its next calculation.
+- **Adjust budget** changes the project’s share for one year. Select the year and either planned or logged days. Review the amount before confirming. The daily rate must be known and the available balance must cover the amount. The contract, other projects and time entries stay unchanged.
 
-Only people who can edit project effort can confirm. Confirmation switches that team to manual allocation. The budget, rates, dates and logged time stay the same. The next roadmap calculation uses the new effort.
+The comparison requires access to the project, detailed costs and budget. Each action requires permission to edit the corresponding effort or cost.
 
 ### Entered costs
 

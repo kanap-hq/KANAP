@@ -3,6 +3,10 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import type { EntityManager } from 'typeorm';
 import { assert, progress, runRaceSpecs, sql, withRace } from '../../spend/__tests__/race-harness';
+import { alignFunding, compareFunding } from '../funded-share';
+import type { PortfolioCostsService } from '../portfolio-costs.service';
+import { PortfolioCostWritesService } from '../portfolio-cost-writes.service';
+import { effectiveAllocationPct } from '../utils/allocation-utils';
 import { fundedEffort } from '../funded-effort.service';
 
 async function raceAdjustment() {
@@ -59,10 +63,10 @@ async function raceAdjustment() {
     const plan = await race.start(read, m => fundedEffort(ctx(m), project, line, args));
     assert.deepEqual(plan.blockers, []);
     assert.deepEqual(plan.years.map(y => y.funded_days), [3, 6]);
-    assert.deepEqual(plan.members.map(m => m.after_days).sort(), [11.9,14,9.1]);
+    assert.deepEqual(plan.members.map(m => m.after_days).sort(), [12,14,9]);
     assert.equal(plan.after_days, 35);
     assert.deepEqual(Object.fromEntries(plan.members.map(m => [m.name, m.remaining_delta_days])), {
-      'Jan Spec': 3.5, 'Sophie Spec': -0.07, 'Luca Spec': 0.07,
+      'Jan Spec': 3.5, 'Sophie Spec': 0, 'Luca Spec': 0,
     });
     const apply = (m: EntityManager) => fundedEffort(ctx(m), project, line, { ...args, revision: plan.revision }, true);
     const first = await race.open('first confirmation');
@@ -80,6 +84,30 @@ async function raceAdjustment() {
     assert.ok(moved.blockers.includes('stale'));
     assert.equal((await race.read("SELECT id FROM audit_log WHERE tenant_id = $1 AND record_id = $2 AND table_name = 'portfolio_project_effort_allocations'", [tenantId, project])).length, 1);
 
+    assert.deepEqual(moved.members.map(m => m.before_days).sort(), [12, 14, 9]);
+    assert.ok(moved.blockers.includes('no_change'));
+    const weights = await race.read(
+      `SELECT allocation_days::float8 AS days, ${effectiveAllocationPct}
+         FROM portfolio_project_effort_allocations WHERE tenant_id = $1 AND project_id = $2 AND effort_type = 'it'`,
+      [tenantId, project]);
+    assert.equal(weights.length, 3);
+    for (const weight of weights) assert.ok(Math.abs(weight.allocation_pct * 35 / 100 - weight.days) < 1e-8);
+    // Exercise the real linked shares and transaction, keeping the annual time split fixed.
+    const costs = { projectCosts: async () => ({
+      blocks: [{ people: [{ user_id: userId, years: [{ year: 2026, estimate_days: 14, actual_days: 3 }] }] }],
+      lines: [{ id: line, years: [{ year: 2026, amount: 5280, line_amount: 10560 }] }],
+    }) } as unknown as PortfolioCostsService;
+    const writes = new PortfolioCostWritesService();
+    const snapshot = await race.start(read, m => compareFunding(ctx(m), costs, project, line, { user_id: userId }));
+    const item = snapshot.annual.find(a => a.year === 2026)!;
+    assert.deepEqual(item.options, { available: 10560, planned: null, actual: 2640 });
+    const align = (m: EntityManager, basis = 'actual', amount = 2640) =>
+      alignFunding(ctx(m), costs, writes, project, line, { user_id: userId, year: 2026, basis, revision: snapshot.revision, amount });
+    await assert.rejects(race.start(read, m => align(m, 'planned', 12320)), { status: 409 });
+    await assert.rejects(race.start(read, m => align(m, 'actual', 100)), { status: 409 });
+    const result = await race.start(read, m => align(m));
+    assert.deepEqual(result.shares, { 2025: { amount: 2640 }, 2026: { amount: 2640 } });
+    await assert.rejects(race.start(read, m => align(m)), { status: 409 });
     const next = { ...args, target_days: 18 };
     const original = await race.start(read, m => fundedEffort(ctx(m), project, line, next));
     await race.seedWith(async r => {

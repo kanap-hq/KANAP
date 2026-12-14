@@ -23,6 +23,9 @@ export class PortfolioProjectEffortAllocation {
   @Column('integer')
   allocation_pct!: number;
 
+  @Column('numeric', { precision: 12, scale: 4, nullable: true })
+  allocation_days!: string | null;
+
   @Column('timestamptz', { default: () => 'now()' })
   created_at!: Date;
 

@@ -9,7 +9,6 @@ import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import { Link as RouterLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../../auth/AuthContext';
-import { KanapDialog } from '../../../components/design';
 import InfoHint from '../../../components/workspace/InfoHint';
 import { RelationRef } from '../../../components/workspace/RelationsTable';
 import { DASH, pathOf, refOf } from '../../../components/workspace/relations/helpers';
@@ -17,7 +16,7 @@ import { formatAmount, formatDecimal } from '../../../i18n/formatters';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatFigure } from '../figures';
 import { effortTabSx } from './project/effortTabSx';
-import { FxMissingMark, percentText, useCostLinesActions } from './CostLinesSection';
+import { FxMissingMark, useCostLinesActions } from './CostLinesSection';
 import { useCostItemsActions } from './CostItemsSection';
 import FundedEffortDialog from './FundedEffortDialog';
 import CostBudgetBand from './CostBudgetBand';
@@ -311,85 +310,11 @@ export default function ProjectCosts({ id, data, status, columnLabel, typeName, 
         </Box>
       )}
       {detail && (
-        <ContractDetail key={detail.id} projectId={id} line={detail} data={data} columnLabel={columnLabel} year={year} names={people}
+        <FundedEffortDialog key={detail.id} canLink={canLink} projectId={id} line={detail} data={data} columnLabel={columnLabel} year={year} names={people}
           canOpen={canOpenLines} category={data.nature_dimension ? natureName(detail.category_id) : null} onClose={() => setDetailId(null)} />
       )}
       {lines.dialogs}
       {items.dialogs}
     </Stack>
-  );
-}
-
-function ContractDetail({ projectId, line, data, year, columnLabel, category, canOpen, names, onClose }: {
-  projectId: string; line: CostLine; data: RecordCosts; year: number | null; columnLabel: string; category: string | null;
-  canOpen: boolean; names: Map<string, string>; onClose: () => void;
-}) {
-  const { t } = useTranslation(['portfolio', 'common']);
-  const locale = useLocale();
-  const amount = (n: number) => formatAmount(n, locale);
-  const ref = refOf('budget', line.item_number);
-  const covered = (line.covered_user_ids ?? []).map(id => names.get(id)).filter(Boolean);
-  const people = data.blocks.flatMap(b => b.people ?? []).filter(p => line.covered_user_ids?.includes(p.user_id));
-  const person = people.length === 1 && line.covered_user_ids?.length === 1 ? people[0] : null;
-  const unique = person && data.lines.filter(l => l.covered_user_ids?.includes(person.user_id)).length === 1 && !data.hidden_lines;
-  const rows = line.years.filter(e => year === null || year === e.year);
-  const [selected, select] = React.useState<string | null>(null);
-  const candidates = canOpen && data.view === 'detailed' && line.source === 'link'
-    ? (line.covered_user_ids ?? []).filter(id => names.has(id)) : [];
-  if (selected && candidates.includes(selected)) {
-    return <FundedEffortDialog projectId={projectId} line={line} currency={data.currency}
-      person={{ id: selected, name: names.get(selected)! }} onClose={() => select(null)} onApplied={onClose} />;
-  }
-  return (
-    <KanapDialog open title={[ref, line.product_name].filter(Boolean).join(' · ')}
-      subtitle={[line.supplier_name, category].filter(Boolean).join(' · ')}
-      onClose={onClose} onSave={() => undefined} showSave={false} cancelLabel={t('common:buttons.close')}>
-      <Stack spacing={2} sx={effortTabSx}>
-        {covered.length > 0 && <Typography variant="body2">{t('portfolio:workspace.costs.lines.covers', { names: covered.join(', ') })}</Typography>}
-        {rows.map(entry => {
-          const net = entry.counted ?? { estimate: entry.amount, at_completion: entry.amount };
-          const time = person?.years.find(e => e.year === entry.year);
-          const deduction = (key: 'estimate' | 'at_completion') => {
-            const value = entry.amount - net[key];
-            const other = unique && time ? value - time[key] : 0;
-            return (
-              <td className="r">
-                {amount(-value)}
-                {other > 0 && <Box sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>
-                  {t('portfolio:workspace.costs.breakdown.otherYears', { amount: amount(other) + ' ' + data.currency })}
-                </Box>}
-              </td>
-            );
-          };
-          return (
-            <table className="kanap-table" key={entry.year}>
-              <thead><tr>
-                <th>{t('portfolio:workspace.costs.lines.columns.line', { column: columnLabel, year: entry.year })}</th>
-                <th className="r">{t('portfolio:workspace.costs.figures.estimate')}</th>
-                <th className="r">{t('portfolio:workspace.costs.breakdown.forecast')}</th>
-              </tr></thead>
-              <tbody>
-                <tr>
-                  <td>{entry.line_amount == null ? DASH : amount(entry.line_amount) + ' ' + data.currency}
-                    {entry.fx_missing && <FxMissingMark text={t('portfolio:workspace.costs.lines.fxMissing', { year: entry.year })} />}
-                  </td>
-                  <td className="r" colSpan={2}>{entry.share === null && line.source === 'link' && entry.line_amount != null
-                    ? t('portfolio:workspace.costs.breakdown.implicit') : entry.pct == null ? DASH : percentText(entry.pct, locale)}</td>
-                </tr>
-                <tr><td>{t('portfolio:workspace.costs.breakdown.share')}</td><td className="r">{amount(entry.amount)}</td><td className="r">{amount(entry.amount)}</td></tr>
-                {entry.counted && <tr><td>{t('portfolio:workspace.costs.breakdown.deducted')}</td>{deduction('estimate')}{deduction('at_completion')}</tr>}
-                <tr><td>{t('portfolio:workspace.costs.breakdown.netLine')}</td><td className="r">{amount(net.estimate)}</td><td className="r">{amount(net.at_completion)}</td></tr>
-              </tbody>
-            </table>
-          );
-        })}
-        {candidates.map(id => (
-          <Button key={id} variant="action" sx={{ alignSelf: 'flex-start' }} onClick={() => select(id)}>
-            {t('portfolio:workspace.costs.funding.compare')}{candidates.length > 1 && ' · ' + names.get(id)}
-          </Button>
-        ))}
-        {canOpen && <RouterLink className="kanap-link-teal" to={pathOf('budget', line)}>{ref ?? line.product_name}</RouterLink>}
-      </Stack>
-    </KanapDialog>
   );
 }

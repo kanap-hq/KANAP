@@ -101,7 +101,7 @@ export class AdjustFundedEffortAiMutationOperation implements AiMutationOperatio
       currentValues: {
         target_ref: owner.ref, target_title: owner.label, line: input.line, person: p.members.find(m => m.user_id === user_id)?.name,
         funded_days: p.funded_days, warnings: p.warnings,
-        before: p.before_days, after: p.after_days, members: p.members, rounded: p.warnings.includes('rounding'),
+        before: p.before_days, after: p.after_days, members: p.members,
       },
     };
   }

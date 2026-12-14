@@ -5,14 +5,16 @@ import type { CostShare } from './portfolio-costs.service';
 
 export type EffortType = 'it' | 'business';
 export type FundingReason = 'no_days' | 'indicative' | 'multiple_rows' | 'row_changed' | 'currency' | 'shared';
-export type FundingWarning = 'partial' | 'default_share' | 'multiple_lines' | 'shared' | 'outside_period' | 'rounding' | 'manual';
-export type FundingBlocker = 'target_required' | 'below_logged' | 'member_lost' | 'invalid_allocation' | 'no_change' | 'read_only' | 'stale';
+export type FundingWarning = 'partial' | 'default_share' | 'multiple_lines' | 'shared' | 'outside_period' | 'manual';
+export type FundingBlocker = 'target_required' | 'below_logged' | 'invalid_allocation' | 'no_change' | 'read_only' | 'stale';
 
 export type FundingYear = {
   year: number;
   row_key: string | null;
   label: string | null;
   basis: 'once' | 'full_time' | 'days_per_month' | null;
+  /** Set only when the project can budget this person's days in the reporting currency. */
+  daily_price?: number;
   purchased_days: number | null;
   funded_days: number | null;
   share: CostShare | null;
@@ -89,6 +91,7 @@ export function fundingYear(
   result.purchased_days = total;
   if (shared) return missing('shared');
   if (share && 'amount' in share && !sameCurrency) return missing('currency');
+  if (sameCurrency) result.daily_price = Number(row.unit_price);
   const days = !share ? total : 'pct' in share ? total * share.pct / 100 : share.amount / Number(row.unit_price);
   const funded = precise(Math.min(total, days));
   result.funded_days = funded;
@@ -98,11 +101,11 @@ export function fundingYear(
   return result;
 }
 
-/** Integer percentage points by largest remainder. Keep the unrounded days until the total is stored. */
+/** Days are authoritative. Largest remainders supply the integer projection for the percentage editor. */
 export function allocateEffort(
-  before: number, members: FundingMember[], userId: string, target: number | null, replay: boolean,
-): { after: number | null; rounded: boolean; blockers: FundingBlocker[] } {
-  if (target == null) return { after: null, rounded: false, blockers: ['target_required'] };
+  before: number, members: FundingMember[], userId: string, target: number | null,
+): { after: number | null; blockers: FundingBlocker[] } {
+  if (target == null) return { after: null, blockers: ['target_required'] };
   const person = members.find((m) => m.user_id === userId)!;
   // Totals use hundredths, a person's exact share uses ten-thousandths.
   const intended = members.map((m) => Math.round((m === person ? target : m.before_days) * 10000));
@@ -110,27 +113,22 @@ export function allocateEffort(
   const after = Math.round(sum / 100) / 100;
   const blockers = new Set<FundingBlocker>();
   if (target < person.logged_days) blockers.add('below_logged');
-  if (replay || target === person.before_days) {
+  if (target === person.before_days) {
     for (const m of members) {
       m.after_days = m.before_days;
       m.after_pct = m.before_pct;
     }
-    return { after: before, rounded: replay && target !== person.before_days, blockers: [...blockers, 'no_change'] };
+    return { after: before, blockers: [...blockers, 'no_change'] };
   }
-  if (after > 99999999.99 || !sum) return { after: null, rounded: false, blockers: ['invalid_allocation'] };
+  if (after > 99999999.99 || !sum) return { after: null, blockers: ['invalid_allocation'] };
   const points = intended.map((days) => Math.floor(days * 100 / sum));
   const remaining = 100 - points.reduce((a, b) => a + b, 0);
   const order = intended.map((days, i) => ({ i, remainder: days * 100 % sum }))
     .sort((a, b) => b.remainder - a.remainder || members[a.i].user_id.localeCompare(members[b.i].user_id));
   for (const { i } of order.slice(0, remaining)) points[i]++;
-  let rounded = false;
   members.forEach((m, i) => {
     m.after_pct = points[i];
-    m.after_days = precise(after * points[i] / 100);
-    if (m.after_days !== intended[i] / 10000) rounded = true;
-    if ((m === person || m.after_days < m.before_days) && m.after_days < m.logged_days) blockers.add('below_logged');
-    if (!points[i] && (m === person ? target > 0 : m.before_pct > 0)) blockers.add('member_lost');
+    m.after_days = intended[i] / 10000;
   });
-  if (before === after && members.every((m) => m.before_pct === m.after_pct)) blockers.add('no_change');
-  return { after, rounded, blockers: [...blockers] };
+  return { after, blockers: [...blockers] };
 }

@@ -413,11 +413,12 @@ Si une personne quitte l’équipe, son propre tarif journalier s’applique à 
 
 ### Comparer les jours financés à la charge
 
-Dans **Source**, ouvrez la ligne budgétaire puis choisissez **Comparer avec la charge** pour la personne. Il faut pouvoir lire le projet, le détail des coûts et le budget. La comparaison indique les jours achetés et la part du projet par exercice. Dépliez le calcul pour voir les mois.
+Dans **Source**, ouvrez la ligne budgétaire d’une personne. Pour chaque exercice, les deux écarts comparent les jours prévus et réalisés aux jours budgétés pour ce projet. Une valeur positive indique un dépassement. Dépliez **Détail des montants** pour voir ce que la ligne ajoute au coût du projet une fois le temps de la personne compté.
 
-La cible couvre tout le projet. Si la ligne est partagée, si la quantité en jours est inconnue ou si le financement est partiel, indiquez le total de jours de la personne. Incluez les interventions hors des mois financés. Vérifiez les jours et le reste à faire de chacun avant de choisir **Ajuster la charge**. Les pourcentages entiers peuvent modifier légèrement la répartition.
+- **Ajuster la charge** reprend les jours financés sur tout le projet. Si la couverture est partielle, indiquez le total de la personne, interventions hors période comprises. Vérifiez sa charge et le total de l’équipe avant de confirmer. L’équipe passe en répartition manuelle. Les autres personnes conservent leurs jours. La feuille de route reprend la nouvelle charge au prochain calcul.
+- **Ajuster le budget** modifie la part du projet pour un seul exercice. Choisissez l’année et les jours prévus ou réalisés. Vérifiez le montant avant de confirmer. Le tarif journalier doit être connu et le solde disponible suffisant. Le contrat, les autres projets et les temps saisis restent inchangés.
 
-Seules les personnes autorisées à modifier la charge peuvent confirmer. L’équipe concernée passe alors en répartition manuelle. Le budget, les tarifs, les dates et les temps saisis restent inchangés. Le prochain calcul de la feuille de route prend en compte la nouvelle charge.
+La comparaison nécessite un accès au projet, au détail des coûts et au budget. Chaque action nécessite le droit de modifier la charge ou les coûts correspondants.
 
 ### Coûts saisis
 

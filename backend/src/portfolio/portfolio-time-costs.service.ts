@@ -291,11 +291,11 @@ export class PortfolioTimeCostsService {
       if (estimated <= 0) continue;
       const allocation = await readEffortAllocations(manager, projectId, kind);
       let allocated = 0;
-      for (const row of allocation.allocations as Array<{ user_id: string; allocation_pct: number | string }>) {
+      for (const row of allocation.allocations as Array<{ user_id: string; allocation_pct: number | string; allocation_days?: number }>) {
         const pct = Number(row.allocation_pct) || 0;
-        if (pct <= 0) continue;
+        if (pct <= 0 && !row.allocation_days) continue;
         allocated += pct;
-        this.addEstimate(workOf(String(row.user_id)), (estimated * pct) / 100, window);
+        this.addEstimate(workOf(String(row.user_id)), row.allocation_days ?? (estimated * pct) / 100, window);
       }
       if (allocated < 100) this.addEstimate(unassigned, (estimated * (100 - allocated)) / 100, window);
     }

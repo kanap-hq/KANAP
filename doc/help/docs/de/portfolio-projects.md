@@ -413,11 +413,12 @@ Verlässt eine Person das Team, gilt wieder ihr eigener Tagessatz.
 
 ### Finanzierte Tage mit dem Aufwand vergleichen
 
-Öffnen Sie die Budgetzeile in der Spalte **Quelle** und wählen Sie für die Person **Mit dem Aufwand vergleichen**. Sie brauchen Leserechte für das Projekt, die Kostendetails und das Budget. Der Vergleich zeigt die eingekauften Tage und den Projektanteil pro Jahr. Klappen Sie die Berechnung für die Monatsansicht auf.
+Öffnen Sie unter **Quelle** die Budgetzeile einer Person. Die Differenzen vergleichen geplante und erfasste Tage pro Jahr mit den für dieses Projekt budgetierten Tagen. Positive Werte zeigen eine Überschreitung. Unter **Beträge** sehen Sie, was nach Anrechnung der Arbeitszeit zum Projektaufwand hinzukommt.
 
-Das Ziel gilt für das gesamte Projekt. Bei einer geteilten Zeile, fehlenden Tagesmengen oder einer Teilfinanzierung geben Sie die Gesamtzahl der Tage für diese Person ein. Berücksichtigen Sie auch Einsätze außerhalb der finanzierten Monate. Prüfen Sie vor **Aufwand anpassen** die Tage und den Restaufwand aller Beteiligten. Ganze Prozentsätze können die Verteilung leicht verändern.
+- **Aufwand anpassen** übernimmt die finanzierten Tage für das gesamte Projekt. Bei teilweiser Deckung geben Sie die Gesamtzahl der Tage der Person einschließlich der Arbeit außerhalb des Zeitraums an. Prüfen Sie vor der Bestätigung den neuen Aufwand der Person und die Summe des Teams. Die Aufteilung wird manuell. Die übrigen Personen behalten ihre Tage. Die nächste Berechnung der Roadmap berücksichtigt den neuen Aufwand.
+- **Budget anpassen** ändert den Projektanteil für ein Jahr. Wählen Sie das Jahr und die geplanten oder erfassten Tage. Prüfen Sie den Betrag vor der Bestätigung. Der Tagessatz muss bekannt sein und der verfügbare Betrag ausreichen. Vertrag, andere Projekte und Zeiteinträge bleiben unverändert.
 
-Nur Personen mit Bearbeitungsrechten für den Aufwand können bestätigen. Das Team wechselt dann zur manuellen Verteilung. Budget, Sätze, Termine und erfasste Zeiten bleiben gleich. Die nächste Berechnung der Roadmap berücksichtigt den neuen Aufwand.
+Sie benötigen Zugriff auf das Projekt, die Kostendetails und das Budget. Jede Aktion erfordert das entsprechende Bearbeitungsrecht für Aufwand oder Kosten.
 
 ### Erfasste Kosten
 

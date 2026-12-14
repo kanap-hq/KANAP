@@ -18,10 +18,10 @@ import { storedShare } from './portfolio-costs.service';
 import { replaceEffortAllocations } from './services/portfolio-effort-allocations';
 import { remainingFraction } from './services/portfolio-planning-prepare';
 import { todayIn } from './services/portfolio-flow-report.service';
-import { computeAutoAllocations } from './utils/allocation-utils';
+import { computeAutoAllocations, dayWeights } from './utils/allocation-utils';
 import { HOURS_PER_DAY } from './utils/time-units';
 
-type Caller = Parameters<typeof hasLevel>[0] & {
+export type FundingCaller = Parameters<typeof hasLevel>[0] & {
   manager: EntityManager; tenantId: string; userId: string; timeZone?: string | null;
   audit?: { source: string; sourceRef: string };
 };
@@ -36,7 +36,7 @@ type Line = {
   shares: Record<string, unknown>; covered_user_ids: string[]; covered_rate_rows: unknown;
 };
 type TeamRow = { id: string; first_name: string; last_name: string; it: boolean; business: boolean };
-type Allocation = { user_id: string; effort_type: EffortType; allocation_pct: number };
+type Allocation = { user_id: string; effort_type: EffortType; allocation_pct: number; allocation_days: number | null };
 
 const amount = z.number().finite().min(0).max(99999999.99).refine(n => Math.round(n * 100) / 100 === n);
 const category = z.enum(['it', 'business']);
@@ -52,7 +52,7 @@ const yearsOf = (start: string | null, end: string | null, current: number, shar
 };
 const missing = () => new NotFoundException('The project, linked line or covered team member is unavailable.');
 
-async function scope(ctx: Caller, id: string, lineId: string, apply: boolean) {
+async function scope(ctx: FundingCaller, id: string, lineId: string, apply: boolean) {
   const { manager, tenantId, userId } = ctx;
   if (!userId || !hasLevel(ctx, 'portfolio_projects', apply ? 'member' : 'reader')) {
     throw moduleRightRequired('portfolio_projects', apply ? 'member' : 'reader', 'Project access required.');
@@ -81,7 +81,7 @@ async function scope(ctx: Caller, id: string, lineId: string, apply: boolean) {
   return { project, limited };
 }
 
-async function otherProjects(ctx: Caller, projectId: string, lineId: string, limited: boolean, current: number) {
+async function otherProjects(ctx: FundingCaller, projectId: string, lineId: string, limited: boolean, current: number) {
   // Both the project's participation and the line's RLS apply before loading shares.
   const rows: Array<{ id: string; name: string; item_number: number; start: string; end: string; shares: Record<string, unknown> }> =
     await ctx.manager.query(
@@ -99,7 +99,7 @@ async function otherProjects(ctx: Caller, projectId: string, lineId: string, lim
   }));
 }
 
-async function loadTeam(ctx: Caller, id: string, apply: boolean) {
+async function loadTeam(ctx: FundingCaller, id: string, apply: boolean) {
   const keys = [ctx.tenantId, id];
   if (apply) {
     await ctx.manager.query('SELECT id FROM portfolio_project_team WHERE tenant_id = $1 AND project_id = $2 ORDER BY id FOR SHARE', keys);
@@ -115,7 +115,7 @@ async function loadTeam(ctx: Caller, id: string, apply: boolean) {
       ORDER BY u.id`, keys,
   );
   const stored: Allocation[] = await ctx.manager.query(
-    `SELECT user_id, effort_type, allocation_pct FROM portfolio_project_effort_allocations
+    `SELECT user_id, effort_type, allocation_pct, allocation_days::float8 FROM portfolio_project_effort_allocations
       WHERE tenant_id = $1 AND project_id = $2 ORDER BY user_id, effort_type ${apply ? 'FOR UPDATE' : ''}`, keys,
   );
   const lock = apply ? 'FOR SHARE OF e' : '';
@@ -133,7 +133,7 @@ async function loadTeam(ctx: Caller, id: string, apply: boolean) {
 }
 
 /** The inputs used by the Costs tab. A line outside the caller's data scope is never looked up by name. */
-async function loadFunding(ctx: Caller, projectId: string, project: Project, lineId: string, userId: string, apply: boolean) {
+async function loadFunding(ctx: FundingCaller, projectId: string, project: Project, lineId: string, userId: string, apply: boolean) {
   const { tenantId, manager } = ctx;
   const keys = [tenantId, projectId, userId];
   const visible: Line[] = await manager.query(
@@ -168,27 +168,12 @@ async function loadFunding(ctx: Caller, projectId: string, project: Project, lin
   return { current, years, shared, multiple: visible.length > 1, restricted, source: { column, currency, visible, rounds } };
 }
 
-/** After a rounding, the effective days cannot recover the requested target. The last allocation
- * history entry remembers it together with the exact total and percentages to which it applied. */
-async function replayed(ctx: Caller, id: string, type: EffortType, userId: string, target: number,
-  total: number, stored: Allocation[]) {
-  const [last] = await ctx.manager.query(
-    `SELECT after_json FROM audit_log
-      WHERE tenant_id = $1 AND table_name = 'portfolio_project_effort_allocations' AND record_id = $2
-        AND after_json->>'effort_type' = $3 ORDER BY created_at DESC, id DESC LIMIT 1`, [ctx.tenantId, id, type],
-  );
-  const prior = last?.after_json;
-  return prior?.target_user_id === userId && prior.target_days === target && prior.total_days === total
-    && prior.allocations.length === stored.length && stored.every((a, i) =>
-      a.user_id === prior.allocations[i].user_id && a.allocation_pct === prior.allocations[i].allocation_pct);
-}
-
-async function save(ctx: Caller, id: string, userId: string, project: Project, preview: FundedEffortPreview, stored: Allocation[]) {
+async function save(ctx: FundingCaller, id: string, userId: string, project: Project, preview: FundedEffortPreview, stored: Allocation[]) {
   const { manager, tenantId } = ctx;
   const type = preview.effort_type;
   const effort = `estimated_effort_${type}` as const;
   const mode = `${type}_effort_allocation_mode` as const;
-  const allocations = preview.members.map(m => ({ user_id: m.user_id, allocation_pct: m.after_pct! }));
+  const allocations = preview.members.map(m => ({ user_id: m.user_id, allocation_pct: m.after_pct!, allocation_days: m.after_days! }));
   await manager.query(
     `UPDATE portfolio_projects SET ${effort} = $3, ${mode} = 'manual' WHERE tenant_id = $1 AND id = $2`,
     [tenantId, id, preview.after_days],
@@ -200,7 +185,7 @@ async function save(ctx: Caller, id: string, userId: string, project: Project, p
       before: { [effort]: project[effort], [mode]: preview.mode },
       after: { [effort]: preview.after_days, [mode]: 'manual' } },
     { ...entry, table: 'portfolio_project_effort_allocations',
-      before: { effort_type: type, mode: preview.mode, allocations: stored.map(({ user_id, allocation_pct }) => ({ user_id, allocation_pct })) },
+      before: { effort_type: type, mode: preview.mode, allocations: stored.map(({ user_id, allocation_pct, allocation_days }) => ({ user_id, allocation_pct, allocation_days })) },
       after: { effort_type: type, mode: 'manual', allocations, target_user_id: userId, target_days: preview.target_days, total_days: preview.after_days } },
   ]);
 }
@@ -208,26 +193,29 @@ async function save(ctx: Caller, id: string, userId: string, project: Project, p
 /** HTTP, Kad and MCP all run in the caller's tenant transaction. The revision binds the exact
  * choice and visible inputs. Changing the amount in an approved request forces a fresh preview. */
 export async function fundedEffort(
-  ctx: Caller, id: string, lineId: string, body: unknown, apply = false,
+  ctx: FundingCaller, id: string, lineId: string, body: unknown, apply = false, lockForShare = false,
 ): Promise<FundedEffortPreview> {
   const parsed = (apply ? applyBody : previewBody).safeParse(body);
   if (!parsed.success || !z.string().uuid().safeParse(lineId).success) throw new BadRequestException('Invalid effort adjustment.');
   if (apply && !ctx.manager.queryRunner?.isTransactionActive) throw new Error('Adjusting project effort requires a transaction.');
   const { user_id: userId, effort_type: requested, target_days: desired } = parsed.data;
   const { project, limited } = await scope(ctx, id, lineId, apply);
-  const { team, time, stored } = await loadTeam(ctx, id, apply);
+  const { team, time, stored } = await loadTeam(ctx, id, apply || lockForShare);
   const member = team.find(m => m.id === userId);
   if (!member) throw missing();
   const types = (['it', 'business'] as const).filter(t => member[t] || project[`${t}_lead_id`] === userId);
   const type = requested ?? types[0];
   if (!type || !types.includes(type)) throw missing();
-  const source = await loadFunding(ctx, id, project, lineId, userId, apply);
+  const source = await loadFunding(ctx, id, project, lineId, userId, apply || lockForShare);
   const { current, years, multiple, shared, restricted } = source;
   const others = await otherProjects(ctx, id, lineId, !!limited, current);
   const warnings: FundingWarning[] = [];
   if (shared) warnings.push('shared');
   if (multiple) warnings.push('multiple_lines');
   if (years.some(y => !y.share)) warnings.push('default_share');
+  if (limited || restricted || multiple || types.length !== 1 || !hasLevel(ctx, 'portfolio_costs', 'member')) {
+    for (const year of years) delete year.daily_price;
+  }
   const comparable = years.filter(y => y.funded_days != null);
   // A zero share in a year without a calculation contributes nothing to other comparable
   // years. On its own it gives no evidence that the person's effort should be set to zero.
@@ -255,15 +243,17 @@ export async function fundedEffort(
     totalCentihours += value;
     if (t.user_id) centihours.set(t.user_id, (centihours.get(t.user_id) ?? 0) + value);
   }
+  const exact = new Map(active.map(a => [a.user_id, a.allocation_days]));
+  const days = dayWeights(active, before);
+  const planned = (id: string) => (mode === 'manual' ? days(exact.get(id)) : undefined)
+    ?? Number((before * (pct.get(id) ?? 0) / 100).toFixed(4));
   const members: FundingMember[] = team.filter(m => m[type] || m.id === lead).map(m => ({
     user_id: m.id, name: [m.first_name, m.last_name].filter(Boolean).join(' '),
-    before_days: Number((before * (pct.get(m.id) ?? 0) / 100).toFixed(4)), before_pct: pct.get(m.id) ?? 0,
+    before_days: planned(m.id), before_pct: pct.get(m.id) ?? 0,
     logged_days: (centihours.get(m.id) ?? 0) / (100 * HOURS_PER_DAY), after_days: null, after_pct: null, remaining_delta_days: null,
   }));
   const person = members.find(m => m.user_id === userId)!;
-  const replay = mode === 'manual' && target != null && target !== person.before_days
-    && await replayed(ctx, id, type, userId, target, before, active);
-  const { after, rounded, blockers } = allocateEffort(before, members, userId, target, replay);
+  const { after, blockers } = allocateEffort(before, members, userId, target);
   if (after != null && after < before && Math.round(after * 100) * HOURS_PER_DAY < totalCentihours && !blockers.includes('below_logged')) {
     blockers.push('below_logged');
   }
@@ -277,7 +267,6 @@ export async function fundedEffort(
     }
   }
   if (mode === 'auto' && after != null && !blockers.includes('no_change')) warnings.push('manual');
-  if (rounded) warnings.push('rounding');
   if (!project.may_edit || !hasLevel(ctx, 'portfolio_projects', 'member')) blockers.push('read_only');
   const revision = digest([ctx.tenantId, ctx.userId, id, lineId, userId, type, target, project, team, stored, time, source, others]);
   if (apply && (!('revision' in parsed.data) || parsed.data.revision !== revision)) blockers.push('stale');

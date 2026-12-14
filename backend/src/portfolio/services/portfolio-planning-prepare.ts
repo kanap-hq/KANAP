@@ -250,7 +250,7 @@ export function preparePlanning(input: PlanningInput): PreparedPlanning {
       if (side.shares && side.shares.length) {
         shares = side.shares;
         const total = shares.reduce((a, s) => a + s.pct, 0);
-        if (total !== 100) {
+        if (Math.abs(total - 100) > 1e-8) {
           shareGaps.push({
             projectId: p.id,
             side: name,

@@ -780,7 +780,7 @@ async function testFundedEffort() {
     assert.ok(before.warnings.includes('multiple_lines'));
     assert.equal(before.target_days, 14.11);
     assert.equal(before.after_days, 24.11);
-    assert.ok(before.warnings.includes('rounding'));
+    assert.equal(before.members.find((m: any) => m.user_id === user_id).after_days, 14.11);
     assert.equal(before.years[0].reason, 'no_days');
     const reader = { ...ctx, permissions: { ...ctx.permissions, portfolio_projects: 'reader' } };
     assert.deepEqual((await http.compareFundedEffort(project, lines.A, args, reader)).blockers, ['read_only']);
@@ -818,8 +818,8 @@ async function testFundedEffort() {
     assert.match(preview.summary, /Funded days unknown/);
     assert.match(preview.summary, /Partial or uncertain coverage/);
     const bob = before.members.find((m: any) => m.user_id === user_id);
-    assert.equal(bob.remaining_delta_days, 4.2249);
-    assert.match(JSON.stringify(preview.changes), /Change in remaining work \+4\.2249 days/);
+    assert.equal(bob.remaining_delta_days, 4.11);
+    assert.match(JSON.stringify(preview.changes), /Change in remaining work \+4\.11 days/);
     const original = await http.compareFundedEffort(project, lines.A, args, ctx);
     assert.equal(original.before_days, 20);
     await runner.query('UPDATE portfolio_project_opex SET shares = $4 WHERE tenant_id = $1 AND project_id = $2 AND opex_id = $3',

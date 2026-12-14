@@ -413,11 +413,12 @@ Si una persona deja el equipo, vuelve a aplicarse su propia tarifa diaria.
 
 ### Comparar los días financiados con la carga
 
-Abra la línea presupuestaria en **Origen** y elija **Comparar con la carga** para la persona. Necesita permisos de lectura del proyecto, del detalle de costes y del presupuesto. La comparación muestra los días contratados y la parte del proyecto por ejercicio. Despliegue el cálculo para ver los meses.
+En **Origen**, abra la línea presupuestaria de una persona. Las diferencias comparan los días previstos y registrados con los presupuestados para el proyecto en cada ejercicio. Un valor positivo indica un exceso. Despliegue **Importes** para ver cuánto añade la línea al coste del proyecto una vez contabilizado el tiempo de la persona.
 
-El objetivo abarca todo el proyecto. Si se comparte la línea, falta la cantidad de días o la financiación es parcial, indique los días totales de la persona. Incluya el trabajo fuera de los meses financiados. Revise los días y el trabajo pendiente de cada persona antes de elegir **Ajustar la carga**. Los porcentajes enteros pueden variar ligeramente el reparto.
+- **Ajustar la carga** toma los días financiados para todo el proyecto. Si la cobertura es parcial, indique el total de la persona, incluido el trabajo fuera del periodo. Revise su carga y el total del equipo antes de confirmar. El reparto pasa a ser manual. Las demás personas conservan sus días. El próximo cálculo de la hoja de ruta utiliza la nueva carga.
+- **Ajustar el presupuesto** cambia la parte del proyecto para un ejercicio. Elija el año y los días previstos o registrados. Revise el importe antes de confirmar. Se necesita una tarifa diaria conocida y saldo suficiente. Se mantienen el contrato, los demás proyectos y los tiempos registrados.
 
-Solo quienes pueden modificar la carga pueden confirmar. El equipo pasa a un reparto manual. El presupuesto, las tarifas, las fechas y el tiempo registrado se mantienen. El siguiente cálculo de la hoja de ruta utiliza la nueva carga.
+La comparación requiere acceso al proyecto, al detalle de costes y al presupuesto. Cada acción requiere el permiso correspondiente para modificar la carga o los costes.
 
 ### Costes introducidos
 

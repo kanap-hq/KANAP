@@ -28,7 +28,13 @@ export type FundingMember = {
   logged_days: number;
 };
 
+export type AnnualFunding = {
+  year: number; funded: number | null; planned: number; actual: number; amount: number;
+  options: { available: number; planned: number | null; actual: number | null } | null;
+};
+
 export type FundedEffortPreview = {
+  annual: AnnualFunding[];
   revision: string;
   applied: boolean;
   can_apply: boolean;

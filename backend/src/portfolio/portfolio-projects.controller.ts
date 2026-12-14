@@ -1,3 +1,4 @@
+import { alignFunding, compareFunding } from './funded-share';
 import { fundedEffort } from './funded-effort.service';
 import { ImportRoute } from '../audit/security-events';
 import { languageOf } from '../common/csv-sheet';
@@ -799,7 +800,16 @@ export class PortfolioProjectsController {
   @Post(':id/costs/lines/:lineId/effort/preview')
   async compareFundedEffort(@Param('id') ref: string, @Param('lineId') lineId: string, @Body() body: unknown,
     @Tenant() ctx: TenantRequest, @Query('tz') timeZone?: string) {
-    return fundedEffort({ ...ctx, manager: this.requireManager(ctx), timeZone }, await this.resolve(ref, ctx), lineId, body);
+    return compareFunding({ ...ctx, manager: this.requireManager(ctx), timeZone }, this.costs, await this.resolve(ref, ctx), lineId, body);
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_costs', 'member')
+  @Post(':id/costs/lines/:lineId/effort/share')
+  async alignCostsShare(@Param('id') ref: string, @Param('lineId') lineId: string, @Body() body: unknown,
+    @Tenant() ctx: TenantRequest, @Query('tz') timeZone?: string) {
+    return alignFunding({ ...ctx, manager: this.requireManager(ctx), timeZone }, this.costs, this.costWrites,
+      await this.costsOwner(ref, ctx), lineId, body);
   }
 
   @UseGuards(PermissionGuard)

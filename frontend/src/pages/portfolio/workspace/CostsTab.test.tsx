@@ -319,34 +319,55 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
       { user_id: 'b', name: 'Bob Doe', before_days: 21, after_days: 21, remaining_delta_days: 0, before_pct: 70, after_pct: 60, logged_days: 0 },
     ],
     years: [{ year: YEAR, share: { pct: 50 }, basis: 'once', purchased_days: 28, funded_days: 14, months: [] }],
+    annual: [
+      { year: YEAR - 1, planned: 5, actual: 0, funded: 8, options: null, amount: 7040 },
+      { year: YEAR, planned: 4, actual: 3, funded: 6, options: { planned: 3520, actual: 2640, available: 6000 }, amount: 5280 },
+    ],
     warnings: ['manual'], blockers: [], other_projects: [],
   };
   async function compare() {
     rights.current = { portfolio_costs: 'contributor', budget: 'reader' };
     renderTab('projects', DETAILED_LINES);
     fireEvent.click(await screen.findByRole('button', { name: 'BL-3' }));
-    fireEvent.click(screen.getByRole('button', { name: /funding.compare/ }));
-    await screen.findByText(/summary.*planned/);
+    await screen.findByText('explain');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(within(screen.getByRole('dialog')).queryByText(/Bob Doe/)).toBeNull();
   }
 
-  it('previews the complete allocation and only submits the current revision on confirmation', async () => {
-    post.mockResolvedValueOnce({ data: comparison }).mockResolvedValueOnce({ data: { ...comparison, revision: 'r2', target_days: 12.5 } })
-      .mockResolvedValueOnce({ data: { ...comparison, applied: true } });
+  it('shows annual gaps and a single-person preview before changing the project total', async () => {
+    post.mockResolvedValueOnce({ data: comparison }).mockResolvedValueOnce({ data: { ...comparison, applied: true } });
     await compare();
-    const save = () => screen.getByRole('button', { name: 'apply' });
-    expect(screen.getByText('+3.5')).toBeInTheDocument();
+    const modal = within(screen.getByRole('dialog'));
+    expect(modal.getByText('-8')).toBeInTheDocument();
+    expect(modal.getByText('-11')).toBeInTheDocument();
+    expect(modal.queryByRole('textbox')).toBeNull();
+    fireEvent.click(modal.getByRole('button', { name: 'changeDays' }));
+    expect(modal.getByText(/impact.*Alice Doe.*30.*35/)).toBeInTheDocument();
     expect(post).toHaveBeenCalledTimes(1);
-    const field = screen.getByRole('textbox', { name: 'target' });
-    typeInto(field, '12,555');
-    expect(save()).toBeDisabled();
-    typeInto(field, '12,5');
-    expect(save()).toBeDisabled();
-    await waitFor(() => expect(save()).toBeEnabled());
-    expect(post).toHaveBeenCalledTimes(2);
-    fireEvent.click(save());
+    fireEvent.click(modal.getByRole('button', { name: 'saveDays' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(post).toHaveBeenLastCalledWith('/portfolio/projects/rec-1/costs/lines/l1/effort/apply',
-      { user_id: 'a', effort_type: 'it', target_days: 12.5, revision: 'r2' }, expect.anything());
+      { user_id: 'a', effort_type: 'it', target_days: 14, revision: 'r1' }, expect.anything());
+  });
+
+  it('only confirms the selected year and basis, and refuses a price over the available amount', async () => {
+    rights.current = { portfolio_costs: 'member', budget: 'reader' };
+    post.mockResolvedValueOnce({ data: { ...comparison, annual: [{ ...comparison.annual[1],
+      options: { planned: null, actual: 2640, available: 3000 } }] } }).mockResolvedValueOnce({ data: {} });
+    renderTab('projects', DETAILED_LINES);
+    fireEvent.click(await screen.findByRole('button', { name: 'BL-3' }));
+    const modal = within(screen.getByRole('dialog'));
+    fireEvent.click(await modal.findByRole('button', { name: 'changeShare' }));
+    const save = modal.getByRole('button', { name: 'saveShare' });
+    expect(save).toBeDisabled();
+    expect(modal.getByText(/limit.*3,000/)).toBeInTheDocument();
+    fireEvent.click(modal.getByRole('button', { name: /actual.*3/ }));
+    expect(modal.getByText(/shareImpact.*5,280.*2,640/)).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(post).toHaveBeenLastCalledWith('/portfolio/projects/rec-1/costs/lines/l1/effort/share',
+      { user_id: 'a', year: YEAR, basis: 'actual', amount: 2640, revision: 'r1' }, expect.anything());
   });
 
   it('requires an explicit target on partial funding and a new preview after concurrent changes', async () => {
@@ -354,24 +375,25 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
       .mockResolvedValueOnce({ data: comparison })
       .mockResolvedValueOnce({ data: { ...comparison, can_apply: false, blockers: ['stale'] } });
     await compare();
-    const save = () => screen.getByRole('button', { name: 'apply' });
+    fireEvent.click(screen.getByRole('button', { name: 'changeDays' }));
+    const save = () => screen.getByRole('button', { name: 'saveDays' });
     expect(save()).toBeDisabled();
     expect(screen.getByRole('textbox')).toHaveValue('');
     typeInto(screen.getByRole('textbox'), '14');
     await waitFor(() => expect(save()).toBeEnabled());
     fireEvent.click(save());
-    expect(await screen.findByText('stale')).toBeInTheDocument();
-    expect(save()).toBeDisabled();
+    expect(await screen.findByText('failed')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'saveDays' })).toBeNull();
     expect(screen.getByRole('button', { name: 'refresh' })).toBeEnabled();
   });
 
   it('keeps the comparison read only when project editing is unavailable', async () => {
     post.mockResolvedValueOnce({ data: { ...comparison, can_apply: false, blockers: ['read_only'] } });
     await compare();
-    expect(screen.queryByRole('button', { name: 'apply' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'changeDays' })).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    await screen.findByRole('button', { name: /funding.compare/ });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(post).toHaveBeenCalledTimes(1);
   });
 
@@ -385,16 +407,17 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     expect(lineRow('Team training')).toHaveTextContent('12,000');
     fireEvent.click(screen.getByRole('button', { name: 'BL-7' }));
     const detail = within(screen.getByRole('dialog'));
-    expect(detail.getByRole('columnheader', { name: 'portfolio:workspace.costs.lines.columns.line {"column":"ops:operations.budgetColumns.budget","year":' + YEAR + '}' })).toBeInTheDocument();
-    expect(detail.getByText('10%')).toBeInTheDocument();
-    expect(detail.getByText('400,000 EUR')).toBeInTheDocument();
+    expect(detail.getByRole('columnheader', { name: 'ops:operations.budgetColumns.budget' })).toBeInTheDocument();
+    expect(detail.getByText(String(YEAR))).toBeInTheDocument();
+    expect(detail.getByText(/10%/)).toBeInTheDocument();
+    expect(detail.getByText('400,000')).toBeInTheDocument();
     expect(detail.getByText(/rows.unclassified/)).toBeInTheDocument();
-    fireEvent.click(detail.getByRole('button', { name: 'common:buttons.close' }));
+    fireEvent.click(detail.getByRole('button', { name: 'buttons.close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'BL-3' }));
     expect(screen.getByText(/Workday Inc.*Software/)).toBeInTheDocument();
     expect(screen.getByText(/breakdown.implicit/)).toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'common:buttons.close' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'buttons.close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     for (const label of ['lines.link', 'items.add']) expect(screen.queryByRole('button', { name: `portfolio:workspace.costs.${label}` })).toBeNull();
     expect(screen.queryByRole('button', { name: /lines\.edit|lines\.unlink|items\.edit|items\.delete/ })).toBeNull();
@@ -458,7 +481,7 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
       expect(within(node.closest('tr') as HTMLElement).queryByRole('link')).toBeNull();
     }
     fireEvent.click(screen.getByRole('button', { name: 'BL-7' }));
-    expect(screen.getByRole('link', { name: 'BL-7' })).toHaveAttribute('href', '/ops/budget/BL-7');
+    expect(screen.getByRole('link', { name: /open.*BL-7/ })).toHaveAttribute('href', '/ops/budget/BL-7');
     unmount();
 
     // Opening the breakdown never grants access to the budget.
@@ -537,7 +560,7 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     expect(rowOf('Bob Doe')).not.toHaveTextContent(/BL-/);
     expect(screen.queryByText('Workday licence')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'BL-3' }));
-    expect(screen.getByText('portfolio:workspace.costs.lines.covers {"names":"Alice Doe"}')).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByText(/Alice Doe.*BL-3/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /lines\.edit/ })).toBeNull();
   });
 
@@ -565,9 +588,10 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     expect(rowOf('breakdown.included')).toHaveTextContent('4,321');
     expect(rowOf('breakdown.net')).toHaveTextContent('187,176');
     fireEvent.click(screen.getByRole('button', { name: 'BL-3' }));
-    expect(rowOf('breakdown.deducted')).toHaveTextContent('-4,664');
-    expect(screen.getByText(/otherYears.*343 EUR/)).toBeInTheDocument();
-    expect(screen.getByText(/otherYears.*3,190 EUR/)).toBeInTheDocument();
+    const modal = within(screen.getByRole('dialog'));
+    expect(modal.getByText('4,664')).toBeInTheDocument();
+    expect(modal.getByText('187,176')).toBeInTheDocument();
+    expect(modal.queryByText('-4,664')).toBeNull();
     expect(put).not.toHaveBeenCalled();
   });
 
@@ -744,8 +768,9 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     expect(rowOf('breakdown.net')).toHaveTextContent('1,353');
     expect(rowOf('breakdown.included')).toHaveTextContent('900');
     fireEvent.click(screen.getByRole('button', { name: /breakdown.calculation/ }));
-    expect(rowOf('breakdown.netLine')).toHaveTextContent('2,173');
-    expect(rowOf('breakdown.deducted')).toHaveTextContent('-197,827');
+    const modal = within(screen.getByRole('dialog'));
+    expect(modal.getByText('2,173')).toBeInTheDocument();
+    expect(modal.getByText('197,827')).toBeInTheDocument();
   });
 
   it('warns on a person whose chosen row is not found this year', async () => {

@@ -1171,15 +1171,16 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
       `SELECT ${modeColumn} AS mode FROM portfolio_projects WHERE tenant_id = app_current_tenant() AND id = $1`,
       [projectId],
     );
-    const rows: Array<{ user_id: string; allocation_pct: number }> = await mg.query(
-      `SELECT user_id, allocation_pct FROM portfolio_project_effort_allocations
+    const rows: Array<{ user_id: string; allocation_pct: number; allocation_days: number | null }> = await mg.query(
+      `SELECT user_id, allocation_pct, allocation_days::float8 FROM portfolio_project_effort_allocations
         WHERE tenant_id = app_current_tenant() AND project_id = $1 AND effort_type = $2 ORDER BY user_id`,
       [projectId, effortType],
     );
     return {
       effort_type: effortType,
       mode: modeRow?.mode ?? null,
-      allocations: rows.map((row) => ({ user_id: String(row.user_id).toLowerCase(), allocation_pct: Number(row.allocation_pct) })),
+      allocations: rows.map((row) => ({ user_id: String(row.user_id).toLowerCase(), allocation_pct: Number(row.allocation_pct),
+        ...(row.allocation_days == null ? {} : { allocation_days: row.allocation_days }) })),
     };
   }
 
@@ -1274,7 +1275,12 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
 
     const before = await this.effortAllocationState(mg, projectId, effortType);
 
-    await replaceEffortAllocations(mg, projectId, effortType, allocations);
+    const weights = allocations.map(({ user_id, allocation_pct }) => ({ user_id, allocation_pct }));
+    if (before.mode === 'manual' && before.allocations.length === weights.length &&
+        before.allocations.every(row => weights.some(a => a.user_id === row.user_id && a.allocation_pct === row.allocation_pct))) {
+      return { ok: true };
+    }
+    await replaceEffortAllocations(mg, projectId, effortType, weights);
 
     // Set mode to manual
     const modeColumn = effortType === 'it' ? 'it_effort_allocation_mode' : 'business_effort_allocation_mode';

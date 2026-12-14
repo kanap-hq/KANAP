@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import type { RoundInput } from '../../spend/round-inputs.util';
+import { shareOptions } from '../funded-share';
 import { allocateEffort, fundingYear, FundingMember } from '../funded-effort';
 
 function calculation(unit: 'people' | 'days', days: string | null, quantity = '2'): RoundInput {
@@ -41,18 +42,26 @@ function members(): FundingMember[] {
   }));
 }
 const team = members();
-assert.deepEqual(allocateEffort(30, team, '0', 14, false), { after: 35, rounded: true, blockers: [] });
-assert.deepEqual(team.map(m => m.after_days), [14, 11.9, 9.1]);
+assert.deepEqual(allocateEffort(30, team, '0', 14), { after: 35, blockers: [] });
+assert.deepEqual(team.map(m => m.after_days), [14, 12, 9]);
 assert.deepEqual(team.map(m => m.after_pct), [40, 34, 26]);
-assert.deepEqual(allocateEffort(30, members(), '0', 2, false).blockers, ['below_logged']);
-assert.ok(allocateEffort(30, members(), '0', 3000, false).blockers.includes('member_lost'));
+assert.deepEqual(allocateEffort(30, members(), '0', 2).blockers, ['below_logged']);
+assert.deepEqual(allocateEffort(30, members(), '0', 3000).blockers, []);
 const near = members();
 near[1].logged_days = 12;
-assert.ok(allocateEffort(30, near, '0', 14, false).blockers.includes('below_logged'), 'rounding must also respect others’ logged time');
+assert.deepEqual(allocateEffort(30, near, '0', 14).blockers, []);
+const workday = members().map((m, i) => ({ ...m, before_days: [14, 11.9, 9.1][i], before_pct: [40, 34, 26][i] }));
+assert.equal(allocateEffort(35, workday, '0', 9).after, 30);
+assert.deepEqual(workday.map(m => m.after_days), [9, 11.9, 9.1]);
 const tied = members();
-allocateEffort(30, tied, '1', 6, false);
+allocateEffort(30, tied, '1', 6);
 assert.deepEqual(tied.map(m => m.after_pct), [38, 25, 37]);
 const reversed = members().reverse();
-allocateEffort(30, reversed, '1', 6, false);
+allocateEffort(30, reversed, '1', 6);
 assert.deepEqual(reversed.map(m => m.after_pct), [37, 25, 38]);
+assert.deepEqual(shareOptions(191840, 218, 880, [], 7.64, 3), { available: 191840, planned: 6723.2, actual: 2640 });
+assert.deepEqual(shareOptions(2640, 3, 880, [], 5.75, 0), { available: 2640, planned: null, actual: 0 });
+assert.deepEqual(shareOptions(8800, 10, 880, [{ pct: 25 }, { amount: 2200 }], 6, 5),
+  { available: 4400, planned: null, actual: 4400 });
+assert.deepEqual(shareOptions(8800, 10, 880, [null], 1, 0), { available: 0, planned: null, actual: 0 });
 console.log('funded-effort.spec: ok');
