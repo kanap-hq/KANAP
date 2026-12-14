@@ -103,7 +103,10 @@ describe('InterfacesPage', () => {
     const format = lastProps().columns.find((c) => c.field === 'data_format') as any;
     const data = { integration_pattern: ['soap_webservice', 'rest_api_sync'], data_format: ['xml', 'csv'] };
     expect(pattern.valueFormatter({ data })).toBe('SOAP web service +1');
-    expect(pattern.tooltipValueGetter({ data })).toBe('SOAP web service, REST API');
+    const gridApi = { getFilterModel: () => ({ integration_pattern: { values: ['rest_api_sync'] }, data_format: { values: ['csv'] } }) };
+    expect(pattern.valueFormatter({ data, api: gridApi })).toBe('REST API +1');
+    expect(format.valueFormatter({ data, api: gridApi })).toBe('CSV, XML');
+    expect(pattern.cellRendererParams.tooltip(data)).toBe('SOAP web service, REST API');
     expect(format.valueFormatter({ data })).toBe('XML, CSV');
     for (const column of [pattern, format]) {
       expect(column.filter).toBe(CheckboxSetFilter);
@@ -113,7 +116,7 @@ describe('InterfacesPage', () => {
       const values = await column.filterParams.getValues();
       expect(api.get).toHaveBeenLastCalledWith(`/interfaces/filter-values/flow/${column.field}`);
       expect(values.map((v: any) => v.value)).toEqual([...codes, 'custom', null]);
-      expect(values.slice(0, 2).map((v: any) => v.label).join(', ')).toBe(column.tooltipValueGetter({ data }));
+      expect(values.slice(0, 2).map((v: any) => v.label).join(', ')).toBe(column.cellRendererParams.tooltip(data));
       expect(values[2].label).toBe('custom');
     }
   });

@@ -242,8 +242,16 @@ export default function InterfacesPage() {
       field,
       width: pattern ? 240 : 160,
       sortable: false,
-      valueFormatter: ({ data }) => pattern ? firstLabel(labels(data)) : labels(data).join(', ') || '—',
-      tooltipValueGetter: ({ data }) => labels(data).join(', '),
+      valueFormatter: ({ data, api }) => {
+        const codes = data?.[field] ?? [];
+        // Never tuck the only match behind "+1" or a clipped format list.
+        const selected: string[] | undefined = codes.length > 1 ? api?.getFilterModel()[field]?.values : undefined;
+        const ordered = selected?.length
+          ? [...codes].sort((a, b) => Number(selected.includes(b)) - Number(selected.includes(a)))
+          : codes;
+        return pattern ? firstLabel(ordered.map(label)) : ordered.map(label).join(', ') || '—';
+      },
+      cellRendererParams: { tooltip: (row: InterfaceRow) => labels(row).join(', ') },
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: {
