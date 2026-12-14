@@ -72,6 +72,14 @@ Use **Adjust effort** to revise the simulation. The request stays unchanged. Cho
 
 Projects are listed in rank order with their priority and the gap between the computed end and the planned end. Each bar shows the weeks of work, the weeks a project is delayed or paused (thin), the planned dates (a line under the bar) and the deadline (a diamond, filled when it is missed). Hatched bars mark a late project. Under the projects, the load band shows each team's load on its capacity per week, and each person's when you read the portfolio reports. Switch between **Weeks** and **Months** with the scale toggle.
 
+### Reviewing saved versions
+
+After the first validation, open **Versions** on the roadmap. Choose a version to see the saved order, settings and dates for projects you can still read. **Before first validation** shows the original planned dates. A blank date means that the version recorded no date for that project.
+
+**Later finishes** compares saved finishes with the planned dates on project records today. Only projects with both dates are included. This filter changes the table only.
+
+**Simulate from this version** reuses the full order and settings with current projects and availability. Review the new dates before validating. Kad can also list versions and identify projects whose planned finish has moved later since validation.
+
 ### Side panels
 
 Click a project, a person or the **To complete** fact to open the properties panel on the right of the page, as on a record page. The board takes the remaining width and stays in use: click another row to explain it. Drag the panel's edge to widen it; the width is kept. Close the panel with its tab, its cross or **Escape**.

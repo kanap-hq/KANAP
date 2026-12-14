@@ -1905,6 +1905,23 @@
           "defaultAvailability_other": "{{count}}\u00a0availabilities left at the default"
         }
       },
+      "versions": {
+        "title": "Versions",
+        "resume": "Simulate from this version",
+        "before": "Before first validation",
+        "number": "Version {{number}}",
+        "active": "Current version {{number}}",
+        "all": "Show all",
+        "later": "Later finishes ({{total}})",
+        "rank": "Rank",
+        "project": "Project",
+        "start": "Saved start",
+        "end": "Saved finish",
+        "currentEnd": "Planned finish today",
+        "hint": "The simulation uses the saved order and settings with current projects and availability.",
+        "failed": "Could not load this version.",
+        "empty": "No projects from this version are visible."
+      },
       "settings": {
         "maxParallel": "Simultaneous projects per person",
         "allowPause": "Allow a project to be paused",

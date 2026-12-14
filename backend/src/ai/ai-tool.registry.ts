@@ -12,6 +12,7 @@ import { AiMutationPreviewService } from './ai-mutation-preview.service';
 import { AiEntityService } from './ai-entity.service';
 import { AiPolicyService } from './ai-policy.service';
 import { AiRoadmapInput, ROADMAP_ACCESS_MESSAGE, roadmapAnswer } from './ai-roadmap';
+import { roadmapHistoryAnswer } from './ai-roadmap-history';
 import { openRoadmap } from '../portfolio/services/portfolio-planning-reading';
 import { timeZoneOf } from '../common/csv-sheet';
 import { AI_RECORD_HISTORY_ENTITY_TYPES, AI_RECORD_HISTORY_FAMILY_WORDS, AI_RECORD_HISTORY_TABLES, AiRecordHistoryService } from './ai-record-history.service';
@@ -636,6 +637,13 @@ export class AiToolRegistry {
           execute: async (context, input) => {
             const { tenantId, userId, manager } = context;
             const access = await this.policy.effectiveAccess(context, manager);
+            if (input.history) {
+              if (Object.keys(input).some((key) => key !== 'history' && key !== 'offset')) {
+                throw new BadRequestException('History takes only an optional offset.');
+              }
+              return roadmapHistoryAnswer({ tenantId, userId, manager, access, tz: context.timeZone ?? undefined },
+                input.history, input.offset ?? 0, await this.mcpOrigin(context));
+            }
             const tz = await timeZoneOf(manager, tenantId, userId, context.timeZone);
             const roadmap = await openRoadmap({ tenantId, userId, manager, access, tz });
             return roadmapAnswer(roadmap, input, await this.mcpOrigin(context));

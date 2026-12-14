@@ -14,6 +14,7 @@ export const AiRoadmapInput = z.object({
   project: z.string().trim().regex(/^PRJ-[1-9]\d*$/i).optional().describe('One project reference such as PRJ-4 to check its finish.'),
   team: z.string().trim().min(1).max(255).optional().describe('One portfolio team name for its planned load. "unassigned" covers people without a team.'),
   person: z.string().trim().min(1).max(255).optional().describe('One person by name or MEM-n for their planned load.'),
+  history: z.string().regex(/^(versions|slipped|0|[1-9]\d{0,9})$/).optional().describe('versions lists saved roadmaps. slipped compares current planned finishes with the version in force. A version number as text reads its saved order, dates and settings. 0 is before first validation. Use alone or with offset.'),
   week: z.string().refine(isCalendarDate).optional().describe('For load only, a date (YYYY-MM-DD) in the week of interest. Defaults to this week.'),
   offset: z.number().int().nonnegative().optional().describe('The next_offset of a previous page for the same question.'),
 }).strict().refine(({ team, person, project, week }) =>
