@@ -2,6 +2,8 @@
 
 El Mapa de interfaces es una visualización interactiva de su panorama de integración de aplicaciones. Las aplicaciones aparecen como nodos y las interfaces como aristas conectoras, ofreciéndole una vista panorámica de cómo fluyen los datos entre sus sistemas para un entorno determinado.
 
+Al abrir el mapa desde una interfaz, se indica si no tiene enlaces o si los filtros actuales la ocultan.
+
 ## Dónde encontrarlo
 
 Navegue a **Panorama IT > Mapa de interfaces** para abrir la visualización.
@@ -123,7 +125,7 @@ El mapa admite parámetros de URL para compartir vistas específicas:
 |-----------|-------------|---------|
 | `environment` | Preseleccionar un entorno | `prod`, `dev` |
 | `lifecycles` | Preseleccionar filtros de ciclo de vida (separados por comas) | `active,planned` |
-| `focusInterfaceId` | Resaltar una interfaz específica | UUID |
+| `focusInterfaceId` | Resaltar una interfaz específica | `INT-1` |
 | `companies` | Preseleccionar empresas (separadas por comas) | UUIDs |
 | `rootIds` | Preseleccionar aplicaciones en las que centrarse (separadas por comas) | UUIDs |
 | `depth` | Establecer el límite de profundidad | `1`, `2`, `all` |

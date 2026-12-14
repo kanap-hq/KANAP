@@ -214,6 +214,9 @@ async function testQueryAggregateAndValues(kind: Kind) {
     assert.equal(detail.entity.metadata['analytics:nature'], 'Subscriptions', `${kind}: detail metadata`);
     assert.equal(detail.data['analytics:nature'], 'Subscriptions', `${kind}: detail data under the AI key`);
     assert.equal(detail.data['analytics:pool'], 'Licences');
+    const empty: any = await query.executeDetail(ctx, { entity_type: entityType, entity_id: seed.items.charlie });
+    assert.equal(empty.data['analytics:nature'], null, 'an empty cell has an explicit null');
+    assert.equal('analytics:archive' in empty.data, false, 'a dimension outside the registry stays absent');
     assert.equal('analytics_category_name' in detail.data, false, `${kind}: no name outside analytics:<code>`);
     for (const data of [detail.data, detail.data.financial_summary]) {
       assert.equal(Object.keys(data).some((key) => PER_ID_KEY.test(key) || key === 'analytics_value_ids'), false, `${kind}: no per-id key in the detail`);

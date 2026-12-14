@@ -988,6 +988,9 @@
       "declaredTrust": "{{name}} ({{direction}}, in jener Domäne erfasst)"
     },
     "interfaceMap": {
+      "unavailable": "Diese Schnittstelle ist nicht verfügbar.",
+      "filtered": "Die aktuellen Filter blenden {{ref}} aus.",
+      "noBindings": "Für {{ref}} ist noch keine Umgebungsverknüpfung gespeichert.",
       "title": "Schnittstellenkarte",
       "company": "Unternehmen",
       "allCompanies": "Alle Unternehmen",
@@ -3193,6 +3196,7 @@
         "clickToAdd": "Zum Hinzufügen klicken",
         "clickToEdit": "Zum Bearbeiten klicken",
         "legAndTemplate": "Abschnitt und technische Vorlage",
+        "keepEnvironment": "Fügen Sie eine Verknüpfung hinzu, um diese Umgebung zu behalten.",
         "deleteEnvironment": "Umgebung löschen",
         "noLegs": "Für diese Schnittstelle sind noch keine Abschnitte definiert.",
         "closePanel": "Bindungsbereich schließen",

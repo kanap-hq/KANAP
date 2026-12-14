@@ -486,12 +486,18 @@ async function testAnalyticsDimensionsFollowOpexOrCapexRead() {
   assert.match(withDimensions, /must be created first/);
   assert.match(withDimensions, /"required": true/, 'the required flag reaches the prompt');
   assert.match(withDimensions, /A `required` dimension must be given a value when creating a line\./);
-  assert.match(withDimensions, /No dimension is chosen for the user: when they give a value without saying which dimension, ask which one\./);
+  assert.match(withDimensions, /pass the name alone in `analytics_value`/);
+  assert.match(withDimensions, /For several matches ask which of those dimensions before any preview/);
+  assert.match(withDimensions, /Only an explicit null on that dimension means an empty cell/);
+  assert.match(withDimensions, /refused read means you cannot tell/);
   assert.doesNotMatch(withDimensions, /analytics_category/, 'no key outside analytics:<code>');
   assert.doesNotMatch(service.build(base), /analytics_dimensions/);
   // A workspace without any dimension is a normal state: no block, nothing to choose from.
   assert.deepEqual(await load.call({}, { ...ctx, manager: { query: async () => [] } }, ['budget_lines']), [], 'no dimension: an empty list');
-  assert.doesNotMatch(service.build({ ...base, analyticsDimensions: [] }), /analytics_dimensions/);
+  const noDimensions = service.build({ ...base, currentUser: { ...base.currentUser, screenLanguage: 'fr' }, analyticsDimensions: [] });
+  assert.doesNotMatch(noDimensions, /analytics_dimensions/);
+  assert.match(noDimensions, /This workspace has no enabled analytics dimensions.*Référentiel › Dimensions analytiques/);
+  assert.doesNotMatch(service.build(base), /no enabled analytics dimensions/);
 }
 
 /**

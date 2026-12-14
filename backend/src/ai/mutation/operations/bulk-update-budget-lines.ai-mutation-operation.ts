@@ -1,10 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
 import { loadAnalyticsAxes, isAxisActive, type AnalyticsAxisInfo } from '../../../analytics/analytics-axes.util';
-import { analyticsDimensionChoiceText } from '../../ai-analytics-dimensions-context';
-import { BULK_MAX_ROWS, type BulkChanges, type BulkEditResult } from '../../../common/bulk-edit/bulk-edit';
+import { analyticsDimensionByReference, analyticsDimensionChoiceText } from '../../ai-analytics-dimensions-context';
+import { BULK_MAX_ROWS, bulkTooMany, type BulkChanges, type BulkEditResult } from '../../../common/bulk-edit/bulk-edit';
 import { budgetLineReferenceNumbers } from '../../../common/resolve-item-id';
-import { BUDGET_NATURES, naturesAnd } from '../../../spend/budget-nature';
+import { BUDGET_NATURES, naturesAnd, type BudgetNature } from '../../../spend/budget-nature';
 import { readAccountExpectations } from '../../../spend/budget-line-entry-check';
 import type { BudgetLineBulkRow, BudgetLineLinkedCounts } from '../../../spend/budget-line-bulk-edit';
 import { BudgetLinesService } from '../../../spend/budget-lines.service';
@@ -119,12 +119,12 @@ const NO_CRITERION = 'Name the lines to change: a filter of the budget lines (su
 
 export const BulkUpdateBudgetLinesInputSchema = z.object({
   field: z.enum(FIELDS)
-    .describe('The one field this card changes: cost_center, account, paying_company, supplier, owner_it, owner_business, run_build, or dimension (with `dimension`).'),
+    .describe('The one field this card changes: cost_center, account, paying_company, supplier, owner_it, owner_business, run_build, or dimension.'),
   value: z.union([z.string().trim().min(1).max(500), z.null()])
     .describe('The new value: a cost center code or name, an account number, a company or supplier name or reference, a person\'s name or email, run or build, a dimension value\'s name. '
       + 'null empties the field (not the account nor the paying company).'),
   dimension: z.string().trim().min(1).max(200).optional()
-    .describe('With field dimension: the dimension, by its code or its name. Required: when the person does not say which dimension, ask.'),
+    .describe('With field dimension: its code or name if the person specified one. Use analytics:<code> to disambiguate after asking. Omit for a value alone. Required to clear.'),
   company: z.string().trim().min(1).max(300).optional()
     .describe('With field account, only when the account number is in several charts of accounts: the company whose chart holds it.'),
   rows: z.array(z.string().trim().min(1).max(40)).min(1).max(BULK_MAX_ROWS).optional()
@@ -193,7 +193,7 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
   readonly inputSummary = {
     field: 'One of cost_center, account, paying_company, supplier, owner_it, owner_business, run_build, dimension.',
     value: 'The new value by name, code, number or reference; null empties it (not account or paying_company).',
-    dimension: 'With field dimension: its code or name.',
+    dimension: 'With field dimension: its code or name only if specified. Required to clear.',
     company: 'With field account, when the number is in several charts: the company whose chart holds it.',
     rows: `Or: up to ${BULK_MAX_ROWS} line references (BL-12).`,
     filters: `Or: the query_entities filters of budget_lines (${ACCEPTED_FILTERS}).`,
@@ -204,7 +204,7 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
     fields: [CARD_FIELD],
     reversible: false,
     prompt_hint: 'Use `bulk_update_budget_lines` to change one field on several budget lines at once, as the "Change the selection" of the budget lines list: '
-      + 'cost center, account, paying company, supplier, IT owner, business owner, run or build, or the value of a dimension (`field: dimension` with `dimension`). One field per card; no amount. '
+      + 'cost center, account, paying company, supplier, IT owner, business owner, run or build, or the value of a dimension (`field: dimension`, omit `dimension` unless the person named it). One field per card; no amount. '
       + `Describe the lines with the query_entities filters of budget_lines (\`filters\`: ${ACCEPTED_FILTERS}; take the exact values from get_filter_values) or name them (\`rows\`: BL-12), not both; at most ${BULK_MAX_ROWS} lines. `
       + 'A filter covers the enabled lines of the list, unless it names the status. '
       + `${ONLY_NAMED_CRITERIA} A request on all the lines, with no other criterion, gets a question asking for one, and no card. `
@@ -240,11 +240,14 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
     input: BulkUpdateBudgetLinesInput,
   ): Promise<AiPreparedMutationPreview> {
     const request = this.normalizeRequest(input);
-    const change = await this.resolveChange(context, request);
     const chosen = request.rows ? await this.resolveRows(context, request.rows) : null;
     const target = chosen
       ? { body: { ids: chosen.ids }, parts: null, defaultScope: false }
       : await this.resolveFilters(context, request.filters ?? {});
+    const nature = request.field === 'dimension' && !request.dimension && request.value !== null && 'filters' in target.body
+      ? await this.filteredNature(context, target.body.filters)
+      : chosen?.nature;
+    const change = await this.resolveChange(context, request, nature);
     const counted = await this.countCard(context, request.field, change.changes, target.body, [], null);
     const dry = counted.dry!;
     if (!dry.changes) {
@@ -606,13 +609,16 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
   }
 
   /** The value in the contract's terms (ids), resolved as `update_business_record` resolves it. */
-  private async resolveChange(context: AiExecutionContextWithManager, request: Request): Promise<ResolvedChange> {
+  private async resolveChange(context: AiExecutionContextWithManager, request: Request, nature?: BudgetNature): Promise<ResolvedChange> {
     const { field, value } = request;
     if (field === 'dimension') {
-      const axis = await this.resolveDimension(context, request.dimension);
+      const match = !request.dimension && value !== null
+        ? await this.records.resolveUnqualifiedValue(context, await loadAnalyticsAxes(context.manager, context.tenantId), value, nature)
+        : null;
+      const axis = match?.axis ?? await this.resolveDimension(context, request.dimension);
       const name = axis.name;
       if (value === null) return { changes: { analytics_values: { [axis.id]: null } }, dimension: name, valueLabel: null };
-      const found = await this.records.findDimensionValue(context, axis.id, value);
+      const found = match?.value ?? await this.records.findDimensionValue(context, axis.id, value);
       if (!found) throw new NotFoundException(`"${value}" is not a value of the dimension "${name}".`);
       return { changes: { analytics_values: { [axis.id]: found.id } }, dimension: name, valueLabel: found.name };
     }
@@ -701,13 +707,11 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
   private async resolveDimension(context: AiExecutionContextWithManager, ref: string | undefined): Promise<AnalyticsAxisInfo> {
     const axes = (await loadAnalyticsAxes(context.manager, context.tenantId)).filter((axis) => isAxisActive(axis));
     if (!ref) throw new BadRequestException(`Name the dimension (dimension) whose value changes. ${analyticsDimensionChoiceText(axes)}`);
-    const wanted = ref.toLowerCase().startsWith(ANALYTICS_PREFIX) ? ref.slice(ANALYTICS_PREFIX.length).toLowerCase() : ref.toLowerCase();
-    const found = axes.filter((axis) => axis.code.toLowerCase() === wanted || axis.id === wanted)
-      .concat(axes.filter((axis) => axis.name.trim().toLowerCase() === wanted));
-    if (found.length === 0) {
+    const found = analyticsDimensionByReference(axes, ref, true);
+    if (!found) {
       throw new NotFoundException(`No dimension "${ref}" on the budget lines. ${analyticsDimensionChoiceText(axes)}`);
     }
-    return found[0];
+    return found;
   }
 
   /**
@@ -716,12 +720,12 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
    * line the person reads is refused, the same for a line gone and a line outside the access. The
    * card names the lines by their key (`BL-12`), whatever was typed.
    */
-  async resolveRows(context: AiExecutionContextWithManager, refs: string[]): Promise<{ ids: string[]; refs: string[] }> {
+  async resolveRows(context: AiExecutionContextWithManager, refs: string[]): Promise<{ ids: string[]; refs: string[]; nature?: BudgetNature }> {
     const parsed = refs.map((ref) => ({ ref, ...budgetLineReferenceNumbers(ref) }));
     const bad = parsed.find((entry) => entry.itemNumber === null && entry.legacyNumber === null);
     if (bad) throw new BadRequestException(`"${bad.ref}" is not a budget line reference (BL-12).`);
-    const found: Array<{ id: string; item_number: number; legacy_number: string | null }> = await context.manager.query(
-      `SELECT i.id::text AS id, i.item_number, i.legacy_number
+    const found: Array<{ id: string; item_number: number; legacy_number: string | null; nature: BudgetNature }> = await context.manager.query(
+      `SELECT i.id::text AS id, i.item_number, i.legacy_number, i.nature
          FROM spend_items i
         WHERE i.tenant_id = $1${naturesAnd('i', BUDGET_NATURES)}
           AND (i.item_number = ANY($2::int[]) OR i.legacy_number = ANY($3::text[]))`,
@@ -739,7 +743,26 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
       else missing.push(entry.ref);
     }
     if (missing.length > 0) throw new NotFoundException(`No budget line ${missing.slice(0, 10).join(', ')}${missing.length > 10 ? ` (and ${missing.length - 10} more)` : ''} in this workspace.`);
-    return { ids: Array.from(chosen.keys()), refs: Array.from(chosen.values()) };
+    const nature = found.every((row) => row.nature === found[0].nature) ? found[0]?.nature : undefined;
+    return { ids: Array.from(chosen.keys()), refs: Array.from(chosen.values()), nature };
+  }
+
+  /**
+   * Match the bulk count's exact selection and access. The list's distinct filter values
+   * would ignore the nature filter itself and include recently disabled lines.
+   */
+  private async filteredNature(context: AiExecutionContextWithManager, filters: Record<string, unknown>): Promise<BudgetNature | undefined> {
+    const { ids } = await this.budgetLines.summaryIds(filters, {
+      manager: context.manager, access: await aiBudgetListAccess(this.policy, context),
+    });
+    if (ids.length > BULK_MAX_ROWS) throw bulkTooMany(ids.length);
+    if (!ids.length) throw new BadRequestException('These filters match no budget lines within your access.');
+    const rows: Array<{ nature: BudgetNature }> = await context.manager.query(
+      `SELECT DISTINCT i.nature FROM spend_items i
+        WHERE i.tenant_id = $1${naturesAnd('i', BUDGET_NATURES)} AND i.id = ANY($2::uuid[])`,
+      [context.tenantId, ids],
+    );
+    return rows.length === 1 ? rows[0].nature : undefined;
   }
 
   /**

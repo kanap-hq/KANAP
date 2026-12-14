@@ -167,7 +167,14 @@ async function testCardAndApproval(harness: Harness) {
 
 async function testStaleAndUnknownField(harness: Harness) {
   await inSeed(harness, async (runner, s) => {
-    const card = await harness.tools.execute(s.context, TOOL, { rows: ['BL-1'], fields: ['Activity'] }) as any;
+    await runner.query(`UPDATE analytics_axes SET name = 'Zone' WHERE tenant_id = $1 AND id = $2`, [s.tenantId, s.activity]);
+    const other = await one(runner, `INSERT INTO analytics_axes (tenant_id, code, name) VALUES ($1, 'zone', 'Sector') RETURNING id`, [s.tenantId]);
+    await runner.query(
+      `INSERT INTO analytics_linked_fields (tenant_id, axis_id, field, target_axis_id) VALUES ($1, $2, 'dimension', $3)`,
+      [s.tenantId, s.orders, other],
+    );
+    await assert.rejects(harness.tools.execute(s.context, TOOL, { rows: ['BL-1'], fields: ['Zone'] }), /Ask the person which dimension/);
+    const card = await harness.tools.execute(s.context, TOOL, { rows: ['BL-1'], fields: ['analytics:activity'] }) as any;
     // The linked value changes again after the card: the line would take another value.
     await runner.query(`UPDATE analytics_linked_values SET target_category_id = $3 WHERE tenant_id = $1 AND field_id = $2`, [s.tenantId, s.activityField, s.projects]);
     const failed = await harness.previews.executePreview(s.context, card.preview_id) as any;
