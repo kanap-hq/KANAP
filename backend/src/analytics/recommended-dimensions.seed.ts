@@ -69,7 +69,7 @@ const EN: readonly RecommendedDimensionSeed[] = [
     key: 'cost_pool',
     code: COST_POOL_CODE,
     name: 'Cost pool',
-    description: 'What the money pays for. Matches the cost pools of the TBM taxonomy.',
+    description: 'Classify spending by cost pool in the TBM model, such as hardware, software or labor.',
     values: [
       { key: 'hardware', name: 'Hardware', description: 'Equipment bought or leased: servers, storage, network gear, devices.' },
       { key: 'software', name: 'Software', description: 'Licenses, subscriptions, SaaS and their maintenance.' },
@@ -85,7 +85,7 @@ const EN: readonly RecommendedDimensionSeed[] = [
     key: 'it_tower',
     code: 'it_tower',
     name: 'IT tower',
-    description: 'The part of IT the money serves. Matches the IT towers of the TBM taxonomy.',
+    description: 'Group spending by IT tower in the TBM model, such as compute, storage or networking.',
     values: [
       { key: 'data_center', name: 'Data center', description: 'The rooms and facilities that host IT equipment.' },
       { key: 'compute', name: 'Compute', description: 'Servers, mainframes and virtualization.' },
@@ -144,7 +144,7 @@ const FR: readonly RecommendedDimensionSeed[] = [
     key: 'cost_pool',
     code: COST_POOL_CODE,
     name: 'Nature de coût',
-    description: 'Ce que la dépense paie. Correspond aux cost pools de la taxonomie TBM.',
+    description: 'Classez les dépenses par nature selon le modèle TBM, par exemple matériel, logiciel ou main-d’œuvre.',
     values: [
       { key: 'hardware', name: 'Matériel', description: 'Équipements achetés ou loués : serveurs, stockage, réseau, postes.' },
       { key: 'software', name: 'Logiciel', description: 'Licences, abonnements, SaaS et leur maintenance.' },
@@ -160,7 +160,7 @@ const FR: readonly RecommendedDimensionSeed[] = [
     key: 'it_tower',
     code: 'it_tower',
     name: 'Domaine IT',
-    description: "La partie de l'IT que la dépense sert. Correspond aux towers IT de la taxonomie TBM.",
+    description: 'Regroupez les dépenses par domaine IT selon le modèle TBM, par exemple calcul, stockage ou réseau.',
     values: [
       { key: 'data_center', name: 'Data center', description: 'Les salles et installations qui hébergent les équipements.' },
       { key: 'compute', name: 'Calcul', description: 'Serveurs, mainframes et virtualisation.' },
@@ -219,7 +219,7 @@ const DE: readonly RecommendedDimensionSeed[] = [
     key: 'cost_pool',
     code: COST_POOL_CODE,
     name: 'Kostenart',
-    description: 'Wofür das Geld ausgegeben wird. Entspricht den Cost Pools der TBM-Taxonomie.',
+    description: 'Ordnen Sie Ausgaben nach dem TBM-Modell einer Kostenart zu, etwa Hardware, Software oder Personal.',
     values: [
       { key: 'hardware', name: 'Hardware', description: 'Gekaufte oder geleaste Geräte: Server, Speicher, Netzwerk, Endgeräte.' },
       { key: 'software', name: 'Software', description: 'Lizenzen, Abonnements, SaaS und deren Wartung.' },
@@ -235,7 +235,7 @@ const DE: readonly RecommendedDimensionSeed[] = [
     key: 'it_tower',
     code: 'it_tower',
     name: 'IT-Bereich',
-    description: 'Der Teil der IT, dem die Ausgabe dient. Entspricht den IT Towers der TBM-Taxonomie.',
+    description: 'Gruppieren Sie Ausgaben nach IT-Bereich im TBM-Modell, etwa Rechenleistung, Speicher oder Netzwerk.',
     values: [
       { key: 'data_center', name: 'Rechenzentrum', description: 'Räume und Anlagen, in denen die IT-Geräte stehen.' },
       { key: 'compute', name: 'Rechenleistung', description: 'Server, Mainframes und Virtualisierung.' },
@@ -294,7 +294,7 @@ const ES: readonly RecommendedDimensionSeed[] = [
     key: 'cost_pool',
     code: COST_POOL_CODE,
     name: 'Tipo de coste',
-    description: 'Lo que paga el gasto. Corresponde a los cost pools de la taxonomía TBM.',
+    description: 'Clasifique el gasto por tipo de coste según el modelo TBM, por ejemplo, hardware, software o personal.',
     values: [
       { key: 'hardware', name: 'Hardware', description: 'Equipos comprados o alquilados: servidores, almacenamiento, red, dispositivos.' },
       { key: 'software', name: 'Software', description: 'Licencias, suscripciones, SaaS y su mantenimiento.' },
@@ -310,7 +310,7 @@ const ES: readonly RecommendedDimensionSeed[] = [
     key: 'it_tower',
     code: 'it_tower',
     name: 'Dominio TI',
-    description: 'La parte de TI a la que sirve el gasto. Corresponde a las IT towers de la taxonomía TBM.',
+    description: 'Agrupe el gasto por área de TI según el modelo TBM, por ejemplo, cómputo, almacenamiento o redes.',
     values: [
       { key: 'data_center', name: 'Centro de datos', description: 'Las salas e instalaciones que alojan los equipos de TI.' },
       { key: 'compute', name: 'Cómputo', description: 'Servidores, mainframes y virtualización.' },
