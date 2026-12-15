@@ -1,6 +1,7 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { InterfaceEntity } from '../interfaces/interface.entity';
+import { interfaceQueryInvalid } from '../interfaces/interface-read-query';
 import { interfaceLegRoles, readEffectiveLegs, type EffectiveLeg } from '../interfaces/interface-usage-read';
 import { ENVIRONMENTS } from '../interfaces/services/interfaces-base.service';
 import {
@@ -87,7 +88,12 @@ export async function readLegDeploymentChoices(
   )) throw new BadRequestException('Invalid environment');
   const legs = await readEffectiveLegs(mg, intf.tenant_id, [intf.id]);
   const leg = legs.find((row) => row.id === context.interface_leg_id?.toLowerCase());
-  if (!leg) throw new NotFoundException('Interface leg not found');
+  // The context names this interface's own leg and instance: another interface's is a malformed query.
+  if (!leg) throw interfaceQueryInvalid('interface_leg_id', 'The leg is not a leg of this interface.');
+  const instanceId = context.interface_instance_id?.toLowerCase();
+  if (instanceId != null && world.interfaceInstances.get(instanceId)?.interface_id !== intf.id) {
+    throw interfaceQueryInvalid('interface_instance_id', 'The interface instance is not an instance of this interface.');
+  }
   const roles = interfaceLegRoles[leg.leg_type];
   if (!roles || roles[0] !== leg.from_role || roles[1] !== leg.to_role
       || intf.integration_route_type !== (leg.leg_type === 'direct' ? 'direct' : 'via_middleware')) {
