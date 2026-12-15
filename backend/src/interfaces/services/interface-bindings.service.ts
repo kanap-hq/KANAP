@@ -98,7 +98,7 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
     body: any,
     tenantId: string,
     userId: string | null,
-    opts?: ServiceOpts,
+    opts?: ServiceOpts & { audit?: AuditSourceOptions },
   ) {
     const mg = opts?.manager ?? this.repo.manager;
     const intfRepo = this.getRepo(mg);
@@ -234,6 +234,7 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
           job_name: leg.job_name,
         })),
         userId,
+        ...(opts?.audit ? { source: opts.audit.source, sourceRef: opts.audit.sourceRef ?? null } : {}),
       },
       { manager: mg },
     );

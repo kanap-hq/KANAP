@@ -465,6 +465,8 @@
       "idColumn": "ID"
     },
     "fields": {
+      "intent": "Prüfsumme der Anfrage",
+      "result": "Ergebnis",
       "roadmap_settings": "Planungseinstellungen",
       "roadmap_max_parallel": "Gleichzeitige Projekte pro Person",
       "roadmap_allow_pause": "Pause zur Einhaltung der Prioritäten erlaubt",
@@ -1982,6 +1984,7 @@
       "interface_mapping_sets": "Zuordnungssätze von Schnittstellen",
       "interface_middleware_applications": "Middleware der Schnittstellen",
       "interface_owners": "Schnittstellenverantwortliche",
+      "interface_series": "Schnittstellenserien",
       "interface_shared_configs": "Gemeinsame Schnittstellenkonfigurationen",
       "interface_shared_legs": "Gemeinsame Schnittstellenabschnitte",
       "interfaces": "Schnittstellen",

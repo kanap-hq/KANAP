@@ -118,7 +118,7 @@ export class InterfacesService {
     body: any,
     tenantId: string,
     userId: string | null,
-    opts?: ServiceOpts,
+    opts?: ServiceOpts & { audit?: AuditSourceOptions },
   ) {
     return this.bindingsService.updateLegs(interfaceId, body, tenantId, userId, opts);
   }
