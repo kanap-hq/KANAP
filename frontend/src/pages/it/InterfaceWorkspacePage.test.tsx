@@ -33,7 +33,11 @@ vi.mock('../../hooks/useModuleItemNav', () => ({
 }));
 const recent = vi.hoisted(() => ({ addToRecent: vi.fn() }));
 vi.mock('../workspace/hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () => recent }));
-vi.mock('./components/InterfaceBindingsMatrix', () => ({ default: () => null }));
+vi.mock('./components/InterfaceBindingsMatrix', () => ({ default: () => <div data-testid="environments-matrix" /> }));
+// The instance model's switch, and its tab: off by default, as the server answers until the model opens.
+const model = vi.hoisted(() => ({ on: false }));
+vi.mock('../../config/useInterfaceTargetModel', () => ({ useInterfaceTargetModel: () => model.on }));
+vi.mock('./components/interface-instances/InterfaceInstancesTab', () => ({ default: () => <div data-testid="instances-tab" /> }));
 // The draft's fields: each button fills one, as the real pickers would.
 vi.mock('./workspace/InterfaceFlowTab', () => ({
   default: ({ onPatch, missingFields }: { onPatch: (patch: Record<string, unknown>) => Promise<void>; missingFields?: ReadonlySet<string> }) => (
@@ -572,5 +576,34 @@ describe('InterfaceWorkspacePage save state', () => {
     await renameTo('Orders sync III');
     expect(await screen.findByText('saving')).toBeInTheDocument();
     expect(screen.queryByText('saved')).toBeNull();
+  });
+});
+
+describe('InterfaceWorkspacePage environments tab', () => {
+  beforeEach(async () => {
+    auth.admin = true;
+    await i18n.changeLanguage('en');
+    get.mockReset();
+    get.mockImplementation(async (url: string) => (url === '/interfaces/int-1' ? { data: INTERFACE } : { data: { items: [] } }));
+  });
+
+  afterEach(async () => {
+    cleanup();
+    model.on = false;
+  });
+
+  it('keeps the environments matrix while the instance model is off, and reads no instance', async () => {
+    renderRecord('/it/interfaces/int-1/environments');
+    expect(await screen.findByTestId('environments-matrix')).toBeInTheDocument();
+    expect(screen.queryByTestId('instances-tab')).toBeNull();
+    const includes = get.mock.calls.map(([, config]) => String(config?.params?.include ?? ''));
+    expect(includes.filter((include) => /instances|environment_coverage/.test(include))).toEqual([]);
+  });
+
+  it('shows the instances once the model is on', async () => {
+    model.on = true;
+    renderRecord('/it/interfaces/int-1/environments');
+    expect(await screen.findByTestId('instances-tab')).toBeInTheDocument();
+    expect(screen.queryByTestId('environments-matrix')).toBeNull();
   });
 });

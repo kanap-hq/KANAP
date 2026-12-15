@@ -130,6 +130,7 @@ export const EXPORT_QUERY_REFERENCES: Readonly<Record<string, ExportParamReferen
   excludeIds: { family: 'budget_line' },
   costCenter: { family: 'cost_center' },
   companyId: { family: 'company' },
+  companies: { family: 'company' },
   coaId: { family: 'chart_of_accounts' },
   projectIds: { family: 'project' },
   sourceIds: { family: 'portfolio_source' },
