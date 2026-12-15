@@ -11,7 +11,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')
 const [a1, a2, a3, c1, c2, c3, k1, k2] = [1, 2, 3, 11, 12, 13, 21, 22].map(id);
 const [d1, d2, d3, d4, d5, d6, d7, d8, d9] = [31, 32, 33, 34, 35, 36, 37, 38, 39].map(id);
 const [i1, i2, i7, l1, l2, l3, l4, l5, s1, g1] = [41, 42, 47, 51, 52, 53, 54, 55, 61, 71].map(id);
-const [d10, d11] = [40, 49].map(id);
+const [d10, d11, i8] = [40, 49, 48].map(id);
 const [p1, p2, p3, p4, u1, u2, u3, x1, x2] = [81, 82, 83, 84, 91, 92, 93, 101, 102].map(id);
 const none = { source_endpoint: null, target_endpoint: null, trigger_details: null, env_job_name: null, authentication_mode: null,
   monitoring_url: null, env_notes: null, status: null, integration_tool_application_id: null };
@@ -34,6 +34,9 @@ const state: InterfaceFileState = {
     { id: i2, reference: 'INT-2', business_code: 'INT-007', name: 'Twin', business_purpose: 'Twin', source_application_id: a1,
       target_application_id: a3, route: 'via_middleware', lifecycle: 'active', middleware: [a2] },
     { id: i7, reference: 'INT-7', business_code: null, name: 'Spare', business_purpose: 'Spare', source_application_id: a1,
+      target_application_id: a3, route: 'direct', lifecycle: 'active', middleware: [] },
+    // A business code that is the exact reference of another interface: `INT-1` still names INT-1.
+    { id: i8, reference: 'INT-8', business_code: 'INT-1', name: 'Eight', business_purpose: 'Eight', source_application_id: a1,
       target_application_id: a3, route: 'direct', lifecycle: 'active', middleware: [] },
   ],
   legs: [
@@ -265,6 +268,17 @@ function interfaceCodes() {
   // Two labelled rows of one business code.
   assert.deepEqual(outcomes(classify({ row_type: 'interface', ref: '#a', business_code: 'NEW-3', name: 'One', ...coded },
     { row_type: 'interface', ref: '#b', business_code: 'NEW-3', name: 'Two', ...coded })), ['error INTERFACE_FILE_DUPLICATE_ROW', 'error INTERFACE_FILE_DUPLICATE_ROW']);
+  // A code a row gives: one row only, and never the code another stored interface keeps, unless the file frees it.
+  const moved = { row_type: 'interface', ref: 'INT-7', business_code: 'MOVED' };
+  assert.deepEqual(outcomes(classify(moved, { row_type: 'interface', business_code: 'MOVED', name: 'Fresh', ...coded })),
+    ['error INTERFACE_FILE_DUPLICATE_ROW', 'error INTERFACE_FILE_DUPLICATE_ROW']);
+  assert.equal(one({ ...moved, business_code: 'IF-1' }), 'error INTERFACE_FILE_CODE_TAKEN business_code');
+  assert.deepEqual(outcomes(classify({ ...moved, business_code: 'IF-1' }, edit('i1', { business_code: 'IF-1B' }))), ['update', 'update']);
+  // An interface the file creates is named in candidates by its label, else its line.
+  for (const [ref, name] of [['#mine', '#mine'], ['', '2']]) {
+    const results = classify({ row_type: 'interface', ref, business_code: 'INT-008', name: 'Late', ...coded }, { row_type: 'instance', interface: 'INT-008', environment: 'prod' });
+    assert.equal(results[1].error!.params!.candidates, `${name}, INT-8`);
+  }
   // A blank middleware cell keeps the stored middleware (the export writes it blank when one has no reference).
   assert.equal(one(edit('i1', { middleware_applications: '' })), 'unchanged');
 }

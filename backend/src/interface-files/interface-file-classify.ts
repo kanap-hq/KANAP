@@ -67,11 +67,14 @@ const LEG_TYPES = ['extract', 'transform', 'load', 'direct'];
 type Next = string | null | undefined; // undefined: blank, kept; null: `-`, cleared
 type Field = [InterfaceFileColumn, unknown, unknown, boolean?]; // column, stored, next, clearable
 type Classified = {
-  id: string | null; ref?: string | null; name?: string | null; matched?: boolean; fields?: string[]; key: string;
+  id: string | null; ref?: string | null; name?: string | null; matched?: boolean; fields?: string[];
+  /** The record the row names, and the business code it gives (`code:<X>`): each taken by one row only. */
+  key: string; code?: string;
   takes?: string; creates?: { handle: string; iface: string; env: string }; register?: (handle: string) => void;
 };
 type Pair = { source: string | null; target: string | null };
 type Leg = { handle: string; legType: string; definition: string | null };
+type Iface = InterfaceFileState['interfaces'][number];
 /** At most five other lines of a doubled row, and their number. */
 const others = (lines: number[], own: number) => ({ lines: lines.slice(0, 6).filter((line) => line !== own).slice(0, 5).join(', '), total: String(lines.length - 1) });
 const add = <K, V>(map: Map<K, V[]>, k: K, value: V) => { const list = map.get(k); if (list) list.push(value); else map.set(k, [value]); };
@@ -110,7 +113,17 @@ class FileClassifier {
   private readonly pairs = new Map<string, Pair & { definition: string }>();
   private row!: CsvDataRow;
 
-  constructor(private readonly state: InterfaceFileState) {}
+  private readonly byReference: Map<string, Iface>;
+  private readonly byCode: Map<string, Iface>;
+  /** `new:<line>` to the label of its row, which names it in an answer. */
+  private readonly labelOfHandle = new Map<string, string>();
+  /** The stored business codes a row of the file changes or clears. */
+  private readonly freedCodes = new Set<string>();
+
+  constructor(private readonly state: InterfaceFileState) {
+    this.byReference = new Map(state.interfaces.map((i) => [i.reference, i]));
+    this.byCode = new Map(state.interfaces.flatMap((i) => (i.business_code ? [[i.business_code, i] as const] : [])));
+  }
 
   run(rows: CsvDataRow[]): InterfaceFileRowResult[] {
     const typed = new Map<CsvDataRow, InterfaceFileRowType>();
@@ -127,20 +140,33 @@ class FileClassifier {
       }
     }
     const autos = new Set<string>();
+    for (const [row, type] of typed) {
+      const number = type === 'interface' ? parseReferenceNumber(row.cells.ref, 'INT', { prefixRequired: true }) : null;
+      const stored = number === null ? undefined : this.byReference.get(`INT-${number}`);
+      const code = readImportCell(row.cells.business_code);
+      if (stored?.business_code && (code.kind === 'clear' || (code.kind === 'value' && code.text !== stored.business_code))) this.freedCodes.add(stored.business_code);
+    }
     for (const kind of ORDER) {
       const classified = new Map<CsvDataRow, Classified>();
       for (const [row, type] of typed) {
         if (type === kind && !this.results.has(row)) this.attempt(row, type, () => classified.set(row, this.classify(kind)));
       }
       const claims = new Map<string, number[]>();
-      for (const [row, done] of classified) add(claims, done.key, row.line);
       for (const [row, done] of classified) {
-        const claimed = claims.get(done.key)!;
+        add(claims, done.key, row.line);
+        if (done.code) add(claims, `code:${done.code}`, row.line);
+      }
+      for (const [row, done] of classified) {
+        const codeClaims = done.code ? claims.get(`code:${done.code}`)! : [];
+        const claimed = codeClaims.length > 1 ? codeClaims : claims.get(done.key)!;
         this.attempt(row, kind, () => {
           if (claimed.length > 1) refuse('INTERFACE_FILE_DUPLICATE_ROW', undefined, 'Several rows name the same record.', others(claimed, row.line));
           const handle = done.id ?? `new:${row.line}`;
           done.register?.(handle);
-          if (LABELLED.has(kind) && labelOf(row)) this.labels.set(`${kind}${labelOf(row)}`, handle);
+          if (LABELLED.has(kind) && labelOf(row)) {
+            this.labels.set(`${kind}${labelOf(row)}`, handle);
+            this.labelOfHandle.set(handle, labelOf(row)!);
+          }
           const fields = done.fields ?? [];
           const ref = done.ref ?? done.id;
           const created = done.creates && !autos.has(done.creates.handle) ? done.creates : undefined;
@@ -230,6 +256,10 @@ class FileClassifier {
     if (found.length > 1) refuse('INTERFACE_FILE_AMBIGUOUS', column, `"${value}" matches ${found.length} records.`, { value, candidates: found.map(name).join(', ') });
     return found[0];
   }
+  /** A record a candidate list names: a record the file creates by its row's label, else its line, as `lines` does. */
+  private nameOf(handle: string): string {
+    return handle.startsWith('new:') ? this.labelOfHandle.get(handle) ?? handle.slice(4) : handle;
+  }
   private notFound(column: InterfaceFileColumn, value: string): never {
     return refuse('INTERFACE_FILE_NOT_FOUND', column, `"${value}" was not found.`, { value });
   }
@@ -275,9 +305,12 @@ class FileClassifier {
     if (kind === 'interface') {
       // A business code may read as a reference (`INT-007`): both are looked for, two interfaces are ambiguous.
       const number = parseReferenceNumber(text, 'INT', { prefixRequired: true });
-      const found = [...new Set([this.codes.get(text) ?? this.state.interfaces.find((i) => i.business_code === text)?.id,
-        number === null ? undefined : this.state.interfaces.find((i) => i.reference === `INT-${number}`)?.id].filter((id): id is string => !!id))];
-      return this.pick(found, column, text, (handle) => this.state.interfaces.find((i) => i.id === handle)?.reference ?? handle) ?? this.notFound(column, text);
+      // The exact reference of an interface (as the export writes it) names it, whatever the business codes.
+      const exact = this.byReference.get(text);
+      if (exact) return exact.id;
+      const found = [...new Set([this.codes.get(text) ?? this.byCode.get(text)?.id,
+        number === null ? undefined : this.byReference.get(`INT-${number}`)?.id].filter((id): id is string => !!id))];
+      return this.pick(found, column, text, (handle) => this.state.interfaces.find((i) => i.id === handle)?.reference ?? this.nameOf(handle)) ?? this.notFound(column, text);
     }
     if (!isUuid(text)) refuse('INTERFACE_FILE_VALUE_INVALID', column, `"${text}" is neither an id nor a #label.`, { value: text });
     const records: Array<{ id: string }> = { definition: this.state.definitions, configuration: this.state.configurations, instance: this.state.instances }[kind];
@@ -331,11 +364,11 @@ class FileClassifier {
   private interfaceRow(): Classified {
     const ref = this.value('ref');
     const label = ref?.startsWith('#') ? ref : null;
-    let stored: InterfaceFileState['interfaces'][number] | undefined;
+    let stored: Iface | undefined;
     if (ref && !label) {
       const number = parseReferenceNumber(ref, 'INT', { prefixRequired: true })
         ?? refuse('INTERFACE_FILE_VALUE_INVALID', 'ref', `"${ref}" is neither INT-n nor a #label.`, { value: ref });
-      stored = this.state.interfaces.find((i) => i.reference === `INT-${number}`) ?? this.notFound('ref', ref);
+      stored = this.byReference.get(`INT-${number}`) ?? this.notFound('ref', ref);
     }
     const [code, name, source, target, route] = [this.next('business_code'), this.value('name'), this.app('source_application'),
       this.app('target_application'), this.value('route_type')];
@@ -352,18 +385,25 @@ class FileClassifier {
         { value: code!, candidates: uncoded.map((i) => i.reference).join(', ') });
     }
     stored ??= this.pick(code ? byCode : byName, 'ref', code ?? name ?? '', (i) => i.reference);
+    // A code another stored interface keeps: two interfaces would share it.
+    const holder = code && code !== stored?.business_code ? this.byCode.get(code) : undefined;
+    if (holder && holder.id !== stored?.id && !this.freedCodes.has(code!)) {
+      refuse('INTERFACE_FILE_CODE_TAKEN', 'business_code', `${holder.reference} already has the business code "${code}".`, { value: code!, interface: holder.reference });
+    }
+    const taken = code && code !== stored?.business_code ? code : undefined;
+    const register = (handle: string) => { if (code) this.codes.set(code, handle); };
     const fields: Field[] = [['business_code', stored?.business_code, code, true], ['name', stored?.name, name],
       ['business_purpose', stored?.business_purpose, this.next('business_purpose')], ['lifecycle', stored?.lifecycle, this.next('lifecycle')]];
     if (stored) {
       for (const [column, was, next] of [['source_application', stored.source_application_id, source], ['target_application', stored.target_application_id, target],
         ['route_type', stored.route, route], ['middleware_applications', stored.middleware, middleware]] as const) this.keep('INTERFACE_FILE_ROUTE_CHANGED', column, was, next);
-      return { id: stored.id, ref: stored.reference, name: stored.name, matched, key: stored.id, fields: this.changes(fields) };
+      return { id: stored.id, ref: stored.reference, name: stored.name, matched, key: stored.id, code: taken, register, fields: this.changes(fields) };
     }
     for (const column of ['name', 'business_purpose', 'source_application', 'target_application'] as const) this.required(column);
     if (route !== 'direct' && route !== 'via_middleware') refuse('INTERFACE_FILE_VALUE_INVALID', 'route_type', `"${this.required('route_type')}" is not a route type.`, { value: route! });
     if (route === 'via_middleware' && !middleware?.length) this.required('middleware_applications');
     if (route === 'direct' && middleware?.length) refuse('INTERFACE_FILE_VALUE_INVALID', 'middleware_applications', 'A direct interface has no middleware.');
-    return { id: null, name, key: code ? `code:${code}` : label ?? `${key(name)}:${source}:${target}`, register: (handle) => code && this.codes.set(code, handle) };
+    return { id: null, name, key: label ?? `${key(name)}:${source}:${target}`, code: taken, register };
   }
 
   private definitionRow(): Classified {
@@ -461,7 +501,7 @@ class FileClassifier {
       const attachment = env ?? (a && a === b ? a : refuse('INTERFACE_FILE_ATTACHMENT_REQUIRED', 'instance', 'The deployments are in two environments: name the instance.'));
       const found = [...this.state.instances.filter((p) => p.interface_id === iface && p.environment === attachment).map((p) => p.id),
         ...this.newInstances.filter((p) => p.iface === iface && p.env === attachment).map((p) => p.handle)];
-      if (found.length > 1) refuse('INTERFACE_FILE_AMBIGUOUS', 'instance', `The interface has ${found.length} instances in ${attachment}: name one.`, { value: attachment, candidates: found.join(', ') });
+      if (found.length > 1) refuse('INTERFACE_FILE_AMBIGUOUS', 'instance', `The interface has ${found.length} instances in ${attachment}: name one.`, { value: attachment, candidates: found.map((handle) => this.nameOf(handle)).join(', ') });
       instance = { handle: found[0] ?? `auto:${iface}:${attachment}`, iface: iface!, env: attachment };
       if (!found.length) creates = { handle: instance.handle, iface: this.row.cells.interface!.trim(), env: attachment };
       else if (!found[0].startsWith('new:')) takes = found[0];

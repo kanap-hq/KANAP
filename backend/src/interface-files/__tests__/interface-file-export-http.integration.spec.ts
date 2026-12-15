@@ -477,17 +477,22 @@ async function linksWithheld() {
   assert.equal((await upload('/interface-files/import', w.member, csv([lines[2]]))).body.updated, 1);
 }
 
-/** A middleware without reference: the export leaves the cell blank, the file reads back unchanged. */
+/**
+ * A middleware without reference: the export leaves the cell blank. And a business code that is the reference of another
+ * interface: the reference the export writes still names its own interface. The file reads back unchanged.
+ */
 async function middlewareWithoutReference() {
   await seed(w.tenantId, async (runner) => {
     const app = await one(runner, "INSERT INTO applications (tenant_id, name) VALUES ($1, 'Unnumbered hub') RETURNING id", [w.tenantId]);
     await runner.query('UPDATE applications SET sequential_id = NULL WHERE tenant_id = $1 AND id = $2', [w.tenantId, app.id]);
     await runner.query(`INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id)
       SELECT tenant_id, id, $2 FROM interfaces WHERE tenant_id = $1 AND interface_reference = $3`, [w.tenantId, app.id, w.refs.c]);
+    await runner.query('UPDATE interfaces SET interface_id = $3 WHERE tenant_id = $1 AND interface_reference = $2', [w.tenantId, w.refs.c, w.refs.a]);
   });
   const exported = await file('/interface-files/export', w.member);
   const row = exported.text.split('\n').find((text) => text.startsWith(`interface,${w.refs.c},`))!.split(',');
   assert.deepEqual([row[INTERFACE_FILE_HEADERS.indexOf('middleware_applications')], row[INTERFACE_FILE_HEADERS.indexOf('route_type')]], ['', 'via_middleware']);
+  assert.ok(exported.text.includes(`interface,${w.refs.c},,${w.refs.a},Returns,`), 'the code of the second interface is the reference of the first');
   // The 23 rows of the reimport, and the instance of the homonyms.
   assert.deepEqual(await upload('/interface-files/import', w.member, exported.body), check(24, { unchanged: 24 }));
 }
@@ -613,7 +618,7 @@ async function run() {
       ['open: link rows without Infrastructure', () => withTargetModel(true, linksWithheld)],
       ['open: as many queries for 1 and 30 interfaces, to export and to check', () => withTargetModel(true, () => volume(tenants[2]))],
       ['open: two instances of one name written by hand are both ambiguous', () => withTargetModel(true, homonyms)],
-      ['open: a middleware without reference, exported blank and read back unchanged', () => withTargetModel(true, middlewareWithoutReference)],
+      ['open: a middleware without reference and a business code that is another reference, read back unchanged', () => withTargetModel(true, middlewareWithoutReference)],
     ];
     for (const [name, scenario] of scenarios) {
       await scenario();
