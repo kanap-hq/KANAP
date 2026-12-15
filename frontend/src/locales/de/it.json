@@ -2177,6 +2177,11 @@
           "delete_one": "Diese Schnittstelle wird gelöscht, das Unternehmen war ihr einziges",
           "delete_other": "Diese Schnittstellen werden gelöscht, das Unternehmen war ihr einziges"
         },
+        "interface_instance": {
+          "remove_companies_one": "Diese Schnittstelleninstanz verliert das Unternehmen",
+          "remove_companies_other": "Diese Schnittstelleninstanzen verlieren das Unternehmen",
+          "kept": "behält {{companies}}"
+        },
         "contents": {
           "legs_one": "{{count}} Abschnitt",
           "legs_other": "{{count}} Abschnitte",
@@ -2216,7 +2221,10 @@
           "unlinkedConnections_other": "Diese Verbindungen verlieren ihre Schnittstelle"
         },
         "blockedServers": "Das Löschen dieser Bereitstellungen entfernt ihre Server, was die Mitglied-Ebene für die Infrastruktur erfordert.",
-        "blockedSetTaken": "Eine Bereitstellung hätte dieselben Unternehmen und denselben Namen wie eine andere ihrer Umgebung. Benennen Sie zuerst eine davon um oder löschen Sie sie."
+        "blockedSetTaken": "Eine Bereitstellung hätte dieselben Unternehmen und denselben Namen wie eine andere ihrer Umgebung. Benennen Sie zuerst eine davon um oder löschen Sie sie.",
+        "blockedInstanceEmptied": "Die Unternehmensbeschränkung einer Schnittstelleninstanz wäre leer. Entfernen Sie zuerst die Beschränkung oder die Instanz.",
+        "blockedInstanceScope": "Das Entfernen des Unternehmens ändert die Unternehmen von Schnittstelleninstanzen, was Ihr Zugriff nicht erlaubt.",
+        "blockedOther": "Etwas verhindert diese Entfernung. Laden Sie die Seite neu und prüfen Sie erneut."
       }
     },
     "asset": {

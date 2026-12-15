@@ -167,6 +167,8 @@ async function testFromAnApplication() {
     assert.deepEqual(removal.items.find((item) => item.id === ctx.xA)?.contents as DeploymentDeletionContents,
       { server_assignments: 1, bindings: 2, connection_links: 1 }, 'its server, its bindings in I4 and in J (as middleware), the flow link');
     assert.deepEqual(removal.effects.unbound_steps.map((step) => [step.name, step.environment]), [['I1', 'prod'], ['I4', 'prod'], ['J', 'prod']]);
+    assert.deepEqual([...new Set(removal.effects.unbound_steps.map((step) => Object.keys(step).sort().join()))],
+      ['environment,interface_id,interface_instance_id,leg_type,name,order_index,reference'], 'one instance per attachment: no instance named');
     assert.deepEqual(removal.effects.unlinked_connections.map((c) => c.reference), ['CON-1'], 'the flow loses its only interface');
     assert.deepEqual(removal.blockers, []);
 

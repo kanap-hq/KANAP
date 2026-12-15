@@ -7,7 +7,12 @@ import { createAppTheme } from '../../../config/ThemeContext';
 
 vi.mock('react-i18next', () => ({
   // A count rides on the key, so the words of the window show what they count.
-  useTranslation: () => ({ t: (key: string, options?: { count?: number }) => (options?.count == null ? key : `${key}:${options.count}`), i18n: { language: 'en', resolvedLanguage: 'en' } }),
+  // The companies an instance keeps ride on theirs; a refusal with no sentence of its own reads its fallback.
+  useTranslation: () => ({ t: (key: string, options?: { count?: number; companies?: string; defaultValue?: string }) => {
+    if (key.startsWith('errors:')) return options?.defaultValue ?? key;
+    if (key.endsWith('.kept')) return `${key}:${options?.companies}`;
+    return options?.count == null ? key : `${key}:${options.count}`;
+  }, i18n: { language: 'en', resolvedLanguage: 'en' } }),
   initReactI18next: { type: '3rdParty', init: () => undefined },
 }));
 
@@ -96,6 +101,61 @@ describe('ApplicationCompanyRemovalDialog', () => {
       'workspace.application.removal.blockedServers',
       'workspace.application.removal.blockedSetTaken',
     ]);
+    expect(within(dialog).queryByRole('button', { name: 'common:buttons.remove' })).toBeNull();
+  });
+
+  it('shows a plan of one instance per attachment as before: no instance section, no instance named on a leg', () => {
+    const today = { ...REMOVAL.effects!.unbound_steps[0], interface_instance_id: 'p-1' };
+    const dialog = renderDialog({ ...REMOVAL, effects: { ...REMOVAL.effects!, unbound_steps: [today] } });
+    expect(within(dialog).queryByText(/interface_instance/)).toBeNull();
+    const links = within(dialog).getAllByRole('link', { name: 'Orders to ERP' });
+    expect(links[links.length - 1].closest('li')?.textContent).toBe('INT-4 Orders to ERP · enums.environment.prod · it:enums.legType.direct');
+  });
+
+  const instance = (id: string, name: string | null, kept: Array<{ id: string; name: string }>): CompanyRemoval['items'][number] => ({
+    type: 'interface_instance', action: 'remove_companies', id, reference: 'INT-4', name: 'Orders to ERP', companies: [KAAS],
+    interface_instance: { interface_id: 'int-4', environment: 'prod', name, kept },
+  });
+  const FROMAGE = { id: 'c-1', name: 'Fromage SA' };
+
+  it('names an interface instance that loses the company by its interface, attachment and name, with what it keeps', () => {
+    const dialog = renderDialog({ ...REMOVAL, items: [instance('p-1', 'North', [FROMAGE])], effects: undefined });
+    expect(within(dialog).getByText('workspace.application.removal.interface_instance.remove_companies:1')).toBeInTheDocument();
+    const link = within(dialog).getByRole('link', { name: 'Orders to ERP' });
+    expect(link).toHaveAttribute('href', '/it/interfaces/INT-4/environments');
+    expect(link.closest('li')?.textContent).toBe('INT-4 Orders to ERP · enums.environment.prod · North · Kaas BV · workspace.application.removal.interface_instance.kept:Fromage SA');
+    expect(within(dialog).getByRole('button', { name: 'common:buttons.remove' })).toBeInTheDocument();
+  });
+
+  it('tells two instances of one attachment apart, in their items and in the legs they leave without a binding', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const step = (instanceId: string, name: string) => ({
+      interface_id: 'int-4', reference: 'INT-4', name: 'Orders to ERP', environment: 'prod', leg_type: 'direct', order_index: 1,
+      interface_instance_id: instanceId, interface_instance_name: name,
+    });
+    const dialog = renderDialog({
+      ...REMOVAL,
+      items: [instance('p-1', 'North', [FROMAGE]), instance('p-2', 'South', [])],
+      effects: { unbound_steps: [step('p-3', 'East'), step('p-4', 'West')], unlinked_connections: [] },
+    });
+    const rows = within(dialog).getAllByRole('link', { name: 'Orders to ERP' }).map((link) => link.closest('li')?.textContent ?? '');
+    expect(rows).toEqual([
+      'INT-4 Orders to ERP · enums.environment.prod · North · Kaas BV · workspace.application.removal.interface_instance.kept:Fromage SA',
+      'INT-4 Orders to ERP · enums.environment.prod · South · Kaas BV',
+      'INT-4 Orders to ERP · enums.environment.prod · it:enums.legType.direct · East',
+      'INT-4 Orders to ERP · enums.environment.prod · it:enums.legType.direct · West',
+    ]);
+    expect(errors.mock.calls.some((call) => String(call[0]).includes('same key'))).toBe(false);
+    errors.mockRestore();
+  });
+
+  it.each([
+    ['INTERFACE_INSTANCE_RESTRICTION_EMPTIED', null, 'workspace.application.removal.blockedInstanceEmptied'],
+    ['INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE', 'applications', 'workspace.application.removal.blockedInstanceScope'],
+    ['A_BLOCKER_THE_WINDOW_DOES_NOT_KNOW', null, 'workspace.application.removal.blockedOther'],
+  ])('says the blocker %s in its own sentence and offers no confirmation', (code, resource, sentence) => {
+    const dialog = renderDialog({ ...REMOVAL, items: [instance('p-1', null, [])], blockers: [{ code, resource, level: null, item_ids: ['p-1'] }] });
+    expect(within(dialog).getAllByRole('alert').map((node) => node.textContent)).toEqual([sentence]);
     expect(within(dialog).queryByRole('button', { name: 'common:buttons.remove' })).toBeNull();
   });
 });

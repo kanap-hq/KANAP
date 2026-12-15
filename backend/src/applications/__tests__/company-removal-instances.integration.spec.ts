@@ -169,7 +169,8 @@ async function testFiveRowsWithAnInstanceRestriction() {
         ['binding', 'delete', toB.binding, 'target', ['Armor']],
         ['interface_instance', 'remove_companies', toGroup.id, undefined, ['Breizh']],
       ], 'A → B breaks on the target; A → shared keeps its binding and loses Breizh; the instance left without binding is no item');
-      assert.deepEqual(removal.items[1].interface_instance, { interface_id: I1.id, environment: 'prod' });
+      assert.deepEqual(removal.items[1].interface_instance, { interface_id: I1.id, environment: 'prod', name: 'To group', kept: [{ id: w.A, name: 'Armor' }] },
+        'named by its interface, its attachment and its own name, with what its restriction keeps');
       assert.deepEqual(removal.effects.unbound_steps, [], 'the step stays bound in production by the other instance');
       assert.deepEqual(removal.blockers, []);
       await refused(w, () => w.restrictions.bulkReplaceCompanies(I1.id, [w.A], w.admin, m(w)), 409, 'INTERFACE_COMPANY_REMOVAL_HAS_EFFECTS', 'without the preview');
@@ -181,6 +182,7 @@ async function testFiveRowsWithAnInstanceRestriction() {
       const crossed = await w.restrictions.previewCompanies(I2.id, [w.A], w.admin, m(w));
       assert.deepEqual(crossed.removal.items.map((item) => [item.type, item.id, item.companies.map((c) => c.name)]), [['interface_instance', crossing.id, ['Breizh']]],
         'Vannes holds no company of A: its side is free, the binding stays');
+      assert.deepEqual(crossed.removal.items[0].interface_instance, { interface_id: I2.id, environment: 'prod', name: null, kept: [{ id: w.A, name: 'Armor' }] }, 'an instance without a name');
       await w.restrictions.bulkReplaceCompanies(I2.id, [w.A], w.admin, { ...m(w), removalFingerprint: crossed.removal.fingerprint });
       assert.deepEqual([await bindingsOf(w, I2.id), await restrictionOf(w, crossing.id)], [[crossing.binding], [w.A]]);
 
@@ -207,6 +209,7 @@ async function testLastCompanyBlocks() {
     const body = { company_ids: [w.A] };
     const { removal } = await w.owners.previewCompaniesAndDepartments(Y, body, w.admin, m(w));
     assert.deepEqual(removal.items.map((item) => [item.type, item.action, item.id]), [['interface_instance', 'remove_companies', atB.id]]);
+    assert.deepEqual(removal.items[0].interface_instance?.kept, [], 'it would keep none of its interface\'s companies');
     assert.deepEqual(removal.blockers, [{ code: 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED', resource: null, level: null, item_ids: [atB.id] }],
       'named by the instance alone');
     await refused(w, () => w.owners.replaceCompaniesAndDepartments(Y, body, w.admin, m(w)), 409, 'APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS', 'without the preview');
@@ -255,6 +258,34 @@ async function testOnlyTheEmptiedInstanceGoes() {
       ], 'the instance removed once, each link and the connection changed recorded');
       assert.equal(audit.find((row) => row.table_name === 'interface_instances')?.record_id, south.id);
       assert.ok(audit.every((row) => row.source === 'company_removal' && row.source_ref === audit[0].source_ref), 'one operation');
+    });
+  });
+}
+
+/**
+ * Two instances of the same attachment both lose their binding with the deployment deleted: each
+ * leaves its step, named by the instance; the step of an interface with one instance there is not.
+ */
+async function testStepsNamedByTheirInstance() {
+  await inWorld(async (w) => {
+    const X = await w.app('Xerus', [w.A, w.B]);
+    const Y = await w.app('Yole', [w.A, w.B]);
+    const xB = await w.deployment(X, [w.B]);
+    const yShared = await w.deployment(Y, []);
+    const I = await w.intf('Feed', X, Y);
+    const J = await w.intf('Return', X, Y);
+    await withMultipleProductions(w.runner, async () => {
+      const north = await w.flow(I, [], xB, yShared, 'North');
+      const south = await w.flow(I, [], xB, yShared, 'South');
+      const alone = await w.flow(J, [], xB, yShared, 'Alone');
+      const body = { company_ids: [w.A] };
+      const { removal } = await w.owners.previewCompaniesAndDepartments(X, body, w.admin, m(w));
+      assert.deepEqual(removal.items.map((item) => [item.type, item.action, item.id]), [['deployment', 'delete', xB]]);
+      const steps = removal.effects.unbound_steps.map((step) => `${step.name}|${step.interface_instance_id}|${'interface_instance_name' in step ? step.interface_instance_name : '-'}`);
+      assert.deepEqual(steps.sort(), [`Feed|${north.id}|North`, `Feed|${south.id}|South`, `Return|${alone.id}|-`].sort(),
+        'one step per instance, named when the attachment has several');
+      await w.owners.replaceCompaniesAndDepartments(X, { ...body, removal_fingerprint: removal.fingerprint }, w.admin, m(w));
+      assert.deepEqual(await bindingsOf(w, I.id), [], 'the thread ran with its fingerprint');
     });
   });
 }
@@ -506,6 +537,7 @@ void runSpecs('company-removal-instances', [
   ['the five rows with an instance restriction', testFiveRowsWithAnInstanceRestriction],
   ['the last company of a restriction blocks', testLastCompanyBlocks],
   ['only the emptied instance goes', testOnlyTheEmptiedInstanceGoes],
+  ['steps named by their instance', testStepsNamedByTheirInstance],
   ['a shared usage is detached', testSharedUsageDetached],
   ['rights and two tenants', testRightsAndTwoTenants],
   ['a restriction changed since the preview', testRestrictionChangedSincePreview],

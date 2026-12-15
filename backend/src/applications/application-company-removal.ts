@@ -101,8 +101,11 @@ export type CompanyRemovalItem = {
   deployment?: DeploymentOption;
   /** A binding item: its interface, environment and step, and the side that would break rule I3. */
   binding?: { interface_id: string; environment: string; leg_type: string; order_index: number; side: 'source' | 'target' };
-  /** An interface instance item: its interface and its attachment. */
-  interface_instance?: { interface_id: string; environment: string };
+  /**
+   * An interface instance item: its interface, its attachment, its name (null when it has none) and
+   * the companies of its interface its restriction keeps (none when the thread would empty it).
+   */
+  interface_instance?: { interface_id: string; environment: string; name: string | null; kept: CompanyRemovalCompany[] };
 };
 
 export type CompanyRemovalBlocker = {
@@ -131,6 +134,8 @@ export type CompanyRemovalEffects = {
   unbound_steps: Array<{
     interface_id: string; reference: string | null; name: string; environment: string; leg_type: string; order_index: number;
     interface_instance_id: string | null;
+    /** The instance's name (null when it has none), only when its interface has several instances in the attachment. */
+    interface_instance_name?: string | null;
   }>;
   /** Network flows whose every link to an interface goes: the connections that lose their last usage. */
   unlinked_connections: Array<{ id: string; reference: string | null; name: string }>;
@@ -235,7 +240,7 @@ async function completeThread(
   }
   // The restriction of each instance keeps within its interface's companies. One left with none of them
   // (what stays already outside them does not count) stays as it is, blocked below: nothing is measured on that remainder.
-  const narrowed: Array<{ id: string; interface_id: string; environment: string; lost: string[]; emptied: boolean }> = [];
+  const narrowed: Array<{ id: string; interface_id: string; environment: string; lost: string[]; kept: string[]; emptied: boolean }> = [];
   for (const instance of world.interfaceInstances.values()) {
     const intf = world.interfaces.get(instance.interface_id);
     if (!intf || !instance.restriction.length || deletedInterfaces.has(intf.id)) continue;
@@ -244,9 +249,10 @@ async function completeThread(
     const lost = instance.restriction.filter((id) => scopeBefore.has(id) && !scopeAfter.has(id));
     if (!lost.length) continue;
     const left = instance.restriction.filter((id) => !lost.includes(id));
-    const emptied = !left.some((id) => scopeAfter.has(id));
+    const kept = left.filter((id) => scopeAfter.has(id));
+    const emptied = kept.length === 0;
     if (!emptied) after.interfaceInstances.get(instance.id)!.restriction = left;
-    narrowed.push({ id: instance.id, interface_id: intf.id, environment: instance.environment, lost, emptied });
+    narrowed.push({ id: instance.id, interface_id: intf.id, environment: instance.environment, lost, kept, emptied });
   }
 
   // The bindings the change breaks: in rule on a side before, out of rule on it after.
@@ -312,18 +318,6 @@ async function completeThread(
   const kept = world.bindings.filter((b) => !removedSet.has(b.id) && !deletedInterfaces.has(b.interface_id));
   const livingInstances = new Set(kept.map((b) => b.interface_instance_id));
   const instanceItems = narrowed.filter((entry) => livingInstances.has(entry.id));
-  for (const entry of instanceItems) {
-    const intf = world.interfaces.get(entry.interface_id)!;
-    items.push({
-      type: 'interface_instance',
-      action: 'remove_companies',
-      id: entry.id,
-      reference: intf.reference ?? null,
-      name: intf.name,
-      companies: namedIn(world, entry.lost),
-      interface_instance: { interface_id: entry.interface_id, environment: entry.environment },
-    });
-  }
 
   const deploymentItems = items.filter((item) => item.type === 'deployment' && item.action === 'delete');
   const removedAssignments: string[] = [];
@@ -365,6 +359,37 @@ async function completeThread(
     addStep({ ...binding, reference: intf.reference ?? null, name: intf.name });
   }
   for (const row of ofDeployments) addStep(row);
+
+  // The names of the instances the thread narrows, and of those of a step whose interface has several
+  // in the attachment (one statement, none for a thread without either).
+  const perAttachment = new Map<string, number>();
+  for (const instance of world.interfaceInstances.values()) {
+    const key = `${instance.interface_id}|${instance.environment}`;
+    perAttachment.set(key, (perAttachment.get(key) ?? 0) + 1);
+  }
+  const namedSteps = [...steps.values()].filter((step) => step.interface_instance_id
+    && (perAttachment.get(`${step.interface_id}|${step.environment}`) ?? 0) > 1);
+  const toName = Array.from(new Set([...instanceItems.map((entry) => entry.id), ...namedSteps.map((step) => step.interface_instance_id!)]));
+  const instanceNames: Array<{ id: string; name: string | null }> = toName.length === 0 ? [] : await mg.query(
+    `SELECT id::text AS id, name FROM interface_instances WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+    [tenantId, toName],
+  );
+  const nameOf = new Map(instanceNames.map((row) => [row.id, row.name]));
+  for (const step of namedSteps) step.interface_instance_name = nameOf.get(step.interface_instance_id!) ?? null;
+  for (const entry of instanceItems) {
+    const intf = world.interfaces.get(entry.interface_id)!;
+    items.push({
+      type: 'interface_instance',
+      action: 'remove_companies',
+      id: entry.id,
+      reference: intf.reference ?? null,
+      name: intf.name,
+      companies: namedIn(world, entry.lost),
+      interface_instance: {
+        interface_id: entry.interface_id, environment: entry.environment, name: nameOf.get(entry.id) ?? null, kept: namedIn(world, entry.kept),
+      },
+    });
+  }
   const unlinked: CompanyRemovalEffects['unlinked_connections'] = removedBindings.length === 0 ? [] : await mg.query(
     `SELECT c.id::text AS id, c.connection_reference AS reference, c.name
        FROM connections c
