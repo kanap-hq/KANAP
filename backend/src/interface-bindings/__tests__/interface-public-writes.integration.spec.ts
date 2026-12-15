@@ -21,9 +21,15 @@ import { ConnectionsCrudService } from '../../connections/services/connections-c
 import { ConnectionsListService } from '../../connections/services/connections-list.service';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { seedApps, seedConnection, seedConnectionLink, seedInterface, seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
-import { seedMixedEnvironments } from '../../interfaces/__tests__/interface-usage-reference';
+import { seedMixedEnvironments, withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
+import { resolveBusinessContributorScope } from '../../auth/business-contributor-scope';
+import { cancelCreation, readCreationChanges } from '../../common/creation/creation-routes';
+import { issueCreationToken } from '../../common/creation/creation-token';
+import { countChangesSinceCreation, countOtherAuthorsSinceCreation } from '../../common/creation/creation-changes';
 import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { InterfaceBindingsController } from '../interface-bindings.controller';
+
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'interface-public-writes-spec-secret';
 
 // The public writes of bindings and network links follow the rules of the interface commands: the history
 // of each link and the risk mode of its connection, a binding that uses a shared configuration has no link
@@ -175,6 +181,16 @@ async function connectionRemoval(runner: QueryRunner) {
       .map(([id, parent]) => ['interface_connection_links', 'delete', id, parent, null])]);
   assert.deepEqual((await runner.query('SELECT id FROM interface_connection_links WHERE tenant_id = $1 ORDER BY id', [w.tenantId])).map((r: any) => r.id), [backup.link]);
 
+  // The definition's history shows the link of its configuration by the deleted connection's name, without an internal id.
+  const permissions = { applications: 'reader', infrastructure: 'reader' } as const;
+  const person = await seedPerson(runner, w.tenantId, { first: 'Ada', last: 'Net' }, permissions);
+  const page = await new RecordHistoryService().list({
+    tenantId: w.tenantId, manager: runner.manager, userId: person.id, isAdmin: false, permissions,
+  }, 'interface_shared_legs', w.extract, {});
+  const removed = page.items.filter((item) => item.subject.kind === 'link').flatMap((item) => item.changes).map((change) => [change.event, change.before]);
+  assert.deepEqual(removed, [['removed', { hidden: true, kind: 'connection', deleted: true }]]);
+  assert.ok(![primary.link, primary.connection, w.common].some((id) => JSON.stringify(page).includes(id)), 'no internal id');
+
   // The links of a connection are counted in its tenant: a derived mode needs one.
   const alone = await seedConnection(runner, w.tenantId, 'Alone', { risk_mode: 'manual' });
   await assert.rejects(crud.update(alone, { risk_mode: 'derived' }, w.tenantId, null, opts), /no interface bindings are linked/);
@@ -224,6 +240,172 @@ async function crossEnvironmentPatch(runner: QueryRunner) {
   await assert.rejects(bindings.create(route.id, { ...route.qaLoad, source_instance_id: route.load.source_instance_id }, tenantId, null, opts),
     /must share the same environment/);
   assert.equal((await runner.query('SELECT count(*)::int AS n FROM interface_bindings WHERE tenant_id = $1', [tenantId]))[0].n, 1);
+}
+
+/** A cell between environments: the roles first (400), then the preview (409); its values alone change, with one end sent back as stored or none. */
+async function crossEnvironmentOrder(runner: QueryRunner) {
+  const w = await seedMixedEnvironments(runner);
+  const { bindings } = services(runner.manager);
+  const opts = { manager: runner.manager };
+  const stored = async (id: string) => (await runner.query(
+    `SELECT environment, interface_instance_id, source_instance_id, target_instance_id, env_notes, updated_at
+       FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [w.tenantId, id]))[0];
+  const cell = w.pharmacyQa.extract; // QA source, production hub, in the QA instance
+  const [{ id: labQa }] = await runner.query(
+    "INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'qa') RETURNING id", [w.tenantId, w.lab]);
+  const fresh = journal(runner, w.tenantId);
+  await fresh();
+  const before = await stored(cell);
+  const role = (side: string) => (error: any) => error.getStatus() === 400 && new RegExp(`does not match leg ${side} role`).test(error.message);
+  await assert.rejects(bindings.update(cell, { source_instance_id: labQa, env_notes: 'Moved' }, w.tenantId, null, opts), role('source'),
+    'a deployment of another role, with the hub of another environment: the roles answer');
+  await assert.rejects(bindings.update(cell, { target_instance_id: labQa }, w.tenantId, null, opts), role('target'));
+  await assert.rejects(bindings.update(cell, { source_instance_id: w.sourceProd, env_notes: 'Moved' }, w.tenantId, null, opts),
+    coded(409, 'INTERFACE_BINDING_PREVIEW_REQUIRED'), 'the right role: the preview');
+  assert.deepEqual([await stored(cell), await fresh()], [before, []], 'nothing written');
+
+  for (const [payload, notes] of [[{ source_instance_id: w.sourceQa, env_notes: 'One end' }, 'One end'], [{ env_notes: 'No end' }, 'No end']] as const) {
+    const saved = await bindings.update(cell, payload, w.tenantId, null, opts);
+    assert.deepEqual([saved.environment, saved.env_notes], ['qa', notes]);
+    const row = await stored(cell);
+    assert.deepEqual([row.env_notes, row.interface_instance_id, row.environment, row.source_instance_id, row.target_instance_id],
+      [notes, w.pharmacyQa.id, 'qa', w.sourceQa, w.hubProd], 'no reclassification');
+  }
+  assert.deepEqual((await fresh()).map((r) => r.slice(0, 3)), [['interface_bindings', 'update', cell], ['interface_bindings', 'update', cell]]);
+}
+
+/** A POST into an attachment with several instances: 409 INTERFACE_INSTANCE_CHOICE_REQUIRED, nothing written. */
+async function instanceChoice(runner: QueryRunner) {
+  const tenantId = await seedTenant(runner, 'public-choice');
+  const route = await seedRoute(runner, tenantId);
+  const { bindings } = services(runner.manager);
+  const opts = { manager: runner.manager };
+  await withMultipleProductions(runner, async () => {
+    const instances: string[] = [];
+    for (const name of ['North', 'South']) {
+      const [{ id }] = await runner.query(
+        "INSERT INTO interface_instances (tenant_id, interface_id, environment, name, lifecycle) VALUES ($1, $2, 'prod', $3, 'active') RETURNING id",
+        [tenantId, route.id, name]);
+      await runner.query(
+        `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id, source_instance_id, target_instance_id, status)
+         VALUES ($1, $2, $3, 'prod', $4, $5, $6, 'active')`,
+        [tenantId, route.id, id, route.extract.interface_leg_id, route.extract.source_instance_id, route.extract.target_instance_id]);
+      instances.push(id);
+    }
+    const fresh = journal(runner, tenantId);
+    await fresh();
+    await assert.rejects(bindings.create(route.id, { ...route.load, env_notes: 'Night' }, tenantId, null, opts), (error: any) =>
+      coded(409, 'INTERFACE_INSTANCE_CHOICE_REQUIRED')(error)
+      && JSON.stringify(error.getResponse().interface_instances.map((p: { id: string }) => p.id)) === JSON.stringify([...instances].sort()));
+    const [{ n }] = await runner.query('SELECT count(*)::int AS n FROM interface_bindings WHERE tenant_id = $1 AND interface_leg_id = $2',
+      [tenantId, route.load.interface_leg_id]);
+    assert.deepEqual([n, await fresh()], [0, []], 'nothing written');
+  });
+}
+
+/** Another tenant's binding, link and connection: its removals and its PATCH find nothing and write nothing. */
+async function otherTenant(runner: QueryRunner) {
+  const owner = await seedTenant(runner, 'public-owner');
+  const apps = await seedApps(runner, owner);
+  const feed = await seedInterface(runner, owner, apps, { name: 'Feed' });
+  const connection = await seedConnection(runner, owner, 'Owned');
+  const link = await seedConnectionLink(runner, owner, connection, { interface_binding_id: feed.bindingId });
+  const rows = () => runner.query(
+    `SELECT (SELECT env_notes FROM interface_bindings WHERE tenant_id = $1 AND id = $2) AS notes,
+            (SELECT count(*)::int FROM interface_connection_links WHERE tenant_id = $1 AND id = $3) AS links,
+            (SELECT risk_mode FROM connections WHERE tenant_id = $1 AND id = $4) AS mode`, [owner, feed.bindingId, link, connection]);
+  const kept = await rows();
+  const fresh = journal(runner, owner);
+  await fresh();
+  const stranger = await seedTenant(runner, 'public-stranger');
+  const { bindings } = services(runner.manager);
+  const { crud } = connectionServices(runner.manager);
+  const opts = { manager: runner.manager };
+  await assert.rejects(bindings.delete(feed.bindingId, null, opts), NotFoundException);
+  await assert.rejects(bindings.deleteConnectionLink(feed.bindingId, link, null, opts), NotFoundException);
+  await assert.rejects(crud.delete(connection, null, opts), NotFoundException);
+  await assert.rejects(bindings.update(feed.bindingId, { env_notes: 'Elsewhere' }, stranger, null, opts), NotFoundException);
+  const strangerJournal = (await runner.query('SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1', [stranger]))[0].n;
+  await setCurrentTenant(runner, owner);
+  assert.deepEqual([await rows(), await fresh(), strangerJournal], [kept, [], 0], 'nothing written in either tenant');
+}
+
+/** T12 with the real profile: a Business Contributor at member level, its access limited by the role. */
+async function restrictedContributor(runner: QueryRunner) {
+  const tenantId = await seedTenant(runner, 'public-contributor');
+  const person = await seedPerson(runner, tenantId, { first: 'Bea', last: 'Scope' }, { applications: 'member', infrastructure: 'member' },
+    { exactRoleName: 'Business Contributor' });
+  const req = () => ({ user: { sub: person.id }, tenant: { id: tenantId }, queryRunner: { manager: runner.manager }, isAdmin: false, method: 'POST' });
+  assert.deepEqual(await resolveBusinessContributorScope(req(), 'applications', 'reader'), { userId: person.id }, 'the profile is restricted');
+  const served: string[] = [];
+  const svc = new Proxy({}, { get: (_, name) => async () => { served.push(String(name)); return 'served'; } }) as any;
+  const binding = new InterfaceBindingsController(svc);
+  const connections = new ConnectionsController(svc, {} as any);
+  // The binding reads refuse it, as before.
+  for (const read of [() => binding.list('i', req()), () => binding.deploymentChoices('i', req()), () => binding.listConnectionLinks('b', req())]) {
+    await assert.rejects(read(), coded(403, 'BUSINESS_CONTRIBUTOR_NO_ACCESS'));
+  }
+  // The routes these writes serve do not read the scope: past the guard (member), they serve it, as before.
+  const answers: unknown[] = [
+    await binding.create('i', {}, req()), await binding.update('b', {}, req()), await binding.delete('b', req()),
+    await binding.createConnectionLink('b', {}, req()), await binding.deleteConnectionLink('b', 'l', req()),
+    await connections.bulkLinkInterfaces('c', { binding_ids: [] }, req()), await connections.delete('c', req()),
+    await connections.listInterfaceLinkOptions('c', {}, req()),
+  ];
+  assert.deepEqual([answers.every((answer) => answer === 'served'), served], [true, [
+    'create', 'update', 'delete', 'createConnectionLink', 'deleteConnectionLink', 'bulkLinkInterfaceBindings', 'delete', 'listInterfaceLinkOptions',
+  ]]);
+}
+
+/**
+ * Cancel of an interface being created, now that its links are in its history: another person's link
+ * ends it (CREATION_CANCEL_EXPIRED); the author's own link is counted (`children.link`) and does not.
+ */
+async function creationCancel(runner: QueryRunner) {
+  const tenantId = await seedTenant(runner, 'public-creation');
+  const apps = await seedApps(runner, tenantId);
+  const rights = { applications: 'member', infrastructure: 'member' } as const;
+  const author = await seedPerson(runner, tenantId, { first: 'Ada', last: 'Author' }, rights);
+  const other = await seedPerson(runner, tenantId, { first: 'Bob', last: 'Other' }, rights);
+  const audit = new AuditService(runner.manager.getRepository(AuditLog));
+  const { bindings, crud } = services(runner.manager);
+  const opts = { manager: runner.manager };
+  const connection = await seedConnection(runner, tenantId, 'Uplink', { risk_mode: 'manual' });
+  const created = async (name: string) => {
+    const intf = await seedInterface(runner, tenantId, apps, { name });
+    await audit.log({ table: 'interfaces', recordId: intf.id, action: 'create', before: null, after: { id: intf.id, name }, userId: author.id },
+      { manager: runner.manager });
+    return intf;
+  };
+  const ctx = { tenantId, userId: author.id, manager: runner.manager };
+  const token = (id: string) => issueCreationToken({ tenantId, family: 'interfaces', recordId: id, userId: author.id });
+  const cancel = (id: string) => cancelCreation('interfaces', id, token(id), ctx,
+    (manager) => crud.delete(id, author.id, { manager, deleteRelatedBindings: true }));
+  const exists = async (id: string) => (await runner.query('SELECT 1 FROM interfaces WHERE tenant_id = $1 AND id = $2', [tenantId, id])).length === 1;
+
+  const theirs = await created('Orders');
+  await bindings.createConnectionLink(theirs.bindingId, { connection_id: connection }, tenantId, other.id, opts);
+  await assert.rejects(cancel(theirs.id), coded(403, 'CREATION_CANCEL_EXPIRED'), 'another person linked its binding');
+  assert.equal(await exists(theirs.id), true);
+
+  assert.equal(await countOtherAuthorsSinceCreation(runner.manager, tenantId, 'interfaces', theirs.id, author.id), 1, 'the link entry names its author');
+
+  const own = await created('Invoices');
+  await bindings.createConnectionLink(own.bindingId, { connection_id: connection }, tenantId, author.id, opts);
+  assert.deepEqual([await countOtherAuthorsSinceCreation(runner.manager, tenantId, 'interfaces', own.id, author.id),
+    await countChangesSinceCreation(runner.manager, tenantId, 'interfaces', own.id)], [0, { fields: 0, children: { link: 1 } }]);
+  // A link that stands on its binding ends Cancel for whoever set it, the creator included (a link row has no author).
+  await assert.rejects(cancel(own.id), coded(403, 'CREATION_CANCEL_EXPIRED'));
+  assert.equal(await exists(own.id), true);
+  // Once removed, the creator's own entries leave Cancel open; another person's keep it closed.
+  const [ownLink] = await runner.query('SELECT id FROM interface_connection_links WHERE tenant_id = $1 AND interface_binding_id = $2', [tenantId, own.bindingId]);
+  await bindings.deleteConnectionLink(own.bindingId, ownLink.id, author.id, opts);
+  assert.deepEqual(await readCreationChanges('interfaces', own.id, token(own.id), ctx), { changes: { fields: 0, children: { link: 2 } } });
+  const [theirLink] = await runner.query('SELECT id FROM interface_connection_links WHERE tenant_id = $1 AND interface_binding_id = $2', [tenantId, theirs.bindingId]);
+  await bindings.deleteConnectionLink(theirs.bindingId, theirLink.id, other.id, opts);
+  await assert.rejects(cancel(theirs.id), coded(403, 'CREATION_CANCEL_EXPIRED'), 'another person wrote on it, though nothing is left');
+  await cancel(own.id);
+  assert.equal(await exists(own.id), false, 'the author cancelled it');
 }
 
 /** Rule I3 reads the restriction of the instance a POST or a PATCH writes into; without one, the interface's companies. */
@@ -294,8 +476,18 @@ async function rights() {
       await allowed(controller, route, { [resource]: 'contributor' }, 'Business Contributor'),
       await allowed(controller, route, { [other]: 'admin' }),
       await allowed(controller, route, { [resource]: 'member' }),
-    ], [false, false, false, true], route);
+      // The real profile of a restricted Business Contributor: member level, its access limited by its role (`restrictedContributor`).
+      await allowed(controller, route, { applications: 'member', infrastructure: 'member' }, 'Business Contributor'),
+    ], [false, false, false, true, true], route);
   }
+  // The bindings offered to a link: an Infrastructure reader.
+  const options = (ConnectionsController.prototype as any).listInterfaceLinkOptions;
+  assert.deepEqual(Reflect.getMetadata(REQUIRE_LEVEL_KEY, options), { resource: 'infrastructure', level: 'reader' });
+  assert.deepEqual([
+    await allowed(ConnectionsController, 'listInterfaceLinkOptions', { infrastructure: 'reader' }),
+    await allowed(ConnectionsController, 'listInterfaceLinkOptions', { applications: 'admin' }),
+    await allowed(ConnectionsController, 'listInterfaceLinkOptions', { applications: 'member', infrastructure: 'member' }, 'Business Contributor'),
+  ], [true, false, true]);
 }
 
 void runSpecs('interface-public-writes', [
@@ -303,6 +495,11 @@ void runSpecs('interface-public-writes', [
   ['series link and shared bindings', () => inRolledBackTransaction(seriesAndShared)],
   ['connection removal', () => inRolledBackTransaction(connectionRemoval)],
   ['PATCH of a cell between environments', () => inRolledBackTransaction(crossEnvironmentPatch)],
+  ['a cell between environments: roles before the preview, values alone', () => inRolledBackTransaction(crossEnvironmentOrder)],
+  ['POST into an attachment with several instances', () => inRolledBackTransaction(instanceChoice)],
+  ['another tenant: removals and PATCH find nothing', () => inRolledBackTransaction(otherTenant)],
   ['instance restriction on POST and PATCH', () => inRolledBackTransaction(instanceRestriction)],
   ['rights', rights],
+  ['rights of a restricted Business Contributor', () => inRolledBackTransaction(restrictedContributor)],
+  ['cancel of an interface being created, with its links', () => inRolledBackTransaction(creationCancel)],
 ]);

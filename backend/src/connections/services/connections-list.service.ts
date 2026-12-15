@@ -107,11 +107,12 @@ export type TargetInterfaceLinks = Withheld | {
 export type HistoricalInterfaceLinks = Awaited<ReturnType<ConnectionsListService['historicalInterfaceLinks']>>;
 export type HistoricalLinkOptions = { items: Array<LinkOption> };
 export type TargetLinkOptions = Withheld | { items: Array<LinkOption & OptionOwner>; withheld: null };
+/** A link option is always a private binding: one that uses a shared configuration has no link of its own. */
 type OptionOwner = {
   interface_instance_id: string | null;
   interface_instance_name: string | null;
-  owner: 'binding' | 'shared_config';
-  shared_config_id: string | null;
+  owner: 'binding';
+  shared_config_id: null;
 };
 type LinkOption = ReturnType<typeof linkOption>;
 
@@ -680,9 +681,10 @@ export class ConnectionsListService extends ConnectionsBaseService {
   }
 
   /**
-   * The bindings a link could still be set on, in the tenant (link picker source). An owner already linked
-   * to the connection is left out before the limit: the private binding, or every usage of its shared
-   * configuration. With a usage reader, each option also says what a link set there designates.
+   * The bindings a link could still be set on, in the tenant (link picker source): private bindings only, as a
+   * binding that uses a shared configuration has no link of its own and is never offered. A binding already
+   * linked to the connection is left out before the limit. With a usage reader, each option also says what a
+   * link set there designates (always its own binding: `owner` is `binding`, `shared_config_id` null).
    */
   listInterfaceLinkOptions(connectionId: string, tenantId: string, query: any, opts: ConnectionTargetOptions): Promise<TargetLinkOptions>;
   listInterfaceLinkOptions(connectionId: string, tenantId: string, query: any, opts?: ConnectionHistoricalOptions):
@@ -755,7 +757,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
     const result: TargetLinkOptions = {
       items: rows.map((r) => ({
         ...linkOption(r, designations), interface_instance_id: r.interface_instance_id, interface_instance_name: r.interface_instance_name,
-        owner: r.shared_config_id ? 'shared_config' : 'binding', shared_config_id: r.shared_config_id,
+        owner: 'binding', shared_config_id: r.shared_config_id,
       })),
       withheld: null,
     };

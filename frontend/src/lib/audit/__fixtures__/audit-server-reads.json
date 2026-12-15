@@ -9552,6 +9552,7 @@
     "interface_attachments",
     "interface_bindings",
     "interface_companies",
+    "interface_connection_links",
     "interface_data_residency",
     "interface_dependencies",
     "interface_instances",

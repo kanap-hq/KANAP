@@ -424,15 +424,18 @@ export class InterfaceBindingsService {
       // A taken environment is refused as such, before the rule (as on a creation).
       const movesDeployments = sourceDeployment.id !== existing.source_instance_id || targetDeployment.id !== existing.target_instance_id;
       // A cell between environments (an end outside its instance's attachment) stays in its instance: its values
-      // change here, its deployments only through a preview. Deployments of two environments are refused as before.
+      // change here, its deployments only through a preview, once the roles are checked. A homogeneous cell keeps
+      // the legacy refusals in their order: deployments of two environments, then the roles.
+      let crossEnvironment = false;
       if (movesDeployments) {
         const held = await this.deployments(existing.source_instance_id, existing.target_instance_id, tenantId, mg);
-        if ([held.sourceDeployment, held.targetDeployment].some((end) => end.environment !== existing.environment)) throw previewRequired();
-        if (sourceDeployment.environment !== targetDeployment.environment) {
+        crossEnvironment = [held.sourceDeployment, held.targetDeployment].some((end) => end.environment !== existing.environment);
+        if (!crossEnvironment && sourceDeployment.environment !== targetDeployment.environment) {
           throw new BadRequestException('Source and target instances must share the same environment');
         }
       }
       await this.validateInstanceAlignment(targetInterface, leg, sourceDeployment, targetDeployment, mg);
+      if (crossEnvironment) throw previewRequired();
 
       const nextEnvironment = movesDeployments ? sourceDeployment.environment : existing.environment;
       if (nextEnvironment !== existing.environment) {
