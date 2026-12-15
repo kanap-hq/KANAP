@@ -1,13 +1,17 @@
 import { api } from '../client';
 
 /**
- * The commands of the interface model (`/interfaces/changes/*` and the instance routes): a preview
- * that writes nothing, then its application with the preview's fingerprint. The types follow the
+ * The commands of the interface model (`/interfaces/changes/*`): a preview that writes nothing,
+ * then its application with the preview's fingerprint. Instances are written through these two
+ * routes too (`create_instance`, `update_instance`, `delete_instance`). The types follow the
  * server's commands and previews field by field. These routes answer 403 while the model is off:
  * call them only behind `useInterfaceTargetModel()`.
  */
 
-/** A refusal of the effect: a preview lists them, an apply answers 400 with the first one and `blockers`. */
+/**
+ * A refusal of the effect: a preview lists them. An apply answers 400 with the first one and
+ * `blockers`, except a deployment's environment change: 409 `deployment_environment_taken`, without `blockers`.
+ */
 export type InterfaceChangeBlocker = { code: string; message: string; params: Record<string, unknown> };
 
 /** What every preview carries. */
@@ -22,10 +26,11 @@ export type InterfaceChangePreviewBase = {
 type BindingValueField = 'status' | 'source_endpoint' | 'target_endpoint' | 'trigger_details' | 'env_job_name'
   | 'authentication_mode' | 'monitoring_url' | 'env_notes' | 'integration_tool_application_id';
 export type InterfaceBindingValues = Partial<Record<BindingValueField, string | null>>;
-/** A private binding names its two deployments; a binding on a shared configuration names it alone. */
-export type InterfaceBindingInput = InterfaceBindingValues & {
-  interface_leg_id: string; source_instance_id: string; target_instance_id: string; shared_config_id?: string;
-};
+type BindingEnd = 'source_instance_id' | 'target_instance_id';
+/** A private binding names its two deployments and its values; a binding on a shared configuration names it alone (400 otherwise). */
+export type InterfaceBindingInput =
+  | (InterfaceBindingValues & { interface_leg_id: string; source_instance_id: string; target_instance_id: string; shared_config_id?: never })
+  | ({ interface_leg_id: string; shared_config_id: string } & Partial<Record<BindingValueField | BindingEnd, never>>);
 export type InterfaceBindingEdit = InterfaceBindingValues & { interface_binding_id: string; source_instance_id?: string; target_instance_id?: string };
 
 export type InterfaceInstanceCommand =
@@ -99,7 +104,9 @@ export type InterfaceSharingCommand =
   | ({ operation: 'create_shared_config'; shared_leg_id: string; source_instance_id: string; target_instance_id: string } & ConfigurationValues)
   | { operation: 'promote_leg'; interface_leg_id: string; name?: string | null; binding_ids?: string[] }
   | { operation: 'attach_leg'; interface_leg_id: string; shared_leg_id: string }
-  | { operation: 'attach_binding'; shared_config_id: string; interface_binding_id?: string; interface_instance_id?: string; interface_leg_id?: string }
+  /** A stored cell, or an empty cell named by its instance and its leg. */
+  | { operation: 'attach_binding'; shared_config_id: string; interface_binding_id: string; interface_instance_id?: never; interface_leg_id?: never }
+  | { operation: 'attach_binding'; shared_config_id: string; interface_instance_id: string; interface_leg_id: string; interface_binding_id?: never }
   | { operation: 'detach_binding'; interface_binding_id: string }
   | { operation: 'detach_leg'; interface_leg_id: string }
   | { operation: 'delete_shared_config'; shared_config_id: string }
@@ -226,24 +233,4 @@ export async function applyInterfaceChange<C extends InterfaceChangeCommand>(
 ): Promise<InterfaceChangeResultOf<C>> {
   const data = await api.post<InterfaceChangeResultOf<C> | ''>('/interfaces/changes/apply', withFingerprint({ command }, fingerprint), options);
   return orNull(data) as InterfaceChangeResultOf<C>;
-}
-
-export type InterfaceInstanceCreateBody = {
-  environment: string; name?: string | null; lifecycle?: string; company_ids?: string[]; bindings: InterfaceBindingInput[];
-};
-/** `environment` alone, other than the instance's, moves the instance to another environment. */
-export type InterfaceInstanceUpdateBody = { environment?: string; name?: string | null; lifecycle?: string; company_ids?: string[] };
-
-export function createInterfaceInstance(interfaceId: string, body: InterfaceInstanceCreateBody, fingerprint?: string | null): Promise<InterfaceInstanceResult> {
-  return api.post<InterfaceInstanceResult>(`/interfaces/${interfaceId}/instances`, withFingerprint(body, fingerprint));
-}
-
-export function updateInterfaceInstance(
-  interfaceId: string, instanceId: string, body: InterfaceInstanceUpdateBody, fingerprint?: string | null,
-): Promise<InterfaceInstanceResult> {
-  return api.patch<InterfaceInstanceResult>(`/interfaces/${interfaceId}/instances/${instanceId}`, withFingerprint(body, fingerprint));
-}
-
-export async function deleteInterfaceInstance(interfaceId: string, instanceId: string, fingerprint?: string | null): Promise<void> {
-  await api.delete(`/interfaces/${interfaceId}/instances/${instanceId}`, fingerprint ? { params: { fingerprint } } : undefined);
 }

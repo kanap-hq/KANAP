@@ -63,7 +63,7 @@ describe('InterfaceChangeDialog', () => {
     expect(screen.queryByText('components.interfaceChanges.zones.blockers')).toBeNull();
     api.apply.mockResolvedValueOnce(null);
     fireEvent.click(confirmButton());
-    await waitFor(() => expect(api.apply).toHaveBeenCalledWith(COMMAND, 'fp-1', expect.anything()));
+    await waitFor(() => expect(api.apply).toHaveBeenCalledWith(COMMAND, 'fp-1'));
   });
 
   it('keeps the confirmation off while a blocker stands, each in words', async () => {
@@ -85,6 +85,33 @@ describe('InterfaceChangeDialog', () => {
     expect(api.apply).not.toHaveBeenCalled();
   });
 
+  it('shows the preview loading, its confirmation off', async () => {
+    let answer: (value: InterfaceInstanceChangePreview) => void = () => undefined;
+    api.preview.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    render(<Screen />);
+    expect(within(screen.getByRole('dialog')).getByText('common:status.loading')).toBeInTheDocument();
+    expect(confirmButton()).toBeDisabled();
+    await act(async () => answer(preview('fp-1')));
+    expect(screen.queryByText('common:status.loading')).toBeNull();
+    expect(confirmButton()).toBeEnabled();
+  });
+
+  it('stays open on Escape and Cancel while a write runs, its confirmation off', async () => {
+    api.preview.mockResolvedValueOnce(preview('fp-1'));
+    render(<Screen />);
+    await screen.findByText('removes 1');
+    let answer: (value: null) => void = () => undefined;
+    api.apply.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    await act(async () => { fireEvent.click(confirmButton()); });
+    expect(confirmButton()).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'buttons.cancel' }));
+    expect(screen.getByText('removes 1')).toBeInTheDocument();
+    expect(api.apply).toHaveBeenCalledTimes(1);
+    await act(async () => answer(null));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('says a preview changed and asks for the confirmation again', async () => {
     api.preview.mockResolvedValueOnce(preview('fp-1'));
     render(<Screen />);
@@ -96,6 +123,6 @@ describe('InterfaceChangeDialog', () => {
     expect(confirmButton()).toBeEnabled();
     api.apply.mockResolvedValueOnce(null);
     fireEvent.click(confirmButton());
-    await waitFor(() => expect(api.apply).toHaveBeenLastCalledWith(COMMAND, 'fp-2', expect.anything()));
+    await waitFor(() => expect(api.apply).toHaveBeenLastCalledWith(COMMAND, 'fp-2'));
   });
 });

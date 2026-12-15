@@ -3466,7 +3466,7 @@
       "missingLink": "Eslabón faltante",
       "unknownEnvironment": "entorno desconocido",
       "gaps": {
-        "crossEnvironment": "Cruza un límite de entorno",
+        "crossEnvironment": "Une dos entornos distintos",
         "outsideInstance": "Usa un entorno distinto del de la instancia",
         "productionOutsideProduction": "Producción usada fuera de producción"
       }

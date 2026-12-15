@@ -3466,7 +3466,7 @@
       "missingLink": "Maillon manquant",
       "unknownEnvironment": "environnement inconnu",
       "gaps": {
-        "crossEnvironment": "Franchit un environnement",
+        "crossEnvironment": "Relie deux environnements différents",
         "outsideInstance": "Utilise un environnement hors de son rattachement",
         "productionOutsideProduction": "Production utilisée hors production"
       }

@@ -3454,7 +3454,7 @@
     },
     "interfaceChanges": {
       "failed": "Die Änderung konnte nicht ausgeführt werden.",
-      "changed": "Die Lage hat sich geändert. Prüfen Sie diese Vorschau, bevor Sie bestätigen.",
+      "changed": "Die Situation hat sich geändert. Prüfen Sie diese Vorschau, bevor Sie bestätigen.",
       "zones": {
         "effects": "Was sich ändert",
         "gaps": "Umgebungen",
@@ -3466,7 +3466,7 @@
       "missingLink": "Fehlendes Glied",
       "unknownEnvironment": "unbekannte Umgebung",
       "gaps": {
-        "crossEnvironment": "Überschreitet eine Umgebungsgrenze",
+        "crossEnvironment": "Verbindet zwei verschiedene Umgebungen",
         "outsideInstance": "Nutzt eine andere Umgebung als die der Instanz",
         "productionOutsideProduction": "Produktion außerhalb der Produktion genutzt"
       }

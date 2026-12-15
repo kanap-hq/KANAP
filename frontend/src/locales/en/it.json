@@ -3466,7 +3466,7 @@
       "missingLink": "Missing link",
       "unknownEnvironment": "unknown environment",
       "gaps": {
-        "crossEnvironment": "Crosses an environment boundary",
+        "crossEnvironment": "Joins two different environments",
         "outsideInstance": "Uses an environment other than the instance's",
         "productionOutsideProduction": "Production used outside production"
       }
