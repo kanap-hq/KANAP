@@ -34,6 +34,15 @@ import {
   vulnerabilityListFields,
   vulnerabilitySortKeySql,
 } from '../../vulnerabilities/vulnerability-list-column';
+import { readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
+import type { InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
+
+/** Server side only: the map summary's target projection, its servers bounded to these deployments when given. */
+export type MapSummaryOptions = ServiceOpts & { usageReader?: InterfaceUsageReader; appInstanceIds?: string[] };
+export type TargetMapSummaryOptions = MapSummaryOptions & { usageReader: InterfaceUsageReader };
+export type HistoricalMapSummaryOptions = ServiceOpts & { usageReader?: undefined; appInstanceIds?: undefined };
+export type HistoricalMapSummary = ReturnType<ApplicationsListService['historicalMapSummary']>;
+export type TargetMapSummary = Promise<Awaited<HistoricalMapSummary> & { assigned_servers_withheld: boolean }>;
 
 /** The application list columns that sort alphabetically (the supplier name too). */
 const APPLICATION_TEXT_SORTS = new Set(['name', 'editor']);
@@ -1607,9 +1616,26 @@ export class ApplicationsListService extends ApplicationsBaseService {
   }
 
   /**
-   * Lightweight projection for map side panels.
+   * Lightweight projection for map side panels. With a usage reader (server side only), the servers
+   * are given only to a reader of Infrastructure (`assigned_servers_withheld` otherwise), and only
+   * those of the deployments `appInstanceIds` when given.
    */
-  async mapSummary(id: string, opts?: ServiceOpts) {
+  mapSummary(id: string, opts: TargetMapSummaryOptions): TargetMapSummary;
+  mapSummary(id: string, opts?: HistoricalMapSummaryOptions): HistoricalMapSummary;
+  mapSummary(id: string, opts?: MapSummaryOptions): Promise<Awaited<HistoricalMapSummary | TargetMapSummary>>;
+  async mapSummary(id: string, opts?: MapSummaryOptions) {
+    if (!opts?.usageReader) {
+      if (opts?.appInstanceIds) throw new Error('Deployment bounds need their usage reader.');
+      return this.historicalMapSummary(id, opts);
+    }
+    const { usageReader, appInstanceIds, ...rest } = opts;
+    const { infrastructure } = await readCrossReadAccess(this.getManager(opts), usageReader);
+    const summary = await this.historicalMapSummary(id, rest, infrastructure ? { appInstanceIds } : null);
+    return { ...summary, assigned_servers_withheld: !infrastructure };
+  }
+
+  /** `servers`: null leaves the servers out unread; `appInstanceIds` bounds them to these deployments. */
+  private async historicalMapSummary(id: string, opts?: ServiceOpts, servers: { appInstanceIds?: string[] } | null = {}) {
     const mg = this.getManager(opts);
     const resolvedAppId = await this.resolveApplicationIdentifier(id, mg);
     await this.assertVisible(resolvedAppId, opts?.accessScope, mg);
@@ -1664,15 +1690,15 @@ export class ApplicationsListService extends ApplicationsBaseService {
     // inherited one marked with the clusters it comes through.
     const assetRows: Array<{
       asset_id: string; asset_reference: string | null; asset_name: string; is_cluster: boolean; environment: string; app_instance_id: string; inherited: boolean; via_clusters: Array<{ id: string; name: string; reference: string | null }>;
-    }> = await mg.query(
+    }> = !servers ? [] : await mg.query(
       `SELECT s.id AS asset_id, s.asset_reference, s.name AS asset_name, s.is_cluster, ai.environment, ai.id AS app_instance_id, asa.inherited, asa.via_clusters
        FROM (${effectiveAssignmentsSql({ tenant: 'app_current_tenant()', applications: 'ARRAY[$1::uuid]' })}) asa
        JOIN app_instances ai ON ai.id = asa.app_instance_id AND ai.tenant_id = asa.tenant_id
        JOIN assets s ON s.id = asa.asset_id AND s.tenant_id = asa.tenant_id
        WHERE ai.application_id = $1
-         AND s.status <> 'retired'
+         AND s.status <> 'retired'${servers.appInstanceIds ? '\n         AND ai.id = ANY($2::uuid[])' : ''}
        ORDER BY array_position(ARRAY['prod','pre_prod','qa','test','dev','sandbox'], ai.environment), s.name ASC, ai.id`,
-      [resolvedAppId],
+      servers.appInstanceIds ? [resolvedAppId, servers.appInstanceIds] : [resolvedAppId],
     );
     const designations = await readDeploymentDesignations(mg, app.tenant_id, assetRows.map((row) => row.app_instance_id));
 

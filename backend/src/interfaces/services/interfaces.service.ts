@@ -9,7 +9,9 @@ import {
 import type { readApplicationInterfaces } from '../interface-application-read';
 import type { InterfaceMap } from '../interface-map-read';
 import { InterfacesCrudService } from './interfaces-crud.service';
-import { InterfaceBindingsManagementService } from './interface-bindings.service';
+import {
+  InterfaceBindingsManagementService, type InterfaceConnectionLinksHistorical, type InterfaceConnectionLinksTarget,
+} from './interface-bindings.service';
 import { InterfaceSyncService } from './interface-sync.service';
 import { InterfaceLink } from '../interface-link.entity';
 import type { InterfaceParents } from '../../applications/application-company-removal';
@@ -121,12 +123,11 @@ export class InterfacesService {
     return this.bindingsService.updateLegs(interfaceId, body, tenantId, userId, opts);
   }
 
-  listConnectionLinksForInterface(
-    interfaceId: string,
-    tenantId: string,
-    query: any,
-    opts?: ServiceOpts,
-  ) {
+  listConnectionLinksForInterface(interfaceId: string, tenantId: string, query: any, opts: TargetListOptions): InterfaceConnectionLinksTarget;
+  listConnectionLinksForInterface(interfaceId: string, tenantId: string, query: any, opts?: HistoricalListOptions): InterfaceConnectionLinksHistorical;
+  listConnectionLinksForInterface(interfaceId: string, tenantId: string, query: any, opts?: InterfaceListOptions):
+    ReturnType<InterfaceBindingsManagementService['listConnectionLinksForInterface']>;
+  listConnectionLinksForInterface(interfaceId: string, tenantId: string, query: any, opts?: InterfaceListOptions) {
     return this.bindingsService.listConnectionLinksForInterface(interfaceId, tenantId, query, opts);
   }
 

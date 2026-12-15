@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { validate as isUuid } from 'uuid';
 import { lockInterfaceInstances } from '../interface-instance-write';
 import { InterfaceEntity } from '../interface.entity';
@@ -20,7 +20,8 @@ import { assertRestrictionAdds, interfaceBadRequest, lockInterfaceForRestriction
 import { assertWebLinkUrl } from '../../common/web-link-url';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
-import { readEffectiveLegs } from '../interface-usage-read';
+import { effectiveBindingValue, readEffectiveLegs, sharedConfigJoin } from '../interface-usage-read';
+import { interfaceInstanceSelectionSql, type InterfaceInstanceSelection } from '../interface-instance-selection';
 import {
   assertInterfaceUsageReader,
   type InterfaceDetailOptions,
@@ -28,8 +29,11 @@ import {
   publicLeg,
   ServiceOpts,
 } from './interfaces-base.service';
+import type { HistoricalListOptions, InterfaceListOptions, TargetListOptions } from './interfaces-list.service';
 import { readInterfaceRelations, setInterfaceRelation, type InterfaceRelationsDeps } from '../interface-relations';
 import { effectiveConnectionAssetsSql } from '../../connections/effective-connection-assets';
+import { readEffectiveRiskOfConnections } from '../../connections/services/connections-base.service';
+import { connectionLinkUsagesSql, readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
 import {
   assertRemovalRuns,
   COMPANY_REMOVAL_SOURCE,
@@ -37,6 +41,22 @@ import {
   runCompanyRemoval,
   type CompanyRemoval,
 } from '../../applications/application-company-removal';
+
+/** One row per physical link and usage of an interface, with its connection, as the reader below returns it. */
+type InterfaceLinkRow = {
+  link_id: string; binding_id: string; owner: 'binding' | 'shared_config'; shared_config_id: string | null; notes: string | null;
+  interface_instance_id: string | null; interface_instance_name: string | null; environment: string;
+  source_environment: string | null; target_environment: string | null; binding_status: string; leg_type: string;
+  connection_id: string; connection_reference: string; connection_name: string; topology: string; lifecycle: string;
+  criticality: string | null; data_class: string | null; contains_pii: boolean; risk_mode: string | null;
+  protocol_codes: string[] | null; source_asset_id: string | null; destination_asset_id: string | null;
+  source_entity_code: string | null; destination_entity_code: string | null;
+  source_server_name: string | null; destination_server_name: string | null;
+  source_is_cluster: boolean | null; destination_is_cluster: boolean | null;
+};
+
+export type InterfaceConnectionLinksTarget = ReturnType<InterfaceBindingsManagementService['targetConnectionLinks']>;
+export type InterfaceConnectionLinksHistorical = ReturnType<InterfaceBindingsManagementService['historicalConnectionLinks']>;
 
 /**
  * Service for managing interface bindings and related operations.
@@ -200,149 +220,150 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
   }
 
   /**
-   * List connection links for an interface.
+   * The network links of an interface, read through both owners of a link (its binding or the shared
+   * configuration the binding uses). Historical: one row per link and usage, the stored risk values.
+   * With a usage reader (server side only): one item per physical link with the usages of this
+   * interface (of the selected instances), its effective risk, and nothing about the network without
+   * Infrastructure (`withheld`).
    */
-  async listConnectionLinksForInterface(
-    interfaceId: string,
-    tenantId: string,
-    query: any,
-    opts?: ServiceOpts,
-  ) {
+  listConnectionLinksForInterface(interfaceId: string, tenantId: string, query: any, opts: TargetListOptions): InterfaceConnectionLinksTarget;
+  listConnectionLinksForInterface(interfaceId: string, tenantId: string, query: any, opts?: HistoricalListOptions): InterfaceConnectionLinksHistorical;
+  listConnectionLinksForInterface(interfaceId: string, tenantId: string, query: any, opts?: InterfaceListOptions):
+    Promise<Awaited<InterfaceConnectionLinksTarget | InterfaceConnectionLinksHistorical>>;
+  async listConnectionLinksForInterface(interfaceId: string, tenantId: string, query: any, opts?: InterfaceListOptions) {
+    if (opts?.usageReader) return this.targetConnectionLinks(interfaceId, opts as TargetListOptions);
+    if (opts?.interfaceInstanceSelection) throw new Error('An interface instance selection needs its usage reader.');
+    return this.historicalConnectionLinks(interfaceId, tenantId, query, opts);
+  }
+
+  private async historicalConnectionLinks(interfaceId: string, tenantId: string, query: any, opts?: ServiceOpts) {
     if (!tenantId) {
       throw new BadRequestException('Tenant context is required');
     }
     const mg = opts?.manager ?? this.repo.manager;
-    const repo = this.getRepo(mg);
-    const target = await repo.findOne({ where: { id: interfaceId, tenant_id: tenantId } as any });
-    if (!target) {
-      throw new NotFoundException('Interface not found');
-    }
-
-    const settings = await this.itOpsSettings.getSettings(tenantId, { manager: mg });
-    const entityLabelMap = new Map(
-      (settings.entities || []).map((e: any) => [String(e.code || '').trim().toLowerCase(), e.label || e.code]),
-    );
-
-    let environment: string | null = null;
-    if (query?.environment) {
-      environment = this.normalizeEnvironment(query.environment);
-    }
-
-    const params: any[] = [tenantId, interfaceId];
-    let sql = `
-      SELECT
-        l.id AS link_id,
-        l.interface_binding_id AS binding_id,
-        b.environment,
-        b.status AS binding_status,
-        leg.leg_type,
-        leg.order_index,
-        c.id AS connection_id,
-        c.connection_reference AS connection_reference,
-        c.name AS connection_name,
-        c.topology,
-        c.lifecycle,
-        c.criticality,
-        c.data_class,
-        c.contains_pii,
-        c.risk_mode,
-        c.source_asset_id,
-        c.destination_asset_id,
-        c.source_entity_code,
-        c.destination_entity_code,
-        src.name AS source_server_name,
-        src.is_cluster AS source_is_cluster,
-        dst.name AS destination_server_name,
-        dst.is_cluster AS destination_is_cluster,
-        ARRAY_REMOVE(ARRAY_AGG(DISTINCT cp.connection_type_code), NULL) AS protocol_codes
-      FROM interface_connection_links l
-      JOIN interface_bindings b ON b.tenant_id = l.tenant_id AND b.id = l.interface_binding_id
-      JOIN interface_legs leg ON leg.tenant_id = b.tenant_id AND leg.id = b.interface_leg_id
-      JOIN connections c ON c.tenant_id = l.tenant_id AND c.id = l.connection_id
-      LEFT JOIN connection_protocols cp ON cp.tenant_id = c.tenant_id AND cp.connection_id = c.id
-      LEFT JOIN assets src ON src.tenant_id = c.tenant_id AND src.id = c.source_asset_id
-      LEFT JOIN assets dst ON dst.tenant_id = c.tenant_id AND dst.id = c.destination_asset_id
-      WHERE c.tenant_id = $1
-        AND b.interface_id = $2
-    `;
-
-    if (environment) {
-      sql += ' AND b.environment = $3';
-      params.push(environment);
-    }
-
-    sql += ' GROUP BY l.id, b.id, b.environment, b.status, leg.leg_type, leg.order_index, c.id, c.connection_reference, c.name, c.topology, c.lifecycle, c.criticality, c.data_class, c.contains_pii, c.risk_mode, c.source_asset_id, c.destination_asset_id, c.source_entity_code, c.destination_entity_code, src.name, src.is_cluster, dst.name, dst.is_cluster';
-
-    sql += ' ORDER BY c.name ASC, c.connection_reference ASC, b.environment ASC, leg.order_index ASC';
-
-    const rows: Array<{
-      link_id: string;
-      binding_id: string;
-      environment: string;
-      binding_status: string;
-      leg_type: string;
-      connection_id: string;
-      connection_reference: string;
-      connection_name: string;
-      topology: string;
-      lifecycle: string;
-      criticality: string | null;
-      data_class: string | null;
-      contains_pii: boolean;
-      risk_mode: string | null;
-      protocol_codes: string[] | null;
-      source_asset_id: string | null;
-      destination_asset_id: string | null;
-      source_entity_code: string | null;
-      destination_entity_code: string | null;
-      source_server_name: string | null;
-      destination_server_name: string | null;
-      source_is_cluster: boolean | null;
-      destination_is_cluster: boolean | null;
-    }> = await mg.query(sql, params);
-
+    await this.ensureInterfaceIn(mg, tenantId, interfaceId);
+    const environment = query?.environment ? this.normalizeEnvironment(query.environment) : null;
+    const rows = await this.readInterfaceLinkRows(mg, tenantId, interfaceId, { environment });
+    const connections = await this.linkConnections(mg, tenantId, rows);
     const items = rows.map((row) => ({
       id: row.link_id,
       binding_id: row.binding_id,
       environment: row.environment,
       leg_type: row.leg_type,
       binding_status: normalizeBindingLifecycle(row.binding_status),
-      connection: {
-        id: row.connection_id,
-        connection_reference: row.connection_reference,
-        name: row.connection_name,
-        topology: row.topology,
-        lifecycle: row.lifecycle,
-        criticality: row.criticality,
-        data_class: row.data_class,
-        contains_pii: !!row.contains_pii,
-        risk_mode: (row.risk_mode || 'manual') as 'manual' | 'derived',
-        protocol_codes: Array.isArray(row.protocol_codes)
-          ? row.protocol_codes.map((c: any) => String(c || '').trim().toLowerCase()).filter(Boolean)
-          : [],
-        source_server_id: row.source_asset_id,
-        destination_server_id: row.destination_asset_id,
-        source_asset_id: row.source_asset_id,
-        destination_asset_id: row.destination_asset_id,
-        source_entity_code: row.source_entity_code ? String(row.source_entity_code).trim().toLowerCase() : null,
-        destination_entity_code: row.destination_entity_code ? String(row.destination_entity_code).trim().toLowerCase() : null,
-        source_server_name: row.source_server_name,
-        destination_server_name: row.destination_server_name,
-        source_is_cluster: !!row.source_is_cluster,
-        destination_is_cluster: !!row.destination_is_cluster,
-        source_entity_label: row.source_entity_code
-          ? entityLabelMap.get(String(row.source_entity_code).trim().toLowerCase()) || row.source_entity_code
-          : null,
-        destination_entity_label: row.destination_entity_code
-          ? entityLabelMap.get(String(row.destination_entity_code).trim().toLowerCase()) || row.destination_entity_code
-          : null,
-        server_ids: [] as string[],
-      },
+      connection: connections(row),
     }));
+    return { items };
+  }
 
-    // The servers of each connection through the effective definition: its named places (the
-    // endpoints, its multi-server list, the equipment of its hops) and the members of the clusters
-    // it names.
+  private async targetConnectionLinks(interfaceId: string, opts: TargetListOptions) {
+    const mg = this.getManager(opts);
+    const reader = opts.usageReader;
+    await assertInterfaceUsageReader(mg, reader);
+    await this.ensureInterfaceIn(mg, reader.tenantId, interfaceId);
+    if (!(await readCrossReadAccess(mg, reader)).infrastructure) {
+      return { items: [], withheld: 'infrastructure' as const };
+    }
+    const rows = await this.readInterfaceLinkRows(mg, reader.tenantId, interfaceId, { selection: opts.interfaceInstanceSelection });
+    const connections = await this.linkConnections(mg, reader.tenantId, rows);
+    const catalog = await this.itOpsSettings.getClassificationCatalog(reader.tenantId, { manager: mg });
+    const risks = await readEffectiveRiskOfConnections(mg, reader.tenantId, rows.map((row) => row.connection_id), catalog);
+    const links = new Map<string, ReturnType<typeof targetLink>>();
+    function targetLink(row: InterfaceLinkRow) {
+      const risk = risks.get(row.connection_id);
+      return {
+        id: row.link_id, owner: row.owner, shared_config_id: row.shared_config_id, notes: row.notes,
+        connection: {
+          ...connections(row),
+          effective_criticality: risk?.effective_criticality ?? null,
+          effective_data_class: risk?.effective_data_class ?? null,
+          effective_contains_pii: risk?.effective_contains_pii ?? false,
+          classification_incomplete: risk?.classification_incomplete ?? true,
+        },
+        usages: [] as Array<{
+          interface_binding_id: string; interface_instance_id: string | null; interface_instance_name: string | null;
+          environment: string; source_environment: string | null; target_environment: string | null;
+          leg_type: string; binding_status: string;
+        }>,
+        usage_count: 0,
+      };
+    }
+    for (const row of rows) {
+      const link = links.get(row.link_id) ?? links.set(row.link_id, targetLink(row)).get(row.link_id)!;
+      link.usages.push({
+        interface_binding_id: row.binding_id, interface_instance_id: row.interface_instance_id,
+        interface_instance_name: row.interface_instance_name, environment: row.environment,
+        source_environment: row.source_environment, target_environment: row.target_environment,
+        leg_type: row.leg_type, binding_status: normalizeBindingLifecycle(row.binding_status),
+      });
+      link.usage_count = link.usages.length;
+    }
+    return { items: [...links.values()], withheld: null };
+  }
+
+  private async ensureInterfaceIn(mg: EntityManager, tenantId: string, interfaceId: string) {
+    const target = await this.getRepo(mg).findOne({ where: { id: interfaceId, tenant_id: tenantId } as any });
+    if (!target) {
+      throw new NotFoundException('Interface not found');
+    }
+  }
+
+  /**
+   * The usages of the interface with their links, through the common reader of both owners: the
+   * attachment `environment` (historical filter) or the instances of a `selection`. A link whose
+   * binding has no leg in this tenant stays out, as before. One query.
+   */
+  private readInterfaceLinkRows(
+    mg: EntityManager, tenantId: string, interfaceId: string,
+    by: { environment?: string | null; selection?: InterfaceInstanceSelection },
+  ): Promise<InterfaceLinkRow[]> {
+    const params: unknown[] = [tenantId, interfaceId];
+    const bind = (value: unknown) => `$${params.push(value)}`;
+    const where = ['u.interface_id = $2'];
+    if (by.environment) where.push(`u.environment = ${bind(by.environment)}`);
+    if (by.selection) {
+      const kept = interfaceInstanceSelectionSql('$1', by.selection, bind, 'ARRAY[$2::uuid]');
+      where.push(`u.interface_instance_id IN (SELECT kept.interface_instance_id FROM (${kept}) kept)`);
+    }
+    return mg.query(
+      `SELECT u.link_id, u.interface_binding_id AS binding_id, u.owner, u.shared_config_id, u.notes,
+              p.id AS interface_instance_id, p.name AS interface_instance_name, u.environment,
+              s.environment AS source_environment, t.environment AS target_environment,
+              ${effectiveBindingValue('status')} AS binding_status, leg.leg_type,
+              c.id AS connection_id, c.connection_reference, c.name AS connection_name, c.topology, c.lifecycle,
+              c.criticality, c.data_class, c.contains_pii, c.risk_mode,
+              c.source_asset_id, c.destination_asset_id, c.source_entity_code, c.destination_entity_code,
+              src.name AS source_server_name, src.is_cluster AS source_is_cluster,
+              dst.name AS destination_server_name, dst.is_cluster AS destination_is_cluster,
+              ARRAY(SELECT DISTINCT cp.connection_type_code FROM connection_protocols cp
+                     WHERE cp.tenant_id = c.tenant_id AND cp.connection_id = c.id AND cp.connection_type_code IS NOT NULL
+                     ORDER BY 1) AS protocol_codes
+         FROM (${connectionLinkUsagesSql('$1')}) u
+         JOIN interface_bindings b ON b.tenant_id = u.tenant_id AND b.id = u.interface_binding_id
+         ${sharedConfigJoin}
+         JOIN interface_legs leg ON leg.tenant_id = b.tenant_id AND leg.id = b.interface_leg_id
+         JOIN connections c ON c.tenant_id = u.tenant_id AND c.id = u.connection_id
+         LEFT JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
+         LEFT JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
+         LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
+         LEFT JOIN assets src ON src.tenant_id = c.tenant_id AND src.id = c.source_asset_id
+         LEFT JOIN assets dst ON dst.tenant_id = c.tenant_id AND dst.id = c.destination_asset_id
+        WHERE ${where.join(' AND ')}
+        ORDER BY c.name ASC, c.connection_reference ASC, u.environment ASC, leg.order_index ASC, u.link_id, u.interface_binding_id`,
+      params,
+    );
+  }
+
+  /**
+   * The historical connection object of each row. Its servers come through the effective definition:
+   * its named places (the endpoints, its multi-server list, the equipment of its hops) and the members
+   * of the clusters it names, in one query.
+   */
+  private async linkConnections(mg: EntityManager, tenantId: string, rows: InterfaceLinkRow[]) {
+    const settings = await this.itOpsSettings.getSettings(tenantId, { manager: mg });
+    const entityLabelMap = new Map(
+      (settings.entities || []).map((e: any) => [String(e.code || '').trim().toLowerCase(), e.label || e.code]),
+    );
     const connIds = Array.from(new Set(rows.map((r) => r.connection_id))).filter(Boolean);
     const serverIdsByConnection = new Map<string, Set<string>>();
     if (connIds.length > 0) {
@@ -357,13 +378,36 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
         serverIdsByConnection.get(row.connection_id)!.add(row.asset_id);
       }
     }
-
-    items.forEach((item) => {
-      const set = serverIdsByConnection.get(item.connection.id);
-      item.connection.server_ids = set ? Array.from(set) : [];
+    const label = (code: string | null) => code
+      ? entityLabelMap.get(String(code).trim().toLowerCase()) || code
+      : null;
+    return (row: InterfaceLinkRow) => ({
+      id: row.connection_id,
+      connection_reference: row.connection_reference,
+      name: row.connection_name,
+      topology: row.topology,
+      lifecycle: row.lifecycle,
+      criticality: row.criticality,
+      data_class: row.data_class,
+      contains_pii: !!row.contains_pii,
+      risk_mode: (row.risk_mode || 'manual') as 'manual' | 'derived',
+      protocol_codes: Array.isArray(row.protocol_codes)
+        ? row.protocol_codes.map((c: any) => String(c || '').trim().toLowerCase()).filter(Boolean)
+        : [],
+      source_server_id: row.source_asset_id,
+      destination_server_id: row.destination_asset_id,
+      source_asset_id: row.source_asset_id,
+      destination_asset_id: row.destination_asset_id,
+      source_entity_code: row.source_entity_code ? String(row.source_entity_code).trim().toLowerCase() : null,
+      destination_entity_code: row.destination_entity_code ? String(row.destination_entity_code).trim().toLowerCase() : null,
+      source_server_name: row.source_server_name,
+      destination_server_name: row.destination_server_name,
+      source_is_cluster: !!row.source_is_cluster,
+      destination_is_cluster: !!row.destination_is_cluster,
+      source_entity_label: label(row.source_entity_code),
+      destination_entity_label: label(row.destination_entity_code),
+      server_ids: Array.from(serverIdsByConnection.get(row.connection_id) ?? []),
     });
-
-    return { items };
   }
 
   /**
