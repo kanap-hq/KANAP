@@ -329,7 +329,7 @@ When the line replaces another one, or was replaced from a later year after a ty
 
 **Linked fields**{ #linked-fields }: A dimension value can fill other fields of the line: **Run or build**, or another dimension (see [Linked fields](analytics.md#linked-fields)). The value fills the fields that are empty and changes none that already holds a value.
 
-- On a new line, picking a value fills its empty linked fields at once. You can still change them before the line is created
+- On a new line, picking a value fills its empty linked fields at once. When some of them already hold another value, the same dialog offers **Update** or **Leave as is**. You can still change them before the line is created
 - On a line, a new value fills its empty linked fields when it is saved. When some of them hold another value, a dialog gives their number, for example "2 linked fields no longer match the value picked", and offers **Update** or **Leave as is**. Escape leaves them as they are
 - A budget file, a change in bulk and [Kad](ai-assistant.md) fill the empty linked fields the same way. Changing the type of a line fills nothing
 - Each field filled shows in the line's **History** tab
