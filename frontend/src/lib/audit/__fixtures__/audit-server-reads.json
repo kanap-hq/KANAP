@@ -8594,6 +8594,7 @@
     "axis",
     "categoryIds",
     "coaId",
+    "companies",
     "companyId",
     "costCenter",
     "employmentTypeId",
@@ -8636,9 +8637,20 @@
       "false"
     ],
     "analytics": null,
+    "app_instance_id": null,
+    "app_instance_role": [
+      "source",
+      "target",
+      "middleware"
+    ],
     "application": null,
     "applicationId": null,
     "application_id": null,
+    "application_role": [
+      "source",
+      "target",
+      "middleware"
+    ],
     "asset": null,
     "assetId": null,
     "asset_id": null,
@@ -8673,6 +8685,7 @@
       "follow_up",
       "landing"
     ],
+    "companies": null,
     "companyId": null,
     "companyMetrics": [
       "headcount",
@@ -8687,6 +8700,12 @@
     "costCenter": null,
     "cost_center_id": null,
     "criticality": null,
+    "cross_environment": [
+      "true",
+      "false"
+    ],
+    "cross_source_environment": null,
+    "cross_target_environment": null,
     "destinationColumn": [
       "budget",
       "revision",
@@ -8731,6 +8750,7 @@
     "excludeAccounts": null,
     "excludeIds": null,
     "excludeValues": null,
+    "exclude_environment": null,
     "exploited": [
       "yes",
       "no"
@@ -8816,6 +8836,7 @@
       "follow_up",
       "landing"
     ],
+    "middleware_application_id": null,
     "months": null,
     "nature": [
       "opex",
@@ -8825,6 +8846,10 @@
     "orientation": [
       "contributors",
       "skills"
+    ],
+    "outside_interface_instance_environment": [
+      "true",
+      "false"
     ],
     "overwrite": [
       "true",
@@ -8932,6 +8957,7 @@
       "hardware"
     ],
     "tz": null,
+    "used_environment": null,
     "user_id": null,
     "view": [
       "fte",

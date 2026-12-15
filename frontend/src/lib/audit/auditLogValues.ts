@@ -1857,8 +1857,12 @@ function dataAccessNodesText(value: unknown[], context: AuditValueContext): Audi
   return { text: texts.join(', ') };
 }
 
+/** The roles of a usage end of an interface. */
+const INTERFACE_END_ROLES = Object.fromEntries(['source', 'target', 'middleware'].map((role) => [role, `it:workspace.interface.flow.${role}`]));
+
 /** Parameter names that already have a screen label outside `auditLogs.fields`. */
 const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
+  companies: 'auditLogs.fields.company_ids',
   all: 'ops:operations.budgetFile.allLines',
   // The operations' previews: a column copy and a metrics copy, named as their pages name them.
   amounts: 'ops:operations.copyBudget.amounts',
@@ -1983,6 +1987,9 @@ const EXPORT_COLUMN_LABEL_KEYS: Record<string, string> = {
 
 /** Parameter values whose screen label is not the field's own enumeration. */
 const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
+  // The interface file: the role of a usage end, named as the interface page names it.
+  app_instance_role: INTERFACE_END_ROLES,
+  application_role: INTERFACE_END_ROLES,
   detail: {
     yearly: 'ops:operations.budgetFile.yearly',
     months: 'ops:operations.budgetFile.months',
@@ -2107,7 +2114,8 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
 };
 
 /** Parameters sent as `true` or `false` (a checkbox of the page): Yes or No. */
-const EXPORT_FLAG_PARAMS = new Set(['all', 'includeDisabled', 'amounts', 'allocations', 'overwrite', 'includeCompanies', 'includeDepartments', 'yearGrouping', 'showUnused', 'estate', 'active', 'include_inactive']);
+const EXPORT_FLAG_PARAMS = new Set(['all', 'includeDisabled', 'amounts', 'allocations', 'overwrite', 'includeCompanies', 'includeDepartments', 'yearGrouping', 'showUnused', 'estate', 'active', 'include_inactive',
+  'cross_environment', 'outside_interface_instance_environment']);
 
 /** Parameters whose values are budget columns or metrics, named as the budget screens name them. */
 const EXPORT_COLUMN_PARAMS = new Set(['columns', 'metric', 'metrics', 'sourceColumn', 'destinationColumn', 'column', 'companyMetrics', 'sourceMetric', 'destinationMetric', 'budget_column']);
