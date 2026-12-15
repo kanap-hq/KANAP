@@ -52,7 +52,8 @@ import { InterfaceFilesController } from '../interface-files.controller';
 // the commands write: two instances of one attachment, a QA instance on production deployments, a leg shared
 // by two interfaces, a definition and a configuration nobody uses. The exact file, each value on its owner,
 // the filters, the rights (Infrastructure, a restricted contributor, another workspace), the switch off, the
-// audit entry, and as many queries for 1 and 30 interfaces.
+// audit entry, and as many queries for 1 and 30 interfaces. Then the check of the import: the exported file
+// read back unchanged in each format, nothing written, its refusals, and two instances of one name.
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || `interface-files-${randomUUID()}`;
 process.env.RATE_LIMIT_ENABLED = 'false';
@@ -273,6 +274,26 @@ async function exportEntries(query: Record<string, string>, wanted = 0): Promise
   }
 }
 
+async function upload(path: string, person: Person | null, content: Buffer | string, filename = 'interfaces.csv'): Promise<{ status: number; body: any }> {
+  const form = new FormData();
+  form.append('file', new Blob([typeof content === 'string' ? content : new Uint8Array(content)]), filename);
+  const headers: Record<string, string> = { 'x-probe-tenant': person?.tenant_id ?? w.tenantId };
+  if (person) headers.authorization = `Bearer ${jwt.sign(buildAccessTokenPayload(person), process.env.JWT_SECRET as string, { expiresIn: '10m' })}`;
+  const res = await fetch(`${base}${path}`, { method: 'POST', body: form, headers, signal: AbortSignal.timeout(15_000) });
+  return { status: res.status, body: await res.json() };
+}
+const check = (total: number, counts: { inserted?: number; updated?: number; unchanged?: number }, errors: unknown[] = []) => ({ status: 201,
+  body: { ok: errors.length === 0, dryRun: true, total, inserted: 0, updated: 0, unchanged: 0, ...counts, errors, warnings: [], matched: [], updates: [] } });
+
+const TABLES = ['interfaces', 'interface_legs', 'interface_middleware_applications', 'interface_instances', 'interface_instance_companies',
+  'interface_bindings', 'interface_shared_legs', 'interface_shared_configs', 'interface_connection_links', 'app_instances'];
+/** What a check must leave as it is: the rows of the interface tables, and the audit entries other than the exports (written after their answer). */
+async function stored(tenantId: string) {
+  return seed(tenantId, (runner) => one(runner, `SELECT ${TABLES.map((table) => `(SELECT count(*) FROM ${table} WHERE tenant_id = $1) AS ${table}`).join(', ')},
+    (SELECT count(*) FROM audit_log WHERE tenant_id = $1 AND action <> 'export') AS audit,
+    (SELECT count(*) FROM audit_log WHERE tenant_id = $1 AND action = 'import') AS imports`, [tenantId]));
+}
+
 async function closed() {
   assert.equal(Features.INTERFACE_TARGET_MODEL, false, 'off by default');
   for (const person of [w.member, w.reader, w.restricted]) {
@@ -283,6 +304,7 @@ async function closed() {
   const anonymous = await fetch(`${base}/interface-files/export?probe=closed`, { headers: { 'x-probe-tenant': w.tenantId } });
   assert.deepEqual([anonymous.status, (await anonymous.json()).code], [403, 'FEATURE_DISABLED']);
   assert.deepEqual(await exportEntries({ probe: 'closed' }), [], 'a closed export writes no audit entry');
+  for (const person of [w.member, null]) assert.deepEqual(await upload('/interface-files/import', person, csv([])).then((a) => [a.status, a.body.code]), [403, 'FEATURE_DISABLED']);
 }
 
 async function contents() {
@@ -387,6 +409,44 @@ async function size() {
   assert.deepEqual([(await counted(23)).rows, (await counted()).rows], [23, 23]);
 }
 
+/** The exported file read back as it is: each row unchanged, in each format, and nothing written. */
+async function reimport() {
+  const before = await stored(w.tenantId);
+  for (const [query, language, filename] of [['format=csv&language=en', 'en', 'interfaces.csv'], ['format=csv&language=fr', 'fr', 'interfaces.csv'],
+    ['format=xlsx&language=fr', 'fr', 'interfaces.xlsx']]) {
+    const exported = await file(`/interface-files/export?${query}`, w.member);
+    assert.deepEqual(await upload(`/interface-files/import?language=${language}`, w.member, exported.body, filename), check(23, { unchanged: 23 }), query);
+  }
+  assert.deepEqual(await stored(w.tenantId), before, 'a check writes nothing');
+}
+
+/** The refusals of the check: the load, the rights, the ids of another workspace; a check that creates writes nothing either. */
+async function refusals() {
+  const before = await stored(w.tenantId);
+  const created = csv([line('instance', { ref: '#dev', interface: w.refs.a, environment: 'dev' })]);
+  assert.deepEqual(await upload('/interface-files/import?dryRun=true', w.member, created), check(1, { inserted: 1 }));
+  const load = await upload('/interface-files/import?dryRun=false', w.member, created);
+  assert.deepEqual([load.status, load.body.code], [400, 'INTERFACE_FILE_LOAD_UNAVAILABLE']);
+  for (const person of [w.reader, w.restricted, w.network]) assert.equal((await upload('/interface-files/import', person, created)).status, 403);
+  assert.equal((await upload('/interface-files/import', w.restricted, created)).body.code, 'MODULE_RIGHT_REQUIRED');
+  assert.deepEqual(await stored(w.tenantId), before, 'nothing written, no import entry');
+  // Another workspace reads the ids of this one: not found, and nothing more said.
+  const elsewhere = await upload('/interface-files/import', stranger, csv([line('instance', { ref: w.prodA, interface: w.refs.a, environment: 'prod' })]));
+  assert.deepEqual(elsewhere, check(1, {}, [{ row: 2, column: 'ref', code: 'INTERFACE_FILE_NOT_FOUND', message: `"${w.prodA}" was not found.`,
+    params: { column: 'ref', value: w.prodA } }]));
+}
+
+/** Two production instances of one name, written by hand without their ids: both rows ambiguous, nothing else. */
+async function homonyms() {
+  const twin = await seed(w.tenantId, async (runner) => (await one(runner, `INSERT INTO interface_instances (tenant_id, interface_id, environment, name, lifecycle)
+    SELECT tenant_id, interface_id, environment, name, lifecycle FROM interface_instances WHERE tenant_id = $1 AND id = $2 RETURNING id`, [w.tenantId, w.north])).id);
+  const rowOf = (label: string) => line('instance', { ref: label, interface: w.refs.c, name: 'North', environment: 'prod' });
+  const answer = await upload('/interface-files/import', w.member, csv([rowOf('#one'), rowOf('#two')]));
+  assert.deepEqual(answer.body.errors.map((error: any) => [error.row, error.code, error.params.candidates.split(', ').sort().join()]),
+    [2, 3].map((row) => [row, 'INTERFACE_FILE_AMBIGUOUS', [w.north, twin].sort().join()]));
+  assert.deepEqual(answer, check(2, {}, answer.body.errors));
+}
+
 /** A tenant of production interfaces through one shared configuration, n more of them, written directly. */
 async function addVolume(tenantId: string, n: number) {
   return seed(tenantId, async (runner) => {
@@ -428,19 +488,38 @@ async function addVolume(tenantId: string, n: number) {
 }
 
 async function volume(tenantId: string) {
-  const person = await seed(tenantId, (runner) => seedPerson(runner, tenantId, { first: 'Vic', last: 'Volume' }, { applications: 'reader', infrastructure: 'reader' }));
+  const rights = { applications: 'member', infrastructure: 'reader' } as const;
+  const person = await seed(tenantId, (runner) => seedPerson(runner, tenantId, { first: 'Vic', last: 'Volume' }, rights));
   const counted = async () => {
     const before = queries;
     const answer = await file('/interface-files/export', person);
     return { queries: queries - before, rows: answer.text.trim().split('\n').length - 1 };
   };
+  // The file to check comes from the service: an export over HTTP writes its audit entry after its answer.
+  const checked = async () => {
+    const reader = { tenantId, userId: person.id, isAdmin: false, permissions: rights } as any;
+    const { content, rows } = await seed(tenantId, (runner) => new InterfaceFileExportService(interfaces).exportInterfaceFile(runner.manager, reader, {}, 'en', 'csv'));
+    const before = queries;
+    const answer = await upload('/interface-files/import', person, content);
+    assert.deepEqual(answer, check(rows, { unchanged: rows }));
+    return queries - before;
+  };
   await addVolume(tenantId, 1);
+  const singleCheck = await checked();
   const single = await counted();
   await addVolume(tenantId, 29);
+  await seed(tenantId, async (runner) => {
+    for (let tries = 0; Number((await one(runner, "SELECT count(*) AS n FROM audit_log WHERE tenant_id = $1 AND action = 'export'", [tenantId])).n) < 1; tries++) {
+      assert.ok(tries < 80, 'the export entry is written');
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  });
+  const thirtyCheck = await checked();
   const thirty = await counted();
   // Per interface: its row, two legs, one instance, two usages, one private link; once: a definition, a configuration, its link.
   assert.deepEqual([single.rows, thirty.rows], [7 + 3, 7 * 30 + 3]);
   assert.equal(thirty.queries, single.queries, 'as many queries for 1 and 30 interfaces');
+  assert.equal(thirtyCheck, singleCheck, 'as many queries to check 1 and 30 interfaces');
 }
 
 async function run() {
@@ -472,7 +551,10 @@ async function run() {
       ['open: the filters of the list and of the instances, unused definitions and configurations, ids of another workspace', () => withTargetModel(true, filters)],
       ['open: Infrastructure withheld, refused profiles, another workspace', () => withTargetModel(true, rights)],
       ['open: too many rows refused before the shared values are read, and after the links', () => withTargetModel(true, size)],
-      ['open: as many queries for 1 and 30 interfaces', () => withTargetModel(true, () => volume(tenants[2]))],
+      ['open: the exported file checked back unchanged, csv, French and the workbook, nothing written', () => withTargetModel(true, reimport)],
+      ['open: the check refuses the load, the rights and the ids of another workspace', () => withTargetModel(true, refusals)],
+      ['open: as many queries for 1 and 30 interfaces, to export and to check', () => withTargetModel(true, () => volume(tenants[2]))],
+      ['open: two instances of one name written by hand are both ambiguous', () => withTargetModel(true, homonyms)],
     ];
     for (const [name, scenario] of scenarios) {
       await scenario();

@@ -586,6 +586,7 @@ const KNOWN_IMPORT_ROUTES: Record<string, string> = {
   'POST /departments/import': 'departments',
   'POST /incidents/import': 'incidents',
   'POST /incidents/import-journal': 'incident_journal',
+  'POST /interface-files/import': 'interface_files',
   'POST /portfolio/projects/import': 'portfolio_projects',
   'POST /portfolio/requests/import': 'portfolio_requests',
   'POST /spend-items/budget-file/import': 'budget_lines',
