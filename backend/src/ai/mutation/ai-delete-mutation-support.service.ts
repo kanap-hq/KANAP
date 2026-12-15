@@ -19,6 +19,7 @@ import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager } from '../ai.types';
 import { AiDeleteImpact, AiInterfaceDeleteSharing } from '../ai-write-texts';
 import { Features } from '../../config/features';
+import { environmentRank, readInterfaceInstanceTitles } from './ai-interface-instance-titles';
 import { buildAiMutationAudit } from './ai-mutation-audit.util';
 import { AiBusinessRecordMutationSupportService } from './ai-business-record-mutation-support.service';
 import { AiDocumentMutationSupportService } from './ai-document-mutation-support.service';
@@ -111,8 +112,8 @@ function sharingKey(value: unknown): string {
   const sharing = value as Partial<AiInterfaceDeleteSharing>;
   return JSON.stringify([
     (sharing.instances ?? []).map((instance) => [instance.environment, instance.name ?? null, instance.unnamed ?? null]),
-    (sharing.configs_kept ?? []).map((config) => [config.name, config.environment, config.usages]),
-    (sharing.configs_unused ?? []).map((config) => [config.name, config.environment]),
+    (sharing.configs_kept ?? []).map((config) => [config.name, config.environment, config.applications ?? null, config.usages]),
+    (sharing.configs_unused ?? []).map((config) => [config.name, config.environment, config.applications ?? null]),
     sharing.legs_unused ?? [],
   ]);
 }
@@ -723,30 +724,31 @@ export class AiDeleteMutationSupportService {
   }
 
   /**
-   * What an interface's delete says of its instances and shared pieces, in one statement under its
-   * tenant (interface target model only; null when it is off or names nothing): its instances, by
-   * environment then age; the shared configurations its bindings use, with the usages of other
-   * interfaces each keeps; the half-interfaces of its legs no other interface uses. The delete
-   * cascades to the instances and keeps the shared pieces. The deleter administers the applications,
-   * whose module these pieces belong to: nothing is withheld here. No id reaches the card.
+   * What an interface's delete says of its instances and shared pieces, under its tenant (interface
+   * target model only; null when it is off or names nothing): its instances, as their tab orders and
+   * titles them (`readInterfaceInstanceTitles`); the shared configurations its bindings use, with the
+   * usages of other interfaces each keeps, two that would read the same told apart by the applications
+   * of their deployments; the half-interfaces of its legs no other interface uses. The delete cascades
+   * to the instances and keeps the shared pieces. The deleter administers the applications, whose
+   * module these pieces belong to: nothing is withheld here. No id reaches the card.
    */
   private async interfaceSharing(context: AiExecutionContextWithManager, interfaceId: string): Promise<AiInterfaceDeleteSharing | null> {
     if (!Features.INTERFACE_TARGET_MODEL) return null;
     const [row] = await context.manager.query(
       `SELECT
-         ARRAY(SELECT json_build_array(p.environment, NULLIF(btrim(p.name), ''))
-                 FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = $2
-                ORDER BY p.environment, p.created_at, p.id) AS instances,
          ARRAY(SELECT json_build_array(s.name, src.environment, dst.environment,
                         (SELECT count(*)::int FROM interface_bindings o
-                          WHERE o.tenant_id = c.tenant_id AND o.shared_config_id = c.id AND o.interface_id <> $2))
+                          WHERE o.tenant_id = c.tenant_id AND o.shared_config_id = c.id AND o.interface_id <> $2),
+                        sa.name, ta.name)
                  FROM interface_shared_configs c
                  JOIN interface_shared_legs s ON s.tenant_id = c.tenant_id AND s.id = c.shared_leg_id
                  JOIN app_instances src ON src.tenant_id = c.tenant_id AND src.id = c.source_instance_id
                  JOIN app_instances dst ON dst.tenant_id = c.tenant_id AND dst.id = c.target_instance_id
+                 JOIN applications sa ON sa.tenant_id = src.tenant_id AND sa.id = src.application_id
+                 JOIN applications ta ON ta.tenant_id = dst.tenant_id AND ta.id = dst.application_id
                 WHERE c.tenant_id = $1 AND c.id IN (SELECT b.shared_config_id FROM interface_bindings b
                                                      WHERE b.tenant_id = $1 AND b.interface_id = $2 AND b.shared_config_id IS NOT NULL)
-                ORDER BY lower(s.name), src.environment, dst.environment, c.id) AS configs,
+                ORDER BY lower(s.name), lower(sa.name), lower(ta.name), c.id) AS configs,
          ARRAY(SELECT s.name FROM interface_shared_legs s
                 WHERE s.tenant_id = $1
                   AND s.id IN (SELECT l.shared_leg_id FROM interface_legs l
@@ -756,27 +758,26 @@ export class AiDeleteMutationSupportService {
                 ORDER BY lower(s.name), s.id) AS legs`,
       [context.tenantId, interfaceId],
     );
-    const instances = (row?.instances ?? []) as Array<[string, string | null]>;
-    const count = (environment: string, unnamedOnly: boolean) => instances
-      .filter(([other, name]) => other === environment && (!unnamedOnly || !name)).length;
-    const ranks = new Map<string, number>();
+    const titles = await readInterfaceInstanceTitles(context.manager, context.tenantId, [interfaceId]);
     const sharing: AiInterfaceDeleteSharing = {
-      // As its tab names it: a name; else nothing when alone in its environment, "No name" or "No name n" among several.
-      instances: instances.map(([environment, name]) => {
-        if (name || count(environment, false) === 1) return { environment, name };
-        const rank = (ranks.get(environment) ?? 0) + 1;
-        ranks.set(environment, rank);
-        return { environment, name, unnamed: count(environment, true) === 1 ? 0 : rank };
-      }),
+      instances: [...titles.values()].map(({ environment, name, unnamed }) => ({ environment, name, ...(unnamed === undefined ? {} : { unnamed }) })),
       configs_kept: [],
       configs_unused: [],
       legs_unused: (row?.legs ?? []).map(String),
     };
-    for (const [name, source, target, usages] of (row?.configs ?? []) as Array<[string, string, string, number]>) {
+    // By name, then environment in the screen's order (the source's, then the target's).
+    const configs = ((row?.configs ?? []) as Array<[string, string, string, number, string, string]>)
+      .map(([name, source, target, usages, sourceApp, targetApp]) => ({ name, source, target, usages: Number(usages), applications: `${sourceApp}${ENVIRONMENT_ARROW}${targetApp}` }))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+        || environmentRank(a.source) - environmentRank(b.source) || environmentRank(a.target) - environmentRank(b.target));
+    const label = (config: (typeof configs)[number]) => `${config.name}|${config.source}|${config.target}`;
+    for (const config of configs) {
       // A configuration across environments names both (`ENVIRONMENT_ARROW`), each worded at the presentation.
-      const environment = source === target ? source : `${source}${ENVIRONMENT_ARROW}${target}`;
-      if (Number(usages) > 0) sharing.configs_kept.push({ name, environment, usages: Number(usages) });
-      else sharing.configs_unused.push({ name, environment });
+      const environment = config.source === config.target ? config.source : `${config.source}${ENVIRONMENT_ARROW}${config.target}`;
+      const twin = configs.filter((other) => label(other) === label(config)).length > 1;
+      const entry = { name: config.name, environment, ...(twin ? { applications: config.applications } : {}) };
+      if (config.usages > 0) sharing.configs_kept.push({ ...entry, usages: config.usages });
+      else sharing.configs_unused.push(entry);
     }
     const empty = !sharing.instances.length && !sharing.configs_kept.length && !sharing.configs_unused.length && !sharing.legs_unused.length;
     return empty ? null : sharing;

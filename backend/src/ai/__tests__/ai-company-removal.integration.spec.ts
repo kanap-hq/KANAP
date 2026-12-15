@@ -331,9 +331,55 @@ async function testInstanceAndUnboundStepLines() {
   });
 }
 
+/**
+ * Two unnamed instances of one environment (IF08e review): the card titles the one that loses the
+ * company "No name n" as its tab does (by id, whatever the creation dates), never by its route; renaming
+ * it between the card and the approval refuses the approval, nothing written.
+ */
+async function testTwoInstancesOfOneEnvironment() {
+  await inTenant(async (env) => {
+    const A = await env.company('Armor');
+    const B = await env.company('Breizh');
+    const X = await env.app('Xerus', [A, B]);
+    const Y = await env.app('Yole', [A, B]);
+    const feed = await env.intf('Feed', X, Y, []);
+    const one = async (sql: string, ...args: string[]) => String((await env.m.query(sql, [env.tenantId, ...args]))[0].id);
+    const deployment = (app: string) => one(`INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'prod', 'Main') RETURNING id`, app);
+    const [xProd, yProd] = [await deployment(X), await deployment(Y)];
+    // The larger id created first, and it alone loses Breizh: the tab numbers it 2.
+    const [small, large] = [randomUUID(), randomUUID()].sort();
+    for (const [path, created, restriction, order] of [[large, '2020-01-01', [A, B], '0'], [small, '2021-01-01', [A], '1']] as const) {
+      await env.m.query(`INSERT INTO interface_instances (tenant_id, id, interface_id, environment, lifecycle, created_at) VALUES ($1, $2, $3, 'prod', 'active', $4)`,
+        [env.tenantId, path, feed, created]);
+      await env.m.query(`INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id) SELECT $1, $2, unnest($3::uuid[])`, [env.tenantId, path, restriction]);
+      const leg = await one(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+        VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', $3::int) RETURNING id`, feed, order);
+      await env.m.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id)
+        VALUES ($1, $2, $3, $4, 'prod', $5, $6)`, [env.tenantId, feed, path, leg, xProd, yProd]);
+    }
+    const context = { manager: env.m, tenantId: env.tenantId, userId: await env.user('Administrator', null) } as any;
+    const ask = { entity_type: 'applications' as const, ref: Y, relation: 'companies', remove: [B] };
+    const before = Features.INTERFACE_TARGET_MODEL;
+    try {
+      Features.INTERFACE_TARGET_MODEL = true;
+      const prepared = await env.kad.prepareUpdatePreview(context, ask);
+      const card = env.kad.presentPreview(preview(prepared), 'fr');
+      assert.match(String(card.changes.interface_instances_restricted?.from), /^\S+ - Feed, Prod · Sans nom 2 \(Breizh\)$/, 'the tab\'s title, never the route');
+      await env.m.query(`UPDATE interface_instances SET name = 'Renamed' WHERE tenant_id = $1 AND id = $2`, [env.tenantId, large]);
+      await assert.rejects(env.kad.executePreview(context, preview(prepared)),
+        (error: any) => error.getStatus() === 409 && error.message === 'The Companies relation changed after the preview was created.');
+      const kept = await env.m.query(`SELECT company_id::text AS id FROM interface_instance_companies WHERE tenant_id = $1 AND interface_instance_id = $2 ORDER BY 1`, [env.tenantId, large]);
+      assert.deepEqual(kept.map((row: any) => row.id), [A, B].sort(), 'nothing written');
+    } finally {
+      Features.INTERFACE_TARGET_MODEL = before;
+    }
+  });
+}
+
 void runSpecs('ai-company-removal', [
   ['the refusals of an interface instance', testInterfaceInstanceRefusals],
   ['the instance and the leg left without a binding on the card', testInstanceAndUnboundStepLines],
+  ['two unnamed instances of one environment on the card', testTwoInstancesOfOneEnvironment],
   ['a link added during approval cannot replace the approved fingerprint', linkAfterApprovalCheck],
   ['an interface\'s restriction written by Kad', testInterfaceRestriction],
   ['the whole group by Kad', testWholeGroup],

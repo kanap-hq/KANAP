@@ -57,7 +57,7 @@ import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager, AiMutationPreviewChangeDto, AiPreviewClassificationCatalog } from '../ai.types';
 import { previewFieldOrder } from './ai-preview-field-order';
 import { buildAiMutationAudit } from './ai-mutation-audit.util';
-import { companyRemovalCardChanges, companyRemovalRefusal, storedCompanyRemoval, storedUnboundSteps, type UnboundStep } from './ai-company-removal-card';
+import { companyRemovalCardChanges, companyRemovalRefusal, removalTitlesKey, storedCompanyRemoval, storedUnboundSteps, type UnboundStep } from './ai-company-removal-card';
 import type { CompanyRemovalItem } from '../../applications/application-company-removal';
 import { aiParticipationScopeSql } from '../query/ai-query-scope.util';
 import {
@@ -2393,7 +2393,7 @@ export class AiBusinessRecordMutationSupportService {
     return {
       companies,
       departments,
-      removal: storedCompanyRemoval(removal),
+      removal: await storedCompanyRemoval(context.manager, context.tenantId, removal),
     };
   }
 
@@ -2730,7 +2730,8 @@ export class AiBusinessRecordMutationSupportService {
     if (cleared) {
       const now = await this.wholeGroupClearance(context, preview.target_entity_id);
       const ids = (rows: NamedRow[]) => rows.map((row) => row.id).sort().join(',');
-      if (ids(now.companies) !== ids(cleared.companies) || ids(now.departments) !== ids(cleared.departments)) {
+      if (ids(now.companies) !== ids(cleared.companies) || ids(now.departments) !== ids(cleared.departments)
+        || removalTitlesKey(now.removal) !== removalTitlesKey(cleared.removal)) {
         throw new ConflictException('Companies and departments changed after the preview was created.');
       }
     }

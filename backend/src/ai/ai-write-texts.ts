@@ -1391,8 +1391,9 @@ export type AiDeleteImpact = {
 export type AiInterfaceDeleteSharing = {
   /** `unnamed`: 0 for the only instance without a name among several of its environment, n for the n-th of several. */
   instances: Array<{ environment: string; name: string | null; unnamed?: number }>;
-  configs_kept: Array<{ name: string; environment: string; usages: number }>;
-  configs_unused: Array<{ name: string; environment: string }>;
+  /** `applications`: those of its two deployments, only when another configuration would read the same. */
+  configs_kept: Array<{ name: string; environment: string; applications?: string; usages: number }>;
+  configs_unused: Array<{ name: string; environment: string; applications?: string }>;
   legs_unused: string[];
 };
 
@@ -1530,7 +1531,7 @@ const DELETE_SHARING_LABELS: Record<'instances' | 'configs_kept' | 'configs_unus
 };
 
 /** "No name", "No name 2": an instance without a name among several of its environment, as its tab says it. */
-function unnamedInstanceText(language: AiWriteLanguage, rank: number): string {
+export function unnamedInstanceText(language: AiWriteLanguage, rank: number): string {
   const word = { en: 'No name', fr: 'Sans nom', de: 'Ohne Namen', es: 'Sin nombre' }[language];
   return rank > 0 ? `${word} ${rank}` : word;
 }
@@ -1554,8 +1555,8 @@ function deleteSharingLines(language: AiWriteLanguage, sharing: AiInterfaceDelet
   const lists: Array<[keyof typeof DELETE_SHARING_LABELS, string[]]> = [
     ['instances', sharing.instances.map((instance) => [instance.environment,
       instance.name ?? (instance.unnamed === undefined ? null : unnamedInstanceText(language, instance.unnamed))].filter(Boolean).join(' · '))],
-    ['configs_kept', sharing.configs_kept.map((config) => `${config.name} (${config.environment}, ${usagesLeftText(language, config.usages)})`)],
-    ['configs_unused', sharing.configs_unused.map((config) => `${config.name} (${config.environment})`)],
+    ['configs_kept', sharing.configs_kept.map((config) => `${config.name} (${[config.environment, config.applications, usagesLeftText(language, config.usages)].filter(Boolean).join(', ')})`)],
+    ['configs_unused', sharing.configs_unused.map((config) => `${config.name} (${[config.environment, config.applications].filter(Boolean).join(', ')})`)],
     ['legs_unused', sharing.legs_unused],
   ];
   return lists.filter(([, names]) => names.length > 0)

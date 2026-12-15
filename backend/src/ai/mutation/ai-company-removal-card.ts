@@ -5,15 +5,16 @@ import {
   type CompanyRemoval,
   type CompanyRemovalEffects,
   type CompanyRemovalItem,
-  type InstancePath,
 } from '../../applications/application-company-removal';
 import { businessContributorScope, moduleRightRequired } from '../../auth/module-right-required';
 import { Features } from '../../config/features';
 import type { DeploymentOption } from '../../interface-bindings/binding-rule';
+import type { EntityManager } from 'typeorm';
+import { readInterfaceInstanceTitles } from './ai-interface-instance-titles';
 import type { AiMutationPreviewChangeDto } from '../ai.types';
 import { ENVIRONMENT_LABELS } from '../ai-code-names';
 import { aiDeploymentCardLabel } from '../ai-deployment-read';
-import type { AiWriteLanguage } from '../ai-write-texts';
+import { unnamedInstanceText, type AiWriteLanguage } from '../ai-write-texts';
 
 /** The line of the deployments deleted with their last company removed. */
 export const DEPLOYMENTS_DELETED_LABEL = 'Deployments deleted, their only company removed, with their bindings and server assignments';
@@ -21,7 +22,10 @@ export const DEPLOYMENTS_DELETED_LABEL = 'Deployments deleted, their only compan
 export const DEPLOYMENTS_DELETED_DIRECT_LABEL = 'Deployments deleted, with their bindings and server assignments';
 
 /** A step a thread leaves without a binding, in an interface it keeps. */
-export type UnboundStep = CompanyRemovalEffects['unbound_steps'][number];
+export type UnboundStep = CompanyRemovalEffects['unbound_steps'][number] & { interface_instance_unnamed?: number };
+
+/** An interface instance item as a card stores it: its rank among the unnamed of its environment, when it needs one. */
+type Titled = { unnamed?: number };
 
 /** The names a line of the interface target model shows before it counts the rest (`+3`). */
 export const REMOVAL_LINE_NAMED = 10;
@@ -75,10 +79,10 @@ export function companyRemovalCardChanges(
   const optionName = (deployment: DeploymentOption) => aiDeploymentCardLabel(
     { ...deployment, companies: deployment.companies.map((company) => company.name) }, environmentName(deployment.environment), language);
   const deploymentName = (item: CompanyRemovalItem, fallback: string) => (item.deployment ? optionName(item.deployment) : fallback);
-  // An interface instance by its environment and name; one without a name among several of its environment, by the ends of its route.
-  const instanceName = (environment: string, name: string | null | undefined, path: InstancePath | undefined) => (name || !path
-    ? [environmentName(environment), name].filter(Boolean).join(' · ')
-    : `${optionName(path.source)} → ${optionName(path.target)}`);
+  // An interface instance by its environment and name; one without a name among several of its environment, "No name n"
+  // as its tab and the delete card title it (`unnamed`, set when the card was stored).
+  const instanceName = (environment: string, name: string | null | undefined, unnamed: number | undefined) => [environmentName(environment),
+    name || (unnamed === undefined ? null : unnamedInstanceText(language, unnamed))].filter(Boolean).join(' · ');
   line('deployments_restricted', 'Deployments that lose the company',
     items.filter((item) => item.type === 'deployment' && item.action === 'remove_companies').map((item) => ({ name: `${deploymentName(item, item.name)} (${companiesOf(item)})` })));
   // A deployment deleted with what it carries: its server assignments, its bindings and their links to flows, counted.
@@ -122,13 +126,13 @@ export function companyRemovalCardChanges(
     line('interface_instances_restricted', 'Interface instances that lose the company',
       items.filter((item) => item.type === 'interface_instance' && item.action === 'remove_companies' && item.interface_instance).map((item) => {
         const instance = item.interface_instance!;
-        return { name: `${named(item)}, ${instanceName(instance.environment, instance.name, instance.path)} (${companiesOf(item)})` };
+        return { name: `${named(item)}, ${instanceName(instance.environment, instance.name, (instance as Titled).unnamed)} (${companiesOf(item)})` };
       }), true);
     const groups = new Map<string, { name: string; legs: Set<number> }>();
     for (const step of unboundSteps) {
       const key = `${step.interface_id}|${step.environment}|${step.interface_instance_id ?? ''}`;
       const group = groups.get(key) ?? {
-        name: `${named(step)}, ${instanceName(step.environment, step.interface_instance_name, step.interface_instance_path)}`,
+        name: `${named(step)}, ${instanceName(step.environment, step.interface_instance_name, step.interface_instance_unnamed)}`,
         legs: new Set<number>(),
       };
       group.legs.add(step.order_index);
@@ -144,10 +148,40 @@ export function companyRemovalCardChanges(
  * A thread as a card stores it (`thread_removal`, `audience_effects.removal`, `audience_cleared.removal`):
  * its fingerprint and items; with the interface target model, its steps left without a binding too.
  */
-export function storedCompanyRemoval(removal: CompanyRemoval): { fingerprint: string; items: CompanyRemovalItem[]; unbound_steps?: UnboundStep[] } | null {
+export async function storedCompanyRemoval(
+  mg: EntityManager, tenantId: string, removal: CompanyRemoval,
+): Promise<{ fingerprint: string; items: CompanyRemovalItem[]; unbound_steps?: UnboundStep[] } | null> {
   if (!removal.fingerprint) return null;
-  const steps = Features.INTERFACE_TARGET_MODEL ? removal.effects.unbound_steps : [];
-  return { fingerprint: removal.fingerprint, items: removal.items, ...(steps.length ? { unbound_steps: steps } : {}) };
+  if (!Features.INTERFACE_TARGET_MODEL) return { fingerprint: removal.fingerprint, items: removal.items };
+  // The rank of an instance without a name among several of its environment, read once for the interfaces named.
+  const instances = removal.items.filter((item) => item.type === 'interface_instance' && item.interface_instance);
+  const steps = removal.effects.unbound_steps;
+  const titles = await readInterfaceInstanceTitles(mg, tenantId,
+    [...instances.map((item) => item.interface_instance!.interface_id), ...steps.filter((step) => step.interface_instance_id).map((step) => step.interface_id)]);
+  const rank = (id: string | null) => (id ? titles.get(id)?.unnamed : undefined);
+  const items = removal.items.map((item) => (item.type === 'interface_instance' && item.interface_instance && rank(item.id) !== undefined
+    ? { ...item, interface_instance: { ...item.interface_instance, unnamed: rank(item.id) } }
+    : item));
+  // A step's instance by its name even when alone in its environment, as its tab shows it.
+  const titled: UnboundStep[] = steps.map((step) => {
+    const title = step.interface_instance_id ? titles.get(step.interface_instance_id) : undefined;
+    if (!title) return step;
+    return { ...step, interface_instance_name: title.name, ...(title.unnamed === undefined ? {} : { interface_instance_unnamed: title.unnamed }) };
+  });
+  return { fingerprint: removal.fingerprint, items, ...(titled.length ? { unbound_steps: titled } : {}) };
+}
+
+/**
+ * The instances a stored thread names, by their titles (name, rank among the unnamed): compared at the
+ * approval with the thread read again, as the fingerprint does not hold names. Empty with the model off.
+ */
+export function removalTitlesKey(removal: { items?: CompanyRemovalItem[]; unbound_steps?: UnboundStep[] } | null | undefined): string {
+  if (!Features.INTERFACE_TARGET_MODEL || !removal) return '';
+  const instances = (removal.items ?? []).filter((item) => item.type === 'interface_instance' && item.interface_instance)
+    .map((item) => `${item.id}|${item.interface_instance!.name ?? ''}|${(item.interface_instance as Titled).unnamed ?? ''}`);
+  const steps = (removal.unbound_steps ?? []).filter((step) => step.interface_instance_id)
+    .map((step) => `${step.interface_instance_id}|${step.interface_instance_name ?? ''}|${step.interface_instance_unnamed ?? ''}`);
+  return [...new Set([...instances, ...steps])].sort().join(',');
 }
 
 /** The `unbound_steps` a card stored, read defensively (none in a card made before, or with the model off). */
