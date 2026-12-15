@@ -465,6 +465,8 @@
       "idColumn": "ID"
     },
     "fields": {
+      "intent": "Empreinte de la demande",
+      "result": "Résultat",
       "roadmap_settings": "Paramètres de planification",
       "roadmap_max_parallel": "Projets simultanés par personne",
       "roadmap_allow_pause": "Pause permise pour respecter les priorités",
@@ -2009,6 +2011,7 @@
       "interface_mapping_sets": "Jeux de mappage d'interface",
       "interface_middleware_applications": "Middlewares des interfaces",
       "interface_owners": "Responsables d'interface",
+      "interface_series": "Séries d'interfaces",
       "interface_shared_configs": "Configurations d'interface partagées",
       "interface_shared_legs": "Tronçons d'interface partagés",
       "interfaces": "Interfaces",

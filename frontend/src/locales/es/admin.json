@@ -465,6 +465,8 @@
       "idColumn": "ID"
     },
     "fields": {
+      "intent": "Huella de la solicitud",
+      "result": "Resultado",
       "roadmap_settings": "Configuración de planificación",
       "roadmap_max_parallel": "Proyectos simultáneos por persona",
       "roadmap_allow_pause": "Pausa permitida para respetar las prioridades",
@@ -2009,6 +2011,7 @@
       "interface_mapping_sets": "Conjuntos de mapeo de interfaz",
       "interface_middleware_applications": "Middleware de las interfaces",
       "interface_owners": "Responsables de interfaz",
+      "interface_series": "Series de interfaces",
       "interface_shared_configs": "Configuraciones de interfaz compartidas",
       "interface_shared_legs": "Tramos de interfaz compartidos",
       "interfaces": "Interfaces",

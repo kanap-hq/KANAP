@@ -2572,6 +2572,45 @@
       "writer": "audit/security-events.ts#importEventEntry"
     }
   ],
+  "interface_series": [
+    {
+      "writer": "interface-series/interface-series.service.ts#InterfaceSeriesService.apply",
+      "action": "create",
+      "before": null,
+      "after": {
+        "intent": "4f2a9c1e7b3d5a6f8e0c2b4d6f8a1c3e5b7d9f0a2c4e6b8d0f1a3c5e7b9d2f4a",
+        "result": {
+          "shared_leg_id": "7c0b9a1e-4f3d-4b2a-9e8d-1c2b3a4d5e6f",
+          "rows": [
+            {
+              "row": 0,
+              "interface": { "id": "2b6f0d4e-8a1c-4e3f-9b7d-5c2a1e0f3d4b", "interface_reference": "INT-13", "created": true },
+              "instances": [
+                {
+                  "id": "9e1d3c5b-7a2f-4c6e-8b0d-2f4a6c8e0b1d",
+                  "environment": "prod",
+                  "name": null,
+                  "created": true,
+                  "bindings": [
+                    { "leg_type": "extract", "shared_config_id": "5a7c9e1b-3d5f-4a8c-9e2b-4d6f8a0c2e4b", "shared": true, "source_environment": "prod", "target_environment": "prod", "cross_environment": false, "outside_interface_instance_environment": false },
+                    { "leg_type": "load", "shared_config_id": null, "shared": false, "source_environment": "prod", "target_environment": "prod", "cross_environment": false, "outside_interface_instance_environment": false }
+                  ],
+                  "signals": ["INTERFACE_PATH_MISSING_RELAY"]
+                }
+              ],
+              "shared_leg_change": null,
+              "to_complete": [
+                { "interface_instance_id": null, "environment": null, "leg_type": "transform" },
+                { "interface_instance_id": null, "environment": null, "leg_type": "load" },
+                { "interface_instance_id": "9e1d3c5b-7a2f-4c6e-8b0d-2f4a6c8e0b1d", "environment": "prod", "leg_type": "transform" }
+              ],
+              "not_copied": ["endpoints", "transformation", "mapping", "network_links", "dependencies"]
+            }
+          ]
+        }
+      }
+    }
+  ],
   "share": [
     {
       "action": "share",

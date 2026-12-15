@@ -169,7 +169,8 @@ async function testFiveRowsWithAnInstanceRestriction() {
         ['binding', 'delete', toB.binding, 'target', ['Armor']],
         ['interface_instance', 'remove_companies', toGroup.id, undefined, ['Breizh']],
       ], 'A → B breaks on the target; A → shared keeps its binding and loses Breizh; the instance left without binding is no item');
-      assert.deepEqual(removal.items[1].interface_instance, { interface_id: I1.id, environment: 'prod' });
+      assert.deepEqual(removal.items[1].interface_instance, { interface_id: I1.id, environment: 'prod', name: 'To group', kept: [{ id: w.A, name: 'Armor' }] },
+        'named by its interface, its attachment and its own name, with what its restriction keeps');
       assert.deepEqual(removal.effects.unbound_steps, [], 'the step stays bound in production by the other instance');
       assert.deepEqual(removal.blockers, []);
       await refused(w, () => w.restrictions.bulkReplaceCompanies(I1.id, [w.A], w.admin, m(w)), 409, 'INTERFACE_COMPANY_REMOVAL_HAS_EFFECTS', 'without the preview');
@@ -181,6 +182,7 @@ async function testFiveRowsWithAnInstanceRestriction() {
       const crossed = await w.restrictions.previewCompanies(I2.id, [w.A], w.admin, m(w));
       assert.deepEqual(crossed.removal.items.map((item) => [item.type, item.id, item.companies.map((c) => c.name)]), [['interface_instance', crossing.id, ['Breizh']]],
         'Vannes holds no company of A: its side is free, the binding stays');
+      assert.deepEqual(crossed.removal.items[0].interface_instance, { interface_id: I2.id, environment: 'prod', name: null, kept: [{ id: w.A, name: 'Armor' }] }, 'an instance without a name');
       await w.restrictions.bulkReplaceCompanies(I2.id, [w.A], w.admin, { ...m(w), removalFingerprint: crossed.removal.fingerprint });
       assert.deepEqual([await bindingsOf(w, I2.id), await restrictionOf(w, crossing.id)], [[crossing.binding], [w.A]]);
 
@@ -207,6 +209,7 @@ async function testLastCompanyBlocks() {
     const body = { company_ids: [w.A] };
     const { removal } = await w.owners.previewCompaniesAndDepartments(Y, body, w.admin, m(w));
     assert.deepEqual(removal.items.map((item) => [item.type, item.action, item.id]), [['interface_instance', 'remove_companies', atB.id]]);
+    assert.deepEqual(removal.items[0].interface_instance?.kept, [], 'it would keep none of its interface\'s companies');
     assert.deepEqual(removal.blockers, [{ code: 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED', resource: null, level: null, item_ids: [atB.id] }],
       'named by the instance alone');
     await refused(w, () => w.owners.replaceCompaniesAndDepartments(Y, body, w.admin, m(w)), 409, 'APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS', 'without the preview');
@@ -255,6 +258,105 @@ async function testOnlyTheEmptiedInstanceGoes() {
       ], 'the instance removed once, each link and the connection changed recorded');
       assert.equal(audit.find((row) => row.table_name === 'interface_instances')?.record_id, south.id);
       assert.ok(audit.every((row) => row.source === 'company_removal' && row.source_ref === audit[0].source_ref), 'one operation');
+    });
+  });
+}
+
+/** The statement that names the instances of a thread, spied on: its calls and their parameters. */
+const NAMES_SQL = 'FROM interface_instances WHERE tenant_id = $1 AND id = ANY';
+async function spyNames<T>(w: World, work: () => Promise<T>): Promise<{ result: T; calls: unknown[][] }> {
+  const runner = w.runner as any;
+  const original = runner.query.bind(runner);
+  const calls: unknown[][] = [];
+  runner.query = (sql: string, params: unknown[], ...rest: unknown[]) => {
+    if (typeof sql === 'string' && sql.includes(NAMES_SQL)) calls.push(params);
+    return original(sql, params, ...rest);
+  };
+  try {
+    return { result: await work(), calls };
+  } finally {
+    runner.query = original;
+  }
+}
+
+/**
+ * Three instances of the same attachment lose their binding with the deployment xB: each leaves its
+ * step, named by the instance (the one without a name by the deployments at the ends of its route), in
+ * the same order from the three entry points; the step of an interface with one instance there is not
+ * named. The names are read in the plan's tenant only, another tenant holding an instance as well.
+ */
+async function testStepsNamedByTheirInstance() {
+  await inRolledBackTransaction(async (runner) => {
+    const other = await seedWorld(runner, await seedTenant(runner, 'removal-instances-other'));
+    const [otherX, otherY] = [await other.app('Xerus', [other.A, other.B]), await other.app('Yole', [other.A, other.B])];
+    await other.flow(await other.intf('Feed', otherX, otherY), [], await other.deployment(otherX, []), await other.deployment(otherY, []), 'North');
+    const w = await seedWorld(runner, await seedTenant(runner, 'removal-instances'));
+    const X = await w.app('Xerus', [w.A, w.B]);
+    const Y = await w.app('Yole', [w.A, w.B]);
+    const xB = await w.deployment(X, [w.B]);
+    const yShared = await w.deployment(Y, []);
+    const yLab = await w.deployment(Y, [], 'Lab');
+    const I = await w.intf('Feed', X, Y);
+    const J = await w.intf('Return', X, Y);
+    await withMultipleProductions(w.runner, async () => {
+      const north = await w.flow(I, [], xB, yShared, 'North');
+      const south = await w.flow(I, [], xB, yShared, 'South');
+      const unnamed = await w.flow(I, [], xB, yLab);
+      const alone = await w.flow(J, [], xB, yShared, 'Alone');
+      const stepsOf = (removal: { effects: { unbound_steps: Array<Record<string, any>> } }) => removal.effects.unbound_steps.map((step) => [
+        step.name, step.interface_instance_id, 'interface_instance_name' in step ? step.interface_instance_name : '-',
+        step.interface_instance_path ? `${step.interface_instance_path.source.id} > ${step.interface_instance_path.target.id}` : '-',
+      ]);
+      const feed = [['Feed', unnamed.id, null, `${xB} > ${yLab}`], ['Feed', north.id, 'North', '-'], ['Feed', south.id, 'South', '-']];
+      const body = { company_ids: [w.A] };
+      const fromApplication = await spyNames(w, () => w.owners.previewCompaniesAndDepartments(X, body, w.admin, m(w)));
+      const fromDeployment = await spyNames(w, () => w.instances.previewUpdate(xB, { company_ids: [] }, w.admin, opts(w)));
+      const fromRestriction = await spyNames(w, () => w.restrictions.previewCompanies(I.id, [w.A], w.admin, m(w)));
+      assert.deepEqual(stepsOf(fromApplication.result.removal), [...feed, ['Return', alone.id, '-', '-']], 'from the application: in a stable order');
+      assert.deepEqual(stepsOf(fromDeployment.result.removal), [...feed, ['Return', alone.id, '-', '-']], 'from the deployment');
+      assert.deepEqual(stepsOf(fromRestriction.result.removal), feed, 'from the restriction of the interface');
+      for (const { calls } of [fromApplication, fromDeployment, fromRestriction]) {
+        assert.deepEqual(calls.map((params) => [params[0], [...(params[1] as string[])].sort()]), [[w.tenantId, [north.id, south.id, unnamed.id].sort()]],
+          'one statement, in the plan\'s tenant, for the instances of the attachment with several');
+      }
+      const { removal } = fromApplication.result;
+      await w.owners.replaceCompaniesAndDepartments(X, { ...body, removal_fingerprint: removal.fingerprint }, w.admin, m(w));
+      assert.deepEqual(await bindingsOf(w, I.id), [], 'the thread ran with its fingerprint');
+    });
+  });
+}
+
+/** A plan of today (one instance per attachment, no restriction): its steps name no instance, and the names are never read. */
+async function testTodayNamesNothing() {
+  await inWorld(async (w) => {
+    const X = await w.app('Xerus', [w.A, w.B]);
+    const Y = await w.app('Yole', [w.A, w.B]);
+    const xB = await w.deployment(X, [w.B]);
+    const feed = await w.flow(await w.intf('Feed', X, Y), [], xB, await w.deployment(Y, []), 'North');
+    const { result, calls } = await spyNames(w, () => w.owners.previewCompaniesAndDepartments(X, { company_ids: [w.A] }, w.admin, m(w)));
+    assert.deepEqual(result.removal.effects.unbound_steps.map((step) => [step.interface_instance_id, Object.keys(step).sort().join()]),
+      [[feed.id, 'environment,interface_id,interface_instance_id,leg_type,name,order_index,reference']]);
+    assert.deepEqual(calls, [], 'no statement names an instance');
+  });
+}
+
+/** Two instances without a name in one attachment, both narrowed: each item names the deployments at the ends of its route. */
+async function testUnnamedInstancesByTheirRoute() {
+  await inWorld(async (w) => {
+    const X = await w.app('Xerus', [w.A, w.B]);
+    const Y = await w.app('Yole', [w.A, w.B]);
+    const xS = await w.deployment(X, []);
+    const [yS, yLab] = [await w.deployment(Y, []), await w.deployment(Y, [], 'Lab')];
+    const I = await w.intf('Feed', X, Y);
+    await withMultipleProductions(w.runner, async () => {
+      const toGroup = await w.flow(I, [w.A, w.B], xS, yS);
+      const toLab = await w.flow(I, [w.A, w.B], xS, yLab);
+      const { removal } = await w.restrictions.previewCompanies(I.id, [w.A], w.admin, m(w));
+      const routes = Object.fromEntries(removal.items.map((item) => [item.id, [
+        item.interface_instance?.name, `${item.interface_instance?.path?.source.id} > ${item.interface_instance?.path?.target.id}`,
+        item.interface_instance?.path?.target.name,
+      ]]));
+      assert.deepEqual(routes, { [toGroup.id]: [null, `${xS} > ${yS}`, null], [toLab.id]: [null, `${xS} > ${yLab}`, 'Lab'] });
     });
   });
 }
@@ -506,6 +608,9 @@ void runSpecs('company-removal-instances', [
   ['the five rows with an instance restriction', testFiveRowsWithAnInstanceRestriction],
   ['the last company of a restriction blocks', testLastCompanyBlocks],
   ['only the emptied instance goes', testOnlyTheEmptiedInstanceGoes],
+  ['steps named by their instance', testStepsNamedByTheirInstance],
+  ['a plan of today names no instance', testTodayNamesNothing],
+  ['instances without a name told apart by their route', testUnnamedInstancesByTheirRoute],
   ['a shared usage is detached', testSharedUsageDetached],
   ['rights and two tenants', testRightsAndTwoTenants],
   ['a restriction changed since the preview', testRestrictionChangedSincePreview],

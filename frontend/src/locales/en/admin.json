@@ -465,6 +465,8 @@
       "idColumn": "ID"
     },
     "fields": {
+      "intent": "Request fingerprint",
+      "result": "Result",
       "roadmap_settings": "Planning settings",
       "roadmap_max_parallel": "Simultaneous projects per person",
       "roadmap_allow_pause": "Pause allowed to respect priorities",
@@ -2009,6 +2011,7 @@
       "interface_mapping_sets": "Interface mapping sets",
       "interface_middleware_applications": "Interface middleware",
       "interface_owners": "Interface owners",
+      "interface_series": "Interface series",
       "interface_shared_configs": "Shared interface configurations",
       "interface_shared_legs": "Shared interface legs",
       "interfaces": "Interfaces",
