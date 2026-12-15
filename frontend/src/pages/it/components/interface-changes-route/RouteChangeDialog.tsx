@@ -1,41 +1,53 @@
 import React from 'react';
-import { Box, MenuItem, Select, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../../../api';
 import type { InterfaceChangeBlocker, InterfaceRouteChangeCommand, InterfaceRouteChangePreview } from '../../../../api/endpoints/interfaceChanges';
-import { PropertyRow } from '../../../../components/design';
 import InterfaceChangeDialog from '../../../../components/interface-changes/InterfaceChangeDialog';
 import { useInterfaceChange } from '../../../../components/interface-changes/useInterfaceChange';
-import { drawerMenuItemSx, drawerSelectSx } from '../../../../theme/formSx';
 import { legTypeLabel, routeTypeLabel } from '../../../../utils/interfaceLegType';
 import { deploymentText, instanceLabel, usageText } from '../interface-instances/labels';
 import type { InstanceUsage, InterfaceInstancesRead } from '../interface-instances/types';
-import { useSharingWords, type SharingLeg } from '../interface-sharing/sharedLegs';
-import type { ApplicationOption, InterfaceDetail } from '../interface-workspace/types';
+import { SHARED_LEGS_KEY, useSharingWords, type SharingLeg } from '../interface-sharing/sharedLegs';
+import type { ApplicationOption } from '../interface-workspace/types';
+import RouteRuleChoices, { REMOVE_RULE } from './RouteRuleChoices';
 import { ROUTE_LEGS, ruleLegsKey } from './routeChange';
 
+type Command = InterfaceRouteChangeCommand;
+type Preview = InterfaceRouteChangePreview;
+/** The interface as this window reads it: instances and legs to name the preview, middleware by name. */
+type InterfaceRead = InterfaceInstancesRead & { middleware?: Array<{ name: string }> };
 type MappingRule = { id: string; title: string; applies_to_leg_id?: string | null };
 type ConnectionLink = { connection: { id: string; name?: string | null; connection_reference?: string | null } };
 
 const base = 'workspace.interface.routeChange';
 const instancesBase = 'workspace.interface.instances';
-const REMOVE = 'remove';
 /** Not a refusal of the server: the confirmation waits for a choice on every mapping rule. */
 const RULES_TO_PLACE = 'mapping_rules_to_place';
-const textSx = { fontSize: 13 } as const;
-const listSx = { m: 0, pl: 2.5, fontSize: 13 } as const;
+/** Refusals saying that something the command names was removed meanwhile. */
+const GONE = ['INTERFACE_MAPPING_RULE_NOT_FOUND', 'INTERFACE_APPLICATION_NOT_FOUND', 'INTERFACE_NOT_FOUND'];
 const BLOCKER_KEYS: Record<string, string> = {
   INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE: 'deploymentOutOfRule',
   INTERFACE_PATH_WRONG_APPLICATION: 'wrongApplication',
   INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED: 'middlewareNotDeclared',
 };
+const textSx = { fontSize: 13 } as const;
+const quietSx = { fontSize: 13, color: 'kanap.text.secondary' } as const;
+const listSx = { m: 0, pl: 2.5, fontSize: 13 } as const;
+
+const rulesOf = (preview: Preview | null) => (preview
+  ? [...preview.removes, ...preview.updates].filter((item) => item.table === 'interface_mapping_rules').map((item) => item.id) : []);
+const legsFor = (ids: readonly string[], choices: Record<string, string>) => Object.fromEntries(
+  ids.filter((id) => choices[id] && choices[id] !== REMOVE_RULE).map((id) => [id, choices[id]]));
+const withLegs = (command: Command, legs: Record<string, string>): Command => {
+  const { mapping_rule_legs: _held, ...rest } = command;
+  return Object.keys(legs).length ? { ...rest, mapping_rule_legs: legs } : rest;
+};
 
 export type RouteChangeDialogProps = {
-  /** The interface as read before the change. */
-  intf: InterfaceDetail;
   /** The change asked for, with the values just given; null while none is. */
-  command: InterfaceRouteChangeCommand | null;
+  command: Command | null;
   /** Cancel or Escape: nothing is written. */
   onClose: () => void;
   /** The change is written. */
@@ -44,71 +56,115 @@ export type RouteChangeDialogProps = {
 
 /**
  * The preview of a change of an interface's route, source, target or middleware, and its
- * confirmation. The preview gives ids: the window names them from the interface's reads. Each
- * mapping rule limited to a removed leg waits for the person's choice (a leg of the new route, or
- * its removal); a choice that changes the command asks for its preview again.
+ * confirmation. The preview gives ids: the window names them from its own read of the interface,
+ * which also gives what holds before the change. Each mapping rule limited to a removed leg waits
+ * for the person's choice (a leg of the new route, or its removal), in the order of the first
+ * preview; a choice that changes the command asks for its preview again, the last one shown greyed
+ * meanwhile. Nothing here writes until the confirmation.
  */
-export default function RouteChangeDialog({ intf, command, onClose, onApplied }: RouteChangeDialogProps) {
+export default function RouteChangeDialog({ command, onClose, onApplied }: RouteChangeDialogProps) {
   const { t, i18n } = useTranslation(['it', 'common']);
   const words = useSharingWords();
   const queryClient = useQueryClient();
-  const interfaceId = command?.interface_id ?? intf.id;
-  const change = useInterfaceChange<InterfaceRouteChangeCommand>(() => {
-    void queryClient.invalidateQueries({ queryKey: ['interface-instances', interfaceId] });
-    void queryClient.invalidateQueries({ queryKey: ['interface-route-change', interfaceId] });
+  const interfaceId = command?.interface_id ?? '';
+  const change = useInterfaceChange<Command>(() => {
+    for (const queryKey of [['interface-instances', interfaceId], ['interface-route-change', interfaceId], [SHARED_LEGS_KEY]]) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
     onApplied();
   });
-  // The command of the preview shown, and the choice made for each mapping rule (a leg type, or its removal).
-  const [sent, setSent] = React.useState<InterfaceRouteChangeCommand | null>(null);
+  // Each command asked for opens a session: its own read of the interface, its rules, its choices.
+  const session = React.useRef<{ command: Command | null; n: number }>({ command: null, n: 0 });
+  if (command && session.current.command !== command) session.current = { command, n: session.current.n + 1 };
   const [choices, setChoices] = React.useState<Record<string, string>>({});
+  const [order, setOrder] = React.useState<string[]>([]);
+  const [last, setLast] = React.useState<Preview | null>(null);
+  const [meanwhile, setMeanwhile] = React.useState(false);
+  const retried = React.useRef(false);
   const { requestPreview } = change;
+
   React.useEffect(() => {
     if (!command) return;
-    setSent(command);
     setChoices({});
+    setOrder([]);
+    setLast(null);
+    setMeanwhile(false);
+    retried.current = false;
     requestPreview(command);
   }, [command, requestPreview]);
 
+  // A preview received: kept to show while the next one loads; its new rules go after the others.
+  React.useEffect(() => {
+    const fresh = change.preview;
+    if (!fresh) return;
+    setLast(fresh);
+    retried.current = false;
+    const ids = rulesOf(fresh);
+    setOrder((prev) => {
+      const added = ids.filter((id) => !prev.includes(id));
+      return added.length ? [...prev, ...added] : prev;
+    });
+  }, [change.preview]);
+
+  // Every rule given its choice: the preview of the command they make, when it is not the preview
+  // shown (the command confirmed is always the one of the preview shown).
+  React.useEffect(() => {
+    const fresh = change.preview;
+    if (!fresh || change.loading || change.applying || !command) return;
+    const ids = rulesOf(fresh);
+    if (ids.some((id) => !choices[id])) return;
+    const legs = legsFor(ids, choices);
+    if (ruleLegsKey(legs) !== ruleLegsKey(fresh.command.mapping_rule_legs)) requestPreview(withLegs(command, legs));
+  }, [change.preview, change.loading, change.applying, choices, command, requestPreview]);
+
+  // Something the command names was removed meanwhile: the preview of the change asked for is read
+  // once more (the rules' legs follow once it shows), and a second refusal stands.
+  React.useEffect(() => {
+    const code = change.errorCode;
+    if (!code || !GONE.includes(code) || !command || change.loading || change.applying || retried.current) return;
+    retried.current = true;
+    setMeanwhile(true);
+    requestPreview(command);
+  }, [change.errorCode, change.loading, change.applying, command, requestPreview]);
+
   const open = !!command;
-  const shown = change.preview;
-  const ruleIds = shown ? [...shown.removes, ...shown.updates].filter((item) => item.table === 'interface_mapping_rules').map((item) => item.id) : [];
-  const unlinkedIds = shown?.connections_unlinked.ids ?? [];
+  const stale = !change.preview && change.loading && !!last;
+  const shown = change.preview ?? (stale ? last : null);
+  const ruleIds = order.filter((id) => rulesOf(shown).includes(id));
   const read = useQuery({
-    queryKey: ['interface-instances', interfaceId],
+    queryKey: ['interface-route-change', interfaceId, 'interface', session.current.n],
     enabled: open,
-    queryFn: async ({ signal }) => (await api.get<InterfaceInstancesRead>(`/interfaces/${interfaceId}`, {
-      params: { include: 'instances,legs' }, signal,
+    queryFn: async ({ signal }) => (await api.get<InterfaceRead>(`/interfaces/${interfaceId}`, {
+      params: { include: 'instances,legs,middleware_applications' }, signal,
     })).data,
   });
-  const rules = useQuery({
-    queryKey: ['interface-route-change', interfaceId, 'mapping-rules'],
-    enabled: ruleIds.length > 0,
-    queryFn: async ({ signal }) => {
-      const sets = (await api.get<{ items: Array<{ id: string }> }>(`/interfaces/${interfaceId}/mapping-sets`, { signal })).data.items;
-      const pages = await Promise.all(sets.map(async (set) => (
-        await api.get<{ items: MappingRule[] }>(`/interfaces/mapping-sets/${set.id}/rules`, { signal })).data.items));
-      return pages.flat();
-    },
+  // One read per rule the preview names: the mapping set routes would create default sets and groups.
+  const ruleReads = useQueries({
+    queries: order.map((id) => ({
+      queryKey: ['interface-route-change', interfaceId, 'mapping-rule', id],
+      enabled: open,
+      retry: false,
+      staleTime: Infinity,
+      queryFn: async ({ signal }: { signal: AbortSignal }) => (await api.get<MappingRule>(`/interfaces/mapping-rules/${id}`, { signal })).data,
+    })),
   });
+  const unlinkedIds = shown?.connections_unlinked.ids ?? [];
   const connections = useQuery({
-    queryKey: ['interface-route-change', interfaceId, 'connections'],
-    enabled: unlinkedIds.length > 0,
+    queryKey: ['interface-route-change', interfaceId, 'connections', session.current.n],
+    enabled: open && unlinkedIds.length > 0,
+    retry: false,
     queryFn: async ({ signal }) => (await api.get<{ items: ConnectionLink[] }>(`/interfaces/${interfaceId}/connection-links`, { signal })).data.items,
   });
-  // The applications named before and after, read as the application picker reads them.
-  const appIds = command ? [...new Set([
-    command.source_application_id, command.target_application_id, ...command.middleware_application_ids ?? [],
-    ...(command.middleware_application_ids ? intf.middleware_application_ids ?? [] : []),
-  ].filter((id): id is string => !!id))] : [];
+  // The applications given, read as the application picker reads them.
+  const appIds = command ? [...new Set([command.source_application_id, command.target_application_id, ...command.middleware_application_ids ?? []]
+    .filter((id): id is string => !!id))] : [];
   const apps = useQueries({
     queries: appIds.map((id) => ({
       queryKey: ['applications', 'by-id', id],
       queryFn: async () => (await api.get<ApplicationOption>(`/applications/${id}`)).data,
     })),
   });
-  const appName = (id: string | null | undefined, known?: string | null) => {
-    if (!id) return t('common:selects.notSet');
-    if (known) return known;
+  const appName = (id: string) => {
     const found = apps[appIds.indexOf(id)];
     return found?.data?.name ?? t(found?.isError ? `${base}.unknownApplication` : 'common:status.loading');
   };
@@ -119,97 +175,93 @@ export default function RouteChangeDialog({ intf, command, onClose, onApplied }:
     ...data.unassigned_bindings.map((usage): [string | null, InstanceUsage] => [null, usage]),
   ] : [];
 
-  const legsOf = (next: Record<string, string>) => Object.fromEntries(ruleIds.filter((id) => next[id] && next[id] !== REMOVE).map((id) => [id, next[id]]));
-  const toPlace = ruleIds.some((id) => !choices[id]) || ruleLegsKey(legsOf(choices)) !== ruleLegsKey(sent?.mapping_rule_legs);
-  const choose = (ruleId: string, value: string) => {
-    const next = { ...choices, [ruleId]: value };
-    setChoices(next);
-    if (!sent || ruleIds.some((id) => !next[id])) return;
-    const legs = legsOf(next);
-    if (ruleLegsKey(legs) === ruleLegsKey(sent.mapping_rule_legs)) return;
-    const { mapping_rule_legs: _held, ...rest } = sent;
-    const again = Object.keys(legs).length ? { ...rest, mapping_rule_legs: legs } : rest;
-    setSent(again);
-    requestPreview(again);
-  };
-
-  const changeLines = (asked: InterfaceRouteChangePreview['command']) => {
+  const changeLines = (before: InterfaceRead, asked: Preview['command']) => {
     const line = (field: string, from: string, to: string) => (
       <Typography key={field} sx={textSx}>{t(`${base}.fieldChange`, { field: t(`workspace.interface.fields.${field}`), from, to })}</Typography>
     );
-    const names = (ids: readonly string[]) => (ids.length ? ids.map((id) => appName(id)).join(', ') : t('common:selects.notSet'));
-    const before = intf.middleware_application_ids ?? [];
+    const notSet = t('common:selects.notSet');
+    const held = before.middleware_application_ids ?? [];
     return [
-      asked.integration_route_type && asked.integration_route_type !== intf.integration_route_type
-        && line('routeType', routeTypeLabel(t, intf.integration_route_type), routeTypeLabel(t, asked.integration_route_type)),
-      asked.source_application_id && asked.source_application_id !== intf.source_application_id
-        && line('sourceApplication', appName(intf.source_application_id, intf.source_application_name), appName(asked.source_application_id)),
-      asked.target_application_id && asked.target_application_id !== intf.target_application_id
-        && line('targetApplication', appName(intf.target_application_id, intf.target_application_name), appName(asked.target_application_id)),
-      asked.middleware_application_ids && [...asked.middleware_application_ids].sort().join() !== [...before].sort().join()
-        && line('middlewareApplications', names(before), names(asked.middleware_application_ids)),
+      asked.integration_route_type && asked.integration_route_type !== before.integration_route_type
+        && line('routeType', routeTypeLabel(t, before.integration_route_type), routeTypeLabel(t, asked.integration_route_type)),
+      asked.source_application_id && asked.source_application_id !== before.source_application_id
+        && line('sourceApplication', before.source_application_name || notSet, appName(asked.source_application_id)),
+      asked.target_application_id && asked.target_application_id !== before.target_application_id
+        && line('targetApplication', before.target_application_name || notSet, appName(asked.target_application_id)),
+      asked.middleware_application_ids && [...asked.middleware_application_ids].sort().join() !== [...held].sort().join()
+        && line('middlewareApplications', (before.middleware ?? []).map((app) => app.name).join(', ') || notSet,
+          asked.middleware_application_ids.map(appName).join(', ') || notSet),
     ];
   };
 
-  const effects = (preview: InterfaceRouteChangePreview) => {
+  const effects = (preview: Preview) => {
+    if (!data) return null;
+    const zoneSx = { display: 'flex', flexDirection: 'column', gap: 1, opacity: stale ? 0.6 : 1 } as const;
     if (!preview.route_changed) {
-      return <Box>{changeLines(preview.command)}<Typography sx={textSx}>{t(`${base}.nothingRemoved`)}</Typography></Box>;
+      return (
+        <Box sx={zoneSx} aria-busy={stale}>
+          <Box>{changeLines(data, preview.command)}</Box>
+          <Typography sx={textSx}>{t(`${base}.nothingRemoved`)}</Typography>
+        </Box>
+      );
     }
     const removed = (table: string) => preview.removes.filter((item) => item.table === table).map((item) => item.id);
     const instanceIds = removed('interface_instances');
     const bindingIds = new Set(removed('interface_bindings'));
     const links = removed('interface_connection_links').length;
     const named = usages.filter(([, usage]) => bindingIds.has(usage.id));
-    const removedInstances = data?.instances.filter((row) => instanceIds.includes(row.id)) ?? [];
+    const removedInstances = data.instances.filter((row) => instanceIds.includes(row.id));
     const { count: unlinked, ids } = preview.connections_unlinked;
     const connectionNames = (ids ?? []).flatMap((id) => {
       const found = connections.data?.find((link) => link.connection.id === id)?.connection;
       return found && (found.name || found.connection_reference) ? [found.name || found.connection_reference!] : [];
     });
     // What stays: the half-interfaces of the legs replaced, the shared configurations of the bindings removed.
-    const kept = data ? [...new Set([
+    const kept = [...new Set([
       ...(data.legs as SharingLeg[]).filter((leg) => leg.shared_leg_id && leg.shared_leg_name).map((leg) => t(`${instancesBase}.halfInterface`, { name: leg.shared_leg_name })),
       ...named.filter(([, usage]) => usage.shared_config_id && usage.shared_leg_name).map(([, usage]) => t(`${instancesBase}.sharedConfiguration`, { name: usage.shared_leg_name })),
-    ])] : [];
-    const legTypes = ROUTE_LEGS[preview.command.integration_route_type ?? intf.integration_route_type] ?? [];
-    const ruleName = (id: string, index: number) => {
-      const rule = rules.data?.find((row) => row.id === id);
-      if (!rule) return t(`${base}.ruleUnnamed`, { number: index + 1 });
-      const leg = data?.legs.find((row) => row.id === rule.applies_to_leg_id)?.leg_type;
-      return leg ? t(`${base}.ruleOfLeg`, { rule: rule.title, leg: legTypeLabel(t, leg) }) : rule.title;
-    };
+    ])];
+    const legTypes = ROUTE_LEGS[preview.command.integration_route_type ?? data.integration_route_type] ?? [];
+    const ruleRead = (id: string) => ruleReads[order.indexOf(id)];
+    const rules = ruleIds.map((id) => {
+      const rule = ruleRead(id)?.data;
+      if (!rule) return { id, name: t(`${base}.ruleUnnamed`, { number: order.indexOf(id) + 1 }) };
+      const leg = data.legs.find((row) => row.id === rule.applies_to_leg_id)?.leg_type;
+      return { id, name: leg ? t(`${base}.ruleOfLeg`, { rule: rule.title, leg: legTypeLabel(t, leg) }) : rule.title };
+    });
+    const rulesNote = ruleIds.some((id) => ruleRead(id)?.isLoading)
+      ? <Typography role="status" sx={quietSx}>{t('common:status.loading')}</Typography>
+      : ruleIds.some((id) => ruleRead(id)?.isError) && <Typography sx={quietSx}>{t(`${base}.rulesUnreadable`)}</Typography>;
     const others = (count: number) => count > 0 && <li>{t(`${instancesBase}.otherBindings`, { count })}</li>;
     return (
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-        <Box>{changeLines(preview.command)}</Box>
+      <Box sx={zoneSx} aria-busy={stale}>
+        <Box>{changeLines(data, preview.command)}</Box>
         {instanceIds.length > 0 && (
           <Box>
             <Typography sx={textSx}>{t(`${base}.instancesRemoved`, { count: instanceIds.length })}</Typography>
-            {data && (
-              <Box component="ul" sx={listSx}>
-                {removedInstances.map((row) => <li key={row.id}>{instanceLabel(t, row, data.instances)}</li>)}
-                {others(instanceIds.length - removedInstances.length)}
-              </Box>
-            )}
+            <Box component="ul" sx={listSx}>
+              {removedInstances.map((row) => <li key={row.id}>{instanceLabel(t, row, data.instances)}</li>)}
+              {others(instanceIds.length - removedInstances.length)}
+            </Box>
           </Box>
         )}
         {bindingIds.size > 0 && (
           <Box>
             <Typography sx={textSx}>{t(`${base}.bindingsRemoved`, { count: bindingIds.size })}</Typography>
-            {data && (
-              <Box component="ul" sx={listSx}>
-                {named.map(([instance, usage]) => (
-                  <li key={usage.id}>{instance ? t(`${base}.bindingOf`, { instance, binding: usageText(t, usage) }) : usageText(t, usage)}</li>
-                ))}
-                {others(bindingIds.size - named.length)}
-              </Box>
-            )}
+            <Box component="ul" sx={listSx}>
+              {named.map(([instance, usage]) => (
+                <li key={usage.id}>{instance ? t(`${base}.bindingOf`, { instance, binding: usageText(t, usage) }) : usageText(t, usage)}</li>
+              ))}
+              {others(bindingIds.size - named.length)}
+            </Box>
           </Box>
         )}
         {links > 0 && <Typography sx={textSx}>{t(`${instancesBase}.linksRemoved`, { count: links })}</Typography>}
         {unlinked > 0 && (
           <Box>
             <Typography sx={textSx}>{t(`${base}.connectionsUnlinked`, { count: unlinked })}</Typography>
+            {connections.isLoading && <Typography role="status" sx={quietSx}>{t('common:status.loading')}</Typography>}
+            {connections.isError && <Typography sx={quietSx}>{t(`${base}.connectionsUnreadable`)}</Typography>}
             {connectionNames.length > 0 && (
               <Box component="ul" sx={listSx}>
                 {connectionNames.map((name, index) => <li key={`${name}-${index}`}>{name}</li>)}
@@ -219,24 +271,9 @@ export default function RouteChangeDialog({ intf, command, onClose, onApplied }:
           </Box>
         )}
         {kept.length > 0 && <Typography sx={textSx}>{t(`${instancesBase}.sharedKept`, { names: kept.join(', ') })}</Typography>}
-        <Typography sx={textSx}>{t(`${base}.legsCreated`, { names: legTypes.map((type) => legTypeLabel(t, type)).join(', ') })}</Typography>
-        {ruleIds.length > 0 && (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Typography sx={{ ...textSx, fontWeight: 500 }}>{t(`${base}.rulesHeading`)}</Typography>
-            {rules.isLoading && <Typography role="status" sx={{ ...textSx, color: 'kanap.text.secondary' }}>{t('common:status.loading')}</Typography>}
-            {ruleIds.map((id, index) => {
-              const name = ruleName(id, index);
-              return (
-                <PropertyRow key={id} label={name} required>
-                  <Select value={choices[id] ?? ''} variant="standard" sx={drawerSelectSx} disabled={change.applying}
-                    inputProps={{ 'aria-label': name }} onChange={(event) => choose(id, String(event.target.value))}>
-                    {legTypes.map((type) => <MenuItem key={type} value={type} sx={drawerMenuItemSx}>{legTypeLabel(t, type)}</MenuItem>)}
-                    <MenuItem value={REMOVE} sx={drawerMenuItemSx}>{t(`${base}.ruleRemove`)}</MenuItem>
-                  </Select>
-                </PropertyRow>
-              );
-            })}
-          </Box>
+        <Typography sx={textSx}>{t(`${base}.legsReplaced`, { names: legTypes.map((type) => legTypeLabel(t, type)).join(', ') })}</Typography>
+        {rules.length > 0 && (
+          <RouteRuleChoices rules={rules} legTypes={legTypes} choices={choices} onChange={setChoices} disabled={change.applying} note={rulesNote || undefined} />
         )}
       </Box>
     );
@@ -262,25 +299,40 @@ export default function RouteChangeDialog({ intf, command, onClose, onApplied }:
     return i18n.exists(`errors:${code}`) ? null : t(`${base}.blockers.other`);
   };
 
-  // The confirmation waits for every mapping rule's choice, and for the preview of the command they make.
-  const placing = !!shown && toPlace;
+  // A refusal without blockers in the screen's words; a read of the interface that failed closes the confirmation.
+  const errorCode = change.errorCode;
+  const error = read.isError ? t('messages.loadInterfaceFailed')
+    : !change.error ? null
+      : errorCode && GONE.includes(errorCode) ? t(`${base}.removedMeanwhile`)
+        : errorCode && !i18n.exists(`errors:${errorCode}`) ? t(`${base}.blockers.other`)
+          : change.error;
+  const placing = !!shown && !stale && (ruleIds.some((id) => !choices[id]) || ruleLegsKey(legsFor(ruleIds, choices)) !== ruleLegsKey(shown.command.mapping_rule_legs));
+  const closed = placing || stale || !data;
+  const routeChanges = shown ? shown.route_changed : !!command?.integration_route_type;
+  const applications = !!(command?.source_application_id || command?.target_application_id);
+  const title = t(`${base}.titles.${routeChanges ? 'route'
+    : applications && command?.middleware_application_ids ? 'applicationsAndMiddleware' : applications ? 'applications' : 'middleware'}`);
   const windowChange = {
     ...change,
+    preview: data ? shown : null,
+    loading: change.loading || (open && !data && !read.isError),
+    changed: change.changed || (meanwhile && !change.error),
+    error,
+    blockers: placing ? [...change.blockers, { code: RULES_TO_PLACE, message: '', params: {} }] : change.blockers,
+    confirm: closed ? () => Promise.resolve(undefined) : change.confirm,
     close: () => {
       if (change.applying) return;
       change.close();
       onClose();
     },
-    blockers: placing ? [...change.blockers, { code: RULES_TO_PLACE, message: '', params: {} }] : change.blockers,
-    confirm: placing ? () => Promise.resolve(undefined) : change.confirm,
   };
 
   return (
-    <InterfaceChangeDialog<InterfaceRouteChangeCommand>
+    <InterfaceChangeDialog<Command>
       change={windowChange}
-      title={t(`${base}.title`)}
-      subtitle={[intf.interface_reference, intf.name].filter(Boolean).join(' · ')}
-      confirmLabel={t(`${base}.title`)}
+      title={title}
+      subtitle={data ? [data.interface_reference, data.name].filter(Boolean).join(' · ') : undefined}
+      confirmLabel={title}
       confirmVariant={shown && shown.removes.length > 0 ? 'action-danger' : undefined}
       width={560}
       renderEffects={effects}

@@ -20,7 +20,7 @@ import SendLinkButton from '../../components/workspace/SendLinkButton';
 import InterfaceBindingsMatrix from './components/InterfaceBindingsMatrix';
 import InterfaceInstancesTab from './components/interface-instances/InterfaceInstancesTab';
 import RouteChangeDialog from './components/interface-changes-route/RouteChangeDialog';
-import { routeChangeOf } from './components/interface-changes-route/routeChange';
+import { routeChangeOf, routePreviewRequired } from './components/interface-changes-route/routeChange';
 import type { InterfaceRouteChangeCommand } from '../../api/endpoints/interfaceChanges';
 import ApplicationCompanyRemovalDialog, { companyRemovalOf, type CompanyRemoval } from './components/ApplicationCompanyRemovalDialog';
 import type {
@@ -360,16 +360,20 @@ export default function InterfaceWorkspacePage() {
         replaceCurrent(response.data);
       }
     } catch (panelError) {
-      // The interface shows what it holds; the change asked for opens on its preview.
-      replaceCurrent(previous);
-      const asked = instanceModel && previous.id ? routeChangeOf(panelError, previous.id, patch) : null;
-      if (asked) {
-        setRouteChange(asked);
+      // A change the server takes only with its preview: the interface is read again as the server
+      // holds it, and the change asked for opens on its preview (or is said not possible from here).
+      if (instanceModel && previous.id && routePreviewRequired(panelError)) {
+        const asked = routeChangeOf(previous.id, patch);
+        // The read clears the page's error first: the sentence follows it.
+        void load();
+        if (asked) setRouteChange(asked);
+        else setError(t('workspace.interface.routeChange.notPossible'));
         return false;
       }
+      replaceCurrent(previous);
       throw panelError;
     }
-  }, [applyLocalPatch, canManage, getCurrentState, instanceModel, interfaceApiId, isCreate, replaceCurrent, t]);
+  }, [applyLocalPatch, canManage, getCurrentState, instanceModel, interfaceApiId, isCreate, load, replaceCurrent, t]);
 
   // The top bar says the interface's saves: Saving while one is on its way, then Saved. What a draft
   // holds is not a save, and a draft shows no save state anyway.
@@ -836,11 +840,11 @@ export default function InterfaceWorkspacePage() {
           onCancel={() => setCompanyRemoval(null)}
         />
       )}
-      {instanceModel && current?.id && (
+      {instanceModel && !isCreate && (
         <RouteChangeDialog
-          intf={current}
           command={routeChange}
           onClose={() => setRouteChange(null)}
+          // The mapping tab is not mounted here (it leaves with its tab): it reads its rules again when opened.
           onApplied={() => { setRouteChange(null); void load(); }}
         />
       )}

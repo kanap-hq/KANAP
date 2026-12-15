@@ -3321,7 +3321,12 @@
         "changedMeanwhile": "Cet élément a changé entre-temps. L'interface affiche maintenant son état actuel."
       },
       "routeChange": {
-        "title": "Changer la route",
+        "titles": {
+          "route": "Changer la route",
+          "applications": "Changer les applications",
+          "middleware": "Changer les applications middleware",
+          "applicationsAndMiddleware": "Changer les applications et le middleware"
+        },
         "fieldChange": "{{field}} : {{from}} → {{to}}",
         "nothingRemoved": "Rien n'est supprimé. Les instances et leurs liaisons restent.",
         "instancesRemoved_one": "{{count}} instance supprimée",
@@ -3331,12 +3336,18 @@
         "bindingOf": "{{instance}} : {{binding}}",
         "connectionsUnlinked_one": "{{count}} connexion réseau n'a plus aucun lien d'interface",
         "connectionsUnlinked_other": "{{count}} connexions réseau n'ont plus aucun lien d'interface",
-        "legsCreated": "Tronçons créés : {{names}}",
+        "legsReplaced": "Les tronçons actuels, avec leur type de déclencheur, leur modèle, leur format et leur nom du job, sont remplacés par les tronçons de la nouvelle route : {{names}}.",
         "rulesHeading": "Règles de mappage limitées à un tronçon supprimé",
         "ruleOfLeg": "{{rule}} ({{leg}})",
         "ruleUnnamed": "Règle de mappage {{number}}",
         "ruleRemove": "Supprimer la règle",
         "rulesToPlace": "Choisissez, pour chaque règle de mappage, un tronçon de la nouvelle route ou sa suppression.",
+        "forAllRules": "Pour chaque règle sans choix",
+        "forAllApply": "Appliquer",
+        "rulesUnreadable": "Vos droits ne permettent pas de lire les titres de ces règles de mappage : elles sont numérotées.",
+        "connectionsUnreadable": "Vos droits ne permettent pas de lire les noms de ces connexions réseau.",
+        "removedMeanwhile": "Une application, une règle de mappage ou l'interface elle-même a été supprimée entre-temps.",
+        "notPossible": "Cette interface garde une application source et une application cible : choisissez-en une autre plutôt que de laisser le champ vide.",
         "unknownApplication": "application inconnue",
         "blockers": {
           "deploymentOutOfRule": "{{leg}} : le déploiement {{deployment}} ne dessert aucune des sociétés de son instance.",
@@ -3346,7 +3357,7 @@
           "middlewareNotDeclared": "{{leg}} : le middleware {{deployment}} ne fait pas partie des applications middleware de l'interface.",
           "middlewareNotDeclaredUnnamed": "Un middleware de cette interface ne fait plus partie de ses applications middleware.",
           "sharing": "Une demi-interface de cette interface ne correspond pas aux nouvelles applications.",
-          "path": "Une liaison de cette interface ne correspond pas à la nouvelle route.",
+          "path": "Une liaison de cette interface ne correspond pas à ce changement.",
           "legTypeAbsent": "La nouvelle route n'a pas de tronçon de ce type pour une règle de mappage.",
           "other": "Ce changement ne peut pas être fait sur cette interface."
         }

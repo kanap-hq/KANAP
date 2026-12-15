@@ -3321,7 +3321,12 @@
         "changedMeanwhile": "This changed meanwhile. The interface now shows its current state."
       },
       "routeChange": {
-        "title": "Change the route",
+        "titles": {
+          "route": "Change the route",
+          "applications": "Change the applications",
+          "middleware": "Change the middleware applications",
+          "applicationsAndMiddleware": "Change the applications and middleware"
+        },
         "fieldChange": "{{field}}: {{from}} → {{to}}",
         "nothingRemoved": "Nothing is removed. The instances and their bindings stay.",
         "instancesRemoved_one": "{{count}} instance removed",
@@ -3331,12 +3336,18 @@
         "bindingOf": "{{instance}}: {{binding}}",
         "connectionsUnlinked_one": "{{count}} network connection left without any interface link",
         "connectionsUnlinked_other": "{{count}} network connections left without any interface link",
-        "legsCreated": "Legs created: {{names}}",
+        "legsReplaced": "The current legs, with their trigger type, pattern, format and job name, are replaced by the legs of the new route: {{names}}.",
         "rulesHeading": "Mapping rules limited to a removed leg",
         "ruleOfLeg": "{{rule}} ({{leg}})",
         "ruleUnnamed": "Mapping rule {{number}}",
         "ruleRemove": "Remove the rule",
         "rulesToPlace": "Choose a leg of the new route, or the removal, for each mapping rule.",
+        "forAllRules": "For every rule without a choice",
+        "forAllApply": "Apply",
+        "rulesUnreadable": "The titles of these mapping rules cannot be read with your access: they are numbered.",
+        "connectionsUnreadable": "The names of these network connections cannot be read with your access.",
+        "removedMeanwhile": "An application, a mapping rule or the interface itself was removed meanwhile.",
+        "notPossible": "This interface keeps a source and a target application: choose another one rather than leaving it empty.",
         "unknownApplication": "unknown application",
         "blockers": {
           "deploymentOutOfRule": "{{leg}}: the deployment {{deployment}} serves none of the companies of its instance.",
@@ -3346,7 +3357,7 @@
           "middlewareNotDeclared": "{{leg}}: the middleware {{deployment}} is not among the middleware applications of the interface.",
           "middlewareNotDeclaredUnnamed": "A middleware of this interface is no longer among its middleware applications.",
           "sharing": "A half-interface of this interface does not fit the new applications.",
-          "path": "A binding of this interface does not fit the new route.",
+          "path": "A binding of this interface does not fit this change.",
           "legTypeAbsent": "The new route has no leg of this type for a mapping rule.",
           "other": "This change cannot be made on this interface."
         }

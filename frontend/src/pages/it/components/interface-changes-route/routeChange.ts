@@ -18,14 +18,17 @@ type RoutePatch = Record<string, unknown> & {
   middleware_application_ids?: unknown;
 };
 
-/**
- * The route change a refused field write of an interface asks for: the values just given, as one
- * command. Null for any other refusal, and for a write the command cannot carry (another field
- * written with them, an application left empty): that write keeps its refusal.
- */
-export function routeChangeOf(error: unknown, interfaceId: string, patch: RoutePatch): InterfaceRouteChangeCommand | null {
+/** Whether a field write was refused until the route change is previewed. */
+export function routePreviewRequired(error: unknown): boolean {
   const response = (error as { response?: { status?: number; data?: { code?: unknown } } } | null)?.response;
-  if (response?.status !== 409 || response.data?.code !== ROUTE_CHANGE_PREVIEW_REQUIRED) return null;
+  return response?.status === 409 && response.data?.code === ROUTE_CHANGE_PREVIEW_REQUIRED;
+}
+
+/**
+ * The route change such a refused write asks for: the values just given, as one command. Null for a
+ * write the command cannot carry (another field written with them, an application left empty).
+ */
+export function routeChangeOf(interfaceId: string, patch: RoutePatch): InterfaceRouteChangeCommand | null {
   if (!Object.keys(patch).every((key) => ROUTE_FIELDS.includes(key))) return null;
   const command: InterfaceRouteChangeCommand = { operation: 'change_interface_route', interface_id: interfaceId };
   const route = patch.integration_route_type;
