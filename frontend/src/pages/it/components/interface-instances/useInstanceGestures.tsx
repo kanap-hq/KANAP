@@ -13,6 +13,7 @@ import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import { getRoleLabel } from '../InterfaceBindingsMatrix';
 import AddInstanceDialog from './AddInstanceDialog';
 import BindingDialog from './BindingDialog';
+import CompanyInstanceDialog from './CompanyInstanceDialog';
 import { LEG_CHOICES_KEY } from './DeploymentPairFields';
 import InstanceEditDialog from './InstanceEditDialog';
 import type { InterfaceLegRow } from './InterfaceInstancesMatrix';
@@ -38,8 +39,9 @@ const GONE = ['INTERFACE_BINDING_NOT_FOUND', 'INTERFACE_INSTANCE_NOT_FOUND', 'IN
 type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: InstanceUsage | null };
 
 /**
- * The gestures on an interface instance: add one with its first binding, edit its name, lifecycle and
- * companies, move it to another environment, delete it; and on its cells: add, edit or remove a binding.
+ * The gestures on an interface instance: add one with its first binding, add one for a company from an
+ * existing one, edit its name, lifecycle and companies, move it to another environment, delete it; and
+ * on its cells: add, edit or remove a binding.
  * Each goes through one change of the interface model, one write at a time; the window names what its
  * preview gives by ids, from the interface's read. A window closes on its write; `onApplied` reads again.
  */
@@ -55,6 +57,7 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
   const [menuCell, setMenuCell] = React.useState<Cell | null>(null);
   const [cell, setCell] = React.useState<Cell | null>(null);
   const [adding, setAdding] = React.useState<{ environment: string | null } | null>(null);
+  const [forCompany, setForCompany] = React.useState<InterfaceInstanceRow | null>(null);
   const [command, setCommand] = React.useState<InterfaceInstanceCommand | null>(null);
   // The ends the last write named, as the person chose them: a refusal names them.
   const [sentEnds, setSentEnds] = React.useState<BindingEnds | null>(null);
@@ -229,6 +232,9 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
             {t(`${base}.path.addBinding`, { name: legTypeLabel(t, leg.leg_type) })}
           </MenuItem>
         ))}
+        {menuInstance && menuInstance.usages.length > 0 && companies.length > 0 && (
+          <MenuItem onClick={() => { setForCompany(menuInstance); setAnchor(null); }}>{t(`${base}.forCompany.action`)}</MenuItem>
+        )}
         <Divider />
         <ListSubheader sx={{ lineHeight: '28px' }}>{t(`${base}.moveTo`)}</ListSubheader>
         {menuInstance && APPLICATION_ENVIRONMENTS.filter((env) => env.value !== menuInstance.environment).map((env) => (
@@ -253,6 +259,11 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
       {adding && data && (
         <AddInstanceDialog data={data} legs={ordered} environment={adding.environment} roleLabel={roleLabel}
           saving={change.applying} onSave={save} onClose={() => setAdding(null)} />
+      )}
+      {forCompany && data && (
+        <CompanyInstanceDialog data={data} instance={forCompany}
+          title={t(`${base}.forCompany.title`, { name: instanceLabel(t, forCompany, instances) })}
+          onContinue={(next) => { setForCompany(null); setSentEnds(null); preview(next); }} onClose={() => setForCompany(null)} />
       )}
       {cell && data && (
         <BindingDialog interfaceId={data.id} instance={cell.instance} leg={cell.leg} legs={ordered} usage={cell.usage}

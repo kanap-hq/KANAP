@@ -5,12 +5,15 @@ import type { QueryRunner } from 'typeorm';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
+import { Features } from '../../config/features';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
 import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { Location } from '../../locations/location.entity';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { Tenant } from '../../tenants/tenant.entity';
+import { InterfacesController } from '../interfaces.controller';
+import { InterfacesService } from '../services';
 import { seedRoute, services } from './interface-instance.fixtures';
 import { seedTenant, setCurrentTenant } from './interface-seed-helpers';
 import { withMultipleProductions } from './interface-usage-reference';
@@ -387,6 +390,69 @@ async function flowRestrictionNarrowed() {
   });
 }
 
+/** The two copy routes pass `interface_instance_ids` while the model is open and ignore it while it is closed. */
+async function routeSelection() {
+  await inRolledBackTransaction(async (runner) => {
+    // Another workspace with a flow of its own, then this one (made current by its setup).
+    const elsewhere = await setup(runner, 'copy-route-other');
+    const farApp = await elsewhere.app('Far'), farLab = await elsewhere.app('Far lab');
+    const far = await elsewhere.intf('Far', farApp, farLab);
+    const farFlow = await elsewhere.flow(far.id, 'prod', [[far.direct, await elsewhere.deploy(farApp), await elsewhere.deploy(farLab)]]);
+    const s = await setup(runner, 'copy-route');
+    const records = await s.app('Records'), lab = await s.app('Laboratory'), hub = await s.app('Hub');
+    const a = await s.intf('Movements', records, lab, hub);
+    const b = await s.intf('Returns', records, lab);
+    const source = await s.deploy(records), relay = await s.deploy(hub), target = await s.deploy(lab);
+    const ctrl = new InterfacesController(new InterfacesService(null as any, s.crud, null as any, null as any), null as any, null as any, null as any, null as any);
+    const ctx = { tenantId: s.tenantId, userId: null, manager: s.manager } as any;
+    const model = async <T>(open: boolean, run: () => Promise<T>) => {
+      const before = Features.INTERFACE_TARGET_MODEL;
+      Features.INTERFACE_TARGET_MODEL = open;
+      try { return await run(); } finally { Features.INTERFACE_TARGET_MODEL = before; }
+    };
+    const count = async () => (await runner.query('SELECT count(*)::int AS n FROM interfaces WHERE tenant_id = $1', [s.tenantId]))[0].n;
+    const refused = (field: string | undefined) => (error: any) => error.getResponse().code === 'INTERFACE_INSTANCE_SELECTION_INVALID'
+      && error.getResponse().params?.field === field;
+    await withMultipleProductions(runner, async () => {
+      const north = await s.flow(a.id, 'prod', [[a.extract, source, relay], [a.load, relay, target]], { name: 'North' });
+      const south = await s.flow(a.id, 'prod', [[a.extract, source, relay]], { name: 'South' });
+      const otherFlow = await s.flow(b.id, 'prod', [[b.direct, source, target]]);
+      const selection = { company_id: s.A, interface_instance_ids: [south.id] };
+
+      await model(true, async () => {
+        const plan = await ctrl.previewDuplicate(a.id, selection, ctx);
+        assert.deepEqual(plan.interface_instances.map((p) => [p.name, p.selected, p.copied]), [['North', false, false], ['South', true, true]]);
+        const copy = await ctrl.duplicate(a.id, { copyBindings: true, ...selection }, ctx);
+        const shown = plan.bindings.filter((entry) => entry.copied).map((entry) => cell(entry.leg_type, entry.source!.id, entry.target!.id, entry.environment));
+        assert.deepEqual((await s.flowsOf(copy.id)).map((p: any) => [p.name, p.bindings]), [['South', shown]], 'the copy writes what its preview showed');
+        assert.equal(plan.bindings.find((entry) => entry.copied)?.interface_leg_id, a.extract, 'each binding names its leg');
+
+        const whole = await ctrl.previewDuplicate(a.id, { company_id: s.A }, ctx);
+        assert.deepEqual(whole, await s.crud.previewDuplicate(a.id, { company_id: s.A }, s.opts), 'without the field, the plan of before');
+        assert.ok(whole.interface_instances.every((p) => p.selected && p.copied));
+
+        const before = await count();
+        for (const wrong of [[], [otherFlow.id], [farFlow.id]]) {
+          await assert.rejects(() => ctrl.previewDuplicate(a.id, { company_id: s.A, interface_instance_ids: wrong }, ctx), refused('interface_instance_ids'));
+          await assert.rejects(() => ctrl.duplicate(a.id, { copyBindings: true, company_id: s.A, interface_instance_ids: wrong }, ctx), refused('interface_instance_ids'));
+        }
+        for (const body of [{ copyBindings: true, interface_instance_ids: [south.id] }, { copyBindings: false, ...selection }]) {
+          await assert.rejects(() => ctrl.duplicate(a.id, body, ctx), refused('interface_instance_ids'), 'a selection only limits a copy of the bindings for a company');
+        }
+        assert.equal(await count(), before, 'nothing written on a refused selection');
+      });
+
+      await model(false, async () => {
+        const plan = await ctrl.previewDuplicate(a.id, selection, ctx);
+        assert.ok(plan.interface_instances.every((p) => p.selected), 'closed: the selection is ignored');
+        const copy = await ctrl.duplicate(a.id, { copyBindings: true, company_id: s.A, interface_instance_ids: [] }, ctx);
+        assert.deepEqual((await s.flowsOf(copy.id)).map((p: any) => p.name), ['North', 'South']);
+        await ctrl.duplicate(a.id, { copyBindings: true, interface_instance_ids: [north.id] }, ctx);
+      });
+    });
+  });
+}
+
 void runSpecs('interface-copy-shapes', [
   ['a shared leg and binding become private', sharedBecomesPrivate],
   ['two flows of one attachment', twoFlowsOfOneAttachment],
@@ -395,4 +461,5 @@ void runSpecs('interface-copy-shapes', [
   ['today: the rows and values of before', todayShape],
   ['bindings without a flow: preview and copy agree', bindingsWithoutFlow],
   ['a flow restriction follows the companies of the copy', flowRestrictionNarrowed],
+  ['the copy routes and the selection of instances', routeSelection],
 ]);

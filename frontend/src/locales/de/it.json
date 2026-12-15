@@ -765,7 +765,7 @@
       "duplicateDialogTitle": "Schnittstelle duplizieren",
       "duplicateDescription": "Eine Kopie von \"{{name}}\" erstellen.",
       "copyEnvBindings": "Umgebungs-Bindungen kopieren",
-      "copyEnvBindingsDescription": "Instanzverbindungen werden beibehalten, aber umgebungsspezifische Details (Endpoints, Authentifizierung, Job-Namen) werden gelöscht.",
+      "copyEnvBindingsDescription": "Jede Bindung wird im Status „vorgeschlagen“ kopiert, mit ihrer Quell- und Zielbereitstellung und ihrem Integrationswerkzeug. Endpunkte, Authentifizierung, Jobnamen und die übrigen Details ihrer Umgebung bleiben leer.",
       "duplicating": "Wird dupliziert…",
       "duplicate": "Duplizieren",
       "columns": {
@@ -800,7 +800,11 @@
       "duplicateReason": {
         "tie": "mehrere Bereitstellungen von {{side}} bedienen das Unternehmen",
         "noDeployment": "keine Bereitstellung von {{side}} bedient das Unternehmen"
-      }
+      },
+      "duplicateBindingLeftOut": "nicht kopiert, {{reason}}",
+      "duplicateInstances": "Zu kopierende Instanzen",
+      "duplicateInstanceNotCopied": "Keine ihrer Bindungen kann kopiert werden: Diese Instanz wird nicht angelegt.",
+      "duplicateInstancesChanged": "Die Instanzen dieser Schnittstelle haben sich inzwischen geändert. Schließen Sie dieses Fenster und öffnen Sie es erneut."
     },
     "locations": {
       "title": "Standorte",
@@ -3297,6 +3301,11 @@
         },
         "add": "Instanz hinzufügen",
         "addIn": "Instanz in {{environment}} hinzufügen",
+        "forCompany": {
+          "action": "Instanz für ein Unternehmen hinzufügen",
+          "title": "Instanz für ein Unternehmen ausgehend von {{name}} hinzufügen",
+          "company": "Unternehmen"
+        },
         "instanceRemoved": "Die Instanz {{name}} wird mit ihrer letzten Bindung entfernt.",
         "path": {
           "choose": "Bereitstellung wählen",

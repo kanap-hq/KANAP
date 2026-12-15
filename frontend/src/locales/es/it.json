@@ -765,7 +765,7 @@
       "duplicateDialogTitle": "Duplicar interfaz",
       "duplicateDescription": "Crear una copia de \"{{name}}\".",
       "copyEnvBindings": "Copiar enlaces de entorno",
-      "copyEnvBindingsDescription": "Las conexiones de instancia se conservarán, pero los detalles específicos del entorno (endpoints, autenticación, nombres de jobs) se borrarán.",
+      "copyEnvBindingsDescription": "Cada enlace se copia como propuesto, con sus despliegues de origen y destino y su herramienta de integración. Los puntos de conexión, la autenticación, los nombres de job y los demás detalles de su entorno quedan vacíos.",
       "duplicating": "Duplicando…",
       "duplicate": "Duplicar",
       "columns": {
@@ -800,7 +800,11 @@
       "duplicateReason": {
         "tie": "varios despliegues de {{side}} sirven a la empresa",
         "noDeployment": "ningún despliegue de {{side}} sirve a la empresa"
-      }
+      },
+      "duplicateBindingLeftOut": "no copiado, {{reason}}",
+      "duplicateInstances": "Instancias que copiar",
+      "duplicateInstanceNotCopied": "Ninguno de sus enlaces se puede copiar: esta instancia no se crea.",
+      "duplicateInstancesChanged": "Las instancias de esta interfaz han cambiado mientras tanto. Cierre esta ventana y vuelva a abrirla."
     },
     "locations": {
       "title": "Ubicaciones",
@@ -3297,6 +3301,11 @@
         },
         "add": "Añadir una instancia",
         "addIn": "Añadir una instancia en {{environment}}",
+        "forCompany": {
+          "action": "Añadir una instancia para una empresa",
+          "title": "Añadir una instancia para una empresa a partir de {{name}}",
+          "company": "Empresa"
+        },
         "instanceRemoved": "La instancia {{name}} se elimina con su último enlace.",
         "path": {
           "choose": "Elegir un despliegue",

@@ -42,7 +42,7 @@ import { markdownWorkBudget, normalizeMarkdownRichText } from '../../common/mark
 import { checkIds, RecordInUseException, refusalDetails, refusalsFrom, type DeleteRefusal } from '../../common/record-in-use';
 import type { BulkDeleteResult } from '../../common/delete.types';
 import { touchUpdatedAt } from '../../common/updated-at-trigger';
-import { assertRestrictionFollowsApplications, lockInterfaceWriteScope, readInterfaceCompanies, restrictionKeptFor } from '../interface-companies';
+import { assertRestrictionFollowsApplications, interfaceBadRequest, lockInterfaceWriteScope, readInterfaceCompanies, restrictionKeptFor } from '../interface-companies';
 import {
   checkCopyCompany, flowOfBinding, insertCopiedFlows, planCopyForCompany, readCopyFlows, type CopyFlow, type CopyForCompanyPlan,
 } from '../interface-copy-for-company';
@@ -741,7 +741,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
    * Duplicate an interface. `companyId`: the copy is restricted to that company (a company of the
    * source or the target), and each binding copied (`copyBindings`) moves onto that company's
    * deployment in its environment, or is left out (`interface-copy-for-company.ts`); `interfaceInstanceIds`
-   * limits that copy to the flows it names. The copy is private: legs and bindings carry their effective
+   * limits that copy to the flows it names, and is refused on any other copy. The copy is private: legs and bindings carry their effective
    * values, a shared definition's or configuration's included, and share nothing (`copyFlows`).
    */
   async duplicate(
@@ -755,6 +755,11 @@ export class InterfacesCrudService extends InterfacesBaseService {
     // Fetch the source interface
     const sourceId = await this.resolveInterfaceIdentifier(id, mg);
     const forCompany = opts?.companyId !== undefined && opts.companyId !== null && opts.companyId !== '';
+    // A selection of instances limits a copy of the bindings for a company; any other copy takes them all.
+    if (opts?.interfaceInstanceIds !== undefined && opts.interfaceInstanceIds !== null && !(forCompany && opts.copyBindings)) {
+      throw interfaceBadRequest('INTERFACE_INSTANCE_SELECTION_INVALID',
+        'interface_instance_ids applies to a copy of the bindings for a company.', { field: 'interface_instance_ids' });
+    }
     await lockInterfaceWriteScope(mg, tenantId, [sourceId], {
       copy: true, copyForCompany: forCompany && opts?.copyBindings,
     });

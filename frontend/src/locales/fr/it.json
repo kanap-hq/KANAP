@@ -765,7 +765,7 @@
       "duplicateDialogTitle": "Dupliquer l'interface",
       "duplicateDescription": "Créer une copie de « {{name}} ».",
       "copyEnvBindings": "Copier les liaisons d'environnement",
-      "copyEnvBindingsDescription": "Les connexions d'instance seront conservées, mais les détails spécifiques à l'environnement (endpoints, authentification, noms de jobs) seront effacés.",
+      "copyEnvBindingsDescription": "Chaque liaison est copiée à l'état proposé, avec ses déploiements source et cible et son outil d'intégration. Les points de terminaison, l'authentification, les noms de jobs et les autres détails de son environnement restent vides.",
       "duplicating": "Duplication en cours…",
       "duplicate": "Dupliquer",
       "columns": {
@@ -800,7 +800,11 @@
       "duplicateReason": {
         "tie": "plusieurs déploiements de {{side}} servent la société",
         "noDeployment": "aucun déploiement de {{side}} ne sert la société"
-      }
+      },
+      "duplicateBindingLeftOut": "non copiée, {{reason}}",
+      "duplicateInstances": "Instances à copier",
+      "duplicateInstanceNotCopied": "Aucune de ses liaisons ne peut être copiée : cette instance n'est pas créée.",
+      "duplicateInstancesChanged": "Les instances de cette interface ont changé entre-temps. Fermez cette fenêtre et rouvrez-la."
     },
     "locations": {
       "title": "Sites",
@@ -3297,6 +3301,11 @@
         },
         "add": "Ajouter une instance",
         "addIn": "Ajouter une instance au rattachement {{environment}}",
+        "forCompany": {
+          "action": "Ajouter une instance pour une société",
+          "title": "Ajouter une instance pour une société à partir de {{name}}",
+          "company": "Société"
+        },
         "instanceRemoved": "L'instance {{name}} est supprimée avec sa dernière liaison.",
         "path": {
           "choose": "Choisir un déploiement",
