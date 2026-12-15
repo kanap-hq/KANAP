@@ -2,7 +2,12 @@ import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { InterfaceDetailOptions, ServiceOpts } from './interfaces-base.service';
 import { AuditSourceOptions } from '../../audit/audit.service';
-import { InterfacesListService } from './interfaces-list.service';
+import {
+  InterfacesListService, type HistoricalApplicationInterfaces, type HistoricalInterfaceMap, type HistoricalListOptions,
+  type InterfaceListOptions, type TargetListOptions,
+} from './interfaces-list.service';
+import type { readApplicationInterfaces } from '../interface-application-read';
+import type { InterfaceMap } from '../interface-map-read';
 import { InterfacesCrudService } from './interfaces-crud.service';
 import { InterfaceBindingsManagementService } from './interface-bindings.service';
 import { InterfaceSyncService } from './interface-sync.service';
@@ -28,11 +33,11 @@ export class InterfacesService {
   // List Operations (delegated to InterfacesListService)
   // =========================================================================
 
-  list(query: any, opts?: ServiceOpts) {
+  list(query: any, opts?: InterfaceListOptions) {
     return this.listService.list(query, opts);
   }
 
-  listIds(query: any, opts?: ServiceOpts) {
+  listIds(query: any, opts?: InterfaceListOptions) {
     return this.listService.listIds(query, opts);
   }
 
@@ -40,11 +45,17 @@ export class InterfacesService {
     return this.listService.businessProcessFilterValues(opts);
   }
 
-  listByApplication(applicationId: string, tenantId: string, opts?: ServiceOpts) {
+  listByApplication(applicationId: string, tenantId: string, opts: TargetListOptions): ReturnType<typeof readApplicationInterfaces>;
+  listByApplication(applicationId: string, tenantId: string, opts?: HistoricalListOptions): HistoricalApplicationInterfaces;
+  listByApplication(applicationId: string, tenantId: string, opts?: InterfaceListOptions): ReturnType<InterfacesListService['listByApplication']>;
+  listByApplication(applicationId: string, tenantId: string, opts?: InterfaceListOptions) {
     return this.listService.listByApplication(applicationId, tenantId, opts);
   }
 
-  getMap(query: any, tenantId: string, opts?: ServiceOpts) {
+  getMap(query: any, tenantId: string, opts: TargetListOptions): Promise<InterfaceMap>;
+  getMap(query: any, tenantId: string, opts?: HistoricalListOptions): HistoricalInterfaceMap;
+  getMap(query: any, tenantId: string, opts?: InterfaceListOptions): ReturnType<InterfacesListService['getMap']>;
+  getMap(query: any, tenantId: string, opts?: InterfaceListOptions) {
     return this.listService.getMap(query, tenantId, opts);
   }
 

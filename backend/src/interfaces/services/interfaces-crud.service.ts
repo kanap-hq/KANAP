@@ -175,9 +175,10 @@ export class InterfacesCrudService extends InterfacesBaseService {
     if (usage) {
       const { legs, bindings, paths } = usage;
       const environments = coverageByEnvironment(bindings);
-      data.environment_count = environments.length;
+      // As the target list counts them: the attachments of the instances and their usages, without unassigned ones.
+      data.environment_count = new Set(paths.map((path) => path.environment)).size;
       data.interface_instance_count = paths.length;
-      data.usage_count = bindings.length;
+      data.usage_count = paths.reduce((sum, path) => sum + path.usage_count, 0);
       data.configuration_count = new Set(bindings.map((row) => row.configuration_key)).size;
       data.shared_leg_count = new Set(legs.map((leg) => leg.shared_leg_id).filter(Boolean)).size;
       if (include.has('instances')) {

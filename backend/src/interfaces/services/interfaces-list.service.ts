@@ -26,10 +26,57 @@ import {
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
 import { deploymentRefs, readDeploymentDesignations } from '../../app-instances/deployment-designation';
 import {
+  hasInterfaceInstanceFilter,
+  interfaceInstanceSelectionSql,
+  parseInterfaceInstanceSelection,
+  type InterfaceInstanceSelection,
+} from '../interface-instance-selection';
+import { readApplicationInterfaces } from '../interface-application-read';
+import { readInterfaceMap, type InterfaceMap } from '../interface-map-read';
+import {
+  assertInterfaceUsageReader,
   InterfacesBaseService,
   ServiceOpts,
   RouteType,
+  type InterfaceDetailOptions,
+  type InterfaceUsageReader,
 } from './interfaces-base.service';
+
+/** Server-side only: the target projection of the list, and the interface instances it keeps. */
+export type InterfaceListOptions = InterfaceDetailOptions & { interfaceInstanceSelection?: InterfaceInstanceSelection };
+/** Options that ask for the target projection, and those that cannot. */
+export type TargetListOptions = InterfaceListOptions & { usageReader: InterfaceUsageReader };
+export type HistoricalListOptions = ServiceOpts & { usageReader?: undefined; interfaceInstanceSelection?: undefined };
+export type HistoricalInterfaceMap = ReturnType<InterfacesListService['historicalMap']>;
+export type HistoricalApplicationInterfaces = ReturnType<InterfacesListService['historicalByApplication']>;
+
+/**
+ * Per interface, its kept instances (`selectionSql`): their attachments, their number and their usages,
+ * counted before sorting and paging, so the list keeps one row per interface.
+ */
+function keptInterfaceInstancesSql(selectionSql: string): string {
+  return `(SELECT p.tenant_id, p.interface_id, count(DISTINCT p.environment)::int AS environment_count,
+      count(DISTINCT p.id)::int AS interface_instance_count, count(b.id)::int AS usage_count
+    FROM (${selectionSql}) kept
+    JOIN interface_instances p ON p.tenant_id = app_current_tenant() AND p.id = kept.interface_instance_id
+    LEFT JOIN interface_bindings b ON b.tenant_id = p.tenant_id AND b.interface_id = p.interface_id
+     AND b.interface_instance_id = p.id AND b.environment = p.environment
+   GROUP BY p.tenant_id, p.interface_id)`;
+}
+
+/** Per interface, the distinct definitions (half-interfaces) its local legs use, even when their cells are private. */
+const SHARED_LEG_COUNTS = `(SELECT l.tenant_id, l.interface_id, count(DISTINCT sl.id)::int AS shared_leg_count
+    FROM interface_legs l JOIN interface_shared_legs sl ON sl.tenant_id = l.tenant_id AND sl.id = l.shared_leg_id
+   WHERE l.tenant_id = app_current_tenant()
+   GROUP BY l.tenant_id, l.interface_id)`;
+
+/** The target projection's counters (`ii` and `hl`, joined by buildFilteredQuery), which it sorts on too. */
+const INTERFACE_TARGET_COUNTS: Record<string, string> = {
+  environment_count: 'COALESCE(ii.environment_count, 0)',
+  interface_instance_count: 'COALESCE(ii.interface_instance_count, 0)',
+  usage_count: 'COALESCE(ii.usage_count, 0)',
+  shared_leg_count: 'COALESCE(hl.shared_leg_count, 0)',
+};
 
 /** The effective companies of the row `i` (`interface-companies.ts`), and its restriction, as uuid[]. */
 const EFFECTIVE_COMPANY_IDS = effectiveCompanyIdsSql('i');
@@ -154,13 +201,31 @@ export class InterfacesListService extends InterfacesBaseService {
   /**
    * The interfaces of the current tenant matching the quick search and the grid's filter model.
    * `list` and `listIds` both start from it, so the rows and the prev/next ids always agree.
+   * With a `selection` (target projection), it joins the counters of the kept instances, one row per
+   * interface; an instance filter keeps only the interfaces with a kept instance.
    */
-  private buildFilteredQuery(repo: Repository<InterfaceEntity>, q: string | undefined, filters: any): SelectQueryBuilder<InterfaceEntity> {
+  private buildFilteredQuery(
+    repo: Repository<InterfaceEntity>, q: string | undefined, filters: any, selection: InterfaceInstanceSelection | null,
+  ): SelectQueryBuilder<InterfaceEntity> {
     const qb = repo.createQueryBuilder('i');
     qb.leftJoin('applications', 'sa', 'sa.id = i.source_application_id AND sa.tenant_id = i.tenant_id');
     qb.leftJoin('applications', 'ta', 'ta.id = i.target_application_id AND ta.tenant_id = i.tenant_id');
     qb.leftJoin('business_processes', 'bp', 'bp.id = i.business_process_id AND bp.tenant_id = i.tenant_id');
     qb.where('i.tenant_id = app_current_tenant()');
+
+    if (selection) {
+      const nextSelectionParam = createParamNameGenerator('ifs');
+      const bind = (value: unknown) => {
+        const name = nextSelectionParam();
+        qb.setParameter(name, value);
+        return `:${name}`;
+      };
+      const kept = keptInterfaceInstancesSql(interfaceInstanceSelectionSql('app_current_tenant()', selection, bind));
+      qb.leftJoin(kept, 'ii', 'ii.tenant_id = i.tenant_id AND ii.interface_id = i.id');
+      qb.leftJoin(SHARED_LEG_COUNTS, 'hl', 'hl.tenant_id = i.tenant_id AND hl.interface_id = i.id');
+      // Without an instance filter, an interface without instance stays.
+      if (hasInterfaceInstanceFilter(selection)) qb.andWhere('ii.interface_id IS NOT NULL');
+    }
 
     if (q) {
       // The typed value is read as it is: `\`, `%` and `_` are characters of it.
@@ -236,9 +301,25 @@ export class InterfacesListService extends InterfacesBaseService {
     return qb;
   }
 
-  /** Orders a query built by buildFilteredQuery; the id breaks ties so pages never overlap. */
-  private async applySort(qb: SelectQueryBuilder<InterfaceEntity>, sort: { field: string; direction: string }, mg: EntityManager): Promise<void> {
-    const field = INTERFACE_SORT_EXPRESSIONS[sort.field] ? sort.field : 'interface_reference';
+  /** The target projection's instance selection, once its reader is checked; null for the historical projection. */
+  private async targetSelection(mg: EntityManager, opts?: InterfaceListOptions): Promise<InterfaceInstanceSelection | null> {
+    if (!opts?.usageReader) {
+      if (opts?.interfaceInstanceSelection) throw new Error('An interface instance selection needs its usage reader.');
+      return null;
+    }
+    await assertInterfaceUsageReader(mg, opts.usageReader);
+    return opts.interfaceInstanceSelection ?? parseInterfaceInstanceSelection({});
+  }
+
+  /**
+   * Orders a query built by buildFilteredQuery; the id breaks ties so pages never overlap. The target
+   * projection (`target`) also sorts on its counters.
+   */
+  private async applySort(
+    qb: SelectQueryBuilder<InterfaceEntity>, sort: { field: string; direction: string }, mg: EntityManager, target: boolean,
+  ): Promise<void> {
+    const expressions = target ? { ...INTERFACE_SORT_EXPRESSIONS, ...INTERFACE_TARGET_COUNTS } : INTERFACE_SORT_EXPRESSIONS;
+    const field = expressions[sort.field] ? sort.field : 'interface_reference';
     const direction = sort.direction === 'ASC' ? 'ASC' : 'DESC';
     if (field === 'criticality') {
       // The rows all belong to the session tenant (see buildFilteredQuery): rank with its catalog.
@@ -249,7 +330,7 @@ export class InterfacesListService extends InterfacesBaseService {
     }
     // Parenthesized: TypeORM would take a bare `i.name` for the entity column and rename it.
     // Text alphabetically, case and accents ignored (`textSortKey`).
-    const expression = `(${INTERFACE_SORT_EXPRESSIONS[field]})`;
+    const expression = `(${expressions[field]})`;
     qb.addSelect(INTERFACE_TEXT_SORTS.has(field) ? (await textSortKey(mg))(expression) : expression, 'list_sort_key');
     qb.orderBy('list_sort_key', direction, 'NULLS LAST').addOrderBy('i.id', 'ASC');
   }
@@ -257,18 +338,22 @@ export class InterfacesListService extends InterfacesBaseService {
   /**
    * List interfaces with filtering, sorting, and pagination.
    */
-  async list(query: any, opts?: ServiceOpts) {
+  async list(query: any, opts?: InterfaceListOptions) {
     const repo = this.getRepo(opts?.manager);
+    const selection = await this.targetSelection(opts?.manager ?? repo.manager, opts);
     const { page, limit, skip, sort, q, filters } = parsePagination(query);
-    const qb = this.buildFilteredQuery(repo, q, filters);
+    const qb = this.buildFilteredQuery(repo, q, filters, selection);
     qb.addSelect('sa.name', 'source_name');
     qb.addSelect('ta.name', 'target_name');
     qb.addSelect('bp.name', 'business_process_name');
     qb.addSelect(flowCodes('integration_pattern'), 'integration_pattern');
     qb.addSelect(flowCodes('data_format'), 'data_format');
+    if (selection) {
+      for (const [field, expression] of Object.entries(INTERFACE_TARGET_COUNTS)) qb.addSelect(expression, field);
+    }
 
     const total = await qb.clone().getCount();
-    await this.applySort(qb, sort, opts?.manager ?? repo.manager);
+    await this.applySort(qb, sort, opts?.manager ?? repo.manager, selection != null);
     qb.skip(skip).take(limit);
 
     const { raw, entities } = await qb.getRawAndEntities();
@@ -347,19 +432,23 @@ export class InterfacesListService extends InterfacesBaseService {
       base.companies = (read?.effective ?? []).map((company: { name: string }) => company.name);
       base.restricted_companies = (read?.restriction ?? []).map((link: { name: string }) => link.name);
       base.companies_out_of_rule = (read?.restriction ?? []).some((link: { out_of_rule: boolean }) => link.out_of_rule);
+      if (selection) {
+        for (const field of Object.keys(INTERFACE_TARGET_COUNTS)) base[field] = Number(r[field] ?? 0);
+      }
       return base;
     });
 
     return { items, total, page, limit };
   }
 
-  async listIds(query: any, opts?: ServiceOpts): Promise<{ ids: string[]; refs: string[]; total: number }> {
+  async listIds(query: any, opts?: InterfaceListOptions): Promise<{ ids: string[]; refs: string[]; total: number }> {
     const repo = this.getRepo(opts?.manager);
+    const selection = await this.targetSelection(opts?.manager ?? repo.manager, opts);
     const { sort, q, filters } = parsePagination(query);
-    const qb = this.buildFilteredQuery(repo, q, filters).select('i.id', 'id').addSelect('i.interface_reference', 'ref');
+    const qb = this.buildFilteredQuery(repo, q, filters, selection).select('i.id', 'id').addSelect('i.interface_reference', 'ref');
     const total = await qb.clone().getCount();
     const limit = Math.min(Math.max(Number(query?.limit) || 10000, 1), 10000);
-    await this.applySort(qb, sort, opts?.manager ?? repo.manager);
+    await this.applySort(qb, sort, opts?.manager ?? repo.manager, selection != null);
     const rows = await qb
       // limit, not take: with joins TypeORM only applies take through its entity paging.
       .limit(limit)
@@ -429,12 +518,26 @@ export class InterfacesListService extends InterfacesBaseService {
     return none ? [...values, { value: null, label: null }] : values;
   }
 
+  /** The interfaces of an application; with a usage reader, one entry per interface instance and deployment. */
+  listByApplication(applicationId: string, tenantId: string, opts: TargetListOptions): ReturnType<typeof readApplicationInterfaces>;
+  listByApplication(applicationId: string, tenantId: string, opts?: HistoricalListOptions): HistoricalApplicationInterfaces;
+  listByApplication(applicationId: string, tenantId: string, opts?: InterfaceListOptions):
+    Promise<Awaited<ReturnType<typeof readApplicationInterfaces> | HistoricalApplicationInterfaces>>;
+  async listByApplication(applicationId: string, tenantId: string, opts?: InterfaceListOptions) {
+    if (opts?.usageReader) {
+      return readApplicationInterfaces(opts.manager ?? this.repo.manager, tenantId, opts.usageReader, applicationId,
+        opts.interfaceInstanceSelection);
+    }
+    if (opts?.interfaceInstanceSelection) throw new Error('An interface instance selection needs its usage reader.');
+    return this.historicalByApplication(applicationId, tenantId, opts);
+  }
+
   /**
    * The interfaces of an application: one row per interface and environment it is bound in, and
    * one row with `environment: null` for an interface the application is the source or target of
    * that has no binding yet. Count interfaces by distinct `id`.
    */
-  async listByApplication(applicationId: string, tenantId: string, opts?: ServiceOpts) {
+  private async historicalByApplication(applicationId: string, tenantId: string, opts?: ServiceOpts) {
     if (!tenantId) throw new Error('Tenant context is required');
     const appId = this.normalizeRequiredText(applicationId, 'applicationId');
     const mg = opts?.manager ?? this.repo.manager;
@@ -564,10 +667,27 @@ export class InterfacesListService extends InterfacesBaseService {
     return { items };
   }
 
+  /** The interface map; with a usage reader, the target projection, whose selection comes from the options only (Prod by default). */
+  getMap(query: any, tenantId: string, opts: TargetListOptions): Promise<InterfaceMap>;
+  getMap(query: any, tenantId: string, opts?: HistoricalListOptions): HistoricalInterfaceMap;
+  getMap(query: any, tenantId: string, opts?: InterfaceListOptions): Promise<InterfaceMap | Awaited<HistoricalInterfaceMap>>;
+  async getMap(query: any, tenantId: string, opts?: InterfaceListOptions) {
+    if (opts?.usageReader) {
+      const manager = opts.manager ?? this.repo.manager;
+      const settings = await this.itOpsSettings.getSettings(tenantId, { manager });
+      const lifecycles = this.normalizeLifecycleFilters(query?.lifecycles, (settings.lifecycleStates || []).map((item) => item.code));
+      const includeBindings = String(query?.includeBindings ?? 'true').toLowerCase() !== 'false';
+      const selection = opts.interfaceInstanceSelection ?? parseInterfaceInstanceSelection({ environment: 'prod' });
+      return readInterfaceMap(manager, tenantId, opts.usageReader, { selection, lifecycles, includeBindings });
+    }
+    if (opts?.interfaceInstanceSelection) throw new Error('An interface instance selection needs its usage reader.');
+    return this.historicalMap(query, tenantId, opts);
+  }
+
   /**
    * Get map data for interface visualization.
    */
-  async getMap(query: any, tenantId: string, opts?: ServiceOpts) {
+  private async historicalMap(query: any, tenantId: string, opts?: ServiceOpts) {
     if (!tenantId) {
       throw new Error('Tenant context is required');
     }
