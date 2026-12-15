@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { AuditParent } from '../audit/audit-parent-rules';
+import { moduleRightRequired } from '../auth/module-right-required';
+import { hasLevel } from '../common/relations/relations-access';
 import { type AuditEntry, type AuditSourceOptions, writeAuditLogs } from '../audit/audit.service';
 import { readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
 import { resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
@@ -11,16 +13,17 @@ import { lockInterfaceInstances, lockInterfaceSharing, type InterfaceSharingIds 
 import { readEffectiveLegs, type EffectiveLeg } from '../interfaces/interface-usage-read';
 import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { normalizeBindingText } from './interface-bindings.service';
+import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
 import {
-  PATH_MESSAGES, assertInterfaceWriter, bindingNotFound, bindingValues, instanceNotFound, interfaceNotFound, invalid,
-  normalizeObject, notFound, refusalKeys, sharingBlocker, sharingDefinitionOf, stable, type BindingRow, type InterfaceChangeBlocker, type Shape,
+  PATH_MESSAGES, assertInterfaceWriter, bindingNotFound, bindingValues, instanceNotFound, interfaceNotFound, invalid, normalizeObject, notFound,
+  refusalKeys, ruleBlockers, stable, type BindingRow, type InterfaceChangeBlocker, type Shape,
 } from './interface-instance-commands.service';
 import {
   checkInterfacePath, environmentGaps, interfaceChangeFingerprint,
   type EnvironmentGap, type PathBinding, type PathDeployment, type PathInterface,
 } from './interface-path-rule';
 import {
-  CONFIGURATION_VALUES, LEG_PROPERTIES, checkCellConfiguration, checkLegDefinition,
+  CONFIGURATION_VALUES, LEG_PROPERTIES, checkCellConfiguration, checkLegDefinition, sharingBlocker, sharingDefinitionOf,
   type ConfigurationValue, type LegProperty, type SharingConfiguration, type SharingDefinition,
 } from './interface-sharing-rule';
 
@@ -127,7 +130,7 @@ type ConfigRow = Record<ConfigurationValue, string | null> & {
   id: string; shared_leg_id: string; source_instance_id: string; target_instance_id: string; updated_at?: Date;
 };
 type LinkRow = { id: string; connection_id: string; interface_binding_id: string | null; shared_config_id: string | null; notes: string | null };
-type InstanceRow = { id: string; interface_id: string; environment: string; updated_at: Date };
+type InstanceRow = { id: string; interface_id: string; environment: string; company_ids: string[]; updated_at: Date };
 type LegValues = Record<LegProperty, string | null> & { id: string; interface_id: string; shared_leg_id: string | null };
 type State = {
   interfaces: Map<string, PathInterface & { name: string }>;
@@ -209,6 +212,8 @@ export class InterfaceSharingCommandsService {
   private async run(raw: unknown, actor: InterfaceUsageReader, mg: EntityManager) {
     await assertInterfaceWriter(mg, actor);
     const command = normalizeInterfaceSharingCommand(raw);
+    // Deleting a shared resource needs the administrator level, checked before any state is read.
+    if (command.operation.startsWith('delete_') && !hasLevel(actor, 'applications', 'admin')) throw moduleRightRequired('applications', 'admin');
     const { tenantId } = actor;
     const target = await this.target(mg, tenantId, command);
     const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, mg);
@@ -259,8 +264,8 @@ export class InterfaceSharingCommandsService {
           .flatMap((row) => [row.source_instance_id, row.target_instance_id])
           .map((id) => ({ id, environment: state.deployments.get(id)?.environment ?? null })),
         company_ids: [],
-        link_ids: [...plan.links.removed, ...plan.links.moved.map(({ before }) => before), ...plan.links.created.map((link) => ({ id: `copy:${link.connection_id}:${link.interface_binding_id}` }))]
-          .map((link) => link.id),
+        link_ids: [...plan.links.removed, ...plan.links.moved.map(({ before }) => before), ...plan.links.created.map((link) => ({ id: `copy:${link.connection_id}:${link.interface_binding_id}` })),
+          ...plan.deletedConfigs.flatMap((row) => state.links.filter((link) => link.shared_config_id === row.id))].map((link) => link.id),
         shared: [...state.definitions.values(), ...state.configurations.values()].map((row) => ({ id: row.id, updated_at: row.updated_at! })),
       }),
     };
@@ -323,7 +328,8 @@ export class InterfaceSharingCommandsService {
     const deploymentIds = [...new Set([...target.deploymentIds, ...known.deployment_ids as string[]])].sort();
     const applicationIds = [...target.applicationIds, ...known.application_ids as string[]];
     if (interfaceIds.length) {
-      if (!await lockInterfaceWriteScope(mg, tenantId, interfaceIds, { deploymentIds, applicationIds })) throw interfaceNotFound();
+      // Without a starting INT, a missing one is a user read before the locks and gone since.
+      if (!await lockInterfaceWriteScope(mg, tenantId, interfaceIds, { deploymentIds, applicationIds })) throw target.interfaceId ? interfaceNotFound() : retry();
     } else {
       await lockInterfaceApplications(mg, tenantId, applicationIds);
       if (deploymentIds.length) await mg.query('SELECT id FROM app_instances WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR SHARE', [tenantId, deploymentIds]);
@@ -359,7 +365,8 @@ export class InterfaceSharingCommandsService {
          FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, [tenantId, interfaceIds],
     ) : [];
     const instances: InstanceRow[] = interfaceIds.length ? await mg.query(
-      'SELECT id, interface_id, environment, updated_at FROM interface_instances WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])',
+      `SELECT p.id, p.interface_id, p.environment, p.updated_at, ${interfaceInstanceRestrictionSql('p')}::text[] AS company_ids
+         FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = ANY($2::uuid[])`,
       [tenantId, interfaceIds],
     ) : [];
     const bindings: BindingRow[] = interfaceIds.length ? await mg.query(
@@ -412,7 +419,8 @@ export class InterfaceSharingCommandsService {
     const instancesOf = (interfaceId: string) => [...state.instances.values()].filter((row) => row.interface_id === interfaceId).map((row) => row.id);
     /** A shared binding made private again: the configuration's values and copies of its links to the same connections. */
     const detach = (row: BindingRow) => {
-      const config = configurationOf(row.shared_config_id!);
+      // A reference that appeared or changed since it was read before the locks is not locked.
+      const config = state.configurations.get(row.shared_config_id!) ?? (() => { throw retry(); })();
       plan.bindings.push({ before: row, after: { ...row, ...valuesOf(config), shared_config_id: null, shared_leg_id: null } });
       plan.links.created.push(...linksOf('shared_config_id', config.id).map((link) => ({
         id: fresh(`new:${link.id}:${row.id}`), connection_id: link.connection_id, interface_binding_id: row.id, shared_config_id: null, notes: link.notes,
@@ -548,8 +556,18 @@ export class InterfaceSharingCommandsService {
           const [present] = await mg.query(`SELECT 1 FROM pg_constraint WHERE conrelid = 'interface_bindings'::regclass AND conname = 'uq_interface_binding_env_leg'`);
           if (present) plan.blockers.push(blocker('INTERFACE_BINDING_TAKEN', 'Binding already exists for this leg and environment', { binding: 'new', environment: instance.environment }));
         }
+        // Rule I3 with the instance's restriction, as on a binding the flow commands create.
+        const key = plan.keys.get(base.id) ?? base.id;
+        plan.blockers.push(...await ruleBlockers(mg, tenantId, {
+          interfaceId: owner.id, instance, environment: instance.environment, restriction: instance.company_ids, written: new Set([key]),
+          after: [{ key, interface_leg_id: leg.id, source_instance_id: after.source_instance_id, target_instance_id: after.target_instance_id }],
+          updated: row ? [{ before: row }] : [],
+        }, state.legs));
         const gaps = environmentGaps(before, next);
         if (gaps.gaps.length) plan.gaps.push({ interface_instance_id: instance.id, gaps: gaps.gaps.map((gap) => ({ ...gap, binding_id: plan.keys.get(gap.binding_id) ?? gap.binding_id })) });
+        // A replacement that moves the cell to the configuration's deployments.
+        const moves = row ? (['source_instance_id', 'target_instance_id'] as const).filter((end) => row[end] !== after[end]) : [];
+        plan.differences.push(...moves.map((end) => ({ table: 'interface_bindings' as const, id: row!.id, field: end, before: row![end], after: after[end] })));
         const comparison = check.comparison;
         if (comparison) {
           plan.differences.push(...comparison.values.filter((value) => value.change === 'lost' || value.change === 'added')
@@ -557,8 +575,8 @@ export class InterfaceSharingCommandsService {
           const fields = comparison.values.filter((value) => value.change === 'lost' && value.field !== 'status').map((value) => value.field);
           if (fields.length || comparison.connections.lost.length) plan.losses.push({ interface_binding_id: row!.id, fields, connection_ids: comparison.connections.lost });
         }
-        // A filled value or a link lost, a status changed (`lost` too), a gap between environments.
-        plan.confirm = !!comparison?.loses || gaps.requires_confirmation;
+        // Deployments changed, a filled value or a link lost, a status changed (`lost` too), a gap between environments.
+        plan.confirm = moves.length > 0 || !!comparison?.loses || gaps.requires_confirmation;
         return plan;
       }
       case 'detach_binding': {
@@ -572,7 +590,7 @@ export class InterfaceSharingCommandsService {
         const leg = legOf(command.interface_leg_id);
         plan.scope = { definitions: leg.shared_leg_id ? [leg.shared_leg_id] : [], configurations: [], interfaces: [leg.interface_id], instances: instancesOf(leg.interface_id) };
         if (!leg.shared_leg_id) return { ...plan, blockers: [blocker('INTERFACE_SHARING_LEG_PRIVATE', 'This step does not use a shared leg.')] };
-        const definition = definitionRow(leg.shared_leg_id);
+        const definition = state.definitions.get(leg.shared_leg_id) ?? (() => { throw retry(); })();
         for (const row of state.bindings) if (row.interface_leg_id === leg.id && row.shared_config_id) detach(row);
         plan.legs.push({ before: leg, after: { id: leg.id, interface_id: leg.interface_id, shared_leg_id: null,
           ...Object.fromEntries(LEG_PROPERTIES.map((field) => [field, definition[field] ?? null])) as Record<LegProperty, string | null> } });

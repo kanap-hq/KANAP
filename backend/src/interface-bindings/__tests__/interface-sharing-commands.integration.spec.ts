@@ -39,6 +39,8 @@ async function setup(runner: QueryRunner, tag: string, seeded?: string) {
   const instances = new InterfaceInstanceCommandsService(settings);
   const person = await seedPerson(runner, tenantId, { first: 'Ada', last: tag }, { applications: 'member', infrastructure: 'reader' });
   const actor = { tenantId, userId: person.id, permissions: { applications: 'member' as const, infrastructure: 'reader' as const }, isAdmin: false };
+  const admin = { ...actor, permissions: { ...actor.permissions, applications: 'admin' as const } };
+  type Actor = typeof actor | typeof admin;
   const opts = { manager };
   const one = async (text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
   const app = (name: string) => one('INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, name]);
@@ -64,12 +66,13 @@ async function setup(runner: QueryRunner, tag: string, seeded?: string) {
     actor, { ...opts, fingerprint: undefined });
     return { id: path!.id, bindings: path!.usages.map((usage) => usage.id) };
   };
-  const preview = (command: object, who = actor) => sharing.preview(command, who, opts);
-  const apply = (command: object, fingerprint?: string, sourceRef?: string) => sharing.apply(command, actor, { ...opts, fingerprint, audit: sourceRef ? { sourceRef } : undefined });
-  const confirmed = async (command: object, sourceRef?: string) => apply(command, (await preview(command)).fingerprint, sourceRef);
+  const preview = (command: object, who: Actor = actor) => sharing.preview(command, who, opts);
+  const apply = (command: object, fingerprint?: string, sourceRef?: string, who: Actor = actor) =>
+    sharing.apply(command, who, { ...opts, fingerprint, audit: sourceRef ? { sourceRef } : undefined });
+  const confirmed = async (command: object, sourceRef?: string, who: Actor = actor) => apply(command, (await preview(command, who)).fingerprint, sourceRef, who);
   const binding = async (id: string) => (await runner.query('SELECT * FROM interface_bindings WHERE tenant_id = $1 AND id = $2', [tenantId, id]))[0];
   const created = (result: { creates: Array<{ table: string; id: string }> }, table: string) => result.creates.find((item) => item.table === table)!.id;
-  return { tenantId, manager, sharing, instances, actor, opts, one, app, deploy, intf, flow, preview, apply, confirmed, binding, created };
+  return { tenantId, manager, sharing, instances, actor, admin, opts, one, app, deploy, intf, flow, preview, apply, confirmed, binding, created };
 }
 
 /** The command is refused with `code` and writes nothing; returns the error body. */
@@ -284,7 +287,7 @@ async function mixedEnvironments() {
   });
 }
 
-/** Deletions: a configuration in use and a definition referenced are refused; unused configurations are detailed and deleted; a reference since the preview: 409. */
+/** Deletions (administrator): a configuration in use and a definition referenced are refused; unused configurations are detailed and deleted; a reference or a link since the preview: 409. */
 async function deletions() {
   await inRolledBackTransaction(async (runner) => {
     const s = await setup(runner, 'deletions');
@@ -294,19 +297,19 @@ async function deletions() {
     const north = await s.flow('prod', [a.extract, source, relay]);
     const promoted = await s.apply({ operation: 'promote_leg', interface_leg_id: a.extract, binding_ids: [north.bindings[0]] });
     const definition = s.created(promoted, 'interface_shared_legs'), used = s.created(promoted, 'interface_shared_configs');
-    const inUse = await refused(runner, s.tenantId, () => s.confirmed({ operation: 'delete_shared_config', shared_config_id: used }), 'INTERFACE_SHARED_CONFIG_IN_USE');
+    const inUse = await refused(runner, s.tenantId, () => s.confirmed({ operation: 'delete_shared_config', shared_config_id: used }, undefined, s.admin), 'INTERFACE_SHARED_CONFIG_IN_USE');
     assert.deepEqual(inUse.params, { interfaces: 1, interface_instances: 1 });
-    await refused(runner, s.tenantId, () => s.confirmed({ operation: 'delete_shared_leg', shared_leg_id: definition }), 'INTERFACE_SHARED_LEG_IN_USE');
+    await refused(runner, s.tenantId, () => s.confirmed({ operation: 'delete_shared_leg', shared_leg_id: definition }, undefined, s.admin), 'INTERFACE_SHARED_LEG_IN_USE');
 
     const spare = (await s.apply({ operation: 'create_shared_config', shared_leg_id: definition, source_instance_id: source, target_instance_id: relay })).creates[0].id;
     const drop = { operation: 'delete_shared_config', shared_config_id: spare };
-    const seen = await s.preview(drop);
+    const seen = await s.preview(drop, s.admin);
     assert.equal(seen.requires_confirmation, true, 'a deletion is always confirmed');
-    await refused(runner, s.tenantId, () => s.apply(drop), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
+    await refused(runner, s.tenantId, () => s.apply(drop, undefined, undefined, s.admin), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
     await withMultipleProductions(runner, async () => {
       const south = await s.flow('prod', [a.extract, source, relay]);
       await s.confirmed({ operation: 'attach_binding', interface_binding_id: south.bindings[0], shared_config_id: spare });
-      await refused(runner, s.tenantId, () => s.apply(drop, seen.fingerprint), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
+      await refused(runner, s.tenantId, () => s.apply(drop, seen.fingerprint, undefined, s.admin), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
     });
 
     const other = s.created(await s.apply({ operation: 'create_shared_leg', name: 'Unused', leg_type: 'load', business_application_id: lab,
@@ -316,14 +319,18 @@ async function deletions() {
     for (let i = 0; i < 2; i++) {
       configs.push((await s.apply({ operation: 'create_shared_config', shared_leg_id: other, source_instance_id: relay, target_instance_id: target })).creates[0].id);
     }
+    // A link added to a configuration between the preview of its deletion and the confirmation.
+    const dropFirst = { operation: 'delete_shared_config', shared_config_id: configs[0] };
+    const early = await s.preview(dropFirst, s.admin);
     const connection = await seedConnection(runner, s.tenantId, 'Backup');
     const link = await seedConnectionLink(runner, s.tenantId, connection, { shared_config_id: configs[0] });
+    await refused(runner, s.tenantId, () => s.apply(dropFirst, early.fingerprint, undefined, s.admin), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
     const command = { operation: 'delete_shared_leg', shared_leg_id: other };
-    const detail = await s.preview(command);
+    const detail = await s.preview(command, s.admin);
     assert.deepEqual(new Set(detail.removes.map((item) => `${item.table}:${item.id}`)), new Set([
       ...configs.map((id) => `interface_shared_configs:${id}`), `interface_connection_links:${link}`, `interface_shared_legs:${other}`]));
     const sourceRef = randomUUID();
-    await s.apply(command, detail.fingerprint, sourceRef);
+    await s.apply(command, detail.fingerprint, sourceRef, s.admin);
     const history = await runner.query(`SELECT table_name, action, parent_table, parent_id FROM audit_log WHERE tenant_id = $1 AND source_ref = $2 ORDER BY table_name`, [s.tenantId, sourceRef]);
     const entry = { action: 'delete', parent_table: 'interface_shared_legs', parent_id: other };
     assert.deepEqual(history, [{ table_name: 'interface_connection_links', ...entry }, { table_name: 'interface_shared_configs', ...entry },
@@ -368,6 +375,103 @@ async function replacementWithLoss() {
   });
 }
 
+/** Rule I3 on an attachment, with the flow's restriction; a replacement on other deployments is shown and confirmed. */
+async function ruleAndDeployments() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await setup(runner, 'rule');
+    const company = (name: string) => s.one(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Lyon') RETURNING id`, [s.tenantId, name]);
+    const north = await company('North'), south = await company('South');
+    const records = await s.app('Records'), lab = await s.app('Laboratory'), hub = await s.app('Hub');
+    await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) SELECT $1, unnest($2::uuid[]), unnest($3::uuid[])',
+      [s.tenantId, [records, records, lab, lab], [north, south, north, south]]);
+    const serving = async (application: string, served: string) => {
+      const id = await s.deploy(application);
+      await runner.query('INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)', [s.tenantId, application, id, served]);
+      return id;
+    };
+    const recordsNorth = await serving(records, north), recordsSouth = await serving(records, south), labNorth = await serving(lab, north);
+    const relay = await s.deploy(hub), otherRelay = await s.deploy(hub);
+    const a = await s.intf('Movements', records, lab, hub);
+    const definition = s.created(await s.apply({ operation: 'promote_leg', interface_leg_id: a.extract }), 'interface_shared_legs');
+    const config = async (source: string, target: string) => s.created(await s.apply({ operation: 'create_shared_config', shared_leg_id: definition,
+      source_instance_id: source, target_instance_id: target, status: 'active' }), 'interface_shared_configs');
+    const southConfig = await config(recordsSouth, relay), northConfig = await config(recordsNorth, relay), movedConfig = await config(recordsNorth, otherRelay);
+    await withMultipleProductions(runner, async () => {
+      const restricted = await s.instances.apply({ operation: 'create_instance', interface_id: a.id, environment: 'prod', company_ids: [north],
+        bindings: [{ interface_leg_id: a.load, source_instance_id: relay, target_instance_id: labNorth, status: 'active' }] }, s.actor, s.opts);
+      const attach = (shared_config_id: string) => ({ operation: 'attach_binding', shared_config_id, interface_instance_id: restricted!.id, interface_leg_id: a.extract });
+      const seen = await s.preview(attach(southConfig));
+      assert.deepEqual(seen.blockers.map((b) => [b.code, b.params.binding, b.params.side, b.params.companies]), [['INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE', 'new', 'source', 'North']]);
+      await refused(runner, s.tenantId, () => s.apply(attach(southConfig), seen.fingerprint), 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE');
+      await s.confirmed(attach(northConfig));
+
+      const local = await s.flow('prod', [a.extract, recordsNorth, relay]);
+      const replace = { operation: 'attach_binding', interface_binding_id: local.bindings[0], shared_config_id: movedConfig };
+      const offer = await s.preview(replace);
+      assert.deepEqual(offer.differences.map((d) => [d.field, d.before, d.after]), [['target_instance_id', relay, otherRelay]]);
+      assert.equal(offer.requires_confirmation, true);
+      await refused(runner, s.tenantId, () => s.apply(replace), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
+      await s.apply(replace, offer.fingerprint);
+      assert.equal((await s.binding(local.bindings[0])).target_instance_id, otherRelay);
+      const same = await s.flow('prod', [a.extract, recordsNorth, relay]);
+      const kept = await s.preview({ operation: 'attach_binding', interface_binding_id: same.bindings[0], shared_config_id: northConfig });
+      assert.deepEqual([kept.differences, kept.requires_confirmation], [[], false], 'same deployments, same values');
+    });
+  });
+}
+
+/** Runs `change` once, right after the first statement that starts with `prefix`: a write between a read before the locks and the locks. */
+async function meanwhile<T>(runner: QueryRunner, prefix: string, change: (query: QueryRunner['query']) => Promise<unknown>, run: () => Promise<T>): Promise<T> {
+  const query = runner.query.bind(runner);
+  runner.query = (async (...args: Parameters<QueryRunner['query']>) => {
+    const result = await query(...args);
+    if (String(args[0]).startsWith(prefix)) {
+      runner.query = query;
+      await change(query);
+    }
+    return result;
+  }) as QueryRunner['query'];
+  try {
+    return await run();
+  } finally {
+    runner.query = query;
+  }
+}
+
+/** A shared reference changed between the read before the locks and the locks, or a user INT gone: 409 `retry`, nothing written. */
+async function staleReferences() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await setup(runner, 'stale');
+    const records = await s.app('Records'), lab = await s.app('Laboratory'), hub = await s.app('Hub');
+    const a = await s.intf('Movements', records, lab, hub);
+    const source = await s.deploy(records), relay = await s.deploy(hub);
+    const north = await s.flow('prod', [a.extract, source, relay]);
+    const definition = s.created(await s.apply({ operation: 'promote_leg', interface_leg_id: a.extract }), 'interface_shared_legs');
+    const config = s.created(await s.apply({ operation: 'create_shared_config', shared_leg_id: definition, source_instance_id: source, target_instance_id: relay,
+      status: 'active' }), 'interface_shared_configs');
+    const other = s.created(await s.apply({ operation: 'create_shared_leg', name: 'Other', leg_type: 'extract', business_application_id: records,
+      middleware_application_id: hub, trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' }), 'interface_shared_legs');
+    const stale = async (command: object, prefix: string, change: (query: QueryRunner['query']) => Promise<unknown>) => {
+      const [before] = await runner.query('SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1', [s.tenantId]);
+      await assert.rejects(() => meanwhile(runner, prefix, change, () => s.apply(command, undefined, undefined, s.admin)),
+        (error: any) => error.getResponse().code === 'retry');
+      assert.deepEqual((await runner.query('SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1', [s.tenantId]))[0], before, 'nothing written');
+    };
+    const detachLeg = { operation: 'detach_leg', interface_leg_id: a.extract };
+    assert.deepEqual((await s.preview(detachLeg)).blockers, [], 'the normal state');
+    await stale(detachLeg, 'SELECT interface_id, shared_leg_id FROM interface_legs', (query) =>
+      query('UPDATE interface_legs SET shared_leg_id = $2 WHERE id = $1', [a.extract, other]));
+    await runner.query('UPDATE interface_legs SET shared_leg_id = $2 WHERE id = $1', [a.extract, definition]);
+    const detachBinding = { operation: 'detach_binding', interface_binding_id: north.bindings[0] };
+    assert.equal((await s.preview(detachBinding)).blockers[0].code, 'INTERFACE_SHARING_BINDING_PRIVATE', 'the normal state');
+    await stale(detachBinding, 'SELECT interface_id, shared_config_id FROM interface_bindings', (query) =>
+      query('UPDATE interface_bindings SET shared_config_id = $2, shared_leg_id = $3, status = NULL WHERE id = $1', [north.bindings[0], config, definition]));
+    // The binding now uses the configuration: its INT is gone between the read of the users and their locks.
+    await stale({ operation: 'delete_shared_config', shared_config_id: config }, 'WITH c AS', (query) =>
+      query('DELETE FROM interfaces WHERE tenant_id = $1 AND id = $2', [s.tenantId, a.id]));
+  });
+}
+
 /** Rights: a reader, a restricted Business Contributor and another session tenant are refused; no leak between tenants. */
 async function rights() {
   await inRolledBackTransaction(async (runner) => {
@@ -383,9 +487,15 @@ async function rights() {
       await refused(runner, s.tenantId, () => s.sharing.apply(promote, who, s.opts), 'MODULE_RIGHT_REQUIRED');
     }
     const done = await s.apply(promote);
+    // Deleting a shared resource needs the administrator level, before any state is read (an unknown id included), preview too.
+    for (const command of [{ operation: 'delete_shared_leg', shared_leg_id: s.created(done, 'interface_shared_legs') },
+      { operation: 'delete_shared_config', shared_config_id: s.created(done, 'interface_shared_configs') }, { operation: 'delete_shared_leg', shared_leg_id: randomUUID() }]) {
+      await refused(runner, s.tenantId, () => s.preview(command), 'MODULE_RIGHT_REQUIRED');
+      await refused(runner, s.tenantId, () => s.confirmed(command), 'MODULE_RIGHT_REQUIRED');
+    }
     const kept = await counts(runner, s.tenantId);
     const other = await setup(runner, 'other');
-    const foreign = (command: object, code: string) => refused(runner, other.tenantId, () => other.apply(command), code);
+    const foreign = (command: object, code: string) => refused(runner, other.tenantId, () => other.apply(command, undefined, undefined, other.admin), code);
     await foreign(promote, 'INTERFACE_LEG_NOT_FOUND');
     await foreign({ operation: 'detach_binding', interface_binding_id: north.bindings[0] }, 'INTERFACE_BINDING_NOT_FOUND');
     await foreign({ operation: 'delete_shared_leg', shared_leg_id: s.created(done, 'interface_shared_legs') }, 'INTERFACE_SHARED_LEG_NOT_FOUND');
@@ -452,6 +562,8 @@ void runSpecs('interface-sharing-commands', [
   ['T19: detach the QA use of a shared extraction', mixedEnvironments],
   ['deletions of shared resources', deletions],
   ['a replacement that loses a value and a link', replacementWithLoss],
+  ['rule I3 and deployments on an attachment', ruleAndDeployments],
+  ['a reference changed before the locks', staleReferences],
   ['rights and tenant isolation', rights],
   ['statements independent of the usages', constantStatements],
 ]);

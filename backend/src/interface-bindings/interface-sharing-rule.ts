@@ -1,4 +1,5 @@
 import type { BindingSide } from './binding-rule';
+import type { EffectiveLeg } from '../interfaces/interface-usage-read';
 import type { PathBinding, PathDeployment } from './interface-path-rule';
 
 /**
@@ -167,3 +168,35 @@ export function checkCellConfiguration(input: CellConfigurationInput): CellConfi
     comparison: { values, connections, loses: connections.lost.length > 0 || values.some((value) => value.change === 'lost') },
   };
 }
+
+/** A refusal as the commands and the binding writes answer it: its code, its message, the cell and the end it is about. */
+export type SharingBlocker = { code: string; message: string; params: Record<string, unknown> };
+export const SHARING_MESSAGES: Record<SharingRefusal['code'], string> = {
+  INTERFACE_SHARING_LEG_TYPE: 'Only an extraction or a loading of the same type can use this shared leg.',
+  INTERFACE_SHARING_WRONG_APPLICATION: 'The business application of this shared leg is not the application of this end of the interface.',
+  INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED: 'The middleware of this shared leg is not a middleware of the interface.',
+  INTERFACE_SHARING_CELL_MIDDLEWARE: 'A binding of this step uses another middleware than the shared leg.',
+  INTERFACE_SHARING_CELL_APPLICATION: 'A binding of this step uses another business application than the shared leg.',
+  INTERFACE_SHARING_OTHER_DEFINITION: 'This configuration belongs to another shared leg than the one of this step.',
+  INTERFACE_SHARING_CONFIGURATION_APPLICATION: 'A deployment of this configuration is not of the application its shared leg requires.',
+};
+export const sharingBlocker = (refusal: SharingRefusal): SharingBlocker => ({
+  code: refusal.code, message: SHARING_MESSAGES[refusal.code],
+  params: { ...(refusal.binding_id ? { binding: refusal.binding_id } : {}), ...(refusal.side ? { side: refusal.side } : {}) },
+});
+/** The definition a shared leg takes its properties from, as `readEffectiveLegs` reads it. */
+export const sharingDefinitionOf = (leg: EffectiveLeg): SharingDefinition => ({
+  id: leg.shared_leg_id!, leg_type: leg.leg_type, business_application_id: leg.business_application_id!,
+  middleware_application_id: leg.middleware_application_id!,
+  ...Object.fromEntries(LEG_PROPERTIES.map((field) => [field, leg[field] ?? null])) as Record<LegProperty, string | null>,
+});
+
+/**
+ * A private binding written (created, or an end moved) on a leg that uses a shared definition
+ * keeps the definition's middleware on its relay end and its business application on the other.
+ * Only the cell rule of `checkLegDefinition`: a binding left in place is not checked again.
+ */
+export const definitionCellBlockers = (intf: SharingInterface, legs: EffectiveLeg[], cells: PathBinding[]): SharingBlocker[] =>
+  (cells.length ? legs.filter((leg) => leg.shared_leg_id) : [])
+    .flatMap((leg) => checkLegDefinition({ intf, leg, definition: sharingDefinitionOf(leg), cells }).refusals.filter((refusal) => refusal.binding_id))
+    .map(sharingBlocker);

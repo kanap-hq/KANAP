@@ -15,7 +15,7 @@ import { bindingBreaks, deploymentOption, readRuleWorld, worldInterfaceCompanies
 import { normalizeBindingAuthMode, normalizeBindingStatus, normalizeBindingText } from './interface-bindings.service';
 import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
 import type { InterfaceSharedConfig } from '../interfaces/interface-shared-config.entity';
-import { checkCellConfiguration, LEG_PROPERTIES, type LegProperty, type SharingDefinition, type SharingRefusal } from './interface-sharing-rule';
+import { checkCellConfiguration, definitionCellBlockers, sharingBlocker, sharingDefinitionOf } from './interface-sharing-rule';
 import {
   checkInterfacePath, environmentGaps, interfaceChangeFingerprint,
   type EnvironmentGap, type PathBinding, type PathBindingEnvironments, type PathDeployment, type PathInterface, type PathRefusal,
@@ -217,7 +217,7 @@ async function readState(mg: EntityManager, tenantId: string, interfaceId: strin
 }
 
 /** A binding of the path: a stored one (`key` is its id) or a proposed one (`new:<index>`). */
-type Step = { key: string; interface_leg_id: string; source_instance_id: string; target_instance_id: string };
+export type Step = { key: string; interface_leg_id: string; source_instance_id: string; target_instance_id: string };
 type Created = Step & { values: Record<string, unknown> };
 
 type Plan = {
@@ -383,13 +383,18 @@ function outOfRule(world: RuleWorld, broken: SideBreak, key: string): InterfaceC
   };
 }
 
+/** What rules I2 and I3 read of an effect: the instance and its restriction, the path after, the bindings written or edited. */
+export type RuleEffect = Pick<Plan, 'interfaceId' | 'environment' | 'restriction' | 'after' | 'written'> & {
+  instance: { id: string; company_ids: string[] } | null;
+  updated: Array<{ before: BindingRow }>;
+};
 /**
  * Rules I2 and I3 on the state after the command, from one `RuleWorld` (the rule `assertBindingInRule`
  * applies, for any number of bindings): the restriction lies within the INT's companies; each binding
  * whose deployments the command names, or that a new restriction would leave without a served company,
  * keeps I3. A binding already out of rule before stays as it is.
  */
-async function ruleBlockers(mg: EntityManager, tenantId: string, plan: Plan, legs: EffectiveLeg[]): Promise<InterfaceChangeBlocker[]> {
+export async function ruleBlockers(mg: EntityManager, tenantId: string, plan: RuleEffect, legs: EffectiveLeg[]): Promise<InterfaceChangeBlocker[]> {
   const stored = plan.instance?.company_ids ?? [];
   const restricted = plan.instance !== null && stable(plan.restriction) !== stable(stored);
   if (!plan.written.size && !restricted) return [];
@@ -420,26 +425,6 @@ async function ruleBlockers(mg: EntityManager, tenantId: string, plan: Plan, leg
   return checked.flatMap((step) => breaks(step, plan.restriction).filter((broken) => moved(step, broken)).slice(0, 1)
     .map((broken) => outOfRule(world, broken, step.key)));
 }
-
-export const SHARING_MESSAGES: Record<SharingRefusal['code'], string> = {
-  INTERFACE_SHARING_LEG_TYPE: 'Only an extraction or a loading of the same type can use this shared leg.',
-  INTERFACE_SHARING_WRONG_APPLICATION: 'The business application of this shared leg is not the application of this end of the interface.',
-  INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED: 'The middleware of this shared leg is not a middleware of the interface.',
-  INTERFACE_SHARING_CELL_MIDDLEWARE: 'A binding of this step uses another middleware than the shared leg.',
-  INTERFACE_SHARING_CELL_APPLICATION: 'A binding of this step uses another business application than the shared leg.',
-  INTERFACE_SHARING_OTHER_DEFINITION: 'This configuration belongs to another shared leg than the one of this step.',
-  INTERFACE_SHARING_CONFIGURATION_APPLICATION: 'A deployment of this configuration is not of the application its shared leg requires.',
-};
-export const sharingBlocker = (refusal: SharingRefusal): InterfaceChangeBlocker => ({
-  code: refusal.code, message: SHARING_MESSAGES[refusal.code],
-  params: { ...(refusal.binding_id ? { binding: refusal.binding_id } : {}), ...(refusal.side ? { side: refusal.side } : {}) },
-});
-/** The definition a shared leg takes its properties from, as `readEffectiveLegs` reads it. */
-export const sharingDefinitionOf = (leg: EffectiveLeg): SharingDefinition => ({
-  id: leg.shared_leg_id!, leg_type: leg.leg_type, business_application_id: leg.business_application_id!,
-  middleware_application_id: leg.middleware_application_id!,
-  ...Object.fromEntries(LEG_PROPERTIES.map((field) => [field, leg[field] ?? null])) as Record<LegProperty, string | null>,
-});
 
 /** A new binding on a shared configuration: its leg uses the configuration's definition, and the configuration fits it. */
 function sharedBlockers(plan: Plan, state: State): InterfaceChangeBlocker[] {
@@ -568,7 +553,11 @@ export class InterfaceInstanceCommandsService {
       code: refusal.code, message: PATH_MESSAGES[refusal.code],
       params: { binding: refusal.binding_id, ...(refusal.side ? { side: refusal.side } : {}), ...(refusal.with_binding_id ? { with_binding: refusal.with_binding_id } : {}) },
     }));
-    blockers.push(...sharedBlockers(plan, state), ...await legacyTaken(mg, plan, state), ...await ruleBlockers(mg, tenantId, plan, state.legs));
+    // A binding created on a shared configuration is checked against it (`sharedBlockers`); a private one written, against the definition.
+    const writtenPrivate = after.bindings.filter((binding) => plan.written.has(binding.id)
+      && !plan.created.some((step) => step.key === binding.id && step.values.shared_config_id));
+    blockers.push(...sharedBlockers(plan, state), ...definitionCellBlockers(state.intf, state.legs, writtenPrivate),
+      ...await legacyTaken(mg, plan, state), ...await ruleBlockers(mg, tenantId, plan, state.legs));
 
     const gaps = environmentGaps(before, after);
     const removedIds = plan.removed.map((row) => row.id);

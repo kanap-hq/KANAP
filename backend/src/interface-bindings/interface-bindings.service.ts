@@ -15,7 +15,9 @@ import { interfaceBadRequest } from '../interfaces/interface-companies';
 import { InterfaceConnectionLink } from '../interface-connection-links/interface-connection-link.entity';
 import { Connection } from '../connections/connection.entity';
 import { assertBindingInRule, bindingDeploymentChoices, lockBindingWrite, readRuleWorld, type BindingDeploymentChoices } from './binding-rule';
-import { readEffectiveBindings, type EffectiveBinding } from '../interfaces/interface-usage-read';
+import { readEffectiveBindings, readEffectiveLegs, type EffectiveBinding } from '../interfaces/interface-usage-read';
+import { definitionCellBlockers } from './interface-sharing-rule';
+import type { PathBinding } from './interface-path-rule';
 import { assertInterfaceUsageReader, usageResponse, type InterfaceDetailOptions, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { readLegDeploymentChoices, type LegDeploymentContext } from './leg-deployment-choices';
 import { connectionLinkUsagesSql, readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
@@ -336,6 +338,7 @@ export class InterfaceBindingsService {
     await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
       source_instance_id: sourceDeployment.id, target_instance_id: targetDeployment.id, environment,
     });
+    await this.assertDefinitionCell(mg, targetInterface, leg, { id: 'new', interface_leg_id: leg.id, source: sourceDeployment, target: targetDeployment });
 
     const binding = repo.create({
       tenant_id: tenantId,
@@ -414,6 +417,7 @@ export class InterfaceBindingsService {
         await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
           source_instance_id: sourceDeployment.id, target_instance_id: targetDeployment.id, environment: nextEnvironment,
         });
+        await this.assertDefinitionCell(mg, targetInterface, leg, { id: existing.id, interface_leg_id: leg.id, source: sourceDeployment, target: targetDeployment });
       }
 
       existing.source_instance_id = sourceDeployment.id;
@@ -665,6 +669,14 @@ export class InterfaceBindingsService {
     }
 
     return { deleted: true };
+  }
+
+  /** A binding written on a leg that uses a shared definition follows it, as the interface commands require; a private leg reads nothing more. */
+  private async assertDefinitionCell(mg: EntityManager, intf: InterfaceEntity, leg: InterfaceLeg, cell: PathBinding) {
+    if (!leg.shared_leg_id) return;
+    // Only the cell rule is read: the INT's middlewares are not needed.
+    const [blocker] = definitionCellBlockers({ ...intf, middleware_application_ids: [] }, await readEffectiveLegs(mg, intf.tenant_id, [intf.id]), [cell]);
+    if (blocker) throw interfaceBadRequest(blocker.code, blocker.message, blocker.params);
   }
 
   private async validateInstanceAlignment(
