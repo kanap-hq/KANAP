@@ -34,7 +34,7 @@ export type InterfaceFileState = {
   companies: Array<{ id: string; item_number: number; name: string }>;
   connections: Array<{ id: string; reference: string }>;
   deployments: Array<{ id: string; application_id: string; environment: string; name: string | null; company_ids: string[] }>;
-  interfaces: Array<{ id: string; reference: string; business_code: string | null; name: string; business_purpose: string | null;
+  interfaces: Array<{ id: string; reference: string; business_code: string | null; name: string; business_purpose: string | null; data_category: string | null;
     source_application_id: string; target_application_id: string; route: string; lifecycle: string | null; middleware: string[] }>;
   legs: Array<LegValues & { id: string; interface_id: string; leg_type: string; shared_leg_id: string | null }>;
   definitions: Array<LegValues & { id: string; name: string; leg_type: string; business_application_id: string; middleware_application_id: string }>;
@@ -57,6 +57,10 @@ export type InterfaceFileOutcome = 'create' | 'update' | 'unchanged' | 'ambiguou
 export type InterfaceFileRowResult = {
   row: number; type: InterfaceFileRowType | null; outcome: InterfaceFileOutcome; handle: string | null; ref: string | null;
   name: string | null; matched: boolean; fields: string[]; takes?: string; error?: ImportReportError; warning?: ImportReportError;
+  /** What the load writes, by column: every value given to create the record, the changed ones to update it (ids resolved, `-` as null). */
+  values?: Record<string, unknown>;
+  /** The handles of the records the row hangs on (`interface`, `leg`, `instance`, `definition`, `configuration`, `owner`...). */
+  of?: Record<string, string | null>;
 };
 
 /** The kinds in the order they are classified: each names only kinds before it. */
@@ -71,6 +75,7 @@ type Classified = {
   /** The record the row names, and the business code it gives (`code:<X>`): each taken by one row only. */
   key: string; code?: string;
   takes?: string; creates?: { handle: string; iface: string; env: string }; register?: (handle: string) => void;
+  given?: Record<string, unknown>; of?: Record<string, string | null>;
 };
 type Pair = { source: string | null; target: string | null };
 type Leg = { handle: string; legType: string; definition: string | null };
@@ -94,6 +99,8 @@ const sorted = (ids: readonly string[] | null | undefined) => [...(ids ?? [])].s
 const same = (stored: unknown, next: unknown) => (Array.isArray(stored) || Array.isArray(next)
   ? sameStoredValue(sorted(stored as string[]), sorted(next as string[]))
   : sameStoredValue(typeof stored === 'string' ? stored.trim() : stored, next));
+/** The values `fields` give, by column (null for `-`). */
+const givenOf = (fields: Field[]) => Object.fromEntries(fields.filter(([, , next]) => next !== undefined).map(([column, , next]) => [column, next]));
 const pairOf = (row: Ends | undefined): Pair | undefined => row && { source: row.source_instance_id, target: row.target_instance_id };
 /** The `#label` a row's `ref` holds, if any. */
 const labelOf = (row: CsvDataRow) => (row.cells.ref?.trim().startsWith('#') ? row.cells.ref.trim() : null);
@@ -117,8 +124,6 @@ class FileClassifier {
   private readonly byCode: Map<string, Iface>;
   /** `new:<line>` to the label of its row, which names it in an answer. */
   private readonly labelOfHandle = new Map<string, string>();
-  /** The stored business codes a row of the file changes or clears. */
-  private readonly freedCodes = new Set<string>();
 
   constructor(private readonly state: InterfaceFileState) {
     this.byReference = new Map(state.interfaces.map((i) => [i.reference, i]));
@@ -140,12 +145,6 @@ class FileClassifier {
       }
     }
     const autos = new Set<string>();
-    for (const [row, type] of typed) {
-      const number = type === 'interface' ? parseReferenceNumber(row.cells.ref, 'INT', { prefixRequired: true }) : null;
-      const stored = number === null ? undefined : this.byReference.get(`INT-${number}`);
-      const code = readImportCell(row.cells.business_code);
-      if (stored?.business_code && (code.kind === 'clear' || (code.kind === 'value' && code.text !== stored.business_code))) this.freedCodes.add(stored.business_code);
-    }
     for (const kind of ORDER) {
       const classified = new Map<CsvDataRow, Classified>();
       for (const [row, type] of typed) {
@@ -171,8 +170,10 @@ class FileClassifier {
           const ref = done.ref ?? done.id;
           const created = done.creates && !autos.has(done.creates.handle) ? done.creates : undefined;
           if (created) autos.add(created.handle);
+          const given = done.given ?? {};
+          const values = done.id ? Object.fromEntries(Object.entries(given).filter(([column]) => fields.includes(column))) : given;
           this.results.set(row, { row: row.line, type: kind, outcome: !done.id ? 'create' : fields.length ? 'update' : 'unchanged',
-            handle, ref, name: done.name ?? ref, matched: !!done.matched, fields, ...(done.takes ? { takes: done.takes } : {}),
+            handle, ref, name: done.name ?? ref, matched: !!done.matched, fields, values, of: done.of, ...(done.takes ? { takes: done.takes } : {}),
             ...(created ? { warning: { row: row.line, column: 'instance', code: 'INTERFACE_FILE_INSTANCE_CREATED',
               message: `An instance of ${created.iface} in ${created.env} will be created for this usage.`, params: { interface: created.iface, environment: created.env } } } : {}) });
         });
@@ -206,7 +207,7 @@ class FileClassifier {
       ?? refuse('INTERFACE_FILE_ROW_TYPE_INVALID', 'row_type', `"${text}" is not a row type.`, { value: text });
     for (const [column, cell] of Object.entries(row.cells)) {
       if (cell.trim() && !interfaceFileColumnUse(column, type)) {
-        refuse('INTERFACE_FILE_COLUMN_NOT_ALLOWED', column, `A ${type} row has no ${column}.`, { row_type: type });
+        refuse('INTERFACE_FILE_COLUMN_NOT_ALLOWED', column, `The ${column} column does not belong to a ${type} row.`, { row_type: type });
       }
     }
     return type;
@@ -385,25 +386,29 @@ class FileClassifier {
         { value: code!, candidates: uncoded.map((i) => i.reference).join(', ') });
     }
     stored ??= this.pick(code ? byCode : byName, 'ref', code ?? name ?? '', (i) => i.reference);
-    // A code another stored interface keeps: two interfaces would share it.
+    // A code another stored interface holds, even when the file takes it from that one: the load writes row after row,
+    // two interfaces would hold it for a moment. Moving a code takes two files.
     const holder = code && code !== stored?.business_code ? this.byCode.get(code) : undefined;
-    if (holder && holder.id !== stored?.id && !this.freedCodes.has(code!)) {
+    if (holder && holder.id !== stored?.id) {
       refuse('INTERFACE_FILE_CODE_TAKEN', 'business_code', `${holder.reference} already has the business code "${code}".`, { value: code!, interface: holder.reference });
     }
     const taken = code && code !== stored?.business_code ? code : undefined;
     const register = (handle: string) => { if (code) this.codes.set(code, handle); };
     const fields: Field[] = [['business_code', stored?.business_code, code, true], ['name', stored?.name, name],
-      ['business_purpose', stored?.business_purpose, this.next('business_purpose')], ['lifecycle', stored?.lifecycle, this.next('lifecycle')]];
+      ['business_purpose', stored?.business_purpose, this.next('business_purpose')], ['data_category', stored?.data_category, this.next('data_category')],
+      ['lifecycle', stored?.lifecycle, this.next('lifecycle')]];
     if (stored) {
       for (const [column, was, next] of [['source_application', stored.source_application_id, source], ['target_application', stored.target_application_id, target],
         ['route_type', stored.route, route], ['middleware_applications', stored.middleware, middleware]] as const) this.keep('INTERFACE_FILE_ROUTE_CHANGED', column, was, next);
-      return { id: stored.id, ref: stored.reference, name: stored.name, matched, key: stored.id, code: taken, register, fields: this.changes(fields) };
+      return { id: stored.id, ref: stored.reference, name: stored.name, matched, key: stored.id, code: taken, register, fields: this.changes(fields), given: givenOf(fields) };
     }
     for (const column of ['name', 'business_purpose', 'source_application', 'target_application'] as const) this.required(column);
     if (route !== 'direct' && route !== 'via_middleware') refuse('INTERFACE_FILE_VALUE_INVALID', 'route_type', `"${this.required('route_type')}" is not a route type.`, { value: route! });
     if (route === 'via_middleware' && !middleware?.length) this.required('middleware_applications');
     if (route === 'direct' && middleware?.length) refuse('INTERFACE_FILE_VALUE_INVALID', 'middleware_applications', 'A direct interface has no middleware.');
-    return { id: null, name, key: label ?? `${key(name)}:${source}:${target}`, code: taken, register };
+    this.required('data_category');
+    return { id: null, name, key: label ?? `${key(name)}:${source}:${target}`, code: taken, register,
+      given: { ...givenOf(fields), source_application: source, target_application: target, route_type: route, middleware_applications: middleware ?? [] } };
   }
 
   private definitionRow(): Classified {
@@ -411,15 +416,16 @@ class FileClassifier {
     const [name, legType, business, middleware] = [this.value('name'), this.value('leg_type'), this.app('business_application'), this.app('middleware_application')];
     const stored = byId ?? this.pick(name && legType && business && middleware ? this.state.definitions.filter((d) => key(d.name) === key(name)
       && d.leg_type === legType && d.business_application_id === business && d.middleware_application_id === middleware) : [], 'ref', name ?? '', (d) => d.id);
-    const values = LEG_VALUES.map((column): Field => [column, stored?.[column], this.next(column), column === 'job_name']);
+    const values: Field[] = [['name', stored?.name, name], ...LEG_VALUES.map((column): Field => [column, stored?.[column], this.next(column), column === 'job_name'])];
     if (stored) {
       for (const [column, was, next] of [['leg_type', stored.leg_type, legType], ['business_application', stored.business_application_id, business],
         ['middleware_application', stored.middleware_application_id, middleware]] as const) this.keep('INTERFACE_FILE_REF_MISMATCH', column, was, next);
-      return { id: stored.id, name: stored.name, matched: !byId, key: stored.id, fields: this.changes([['name', stored.name, name], ...values]) };
+      return { id: stored.id, name: stored.name, matched: !byId, key: stored.id, fields: this.changes(values), given: givenOf(values) };
     }
     for (const column of ['name', 'business_application', 'middleware_application', 'trigger_type', 'integration_pattern', 'data_format'] as const) this.required(column);
     if (legType !== 'extract' && legType !== 'load') refuse('INTERFACE_FILE_VALUE_INVALID', 'leg_type', 'A definition extracts or loads.', { value: this.required('leg_type') });
-    return { id: null, key: label ?? `${key(name)}:${legType}:${business}:${middleware}` };
+    return { id: null, key: label ?? `${key(name)}:${legType}:${business}:${middleware}`,
+      given: { ...givenOf(values), leg_type: legType, business_application: business, middleware_application: middleware } };
   }
 
   private legRow(): Classified {
@@ -439,9 +445,11 @@ class FileClassifier {
     const given = values.find(([, , next]) => next !== undefined);
     if (shared && given) refuse('INTERFACE_FILE_SHARED_VALUE', given[0], 'A shared leg reads this value on its definition.');
     const ref = this.written('interface', 'leg_type', 'ref');
-    if (stored) return { id: stored.id, ref, key: stored.id, fields: this.changes(values) };
+    const of = { interface: iface, leg_type: legType, definition: shared ?? null };
+    if (stored) return { id: stored.id, ref, key: stored.id, fields: this.changes(values), given: givenOf(values), of };
     if (!definition) for (const column of ['trigger_type', 'integration_pattern', 'data_format'] as const) this.required(column);
-    return { id: null, ref, key: `${iface}:${legType}`, register: (handle) => this.newLegs.push({ handle, iface, legType, definition: definition ?? null }) };
+    return { id: null, ref, key: `${iface}:${legType}`, given: givenOf(values), of,
+      register: (handle) => this.newLegs.push({ handle, iface, legType, definition: definition ?? null }) };
   }
 
   private configurationRow(): Classified {
@@ -453,10 +461,12 @@ class FileClassifier {
       && c.source_instance_id === source && c.target_instance_id === target) : [], 'ref', this.row.cells.definition?.trim() ?? '', (c) => c.id);
     const pair = this.ends(pairOf(stored), source, target);
     const register = (handle: string) => { this.pairs.set(handle, { ...pair, definition: stored?.shared_leg_id ?? definition! }); };
-    const fields = this.changes([['source_deployment', stored?.source_instance_id, source], ['target_deployment', stored?.target_instance_id, target], ...this.technical(stored)]);
-    if (stored) return { id: stored.id, matched: !byId, key: stored.id, fields, register };
+    const all: Field[] = [['source_deployment', stored?.source_instance_id, source], ['target_deployment', stored?.target_instance_id, target], ...this.technical(stored)];
+    const fields = this.changes(all);
+    const of = { definition: stored?.shared_leg_id ?? definition ?? null };
+    if (stored) return { id: stored.id, matched: !byId, key: stored.id, fields, register, given: givenOf(all), of };
     for (const column of ['definition', 'source_deployment', 'target_deployment'] as const) this.required(column);
-    return { id: null, key: label ?? `${definition}:${source}:${target}`, register };
+    return { id: null, key: label ?? `${definition}:${source}:${target}`, register, given: givenOf(all), of };
   }
 
   private instanceRow(): Classified {
@@ -469,13 +479,15 @@ class FileClassifier {
     }
     const stored = byId ?? this.pick(iface && env ? this.state.instances.filter((p) => p.interface_id === iface && p.environment === env
       && key(p.name) === key(name)) : [], 'ref', name ?? env ?? '', (p) => p.id);
-    const fields = this.changes([['name', stored?.name, name, true], ['lifecycle', stored?.lifecycle, this.value('lifecycle')],
-      ['companies', stored?.company_ids, this.resolved('companies', (text) => readDesignationList('company', text).map((d) => this.company('companies', d, text))), true]]);
-    if (stored) return { id: stored.id, name: stored.name, matched: !byId, key: stored.id, fields };
+    const all: Field[] = [['name', stored?.name, name, true], ['lifecycle', stored?.lifecycle, this.value('lifecycle')],
+      ['companies', stored?.company_ids, this.resolved('companies', (text) => readDesignationList('company', text).map((d) => this.company('companies', d, text))), true]];
+    const fields = this.changes(all);
+    if (stored) return { id: stored.id, name: stored.name, matched: !byId, key: stored.id, fields, given: givenOf(all), of: { interface: stored.interface_id } };
     this.required('interface');
     const environment = this.required('environment');
     if (!ENVIRONMENTS.some((known) => known === environment)) refuse('INTERFACE_FILE_VALUE_INVALID', 'environment', `"${environment}" is not an environment.`, { value: environment });
-    return { id: null, key: label ?? `${iface}:${env}:${key(name)}`, register: (handle) => this.newInstances.push({ handle, iface: iface!, env: env! }) };
+    return { id: null, key: label ?? `${iface}:${env}:${key(name)}`, given: { ...givenOf(all), environment }, of: { interface: iface! },
+      register: (handle) => this.newInstances.push({ handle, iface: iface!, env: env! }) };
   }
 
   private usageRow(): Classified {
@@ -525,12 +537,11 @@ class FileClassifier {
     this.ends(expected ?? pairOf(stored), source, target);
     const register = (handle: string) => { this.newUsages.set(`${instance.handle}|${leg.handle}`, { handle, shared: !!shared }); };
     const ref = this.written('interface', 'instance', 'leg_type');
-    if (stored) {
-      return { id: stored.id, ref, takes, key: stored.id, register,
-        fields: this.changes([['source_deployment', stored.source_instance_id, source], ['target_deployment', stored.target_instance_id, target], ...values]) };
-    }
+    const all: Field[] = [['source_deployment', stored?.source_instance_id, source], ['target_deployment', stored?.target_instance_id, target], ...values];
+    const of = { instance: instance.handle, interface: instance.iface, environment: instance.env, leg: leg.handle, configuration: shared ?? null };
+    if (stored) return { id: stored.id, ref, takes, key: stored.id, register, fields: this.changes(all), given: givenOf(all), of };
     if (!shared) for (const column of ['source_deployment', 'target_deployment'] as const) this.required(column);
-    return { id: null, ref, takes, creates, key: `${instance.handle}|${leg.handle}`, register };
+    return { id: null, ref, takes, creates, key: `${instance.handle}|${leg.handle}`, register, given: givenOf(all), of };
   }
 
   private linkRow(): Classified {
@@ -541,6 +552,7 @@ class FileClassifier {
     const connection = this.state.connections.find((c) => c.reference === `CONN-${read.number}`)?.id ?? this.notFound('connection', text);
     const config = this.resolved('configuration', (cell) => this.reference('configuration', 'configuration', cell), false);
     let owner: string;
+    let iface: string | null = null;
     let stored: InterfaceFileState['links'][number] | undefined;
     if (config) {
       if (this.value('instance')) refuse('INTERFACE_FILE_VALUE_INVALID', 'instance', 'A link names its configuration or its usage, not both.');
@@ -549,6 +561,7 @@ class FileClassifier {
     } else {
       const instance = this.reference('instance', 'instance', this.required('instance'));
       const of = this.instanceOf(instance);
+      iface = of.iface;
       this.keep('INTERFACE_FILE_REF_MISMATCH', 'interface', of.iface, this.resolved('interface', (cell) => this.reference('interface', 'interface', cell), false));
       const leg = this.legsOf(of.iface, this.required('leg_type'));
       const storedUsage = this.state.usages.find((u) => u.interface_instance_id === instance && u.interface_leg_id === leg.handle);
@@ -557,8 +570,11 @@ class FileClassifier {
       owner = usage.handle;
       stored = this.state.links.find((link) => link.interface_binding_id === owner && link.connection_id === connection);
     }
-    const fields = this.changes([['notes', stored?.notes, this.next('notes'), true]]);
+    const notes: Field[] = [['notes', stored?.notes, this.next('notes'), true]];
+    // No write changes the note of a stored link.
+    if (stored && this.changes(notes).length) refuse('INTERFACE_FILE_LINK_NOTES_FIXED', 'notes', 'The note of a network link cannot change through the file.');
     const ref = this.written('configuration', 'interface', 'instance', 'leg_type', 'connection');
-    return stored ? { id: stored.id, ref, key: stored.id, fields } : { id: null, ref, key: `${owner}|${connection}` };
+    const of = { owner, connection, configuration: config ?? null, interface: iface };
+    return stored ? { id: stored.id, ref, key: stored.id, of } : { id: null, ref, key: `${owner}|${connection}`, given: givenOf(notes), of };
   }
 }
