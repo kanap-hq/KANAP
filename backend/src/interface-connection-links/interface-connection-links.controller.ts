@@ -5,6 +5,7 @@ import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { InterfaceTargetModelGuard } from '../common/feature-gates';
+import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { readConnectionLinksByOwner } from './connection-links-by-owner';
 
 /**
@@ -15,11 +16,14 @@ import { readConnectionLinksByOwner } from './connection-links-by-owner';
 @UseGuards(InterfaceTargetModelGuard, JwtAuthGuard)
 @Controller('interface-connection-links')
 export class InterfaceConnectionLinksController {
+  constructor(private readonly itOpsSettings: ItOpsSettingsService) {}
+
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'reader')
   @Get()
   list(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
     if (!ctx.manager) throw requestContextMissing('The request has no transaction.');
-    return readConnectionLinksByOwner(ctx.manager, ctx, query);
+    const manager = ctx.manager;
+    return readConnectionLinksByOwner(manager, ctx, query, () => this.itOpsSettings.getClassificationCatalog(ctx.tenantId, { manager }));
   }
 }

@@ -120,9 +120,9 @@ function wholeNumber(query: Query, field: string, fallback: number, min: number,
  * (`limit` up to 500, 50 by default; `offset`), with its total. It reads the instance selection of the list and the
  * map (`environment`, `used_environment`, ..., `application_id`: every attachment by default), `side`, the line's
  * business application (`business_application_id`) and `q`. An application of another tenant is not found.
+ * The reader is checked once, by the inventory, after the parameters.
  */
 export async function readLegInventory(mg: EntityManager, reader: InterfaceUsageReader, query: Query) {
-  await assertInterfaceUsageReader(mg, reader);
   const middleware = idFilter(query, 'middleware_application_id');
   if (!middleware) throw interfaceQueryInvalid('middleware_application_id', 'middleware_application_id is required.');
   const side = query?.side;
@@ -131,6 +131,7 @@ export async function readLegInventory(mg: EntityManager, reader: InterfaceUsage
   }
   const q = query?.q;
   if (q !== undefined && typeof q !== 'string') throw interfaceQueryInvalid('q', 'q takes one value.');
+  if (typeof q === 'string' && q.includes('\u0000')) throw interfaceQueryInvalid('q', 'q cannot hold a null character.');
   const limit = wholeNumber(query, 'limit', INVENTORY_LIMIT, 1, 500);
   const offset = wholeNumber(query, 'offset', 0, 0);
   const { items, total } = await readMiddlewareLegInventory(mg, reader.tenantId, reader, middleware, { limit, offset }, {

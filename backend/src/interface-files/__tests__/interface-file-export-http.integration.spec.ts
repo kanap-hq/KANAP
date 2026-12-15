@@ -359,8 +359,11 @@ async function filters() {
   const filtered = await file(`/interface-files/export?filters=${encodeURIComponent(model)}`, w.member);
   assert.ok(filtered.text.includes(r.a) && !filtered.text.includes(r.c), 'the list filters apply');
   assert.equal((await exportEntries({ filters: model }, 1)).length, 1);
-  // Ids of another workspace: nothing of it, and no error (a middleware keeps only its interfaces: none).
-  assert.equal((await file(`${returns}&middleware_application_id=${foreign}`, w.member)).text, csv([]));
+  // Ids of another workspace: nothing of it. A middleware of another workspace is not found, as an unknown one.
+  const theirs = await call(`${returns}&middleware_application_id=${foreign}`, w.member);
+  const unknown = await call(`${returns}&middleware_application_id=${randomUUID()}`, w.member);
+  assert.deepEqual([theirs.status, theirs.text], [404, unknown.text]);
+  assert.equal(JSON.parse(theirs.text).message, 'Application not found');
   assert.equal((await file(`/interface-files/export?application_id=${foreign}`, w.member)).text, csv([]));
   const foreignModel = JSON.stringify({ business_process_id: { filterType: 'text', type: 'equals', filter: foreign } });
   assert.equal((await file(`/interface-files/export?filters=${encodeURIComponent(foreignModel)}`, w.member)).text, csv([]));

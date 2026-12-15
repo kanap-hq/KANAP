@@ -73,6 +73,7 @@ const repos = [m.getRepository(InterfaceEntity), m.getRepository(InterfaceLeg), 
     { provide: PermissionsService, useFactory: () => new PermissionsService(dataSource.getRepository(UserPageRole), dataSource.getRepository(RolePermission)) },
     { provide: DataSource, useValue: dataSource },
     { provide: StripeConfigService, useValue: { isConfigured: () => false } },
+    { provide: ItOpsSettingsService, useValue: settings },
   ],
 })
 class LegInventoryProbeModule {}
@@ -220,6 +221,9 @@ async function setup(tenantId: string, otherTenantId: string) {
     const p36 = await instance(int36.id, 'prod');
     await binding(int36.id, p36, 'prod', int36Extract, 'DPI prod', 'EAI prod');
 
+    // The classification a derived connection takes from the interface it serves.
+    await runner.query("UPDATE interfaces SET criticality = 'low', data_class = 'public', contains_pii = true WHERE tenant_id = $1 AND id = $2",
+      [tenantId, int31.id]);
     const commonLink = await seedConnectionLink(runner, tenantId, await seedConnection(runner, tenantId, 'Lien commun'), { shared_config_id: common });
     const labLink = await seedConnectionLink(runner, tenantId, await seedConnection(runner, tenantId, 'Lien laboratoire'), { interface_binding_id: p31Load });
     const refs = Object.fromEntries((await runner.query('SELECT id, sequential_id FROM applications WHERE tenant_id = $1', [tenantId]))
@@ -232,6 +236,24 @@ async function setup(tenantId: string, otherTenantId: string) {
 
 type World = Awaited<ReturnType<typeof setup>>;
 let w: World;
+/** The other workspace: a middleware with a definition and a configuration nobody uses, and a real network link. */
+let other: { eai: string; definition: string; config: string; link: string };
+
+async function seedOther(tenantId: string) {
+  return seed(tenantId, async (runner) => {
+    const [eai, source] = await Promise.all(['EAI B', 'Source B'].map(async (name) =>
+      (await one(runner, 'INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, name])).id as string));
+    const dep = async (app: string) => (await one(runner, "INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id",
+      [tenantId, app])).id as string;
+    const definition = (await one(runner, `INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id,
+      trigger_type, integration_pattern, data_format) VALUES ($1, 'Mouvements B', 'extract', $2, $3, 'schedule', 'batch', 'csv') RETURNING id`,
+    [tenantId, source, eai])).id as string;
+    const config = (await one(runner, `INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, status)
+      VALUES ($1, $2, $3, $4, 'active') RETURNING id`, [tenantId, definition, await dep(source), await dep(eai)])).id as string;
+    const link = await seedConnectionLink(runner, tenantId, await seedConnection(runner, tenantId, 'Lien B'), { shared_config_id: config });
+    return { eai, definition, config, link };
+  });
+}
 const inventory = (query = '') => `/interface-shared-legs/inventory?middleware_application_id=${w.app.EAI}${query}`;
 /** A line by its definition or its private leg. */
 const lineKey = (line: any) => line.shared_leg_id ?? line.interface_leg_id;
@@ -351,6 +373,24 @@ async function selection() {
   assert.deepEqual(await keys('&q=pharmacie'), sorted(w.int32Extract, w.int32Load, w.orders));
   assert.deepEqual(await keys('&q=nothing%20here'), []);
   assert.deepEqual(await keys(`&q=pharmacie&environment=qa`), sorted(w.int32Extract, w.int32Load));
+  // The search is literal: no pattern character, and a null character refused.
+  for (const q of ['%', '_', '\\', '%25', 'mouvements%']) assert.deepEqual(await keys(`&q=${encodeURIComponent(q)}`), [], q);
+  await refused(inventory('&q=a%00b'), w.member, 400, 'INTERFACE_QUERY_INVALID', 'q');
+  // Pages under a filter: the same total on each page, the same order as one page.
+  for (const filter of ['&environment=qa&used_environment=prod', `&app_instance_id=${w.dep['EAI prod']}&q=dpi`]) {
+    const whole = await get(inventory(`${filter}&limit=500`), w.member);
+    const paged: string[] = [];
+    for (let offset = 0; offset < whole.total; offset += 1) {
+      const page = await get(inventory(`${filter}&limit=1&offset=${offset}`), w.member);
+      assert.equal(page.total, whole.total, filter);
+      paged.push(...page.items.map(lineKey));
+    }
+    assert.deepEqual(paged, whole.items.map(lineKey), filter);
+    assert.ok(whole.total > 1, filter);
+  }
+  // flow_count follows the selection: the local legs with a kept usage.
+  assert.equal((await get(inventory('&environment=qa'), w.member)).items.find((line: any) => line.shared_leg_id === w.movements).flow_count, 1);
+  assert.deepEqual((await get(inventory('&environment=dev'), w.member)).items, []);
 }
 
 /** The network links of a line of the map, by owner, within what the reader may read. */
@@ -366,14 +406,19 @@ async function links() {
   assert.ok(typeof both.items[1].connection.connection_reference === 'string');
   // A binding on a configuration owns no link.
   assert.deepEqual((await get(path(`interface_binding_ids=${w.p31Extract}`), w.member)).items, []);
-  // Bounds and malformed lists.
-  const many = Array.from({ length: 201 }, () => randomUUID()).join(',');
-  await refused(path(`shared_config_ids=${many}`), w.member, 400, 'INTERFACE_QUERY_INVALID', 'shared_config_ids');
-  await refused(path(`interface_binding_ids=${many}`), w.member, 400, 'INTERFACE_QUERY_INVALID', 'interface_binding_ids');
+  // A derived connection stores no risk: the effective one comes from the interface it serves, as on the interface's links.
+  const risk = (link: any) => [link.connection.risk_mode, link.connection.criticality, link.connection.data_class, link.connection.contains_pii,
+    link.connection.effective_criticality, link.connection.effective_data_class, link.connection.effective_contains_pii];
+  assert.deepEqual(risk(shared.items[0]), ['derived', null, null, false, 'low', 'public', true]);
+  // Bounds and malformed lists: 100 ids at most on the two lists together.
+  const ids = (n: number) => Array.from({ length: n }, () => randomUUID()).join(',');
+  await refused(path(`shared_config_ids=${ids(101)}`), w.member, 400, 'INTERFACE_QUERY_INVALID', 'shared_config_ids');
+  await refused(path(`interface_binding_ids=${ids(101)}`), w.member, 400, 'INTERFACE_QUERY_INVALID', 'interface_binding_ids');
+  await refused(path(`shared_config_ids=${ids(60)}&interface_binding_ids=${ids(41)}`), w.member, 400, 'INTERFACE_QUERY_INVALID', 'interface_binding_ids');
+  assert.equal((await get(path(`shared_config_ids=${ids(59)},${w.common}&interface_binding_ids=${ids(40)}`), w.member)).items.length, 1);
   await refused(path(''), w.member, 400, 'INTERFACE_QUERY_INVALID', 'shared_config_ids');
   await refused(path('shared_config_ids=&interface_binding_ids='), w.member, 400, 'INTERFACE_QUERY_INVALID', 'shared_config_ids');
   await refused(path('interface_binding_ids=link'), w.member, 400, 'INTERFACE_QUERY_INVALID', 'interface_binding_ids');
-  assert.equal((await get(path(`shared_config_ids=${Array.from({ length: 199 }, () => randomUUID()).join(',')},${w.common}`), w.member)).items.length, 1);
 }
 
 /** Each profile on the three routes; another workspace finds nothing, as with unknown ids. */
@@ -399,16 +444,47 @@ async function rights() {
   const unknownLinks = await call(`/interface-connection-links?shared_config_ids=${randomUUID()}&interface_binding_ids=${randomUUID()}`, w.stranger);
   assert.deepEqual([realLinks.status, realLinks.body], [200, unknownLinks.body]);
   assert.deepEqual(realLinks.body, { items: [], withheld: null });
+  // The other way: its middleware, definition, configuration and link are nothing here.
+  const theirs = await call(`/interface-shared-legs/inventory?middleware_application_id=${other.eai}`, w.member);
+  assert.deepEqual([theirs.status, theirs.body], [404, (await call(`/interface-shared-legs/inventory?middleware_application_id=${randomUUID()}`, w.member)).body]);
+  assert.deepEqual(await get(`/interface-connection-links?shared_config_ids=${other.config}&interface_binding_ids=${other.link}`, w.member),
+    { items: [], withheld: null });
+  const theirFile = await call(`/interface-files/export?middleware_application_id=${other.eai}`, w.member);
+  assert.deepEqual([theirFile.status, theirFile.body], [404, theirs.body]);
+  const ours = (await call(`/interface-files/export?middleware_application_id=${w.app.EAI}`, w.member)).text;
+  for (const id of [other.definition, other.config]) assert.ok(!ours.includes(id), id);
+  assert.ok(!ours.includes('Lien B'));
+  // Their own middleware reads for them, without anything of this workspace.
+  const own = await get(`/interface-shared-legs/inventory?middleware_application_id=${other.eai}`, w.stranger);
+  assert.deepEqual(own.items.map((line: any) => [line.shared_leg_id, line.configurations.map((c: any) => c.id)]), [[other.definition, [other.config]]]);
 }
 
 /** The file of EAI: only its interfaces, whole, read back unchanged; its parameter in the audit entry. */
 async function file() {
+  // The second family alone: an interface whose leg uses a definition of EAI, the relay declared.
+  const int37 = await seed(w.tenantId, async (runner) => {
+    const row = await one(runner, `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id,
+      data_category, integration_route_type, lifecycle) VALUES ($1, 'Commandes relais', 'Flux', $2, $3, 'operational', 'via_middleware', 'active')
+      RETURNING id, interface_reference`, [w.tenantId, w.app.DPI, w.app.Pharmacie]);
+    await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [w.tenantId, row.id, w.app.Relais]);
+    await runner.query(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format,
+      order_index, shared_leg_id) VALUES ($1, $2, 'load', 'middleware', 'target', NULL, NULL, NULL, 2, $3)`, [w.tenantId, row.id, w.orders]);
+    return row as { id: string; interface_reference: string };
+  });
   const exported = await call(`/interface-files/export?format=csv&language=en&middleware_application_id=${w.app.EAI}`, w.member);
   assert.equal(exported.status, 200, exported.text);
   const rows = exported.text.trim().split('\n').slice(1);
   const interfaceRefs = rows.filter((row) => row.startsWith('interface,')).map((row) => row.split(',')[1]).sort();
-  // Those that declare EAI (two middlewares included), and INT-36, whose extract runs through EAI undeclared.
-  assert.deepEqual(interfaceRefs, [w.int31, w.int32, w.int34, w.int35, w.int36].map((row) => row.interface_reference).sort());
+  // Those that declare EAI (two middlewares included), INT-36, whose extract runs through EAI undeclared, and the
+  // interface on a definition of EAI that declares the relay.
+  assert.deepEqual(interfaceRefs, [w.int31, w.int32, w.int34, w.int35, w.int36, int37].map((row) => row.interface_reference).sort());
+  // The instance selection applies to the file too: the QA instances keep INT-31 and INT-32.
+  const qa = await call(`/interface-files/export?format=csv&language=en&middleware_application_id=${w.app.EAI}&environment=qa`, w.member);
+  assert.deepEqual(qa.text.trim().split('\n').filter((row) => row.startsWith('interface,')).map((row) => row.split(',')[1]).sort(),
+    [w.int31, w.int32].map((row) => row.interface_reference).sort());
+  // A middleware unknown here: the inventory's answer, no file.
+  const unknown = await call(`/interface-files/export?middleware_application_id=${randomUUID()}`, w.member);
+  assert.deepEqual([unknown.status, unknown.body], [404, (await call(`/interface-shared-legs/inventory?middleware_application_id=${randomUUID()}`, w.member)).body]);
   // The definitions and configurations nobody uses come with their middleware.
   for (const id of [w.movements, w.orders, w.results, w.common, w.unused]) assert.ok(rows.some((row) => row.split(',')[1] === id), id);
   const check = await upload('/interface-files/import?language=en', w.member, exported.raw);
@@ -474,6 +550,75 @@ async function volume() {
   console.log(`queries per request (inventory, filtered inventory, links), 1 and 30 more interfaces: ${JSON.stringify(single)}`);
 }
 
+const STAT_TABLES = ['interfaces', 'interface_legs', 'interface_bindings', 'interface_instances', 'interface_shared_legs', 'interface_shared_configs',
+  'interface_middleware_applications', 'app_instances', 'applications'];
+
+/** n interfaces on the common extraction with a private load through EAI, in a few statements. */
+async function bulk(n: number, tag: string) {
+  await seed(w.tenantId, async (runner) => {
+    await runner.query(`INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category,
+      integration_route_type, lifecycle) SELECT $1, 'Bulk ' || $2 || '-' || g, 'Volume', $3, $4, 'operational', 'via_middleware', 'active'
+      FROM generate_series(1, $5) g`, [w.tenantId, tag, w.app.DPI, w.app.Laboratoire, n]);
+    const ids = `(SELECT id FROM interfaces WHERE tenant_id = $1 AND name LIKE 'Bulk ' || $2 || '-%')`;
+    await runner.query(`INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) SELECT $1, id, $3 FROM ${ids} x`,
+      [w.tenantId, tag, w.app.EAI]);
+    await runner.query(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, order_index, shared_leg_id)
+      SELECT $1, id, 'extract', 'source', 'middleware', 1, $3 FROM ${ids} x`, [w.tenantId, tag, w.movements]);
+    await runner.query(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+      SELECT $1, id, 'load', 'middleware', 'target', 'schedule', 'batch', 'json', 2 FROM ${ids} x`, [w.tenantId, tag]);
+    await runner.query(`INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) SELECT $1, id, 'prod', 'active' FROM ${ids} x`, [w.tenantId, tag]);
+    await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id, source_instance_id,
+        target_instance_id, shared_config_id, shared_leg_id, status)
+      SELECT $1, p.interface_id, p.id, 'prod', l.id, $3, $4, $5, $6, NULL FROM interface_instances p
+        JOIN interface_legs l ON l.tenant_id = p.tenant_id AND l.interface_id = p.interface_id AND l.leg_type = 'extract'
+       WHERE p.tenant_id = $1 AND p.interface_id IN ${ids}`, [w.tenantId, tag, w.dep['DPI prod'], w.dep['EAI prod'], w.common, w.movements]);
+    await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id, source_instance_id,
+        target_instance_id, status)
+      SELECT $1, p.interface_id, p.id, 'prod', l.id, $3, $4, 'active' FROM interface_instances p
+        JOIN interface_legs l ON l.tenant_id = p.tenant_id AND l.interface_id = p.interface_id AND l.leg_type = 'load'
+       WHERE p.tenant_id = $1 AND p.interface_id IN ${ids}`, [w.tenantId, tag, w.dep['EAI prod'], w.dep['Laboratoire prod']]);
+  });
+}
+
+/** The bound of 10,000 interfaces applies to a middleware's interfaces, not to the workspace's. */
+async function bound() {
+  await seed(w.tenantId, (runner) => runner.query(`INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id,
+    data_category, integration_route_type, lifecycle) SELECT $1, 'Direct ' || g, 'Volume', $2, $3, 'operational', 'direct', 'active'
+    FROM generate_series(1, 10002) g`, [w.tenantId, w.app.ERP, w.app.Entrepot]));
+  const all = await call('/interface-files/export', w.member);
+  assert.deepEqual([all.status, all.body?.code], [400, 'INTERFACE_FILE_TOO_LARGE']);
+  const ofEai = await call(`/interface-files/export?format=csv&language=en&middleware_application_id=${w.app.EAI}`, w.member);
+  assert.equal(ofEai.status, 200, ofEai.text.slice(0, 300));
+  assert.ok(ofEai.text.includes(`interface,${w.int31.interface_reference},`));
+  await seed(w.tenantId, (runner) => runner.query("DELETE FROM interfaces WHERE tenant_id = $1 AND name LIKE 'Direct %'", [w.tenantId]));
+}
+
+/**
+ * The filtered inventory under statistics taken on the small set (run() analyzes before seeding): a few hundred lines
+ * more, no ANALYZE, under 2 s. Then 4,000 lines with fresh statistics, timed.
+ */
+async function stale() {
+  const filters = [`&app_instance_id=${w.dep['EAI prod']}&limit=500`, '&environment=prod&q=bulk&limit=500'];
+  const timed = async (stage: string) => {
+    const out: Record<string, number> = {};
+    for (const filter of filters) {
+      const t0 = Date.now();
+      const page = await get(inventory(filter), w.member);
+      out[filter.split('&')[1]] = Date.now() - t0;
+      assert.ok(page.total >= 300, `${stage} ${filter}: ${page.total}`);
+    }
+    console.log(`inventory ms, ${stage}: ${JSON.stringify(out)}`);
+    return out;
+  };
+  await bulk(300, 's');
+  for (const [filter, ms] of Object.entries(await timed('300 lines, statistics of the small set'))) assert.ok(ms < 2000, `${filter}: ${ms} ms`);
+  await bulk(3700, 't');
+  for (const table of STAT_TABLES) await dataSource.query(`ANALYZE ${table}`);
+  const total = (await get(inventory('&limit=1'), w.member)).total;
+  assert.ok(total >= 4000, String(total));
+  await timed(`${total} lines, fresh statistics`);
+}
+
 async function run() {
   await dataSource.initialize();
   const original = PostgresQueryRunner.prototype.query;
@@ -484,7 +629,10 @@ async function run() {
   let app: INestApplication | undefined;
   const tenants = [await createRaceTenant('leg-inventory'), await createRaceTenant('leg-inventory-other')];
   try {
+    // Statistics taken before the sets are written, as for a new workspace before the autoanalyze.
+    for (const table of STAT_TABLES) await dataSource.query(`ANALYZE ${table}`);
     w = await setup(tenants[0], tenants[1]);
+    other = await seedOther(tenants[1]);
     app = await NestFactory.create(LegInventoryProbeModule, { logger: false, bodyParser: false });
     app.use(...createBodyParsers());
     app.use((req: any, _res: any, next: () => void) => {
@@ -504,6 +652,8 @@ async function run() {
       ['open: the rights of each profile, another workspace', () => withTargetModel(true, rights)],
       ['open: the file of a middleware, read back unchanged, audited', () => withTargetModel(true, file)],
       ['open: as many queries for 1 and 30 more interfaces', () => withTargetModel(true, volume)],
+      ['open: the bound of the file on the interfaces of a middleware', () => withTargetModel(true, bound)],
+      ['open: the filtered inventory with stale statistics, then at 4,000 lines', () => withTargetModel(true, stale)],
     ];
     for (const [name, scenario] of scenarios) {
       await scenario();

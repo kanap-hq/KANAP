@@ -43,7 +43,11 @@ import {
 } from './interfaces-base.service';
 
 /** Server-side only: the target projection of the list, and the interface instances it keeps. */
-export type InterfaceListOptions = InterfaceDetailOptions & { interfaceInstanceSelection?: InterfaceInstanceSelection };
+export type InterfaceListOptions = InterfaceDetailOptions & {
+  interfaceInstanceSelection?: InterfaceInstanceSelection;
+  /** `listIds` only: these interfaces at most, before the filters, the total and the limit. */
+  interfaceIds?: string[];
+};
 /** Options that ask for the target projection, and those that cannot. */
 export type TargetListOptions = InterfaceListOptions & { usageReader: InterfaceUsageReader };
 export type HistoricalListOptions = ServiceOpts & { usageReader?: undefined; interfaceInstanceSelection?: undefined };
@@ -445,7 +449,9 @@ export class InterfacesListService extends InterfacesBaseService {
     const repo = this.getRepo(opts?.manager);
     const selection = await this.targetSelection(opts?.manager ?? repo.manager, opts);
     const { sort, q, filters } = parsePagination(query);
+    if (opts?.interfaceIds && !opts.interfaceIds.length) return { ids: [], refs: [], total: 0 };
     const qb = this.buildFilteredQuery(repo, q, filters, selection).select('i.id', 'id').addSelect('i.interface_reference', 'ref');
+    if (opts?.interfaceIds) qb.andWhere('i.id IN (:...restrictedIds)', { restrictedIds: opts.interfaceIds });
     const total = await qb.clone().getCount();
     const limit = Math.min(Math.max(Number(query?.limit) || 10000, 1), 10000);
     await this.applySort(qb, sort, opts?.manager ?? repo.manager, selection != null);
