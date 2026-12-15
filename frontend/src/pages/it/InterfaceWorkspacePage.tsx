@@ -18,6 +18,7 @@ import { type IntegratedDocumentEditorHandle } from '../../components/Integrated
 import RecordDeleteButton from '../../components/workspace/RecordDeleteButton';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
 import InterfaceBindingsMatrix from './components/InterfaceBindingsMatrix';
+import InterfaceInstancesTab from './components/interface-instances/InterfaceInstancesTab';
 import ApplicationCompanyRemovalDialog, { companyRemovalOf, type CompanyRemoval } from './components/ApplicationCompanyRemovalDialog';
 import type {
   InterfaceCompany,
@@ -165,8 +166,9 @@ export default function InterfaceWorkspacePage() {
   const { addToRecent } = useRecentlyViewed();
 
   const canManage = hasLevel('applications', 'member');
+  // The instance model's Environments tab, and its read, only once the server announces the model.
+  const instanceModel = useInterfaceTargetModel();
   const canDelete = hasLevel('applications', 'admin');
-  const interfaceTargetModel = useInterfaceTargetModel();
   const idParam = String(params.id || '');
   const isCreate = idParam === 'new';
   const id = idParam;
@@ -501,13 +503,13 @@ export default function InterfaceWorkspacePage() {
         })),
       });
       // The answer holds the stored columns: a shared leg would lose its definition. Read it again.
-      if (interfaceTargetModel) await load();
+      if (instanceModel) await load();
       else applyLocalPatch({ legs: response.data.items || nextLegs });
     } catch (saveError) {
       replaceCurrent(previous);
       throw saveError;
     }
-  }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, interfaceTargetModel, isCreate, load, replaceCurrent, t]);
+  }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, instanceModel, isCreate, load, replaceCurrent, t]);
 
   const persistAdditionalState = React.useCallback(async (interfaceId: string, current: Partial<InterfaceDetail>) => {
     const companies = Array.from(new Set(
@@ -914,7 +916,9 @@ export default function InterfaceWorkspacePage() {
         )}
 
         {routeTab === 'environments' && (
-          !isCreate && current?.source_application_id && current?.target_application_id ? (
+          !isCreate && current?.source_application_id && current?.target_application_id ? instanceModel ? (
+            <InterfaceInstancesTab interfaceId={current.id} canManage={canManage} />
+          ) : (
             <InterfaceBindingsMatrix
               interfaceId={current.id}
               canManage={canManage}

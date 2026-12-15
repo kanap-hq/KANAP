@@ -190,7 +190,7 @@ type BindingAutosavePatch = Partial<
   >
 >;
 
-function getRoleLabel(t: TFunction, role: string, sourceName?: string | null, targetName?: string | null): string {
+export function getRoleLabel(t: TFunction, role: string, sourceName?: string | null, targetName?: string | null): string {
   const r = String(role || '').toLowerCase();
   if (r === 'source') return sourceName || t('it:workspace.interface.flow.source');
   if (r === 'target') return targetName || t('it:workspace.interface.flow.target');
