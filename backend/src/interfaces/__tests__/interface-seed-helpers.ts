@@ -90,3 +90,35 @@ export async function seedInterface(
   );
   return { id: row.id, bindingId: binding.id };
 }
+
+/** A connection, derived from its interfaces unless told otherwise. */
+export async function seedConnection(
+  runner: QueryRunner,
+  tenantId: string,
+  name: string,
+  values: { risk_mode?: 'manual' | 'derived'; criticality?: string | null; data_class?: string | null; contains_pii?: boolean } = {},
+): Promise<string> {
+  const [row] = await runner.query(
+    `INSERT INTO connections (tenant_id, name, topology, risk_mode, criticality, data_class, contains_pii)
+     VALUES ($1, $2, 'server_to_server', $3, $4, $5, $6) RETURNING id`,
+    [tenantId, name, values.risk_mode ?? 'derived', values.criticality ?? null, values.data_class ?? null, values.contains_pii ?? false],
+  );
+  return row.id;
+}
+
+/** A physical link from a connection to its one owner: a private binding or a shared configuration. */
+export async function seedConnectionLink(
+  runner: QueryRunner,
+  tenantId: string,
+  connectionId: string,
+  owner: { interface_binding_id: string } | { shared_config_id: string },
+  notes: string | null = null,
+): Promise<string> {
+  const [binding, config] = 'interface_binding_id' in owner ? [owner.interface_binding_id, null] : [null, owner.shared_config_id];
+  const [row] = await runner.query(
+    `INSERT INTO interface_connection_links (tenant_id, connection_id, interface_binding_id, shared_config_id, notes)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [tenantId, connectionId, binding, config, notes],
+  );
+  return row.id;
+}
