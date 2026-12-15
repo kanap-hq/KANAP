@@ -254,15 +254,16 @@ function planCommand(command: InterfaceInstanceCommand, interfaceId: string, sta
     interfaceId, instance, environment: instance.environment, name: instance.name, lifecycle: instance.lifecycle,
     restriction: instance.company_ids, before: steps, after: steps, written: new Set(), created: [], updated: [], removed: [], removesInstance: false,
   });
-  /** Edits of stored private bindings, all applied before the path is checked; a moved one is checked for rule I3. */
+  /** Edits of stored private bindings, all applied before the path is checked; a moved one is checked for rule I3, an unchanged one writes nothing. */
   const edited = (instance: InstanceRow, steps: Step[], edits: Array<[BindingRow, InterfaceBindingEdit]>): Plan => {
     const updated = edits.map(([row, input]) => {
       if (row.shared_config_id) {
         throw interfaceBadRequest('INTERFACE_BINDING_SHARED', 'This binding uses a shared configuration. Change the configuration instead.');
       }
-      return { before: row, after: { ...row, ...bindingValues(input, settings, row),
-        source_instance_id: input.source_instance_id ?? row.source_instance_id, target_instance_id: input.target_instance_id ?? row.target_instance_id } };
-    });
+      const after: BindingRow = { ...row, ...bindingValues(input, settings, row),
+        source_instance_id: input.source_instance_id ?? row.source_instance_id, target_instance_id: input.target_instance_id ?? row.target_instance_id };
+      return { before: row, after };
+    }).filter(({ before, after }) => [...ENDS, ...VALUES].some((field) => before[field] !== after[field]));
     const next = new Map(updated.map(({ after }) => [after.id, stepOf(after)]));
     const moved = updated.filter(({ before, after }) => before.source_instance_id !== after.source_instance_id || before.target_instance_id !== after.target_instance_id);
     return { ...plain(instance, steps), after: steps.map((step) => next.get(step.key) ?? step), written: new Set(moved.map(({ after }) => after.id)), updated };
@@ -384,7 +385,11 @@ async function ruleBlockers(mg: EntityManager, tenantId: string, plan: Plan, leg
     });
   };
   const checked = restricted ? plan.after.filter((step) => breaks(step, stored).length === 0) : plan.after.filter((step) => plan.written.has(step.key));
-  return checked.flatMap((step) => breaks(step, plan.restriction).slice(0, 1).map((broken) => outOfRule(world, broken, step.key)));
+  // A side the command leaves on its stored deployment is not its doing.
+  const held = new Map(plan.updated.map(({ before }) => [before.id, before]));
+  const moved = (step: Step, broken: SideBreak) => restricted || held.get(step.key)?.[`${broken.side}_instance_id`] !== broken.deployment_id;
+  return checked.flatMap((step) => breaks(step, plan.restriction).filter((broken) => moved(step, broken)).slice(0, 1)
+    .map((broken) => outOfRule(world, broken, step.key)));
 }
 
 /** A new binding on a leg another instance of the attachment holds, while the older unique key is still there. */
@@ -464,13 +469,14 @@ export class InterfaceInstanceCommandsService {
       const found: unknown[] = await mg.query('SELECT id FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, toolIds]);
       if (found.length !== toolIds.length) throw interfaceBadRequest('INTERFACE_INTEGRATION_TOOL_NOT_FOUND', 'Integration tool application not found');
     }
-    // A deployment the command names must exist; one gone under a stored end is unknown (application and environment).
-    const deployment = (id: string, key: string) => state.deployments.get(id) ?? (plan.written.has(key) && deploymentIds.includes(id) ? (() => {
+    // An end the command sets must exist; a stored end whose deployment is gone is unknown (application and environment).
+    const storedEnds = new Map(state.bindings.map((row) => [row.id, [row.source_instance_id, row.target_instance_id]]));
+    const deployment = (id: string, key: string, end: 0 | 1) => state.deployments.get(id) ?? (storedEnds.get(key)?.[end] !== id ? (() => {
       throw interfaceBadRequest('INTERFACE_BINDING_DEPLOYMENT_NOT_FOUND', 'A deployment of this binding was not found.', { binding: key });
     })() : { id, application_id: null, environment: null });
     const pathOf = (step: Step): PathBinding => ({
       id: step.key, interface_leg_id: step.interface_leg_id,
-      source: deployment(step.source_instance_id, step.key), target: deployment(step.target_instance_id, step.key),
+      source: deployment(step.source_instance_id, step.key, 0), target: deployment(step.target_instance_id, step.key, 1),
     });
     const before = { environment: plan.instance?.environment ?? plan.environment, bindings: plan.before.map(pathOf) };
     const after = { environment: plan.environment, bindings: plan.after.map(pathOf) };
@@ -509,7 +515,7 @@ export class InterfaceInstanceCommandsService {
         ...(plan.removesInstance ? [{ table: 'interface_instances' as const, id: plan.instance!.id }] : []),
       ],
       usages: checked.bindings,
-      signals: checked.signals,
+      signals: plan.removesInstance ? [] : checked.signals,
       gaps: {
         created: gaps.gaps.filter((gap) => gap.change === 'created'),
         changed: gaps.gaps.filter((gap) => gap.change === 'changed'),
@@ -578,6 +584,7 @@ export class InterfaceInstanceCommandsService {
           WHERE b.tenant_id = $1 AND b.id = x.id RETURNING b.*) SELECT * FROM changed ORDER BY id`,
         [tenantId, JSON.stringify(plan.updated.map(({ after }) => Object.fromEntries(['id', ...ENDS, ...VALUES].map((field) => [field, after[field]]))))],
       );
+      if (rows.length !== plan.updated.length) throw new ConflictException({ code: 'retry', message: 'The interface changed meanwhile. Reload the page.' });
       const before = new Map(plan.updated.map((change) => [change.before.id, change.before]));
       for (const row of rows) log('interface_bindings', row.id, 'update', before.get(row.id), row);
     }

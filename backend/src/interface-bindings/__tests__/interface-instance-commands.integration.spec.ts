@@ -245,6 +245,13 @@ async function companyRestriction() {
       { action: 'create', before: null, after: [north], name: null },
       { action: 'update', before: [north], after: [], name: 'North site' },
     ]);
+    // The source becomes out of rule after the fact: the other side may move, the faulty side only into the rule.
+    await commands.apply(update({ company_ids: [north] }), actor, opts);
+    await runner.query('UPDATE app_instance_companies SET company_id = $3 WHERE tenant_id = $1 AND app_instance_id = $2', [tenantId, erpNorth, south]);
+    const whOther = await serving(f.target, 'North 2', north), erpSouth = await serving(f.source, 'South', south);
+    const moveEnd = (fields: object) => () => commands.apply({ operation: 'update_binding', interface_binding_id: path!.usages[0].id, ...fields }, actor, opts);
+    assert.equal((await moveEnd({ target_instance_id: whOther })())?.usages[0].target_instance_id, whOther);
+    await refused(runner, tenantId, moveEnd({ source_instance_id: erpSouth }), 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE');
   });
 }
 
@@ -265,7 +272,7 @@ async function lastBinding() {
     assert.equal(afterLoad?.usage_count, 1);
     const last = { operation: 'delete_binding', interface_binding_id: idOf(route.extract.interface_leg_id) };
     const preview = await commands.preview(last, actor, opts);
-    assert.equal(preview.requires_confirmation, true);
+    assert.deepEqual([preview.requires_confirmation, preview.signals], [true, []], 'no signal on a flow removed');
     assert.deepEqual(preview.removes.map((item) => item.table), ['interface_bindings', 'interface_instances']);
     await refused(runner, tenantId, () => commands.apply(last, actor, opts), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
     await linked(idOf(route.extract.interface_leg_id));
@@ -279,6 +286,7 @@ async function lastBinding() {
     const removal = await commands.preview({ operation: 'delete_instance', interface_instance_id: qa!.id }, actor, opts);
     assert.deepEqual([removal.requires_confirmation, removal.removes.map((item) => item.table).sort()],
       [false, ['interface_bindings', 'interface_bindings', 'interface_connection_links', 'interface_instances']]);
+    assert.deepEqual(removal.signals, [], 'no signal on a flow removed');
     assert.equal(await commands.apply({ operation: 'delete_instance', interface_instance_id: qa!.id }, actor, opts), null);
     const left = await counts(runner, tenantId);
     assert.deepEqual([left.interface_instances, left.interface_bindings, left.interface_connection_links, left.connections], [0, 0, 0, 3]);
@@ -367,6 +375,10 @@ async function deploymentGone() {
     const named = await refused(runner, tenantId,
       () => commands.apply({ operation: 'update_binding', interface_binding_id: kept, target_instance_id: lost }, actor, opts), 'INTERFACE_BINDING_DEPLOYMENT_NOT_FOUND');
     assert.deepEqual(named.params, { binding: kept });
+    const onOrphan = (fields: object) => () => commands.apply({ operation: 'update_binding', interface_binding_id: orphan, ...fields }, actor, opts);
+    const resent = await onOrphan({ target_instance_id: lost, env_notes: 'Resent' })();
+    assert.equal(resent?.usages.find((usage) => usage.id === orphan)?.env_notes, 'Resent', 'a stored end sent back unchanged stays unknown');
+    await refused(runner, tenantId, onOrphan({ source_instance_id: randomUUID() }), 'INTERFACE_BINDING_DEPLOYMENT_NOT_FOUND');
     assert.equal((await commands.apply({ operation: 'delete_binding', interface_binding_id: orphan }, actor, opts))?.usage_count, 1);
   });
 }
@@ -431,6 +443,10 @@ async function groupedCorrection() {
     assert.deepEqual([crossing.blockers, crossing.requires_confirmation, crossing.gaps.created.length], [[], true, 3]);
     await refused(runner, tenantId, () => commands.apply(toQa, actor, opts), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
     assert.equal((await commands.apply(toQa, actor, { ...opts, fingerprint: crossing.fingerprint }))?.used_environments.length, 2);
+    const oneRef = randomUUID(), [noted, ...same] = relayTo(qaHub);
+    await commands.apply(group([{ ...noted, env_notes: 'Night' }, ...same]), actor, { ...opts, audit: { sourceRef: oneRef } });
+    const one = await runner.query('SELECT record_id FROM audit_log WHERE tenant_id = $1 AND source_ref = $2', [tenantId, oneRef]);
+    assert.deepEqual(one, [{ record_id: noted.interface_binding_id }], 'one entry for the one binding changed');
   });
 }
 
@@ -448,6 +464,13 @@ async function gapThenValue() {
     await commands.apply(edit({ target_instance_id: whDev }), actor, { ...opts, fingerprint: preview.fingerprint });
     const noted = await commands.apply(edit({ env_notes: 'Hourly' }), actor, opts);
     assert.deepEqual([noted?.usages[0].env_notes, noted?.cross_environment], ['Hourly', true]);
+    // Values already in place write nothing (`updated_at = now()` is fixed in the transaction: the history count decides).
+    const stamp = () => runner.query(`SELECT updated_at, (SELECT count(*)::int FROM audit_log WHERE tenant_id = $1) AS n
+      FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [tenantId, path!.usages[0].id]);
+    const kept = await stamp();
+    await commands.apply(edit({ target_instance_id: whDev, env_notes: 'Hourly' }), actor, opts);
+    await commands.apply({ operation: 'update_bindings', interface_instance_id: path!.id, bindings: [{ interface_binding_id: path!.usages[0].id, env_notes: 'Hourly' }] }, actor, opts);
+    assert.deepEqual(await stamp(), kept, 'no write, no history');
   });
 }
 
