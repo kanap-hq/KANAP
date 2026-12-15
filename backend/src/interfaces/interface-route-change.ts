@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import type { EntityManager } from 'typeorm';
 import { type AuditEntry, type AuditSourceOptions, writeAuditLogs } from '../audit/audit.service';
 import { touchUpdatedAt } from '../common/updated-at-trigger';
-import { effectiveCompanyIds } from '../interface-bindings/binding-rule';
+import { bindingsOutOfRule, cloneWorld, readRuleWorld, worldInterfaceCompanies, type RuleWorld } from '../interface-bindings/binding-rule';
 import { readConnectionLinks, writeConnectionLinkEffects, type ConnectionLinkRecord } from '../interface-bindings/connection-link-effects';
 import {
   PATH_MESSAGES, assertInterfaceWriter, interfaceNotFound, invalid, notFound, refusalKeys, stable,
@@ -110,7 +110,7 @@ export function normalizeInterfaceRouteChange(raw: unknown): InterfaceRouteChang
 /**
  * Whether a write of an interface's fields changes its route type, source, target or declared middleware
  * on a shape that only `InterfaceRouteChangeService` handles: a shared leg or binding, two flows of one
- * attachment, a binding with an end outside its flow's environment, a flow restricted to companies.
+ * attachment, a flow restricted to companies.
  * The caller holds the interface's lock.
  */
 export async function routeChangeNeedsPreview(
@@ -128,9 +128,7 @@ export async function routeChangeNeedsPreview(
              OR EXISTS (SELECT 1 FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND shared_config_id IS NOT NULL)
              OR EXISTS (SELECT 1 FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2 GROUP BY environment HAVING count(*) > 1)
              OR EXISTS (SELECT 1 FROM interface_instance_companies r JOIN interface_instances p ON p.tenant_id = r.tenant_id AND p.id = r.interface_instance_id
-                         WHERE r.tenant_id = $1 AND p.interface_id = $2)
-             OR EXISTS (SELECT 1 FROM interface_bindings b JOIN app_instances d ON d.tenant_id = b.tenant_id AND d.id IN (b.source_instance_id, b.target_instance_id)
-                         WHERE b.tenant_id = $1 AND b.interface_id = $2 AND d.environment <> b.environment)) AS novel`,
+                         WHERE r.tenant_id = $1 AND p.interface_id = $2)) AS novel`,
     [tenantId, intf.id],
   );
   return row.novel === true && (fields || stable([...row.middleware].sort()) !== stable(middleware));
@@ -142,7 +140,10 @@ type RuleRow = Record<string, unknown> & { id: string; mapping_set_id: string; u
 type Run = {
   tenantId: string; settings: ItOpsSettings; intf: InterfaceRow; next: PathInterface; routeChanged: boolean; middlewareChanged: boolean;
   bindings: BindingRow[]; links: ConnectionLinkRecord[]; dropped: RuleRow[]; moved: Array<[RuleRow, string]>; preview: InterfaceRouteChangePreview;
+  /** The INT's mapping rules that apply to every leg, as read under the locks (`id|updated_at`). */
+  general: Set<string>;
 };
+const ruleVersion = (row: { id: string; updated_at: Date }) => `${row.id}|${new Date(row.updated_at).toISOString()}`;
 
 @Injectable()
 export class InterfaceRouteChangeService {
@@ -244,13 +245,13 @@ export class InterfaceRouteChangeService {
     }
     const deployments = await this.deployments(mg, tenantId, bindings);
     if (!routeChanged) blockers.push(...this.usageBlockers(current, next, legs, instances, bindings, deployments));
-    if (!routeChanged && appsChanged && instances.some((row) => row.company_ids.length)) {
-      blockers.push(...await this.restrictionBlockers(mg, tenantId, current, next, instances));
-    }
+    if (!routeChanged && appsChanged) blockers.push(...companyBlockers(await readRuleWorld(mg, tenantId, [id], [next.source_application_id, next.target_application_id]
+      .filter((app): app is string => !!app)), next));
 
     let links: ConnectionLinkRecord[] = [];
     let rules: RuleRow[] = [];
     let unlinked: string[] = [];
+    let general: Array<{ id: string; updated_at: Date }> = [];
     if (routeChanged) {
       links = bindings.length ? await readConnectionLinks(mg, tenantId, { bindingIds: bindings.map((row) => row.id) }) : [];
       unlinked = links.length ? (await mg.query(
@@ -260,6 +261,10 @@ export class InterfaceRouteChangeService {
       )).map((row: { id: string }) => row.id) : [];
       rules = await mg.query(
         `SELECT * FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 AND applies_to_leg_id IS NOT NULL ORDER BY id FOR UPDATE`, [tenantId, id],
+      );
+      // The mapping writes lock neither the INT nor its legs: a rule limited to a removed leg meanwhile is caught after the write.
+      general = await mg.query(
+        'SELECT id, updated_at FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 AND applies_to_leg_id IS NULL', [tenantId, id],
       );
     }
     const wanted = command.mapping_rule_legs ?? {};
@@ -290,11 +295,12 @@ export class InterfaceRouteChangeService {
         usages: [intf, ...legs, ...instances, ...bindings, ...rules].map(version),
         deployments: bindings.flatMap((row) => [row.source_instance_id, row.target_instance_id]).map((ref) => ({ id: ref, environment: deployments.get(ref)?.environment ?? null })),
         company_ids: instances.flatMap((row) => row.company_ids.map((company) => `${row.id}:${company}`)),
-        link_ids: links.map((link) => link.id),
+        // The connections left without links, as the preview counts them, even for an author who may not read them.
+        link_ids: [...links.map((link) => link.id), ...unlinked.map((connection) => `connection:${connection}`)],
         shared: [...locks?.definitions ?? [], ...locks?.configurations ?? []].map(version),
       }),
     };
-    return { tenantId, settings, intf, next, routeChanged, middlewareChanged, bindings, links, dropped, moved, preview };
+    return { tenantId, settings, intf, next, routeChanged, middlewareChanged, bindings, links, dropped, moved, preview, general: new Set(general.map(ruleVersion)) };
   }
 
   private async deployments(mg: EntityManager, tenantId: string, bindings: BindingRow[]): Promise<Map<string, PathDeployment>> {
@@ -343,25 +349,6 @@ export class InterfaceRouteChangeService {
     return blockers;
   }
 
-  /** A flow restriction that the new source or target would leave outside the interface's companies (no company named). */
-  private async restrictionBlockers(
-    mg: EntityManager, tenantId: string, current: PathInterface, next: PathInterface, instances: InstanceRow[],
-  ): Promise<InterfaceChangeBlocker[]> {
-    const apps = [current.source_application_id, current.target_application_id, next.source_application_id, next.target_application_id];
-    const rows: Array<{ application_id: string | null; company_id: string }> = await mg.query(
-      `SELECT NULL::text AS application_id, company_id::text AS company_id FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2
-       UNION ALL SELECT application_id::text, company_id::text FROM application_companies WHERE tenant_id = $1 AND application_id = ANY($3::uuid[])`,
-      [tenantId, current.id, apps.filter((app): app is string => !!app)],
-    );
-    const of = (app: string | null) => rows.filter((row) => row.application_id === app).map((row) => row.company_id);
-    const scope = (intf: PathInterface) => new Set(effectiveCompanyIds(of(null), of(intf.source_application_id), of(intf.target_application_id)));
-    const was = scope(current), now = scope(next);
-    return instances.filter((row) => row.company_ids.some((company) => was.has(company) && !now.has(company))).map((row) => ({
-      code: 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', message: 'The companies of this flow must be among the companies of its interface.',
-      params: { interface_instance: row.id },
-    }));
-  }
-
   /** The writes of a checked change and their history, one entry per object, under one `sourceRef`; returns the new legs. */
   private async write(mg: EntityManager, run: Run, userId: string, audit: AuditSourceOptions): Promise<InterfaceLeg[]> {
     const { tenantId, intf, next } = run;
@@ -405,8 +392,14 @@ export class InterfaceRouteChangeService {
       ) : [];
       const sets = [...new Set([...run.dropped, ...moved].map((rule) => rule.mapping_set_id))];
       if (sets.length) {
-        await mg.query('UPDATE interface_mapping_sets SET revision_number = revision_number + 1 WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, sets]);
+        await mg.query('UPDATE interface_mapping_sets SET revision_number = revision_number + 1, updated_at = now() WHERE tenant_id = $1 AND id = ANY($2::uuid[])',
+          [tenantId, sets]);
       }
+      // A rule that applies to every leg now, but did not under the locks: limited to a removed leg meanwhile, never widened.
+      const general: Array<{ id: string; updated_at: Date }> = await mg.query(
+        'SELECT id, updated_at FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 AND applies_to_leg_id IS NULL', [tenantId, intf.id],
+      );
+      if (general.some((rule) => !run.general.has(ruleVersion(rule)))) throw retry();
       for (const row of instances) log('interface_instances', row.id, 'delete', { ...row, cause: 'route_changed' }, null);
       for (const row of run.bindings) log('interface_bindings', row.id, 'delete', row, null);
       for (const rule of run.dropped) log('interface_mapping_rules', rule.id, 'delete', rule, null);
@@ -418,4 +411,31 @@ export class InterfaceRouteChangeService {
     if (run.links.length) await writeConnectionLinkEffects(mg, tenantId, { removed: run.links }, userId, audit);
     return legs;
   }
+}
+
+/**
+ * On the state a new source or target leaves, from one `RuleWorld`: a flow restriction it would leave outside
+ * the INT's companies (rule I2), and each side of a binding whose deployment would serve none of them (rule
+ * I3), when it did before. No company named: the change reaches flows the author did not open.
+ */
+function companyBlockers(was: RuleWorld, next: PathInterface): InterfaceChangeBlocker[] {
+  const now = cloneWorld(was);
+  now.interfaces.set(next.id, { ...was.interfaces.get(next.id)!, source_application_id: next.source_application_id, target_application_id: next.target_application_id });
+  const scope = (world: RuleWorld) => new Set(worldInterfaceCompanies(world, world.interfaces.get(next.id)!));
+  const [before, after] = [scope(was), scope(now)];
+  const blockers: InterfaceChangeBlocker[] = [...was.interfaceInstances.values()].sort((a, b) => (a.id < b.id ? -1 : 1))
+    .filter((row) => row.restriction.some((company) => before.has(company) && !after.has(company))).map((row) => ({
+      code: 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', message: 'The companies of this flow must be among the companies of its interface.',
+      params: { interface_instance: row.id },
+    }));
+  const held = new Set([...bindingsOutOfRule(was)].flatMap(([binding, breaks]) => breaks.map((broken) => `${binding}|${broken.side}`)));
+  for (const [binding, breaks] of bindingsOutOfRule(now)) {
+    // A deployment of another application is the path rule's refusal.
+    blockers.push(...breaks.filter((broken) => !held.has(`${binding}|${broken.side}`) && now.deployments.get(broken.deployment_id)?.application_id === broken.application_id)
+      .map((broken) => ({
+        code: 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE', message: 'A deployment of this binding serves none of the companies of its flow.',
+        params: { binding, side: broken.side },
+      })));
+  }
+  return blockers;
 }

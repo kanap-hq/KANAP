@@ -104,8 +104,10 @@ async function routeChange() {
     const erp = await s.app('ERP'), warehouse = await s.app('Warehouse'), hub = await s.app('Hub');
     const f = await s.intf('via_middleware', erp, warehouse, hub);
     const north = await s.deploy(erp), south = await s.deploy(erp), relay = await s.deploy(hub), store = await s.deploy(warehouse);
-    const set = (await runner.query("INSERT INTO interface_mapping_sets (tenant_id, interface_id, name, is_default) VALUES ($1, $2, 'Map', true) RETURNING id",
-      [s.tenantId, f.id]))[0].id;
+    const set = (await runner.query(`INSERT INTO interface_mapping_sets (tenant_id, interface_id, name, is_default, updated_at)
+      VALUES ($1, $2, 'Map', true, '2020-01-01') RETURNING id`, [s.tenantId, f.id]))[0].id;
+    const revised = async () => (await runner.query(`SELECT revision_number AS revision, updated_at > '2020-01-01' AS dated FROM interface_mapping_sets
+      WHERE tenant_id = $1 AND id = $2`, [s.tenantId, set]))[0];
     const rule = async (key: string, leg: string | null) => String((await runner.query(
       `INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, rule_key, order_index, operation_kind, lifecycle, applies_to_leg_id)
        VALUES ($1, $2, $3, $4, $4, 1, 'direct', 'active', $5) RETURNING id`, [s.tenantId, f.id, set, key, leg]))[0].id);
@@ -135,6 +137,7 @@ async function routeChange() {
           JOIN interface_legs l ON l.tenant_id = m.tenant_id AND l.id = m.applies_to_leg_id WHERE m.tenant_id = $1 AND m.id = $2`,
         [s.tenantId, targeted, result.creates.map((item) => item.id)]);
         assert.deepEqual(row, { new_leg: true, leg_type: 'direct' }, 'the rule follows to the direct leg');
+        assert.deepEqual(await revised(), { revision: 2, dated: true }, 'a moved rule revises its mapping set');
       });
       const sourceRef = randomUUID();
       await s.change(change, preview.fingerprint, sourceRef);
@@ -143,6 +146,7 @@ async function routeChange() {
       assert.deepEqual(await legTypes(runner, s.tenantId, f.id), ['direct']);
       assert.deepEqual(await runner.query('SELECT id, applies_to_leg_id FROM interface_mapping_rules WHERE tenant_id = $1', [s.tenantId]),
         [{ id: general, applies_to_leg_id: null }], 'the targeted rule is removed, none is widened');
+      assert.deepEqual(await revised(), { revision: 2, dated: true }, 'a removed rule revises its mapping set');
       const history = await runner.query(
         `SELECT table_name || ':' || action AS entry, count(*)::int AS n, bool_and(parent_id IS NOT DISTINCT FROM $3) AS under_int, bool_and(user_id = $4) AS author
            FROM audit_log WHERE tenant_id = $1 AND source_ref = $2 GROUP BY 1 ORDER BY 1`, [s.tenantId, sourceRef, f.id, s.actor.userId]);
@@ -233,6 +237,80 @@ async function applicationsAndMiddleware() {
     const definition = await refused(runner, s.tenantId, () => s.change({ interface_id: sharedIntf.id, middleware_application_ids: [] }),
       'INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED');
     assert.deepEqual(definition.params, { leg: sharedIntf.legs.extract });
+
+    await refused(runner, s.tenantId, () => s.change({ interface_id: via.id, source_application_id: randomUUID() }), 'INTERFACE_APPLICATION_NOT_FOUND');
+    const same = { interface_id: via.id, middleware_application_ids: [hub, narrow].sort().reverse() };
+    const preview = await s.route.preview(same, s.actor, s.opts);
+    assert.deepEqual([preview.requires_confirmation, preview.removes, preview.updates, preview.blockers], [false, [], [], []]);
+    const unchanged = await counts(runner, s.tenantId);
+    await s.change(same);
+    assert.deepEqual(await counts(runner, s.tenantId), unchanged, 'the declared middleware in another order changes nothing');
+  });
+}
+
+/** Rule I3 on the bindings a new source leaves: a side it breaks blocks, without a write; one already out of rule does not. */
+async function companiesAfterApplicationChange() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await setup(runner, 'i3');
+    const company = async (name: string) => String((await runner.query("INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Lille') RETURNING id", [s.tenantId, name]))[0].id);
+    const north = await company('North'), south = await company('South');
+    const erp = await s.app('ERP'), warehouse = await s.app('Warehouse'), hub = await s.app('Hub'), narrow = await s.app('Narrow');
+    for (const [app, companies] of [[erp, [north, south]], [warehouse, [north, south]], [narrow, [north]]] as const) {
+      await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) SELECT $1, $2, unnest($3::uuid[])', [s.tenantId, app, companies]);
+    }
+    const f = await s.intf('via_middleware', erp, warehouse, hub);
+    const store = await s.deploy(warehouse);
+    await runner.query('INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)', [s.tenantId, warehouse, store, south]);
+    const path = await s.flow(f.id, 'prod', [[f.legs.load, await s.deploy(hub), store]]);
+    const change = { interface_id: f.id, source_application_id: narrow };
+    const broken = await refused(runner, s.tenantId, () => s.change(change), 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE');
+    assert.deepEqual([broken.params, broken.blockers.length], [{ binding: path.bindings[0], side: 'target' }, 1], 'the binding and its side, no name');
+    // Restricted to North, the INT already leaves the South warehouse out of rule: the new source adds no break.
+    await runner.query('INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)', [s.tenantId, f.id, north]);
+    assert.deepEqual((await s.route.preview(change, s.actor, s.opts)).blockers, []);
+    await s.change(change);
+    assert.equal((await runner.query('SELECT source_application_id FROM interfaces WHERE tenant_id = $1 AND id = $2', [s.tenantId, f.id]))[0].source_application_id, narrow);
+  });
+}
+
+/** The connections a route change leaves without links are part of its fingerprint, whether the author may read them or not. */
+async function unlinkedConnections() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await setup(runner, 'unlinked');
+    const erp = await s.app('ERP'), warehouse = await s.app('Warehouse');
+    const source = await s.deploy(erp), store = await s.deploy(warehouse);
+    const a = await s.intf('direct', erp, warehouse), b = await s.intf('direct', erp, warehouse);
+    const fa = await s.flow(a.id, 'prod', [[a.legs.direct, source, store]]), fb = await s.flow(b.id, 'prod', [[b.legs.direct, source, store]]);
+    const cable = await seedConnection(runner, s.tenantId, 'Cable', { risk_mode: 'derived' });
+    await seedConnectionLink(runner, s.tenantId, cable, { interface_binding_id: fa.bindings[0] });
+    const other = await seedConnectionLink(runner, s.tenantId, cable, { interface_binding_id: fb.bindings[0] });
+    const command = { interface_id: a.id, integration_route_type: 'via_middleware' };
+    const reader = { ...s.actor, permissions: { applications: 'member' as const } };
+    const preview = await s.route.preview(command, reader, s.opts);
+    assert.deepEqual(preview.connections_unlinked, { ids: null, count: 0 });
+    await runner.query('DELETE FROM interface_connection_links WHERE tenant_id = $1 AND id = $2', [s.tenantId, other]);
+    const stale = await refused(runner, s.tenantId, () => s.change(command, preview.fingerprint, undefined, reader), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
+    assert.deepEqual(stale.preview.connections_unlinked, { ids: null, count: 1 });
+  });
+}
+
+/** Two INTs linked to one derived connection, deleted together: the connection is manual again once, when its last link goes. */
+async function serialDeletion() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await setup(runner, 'delete');
+    const erp = await s.app('ERP'), warehouse = await s.app('Warehouse');
+    const source = await s.deploy(erp), store = await s.deploy(warehouse);
+    const a = await s.intf('direct', erp, warehouse), b = await s.intf('direct', erp, warehouse);
+    const fa = await s.flow(a.id, 'prod', [[a.legs.direct, source, store]]), fb = await s.flow(b.id, 'prod', [[b.legs.direct, source, store]]);
+    const cable = await seedConnection(runner, s.tenantId, 'Cable', { risk_mode: 'derived' });
+    for (const binding of [fa.bindings[0], fb.bindings[0]]) await seedConnectionLink(runner, s.tenantId, cable, { interface_binding_id: binding });
+    const before = await counts(runner, s.tenantId);
+    assert.deepEqual(await s.crud.bulkDelete([a.id, b.id], null, { manager: s.manager, deleteRelatedBindings: true }), { deleted: [a.id, b.id], failed: [] });
+    const added = await runner.query(`SELECT table_name, action, record_id, after_json->>'risk_mode' AS mode FROM audit_log
+      WHERE tenant_id = $1 AND table_name = 'connections'`, [s.tenantId]);
+    assert.deepEqual(added, [{ table_name: 'connections', action: 'update', record_id: cable, mode: 'manual' }], 'one entry, when the last link goes');
+    const after = await counts(runner, s.tenantId);
+    assert.deepEqual([after.risk, after.interface_connection_links, after.audit_log - before.audit_log], ['manual', 0, 3], 'two INTs and the connection');
   });
 }
 
@@ -252,7 +330,6 @@ async function publicWrites() {
         operation: 'create_shared_leg', name: 'Extract', leg_type: 'extract', business_application_id: erp, middleware_application_id: hub,
         trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' }), 'interface_shared_legs') })],
       ['two flows of one attachment', () => s.flow(f.id, 'prod', [[f.legs.load, relay, store]])],
-      ['a binding across environments', () => s.flow(f.id, 'qa', [[f.legs.extract, source, relay]])],
       ['a restricted flow', async () => {
         const [company] = await runner.query("INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'North', 'FR', 'Lille') RETURNING id", [s.tenantId]);
         await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $4), ($1, $3, $4)', [s.tenantId, erp, warehouse, company.id]);
@@ -272,6 +349,21 @@ async function publicWrites() {
         });
       });
     }
+    // A binding across environments alone: the field write runs as for any INT.
+    await branch(runner, async () => {
+      const qa = await s.flow(f.id, 'qa', [[f.legs.extract, source, relay]]);
+      const kept = await counts(runner, s.tenantId);
+      const held: string[] = (await runner.query('SELECT id FROM audit_log WHERE tenant_id = $1', [s.tenantId])).map((row: any) => row.id);
+      await s.crud.update(f.id, { integration_route_type: 'direct' }, s.tenantId, null, opts);
+      const after = await counts(runner, s.tenantId);
+      assert.deepEqual([after.interface_instances, after.interface_bindings, after.interface_connection_links, await legTypes(runner, s.tenantId, f.id)],
+        [0, 0, 0, ['direct']], 'route changed, its flows and bindings gone');
+      const added: string[] = (await runner.query('SELECT table_name, action, record_id FROM audit_log WHERE tenant_id = $1 AND id <> ALL($2::uuid[])',
+        [s.tenantId, held])).map((row: any) => `${row.table_name}:${row.action}:${row.record_id}`).sort();
+      assert.deepEqual(added, [`connections:update:${cable}`, `interface_connection_links:delete:${link}`, `interface_instances:delete:${path.id}`,
+        `interface_instances:delete:${qa.id}`, `interfaces:update:${f.id}`].sort(), 'the INT, its two flows, the link and the connection');
+      assert.equal(after.audit_log - kept.audit_log, 5);
+    });
     const before = await counts(runner, s.tenantId);
     await s.crud.update(f.id, { integration_route_type: 'direct' }, s.tenantId, null, opts);
     const added = await runner.query(`SELECT table_name, action, record_id, parent_id, after_json->>'risk_mode' AS mode FROM audit_log
@@ -364,6 +456,9 @@ void runSpecs('interface-route-change', [
   ['T09: route change with two productions and a targeted mapping rule', routeChange],
   ['shared resources kept by a route change and a deletion', sharedResourcesKept],
   ['source, target and middleware on the same route', applicationsAndMiddleware],
+  ['rule I3 on the bindings a new source leaves', companiesAfterApplicationChange],
+  ['the connections left without links in the fingerprint', unlinkedConnections],
+  ['two INTs of one derived connection deleted together', serialDeletion],
   ['the field write: today and the new shapes', publicWrites],
   ['T12: rights and tenants', rights],
   ['stale preview and constant statements', staleAndStatements],
