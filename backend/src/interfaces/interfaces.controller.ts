@@ -486,7 +486,8 @@ export class InterfacesController {
     @Body() body: { company_id?: string },
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.svc.previewDuplicate(id, body ?? {}, { manager: ctx.manager });
+    // The selection of flows of a copy for a company has no route yet: only the company is read here.
+    return this.svc.previewDuplicate(id, { company_id: body?.company_id }, { manager: ctx.manager });
   }
 
   @UseGuards(PermissionGuard)
