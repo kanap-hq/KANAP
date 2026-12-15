@@ -10,7 +10,8 @@ import type { InterfaceFileColumn } from '../interface-file-columns';
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const [a1, a2, a3, c1, c2, c3, k1, k2] = [1, 2, 3, 11, 12, 13, 21, 22].map(id);
 const [d1, d2, d3, d4, d5, d6, d7, d8, d9] = [31, 32, 33, 34, 35, 36, 37, 38, 39].map(id);
-const [i1, i2, l1, l2, l3, l4, l5, s1, g1] = [41, 42, 51, 52, 53, 54, 55, 61, 71].map(id);
+const [i1, i2, i7, l1, l2, l3, l4, l5, s1, g1] = [41, 42, 47, 51, 52, 53, 54, 55, 61, 71].map(id);
+const [d10, d11] = [40, 49].map(id);
 const [p1, p2, p3, p4, u1, u2, u3, x1, x2] = [81, 82, 83, 84, 91, 92, 93, 101, 102].map(id);
 const none = { source_endpoint: null, target_endpoint: null, trigger_details: null, env_job_name: null, authentication_mode: null,
   monitoring_url: null, env_notes: null, status: null, integration_tool_application_id: null };
@@ -23,12 +24,17 @@ const state: InterfaceFileState = {
   companies: [{ id: c1, item_number: 1, name: 'Armor' }, { id: c2, item_number: 2, name: ' armor ' }, { id: c3, item_number: 3, name: 'Brest' }],
   connections: [{ id: k1, reference: 'CONN-1' }, { id: k2, reference: 'CONN-2' }],
   deployments: [deployment(d1, a1, 'prod'), deployment(d2, a2, 'prod'), deployment(d3, a3, 'prod'), deployment(d4, a1, 'qa'),
-    deployment(d5, a2, 'qa'), deployment(d6, a3, 'qa'), deployment(d7, a2, 'prod', 'East', [c3]), deployment(d8, a2, 'test'), deployment(d9, a3, 'test')],
+    deployment(d5, a2, 'qa'), deployment(d6, a3, 'qa'), deployment(d7, a2, 'prod', 'East', [c3]), deployment(d8, a2, 'test'), deployment(d9, a3, 'test'),
+    // Two deployments whose names differ by their case only.
+    deployment(d10, a3, 'qa', 'West'), deployment(d11, a3, 'qa', 'west')],
   interfaces: [
     { id: i1, reference: 'INT-1', business_code: 'IF-1', name: 'Orders', business_purpose: 'Orders', source_application_id: a1,
       target_application_id: a3, route: 'via_middleware', lifecycle: 'active', middleware: [a2] },
-    { id: i2, reference: 'INT-2', business_code: null, name: 'Twin', business_purpose: 'Twin', source_application_id: a1,
+    // A business code that reads as the reference of another interface.
+    { id: i2, reference: 'INT-2', business_code: 'INT-007', name: 'Twin', business_purpose: 'Twin', source_application_id: a1,
       target_application_id: a3, route: 'via_middleware', lifecycle: 'active', middleware: [a2] },
+    { id: i7, reference: 'INT-7', business_code: null, name: 'Spare', business_purpose: 'Spare', source_application_id: a1,
+      target_application_id: a3, route: 'direct', lifecycle: 'active', middleware: [] },
   ],
   legs: [
     { id: l1, interface_id: i1, leg_type: 'extract', shared_leg_id: s1, trigger_type: null, integration_pattern: null, data_format: null, job_name: null },
@@ -55,6 +61,7 @@ const state: InterfaceFileState = {
     { id: x1, connection_id: k1, interface_binding_id: u2, shared_config_id: null, notes: 'Primary' },
     { id: x2, connection_id: k2, interface_binding_id: null, shared_config_id: g1, notes: null },
   ],
+  linksReadable: true,
 };
 
 type Cells = Partial<Record<InterfaceFileColumn, string>> & { row_type: string };
@@ -78,8 +85,11 @@ const stored: Record<string, Cells> = {
 };
 
 function classify(...cells: Cells[]): InterfaceFileRowResult[] {
+  return classifyIn(state, cells);
+}
+function classifyIn(world: InterfaceFileState, cells: Cells[]): InterfaceFileRowResult[] {
   const rows: CsvDataRow[] = cells.map((row, i) => ({ line: i + 2, cells: row as Record<string, string>, amounts: {}, dates: {}, errors: [] }));
-  return classifyInterfaceFile(rows, state);
+  return classifyInterfaceFile(rows, world);
 }
 /** Each row's outcome, with its error code when refused. */
 const outcomes = (results: InterfaceFileRowResult[]) => results.map((r) => (r.error ? `${r.outcome} ${r.error.code}${r.error.column ? ` ${r.error.column}` : ''}` : r.outcome));
@@ -239,7 +249,69 @@ function neverChanged() {
   assert.equal(one(edit('g1', { definition: s1 })), 'unchanged');
 }
 
-for (const [name, test] of [['unchanged', unchanged], ['updates', updates], ['creations', creations], ['takeovers', takeovers],
+/** The corrections of the review, with the rows of its probes. */
+function interfaceCodes() {
+  // A business code that reads as a reference: both are looked for.
+  const named = classify({ row_type: 'instance', interface: 'INT-007', environment: 'prod' }, { row_type: 'leg', interface: 'INT-007', leg_type: 'direct',
+    trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'json' }, { row_type: 'instance', interface: 'int7', environment: 'prod' });
+  assert.deepEqual(outcomes(named), ['ambiguous INTERFACE_FILE_AMBIGUOUS interface', 'ambiguous INTERFACE_FILE_AMBIGUOUS interface', 'create']);
+  assert.equal(named[0].error!.params!.candidates, 'INT-2, INT-7');
+  assert.equal(one({ row_type: 'instance', ref: p4, interface: 'INT-007', environment: 'prod' }), 'ambiguous INTERFACE_FILE_AMBIGUOUS interface');
+  // A new code on the name and applications of an interface without code: the row must name it; another code is a creation.
+  const coded = { business_purpose: 'x', source_application: 'APP-1', target_application: 'APP-3', route_type: 'direct' };
+  assert.equal(one({ row_type: 'interface', business_code: 'NEW-1', name: 'spare', ...coded }), 'ambiguous INTERFACE_FILE_AMBIGUOUS business_code');
+  assert.equal(one({ row_type: 'interface', business_code: 'NEW-2', name: 'Orders', ...coded }), 'create');
+  assert.equal(one({ row_type: 'interface', ref: 'INT-7', business_code: 'NEW-1', name: 'Spare' }), 'update');
+  // Two labelled rows of one business code.
+  assert.deepEqual(outcomes(classify({ row_type: 'interface', ref: '#a', business_code: 'NEW-3', name: 'One', ...coded },
+    { row_type: 'interface', ref: '#b', business_code: 'NEW-3', name: 'Two', ...coded })), ['error INTERFACE_FILE_DUPLICATE_ROW', 'error INTERFACE_FILE_DUPLICATE_ROW']);
+  // A blank middleware cell keeps the stored middleware (the export writes it blank when one has no reference).
+  assert.equal(one(edit('i1', { middleware_applications: '' })), 'unchanged');
+}
+
+function usagesWithoutInstance() {
+  const usage = (extra: Partial<Cells>): Cells => ({ row_type: 'usage', interface: 'INT-1', leg_type: 'load', source_deployment: 'APP-2 prod', target_deployment: 'APP-3 prod', ...extra });
+  assert.deepEqual(outcomes(classify(usage({ environment: 'Prod' }), usage({ environment: 'production' }))),
+    ['error INTERFACE_FILE_VALUE_INVALID environment', 'error INTERFACE_FILE_VALUE_INVALID environment']);
+  // The instance taken is listed; the instance created is announced once, on the first of its usages.
+  const results = classify(usage({}), usage({ source_deployment: 'APP-2 test', target_deployment: 'APP-3 test' }),
+    { row_type: 'usage', interface: 'INT-1', leg_type: 'extract', environment: 'test', configuration: g1 });
+  assert.deepEqual(outcomes(results), ['unchanged', 'create', 'create']);
+  assert.deepEqual([results[0].takes, results[1].takes], [p1, undefined]);
+  assert.deepEqual(results.map((r) => r.warning && [r.warning.code, r.warning.params]),
+    [undefined, ['INTERFACE_FILE_INSTANCE_CREATED', { interface: 'INT-1', environment: 'test' }], undefined]);
+  // A new usage through a configuration of another definition than its leg's (here a private leg).
+  assert.equal(one({ row_type: 'usage', instance: p2, leg_type: 'load', configuration: g1 }), 'error INTERFACE_FILE_CONFIGURATION_MISMATCH configuration');
+  assert.equal(one({ row_type: 'usage', instance: p2, leg_type: 'extract', configuration: g1 }), 'create');
+}
+
+function answer() {
+  // A leg, a usage and a link are named by what their row writes; a deployment's candidates by their designation.
+  assert.deepEqual(classify(stored.l2, stored.u2, stored.x1, stored.x2).map((r) => r.ref),
+    ['INT-1 load', `INT-1 ${p1} load`, `INT-1 ${p1} load CONN-1`, `${g1} CONN-2`]);
+  const twins = classify(edit('u2', { target_deployment: 'APP-3 qa/WEST' }))[0];
+  assert.deepEqual([twins.outcome, twins.error!.params!.candidates], ['ambiguous', 'APP-3 qa/West, APP-3 qa/west']);
+}
+
+function linksWithheld() {
+  // Without Infrastructure: every link row refused alike, an existing connection or not, a right note or not.
+  const results = classifyIn({ ...state, connections: [], links: [], linksReadable: false }, [stored.x1, { ...stored.x1, connection: 'CONN-9' },
+    { ...stored.x1, notes: 'guess' }, stored.x2]);
+  assert.deepEqual(new Set(results.map((r) => JSON.stringify({ ...r.error, row: 0 }))).size, 1);
+  assert.equal(results[0].error!.code, 'INTERFACE_FILE_LINK_RIGHT_REQUIRED');
+}
+
+function manyDuplicates() {
+  const started = Date.now();
+  const results = classify(...Array.from({ length: 20_000 }, () => stored.p1));
+  const size = JSON.stringify(results).length;
+  assert.deepEqual([results[0].error!.params, results[19_999].error!.params], [{ lines: '3, 4, 5, 6, 7', total: '19999' }, { lines: '2, 3, 4, 5, 6', total: '19999' }]);
+  assert.ok(size < 20_000 * 300, `${size} characters`);
+  assert.ok(Date.now() - started < 10_000, `${Date.now() - started} ms`);
+}
+
+for (const [name, test] of [['interface codes', interfaceCodes], ['usages without instance', usagesWithoutInstance], ['answer', answer],
+  ['links withheld', linksWithheld], ['many duplicates', manyDuplicates], ['unchanged', unchanged], ['updates', updates], ['creations', creations], ['takeovers', takeovers],
   ['ambiguities', ambiguities], ['errors', errors], ['labels and duplicates', labelsAndDuplicates], ['instance left out', instanceLeftOut],
   ['never changed by the file', neverChanged]] as const) {
   test();

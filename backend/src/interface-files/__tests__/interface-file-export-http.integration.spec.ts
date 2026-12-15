@@ -24,6 +24,7 @@ import { ListContextsService } from '../../common/list-context/list-contexts.ser
 import { useRequestPipeline } from '../../common/request-pipeline';
 import { XLSX_CONTENT_TYPE } from '../../common/xlsx';
 import { readXlsxGrid } from '../../common/xlsx/read';
+import { writeXlsx } from '../../common/xlsx/write';
 import { Features } from '../../config/features';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
@@ -45,6 +46,7 @@ import { Tenant } from '../../tenants/tenant.entity';
 import { User } from '../../users/user.entity';
 import { UsersService } from '../../users/users.service';
 import { INTERFACE_FILE_HEADERS, type InterfaceFileColumn, type InterfaceFileRowType } from '../interface-file-columns';
+import { nameKey } from '../interface-file-classify';
 import { InterfaceFileExportService } from '../interface-file-export';
 import { InterfaceFilesController } from '../interface-files.controller';
 
@@ -121,6 +123,7 @@ async function setup(tenantId: string) {
     const member = await seedPerson(runner, tenantId, { first: 'Mia', last: 'Member' }, { applications: 'member', infrastructure: 'reader' });
     const reader = await seedPerson(runner, tenantId, { first: 'Rex', last: 'Reader' }, { applications: 'reader' });
     const network = await seedPerson(runner, tenantId, { first: 'Nia', last: 'Network' }, { infrastructure: 'reader' });
+    const writer = await seedPerson(runner, tenantId, { first: 'Wes', last: 'Writer' }, { applications: 'member' });
     const restricted = await seedPerson(runner, tenantId, { first: 'Bea', last: 'Scope' }, { applications: 'member', infrastructure: 'member' },
       { exactRoleName: 'Business Contributor' });
     const a = await seedRoute(runner, tenantId);
@@ -201,7 +204,7 @@ async function setup(tenantId: string) {
         (SELECT connection_reference FROM connections WHERE tenant_id = $1 AND name = 'Orders link') AS private_link,
         (SELECT connection_reference FROM connections WHERE tenant_id = $1 AND name = 'Shared link') AS shared_link`,
     [tenantId, a.id, c.id, apps.source, apps.target, apps.hub]);
-    return { tenantId, member, reader, network, restricted, refs, hub: apps.hub, armor: companies[0].item_number,
+    return { tenantId, member, reader, network, restricted, writer, refs, hub: apps.hub, armor: companies[0].item_number,
       brest: companies[2].item_number, tested: tested.id, prodA: prodA.id, qaA: qaA.id, north: north.id, south: south.id, definition, config, spare, alone };
   });
 }
@@ -282,8 +285,9 @@ async function upload(path: string, person: Person | null, content: Buffer | str
   const res = await fetch(`${base}${path}`, { method: 'POST', body: form, headers, signal: AbortSignal.timeout(15_000) });
   return { status: res.status, body: await res.json() };
 }
-const check = (total: number, counts: { inserted?: number; updated?: number; unchanged?: number }, errors: unknown[] = []) => ({ status: 201,
-  body: { ok: errors.length === 0, dryRun: true, total, inserted: 0, updated: 0, unchanged: 0, ...counts, errors, warnings: [], matched: [], updates: [] } });
+const check = (total: number, counts: { inserted?: number; updated?: number; unchanged?: number }, errors: unknown[] = [], extra: Record<string, unknown> = {}) => ({
+  status: 201, body: { ok: errors.length === 0, dryRun: true, total, inserted: 0, updated: 0, unchanged: 0, ...counts, errors, warnings: [], matched: [],
+    notices: { dates: null, amounts: null }, ...extra } });
 
 const TABLES = ['interfaces', 'interface_legs', 'interface_middleware_applications', 'interface_instances', 'interface_instance_companies',
   'interface_bindings', 'interface_shared_legs', 'interface_shared_configs', 'interface_connection_links', 'app_instances'];
@@ -436,6 +440,58 @@ async function refusals() {
     params: { column: 'ref', value: w.prodA } }]));
 }
 
+/** The answer: an update with its columns, a record taken over, an instance a usage creates, announced. */
+async function answerShape() {
+  const hubProd = `${w.refs.hub} prod:COMP-${w.armor}|Brest\\: North`;
+  const answer = await upload('/interface-files/import', w.member, csv([
+    line('interface', { ref: w.refs.a, name: 'Orders renamed' }),
+    line('instance', { ref: '#south', interface: w.refs.c, name: 'South', environment: 'prod' }),
+    line('usage', { interface: w.refs.c, environment: 'dev', leg_type: 'load', source_deployment: hubProd, target_deployment: `${w.refs.target} prod` }),
+  ]));
+  assert.deepEqual(answer, check(3, { inserted: 2, updated: 1, unchanged: 1 }, [], {
+    warnings: [{ row: 4, column: 'instance', code: 'INTERFACE_FILE_INSTANCE_CREATED', message: `An instance of ${w.refs.c} in dev will be created for this usage.`,
+      params: { interface: w.refs.c, environment: 'dev' } }],
+    matched: [{ row: 3, type: 'instance', ref: w.south }], updates: [{ row: 2, ref: w.refs.a, name: 'Orders', fields: ['name'] }], updatesTotal: 1 }));
+  // A workbook of two sheets: the first is read, and the answer says so.
+  const cells = { row_type: 'instance', ref: w.prodA, interface: w.refs.a, environment: 'prod' } as Record<string, string>;
+  const book = writeXlsx({ language: 'en', sheets: [{ name: 'Interfaces', headers: INTERFACE_FILE_HEADERS, rows: [INTERFACE_FILE_HEADERS.map((column) => cells[column] ?? '')] },
+    { name: 'Notes', headers: ['note'], rows: [] }] });
+  assert.deepEqual(await upload('/interface-files/import', w.member, book, 'interfaces.xlsx'),
+    check(1, { unchanged: 1 }, [], { notices: { dates: null, amounts: null, firstSheetOnly: 'Interfaces' } }));
+  // Natural keys compare names as SQL does: outer spaces only, then lower case.
+  const samples = [' Orders ', '\tOrders', 'Orders\u00a0', '  Café  Bar '];
+  const keys = await seed(w.tenantId, (runner) => runner.query('SELECT lower(btrim(x)) AS k FROM unnest($1::text[]) WITH ORDINALITY AS t(x, n) ORDER BY n', [samples]));
+  assert.deepEqual(keys.map((row: any) => row.k), samples.map(nameKey));
+}
+
+/** Without Infrastructure, link rows are refused alike: an existing connection and an absent one, a right note and a wrong one. */
+async function linksWithheld() {
+  const r = rows();
+  const lines = [r.privateLink, r.privateLink.replace(w.refs.private_link, 'CONN-99999'), r.privateLink.replace('Primary', 'Guess'), r.sharedLink];
+  const writer = await upload('/interface-files/import', w.writer, csv(lines));
+  assert.deepEqual(writer.body.errors.map((error: any) => ({ ...error, row: 0 })), lines.map(() => ({ row: 0, code: 'INTERFACE_FILE_LINK_RIGHT_REQUIRED',
+    message: 'Network links need the Infrastructure read right.', params: {} })));
+  // With it, the same rows say what they find.
+  const member = await upload('/interface-files/import', w.member, csv([lines[0], lines[1], lines[3]]));
+  assert.deepEqual([member.body.errors.map((error: any) => error.code), member.body.unchanged], [['INTERFACE_FILE_NOT_FOUND'], 2]);
+  assert.equal((await upload('/interface-files/import', w.member, csv([lines[2]]))).body.updated, 1);
+}
+
+/** A middleware without reference: the export leaves the cell blank, the file reads back unchanged. */
+async function middlewareWithoutReference() {
+  await seed(w.tenantId, async (runner) => {
+    const app = await one(runner, "INSERT INTO applications (tenant_id, name) VALUES ($1, 'Unnumbered hub') RETURNING id", [w.tenantId]);
+    await runner.query('UPDATE applications SET sequential_id = NULL WHERE tenant_id = $1 AND id = $2', [w.tenantId, app.id]);
+    await runner.query(`INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id)
+      SELECT tenant_id, id, $2 FROM interfaces WHERE tenant_id = $1 AND interface_reference = $3`, [w.tenantId, app.id, w.refs.c]);
+  });
+  const exported = await file('/interface-files/export', w.member);
+  const row = exported.text.split('\n').find((text) => text.startsWith(`interface,${w.refs.c},`))!.split(',');
+  assert.deepEqual([row[INTERFACE_FILE_HEADERS.indexOf('middleware_applications')], row[INTERFACE_FILE_HEADERS.indexOf('route_type')]], ['', 'via_middleware']);
+  // The 23 rows of the reimport, and the instance of the homonyms.
+  assert.deepEqual(await upload('/interface-files/import', w.member, exported.body), check(24, { unchanged: 24 }));
+}
+
 /** Two production instances of one name, written by hand without their ids: both rows ambiguous, nothing else. */
 async function homonyms() {
   const twin = await seed(w.tenantId, async (runner) => (await one(runner, `INSERT INTO interface_instances (tenant_id, interface_id, environment, name, lifecycle)
@@ -553,8 +609,11 @@ async function run() {
       ['open: too many rows refused before the shared values are read, and after the links', () => withTargetModel(true, size)],
       ['open: the exported file checked back unchanged, csv, French and the workbook, nothing written', () => withTargetModel(true, reimport)],
       ['open: the check refuses the load, the rights and the ids of another workspace', () => withTargetModel(true, refusals)],
+      ['open: the answer of a check, a workbook of two sheets, names compared as SQL does', () => withTargetModel(true, answerShape)],
+      ['open: link rows without Infrastructure', () => withTargetModel(true, linksWithheld)],
       ['open: as many queries for 1 and 30 interfaces, to export and to check', () => withTargetModel(true, () => volume(tenants[2]))],
       ['open: two instances of one name written by hand are both ambiguous', () => withTargetModel(true, homonyms)],
+      ['open: a middleware without reference, exported blank and read back unchanged', () => withTargetModel(true, middlewareWithoutReference)],
     ];
     for (const [name, scenario] of scenarios) {
       await scenario();

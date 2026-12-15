@@ -55,6 +55,6 @@ export class InterfaceFilesController {
       throw interfaceBadRequest('INTERFACE_FILE_LOAD_UNAVAILABLE', 'Loading an interface file is not available yet: check it with dryRun=true.');
     }
     const language = await languageOf(ctx.manager, ctx.tenantId, ctx.userId || null, languageRaw);
-    return simulateInterfaceFile(ctx.manager, ctx.tenantId, file, language);
+    return simulateInterfaceFile(ctx.manager, ctx, file, language);
   }
 }

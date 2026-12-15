@@ -146,7 +146,9 @@ export class InterfaceFileExportService {
       ...interfaceRows.map((row) => interfaceFileRow('interface', {
         ref: row.reference, business_code: row.business_code, name: row.name, business_purpose: row.business_purpose,
         source_application: app(row.source_application_id), target_application: app(row.target_application_id), route_type: row.route,
-        middleware_applications: writeDesignationList(byKey(row.middleware.map(app).filter((ref): ref is string => !!ref), (ref) => [numberOf(ref), ref])) || null,
+        // Blank as soon as one middleware has no reference, as the applications: blank keeps them at the import.
+        middleware_applications: row.middleware.every((id) => app(id))
+          ? writeDesignationList(byKey(row.middleware.map((id) => app(id)!), (ref) => [numberOf(ref), ref])) || null : null,
         lifecycle: row.lifecycle,
       })),
       ...legs.map((leg) => interfaceFileRow('leg', {

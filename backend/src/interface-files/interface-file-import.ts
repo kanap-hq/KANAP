@@ -1,11 +1,13 @@
 import type { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
 import type { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
-import { readMasterDataFile, type ImportReportError } from '../common/csv-sheet/master-data';
+import { listedUpdates, readMasterDataFile, type ImportReportError, type ImportUpdate, type MasterDataFileRead } from '../common/csv-sheet/master-data';
 import type { CsvDataRow, CsvLanguage } from '../common/csv-sheet/types';
 import { parseReferenceNumber } from '../common/parse-item-number';
 import { csvImportMulterOptions, multipartLimits, uploadedBytes } from '../common/upload';
-import { classifyInterfaceFile, INTERFACE_FILE_TECHNICAL, type InterfaceFileState } from './interface-file-classify';
+import { readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
+import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
+import { classifyInterfaceFile, INTERFACE_FILE_TECHNICAL, nameKey, type InterfaceFileState } from './interface-file-classify';
 import { INTERFACE_FILE_HEADERS, type InterfaceFileColumn, type InterfaceFileRowType } from './interface-file-columns';
 import { readDeploymentDesignation, readDesignation, readDesignationList, type InterfaceFileDesignation } from './interface-file-designations';
 
@@ -16,42 +18,54 @@ export const interfaceFileMulterOptions: MulterOptions = { ...csvImportMulterOpt
 export type InterfaceFileSimulation = {
   ok: boolean; dryRun: true; total: number; inserted: number; updated: number; unchanged: number;
   errors: ImportReportError[]; warnings: ImportReportError[];
-  /** The rows whose record was found without its id, by its natural key. */
+  /** The records found without being named by their id: by their natural key, or the instance a usage without instance takes. */
   matched: Array<{ row: number; type: InterfaceFileRowType | null; ref: string | null }>;
-  updates: Array<{ row: number; type: InterfaceFileRowType | null; ref: string | null; fields: string[] }>;
+  /** The rows that update a record, the first ones (`listedUpdates`), with the columns they change. */
+  updates?: Array<ImportUpdate & { fields: string[] }>;
+  updatesTotal?: number;
+  notices: MasterDataFileRead['notices'];
 };
 
-/** The check of an interface file: every row classified against the workspace, nothing written. */
-export async function simulateInterfaceFile(mg: EntityManager, tenantId: string, file: Express.Multer.File | undefined, language: CsvLanguage): Promise<InterfaceFileSimulation> {
+/**
+ * The check of an interface file: every row classified against the workspace, nothing written. An instance a
+ * usage without instance creates counts as inserted, with its warning.
+ */
+export async function simulateInterfaceFile(mg: EntityManager, reader: InterfaceUsageReader, file: Express.Multer.File | undefined, language: CsvLanguage): Promise<InterfaceFileSimulation> {
   const read = await readMasterDataFile({ file: uploadedBytes(file), fields: INTERFACE_FILE_HEADERS, keys: [['row_type']], language });
-  const results = read.headerError ? [] : classifyInterfaceFile(read.rows, await readInterfaceFileState(mg, tenantId, read.rows));
+  const results = read.headerError ? [] : classifyInterfaceFile(read.rows, await readInterfaceFileState(mg, reader, read.rows));
   const errors = read.headerError ? [read.headerError] : results.flatMap((result) => (result.error ? [result.error] : []));
+  const warnings = results.flatMap((result) => (result.warning ? [result.warning] : []));
   const count = (outcome: string) => results.filter((result) => result.outcome === outcome).length;
+  const updates = results.filter((result) => result.outcome === 'update').map(({ row, ref, name, fields }) => ({ row, ref, name: name ?? '', fields }));
   return {
-    ok: errors.length === 0, dryRun: true, total: read.rows.length, inserted: count('create'), updated: count('update'), unchanged: count('unchanged'),
-    errors, warnings: [],
-    matched: results.filter((result) => result.matched).map(({ row, type, ref }) => ({ row, type, ref })),
-    updates: results.filter((result) => result.outcome === 'update').map(({ row, type, ref, fields }) => ({ row, type, ref, fields })),
+    ok: errors.length === 0, dryRun: true, total: read.rows.length, inserted: count('create') + warnings.length, updated: count('update'),
+    unchanged: count('unchanged'), errors, warnings,
+    matched: results.flatMap(({ row, type, ref, matched, takes }) => [...(matched ? [{ row, type, ref }] : []), ...(takes ? [{ row, type: 'instance' as const, ref: takes }] : [])]),
+    ...(listedUpdates(updates) as { updates?: Array<ImportUpdate & { fields: string[] }>; updatesTotal?: number }),
+    notices: read.notices,
   };
 }
 
 const technical = (alias: string) => [...INTERFACE_FILE_TECHNICAL, 'integration_tool_application_id'].map((field) => `${alias}.${field}`).join(', ');
 
 /**
- * The stored records the rows can name, in eleven queries whatever the number of rows: the applications,
+ * The stored records the rows can name, in a constant number of queries whatever the number of rows: the applications,
  * companies and connections by their references (companies also by name), the interfaces by reference,
  * business code, name or the id of one of their instances or legs, then their instances, legs and usages,
  * the definitions and configurations they use or the file names, the deployments of the applications named
  * and of those usages, and the network links of those usages and configurations.
  */
-export async function readInterfaceFileState(mg: EntityManager, tenantId: string, rows: CsvDataRow[]): Promise<InterfaceFileState> {
+export async function readInterfaceFileState(mg: EntityManager, reader: InterfaceUsageReader, rows: CsvDataRow[]): Promise<InterfaceFileState> {
+  const { tenantId } = reader;
+  // The export's own check: without Infrastructure, neither connections nor links are read.
+  const linksReadable = (await readCrossReadAccess(mg, reader)).infrastructure;
   const cells = (...columns: InterfaceFileColumn[]) => rows.flatMap((row) => columns.map((column) => row.cells[column]?.trim() ?? '')).filter(Boolean);
   const references = (prefix: string, designations: Array<InterfaceFileDesignation | null>) => [...new Set(designations
     .flatMap((designation) => (designation && 'number' in designation ? [`${prefix}-${designation.number}`] : [])))];
   const deployments = cells('source_deployment', 'target_deployment').map(readDeploymentDesignation).filter((read) => read !== null);
   const companies = [...cells('companies').flatMap((text) => readDesignationList('company', text)), ...deployments.flatMap((read) => read.companies)];
   const uuids = [...new Set(cells('ref', 'definition', 'configuration', 'instance').filter((text) => isUuid(text)).map((text) => text.toLowerCase()))];
-  const names = [...new Set(cells('name').map((text) => text.toLowerCase()))];
+  const names = [...new Set(cells('name').map(nameKey))];
   const q = <T>(sql: string, params: unknown[]): Promise<T[]> => mg.query(sql, [tenantId, ...params]);
 
   const applications = await q<InterfaceFileState['applications'][number]>(
@@ -61,8 +75,8 @@ export async function readInterfaceFileState(mg: EntityManager, tenantId: string
     ...deployments.map((read) => ({ number: read.application }))])]);
   const companyRows = await q<InterfaceFileState['companies'][number]>(
     'SELECT c.id, c.item_number::int AS item_number, c.name FROM companies c WHERE c.tenant_id = $1 AND (c.item_number = ANY($2::int[]) OR lower(btrim(c.name)) = ANY($3::text[]))',
-    [companies.flatMap((d) => (d && 'number' in d ? [d.number] : [])), companies.flatMap((d) => (d && 'text' in d ? [d.text.trim().toLowerCase()] : []))]);
-  const connections = await q<InterfaceFileState['connections'][number]>(
+    [companies.flatMap((d) => (d && 'number' in d ? [d.number] : [])), companies.flatMap((d) => (d && 'text' in d ? [nameKey(d.text)] : []))]);
+  const connections = !linksReadable ? [] : await q<InterfaceFileState['connections'][number]>(
     'SELECT c.id, c.connection_reference AS reference FROM connections c WHERE c.tenant_id = $1 AND c.connection_reference = ANY($2::text[])',
     [references('CONN', cells('connection').map((text) => readDesignation('connection', text)))]);
   const interfaceTexts = cells('ref', 'interface', 'business_code');
@@ -104,9 +118,9 @@ export async function readInterfaceFileState(mg: EntityManager, tenantId: string
             ARRAY(SELECT x.company_id::text FROM app_instance_companies x WHERE x.tenant_id = d.tenant_id AND x.app_instance_id = d.id) AS company_ids
        FROM app_instances d WHERE d.tenant_id = $1 AND (d.application_id = ANY($2::uuid[]) OR d.id = ANY($3::uuid[]))`,
     [applications.map((row) => row.id), [...configurations, ...usages].flatMap((row) => [row.source_instance_id, row.target_instance_id])]);
-  const links = await q<InterfaceFileState['links'][number]>(
+  const links = !linksReadable ? [] : await q<InterfaceFileState['links'][number]>(
     `SELECT x.id, x.connection_id, x.interface_binding_id, x.shared_config_id, x.notes FROM interface_connection_links x
       WHERE x.tenant_id = $1 AND (x.interface_binding_id = ANY($2::uuid[]) OR x.shared_config_id = ANY($3::uuid[]))`,
     [usages.map((row) => row.id), configurations.map((row) => row.id)]);
-  return { applications, companies: companyRows, connections, deployments: deploymentRows, interfaces, legs, definitions, configurations, instances, usages, links };
+  return { applications, companies: companyRows, connections, deployments: deploymentRows, interfaces, legs, definitions, configurations, instances, usages, links, linksReadable };
 }
