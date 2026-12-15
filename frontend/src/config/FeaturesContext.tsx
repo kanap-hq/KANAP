@@ -21,6 +21,8 @@ export type FeaturesConfig = {
     cveNames: boolean;
     /** The data imports accept an Excel workbook (.xlsx) as well as a CSV file (IMPORT_XLSX). */
     importXlsx: boolean;
+    /** The interface model being built (INTERFACE_TARGET_MODEL): its change routes are closed while it is off. */
+    interfaceTargetModel: boolean;
   };
   /** The "Book a discovery call" button of trial workspaces; empty values hide it (always on-premise). */
   discoveryCall: { url: string; fallbackEmail: string };
@@ -52,6 +54,8 @@ const CLOUD_DEFAULTS: FeaturesConfig = {
     cveNames: false,
     // Off until the server says otherwise: the dialogs offer only what every server reads.
     importXlsx: false,
+    // Off until the server says otherwise: its routes answer 403 while it is off.
+    interfaceTargetModel: false,
   },
   discoveryCall: { url: '', fallbackEmail: '' },
   version: 'unknown',

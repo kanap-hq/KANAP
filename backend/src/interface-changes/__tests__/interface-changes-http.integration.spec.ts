@@ -1,0 +1,521 @@
+// @database-spec
+import 'dotenv/config';
+import 'reflect-metadata';
+import * as assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { AddressInfo } from 'node:net';
+import { INestApplication, Module } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
+import * as jwt from 'jsonwebtoken';
+import { DataSource } from 'typeorm';
+import dataSource from '../../data-source';
+import { AppAssetAssignment } from '../../app-asset-assignments/app-asset-assignment.entity';
+import { AppInstance } from '../../app-instances/app-instance.entity';
+import { AppInstancesService } from '../../app-instances/app-instances.service';
+import { Application } from '../../applications/application.entity';
+import { seedPerson, type Person } from '../../audit/__tests__/record-history.fixtures';
+import { AuditLog } from '../../audit/audit.entity';
+import { AuditService } from '../../audit/audit.service';
+import { buildAccessTokenPayload } from '../../auth/auth.service';
+import { StripeConfigService } from '../../billing/stripe/stripe.config';
+import { createBodyParsers } from '../../common/body-parsers';
+import { ListContextsService } from '../../common/list-context/list-contexts.service';
+import { useRequestPipeline } from '../../common/request-pipeline';
+import { StorageService } from '../../common/storage/storage.service';
+import { ConfigController } from '../../config/config.controller';
+import { Features } from '../../config/features';
+import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
+import { InterfaceBindingsController } from '../../interface-bindings/interface-bindings.controller';
+import { InterfaceBindingsService } from '../../interface-bindings/interface-bindings.service';
+import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
+import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
+import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
+import { InterfaceRouteChangeService } from '../../interfaces/interface-route-change';
+import { InterfacesController } from '../../interfaces/interfaces.controller';
+import { InterfacesService } from '../../interfaces/services';
+import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import { IntegratedDocumentsService } from '../../knowledge/integrated-documents.service';
+import { KnowledgeService } from '../../knowledge/knowledge.service';
+import { Location } from '../../locations/location.entity';
+import { PermissionsService } from '../../permissions/permissions.service';
+import { RolePermission } from '../../permissions/role-permission.entity';
+import { UserPageRole } from '../../permissions/user-page-role.entity';
+import { createRaceTenant, dropRaceTenant, seed } from '../../spend/__tests__/race-harness';
+import { Tenant } from '../../tenants/tenant.entity';
+import { User } from '../../users/user.entity';
+import { UsersService } from '../../users/users.service';
+import { InterfaceChangesController } from '../interface-changes.controller';
+import { InterfaceChangesService } from '../interface-changes.service';
+
+// The interface change routes over HTTP, beside the interfaces and bindings controllers (same
+// prefix, same order as the application module), with the real guards (signed token, stored
+// roles), the real command services and the request pipeline of main.ts (tenant transaction,
+// commit, rollback on a refusal). Closed by the switch: 403 `FEATURE_DISABLED` before anything
+// else, the public routes unchanged. Open: one operation of each family by preview then apply,
+// the refusals passed through, nothing written on a refusal, one history reference per apply,
+// long, misread and non-object bodies, the rights of each profile (shared deletions: administrators),
+// another workspace, and the instance routes.
+
+process.env.JWT_SECRET = process.env.JWT_SECRET || `interface-changes-${randomUUID()}`;
+process.env.RATE_LIMIT_ENABLED = 'false';
+
+const audit = new AuditService(dataSource.getRepository(AuditLog));
+const settings = new ItOpsSettingsService(dataSource.getRepository(Tenant), dataSource.getRepository(Location), audit);
+const fixtures = services(dataSource.manager);
+const deployments = new AppInstancesService(dataSource.getRepository(AppInstance), dataSource.getRepository(Application),
+  dataSource.getRepository(InterfaceBinding), dataSource.getRepository(AppAssetAssignment), audit, settings);
+
+@Module({
+  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 1000 }])],
+  // The order of the application module: interfaces, bindings, then the changes.
+  controllers: [InterfacesController, InterfaceBindingsController, InterfaceChangesController, ConfigController],
+  providers: [
+    { provide: InterfacesService, useValue: new InterfacesService({} as any, fixtures.crud, {} as any, {} as any) },
+    { provide: InterfaceBindingsService, useValue: fixtures.bindings },
+    {
+      provide: InterfaceChangesService,
+      useValue: new InterfaceChangesService(new InterfaceInstanceCommandsService(settings), new InterfaceSharingCommandsService(settings),
+        new InterfaceRouteChangeService(settings), deployments),
+    },
+    { provide: StorageService, useValue: {} },
+    { provide: IntegratedDocumentsService, useValue: {} },
+    { provide: KnowledgeService, useValue: {} },
+    ListContextsService,
+    { provide: UsersService, useFactory: () => new (UsersService as any)(dataSource.getRepository(User)) },
+    {
+      provide: PermissionsService,
+      useFactory: () => new PermissionsService(dataSource.getRepository(UserPageRole), dataSource.getRepository(RolePermission)),
+    },
+    { provide: DataSource, useValue: dataSource },
+    { provide: StripeConfigService, useValue: { isConfigured: () => false } },
+  ],
+})
+class InterfaceChangesProbeModule {}
+
+type Answer = { status: number; body: any; text: string };
+type World = {
+  tenantId: string; otherTenantId: string; intf: string; invoices: string; source: string; hub: string;
+  route: Awaited<ReturnType<typeof seedRoute>>; prodFlow: string; binding: string; devDeployment: string;
+  admin: Person; member: Person; reader: Person; restricted: Person; stranger: Person;
+};
+
+let base = '';
+let w: World;
+
+async function waitForIdlePool() {
+  const pool: any = (dataSource.driver as any).master;
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    if (pool.totalCount === pool.idleCount && pool.waitingCount === 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.fail(`a request left a connection out of the pool (total ${pool.totalCount}, idle ${pool.idleCount})`);
+}
+
+/** A JSON body, or with another `type` the body as it is. */
+async function call(method: string, path: string, person: Person | null, body?: unknown, type = 'application/json'): Promise<Answer> {
+  const headers: Record<string, string> = { 'x-probe-tenant': person?.tenant_id ?? w.tenantId, 'content-type': type };
+  if (person) headers.authorization = `Bearer ${jwt.sign(buildAccessTokenPayload(person), process.env.JWT_SECRET as string, { expiresIn: '10m' })}`;
+  const sent = body === undefined ? undefined : type === 'application/json' ? JSON.stringify(body) : String(body);
+  const res = await fetch(`${base}${path}`, { method, headers, body: sent, signal: AbortSignal.timeout(15_000) });
+  const text = await res.text();
+  await waitForIdlePool();
+  let parsed: any = null;
+  try {
+    parsed = text ? JSON.parse(text) : null;
+  } catch {
+    parsed = null;
+  }
+  return { status: res.status, body: parsed, text };
+}
+
+function expectAnswer(res: Answer, status: number, code: string | null, what: string) {
+  assert.equal(res.status, status, `${what}: ${res.text}`);
+  if (code) assert.equal(res.body?.code, code, `${what}: ${res.text}`);
+}
+
+async function withTargetModel<T>(enabled: boolean, run: () => Promise<T>): Promise<T> {
+  const before = Features.INTERFACE_TARGET_MODEL;
+  Features.INTERFACE_TARGET_MODEL = enabled;
+  try {
+    return await run();
+  } finally {
+    Features.INTERFACE_TARGET_MODEL = before;
+  }
+}
+
+const read = (tenantId: string, sql: string, params: unknown[] = []) => seed(tenantId, (runner) => runner.query(sql, params));
+const TABLES = ['interface_instances', 'interface_bindings', 'interface_legs', 'interface_shared_legs', 'app_instances', 'audit_log'];
+async function counts(tenantId: string) {
+  const [row] = await read(tenantId, `SELECT ${TABLES.map((table) => `(SELECT count(*)::int FROM ${table} WHERE tenant_id = $1) AS ${table}`).join(', ')}`, [tenantId]);
+  return row;
+}
+const auditIds = async (tenantId: string): Promise<Set<string>> =>
+  new Set((await read(tenantId, 'SELECT id FROM audit_log WHERE tenant_id = $1', [tenantId])).map((row: { id: string }) => row.id));
+
+const command = (body: Record<string, unknown>) => ({ command: body });
+/** A preview, then its apply with the preview's fingerprint. */
+async function confirmed(person: Person, body: Record<string, unknown>): Promise<Answer> {
+  const preview = await call('POST', '/interfaces/changes/preview', person, command(body));
+  expectAnswer(preview, 200, null, `${body.operation} preview`);
+  return call('POST', '/interfaces/changes/apply', person, { ...command(body), fingerprint: preview.body.fingerprint });
+}
+const createFlow = (environment: string, bindings: object[], name: string | null = null) =>
+  ({ operation: 'create_instance', interface_id: w.intf, environment, name, bindings });
+
+async function setup(tenantId: string, otherTenantId: string): Promise<World> {
+  const stranger = await seed(otherTenantId, (runner) => seedPerson(runner, otherTenantId, { first: 'Sam', last: 'Elsewhere' }, { applications: 'member' }));
+  return seed(tenantId, async (runner) => {
+    const admin = await seedPerson(runner, tenantId, { first: 'Ada', last: 'Admin' }, {}, { exactRoleName: 'Administrator' });
+    const member = await seedPerson(runner, tenantId, { first: 'Mia', last: 'Member' }, { applications: 'member' });
+    const reader = await seedPerson(runner, tenantId, { first: 'Rex', last: 'Reader' }, { applications: 'reader' });
+    const restricted = await seedPerson(runner, tenantId, { first: 'Bea', last: 'Scope' }, { applications: 'member', infrastructure: 'member' },
+      { exactRoleName: 'Business Contributor' });
+    const route = await seedRoute(runner, tenantId);
+    const [{ source_application_id: source, target_application_id: target }] = await runner.query(
+      'SELECT source_application_id, target_application_id FROM interfaces WHERE tenant_id = $1 AND id = $2', [tenantId, route.id]);
+    const [{ application_id: hub }] = await runner.query(
+      'SELECT application_id FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2', [tenantId, route.id]);
+    const [invoices] = await runner.query(
+      `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
+       VALUES ($1, 'Invoices', 'Invoices', $2, $3, 'operational', 'direct', 'active') RETURNING id`, [tenantId, source, target]);
+    await runner.query(
+      `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+       VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', 1)`, [tenantId, invoices.id]);
+    const [dev] = await runner.query("INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'dev') RETURNING id", [tenantId, source]);
+    // The flow of today: one production flow, written by its command.
+    const actor = { tenantId, userId: member.id, permissions: { applications: 'member' }, isAdmin: false };
+    const flow = await new InterfaceInstanceCommandsService(settings).apply(
+      { operation: 'create_instance', interface_id: route.id, environment: 'prod', bindings: [route.extract] }, actor, { manager: runner.manager });
+    const [binding] = await runner.query('SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_instance_id = $2', [tenantId, flow!.id]);
+    return {
+      tenantId, otherTenantId, intf: route.id, invoices: invoices.id, source, hub, route, prodFlow: flow!.id, binding: binding.id, devDeployment: dev.id,
+      admin, member, reader, restricted, stranger,
+    };
+  });
+}
+
+/** The five new routes, each with a body a member is served on (past the rights: 200 or a refusal of the command). */
+function newRoutes(): Array<{ method: string; path: string; body?: unknown; served: number }> {
+  const missing = randomUUID();
+  return [
+    { method: 'POST', path: '/interfaces/changes/preview', body: command({ operation: 'delete_instance', interface_instance_id: w.prodFlow }), served: 200 },
+    { method: 'POST', path: '/interfaces/changes/apply', body: command({ operation: 'delete_instance', interface_instance_id: missing }), served: 404 },
+    { method: 'POST', path: `/interfaces/${w.intf}/instances`, body: { environment: 'dev' }, served: 400 },
+    { method: 'PATCH', path: `/interfaces/${w.intf}/instances/${missing}`, body: { name: 'Nobody' }, served: 404 },
+    { method: 'DELETE', path: `/interfaces/${w.intf}/instances/${missing}`, served: 404 },
+  ];
+}
+
+/** The public reads of today: an interface, its bindings. */
+async function publicReads() {
+  const detail = await call('GET', `/interfaces/${w.intf}`, w.member);
+  expectAnswer(detail, 200, null, 'GET /interfaces/:id');
+  assert.equal(detail.body.id, w.intf);
+  const list = await call('GET', `/interfaces/${w.intf}/bindings`, w.member);
+  expectAnswer(list, 200, null, 'GET /interfaces/:id/bindings');
+  return { detail: detail.body, list: list.body };
+}
+
+/** Routes of the interfaces controller beside the new ones: a copy's preview, an empty bulk delete, a read. */
+async function neighbourRoutes() {
+  const answers = [
+    await call('POST', `/interfaces/${w.invoices}/duplicate/preview`, w.member, {}),
+    await call('DELETE', '/interfaces/bulk', w.admin, { ids: [] }),
+    await call('GET', `/interfaces/${w.invoices}`, w.member),
+  ];
+  // The copy's preview asks for a company: its refusal is the interfaces controller's own.
+  assert.deepEqual(answers.map((res) => [res.status, res.body?.code ?? null]), [[400, 'INTERFACE_COMPANY_INVALID'], [200, null], [200, null]]);
+  return answers.map(({ status, body }) => ({ status, body }));
+}
+
+/** The PATCH of a binding of today: its value changed, nothing else. */
+async function publicPatch(notes: string) {
+  const patch = await call('PATCH', `/interface-bindings/${w.binding}`, w.member, { env_notes: notes });
+  expectAnswer(patch, 200, null, 'PATCH /interface-bindings/:id');
+  assert.deepEqual([patch.body.id, patch.body.env_notes], [w.binding, notes]);
+}
+
+async function closed() {
+  assert.equal(Features.INTERFACE_TARGET_MODEL, false, 'off by default');
+  const before = await counts(w.tenantId);
+  for (const route of newRoutes()) {
+    for (const person of [w.admin, w.reader, w.restricted, null]) {
+      const res = await call(route.method, route.path, person, route.body);
+      expectAnswer(res, 403, 'FEATURE_DISABLED', `${route.method} ${route.path} closed`);
+      assert.equal(res.body.feature, 'interfaceTargetModel');
+    }
+  }
+  assert.deepEqual(await counts(w.tenantId), before, 'a closed route writes nothing');
+  const off = await publicReads();
+  const on = await withTargetModel(true, publicReads);
+  assert.deepEqual(on, off, 'the public reads answer the same, open or closed');
+  assert.deepEqual(await withTargetModel(true, neighbourRoutes), await neighbourRoutes(), 'the neighbour routes answer the same, open or closed');
+  await publicPatch('closed');
+  await withTargetModel(true, () => publicPatch('open'));
+}
+
+async function publicConfig() {
+  for (const enabled of [false, true]) {
+    const res = await withTargetModel(enabled, () => call('GET', '/config/public', null));
+    expectAnswer(res, 200, null, 'GET /config/public without a token');
+    assert.equal(res.body.features.interfaceTargetModel, enabled);
+  }
+}
+
+async function families() {
+  const { route } = w;
+  // Instance: a homogeneous QA flow, by preview then apply with its fingerprint; one history reference.
+  const qa = command(createFlow('qa', [route.qaExtract], 'QA'));
+  const preview = await call('POST', '/interfaces/changes/preview', w.member, qa);
+  expectAnswer(preview, 200, null, 'instance preview');
+  assert.equal(preview.body.requires_confirmation, false);
+  const history = await auditIds(w.tenantId);
+  const created = await call('POST', '/interfaces/changes/apply', w.member, { ...qa, fingerprint: preview.body.fingerprint });
+  expectAnswer(created, 200, null, 'instance apply');
+  assert.deepEqual([created.body.environment, created.body.name, created.body.interface_id], ['qa', 'QA', w.intf]);
+  const refs = await read(w.tenantId, 'SELECT id, source_ref FROM audit_log WHERE tenant_id = $1', [w.tenantId]);
+  const written = refs.filter((row: { id: string }) => !history.has(row.id));
+  assert.ok(written.length >= 2, 'the flow and its binding have their entries');
+  assert.equal(new Set(written.map((row: { source_ref: string }) => row.source_ref)).size, 1, 'one history reference per apply');
+  assert.ok(written[0].source_ref);
+
+  // A confirmation due, then a stale fingerprint: 409 with the preview, nothing written.
+  const outside = command(createFlow('test', [route.extract]));
+  const due = await call('POST', '/interfaces/changes/preview', w.member, outside);
+  assert.equal(due.body.requires_confirmation, true, due.text);
+  const before = await counts(w.tenantId);
+  const unconfirmed = await call('POST', '/interfaces/changes/apply', w.member, outside);
+  expectAnswer(unconfirmed, 409, 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED', 'apply without fingerprint');
+  assert.equal(unconfirmed.body.preview.fingerprint, due.body.fingerprint);
+  const stale = await call('POST', '/interfaces/changes/apply', w.member, { ...outside, fingerprint: 'stale' });
+  expectAnswer(stale, 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'apply with a stale fingerprint');
+  assert.equal(stale.body.preview.fingerprint, due.body.fingerprint);
+  // A blocker: 400 with its code and every blocker.
+  const blocked = await call('POST', '/interfaces/changes/apply', w.member, command(createFlow('dev', [route.qaExtract, route.qaExtract])));
+  expectAnswer(blocked, 400, 'INTERFACE_PATH_DUPLICATE_CELL', 'a blocker');
+  assert.equal(blocked.body.blockers?.[0]?.code, 'INTERFACE_PATH_DUPLICATE_CELL', blocked.text);
+  assert.deepEqual(await counts(w.tenantId), before, 'a refused apply writes nothing');
+
+  // Sharing: a shared leg.
+  const leg = command({ operation: 'create_shared_leg', name: 'Orders extract', leg_type: 'extract', business_application_id: w.source,
+    middleware_application_id: w.hub, trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' });
+  const legPreview = await call('POST', '/interfaces/changes/preview', w.member, leg);
+  expectAnswer(legPreview, 200, null, 'sharing preview');
+  const legApply = await call('POST', '/interfaces/changes/apply', w.member, { ...leg, fingerprint: legPreview.body.fingerprint });
+  expectAnswer(legApply, 200, null, 'sharing apply');
+  assert.equal(legApply.body.creates[0].table, 'interface_shared_legs');
+
+  // Route: the direct Invoices through the hub (the envelope names the operation; the service gets the command without it).
+  const via = command({ operation: 'change_interface_route', interface_id: w.invoices, integration_route_type: 'via_middleware', middleware_application_ids: [w.hub] });
+  const routePreview = await call('POST', '/interfaces/changes/preview', w.member, via);
+  expectAnswer(routePreview, 200, null, 'route preview');
+  assert.equal(routePreview.body.route_changed, true);
+  const routeApply = await call('POST', '/interfaces/changes/apply', w.member, { ...via, fingerprint: routePreview.body.fingerprint });
+  expectAnswer(routeApply, 200, null, 'route apply');
+  assert.deepEqual(routeApply.body.creates.map((item: { leg_type: string }) => item.leg_type).sort(), ['extract', 'load', 'transform']);
+
+  // Deployment: an unused Dev deployment moves to Test.
+  const move = command({ operation: 'change_deployment_environment', app_instance_id: w.devDeployment, environment: 'test' });
+  const movePreview = await call('POST', '/interfaces/changes/preview', w.member, move);
+  expectAnswer(movePreview, 200, null, 'deployment preview');
+  const moved = await call('POST', '/interfaces/changes/apply', w.member, { ...move, fingerprint: movePreview.body.fingerprint });
+  expectAnswer(moved, 200, null, 'deployment apply');
+  assert.deepEqual([moved.body.id, moved.body.environment], [w.devDeployment, 'test']);
+}
+
+async function malformed() {
+  const before = await counts(w.tenantId);
+  const cases: Array<[unknown, string]> = [
+    [command({ operation: 'rename_everything' }), 'operation'],
+    [command({ operation: 'constructor' }), 'operation'],
+    [command({ operation: '__proto__' }), 'operation'],
+    [command({ operation: 'toString' }), 'operation'],
+    [{ command: [{ operation: 'delete_instance', interface_instance_id: w.prodFlow }] }, 'command'],
+    [command({ interface_id: w.intf }), 'operation'],
+    [{ command: 'create_instance' }, 'command'],
+    [{}, 'command'],
+    [{ ...command({ operation: 'delete_instance', interface_instance_id: w.prodFlow }), extra: true }, 'extra'],
+    [{ ...command({ operation: 'delete_instance', interface_instance_id: w.prodFlow }), fingerprint: 12 }, 'fingerprint'],
+    [command({ operation: 'delete_instance', interface_instance_id: 'flow' }), 'interface_instance_id'],
+    [command({ operation: 'change_interface_route', interface_id: w.intf, colour: 'red' }), 'colour'],
+  ];
+  for (const path of ['/interfaces/changes/preview', '/interfaces/changes/apply']) {
+    for (const [body, field] of cases) {
+      const res = await call('POST', path, w.member, body);
+      expectAnswer(res, 400, 'INTERFACE_COMMAND_INVALID', `${path} ${JSON.stringify(body)}`);
+      assert.equal(res.body.params?.field, field, res.text);
+    }
+  }
+  assert.deepEqual(await counts(w.tenantId), before, 'nothing written');
+}
+
+/** Bodies of every size and shape: a long list checked in linear time, an environment read first, a body that is not an object. */
+async function bodies() {
+  const before = await counts(w.tenantId);
+  const edits = Array.from({ length: 50_000 }, () => ({ interface_binding_id: randomUUID() }));
+  const started = Date.now();
+  const long = await call('POST', '/interfaces/changes/apply', w.member, command({ operation: 'update_bindings', interface_instance_id: w.prodFlow, bindings: edits }));
+  expectAnswer(long, 404, 'INTERFACE_BINDING_NOT_FOUND', 'update_bindings with 50,000 bindings');
+  assert.ok(Date.now() - started < 2000, `50,000 bindings took ${Date.now() - started} ms`);
+  const twice = await call('POST', '/interfaces/changes/apply', w.member,
+    command({ operation: 'update_bindings', interface_instance_id: w.prodFlow, bindings: [edits[0], edits[1], edits[0]] }));
+  expectAnswer(twice, 400, 'INTERFACE_COMMAND_INVALID', 'a binding named twice');
+  assert.equal(twice.body.params.field, 'bindings.2.interface_binding_id');
+
+  // PATCH of a flow: the environment is checked first, as the commands read it.
+  const flow = `/interfaces/${w.intf}/instances/${w.prodFlow}`;
+  for (const body of [{ environment: 'PROD', name: 'Renamed' }, { environment: null, name: 'Renamed' }, { environment: 'Prod' }]) {
+    const res = await call('PATCH', flow, w.member, body);
+    expectAnswer(res, 400, 'INTERFACE_COMMAND_INVALID', `PATCH ${JSON.stringify(body)}`);
+    assert.equal(res.body.params.field, 'environment', res.text);
+  }
+  // A body that is not an object, on the flow routes.
+  for (const [method, path, body, type] of [
+    ['POST', `/interfaces/${w.intf}/instances`, [], undefined],
+    ['PATCH', flow, [{ name: 'Renamed' }], undefined],
+    ['PATCH', flow, 'name=Renamed', 'text/plain'],
+  ] as Array<[string, string, unknown, string | undefined]>) {
+    const res = await call(method, path, w.member, body, type);
+    expectAnswer(res, 400, 'INTERFACE_COMMAND_INVALID', `${method} ${path} with ${JSON.stringify(body)}`);
+    assert.equal(res.body.params.field, 'command', res.text);
+  }
+  const fingerprints = await call('DELETE', `${flow}?fingerprint=a&fingerprint=b`, w.member);
+  expectAnswer(fingerprints, 400, 'INTERFACE_COMMAND_INVALID', 'DELETE with two fingerprints');
+  assert.equal(fingerprints.body.params.field, 'fingerprint');
+  assert.deepEqual(await counts(w.tenantId), before, 'nothing written');
+}
+
+/** A shared configuration and a shared leg are deleted by an Applications administrator only. */
+async function sharedDeletes() {
+  const leg = await confirmed(w.member, { operation: 'create_shared_leg', name: 'Spare extract', leg_type: 'extract', business_application_id: w.source,
+    middleware_application_id: w.hub, trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' });
+  expectAnswer(leg, 200, null, 'create_shared_leg');
+  const legId = leg.body.creates.find((item: { table: string }) => item.table === 'interface_shared_legs').id;
+  const config = await confirmed(w.member, { operation: 'create_shared_config', shared_leg_id: legId,
+    source_instance_id: w.route.qaExtract.source_instance_id, target_instance_id: w.route.qaExtract.target_instance_id });
+  expectAnswer(config, 200, null, 'create_shared_config');
+  const configId = config.body.creates.find((item: { table: string }) => item.table === 'interface_shared_configs').id;
+  for (const [deletion, table, id] of [
+    [{ operation: 'delete_shared_config', shared_config_id: configId }, 'interface_shared_configs', configId],
+    [{ operation: 'delete_shared_leg', shared_leg_id: legId }, 'interface_shared_legs', legId],
+  ] as Array<[Record<string, unknown>, string, string]>) {
+    const before = await counts(w.tenantId);
+    for (const path of ['/interfaces/changes/preview', '/interfaces/changes/apply']) {
+      expectAnswer(await call('POST', path, w.member, command(deletion)), 403, 'MODULE_RIGHT_REQUIRED', `${deletion.operation} by a member`);
+    }
+    assert.deepEqual(await counts(w.tenantId), before, 'nothing written');
+    expectAnswer(await confirmed(w.admin, deletion), 200, null, `${deletion.operation} by an administrator`);
+    assert.deepEqual(await read(w.tenantId, `SELECT id FROM ${table} WHERE tenant_id = $1 AND id = $2`, [w.tenantId, id]), []);
+  }
+}
+
+async function rights() {
+  const before = await counts(w.tenantId);
+  for (const route of newRoutes()) {
+    const what = `${route.method} ${route.path}`;
+    expectAnswer(await call(route.method, route.path, w.reader, route.body), 403, 'MODULE_RIGHT_REQUIRED', `${what}: an Applications reader`);
+    expectAnswer(await call(route.method, route.path, w.restricted, route.body), 403, 'MODULE_RIGHT_REQUIRED', `${what}: a restricted Business Contributor`);
+    expectAnswer(await call(route.method, route.path, w.member, route.body), route.served, null, `${what}: a member`);
+  }
+  assert.deepEqual(await counts(w.tenantId), before, 'nothing written');
+}
+
+async function otherWorkspace() {
+  const [mine, theirs] = [await counts(w.tenantId), await counts(w.otherTenantId)];
+  const flow = { operation: 'update_instance', interface_instance_id: w.prodFlow, name: 'Taken' };
+  for (const path of ['/interfaces/changes/preview', '/interfaces/changes/apply']) {
+    expectAnswer(await call('POST', path, w.stranger, command(flow)), 404, 'INTERFACE_INSTANCE_NOT_FOUND', `${path} from another workspace`);
+  }
+  expectAnswer(await call('POST', `/interfaces/${w.intf}/instances`, w.stranger, { environment: 'dev', bindings: [w.route.qaExtract] }),
+    404, 'INTERFACE_NOT_FOUND', 'POST instances from another workspace');
+  expectAnswer(await call('PATCH', `/interfaces/${w.intf}/instances/${w.prodFlow}`, w.stranger, { name: 'Taken' }), 404, 'INTERFACE_INSTANCE_NOT_FOUND', 'PATCH');
+  expectAnswer(await call('DELETE', `/interfaces/${w.intf}/instances/${w.prodFlow}`, w.stranger), 404, 'INTERFACE_INSTANCE_NOT_FOUND', 'DELETE');
+  assert.deepEqual([await counts(w.tenantId), await counts(w.otherTenantId)], [mine, theirs], 'nothing written in either workspace');
+}
+
+async function instanceRoutes() {
+  const flows = `/interfaces/${w.intf}/instances`;
+  // Creation: the confirmation due, then the same body with the preview's fingerprint.
+  const body = { environment: 'dev', name: 'Dev', bindings: [w.route.qaExtract] };
+  const due = await call('POST', flows, w.member, body);
+  expectAnswer(due, 409, 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED', 'POST instances without fingerprint');
+  const created = await call('POST', flows, w.member, { ...body, fingerprint: due.body.preview.fingerprint });
+  expectAnswer(created, 201, null, 'POST instances');
+  const id = created.body.id;
+  assert.deepEqual([created.body.environment, created.body.name, created.body.interface_id], ['dev', 'Dev', w.intf]);
+  expectAnswer(await call('POST', flows, w.member, { ...body, interface_id: w.invoices }), 400, 'INTERFACE_COMMAND_INVALID', 'interface_id in the body');
+
+  // Modification, then the reclassification it composes when the environment changes.
+  const renamed = await call('PATCH', `${flows}/${id}`, w.member, { name: 'Dev flow', environment: 'dev' });
+  expectAnswer(renamed, 200, null, 'PATCH name');
+  assert.deepEqual([renamed.body.name, renamed.body.environment], ['Dev flow', 'dev']);
+  const both = await call('PATCH', `${flows}/${id}`, w.member, { name: 'Test flow', environment: 'test' });
+  expectAnswer(both, 400, 'INTERFACE_COMMAND_INVALID', 'reclassification with another change');
+  assert.equal(both.body.params.field, 'name');
+  const preview = await call('POST', '/interfaces/changes/preview', w.member, command({ operation: 'reclassify_instance', interface_instance_id: id, environment: 'test' }));
+  const reclassified = await call('PATCH', `${flows}/${id}`, w.member, { environment: 'test', fingerprint: preview.body.fingerprint });
+  expectAnswer(reclassified, 200, null, 'PATCH environment');
+  assert.deepEqual([reclassified.body.name, reclassified.body.environment], ['Dev flow', 'test']);
+
+  // The INT of the path must be the instance's.
+  const before = await counts(w.tenantId);
+  expectAnswer(await call('PATCH', `/interfaces/${w.invoices}/instances/${id}`, w.member, { name: 'Elsewhere' }), 404, 'INTERFACE_INSTANCE_NOT_FOUND', 'PATCH under another INT');
+  expectAnswer(await call('DELETE', `/interfaces/${w.invoices}/instances/${id}`, w.member), 404, 'INTERFACE_INSTANCE_NOT_FOUND', 'DELETE under another INT');
+  expectAnswer(await call('DELETE', `/interfaces/not-an-id/instances/${id}`, w.member), 404, 'INTERFACE_INSTANCE_NOT_FOUND', 'DELETE under a malformed INT');
+  assert.deepEqual(await counts(w.tenantId), before, 'nothing written');
+
+  // Removal, with the fingerprint in the query.
+  const removal = await call('POST', '/interfaces/changes/preview', w.member, command({ operation: 'delete_instance', interface_instance_id: id }));
+  const removed = await call('DELETE', `${flows}/${id}?fingerprint=${encodeURIComponent(removal.body.fingerprint)}`, w.member);
+  expectAnswer(removed, 200, null, 'DELETE instance');
+  assert.equal(removed.text, '');
+  assert.deepEqual(await read(w.tenantId, 'SELECT id FROM interface_instances WHERE tenant_id = $1 AND id = $2', [w.tenantId, id]), []);
+}
+
+async function run() {
+  await dataSource.initialize();
+  let app: INestApplication | undefined;
+  const tenants = [await createRaceTenant('interface-changes'), await createRaceTenant('interface-changes-other')];
+  try {
+    w = await setup(tenants[0], tenants[1]);
+    app = await NestFactory.create(InterfaceChangesProbeModule, { logger: false, bodyParser: false });
+    // The body parsers of main.ts (a JSON body up to 20 MB).
+    app.use(...createBodyParsers());
+    // The tenant middleware's job, from a header: the token must name the same tenant.
+    app.use((req: any, _res: any, next: () => void) => {
+      const header = req.headers['x-probe-tenant'];
+      if (header) req.tenant = { id: header, slug: 'interface-changes-probe', name: 'Interface changes probe' };
+      next();
+    });
+    useRequestPipeline(app, dataSource);
+    await app.listen(0, '127.0.0.1');
+    base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
+
+    const scenarios: Array<[string, () => Promise<void>]> = [
+      ['closed: 403 before anything else, the public routes unchanged', closed],
+      ['GET /config/public tells the switch', publicConfig],
+      ['open: one operation of each family, the refusals passed through', () => withTargetModel(true, families)],
+      ['open: an unknown operation and malformed commands', () => withTargetModel(true, malformed)],
+      ['open: long, misread and non-object bodies', () => withTargetModel(true, bodies)],
+      ['open: the rights of each profile', () => withTargetModel(true, rights)],
+      ['open: shared deletions by an administrator only', () => withTargetModel(true, sharedDeletes)],
+      ['open: another workspace finds nothing', () => withTargetModel(true, otherWorkspace)],
+      ['open: the instance routes', () => withTargetModel(true, instanceRoutes)],
+    ];
+    for (const [name, scenario] of scenarios) {
+      await scenario();
+      console.log(`ok - ${name}`);
+    }
+  } finally {
+    if (app) await app.close();
+    for (const tenantId of tenants) await dropRaceTenant(tenantId);
+    await dataSource.destroy();
+  }
+}
+
+run().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

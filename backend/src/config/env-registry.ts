@@ -343,6 +343,7 @@ export const ENV_REGISTRY: readonly EnvVariable[] = [
   entry('KANAP_WORKER_*', { domain: 'process', modes: BOTH, kind: 'internal' }),
   entry('KANAP_CLUSTER_STARTED_AT', { domain: 'process', modes: BOTH, kind: 'internal' }),
   entry('TS_NODE_DEV', { domain: 'process', modes: BOTH, kind: 'tooling', reason: 'tooling' }),
+  entry('INTERFACE_TARGET_MODEL', { domain: 'process', modes: BOTH, kind: 'tooling', reason: 'tooling', default: 'false' }),
 
   // Storage of the files (stays in the file: decision of 2026-11-27).
   entry('S3_ENDPOINT', { domain: 'storage', modes: BOTH, kind: 'operator', required: true, example: active('storage', 'https://s3.amazonaws.com') }),
