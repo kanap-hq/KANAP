@@ -3478,6 +3478,77 @@
         "outsideInstance": "Usa un entorno distinto del de la instancia",
         "productionOutsideProduction": "Producción usada fuera de producción"
       }
+    },
+    "interfaceSharing": {
+      "halfInterface": "Media interfaz",
+      "halfInterfaceNamed": "Media interfaz {{name}}",
+      "interfaceLabel": "{{reference}} · {{name}}",
+      "instanceLabel": "{{name}} · {{environment}}",
+      "anotherInterface": "Otra interfaz",
+      "change": "{{field}}: {{before}} → {{after}}",
+      "name": "Nombre",
+      "side": "Lado",
+      "application": "Aplicación",
+      "usages": "Usada por",
+      "noUsage": "Ninguna interfaz usa esta media interfaz.",
+      "interfaceCount_one": "{{count}} interfaz",
+      "interfaceCount_other": "{{count}} interfaces",
+      "instanceCount_one": "{{count}} instancia",
+      "instanceCount_other": "{{count}} instancias",
+      "configurationPath": "{{source}} ({{sourceDeployment}}) → {{target}} ({{targetDeployment}})",
+      "actions": {
+        "editForAll": "Modificar para todas",
+        "makeIndependent": "Hacer independiente",
+        "share": "Compartir este tramo"
+      },
+      "reuse": {
+        "suggest": "Reutilizar una media interfaz",
+        "suggestVia": "Reutilizar una media interfaz vía {{middleware}}",
+        "title": "Reutilizar una media interfaz",
+        "confirm": "Reutilizar",
+        "replaced": "Estos valores del tramo se sustituyen por los de la media interfaz y no se conservan:",
+        "sameValues": "El tramo ya tiene los valores de la media interfaz.",
+        "instances": "Instancias de esta interfaz",
+        "noInstance": "Esta interfaz aún no tiene ninguna instancia."
+      },
+      "share": {
+        "title": "Compartir este tramo",
+        "confirm": "Compartir",
+        "nothingChanges": "El tramo pasa a ser la media interfaz {{name}}. Ningún valor mostrado cambia."
+      },
+      "edit": {
+        "title": "Modificar para todas",
+        "confirm": "Guardar para todas",
+        "scope": "Interfaces e instancias que cambian"
+      },
+      "detach": {
+        "title": "Hacer independiente",
+        "confirm": "Hacer independiente",
+        "keeps": "El tramo conserva sus valores actuales como propios.",
+        "stays": "La media interfaz {{name}} se mantiene para las demás interfaces.",
+        "bindings_one": "{{count}} enlace de este tramo deja su configuración compartida y conserva sus valores.",
+        "bindings_other": "{{count}} enlaces de este tramo dejan su configuración compartida y conservan sus valores.",
+        "links_one": "{{count}} vínculo con una conexión se copia en estos enlaces.",
+        "links_other": "{{count}} vínculos con conexiones se copian en estos enlaces."
+      },
+      "delete": {
+        "title": "Eliminar la media interfaz",
+        "deletes": "La media interfaz {{name}} se elimina.",
+        "configurations_one": "Configuración compartida sin uso eliminada con ella",
+        "configurations_other": "{{count}} configuraciones compartidas sin uso eliminadas con ella",
+        "links_one": "{{count}} vínculo de estas configuraciones con una conexión se elimina.",
+        "links_other": "{{count}} vínculos de estas configuraciones con conexiones se eliminan."
+      },
+      "blockers": {
+        "INTERFACE_SHARING_LEG_SHARED": "Este tramo ya usa una media interfaz.",
+        "INTERFACE_SHARING_WRONG_APPLICATION": "La aplicación de esta media interfaz no es la de este extremo de la interfaz.",
+        "INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED": "El middleware de esta media interfaz no está declarado en esta interfaz.",
+        "INTERFACE_SHARING_CELL_MIDDLEWARE": "Un enlace de este tramo usa otro middleware que la media interfaz.",
+        "INTERFACE_SHARING_CELL_APPLICATION": "Un enlace de este tramo usa otra aplicación que la media interfaz.",
+        "INTERFACE_SHARING_MIDDLEWARE_UNKNOWN": "Hay varios middlewares declarados. Añada primero un enlace a este tramo para fijar su middleware.",
+        "INTERFACE_SHARED_LEG_IN_USE_one": "{{count}} interfaz todavía usa esta media interfaz. Haga primero independiente su tramo.",
+        "INTERFACE_SHARED_LEG_IN_USE_other": "{{count}} interfaces todavía usan esta media interfaz. Haga primero independientes sus tramos."
+      }
     }
   },
   "enums": {

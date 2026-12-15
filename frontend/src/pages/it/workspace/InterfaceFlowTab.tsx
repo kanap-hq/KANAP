@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 import {
   Box,
+  Link,
   MenuItem,
   Stack,
   Table,
@@ -26,6 +27,10 @@ import type {
 } from '../components/interface-workspace/types';
 import { legTypeLabel } from '../../../utils/interfaceLegType';
 import { catalogOptionLabel } from '../../../utils/catalogOffered';
+import { useInterfaceTargetModel } from '../../../config/useInterfaceTargetModel';
+import LegSharingActions from '../components/interface-sharing/LegSharingActions';
+import SharedLegDialog from '../components/interface-sharing/SharedLegDialog';
+import type { SharingLeg } from '../components/interface-sharing/sharedLegs';
 
 type Props = {
   canManage: boolean;
@@ -34,6 +39,8 @@ type Props = {
   onReplaceLegs: (legs: InterfaceLeg[]) => Promise<void>;
   /** Fields Create found missing (`source`, `target` here): their labels turn red. */
   missingFields?: ReadonlySet<string>;
+  /** Reads the interface again, after a sharing change. */
+  onReload?: () => void;
 };
 
 function SectionHeader({ children }: { children: React.ReactNode }) {
@@ -59,11 +66,17 @@ export default function InterfaceFlowTab({
   onPatch,
   onReplaceLegs,
   missingFields,
+  onReload,
 }: Props) {
   const { t } = useTranslation(['it', 'common']);
   const { byField } = useItOpsEnumOptions();
   const disabled = !canManage;
-  const legs = React.useMemo(() => (data?.legs || []) as InterfaceLeg[], [data?.legs]);
+  const legs = React.useMemo(() => (data?.legs || []) as SharingLeg[], [data?.legs]);
+  // With the interface model, a leg may be shared: read only here, changed through its gestures.
+  const sharing = useInterfaceTargetModel();
+  const [openSharedLeg, setOpenSharedLeg] = React.useState<string | null>(null);
+  const sharedNameSx = { display: 'block', fontSize: 12, fontWeight: 400, textAlign: 'left', color: 'kanap.text.secondary', '&:hover': { color: 'kanap.teal' } } as const;
+  const optionLabel = (options: Array<{ label: string; value: string }>, code: string) => options.find((item) => item.value === code)?.label ?? code;
 
   const { data: etlAppsData, isLoading: loadingEtlApps } = useQuery({
     queryKey: ['applications', 'select', 'etl-middleware'],
@@ -134,6 +147,20 @@ export default function InterfaceFlowTab({
     if (normalized === 'middleware') return t('it:workspace.interface.flow.middleware');
     return role || '';
   };
+
+  const sharingCell = (leg: SharingLeg) => sharing && canManage && (
+    <TableCell>
+      {data?.id && (
+        <LegSharingActions
+          leg={leg}
+          intf={data}
+          middlewareName={(id) => etlApps.find((app) => app.id === id)?.name}
+          options={{ trigger_type: triggerTypeOptions, integration_pattern: patternOptions, data_format: formatOptions }}
+          onApplied={() => onReload?.()}
+        />
+      )}
+    </TableCell>
+  );
 
   const handleLegChange = (legId: string, patch: Partial<InterfaceLeg>) => {
     const next = legs.map((leg) => (leg.id === legId ? { ...leg, ...patch } : leg));
@@ -231,10 +258,28 @@ export default function InterfaceFlowTab({
                 <TableCell>{t('it:workspace.interface.flow.pattern')}</TableCell>
                 <TableCell>{t('it:workspace.interface.flow.format')}</TableCell>
                 <TableCell>{t('it:workspace.interface.flow.jobName')}</TableCell>
+                {sharing && canManage && <TableCell />}
               </TableRow>
             </TableHead>
             <TableBody>
-              {legs.map((leg) => (
+              {legs.map((leg) => sharing && leg.shared_leg_id ? (
+                <TableRow key={leg.id}>
+                  <TableCell sx={{ fontWeight: 500 }}>
+                    {legTypeLabel(t, leg.leg_type)}
+                    <Link component="button" type="button" underline="hover" onClick={() => setOpenSharedLeg(leg.shared_leg_id!)} sx={sharedNameSx}>
+                      {t('it:components.interfaceSharing.halfInterfaceNamed', { name: leg.shared_leg_name })}
+                    </Link>
+                  </TableCell>
+                  <TableCell>
+                    {getRoleLabel(leg.from_role)} / {getRoleLabel(leg.to_role)}
+                  </TableCell>
+                  <TableCell>{optionLabel(triggerTypeOptions, leg.trigger_type)}</TableCell>
+                  <TableCell>{optionLabel(patternOptions, leg.integration_pattern)}</TableCell>
+                  <TableCell>{optionLabel(formatOptions, leg.data_format)}</TableCell>
+                  <TableCell>{leg.job_name || t('common:selects.notSet')}</TableCell>
+                  {sharingCell(leg)}
+                </TableRow>
+              ) : (
                 <TableRow key={leg.id}>
                   <TableCell sx={{ fontWeight: 500 }}>
                     {legTypeLabel(t, leg.leg_type)}
@@ -301,12 +346,14 @@ export default function InterfaceFlowTab({
                       disabled={disabled}
                     />
                   </TableCell>
+                  {sharingCell(leg)}
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         )}
       </Box>
+      {sharing && <SharedLegDialog id={openSharedLeg} onClose={() => setOpenSharedLeg(null)} onDeleted={() => onReload?.()} />}
     </Box>
   );
 }

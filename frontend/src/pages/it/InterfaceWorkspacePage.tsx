@@ -905,6 +905,7 @@ export default function InterfaceWorkspacePage() {
             onPatch={persistPatch}
             onReplaceLegs={persistLegs}
             missingFields={missingMarks.marked}
+            onReload={() => { void load(); }}
           />
         )}
 

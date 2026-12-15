@@ -3478,6 +3478,77 @@
         "outsideInstance": "Uses an environment other than the instance's",
         "productionOutsideProduction": "Production used outside production"
       }
+    },
+    "interfaceSharing": {
+      "halfInterface": "Half-interface",
+      "halfInterfaceNamed": "Half-interface {{name}}",
+      "interfaceLabel": "{{reference}} · {{name}}",
+      "instanceLabel": "{{name}} · {{environment}}",
+      "anotherInterface": "Another interface",
+      "change": "{{field}}: {{before}} → {{after}}",
+      "name": "Name",
+      "side": "Side",
+      "application": "Application",
+      "usages": "Used by",
+      "noUsage": "No interface uses this half-interface.",
+      "interfaceCount_one": "{{count}} interface",
+      "interfaceCount_other": "{{count}} interfaces",
+      "instanceCount_one": "{{count}} instance",
+      "instanceCount_other": "{{count}} instances",
+      "configurationPath": "{{source}} ({{sourceDeployment}}) → {{target}} ({{targetDeployment}})",
+      "actions": {
+        "editForAll": "Edit for all",
+        "makeIndependent": "Make independent",
+        "share": "Share this leg"
+      },
+      "reuse": {
+        "suggest": "Reuse a half-interface",
+        "suggestVia": "Reuse a half-interface via {{middleware}}",
+        "title": "Reuse a half-interface",
+        "confirm": "Reuse",
+        "replaced": "These values of the leg are replaced by those of the half-interface and are not kept:",
+        "sameValues": "The leg already has the values of the half-interface.",
+        "instances": "Instances of this interface",
+        "noInstance": "This interface has no instance yet."
+      },
+      "share": {
+        "title": "Share this leg",
+        "confirm": "Share",
+        "nothingChanges": "The leg becomes the half-interface {{name}}. No value shown changes."
+      },
+      "edit": {
+        "title": "Edit for all",
+        "confirm": "Save for all",
+        "scope": "Interfaces and instances that change"
+      },
+      "detach": {
+        "title": "Make independent",
+        "confirm": "Make independent",
+        "keeps": "The leg keeps its current values, as its own.",
+        "stays": "The half-interface {{name}} stays for the other interfaces.",
+        "bindings_one": "{{count}} binding of this leg leaves its shared configuration and keeps its values.",
+        "bindings_other": "{{count}} bindings of this leg leave their shared configuration and keep their values.",
+        "links_one": "{{count}} connection link is copied to these bindings.",
+        "links_other": "{{count}} connection links are copied to these bindings."
+      },
+      "delete": {
+        "title": "Delete the half-interface",
+        "deletes": "The half-interface {{name}} is deleted.",
+        "configurations_one": "Unused shared configuration deleted with it",
+        "configurations_other": "{{count}} unused shared configurations deleted with it",
+        "links_one": "{{count}} connection link of these configurations is deleted.",
+        "links_other": "{{count}} connection links of these configurations are deleted."
+      },
+      "blockers": {
+        "INTERFACE_SHARING_LEG_SHARED": "This leg already uses a half-interface.",
+        "INTERFACE_SHARING_WRONG_APPLICATION": "The application of this half-interface is not the application at this end of the interface.",
+        "INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED": "The middleware of this half-interface is not declared on this interface.",
+        "INTERFACE_SHARING_CELL_MIDDLEWARE": "A binding of this leg uses another middleware than the half-interface.",
+        "INTERFACE_SHARING_CELL_APPLICATION": "A binding of this leg uses another application than the half-interface.",
+        "INTERFACE_SHARING_MIDDLEWARE_UNKNOWN": "Several middlewares are declared. Add a binding of this leg first, to set its middleware.",
+        "INTERFACE_SHARED_LEG_IN_USE_one": "{{count}} interface still uses this half-interface. Make its leg independent first.",
+        "INTERFACE_SHARED_LEG_IN_USE_other": "{{count}} interfaces still use this half-interface. Make their legs independent first."
+      }
     }
   },
   "enums": {
