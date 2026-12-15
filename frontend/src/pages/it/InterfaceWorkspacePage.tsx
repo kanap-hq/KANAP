@@ -10,8 +10,10 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
+import { isBusinessContributorProfile } from '../../hooks/useBusinessContributorApplicationVisibility';
 import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
 import { useKanapDialogs } from '../../components/design';
 import { type IntegratedDocumentEditorHandle } from '../../components/IntegratedDocumentEditor';
@@ -19,6 +21,7 @@ import RecordDeleteButton from '../../components/workspace/RecordDeleteButton';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
 import InterfaceBindingsMatrix from './components/InterfaceBindingsMatrix';
 import InterfaceInstancesTab from './components/interface-instances/InterfaceInstancesTab';
+import InterfaceSeriesDialog from './components/interface-series/InterfaceSeriesDialog';
 import ApplicationCompanyRemovalDialog, { companyRemovalOf, type CompanyRemoval } from './components/ApplicationCompanyRemovalDialog';
 import type {
   InterfaceCompany,
@@ -159,7 +162,7 @@ function buildCreatePayload(current: Partial<InterfaceDetail>) {
 export default function InterfaceWorkspacePage() {
   const { t } = useTranslation(['it', 'common']);
   const dialogs = useKanapDialogs();
-  const { hasLevel } = useAuth();
+  const { hasLevel, profile } = useAuth();
   const params = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -191,6 +194,8 @@ export default function InterfaceWorkspacePage() {
   const [error, setError] = React.useState<string | null>(null);
   const [createTitleError, setCreateTitleError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
+  const [seriesOpen, setSeriesOpen] = React.useState(false);
+  const queryClient = useQueryClient();
   const { status: saveStatus, track } = useRecordSaveStatus(id);
 
   React.useEffect(() => {
@@ -756,6 +761,10 @@ export default function InterfaceWorkspacePage() {
           {t('workspace.interface.viewInMap')}
         </Button>
       )}
+      {/* A business contributor reads no interface list: the series could not find the interfaces to complete. */}
+      {instanceModel && canManage && !isBusinessContributorProfile(profile) && !isCreate && !creation.beingCreated && current?.source_application_id && current.target_application_id && (
+        <Button variant="action" size="small" onClick={() => setSeriesOpen(true)}>{t('workspace.interface.series.open')}</Button>
+      )}
       {!isCreate && !creation.beingCreated && current && canDelete && (
         <RecordDeleteButton
           base="/interfaces"
@@ -815,6 +824,12 @@ export default function InterfaceWorkspacePage() {
 
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      {seriesOpen && current && (
+        <InterfaceSeriesDialog interfaceId={current.id} onClose={() => setSeriesOpen(false)} onApplied={() => {
+          void load();
+          void queryClient.invalidateQueries({ queryKey: ['interface-instances', current.id] });
+        }} />
+      )}
       {companyRemoval && (
         <ApplicationCompanyRemovalDialog
           removal={companyRemoval.removal}
