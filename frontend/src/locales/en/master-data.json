@@ -871,6 +871,13 @@
       "removeBody_one": "{{count}} linked value of {{field}} is deleted. No budget line changes.",
       "removeBody_other": "{{count}} linked values of {{field}} are deleted. No budget line changes."
     },
+    "linkedValues": {
+      "notProposed": {
+        "opex": "Not proposed to OPEX lines: the linked value is for CAPEX lines only.",
+        "capex": "Not proposed to CAPEX lines: the linked value is for OPEX lines only.",
+        "all": "Never proposed: the linked value does not apply to the lines this value is for."
+      }
+    },
     "appliesToConflict": {
       "capex_one": "{{count}} CAPEX line has a value for this dimension. It keeps it, hidden while the dimension is for OPEX lines only.",
       "capex_other": "{{count}} CAPEX lines have a value for this dimension. They keep it, hidden while the dimension is for OPEX lines only.",

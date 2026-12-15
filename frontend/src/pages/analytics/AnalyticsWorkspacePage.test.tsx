@@ -688,6 +688,29 @@ describe('AnalyticsWorkspacePage linked values', () => {
     expect(screen.queryByRole('img', { name: 'errors:ANALYTICS_LINK_VALUE_INACTIVE' })).toBeNull();
   });
 
+  it('says when a linked value is never proposed to a line type the value goes on', async () => {
+    mocked.getAnalyticsValueLinkedValues.mockResolvedValue([
+      { ...ACTIVITY_ROW, target_category_id: 'v-build', target_category_name: 'Build software', target_category_active: true, not_proposed_to: ['opex'] },
+    ]);
+    const { unmount } = renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    await waitFor(async () => expect(await activityPicker()).toHaveValue('Build software'));
+    expect(screen.getByRole('img', { name: 'analytics.linkedValues.notProposed.opex' })).toBeInTheDocument();
+    unmount();
+    // The value goes on OPEX lines only: its linked value is never proposed.
+    mocked.getAnalyticsValue.mockResolvedValue({ ...VALUE, applies_to: 'opex' });
+    const second = renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    await waitFor(async () => expect(await activityPicker()).toHaveValue('Build software'));
+    expect(screen.getByRole('img', { name: 'analytics.linkedValues.notProposed.all' })).toBeInTheDocument();
+    second.unmount();
+    mocked.getAnalyticsValue.mockResolvedValue(VALUE);
+    mocked.getAnalyticsValueLinkedValues.mockResolvedValue([
+      { ...ACTIVITY_ROW, target_category_id: 'v-build', target_category_name: 'Build software', target_category_active: true, not_proposed_to: [] },
+    ]);
+    renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    await waitFor(async () => expect(await activityPicker()).toHaveValue('Build software'));
+    expect(screen.queryByRole('img', { name: /notProposed/ })).toBeNull();
+  });
+
   it('shows the linked values read only to a reader', async () => {
     mocked.getAnalyticsValueLinkedValues.mockResolvedValue([
       { ...RUN_BUILD_ROW, run_build: 'build' },

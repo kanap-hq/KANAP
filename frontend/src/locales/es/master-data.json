@@ -871,6 +871,13 @@
       "removeBody_one": "Se elimina {{count}} valor vinculado de {{field}}. Ninguna línea presupuestaria cambia.",
       "removeBody_other": "Se eliminan {{count}} valores vinculados de {{field}}. Ninguna línea presupuestaria cambia."
     },
+    "linkedValues": {
+      "notProposed": {
+        "opex": "No se propone a las líneas OPEX: el valor vinculado es solo para líneas CAPEX.",
+        "capex": "No se propone a las líneas CAPEX: el valor vinculado es solo para líneas OPEX.",
+        "all": "Nunca se propone: el valor vinculado no se aplica a ninguna de las líneas de este valor."
+      }
+    },
     "appliesToConflict": {
       "capex_one": "{{count}} línea CAPEX tiene un valor para esta dimensión. Lo conserva, oculto mientras la dimensión sea solo para líneas OPEX.",
       "capex_other": "{{count}} líneas CAPEX tienen un valor para esta dimensión. Lo conservan, oculto mientras la dimensión sea solo para líneas OPEX.",

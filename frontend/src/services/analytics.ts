@@ -78,6 +78,8 @@ export type AnalyticsLinkedValue = {
   target_category_name: string | null;
   /** The value pointed to is active today (enabled, its end of validity not passed); null without one or for Run or build. */
   target_category_active: boolean | null;
+  /** The line types that can hold the value and to which this linked value is never proposed; null without one or for Run or build. */
+  not_proposed_to?: Array<'opex' | 'capex'> | null;
 };
 
 export type AnalyticsAxisWrite = {

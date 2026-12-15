@@ -26,7 +26,8 @@ export const AI_AXIS_BOOLEANS = ['true', 'false'] as const;
 export const AI_AXIS_VALUES_NOTE = 'The values of a dimension are the family analytics_categories, filtered on axis_code (the dimension\'s code). '
   + 'A budget line\'s value on a dimension is the budget_lines field named by `field`. '
   + '`linked_fields` are the fields the dimension fills (run_build, or analytics:<code> of another dimension): each of its values '
-  + 'gives its expected value for each in `linked_values` (null when it has none), proposed to the budget lines that hold that value.';
+  + 'gives its expected value for each in `linked_values` (null when it has none), proposed to the budget lines that hold that value. '
+  + 'A linked value with `not_proposed_to` (opex, capex, or both) is never proposed to those lines, though they can hold the value: it or its dimension is for the other type only.';
 
 export type AiAnalyticsAxisRow = {
   id: string;

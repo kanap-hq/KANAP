@@ -3,6 +3,8 @@ import { isUUID } from 'class-validator';
 import { type AuditEntry, AuditService } from '../audit/audit.service';
 import { analyticsAxisPhrase, isAxisActive } from './analytics-axes.util';
 import { AnalyticsContext, analyticsRefusal } from './analytics-context';
+import type { AxisAppliesTo } from './analytics-axis.entity';
+import { BUDGET_NATURES, type BudgetNature } from '../spend/budget-nature';
 
 /**
  * Linked values of a dimension (migration 1856450000000): a dimension declares the fields it fills
@@ -59,6 +61,12 @@ export interface LinkedValueRow {
    * reads it (`linked-values.ts`); null for Run or build and when no linked value is set.
    */
   target_category_active: boolean | null;
+  /**
+   * The line types that can hold the value and to which the linked value is never proposed, because
+   * it or its dimension is for the other type only (`linked-values.ts` leaves it out there); empty
+   * when it is proposed wherever the value goes, null for Run or build and when no linked value is set.
+   */
+  not_proposed_to: BudgetNature[] | null;
 }
 
 /** A value's linked values as its history reads them (`analytics_values`: target dimension id → value id). */
@@ -125,15 +133,23 @@ export function linkedTargetProblem(
 
 // Reads shared with the values list, the deletes and the history ---------------
 
+const appliesTo = (scope: AxisAppliesTo | null, nature: BudgetNature) => !scope || scope === nature;
+
 /** Each value's linked values, one row per field of its dimension; one query for every value. */
 export async function linkedValuesOf(ctx: AnalyticsContext, valueIds: readonly string[]): Promise<Map<string, LinkedValueRow[]>> {
   const out = new Map<string, LinkedValueRow[]>();
   const ids = valueIds.filter((id) => isUUID(String(id)));
   if (ids.length === 0) return out;
-  const rows: Array<LinkedValueRow & { category_id: string; target_status: string | null; target_disabled_at: Date | null }> = await ctx.manager.query(
+  const rows: Array<Omit<LinkedValueRow, 'not_proposed_to'> & {
+    category_id: string; target_status: string | null; target_disabled_at: Date | null;
+    value_applies_to: AxisAppliesTo | null; axis_applies_to: AxisAppliesTo | null;
+    target_axis_applies_to: AxisAppliesTo | null; target_value_applies_to: AxisAppliesTo | null;
+  }> = await ctx.manager.query(
     `SELECT c.id AS category_id, f.id AS field_id, f.field, f.target_axis_id, t.name AS target_axis_name,
             v.run_build, v.target_category_id, tc.name AS target_category_name,
-            tc.status AS target_status, tc.disabled_at AS target_disabled_at
+            tc.status AS target_status, tc.disabled_at AS target_disabled_at,
+            c.applies_to AS value_applies_to, a.applies_to AS axis_applies_to,
+            t.applies_to AS target_axis_applies_to, tc.applies_to AS target_value_applies_to
        FROM analytics_categories c
        JOIN analytics_linked_fields f ON f.tenant_id = c.tenant_id AND f.axis_id = c.axis_id
        JOIN analytics_axes a ON a.tenant_id = f.tenant_id AND a.id = f.axis_id
@@ -157,6 +173,10 @@ export async function linkedValuesOf(ctx: AnalyticsContext, valueIds: readonly s
       target_category_name: row.target_category_name ?? null,
       target_category_active: row.target_category_id
         ? isAxisActive({ status: row.target_status ?? '', disabled_at: row.target_disabled_at }, now)
+        : null,
+      not_proposed_to: row.target_category_id
+        ? BUDGET_NATURES.filter((nature) => [row.axis_applies_to, row.value_applies_to].every((scope) => appliesTo(scope, nature))
+          && ![row.target_axis_applies_to, row.target_value_applies_to].every((scope) => appliesTo(scope, nature)))
         : null,
     });
     out.set(row.category_id, list);

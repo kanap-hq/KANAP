@@ -871,6 +871,13 @@
       "removeBody_one": "{{count}} valeur liée du champ « {{field}} » est supprimée. Aucune ligne budgétaire ne change.",
       "removeBody_other": "{{count}} valeurs liées du champ « {{field}} » sont supprimées. Aucune ligne budgétaire ne change."
     },
+    "linkedValues": {
+      "notProposed": {
+        "opex": "Non proposée aux lignes OPEX : la valeur liée est réservée aux lignes CAPEX.",
+        "capex": "Non proposée aux lignes CAPEX : la valeur liée est réservée aux lignes OPEX.",
+        "all": "Jamais proposée : la valeur liée ne s'applique à aucune des lignes de cette valeur."
+      }
+    },
     "appliesToConflict": {
       "capex_one": "{{count}} ligne CAPEX a une valeur pour cette dimension. Elle la garde, masquée tant que la dimension est réservée aux lignes OPEX.",
       "capex_other": "{{count}} lignes CAPEX ont une valeur pour cette dimension. Elles la gardent, masquée tant que la dimension est réservée aux lignes OPEX.",

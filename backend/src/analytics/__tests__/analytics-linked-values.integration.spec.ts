@@ -317,6 +317,44 @@ async function testCatalogReadsStatesAndTypes() {
   });
 }
 
+/**
+ * The line types a linked value is never proposed to, among those that can hold its value, as the
+ * value's page reads them: none when both apply, the type the target value or its dimension excludes,
+ * every type the value can hold when none is left; null for Run or build and without a linked value.
+ */
+async function testValueLinksNameTheLineTypesNotProposedTo() {
+  await withRollback(async (runner) => {
+    const { tenantId, ctx, values, linked, orders, activity, build, order1, order2, runBuildField, activityField } = await seedOrders(runner, 'link-types');
+    const notProposed = async (valueId: string) => {
+      const rows = (await linked.valueLinks(valueId, ctx)).items;
+      return Object.fromEntries(rows.map((row) => [row.field_id === runBuildField.id ? 'run_build' : 'activity', row.not_proposed_to]));
+    };
+    await linked.setValueLink(order1.id, runBuildField.id, { run_build: 'run' }, ctx);
+    await linked.setValueLink(order1.id, activityField.id, { target_category_id: build.id }, ctx);
+    assert.deepEqual(await notProposed(order1.id), { run_build: null, activity: [] });
+    assert.deepEqual(await notProposed(order2.id), { run_build: null, activity: null }, 'no linked value set');
+
+    const capex = await values.create({ axis_id: activity.id, name: 'Projets CAPEX', applies_to: 'capex' }, null, ctx);
+    await linked.setValueLink(order1.id, activityField.id, { target_category_id: capex.id }, ctx);
+    assert.deepEqual((await notProposed(order1.id)).activity, ['opex'], 'a CAPEX-only linked value');
+    // A value for OPEX lines only: its linked value goes nowhere.
+    await runner.query(`UPDATE analytics_categories SET applies_to = 'opex' WHERE tenant_id = $1 AND id = $2`, [tenantId, order1.id]);
+    assert.deepEqual((await notProposed(order1.id)).activity, ['opex']);
+    // A value for CAPEX lines only: proposed wherever it goes.
+    await runner.query(`UPDATE analytics_categories SET applies_to = 'capex' WHERE tenant_id = $1 AND id = $2`, [tenantId, order1.id]);
+    assert.deepEqual((await notProposed(order1.id)).activity, []);
+    // The target dimension is for OPEX lines only: a CAPEX value's linked value is never proposed.
+    await linked.setValueLink(order1.id, activityField.id, { target_category_id: build.id }, ctx);
+    await runner.query(`UPDATE analytics_axes SET applies_to = 'opex' WHERE tenant_id = $1 AND id = $2`, [tenantId, activity.id]);
+    assert.deepEqual((await notProposed(order1.id)).activity, ['capex']);
+    // The filling dimension is for OPEX lines only: only OPEX lines hold its values.
+    await runner.query(`UPDATE analytics_categories SET applies_to = NULL WHERE tenant_id = $1 AND id = $2`, [tenantId, order1.id]);
+    await runner.query(`UPDATE analytics_axes SET applies_to = 'capex' WHERE tenant_id = $1 AND id = $2`, [tenantId, activity.id]);
+    await runner.query(`UPDATE analytics_axes SET applies_to = 'opex' WHERE tenant_id = $1 AND id = $2`, [tenantId, orders.id]);
+    assert.deepEqual((await notProposed(order1.id)).activity, ['opex']);
+  });
+}
+
 async function testRemovingAFieldDeletesItsLinkedValues() {
   await withRollback(async (runner) => {
     const { tenantId, ctx, linked, orders, activity, run, order1, order2, activityField } = await seedOrders(runner, 'link-remove');
@@ -552,6 +590,7 @@ runSpecs('analytics-linked-values.integration.spec', [
   testOneLinkedValuePerField,
   testInactiveTargetValue,
   testCatalogReadsStatesAndTypes,
+  testValueLinksNameTheLineTypesNotProposedTo,
   testRemovingAFieldDeletesItsLinkedValues,
   testSettingWritesNeverChangeALine,
   testDeletesTakeLinkedValuesOnBothSides,

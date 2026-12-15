@@ -871,6 +871,13 @@
       "removeBody_one": "{{count}} verknüpfter Wert von {{field}} wird gelöscht. Keine Budgetzeile ändert sich.",
       "removeBody_other": "{{count}} verknüpfte Werte von {{field}} werden gelöscht. Keine Budgetzeile ändert sich."
     },
+    "linkedValues": {
+      "notProposed": {
+        "opex": "Wird OPEX-Zeilen nicht vorgeschlagen: Der verknüpfte Wert gilt nur für CAPEX-Zeilen.",
+        "capex": "Wird CAPEX-Zeilen nicht vorgeschlagen: Der verknüpfte Wert gilt nur für OPEX-Zeilen.",
+        "all": "Wird nie vorgeschlagen: Der verknüpfte Wert gilt für keine der Zeilen dieses Werts."
+      }
+    },
     "appliesToConflict": {
       "capex_one": "{{count}} CAPEX-Zeile hat einen Wert für diese Dimension. Sie behält ihn, ausgeblendet, solange die Dimension nur für OPEX-Zeilen gilt.",
       "capex_other": "{{count}} CAPEX-Zeilen haben einen Wert für diese Dimension. Sie behalten ihn, ausgeblendet, solange die Dimension nur für OPEX-Zeilen gilt.",

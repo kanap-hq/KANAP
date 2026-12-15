@@ -1106,6 +1106,7 @@ export class AiQueryExecutor {
           ? (link.run_build ? RUN_BUILD_LABELS[words][link.run_build] ?? link.run_build : null)
           : link.target_category_name,
         active: link.target_category_active,
+        ...(link.not_proposed_to && link.not_proposed_to.length > 0 ? { not_proposed_to: link.not_proposed_to.join(', ') } : {}),
       };
     });
     return toEntitySummary('analytics_categories', {
