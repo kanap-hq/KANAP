@@ -1,6 +1,8 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { type AuditSourceOptions, writeAuditLogs } from '../audit/audit.service';
+import type { InterfaceSharedConfig } from './interface-shared-config.entity';
+import type { InterfaceSharedLeg } from './interface-shared-leg.entity';
 
 type Group = { interface_id: string; environment: string };
 type Parent = Group & { id: string };
@@ -12,7 +14,8 @@ const keyOf = (group: Group) => group.interface_id.toLowerCase() + ':' + group.e
  * The interface serializes even two first bindings, when there is no parent to lock yet.
  */
 export async function lockInterfaceInstances(
-  mg: EntityManager, tenantId: string, interfaceIds: readonly string[], opts?: { lockLinks: boolean },
+  mg: EntityManager, tenantId: string, interfaceIds: readonly string[],
+  opts?: { lockLinks?: boolean; sharing?: InterfaceSharingIds },
 ) {
   const ids = [...new Set(interfaceIds.map((id) => id.toLowerCase()))];
   const locked: { id: string }[] = ids.length ? await mg.query(
@@ -25,6 +28,9 @@ export async function lockInterfaceInstances(
       WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`,
     [tenantId, ids],
   ) : [];
+  // The shared resources rank between the instances and the bindings (see `lockInterfaceSharing`).
+  const sharing = opts?.sharing ? await lockInterfaceSharing(mg, tenantId, opts.sharing) : null;
+  if (sharing?.interfaceIds.some((id) => !allowed.has(id))) throw retry();
   // A separate statement sees what a writer we waited on committed. In particular, keep
   // track of rows from an older writer that did not yet supply an interface instance.
   const bindings: { id: string; interface_instance_id: string | null }[] = locked.length ? await mg.query(
@@ -129,7 +135,49 @@ export async function lockInterfaceInstances(
     return parents.filter((parent) => keyOf(parent) === keyOf(group)).map((parent) => parent.id);
   }
 
-  return { resolve, cleanup, candidates, interfaceIds: allowed };
+  return { resolve, cleanup, candidates, interfaceIds: allowed, sharing };
+}
+
+export type InterfaceSharingIds = { sharedLegIds: readonly string[]; sharedConfigIds: readonly string[] };
+export type InterfaceSharingLocks = {
+  /** The definitions named, by id. */
+  definitions: InterfaceSharedLeg[];
+  /** The configurations named and every configuration of the definitions named, by id. */
+  configurations: InterfaceSharedConfig[];
+  /** The INTs that use them (a leg on one of the definitions, a binding on one of the configurations), by id. */
+  interfaceIds: string[];
+};
+
+const retry = () => new ConflictException({ code: 'retry', message: 'The interface changed meanwhile. Reload the page.' });
+
+/**
+ * Locks shared definitions, then their configurations, FOR UPDATE in id order, and reads after these
+ * locks the INTs that use them. Rank: after the interface instances, before the bindings
+ * (`lockInterfaceInstances` with `sharing` takes it there).
+ * Protocol: INT locks come before the definitions, never after. The caller locks the INTs it read as
+ * users of these resources (in its preview), then takes this lock. An attachment or a removal writes
+ * the leg or the binding, whose key waits on these locks, so the users read here are settled. A user
+ * outside the INTs locked is a concurrent attachment: answer 409 `retry` and let the new preview take
+ * it (`lockInterfaceInstances` does so with `sharing`).
+ */
+export async function lockInterfaceSharing(
+  mg: EntityManager, tenantId: string, ids: InterfaceSharingIds,
+): Promise<InterfaceSharingLocks> {
+  const legIds = [...new Set(ids.sharedLegIds.map((id) => id.toLowerCase()))];
+  const configIds = [...new Set(ids.sharedConfigIds.map((id) => id.toLowerCase()))];
+  const definitions: InterfaceSharedLeg[] = legIds.length ? await mg.query(
+    'SELECT * FROM interface_shared_legs WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE', [tenantId, legIds],
+  ) : [];
+  const configurations: InterfaceSharedConfig[] = legIds.length || configIds.length ? await mg.query(
+    `SELECT * FROM interface_shared_configs WHERE tenant_id = $1 AND (id = ANY($2::uuid[]) OR shared_leg_id = ANY($3::uuid[]))
+      ORDER BY id FOR UPDATE`, [tenantId, configIds, legIds],
+  ) : [];
+  const users: { interface_id: string }[] = definitions.length || configurations.length ? await mg.query(
+    `SELECT interface_id FROM interface_legs WHERE tenant_id = $1 AND shared_leg_id = ANY($2::uuid[])
+     UNION SELECT interface_id FROM interface_bindings WHERE tenant_id = $1 AND shared_config_id = ANY($3::uuid[])
+     ORDER BY 1`, [tenantId, definitions.map((row) => row.id), configurations.map((row) => row.id)],
+  ) : [];
+  return { definitions, configurations, interfaceIds: users.map((row) => row.interface_id) };
 }
 
 /**
