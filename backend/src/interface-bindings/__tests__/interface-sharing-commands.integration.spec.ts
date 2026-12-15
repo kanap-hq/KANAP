@@ -385,6 +385,11 @@ async function replacementWithLoss() {
       { table_name: 'interface_bindings', action: 'update', record_id: north.bindings[0], parent_table: 'interfaces', parent_id: a.id },
       { table_name: 'interface_connection_links', action: 'delete', record_id: link, parent_table: 'interfaces', parent_id: a.id },
     ]);
+    // The binding's entry carries the values shown: its own before, the configuration's after.
+    const [entry] = await runner.query(`SELECT before_json, after_json FROM audit_log WHERE tenant_id = $1 AND source_ref = $2 AND table_name = 'interface_bindings'`,
+      [s.tenantId, sourceRef]);
+    assert.deepEqual([entry.before_json.source_endpoint, entry.before_json.status, entry.before_json.shared_config_id], ['sftp://local', 'active', null]);
+    assert.deepEqual([entry.after_json.source_endpoint, entry.after_json.status, entry.after_json.shared_config_id], ['sftp://shared', 'active', config]);
     const [{ risk_mode }] = await runner.query('SELECT risk_mode FROM connections WHERE id = $1', [local]);
     assert.equal(risk_mode, 'manual', 'its last link gone with the private values');
   });
@@ -693,11 +698,13 @@ async function configurationUpdates() {
     await s.apply({ operation: 'attach_binding', interface_binding_id: south.bindings[0], shared_config_id: config });
     const cells = [north.bindings[0], south.bindings[0]];
     const update = (values: object) => ({ operation: 'update_shared_config', shared_config_id: config, ...values });
+    const links: string[] = [];
+    for (const name of ['Line', 'Backup']) links.push(await seedConnectionLink(runner, s.tenantId, await seedConnection(runner, s.tenantId, name), { shared_config_id: config }));
 
     const notes = update({ env_notes: 'Night' });
     const seen = await s.preview(notes);
-    assert.deepEqual([seen.scope.interface_count, seen.differences.map((d) => [d.id, d.field, d.before, d.after]).sort()],
-      [2, cells.map((id) => [id, 'env_notes', null, 'Night']).sort()]);
+    assert.deepEqual([seen.scope.interface_count, seen.differences.map((d) => [d.id, d.field, d.before, d.after]).sort(), seen.links_to_check],
+      [2, cells.map((id) => [id, 'env_notes', null, 'Night']).sort(), []], 'a value alone: no link to check');
     await refused(runner, s.tenantId, () => s.apply(notes), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
     const sourceRef = randomUUID();
     await s.apply(notes, seen.fingerprint, sourceRef);
@@ -724,8 +731,18 @@ async function configurationUpdates() {
     const offer = await s.preview(replace);
     assert.deepEqual([offer.differences.map((d) => [d.id, d.field, d.before, d.after]).sort(), offer.requires_confirmation],
       [cells.map((id) => [id, 'target_instance_id', relay, otherRelay]).sort(), true]);
-    await s.apply(replace, offer.fingerprint);
+    assert.deepEqual(offer.links_to_check.map((item) => [item.table, item.id]).sort(), links.map((id) => ['interface_connection_links', id]).sort(), 'kept, to check');
+    const replaceRef = randomUUID();
+    await s.apply(replace, offer.fingerprint, replaceRef);
     for (const id of cells) assert.equal((await s.binding(id)).target_instance_id, otherRelay, 'the binding follows its configuration');
+    assert.equal((await counts(runner, s.tenantId)).links, links.length, 'no link removed');
+    const replaced = await runner.query(`SELECT table_name, record_id, before_json, after_json FROM audit_log WHERE tenant_id = $1 AND source_ref = $2`, [s.tenantId, replaceRef]);
+    assert.deepEqual(replaced.map((row: any) => [row.table_name, row.record_id]).sort(),
+      [...cells.map((id) => ['interface_bindings', id]), ['interface_shared_configs', config]].sort());
+    for (const row of replaced) {
+      assert.deepEqual([row.before_json.source_instance_id, row.before_json.target_instance_id, row.after_json.source_instance_id, row.after_json.target_instance_id],
+        [source, relay, source, otherRelay], row.table_name);
+    }
 
     // A usage added since the preview: 409; the new preview counts it.
     const late = update({ env_notes: 'Day' });
@@ -871,9 +888,10 @@ async function sharedLinks() {
       { table_name: 'connections', action: 'update', record_id: net, parent_table: null, parent_id: null, before: 'manual', after: 'derived' },
       { table_name: 'interface_connection_links', action: 'create', record_id: link, parent_table: 'interface_shared_legs', parent_id: definition, before: null, after: null },
     ]);
-    // The network reads: the link counts once per usage, one physical link.
-    const usages = await readConnectionLinkUsages(s.manager, s.tenantId, { connectionIds: [net] });
-    assert.deepEqual(usages.map((row) => `${row.link_id}:${row.interface_binding_id}`).sort(), [`${link}:${north.bindings[0]}`, `${link}:${south.bindings[0]}`].sort());
+    // The network reads by usage: the link counts once per binding that uses it, from both INTs, one physical link.
+    const usages = await readConnectionLinkUsages(s.manager, s.tenantId, { interfaceIds: [a.id, b.id], connectionIds: [net] });
+    assert.deepEqual(usages.map((row) => `${row.link_id}:${row.interface_id}:${row.interface_binding_id}`).sort(),
+      [`${link}:${a.id}:${north.bindings[0]}`, `${link}:${b.id}:${south.bindings[0]}`].sort());
     assert.equal((await counts(runner, s.tenantId)).links, before.links + 1, 'one physical link');
     assert.deepEqual((await s.preview(create)).blockers.map((row) => row.code), ['INTERFACE_SHARED_LINK_TAKEN']);
     await refused(runner, s.tenantId, () => s.confirmed(create), 'INTERFACE_SHARED_LINK_TAKEN');
@@ -955,7 +973,70 @@ async function riskModeOnRemovals() {
   });
 }
 
+/** A link of the configuration removed or added between an attachment's preview and its confirmation: 409, nothing written; the new preview applies. */
+async function configurationLinksSincePreview() {
+  for (const change of ['delete_shared_link', 'create_shared_link'] as const) {
+    await inRolledBackTransaction(async (runner) => {
+      const s = await setup(runner, `since-${change}`);
+      const records = await s.app('Records'), lab = await s.app('Laboratory'), hub = await s.app('Hub');
+      const a = await s.intf('Movements', records, lab, hub);
+      const source = await s.deploy(records), relay = await s.deploy(hub);
+      const north = await s.flow('prod', [a.extract, source, relay, { status: 'proposed' }]);
+      const definition = s.created(await s.confirmed({ operation: 'promote_leg', interface_leg_id: a.extract }), 'interface_shared_legs');
+      const config = s.created(await s.apply({ operation: 'create_shared_config', shared_leg_id: definition, source_instance_id: source,
+        target_instance_id: relay, status: 'active' }), 'interface_shared_configs');
+      const network = await seedConnection(runner, s.tenantId, 'Network');
+      await seedConnectionLink(runner, s.tenantId, network, { interface_binding_id: north.bindings[0] });
+      const shared = change === 'delete_shared_link' ? await seedConnectionLink(runner, s.tenantId, network, { shared_config_id: config }) : null;
+      const attach = { operation: 'attach_binding', interface_binding_id: north.bindings[0], shared_config_id: config };
+      const seen = await s.preview(attach);
+      // The status confirms; the connection is lost only when the configuration has no link to it.
+      assert.deepEqual([seen.requires_confirmation, seen.losses.length], [true, shared ? 0 : 1]);
+      await s.confirmed(shared ? { operation: 'delete_shared_link', interface_connection_link_id: shared } : { operation: 'create_shared_link', shared_config_id: config, connection_id: network });
+      await refused(runner, s.tenantId, () => s.apply(attach, seen.fingerprint), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
+      assert.equal((await s.binding(north.bindings[0])).shared_config_id, null);
+      const again = await s.preview(attach);
+      assert.equal(again.losses.length, shared ? 1 : 0, 'the new preview reads the links');
+      await s.apply(attach, again.fingerprint);
+      assert.equal((await s.binding(north.bindings[0])).shared_config_id, config);
+    });
+  }
+}
+
+/** Detaching a binding or a leg keeps in private the values it showed: the history carries them before and after. */
+async function detachHistory() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await setup(runner, 'detach-history');
+    const records = await s.app('Records'), lab = await s.app('Laboratory'), hub = await s.app('Hub');
+    const a = await s.intf('Movements', records, lab, hub);
+    const north = await s.flow('prod', [a.extract, await s.deploy(records), await s.deploy(hub)]);
+    const done = await s.apply({ operation: 'promote_leg', interface_leg_id: a.extract, binding_ids: [north.bindings[0]] });
+    const definition = s.created(done, 'interface_shared_legs'), config = s.created(done, 'interface_shared_configs');
+    await s.confirmed({ operation: 'update_shared_config', shared_config_id: config, source_endpoint: 'sftp://shared', env_notes: 'Night' });
+    await s.confirmed({ operation: 'update_shared_leg', shared_leg_id: definition, data_format: 'xml', job_name: 'NIGHT01' });
+    const entry = async (command: object, table: string) => {
+      const sourceRef = randomUUID();
+      await s.confirmed(command, sourceRef);
+      const rows = await runner.query('SELECT before_json, after_json FROM audit_log WHERE tenant_id = $1 AND source_ref = $2 AND table_name = $3', [s.tenantId, sourceRef, table]);
+      assert.equal(rows.length, 1, table);
+      return rows[0];
+    };
+    const cell = await entry({ operation: 'detach_binding', interface_binding_id: north.bindings[0] }, 'interface_bindings');
+    const cellValues = (row: any) => [row.source_endpoint, row.env_notes, row.status];
+    assert.deepEqual([cellValues(cell.before_json), cell.before_json.shared_config_id], [['sftp://shared', 'Night', 'active'], config]);
+    assert.deepEqual([cellValues(cell.after_json), cell.after_json.shared_config_id], [['sftp://shared', 'Night', 'active'], null]);
+    assert.deepEqual(cellValues(await s.binding(north.bindings[0])), ['sftp://shared', 'Night', 'active'], 'stored in private');
+    const leg = await entry({ operation: 'detach_leg', interface_leg_id: a.extract }, 'interface_legs');
+    const legValues = (row: any) => [row.id, row.trigger_type, row.integration_pattern, row.data_format, row.job_name];
+    const shown = [a.extract, 'scheduled', 'etl_batch', 'xml', 'NIGHT01'];
+    assert.deepEqual([leg.before_json.map(legValues), leg.before_json[0].shared_leg_id], [[shown], definition]);
+    assert.deepEqual([leg.after_json.map(legValues), leg.after_json[0].shared_leg_id], [[shown], null]);
+  });
+}
+
 void runSpecs('interface-sharing-commands', [
+  ['a link of the configuration since an attachment preview', configurationLinksSincePreview],
+  ['detached values in the history', detachHistory],
   ['T15: a Y both ways by promotion and attachment, history', yBothWays],
   ['T16: constant status on promotion, another status on attachment', statusOnAttachment],
   ['T16: a first shared binding through the flow commands', firstSharedBinding],

@@ -140,6 +140,8 @@ export type InterfaceSharingChangePreview = {
   differences: InterfaceSharingDifference[];
   losses: InterfaceSharingLoss[];
   gaps: Array<{ interface_instance_id: string; gaps: EnvironmentGap[] }>;
+  /** The network links a replacement of deployments keeps on the configuration: to check, nothing is removed. */
+  links_to_check: Array<{ table: 'interface_connection_links'; id: string }>;
   blockers: InterfaceChangeBlocker[];
   requires_confirmation: boolean;
   fingerprint: string;
@@ -267,6 +269,9 @@ export class InterfaceSharingCommandsService {
     const access = plan.losses.length ? await readCrossReadAccess(mg, actor) : null;
     const scope = scopeOf(state, plan);
     const created = (table: InterfaceSharingItem['table'], id: string) => ({ table, id: plan.keys.get(id) ?? id });
+    // A replacement keeps the configuration's network links: they are listed for a check.
+    const [was, next] = plan.configChange ?? [];
+    const replaced = !!was && (was.source_instance_id !== next!.source_instance_id || was.target_instance_id !== next!.target_instance_id);
     const preview: InterfaceSharingChangePreview = {
       command,
       creates: [
@@ -295,6 +300,7 @@ export class InterfaceSharingCommandsService {
       // Nothing is said of a connection the author may not read but how many there are.
       losses: plan.losses.map((loss) => ({ ...loss, connection_ids: access?.infrastructure ? loss.connection_ids : null, connection_count: loss.connection_ids.length })),
       gaps: plan.gaps,
+      links_to_check: replaced ? state.links.filter((link) => link.shared_config_id === was!.id).map((link) => ({ table: 'interface_connection_links' as const, id: link.id })) : [],
       blockers: plan.blockers,
       requires_confirmation: plan.confirm,
       fingerprint: interfaceChangeFingerprint({
@@ -311,7 +317,9 @@ export class InterfaceSharingCommandsService {
           .map((id) => ({ id, environment: state.deployments.get(id)?.environment ?? null })),
         company_ids: [],
         link_ids: [...plan.links.removed, ...plan.links.moved.map(({ before }) => before), ...plan.links.created.map((link) => ({ id: `copy:${link.connection_id}:${link.interface_binding_id}` })),
-          ...plan.deletedConfigs.flatMap((row) => state.links.filter((link) => link.shared_config_id === row.id))].map((link) => link.id),
+          ...plan.deletedConfigs.flatMap((row) => state.links.filter((link) => link.shared_config_id === row.id)),
+          // The links of the configurations in scope: an attachment's losses and confirmation read them.
+          ...state.links.filter((link) => link.shared_config_id && plan.scope.configurations.includes(link.shared_config_id))].map((link) => link.id),
         shared: [...state.definitions.values(), ...state.configurations.values()].map((row) => ({ id: row.id, updated_at: row.updated_at! })),
       }),
     };

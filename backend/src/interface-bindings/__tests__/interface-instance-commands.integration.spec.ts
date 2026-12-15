@@ -292,7 +292,37 @@ async function lastBinding() {
     assert.deepEqual([left.interface_instances, left.interface_bindings, left.interface_connection_links, left.connections], [0, 0, 0, 3]);
     const removed = await runner.query(
       `SELECT table_name, count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND action = 'delete' GROUP BY table_name ORDER BY table_name`, [tenantId]);
-    assert.deepEqual(removed, [{ table_name: 'interface_bindings', n: 4 }, { table_name: 'interface_instances', n: 2 }], 'one removal entry per flow');
+    assert.deepEqual(removed, [{ table_name: 'interface_bindings', n: 4 }, { table_name: 'interface_connection_links', n: 3 }, { table_name: 'interface_instances', n: 2 }],
+      'one removal entry per flow, one per link');
+  });
+}
+
+/** A binding removed with two private links: one history entry per link under the INT, one for the connection left without any link. */
+async function removedLinks() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, commands, actor, opts } = await setup(runner, 'removed-links');
+    const route = await seedRoute(runner, tenantId);
+    const path = await commands.apply({ operation: 'create_instance', interface_id: route.id, environment: 'prod', bindings: [route.extract, route.load] }, actor, opts);
+    const idOf = (leg: string) => path!.usages.find((usage) => usage.interface_leg_id === leg)!.id;
+    const load = idOf(route.load.interface_leg_id), extract = idOf(route.extract.interface_leg_id);
+    const connection = async (name: string) => String((await runner.query(
+      `INSERT INTO connections (tenant_id, name, topology, risk_mode) VALUES ($1, $2, 'server_to_server', 'derived') RETURNING id`, [tenantId, name]))[0].id);
+    const alone = await connection('Alone'), both = await connection('Both');
+    const link = async (bindingId: string, connectionId: string) => String((await runner.query(
+      'INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) VALUES ($1, $2, $3) RETURNING id', [tenantId, bindingId, connectionId]))[0].id);
+    const links = [await link(load, alone), await link(load, both)];
+    await link(extract, both);
+    const remove = { operation: 'delete_binding', interface_binding_id: load };
+    const seen = await commands.preview(remove, actor, opts);
+    assert.deepEqual(seen.removes.filter((item) => item.table === 'interface_connection_links').map((item) => item.id), [...links].sort());
+    const sourceRef = randomUUID();
+    await commands.apply(remove, actor, { ...opts, fingerprint: seen.fingerprint, audit: { sourceRef } });
+    const history = await runner.query(`SELECT table_name, action, record_id, parent_table, parent_id FROM audit_log
+      WHERE tenant_id = $1 AND source_ref = $2 AND table_name <> 'interface_bindings' ORDER BY table_name, record_id`, [tenantId, sourceRef]);
+    assert.deepEqual(history, [
+      { table_name: 'connections', action: 'update', record_id: alone, parent_table: null, parent_id: null },
+      ...[...links].sort().map((id) => ({ table_name: 'interface_connection_links', action: 'delete', record_id: id, parent_table: 'interfaces', parent_id: route.id })),
+    ]);
   });
 }
 
@@ -569,6 +599,7 @@ void runSpecs('interface-instance-commands', [
   ['T20: a partial path and its complement', partialPath],
   ['company restriction of a flow', companyRestriction],
   ['the last binding and a whole flow', lastBinding],
+  ['private links removed with their binding, history', removedLinks],
   ['rights and tenant isolation', rights],
   ['a stored anomaly does not cover a move', storedAnomaly],
   ['a stored binding whose deployment is gone', deploymentGone],

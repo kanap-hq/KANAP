@@ -682,11 +682,12 @@ export class InterfaceInstanceCommandsService {
       for (const row of rows) log('interface_bindings', row.id, 'update', before.get(row.id), row);
     }
     if (plan.removed.length) {
-      // Their private network links go with them (cascade); no connection is deleted, one left without links is `manual` again.
+      // Their private network links go with them (cascade), recorded here; no connection is deleted, one left without links is `manual` again.
       const ids = plan.removed.map((row) => row.id);
-      const lost: Array<{ connection_id: string }> = await mg.query(
-        'SELECT connection_id FROM interface_connection_links WHERE tenant_id = $1 AND interface_binding_id = ANY($2::uuid[])', [tenantId, ids]);
+      const lost: Array<{ id: string; connection_id: string }> = await mg.query(
+        'SELECT * FROM interface_connection_links WHERE tenant_id = $1 AND interface_binding_id = ANY($2::uuid[]) ORDER BY id', [tenantId, ids]);
       await mg.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, ids]);
+      for (const link of lost) log('interface_connection_links', link.id, 'delete', link, null, parent);
       for (const row of plan.removed) log('interface_bindings', row.id, 'delete', row, null);
       for (const row of await followConnectionRiskModes(mg, tenantId, [], lost.map((link) => link.connection_id))) log('connections', row.id, 'update', row.before, row.after);
     }
