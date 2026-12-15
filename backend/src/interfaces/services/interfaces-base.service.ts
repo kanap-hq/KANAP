@@ -6,7 +6,7 @@ import { InterfaceMiddlewareApplication } from '../interface-middleware-applicat
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import type { EffectiveBinding } from '../interface-usage-read';
 import { Application } from '../../applications/application.entity';
-import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import { ItOpsSettingsService, type ItOpsSettings } from '../../it-ops-settings/it-ops-settings.service';
 import { resolveOfferedCatalogCode } from '../../it-ops-settings/catalog-resolve';
 import { highestClassification, resolveClassificationOption } from '../../it-ops-settings/classification-catalog';
 import { isScopeUserId, resolveBusinessContributorScopeForUser } from '../../auth/business-contributor-scope';
@@ -72,6 +72,59 @@ export async function assertInterfaceUsageReader(manager: EntityManager, reader:
   }
 }
 
+/** The catalog value whose code or label is "n/a", lower-cased, if any. */
+function findNaDefault(list: Array<{ code: string; label: string }>): string | null {
+  if (!Array.isArray(list) || list.length === 0) return null;
+  const match = list.find((item) => {
+    const code = String(item.code || '').trim().toLowerCase();
+    const label = String(item.label || '').trim().toLowerCase();
+    return code === 'n/a' || code === 'na' || label === 'n/a';
+  });
+  return match ? String(match.code || '').trim().toLowerCase() : null;
+}
+
+/**
+ * Replaces the legs of an interface by the default legs of its route, with the catalog's first values (a
+ * transformation takes the "n/a" pattern and format when the catalog has them); returns the new legs. The
+ * legs' foreign keys remove their bindings. `settings` is read after the former legs are deleted.
+ */
+export async function replaceDefaultLegs(
+  legRepo: Repository<InterfaceLeg>,
+  intf: Pick<InterfaceEntity, 'id' | 'tenant_id' | 'integration_route_type'>,
+  settingsForWrite: () => Promise<ItOpsSettings>,
+): Promise<InterfaceLeg[]> {
+  // Clear any existing legs for safety
+  await legRepo.delete({ tenant_id: intf.tenant_id, interface_id: intf.id });
+
+  const settings = await settingsForWrite();
+  const triggerDefault = (settings.interfaceTriggerTypes[0]?.code ?? 'event_based').toLowerCase();
+  const patternDefault = (settings.interfacePatterns[0]?.code ?? 'rest_api_sync').toLowerCase();
+  const formatDefault = (settings.interfaceFormats[0]?.code ?? 'json').toLowerCase();
+
+  const patternNaDefault = findNaDefault(settings.interfacePatterns as Array<{ code: string; label: string }>) || null;
+  const formatNaDefault = findNaDefault(settings.interfaceFormats as Array<{ code: string; label: string }>) || null;
+
+  const transformPatternDefault = (patternNaDefault || patternDefault).toLowerCase();
+  const transformFormatDefault = (formatNaDefault || formatDefault).toLowerCase();
+
+  const leg = (leg_type: InterfaceLeg['leg_type'], from_role: string, to_role: string, order_index: number, transform = false) => legRepo.create({
+    tenant_id: intf.tenant_id,
+    interface_id: intf.id,
+    leg_type,
+    from_role,
+    to_role,
+    trigger_type: triggerDefault,
+    integration_pattern: transform ? transformPatternDefault : patternDefault,
+    data_format: transform ? transformFormatDefault : formatDefault,
+    job_name: null,
+    order_index,
+  });
+  const legs = (intf.integration_route_type as RouteType) === 'via_middleware'
+    ? [leg('extract', 'source', 'middleware', 1), leg('transform', 'middleware', 'middleware', 2, true), leg('load', 'middleware', 'target', 3)]
+    : [leg('direct', 'source', 'target', 1)];
+  return legRepo.save(legs);
+}
+
 /**
  * Base class with shared utilities for interface services.
  */
@@ -107,16 +160,6 @@ export abstract class InterfacesBaseService {
 
   protected getManager(opts?: ServiceOpts): EntityManager {
     return opts?.manager ?? this.repo.manager;
-  }
-
-  protected findNaDefault(list: Array<{ code: string; label: string }>): string | null {
-    if (!Array.isArray(list) || list.length === 0) return null;
-    const match = list.find((item) => {
-      const code = String(item.code || '').trim().toLowerCase();
-      const label = String(item.label || '').trim().toLowerCase();
-      return code === 'n/a' || code === 'na' || label === 'n/a';
-    });
-    return match ? String(match.code || '').trim().toLowerCase() : null;
   }
 
   protected normalizeEnum<T extends string>(value: unknown, allowed: readonly T[], label: string): T {
@@ -332,81 +375,7 @@ export abstract class InterfacesBaseService {
   }
 
   protected async createDefaultLegs(intf: InterfaceEntity, tenantId: string, manager?: EntityManager) {
-    const legRepo = this.getLegRepo(manager);
-    // Clear any existing legs for safety
-    await legRepo.delete({ tenant_id: tenantId, interface_id: intf.id });
-
-    const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, manager);
-    const triggerDefault = (settings.interfaceTriggerTypes[0]?.code ?? 'event_based').toLowerCase();
-    const patternDefault = (settings.interfacePatterns[0]?.code ?? 'rest_api_sync').toLowerCase();
-    const formatDefault = (settings.interfaceFormats[0]?.code ?? 'json').toLowerCase();
-
-    const patternNaDefault =
-      this.findNaDefault(settings.interfacePatterns as Array<{ code: string; label: string }>) || null;
-    const formatNaDefault =
-      this.findNaDefault(settings.interfaceFormats as Array<{ code: string; label: string }>) || null;
-
-    const transformPatternDefault = (patternNaDefault || patternDefault).toLowerCase();
-    const transformFormatDefault = (formatNaDefault || formatDefault).toLowerCase();
-
-    const routeType = intf.integration_route_type as RouteType;
-    const legs: InterfaceLeg[] = [];
-
-    if (routeType === 'via_middleware') {
-      const extract = legRepo.create({
-        tenant_id: intf.tenant_id,
-        interface_id: intf.id,
-        leg_type: 'extract',
-        from_role: 'source',
-        to_role: 'middleware',
-        trigger_type: triggerDefault,
-        integration_pattern: patternDefault,
-        data_format: formatDefault,
-        job_name: null,
-        order_index: 1,
-      });
-      const transform = legRepo.create({
-        tenant_id: intf.tenant_id,
-        interface_id: intf.id,
-        leg_type: 'transform',
-        from_role: 'middleware',
-        to_role: 'middleware',
-        trigger_type: triggerDefault,
-        integration_pattern: transformPatternDefault,
-        data_format: transformFormatDefault,
-        job_name: null,
-        order_index: 2,
-      });
-      const load = legRepo.create({
-        tenant_id: intf.tenant_id,
-        interface_id: intf.id,
-        leg_type: 'load',
-        from_role: 'middleware',
-        to_role: 'target',
-        trigger_type: triggerDefault,
-        integration_pattern: patternDefault,
-        data_format: formatDefault,
-        job_name: null,
-        order_index: 3,
-      });
-      legs.push(extract, transform, load);
-    } else {
-      const direct = legRepo.create({
-        tenant_id: intf.tenant_id,
-        interface_id: intf.id,
-        leg_type: 'direct',
-        from_role: 'source',
-        to_role: 'target',
-        trigger_type: triggerDefault,
-        integration_pattern: patternDefault,
-        data_format: formatDefault,
-        job_name: null,
-        order_index: 1,
-      });
-      legs.push(direct);
-    }
-
-    await legRepo.save(legs);
+    await replaceDefaultLegs(this.getLegRepo(manager), { ...intf, tenant_id: tenantId }, () => this.itOpsSettings.getSettingsForWrite(tenantId, manager));
   }
 
   protected async syncMiddlewareApplications(
