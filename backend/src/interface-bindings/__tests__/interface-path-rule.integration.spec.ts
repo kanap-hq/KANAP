@@ -166,15 +166,16 @@ async function testFingerprint() {
     usages: [{ id: 'b1', updated_at: new Date('2026-12-01T10:00:00Z') }, { id: 'b2', updated_at: '2026-12-02T10:00:00.000Z' }],
     deployments: [{ id: 'd1', environment: 'prod' }, { id: 'd2', environment: 'qa' }],
     company_ids: ['c1', 'c2'],
+    link_ids: ['l1', 'l2'],
   };
   const print = interfaceChangeFingerprint(parts);
   assert.match(print, /^[0-9a-f]{32}$/);
   assert.equal(interfaceChangeFingerprint({ ...parts, usages: [...parts.usages].reverse(), company_ids: ['c2', 'c1'],
-    deployments: [parts.deployments[1], parts.deployments[0], parts.deployments[1]] }), print, 'any order, a deployment named twice');
+    deployments: [parts.deployments[1], parts.deployments[0], parts.deployments[1]], link_ids: ['l2', 'l1', 'l2'] }), print, 'any order, named twice');
   const changes: Partial<InterfaceChangeParts>[] = [
     { deployments: [parts.deployments[0], { id: 'd2', environment: 'dev' }] },
     { usages: [parts.usages[0], { id: 'b2', updated_at: '2026-12-02T10:00:01.000Z' }] },
-    { company_ids: ['c1'] }, { user_id: 'other' }, { tenant_id: 'other' }, { operation: 'unbind' },
+    { company_ids: ['c1'] }, { link_ids: ['l1'] }, { user_id: 'other' }, { tenant_id: 'other' }, { operation: 'unbind' },
   ];
   for (const change of changes) assert.notEqual(interfaceChangeFingerprint({ ...parts, ...change }), print, JSON.stringify(change));
 }

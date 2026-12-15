@@ -382,9 +382,14 @@ async function testInstanceRestriction() {
     await check(both, w.prodA, labB, { restriction: [] });
     await check(apart, fromA, toB, AB);
     await check(apart, fromA, toB, A);
-    await fails(check(both, w.prodA, labB, { restriction: [w.C] }), 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', 'outside the interface');
+    const body = (run: Promise<void>) => run.then(() => assert.fail('refused'), (error: any) => error.getResponse());
+    const outside = { code: 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', message: 'The companies of this flow must be among the companies of its interface.', params: {} };
+    assert.deepEqual(await body(check(both, w.prodA, labB, { restriction: [w.C] })), outside, 'outside the interface, no company named');
     const obsolete = await addPath(w, both.id, w.C);
-    await fails(check(both, w.prodA, labA, { interface_instance_id: obsolete }), 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', 'a stored one alike');
+    assert.deepEqual(await body(check(both, w.prodA, labA, { interface_instance_id: obsolete })), outside, 'a stored one alike');
+    const qa = assertBindingInRule(w.runner.manager, w.tenantId, both.id, leg(both), { source_instance_id: w.prodA, target_instance_id: labA, environment: 'qa' },
+      { interface_instance_id: scoped });
+    assert.deepEqual(await body(qa), { code: 'INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS', message: 'The environment does not match the flow.', params: { environment: 'qa' } });
     await assert.rejects(check(apart, fromA, toB, { interface_instance_id: scoped }), /instance not found/, 'an instance of another interface');
   });
 }

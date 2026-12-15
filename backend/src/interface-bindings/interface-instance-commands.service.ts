@@ -17,6 +17,7 @@ import { interfaceInstanceRestrictionSql } from './interface-instance-companies'
 import {
   checkInterfacePath, environmentGaps, interfaceChangeFingerprint,
   type EnvironmentGap, type PathBinding, type PathBindingEnvironments, type PathDeployment, type PathInterface, type PathRefusal,
+  type PathSignal, type PathState,
 } from './interface-path-rule';
 
 /**
@@ -35,23 +36,27 @@ const ENDS = ['source_instance_id', 'target_instance_id'] as const;
 
 export type InterfaceBindingValues = Partial<Record<typeof VALUES[number], string | null>>;
 export type InterfaceBindingInput = InterfaceBindingValues & { interface_leg_id: string; source_instance_id: string; target_instance_id: string };
+export type InterfaceBindingEdit = InterfaceBindingValues & { interface_binding_id: string; source_instance_id?: string; target_instance_id?: string };
 export type InterfaceInstanceCommand =
   | { operation: 'create_instance'; interface_id: string; environment: string; name?: string | null; lifecycle?: string;
       company_ids?: string[]; bindings: InterfaceBindingInput[] }
   | { operation: 'update_instance'; interface_instance_id: string; environment?: string; name?: string | null; lifecycle?: string; company_ids?: string[] }
   | { operation: 'delete_instance'; interface_instance_id: string }
   | ({ operation: 'create_binding'; interface_instance_id: string; environment?: string } & InterfaceBindingInput)
-  | ({ operation: 'update_binding'; interface_binding_id: string; environment?: string; source_instance_id?: string; target_instance_id?: string }
-      & InterfaceBindingValues)
+  | ({ operation: 'update_binding'; environment?: string } & InterfaceBindingEdit)
+  /** A grouped correction of the instance's private bindings, checked on the final path only. */
+  | { operation: 'update_bindings'; interface_instance_id: string; environment?: string; bindings: InterfaceBindingEdit[] }
   | { operation: 'delete_binding'; interface_binding_id: string };
 
 type Shape = [required: readonly string[], optional: readonly string[]];
+const EDIT_SHAPE: Shape = [['interface_binding_id'], [...ENDS, ...VALUES]];
 const SHAPES: Record<InterfaceInstanceCommand['operation'], Shape> = {
   create_instance: [['interface_id', 'environment', 'bindings'], ['name', 'lifecycle', 'company_ids']],
   update_instance: [['interface_instance_id'], ['environment', 'name', 'lifecycle', 'company_ids']],
   delete_instance: [['interface_instance_id'], []],
   create_binding: [['interface_instance_id', 'interface_leg_id', ...ENDS], ['environment', ...VALUES]],
-  update_binding: [['interface_binding_id'], ['environment', ...ENDS, ...VALUES]],
+  update_binding: [['interface_binding_id'], ['environment', ...EDIT_SHAPE[1]]],
+  update_bindings: [['interface_instance_id', 'bindings'], ['environment']],
   delete_binding: [['interface_binding_id'], []],
 };
 const BINDING_SHAPE: Shape = [['interface_leg_id', ...ENDS], VALUES];
@@ -68,6 +73,8 @@ export type InterfaceInstanceChangePreview = {
   creates: InterfaceChangeItem[];
   removes: InterfaceChangeItem[];
   usages: PathBindingEnvironments[];
+  /** What the path lacks, without blocking it: a missing relay, empty legs. */
+  signals: PathSignal[];
   gaps: { created: EnvironmentGap[]; changed: EnvironmentGap[]; removed: EnvironmentGap[] };
   blockers: InterfaceChangeBlocker[];
   requires_confirmation: boolean;
@@ -83,22 +90,23 @@ const interfaceNotFound = () => notFound('INTERFACE_NOT_FOUND', 'Interface not f
 const instanceNotFound = () => notFound('INTERFACE_INSTANCE_NOT_FOUND', 'Interface flow not found');
 const bindingNotFound = () => notFound('INTERFACE_BINDING_NOT_FOUND', 'Binding not found');
 
-function normalizeObject(raw: unknown, [required, optional]: Shape, at: string): Record<string, unknown> {
+/** `items` is the shape of the entries of `bindings`: a creation's bindings, or the edits of `update_bindings`. */
+function normalizeObject(raw: unknown, [required, optional]: Shape, at: string, items = BINDING_SHAPE): Record<string, unknown> {
   const name = (key: string) => (at ? `${at}.${key}` : key);
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw invalid(at || 'command');
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(raw)) {
     if (!at && key === 'operation') continue;
     if (!required.includes(key) && !optional.includes(key)) throw invalid(name(key));
-    if (value !== undefined) out[key] = normalizeField(key, value, name(key));
+    if (value !== undefined) out[key] = normalizeField(key, value, name(key), items);
   }
   const missing = required.find((key) => !(key in out));
-  if (missing === 'bindings') throw bindingRequired();
+  if (missing === 'bindings' && items === BINDING_SHAPE) throw bindingRequired();
   if (missing) throw invalid(name(missing));
   return out;
 }
 
-function normalizeField(key: string, value: unknown, at: string): unknown {
+function normalizeField(key: string, value: unknown, at: string, items: Shape): unknown {
   if (IDS.has(key)) {
     if (value === null && key === 'integration_tool_application_id') return null;
     if (typeof value !== 'string' || !UUID.test(value)) throw invalid(at);
@@ -114,8 +122,12 @@ function normalizeField(key: string, value: unknown, at: string): unknown {
     return [...new Set(value.map((id: string) => id.toLowerCase()))].sort();
   }
   if (key === 'bindings') {
-    if (!Array.isArray(value) || value.length === 0) throw bindingRequired();
-    return value.map((binding, i) => normalizeObject(binding, BINDING_SHAPE, `${at}.${i}`));
+    if (!Array.isArray(value) || value.length === 0) throw items === BINDING_SHAPE ? bindingRequired() : invalid(at);
+    const out = value.map((binding, i) => normalizeObject(binding, items, `${at}.${i}`));
+    const ids = out.map((edit) => edit.interface_binding_id);
+    const twice = ids.findIndex((id, i) => id && ids.indexOf(id) < i);
+    if (twice >= 0) throw invalid(`${at}.${twice}.interface_binding_id`);
+    return out;
   }
   if (key === 'lifecycle' ? typeof value !== 'string' || !value.trim() : value !== null && typeof value !== 'string') throw invalid(at);
   return value;
@@ -125,7 +137,8 @@ function normalizeField(key: string, value: unknown, at: string): unknown {
 export function normalizeInterfaceInstanceCommand(raw: unknown): InterfaceInstanceCommand {
   const operation = (raw as { operation?: unknown } | null)?.operation;
   if (typeof operation !== 'string' || !Object.hasOwn(SHAPES, operation)) throw invalid('operation');
-  return { operation, ...normalizeObject(raw, SHAPES[operation as InterfaceInstanceCommand['operation']], '') } as InterfaceInstanceCommand;
+  const items = operation === 'update_bindings' ? EDIT_SHAPE : BINDING_SHAPE;
+  return { operation, ...normalizeObject(raw, SHAPES[operation as InterfaceInstanceCommand['operation']], '', items) } as InterfaceInstanceCommand;
 }
 
 /** One stable string per intent: object keys sorted at every level. */
@@ -197,7 +210,7 @@ type Plan = {
   /** The bindings whose deployments the command names: rule I3 checks them. */
   written: Set<string>;
   created: Created[];
-  updated: { before: BindingRow; after: BindingRow } | null;
+  updated: Array<{ before: BindingRow; after: BindingRow }>;
   removed: BindingRow[];
   removesInstance: boolean;
 };
@@ -239,8 +252,21 @@ function planCommand(command: InterfaceInstanceCommand, interfaceId: string, sta
   const bindingOf = (id: string) => state.bindings.find((row) => row.id === id) ?? (() => { throw bindingNotFound(); })();
   const plain = (instance: InstanceRow, steps: Step[]): Plan => ({
     interfaceId, instance, environment: instance.environment, name: instance.name, lifecycle: instance.lifecycle,
-    restriction: instance.company_ids, before: steps, after: steps, written: new Set(), created: [], updated: null, removed: [], removesInstance: false,
+    restriction: instance.company_ids, before: steps, after: steps, written: new Set(), created: [], updated: [], removed: [], removesInstance: false,
   });
+  /** Edits of stored private bindings, all applied before the path is checked; a moved one is checked for rule I3. */
+  const edited = (instance: InstanceRow, steps: Step[], edits: Array<[BindingRow, InterfaceBindingEdit]>): Plan => {
+    const updated = edits.map(([row, input]) => {
+      if (row.shared_config_id) {
+        throw interfaceBadRequest('INTERFACE_BINDING_SHARED', 'This binding uses a shared configuration. Change the configuration instead.');
+      }
+      return { before: row, after: { ...row, ...bindingValues(input, settings, row),
+        source_instance_id: input.source_instance_id ?? row.source_instance_id, target_instance_id: input.target_instance_id ?? row.target_instance_id } };
+    });
+    const next = new Map(updated.map(({ after }) => [after.id, stepOf(after)]));
+    const moved = updated.filter(({ before, after }) => before.source_instance_id !== after.source_instance_id || before.target_instance_id !== after.target_instance_id);
+    return { ...plain(instance, steps), after: steps.map((step) => next.get(step.key) ?? step), written: new Set(moved.map(({ after }) => after.id)), updated };
+  };
   const proposed = (input: InterfaceBindingInput, i: number): Created => ({
     key: `${NEW}:${i}`, interface_leg_id: input.interface_leg_id, source_instance_id: input.source_instance_id,
     target_instance_id: input.target_instance_id, values: bindingValues(input, settings),
@@ -252,7 +278,7 @@ function planCommand(command: InterfaceInstanceCommand, interfaceId: string, sta
         interfaceId, instance: null, environment: command.environment, name: normalizeBindingText(command.name),
         lifecycle: command.lifecycle === undefined ? state.intf.lifecycle : lifecycleOf(command.lifecycle),
         restriction: command.company_ids ?? [], before: [], after: created, written: new Set(created.map((step) => step.key)),
-        created, updated: null, removed: [], removesInstance: false,
+        created, updated: [], removed: [], removesInstance: false,
       };
     }
     case 'update_instance': {
@@ -276,18 +302,14 @@ function planCommand(command: InterfaceInstanceCommand, interfaceId: string, sta
     case 'update_binding': {
       const row = bindingOf(command.interface_binding_id);
       const { instance, steps } = instanceOf(row.interface_instance_id, command.environment);
-      if (row.shared_config_id) {
-        throw interfaceBadRequest('INTERFACE_BINDING_SHARED', 'This binding uses a shared configuration. Change the configuration instead.');
-      }
-      const next = {
-        ...row, ...bindingValues(command, settings, row),
-        source_instance_id: command.source_instance_id ?? row.source_instance_id, target_instance_id: command.target_instance_id ?? row.target_instance_id,
-      };
-      const moved = next.source_instance_id !== row.source_instance_id || next.target_instance_id !== row.target_instance_id;
-      return {
-        ...plain(instance, steps), after: steps.map((step) => (step.key === row.id ? stepOf(next) : step)),
-        written: new Set(moved ? [row.id] : []), updated: { before: row, after: next },
-      };
+      return edited(instance, steps, [[row, command]]);
+    }
+    case 'update_bindings': {
+      const { instance, rows, steps } = instanceOf(command.interface_instance_id, command.environment);
+      // A binding of another flow, or of another interface, is not found in this one.
+      return edited(instance, steps, command.bindings.map((edit) => [
+        rows.find((row) => row.id === edit.interface_binding_id) ?? (() => { throw bindingNotFound(); })(), edit,
+      ]));
     }
     case 'delete_binding': {
       const row = bindingOf(command.interface_binding_id);
@@ -306,7 +328,19 @@ const PATH_MESSAGES: Record<PathRefusal['code'], string> = {
   INTERFACE_PATH_DUPLICATE_CELL: 'This step already has a binding in this flow.',
   INTERFACE_PATH_CONTRADICTS_STEP: 'This step does not meet the transformation on the same deployment.',
 };
-const refusalKey = (r: PathRefusal) => [r.code, r.binding_id, r.side ?? '', r.with_binding_id ?? ''].join('|');
+/**
+ * A refusal and the deployments it is about: the end on its side, both ends without a side, and for a
+ * contradiction the transformation's end it meets. A stored refusal is tolerated while these stay put.
+ */
+const refusalKeys = (path: PathState) => {
+  const byId = new Map(path.bindings.map((binding) => [binding.id, binding]));
+  return (r: PathRefusal) => {
+    const own = byId.get(r.binding_id)!;
+    const facing = r.with_binding_id ? byId.get(r.with_binding_id)![r.side === 'target' ? 'source' : 'target'].id : '';
+    const ends = r.side ? [own[r.side].id] : [own.source.id, own.target.id];
+    return [r.code, r.binding_id, r.side ?? '', r.with_binding_id ?? '', ...ends, facing].join('|');
+  };
+};
 
 function outOfRule(world: RuleWorld, broken: SideBreak, key: string): InterfaceChangeBlocker {
   const label = deploymentLabelText(deploymentOption(world, world.deployments.get(broken.deployment_id)!));
@@ -333,11 +367,9 @@ async function ruleBlockers(mg: EntityManager, tenantId: string, plan: Plan, leg
   const intf = world.interfaces.get(plan.interfaceId);
   if (!intf) throw interfaceNotFound();
   const scope = new Set(worldInterfaceCompanies(world, intf));
-  const outside = plan.restriction.filter((id) => !scope.has(id));
-  if (outside.length) {
-    // A company unknown to the interface's world is named by nobody.
-    const companies = outside.map((id) => world.companyNames.get(id)).filter((name): name is string => !!name).sort().join(', ');
-    return [{ code: 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', message: 'The companies of this flow must be among the companies of its interface.', params: { companies } }];
+  if (plan.restriction.some((id) => !scope.has(id))) {
+    // No company named: nothing revealed of a company the author may not read.
+    return [{ code: 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', message: 'The companies of this flow must be among the companies of its interface.', params: {} }];
   }
   const key = plan.instance?.id ?? NEW;
   const byLeg = new Map(legs.map((leg) => [leg.id, leg]));
@@ -407,8 +439,8 @@ export class InterfaceInstanceCommandsService {
     await assertInterfaceWriter(mg, actor);
     const command = normalizeInterfaceInstanceCommand(raw);
     const { tenantId } = actor;
-    const inputs: Array<Partial<InterfaceBindingInput>> = command.operation === 'create_instance' ? command.bindings
-      : command.operation === 'create_binding' || command.operation === 'update_binding' ? [command] : [];
+    const inputs: Array<Partial<InterfaceBindingInput>> = command.operation === 'create_instance' || command.operation === 'update_bindings'
+      ? command.bindings : command.operation === 'create_binding' || command.operation === 'update_binding' ? [command] : [];
     const deploymentIds = inputs.flatMap((input) => [input.source_instance_id, input.target_instance_id]).filter((id): id is string => !!id);
     const toolIds = [...new Set(inputs.map((input) => input.integration_tool_application_id).filter((id): id is string => !!id))];
 
@@ -432,9 +464,10 @@ export class InterfaceInstanceCommandsService {
       const found: unknown[] = await mg.query('SELECT id FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, toolIds]);
       if (found.length !== toolIds.length) throw interfaceBadRequest('INTERFACE_INTEGRATION_TOOL_NOT_FOUND', 'Integration tool application not found');
     }
-    const deployment = (id: string, key: string) => state.deployments.get(id) ?? (() => {
+    // A deployment the command names must exist; one gone under a stored end is unknown (application and environment).
+    const deployment = (id: string, key: string) => state.deployments.get(id) ?? (plan.written.has(key) && deploymentIds.includes(id) ? (() => {
       throw interfaceBadRequest('INTERFACE_BINDING_DEPLOYMENT_NOT_FOUND', 'A deployment of this binding was not found.', { binding: key });
-    })();
+    })() : { id, application_id: null, environment: null });
     const pathOf = (step: Step): PathBinding => ({
       id: step.key, interface_leg_id: step.interface_leg_id,
       source: deployment(step.source_instance_id, step.key), target: deployment(step.target_instance_id, step.key),
@@ -442,9 +475,10 @@ export class InterfaceInstanceCommandsService {
     const before = { environment: plan.instance?.environment ?? plan.environment, bindings: plan.before.map(pathOf) };
     const after = { environment: plan.environment, bindings: plan.after.map(pathOf) };
     // Only what the command adds is refused: a binding stored before the path rules stays as it is.
-    const held = new Set(checkInterfacePath({ intf: state.intf, legs: state.legs, ...before }).refusals.map(refusalKey));
+    const held = new Set(checkInterfacePath({ intf: state.intf, legs: state.legs, ...before }).refusals.map(refusalKeys(before)));
     const checked = checkInterfacePath({ intf: state.intf, legs: state.legs, ...after });
-    const blockers: InterfaceChangeBlocker[] = checked.refusals.filter((refusal) => !held.has(refusalKey(refusal))).map((refusal) => ({
+    const afterKey = refusalKeys(after);
+    const blockers: InterfaceChangeBlocker[] = checked.refusals.filter((refusal) => !held.has(afterKey(refusal))).map((refusal) => ({
       code: refusal.code, message: PATH_MESSAGES[refusal.code],
       params: { binding: refusal.binding_id, ...(refusal.side ? { side: refusal.side } : {}), ...(refusal.with_binding_id ? { with_binding: refusal.with_binding_id } : {}) },
     }));
@@ -461,6 +495,7 @@ export class InterfaceInstanceCommandsService {
         .map((row) => ({ id: row.id, updated_at: row.updated_at })),
       deployments: [...before.bindings, ...after.bindings].flatMap((binding) => [binding.source, binding.target]),
       company_ids: plan.restriction,
+      link_ids: links.map((link) => link.id),
     });
     const preview: InterfaceInstanceChangePreview = {
       command,
@@ -474,6 +509,7 @@ export class InterfaceInstanceCommandsService {
         ...(plan.removesInstance ? [{ table: 'interface_instances' as const, id: plan.instance!.id }] : []),
       ],
       usages: checked.bindings,
+      signals: checked.signals,
       gaps: {
         created: gaps.gaps.filter((gap) => gap.change === 'created'),
         changed: gaps.gaps.filter((gap) => gap.change === 'changed'),
@@ -521,27 +557,29 @@ export class InterfaceInstanceCommandsService {
       if (restricted) await restrict(row.id);
       log('interface_instances', row.id, 'update', plan.instance, { ...row, company_ids: plan.restriction }, parent);
     }
+    const record = `source_instance_id uuid, target_instance_id uuid,
+      ${VALUES.map((field) => `${field} ${field === 'integration_tool_application_id' ? 'uuid' : 'text'}`).join(', ')}`;
     if (plan.created.length) {
       const rows: BindingRow[] = await mg.query(
         `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment,
                                          interface_leg_id, source_instance_id, target_instance_id, ${VALUES.join(', ')})
          SELECT $1, $2, $3, $4, x.interface_leg_id, x.source_instance_id, x.target_instance_id, ${VALUES.map((field) => `x.${field}`).join(', ')}
-           FROM jsonb_to_recordset($5::jsonb) AS x(interface_leg_id uuid, source_instance_id uuid, target_instance_id uuid,
-                ${VALUES.map((field) => `${field} ${field === 'integration_tool_application_id' ? 'uuid' : 'text'}`).join(', ')})
+           FROM jsonb_to_recordset($5::jsonb) AS x(interface_leg_id uuid, ${record})
          RETURNING *`,
         [tenantId, plan.interfaceId, instanceId, plan.environment, JSON.stringify(plan.created.map(({ key, values, ...ends }) => ({ ...ends, ...values })))],
       );
       for (const row of rows) log('interface_bindings', row.id, 'create', null, row);
     }
-    if (plan.updated) {
-      const next = plan.updated.after;
-      const [row] = await mg.query(
-        `WITH changed AS (UPDATE interface_bindings SET source_instance_id = $3, target_instance_id = $4,
-                ${VALUES.map((field, i) => `${field} = $${i + 5}`).join(', ')}, updated_at = now()
-          WHERE tenant_id = $1 AND id = $2 RETURNING *) SELECT * FROM changed`,
-        [tenantId, next.id, next.source_instance_id, next.target_instance_id, ...VALUES.map((field) => next[field])],
+    if (plan.updated.length) {
+      const rows: BindingRow[] = await mg.query(
+        `WITH changed AS (UPDATE interface_bindings b SET source_instance_id = x.source_instance_id, target_instance_id = x.target_instance_id,
+                ${VALUES.map((field) => `${field} = x.${field}`).join(', ')}, updated_at = now()
+           FROM jsonb_to_recordset($2::jsonb) AS x(id uuid, ${record})
+          WHERE b.tenant_id = $1 AND b.id = x.id RETURNING b.*) SELECT * FROM changed ORDER BY id`,
+        [tenantId, JSON.stringify(plan.updated.map(({ after }) => Object.fromEntries(['id', ...ENDS, ...VALUES].map((field) => [field, after[field]]))))],
       );
-      log('interface_bindings', row.id, 'update', plan.updated.before, row);
+      const before = new Map(plan.updated.map((change) => [change.before.id, change.before]));
+      for (const row of rows) log('interface_bindings', row.id, 'update', before.get(row.id), row);
     }
     if (plan.removed.length) {
       // Their private network links go with them (cascade); no connection is deleted.

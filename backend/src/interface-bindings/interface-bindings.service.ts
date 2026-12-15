@@ -324,7 +324,7 @@ export class InterfaceBindingsService {
         ? (await this.ensureIntegrationTool(payload.integration_tool_application_id, tenantId, mg)).id
         : null,
     });
-    binding.interface_instance_id = await resolveSingleInterfaceInstance(mg, tenantId, parents, binding);
+    binding.interface_instance_id = await resolveSingleInterfaceInstance(parents, binding);
     const saved = await repo.save(binding);
     await this.audit.log(
       { table: 'interface_bindings', recordId: saved.id, action: 'create', before: null, after: saved, userId, ...opts?.audit },
@@ -416,7 +416,7 @@ export class InterfaceBindingsService {
         : null;
     }
     if (!existing.interface_instance_id || existing.environment !== before.environment) {
-      existing.interface_instance_id = await resolveSingleInterfaceInstance(mg, tenantId, parents, existing);
+      existing.interface_instance_id = await resolveSingleInterfaceInstance(parents, existing);
     }
     existing.updated_at = new Date();
     const saved = await repo.save(existing);

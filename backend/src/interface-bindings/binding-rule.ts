@@ -392,19 +392,17 @@ function pathInRule(world: RuleWorld, interfaceId: string, environment: string, 
   if ('interface_instance_id' in path) {
     instance = world.interfaceInstances.get(path.interface_instance_id.toLowerCase());
     if (instance?.interface_id !== interfaceId) throw new NotFoundException('Interface instance not found');
-    if (instance.environment !== environment) throw new BadRequestException('Interface instance environment mismatch');
+    if (instance.environment !== environment) {
+      throw interfaceBadRequest('INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS', 'The environment does not match the flow.', { environment });
+    }
   } else {
     instance = { id: PROPOSED_INSTANCE, interface_id: interfaceId, environment, restriction: Array.from(new Set(path.restriction)) };
     world.interfaceInstances.set(PROPOSED_INSTANCE, instance);
   }
   const scope = new Set(worldInterfaceCompanies(world, intf));
-  const outside = instance.restriction.filter((id) => !scope.has(id));
-  if (outside.length > 0) {
-    // A company unknown to the interface's world is named by nobody: no name, nothing revealed.
-    const names = outside.map((id) => world.companyNames.get(id)).filter((name): name is string => !!name)
-      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })).join(', ');
-    throw interfaceBadRequest('INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE',
-      'The companies of this flow must be among the companies of its interface.', { companies: names });
+  if (instance.restriction.some((id) => !scope.has(id))) {
+    // No company named: nothing revealed of a company the author may not read.
+    throw interfaceBadRequest('INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', 'The companies of this flow must be among the companies of its interface.', {});
   }
   return instance.id;
 }

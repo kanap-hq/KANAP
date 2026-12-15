@@ -21,8 +21,8 @@ export type PathInterface = {
 /** A leg of the interface (`readEffectiveLegs` rows fit). */
 export type PathLeg = { id: string; interface_id: string; leg_type: string; from_role: string; to_role: string };
 
-/** A deployment as stored: its own application and environment. */
-export type PathDeployment = { id: string; application_id: string; environment: string };
+/** A deployment as stored: its own application and environment (null for a deployment no longer found). */
+export type PathDeployment = { id: string; application_id: string | null; environment: string | null };
 
 /** A binding of the instance: `id` is the binding's id, or a key the caller gives a proposed binding. */
 export type PathBinding = { id: string; interface_leg_id: string; source: PathDeployment; target: PathDeployment };
@@ -38,8 +38,8 @@ export type PathBindingEnvironments = {
   interface_leg_id: string;
   source_instance_id: string;
   target_instance_id: string;
-  source_environment: string;
-  target_environment: string;
+  source_environment: string | null;
+  target_environment: string | null;
   cross_environment: boolean | null;
   outside_interface_instance_environment: boolean | null;
 };
@@ -88,7 +88,7 @@ export function bindingEnvironments(environment: string, binding: PathBinding): 
 export function checkInterfacePath(input: InterfacePathInput): InterfacePathCheck {
   const { intf } = input;
   const legs = new Map(input.legs.filter((leg) => leg.interface_id === intf.id).map((leg) => [leg.id, leg]));
-  const middleware = new Set(intf.middleware_application_ids);
+  const middleware = new Set<string | null>(intf.middleware_application_ids);
   const refusals: PathRefusal[] = [];
   const signals: PathSignal[] = [];
   const cells = new Map<string, PathBinding[]>();
@@ -183,8 +183,10 @@ export type InterfaceChangeParts = {
   user_id: string | null;
   operation: string;
   usages: ReadonlyArray<{ id: string; updated_at: Date | string }>;
-  deployments: ReadonlyArray<{ id: string; environment: string }>;
+  deployments: ReadonlyArray<{ id: string; environment: string | null }>;
   company_ids: readonly string[];
+  /** The network links a removal takes with its bindings. */
+  link_ids?: readonly string[];
 };
 
 /** sha256 of a sorted, stable shape (the `fingerprintOf` method of the guided company removal). */
@@ -198,6 +200,7 @@ export function interfaceChangeFingerprint(parts: InterfaceChangeParts): string 
     usages: sorted(parts.usages.map((usage) => `${usage.id}|${version(usage.updated_at)}`)),
     deployments: sorted(parts.deployments.map((deployment) => `${deployment.id}|${deployment.environment}`)),
     companies: sorted([...parts.company_ids]),
+    links: sorted([...(parts.link_ids ?? [])]),
   };
   return createHash('sha256').update(JSON.stringify(shape)).digest('hex').slice(0, 32);
 }

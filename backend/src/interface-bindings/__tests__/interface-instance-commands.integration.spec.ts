@@ -127,9 +127,10 @@ async function twoProductions() {
         'INTERFACE_PATH_DUPLICATE_CELL');
       const { bindings } = services(manager);
       const choice = await refused(runner, tenantId, () => bindings.create(route.id, route.load, tenantId, null, { manager }), 'INTERFACE_INSTANCE_CHOICE_REQUIRED');
-      assert.deepEqual(choice.interface_instances, [
-        { id: north!.id, name: 'North', environment: 'prod' }, { id: south!.id, name: 'South', environment: 'prod' },
-      ].sort((a, b) => a.name.localeCompare(b.name)));
+      assert.deepEqual(choice, {
+        code: 'INTERFACE_INSTANCE_CHOICE_REQUIRED', message: 'Several flows of this interface use this environment. Choose the flow.',
+        params: { environment: 'prod' }, interface_instances: [north!.id, south!.id].sort().map((id) => ({ id, environment: 'prod' })),
+      }, 'no name: the readers check the right to read them');
       const loaded = await commands.apply({ operation: 'create_binding', interface_instance_id: north!.id, ...route.load }, actor, opts);
       assert.equal(loaded?.usage_count, 2);
       const columns = await runner.query(
@@ -226,8 +227,15 @@ async function companyRestriction() {
     const update = (fields: object) => ({ operation: 'update_instance', interface_instance_id: path!.id, ...fields });
     const broken = await refused(runner, tenantId, apply(update({ company_ids: [south] })), 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE');
     assert.deepEqual(broken.blockers.map((blocker: any) => blocker.params.binding), [path!.usages[0].id]);
-    await refused(runner, tenantId, apply(update({ company_ids: [randomUUID()] })), 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE');
-    await refused(runner, tenantId, apply(update({ environment: 'qa' })), 'INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS');
+    const otherCompany = await company('Elsewhere');
+    for (const company_ids of [[randomUUID()], [otherCompany]]) {
+      const scope = await refused(runner, tenantId, apply(update({ company_ids })), 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE');
+      assert.deepEqual(scope.blockers, [{
+        code: 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', message: 'The companies of this flow must be among the companies of its interface.', params: {},
+      }], 'no company named');
+    }
+    const contradicts = await refused(runner, tenantId, apply(update({ environment: 'qa' })), 'INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS');
+    assert.deepEqual(contradicts, { code: 'INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS', message: 'The environment does not match the flow.', params: { environment: 'qa' } });
     const renamed = await commands.apply(update({ name: ' North site ', company_ids: [] }), actor, opts);
     assert.deepEqual([renamed?.name, renamed?.restriction], ['North site', []]);
     const history = await runner.query(
@@ -260,7 +268,11 @@ async function lastBinding() {
     assert.equal(preview.requires_confirmation, true);
     assert.deepEqual(preview.removes.map((item) => item.table), ['interface_bindings', 'interface_instances']);
     await refused(runner, tenantId, () => commands.apply(last, actor, opts), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
-    assert.equal(await commands.apply(last, actor, { ...opts, fingerprint: preview.fingerprint }), null);
+    await linked(idOf(route.extract.interface_leg_id));
+    await refused(runner, tenantId, () => commands.apply(last, actor, { ...opts, fingerprint: preview.fingerprint }), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
+    const again = await commands.preview(last, actor, opts);
+    assert.deepEqual(again.removes.map((item) => item.table), ['interface_bindings', 'interface_connection_links', 'interface_instances'], 'the link added since');
+    assert.equal(await commands.apply(last, actor, { ...opts, fingerprint: again.fingerprint }), null);
 
     const qa = await create('qa', [route.qaExtract, route.qaLoad]);
     await linked(qa!.usages[0].id);
@@ -269,7 +281,7 @@ async function lastBinding() {
       [false, ['interface_bindings', 'interface_bindings', 'interface_connection_links', 'interface_instances']]);
     assert.equal(await commands.apply({ operation: 'delete_instance', interface_instance_id: qa!.id }, actor, opts), null);
     const left = await counts(runner, tenantId);
-    assert.deepEqual([left.interface_instances, left.interface_bindings, left.interface_connection_links, left.connections], [0, 0, 0, 2]);
+    assert.deepEqual([left.interface_instances, left.interface_bindings, left.interface_connection_links, left.connections], [0, 0, 0, 3]);
     const removed = await runner.query(
       `SELECT table_name, count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND action = 'delete' GROUP BY table_name ORDER BY table_name`, [tenantId]);
     assert.deepEqual(removed, [{ table_name: 'interface_bindings', n: 4 }, { table_name: 'interface_instances', n: 2 }], 'one removal entry per flow');
@@ -300,27 +312,180 @@ async function rights() {
   });
 }
 
-/** The number of statements does not depend on the number of bindings of the command. */
+/** A stored anomaly (a relay no longer declared) is tolerated while its deployment stays put; a moved end is checked again. */
+async function storedAnomaly() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, commands, actor, opts } = await setup(runner, 'anomaly');
+    const f = await seedFlow(runner, tenantId, 'via_middleware');
+    const app = async (name: string) => String((await runner.query('INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, name]))[0].id);
+    const sourceProd = await f.deploy(f.source), hubProd = await f.deploy(f.hub), targetProd = await f.deploy(f.target);
+    const sourceQa = await f.deploy(f.source, 'qa'), hubQa = await f.deploy(f.hub, 'qa');
+    const relay = await f.deploy(await app('Relay')), bus = await app('Bus'), busProd = await f.deploy(bus);
+    const create = (environment: string, source: string, target: string) =>
+      commands.apply({ operation: 'create_instance', interface_id: f.intf, environment, bindings: [bind(f.legs[0], source, target)] }, actor, opts);
+    const path = await create('prod', sourceProd, hubProd), qa = await create('qa', sourceQa, hubQa);
+    await runner.query('DELETE FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2', [tenantId, f.intf]);
+    await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [tenantId, f.intf, bus]);
+    const accepted = async (command: object) => {
+      const preview = await commands.preview(command, actor, opts);
+      assert.deepEqual(preview.blockers, [], JSON.stringify(command));
+      return commands.apply(command, actor, { ...opts, fingerprint: preview.fingerprint });
+    };
+    const extract = path!.usages[0].id;
+    const move = (fields: object) => ({ operation: 'update_binding', interface_binding_id: extract, ...fields });
+    await accepted({ operation: 'update_instance', interface_instance_id: path!.id, name: 'Night' });
+    await accepted(move({ env_notes: 'Hourly' }));
+    assert.deepEqual((await commands.preview({ operation: 'delete_instance', interface_instance_id: path!.id }, actor, opts)).blockers, []);
+    for (const [fields, code] of [[{ target_instance_id: relay }, 'INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED'], [{ source_instance_id: targetProd }, 'INTERFACE_PATH_WRONG_APPLICATION']] as const) {
+      assert.deepEqual((await commands.preview(move(fields), actor, opts)).blockers.map((blocker) => blocker.code), [code]);
+      await refused(runner, tenantId, () => commands.apply(move(fields), actor, opts), code);
+    }
+    const moved = await accepted(move({ target_instance_id: busProd }));
+    assert.equal(moved?.usages[0].target_instance_id, busProd, 'a declared relay');
+    assert.equal(await accepted({ operation: 'delete_binding', interface_binding_id: qa!.usages[0].id }), null, 'the binding and its flow removed');
+  });
+}
+
+/** A stored binding whose deployment is gone does not block the flow; a command naming that deployment is refused. */
+async function deploymentGone() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, commands, actor, opts } = await setup(runner, 'gone');
+    const f = await seedFlow(runner, tenantId, 'direct', 2);
+    const erp = await f.deploy(f.source), wh = await f.deploy(f.target), lost = await f.deploy(f.target, 'prod', 'Lost');
+    const path = await commands.apply({ operation: 'create_instance', interface_id: f.intf, environment: 'prod',
+      bindings: [bind(f.legs[0], erp, wh), bind(f.legs[1], erp, lost)] }, actor, opts);
+    const kept = path!.usages.find((usage) => usage.interface_leg_id === f.legs[0])!.id;
+    const orphan = path!.usages.find((usage) => usage.interface_leg_id === f.legs[1])!.id;
+    // Rolled back with the transaction: a deployment removed before the cascade existed.
+    await runner.query('ALTER TABLE interface_bindings DROP CONSTRAINT fk_interface_bindings_target');
+    await runner.query('DELETE FROM app_instances WHERE tenant_id = $1 AND id = $2', [tenantId, lost]);
+    const rename = { operation: 'update_instance', interface_instance_id: path!.id, name: 'Kept' };
+    const preview = await commands.preview(rename, actor, opts);
+    assert.deepEqual([preview.blockers, preview.requires_confirmation], [[], false]);
+    assert.equal(preview.usages.find((usage) => usage.id === orphan)?.target_environment, null);
+    assert.equal((await commands.apply(rename, actor, opts))?.name, 'Kept');
+    const named = await refused(runner, tenantId,
+      () => commands.apply({ operation: 'update_binding', interface_binding_id: kept, target_instance_id: lost }, actor, opts), 'INTERFACE_BINDING_DEPLOYMENT_NOT_FOUND');
+    assert.deepEqual(named.params, { binding: kept });
+    assert.equal((await commands.apply({ operation: 'delete_binding', interface_binding_id: orphan }, actor, opts))?.usage_count, 1);
+  });
+}
+
+/** T03 and a path 1/3 through the commands: the preview signals a missing relay and the empty legs. */
+async function previewSignals() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, commands, actor, opts } = await setup(runner, 'signals');
+    const f = await seedFlow(runner, tenantId, 'via_middleware');
+    const [extract, transform, load] = f.legs;
+    const source = await f.deploy(f.source), north = await f.deploy(f.hub, 'prod', 'North'), south = await f.deploy(f.hub, 'prod', 'South');
+    const target = await f.deploy(f.target);
+    const create = (bindings: object[]) => ({ operation: 'create_instance', interface_id: f.intf, environment: 'prod', bindings });
+    const partial = await commands.preview(create([bind(extract, source, north)]), actor, opts);
+    assert.deepEqual(partial.signals, [{ code: 'INTERFACE_PATH_INCOMPLETE', interface_leg_ids: [transform, load] }]);
+    const t03 = await commands.preview(create([bind(extract, source, north), bind(load, south, target)]), actor, opts);
+    assert.deepEqual([t03.blockers, t03.signals], [[], [
+      { code: 'INTERFACE_PATH_MISSING_RELAY', binding_ids: ['new:0', 'new:1'] }, { code: 'INTERFACE_PATH_INCOMPLETE', interface_leg_ids: [transform] },
+    ]]);
+  });
+}
+
+/** A grouped correction of a path: the relay moved in one command, checked on the final path only. */
+async function groupedCorrection() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, commands, actor, opts } = await setup(runner, 'grouped');
+    const f = await seedFlow(runner, tenantId, 'via_middleware');
+    const [extract, transform, load] = f.legs;
+    const source = await f.deploy(f.source), target = await f.deploy(f.target);
+    const first = await f.deploy(f.hub, 'prod', 'First'), second = await f.deploy(f.hub, 'prod', 'Second'), qaHub = await f.deploy(f.hub, 'qa');
+    const path = await commands.apply({ operation: 'create_instance', interface_id: f.intf, environment: 'prod',
+      bindings: [bind(extract, source, first), bind(transform, first, first), bind(load, first, target)] }, actor, opts);
+    const idOf = (leg: string) => path!.usages.find((usage) => usage.interface_leg_id === leg)!.id;
+    const relayTo = (hub: string) => [
+      { interface_binding_id: idOf(extract), target_instance_id: hub },
+      { interface_binding_id: idOf(transform), source_instance_id: hub, target_instance_id: hub },
+      { interface_binding_id: idOf(load), source_instance_id: hub },
+    ];
+    const group = (bindings: object[]) => ({ operation: 'update_bindings', interface_instance_id: path!.id, bindings });
+    for (const edit of relayTo(second)) {
+      await refused(runner, tenantId, () => commands.apply({ operation: 'update_binding', ...edit }, actor, opts), 'INTERFACE_PATH_CONTRADICTS_STEP');
+    }
+    const other = await commands.apply({ operation: 'create_instance', interface_id: f.intf, environment: 'qa', bindings: [bind(transform, qaHub, qaHub)] }, actor, opts);
+    const invalid = { code: 'INTERFACE_COMMAND_INVALID', message: 'This change is not valid.' };
+    assert.deepEqual(await refused(runner, tenantId, () => commands.apply(group([]), actor, opts), invalid.code), { ...invalid, params: { field: 'bindings' } });
+    assert.deepEqual(await refused(runner, tenantId, () => commands.apply(group([relayTo(second)[0], relayTo(first)[0]]), actor, opts), invalid.code),
+      { ...invalid, params: { field: 'bindings.1.interface_binding_id' } });
+    await refused(runner, tenantId, () => commands.apply(group([...relayTo(second), { interface_binding_id: other!.usages[0].id, env_notes: 'x' }]), actor, opts),
+      'INTERFACE_BINDING_NOT_FOUND');
+    const preview = await commands.preview(group(relayTo(second)), actor, opts);
+    assert.deepEqual([preview.blockers, preview.requires_confirmation], [[], false]);
+    const sourceRef = randomUUID();
+    const moved = await commands.apply(group(relayTo(second)), actor, { ...opts, audit: { sourceRef } });
+    assert.deepEqual(Object.fromEntries(moved!.usages.map((usage) => [usage.interface_leg_id, [usage.source_instance_id, usage.target_instance_id]])),
+      { [extract]: [source, second], [transform]: [second, second], [load]: [second, target] });
+    assert.equal(moved?.continuity, 'continuous');
+    const history = await runner.query('SELECT table_name, action, count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND source_ref = $2 GROUP BY 1, 2',
+      [tenantId, sourceRef]);
+    assert.deepEqual(history, [{ table_name: 'interface_bindings', action: 'update', n: 3 }]);
+    const toQa = group(relayTo(qaHub));
+    const crossing = await commands.preview(toQa, actor, opts);
+    assert.deepEqual([crossing.blockers, crossing.requires_confirmation, crossing.gaps.created.length], [[], true, 3]);
+    await refused(runner, tenantId, () => commands.apply(toQa, actor, opts), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
+    assert.equal((await commands.apply(toQa, actor, { ...opts, fingerprint: crossing.fingerprint }))?.used_environments.length, 2);
+  });
+}
+
+/** `update_binding` creating a gap between environments needs a confirmation; a private value on that binding then needs none. */
+async function gapThenValue() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, commands, actor, opts } = await setup(runner, 'gap');
+    const f = await seedFlow(runner, tenantId, 'direct');
+    const erp = await f.deploy(f.source), wh = await f.deploy(f.target), whDev = await f.deploy(f.target, 'dev');
+    const path = await commands.apply({ operation: 'create_instance', interface_id: f.intf, environment: 'prod', bindings: [bind(f.legs[0], erp, wh)] }, actor, opts);
+    const edit = (fields: object) => ({ operation: 'update_binding', interface_binding_id: path!.usages[0].id, ...fields });
+    const preview = await commands.preview(edit({ target_instance_id: whDev }), actor, opts);
+    assert.deepEqual([preview.requires_confirmation, preview.gaps.created.length], [true, 1]);
+    await refused(runner, tenantId, () => commands.apply(edit({ target_instance_id: whDev }), actor, opts), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
+    await commands.apply(edit({ target_instance_id: whDev }), actor, { ...opts, fingerprint: preview.fingerprint });
+    const noted = await commands.apply(edit({ env_notes: 'Hourly' }), actor, opts);
+    assert.deepEqual([noted?.usages[0].env_notes, noted?.cross_environment], ['Hourly', true]);
+  });
+}
+
+/** The number of statements does not depend on the number of bindings: preview, creation, grouped edit, restriction, removal. */
 async function constantStatements() {
   await inRolledBackTransaction(async (runner) => {
     const { tenantId, commands, actor, opts } = await setup(runner, 'statements');
-    const statements = async (n: number) => {
-      const f = await seedFlow(runner, tenantId, 'direct', 30);
-      const source = await f.deploy(f.source), target = await f.deploy(f.target);
-      const command = { operation: 'create_instance', interface_id: f.intf, environment: 'prod', bindings: f.legs.slice(0, n).map((leg) => bind(leg, source, target)) };
-      await commands.preview(command, actor, opts);
+    const counts: Record<string, number> = {};
+    const counted = async <T>(name: string, run: () => Promise<T>): Promise<T> => {
       const query = runner.query.bind(runner);
-      let count = 0;
-      runner.query = ((...args: Parameters<QueryRunner['query']>) => { count++; return query(...args); }) as QueryRunner['query'];
+      counts[name] = 0;
+      runner.query = ((...args: Parameters<QueryRunner['query']>) => { counts[name]++; return query(...args); }) as QueryRunner['query'];
       try {
-        const path = await commands.apply(command, actor, opts);
-        assert.equal(path?.usage_count, n);
+        return await run();
       } finally {
         runner.query = query;
       }
-      return count;
     };
-    assert.equal(await statements(30), await statements(1));
+    const statements = async (n: number) => {
+      const f = await seedFlow(runner, tenantId, 'direct', 30);
+      const source = await f.deploy(f.source), target = await f.deploy(f.target);
+      const [company] = await runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Lyon') RETURNING id`, [tenantId, `North ${n}`]);
+      await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) SELECT $1, unnest($2::uuid[]), $3',
+        [tenantId, [f.source, f.target], company.id]);
+      await runner.query(`INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id)
+        SELECT $1, unnest($2::uuid[]), unnest($3::uuid[]), $4`, [tenantId, [f.source, f.target], [source, target], company.id]);
+      const command = { operation: 'create_instance', interface_id: f.intf, environment: 'prod', bindings: f.legs.slice(0, n).map((leg) => bind(leg, source, target)) };
+      await commands.preview(command, actor, opts);
+      await counted('preview', () => commands.preview(command, actor, opts));
+      const path = await counted('create', () => commands.apply(command, actor, opts));
+      assert.equal(path?.usage_count, n);
+      const bindings = path!.usages.map((usage) => ({ interface_binding_id: usage.id, env_notes: 'Hourly' }));
+      await counted('update_bindings', () => commands.apply({ operation: 'update_bindings', interface_instance_id: path!.id, bindings }, actor, opts));
+      await counted('restriction', () => commands.apply({ operation: 'update_instance', interface_instance_id: path!.id, company_ids: [company.id] }, actor, opts));
+      assert.equal(await counted('delete_instance', () => commands.apply({ operation: 'delete_instance', interface_instance_id: path!.id }, actor, opts)), null);
+      return { ...counts };
+    };
+    assert.deepEqual(await statements(30), await statements(1));
   });
 }
 
@@ -332,5 +497,10 @@ void runSpecs('interface-instance-commands', [
   ['company restriction of a flow', companyRestriction],
   ['the last binding and a whole flow', lastBinding],
   ['rights and tenant isolation', rights],
+  ['a stored anomaly does not cover a move', storedAnomaly],
+  ['a stored binding whose deployment is gone', deploymentGone],
+  ['T03 and a partial path: signals in the preview', previewSignals],
+  ['a grouped correction of a path', groupedCorrection],
+  ['a gap needs a confirmation, a private value then none', gapThenValue],
   ['statements independent of the bindings', constantStatements],
 ]);
