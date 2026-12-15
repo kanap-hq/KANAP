@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 import { writeAuditLog } from '../../audit/audit.service';
+import { Features } from '../../config/features';
 
 // Lot L3: Plaid deletes one task, contact, location, budget line, connection or interface under
 // preview.
@@ -1063,6 +1064,107 @@ async function testInterfaceDelete(h: Harness, runner: QueryRunner, s: Seed) {
   console.log('  interface refused without the bindings flag, deleted with its bindings and integrated documents, without a library right: OK');
 }
 
+/**
+ * The interface target model (IF08e): a connection linked by a shared configuration to two interfaces
+ * counts both; an interface's delete names its instances, the shared configuration another interface
+ * still uses, the one left without usage and the half-interface left without interface, for an
+ * applications administrator who does not read the infrastructure (no connection named); another
+ * interface taking the half-interface after the preview refuses the approval; the model off, the card
+ * of before, nothing stored.
+ */
+async function testInterfaceTargetModelCards(h: Harness, runner: QueryRunner, s: Seed) {
+  const t = s.tenantId;
+  const id = (sql: string, params: unknown[]) => insertId(runner, sql, [t, ...params]);
+  const deployment = (app: string, environment: string) => id("INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, $3, 'Shared')", [app, environment]);
+  const [erpProd, crmProd, erpQa, crmQa] = [await deployment(s.application, 'prod'), await deployment(s.secondApplication, 'prod'),
+    await deployment(s.application, 'qa'), await deployment(s.secondApplication, 'qa')];
+  const sharedLeg = (name: string) => id(`INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id,
+    trigger_type, integration_pattern, data_format) VALUES ($1, $2, 'extract', $3, $4, 'schedule', 'batch', 'json')`, [name, s.application, s.secondApplication]);
+  const config = (leg: string) => id('INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id) VALUES ($1, $2, $3, $4)',
+    [leg, erpProd, crmProd]);
+  const [sap, crm] = [await sharedLeg('SAP extract'), await sharedLeg('CRM load')];
+  const [sapConfig, crmConfig] = [await config(sap), await config(crm)];
+  const iface = (reference: string, name: string) => id(`INSERT INTO interfaces (tenant_id, interface_reference, name, source_application_id, target_application_id,
+    business_purpose, data_category, integration_route_type) VALUES ($1, $2, $3, $4, $5, 'Flow', 'orders', 'direct')`, [reference, name, s.application, s.secondApplication]);
+  const instance = (intf: string, environment: string, name: string | null) => id(
+    `INSERT INTO interface_instances (tenant_id, interface_id, environment, name, lifecycle) VALUES ($1, $2, $3, $4, 'active')`, [intf, environment, name]);
+  const sharedStep = (intf: string, leg: string, order: number) => id(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, order_index, shared_leg_id)
+    VALUES ($1, $2, 'extract', 'source', 'target', $3, $4)`, [intf, order, leg]);
+  const sharedBinding = (intf: string, path: string, step: string, leg: string, configId: string) => id(
+    `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id,
+       shared_leg_id, shared_config_id, status) VALUES ($1, $2, $3, $4, 'prod', $5, $6, $7, $8, NULL)`, [intf, path, step, erpProd, crmProd, leg, configId]);
+  const orders = await iface('INT-7', 'Shared orders');
+  const stock = await iface('INT-8', 'Shared stock');
+  const ordersProd = await instance(orders, 'prod', null);
+  await sharedBinding(orders, ordersProd, await sharedStep(orders, sap, 1), sap, sapConfig);
+  await sharedBinding(orders, ordersProd, await sharedStep(orders, crm, 2), crm, crmConfig);
+  const ordersQa = await instance(orders, 'qa', 'Nightly');
+  const ownStep = await id(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+    VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', 3)`, [orders]);
+  await id(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id)
+    VALUES ($1, $2, $3, $4, 'qa', $5, $6)`, [orders, ordersQa, ownStep, erpQa, crmQa]);
+  const stockProd = await instance(stock, 'prod', null);
+  await sharedBinding(stock, stockProd, await sharedStep(stock, sap, 1), sap, sapConfig);
+  const network = await id(`INSERT INTO connections (tenant_id, connection_reference, name, topology) VALUES ($1, 'CON-7', 'Shared MQ', 'server_to_server')`, []);
+  await runner.query('INSERT INTO interface_connection_links (tenant_id, connection_id, shared_config_id) VALUES ($1, $2, $3)', [t, network, sapConfig]);
+
+  const before = Features.INTERFACE_TARGET_MODEL;
+  try {
+    // The connection's count, the same with the model off or on: both interfaces lose it through the shared configuration.
+    for (const open of [false, true]) {
+      Features.INTERFACE_TARGET_MODEL = open;
+      const card = await h.previews.createPreview(ctx(runner, s, 'infraMember'), 'delete_record', { entity_type: 'connections', ref: 'CON-7' });
+      assert.ok(String(card.changes.deletion.to).includes('Interfaces that will lose this connection: 2'), String(card.changes.deletion.to));
+      await h.previews.rejectPreview(ctx(runner, s, 'infraMember'), card.preview_id);
+    }
+
+    const context = ctx(runner, s, 'appsAdmin');
+    const ask = { entity_type: 'interfaces', ref: 'INT-7', delete_related_bindings: true };
+    const stored = async (previewId: string) => (await runner.query('SELECT current_values FROM ai_mutation_previews WHERE id = $1', [previewId]))[0].current_values;
+    // The model off: the card of before, written out, and nothing more stored.
+    Features.INTERFACE_TARGET_MODEL = false;
+    const off = await h.previews.createPreview(context, 'delete_record', ask);
+    assert.equal(off.changes.deletion.to, '- Bindings: 3\n- Links to applications: 2\n\nThe connections stay.');
+    assert.equal((await stored(off.preview_id)).interface_sharing, undefined);
+    await h.previews.rejectPreview(context, off.preview_id);
+
+    Features.INTERFACE_TARGET_MODEL = true;
+    const first = await h.previews.createPreview(context, 'delete_record', ask);
+    const impact = String(first.changes.deletion.to);
+    assert.equal(impact, [
+      '- Bindings: 3',
+      '- Links to applications: 2',
+      '- Instances deleted: Prod, QA · Nightly',
+      '- Shared configurations that lose a usage (kept): SAP extract (Prod, 1 usage left)',
+      '- Shared configurations left without usage (kept): CRM load (Prod)',
+      '- Half-interfaces left without interface (kept): CRM load',
+      '',
+      'The connections stay.',
+    ].join('\n'));
+    // No infrastructure read: the network flow the shared configuration links is not named.
+    assert.ok(!/CON-7|Shared MQ/.test(JSON.stringify(first.changes)), impact);
+    // Another interface takes the half-interface after the preview: the approval is refused, nothing deleted.
+    const taken = await sharedStep(stock, crm, 2);
+    const refused = await h.previews.executePreview(context, first.preview_id);
+    assert.equal(refused.status, 'failed');
+    assert.equal(refused.error_message, 'Interface changed after the preview was created.');
+    assert.equal(await count(runner, 'interfaces', 'tenant_id = $1 AND id = $2', [t, orders]), 1);
+    await runner.query('DELETE FROM interface_legs WHERE tenant_id = $1 AND id = $2', [t, taken]);
+
+    const preview = await h.previews.createPreview(context, 'delete_record', ask);
+    assert.equal(preview.changes.deletion.to, impact, 'the same card once the state is back');
+    const executed = await h.previews.executePreview(context, preview.preview_id);
+    assert.equal(executed.status, 'executed', executed.error_message ?? '');
+    assert.equal(await count(runner, 'interface_instances', 'tenant_id = $1 AND interface_id = $2', [t, orders]), 0, 'its instances go');
+    assert.equal(await count(runner, 'interface_shared_configs', 'tenant_id = $1 AND id = ANY($2::uuid[])', [t, [sapConfig, crmConfig]]), 2, 'the configurations stay');
+    assert.equal(await count(runner, 'interface_shared_legs', 'tenant_id = $1 AND id = ANY($2::uuid[])', [t, [sap, crm]]), 2, 'the half-interfaces stay');
+    assert.equal(await count(runner, 'interface_connection_links', 'tenant_id = $1 AND connection_id = $2', [t, network]), 1, 'the shared link stays');
+  } finally {
+    Features.INTERFACE_TARGET_MODEL = before;
+  }
+  console.log('  interface target model: connection counted through a shared configuration, interface delete names instances and shared pieces: OK');
+}
+
 async function testDocumentRefusals(h: Harness, runner: QueryRunner, s: Seed) {
   // A Knowledge member may not delete a document: the route is its administrator's.
   const member = await refusal(() => h.previews.createPreview(ctx(runner, s, 'knowledgeMember'), 'delete_record', {
@@ -1263,6 +1365,7 @@ async function run() {
       await testCapexLineDelete(harness, runner, s);
       await testConnectionDelete(harness, runner, s);
       await testInterfaceDelete(harness, runner, s);
+      await testInterfaceTargetModelCards(harness, runner, s);
       await testDocumentRefusals(harness, runner, s);
       await testDocumentDelete(harness, runner, s);
       await testReaderRefused(harness, runner, s);

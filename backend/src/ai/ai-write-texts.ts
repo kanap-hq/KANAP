@@ -1378,6 +1378,22 @@ export type AiDeleteImpact = {
   inReview?: boolean;
   /** The person holding the document's edit lock, when it is not the deleter. */
   lockHolder?: string | null;
+  /** An interface's instances and shared pieces (interface target model only): named lines after the counts. */
+  sharing?: AiInterfaceDeleteSharing;
+};
+
+/**
+ * What an interface's delete says of its instances and of the shared pieces it uses, by name: the
+ * instances deleted with it, the shared configurations that lose its usages (kept, with the usages
+ * of other interfaces left, or left without any) and the half-interfaces no other interface uses
+ * (kept). `environment`: a code where it is stored, the language's name where it is presented.
+ */
+export type AiInterfaceDeleteSharing = {
+  /** `unnamed`: 0 for the only instance without a name among several of its environment, n for the n-th of several. */
+  instances: Array<{ environment: string; name: string | null; unnamed?: number }>;
+  configs_kept: Array<{ name: string; environment: string; usages: number }>;
+  configs_unused: Array<{ name: string; environment: string }>;
+  legs_unused: string[];
 };
 
 type DeleteImpactRow = {
@@ -1488,6 +1504,64 @@ const DELETE_IMPACT_CLOSING: Record<string, Texts> = {
   interfaces: { en: 'The connections stay.', fr: 'Les connexions sont conservées.', de: 'Die Verbindungen bleiben erhalten.', es: 'Las conexiones se conservan.' },
 };
 
+/** The names an interface delete's line shows before it counts the rest (`+3`). */
+export const DELETE_SHARING_NAMED = 10;
+
+const DELETE_SHARING_LABELS: Record<'instances' | 'configs_kept' | 'configs_unused' | 'legs_unused', Texts> = {
+  instances: { en: 'Instances deleted', fr: 'Instances supprimées', de: 'Gelöschte Instanzen', es: 'Instancias eliminadas' },
+  configs_kept: {
+    en: 'Shared configurations that lose a usage (kept)',
+    fr: 'Configurations partagées qui perdent un usage (conservées)',
+    de: 'Gemeinsame Konfigurationen, die eine Verwendung verlieren (bleiben erhalten)',
+    es: 'Configuraciones compartidas que pierden un uso (se conservan)',
+  },
+  configs_unused: {
+    en: 'Shared configurations left without usage (kept)',
+    fr: 'Configurations partagées qui restent sans usage (conservées)',
+    de: 'Gemeinsame Konfigurationen ohne weitere Verwendung (bleiben erhalten)',
+    es: 'Configuraciones compartidas que quedan sin uso (se conservan)',
+  },
+  legs_unused: {
+    en: 'Half-interfaces left without interface (kept)',
+    fr: 'Demi-interfaces qui restent sans interface (conservées)',
+    de: 'Halbschnittstellen ohne Schnittstelle (bleiben erhalten)',
+    es: 'Medias interfaces que quedan sin interfaz (se conservan)',
+  },
+};
+
+/** "No name", "No name 2": an instance without a name among several of its environment, as its tab says it. */
+function unnamedInstanceText(language: AiWriteLanguage, rank: number): string {
+  const word = { en: 'No name', fr: 'Sans nom', de: 'Ohne Namen', es: 'Sin nombre' }[language];
+  return rank > 0 ? `${word} ${rank}` : word;
+}
+
+/** "2 usages left": the usages of other interfaces a shared configuration keeps. */
+function usagesLeftText(language: AiWriteLanguage, total: number): string {
+  const one = total === 1;
+  return {
+    en: `${total} ${one ? 'usage' : 'usages'} left`,
+    fr: `${total} ${one ? 'usage restant' : 'usages restants'}`,
+    de: `${total} ${one ? 'verbleibende Verwendung' : 'verbleibende Verwendungen'}`,
+    es: `${total} ${one ? 'uso restante' : 'usos restantes'}`,
+  }[language];
+}
+
+/** The named lines of an interface's delete: up to `DELETE_SHARING_NAMED` names each, then the rest counted. */
+function deleteSharingLines(language: AiWriteLanguage, sharing: AiInterfaceDeleteSharing, colon: string): string[] {
+  const capped = (names: string[]) => names.length > DELETE_SHARING_NAMED
+    ? [...names.slice(0, DELETE_SHARING_NAMED), `+${names.length - DELETE_SHARING_NAMED}`]
+    : names;
+  const lists: Array<[keyof typeof DELETE_SHARING_LABELS, string[]]> = [
+    ['instances', sharing.instances.map((instance) => [instance.environment,
+      instance.name ?? (instance.unnamed === undefined ? null : unnamedInstanceText(language, instance.unnamed))].filter(Boolean).join(' · '))],
+    ['configs_kept', sharing.configs_kept.map((config) => `${config.name} (${config.environment}, ${usagesLeftText(language, config.usages)})`)],
+    ['configs_unused', sharing.configs_unused.map((config) => `${config.name} (${config.environment})`)],
+    ['legs_unused', sharing.legs_unused],
+  ];
+  return lists.filter(([, names]) => names.length > 0)
+    .map(([key, names]) => `- ${DELETE_SHARING_LABELS[key][language]}${colon}${capped(names).join(', ')}`);
+}
+
 /**
  * The line a document's preview adds when it is in review or locked for editing: the delete stays
  * possible, as the Knowledge screen allows it, so the card says what is true rather than refusing.
@@ -1526,6 +1600,7 @@ export function deletionImpactText(language: AiWriteLanguage, entityType: string
   const shownRows = (DELETE_IMPACT_ROWS[entityType] ?? [])
     .filter((row) => Number(impact.counts?.[row.key] ?? 0) > 0);
   const lines = shownRows.map((row) => `- ${row.labels[language]}${colon}${Number(impact.counts[row.key])}`);
+  if (impact.sharing) lines.push(...deleteSharingLines(language, impact.sharing, colon));
   let showsLink = shownRows.some((row) => row.link === true);
   if (Number(impact.hidden ?? 0) > 0) {
     lines.push(`- ${DELETE_IMPACT_OTHER[language]}${colon}${Number(impact.hidden)}`);

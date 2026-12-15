@@ -3,8 +3,10 @@ import { z } from 'zod';
 import { textOrNull } from '../../../common/text-or-null';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager } from '../../ai.types';
+import { ENVIRONMENT_LABELS } from '../../ai-code-names';
 import {
   AiDeleteImpact,
+  AiInterfaceDeleteSharing,
   AiWriteLanguage,
   deletionImpactText,
   documentDeleteNoticeText,
@@ -13,7 +15,7 @@ import {
   writeActionText,
 } from '../../ai-write-texts';
 import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
-import { AI_DELETE_ENTITY_TYPES, AiDeleteEntityType, AiDeleteMutationSupportService } from '../ai-delete-mutation-support.service';
+import { AI_DELETE_ENTITY_TYPES, AiDeleteEntityType, AiDeleteMutationSupportService, ENVIRONMENT_ARROW } from '../ai-delete-mutation-support.service';
 import { aiDeleteBusinessResource } from '../ai-write-levels';
 
 type DeleteRecordInput = {
@@ -44,13 +46,33 @@ function displayTitle(current: Record<string, unknown>): string {
   return title || ref || 'record';
 }
 
-function impactOf(current: Record<string, unknown>): AiDeleteImpact {
+function impactOf(current: Record<string, unknown>, language: AiWriteLanguage): AiDeleteImpact {
   const counts = current.counts && typeof current.counts === 'object' && !Array.isArray(current.counts)
     ? current.counts as Record<string, unknown>
     : {};
+  const sharing = sharingOf(current.interface_sharing, language);
   return {
     counts: Object.fromEntries(Object.entries(counts).map(([key, value]) => [key, Number(value) || 0])),
     ...(Number(current.hidden) > 0 ? { hidden: Number(current.hidden) } : {}),
+    ...(sharing ? { sharing } : {}),
+  };
+}
+
+/** An interface's stored instances and shared pieces, their environments named in the person's language. */
+function sharingOf(value: unknown, language: AiWriteLanguage): AiInterfaceDeleteSharing | null {
+  if (!value || typeof value !== 'object') return null;
+  const stored = value as Partial<AiInterfaceDeleteSharing>;
+  const named = (code: string) => String(code).split(ENVIRONMENT_ARROW)
+    .map((part) => ENVIRONMENT_LABELS[language][part] ?? part).join(ENVIRONMENT_ARROW);
+  const list = <T>(raw: unknown): T[] => (Array.isArray(raw) ? raw as T[] : []);
+  return {
+    instances: list<AiInterfaceDeleteSharing['instances'][number]>(stored.instances)
+      .map((instance) => ({ ...instance, environment: named(instance.environment) })),
+    configs_kept: list<AiInterfaceDeleteSharing['configs_kept'][number]>(stored.configs_kept)
+      .map((config) => ({ ...config, environment: named(config.environment) })),
+    configs_unused: list<AiInterfaceDeleteSharing['configs_unused'][number]>(stored.configs_unused)
+      .map((config) => ({ ...config, environment: named(config.environment) })),
+    legs_unused: list<string>(stored.legs_unused).map(String),
   };
 }
 
@@ -126,6 +148,8 @@ export class DeleteRecordAiMutationOperation implements AiMutationOperation<Dele
         ...(impact.hidden ? { hidden: impact.hidden } : {}),
         ...(impact.inReview ? { in_review: true } : {}),
         ...(impact.lockHolder ? { lock_holder: impact.lockHolder } : {}),
+        // An interface's instances and shared pieces (interface target model only), read again at the approval.
+        ...(impact.sharing ? { interface_sharing: impact.sharing } : {}),
       },
     };
   }
@@ -135,7 +159,7 @@ export class DeleteRecordAiMutationOperation implements AiMutationOperation<Dele
     const entityType = (preview.target_entity_type || preview.mutation_input?.entity_type) as AiDeleteEntityType;
     const noun = NOUNS[entityType] ?? 'record';
     const title = displayTitle(current);
-    const impact = impactOf(current);
+    const impact = impactOf(current, language);
     // A document in review or locked for editing still deletes: one line says so, as the screen.
     impact.notices = documentDeleteNoticeText(language, {
       inReview: current.in_review === true,
