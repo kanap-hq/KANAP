@@ -51,8 +51,8 @@ async function testSharedLegPage(home: Seeded) {
   assert.equal(page.items.length, 5, 'the shared leg, its configuration and its link: five entries, the private link elsewhere');
   findItem(page, 'create');
   assert.equal(findChange(findItem(page, 'update'), 'name').after, 'Orders extract v2', 'its own change reads in words');
-  findChild(page, 'binding', 'create');
-  assert.equal(findChange(findChild(page, 'binding', 'update'), 'status').after, 'active', 'the configuration change reads');
+  findChild(page, 'shared_config', 'create');
+  assert.equal(findChange(findChild(page, 'shared_config', 'update'), 'status').after, 'active', 'the configuration change reads');
   const added = findChange(findChild(page, 'link', 'create'), 'link');
   assert.equal(added.event, 'added');
   assert.equal((added.after as { label?: string }).label, 'Core link', 'the link names its connection');

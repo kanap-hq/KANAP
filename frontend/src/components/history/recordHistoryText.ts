@@ -73,7 +73,7 @@ export type RecordHistorySubject = {
     | 'supplier' | 'budget_line'
     | 'sub_item' | 'leg' | 'set' | 'binding' | 'person' | 'compliance_item' | 'instance' | 'assignment' | 'business_process'
     | 'phase' | 'milestone' | 'time_entry' | 'team' | 'dependency' | 'document' | 'cost_rate' | 'cost_share' | 'cost_item'
-    | 'cost_baseline';
+    | 'cost_baseline' | 'interface_instance' | 'shared_config';
   label?: string | null;
   /** A deployment (or a server of it) whose environment holds several, or which has a name: the rest of its label beside the environment in `label`. */
   deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
@@ -81,6 +81,12 @@ export type RecordHistorySubject = {
   bindingDeployments?: { source: BindingSide | null; target: BindingSide | null };
   /** A binding on a route with several legs: its leg type (`extract`, `transform`, `load`). */
   leg?: string;
+  /** An interface instance's attachment environment (its name, when it has one, in `label`). */
+  environment?: string;
+  /** The name of the interface instance a binding belongs to. */
+  instance?: string;
+  /** What carries a network link: a binding, or a shared configuration (`bindingDeployments`). */
+  carrier?: 'binding' | 'shared_config';
 };
 export type RecordHistoryItem = {
   id: string;
@@ -89,6 +95,8 @@ export type RecordHistoryItem = {
   actor: RecordHistoryActor;
   subject: RecordHistorySubject;
   changes: RecordHistoryChange[];
+  /** An operation that changed several interfaces at once: how many others the reader may read. */
+  scope?: { interfaces: number };
 };
 export type RecordHistoryPage = { items: RecordHistoryItem[]; nextCursor: string | null };
 
@@ -129,7 +137,7 @@ const EVENT_KINDS = new Set([
   'sub_item', 'person', 'owner', 'company', 'dependency', 'country', 'key_identifier', 'interface_leg',
   'mapping_set', 'mapping_group', 'mapping_rule', 'middleware', 'renewal_task', 'instance', 'assignment', 'department', 'suite', 'business_process',
   'task_owner', 'task_viewer', 'phase', 'milestone', 'time_entry', 'it_team', 'business_team',
-  'role', 'permission', 'data_access_node', 'covered_member',
+  'role', 'permission', 'data_access_node', 'covered_member', 'shared_link',
 ]);
 
 /**
@@ -160,6 +168,7 @@ const UNNAMED_KINDS = [
   'relation', 'member', 'hardware', 'support', 'technology_version', 'owner', 'vulnerability',
   'sub_item', 'leg', 'set', 'binding', 'person', 'instance', 'assignment',
   'phase', 'milestone', 'time_entry', 'team', 'dependency', 'criterion_value', 'role',
+  'deployment', 'interface_shared_leg',
 ] as const;
 
 export function isHiddenReference(value: unknown): value is RecordHistoryHiddenReference {
@@ -241,20 +250,30 @@ function namedValue(value: unknown, kind: string, t: Translate): string {
 
 type BindingSide = { environment: string; name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
 
+/** A deployment as the binding screens name it ("Prod · Takeover"), or a deployment gone or withheld. */
+function deploymentText(pieces: BindingSide | RecordHistoryHiddenReference | null, t: Translate, fallback?: string): string {
+  if (isHiddenReference(pieces)) return pieces.deleted ? deletedRecord('deployment', t) : unnamedRecord('deployment', t);
+  if (!pieces) return fallback ?? unnamedRecord('deployment', t);
+  return deploymentLabelFull(t, { ...pieces, alone: false }, environmentText(pieces.environment, t));
+}
+
 /**
  * A binding's environment as the Environments screen names it ("Prod"), or its source and target
- * deployments when either environment holds several ("Prod · Takeover · Kaas BV → Prod"); its leg
- * in front when the route has several ("Extract · Prod").
+ * deployments when either environment holds several ("Prod · Takeover · Kaas BV → Prod"); its
+ * instance's name and its leg in front when it has them ("Extract · North · Prod").
  */
 function bindingText(subject: RecordHistorySubject, t: Translate): string | null {
   if (!subject.label) return null;
   const environment = environmentText(subject.label, t);
   const sides = subject.bindingDeployments;
-  const side = (pieces: BindingSide | null) => (pieces
-    ? deploymentLabelFull(t, { ...pieces, alone: false }, environmentText(pieces.environment, t))
-    : environment);
-  const text = sides ? `${side(sides.source)} → ${side(sides.target)}` : environment;
-  return subject.leg ? `${legTypeLabel(asTFunction(t), subject.leg)} · ${text}` : text;
+  const text = sides ? `${deploymentText(sides.source, t, environment)} → ${deploymentText(sides.target, t, environment)}` : environment;
+  return [subject.leg ? legTypeLabel(asTFunction(t), subject.leg) : null, subject.instance, text].filter(Boolean).join(' · ');
+}
+
+/** A shared configuration by its two deployments ("Prod · Takeover → Prod"). */
+function sharedConfigText(subject: RecordHistorySubject, t: Translate): string {
+  const sides = subject.bindingDeployments;
+  return t('auditLogs.history.sharedConfig', { deployments: `${deploymentText(sides?.source ?? null, t)} → ${deploymentText(sides?.target ?? null, t)}` });
 }
 
 /** An application deployment's environment, as the IT screens name it (`it:enums.environment`). */
@@ -331,9 +350,16 @@ export function historySubjectText(subject: RecordHistorySubject, t: Translate, 
       ? t('auditLogs.history.hop', { index: subject.label })
       : t('auditLogs.history.segment', { index: subject.label });
   }
-  if (subject.kind === 'binding') {
+  if (subject.kind === 'binding' || (subject.kind === 'link' && subject.carrier === 'binding')) {
     const environment = bindingText(subject, t);
     return environment ? t('auditLogs.history.binding', { environment }) : null;
+  }
+  if (subject.kind === 'shared_config' || (subject.kind === 'link' && subject.carrier === 'shared_config')) return sharedConfigText(subject, t);
+  // An interface instance: its name and attachment, or its attachment alone.
+  if (subject.kind === 'interface_instance') {
+    const environment = subject.environment ? environmentText(subject.environment, t) : null;
+    const name = [subject.label, environment].filter(Boolean).join(' · ');
+    return name ? t('auditLogs.history.interfaceInstance', { name }) : null;
   }
   if (subject.kind === 'person') {
     return subject.label || null;
@@ -387,6 +413,11 @@ export function historyChildTitle(item: RecordHistoryItem, t: Translate, table?:
     const kind = (item.changes ?? []).find((change) => change.field === 'cost_baseline_kind')?.after;
     const generic = t('auditLogs.history.costBaseline');
     return typeof kind === 'string' ? t(`auditLogs.history.costBaselineKinds.${kind}`, { defaultValue: generic }) : generic;
+  }
+  // An interface instance's creation lists its companies under its title.
+  if (item.subject.kind === 'interface_instance') {
+    const title = historySubjectText(item.subject, t, table);
+    return title ? t(item.action === 'create' ? 'auditLogs.history.childCreated' : 'auditLogs.history.childDeleted', { title }) : null;
   }
   if ((item.changes ?? []).length > 0) return null;
   // A segment and a binding name their own gender in each language: the generic "{{title}} added"
@@ -564,6 +595,26 @@ function eventLabel(change: RecordHistoryChange, value: unknown, t: Translate): 
     return change.access ? `${node} (${accessText(change.access, t)})` : node;
   }
   return null;
+}
+
+/**
+ * A leg or a binding joining a shared definition (`promoted`: created by the same change) or a
+ * shared configuration (`attached`), or made independent again: words that agree with the subject.
+ */
+function sharingLine(change: RecordHistoryChange, subjectKind: RecordHistorySubject['kind'] | undefined, t: Translate): HistoryLine {
+  const owner = subjectKind === 'binding' ? 'binding' : 'leg';
+  const name = change.after ? namedValue(change.after, 'interface_shared_leg', t) : '';
+  return { text: t(`auditLogs.history.sharing.${owner}.${change.text}`, { name }) };
+}
+
+/** A deployment of a binding or a shared configuration replaced by another, by their labels. */
+function deploymentLine(change: RecordHistoryChange, t: Translate): HistoryLine {
+  const side = change.field === 'source_deployment' ? 'sourceInstance' : 'targetInstance';
+  return {
+    label: t(`it:workspace.interface.bindings.${side}`),
+    before: deploymentText((change.before ?? null) as BindingSide | RecordHistoryHiddenReference | null, t),
+    after: deploymentText((change.after ?? null) as BindingSide | RecordHistoryHiddenReference | null, t),
+  };
 }
 
 function eventLine(change: RecordHistoryChange, context: Pick<HistoryTextContext, 't' | 'locale'>): HistoryLine | null {
@@ -871,7 +922,14 @@ function peopleLine(change: RecordHistoryChange, context: HistoryTextContext): H
 }
 
 /** A changed field: its label, and the side(s) the write carried, or the full sentence of an event. */
-function fieldLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine | null {
+function fieldLine(change: RecordHistoryChange, context: HistoryTextContext, subjectKind?: RecordHistorySubject['kind']): HistoryLine | null {
+  if (change.field === 'sharing' && change.text) return sharingLine(change, subjectKind, context.t);
+  if (change.field === 'source_deployment' || change.field === 'target_deployment') return deploymentLine(change, context.t);
+  // An interface instance moved to another attachment.
+  if (change.field === 'attachment_environment') {
+    const text = (value: unknown) => (typeof value === 'string' && value ? environmentText(value, context.t) : DASH);
+    return { label: context.t('auditLogs.history.attachment'), ...sides(change, text) };
+  }
   // A hidden value speaks through its word: a document body changed, never its text.
   if (change.text) {
     return {
@@ -1040,7 +1098,12 @@ export function historyLines(item: RecordHistoryItem, entryContext: HistoryTextC
           ? changes.map((change) => costLine(change, context))
           : item.subject.kind === 'cost_baseline'
             ? changes.map((change) => costBaselineLine(change, context))
-            : changes.map((change) => fieldLine(change, context));
+            : changes.map((change) => fieldLine(change, context, item.subject.kind));
+  // One change made to several interfaces: how many others it reached (from a shared leg, how many in all).
+  const others = item.scope?.interfaces ?? 0;
+  if (others > 0) {
+    lines.push({ text: context.t(context.table === 'interface_shared_legs' ? 'auditLogs.history.scopeInterfaces' : 'auditLogs.history.scopeOthers', { count: others }) });
+  }
   return lines.filter((line): line is HistoryLine => line !== null);
 }
 

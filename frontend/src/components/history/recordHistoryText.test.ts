@@ -482,6 +482,52 @@ describe('application history entries', () => {
     expect(historyChildTitle(removed, en)).toBe('Binding Load · QA · Takeover → QA removed');
   });
 
+  it('names an interface instance by its name and attachment, and reads its changes', () => {
+    const subject = { kind: 'interface_instance' as const, label: 'North', environment: 'prod' };
+    expect(historySubjectText(subject, en)).toBe('Instance North · Prod');
+    expect(historySubjectText({ kind: 'interface_instance', environment: 'qa' }, fr)).toBe('Instance QA');
+    const company = { kind: 'company', id: ID, label: 'Nord SA', reference: null };
+    const created = { ...item(subject, [{ field: 'company', event: 'added', after: company }]), action: 'create' };
+    expect(historyChildTitle(created, fr)).toBe('Instance North · Prod ajoutée');
+    expect(historyLines(created, { t: en, locale: 'en' })).toEqual([{ text: 'Company added: Nord SA' }]);
+    expect(historyLines(item(subject, [{ field: 'attachment_environment', before: 'qa', after: 'test' }, { field: 'name', before: 'Nord', after: 'North' }]), { t: en, locale: 'en' }))
+      .toEqual([{ label: 'Environment', before: 'QA', after: 'Test' }, { label: 'Name', before: 'Nord', after: 'North' }]);
+  });
+
+  it('reads a leg or a binding becoming shared, attached or independent, and the links it gives', () => {
+    const definition = { kind: 'interface_shared_leg', id: ID, label: 'Records → Hub' };
+    const lines = (subject: RecordHistoryItem['subject'], changes: RecordHistoryChange[], t: Translate) => historyLines(item(subject, changes), { t, locale: 'en' }).map((line) => line.text);
+    expect(lines({ kind: 'set', label: '1' }, [{ field: 'sharing', text: 'attached', after: definition }], en)).toEqual(['Attached to the half-interface Records → Hub']);
+    expect(lines({ kind: 'binding', label: 'prod' }, [
+      { field: 'sharing', text: 'promoted', after: definition },
+      { field: 'shared_link', event: 'removed', before: { kind: 'connection', id: ID, label: 'Core', reference: 'CONN-1' } },
+    ], fr).map((text) => text?.replace(/\s/g, ' '))).toEqual(['Devient partagée (Records → Hub)', 'Lien déplacé vers la configuration partagée : Core (CONN-1)']);
+    expect(lines({ kind: 'binding', label: 'prod' }, [{ field: 'sharing', text: 'attached', after: { hidden: true, kind: 'interface_shared_leg' } }], en))
+      .toEqual(['Attached to the shared configuration of a half-interface']);
+    expect(lines({ kind: 'set', label: '1' }, [{ field: 'sharing', text: 'detached' }], fr)).toEqual(['Rendu indépendant']);
+  });
+
+  it('reads a deployment replaced, and a network link by what carries it', () => {
+    const replaced = item({ kind: 'binding', label: 'prod' }, [{ field: 'source_deployment',
+      before: { environment: 'prod', name: null, companies: null, shared: false }, after: { environment: 'prod', name: 'Takeover', companies: null, shared: false } }]);
+    expect(historyLines(replaced, { t: en, locale: 'en' })).toEqual([{ label: 'Source deployment', before: 'Prod', after: 'Prod · Takeover' }]);
+    const gone = item({ kind: 'shared_config' }, [{ field: 'target_deployment', before: { hidden: true, kind: 'deployment', deleted: true }, after: { environment: 'qa', name: null, companies: null, shared: false } }]);
+    expect(historyLines(gone, { t: fr, locale: 'fr' })).toEqual([{ label: 'Déploiement cible', before: 'un déploiement supprimé', after: 'QA' }]);
+    expect(historySubjectText({ kind: 'link', carrier: 'binding', label: 'prod', leg: 'extract', instance: 'North' }, en)).toBe('Binding Extract · North · Prod');
+    expect(historySubjectText({ kind: 'link', carrier: 'shared_config', bindingDeployments: {
+      source: { environment: 'prod', name: 'Takeover', companies: null, shared: false }, target: { environment: 'prod', name: null, companies: null, shared: false } } }, en))
+      .toBe('Shared configuration Prod · Takeover → Prod');
+    expect(historySubjectText({ kind: 'link' }, en)).toBeNull();
+  });
+
+  it('says how many other interfaces one change reached', () => {
+    const changed = { ...item({ kind: 'binding', label: 'prod' }, [{ field: 'status', before: 'active', after: 'proposed' }]), scope: { interfaces: 2 } };
+    expect(historyLines(changed, { t: en, locale: 'en', table: 'interfaces' }).map((line) => line.text)).toEqual([undefined, 'Same change on 2 other interfaces']);
+    expect(historyLines({ ...changed, scope: { interfaces: 1 } }, { t: fr, locale: 'fr', table: 'interface_shared_legs' }).map((line) => line.text))
+      .toEqual([undefined, 'Changement appliqué à 1 interface']);
+    expect(historyLines({ ...changed, scope: undefined }, { t: en, locale: 'en', table: 'interfaces' })).toHaveLength(1);
+  });
+
   it('names a server under its environment, or the noun when the asset is not readable', () => {
     const changes: RecordHistoryChange[] = [{ field: 'assignment', event: 'added', after: { kind: 'asset', id: ID, label: 'srv-db-1', reference: 'AST-4' } }];
     expect(historyLines(item({ kind: 'assignment', label: 'prod' }, changes), { t: en, locale: 'en' })[0].text).toBe('Server added: srv-db-1 (AST-4)');

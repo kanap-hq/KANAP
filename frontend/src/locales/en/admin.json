@@ -1493,8 +1493,8 @@
           "removed": "Key identifier removed: {{label}}"
         },
         "interface_leg": {
-          "added": "Segment added: {{label}}",
-          "removed": "Segment removed: {{label}}"
+          "added": "Leg added: {{label}}",
+          "removed": "Leg removed: {{label}}"
         },
         "mapping_set": {
           "added": "Mapping set added: {{label}}",
@@ -1579,6 +1579,10 @@
         "covered_member": {
           "added": "Covers {{label}}",
           "removed": "No longer covers {{label}}"
+        },
+        "shared_link": {
+          "added": "Link taken over from its binding: {{label}}",
+          "removed": "Link moved to the shared configuration: {{label}}"
         }
       },
       "unnamed": {
@@ -1646,7 +1650,9 @@
         "portfolio_team": "a team",
         "portfolio_employment_type": "a contract type",
         "role": "a role",
-        "task_type": "a task type"
+        "task_type": "a task type",
+        "deployment": "a deployment",
+        "interface_shared_leg": "a half-interface"
       },
       "deleted": {
         "record": "a deleted record",
@@ -1709,7 +1715,9 @@
         "criterion_value": "a deleted option",
         "role": "a deleted role",
         "portfolio_team": "a deleted team",
-        "portfolio_employment_type": "a deleted contract type"
+        "portfolio_employment_type": "a deleted contract type",
+        "deployment": "a deleted deployment",
+        "interface_shared_leg": "a deleted half-interface"
       },
       "title": "History",
       "metricsYear": "Metrics {{year}}",
@@ -1723,16 +1731,35 @@
       "hardwareDeleted": "Hardware removed",
       "supportCreated": "Support added",
       "supportDeleted": "Support removed",
-      "segment": "Segment {{index}}",
+      "segment": "Leg {{index}}",
       "hop": "Hop {{index}}",
       "hopCreated": "Hop {{index}} added",
       "hopDeleted": "Hop {{index}} removed",
       "subItem": "Sub-location {{name}}",
       "binding": "Binding {{environment}}",
-      "legCreated": "Segment {{index}} added",
-      "legDeleted": "Segment {{index}} removed",
+      "legCreated": "Leg {{index}} added",
+      "legDeleted": "Leg {{index}} removed",
       "bindingCreated": "Binding {{environment}} added",
       "bindingDeleted": "Binding {{environment}} removed",
+      "interfaceInstance": "Instance {{name}}",
+      "sharedConfig": "Shared configuration {{deployments}}",
+      "attachment": "Environment",
+      "scopeOthers_one": "Same change on {{count}} other interface",
+      "scopeOthers_other": "Same change on {{count}} other interfaces",
+      "scopeInterfaces_one": "Change applied to {{count}} interface",
+      "scopeInterfaces_other": "Change applied to {{count}} interfaces",
+      "sharing": {
+        "leg": {
+          "promoted": "Becomes shared ({{name}})",
+          "attached": "Attached to the half-interface {{name}}",
+          "detached": "Made independent"
+        },
+        "binding": {
+          "promoted": "Becomes shared ({{name}})",
+          "attached": "Attached to the shared configuration of {{name}}",
+          "detached": "Made independent"
+        }
+      },
       "renewalDecided": "Renewal decided: {{decision}}",
       "renewalUndone": "Renewal decision undone",
       "outsideAccess": {

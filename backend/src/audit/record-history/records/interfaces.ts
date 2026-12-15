@@ -40,7 +40,7 @@ export const interfacesRecord = {
     interface_data_residency: 'set',
     interface_links: 'set',
     interface_bindings: 'binding',
-    interface_instances: 'instance',
+    interface_instances: 'interface_instance',
     interface_connection_links: 'link',
     interface_mapping_sets: 'set',
     interface_mapping_groups: 'set',
@@ -234,7 +234,7 @@ const INTERFACE_CONNECTION_LINK_FIELDS: HistoryFields = {
   updated_at: hidden('timestamp'),
 };
 
-/* An environment removed with the last binding. The writer supplies the parent explicitly. */
+/** An instance of the interface in one attachment: its name, lifecycle and companies. The writer supplies the parent explicitly. */
 const INTERFACE_INSTANCE_FIELDS: HistoryFields = {
   environment: shown(),
   name: shown(),

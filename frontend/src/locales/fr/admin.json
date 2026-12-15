@@ -1493,8 +1493,8 @@
           "removed": "Identifiant clé retiré : {{label}}"
         },
         "interface_leg": {
-          "added": "Segment ajouté : {{label}}",
-          "removed": "Segment retiré : {{label}}"
+          "added": "Tronçon ajouté : {{label}}",
+          "removed": "Tronçon retiré : {{label}}"
         },
         "mapping_set": {
           "added": "Jeu de mappage ajouté : {{label}}",
@@ -1579,6 +1579,10 @@
         "covered_member": {
           "added": "Couvre {{label}}",
           "removed": "Ne couvre plus {{label}}"
+        },
+        "shared_link": {
+          "added": "Lien repris de sa liaison : {{label}}",
+          "removed": "Lien déplacé vers la configuration partagée : {{label}}"
         }
       },
       "unnamed": {
@@ -1646,7 +1650,9 @@
         "portfolio_team": "une équipe",
         "portfolio_employment_type": "un type de contrat",
         "role": "un rôle",
-        "task_type": "un type de tâche"
+        "task_type": "un type de tâche",
+        "deployment": "un déploiement",
+        "interface_shared_leg": "une demi-interface"
       },
       "deleted": {
         "record": "un enregistrement supprimé",
@@ -1709,7 +1715,9 @@
         "criterion_value": "une option supprimée",
         "role": "un rôle supprimé",
         "portfolio_team": "une équipe supprimée",
-        "portfolio_employment_type": "un type de contrat supprimé"
+        "portfolio_employment_type": "un type de contrat supprimé",
+        "deployment": "un déploiement supprimé",
+        "interface_shared_leg": "une demi-interface supprimée"
       },
       "title": "Historique",
       "metricsYear": "Indicateurs {{year}}",
@@ -1723,16 +1731,35 @@
       "hardwareDeleted": "Matériel supprimé",
       "supportCreated": "Support ajouté",
       "supportDeleted": "Support supprimé",
-      "segment": "Segment {{index}}",
+      "segment": "Tronçon {{index}}",
       "hop": "Saut {{index}}",
       "hopCreated": "Saut {{index}} ajouté",
       "hopDeleted": "Saut {{index}} retiré",
       "subItem": "Sous-site {{name}}",
       "binding": "Liaison {{environment}}",
-      "legCreated": "Segment {{index}} ajouté",
-      "legDeleted": "Segment {{index}} retiré",
+      "legCreated": "Tronçon {{index}} ajouté",
+      "legDeleted": "Tronçon {{index}} retiré",
       "bindingCreated": "Liaison {{environment}} ajoutée",
       "bindingDeleted": "Liaison {{environment}} retirée",
+      "interfaceInstance": "Instance {{name}}",
+      "sharedConfig": "Configuration partagée {{deployments}}",
+      "attachment": "Rattachement",
+      "scopeOthers_one": "Même changement sur {{count}} autre interface",
+      "scopeOthers_other": "Même changement sur {{count}} autres interfaces",
+      "scopeInterfaces_one": "Changement appliqué à {{count}} interface",
+      "scopeInterfaces_other": "Changement appliqué à {{count}} interfaces",
+      "sharing": {
+        "leg": {
+          "promoted": "Devient partagé ({{name}})",
+          "attached": "Rattaché à la demi-interface {{name}}",
+          "detached": "Rendu indépendant"
+        },
+        "binding": {
+          "promoted": "Devient partagée ({{name}})",
+          "attached": "Rattachée à la configuration partagée de {{name}}",
+          "detached": "Rendue indépendante"
+        }
+      },
       "renewalDecided": "Renouvellement décidé : {{decision}}",
       "renewalUndone": "Décision de renouvellement annulée",
       "outsideAccess": {

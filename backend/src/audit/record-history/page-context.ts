@@ -15,8 +15,9 @@ import {
 import { historyFields } from './fields';
 import { BUDGET_NATURES, naturesAnd } from '../../spend/budget-nature';
 import { hasLevel } from '../../common/relations/relations-access';
-import { linkReference, valueName, type AuditRow, type PageContext } from './presenters';
+import { linkReference, valueName, type AuditRow, type InterfaceOperation, type PageContext } from './presenters';
 import { taskRelatedFamily } from './records/tasks';
+import { interfacesRecord } from './records/interfaces';
 import { requestAuditPayload } from './records/portfolio_requests';
 import { contactIds, isPlainObject, isUuid, linkSetIds, setStates } from './values';
 
@@ -91,6 +92,9 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
   const linkLines = new Set<string>();
   const instances = new Set<string>();
   const legs = new Set<string>();
+  // The instances an interface's bindings name, and the binding or shared configuration of each network link.
+  const interfaceInstances = new Set<string>();
+  const linkOwners = new Set<string>();
   const criteria = new Set<string>();
   const criterionOptions = new Set<string>();
 
@@ -276,8 +280,9 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
     if (label === 'app_instance_companies' && isUuid(row.record_id)) instances.add(String(row.record_id).toLowerCase());
     // A deployment itself: its label beside its environment when the environment holds several.
     if (label === 'app_instances' && isUuid(row.record_id)) instances.add(String(row.record_id).toLowerCase());
-    // An interface's binding links a source and a target deployment: named when their environment holds several.
-    if (label === 'interface_bindings') {
+    // An interface's binding or a shared configuration links a source and a target deployment: named when their
+    // environment holds several, or replaced.
+    if (label === 'interface_bindings' || label === 'interface_shared_configs') {
       for (const payload of payloads(row)) {
         if (!isPlainObject(payload)) continue;
         for (const key of ['source_instance_id', 'target_instance_id'] as const) {
@@ -285,7 +290,24 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
         }
         // Its leg: named when the route has several.
         if (isUuid(payload.interface_leg_id)) legs.add(payload.interface_leg_id.toLowerCase());
+        // Its instance, by name; the shared definition it joins.
+        if (isUuid(payload.interface_instance_id)) interfaceInstances.add(payload.interface_instance_id.toLowerCase());
+        addFamilyId({ ids }, 'interface_shared_leg', payload.shared_leg_id);
       }
+    }
+    // A leg joining a shared definition names it; an instance its companies; a network link its owner.
+    if (label === 'interface_legs') {
+      for (const payload of payloads(row)) {
+        if (Array.isArray(payload)) for (const leg of payload) if (isPlainObject(leg)) addFamilyId({ ids }, 'interface_shared_leg', leg.shared_leg_id);
+      }
+    }
+    if (label === 'interface_instances') {
+      for (const payload of payloads(row)) if (isPlainObject(payload)) for (const id of linkSetIds(payload.company_ids)) addFamilyId({ ids }, 'company', id);
+    }
+    // A link's owner as it stands after the write (before it, for a removal).
+    const link = label === 'interface_connection_links' ? (isPlainObject(row.after_json) ? row.after_json : row.before_json) : null;
+    if (isPlainObject(link)) {
+      for (const key of ['interface_binding_id', 'shared_config_id'] as const) if (isUuid(link[key])) linkOwners.add(link[key].toLowerCase());
     }
   };
 
@@ -293,7 +315,7 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
     const isRecord = entry.auditLabels.includes(row.table_name);
     collect(row.table_name, isRecord ? null : recordHistoryChildKind(entry, row.table_name), row);
   }
-  return { ids, versions, axes, categories, instances, legs, criteria, criterionOptions, costLines, linkLines };
+  return { ids, versions, axes, categories, instances, legs, interfaceInstances, linkOwners, criteria, criterionOptions, costLines, linkLines };
 }
 
 /**
@@ -316,6 +338,85 @@ function markDeleted(
   }
 }
 
+/** The audit labels of an interface's operations, and those whose `record_id` is the interface itself. */
+const INTERFACE_LABELS = [...interfacesRecord.auditLabels, ...Object.keys(interfacesRecord.children), 'interface_shared_legs', 'interface_shared_configs'];
+const INTERFACE_RECORD_LABELS = new Set<string>([...interfacesRecord.auditLabels, ...Object.keys(interfacesRecord.childReads)]);
+
+/**
+ * The operations of the page's interface rows (`source_ref`): every row of one operation is
+ * written in one transaction, so each is read in a window of a minute around the row's time, on the
+ * tenant's time index. The interfaces and connections they name join the references to resolve,
+ * under the reader's rights.
+ */
+async function readInterfaceOperations(reader: ReferenceReader, tenantId: string, rows: AuditRow[], ids: Map<FamilyKey, Set<string>>) {
+  const refs = new Map<string, string>();
+  for (const row of rows) if (row.source_ref && INTERFACE_LABELS.includes(row.table_name)) refs.set(row.source_ref, row.created_at_text);
+  const operations = new Map<string, InterfaceOperation>();
+  if (refs.size === 0) return operations;
+  const found: Array<{ ref: string; table_name: string; action: string; record_id: string | null; parent_table: string | null; parent_id: string | null;
+    from_binding: string | null; to_config: string | null; connection_id: string | null }> = await reader.manager.query(
+    `SELECT a.source_ref AS ref, a.table_name, a.action, a.record_id::text AS record_id, a.parent_table, a.parent_id::text AS parent_id,
+            a.before_json->>'interface_binding_id' AS from_binding, a.after_json->>'shared_config_id' AS to_config,
+            a.after_json->>'connection_id' AS connection_id
+       FROM unnest($2::text[], $3::timestamptz[]) AS o(ref, at)
+       JOIN audit_log a ON a.tenant_id = $1 AND a.created_at BETWEEN o.at - interval '1 minute' AND o.at + interval '1 minute'
+                       AND a.source_ref = o.ref AND a.table_name = ANY($4::text[])`,
+    [tenantId, [...refs.keys()], [...refs.values()], INTERFACE_LABELS],
+  );
+  for (const row of found) {
+    let operation = operations.get(row.ref);
+    if (!operation) operations.set(row.ref, (operation = { interfaces: new Set(), created: new Set(), movedLinks: new Map() }));
+    const id = (value: string | null) => (isUuid(value) ? value.toLowerCase() : null);
+    const intf = row.parent_table === 'interfaces' ? id(row.parent_id) : INTERFACE_RECORD_LABELS.has(row.table_name) ? id(row.record_id) : null;
+    if (intf) {
+      operation.interfaces.add(intf);
+      addFamilyId({ ids }, 'interface', intf);
+    }
+    if (row.action === 'create' && (row.table_name === 'interface_shared_legs' || row.table_name === 'interface_shared_configs') && id(row.record_id)) {
+      operation.created.add(id(row.record_id)!);
+    }
+    const binding = id(row.from_binding);
+    if (row.table_name === 'interface_connection_links' && row.action === 'update' && binding && id(row.to_config) && id(row.connection_id)) {
+      operation.movedLinks.set(binding, [...(operation.movedLinks.get(binding) ?? []), id(row.connection_id)!]);
+      addFamilyId({ ids }, 'connection', row.connection_id);
+    }
+  }
+  return operations;
+}
+
+/**
+ * The instances, bindings and shared configurations the page names, current, else as their last
+ * journal row keeps them; the legs, instances and deployments a link's binding or configuration
+ * names join the page's reads. Two statements per table at most.
+ */
+async function readInterfaceRows(reader: ReferenceReader, tenantId: string, collected: ReturnType<typeof collectPageIds>) {
+  const rows = new Map<string, Record<string, unknown>>();
+  const read = async (table: 'interface_bindings' | 'interface_shared_configs' | 'interface_instances', wanted: string[]) => {
+    if (wanted.length === 0) return;
+    const current: Array<{ row: Record<string, unknown> }> = await reader.manager.query(
+      `SELECT to_jsonb(t) AS row FROM ${table} t WHERE t.tenant_id = $1 AND t.id = ANY($2::uuid[])`, [tenantId, wanted]);
+    for (const { row } of current) rows.set(String(row.id).toLowerCase(), row);
+    const gone = wanted.filter((id) => !rows.has(id));
+    if (gone.length === 0) return;
+    const kept: Array<{ id: string; row: unknown }> = await reader.manager.query(
+      `SELECT DISTINCT ON (record_id) record_id::text AS id, COALESCE(after_json, before_json) AS row
+         FROM audit_log
+        WHERE tenant_id = $1 AND table_name = $2 AND record_id = ANY($3::uuid[])
+        ORDER BY record_id, created_at DESC, id DESC`, [tenantId, table, gone]);
+    for (const { id, row } of kept) if (isPlainObject(row)) rows.set(id.toLowerCase(), row);
+  };
+  const owners = [...collected.linkOwners];
+  await read('interface_bindings', owners);
+  await read('interface_shared_configs', owners.filter((id) => !rows.has(id)));
+  for (const row of rows.values()) {
+    for (const key of ['source_instance_id', 'target_instance_id']) if (isUuid(row[key])) collected.instances.add(String(row[key]).toLowerCase());
+    if (isUuid(row.interface_leg_id)) collected.legs.add(String(row.interface_leg_id).toLowerCase());
+    if (isUuid(row.interface_instance_id)) collected.interfaceInstances.add(String(row.interface_instance_id).toLowerCase());
+  }
+  await read('interface_instances', [...collected.interfaceInstances]);
+  return rows;
+}
+
 /**
  * `recordReadable: false` is a reader who may not open the record itself (the audit log detail of
  * a child row, for a person without the record's module): the references are still named under
@@ -336,10 +437,13 @@ export async function loadPageContext(
   const readable = readableFamilies(ctx);
   const recordReadable = options.recordReadable !== false;
   if (!recordReadable) {
-    for (const set of [collected.versions, collected.axes, collected.categories, collected.instances, collected.legs, collected.criteria, collected.criterionOptions]) {
+    for (const set of [collected.versions, collected.axes, collected.categories, collected.instances, collected.legs, collected.interfaceInstances, collected.linkOwners, collected.criteria, collected.criterionOptions]) {
       set.clear();
     }
   }
+  const interfacePage = recordReadable && (entry.table === 'interfaces' || entry.table === 'interface_shared_legs');
+  const operations = interfacePage ? await readInterfaceOperations(reader, tenantId, rows, collected.ids) : new Map<string, InterfaceOperation>();
+  const interfaceRows = interfacePage ? await readInterfaceRows(reader, tenantId, collected) : new Map<string, Record<string, unknown>>();
 
   const users: Map<string, ReferenceRow> = new Map();
   const { rows: references, deleted } = await resolveReferences(reader, collected.ids, readable);
@@ -435,7 +539,7 @@ export async function loadPageContext(
   }
   // Their label's pieces: an entry on a deployment whose environment holds several names it whole.
   // An interface's bindings: the deployments they link, named the same way.
-  const bindingInstances = entry.table === 'interfaces' ? Array.from(collected.instances) : [];
+  const bindingInstances = interfacePage ? Array.from(collected.instances) : [];
   const instanceLabels = instances.size > 0 || bindingInstances.length > 0
     ? await readDeploymentDesignations(reader.manager, tenantId, [...instances.keys(), ...bindingInstances])
     : new Map<string, DeploymentDesignation>();
@@ -467,6 +571,7 @@ export async function loadPageContext(
   // since, the type its last snapshot in the journal keeps (none when the journal never named it).
   const bindingLegs = new Map<string, string>();
   if (entry.table === 'interfaces' && collected.legs.size > 0) {
+    // A leg of a network link's binding is one of the interface's own legs.
     const rows: Array<{ id: string; leg_type: string | null }> = await reader.manager.query(
       `SELECT id::text AS id, leg_type
          FROM interface_legs
@@ -537,6 +642,8 @@ export async function loadPageContext(
   return {
     entry, recordId: id, users, versions, references, deleted, readable, dimensions, categories, entityLabels, instances, instanceLabels,
     ...(bindingLegs.size > 0 ? { bindingLegs } : {}),
+    ...(interfaceRows.size > 0 ? { interfaceRows } : {}),
+    ...(operations.size > 0 ? { operations } : {}),
     criteria, criterionOptions, costLines, ...(costLinkNames ? { costLinkLines: costLines } : {}),
   };
 }
