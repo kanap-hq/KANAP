@@ -4,10 +4,12 @@ import type { EntityManager } from 'typeorm';
 import { type AuditSourceOptions, writeAuditLog } from '../audit/audit.service';
 import { UUID_RE } from '../common/relations/relation-target';
 import {
-  InterfaceInstanceCommandsService, assertInterfaceWriter, interfaceNotFound, invalid, stable, type InterfaceChangeBlocker,
+  InterfaceInstanceCommandsService, assertInterfaceWriter, interfaceNotFound, invalid, stable,
+  type InterfaceChangeBlocker, type InterfaceInstanceChangePreview,
 } from '../interface-bindings/interface-instance-commands.service';
-import { InterfaceSharingCommandsService } from '../interface-bindings/interface-sharing-commands.service';
+import { InterfaceSharingCommandsService, type InterfaceSharingChangePreview } from '../interface-bindings/interface-sharing-commands.service';
 import { interfaceChangeFingerprint } from '../interface-bindings/interface-path-rule';
+import { catalogRefusalDetailOf } from '../it-ops-settings/catalog-resolve';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { interfaceBadRequest, lockInterfaceWriteScope } from '../interfaces/interface-companies';
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
@@ -28,9 +30,22 @@ import { ENVIRONMENTS, type InterfaceUsageReader } from '../interfaces/services/
  * fingerprint of the state read under the locks before any write, and keeps the writes only when it
  * matches and nothing blocks. A confirmation carries an idempotency key: its result is kept in the
  * audit log (`interface_series`, record id = the key) and a replay of the same intent returns it.
+ *
+ * Each instance or sharing command is previewed, then applied on that preview's fingerprint. What its
+ * preview carries is shown on the row (a completed INT's step moved to the shared one, the flows'
+ * signals); an effect the series does not show blocks the row (`INTERFACE_SERIES_STEP_NEEDS_REVIEW`).
  */
 
 const MAX_ROWS = 50;
+/** Flows of one row, flows of the series; a flow takes one binding per step, three at most. */
+const MAX_ROW_INSTANCES = 10;
+const MAX_INSTANCES = 100;
+const MAX_BINDINGS = 3;
+/** The model's field a catalog refusal of a copy names, by the settings list the refusal comes from. */
+const MODEL_CATALOG_FIELDS: Record<string, string> = {
+  interfaceDataCategories: 'data_category', dataClasses: 'data_class',
+  interfaceTriggerTypes: 'trigger_type', interfacePatterns: 'integration_pattern', interfaceFormats: 'data_format',
+};
 const SAVEPOINT = 'interface_series';
 const LEG_TYPES = ['direct', 'extract', 'transform', 'load'] as const;
 /** What a new INT takes from its model besides its route, middleware and category. */
@@ -57,23 +72,36 @@ export type InterfaceSeriesCommand = {
   operation: 'create_interface_series'; interface_id: string; side: 'sources' | 'targets'; share_leg: boolean; rows: InterfaceSeriesRow[];
 };
 
+/** A binding's configuration: `shared_config_id` null in the preview for one the series creates, `shared` says it is one. */
 type SeriesBinding = {
-  leg_type: string | null; shared_config_id: string | null; source_environment: string | null; target_environment: string | null;
+  leg_type: string | null; shared_config_id: string | null; shared: boolean; source_environment: string | null; target_environment: string | null;
   cross_environment: boolean | null; outside_interface_instance_environment: boolean | null;
+};
+type SeriesInstanceRef = { id: string; environment: string };
+/** A completed INT whose kept step moves to the shared one: the values it takes, and every flow of the INT. */
+export type InterfaceSeriesSharedLegChange = {
+  differences: Array<{ field: string; before: string | null; after: string | null }>;
+  interface_instances: SeriesInstanceRef[];
 };
 /** One row as the preview shows it (created objects without ids) and the confirmation returns it. */
 export type InterfaceSeriesRowOutcome = {
   row: number;
   interface: { id: string | null; interface_reference: string | null; created: boolean };
-  instances: Array<{ id: string | null; environment: string; name: string | null; created: boolean; bindings: SeriesBinding[] }>;
+  /** `signals`: what the flow's path lacks without blocking it (a missing relay), as the flow commands say it. */
+  instances: Array<{ id: string | null; environment: string; name: string | null; created: boolean; bindings: SeriesBinding[]; signals: string[] }>;
+  /** Null when the row's INT is created by the series or its kept step does not change. */
+  shared_leg_change: InterfaceSeriesSharedLegChange | null;
   /** The steps left to describe (`interface_instance_id` null) or to bind in a flow. */
   to_complete: Array<{ interface_instance_id: string | null; environment: string | null; leg_type: string }>;
   not_copied: string[];
 };
 export type InterfaceSeriesPreview = {
   command: InterfaceSeriesCommand;
-  /** The shared step of the kept side: the model's (`promoted` when this series shares it first). */
-  shared_leg: { id: string | null; promoted: boolean } | null;
+  /**
+   * The shared step of the kept side: the model's, `promoted` when this series shares it first, with the
+   * model's bindings that become shared configurations and the model's flows the promotion reaches.
+   */
+  shared_leg: { id: string | null; promoted: boolean; model_binding_ids: string[]; interface_instances: SeriesInstanceRef[] } | null;
   rows: InterfaceSeriesRowOutcome[];
   blockers: InterfaceChangeBlocker[];
   requires_confirmation: true;
@@ -85,7 +113,7 @@ export type InterfaceSeriesApplyOptions = InterfaceSeriesOptions & { fingerprint
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const uniq = (ids: Array<string | null | undefined>) => [...new Set(ids.filter((id): id is string => !!id))].sort();
-const pick = (row: Record<string, unknown>, keys: readonly string[]) => Object.fromEntries(keys.map((key) => [key, row[key]]));
+const pick = (row: object, keys: readonly string[]) => Object.fromEntries(keys.map((key) => [key, (row as Record<string, unknown>)[key]]));
 /** Without undefined values: an absent and an undefined field are one intent. */
 const compact = <T extends object>(value: T): T => Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined)) as T;
 
@@ -110,6 +138,18 @@ const list = (value: unknown, at: string, min: number): unknown[] => {
   if (!Array.isArray(value) || value.length < min) throw invalid(at);
   return value;
 };
+const tooLarge = (field: string, max: number) =>
+  interfaceBadRequest('INTERFACE_SERIES_TOO_LARGE', `This list of a series takes ${max} items at most.`, { field, max });
+const retry = () => new ConflictException({ code: 'retry', message: 'The interface changed meanwhile. Reload the page.' });
+/** The effects a composed preview names among `checks`: the series does not show them. */
+const unshown = (checks: Record<string, boolean>) => Object.keys(checks).filter((key) => checks[key]);
+const sharingUnshown = (preview: InterfaceSharingChangePreview) => unshown({
+  removes: preview.removes.length > 0, losses: preview.losses.length > 0, gaps: preview.gaps.length > 0,
+  links_to_check: preview.links_to_check.length > 0, differences: preview.differences.some((item) => item.table !== 'interface_legs'),
+});
+const instanceUnshown = (preview: InterfaceInstanceChangePreview) => unshown({
+  removes: preview.removes.length > 0, gaps: preview.gaps.changed.length + preview.gaps.removed.length > 0, mapping_rules: !!preview.mapping_rules,
+});
 
 function normalizeBinding(raw: unknown, at: string): InterfaceSeriesBinding {
   const binding = shape(raw, at, ['leg_type'], ['source_instance_id', 'target_instance_id', 'shared_config_id', 'model_binding_id']);
@@ -128,23 +168,33 @@ function normalizeInstance(raw: unknown, at: string): InterfaceSeriesInstance {
     : !(ENVIRONMENTS as readonly unknown[]).includes(flow.environment) ? 'environment' : undefined;
   if (clash) throw invalid(`${at}.${clash}`);
   if (flow.name !== undefined && flow.name !== null && typeof flow.name !== 'string') throw invalid(`${at}.name`);
+  const raws = list(flow.bindings, `${at}.bindings`, 1);
+  if (raws.length > MAX_BINDINGS) throw tooLarge(`${at}.bindings`, MAX_BINDINGS);
+  const bindings = raws.map((binding, k) => normalizeBinding(binding, `${at}.bindings.${k}`));
+  const twice = bindings.findIndex((binding, k) => bindings.findIndex((other) => other.leg_type === binding.leg_type) < k);
+  if (twice >= 0) throw tooLarge(`${at}.bindings.${twice}.leg_type`, 1);
   return compact({
     interface_instance_id: existing ? uuid(flow.interface_instance_id, `${at}.interface_instance_id`) : undefined,
     environment: flow.environment as string | undefined,
     name: flow.name as string | null | undefined,
     lifecycle: flow.lifecycle === undefined ? undefined : text(flow.lifecycle, `${at}.lifecycle`),
-    bindings: list(flow.bindings, `${at}.bindings`, 1).map((binding, k) => normalizeBinding(binding, `${at}.bindings.${k}`)),
+    bindings,
   });
 }
 
-/** The command checked field by field (400 `INTERFACE_COMMAND_INVALID`), 50 rows at most (400 `INTERFACE_SERIES_TOO_LARGE`). */
+/**
+ * The command checked field by field (400 `INTERFACE_COMMAND_INVALID`, naming the field), within its
+ * bounds (400 `INTERFACE_SERIES_TOO_LARGE` with `field` and `max`): 50 rows, 10 flows a row, 100 flows
+ * in all, one binding per step of a flow.
+ */
 export function normalizeInterfaceSeriesCommand(raw: unknown): InterfaceSeriesCommand {
   const command = shape(raw, '', ['operation', 'interface_id', 'side', 'rows'], ['share_leg']);
   if (command.side !== 'sources' && command.side !== 'targets') throw invalid('side');
   if (command.share_leg !== undefined && typeof command.share_leg !== 'boolean') throw invalid('share_leg');
   const rows = list(command.rows, 'rows', 1);
-  if (rows.length > MAX_ROWS) throw interfaceBadRequest('INTERFACE_SERIES_TOO_LARGE', `A series takes ${MAX_ROWS} rows at most.`, { max: MAX_ROWS });
-  return {
+  if (rows.length > MAX_ROWS) throw tooLarge('rows', MAX_ROWS);
+  let flows = 0;
+  const normalized: InterfaceSeriesCommand = {
     operation: 'create_interface_series', interface_id: uuid(command.interface_id, 'interface_id'), side: command.side,
     share_leg: command.share_leg === true,
     rows: rows.map((raw, i): InterfaceSeriesRow => {
@@ -153,21 +203,46 @@ export function normalizeInterfaceSeriesCommand(raw: unknown): InterfaceSeriesCo
       const existing = row.interface_id !== undefined;
       const clash = existing ? ['name', 'business_code'].find((key) => row[key] !== undefined) : row.name === undefined ? 'name' : undefined;
       if (clash) throw invalid(`${at}.${clash}`);
+      const instances = list(row.instances ?? [], `${at}.instances`, 0);
+      if (instances.length > MAX_ROW_INSTANCES) throw tooLarge(`${at}.instances`, MAX_ROW_INSTANCES);
+      flows += instances.length;
+      if (flows > MAX_INSTANCES) throw tooLarge('instances', MAX_INSTANCES);
       return compact({
         source_application_id: uuid(row.source_application_id, `${at}.source_application_id`),
         target_application_id: uuid(row.target_application_id, `${at}.target_application_id`),
         interface_id: existing ? uuid(row.interface_id, `${at}.interface_id`) : undefined,
         name: existing ? undefined : text(row.name, `${at}.name`),
         business_code: row.business_code == null ? undefined : text(row.business_code, `${at}.business_code`),
-        instances: list(row.instances ?? [], `${at}.instances`, 0).map((flow, j) => normalizeInstance(flow, `${at}.instances.${j}`)),
+        instances: instances.map((flow, j) => normalizeInstance(flow, `${at}.instances.${j}`)),
       });
     }),
   };
+  // One row per INT, one mention per flow; the new flows of a row differ by attachment or name.
+  const interfaces = new Set<string>();
+  const named = new Set<string>();
+  normalized.rows.forEach((row, i) => {
+    if (row.interface_id && interfaces.has(row.interface_id)) throw invalid(`rows.${i}.interface_id`);
+    if (row.interface_id) interfaces.add(row.interface_id);
+    const labels = new Set<string>();
+    row.instances.forEach((flow, j) => {
+      const [held, key, field] = flow.interface_instance_id ? [named, flow.interface_instance_id, 'interface_instance_id']
+        : [labels, `${flow.environment}:${(flow.name ?? '').trim().toLowerCase()}`, 'name'];
+      if (held.has(key)) throw invalid(`rows.${i}.instances.${j}.${field}`);
+      held.add(key);
+    });
+  });
+  return normalized;
 }
 
 type StateRow = { id: string; kind: 'interface' | 'leg' | 'instance' | 'binding'; parent: string | null;
   source_application_id: string | null; target_application_id: string | null; updated_at: Date };
-type Done = { row: number; interfaceId: string | null; created: boolean; instances: Array<{ id: string; created: boolean }> };
+type Done = {
+  row: number; interfaceId: string | null; created: boolean; instances: Array<{ id: string; created: boolean; signals: string[] }>;
+  sharedLegChange: InterfaceSeriesSharedLegChange | null;
+};
+type ModelBinding = { id: string; interface_leg_id: string; shared_config_id: string | null };
+type Promotion = { model_binding_ids: string[]; interface_instances: SeriesInstanceRef[] };
+type Block = (row: number | null, code: string, message: string, params?: Record<string, unknown>) => void;
 
 @Injectable()
 export class InterfaceSeriesService {
@@ -234,24 +309,12 @@ export class InterfaceSeriesService {
     keep: (preview: InterfaceSeriesPreview) => boolean,
   ): Promise<{ preview: InterfaceSeriesPreview; result: InterfaceSeriesResult }> {
     const { tenantId } = actor;
-    const [model] = await mg.query(
-      `SELECT i.id, i.integration_route_type AS route, i.source_application_id, i.target_application_id, ${GENERAL.map((field) => `i.${field}`).join(', ')},
-              ARRAY(SELECT m.application_id FROM interface_middleware_applications m
-                     WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id ORDER BY 1)::text[] AS middleware_application_ids
-         FROM interfaces i WHERE i.tenant_id = $1 AND i.id = $2`, [tenantId, command.interface_id],
-    );
-    if (!model) throw interfaceNotFound();
-    const keptType = model.route === 'via_middleware' ? (command.side === 'targets' ? 'extract' : 'load') : 'direct';
+    const seen = await this.readModel(mg, tenantId, command);
     const keptSide = command.side === 'targets' ? 'source_application_id' : 'target_application_id';
-    const keptLeg = (await readEffectiveLegs(mg, tenantId, [model.id])).find((leg) => leg.leg_type === keptType);
     const bindings = command.rows.flatMap((row) => row.instances.flatMap((flow) => flow.bindings));
-    const modelBindingIds = uniq(bindings.map((binding) => binding.model_binding_id));
-    const modelBindings: Array<{ id: string; interface_leg_id: string; shared_config_id: string | null }> = modelBindingIds.length ? await mg.query(
-      'SELECT id, interface_leg_id, shared_config_id FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND id = ANY($3::uuid[])',
-      [tenantId, model.id, modelBindingIds],
-    ) : [];
-    const legIds = command.share_leg && keptLeg?.shared_leg_id ? [keptLeg.shared_leg_id] : [];
-    const configIds = uniq([...bindings.map((binding) => binding.shared_config_id), ...modelBindings.map((binding) => binding.shared_config_id)]);
+    // The definition of the kept step, as soon as it exists: shared or copied, the series reads its values.
+    const legIds = seen.keptLeg?.shared_leg_id ? [seen.keptLeg.shared_leg_id] : [];
+    const configIds = uniq([...bindings.map((binding) => binding.shared_config_id), ...seen.modelBindings.map((binding) => binding.shared_config_id)]);
     // The INTs and deployments the shared resources reach are locked with the others (`lockInterfaceSharing`).
     const [used] = await mg.query(
       `SELECT ARRAY(SELECT interface_id FROM interface_legs WHERE tenant_id = $1 AND shared_leg_id = ANY($2::uuid[])
@@ -261,12 +324,19 @@ export class InterfaceSeriesService {
       [tenantId, legIds, configIds],
     );
     const deploymentIds = uniq([...bindings.flatMap((binding) => [binding.source_instance_id, binding.target_instance_id]), ...used.deployment_ids]);
-    const interfaceIds = uniq([model.id, ...command.rows.map((row) => row.interface_id), ...used.interface_ids]);
+    const interfaceIds = uniq([seen.model.id, ...command.rows.map((row) => row.interface_id), ...used.interface_ids]);
     // The order of the repository: tenant, applications, deployments, INTs, instances, shared resources, bindings.
     await this.settings.lockSettingsForWrite(tenantId, mg);
-    const applicationIds = [...command.rows.flatMap((row) => [row.source_application_id, row.target_application_id]), ...model.middleware_application_ids];
+    const applicationIds = [...command.rows.flatMap((row) => [row.source_application_id, row.target_application_id]), ...seen.model.middleware_application_ids];
     if (!await lockInterfaceWriteScope(mg, tenantId, interfaceIds, { deploymentIds, applicationIds })) throw interfaceNotFound();
     const locked = await lockInterfaceInstances(mg, tenantId, interfaceIds, { sharing: { sharedLegIds: legIds, sharedConfigIds: configIds } });
+    // Read again under the locks: the preview is composed on this state. What chose the locks must not have moved.
+    const { model, keptType, keptLeg, modelBindings } = await this.readModel(mg, tenantId, command);
+    const lockKey = (read: typeof seen) => stable({ middleware: read.model.middleware_application_ids, leg: read.keptLeg?.shared_leg_id ?? null,
+      bindings: read.modelBindings.map((one) => [one.id, one.shared_config_id]) });
+    if (lockKey(seen) !== lockKey({ model, keptType, keptLeg, modelBindings })) throw retry();
+    // The model's bindings a row may name: those of its kept step; only they reach the promotion.
+    const promotable = modelBindings.filter((one) => keptLeg && one.interface_leg_id === keptLeg.id).map((one) => one.id);
 
     const state: StateRow[] = await mg.query(
       `SELECT id, 'interface' AS kind, NULL::uuid AS parent, source_application_id, target_application_id, updated_at
@@ -280,7 +350,9 @@ export class InterfaceSeriesService {
       'SELECT id, environment FROM app_instances WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, deploymentIds],
     );
     const fingerprint = interfaceChangeFingerprint({
-      tenant_id: tenantId, user_id: actor.userId, operation: stable(command), usages: state, deployments, company_ids: [],
+      tenant_id: tenantId, user_id: actor.userId, usages: state, deployments, company_ids: [],
+      // The model's values a new INT takes, its kept step's and the bindings the rows name, beside the command.
+      operation: stable({ command, model, kept_leg: keptLeg ? pick(keptLeg, ['id', 'shared_leg_id', ...LEG_PROPS]) : null, model_bindings: modelBindings }),
       shared: [...locked.sharing?.definitions ?? [], ...locked.sharing?.configurations ?? []],
     });
 
@@ -310,7 +382,7 @@ export class InterfaceSeriesService {
         const held = flow.interface_instance_id ? byId.get(flow.interface_instance_id) : null;
         if (flow.interface_instance_id && (held?.kind !== 'instance' || held.parent !== row.interface_id)) block(i, 'INTERFACE_INSTANCE_NOT_FOUND', 'Interface flow not found');
         for (const binding of flow.bindings.filter((one) => one.model_binding_id)) {
-          if (!modelBindings.some((one) => one.id === binding.model_binding_id && one.interface_leg_id === keptLeg?.id)) block(i, 'INTERFACE_BINDING_NOT_FOUND', 'Binding not found');
+          if (!promotable.includes(binding.model_binding_id!)) block(i, 'INTERFACE_BINDING_NOT_FOUND', 'Binding not found');
         }
       }
     });
@@ -318,7 +390,7 @@ export class InterfaceSeriesService {
     await mg.query(`SAVEPOINT ${SAVEPOINT}`);
     let kept = false;
     try {
-      const { done, definitionId } = await this.compose(command, actor, mg, audit, { model, keptType, keptLeg, blocked, block });
+      const { done, definitionId, promotion, createdConfigs } = await this.compose(command, actor, mg, audit, { model, keptType, keptLeg, promotable, blocked, block });
       const ids = uniq(done.map((row) => row.interfaceId));
       const paths = new Map((ids.length ? await readInterfacePaths(mg, tenantId, ids) : []).map((path) => [path.id, path]));
       const legs = ids.length ? await readEffectiveLegs(mg, tenantId, ids) : [];
@@ -326,21 +398,25 @@ export class InterfaceSeriesService {
         'SELECT id, interface_reference FROM interfaces WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, ids],
       ) : []).map((row: { id: string; interface_reference: string | null }) => [row.id, row.interface_reference]));
       const legType = new Map(legs.map((leg) => [leg.id, leg.leg_type]));
-      const outcome = (hidden: boolean): InterfaceSeriesRowOutcome[] => done.map(({ row, interfaceId, created, instances }) => {
+      const outcome = (hidden: boolean): InterfaceSeriesRowOutcome[] => done.map(({ row, interfaceId, created, instances, sharedLegChange }) => {
         const own = (id: string | null, fresh: boolean) => (hidden && fresh ? null : id);
         const steps = legs.filter((leg) => leg.interface_id === interfaceId);
-        const flows = instances.map((flow) => ({ path: paths.get(flow.id) as InterfacePath, created: flow.created }));
+        const flows = instances.map((flow) => ({ path: paths.get(flow.id) as InterfacePath, created: flow.created, signals: flow.signals }));
         return {
           row,
           interface: { id: own(interfaceId, created), interface_reference: own(interfaceId && (references.get(interfaceId) ?? null), created), created },
-          instances: flows.map(({ path, created: fresh }) => ({
+          instances: flows.map(({ path, created: fresh, signals }) => ({
             id: own(path.id, fresh), environment: path.environment, name: path.name, created: fresh,
             bindings: path.usages.map((usage) => ({
-              leg_type: legType.get(usage.interface_leg_id) ?? null, shared_config_id: usage.shared_config_id ?? null,
+              leg_type: legType.get(usage.interface_leg_id) ?? null,
+              shared_config_id: own(usage.shared_config_id ?? null, !!usage.shared_config_id && createdConfigs.has(usage.shared_config_id)),
+              shared: !!usage.shared_config_id,
               source_environment: usage.source_deployment?.environment ?? null, target_environment: usage.target_deployment?.environment ?? null,
               cross_environment: usage.cross_environment, outside_interface_instance_environment: usage.outside_interface_instance_environment,
             })),
+            signals,
           })),
+          shared_leg_change: sharedLegChange,
           to_complete: [
             // A new INT's own steps keep the catalog's first values, the kept side's aside (shared or copied).
             ...(created ? steps.filter((leg) => leg.leg_type !== keptType && !leg.shared_leg_id) : [])
@@ -353,7 +429,10 @@ export class InterfaceSeriesService {
       });
       const preview: InterfaceSeriesPreview = {
         command,
-        shared_leg: command.share_leg ? { id: keptLeg?.shared_leg_id ?? null, promoted: !keptLeg?.shared_leg_id } : null,
+        shared_leg: command.share_leg ? {
+          id: keptLeg?.shared_leg_id ?? null, promoted: !keptLeg?.shared_leg_id,
+          model_binding_ids: promotion?.model_binding_ids ?? [], interface_instances: promotion?.interface_instances ?? [],
+        } : null,
         rows: outcome(true), blockers, requires_confirmation: true, fingerprint,
       };
       kept = keep(preview);
@@ -363,51 +442,107 @@ export class InterfaceSeriesService {
     }
   }
 
+  /** The model, its step on the kept side and the model's bindings the rows name: read to choose the locks, then again under them. */
+  private async readModel(mg: EntityManager, tenantId: string, command: InterfaceSeriesCommand) {
+    const [model]: Array<Record<string, any>> = await mg.query(
+      `SELECT i.id, i.integration_route_type AS route, i.source_application_id, i.target_application_id, ${GENERAL.map((field) => `i.${field}`).join(', ')},
+              ARRAY(SELECT m.application_id FROM interface_middleware_applications m
+                     WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id ORDER BY 1)::text[] AS middleware_application_ids
+         FROM interfaces i WHERE i.tenant_id = $1 AND i.id = $2`, [tenantId, command.interface_id],
+    );
+    if (!model) throw interfaceNotFound();
+    const keptType = model.route === 'via_middleware' ? (command.side === 'targets' ? 'extract' : 'load') : 'direct';
+    const keptLeg = (await readEffectiveLegs(mg, tenantId, [model.id])).find((leg) => leg.leg_type === keptType);
+    const ids = uniq(command.rows.flatMap((row) => row.instances.flatMap((flow) => flow.bindings.map((binding) => binding.model_binding_id))));
+    const modelBindings: ModelBinding[] = ids.length ? await mg.query(
+      'SELECT id, interface_leg_id, shared_config_id FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND id = ANY($3::uuid[]) ORDER BY id',
+      [tenantId, model.id, ids],
+    ) : [];
+    return { model, keptType, keptLeg, modelBindings };
+  }
+
   /**
    * The commands of the series, row by row; a refused one (400, 404) becomes a blocker of its row and
-   * the row stops there. A confirmation a command asks for is covered by the series' own.
+   * the row stops there. An instance or sharing command is previewed, then applied on its preview's
+   * fingerprint: the series' confirmation covers what the row shows of it, and nothing else.
    */
   private async compose(
     command: InterfaceSeriesCommand, actor: InterfaceUsageReader, mg: EntityManager, audit: AuditSourceOptions,
     ctx: {
-      model: Record<string, any>; keptType: string; keptLeg: Record<string, any> | undefined; blocked: Set<number>;
-      block: (row: number | null, code: string, message: string, params?: Record<string, unknown>) => void;
+      model: Record<string, any>; keptType: string; keptLeg: Record<string, any> | undefined; promotable: string[];
+      blocked: Set<number>; block: Block;
     },
-  ): Promise<{ done: Done[]; definitionId: string | null }> {
+  ): Promise<{ done: Done[]; definitionId: string | null; promotion: Promotion | null; createdConfigs: Set<string> }> {
     const { tenantId, userId } = actor;
-    const { model, keptType, keptLeg, blocked, block } = ctx;
+    const { model, keptType, keptLeg, promotable, blocked, block } = ctx;
     const opts = { manager: mg, audit };
-    const refused = (row: number | null) => (error: unknown): null => {
+    const blocks = (row: number | null, list: InterfaceChangeBlocker[]) => list.forEach((one) => block(row, one.code, one.message, one.params));
+    const unknownValues = new Set<string>();
+    /** A refusal (400, 404) blocks the row; one of a model's value the catalog no longer offers is said once, without a row. */
+    const refused = (row: number | null, copiesModel = false) => (error: unknown): null => {
       if (!(error instanceof HttpException) || ![400, 404].includes(error.getStatus())) throw error;
       const body = error.getResponse() as { code?: string; message?: unknown; params?: Record<string, unknown>; blockers?: InterfaceChangeBlocker[] };
-      for (const one of body.blockers ?? [{ code: body.code ?? 'INTERFACE_SERIES_ROW_REFUSED', message: String(body.message ?? ''), params: body.params ?? {} }]) {
-        block(row, one.code, one.message, one.params);
+      const source = catalogRefusalDetailOf(error)?.list ?? (body.code === 'classification_unknown' ? 'dataClasses' : undefined);
+      const field = copiesModel && source ? MODEL_CATALOG_FIELDS[source] : undefined;
+      if (field) {
+        if (!unknownValues.has(field)) block(null, 'INTERFACE_SERIES_MODEL_VALUE_UNKNOWN', 'A value of the model interface is no longer in the catalog. Correct the model interface first.', { field });
+        unknownValues.add(field);
+        return null;
       }
+      blocks(row, body.blockers ?? [{ code: body.code ?? 'INTERFACE_SERIES_ROW_REFUSED', message: String(body.message ?? ''), params: body.params ?? {} }]);
       return null;
     };
-    const step = async <T>(row: number | null, run: (fingerprint: string | null) => Promise<T>): Promise<T | null> => {
+    const copy = <T>(row: number, run: () => Promise<T>): Promise<T | null> => run().catch(refused(row, true));
+    const composed = async <P extends { blockers: InterfaceChangeBlocker[]; fingerprint: string }, R>(
+      row: number | null,
+      service: {
+        preview(body: unknown, who: InterfaceUsageReader, options: { manager: EntityManager }): Promise<P>;
+        apply(body: unknown, who: InterfaceUsageReader, options: { manager: EntityManager; audit?: AuditSourceOptions; fingerprint?: string | null }): Promise<R>;
+      },
+      body: Record<string, unknown>, hidden: (preview: P) => string[],
+    ): Promise<{ shown: P; result: R } | null> => {
       try {
-        return await run(null);
+        const shown = await service.preview(body, actor, { manager: mg });
+        if (shown.blockers.length) {
+          blocks(row, shown.blockers);
+          return null;
+        }
+        const effects = hidden(shown);
+        if (effects.length) {
+          block(row, 'INTERFACE_SERIES_STEP_NEEDS_REVIEW', 'This row changes more than the series shows. Make this change on its own first.', { operation: body.operation, effects });
+          return null;
+        }
+        return { shown, result: await service.apply(body, actor, { ...opts, fingerprint: shown.fingerprint }) };
       } catch (error) {
-        const body = error instanceof ConflictException ? error.getResponse() as { code?: string; preview?: { fingerprint: string } } : null;
-        if (body?.code !== 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED' || !body.preview) return refused(row)(error);
-        return run(body.preview.fingerprint).catch(refused(row));
+        return refused(row)(error);
       }
     };
+    const signals = (preview: InterfaceInstanceChangePreview) => uniq(preview.signals.map((signal) => signal.code).filter((code) => code !== 'INTERFACE_PATH_INCOMPLETE'));
 
     let definitionId: string | null = command.share_leg ? keptLeg?.shared_leg_id ?? null : null;
+    let promotion: Promotion | null = null;
+    const createdConfigs = new Set<string>();
     if (command.share_leg && keptType !== 'direct' && !definitionId) {
       if (!keptLeg) {
         block(null, 'INTERFACE_LEG_NOT_FOUND', 'Interface leg not found');
       } else {
         // The model's private step becomes the shared one, with the configurations of the bindings the rows reuse.
-        const promoted = uniq(command.rows.flatMap((row) => row.instances.flatMap((flow) => flow.bindings.map((binding) => binding.model_binding_id))));
-        const shared = await step(null, (fingerprint) => this.sharing.apply(
-          { operation: 'promote_leg', interface_leg_id: keptLeg.id, ...(promoted.length ? { binding_ids: promoted } : {}) }, actor, { ...opts, fingerprint },
-        ));
-        definitionId = shared?.creates.find((item) => item.table === 'interface_shared_legs')?.id ?? null;
+        const promoted = uniq(command.rows.flatMap((row) => row.instances.flatMap((flow) => flow.bindings.map((binding) => binding.model_binding_id))))
+          .filter((id) => promotable.includes(id));
+        const shared = await composed(null, this.sharing, {
+          operation: 'promote_leg', interface_leg_id: keptLeg.id, ...(promoted.length ? { binding_ids: promoted } : {}),
+        }, sharingUnshown);
+        if (shared) {
+          definitionId = shared.result.creates.find((item) => item.table === 'interface_shared_legs')?.id ?? null;
+          shared.result.creates.filter((item) => item.table === 'interface_shared_configs').forEach((item) => createdConfigs.add(item.id));
+          promotion = {
+            // A promoted binding's configuration is keyed `new:<binding id>` in the promotion's preview.
+            model_binding_ids: shared.shown.creates.filter((item) => item.table === 'interface_shared_configs').map((item) => item.id.replace(/^new:/, '')).sort(),
+            interface_instances: shared.shown.scope.interface_instances.map(({ id, environment }) => ({ id, environment })),
+          };
+        }
       }
-      if (!definitionId) return { done: [], definitionId };
+      if (!definitionId) return { done: [], definitionId, promotion, createdConfigs };
     }
     const modelIds = uniq(command.rows.flatMap((row) => row.instances.flatMap((flow) => flow.bindings.map((binding) => binding.model_binding_id))));
     const configOf = new Map<string, string | null>((modelIds.length ? await mg.query(
@@ -416,11 +551,11 @@ export class InterfaceSeriesService {
 
     const done: Done[] = [];
     for (const [i, row] of command.rows.entries()) {
-      const entry: Done = { row: i, interfaceId: row.interface_id ?? null, created: !row.interface_id, instances: [] };
+      const entry: Done = { row: i, interfaceId: row.interface_id ?? null, created: !row.interface_id, instances: [], sharedLegChange: null };
       done.push(entry);
       if (blocked.has(i)) continue;
       if (!entry.interfaceId) {
-        const created = await step(i, () => this.interfaces.create({
+        const created = await copy(i, () => this.interfaces.create({
           ...pick(model, GENERAL), name: row.name, interface_id: row.business_code ?? null,
           source_application_id: row.source_application_id, target_application_id: row.target_application_id,
           integration_route_type: model.route, middleware_application_ids: model.middleware_application_ids, lifecycle: 'proposed',
@@ -432,13 +567,15 @@ export class InterfaceSeriesService {
       const legs = await readEffectiveLegs(mg, tenantId, [interfaceId]);
       const leg = legs.find((one) => one.leg_type === keptType);
       if (definitionId && leg && leg.shared_leg_id !== definitionId) {
-        const attached = await step(i, (fingerprint) => this.sharing.apply(
-          { operation: 'attach_leg', interface_leg_id: leg.id, shared_leg_id: definitionId }, actor, { ...opts, fingerprint },
-        ));
+        const attached = await composed(i, this.sharing, { operation: 'attach_leg', interface_leg_id: leg.id, shared_leg_id: definitionId }, sharingUnshown);
         if (!attached) continue;
+        // A completed INT's step takes the definition's values, for every flow of the INT; a new one is made with them.
+        const differences = attached.shown.differences.map(({ field, before, after }) => ({ field, before, after }));
+        const touched = attached.shown.scope.interface_instances.filter((one) => one.interface_id === interfaceId).map(({ id, environment }) => ({ id, environment }));
+        if (!entry.created && (differences.length || touched.length)) entry.sharedLegChange = { differences, interface_instances: touched };
       } else if (!command.share_leg && entry.created && leg && keptLeg) {
         // Without sharing, the new INT's step of the kept side is a private copy of the model's.
-        const copied = await step(i, () => this.interfaces.updateLegs(interfaceId, { items: [{ id: leg.id, ...pick(keptLeg, LEG_PROPS) }] }, tenantId, userId, opts));
+        const copied = await copy(i, () => this.interfaces.updateLegs(interfaceId, { items: [{ id: leg.id, ...pick(keptLeg, LEG_PROPS) }] }, tenantId, userId, opts));
         if (!copied) continue;
       }
       for (const flow of row.instances) {
@@ -453,22 +590,23 @@ export class InterfaceSeriesService {
         }
         if (blocked.has(i)) break;
         if (flow.interface_instance_id) {
+          let last: InterfaceInstanceChangePreview | null = null;
           for (const item of items) {
-            if (!await step(i, (fingerprint) => this.instances.apply(
-              { operation: 'create_binding', interface_instance_id: flow.interface_instance_id, ...item }, actor, { ...opts, fingerprint },
-            ))) break;
+            const added = await composed(i, this.instances, { operation: 'create_binding', interface_instance_id: flow.interface_instance_id, ...item }, instanceUnshown);
+            if (!added) break;
+            last = added.shown;
           }
           if (blocked.has(i)) break;
-          entry.instances.push({ id: flow.interface_instance_id, created: false });
+          entry.instances.push({ id: flow.interface_instance_id, created: false, signals: last ? signals(last) : [] });
         } else {
-          const path = await step(i, (fingerprint) => this.instances.apply(compact({
+          const made = await composed(i, this.instances, compact({
             operation: 'create_instance', interface_id: interfaceId, environment: flow.environment, name: flow.name, lifecycle: flow.lifecycle, bindings: items,
-          }), actor, { ...opts, fingerprint }));
-          if (!path) break;
-          entry.instances.push({ id: path.id, created: true });
+          }), instanceUnshown);
+          if (!made?.result) break;
+          entry.instances.push({ id: made.result.id, created: true, signals: signals(made.shown) });
         }
       }
     }
-    return { done, definitionId };
+    return { done, definitionId, promotion, createdConfigs };
   }
 }
