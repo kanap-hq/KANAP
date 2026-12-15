@@ -89,6 +89,8 @@ class LegInventoryProbeModule {}
 type Answer = { status: number; body: any; text: string; raw: Buffer };
 let base = '';
 let queries = 0;
+/** The text of the queries run while it is an array. */
+let captured: string[] | null = null;
 
 async function waitForIdlePool() {
   const pool: any = (dataSource.driver as any).master;
@@ -590,14 +592,40 @@ async function bulk(n: number, tag: string) {
 
 /** The bound of 10,000 interfaces applies to a middleware's interfaces, not to the workspace's. */
 async function bound() {
+  // The counters of the kept instances (`interface_instance_count`) and of the shared legs: joined only when read.
+  const counters = async (path: string) => {
+    captured = [];
+    const t0 = Date.now();
+    const answer = await call(path, w.member);
+    const ms = Date.now() - t0;
+    const texts = captured;
+    captured = null;
+    return { answer, ms, instances: texts.some((sql) => sql.includes('interface_instance_count')),
+      sharedLegs: texts.some((sql) => sql.includes('shared_leg_count')) };
+  };
+  const path = `/interface-files/export?format=csv&language=en&middleware_application_id=${w.app.EAI}`;
+  const small = (await call(path, w.member)).text;
+  // An instance filter reads the kept instances, not the shared legs; the interfaces with a production instance.
+  const prod = await counters('/interface-files/export?format=csv&language=en&environment=prod');
+  assert.deepEqual([prod.answer.status, prod.instances, prod.sharedLegs], [200, true, false], prod.answer.text.slice(0, 300));
+  const withProd = (await seed(w.tenantId, (runner) => runner.query(`SELECT DISTINCT i.interface_reference AS ref FROM interfaces i
+    JOIN interface_instances p ON p.tenant_id = i.tenant_id AND p.interface_id = i.id WHERE i.tenant_id = $1 AND p.environment = 'prod'`,
+  [w.tenantId]))).map((row: any) => row.ref).sort();
+  assert.deepEqual(prod.answer.text.trim().split('\n').filter((row) => row.startsWith('interface,')).map((row) => row.split(',')[1]).sort(), withProd);
+  // A sort on a counter reads both; the file, ordered by reference, stays the same.
+  const sorted = await counters(`${path}&sort=shared_leg_count:DESC`);
+  assert.deepEqual([sorted.answer.status, sorted.instances, sorted.sharedLegs], [200, true, true]);
+  assert.equal(sorted.answer.text, small);
+  // 10,002 more interfaces: a read without instance filter nor counter sort joins no counter.
   await seed(w.tenantId, (runner) => runner.query(`INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id,
     data_category, integration_route_type, lifecycle) SELECT $1, 'Direct ' || g, 'Volume', $2, $3, 'operational', 'direct', 'active'
     FROM generate_series(1, 10002) g`, [w.tenantId, w.app.ERP, w.app.Entrepot]));
-  const all = await call('/interface-files/export', w.member);
-  assert.deepEqual([all.status, all.body?.code], [400, 'INTERFACE_FILE_TOO_LARGE']);
-  const ofEai = await call(`/interface-files/export?format=csv&language=en&middleware_application_id=${w.app.EAI}`, w.member);
-  assert.equal(ofEai.status, 200, ofEai.text.slice(0, 300));
-  assert.ok(ofEai.text.includes(`interface,${w.int31.interface_reference},`));
+  const all = await counters('/interface-files/export');
+  assert.deepEqual([all.answer.status, all.answer.body?.code, all.instances, all.sharedLegs], [400, 'INTERFACE_FILE_TOO_LARGE', false, false]);
+  const ofEai = await counters(path);
+  assert.deepEqual([ofEai.answer.status, ofEai.instances, ofEai.sharedLegs], [200, false, false], ofEai.answer.text.slice(0, 300));
+  assert.ok(ofEai.answer.text.includes(`interface,${w.int31.interface_reference},`));
+  console.log(`export ms with 10,002 more interfaces: without middleware ${all.ms}, of EAI ${ofEai.ms}`);
   await seed(w.tenantId, (runner) => runner.query("DELETE FROM interfaces WHERE tenant_id = $1 AND name LIKE 'Direct %'", [w.tenantId]));
 }
 
@@ -632,6 +660,7 @@ async function run() {
   const original = PostgresQueryRunner.prototype.query;
   PostgresQueryRunner.prototype.query = function (this: PostgresQueryRunner, ...args: any[]) {
     queries += 1;
+    if (captured && typeof args[0] === 'string') captured.push(args[0]);
     return (original as any).apply(this, args);
   } as any;
   let app: INestApplication | undefined;

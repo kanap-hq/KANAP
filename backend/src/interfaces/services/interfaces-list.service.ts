@@ -205,11 +205,13 @@ export class InterfacesListService extends InterfacesBaseService {
   /**
    * The interfaces of the current tenant matching the quick search and the grid's filter model.
    * `list` and `listIds` both start from it, so the rows and the prev/next ids always agree.
-   * With a `selection` (target projection), it joins the counters of the kept instances, one row per
-   * interface; an instance filter keeps only the interfaces with a kept instance.
+   * With a `selection` (target projection) and `counts`, it joins the counters of the kept instances, one row per
+   * interface; an instance filter keeps only the interfaces with a kept instance. Without `counts`, the counters are
+   * joined only for that filter: a read that shows and sorts on none of them does not pay for them.
    */
   private buildFilteredQuery(
     repo: Repository<InterfaceEntity>, q: string | undefined, filters: any, selection: InterfaceInstanceSelection | null,
+    counts = true,
   ): SelectQueryBuilder<InterfaceEntity> {
     const qb = repo.createQueryBuilder('i');
     qb.leftJoin('applications', 'sa', 'sa.id = i.source_application_id AND sa.tenant_id = i.tenant_id');
@@ -224,11 +226,14 @@ export class InterfacesListService extends InterfacesBaseService {
         qb.setParameter(name, value);
         return `:${name}`;
       };
-      const kept = keptInterfaceInstancesSql(interfaceInstanceSelectionSql('app_current_tenant()', selection, bind));
-      qb.leftJoin(kept, 'ii', 'ii.tenant_id = i.tenant_id AND ii.interface_id = i.id');
-      qb.leftJoin(SHARED_LEG_COUNTS, 'hl', 'hl.tenant_id = i.tenant_id AND hl.interface_id = i.id');
+      const filtered = hasInterfaceInstanceFilter(selection);
+      if (counts || filtered) {
+        const kept = keptInterfaceInstancesSql(interfaceInstanceSelectionSql('app_current_tenant()', selection, bind));
+        qb.leftJoin(kept, 'ii', 'ii.tenant_id = i.tenant_id AND ii.interface_id = i.id');
+      }
+      if (counts) qb.leftJoin(SHARED_LEG_COUNTS, 'hl', 'hl.tenant_id = i.tenant_id AND hl.interface_id = i.id');
       // Without an instance filter, an interface without instance stays.
-      if (hasInterfaceInstanceFilter(selection)) qb.andWhere('ii.interface_id IS NOT NULL');
+      if (filtered) qb.andWhere('ii.interface_id IS NOT NULL');
     }
 
     if (q) {
@@ -356,7 +361,8 @@ export class InterfacesListService extends InterfacesBaseService {
       for (const [field, expression] of Object.entries(INTERFACE_TARGET_COUNTS)) qb.addSelect(expression, field);
     }
 
-    const total = await qb.clone().getCount();
+    // Each counter is joined on one row per interface at most: the total does not need them.
+    const total = await this.buildFilteredQuery(repo, q, filters, selection, false).getCount();
     await this.applySort(qb, sort, opts?.manager ?? repo.manager, selection != null);
     qb.skip(skip).take(limit);
 
@@ -450,7 +456,9 @@ export class InterfacesListService extends InterfacesBaseService {
     const selection = await this.targetSelection(opts?.manager ?? repo.manager, opts);
     const { sort, q, filters } = parsePagination(query);
     if (opts?.interfaceIds && !opts.interfaceIds.length) return { ids: [], refs: [], total: 0 };
-    const qb = this.buildFilteredQuery(repo, q, filters, selection).select('i.id', 'id').addSelect('i.interface_reference', 'ref');
+    // The counters only for a sort on one of them (no column filter reads them).
+    const qb = this.buildFilteredQuery(repo, q, filters, selection, selection != null && sort.field in INTERFACE_TARGET_COUNTS)
+      .select('i.id', 'id').addSelect('i.interface_reference', 'ref');
     if (opts?.interfaceIds) qb.andWhere('i.id IN (:...restrictedIds)', { restrictedIds: opts.interfaceIds });
     const total = await qb.clone().getCount();
     const limit = Math.min(Math.max(Number(query?.limit) || 10000, 1), 10000);
