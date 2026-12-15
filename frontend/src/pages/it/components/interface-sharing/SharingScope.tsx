@@ -51,10 +51,12 @@ type Props = {
   /** Only the interface the gesture starts from. */
   onlyCurrent?: boolean;
   empty: string;
+  /** What the change does to one instance (its gaps), said after its name. */
+  detail?: (interfaceInstanceId: string) => string | null;
 };
 
 /** The interfaces and instances of a preview's scope, named by the reads: never an identifier. */
-export default function SharingScope({ scope, current, sharedLegId, onlyCurrent, empty }: Props) {
+export default function SharingScope({ scope, current, sharedLegId, onlyCurrent, empty, detail }: Props) {
   const words = useSharingWords();
   const own = useInterfaceInstances(current.id);
   const usages = useSharedLegUsages(sharedLegId);
@@ -71,7 +73,7 @@ export default function SharingScope({ scope, current, sharedLegId, onlyCurrent,
     id,
     label: interfaces.get(id) ?? words.text('anotherInterface'),
     instances: scope.interface_instances.filter((row) => row.interface_id === id)
-      .map((row) => instances.get(row.id) ?? words.instanceLabel(null, row.environment)),
+      .map((row) => [instances.get(row.id) ?? words.instanceLabel(null, row.environment), detail?.(row.id)].filter(Boolean).join(' · ')),
   }));
   return <ScopeList groups={onlyCurrent && !groups[0].instances.length ? [] : groups} empty={empty} />;
 }

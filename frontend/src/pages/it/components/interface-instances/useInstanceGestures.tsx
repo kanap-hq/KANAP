@@ -15,6 +15,7 @@ import AddInstanceDialog from './AddInstanceDialog';
 import BindingDialog from './BindingDialog';
 import { LEG_CHOICES_KEY } from './DeploymentPairFields';
 import InstanceEditDialog from './InstanceEditDialog';
+import { useSharedConfigGestures } from './SharedConfigGestures';
 import type { InterfaceLegRow } from './InterfaceInstancesMatrix';
 import { deploymentText, gapKeys, instanceLabel, restrictionText, usageText } from './labels';
 import type { BindingEnds, InstanceUsage, InterfaceInstanceRow, InterfaceInstancesRead } from './types';
@@ -70,6 +71,8 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
   const change = useInterfaceChange<InterfaceInstanceCommand>(() => { setEditing(null); setCell(null); setAdding(null); readAgain(); });
   const gone = !!change.errorCode && GONE.includes(change.errorCode);
   React.useEffect(() => { if (gone) readAgain(); }, [gone, readAgain]);
+  // The shared configuration of a cell: its own change, the cell's view closed once the cell changed.
+  const sharing = useSharedConfigGestures(data, PATH_BLOCKERS, (closeCell) => { if (closeCell) setCell(null); readAgain(); });
   const shownChange = { ...change, error: gone ? t(`${base}.changedMeanwhile`)
     : change.errorCode === 'INTERFACE_COMMAND_INVALID' ? t('components.interfaceChanges.failed') : change.error };
 
@@ -249,6 +252,7 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
             {t('common:buttons.remove')}
           </MenuItem>
         )}
+        {menuCell && sharing.menuItems(menuCell, () => setCellAnchor(null))}
       </Menu>
       {adding && data && (
         <AddInstanceDialog data={data} legs={ordered} environment={adding.environment} roleLabel={roleLabel}
@@ -257,7 +261,7 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
       {cell && data && (
         <BindingDialog interfaceId={data.id} instance={cell.instance} leg={cell.leg} legs={ordered} usage={cell.usage}
           title={cellName(cell.instance, cell.leg)} roleLabel={roleLabel} saving={change.applying}
-          onSave={save} onRemove={preview} onClose={() => setCell(null)} />
+          onSave={save} onRemove={preview} onClose={() => setCell(null)} {...sharing.bindingExtras(cell)} />
       )}
       {editing && (
         <InstanceEditDialog instance={editing} title={t(`${base}.editTitle`, { name: instanceLabel(t, editing, instances) })}
@@ -274,6 +278,7 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
         renderGaps={gaps}
         renderBlocker={blocker}
       />
+      {sharing.dialogs}
     </>
   );
 
