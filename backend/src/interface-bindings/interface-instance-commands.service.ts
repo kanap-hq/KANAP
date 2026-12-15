@@ -165,6 +165,27 @@ export function normalizeInterfaceInstanceCommand(raw: unknown): InterfaceInstan
 export const stable = (value: unknown) => JSON.stringify(value, (_key, item) => (item && typeof item === 'object' && !Array.isArray(item)
   ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : item));
 
+/**
+ * The risk mode of the connections whose links a command changed, as the link routes keep it: `derived`
+ * at a first link (`created`, just written) from `manual`, `manual` again from `derived` once the last link
+ * of a connection in `lost` is gone. The caller holds the connections' locks. One change per connection.
+ */
+export async function followConnectionRiskModes(
+  mg: EntityManager, tenantId: string, created: ReadonlyArray<{ id: string; connection_id: string }>, lost: readonly string[],
+): Promise<Array<{ id: string; before: unknown; after: unknown }>> {
+  if (!created.length && !lost.length) return [];
+  return mg.query(
+    `WITH changed AS (UPDATE connections c SET risk_mode = CASE c.risk_mode WHEN 'manual' THEN 'derived' ELSE 'manual' END
+       FROM connections o WHERE c.tenant_id = $1 AND o.tenant_id = $1 AND o.id = c.id AND (
+         (c.id = ANY($2::uuid[]) AND c.risk_mode = 'manual' AND NOT EXISTS (SELECT 1 FROM interface_connection_links l
+            WHERE l.tenant_id = $1 AND l.connection_id = c.id AND l.id <> ALL($3::uuid[])))
+         OR (c.id = ANY($4::uuid[]) AND c.risk_mode = 'derived' AND NOT EXISTS (SELECT 1 FROM interface_connection_links l
+            WHERE l.tenant_id = $1 AND l.connection_id = c.id)))
+       RETURNING c.id, to_jsonb(o) AS before, to_jsonb(c) AS after) SELECT * FROM changed ORDER BY id`,
+    [tenantId, created.map((link) => link.connection_id), created.map((link) => link.id), [...new Set(lost)]],
+  );
+}
+
 /** The author: applications member, no restricted Business Contributor, the session's tenant (the reader's check, one level up). */
 export async function assertInterfaceWriter(mg: EntityManager, actor: InterfaceUsageReader): Promise<void> {
   if (!hasLevel(actor, 'applications', 'member')) throw moduleRightRequired('applications', 'member');
@@ -661,9 +682,13 @@ export class InterfaceInstanceCommandsService {
       for (const row of rows) log('interface_bindings', row.id, 'update', before.get(row.id), row);
     }
     if (plan.removed.length) {
-      // Their private network links go with them (cascade); no connection is deleted.
-      await mg.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, plan.removed.map((row) => row.id)]);
+      // Their private network links go with them (cascade); no connection is deleted, one left without links is `manual` again.
+      const ids = plan.removed.map((row) => row.id);
+      const lost: Array<{ connection_id: string }> = await mg.query(
+        'SELECT connection_id FROM interface_connection_links WHERE tenant_id = $1 AND interface_binding_id = ANY($2::uuid[])', [tenantId, ids]);
+      await mg.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, ids]);
       for (const row of plan.removed) log('interface_bindings', row.id, 'delete', row, null);
+      for (const row of await followConnectionRiskModes(mg, tenantId, [], lost.map((link) => link.connection_id))) log('connections', row.id, 'update', row.before, row.after);
     }
     if (plan.removesInstance && plan.instance) {
       await mg.query('DELETE FROM interface_instances WHERE tenant_id = $1 AND id = $2', [tenantId, plan.instance.id]);

@@ -6,6 +6,7 @@ import type { QueryRunner } from 'typeorm';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
+import { readConnectionLinkUsages } from '../../interface-connection-links/connection-link-usages';
 import { seedConnection, seedConnectionLink, seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 import { seedMixedEnvironments, withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
@@ -342,7 +343,9 @@ async function deletions() {
     await s.apply(command, detail.fingerprint, sourceRef, s.admin);
     const history = await runner.query(`SELECT table_name, action, parent_table, parent_id FROM audit_log WHERE tenant_id = $1 AND source_ref = $2 ORDER BY table_name`, [s.tenantId, sourceRef]);
     const entry = { action: 'delete', parent_table: 'interface_shared_legs', parent_id: other };
-    assert.deepEqual(history, [{ table_name: 'interface_connection_links', ...entry }, { table_name: 'interface_shared_configs', ...entry },
+    // The connection lost its last link with the configuration: manual again.
+    assert.deepEqual(history, [{ table_name: 'connections', action: 'update', parent_table: null, parent_id: null },
+      { table_name: 'interface_connection_links', ...entry }, { table_name: 'interface_shared_configs', ...entry },
       { table_name: 'interface_shared_configs', ...entry }, { table_name: 'interface_shared_legs', action: 'delete', parent_table: null, parent_id: null }]);
     const [gone] = await runner.query('SELECT (SELECT count(*) FROM interface_shared_legs WHERE id = $1)::int AS d, (SELECT count(*) FROM connections WHERE id = $2)::int AS c', [other, connection]);
     assert.deepEqual(gone, { d: 0, c: 1 }, 'the connection stays');
@@ -378,9 +381,12 @@ async function replacementWithLoss() {
     assert.equal((await s.binding(north.bindings[0])).shared_config_id, config);
     const history = await runner.query(`SELECT table_name, action, record_id, parent_table, parent_id FROM audit_log WHERE tenant_id = $1 AND source_ref = $2 ORDER BY table_name`, [s.tenantId, sourceRef]);
     assert.deepEqual(history, [
+      { table_name: 'connections', action: 'update', record_id: local, parent_table: null, parent_id: null },
       { table_name: 'interface_bindings', action: 'update', record_id: north.bindings[0], parent_table: 'interfaces', parent_id: a.id },
       { table_name: 'interface_connection_links', action: 'delete', record_id: link, parent_table: 'interfaces', parent_id: a.id },
     ]);
+    const [{ risk_mode }] = await runner.query('SELECT risk_mode FROM connections WHERE id = $1', [local]);
+    assert.equal(risk_mode, 'manual', 'its last link gone with the private values');
   });
 }
 
@@ -823,6 +829,132 @@ async function updateStatements() {
   });
 }
 
+/** The history of an operation, with the risk mode a connection had before and after. */
+const historyOf = (runner: QueryRunner, tenantId: string, sourceRef: string): Promise<Array<Record<string, unknown>>> => runner.query(
+  `SELECT table_name, action, record_id, parent_table, parent_id, before_json->>'risk_mode' AS before, after_json->>'risk_mode' AS after
+     FROM audit_log WHERE tenant_id = $1 AND source_ref = $2 ORDER BY table_name, record_id`, [tenantId, sourceRef]);
+const riskMode = async (runner: QueryRunner, id: string) => (await runner.query('SELECT risk_mode FROM connections WHERE id = $1', [id]))[0].risk_mode;
+
+/** Network links of a configuration: one physical link for every usage, confirmed; duplicate, foreign and private links refused; the risk mode follows. */
+async function sharedLinks() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await setup(runner, 'links');
+    const records = await s.app('Records'), lab = await s.app('Laboratory'), pharmacy = await s.app('Pharmacy'), hub = await s.app('Hub');
+    const a = await s.intf('Movements', records, lab, hub), b = await s.intf('Orders', records, pharmacy, hub);
+    const source = await s.deploy(records), relay = await s.deploy(hub);
+    const north = await s.flow('prod', [a.extract, source, relay], [a.load, relay, await s.deploy(lab)]);
+    const south = await s.flow('prod', [b.extract, source, relay]);
+    const promoted = await s.apply({ operation: 'promote_leg', interface_leg_id: a.extract, binding_ids: [north.bindings[0]] });
+    const definition = s.created(promoted, 'interface_shared_legs'), config = s.created(promoted, 'interface_shared_configs');
+    await s.confirmed({ operation: 'attach_leg', interface_leg_id: b.extract, shared_leg_id: definition });
+    const attachSouth = { operation: 'attach_binding', interface_binding_id: south.bindings[0], shared_config_id: config };
+    await s.confirmed(attachSouth);
+    const net = await seedConnection(runner, s.tenantId, 'Net', { risk_mode: 'manual' });
+    const history = (sourceRef: string) => historyOf(runner, s.tenantId, sourceRef);
+
+    const create = { operation: 'create_shared_link', shared_config_id: config, connection_id: net, notes: ' Night ' };
+    const before = await counts(runner, s.tenantId);
+    const seen = await s.preview(create);
+    assert.deepEqual(await counts(runner, s.tenantId), before, 'a preview writes nothing');
+    assert.deepEqual([seen.creates, seen.scope.interface_count, seen.scope.interface_instance_count, seen.requires_confirmation, seen.blockers],
+      [[{ table: 'interface_connection_links', id: 'new' }], 2, 2, true, []]);
+    await refused(runner, s.tenantId, () => s.apply(create), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
+    // Another state: a usage left the configuration since the preview.
+    await s.apply({ operation: 'detach_binding', interface_binding_id: south.bindings[0] });
+    await refused(runner, s.tenantId, () => s.apply(create, seen.fingerprint), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
+    await s.confirmed(attachSouth);
+    const sourceRef = randomUUID();
+    const link = s.created(await s.confirmed(create, sourceRef), 'interface_connection_links');
+    const [stored] = await runner.query('SELECT connection_id, interface_binding_id, shared_config_id, notes FROM interface_connection_links WHERE id = $1', [link]);
+    assert.deepEqual(stored, { connection_id: net, interface_binding_id: null, shared_config_id: config, notes: 'Night' });
+    assert.deepEqual(await history(sourceRef), [
+      { table_name: 'connections', action: 'update', record_id: net, parent_table: null, parent_id: null, before: 'manual', after: 'derived' },
+      { table_name: 'interface_connection_links', action: 'create', record_id: link, parent_table: 'interface_shared_legs', parent_id: definition, before: null, after: null },
+    ]);
+    // The network reads: the link counts once per usage, one physical link.
+    const usages = await readConnectionLinkUsages(s.manager, s.tenantId, { connectionIds: [net] });
+    assert.deepEqual(usages.map((row) => `${row.link_id}:${row.interface_binding_id}`).sort(), [`${link}:${north.bindings[0]}`, `${link}:${south.bindings[0]}`].sort());
+    assert.equal((await counts(runner, s.tenantId)).links, before.links + 1, 'one physical link');
+    assert.deepEqual((await s.preview(create)).blockers.map((row) => row.code), ['INTERFACE_SHARED_LINK_TAKEN']);
+    await refused(runner, s.tenantId, () => s.confirmed(create), 'INTERFACE_SHARED_LINK_TAKEN');
+
+    // A connection already linked keeps its mode, at the creation and at the removal of the configuration's link.
+    const busy = await seedConnection(runner, s.tenantId, 'Busy', { risk_mode: 'manual' });
+    const own = await seedConnectionLink(runner, s.tenantId, busy, { interface_binding_id: north.bindings[1] });
+    const keptRef = randomUUID();
+    const busyLink = s.created(await s.confirmed({ operation: 'create_shared_link', shared_config_id: config, connection_id: busy }, keptRef), 'interface_connection_links');
+    assert.deepEqual([(await history(keptRef)).map((row) => row.table_name), await riskMode(runner, busy)], [['interface_connection_links'], 'manual']);
+    await runner.query(`UPDATE connections SET risk_mode = 'derived' WHERE id = $1`, [busy]);
+    const dropBusy = randomUUID();
+    await s.confirmed({ operation: 'delete_shared_link', interface_connection_link_id: busyLink }, dropBusy);
+    assert.deepEqual([(await history(dropBusy)).map((row) => row.table_name), await riskMode(runner, busy)], [['interface_connection_links'], 'derived']);
+    await refused(runner, s.tenantId, () => s.confirmed({ operation: 'delete_shared_link', interface_connection_link_id: own }), 'INTERFACE_SHARING_LINK_PRIVATE');
+
+    const drop = { operation: 'delete_shared_link', interface_connection_link_id: link };
+    const offer = await s.preview(drop);
+    assert.deepEqual([offer.removes, offer.scope.interface_count, offer.scope.interface_instance_count, offer.requires_confirmation],
+      [[{ table: 'interface_connection_links', id: link }], 2, 2, true]);
+    await refused(runner, s.tenantId, () => s.apply(drop), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
+    const dropRef = randomUUID();
+    await s.apply(drop, offer.fingerprint, dropRef);
+    assert.deepEqual(await history(dropRef), [
+      { table_name: 'connections', action: 'update', record_id: net, parent_table: null, parent_id: null, before: 'derived', after: 'manual' },
+      { table_name: 'interface_connection_links', action: 'delete', record_id: link, parent_table: 'interface_shared_legs', parent_id: definition, before: null, after: null },
+    ]);
+
+    // A configuration without usage: no confirmation. Rights as on the link routes: member, no restricted Business Contributor, no Infrastructure needed.
+    const spare = s.created(await s.apply({ operation: 'create_shared_config', shared_leg_id: definition, source_instance_id: source, target_instance_id: relay }),
+      'interface_shared_configs');
+    const contributor = await seedPerson(runner, s.tenantId, { first: 'Bea', last: 'Links' }, { applications: 'member' }, { exactRoleName: 'Business Contributor' });
+    const viewer = await seedPerson(runner, s.tenantId, { first: 'Cy', last: 'Links' }, { applications: 'member' });
+    const blind = { ...s.actor, userId: viewer.id, permissions: { applications: 'member' as const } } as any;
+    const spareLink = { operation: 'create_shared_link', shared_config_id: spare, connection_id: net };
+    for (const who of [{ ...s.actor, permissions: { applications: 'reader' as const } }, { ...s.actor, userId: contributor.id }] as any[]) {
+      await refused(runner, s.tenantId, () => s.sharing.apply(spareLink, who, s.opts), 'MODULE_RIGHT_REQUIRED');
+      await refused(runner, s.tenantId, () => s.sharing.preview({ operation: 'delete_shared_link', interface_connection_link_id: busyLink }, who, s.opts), 'MODULE_RIGHT_REQUIRED');
+    }
+    const added = s.created(await s.apply(spareLink, undefined, undefined, blind), 'interface_connection_links');
+    assert.equal(await riskMode(runner, net), 'derived', 'a first link again');
+    const unseen = await s.preview({ operation: 'delete_shared_link', interface_connection_link_id: added }, blind);
+    assert.deepEqual([unseen.removes, unseen.requires_confirmation], [[{ table: 'interface_connection_links', id: added }], false]);
+    assert.ok(!JSON.stringify(unseen).includes(net), 'nothing of the connection');
+
+    const other = await setup(runner, 'links-other');
+    const foreign = await seedConnection(runner, other.tenantId, 'Foreign');
+    await refused(runner, other.tenantId, () => other.apply({ operation: 'delete_shared_link', interface_connection_link_id: added }), 'INTERFACE_CONNECTION_LINK_NOT_FOUND');
+    await refused(runner, other.tenantId, () => other.apply({ ...spareLink, connection_id: foreign }), 'INTERFACE_SHARED_CONFIG_NOT_FOUND');
+    await setCurrentTenant(runner, s.tenantId);
+    for (const connection_id of [foreign, randomUUID()]) {
+      await refused(runner, s.tenantId, () => s.apply({ ...spareLink, connection_id }), 'INTERFACE_CONNECTION_NOT_FOUND');
+    }
+    await refused(runner, s.tenantId, () => s.preview({ ...spareLink, connection_id: 'net' }), 'INTERFACE_COMMAND_INVALID');
+  });
+}
+
+/** A binding the flow commands remove takes its private links: a connection left without any is manual again, recorded; another one keeps its mode. */
+async function riskModeOnRemovals() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await setup(runner, 'removals');
+    const records = await s.app('Records'), lab = await s.app('Laboratory'), hub = await s.app('Hub');
+    const a = await s.intf('Movements', records, lab, hub);
+    const relay = await s.deploy(hub);
+    const north = await s.flow('prod', [a.extract, await s.deploy(records), relay], [a.load, relay, await s.deploy(lab)]);
+    const alone = await seedConnection(runner, s.tenantId, 'Alone'), both = await seedConnection(runner, s.tenantId, 'Both');
+    await seedConnectionLink(runner, s.tenantId, alone, { interface_binding_id: north.bindings[1] });
+    for (const binding of north.bindings) await seedConnectionLink(runner, s.tenantId, both, { interface_binding_id: binding });
+    const run = async (command: object) => {
+      const sourceRef = randomUUID();
+      const { fingerprint } = await s.instances.preview(command, s.actor, s.opts);
+      await s.instances.apply(command, s.actor, { ...s.opts, fingerprint, audit: { sourceRef } });
+      return (await historyOf(runner, s.tenantId, sourceRef)).filter((row) => row.table_name === 'connections');
+    };
+    const entry = (id: string) => ({ table_name: 'connections', action: 'update', record_id: id, parent_table: null, parent_id: null, before: 'derived', after: 'manual' });
+    assert.deepEqual(await run({ operation: 'delete_binding', interface_binding_id: north.bindings[1] }), [entry(alone)]);
+    assert.equal(await riskMode(runner, both), 'derived', 'a link left');
+    assert.deepEqual(await run({ operation: 'delete_instance', interface_instance_id: north.id }), [entry(both)]);
+  });
+}
+
 void runSpecs('interface-sharing-commands', [
   ['T15: a Y both ways by promotion and attachment, history', yBothWays],
   ['T16: constant status on promotion, another status on attachment', statusOnAttachment],
@@ -840,4 +972,6 @@ void runSpecs('interface-sharing-commands', [
   ['change for all a configuration, T22 replacement', configurationUpdates],
   ['rule I3 on a replacement of a configuration', configurationRule],
   ['statements independent of the usages: change for all', updateStatements],
+  ['network links of a configuration, risk mode', sharedLinks],
+  ['risk mode when the flow commands remove links', riskModeOnRemovals],
 ]);
