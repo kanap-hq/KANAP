@@ -22,7 +22,7 @@ import {
 export type AuditCursor = { at: string; id: string };
 
 const AUDIT_COLUMNS = `a.id, a.table_name, a.record_id, a.action, a.before_json, a.after_json,
-       a.user_id, a.source, a.created_at, a.created_at::text AS created_at_text`;
+       a.user_id, a.source, a.source_ref, a.created_at, a.created_at::text AS created_at_text`;
 
 const CURSOR = `($4::timestamptz IS NULL OR (a.created_at, a.id) < ($4::timestamptz, $5::uuid))`;
 
@@ -114,7 +114,7 @@ export function auditPageQuery(
   }
   return {
     sql: `SELECT h.id, h.table_name, h.record_id, h.action, h.before_json, h.after_json,
-            h.user_id, h.source, h.created_at, h.created_at_text
+            h.user_id, h.source, h.source_ref, h.created_at, h.created_at_text
        FROM (
          ${branches.join('\n         UNION\n')}
        ) h

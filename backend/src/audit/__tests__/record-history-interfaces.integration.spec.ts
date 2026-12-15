@@ -413,17 +413,19 @@ async function testSets(seeded: Seeded) {
   const linkRemoved = changesOf(page, 'link').find((change) => change.event === 'removed' && change.before === 'Spec link');
   assert.equal(linkRemoved?.before, 'Spec link');
 
-  // The single-row link write: read by its parent columns, presented as a link.
-  const linkRow = page.items.find((item) => item.subject.kind === 'set' && item.action === 'create'
+  // The single-row link write: read by its parent columns, presented as a web link (its name in the
+  // event line of its addition and removal, in the title of its modification).
+  const linkRow = page.items.find((item) => item.subject.kind === 'link' && item.action === 'create'
     && item.changes.some((change) => change.field === 'link'));
   assert.ok(linkRow, 'the single-row link creation');
-  assert.equal(linkRow.subject.label, 'Runbook');
-  const linkUpdate = page.items.find((item) => item.subject.kind === 'set'
+  assert.equal((linkRow.changes[0].after as { label?: string }).label, 'Runbook');
+  const linkUpdate = page.items.find((item) => item.subject.kind === 'link'
     && item.changes.some((change) => change.field === 'url'));
   assert.ok(linkUpdate, 'the single-row link update');
+  assert.equal(linkUpdate.subject.label, 'Runbook');
   assert.equal(findChange(linkUpdate, 'url').after, 'https://example.invalid/runbook-v2');
   assert.equal(findChange(linkUpdate, 'kind').after, 'technical');
-  const linkDelete = page.items.find((item) => item.subject.kind === 'set' && item.action === 'delete'
+  const linkDelete = page.items.find((item) => item.subject.kind === 'link' && item.action === 'delete'
     && item.changes.some((change) => change.field === 'link'));
   assert.ok(linkDelete, 'the single-row link deletion');
   console.log('  flow legs, owners, companies, dependencies, key identifiers, countries and links in words: OK');
