@@ -2177,6 +2177,11 @@
           "delete_one": "Cette interface est supprimée, cette société était la seule",
           "delete_other": "Ces interfaces sont supprimées, cette société était la seule"
         },
+        "interface_instance": {
+          "remove_companies_one": "Cette instance d'interface perd la société",
+          "remove_companies_other": "Ces instances d'interface perdent la société",
+          "kept": "garde {{companies}}"
+        },
         "contents": {
           "legs_one": "{{count}} tronçon",
           "legs_other": "{{count}} tronçons",
@@ -2216,7 +2221,10 @@
           "unlinkedConnections_other": "Ces connexions perdent leur interface"
         },
         "blockedServers": "Supprimer ces déploiements retire leurs serveurs, ce qui demande le niveau membre sur l'infrastructure.",
-        "blockedSetTaken": "Un déploiement aurait les mêmes sociétés et le même nom qu'un autre de son environnement. Renommez ou supprimez d'abord l'un d'eux."
+        "blockedSetTaken": "Un déploiement aurait les mêmes sociétés et le même nom qu'un autre de son environnement. Renommez ou supprimez d'abord l'un d'eux.",
+        "blockedInstanceEmptied": "La restriction de sociétés d'une instance d'interface serait vidée. Retirez d'abord la restriction ou l'instance.",
+        "blockedInstanceScope": "Retirer la société change les sociétés d'instances d'interface, ce que votre accès ne permet pas.",
+        "blockedOther": "Un élément empêche ce retrait."
       }
     },
     "asset": {
