@@ -40,8 +40,13 @@ vi.mock('../../config/useInterfaceTargetModel', () => ({ useInterfaceTargetModel
 vi.mock('./components/interface-instances/InterfaceInstancesTab', () => ({ default: () => <div data-testid="instances-tab" /> }));
 // The draft's fields: each button fills one, as the real pickers would.
 vi.mock('./workspace/InterfaceFlowTab', () => ({
-  default: ({ onPatch, missingFields }: { onPatch: (patch: Record<string, unknown>) => Promise<void>; missingFields?: ReadonlySet<string> }) => (
+  default: ({ onPatch, missingFields, data, onReplaceLegs }: {
+    onPatch: (patch: Record<string, unknown>) => Promise<void>; missingFields?: ReadonlySet<string>;
+    data?: { legs?: Array<Record<string, unknown>> } | null; onReplaceLegs: (legs: Array<Record<string, unknown>>) => Promise<void>;
+  }) => (
     <div data-testid="flow-tab">
+      <div data-testid="legs">{(data?.legs ?? []).map((leg) => `${leg.id}:${leg.shared_leg_id ?? 'private'}:${leg.trigger_type}`).join(' ')}</div>
+      <button type="button" onClick={() => void onReplaceLegs((data?.legs ?? []).map((leg) => (leg.shared_leg_id ? leg : { ...leg, trigger_type: `${leg.trigger_type}+` })))}>change private leg</button>
       <div data-creation-field="source"><input aria-label="source" data-missing={String(!!missingFields?.has('source'))} /></div>
       <div data-creation-field="target"><input aria-label="target" data-missing={String(!!missingFields?.has('target'))} /></div>
       <button type="button" onClick={() => void onPatch({ source_application_id: 'app-1' })}>pick source</button>
@@ -576,6 +581,39 @@ describe('InterfaceWorkspacePage save state', () => {
     await renameTo('Orders sync III');
     expect(await screen.findByText('saving')).toBeInTheDocument();
     expect(screen.queryByText('saved')).toBeNull();
+  });
+});
+
+describe('InterfaceWorkspacePage legs with the interface model', () => {
+  const shared = { id: 'leg-s', leg_type: 'load', shared_leg_id: 'def-1', shared_leg_name: 'Hub → Billing', trigger_type: 'realtime', integration_pattern: 'api', data_format: 'json', job_name: null };
+  const own = { id: 'leg-p', leg_type: 'extract', trigger_type: 'batch', integration_pattern: 'file', data_format: 'csv', job_name: null };
+  let reads = 0;
+  beforeEach(async () => {
+    await i18n.changeLanguage('en');
+    model.on = true;
+    reads = 0;
+    get.mockReset();
+    get.mockImplementation(async (url: string) => {
+      if (url !== '/interfaces/int-1') return { data: { items: [] } };
+      reads += 1;
+      return { data: { ...INTERFACE, legs: [{ ...own, trigger_type: reads > 1 ? `batch${'+'.repeat(reads - 1)}` : 'batch' }, shared] } };
+    });
+    // The legs route answers the stored columns: a shared leg without its definition and with empty properties.
+    patch.mockImplementation(async (_url: string, data?: unknown) => ({
+      data: { items: (data as { items: Array<Record<string, unknown>> }).items.map((item) => (item.id === 'leg-s' ? { id: 'leg-s', leg_type: 'load', trigger_type: null, integration_pattern: null, data_format: null, job_name: null } : item)) },
+    }));
+  });
+  afterEach(() => { cleanup(); model.on = false; patch.mockReset(); });
+
+  it('reads the interface again after a private leg changes, so the shared leg stays shared and is never sent empty', async () => {
+    renderRecord('/it/interfaces/int-1/flow');
+    await waitFor(() => expect(screen.getByTestId('legs')).toHaveTextContent('leg-p:private:batch leg-s:def-1:realtime'));
+    fireEvent.click(screen.getByRole('button', { name: 'change private leg' }));
+    await waitFor(() => expect(screen.getByTestId('legs')).toHaveTextContent('leg-p:private:batch+ leg-s:def-1:realtime'));
+    fireEvent.click(screen.getByRole('button', { name: 'change private leg' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+    const sent = patch.mock.calls[1][1] as { items: Array<Record<string, unknown>> };
+    expect(sent.items.find((item) => item.id === 'leg-s')).toEqual({ id: 'leg-s', trigger_type: 'realtime', integration_pattern: 'api', data_format: 'json', job_name: null });
   });
 });
 

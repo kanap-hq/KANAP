@@ -3539,6 +3539,83 @@
         "outsideInstance": "Utilise un environnement hors de son rattachement",
         "productionOutsideProduction": "Production utilisée hors production"
       }
+    },
+    "interfaceSharing": {
+      "halfInterface": "Demi-interface",
+      "halfInterfaceNamed": "Demi-interface {{name}}",
+      "interfaceLabel": "{{reference}} · {{name}}",
+      "instanceLabel": "{{name}} · {{environment}}",
+      "anotherInterface": "Une autre interface",
+      "change": "{{field}} : {{before}} → {{after}}",
+      "name": "Nom",
+      "side": "Côté",
+      "application": "Application",
+      "usages": "Utilisée par",
+      "noUsage": "Aucune interface n'utilise cette demi-interface.",
+      "interfaceCount_one": "{{count}} interface",
+      "interfaceCount_other": "{{count}} interfaces",
+      "instanceCount_one": "{{count}} instance",
+      "instanceCount_other": "{{count}} instances",
+      "configurationPath": "{{source}} ({{sourceDeployment}}) → {{target}} ({{targetDeployment}})",
+      "actions": {
+        "editForAll": "Modifier pour tous",
+        "makeIndependent": "Rendre indépendant",
+        "share": "Partager ce tronçon"
+      },
+      "reuse": {
+        "suggest": "Réutiliser une demi-interface",
+        "suggestVia": "Réutiliser une demi-interface via {{middleware}}",
+        "title": "Réutiliser une demi-interface",
+        "confirm": "Réutiliser",
+        "replaced": "Ces valeurs du tronçon sont remplacées par celles de la demi-interface et ne sont pas conservées :",
+        "sameValues": "Le tronçon a déjà les valeurs de la demi-interface.",
+        "instances": "Instances de cette interface",
+        "noInstance": "Cette interface n'a pas encore d'instance."
+      },
+      "share": {
+        "title": "Partager ce tronçon",
+        "confirm": "Partager",
+        "nothingChanges": "Le tronçon devient la demi-interface {{name}}. Aucune valeur affichée ne change.",
+        "nothingChangesProposed": "Le tronçon devient une demi-interface, nommée d'après ses applications et cette interface. Aucune valeur affichée ne change."
+      },
+      "edit": {
+        "title": "Modifier pour tous",
+        "confirm": "Enregistrer pour tous",
+        "scope": "Interfaces et instances modifiées"
+      },
+      "detach": {
+        "title": "Rendre indépendant",
+        "confirm": "Rendre indépendant",
+        "keeps": "Le tronçon garde ses valeurs actuelles, en propre.",
+        "stays": "La demi-interface {{name}} reste pour les autres interfaces.",
+        "bindings_one": "{{count}} liaison de ce tronçon quitte sa configuration partagée et garde ses valeurs.",
+        "bindings_other": "{{count}} liaisons de ce tronçon quittent leur configuration partagée et gardent leurs valeurs.",
+        "links_one": "{{count}} lien vers une connexion est copié sur ces liaisons.",
+        "links_other": "{{count}} liens vers des connexions sont copiés sur ces liaisons.",
+        "staysUnused": "La demi-interface {{name}} reste disponible, sans interface qui l'utilise."
+      },
+      "delete": {
+        "title": "Supprimer la demi-interface",
+        "deletes": "La demi-interface {{name}} est supprimée.",
+        "configurations_one": "Configuration partagée inutilisée supprimée avec elle",
+        "configurations_other": "{{count}} configurations partagées inutilisées supprimées avec elle",
+        "links_one": "{{count}} lien vers une connexion de ces configurations est supprimé.",
+        "links_other": "{{count}} liens vers des connexions de ces configurations sont supprimés."
+      },
+      "blockers": {
+        "INTERFACE_SHARING_LEG_SHARED": "Ce tronçon utilise déjà une demi-interface.",
+        "INTERFACE_SHARING_WRONG_APPLICATION": "L'application de cette demi-interface n'est pas celle de cette extrémité de l'interface.",
+        "INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED": "Le middleware de cette demi-interface n'est pas déclaré sur cette interface.",
+        "INTERFACE_SHARING_CELL_MIDDLEWARE": "Une liaison de ce tronçon utilise un autre middleware que la demi-interface.",
+        "INTERFACE_SHARING_CELL_APPLICATION": "Une liaison de ce tronçon utilise une autre application que la demi-interface.",
+        "INTERFACE_SHARING_MIDDLEWARE_UNKNOWN": "Le middleware de ce tronçon n'est pas connu. Déclarez-en un sur l'interface ou, s'il y en a plusieurs, ajoutez d'abord une liaison à ce tronçon.",
+        "INTERFACE_SHARED_LEG_IN_USE_one": "{{count}} interface utilise encore cette demi-interface. Rendez d'abord son tronçon indépendant.",
+        "INTERFACE_SHARED_LEG_IN_USE_other": "{{count}} interfaces utilisent encore cette demi-interface. Rendez d'abord leurs tronçons indépendants.",
+        "INTERFACE_SHARING_LEG_PRIVATE": "Ce tronçon n'utilise plus de demi-interface.",
+        "INTERFACE_SHARING_LEG_TYPE": "Seule une extraction ou un chargement peut utiliser une demi-interface."
+      },
+      "actionsHeader": "Actions",
+      "menuLabel": "Actions sur le tronçon {{leg}}"
     }
   },
   "enums": {
