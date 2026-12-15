@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
 import { writeListExport, type ListExportFile } from '../common/csv/list-export';
@@ -10,7 +10,7 @@ import { interfaceBadRequest } from '../interfaces/interface-companies';
 import { hasInterfaceInstanceFilter, readInterfaceInstanceSelection } from '../interfaces/interface-instance-selection';
 import { instanceSelection, interfaceQueryInvalid } from '../interfaces/interface-read-query';
 import { readEffectiveBindings, readEffectiveLegs } from '../interfaces/interface-usage-read';
-import { ENVIRONMENTS, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
+import { assertInterfaceUsageReader, ENVIRONMENTS, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { InterfacesService } from '../interfaces/services/interfaces.service';
 import { INTERFACE_FILE_HEADERS, interfaceFileRow } from './interface-file-columns';
 import { writeDeploymentDesignation, writeDesignationList, type DeploymentCompanyCell } from './interface-file-designations';
@@ -53,7 +53,8 @@ export class InterfaceFileExportService {
    * The interface file of the interfaces the list keeps (`q`, `filters`) and of their instances the usage reads
    * keep (`environment`, `used_environment`, ...: every attachment by default), each value written once, on its
    * owner: interfaces, legs, definitions, configurations, instances, usages, then network links. Definitions and
-   * configurations nobody uses are written without any interface filter, or those of `middleware_application_id`.
+   * configurations nobody uses are written without any interface filter, or those of `middleware_application_id`,
+   * which also keeps only the interfaces of that middleware (`interfacesOfMiddleware`): the file of its "Legs" inventory.
    * Without Infrastructure, no link row and the warning `INTERFACE_FILE_LINKS_WITHHELD`. A constant number of queries.
    * `maxRows` is the ceiling of the file; only a spec lowers it.
    */
@@ -68,7 +69,11 @@ export class InterfaceFileExportService {
       throw interfaceQueryInvalid('middleware_application_id', 'middleware_application_id must be an id.');
     }
     const middleware = typeof rawMiddleware === 'string' && rawMiddleware.trim() ? rawMiddleware.trim().toLowerCase() : null;
-    const listed = await this.interfaces.listIds({ ...query, limit: MAX_INTERFACES }, { manager: mg, usageReader: reader, interfaceInstanceSelection: selection });
+    // A middleware's interfaces first: the bound on the interfaces applies to them, not to the workspace.
+    const ofMiddleware = middleware ? await interfacesOfMiddleware(mg, reader, middleware) : undefined;
+    if (ofMiddleware && ofMiddleware.length > MAX_INTERFACES) assertInterfaceFileSize(Number.MAX_SAFE_INTEGER, maxRows);
+    const listed = await this.interfaces.listIds({ ...query, limit: MAX_INTERFACES },
+      { manager: mg, usageReader: reader, interfaceInstanceSelection: selection, interfaceIds: ofMiddleware });
     if (listed.total > listed.ids.length) assertInterfaceFileSize(Number.MAX_SAFE_INTEGER, maxRows);
     const { q, filters } = parsePagination(query);
     const unused = middleware != null || !(q || (filters && Object.keys(filters).length) || hasInterfaceInstanceFilter(selection));
@@ -202,6 +207,33 @@ export class InterfaceFileExportService {
       headers: INTERFACE_FILE_HEADERS, rows });
     return { ...file, warnings };
   }
+}
+
+/**
+ * The interfaces of a middleware's inventory and more: those that declare it, those with a leg on one of its
+ * definitions, and those with a usage whose extract or load runs through one of its deployments. A middleware of
+ * another tenant, or unknown, is not found, as by the inventory (the reader is checked first).
+ */
+async function interfacesOfMiddleware(mg: EntityManager, reader: InterfaceUsageReader, middleware: string): Promise<string[]> {
+  await assertInterfaceUsageReader(mg, reader);
+  const found = await mg.query('SELECT 1 FROM applications WHERE tenant_id = $1 AND id = $2', [reader.tenantId, middleware]);
+  if (!found.length) throw new NotFoundException('Application not found');
+  const rows: Array<{ id: string }> = await mg.query(
+    `SELECT i.id FROM interfaces i
+      WHERE i.tenant_id = $1
+        AND (EXISTS (SELECT 1 FROM interface_middleware_applications mw
+                      WHERE mw.tenant_id = i.tenant_id AND mw.interface_id = i.id AND mw.application_id = $2)
+          OR EXISTS (SELECT 1 FROM interface_legs l
+                       JOIN interface_shared_legs sl ON sl.tenant_id = l.tenant_id AND sl.id = l.shared_leg_id
+                      WHERE l.tenant_id = i.tenant_id AND l.interface_id = i.id AND sl.middleware_application_id = $2)
+          OR EXISTS (SELECT 1 FROM interface_bindings b
+                       JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id AND l.interface_id = b.interface_id
+                       JOIN app_instances m ON m.tenant_id = b.tenant_id
+                            AND m.id = CASE l.leg_type WHEN 'extract' THEN b.target_instance_id ELSE b.source_instance_id END
+                      WHERE b.tenant_id = i.tenant_id AND b.interface_id = i.id AND l.leg_type IN ('extract', 'load')
+                        AND m.application_id = $2))`,
+    [reader.tenantId, middleware]);
+  return rows.map((row) => row.id);
 }
 
 /** The `APP-n` of each application that has one (set at insertion by `trg_applications_sequential_id`). */

@@ -36,7 +36,8 @@ import { UpdateTaskStatusAiMutationOperation } from '../mutation/operations/upda
 import { AdjustFundedEffortAiMutationOperation } from '../mutation/operations/adjust-funded-effort.ai-mutation-operation';
 import { SetCostShareAiMutationOperation } from '../mutation/operations/set-cost-share.ai-mutation-operation';
 import { AddCostItemAiMutationOperation } from '../mutation/operations/add-cost-item.ai-mutation-operation';
-import { contentsCountText } from '../mutation/ai-company-removal-card';
+import { companyRemovalCardChanges, contentsCountText } from '../mutation/ai-company-removal-card';
+import { Features } from '../../config/features';
 const make = <T>(type: new (...args: any[]) => T): T => new (type as any)();
 
 function preview(overrides: Partial<AiMutationPreview>): AiMutationPreview {
@@ -1638,6 +1639,84 @@ function testDeleteRecordSummaryAndCard() {
   console.log('  delete_record summary and card: OK');
 }
 
+// The interface target model's lines of the delete and removal cards: named, in four languages, a long
+// list capped; with the model off, the removal card is the one of before (no line, nothing stored).
+function testInterfaceTargetModelCards() {
+  const operation = make(DeleteRecordAiMutationOperation);
+  const sharing = {
+    instances: [{ environment: 'prod', name: null }, { environment: 'qa', name: 'Nightly' }, { environment: 'qa', name: null, unnamed: 0 }],
+    configs_kept: [{ name: 'SAP extract', environment: 'prod', usages: 1 }, { name: 'SAP extract', environment: 'prod', applications: 'ERP → CRM', usages: 2 }],
+    configs_unused: [{ name: 'SAP extract', environment: 'qa → prod' }],
+    legs_unused: ['CRM load'],
+  };
+  const card = preview({
+    tool_name: 'delete_record', target_entity_type: 'interfaces', target_entity_id: 'int-4',
+    current_values: { target_ref: 'INT-4', target_title: 'INT-4 - Orders', counts: { bindings: 2 }, interface_sharing: sharing },
+  });
+  const expected: Record<AiWriteLanguage, string[]> = {
+    en: ['- Bindings: 2', '- Instances deleted: Prod, QA · Nightly, QA · No name',
+      '- Shared configurations that lose a usage (kept): SAP extract (Prod, 1 usage left), SAP extract (Prod, ERP → CRM, 2 usages left)',
+      '- Shared configurations left without usage (kept): SAP extract (QA → Prod)',
+      '- Half-interfaces left without interface (kept): CRM load', '', 'The connections stay.'],
+    fr: ['- Liaisons : 2', '- Instances supprimées : Prod, QA · Nightly, QA · Sans nom',
+      '- Configurations partagées qui perdent un usage (conservées) : SAP extract (Prod, 1 usage restant), SAP extract (Prod, ERP → CRM, 2 usages restants)',
+      '- Configurations partagées qui restent sans usage (conservées) : SAP extract (QA → Prod)',
+      '- Demi-interfaces qui restent sans interface (conservées) : CRM load', '', 'Les connexions sont conservées.'],
+    de: ['- Bindungen: 2', '- Gelöschte Instanzen: Prod, QA · Nightly, QA · Ohne Namen',
+      '- Gemeinsame Konfigurationen, die eine Verwendung verlieren (bleiben erhalten): SAP extract (Prod, 1 verbleibende Verwendung), SAP extract (Prod, ERP → CRM, 2 verbleibende Verwendungen)',
+      '- Gemeinsame Konfigurationen ohne weitere Verwendung (bleiben erhalten): SAP extract (QA → Prod)',
+      '- Halbschnittstellen ohne Schnittstelle (bleiben erhalten): CRM load', '', 'Die Verbindungen bleiben erhalten.'],
+    es: ['- Enlaces: 2', '- Instancias eliminadas: Prod, QA · Nightly, QA · Sin nombre',
+      '- Configuraciones compartidas que pierden un uso (se conservan): SAP extract (Prod, 1 uso restante), SAP extract (Prod, ERP → CRM, 2 usos restantes)',
+      '- Configuraciones compartidas que quedan sin uso (se conservan): SAP extract (QA → Prod)',
+      '- Medias interfaces que quedan sin interfaz (se conservan): CRM load', '', 'Las conexiones se conservan.'],
+  };
+  for (const language of ['en', 'fr', 'de', 'es'] as const) {
+    assert.equal(operation.presentPreview(card, language).changes.deletion.to, expected[language].join('\n'), language);
+  }
+  // Two usages left, and a long list: ten names, then the rest counted.
+  const long = deletionImpactText('fr', 'interfaces', { counts: {}, sharing: {
+    instances: Array.from({ length: 12 }, (_, index) => ({ environment: 'Prod', name: null, unnamed: index + 1 })),
+    configs_kept: [{ name: 'SAP', environment: 'Prod', usages: 2 }], configs_unused: [], legs_unused: [],
+  } });
+  assert.match(long, /Instances supprimées : Prod · Sans nom 1, .*Prod · Sans nom 10, \+2\n/);
+  assert.match(long, /SAP \(Prod, 2 usages restants\)/);
+  // A card without the model's lines reads as before.
+  assert.equal(operation.presentPreview({ ...card, current_values: { ...card.current_values, interface_sharing: undefined } }, 'en').changes.deletion.to,
+    '- Bindings: 2\n\nThe connections stay.');
+
+  const deployment = (environment: string, name: string | null) => ({ id: `d-${name}`, application_id: 'app', environment, name, companies: [], shared: false, alone: true });
+  const items = [{
+    type: 'interface_instance', action: 'remove_companies', id: 'p1', reference: 'INT-4', name: 'Orders', companies: [{ id: 'c1', name: 'Armor' }],
+    interface_instance: { interface_id: 'i4', environment: 'qa', name: 'Nightly', kept: [{ id: 'c2', name: 'Breizh' }] },
+  }, {
+    type: 'interface_instance', action: 'remove_companies', id: 'p2', reference: 'INT-4', name: 'Orders', companies: [{ id: 'c1', name: 'Armor' }],
+    interface_instance: { interface_id: 'i4', environment: 'qa', name: null, kept: [], unnamed: 2, path: { source: deployment('qa', 'ERP'), target: deployment('qa', 'CRM') } },
+  }] as any[];
+  const steps = [
+    { interface_id: 'i5', reference: 'INT-5', name: 'Stock', environment: 'prod', leg_type: 'extract', order_index: 0, interface_instance_id: 'p5' },
+    { interface_id: 'i5', reference: 'INT-5', name: 'Stock', environment: 'prod', leg_type: 'load', order_index: 1, interface_instance_id: 'p5' },
+  ];
+  const before = Features.INTERFACE_TARGET_MODEL;
+  try {
+    Features.INTERFACE_TARGET_MODEL = true;
+    const on = companyRemovalCardChanges(items, 'fr', false, steps);
+    assert.deepEqual(on.interface_instances_restricted?.relation_items?.from.map((item) => item.name),
+      ['INT-4 - Orders, QA · Nightly (Armor)', 'INT-4 - Orders, QA · Sans nom 2 (Armor)'], 'the rule of the tab, never the route');
+    assert.equal(on.interface_instances_restricted?.label, 'Interface instances that lose the company');
+    assert.deepEqual(on.unbound_steps?.relation_items?.from, [{ name: 'INT-5 - Stock, Prod', role: null, contents: { legs: 2 } }]);
+    assert.equal(on.unbound_steps?.from, 'INT-5 - Stock, Prod (2 legs)', 'the English text for the model');
+    const many = companyRemovalCardChanges([], 'en', false, Array.from({ length: 11 }, (_, index) => ({ ...steps[0], interface_id: `i${index}` })));
+    assert.equal(many.unbound_steps?.relation_items?.from.length, 11, 'ten named, then the rest counted');
+    assert.equal(many.unbound_steps?.relation_items?.from[10].name, '+1');
+    Features.INTERFACE_TARGET_MODEL = false;
+    assert.deepEqual(companyRemovalCardChanges(items, 'fr', false, steps), {}, 'the model off: the card of before');
+  } finally {
+    Features.INTERFACE_TARGET_MODEL = before;
+  }
+  console.log('  interface target model lines of the delete and removal cards: OK');
+}
+
 async function testPersonLanguage() {
   assert.equal(aiWriteLanguage('fr-FR'), 'fr');
   assert.equal(aiWriteLanguage('pt'), 'en');
@@ -1728,6 +1807,7 @@ async function main() {
   testApplicationBulkEditCards();
   testIncidentStateAndConfidentialityCards();
   testDeleteRecordSummaryAndCard();
+  testInterfaceTargetModelCards();
   await testDefaultTaskType();
   await testPersonLanguage();
   console.log('ai-write-preview-summaries.spec: ok');

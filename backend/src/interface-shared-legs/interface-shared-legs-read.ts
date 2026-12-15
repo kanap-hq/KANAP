@@ -3,7 +3,7 @@ import type { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
 import { parsePagination } from '../common/pagination';
 import { readMiddlewareLegInventory, type MiddlewareLegLine } from '../interfaces/interface-application-read';
-import { interfaceQueryInvalid } from '../interfaces/interface-read-query';
+import { instanceSelection, interfaceQueryInvalid } from '../interfaces/interface-read-query';
 import { readInterfaceUsageImpact } from '../interfaces/interface-usage-impact';
 import { assertInterfaceUsageReader, ENVIRONMENTS, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 
@@ -102,6 +102,45 @@ export async function listSharedLegs(mg: EntityManager, reader: InterfaceUsageRe
   return { items, total, page, limit };
 }
 
+const INVENTORY_LIMIT = 50;
+
+/** A whole number of `field` from `min` (`fallback` when absent). */
+function wholeNumber(query: Query, field: string, fallback: number, min: number, max = Number.MAX_SAFE_INTEGER): number {
+  const raw = query?.[field];
+  if (raw === undefined || raw === '') return fallback;
+  const value = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : NaN;
+  if (!Number.isSafeInteger(value) || value < min || value > max) {
+    throw interfaceQueryInvalid(field, `${field} takes a whole number from ${min}${max < Number.MAX_SAFE_INTEGER ? ` to ${max}` : ''}.`);
+  }
+  return value;
+}
+
+/**
+ * The "Legs" inventory of a middleware application (`middleware_application_id`, required), a page at a time
+ * (`limit` up to 500, 50 by default; `offset`), with its total. It reads the instance selection of the list and the
+ * map (`environment`, `used_environment`, ..., `application_id`: every attachment by default), `side`, the line's
+ * business application (`business_application_id`) and `q`. An application of another tenant is not found.
+ * The reader is checked once, by the inventory, after the parameters.
+ */
+export async function readLegInventory(mg: EntityManager, reader: InterfaceUsageReader, query: Query) {
+  const middleware = idFilter(query, 'middleware_application_id');
+  if (!middleware) throw interfaceQueryInvalid('middleware_application_id', 'middleware_application_id is required.');
+  const side = query?.side;
+  if (side !== undefined && side !== '' && side !== 'source' && side !== 'target') {
+    throw interfaceQueryInvalid('side', 'side takes source or target.');
+  }
+  const q = query?.q;
+  if (q !== undefined && typeof q !== 'string') throw interfaceQueryInvalid('q', 'q takes one value.');
+  if (typeof q === 'string' && q.includes('\u0000')) throw interfaceQueryInvalid('q', 'q cannot hold a null character.');
+  const limit = wholeNumber(query, 'limit', INVENTORY_LIMIT, 1, 500);
+  const offset = wholeNumber(query, 'offset', 0, 0);
+  const { items, total } = await readMiddlewareLegInventory(mg, reader.tenantId, reader, middleware, { limit, offset }, {
+    selection: instanceSelection(query), side: side === 'source' || side === 'target' ? side : null,
+    businessApplicationId: idFilter(query, 'business_application_id'), q: q ?? null,
+  });
+  return { items, total, limit, offset };
+}
+
 /** One definition of the reader's tenant; another tenant's, or a malformed id, is not found. */
 export async function readSharedLeg(mg: EntityManager, reader: InterfaceUsageReader, id: string): Promise<SharedLegDefinition> {
   await assertInterfaceUsageReader(mg, reader);
@@ -119,7 +158,7 @@ export async function readSharedLeg(mg: EntityManager, reader: InterfaceUsageRea
  */
 async function inventoryLine(mg: EntityManager, reader: InterfaceUsageReader, definition: SharedLegDefinition): Promise<MiddlewareLegLine> {
   const { items } = await readMiddlewareLegInventory(mg, reader.tenantId, reader, definition.middleware_application.id,
-    { limit: 1, offset: 0 }, definition.id);
+    { limit: 1, offset: 0 }, { definitionId: definition.id });
   if (!items[0]) throw new NotFoundException('Shared leg not found');
   return items[0];
 }
