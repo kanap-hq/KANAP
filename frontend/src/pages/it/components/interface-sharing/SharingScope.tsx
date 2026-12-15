@@ -1,6 +1,7 @@
 import { Box, Typography } from '@mui/material';
-import type { InterfaceSharingChangePreview } from '../../../../api/endpoints/interfaceChanges';
-import { useInterfaceInstances, useSharedLegUsages, useSharingWords, type InterfaceRef, type SharedLegUsages } from './sharedLegs';
+import type { InterfaceChangeCommand, InterfaceSharingChangePreview } from '../../../../api/endpoints/interfaceChanges';
+import type { InterfaceChange } from '../../../../components/interface-changes/useInterfaceChange';
+import { SCOPE_UNREAD, useInterfaceInstances, useSharedLegUsages, useSharingWords, type InterfaceRef, type SharedLegUsages } from './sharedLegs';
 
 export const listSx = { m: 0, pl: 2.5, fontSize: 13 } as const;
 export const lineSx = { fontSize: 13 } as const;
@@ -55,11 +56,33 @@ type Props = {
   detail?: (interfaceInstanceId: string) => string | null;
 };
 
-/** The interfaces and instances of a preview's scope, named by the reads: never an identifier. */
+export type ScopeReads = 'ready' | 'pending' | 'failed';
+
+/** The reads that name a scope: the instances of the interface, the usages of the definition when there is one. */
+export function useScopeReads(interfaceId: string, sharedLegId: string | null, enabled = true) {
+  const own = useInterfaceInstances(interfaceId, enabled);
+  const usages = useSharedLegUsages(enabled ? sharedLegId : null);
+  const reads = sharedLegId ? [own, usages] : [own];
+  const state: ScopeReads = !enabled ? 'ready' : reads.some((read) => read.isError) ? 'failed' : reads.some((read) => read.isPending) ? 'pending' : 'ready';
+  return { own, usages, state };
+}
+
+/**
+ * A change whose preview names a scope, its confirmation closed while the scope is not read: shown loading,
+ * or blocked once a read failed (`SCOPE_UNREAD`, said by the sharing words).
+ */
+export function gateOnScope<C extends InterfaceChangeCommand>(change: InterfaceChange<C>, state: ScopeReads): InterfaceChange<C> {
+  if (state === 'ready' || !change.preview) return change;
+  if (state === 'pending') return { ...change, loading: true };
+  return { ...change, blockers: [...change.blockers, { code: SCOPE_UNREAD, message: '', params: {} }] };
+}
+
+/** The interfaces and instances of a preview's scope, named by the reads: never an identifier, nothing while a read runs or failed. */
 export default function SharingScope({ scope, current, sharedLegId, onlyCurrent, empty, detail }: Props) {
   const words = useSharingWords();
-  const own = useInterfaceInstances(current.id);
-  const usages = useSharedLegUsages(sharedLegId);
+  const { own, usages, state } = useScopeReads(current.id, sharedLegId);
+  if (state === 'failed') return <Typography role="alert" sx={{ ...lineSx, color: 'kanap.danger' }}>{words.t('it:workspace.interface.instances.scopeUnread')}</Typography>;
+  if (state === 'pending') return <Typography role="status" sx={{ ...lineSx, color: 'kanap.text.secondary' }}>{words.t('common:status.loading')}</Typography>;
   const interfaces = new Map<string, string>([[current.id, words.interfaceLabel(current)]]);
   const instances = new Map<string, string>();
   for (const row of own.data ?? []) instances.set(row.id, words.instanceLabel(row.name, row.environment));

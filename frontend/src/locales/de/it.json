@@ -3319,7 +3319,10 @@
         "attachment": "Umgebung",
         "choose": "Auswählen",
         "changedMeanwhile": "Dieses Element wurde inzwischen geändert. Die Schnittstelle zeigt jetzt ihren aktuellen Stand.",
+        "scopeUnread": "Die Schnittstellen, die diese Änderung betrifft, konnten nicht gelesen werden.",
         "sharedConfig": {
+          "gapLine": "{{change}}: {{gap}}",
+          "toolGone": "Das gewählte Integrationswerkzeug existiert nicht mehr. Wählen Sie ein anderes.",
           "makeIndependent": "Unabhängig machen",
           "use": "Gemeinsame Konfiguration verwenden",
           "none": "Keine passende gemeinsame Konfiguration.",
@@ -3334,16 +3337,16 @@
             "compared": "Werte der Bindung → Werte der Konfiguration:",
             "same": "Die Bindung hat bereits die Werte dieser Konfiguration.",
             "takes": "Die Bindung übernimmt die Werte dieser Konfiguration, mit dem Status {{status}}.",
-            "lost": "Bei diesem Ersetzen verloren: {{fields}}",
-            "linksLost_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung geht verloren",
-            "linksLost_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen gehen verloren",
-            "linksLostNamed_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung geht verloren: {{names}}",
-            "linksLostNamed_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen gehen verloren: {{names}}",
+            "lost": "Bei diesem Ersetzen verlorene Werte: {{fields}}",
+            "linksLost_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung geht verloren.",
+            "linksLost_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen gehen verloren.",
+            "linksLostNamed_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung geht verloren: {{names}}.",
+            "linksLostNamed_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen gehen verloren: {{names}}.",
             "replace": "Ersetzen",
             "confirm": "Verwenden"
           },
           "detach": {
-            "keeps": "Die Bindung behält ihre Werte und ihre Verknüpfungen mit denselben Netzwerkverbindungen als eigene.",
+            "keeps": "Die Bindung behält ihre Werte als eigene.",
             "links_one": "{{count}} Verbindungsverknüpfung wird in diese Bindung kopiert.",
             "links_other": "{{count}} Verbindungsverknüpfungen werden in diese Bindung kopiert.",
             "stays": "Die gemeinsame Konfiguration bleibt in Verwendung bei",
@@ -3363,6 +3366,8 @@
             "removeTitle": "Netzwerkverbindung entfernen",
             "adds": "Die Verknüpfung mit {{name}} wird für jede Bindung hinzugefügt, die diese Konfiguration verwendet.",
             "removes": "Die Verknüpfung mit {{name}} wird für jede Bindung entfernt, die diese Konfiguration verwendet.",
+            "connectionGone": "Diese Verbindung existiert nicht mehr. Wählen Sie eine andere.",
+            "refine": "Weitere Verbindungen passen: Suche eingrenzen.",
             "searchFailed": "Die Verbindungen konnten nicht gelesen werden."
           },
           "blockers": {

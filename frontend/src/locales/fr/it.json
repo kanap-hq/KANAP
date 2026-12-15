@@ -3319,7 +3319,10 @@
         "attachment": "Rattachement",
         "choose": "Choisir",
         "changedMeanwhile": "Cet élément a changé entre-temps. L'interface affiche maintenant son état actuel.",
+        "scopeUnread": "Les interfaces que touche ce changement n'ont pas pu être lues.",
         "sharedConfig": {
+          "gapLine": "{{change}} : {{gap}}",
+          "toolGone": "L'outil d'intégration choisi n'existe plus. Choisissez-en un autre.",
           "makeIndependent": "Rendre indépendante",
           "use": "Utiliser une configuration partagée",
           "none": "Aucune configuration partagée compatible.",
@@ -3334,16 +3337,16 @@
             "compared": "Valeurs de la liaison → valeurs de la configuration :",
             "same": "La liaison a déjà les valeurs de cette configuration.",
             "takes": "La liaison prend les valeurs de cette configuration, avec le statut {{status}}.",
-            "lost": "Perdu avec ce remplacement : {{fields}}",
-            "linksLost_one": "{{count}} lien vers une connexion réseau est perdu",
-            "linksLost_other": "{{count}} liens vers des connexions réseau sont perdus",
-            "linksLostNamed_one": "{{count}} lien vers une connexion réseau est perdu : {{names}}",
-            "linksLostNamed_other": "{{count}} liens vers des connexions réseau sont perdus : {{names}}",
+            "lost": "Valeurs perdues avec ce remplacement : {{fields}}",
+            "linksLost_one": "{{count}} lien vers une connexion réseau est perdu.",
+            "linksLost_other": "{{count}} liens vers des connexions réseau sont perdus.",
+            "linksLostNamed_one": "{{count}} lien vers une connexion réseau est perdu : {{names}}.",
+            "linksLostNamed_other": "{{count}} liens vers des connexions réseau sont perdus : {{names}}.",
             "replace": "Remplacer",
             "confirm": "Utiliser"
           },
           "detach": {
-            "keeps": "La liaison garde ses valeurs et ses liens vers les mêmes connexions réseau, en propre.",
+            "keeps": "La liaison garde ses valeurs, en propre.",
             "links_one": "{{count}} lien de connexion est copié sur cette liaison.",
             "links_other": "{{count}} liens de connexion sont copiés sur cette liaison.",
             "stays": "La configuration partagée reste utilisée par",
@@ -3363,6 +3366,8 @@
             "removeTitle": "Retirer une connexion réseau",
             "adds": "Le lien vers {{name}} est ajouté pour chaque liaison qui utilise cette configuration.",
             "removes": "Le lien vers {{name}} est retiré pour chaque liaison qui utilise cette configuration.",
+            "connectionGone": "Cette connexion n'existe plus. Choisissez-en une autre.",
+            "refine": "D'autres connexions correspondent : affinez la recherche.",
             "searchFailed": "Les connexions n'ont pas pu être lues."
           },
           "blockers": {

@@ -67,8 +67,11 @@ const SCOPE = { interface_ids: [id(98), id(99)], interface_instances: [{ id: id(
 const prodPath = (binding: number) => ({ id: id(binding), interface_leg_id: id(11), source_instance_id: id(301), target_instance_id: id(311), source_environment: 'prod',
   target_environment: 'prod', cross_environment: false, outside_interface_instance_environment: true });
 
-type Mode = { configurations?: 'pending' | 'failed' | 'none'; links?: 'pending' | 'withheld' };
+/** Set by a test: the configurations offered are gone from the reads that follow. */
+let configurationsGone = false;
+type Mode = { configurations?: 'pending' | 'failed' | 'none'; links?: 'pending' | 'withheld'; usages?: 'pending' | 'failed'; privateLeg?: boolean };
 function renderTab(canManage = true, mode: Mode = {}) {
+  const data = mode.privateLeg ? { ...DATA, legs: LEGS } : DATA;
   get.mockImplementation((url: string, config?: { params?: Record<string, string> }) => {
     const params = config?.params ?? {};
     if (url.endsWith('/binding-deployments')) {
@@ -77,7 +80,7 @@ function renderTab(canManage = true, mode: Mode = {}) {
       // As the server: the configurations whose two deployments the cell may name.
       const answer = choices(params, DATA.instances);
       const named = (side: 'source' | 'target') => new Set(answer[side].map((end) => end.id));
-      const configurations = mode.configurations === 'none' ? []
+      const configurations = mode.configurations === 'none' || (configurationsGone && params.source_environment === 'all') ? []
         : CONFIGURATIONS.filter((row) => named('source').has(row.source_instance_id) && named('target').has(row.target_instance_id));
       return Promise.resolve({ data: { ...answer, configurations } });
     }
@@ -86,17 +89,26 @@ function renderTab(canManage = true, mode: Mode = {}) {
       const bindingId = url.split('/')[2];
       return Promise.resolve({ data: mode.links === 'withheld' ? { items: [], withheld: 'infrastructure' } : LINKS[bindingId] ?? { items: [], withheld: null } });
     }
-    if (url.endsWith('/usages')) return Promise.resolve({ data: USAGES });
-    if (url === '/connections') return Promise.resolve({ data: { items: [link(63, 65, 'MPLS Sud', '').connection, { id: id(64), name: 'Fibre Ouest', connection_reference: 'CON-2' }] } });
-    return Promise.resolve({ data: DATA });
+    if (url.endsWith('/usages')) {
+      return mode.usages === 'pending' ? new Promise(() => undefined) : mode.usages === 'failed' ? Promise.reject(new Error('down')) : Promise.resolve({ data: USAGES });
+    }
+    if (url === '/connections') {
+      const items = [link(63, 65, 'MPLS Sud', '').connection, { id: id(64), name: 'Fibre Ouest', connection_reference: 'CON-2' }];
+      return Promise.resolve({ data: { items, total: items.length } });
+    }
+    return Promise.resolve({ data });
   });
-  return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })}>
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+  const tree = () => (
+    <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
         <InterfaceInstancesTab interfaceId={id(99)} canManage={canManage} />
       </ThemeProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const result = render(tree());
+  /** Draws again what the change hook now shows (a mocked confirmation sets no state of the screen). */
+  return { ...result, again: () => result.rerender(tree()) };
 }
 
 const noUuid = () => expect(document.body.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
@@ -115,6 +127,10 @@ async function openMenu(actions: string, item: string) {
   fireEvent.click(await screen.findByRole('button', { name: actions }));
   fireEvent.click(await screen.findByRole('menuitem', { name: item }));
 }
+async function choose(scope: HTMLElement, field: string, option: string) {
+  fireEvent.mouseDown(within(scope).getByRole('combobox', { name: field }));
+  fireEvent.click(await within(await screen.findByRole('listbox')).findByRole('option', { name: option }));
+}
 async function chooser(cellDialog: HTMLElement) {
   const use = await within(cellDialog).findByRole('button', { name: 'Use a shared configuration' });
   await waitFor(() => expect(use).toBeEnabled());
@@ -127,6 +143,7 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
     await i18n.changeLanguage('en');
     get.mockReset();
     change.owner = null;
+    configurationsGone = false;
     change.state = { ...change.idle };
     for (const fn of [change.requestPreview, change.apply, change.confirm]) fn.mockReset();
   });
@@ -181,8 +198,8 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
     expect(within(window).getByText('Notes: Kept → Not set')).toBeInTheDocument();
     expect(within(window).getByText('Status: Proposed → Active')).toBeInTheDocument();
     expect(within(window).getByText('DPI: DPI QA → DPI Prod')).toBeInTheDocument();
-    expect(within(window).getByText('Lost with this replacement: Notes')).toBeInTheDocument();
-    expect(await within(window).findByText('1 link to a network connection is lost: VPN Nord')).toBeInTheDocument();
+    expect(within(window).getByText('Values lost with this replacement: Notes')).toBeInTheDocument();
+    expect(await within(window).findByText('1 link to a network connection is lost: VPN Nord.')).toBeInTheDocument();
     expect(within(window).getByText('The instance QA keeps its lifecycle (Active).')).toBeInTheDocument();
     expect(within(window).getByText('Changed gaps: Production used outside production')).toBeInTheDocument();
     fireEvent.click(within(window).getByRole('button', { name: 'Replace' }));
@@ -217,7 +234,7 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
     await openMenu('Actions on Extract · Prod · Nord', 'Make independent');
     expect(change.requestPreview).toHaveBeenCalledWith(sent);
     const window = await topDialog('Make independent');
-    expect(within(window).getByText('The binding keeps its values and its links to the same network connections, as its own.')).toBeInTheDocument();
+    expect(within(window).getByText('The binding keeps its values, as its own.')).toBeInTheDocument();
     expect(within(window).getByText('1 connection link is copied to this binding.')).toBeInTheDocument();
     expect(await within(window).findByText('INT-7 · Stock')).toBeInTheDocument();
     expect(await within(window).findByText('Labo · QA')).toBeInTheDocument();
@@ -312,22 +329,14 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
     expect(within(view).queryByText('No network connection.')).toBeNull();
   });
 
-  it('says every refusal in its own words, never the server text, and reads the interface again after one about a change meanwhile', async () => {
+  it('says the refusal of making a cell independent in its own words, and reads the interface again after a change meanwhile', async () => {
     renderTab();
     const sent = { operation: 'detach_binding', interface_binding_id: id(21) };
-    showPreview(sharingPreview(sent, { blockers: [
-      { code: 'INTERFACE_SHARING_BINDING_PRIVATE', message: 'This binding does not use a shared configuration.', params: {} },
-      { code: 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE', message: 'A deployment of this binding serves none of the companies of its flow.', params: { binding: id(21), side: 'source' } },
-      { code: 'INTERFACE_PATH_CONTRADICTS_STEP', message: 'Server text', params: {} },
-      { code: 'INTERFACE_SOMETHING_NEW', message: 'Server text', params: {} },
-    ] }));
+    showPreview(sharingPreview(sent, { blockers: [{ code: 'INTERFACE_SHARING_BINDING_PRIVATE', message: 'Server text', params: {} }] }));
     await openMenu('Actions on Extract · Prod · Nord', 'Make independent');
     const window = await topDialog('Make independent');
     expect(within(window).getByText('This binding no longer uses a shared configuration.')).toBeInTheDocument();
-    expect(within(window).getByText('A deployment of this configuration serves none of the companies of an instance that uses it.')).toBeInTheDocument();
-    expect(within(window).getByText('This deployment differs from the one the adjacent leg of the instance uses.')).toBeInTheDocument();
-    expect(within(window).getByText('The change could not be made.')).toBeInTheDocument();
-    expect(within(window).queryByText(/Server text|flow/)).toBeNull();
+    expect(within(window).queryByText(/Server text/)).toBeNull();
     expect(within(window).getByRole('button', { name: 'Make independent' })).toBeDisabled();
     cleanup();
     renderTab();
@@ -340,6 +349,40 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
     await waitFor(() => expect(interfaceReads()).toBeGreaterThan(reads));
   });
 
+  it('says each refusal of an edit for all in its own words, never the server text', async () => {
+    renderTab();
+    await openMenu('Actions on Extract · Prod · Nord', 'Edit for all');
+    const editor = await screen.findByRole('dialog', { name: 'Edit for all' });
+    fireEvent.change(within(editor).getByDisplayValue('Kept'), { target: { value: 'Nightly' } });
+    showPreview(sharingPreview({ operation: 'update_shared_config', shared_config_id: id(81), env_notes: 'Nightly' }, { blockers: [
+      { code: 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE', message: 'Server text', params: { binding: id(21), side: 'source' } },
+      { code: 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', message: 'Server text', params: {} },
+      { code: 'INTERFACE_PATH_CONTRADICTS_STEP', message: 'Server text', params: { binding: id(21), side: 'target' } },
+      { code: 'INTERFACE_SHARING_CONFIGURATION_APPLICATION', message: 'Server text', params: { side: 'source' } },
+      { code: 'INTERFACE_SOMETHING_NEW', message: 'Server text', params: {} },
+    ] }));
+    fireEvent.click(within(editor).getByRole('button', { name: 'Continue' }));
+    const window = await topDialog('Edit for all');
+    expect(within(window).getByText('A deployment of this configuration serves none of the companies of an instance that uses it.')).toBeInTheDocument();
+    expect(within(window).getByText('The companies of an instance must be among the companies of the interface.')).toBeInTheDocument();
+    expect(within(window).getByText('This deployment differs from the one the adjacent leg of the instance uses.')).toBeInTheDocument();
+    expect(within(window).getByText('A deployment of this configuration is not of the application its half-interface requires.')).toBeInTheDocument();
+    expect(within(window).getByText('The change could not be made.')).toBeInTheDocument();
+    expect(within(window).queryByText(/Server text|flow/)).toBeNull();
+    expect(within(window).getByRole('button', { name: 'Save for all' })).toBeDisabled();
+  });
+
+  it('says a connection or an integration tool gone in its own words, without reading it as a change meanwhile', async () => {
+    renderTab();
+    await openMenu('Actions on Extract · Prod · Nord', 'View');
+    await within(await screen.findByRole('dialog', { name: 'Extract · Prod · Nord' })).findByText('MPLS Sud');
+    showPreview(sharingPreview({ operation: 'delete_shared_link', interface_connection_link_id: id(63) }),
+      { error: 'Connection not found', errorCode: 'INTERFACE_CONNECTION_NOT_FOUND' });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove MPLS Sud' }));
+    expect(await screen.findByText('This connection no longer exists. Choose another one.')).toBeInTheDocument();
+    expect(screen.queryByText(/changed meanwhile|Connection not found/)).toBeNull();
+  });
+
   it('offers no gesture and reads nothing more for a reader', async () => {
     renderTab(false);
     expect(await screen.findByText('3 instances')).toBeInTheDocument();
@@ -348,12 +391,150 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
     expect(calls('/connection-links')).toEqual([]);
   });
 
-  it('speaks French', async () => {
+  it('shows the new preview the server sends on a confirmation, and asks for it again', async () => {
+    const { again } = renderTab();
+    const sent = { operation: 'detach_binding', interface_binding_id: id(21) };
+    showPreview(sharingPreview(sent));
+    await openMenu('Actions on Extract · Prod · Nord', 'Make independent');
+    // 409 preview changed: its new preview, said changed.
+    const links = [1, 2].map((n) => ({ table: 'interface_connection_links', id: `new:${n}` }));
+    change.confirm.mockImplementation(() => { change.state = { ...change.state, preview: sharingPreview(sent, { creates: links }), changed: true }; });
+    // The confirmation opens once the scope is named.
+    await within(await topDialog('Make independent')).findByText('Labo · QA');
+    fireEvent.click(within(await topDialog('Make independent')).getByRole('button', { name: 'Make independent' }));
+    again();
+    let window = await topDialog('Make independent');
+    expect(within(window).getByText('The situation changed. Check this preview before confirming.')).toBeInTheDocument();
+    expect(within(window).getByText('2 connection links are copied to this binding.')).toBeInTheDocument();
+    expect(within(window).getByRole('button', { name: 'Make independent' })).toBeEnabled();
+    // 409 confirmation required: the preview it carries, to confirm.
+    change.confirm.mockImplementation(() => { change.state = { ...change.state, preview: sharingPreview(sent), changed: false }; });
+    fireEvent.click(within(window).getByRole('button', { name: 'Make independent' }));
+    again();
+    window = await topDialog('Make independent');
+    expect(within(window).queryByText(/situation changed|copied/)).toBeNull();
+    expect(within(window).getByRole('button', { name: 'Make independent' })).toBeEnabled();
+    expect(change.confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the chooser, the editor and the preview open while a write runs, Escape and Cancel included', async () => {
+    renderTab();
+    await openMenu('Actions on Extract · Prod · Nord', 'Edit for all');
+    const editor = await screen.findByRole('dialog', { name: 'Edit for all' });
+    fireEvent.change(within(editor).getByDisplayValue('Kept'), { target: { value: 'Nightly' } });
+    showPreview(sharingPreview({ operation: 'update_shared_config', shared_config_id: id(81), env_notes: 'Nightly' }), { applying: true });
+    fireEvent.click(within(editor).getByRole('button', { name: 'Continue' }));
+    const window = await topDialog('Edit for all');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.click(within(editor).getByRole('button', { name: 'Cancel', hidden: true }));
+    expect(change.close).not.toHaveBeenCalled();
+    expect(document.body.contains(editor)).toBe(true);
+    cleanup();
+    change.owner = null;
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a binding: Extract · Prod · Sud' }));
+    const list = await chooser(await screen.findByRole('dialog', { name: 'Extract · Prod · Sud' }));
+    fireEvent.click(within(list).getByText('DPI Prod → EAI Prod'));
+    showPreview(sharingPreview({ operation: 'attach_binding', shared_config_id: id(81), interface_instance_id: id(2), interface_leg_id: id(11) }), { applying: true });
+    fireEvent.click(within(list).getByRole('button', { name: 'Continue' }));
+    await topDialog('Use a shared configuration');
+    fireEvent.click(within(list).getByRole('button', { name: 'Cancel', hidden: true }));
+    expect(document.body.contains(list)).toBe(true);
+  });
+
+  it('turns the offer off while the private binding of the cell is being saved', async () => {
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a binding: Extract · Prod · Sud' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Extract · Prod · Sud' });
+    const use = await within(dialog).findByRole('button', { name: 'Use a shared configuration' });
+    await waitFor(() => expect(use).toBeEnabled());
+    await choose(dialog, 'DPI', 'DPI Prod');
+    await choose(dialog, 'Middleware', 'EAI Prod');
+    change.apply.mockImplementation(() => { change.state = { ...change.idle, applying: true }; return new Promise(() => undefined); });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Use a shared configuration' })).toBeDisabled());
+  });
+
+  it('counts the links lost for a reader without Infrastructure, without reading them', async () => {
+    renderTab();
+    await openMenu('Actions on Extract · QA', 'Edit');
+    const list = await chooser(await screen.findByRole('dialog', { name: 'Extract · QA' }));
+    fireEvent.click(within(list).getByText('DPI QA → EAI QA'));
+    showPreview(sharingPreview({ operation: 'attach_binding', shared_config_id: id(82), interface_binding_id: id(27) }, {
+      losses: [{ interface_binding_id: id(27), fields: [], connection_ids: null, connection_count: 2 }],
+    }));
+    fireEvent.click(within(list).getByRole('button', { name: 'Continue' }));
+    const window = await topDialog('Use a shared configuration');
+    expect(within(window).getByText('2 links to network connections are lost.')).toBeInTheDocument();
+    expect(calls('/connection-links')).toEqual([]);
+  });
+
+  it('offers no shared configuration on a private leg', async () => {
+    renderTab(true, { privateLeg: true });
+    await openMenu('Actions on Extract · QA', 'Edit');
+    const dialog = await screen.findByRole('dialog', { name: 'Extract · QA' });
+    await waitFor(() => expect(calls('/binding-deployments').length).toBeGreaterThan(0));
+    expect(within(dialog).queryByRole('button', { name: 'Use a shared configuration' })).toBeNull();
+    expect(calls('/binding-deployments').filter(([, config]) => config.params.source_environment === 'all')).toEqual([]);
+  });
+
+  it('closes the confirmation of an empty cell whose configuration is no longer offered, and reads the interface again', async () => {
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a binding: Extract · Prod · Sud' }));
+    const list = await chooser(await screen.findByRole('dialog', { name: 'Extract · Prod · Sud' }));
+    fireEvent.click(within(list).getByText('DPI Prod → EAI Prod'));
+    const reads = interfaceReads();
+    configurationsGone = true;
+    showPreview(sharingPreview({ operation: 'attach_binding', shared_config_id: id(81), interface_instance_id: id(2), interface_leg_id: id(11) }));
+    fireEvent.click(within(list).getByRole('button', { name: 'Continue' }));
+    const window = await topDialog('Use a shared configuration');
+    expect(await within(window).findByText('This changed meanwhile. The interface now shows its current state.')).toBeInTheDocument();
+    expect(within(window).queryByText(/with the status/)).toBeNull();
+    expect(within(window).getByRole('button', { name: 'Use' })).toBeDisabled();
+    await waitFor(() => expect(interfaceReads()).toBeGreaterThan(reads));
+  });
+
+  it('names no scope and keeps the confirmation closed while its reads run or once they failed', async () => {
+    const sent = { operation: 'detach_binding', interface_binding_id: id(21) };
+    renderTab(true, { usages: 'pending' });
+    showPreview(sharingPreview(sent));
+    await openMenu('Actions on Extract · Prod · Nord', 'Make independent');
+    let window = await topDialog('Make independent');
+    expect(within(window).getAllByText('Loading…').length).toBeGreaterThan(0);
+    expect(within(window).queryByText(/Another interface|Labo/)).toBeNull();
+    expect(within(window).getByRole('button', { name: 'Make independent' })).toBeDisabled();
+    cleanup();
+    change.owner = null;
+    renderTab(true, { usages: 'failed' });
+    showPreview(sharingPreview(sent));
+    await openMenu('Actions on Extract · Prod · Nord', 'Make independent');
+    window = await topDialog('Make independent');
+    expect((await within(window).findAllByText('The interfaces this change reaches could not be read.')).length).toBeGreaterThan(0);
+    expect(within(window).queryByText(/Another interface|Labo/)).toBeNull();
+    expect(within(window).getByRole('button', { name: 'Make independent' })).toBeDisabled();
+  });
+
+  it('reads a whole preview in French', async () => {
     await i18n.changeLanguage('fr');
     renderTab();
-    fireEvent.click((await screen.findAllByRole('button', { name: /^Actions sur .* · Prod · Nord$/ }))[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions sur Extraction · Prod · Nord' }));
     expect(await screen.findByRole('menuitem', { name: 'Rendre indépendante' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Modifier pour tous' }));
-    expect(await screen.findByRole('dialog', { name: 'Modifier pour tous' })).toBeInTheDocument();
+    const editor = await screen.findByRole('dialog', { name: 'Modifier pour tous' });
+    fireEvent.change(within(editor).getByDisplayValue('Kept'), { target: { value: 'Nightly' } });
+    showPreview(sharingPreview({ operation: 'update_shared_config', shared_config_id: id(81), env_notes: 'Nightly' }, {
+      differences: [{ table: 'interface_bindings', id: id(21), field: 'env_notes', before: 'Kept', after: 'Nightly' }],
+      gaps: [{ interface_instance_id: id(41), gaps: [{ binding_id: id(42), change: 'created', before: null, after: prodPath(42) }] }],
+      links_to_check: [{ table: 'interface_connection_links', id: id(63) }],
+    }));
+    fireEvent.click(within(editor).getByRole('button', { name: 'Continuer' }));
+    const window = await topDialog('Modifier pour tous');
+    expect(within(window).getByText('Notes : Kept → Nightly')).toBeInTheDocument();
+    expect(within(window).getByText('1 lien de connexion réseau reste sur la configuration : à vérifier.')).toBeInTheDocument();
+    expect(within(window).getByText('Interfaces et instances modifiées')).toBeInTheDocument();
+    expect(await within(window).findByText('INT-7 · Stock')).toBeInTheDocument();
+    expect(within(window).getByText(/^Labo · QA · Nouveaux écarts : Utilise un environnement hors de son rattachement · Nouveaux écarts : Production utilisée hors production$/)).toBeInTheDocument();
+    expect(within(window).getByRole('button', { name: 'Enregistrer pour tous' })).toBeEnabled();
+    noUuid();
   });
 });

@@ -3319,7 +3319,10 @@
         "attachment": "Entorno",
         "choose": "Elegir",
         "changedMeanwhile": "Este elemento cambió mientras tanto. La interfaz muestra ahora su estado actual.",
+        "scopeUnread": "No se pudieron leer las interfaces a las que afecta este cambio.",
         "sharedConfig": {
+          "gapLine": "{{change}}: {{gap}}",
+          "toolGone": "La herramienta de integración elegida ya no existe. Elija otra.",
           "makeIndependent": "Hacer independiente",
           "use": "Usar una configuración compartida",
           "none": "Ninguna configuración compartida compatible.",
@@ -3334,16 +3337,16 @@
             "compared": "Valores del enlace → valores de la configuración:",
             "same": "El enlace ya tiene los valores de esta configuración.",
             "takes": "El enlace toma los valores de esta configuración, con el estado {{status}}.",
-            "lost": "Se pierde con este reemplazo: {{fields}}",
-            "linksLost_one": "Se pierde {{count}} vínculo con una conexión de red",
-            "linksLost_other": "Se pierden {{count}} vínculos con conexiones de red",
-            "linksLostNamed_one": "Se pierde {{count}} vínculo con una conexión de red: {{names}}",
-            "linksLostNamed_other": "Se pierden {{count}} vínculos con conexiones de red: {{names}}",
+            "lost": "Valores que se pierden con este reemplazo: {{fields}}",
+            "linksLost_one": "Se pierde {{count}} vínculo con una conexión de red.",
+            "linksLost_other": "Se pierden {{count}} vínculos con conexiones de red.",
+            "linksLostNamed_one": "Se pierde {{count}} vínculo con una conexión de red: {{names}}.",
+            "linksLostNamed_other": "Se pierden {{count}} vínculos con conexiones de red: {{names}}.",
             "replace": "Reemplazar",
             "confirm": "Usar"
           },
           "detach": {
-            "keeps": "El enlace conserva sus valores y sus vínculos con las mismas conexiones de red como propios.",
+            "keeps": "El enlace conserva sus valores como propios.",
             "links_one": "Se copia {{count}} vínculo de conexión en este enlace.",
             "links_other": "Se copian {{count}} vínculos de conexión en este enlace.",
             "stays": "La configuración compartida sigue en uso por",
@@ -3363,6 +3366,8 @@
             "removeTitle": "Quitar una conexión de red",
             "adds": "El vínculo con {{name}} se añade para cada enlace que usa esta configuración.",
             "removes": "El vínculo con {{name}} se quita para cada enlace que usa esta configuración.",
+            "connectionGone": "Esta conexión ya no existe. Elija otra.",
+            "refine": "Hay más conexiones que coinciden: afine la búsqueda.",
             "searchFailed": "No se pudieron leer las conexiones."
           },
           "blockers": {

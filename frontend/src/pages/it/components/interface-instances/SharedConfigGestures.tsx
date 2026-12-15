@@ -13,7 +13,7 @@ import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import { getRoleLabel } from '../InterfaceBindingsMatrix';
-import SharingScope, { lineSx, listSx } from '../interface-sharing/SharingScope';
+import SharingScope, { gateOnScope, lineSx, listSx, useScopeReads } from '../interface-sharing/SharingScope';
 import { SHARED_LEGS_KEY, useSharingWords } from '../interface-sharing/sharedLegs';
 import BindingValuesFields from './BindingValuesFields';
 import DeploymentPairFields, { LEG_CHOICES_KEY, useLegChoices } from './DeploymentPairFields';
@@ -42,6 +42,13 @@ const FIELDS: Record<string, string> = {
   source_endpoint: 'sourceEndpoint', target_endpoint: 'targetEndpoint', authentication_mode: 'authMode', trigger_details: 'triggerDetails',
   env_job_name: 'jobNameOverride', monitoring_url: 'monitoringUrl', env_notes: 'notes', status: 'status', integration_tool_application_id: 'integrationTool',
 };
+/** Refusals saying that what the gesture names is gone: the window says it changed meanwhile and the interface is read again. */
+const GONE = ['INTERFACE_NOT_FOUND', 'INTERFACE_LEG_NOT_FOUND', 'INTERFACE_INSTANCE_NOT_FOUND', 'INTERFACE_BINDING_NOT_FOUND', 'INTERFACE_SHARED_LEG_NOT_FOUND',
+  'INTERFACE_SHARED_CONFIG_NOT_FOUND', 'INTERFACE_CONNECTION_LINK_NOT_FOUND', 'INTERFACE_BINDING_DEPLOYMENT_NOT_FOUND'];
+/** Refusals of a value the person chose that no longer exists. */
+const CHOICE_GONE: Record<string, string> = { INTERFACE_CONNECTION_NOT_FOUND: 'links.connectionGone', INTERFACE_INTEGRATION_TOOL_NOT_FOUND: 'toolGone' };
+/** The screen's own refusal: the configuration chosen for an empty cell is no longer offered. */
+const CONFIGURATION_GONE = 'CONFIGURATION_GONE';
 const OWN_BLOCKERS = ['INTERFACE_SHARING_BINDING_SHARED', 'INTERFACE_SHARING_BINDING_PRIVATE', 'INTERFACE_SHARING_OTHER_DEFINITION',
   'INTERFACE_SHARING_CONFIGURATION_APPLICATION', 'INTERFACE_SHARED_LINK_TAKEN', 'INTERFACE_SHARING_LINK_PRIVATE'];
 
@@ -63,12 +70,12 @@ function useConfigurationChoices(interfaceId: string | undefined, cell: Cell | n
 }
 
 /** The offer of a cell of a half-interface: the gesture, or in one line why there is none. */
-function UseEntry({ interfaceId, cell, onOpen }: { interfaceId: string; cell: Cell; onOpen: () => void }) {
+function UseEntry({ interfaceId, cell, disabled, onOpen }: { interfaceId: string; cell: Cell; disabled: boolean; onOpen: () => void }) {
   const { t } = useTranslation(['it', 'common']);
   const { query, configurations } = useConfigurationChoices(interfaceId, cell);
   if (query.isError) return <Typography role="alert" sx={{ ...noteSx, color: 'kanap.danger' }}>{t(`${own}.choicesFailed`)}</Typography>;
   if (query.data && !configurations.length) return <Typography sx={noteSx}>{t(`${own}.none`)}</Typography>;
-  return <Button variant="action" disabled={!query.data} onClick={onOpen}>{t(`${own}.use`)}</Button>;
+  return <Button variant="action" disabled={disabled || !query.data} onClick={onOpen}>{t(`${own}.use`)}</Button>;
 }
 
 /** The shared configuration of a cell edited for every binding that uses it: its values, and its two deployments. */
@@ -131,7 +138,12 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
     setEditing(null);
     onChanged(target?.gesture !== 'link');
   });
-  const gone = !!change.errorCode && /_NOT_FOUND$/.test(change.errorCode);
+  const choices = useConfigurationChoices(data?.id, choosing);
+  const command = change.preview?.command;
+  // An empty cell takes the status of the configuration chosen: read again with the preview, it must still be offered.
+  const chosenId = target?.gesture === 'attach' && !target.cell.usage && command?.operation === 'attach_binding' ? command.shared_config_id : null;
+  const choiceGone = !!chosenId && !choices.query.isFetching && !!choices.query.data && !choices.configurations.some((row) => row.id === chosenId);
+  const gone = !!change.errorCode && GONE.includes(change.errorCode);
   const changed = React.useRef(onChanged);
   React.useEffect(() => { changed.current = onChanged; });
   React.useEffect(() => {
@@ -139,11 +151,23 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
     void queryClient.invalidateQueries({ queryKey: [SHARED_LEGS_KEY] });
     changed.current(false);
   }, [gone, queryClient]);
-  // A refusal in the screen's words: what changed meanwhile, else the common sentence; never the server's text.
-  const shownChange = { ...change, error: gone ? t(`it:${base}.changedMeanwhile`) : change.errorCode ? t('it:components.interfaceChanges.failed') : change.error };
-
-  const choices = useConfigurationChoices(data?.id, choosing);
-  const command = change.preview?.command;
+  // A configuration gone from the choices: the interface is read again, once per preview.
+  const missed = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!choiceGone || missed.current === chosenId) return;
+    missed.current = chosenId;
+    changed.current(false);
+  }, [choiceGone, chosenId]);
+  // A refusal in the screen's words: what changed meanwhile, a choice gone, else the common sentence; never the server's text.
+  const errorText = !change.errorCode ? change.error : GONE.includes(change.errorCode) ? t(`it:${base}.changedMeanwhile`)
+    : CHOICE_GONE[change.errorCode] ? t(`it:${own}.${CHOICE_GONE[change.errorCode]}`) : t('it:components.interfaceChanges.failed');
+  // Its confirmation waits for the reads that name the preview: the scope, the configuration chosen.
+  const scopeReads = useScopeReads(data?.id ?? '', target?.cell.leg.shared_leg_id ?? null, !!target && target.gesture !== 'attach');
+  const scoped = gateOnScope({ ...change, error: errorText }, scopeReads.state);
+  const shownChange = !chosenId || !change.preview ? scoped
+    : choiceGone ? { ...scoped, blockers: [...scoped.blockers, { code: CONFIGURATION_GONE, message: '', params: {} }] }
+      : choices.query.isError ? { ...scoped, blockers: [...scoped.blockers, { code: 'CONFIGURATIONS_UNREAD', message: '', params: {} }] }
+        : choices.query.isFetching || !choices.query.data ? { ...scoped, loading: true } : scoped;
   const attached = target?.gesture === 'attach' && target.cell.usage ? change.preview?.losses[0] : undefined;
   const privateLinks = useBindingLinks(attached?.connection_ids?.length ? target!.cell.usage!.id : null);
   const instances = data?.instances ?? [];
@@ -180,12 +204,15 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
     </Box>
   );
   const gapLines = (gaps: EnvironmentGap[], attachment: string) => gaps.flatMap((gap) => gapKeys(gap.after ?? gap.before!, attachment)
-    .map((key) => `${t(`it:${base}.gaps.${gap.change}`)}: ${t(`it:components.interfacePath.gaps.${key}`)}`));
+    .map((key) => t(`it:${own}.gapLine`, { change: t(`it:${base}.gaps.${gap.change}`), gap: t(`it:components.interfacePath.gaps.${key}`) })));
   const lifecycle = (instance: InterfaceInstanceRow) => t(`it:${own}.lifecycleKept`, {
     name: instanceLabel(t, instance, instances), lifecycle: labelFor('lifecycleStatus', instance.lifecycle) || instance.lifecycle });
 
   const start = (gesture: Gesture, cell: Cell, next: InterfaceSharingCommand, extra: { name?: string; ends?: BindingEnd[] } = {}) => {
     setTarget({ gesture, cell, ...extra });
+    // The choices an empty cell's status is read from are read again with its preview.
+    missed.current = null;
+    if (gesture === 'attach' && !cell.usage) void queryClient.invalidateQueries({ queryKey: [LEG_CHOICES_KEY, data?.id, cell.leg.id] });
     change.requestPreview(next);
   };
 
@@ -202,7 +229,7 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
       const lost = (privateLinks.data?.items ?? []).filter((link) => loss?.connection_ids?.includes(link.connection_id)).map((link) => link.connection.name);
       return (
         <Stack spacing={1}>
-          {!cell.usage ? <Typography sx={lineSx}>{t(`it:${own}.attach.takes`, { status: valueText('status', chosen?.status ?? null) })}</Typography>
+          {!cell.usage ? chosen && <Typography sx={lineSx}>{t(`it:${own}.attach.takes`, { status: valueText('status', chosen.status) })}</Typography>
             : rows.length ? <Box><Typography sx={lineSx}>{t(`it:${own}.attach.compared`)}</Typography>{differences(rows, cell.leg)}</Box>
               : <Typography sx={lineSx}>{t(`it:${own}.attach.same`)}</Typography>}
           {!!loss?.fields.length && <Typography sx={lineSx}>{t(`it:${own}.attach.lost`, { fields: loss.fields.map((field) => fieldText(field, cell.leg)).join(', ') })}</Typography>}
@@ -251,6 +278,9 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
   const blocker = ({ code, params, message }: InterfaceChangeBlocker) => {
     if (pathBlockers[code]) return t(`it:${base}.blockers.${pathBlockers[code]}`);
     if (OWN_BLOCKERS.includes(code)) return t(`it:${own}.blockers.${code}`);
+    if (code === CONFIGURATION_GONE) return t(`it:${base}.changedMeanwhile`);
+    if (code === 'CONFIGURATIONS_UNREAD') return t(`it:${own}.choicesFailed`);
+    if (code === 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE') return t(`it:${base}.blockers.companiesOutOfScope`);
     if (code === 'INTERFACE_BINDING_TAKEN') return t(`it:${base}.blockers.bindingTakenHere`);
     if (code === 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE') {
       return typeof params.companies === 'string' ? t(`it:${base}.blockers.deploymentOutOfRuleUnnamed`, { companies: params.companies }) : t(`it:${own}.blockers.outOfRule`);
@@ -268,12 +298,13 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
       </MenuItem>,
     ];
   };
-  const bindingExtras = (cell: Cell) => {
+  /** `saving`: the cell's own write runs, nothing else starts. */
+  const bindingExtras = (cell: Cell, saving: boolean) => {
     const usage = cell.usage;
     const configId = usage?.shared_config_id;
     return {
       extraActions: data && cell.leg.shared_leg_id && !configId ? (
-        <UseEntry interfaceId={data.id} cell={cell} onOpen={() => { setSelected(null); setChoosing(cell); }} />
+        <UseEntry interfaceId={data.id} cell={cell} disabled={saving} onOpen={() => { setSelected(null); setChoosing(cell); }} />
       ) : undefined,
       extraContent: usage && configId ? (
         <SharedConfigLinks bindingId={usage.id}

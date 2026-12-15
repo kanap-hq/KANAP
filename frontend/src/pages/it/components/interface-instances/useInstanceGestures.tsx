@@ -261,7 +261,7 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
       {cell && data && (
         <BindingDialog interfaceId={data.id} instance={cell.instance} leg={cell.leg} legs={ordered} usage={cell.usage}
           title={cellName(cell.instance, cell.leg)} roleLabel={roleLabel} saving={change.applying}
-          onSave={save} onRemove={preview} onClose={() => setCell(null)} {...sharing.bindingExtras(cell)} />
+          onSave={save} onRemove={preview} onClose={() => setCell(null)} {...sharing.bindingExtras(cell, change.applying)} />
       )}
       {editing && (
         <InstanceEditDialog instance={editing} title={t(`${base}.editTitle`, { name: instanceLabel(t, editing, instances) })}

@@ -31,19 +31,30 @@ export const useBindingLinks = (bindingId: string | null) => useQuery({
     `/interface-bindings/${bindingId}/connection-links`, { params: { view: 'usages' }, signal })).data,
 });
 
+/** Connections read per search: those already linked are left out of them. */
+const SEARCH_LIMIT = 50;
 const optionText = (option: ConnectionOption) => [option.name, option.connection_reference].filter(Boolean).join(' · ');
 
 /** The choice of an existing connection, by name or reference; nothing is chosen for the person. */
 function AddLinkDialog({ linked, onClose, onChoose }: { linked: Set<string>; onClose: () => void; onChoose: (option: ConnectionOption) => void }) {
   const { t } = useTranslation(['it', 'common']);
   const [search, setSearch] = React.useState('');
+  // The search is sent once the typing pauses.
+  const [query, setQuery] = React.useState('');
+  React.useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
   const [selected, setSelected] = React.useState<ConnectionOption | null>(null);
   const options = useQuery({
-    queryKey: ['interface-shared-config-connections', search],
+    queryKey: ['interface-shared-config-connections', query],
     staleTime: 0,
-    queryFn: async ({ signal }) => (await api.get<{ items: ConnectionOption[] }>('/connections', { params: { q: search || undefined, limit: 20 }, signal })).data.items,
+    queryFn: async ({ signal }) => (await api.get<{ items: ConnectionOption[]; total: number }>('/connections', {
+      params: { q: query || undefined, limit: SEARCH_LIMIT }, signal })).data,
   });
-  const shown = (options.data ?? []).filter((option) => !linked.has(option.id));
+  const shown = (options.data?.items ?? []).filter((option) => !linked.has(option.id));
+  // More connections than read: the person narrows the search, never told there is none.
+  const more = !!options.data && options.data.total > options.data.items.length;
   return (
     <KanapDialog open title={t(`${base}.addTitle`)} onClose={onClose} onSave={() => { if (selected) onChoose(selected); }}
       saveLabel={t('common:buttons.continue')} saveDisabled={!selected}>
@@ -52,7 +63,7 @@ function AddLinkDialog({ linked, onClose, onChoose }: { linked: Set<string>; onC
           placeholder={t('workspace.interface.bindings.searchConnections')} inputProps={{ 'aria-label': t('workspace.interface.bindings.searchConnections') }} />
         {options.isError ? <Typography role="alert" sx={failedSx}>{t(`${base}.searchFailed`)}</Typography>
           : !options.data ? <Typography role="status" sx={quietSx}>{t('common:status.loading')}</Typography>
-            : shown.length === 0 ? <Typography sx={quietSx}>{t('workspace.interface.bindings.noConnectionsFound')}</Typography>
+            : shown.length === 0 ? <Typography sx={quietSx}>{t(more ? `${base}.refine` : 'workspace.interface.bindings.noConnectionsFound')}</Typography>
               : (
                 <List dense disablePadding>
                   {shown.map((option) => (
@@ -62,6 +73,7 @@ function AddLinkDialog({ linked, onClose, onChoose }: { linked: Set<string>; onC
                   ))}
                 </List>
               )}
+        {more && shown.length > 0 && <Typography sx={quietSx}>{t(`${base}.refine`)}</Typography>}
       </Stack>
     </KanapDialog>
   );
