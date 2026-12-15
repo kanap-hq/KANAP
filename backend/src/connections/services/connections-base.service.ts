@@ -8,7 +8,9 @@ import { Asset } from '../../assets/asset.entity';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { resolveOfferedCatalogCode, resolveOfferedCatalogCodes } from '../../it-ops-settings/catalog-resolve';
 import { classificationRankSql, resolveClassificationOption, type ClassificationCatalog } from '../../it-ops-settings/classification-catalog';
-import { connectionLinkUsagesSql } from '../../interface-connection-links/connection-link-usages';
+import { connectionLinkUsagesSql, readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
+import { moduleRightRequired } from '../../auth/module-right-required';
+import type { InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
 
 /**
  * Topology types for connections.
@@ -341,9 +343,9 @@ export abstract class ConnectionsBaseService {
     return asset;
   }
 
-  protected async ensureConnection(id: string, manager?: EntityManager): Promise<Connection> {
+  protected async ensureConnection(id: string, tenantId: string, manager?: EntityManager): Promise<Connection> {
     const repo = this.getRepo(manager);
-    const conn = await repo.findOne({ where: { id } });
+    const conn = await repo.findOne({ where: { id, tenant_id: tenantId } });
     if (!conn) throw new NotFoundException('Connection not found');
     return conn;
   }
@@ -549,10 +551,53 @@ export abstract class ConnectionsBaseService {
     if (ids.length === 0) {
       return new Map();
     }
-    const catalog = await this.itOpsSettings.getClassificationCatalog(tenantId, { manager: mg });
-    const risks = await readEffectiveRiskOfConnections(mg, tenantId, ids, catalog);
+    const risks = await this.readConnectionRisks(tenantId, ids, mg);
     return new Map([...risks].map(([id, { interface_instance_count, usage_count, link_count, ...risk }]) => [id, risk]));
   }
+
+  /** The effective risk of the connections with their interface instance, usage and link counts. */
+  protected async readConnectionRisks(tenantId: string, ids: string[], mg: EntityManager): Promise<Map<string, ConnectionEffectiveRisk>> {
+    if (ids.length === 0) return new Map();
+    const catalog = await this.itOpsSettings.getClassificationCatalog(tenantId, { manager: mg });
+    return readEffectiveRiskOfConnections(mg, tenantId, ids, catalog);
+  }
+
+  /**
+   * The target projection's access, null for the historical one. A connection read needs Infrastructure
+   * (refused otherwise); `false` withholds its interface data, which needs Applications.
+   */
+  protected async interfaceReadAccess(mg: EntityManager, opts?: ConnectionReadOptions): Promise<boolean | null> {
+    if (!opts?.usageReader) return null;
+    const access = await readCrossReadAccess(mg, opts.usageReader);
+    if (!access.infrastructure) throw moduleRightRequired('infrastructure', 'reader');
+    return access.applications;
+  }
+}
+
+/** Server-side only: a usage reader asks for the target projection. Public routes pass the manager alone. */
+export type ConnectionReadOptions = ServiceOpts & { usageReader?: InterfaceUsageReader };
+export type ConnectionTargetOptions = ServiceOpts & { usageReader: InterfaceUsageReader };
+export type ConnectionHistoricalOptions = ServiceOpts & { usageReader?: undefined };
+
+/** The interface counts of the derived risk; null and withheld for a reader without Applications. */
+export type DerivedRiskCounts = {
+  derived_interface_count: number | null;
+  derived_interface_instance_count: number | null;
+  derived_usage_count: number | null;
+  derived_link_count: number | null;
+  derived_counts_withheld: boolean;
+};
+
+/** A historical item with the target projection's counts. */
+export type WithDerivedCounts<T> = Omit<T, keyof DerivedRiskCounts> & DerivedRiskCounts;
+
+export function derivedRiskCounts(risk: ConnectionEffectiveRisk | undefined, applications: boolean): DerivedRiskCounts {
+  if (!applications) {
+    return { derived_interface_count: null, derived_interface_instance_count: null, derived_usage_count: null,
+      derived_link_count: null, derived_counts_withheld: true };
+  }
+  return { derived_interface_count: risk?.derived_interface_count ?? 0, derived_interface_instance_count: risk?.interface_instance_count ?? 0,
+    derived_usage_count: risk?.usage_count ?? 0, derived_link_count: risk?.link_count ?? 0, derived_counts_withheld: false };
 }
 
 /** Joins the risk aggregate onto a connection query aliased `c`, as `er`, ranked by the given catalog. */
@@ -600,15 +645,25 @@ export async function readEffectiveRiskOfConnections(
     .where('c.tenant_id = :tenantId', { tenantId })
     .andWhere('c.id IN (:...ids)', { ids });
   joinRiskAggregate(qb, tenantId, catalog, ids);
+  selectRiskWithCounts(qb);
+  const rows: Array<Record<string, any>> = await qb.getRawMany();
+  return new Map(rows.map((row) => [String(row.id), readRiskWithCounts(row)]));
+}
+
+/** selectEffectiveRisk, then the interface instance, usage and link counts. */
+export function selectRiskWithCounts(qb: SelectQueryBuilder<Connection>): void {
   selectEffectiveRisk(qb);
   qb.addSelect(EFFECTIVE_RISK.interface_instance_count, 'interface_instance_count')
     .addSelect(EFFECTIVE_RISK.usage_count, 'usage_count')
     .addSelect(EFFECTIVE_RISK.link_count, 'link_count');
-  const rows: Array<Record<string, any>> = await qb.getRawMany();
-  return new Map(rows.map((row) => [String(row.id), {
+}
+
+/** Reads the columns added by selectRiskWithCounts from a raw row. */
+export function readRiskWithCounts(row: Record<string, any>): ConnectionEffectiveRisk {
+  return {
     ...readEffectiveRisk(row),
     interface_instance_count: Number(row.interface_instance_count) || 0,
     usage_count: Number(row.usage_count) || 0,
     link_count: Number(row.link_count) || 0,
-  }]));
+  };
 }

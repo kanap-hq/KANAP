@@ -134,7 +134,8 @@ async function derivedRisk(runner: QueryRunner) {
   assert.deepEqual(await risk([primary, backup]), new Map([[primary, derived], [backup, derived]]));
   const top = await svc.list(w.tenantId, { filters: JSON.stringify({ criticality: { filterType: 'set', values: ['alpha_top'] } }),
     limit: 100 }, { manager: runner.manager });
-  assert.deepEqual(top.items.map((item: any) => [item.name, item.derived_interface_count]), [['Backup', 1], ['Primary', 1]]);
+  // Both connections are created in one transaction: their default order is not fixed, so compare by name.
+  assert.deepEqual(top.items.map((item: any) => [item.name, item.derived_interface_count]).sort(), [['Backup', 1], ['Primary', 1]]);
 
   await runner.query(`UPDATE connections SET risk_mode = 'manual', criticality = 'zulu_low', data_class = 'open'
     WHERE tenant_id = $1 AND id = $2`, [w.tenantId, backup]);

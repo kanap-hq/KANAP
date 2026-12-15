@@ -32,7 +32,7 @@ export class ConnectionsLegsService extends ConnectionsBaseService {
   async listLegs(connectionId: string, tenantId: string, opts?: ServiceOpts) {
     const tenant = this.ensureTenantId(tenantId);
     const mg = opts?.manager ?? this.connRepo.manager;
-    await this.ensureConnection(connectionId, mg);
+    await this.ensureConnection(connectionId, tenant, mg);
     const legRepo = this.getLegRepo(mg);
     const legs = await legRepo.find({
       where: { connection_id: connectionId, tenant_id: tenant } as any,
@@ -53,7 +53,7 @@ export class ConnectionsLegsService extends ConnectionsBaseService {
   ) {
     const tenant = this.ensureTenantId(tenantId);
     const mg = opts?.manager ?? this.connRepo.manager;
-    await this.ensureConnection(connectionId, mg);
+    await this.ensureConnection(connectionId, tenant, mg);
 
     const legRepo = this.getLegRepo(mg);
     const existing = await legRepo.find({
@@ -126,7 +126,7 @@ export class ConnectionsLegsService extends ConnectionsBaseService {
   ) {
     const tenant = this.ensureTenantId(tenantId);
     const mg = opts?.manager ?? this.connRepo.manager;
-    await this.ensureConnection(connectionId, mg);
+    await this.ensureConnection(connectionId, tenant, mg);
 
     const legRepo = this.getLegRepo(mg);
     const leg = await legRepo.findOne({
@@ -224,7 +224,7 @@ export class ConnectionsLegsService extends ConnectionsBaseService {
   ) {
     const tenant = this.ensureTenantId(tenantId);
     const mg = opts?.manager ?? this.connRepo.manager;
-    await this.ensureConnection(connectionId, mg);
+    await this.ensureConnection(connectionId, tenant, mg);
     if (legId === swapWithLegId) {
       throw new BadRequestException('Cannot swap a hop with itself');
     }
@@ -274,7 +274,7 @@ export class ConnectionsLegsService extends ConnectionsBaseService {
   ) {
     const tenant = this.ensureTenantId(tenantId);
     const mg = opts?.manager ?? this.connRepo.manager;
-    await this.ensureConnection(connectionId, mg);
+    await this.ensureConnection(connectionId, tenant, mg);
     const legRepo = this.getLegRepo(mg);
     const leg = await legRepo.findOne({
       where: { id: legId, connection_id: connectionId, tenant_id: tenant } as any,

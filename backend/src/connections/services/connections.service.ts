@@ -1,8 +1,16 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { AuditSourceOptions } from '../../audit/audit.service';
-import { ConnectionsListService } from './connections-list.service';
-import { ConnectionsCrudService } from './connections-crud.service';
+import {
+  ConnectionsListService, type ConnectionListItem, type ConnectionPage, type HistoricalConnectionMap,
+  type HistoricalInterfaceLinks, type HistoricalLinkOptions, type TargetConnectionListItem, type TargetConnectionMap,
+  type TargetEffectiveRisk, type TargetInterfaceLinks, type TargetLinkOptions,
+} from './connections-list.service';
+import { ConnectionsCrudService, type ConnectionDetail } from './connections-crud.service';
+import type {
+  ConnectionHistoricalOptions as Historical, ConnectionReadOptions as Read, ConnectionTargetOptions as Target,
+  EffectiveRisk, WithDerivedCounts,
+} from './connections-base.service';
 import { ConnectionsLegsService } from './connections-legs.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { ShareItemDto } from '../../notifications/dto/share-item.dto';
@@ -28,8 +36,10 @@ export class ConnectionsService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  // List Operations
-  list(tenantId: string, query: any, opts?: ServiceOpts) {
+  // List Operations. A usage reader (server-side only) asks for the target projection.
+  list(tenantId: string, query: any, opts: Target): Promise<ConnectionPage<TargetConnectionListItem>>;
+  list(tenantId: string, query: any, opts?: Historical): Promise<ConnectionPage<ConnectionListItem>>;
+  list(tenantId: string, query: any, opts?: Read) {
     return this.listService.list(tenantId, query, opts);
   }
 
@@ -37,7 +47,9 @@ export class ConnectionsService {
     return this.listService.listIds(tenantId, query, opts);
   }
 
-  effectiveRiskByIds(tenantId: string, ids: string[], opts?: ServiceOpts) {
+  effectiveRiskByIds(tenantId: string, ids: string[], opts: Target): Promise<Map<string, TargetEffectiveRisk>>;
+  effectiveRiskByIds(tenantId: string, ids: string[], opts?: Historical): Promise<Map<string, EffectiveRisk>>;
+  effectiveRiskByIds(tenantId: string, ids: string[], opts?: Read) {
     return this.listService.effectiveRiskByIds(tenantId, ids, opts);
   }
 
@@ -45,7 +57,9 @@ export class ConnectionsService {
     return this.listService.listFilterValues(tenantId, query, opts);
   }
 
-  listByAsset(assetId: string, tenantId: string, opts?: ServiceOpts) {
+  listByAsset(assetId: string, tenantId: string, opts: Target): Promise<{ items: TargetConnectionListItem[]; total: number }>;
+  listByAsset(assetId: string, tenantId: string, opts?: Historical): Promise<{ items: ConnectionListItem[]; total: number }>;
+  listByAsset(assetId: string, tenantId: string, opts?: Read) {
     return this.listService.listByAsset(assetId, tenantId, opts);
   }
 
@@ -53,11 +67,15 @@ export class ConnectionsService {
     return this.listService.listByServer(serverId, tenantId, opts);
   }
 
-  listInterfaceLinks(connectionId: string, tenantId: string, opts?: ServiceOpts) {
+  listInterfaceLinks(connectionId: string, tenantId: string, opts: Target): Promise<TargetInterfaceLinks>;
+  listInterfaceLinks(connectionId: string, tenantId: string, opts?: Historical): Promise<HistoricalInterfaceLinks>;
+  listInterfaceLinks(connectionId: string, tenantId: string, opts?: Read) {
     return this.listService.listInterfaceLinks(connectionId, tenantId, opts);
   }
 
-  listInterfaceLinkOptions(connectionId: string, tenantId: string, query: any, opts?: ServiceOpts) {
+  listInterfaceLinkOptions(connectionId: string, tenantId: string, query: any, opts: Target): Promise<TargetLinkOptions>;
+  listInterfaceLinkOptions(connectionId: string, tenantId: string, query: any, opts?: Historical): Promise<HistoricalLinkOptions>;
+  listInterfaceLinkOptions(connectionId: string, tenantId: string, query: any, opts?: Read) {
     return this.listService.listInterfaceLinkOptions(connectionId, tenantId, query, opts);
   }
 
@@ -71,12 +89,16 @@ export class ConnectionsService {
     return this.listService.bulkLinkInterfaceBindings(connectionId, tenantId, bindingIds, userId, opts);
   }
 
-  map(tenantId: string, query: any, opts?: ServiceOpts) {
+  map(tenantId: string, query: any, opts: Target): Promise<TargetConnectionMap>;
+  map(tenantId: string, query: any, opts?: Historical): Promise<HistoricalConnectionMap>;
+  map(tenantId: string, query: any, opts?: Read) {
     return this.listService.map(tenantId, query, opts);
   }
 
   // CRUD Operations
-  get(id: string, tenantId: string, opts?: ServiceOpts & { includeLegs?: boolean }) {
+  get(id: string, tenantId: string, opts: Target & { includeLegs?: boolean }): Promise<WithDerivedCounts<ConnectionDetail>>;
+  get(id: string, tenantId: string, opts?: Historical & { includeLegs?: boolean }): Promise<ConnectionDetail>;
+  get(id: string, tenantId: string, opts?: Read & { includeLegs?: boolean }) {
     return this.crudService.get(id, tenantId, opts);
   }
 

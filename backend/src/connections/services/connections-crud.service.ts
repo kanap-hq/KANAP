@@ -16,8 +16,13 @@ import {
   assetSummary,
   AssetSummary,
   ConnectionsBaseService,
+  derivedRiskCounts,
   ServiceOpts,
   Topology,
+  type ConnectionHistoricalOptions,
+  type ConnectionReadOptions,
+  type ConnectionTargetOptions,
+  type WithDerivedCounts,
 } from './connections-base.service';
 import {
   AbsorbedServer,
@@ -40,6 +45,9 @@ function connectionSideAssetId(body: object, side: 'source' | 'destination'): un
   return undefined;
 }
 
+type DetailOptions = ServiceOpts & { includeLegs?: boolean };
+export type ConnectionDetail = Awaited<ReturnType<ConnectionsCrudService['detail']>>['detail'];
+
 /**
  * Service for core CRUD operations on connections.
  */
@@ -57,10 +65,17 @@ export class ConnectionsCrudService extends ConnectionsBaseService {
     super(connRepo, connServers, connProtocols, connLegs, assets, itOpsSettings);
   }
 
-  /**
-   * Get a single connection by ID with full details.
-   */
-  async get(id: string, tenantId: string, opts?: ServiceOpts & { includeLegs?: boolean }) {
+  /** One connection with full details; with a usage reader, the counts of its derived risk too. */
+  get(id: string, tenantId: string, opts: DetailOptions & ConnectionTargetOptions): Promise<WithDerivedCounts<ConnectionDetail>>;
+  get(id: string, tenantId: string, opts?: DetailOptions & ConnectionHistoricalOptions): Promise<ConnectionDetail>;
+  get(id: string, tenantId: string, opts?: DetailOptions & ConnectionReadOptions): Promise<ConnectionDetail | WithDerivedCounts<ConnectionDetail>>;
+  async get(id: string, tenantId: string, opts?: DetailOptions & ConnectionReadOptions) {
+    const applications = await this.interfaceReadAccess(this.getManager(opts), opts);
+    const { detail, risk } = await this.detail(id, tenantId, opts);
+    return applications === null ? detail : { ...detail, ...derivedRiskCounts(risk, applications) };
+  }
+
+  private async detail(id: string, tenantId: string, opts?: DetailOptions) {
     const tenant = this.ensureTenantId(tenantId);
     const repo = this.getRepo(opts?.manager);
     const resolvedId = await this.resolveConnectionIdentifier(id, tenant, opts?.manager);
@@ -100,23 +115,13 @@ export class ConnectionsCrudService extends ConnectionsBaseService {
         .getMany();
       assetMap = new Map(rows.map((r) => [r.id, r]));
     }
-    const riskBases = [
-      {
-        id: conn.id,
-        risk_mode: ((conn.risk_mode as any) || 'manual') as 'manual' | 'derived',
-        criticality: conn.criticality,
-        data_class: conn.data_class,
-        contains_pii: conn.contains_pii,
-      },
-    ];
     const summaryOf = (assetId: string | null): AssetSummary | null => {
       const a = assetId ? assetMap.get(assetId) : null;
       return a ? assetSummary(a) : null;
     };
-    const effectiveRiskMap = await this.computeEffectiveRiskForConnections(tenant, riskBases, mg);
-    const effective = effectiveRiskMap.get(conn.id);
+    const effective = (await this.readConnectionRisks(tenant, [conn.id], mg)).get(conn.id);
 
-    return {
+    const detail = {
       ...conn,
       // Backwards compatibility aliases
       source_server_id: conn.source_asset_id,
@@ -140,6 +145,7 @@ export class ConnectionsCrudService extends ConnectionsBaseService {
         ? legs.map((leg) => ({ ...leg, equipment_asset: summaryOf(leg.equipment_asset_id) }))
         : undefined,
     };
+    return { detail, risk: effective };
   }
 
   /**

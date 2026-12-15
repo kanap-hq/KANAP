@@ -22,13 +22,21 @@ import {
   EFFECTIVE_RISK,
   EFFECTIVE_RISK_RANK,
   EffectiveRisk,
-  readEffectiveRisk,
-  selectEffectiveRisk,
+  derivedRiskCounts,
+  readRiskWithCounts,
+  selectRiskWithCounts,
   ServiceOpts,
   Topology,
+  type ConnectionEffectiveRisk,
+  type ConnectionHistoricalOptions,
+  type ConnectionReadOptions,
+  type ConnectionTargetOptions,
+  type WithDerivedCounts,
 } from './connections-base.service';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
-import { readDeploymentDesignations } from '../../app-instances/deployment-designation';
+import { readDeploymentDesignations, type DeploymentDesignation } from '../../app-instances/deployment-designation';
+import { connectionLinkUsagesSql } from '../../interface-connection-links/connection-link-usages';
+import { effectiveBindingValue, sharedConfigJoin } from '../../interfaces/interface-usage-read';
 
 /**
  * Extended Connection type for list items with additional computed fields.
@@ -52,6 +60,149 @@ type ListItem = Connection & {
   via_clusters?: ViaCluster[];
   servers?: ConnectionServerRef[];
 };
+
+export type ConnectionListItem = ListItem;
+/** A list item of the target projection: `linked_interface_count` follows `derived_interface_count`. */
+export type TargetConnectionListItem = WithDerivedCounts<Omit<ListItem, 'linked_interface_count'>> & { linked_interface_count: number | null };
+export type ConnectionPage<T> = { items: T[]; total: number; page: number; limit: number };
+export type HistoricalConnectionMap = Awaited<ReturnType<ConnectionsListService['historicalMap']>>['map'];
+type Targeted<M> = M extends { connections: Array<infer C> } ? Omit<M, 'connections'> & { connections: Array<WithDerivedCounts<C>> } : never;
+export type TargetConnectionMap = Targeted<HistoricalConnectionMap>;
+export type TargetEffectiveRisk = WithDerivedCounts<EffectiveRisk>;
+
+/** A usage of a physical link (target projection): the interface's historical fields and the usage's effective values. */
+function usageItem(r: LinkRow, bindingId: string, designations: Map<string, DeploymentDesignation>) {
+  const { interface_id, interface_reference, interface_code, interface_name, interface_lifecycle, interface_criticality,
+    interface_data_class, interface_contains_pii, source_application_id, target_application_id } = r;
+  return {
+    interface_binding_id: bindingId, interface_id, interface_reference, interface_code, interface_name, interface_lifecycle,
+    interface_criticality, interface_data_class, interface_contains_pii, source_application_id, target_application_id,
+    interface_instance_id: r.interface_instance_id, interface_instance_name: r.interface_instance_name,
+    environment: r.environment, leg_type: r.leg_type, binding_status: normalizeBindingLifecycle(r.binding_status),
+    source_deployment: (r.source_instance_id && designations.get(r.source_instance_id)) || null,
+    target_deployment: (r.target_instance_id && designations.get(r.target_instance_id)) || null,
+  };
+}
+export type ConnectionLinkUsageItem = ReturnType<typeof usageItem>;
+export type ConnectionPhysicalLink = {
+  id: string;
+  owner: 'binding' | 'shared_config';
+  shared_config_id: string | null;
+  notes: string | null;
+  usages: ConnectionLinkUsageItem[];
+  usage_count: number;
+};
+type Withheld = { items: never[]; withheld: 'applications' };
+/** A reader without Applications: the interface side is empty and flagged, never read as none. */
+const withheld = (): Withheld => ({ items: [], withheld: 'applications' });
+export type TargetInterfaceLinks = Withheld | {
+  items: ConnectionPhysicalLink[];
+  withheld: null;
+  interface_count: number;
+  interface_instance_count: number;
+  usage_count: number;
+  link_count: number;
+};
+export type HistoricalInterfaceLinks = Awaited<ReturnType<ConnectionsListService['historicalInterfaceLinks']>>;
+export type HistoricalLinkOptions = { items: Array<LinkOption> };
+export type TargetLinkOptions = Withheld | { items: Array<LinkOption & OptionOwner>; withheld: null };
+type OptionOwner = {
+  interface_instance_id: string | null;
+  interface_instance_name: string | null;
+  owner: 'binding' | 'shared_config';
+  shared_config_id: string | null;
+};
+type LinkOption = ReturnType<typeof linkOption>;
+
+/** One row per physical link of a connection and usage (connectionLinkUsagesSql), with the usage's effective values. */
+type LinkRow = {
+  link_id: string;
+  owner: 'binding' | 'shared_config';
+  shared_config_id: string | null;
+  notes: string | null;
+  binding_id: string | null;
+  interface_instance_id: string | null;
+  interface_instance_name: string | null;
+  environment: string | null;
+  binding_status: string | null;
+  leg_type: string | null;
+  order_index: number | null;
+  source_endpoint: string | null;
+  target_endpoint: string | null;
+  integration_pattern: string | null;
+  interface_id: string | null;
+  interface_reference: string | null;
+  interface_code: string | null;
+  interface_name: string | null;
+  interface_lifecycle: string | null;
+  interface_criticality: string | null;
+  interface_data_class: string | null;
+  interface_contains_pii: boolean | null;
+  source_application_id: string | null;
+  target_application_id: string | null;
+  source_instance_id: string | null;
+  target_instance_id: string | null;
+};
+
+/** The physical links of the connection and their usages, in the tenant; the order of the historical rows, then ids. */
+function readLinkRows(mg: EntityManager, tenantId: string, connectionId: string): Promise<LinkRow[]> {
+  return mg.query(
+    `SELECT u.link_id, u.owner, u.shared_config_id, u.notes, u.interface_binding_id AS binding_id,
+            u.interface_instance_id, p.name AS interface_instance_name, b.environment,
+            ${effectiveBindingValue('status')} AS binding_status,
+            ${effectiveBindingValue('source_endpoint')} AS source_endpoint,
+            ${effectiveBindingValue('target_endpoint')} AS target_endpoint,
+            leg.leg_type, leg.integration_pattern, leg.order_index,
+            i.id AS interface_id, i.interface_reference, i.interface_id AS interface_code, i.name AS interface_name,
+            i.lifecycle AS interface_lifecycle, i.criticality AS interface_criticality,
+            i.data_class AS interface_data_class, i.contains_pii AS interface_contains_pii,
+            i.source_application_id, i.target_application_id,
+            b.source_instance_id::text AS source_instance_id, b.target_instance_id::text AS target_instance_id
+       FROM (${connectionLinkUsagesSql('$2')}) u
+       LEFT JOIN interface_bindings b ON b.tenant_id = u.tenant_id AND b.id = u.interface_binding_id
+       ${sharedConfigJoin}
+       LEFT JOIN interface_legs leg ON leg.tenant_id = b.tenant_id AND leg.id = b.interface_leg_id
+       LEFT JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
+       LEFT JOIN interface_instances p ON p.tenant_id = u.tenant_id AND p.id = u.interface_instance_id
+      WHERE u.connection_id = $1
+      ORDER BY i.name ASC, b.environment ASC, leg.order_index ASC, u.link_id ASC, u.interface_binding_id ASC`,
+    [connectionId, tenantId],
+  );
+}
+
+type OptionRow = {
+  binding_id: string;
+  interface_id: string;
+  interface_reference: string;
+  interface_code: string;
+  interface_name: string;
+  environment: string;
+  leg_type: string;
+  source_endpoint: string | null;
+  target_endpoint: string | null;
+  pattern: string;
+  binding_status: string;
+  source_instance_id: string;
+  target_instance_id: string;
+} & Omit<OptionOwner, 'owner'>;
+
+function linkOption(r: OptionRow, designations: Map<string, DeploymentDesignation>) {
+  return {
+    binding_id: r.binding_id,
+    interface_id: r.interface_id,
+    interface_reference: r.interface_reference,
+    interface_code: r.interface_code,
+    interface_name: r.interface_name,
+    environment: r.environment,
+    leg_type: r.leg_type,
+    source_endpoint: r.source_endpoint,
+    target_endpoint: r.target_endpoint,
+    pattern: r.pattern,
+    binding_status: normalizeBindingLifecycle(r.binding_status),
+    source_deployment: designations.get(r.source_instance_id) ?? null,
+    target_deployment: designations.get(r.target_instance_id) ?? null,
+  };
+}
 
 /** One stored or inherited place a connection names the asset in (the Network tab). */
 type ConnectionAssetRole = {
@@ -258,18 +409,20 @@ export class ConnectionsListService extends ConnectionsBaseService {
     qb.orderBy('list_sort_key', direction, 'NULLS LAST').addOrderBy('c.id', 'ASC');
   }
 
-  /**
-   * List connections with filtering, sorting, and pagination.
-   */
-  async list(tenantId: string, query: any, opts?: ServiceOpts) {
+  /** List connections with filtering, sorting, and pagination; with a usage reader, the counts of their derived risk too. */
+  list(tenantId: string, query: any, opts: ConnectionTargetOptions): Promise<ConnectionPage<TargetConnectionListItem>>;
+  list(tenantId: string, query: any, opts?: ConnectionHistoricalOptions): Promise<ConnectionPage<ListItem>>;
+  list(tenantId: string, query: any, opts?: ConnectionReadOptions): Promise<ConnectionPage<ListItem | TargetConnectionListItem>>;
+  async list(tenantId: string, query: any, opts?: ConnectionReadOptions) {
     const tenant = this.ensureTenantId(tenantId);
     const repo = this.getRepo(opts?.manager);
     const mg = opts?.manager ?? repo.manager;
+    const applications = await this.interfaceReadAccess(mg, opts);
     const { page, limit, skip, sort } = parsePagination(query);
     const qb = await this.buildFilteredQuery(tenant, query, mg);
     const total = await qb.clone().getCount();
 
-    selectEffectiveRisk(qb);
+    selectRiskWithCounts(qb);
     await this.applySort(qb, sort, mg);
     // One row per connection (the risk join is grouped by connection), so offset/limit page exactly.
     qb.offset(skip).limit(limit);
@@ -278,10 +431,10 @@ export class ConnectionsListService extends ConnectionsBaseService {
       return { items: [], total, page, limit };
     }
 
-    const effectiveRiskMap = new Map(raw.map((row: Record<string, any>) => [String(row.c_id), readEffectiveRisk(row)]));
+    const effectiveRiskMap = new Map(raw.map((row: Record<string, any>) => [String(row.c_id), readRiskWithCounts(row)]));
     const items = await this.enrichListItems(itemsRaw, tenant, mg, effectiveRiskMap);
 
-    return { items, total, page, limit };
+    return { items: withListCounts(items, effectiveRiskMap, applications), total, page, limit };
   }
 
   async listIds(tenantId: string, query: any, opts?: ServiceOpts): Promise<{ ids: string[]; refs: string[]; total: number }> {
@@ -300,13 +453,18 @@ export class ConnectionsListService extends ConnectionsBaseService {
     return { ids, refs, total };
   }
 
-  /**
-   * Effective risk of the given connections, keyed by id (the AI aggregate groups on it).
-   */
-  async effectiveRiskByIds(tenantId: string, ids: string[], opts?: ServiceOpts): Promise<Map<string, EffectiveRisk>> {
+  /** Effective risk of the given connections, keyed by id (the AI aggregate groups on it); with a usage reader, its counts. */
+  effectiveRiskByIds(tenantId: string, ids: string[], opts: ConnectionTargetOptions): Promise<Map<string, TargetEffectiveRisk>>;
+  effectiveRiskByIds(tenantId: string, ids: string[], opts?: ConnectionHistoricalOptions): Promise<Map<string, EffectiveRisk>>;
+  effectiveRiskByIds(tenantId: string, ids: string[], opts?: ConnectionReadOptions): Promise<Map<string, EffectiveRisk | TargetEffectiveRisk>>;
+  async effectiveRiskByIds(tenantId: string, ids: string[], opts?: ConnectionReadOptions) {
     const tenant = this.ensureTenantId(tenantId);
     const mg = opts?.manager ?? this.getRepo().manager;
-    return this.computeEffectiveRiskForConnections(tenant, ids.map((id) => ({ id })), mg);
+    const applications = await this.interfaceReadAccess(mg, opts);
+    if (applications === null) return this.computeEffectiveRiskForConnections(tenant, ids.map((id) => ({ id })), mg);
+    const risks = await this.readConnectionRisks(tenant, [...new Set(ids)].filter(Boolean), mg);
+    return new Map([...risks].map(([id, { interface_instance_count, usage_count, link_count, ...risk }]) =>
+      [id, { ...risk, ...derivedRiskCounts(risks.get(id), applications) }]));
   }
 
   /**
@@ -335,13 +493,16 @@ export class ConnectionsListService extends ConnectionsBaseService {
     return result;
   }
 
-  /**
-   * List connections associated with a specific asset.
-   */
-  async listByAsset(assetId: string, tenantId: string, opts?: ServiceOpts) {
+  /** List connections associated with a specific asset; with a usage reader, the counts of their derived risk too. */
+  listByAsset(assetId: string, tenantId: string, opts: ConnectionTargetOptions): Promise<{ items: TargetConnectionListItem[]; total: number }>;
+  listByAsset(assetId: string, tenantId: string, opts?: ConnectionHistoricalOptions): Promise<{ items: ListItem[]; total: number }>;
+  listByAsset(assetId: string, tenantId: string, opts?: ConnectionReadOptions):
+    Promise<{ items: Array<ListItem | TargetConnectionListItem>; total: number }>;
+  async listByAsset(assetId: string, tenantId: string, opts?: ConnectionReadOptions) {
     const tenant = this.ensureTenantId(tenantId);
     const aid = this.normalizeRequiredText(assetId, 'assetId');
     const mg = opts?.manager ?? this.connRepo.manager;
+    const applications = await this.interfaceReadAccess(mg, opts);
 
     // The effective rows of this asset: its named places (an endpoint, a server, the equipment of
     // a hop) and the places its clusters carry. The rest of the item is unchanged.
@@ -370,17 +531,10 @@ export class ConnectionsListService extends ConnectionsBaseService {
     if (itemsRaw.length === 0) {
       return { items: [], total: 0 };
     }
-    const riskBases = itemsRaw.map((c) => ({
-      id: c.id,
-      risk_mode: ((c.risk_mode as any) || 'manual') as 'manual' | 'derived',
-      criticality: c.criticality,
-      data_class: c.data_class,
-      contains_pii: c.contains_pii,
-    }));
-    const effectiveRiskMap = await this.computeEffectiveRiskForConnections(tenant, riskBases, mg);
+    const effectiveRiskMap = await this.readConnectionRisks(tenant, itemsRaw.map((c) => c.id), mg);
     const items = await this.enrichListItems(itemsRaw, tenant, mg, effectiveRiskMap);
     await this.attachNetworkTab(tenant, items, rows, mg);
-    return { items, total: items.length };
+    return { items: withListCounts(items, effectiveRiskMap, applications), total: items.length };
   }
 
   /**
@@ -458,117 +612,91 @@ export class ConnectionsListService extends ConnectionsBaseService {
   }
 
   /**
-   * List interface links for a connection.
+   * The interface links of a connection, through both owners: one flat row per usage. With a usage reader,
+   * one item per physical link with its usages and the distinct counts; withheld without Applications.
    */
-  async listInterfaceLinks(
-    connectionId: string,
-    tenantId: string,
-    opts?: ServiceOpts,
-  ) {
-    this.ensureTenantId(tenantId);
+  listInterfaceLinks(connectionId: string, tenantId: string, opts: ConnectionTargetOptions): Promise<TargetInterfaceLinks>;
+  listInterfaceLinks(connectionId: string, tenantId: string, opts?: ConnectionHistoricalOptions): Promise<HistoricalInterfaceLinks>;
+  listInterfaceLinks(connectionId: string, tenantId: string, opts?: ConnectionReadOptions):
+    Promise<HistoricalInterfaceLinks | TargetInterfaceLinks>;
+  async listInterfaceLinks(connectionId: string, tenantId: string, opts?: ConnectionReadOptions) {
+    const tenant = this.ensureTenantId(tenantId);
     const mg = opts?.manager ?? this.connRepo.manager;
-
-    await this.ensureConnection(connectionId, mg);
-
-    const rows: Array<{
-      link_id: string;
-      binding_id: string;
-      environment: string;
-      binding_status: string;
-      leg_type: string;
-      order_index: number;
-      source_endpoint: string | null;
-      target_endpoint: string | null;
-      integration_pattern: string;
-      interface_id: string;
-      interface_reference: string;
-      interface_code: string;
-      interface_name: string;
-      interface_lifecycle: string;
-      interface_criticality: string | null;
-      interface_data_class: string | null;
-      interface_contains_pii: boolean;
-      source_application_id: string;
-      target_application_id: string;
-      source_instance_id: string;
-      target_instance_id: string;
-    }> = await mg.query(
-      `SELECT
-         l.id AS link_id,
-         l.interface_binding_id AS binding_id,
-         b.environment,
-         b.status AS binding_status,
-         b.source_endpoint,
-         b.target_endpoint,
-         leg.leg_type,
-         leg.integration_pattern,
-         leg.order_index,
-         i.id AS interface_id,
-         i.interface_reference,
-         i.interface_id AS interface_code,
-         i.name AS interface_name,
-         i.lifecycle AS interface_lifecycle,
-         i.criticality AS interface_criticality,
-         i.data_class AS interface_data_class,
-         i.contains_pii AS interface_contains_pii,
-         i.source_application_id,
-         i.target_application_id,
-         b.source_instance_id::text AS source_instance_id,
-         b.target_instance_id::text AS target_instance_id
-       FROM interface_connection_links l
-       JOIN interface_bindings b ON b.tenant_id = l.tenant_id AND b.id = l.interface_binding_id
-       JOIN interface_legs leg ON leg.tenant_id = b.tenant_id AND leg.id = b.interface_leg_id
-       JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
-       WHERE l.connection_id = $1 AND l.tenant_id = $2
-       ORDER BY i.name ASC, b.environment ASC, leg.order_index ASC`,
-      [connectionId, tenantId],
-    );
-
+    const applications = await this.interfaceReadAccess(mg, opts);
+    if (applications === false) return withheld();
+    await this.ensureConnection(connectionId, tenant, mg);
+    const rows = await readLinkRows(mg, tenant, connectionId);
     // Each binding names its deployments, with the pieces of their labels: one environment may hold several.
-    const designations = await readDeploymentDesignations(mg, tenantId, rows.flatMap((r) => [r.source_instance_id, r.target_instance_id]));
+    const designations = await readDeploymentDesignations(mg, tenant, rows.flatMap((r) => [r.source_instance_id, r.target_instance_id]));
+    if (applications === null) return this.historicalInterfaceLinks(rows, designations);
+    const links = new Map<string, ConnectionPhysicalLink>();
+    for (const r of rows) {
+      const link = links.get(r.link_id) ?? { id: r.link_id, owner: r.owner, shared_config_id: r.shared_config_id, notes: r.notes,
+        usages: [], usage_count: 0 };
+      links.set(r.link_id, link);
+      if (r.binding_id) link.usages.push(usageItem(r, r.binding_id, designations));
+      link.usage_count = link.usages.length;
+    }
+    const items = [...links.values()];
+    const usages = items.flatMap((link) => link.usages);
+    const distinct = (values: Array<string | null>) => new Set(values.filter(Boolean)).size;
+    const result: TargetInterfaceLinks = {
+      items, withheld: null, interface_count: distinct(usages.map((u) => u.interface_id)),
+      interface_instance_count: distinct(usages.map((u) => u.interface_instance_id)),
+      usage_count: distinct(usages.map((u) => u.interface_binding_id)), link_count: items.length,
+    };
+    return result;
+  }
+
+  /** The historical rows: a usage with its leg and interface, as the former inner joins kept it. */
+  private historicalInterfaceLinks(rows: LinkRow[], designations: Map<string, DeploymentDesignation>) {
     return {
-      items: rows.map((r) => ({
+      items: rows.filter((r) => r.binding_id && r.leg_type && r.interface_id).map((r) => ({
         id: r.link_id,
-        binding_id: r.binding_id,
-        interface_id: r.interface_id,
-        interface_reference: r.interface_reference,
-        interface_code: r.interface_code,
-        interface_name: r.interface_name,
-        environment: r.environment,
-        leg_type: r.leg_type,
+        binding_id: r.binding_id!,
+        interface_id: r.interface_id!,
+        interface_reference: r.interface_reference!,
+        interface_code: r.interface_code!,
+        interface_name: r.interface_name!,
+        environment: r.environment!,
+        leg_type: r.leg_type!,
         source_endpoint: r.source_endpoint,
         target_endpoint: r.target_endpoint,
-        pattern: r.integration_pattern,
+        pattern: r.integration_pattern!,
         binding_status: normalizeBindingLifecycle(r.binding_status),
-        interface_lifecycle: r.interface_lifecycle,
+        interface_lifecycle: r.interface_lifecycle!,
         interface_criticality: r.interface_criticality,
         interface_data_class: r.interface_data_class,
-        interface_contains_pii: r.interface_contains_pii,
-        source_application_id: r.source_application_id,
-        target_application_id: r.target_application_id,
-        source_deployment: designations.get(r.source_instance_id) ?? null,
-        target_deployment: designations.get(r.target_instance_id) ?? null,
+        interface_contains_pii: r.interface_contains_pii!,
+        source_application_id: r.source_application_id!,
+        target_application_id: r.target_application_id!,
+        source_deployment: designations.get(r.source_instance_id!) ?? null,
+        target_deployment: designations.get(r.target_instance_id!) ?? null,
       })),
     };
   }
 
   /**
-   * List interface bindings that are NOT yet linked to this connection (link picker source).
+   * The bindings a link could still be set on, in the tenant (link picker source). An owner already linked
+   * to the connection is left out before the limit: the private binding, or every usage of its shared
+   * configuration. With a usage reader, each option also says what a link set there designates.
    */
-  async listInterfaceLinkOptions(
-    connectionId: string,
-    tenantId: string,
-    query: any,
-    opts?: ServiceOpts,
-  ) {
-    this.ensureTenantId(tenantId);
+  listInterfaceLinkOptions(connectionId: string, tenantId: string, query: any, opts: ConnectionTargetOptions): Promise<TargetLinkOptions>;
+  listInterfaceLinkOptions(connectionId: string, tenantId: string, query: any, opts?: ConnectionHistoricalOptions):
+    Promise<HistoricalLinkOptions>;
+  listInterfaceLinkOptions(connectionId: string, tenantId: string, query: any, opts?: ConnectionReadOptions):
+    Promise<HistoricalLinkOptions | TargetLinkOptions>;
+  async listInterfaceLinkOptions(connectionId: string, tenantId: string, query: any, opts?: ConnectionReadOptions) {
+    const tenant = this.ensureTenantId(tenantId);
     const mg = opts?.manager ?? this.connRepo.manager;
-    await this.ensureConnection(connectionId, mg);
+    const applications = await this.interfaceReadAccess(mg, opts);
+    if (applications === false) return withheld();
+    await this.ensureConnection(connectionId, tenant, mg);
 
     const q = String(query?.q || '').trim();
     const limit = Math.min(Math.max(Number(query?.limit) || 50, 1), 200);
 
-    const params: any[] = [connectionId];
+    const params: any[] = [connectionId, tenant];
     let whereExtra = '';
     if (q) {
       // The typed value is read as it is: `\`, `%` and `_` are characters of it.
@@ -579,28 +707,14 @@ export class ConnectionsListService extends ConnectionsBaseService {
         OR i.interface_id ILIKE $${params.length}
         OR COALESCE(b.environment, '') ILIKE $${params.length}
         OR COALESCE(leg.leg_type, '') ILIKE $${params.length}
-        OR COALESCE(b.source_endpoint, '') ILIKE $${params.length}
-        OR COALESCE(b.target_endpoint, '') ILIKE $${params.length}
+        OR COALESCE(${effectiveBindingValue('source_endpoint')}, '') ILIKE $${params.length}
+        OR COALESCE(${effectiveBindingValue('target_endpoint')}, '') ILIKE $${params.length}
       )`;
     }
 
     params.push(limit);
 
-    const rows: Array<{
-      binding_id: string;
-      interface_id: string;
-      interface_reference: string;
-      interface_code: string;
-      interface_name: string;
-      environment: string;
-      leg_type: string;
-      source_endpoint: string | null;
-      target_endpoint: string | null;
-      pattern: string;
-      binding_status: string;
-      source_instance_id: string;
-      target_instance_id: string;
-    }> = await mg.query(
+    const rows: OptionRow[] = await mg.query(
       `SELECT
          b.id AS binding_id,
          i.id AS interface_id,
@@ -609,44 +723,38 @@ export class ConnectionsListService extends ConnectionsBaseService {
          i.name AS interface_name,
          b.environment,
          leg.leg_type,
-         b.source_endpoint,
-         b.target_endpoint,
+         ${effectiveBindingValue('source_endpoint')} AS source_endpoint,
+         ${effectiveBindingValue('target_endpoint')} AS target_endpoint,
          leg.integration_pattern AS pattern,
-         b.status AS binding_status,
+         ${effectiveBindingValue('status')} AS binding_status,
          b.source_instance_id::text AS source_instance_id,
-         b.target_instance_id::text AS target_instance_id
+         b.target_instance_id::text AS target_instance_id,
+         b.interface_instance_id, p.name AS interface_instance_name, b.shared_config_id
        FROM interface_bindings b
-       JOIN interface_legs leg ON leg.id = b.interface_leg_id
-       JOIN interfaces i ON i.id = b.interface_id
-       WHERE NOT EXISTS (
-         SELECT 1 FROM interface_connection_links l
-         WHERE l.interface_binding_id = b.id
-           AND l.connection_id = $1
+       JOIN interface_legs leg ON leg.tenant_id = b.tenant_id AND leg.id = b.interface_leg_id
+       JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
+       ${sharedConfigJoin}
+       LEFT JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
+       WHERE b.tenant_id = $2 AND NOT EXISTS (
+         SELECT 1 FROM (${connectionLinkUsagesSql('$2')}) u
+          WHERE u.connection_id = $1 AND u.interface_binding_id = b.id
        )
        ${whereExtra}
-       ORDER BY i.name ASC, b.environment ASC, leg.order_index ASC
+       ORDER BY i.name ASC, b.environment ASC, leg.order_index ASC, b.id ASC
        LIMIT $${params.length}`,
       params,
     );
 
-    const designations = await readDeploymentDesignations(mg, tenantId, rows.flatMap((r) => [r.source_instance_id, r.target_instance_id]));
-    return {
+    const designations = await readDeploymentDesignations(mg, tenant, rows.flatMap((r) => [r.source_instance_id, r.target_instance_id]));
+    if (applications === null) return { items: rows.map((r) => linkOption(r, designations)) };
+    const result: TargetLinkOptions = {
       items: rows.map((r) => ({
-        binding_id: r.binding_id,
-        interface_id: r.interface_id,
-        interface_reference: r.interface_reference,
-        interface_code: r.interface_code,
-        interface_name: r.interface_name,
-        environment: r.environment,
-        leg_type: r.leg_type,
-        source_endpoint: r.source_endpoint,
-        target_endpoint: r.target_endpoint,
-        pattern: r.pattern,
-        binding_status: normalizeBindingLifecycle(r.binding_status),
-        source_deployment: designations.get(r.source_instance_id) ?? null,
-        target_deployment: designations.get(r.target_instance_id) ?? null,
+        ...linkOption(r, designations), interface_instance_id: r.interface_instance_id, interface_instance_name: r.interface_instance_name,
+        owner: r.shared_config_id ? 'shared_config' : 'binding', shared_config_id: r.shared_config_id,
       })),
+      withheld: null,
     };
+    return result;
   }
 
   /**
@@ -686,10 +794,19 @@ export class ConnectionsListService extends ConnectionsBaseService {
     return { linked: added.length, skipped: cleanIds.length - added.length };
   }
 
-  /**
-   * Get map data for connections visualization.
-   */
-  async map(tenantId: string, query: any, opts?: ServiceOpts) {
+  /** Map data for the connections visualization; with a usage reader, the counts of their derived risk too. */
+  map(tenantId: string, query: any, opts: ConnectionTargetOptions): Promise<TargetConnectionMap>;
+  map(tenantId: string, query: any, opts?: ConnectionHistoricalOptions): Promise<HistoricalConnectionMap>;
+  map(tenantId: string, query: any, opts?: ConnectionReadOptions): Promise<HistoricalConnectionMap | TargetConnectionMap>;
+  async map(tenantId: string, query: any, opts?: ConnectionReadOptions): Promise<HistoricalConnectionMap | TargetConnectionMap> {
+    const applications = await this.interfaceReadAccess(opts?.manager ?? this.connRepo.manager, opts);
+    const { map, risks } = await this.historicalMap(tenantId, query, opts);
+    if (applications === null) return map;
+    const connections = map.connections as Array<HistoricalConnectionMap['connections'][number]>;
+    return { ...map, connections: connections.map((c) => ({ ...c, ...derivedRiskCounts(risks.get(c.id), applications) })) } as TargetConnectionMap;
+  }
+
+  private async historicalMap(tenantId: string, query: any, opts?: ServiceOpts) {
     const tenant = this.ensureTenantId(tenantId);
     const mg = opts?.manager ?? this.connRepo.manager;
     const environment = this.normalizeEnvironment(query?.environment);
@@ -755,7 +872,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
     );
 
     if (!rows || rows.length === 0) {
-      return { environment, lifecycles, nodes: [], connections: [] };
+      return { map: { environment, lifecycles, nodes: [], connections: [] }, risks: new Map<string, ConnectionEffectiveRisk>() };
     }
 
     const connectionIds = rows.map((r) => r.id as string);
@@ -973,14 +1090,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
       graph_tier: entityTierMap.get(code) || 'top',
     }));
 
-    const riskBases = rows.map((row) => ({
-      id: row.id as string,
-      risk_mode: ((row.risk_mode as any) || 'manual') as 'manual' | 'derived',
-      criticality: String(row.criticality || '').trim().toLowerCase(),
-      data_class: String(row.data_class || '').trim().toLowerCase(),
-      contains_pii: !!row.contains_pii,
-    }));
-    const effectiveRiskMap = await this.computeEffectiveRiskForConnections(tenant, riskBases, mg);
+    const effectiveRiskMap = await this.readConnectionRisks(tenant, connectionIds, mg);
 
     const connections = rows.map((row) => {
       const protocol_codes: string[] = Array.isArray(row.protocol_codes)
@@ -1045,11 +1155,17 @@ export class ConnectionsListService extends ConnectionsBaseService {
     });
 
     return {
-      environment,
-      lifecycles,
-      nodes: [...assetNodes, ...entityNodes],
-      connections,
-      clusterMemberships,
+      map: { environment, lifecycles, nodes: [...assetNodes, ...entityNodes], connections, clusterMemberships },
+      risks: effectiveRiskMap,
     };
   }
+}
+
+/** The target projection's list items: the derived counts, `linked_interface_count` following them. */
+function withListCounts(items: ListItem[], risks: Map<string, ConnectionEffectiveRisk>, applications: boolean | null) {
+  if (applications === null) return items;
+  return items.map((item): TargetConnectionListItem => {
+    const counts = derivedRiskCounts(risks.get(item.id), applications);
+    return { ...item, linked_interface_count: counts.derived_interface_count, ...counts };
+  });
 }
