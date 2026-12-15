@@ -62,18 +62,23 @@ const coded = (code: string) => (error: any) => error?.getResponse?.()?.code ===
 
 async function moveOnlyAffectedLegs() {
   await inRolledBackTransaction(async (runner) => {
-    const { route, opts, query, deployments, add, source, hub, target, groups } = await seed(runner);
-    const extract = await add(route.extract);
-    const load = await add(route.load);
+    const { route, opts, query, deployments, add, apps, hub, groups } = await seed(runner);
+    // Two relay steps of the production flow, each with both ends on one hub deployment: a move carries its own step only.
+    const [{ id: relay }] = await query("INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'prod', 'Relay') RETURNING id", apps.hub);
+    const steps: Array<{ id: string }> = await query(
+      `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+       VALUES ($1, $2, 'transform', 'middleware', 'middleware', 'schedule', 'batch', 'json', 3), ($1, $2, 'transform', 'middleware', 'middleware', 'schedule', 'batch', 'json', 4)
+       RETURNING id`, route.id);
+    const first = await add({ interface_leg_id: steps[0].id, source_instance_id: hub, target_instance_id: hub });
+    const second = await add({ interface_leg_id: steps[1].id, source_instance_id: relay, target_instance_id: relay });
     const [old] = await groups();
-    await query("UPDATE app_instances SET environment = 'test' WHERE tenant_id = $1 AND id = $2", hub);
-    await deployments.update(source, { environment: 'test' }, null, opts);
+    await deployments.update(hub, { environment: 'test' }, null, opts);
     const [prod, test] = await groups();
     assert.deepEqual(prod, { ...old, n: 1 });
     assert.deepEqual(test, { id: test.id, environment: 'test', lifecycle: 'deprecated', n: 1 });
     const check = () => query('SELECT id, interface_instance_id FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 ORDER BY environment', route.id);
-    assert.deepEqual(await check(), [{ id: load.id, interface_instance_id: old.id }, { id: extract.id, interface_instance_id: test.id }]);
-    const removeLast = () => deployments.update(target, { environment: 'test' }, null, opts);
+    assert.deepEqual(await check(), [{ id: second.id, interface_instance_id: old.id }, { id: first.id, interface_instance_id: test.id }]);
+    const removeLast = () => deployments.update(relay, { environment: 'test' }, null, opts);
     await assert.rejects(underSavepoint(runner, async () => {
       await removeLast();
       throw new Error('Cancel');
@@ -85,6 +90,13 @@ async function moveOnlyAffectedLegs() {
       `SELECT record_id, parent_id, before_json->>'cause' AS cause FROM audit_log
         WHERE tenant_id = $1 AND table_name = 'interface_instances' AND action = 'delete'`);
     assert.deepEqual(removed, [{ record_id: old.id, parent_id: route.id, cause: 'deployment_environment' }]);
+    // A binding left across two environments (its hub moved first): moving its source next to the hub needs a preview, nothing moves.
+    const across = await add(route.qaExtract);
+    await query("UPDATE app_instances SET environment = 'dev' WHERE tenant_id = $1 AND id = $2", route.qaExtract.target_instance_id);
+    const held = await groups();
+    await assert.rejects(deployments.update(route.qaExtract.source_instance_id, { environment: 'dev' }, null, opts), coded('deployment_environment_preview_required'));
+    assert.deepEqual(await groups(), held);
+    assert.deepEqual(await query('SELECT environment FROM interface_bindings WHERE tenant_id = $1 AND id = $2', across.id), [{ environment: 'qa' }]);
   });
 }
 

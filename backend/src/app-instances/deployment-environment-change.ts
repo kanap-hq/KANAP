@@ -9,10 +9,12 @@ import type { InterfaceSharedConfig } from '../interfaces/interface-shared-confi
 /**
  * Whether a deployment's environment change meets a form of the interface model that the public write
  * cannot carry by moving bindings: a binding of the deployment attached elsewhere than the deployment's
- * environment and than the destination, or whose other end is neither in its attachment nor in the
- * destination (a deployment that joins its binding's attachment, or its other end, brings together a
- * binding left across two environments), a binding on a shared configuration, a shared configuration that names the deployment (used or not), or an interface
- * with several flows in the destination. Read under the caller's lock of the deployment.
+ * environment and than the destination (a deployment that joins its binding's attachment leaves the
+ * binding as it is), a binding whose other end is outside its attachment (whatever the destination), a
+ * binding on a shared configuration, a shared configuration that names the deployment (used or not), an
+ * interface with several flows in the destination, or a binding that would move while its flow, or the
+ * destination's flow of its interface, is named or restricted to companies. Read under the caller's lock
+ * of the deployment.
  */
 export async function deploymentEnvironmentNeedsPreview(mg: EntityManager, tenantId: string, deploymentId: string, environment: string): Promise<boolean> {
   const [row] = await mg.query(
@@ -22,9 +24,16 @@ export async function deploymentEnvironmentNeedsPreview(mg: EntityManager, tenan
          JOIN app_instances o ON o.tenant_id = b.tenant_id
                              AND o.id = CASE WHEN b.source_instance_id = $2 THEN b.target_instance_id ELSE b.source_instance_id END
         WHERE b.tenant_id = $1 AND (b.source_instance_id = $2 OR b.target_instance_id = $2)
-          AND (b.shared_config_id IS NOT NULL OR (d.environment <> b.environment AND b.environment <> $3) OR o.environment NOT IN (b.environment, $3)
+          AND (b.shared_config_id IS NOT NULL OR (d.environment <> b.environment AND b.environment <> $3)
+               OR (o.id <> $2 AND o.environment <> b.environment)
                OR (SELECT count(*) FROM interface_instances p
-                    WHERE p.tenant_id = b.tenant_id AND p.interface_id = b.interface_id AND p.environment = $3) > 1)
+                    WHERE p.tenant_id = b.tenant_id AND p.interface_id = b.interface_id AND p.environment = $3) > 1
+               OR (b.environment <> $3 AND EXISTS (
+                    SELECT 1 FROM interface_instances p
+                     WHERE p.tenant_id = b.tenant_id
+                       AND (p.id = b.interface_instance_id OR (p.interface_id = b.interface_id AND p.environment = $3))
+                       AND (p.name IS NOT NULL OR EXISTS (SELECT 1 FROM interface_instance_companies r
+                                                           WHERE r.tenant_id = p.tenant_id AND r.interface_instance_id = p.id)))))
      ) OR EXISTS (
        SELECT 1 FROM interface_shared_configs c WHERE c.tenant_id = $1 AND (c.source_instance_id = $2 OR c.target_instance_id = $2)
      ) AS needed`,

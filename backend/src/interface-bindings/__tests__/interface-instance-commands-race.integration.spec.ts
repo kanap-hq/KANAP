@@ -79,9 +79,10 @@ const HOLD = "SELECT 'race: hold before commit'";
 
 /**
  * The first party runs its whole work and pauses before its commit (or at `rule`, mid-command);
- * the second, started then, must wait on a lock of the first; both are then let go.
+ * the second, started then, must wait on a lock of the first (`lock`: the table and mode of the
+ * statement it waits in, read in `pg_stat_activity`); both are then let go.
  */
-async function race2<T, U>(race: Race, first: (mg: Mg) => Promise<T>, second: (mg: Mg) => Promise<U>, rule?: GateRule) {
+async function race2<T, U>(race: Race, first: (mg: Mg) => Promise<T>, second: (mg: Mg) => Promise<U>, rule?: GateRule, lock?: string) {
   const a = await race.open('first');
   const b = await race.open('second');
   const gate = race.gate(a, rule ?? { label: 'hold before commit', when: 'before', match: (text) => text === HOLD });
@@ -93,8 +94,14 @@ async function race2<T, U>(race: Race, first: (mg: Mg) => Promise<T>, second: (m
   assert.equal(await progress(one, { party: a, gate }), 'gated', 'the first party reaches its gate');
   const two = race.start(b, second);
   assert.equal(await progress(two, { party: b }), 'blocked', 'the second party waits on a lock of the first');
+  const row = lock ? await race.readOne<{ query: string }>('SELECT query FROM pg_stat_activity WHERE pid = $1', [b.pid]) : null;
   gate.release();
-  return [await settle(one), await settle(two)] as [Outcome<T>, Outcome<U>];
+  const outcomes = [await settle(one), await settle(two)] as [Outcome<T>, Outcome<U>];
+  if (lock) {
+    const held = /\bFROM (\w+)\b.*?\bFOR (NO KEY UPDATE|KEY SHARE|UPDATE|SHARE)\b/i.exec((row?.query ?? '').replace(/\s+/g, ' '));
+    assert.equal(held ? `${held[1]} FOR ${held[2].toUpperCase()}` : row?.query, lock, 'the lock the second party waits on');
+  }
+  return outcomes;
 }
 
 /** The party was refused with `status` and `code` (never a raw database error); returns the body. */
@@ -372,7 +379,7 @@ async function reclassifyAgainstAddition() {
 
     // The reclassification first: the QA binding added to a Test flow is now outside its attachment and needs a confirmation.
     const toTest = await preview(race, actor, reclassify(flow!.id, 'test'));
-    const [moved, added] = await race2(race, apply(actor, reclassify(flow!.id, 'test'), toTest.fingerprint), apply(actor, add));
+    const [moved, added] = await race2(race, apply(actor, reclassify(flow!.id, 'test'), toTest.fingerprint), apply(actor, add), undefined, 'interfaces FOR UPDATE');
     assertSucceeded(moved, 'the reclassification');
     const confirm = refused(added, 409, 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED', 'the addition to the reclassified flow');
     assert.deepEqual(confirm.preview.gaps.created.map((gap: any) => gap.binding_id), ['new:0']);
@@ -380,7 +387,7 @@ async function reclassifyAgainstAddition() {
 
     // The addition first: it brings a deployment into the INT's scope, the waiting reclassification stops (409 `retry`); sent again, its preview is stale.
     const toQa = await preview(race, actor, reclassify(flow!.id, 'qa'));
-    const [joined, late] = await race2(race, apply(actor, add, confirm.preview.fingerprint), apply(actor, reclassify(flow!.id, 'qa'), toQa.fingerprint));
+    const [joined, late] = await race2(race, apply(actor, add, confirm.preview.fingerprint), apply(actor, reclassify(flow!.id, 'qa'), toQa.fingerprint), undefined, 'interfaces FOR UPDATE');
     assertSucceeded(joined, 'the confirmed addition');
     refused(late, 409, 'retry', 'the waiting reclassification');
     const stale = refused(await settle(committed(race, apply(actor, reclassify(flow!.id, 'qa'), toQa.fingerprint))), 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'the stale reclassification');
@@ -403,7 +410,7 @@ async function twoReclassifications() {
     const qa = await create('qa', route.qaExtract), prod = await create('prod', route.extract), loads = await create('prod', route.load);
     const [first, second, third] = [qa, prod, loads].map((flow) => reclassify(flow!.id, 'test'));
     const seen = await Promise.all([first, second, third].map((command) => preview(race, actor, command)));
-    const [one, two] = await race2(race, apply(actor, first, seen[0].fingerprint), apply(actor, second, seen[1].fingerprint));
+    const [one, two] = await race2(race, apply(actor, first, seen[0].fingerprint), apply(actor, second, seen[1].fingerprint), undefined, 'interfaces FOR UPDATE');
     assertSucceeded(one, 'the first reclassification');
     refused(two, 400, 'INTERFACE_BINDING_TAKEN', 'the second reclassification on the same cell');
     const changed = refused(await settle(committed(race, apply(actor, third, seen[2].fingerprint))), 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'a preview from before the first');

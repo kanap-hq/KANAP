@@ -15,7 +15,7 @@ import { seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interfa
 import { seedMixedEnvironments, withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { Location } from '../../locations/location.entity';
-import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
+import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { Tenant } from '../../tenants/tenant.entity';
 import { AppInstance } from '../app-instance.entity';
 import { AppInstancesService } from '../app-instances.service';
@@ -48,8 +48,8 @@ async function setup(runner: QueryRunner, seeded?: string) {
   const opts = { manager: mg };
   const one = async (text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
   const app = (name: string) => one('INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, name]);
-  const deploy = (application: string, environment = 'prod') =>
-    one('INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, $3) RETURNING id', [tenantId, application, environment]);
+  const deploy = (application: string, environment = 'prod', name: string | null = null) =>
+    one('INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, $3, $4) RETURNING id', [tenantId, application, environment, name]);
   /** Records → Laboratory through Hub: extract, transform, load. */
   const route = async (name: string) => {
     const records = await app(`${name} records`), lab = await app(`${name} lab`), hub = await app(`${name} hub`);
@@ -61,21 +61,22 @@ async function setup(runner: QueryRunner, seeded?: string) {
        VALUES ($1, $2, 'extract', 'source', 'middleware', 'scheduled', 'etl_batch', 'json', 0), ($1, $2, 'transform', 'middleware', 'middleware', 'scheduled', 'etl_batch', 'json', 1),
               ($1, $2, 'load', 'middleware', 'target', 'scheduled', 'etl_batch', 'json', 2) RETURNING id, leg_type`, [tenantId, id]);
     const leg = (type: string) => legs.find((row) => row.leg_type === type)!.id;
-    return { id, records, lab, hub, extract: leg('extract'), load: leg('load') };
+    return { id, records, lab, hub, extract: leg('extract'), transform: leg('transform'), load: leg('load') };
   };
-  /** A flow confirmed on its own preview; returns its bindings. */
-  const flow = async (interface_id: string, environment: string, ...bindings: Array<[string, string, string]>) => {
-    const command = { operation: 'create_instance', interface_id, environment,
+  /** A flow confirmed on its own preview, with its `extra` fields (name, companies); returns its bindings. */
+  const flowWith = async (extra: object, interface_id: string, environment: string, ...bindings: Array<[string, string, string]>) => {
+    const command = { operation: 'create_instance', interface_id, environment, ...extra,
       bindings: bindings.map(([interface_leg_id, source_instance_id, target_instance_id]) => ({ interface_leg_id, source_instance_id, target_instance_id, status: 'active' })) };
     const seen = await instances.preview(command, actor, opts);
     return (await instances.apply(command, actor, { ...opts, fingerprint: seen.fingerprint }))!.usages.map((usage) => usage.id);
   };
+  const flow = (interface_id: string, environment: string, ...bindings: Array<[string, string, string]>) => flowWith({}, interface_id, environment, ...bindings);
   const command = (id: string, environment: string) => ({ operation: 'change_deployment_environment', app_instance_id: id, environment });
   const preview = (id: string, environment: string, who: typeof actor = actor) => deployments.previewEnvironmentChange(command(id, environment), who, opts);
   const apply = (id: string, environment: string, fingerprint?: string, sourceRef?: string) =>
     deployments.applyEnvironmentChange(command(id, environment), actor, { ...opts, fingerprint, audit: sourceRef ? { sourceRef } : undefined });
   const move = (id: string, environment: string) => deployments.update(id, { environment }, actor.userId, { manager: mg, tenantId });
-  return { tenantId, actor, opts, deployments, sharing, app, deploy, route, flow, command, preview, apply, move };
+  return { tenantId, actor, opts, deployments, sharing, app, deploy, route, flow, flowWith, command, preview, apply, move };
 }
 
 /** Refused with `status` and `code`, and nothing written; returns the error body. */
@@ -159,6 +160,8 @@ async function publicNewForms() {
     const bSource = await s.deploy(b.records);
     await s.flow(b.id, 'prod', [b.extract, bSource, await s.deploy(b.hub, 'qa')]);
     await refused(runner, s.tenantId, () => s.move(bSource, 'test'), 409, code);
+    // Moved to the environment of its other end: the binding and its flow stay as they are.
+    await refused(runner, s.tenantId, () => s.move(bSource, 'qa'), 409, code);
     // A binding on a shared configuration.
     const c = await s.route('Shared');
     const cSource = await s.deploy(c.records);
@@ -170,15 +173,54 @@ async function publicNewForms() {
     const unused = await s.deploy(c.records, 'dev');
     await s.sharing.apply({ operation: 'create_shared_config', shared_leg_id: definition, source_instance_id: unused, target_instance_id: await s.deploy(c.hub, 'dev') }, s.actor, s.opts);
     await refused(runner, s.tenantId, () => s.move(unused, 'test'), 409, code);
-    // Two flows of the interface in the destination.
+    // Two flows of the interface in the destination, for a relay step (both ends on the deployment) that the move would carry.
     const d = await s.route('Several');
-    const dSource = await s.deploy(d.records);
-    await s.flow(d.id, 'prod', [d.extract, dSource, await s.deploy(d.hub)]);
+    const dHub = await s.deploy(d.hub, 'prod', 'Moved');
+    await s.flow(d.id, 'prod', [d.transform, dHub, dHub]);
     await withMultipleProductions(runner, async () => {
       const hubTest = await s.deploy(d.hub, 'test'), labTest = await s.deploy(d.lab, 'test');
-      for (const _ of [1, 2]) await s.flow(d.id, 'test', [d.load, hubTest, labTest]);
-      await refused(runner, s.tenantId, () => s.move(dSource, 'test'), 409, code);
+      await s.flow(d.id, 'test', [d.load, hubTest, labTest]);
+      // With one flow there, the move carries the step into it.
+      await assert.rejects(underSavepoint(runner, async () => {
+        await s.move(dHub, 'test');
+        throw new Error('Cancel');
+      }), /Cancel/);
+      await s.flow(d.id, 'test', [d.load, hubTest, labTest]);
+      await refused(runner, s.tenantId, () => s.move(dHub, 'test'), 409, code);
     });
+    // The same step, while its flow or the destination's flow is named or restricted to companies.
+    const [north] = await runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'North', 'FR', 'Lyon') RETURNING id`, [s.tenantId]);
+    for (const [title, extra, attachment] of [['Named here', { name: 'Main' }, 'prod'], ['Restricted here', { company_ids: [north.id] }, 'prod'],
+      ['Named there', { name: 'Main' }, 'test'], ['Restricted there', { company_ids: [north.id] }, 'test']] as const) {
+      const r = await s.route(title);
+      await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) SELECT $1, unnest($2::uuid[]), $3', [s.tenantId, [r.records, r.lab], north.id]);
+      const moved = await s.deploy(r.hub, 'prod', 'Moved');
+      await s.flowWith(attachment === 'prod' ? extra : {}, r.id, 'prod', [r.transform, moved, moved]);
+      await s.flowWith(attachment === 'test' ? extra : {}, r.id, 'test', [r.load, await s.deploy(r.hub, 'test'), await s.deploy(r.lab, 'test')]);
+      await refused(runner, s.tenantId, () => s.move(moved, 'test'), 409, code);
+    }
+  });
+}
+
+/** The target operation on a deployment named only by a shared configuration without usage: a confirmation, then its fingerprint. */
+async function unusedConfiguration() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await setup(runner);
+    const c = await s.route('Unused');
+    const [cell] = await s.flow(c.id, 'prod', [c.extract, await s.deploy(c.records), await s.deploy(c.hub)]);
+    const promoted = await s.sharing.apply({ operation: 'promote_leg', interface_leg_id: c.extract, binding_ids: [cell] }, s.actor, s.opts);
+    const definition = promoted.creates.find((item) => item.table === 'interface_shared_legs')!.id;
+    const unused = await s.deploy(c.records, 'dev');
+    await s.sharing.apply({ operation: 'create_shared_config', shared_leg_id: definition, source_instance_id: unused, target_instance_id: await s.deploy(c.hub, 'dev') }, s.actor, s.opts);
+    const [config] = await runner.query('SELECT id FROM interface_shared_configs WHERE tenant_id = $1 AND source_instance_id = $2', [s.tenantId, unused]);
+    const seen = await s.preview(unused, 'test');
+    assert.deepEqual([seen.usages, seen.configurations.map(({ id, usage_count, environments }) => [id, usage_count, environments]), seen.links_to_check, seen.requires_confirmation],
+      [[], [[config.id, 0, { before: ['dev', 'dev'], after: ['test', 'dev'] }]], [], true]);
+    await refused(runner, s.tenantId, () => s.apply(unused, 'test'), 409, 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
+    const before = await snapshot(runner, s.tenantId);
+    assert.equal((await s.apply(unused, 'test', seen.fingerprint)).environment, 'test');
+    const after = await snapshot(runner, s.tenantId);
+    for (const part of ['instances', 'bindings', 'configurations', 'links']) assert.deepEqual(after[part], before[part], `${part} stay stable`);
   });
 }
 
@@ -212,5 +254,6 @@ async function rightsAndChecks() {
 void runSpecs('deployment-environment-change', [
   ['T22: the EAI Prod moved to Test reclassifies no flow', eaiMovedToTest],
   ['the public write refuses each new form and writes nothing', publicNewForms],
+  ['the target operation on a shared configuration without usage', unusedConfiguration],
   ['rights, tenants, command, uniqueness', rightsAndChecks],
 ]);

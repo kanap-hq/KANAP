@@ -679,6 +679,27 @@ async function reclassifiedGapsAndSharing() {
   });
 }
 
+/** A mapping rule changed between the preview and the confirmation of a reclassification: 409, nothing written. */
+async function reclassificationRuleChanged() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, commands, actor, opts } = await setup(runner, 'reclassify-rule');
+    const route = await seedRoute(runner, tenantId);
+    const path = await commands.apply({ operation: 'create_instance', interface_id: route.id, environment: 'qa', bindings: [route.qaExtract] }, actor, opts);
+    const [set] = await runner.query(`INSERT INTO interface_mapping_sets (tenant_id, interface_id, name, is_default) VALUES ($1, $2, 'Default', true) RETURNING id`, [tenantId, route.id]);
+    const [rule] = await runner.query(`INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, environment_scope)
+      VALUES ($1, $2, $3, 'QA', '{qa}') RETURNING id`, [tenantId, route.id, set.id]);
+    const command = reclassify(path!.id, 'test');
+    const preview = await commands.preview(command, actor, opts);
+    assert.deepEqual(preview.mapping_rules!.inapplicable.map((row) => row.id), [rule.id]);
+    await runner.query(`UPDATE interface_mapping_rules SET environment_scope = '{qa,test}', updated_at = clock_timestamp() WHERE tenant_id = $1 AND id = $2`, [tenantId, rule.id]);
+    const instance = () => runner.query('SELECT to_jsonb(p) AS row FROM interface_instances p WHERE tenant_id = $1 AND id = $2', [tenantId, path!.id]);
+    const stored = await instance();
+    const changed = await refused(runner, tenantId, () => commands.apply(command, actor, { ...opts, fingerprint: preview.fingerprint }), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
+    assert.deepEqual(changed.preview.mapping_rules, { applicable: [], inapplicable: [] }, 'the new preview reads the rule as changed');
+    assert.deepEqual(await instance(), stored, 'the flow stays in QA');
+  });
+}
+
 /** Rights: a reader, a restricted Business Contributor and another tenant are refused; an attachment outside the catalog is invalid. */
 async function reclassificationRights() {
   await inRolledBackTransaction(async (runner) => {
@@ -760,4 +781,5 @@ void runSpecs('interface-instance-commands', [
   ['a flow reclassified next to another: two flows, or the cell taken', reclassifiedNextToAnother],
   ['a reclassification removes or creates a gap; a shared binding follows', reclassifiedGapsAndSharing],
   ['a reclassification: rights, tenants and attachment', reclassificationRights],
+  ['a mapping rule changed after the preview of a reclassification', reclassificationRuleChanged],
 ]);

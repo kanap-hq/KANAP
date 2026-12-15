@@ -180,27 +180,36 @@ async function testEnvironmentChangeMovesBindings() {
     await refused(runner, () => w.svc.instances.update(prod.id, { environment: 'test' }, null, w.opts), 409, 'deployment_binding_environment_mismatch');
     const [unmoved] = await runner.query(`SELECT environment FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [w.tenantId, binding]);
     assert.equal(unmoved.environment, 'prod', 'nothing moved');
-    // The other end moved first (a binding left across two environments): the move brings them together.
+    // The other end moved first (a binding left across two environments): the move needs a preview, the binding stays.
     await runner.query(`UPDATE app_instances SET environment = 'test' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, target.id]);
-    const moved = await w.svc.instances.update(prod.id, { environment: 'test' }, null, w.opts) as DeploymentRead;
-    assert.equal(moved.environment, 'test');
+    await refused(runner, () => w.svc.instances.update(prod.id, { environment: 'test' }, null, w.opts), 409, 'deployment_environment_preview_required');
     const [row] = await runner.query(`SELECT environment FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [w.tenantId, binding]);
-    assert.equal(row.environment, 'test', 'the binding follows its deployment');
+    assert.equal(row.environment, 'prod', 'the binding stays in its attachment');
     const [{ n }] = await runner.query(
       `SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND table_name = 'interface_bindings' AND record_id = $2`,
       [w.tenantId, binding],
     );
-    assert.equal(n, 1, 'one audit row of the binding moved');
-    // Another binding of the leg already in the next environment: refused.
-    await runner.query(`UPDATE app_instances SET environment = 'dev' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, target.id]);
-    const other = await w.svc.instances.create(w.other, { environment: 'dev', name: 'Second' }, null, w.opts);
-    const devSource = await w.svc.instances.create(w.app, { environment: 'dev' }, null, w.opts);
+    assert.equal(n, 0, 'no audit row of the binding');
+    // Another binding of the leg already in the next environment: refused. A relay step (both ends on one deployment) is what a move carries.
+    const relay = await one(
+      `INSERT INTO interfaces (tenant_id, name, interface_reference, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
+       VALUES ($1, 'Relay', 'INT-2', 'Purpose', $2, $3, 'master_data', 'via_middleware', 'active') RETURNING id`,
+      [w.tenantId, w.app, w.other],
+    );
+    await runner.query(`INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)`, [w.tenantId, relay, w.other]);
+    const step = await one(
+      `INSERT INTO interface_legs (tenant_id, interface_id, order_index, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format)
+       VALUES ($1, $2, 0, 'transform', 'middleware', 'middleware', 'event', 'api', 'json') RETURNING id`,
+      [w.tenantId, relay],
+    );
+    const hubProd = await w.svc.instances.create(w.other, { environment: 'prod', name: 'Hub' }, null, w.opts);
+    const hubDev = await w.svc.instances.create(w.other, { environment: 'dev', name: 'Second' }, null, w.opts);
     await runner.query(
       `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-       VALUES ($1, $2, $3, 'dev', $4, $5)`,
-      [w.tenantId, intf, leg, devSource.id, other.id],
+       VALUES ($1, $2, $3, 'prod', $4, $4), ($1, $2, $3, 'dev', $5, $5)`,
+      [w.tenantId, relay, step, hubProd.id, hubDev.id],
     );
-    await refused(runner, () => w.svc.instances.update(prod.id, { environment: 'dev' }, null, w.opts), 409, 'deployment_binding_environment_taken');
+    await refused(runner, () => w.svc.instances.update(hubProd.id, { environment: 'dev' }, null, w.opts), 409, 'deployment_binding_environment_taken');
   });
 }
 
