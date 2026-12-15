@@ -2,7 +2,8 @@ import type { TFunction } from 'i18next';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { deploymentLabelFull } from '../../../../utils/deploymentLabel';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
-import type { InstanceUsage, InterfaceInstanceRow, UsageDeployment } from './types';
+import type { InterfacePathStop } from '../../../../components/interface-changes/InterfacePath';
+import type { BindingEnd, BindingEnds, InstanceUsage, InterfaceInstanceRow, UsageDeployment } from './types';
 
 const base = 'it:workspace.interface.instances';
 type Company = { id: string; name: string };
@@ -46,6 +47,39 @@ export function deploymentText(t: TFunction, application: string | null, deploym
 export function usageText(t: TFunction, usage: InstanceUsage): string {
   const ends = `${deploymentText(t, usage.source_application_name, usage.source_deployment)} → ${deploymentText(t, usage.target_application_name, usage.target_deployment)}`;
   return [legTypeLabel(t, usage.leg_type), ends].filter(Boolean).join(' · ');
+}
+
+/** The two ends of a stored binding, named by the read. */
+export const usageEnds = (usage: InstanceUsage): BindingEnds => ({
+  source: usage.source_deployment && { ...usage.source_deployment, application_name: usage.source_application_name },
+  target: usage.target_deployment && { ...usage.target_deployment, application_name: usage.target_application_name },
+});
+
+/**
+ * An instance's path in the route's order, for `InterfacePath`: the deployments one after the other,
+ * a leg without both ends a missing link; and its two gaps, measured on the ends shown.
+ */
+export function pathOf(legs: ReadonlyArray<{ id: string }>, endsOf: (legId: string) => BindingEnds | null, attachment: string) {
+  const stops: InterfacePathStop[] = [];
+  const named = (end: BindingEnd): InterfacePathStop => ({ application: end.application_name ?? '', environment: end.environment });
+  let last: string | null = null;
+  let crossEnvironment = false;
+  let outsideInstance = false;
+  for (const leg of legs) {
+    const { source, target } = endsOf(leg.id) ?? { source: null, target: null };
+    if (!source || !target) {
+      if (stops[stops.length - 1] !== null) stops.push(null);
+      last = null;
+      continue;
+    }
+    if (source.id !== last) stops.push(named(source));
+    // A transformation on one deployment is one stop.
+    if (target.id !== source.id) stops.push(named(target));
+    last = target.id;
+    crossEnvironment ||= source.environment !== target.environment;
+    outsideInstance ||= source.environment !== attachment || target.environment !== attachment;
+  }
+  return { environment: attachment, stops, crossEnvironment, outsideInstance };
 }
 
 export type GapKey = 'crossEnvironment' | 'outsideInstance' | 'productionOutsideProduction';
