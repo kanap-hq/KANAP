@@ -11,7 +11,7 @@ import ApplicationWorkspacePage, { OperationsTab, OverviewTab } from './Applicat
 import type { ReachVulnerabilities } from './workspace/ReachVulnerabilitiesSection';
 import { TITLE_FIELD } from '../../test/titleField';
 
-const features = vi.hoisted(() => ({ vulnerabilityFeed: true }));
+const features = vi.hoisted(() => ({ vulnerabilityFeed: true, interfaceTargetModel: false }));
 
 const translation = {
   t: (key: string, opts?: Record<string, unknown>) => {
@@ -139,6 +139,7 @@ beforeEach(() => {
   mocked.get.mockReset();
   mocked.post.mockReset();
   features.vulnerabilityFeed = true;
+  features.interfaceTargetModel = false;
   enumOptions.byField.accessMethod = [];
   auth.hasLevel = () => true;
 });
@@ -301,7 +302,9 @@ describe('Application workspace vulnerabilities', () => {
     application: (() => Promise<unknown>) | null = null,
     interfaces: unknown[] | (() => Promise<unknown>) = [],
   ) {
-    mocked.get.mockImplementation(async (url: string) => {
+    mocked.get.mockImplementation(async (called: string) => {
+      // An application read by its uuid answers as the fixture's.
+      const url = appUuid ? called.split(appUuid).join('app-1') : called;
       if (url === '/applications/app-1/vulnerabilities') {
         return (typeof vulnerabilities === 'function' ? vulnerabilities() : { data: vulnerabilities }) as never;
       }
@@ -312,13 +315,15 @@ describe('Application workspace vulnerabilities', () => {
       if (/^\/applications\/[^/]+$/.test(url)) return (application ? application() : { data: APP }) as never;
       throw new Error(`unexpected GET ${url}`);
     });
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider client={client}>
         <ThemeProvider theme={createAppTheme('light')}>
           <KanapDialogProvider>
             <MemoryRouter initialEntries={[path]}>
               <Routes>
                 <Route path="/it/applications/:id/:tab" element={<><ApplicationWorkspacePage /><Location /></>} />
+                <Route path="*" element={<Location />} />
               </Routes>
             </MemoryRouter>
           </KanapDialogProvider>
@@ -327,9 +332,14 @@ describe('Application workspace vulnerabilities', () => {
     );
   }
 
+  let client: QueryClient;
+  let appUuid: string | null = null;
   const vulnerabilityCalls = () => mocked.get.mock.calls.filter(([url]) => String(url).endsWith('/vulnerabilities'));
+  const interfaceCalls = () => mocked.get.mock.calls.filter(([url]) => String(url).startsWith('/interfaces/by-application/'));
+  const interfaceKeys = (id = 'app-1') => client.getQueryCache().findAll({ queryKey: ['application-workspace-interfaces', id] }).map((query) => query.queryKey);
 
   beforeEach(() => {
+    appUuid = null;
     const store = new Map<string, string>();
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => store.get(key) ?? null,
@@ -400,6 +410,42 @@ describe('Application workspace vulnerabilities', () => {
     expect(screen.getAllByText('Invoices')).toHaveLength(1);
     const tab = screen.getByRole('tab', { name: /workspace\.application\.tabs\.interfaces/ });
     expect(tab.textContent).toMatch(/2$/);
+    // The interface model closed: the same call, under the same key, opening the interface on its overview.
+    expect(interfaceCalls()).toEqual([['/interfaces/by-application/app-1']]);
+    expect(interfaceKeys()).toEqual([['application-workspace-interfaces', 'app-1']]);
+    expect(screen.getAllByRole('link', { name: /Orders/ })[0].getAttribute('href')).toBe('/it/interfaces/INT-1/overview');
+  });
+
+  it('on the interface model, reads one row per instance and deployment, counts interfaces and opens their environments', async () => {
+    features.interfaceTargetModel = true;
+    appUuid = '5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e';
+    const erp = '6c7d8e9f-0a1b-4c2d-9e3f-4a5b6c7d8e9f';
+    const deployment = { id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', application_id: appUuid, environment: 'prod', name: null, companies: [], shared: true, alone: true };
+    const row = (id: string, name: string, reference: string, instance: string | null, instanceName: string | null) => ({
+      id, interface_reference: reference, interface_id: null, name,
+      source_application_id: appUuid, source_application_name: 'Billing', source_application_reference: 'APP-1',
+      target_application_id: erp, target_application_name: 'ERP', target_application_reference: 'APP-2',
+      middleware_application_ids: [], middleware_application_names: [], via_middleware: false,
+      interface_instance_id: instance, interface_instance_name: instanceName, environment: instance ? 'prod' : null,
+      deployment: instance ? deployment : null, roles: instance ? ['source'] : [], integration_tools: [],
+    });
+    const orders = '8d9e0f1a-2b3c-4d4e-8f5a-6b7c8d9e0f1a';
+    renderPage(`/it/applications/${appUuid}/interfaces`, reach, async () => ({ data: { ...APP, id: appUuid } }), [
+      row(orders, 'Orders', 'INT-1', '0b9a3c8e-1d2f-4e5a-9b6c-7d8e9f0a1b2c', 'Nord'),
+      row(orders, 'Orders', 'INT-1', '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f', 'Sud'),
+      row('9e0f1a2b-3c4d-4e5f-9a6b-7c8d9e0f1a2b', 'Invoices', 'INT-2', null, null),
+    ]);
+    expect(await screen.findByText('Nord')).toBeInTheDocument();
+    expect(screen.getByText('Sud')).toBeInTheDocument();
+    expect(screen.getByText('workspace.application.interfaces.instances.noBindingHere')).toBeInTheDocument();
+    expect(interfaceCalls()).toEqual([[`/interfaces/by-application/${appUuid}`, { params: { view: 'usages' } }]]);
+    expect(interfaceKeys(appUuid)).toEqual([['application-workspace-interfaces', appUuid, 'usages']]);
+    const tab = screen.getByRole('tab', { name: /workspace\.application\.tabs\.interfaces/ });
+    expect(tab.textContent).toMatch(/2$/);
+    expect(screen.getAllByRole('link', { name: /Orders/ }).map((link) => link.getAttribute('href')))
+      .toEqual(['/it/interfaces/INT-1/environments', '/it/interfaces/INT-1/environments']);
+    fireEvent.click(screen.getByText('Sud'));
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toContain('/it/interfaces/INT-1/environments'));
   });
 
   it('links the severe badge to the Vulnerabilities page filtered on the application', async () => {

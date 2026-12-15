@@ -32,6 +32,9 @@ export type BindingDialogProps = {
   onSave: (command: BindingCommand, ends: BindingEnds) => void;
   onRemove: (command: BindingCommand) => void;
   onClose: () => void;
+  /** The sharing gestures of the cell, beside its own: an action at the left of the footer, a section of a shared cell's view. */
+  extraActions?: React.ReactNode;
+  extraContent?: React.ReactNode;
 };
 
 /**
@@ -39,7 +42,7 @@ export type BindingDialogProps = {
  * values (only the fields changed are sent) or its removal, a shared one is only shown, with what it shares.
  * Nothing closes it while its write runs; a refusal or a preview leaves it as it was.
  */
-export default function BindingDialog({ interfaceId, instance, leg, legs, usage, title, roleLabel, saving, onSave, onRemove, onClose }: BindingDialogProps) {
+export default function BindingDialog({ interfaceId, instance, leg, legs, usage, title, roleLabel, saving, onSave, onRemove, onClose, extraActions, extraContent }: BindingDialogProps) {
   const { t } = useTranslation(['it', 'common']);
   const { byField } = useItOpsEnumOptions();
   const statuses = offeredCatalogOptions(byField.lifecycleStatus || []);
@@ -81,6 +84,7 @@ export default function BindingDialog({ interfaceId, instance, leg, legs, usage,
       open title={title} onClose={() => { if (!saving) onClose(); }} disableEscapeKeyDown={saving} onSave={save}
       saveLabel={t('common:buttons.save')} saveDisabled={unchanged}
       saveLoading={saving} showSave={!shared} cancelLabel={shared ? t('common:buttons.close') : undefined}
+      footerLeft={extraActions}
       secondaryActions={usage && !shared ? (
         <Button variant="action-danger" disabled={saving} onClick={() => onRemove({ operation: 'delete_binding', interface_binding_id: usage.id })}>
           {t('common:buttons.remove')}
@@ -91,6 +95,7 @@ export default function BindingDialog({ interfaceId, instance, leg, legs, usage,
         <Box>
           <StatusText code={usage!.status} />
           <UsageSummary usage={usage!} attachment={instance.environment} />
+          {extraContent}
         </Box>
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>

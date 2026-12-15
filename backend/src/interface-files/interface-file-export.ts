@@ -79,9 +79,9 @@ export class InterfaceFileExportService {
     const unused = middleware != null || !(q || (filters && Object.keys(filters).length) || hasInterfaceInstanceFilter(selection));
     const kept = new Set((await readInterfaceInstanceSelection(mg, tenantId, selection, listed.ids)).map((row) => row.interface_instance_id));
 
-    const intfs: Array<{ id: string; reference: string; business_code: string | null; name: string; business_purpose: string | null;
+    const intfs: Array<{ id: string; reference: string; business_code: string | null; name: string; business_purpose: string | null; data_category: string | null;
       source_application_id: string; target_application_id: string; route: string; lifecycle: string | null; middleware: string[] }> = await mg.query(
-      `SELECT i.id, i.interface_reference AS reference, i.interface_id AS business_code, i.name, i.business_purpose,
+      `SELECT i.id, i.interface_reference AS reference, i.interface_id AS business_code, i.name, i.business_purpose, i.data_category,
               i.source_application_id, i.target_application_id, i.integration_route_type AS route, i.lifecycle,
               ARRAY(SELECT m.application_id FROM interface_middleware_applications m
                      WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id AND i.integration_route_type = 'via_middleware') AS middleware
@@ -149,7 +149,7 @@ export class InterfaceFileExportService {
     for (const leg of legs) legCounts.set(`${leg.interface_id}:${leg.leg_type}`, (legCounts.get(`${leg.interface_id}:${leg.leg_type}`) ?? 0) + 1);
     const rows: Row[] = [
       ...interfaceRows.map((row) => interfaceFileRow('interface', {
-        ref: row.reference, business_code: row.business_code, name: row.name, business_purpose: row.business_purpose,
+        ref: row.reference, business_code: row.business_code, name: row.name, business_purpose: row.business_purpose, data_category: row.data_category,
         source_application: app(row.source_application_id), target_application: app(row.target_application_id), route_type: row.route,
         // Blank as soon as one middleware has no reference, as the applications: blank keeps them at the import.
         middleware_applications: row.middleware.every((id) => app(id))

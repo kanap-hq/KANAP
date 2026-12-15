@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException, HttpException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { type AuditSourceOptions, writeAuditLog } from '../audit/audit.service';
 import { UUID_RE } from '../common/relations/relation-target';
@@ -12,6 +12,7 @@ import { interfaceChangeFingerprint } from '../interface-bindings/interface-path
 import { catalogRefusalDetailOf } from '../it-ops-settings/catalog-resolve';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { interfaceBadRequest, lockInterfaceWriteScope } from '../interfaces/interface-companies';
+import { commandRefusal, readInterfaceVersions, readSharingReach, underSavepoint } from '../interfaces/interface-composition';
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
 import { readEffectiveLegs, readInterfacePaths, type InterfacePath } from '../interfaces/interface-usage-read';
 import { InterfacesService } from '../interfaces/services/interfaces.service';
@@ -235,8 +236,6 @@ export function normalizeInterfaceSeriesCommand(raw: unknown): InterfaceSeriesCo
   return normalized;
 }
 
-type StateRow = { id: string; kind: 'interface' | 'leg' | 'instance' | 'binding'; parent: string | null;
-  source_application_id: string | null; target_application_id: string | null; updated_at: Date };
 type Done = {
   row: number; interfaceId: string | null; created: boolean; instances: Array<{ id: string; created: boolean; signals: string[] }>;
   sharedLegChange: InterfaceSeriesSharedLegChange | null;
@@ -317,13 +316,7 @@ export class InterfaceSeriesService {
     const legIds = seen.keptLeg?.shared_leg_id ? [seen.keptLeg.shared_leg_id] : [];
     const configIds = uniq([...bindings.map((binding) => binding.shared_config_id), ...seen.modelBindings.map((binding) => binding.shared_config_id)]);
     // The INTs and deployments the shared resources reach are locked with the others (`lockInterfaceSharing`).
-    const [used] = await mg.query(
-      `SELECT ARRAY(SELECT interface_id FROM interface_legs WHERE tenant_id = $1 AND shared_leg_id = ANY($2::uuid[])
-                    UNION SELECT interface_id FROM interface_bindings WHERE tenant_id = $1 AND shared_config_id = ANY($3::uuid[]))::text[] AS interface_ids,
-              ARRAY(SELECT unnest(ARRAY[source_instance_id, target_instance_id]) FROM interface_shared_configs
-                     WHERE tenant_id = $1 AND (id = ANY($3::uuid[]) OR shared_leg_id = ANY($2::uuid[])))::text[] AS deployment_ids`,
-      [tenantId, legIds, configIds],
-    );
+    const used = await readSharingReach(mg, tenantId, legIds, configIds);
     const deploymentIds = uniq([...bindings.flatMap((binding) => [binding.source_instance_id, binding.target_instance_id]), ...used.deployment_ids]);
     const interfaceIds = uniq([seen.model.id, ...command.rows.map((row) => row.interface_id), ...used.interface_ids]);
     // The order of the repository: tenant, applications, deployments, INTs, instances, shared resources, bindings.
@@ -341,14 +334,7 @@ export class InterfaceSeriesService {
     // The model's bindings a row may name: those of its kept step; only they reach the promotion.
     const promotable = modelBindings.filter((one) => keptLeg && one.interface_leg_id === keptLeg.id).map((one) => one.id);
 
-    const state: StateRow[] = await mg.query(
-      `SELECT id, 'interface' AS kind, NULL::uuid AS parent, source_application_id, target_application_id, updated_at
-         FROM interfaces WHERE tenant_id = $1 AND id = ANY($2::uuid[])
-       UNION ALL SELECT id, 'leg', interface_id, NULL, NULL, updated_at FROM interface_legs WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
-       UNION ALL SELECT id, 'instance', interface_id, NULL, NULL, updated_at FROM interface_instances WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
-       UNION ALL SELECT id, 'binding', interface_id, NULL, NULL, updated_at FROM interface_bindings WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])`,
-      [tenantId, interfaceIds],
-    );
+    const state = await readInterfaceVersions(mg, tenantId, interfaceIds);
     const deployments: Array<{ id: string; environment: string }> = await mg.query(
       'SELECT id, environment FROM app_instances WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, deploymentIds],
     );
@@ -390,9 +376,7 @@ export class InterfaceSeriesService {
       }
     });
 
-    await mg.query(`SAVEPOINT ${SAVEPOINT}`);
-    let kept = false;
-    try {
+    return underSavepoint(mg, SAVEPOINT, ({ preview }) => keep(preview), async () => {
       const { done, definitionId, promotion, createdConfigs } = await this.compose(command, actor, mg, audit, { model, keptType, keptLeg, promotable, blocked, block });
       const ids = uniq(done.map((row) => row.interfaceId));
       const paths = new Map((ids.length ? await readInterfacePaths(mg, tenantId, ids) : []).map((path) => [path.id, path]));
@@ -438,11 +422,8 @@ export class InterfaceSeriesService {
         } : null,
         rows: outcome(true), blockers, requires_confirmation: true, fingerprint,
       };
-      kept = keep(preview);
       return { preview, result: { shared_leg_id: command.share_leg ? definitionId : null, rows: outcome(false) } };
-    } finally {
-      await mg.query(kept ? `RELEASE SAVEPOINT ${SAVEPOINT}` : `ROLLBACK TO SAVEPOINT ${SAVEPOINT}`);
-    }
+    });
   }
 
   /** The model, its step on the kept side and the model's bindings the rows name: read to choose the locks, then again under them. */
@@ -483,8 +464,7 @@ export class InterfaceSeriesService {
     const unknownValues = new Set<string>();
     /** A refusal (400, 404) blocks the row; one of a model's value the catalog no longer offers is said once, without a row. */
     const refused = (row: number | null, copiesModel = false) => (error: unknown): null => {
-      if (!(error instanceof HttpException) || ![400, 404].includes(error.getStatus())) throw error;
-      const body = error.getResponse() as { code?: string; message?: unknown; params?: Record<string, unknown>; blockers?: InterfaceChangeBlocker[] };
+      const body = commandRefusal(error);
       const source = catalogRefusalDetailOf(error)?.list ?? (body.code === 'classification_unknown' ? 'dataClasses' : undefined);
       const field = copiesModel && source ? MODEL_CATALOG_FIELDS[source] : undefined;
       if (field) {

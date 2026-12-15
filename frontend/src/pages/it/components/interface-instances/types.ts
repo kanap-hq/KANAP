@@ -42,7 +42,7 @@ export type InterfaceInstanceRow = {
 
 /** The interface read with `include=instances,legs`. */
 export type InterfaceInstancesRead = InterfaceDetail & {
-  legs: Array<InterfaceLeg & { provenance?: 'shared' | 'private'; shared_leg_name?: string | null }>;
+  legs: Array<InterfaceLeg & { provenance?: 'shared' | 'private'; shared_leg_id?: string | null; shared_leg_name?: string | null }>;
   instances: InterfaceInstanceRow[];
   unassigned_bindings: InstanceUsage[];
 };

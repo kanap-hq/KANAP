@@ -1897,7 +1897,23 @@
         "viaNames": "über {{names}}",
         "unbound": "Ohne Umgebung",
         "unboundHint": "In keiner Umgebung verbunden. Fügen Sie auf der Seite der Schnittstelle eine Bindung hinzu.",
-        "loadFailed": "Die Schnittstellen konnten nicht geladen werden."
+        "loadFailed": "Die Schnittstellen konnten nicht geladen werden.",
+        "instances": {
+          "instance": "Instanz",
+          "role": "Rolle",
+          "counterpart": "Andere Anwendung",
+          "roles": {
+            "source": "Quelle",
+            "middleware": "Middleware",
+            "target": "Ziel"
+          },
+          "outside": "Umgebung {{environment}}, nutzt diese Bereitstellung {{used}}",
+          "noBindingHere": "Keine Bindung an dieser Anwendung",
+          "together_one": "{{label}} · {{count}} Instanz",
+          "together_other": "{{label}} · {{count}} Instanzen",
+          "unknownDeployment": "Unbekannte Bereitstellung",
+          "withheld": "Schnittstellen mit Ihren Rechten nicht lesbar."
+        }
       },
       "deployments": {
         "addDeployment": "Bereitstellung hinzufügen",
@@ -3336,7 +3352,68 @@
         },
         "attachment": "Umgebung",
         "choose": "Auswählen",
-        "changedMeanwhile": "Dieses Element wurde inzwischen geändert. Die Schnittstelle zeigt jetzt ihren aktuellen Stand."
+        "changedMeanwhile": "Dieses Element wurde inzwischen geändert. Die Schnittstelle zeigt jetzt ihren aktuellen Stand.",
+        "scopeUnread": "Die Schnittstellen, die diese Änderung betrifft, konnten nicht gelesen werden.",
+        "sharedConfig": {
+          "gapLine": "{{change}}: {{gap}}",
+          "toolGone": "Das gewählte Integrationswerkzeug existiert nicht mehr. Wählen Sie ein anderes.",
+          "makeIndependent": "Unabhängig machen",
+          "use": "Gemeinsame Konfiguration verwenden",
+          "none": "Keine passende gemeinsame Konfiguration.",
+          "choicesFailed": "Die gemeinsamen Konfigurationen konnten nicht gelesen werden.",
+          "inEnvironment": "In {{environment}}",
+          "otherEnvironments": "Andere Umgebungen",
+          "usedIn": "Verwendet in {{environments}}",
+          "otherDeployment": "eine andere Bereitstellung",
+          "otherApplication": "eine andere Anwendung",
+          "lifecycleKept": "Die Instanz {{name}} behält ihren Lebenszyklus ({{lifecycle}}).",
+          "attach": {
+            "compared": "Werte der Bindung → Werte der Konfiguration:",
+            "same": "Die Bindung hat bereits die Werte dieser Konfiguration.",
+            "takes": "Die Bindung übernimmt die Werte dieser Konfiguration, mit dem Status {{status}}.",
+            "lost": "Bei diesem Ersetzen verlorene Werte: {{fields}}",
+            "linksLost_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung geht verloren.",
+            "linksLost_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen gehen verloren.",
+            "linksLostNamed_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung geht verloren: {{names}}.",
+            "linksLostNamed_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen gehen verloren: {{names}}.",
+            "replace": "Ersetzen",
+            "confirm": "Verwenden"
+          },
+          "detach": {
+            "keeps": "Die Bindung behält ihre Werte als eigene.",
+            "links_one": "{{count}} Verbindungsverknüpfung wird in diese Bindung kopiert.",
+            "links_other": "{{count}} Verbindungsverknüpfungen werden in diese Bindung kopiert.",
+            "stays": "Die gemeinsame Konfiguration bleibt in Verwendung bei",
+            "unused": "Keine andere Instanz verwendet diese gemeinsame Konfiguration. Sie bleibt verfügbar."
+          },
+          "edit": {
+            "linksToCheck_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung bleibt an der Konfiguration: bitte prüfen.",
+            "linksToCheck_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen bleiben an der Konfiguration: bitte prüfen."
+          },
+          "links": {
+            "title": "Netzwerkverbindungen",
+            "none": "Keine Netzwerkverbindung.",
+            "loadFailed": "Die Netzwerkverbindungen konnten nicht gelesen werden.",
+            "withheld": "Zum Lesen der Netzwerkverbindungen ist Zugriff auf Infrastruktur nötig.",
+            "remove": "{{name}} entfernen",
+            "addTitle": "Netzwerkverbindung hinzufügen",
+            "removeTitle": "Netzwerkverbindung entfernen",
+            "adds": "Die Verknüpfung mit {{name}} wird für jede Bindung hinzugefügt, die diese Konfiguration verwendet.",
+            "removes": "Die Verknüpfung mit {{name}} wird für jede Bindung entfernt, die diese Konfiguration verwendet.",
+            "connectionGone": "Diese Verbindung existiert nicht mehr. Wählen Sie eine andere.",
+            "refine": "Weitere Verbindungen passen: Suche eingrenzen.",
+            "searchFailed": "Die Verbindungen konnten nicht gelesen werden."
+          },
+          "blockers": {
+            "INTERFACE_SHARING_BINDING_SHARED": "Diese Bindung verwendet bereits eine gemeinsame Konfiguration. Machen Sie sie zuerst unabhängig.",
+            "INTERFACE_SHARING_BINDING_PRIVATE": "Diese Bindung verwendet keine gemeinsame Konfiguration mehr.",
+            "INTERFACE_SHARING_OTHER_DEFINITION": "Diese Konfiguration gehört zu einer anderen Halbschnittstelle als der dieses Abschnitts.",
+            "INTERFACE_SHARING_CONFIGURATION_APPLICATION": "Eine Bereitstellung dieser Konfiguration gehört nicht zu der Anwendung, die ihre Halbschnittstelle verlangt.",
+            "INTERFACE_SHARED_LINK_TAKEN": "Diese Konfiguration ist bereits mit dieser Verbindung verknüpft.",
+            "INTERFACE_SHARING_LINK_PRIVATE": "Diese Verknüpfung gehört nur zu einer Bindung. Entfernen Sie sie dort.",
+            "outOfRule": "Eine Bereitstellung dieser Konfiguration bedient keines der Unternehmen einer Instanz, die sie verwendet."
+          }
+        }
       },
       "series": {
         "open": "Serie erstellen",
