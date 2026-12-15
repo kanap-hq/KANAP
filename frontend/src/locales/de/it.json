@@ -3218,6 +3218,55 @@
         "deleteEnvironmentMessage_other": "Alle {{count}} Bindungen für {{env}} löschen.",
         "deleteEnvironmentFallback": "Diese Umgebung löschen.",
         "outOfRule": "Die Bereitstellung von {{sides}} bedient keines der Unternehmen der Schnittstelle."
+      },
+      "instances": {
+        "count_one": "{{count}} Instanz",
+        "count_other": "{{count}} Instanzen",
+        "views": {
+          "columns": "Spalten",
+          "rows": "Zeilen"
+        },
+        "empty": "Noch keine Instanz.",
+        "unnamed": "Ohne Namen",
+        "instance": "Instanz",
+        "deployments": "Bereitstellungen",
+        "allCompanies": "Alle Unternehmen",
+        "noMatch": "Keine Bindung entspricht diesen Filtern.",
+        "restrictedTo": "Beschränkt auf {{names}}",
+        "coverage_one": "{{covered}} von {{count}} Abschnitt",
+        "coverage_other": "{{covered}} von {{count}} Abschnitten",
+        "discontinuous": "Unterbrochener Pfad",
+        "missingBinding": "Fehlende Bindung",
+        "halfInterface": "Halbschnittstelle {{name}}",
+        "sharedConfiguration": "Gemeinsame Konfiguration von {{name}}",
+        "unassigned_one": "{{count}} Bindung, einer Instanz zuzuordnen",
+        "unassigned_other": "{{count}} Bindungen, einer Instanz zuzuordnen",
+        "actions": "Aktionen für {{name}}",
+        "moveTo": "Verschieben nach",
+        "move": "Verschieben",
+        "editTitle": "{{name}} bearbeiten",
+        "moveTitle": "{{name}} nach {{environment}} verschieben",
+        "deleteTitle": "{{name}} löschen?",
+        "namePlaceholder": "z. B. Standort Nord",
+        "environmentChange": "Umgebung: {{from}} → {{to}}",
+        "rulesApplicable": "Zuordnungsregeln, die jetzt gelten: {{names}}",
+        "rulesInapplicable": "Zuordnungsregeln, die nicht mehr gelten: {{names}}",
+        "sameName": "Eine andere Instanz dieser Umgebung trägt denselben Namen. Benennen Sie eine davon um, um sie zu unterscheiden.",
+        "bindingsRemoved_one": "{{count}} Bindung entfernt:",
+        "bindingsRemoved_other": "{{count}} Bindungen entfernt:",
+        "linksRemoved_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung entfernt",
+        "linksRemoved_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen entfernt",
+        "sharedKept": "Gemeinsame Elemente bleiben erhalten: {{names}}",
+        "gaps": {
+          "created": "Neue Abweichungen",
+          "changed": "Geänderte Abweichungen",
+          "removed": "Aufgehobene Abweichungen"
+        },
+        "blockers": {
+          "companiesOutOfScope": "Die Unternehmen einer Instanz müssen zu den Unternehmen der Schnittstelle gehören.",
+          "deploymentOutOfRule": "{{binding}}: Die Bereitstellung {{deployment}} bedient keines dieser Unternehmen ({{companies}}).",
+          "bindingTaken": "{{binding}}: Eine andere Instanz dieser Umgebung belegt diesen Abschnitt bereits."
+        }
       }
     },
     "location": {

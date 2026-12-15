@@ -3218,6 +3218,55 @@
         "deleteEnvironmentMessage_other": "Delete all {{count}} bindings for {{env}}.",
         "deleteEnvironmentFallback": "Delete this environment.",
         "outOfRule": "The deployment of {{sides}} serves none of the interface's companies."
+      },
+      "instances": {
+        "count_one": "{{count}} instance",
+        "count_other": "{{count}} instances",
+        "views": {
+          "columns": "Columns",
+          "rows": "Rows"
+        },
+        "empty": "No instance yet.",
+        "unnamed": "No name",
+        "instance": "Instance",
+        "deployments": "Deployments",
+        "allCompanies": "All companies",
+        "noMatch": "No binding matches these filters.",
+        "restrictedTo": "Restricted to {{names}}",
+        "coverage_one": "{{covered}} of {{count}} leg",
+        "coverage_other": "{{covered}} of {{count}} legs",
+        "discontinuous": "Discontinuous path",
+        "missingBinding": "Missing binding",
+        "halfInterface": "Half-interface {{name}}",
+        "sharedConfiguration": "Shared configuration of {{name}}",
+        "unassigned_one": "{{count}} binding to attach to an instance",
+        "unassigned_other": "{{count}} bindings to attach to an instance",
+        "actions": "Actions on {{name}}",
+        "moveTo": "Move to",
+        "move": "Move",
+        "editTitle": "Edit {{name}}",
+        "moveTitle": "Move {{name}} to {{environment}}",
+        "deleteTitle": "Delete {{name}}?",
+        "namePlaceholder": "e.g., North site",
+        "environmentChange": "Environment: {{from}} → {{to}}",
+        "rulesApplicable": "Mapping rules that now apply: {{names}}",
+        "rulesInapplicable": "Mapping rules that no longer apply: {{names}}",
+        "sameName": "Another instance of this environment has the same name. Rename one of them to tell them apart.",
+        "bindingsRemoved_one": "{{count}} binding removed:",
+        "bindingsRemoved_other": "{{count}} bindings removed:",
+        "linksRemoved_one": "{{count}} link to a network connection removed",
+        "linksRemoved_other": "{{count}} links to network connections removed",
+        "sharedKept": "Shared items kept: {{names}}",
+        "gaps": {
+          "created": "New gaps",
+          "changed": "Changed gaps",
+          "removed": "Gaps lifted"
+        },
+        "blockers": {
+          "companiesOutOfScope": "The companies of an instance must be among the companies of the interface.",
+          "deploymentOutOfRule": "{{binding}}: the deployment {{deployment}} serves none of these companies ({{companies}}).",
+          "bindingTaken": "{{binding}}: another instance of this environment already holds this leg."
+        }
       }
     },
     "location": {

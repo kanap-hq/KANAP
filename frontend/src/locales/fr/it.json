@@ -3218,6 +3218,55 @@
         "deleteEnvironmentMessage_other": "Supprimer les {{count}} liaisons pour {{env}}.",
         "deleteEnvironmentFallback": "Supprimer cet environnement.",
         "outOfRule": "Le déploiement de {{sides}} ne sert aucune société de l'interface."
+      },
+      "instances": {
+        "count_one": "{{count}} instance",
+        "count_other": "{{count}} instances",
+        "views": {
+          "columns": "Colonnes",
+          "rows": "Lignes"
+        },
+        "empty": "Aucune instance pour le moment.",
+        "unnamed": "Sans nom",
+        "instance": "Instance",
+        "deployments": "Déploiements",
+        "allCompanies": "Toutes les sociétés",
+        "noMatch": "Aucune liaison ne correspond à ces filtres.",
+        "restrictedTo": "Limitée à {{names}}",
+        "coverage_one": "{{covered}} sur {{count}} tronçon",
+        "coverage_other": "{{covered}} sur {{count}} tronçons",
+        "discontinuous": "Chemin discontinu",
+        "missingBinding": "Liaison manquante",
+        "halfInterface": "Demi-interface {{name}}",
+        "sharedConfiguration": "Configuration partagée de {{name}}",
+        "unassigned_one": "{{count}} liaison à rattacher à une instance",
+        "unassigned_other": "{{count}} liaisons à rattacher à une instance",
+        "actions": "Actions sur {{name}}",
+        "moveTo": "Changer le rattachement",
+        "move": "Changer le rattachement",
+        "editTitle": "Modifier {{name}}",
+        "moveTitle": "Changer le rattachement de {{name}} : {{environment}}",
+        "deleteTitle": "Supprimer {{name}} ?",
+        "namePlaceholder": "ex. : site Nord",
+        "environmentChange": "Rattachement : {{from}} → {{to}}",
+        "rulesApplicable": "Règles de mappage qui s'appliquent désormais : {{names}}",
+        "rulesInapplicable": "Règles de mappage qui ne s'appliquent plus : {{names}}",
+        "sameName": "Une autre instance de ce rattachement porte le même nom. Renommez l'une d'elles pour les distinguer.",
+        "bindingsRemoved_one": "{{count}} liaison supprimée :",
+        "bindingsRemoved_other": "{{count}} liaisons supprimées :",
+        "linksRemoved_one": "{{count}} lien vers une connexion réseau supprimé",
+        "linksRemoved_other": "{{count}} liens vers des connexions réseau supprimés",
+        "sharedKept": "Éléments partagés conservés : {{names}}",
+        "gaps": {
+          "created": "Nouveaux écarts",
+          "changed": "Écarts modifiés",
+          "removed": "Écarts levés"
+        },
+        "blockers": {
+          "companiesOutOfScope": "Les sociétés d'une instance doivent faire partie des sociétés de l'interface.",
+          "deploymentOutOfRule": "{{binding}} : le déploiement {{deployment}} ne sert aucune de ces sociétés ({{companies}}).",
+          "bindingTaken": "{{binding}} : une autre instance de ce rattachement occupe déjà ce tronçon."
+        }
       }
     },
     "location": {
