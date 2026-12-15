@@ -273,6 +273,8 @@
       "deployments_deleted": "Gelöschte Bereitstellungen, ihr einziges Unternehmen entfernt, mit ihren Bindungen und Serverzuordnungen",
       "deployments_deleted_direct": "Gelöschte Bereitstellungen, mit ihren Bindungen und Serverzuordnungen",
       "bindings_deleted": "Gelöschte Schnittstellenbindungen: ihre Bereitstellung würde keines der Unternehmen der Schnittstelle bedienen",
+      "interface_instances_restricted": "Schnittstelleninstanzen, die das Unternehmen verlieren",
+      "unbound_steps": "Beibehaltene Schnittstellen mit Abschnitten ohne Bindung",
       "reporting_currency": "Berichtswährung",
       "review_due_at": "Review fällig am",
       "risks": "Risiken und Gegenmaßnahmen",

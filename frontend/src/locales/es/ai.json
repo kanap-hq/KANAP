@@ -273,6 +273,8 @@
       "deployments_deleted": "Despliegues eliminados, se retira su única empresa, con sus enlaces y sus servidores",
       "deployments_deleted_direct": "Despliegues eliminados, con sus enlaces y sus servidores",
       "bindings_deleted": "Enlaces de interfaz eliminados: su despliegue no serviría a ninguna empresa de la interfaz",
+      "interface_instances_restricted": "Instancias de interfaz que pierden la empresa",
+      "unbound_steps": "Interfaces conservadas con tramos sin enlace",
       "reporting_currency": "Moneda de reporting",
       "review_due_at": "Revisión prevista",
       "risks": "Riesgos y mitigaciones",
