@@ -1,9 +1,10 @@
+import { BadRequestException } from '@nestjs/common';
 import { validate as isUuid } from 'uuid';
 import { Features } from '../config/features';
 import type { LegDeploymentContext } from '../interface-bindings/leg-deployment-choices';
 import { interfaceBadRequest } from './interface-companies';
 import { parseInterfaceInstanceSelection, type InterfaceInstanceSelection } from './interface-instance-selection';
-import type { InterfaceUsageReader } from './services/interfaces-base.service';
+import { ENVIRONMENTS, type InterfaceUsageReader } from './services/interfaces-base.service';
 
 type Query = Record<string, unknown> | undefined;
 
@@ -44,10 +45,28 @@ export function detailReader(query: Query, reader: InterfaceUsageReader): Interf
   return values.some((value) => USAGE_INCLUDES.includes(value)) ? reader : undefined;
 }
 
-/** The instances a usage read keeps; the map keeps Prod when `environment` is absent, as it always did. */
+const SELECTION_FIELDS = ['environment', 'used_environment', 'exclude_environment', 'outside_interface_instance_environment',
+  'cross_environment', 'cross_source_environment', 'cross_target_environment', 'companies', 'app_instance_id',
+  'app_instance_role', 'application_id', 'application_role'];
+
+/**
+ * The instances a usage read keeps; the map keeps Prod when `environment` is absent or blank, as it always did.
+ * A refused selection is `INTERFACE_QUERY_INVALID` with the parser's message, and the field its message starts with.
+ */
 export function instanceSelection(query: Query, defaultEnvironment?: 'prod'): InterfaceInstanceSelection {
-  const environment = query?.environment === undefined || query.environment === '' ? defaultEnvironment : query.environment;
-  return parseInterfaceInstanceSelection({ ...query, environment });
+  const raw = query?.environment;
+  const environment = raw === undefined || (typeof raw === 'string' && raw.trim() === '') ? defaultEnvironment : raw;
+  try {
+    return parseInterfaceInstanceSelection({ ...query, environment });
+  } catch (error) {
+    if (!(error instanceof BadRequestException)) throw error;
+    const body = error.getResponse();
+    if (typeof body === 'object' && body !== null && 'code' in body) throw error;
+    const message = error.message;
+    const field = /^(?:Invalid )?([a-z_]+)\b/.exec(message)?.[1];
+    if (field && SELECTION_FIELDS.includes(field)) throw interfaceQueryInvalid(field, message);
+    throw interfaceBadRequest('INTERFACE_QUERY_INVALID', message);
+  }
 }
 
 const CONTEXT_FIELDS = ['interface_leg_id', 'environment', 'interface_instance_id', 'company_id', 'source_environment', 'target_environment'] as const;
@@ -69,6 +88,11 @@ export function deploymentContext(query: Query): LegDeploymentContext | null {
   }
   for (const field of ['interface_leg_id', 'interface_instance_id', 'company_id'] as const) {
     if (context[field] && !isUuid(context[field])) throw interfaceQueryInvalid(field, `${field} must be an id.`);
+  }
+  const known = (value: string | undefined) => ENVIRONMENTS.some((code) => code === value);
+  if (!known(context.environment)) throw interfaceQueryInvalid('environment', 'Invalid environment');
+  for (const field of ['source_environment', 'target_environment'] as const) {
+    if (context[field] && context[field] !== 'all' && !known(context[field])) throw interfaceQueryInvalid(field, 'Invalid environment');
   }
   return context as LegDeploymentContext;
 }

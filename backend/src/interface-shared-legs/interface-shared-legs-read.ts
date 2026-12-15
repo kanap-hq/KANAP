@@ -62,10 +62,13 @@ async function readDefinitions(mg: EntityManager, tenantId: string, filters: Fil
        JOIN applications ba ON ba.tenant_id = sl.tenant_id AND ba.id = sl.business_application_id
        JOIN applications ma ON ma.tenant_id = sl.tenant_id AND ma.id = sl.middleware_application_id
        CROSS JOIN LATERAL (
-         SELECT count(b.id)::int AS usage_count, count(DISTINCT b.interface_id)::int AS interface_count,
-                count(DISTINCT b.interface_instance_id)::int AS interface_instance_count
+         -- Counted as the inventory of /usages counts: an instance only when it is the binding's own, in its attachment.
+         SELECT count(DISTINCT b.id)::int AS usage_count, count(DISTINCT b.interface_id)::int AS interface_count,
+                count(DISTINCT p.id)::int AS interface_instance_count
            FROM interface_legs l
            JOIN interface_bindings b ON b.tenant_id = l.tenant_id AND b.interface_leg_id = l.id AND b.interface_id = l.interface_id
+           LEFT JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
+                 AND p.interface_id = b.interface_id AND p.environment = b.environment
           WHERE l.tenant_id = sl.tenant_id AND l.shared_leg_id = sl.id) u
       WHERE ${where}
       ORDER BY lower(sl.name), sl.id LIMIT $6 OFFSET $7`,
@@ -110,10 +113,14 @@ export async function readSharedLeg(mg: EntityManager, reader: InterfaceUsageRea
   return definition;
 }
 
-/** The definition's line of its middleware's inventory: its configurations, their usages, its private cells. */
+/**
+ * The definition's line of its middleware's inventory: its configurations, their usages, its private cells.
+ * A definition removed since it was read is not found.
+ */
 async function inventoryLine(mg: EntityManager, reader: InterfaceUsageReader, definition: SharedLegDefinition): Promise<MiddlewareLegLine> {
   const { items } = await readMiddlewareLegInventory(mg, reader.tenantId, reader, definition.middleware_application.id,
     { limit: 1, offset: 0 }, definition.id);
+  if (!items[0]) throw new NotFoundException('Shared leg not found');
   return items[0];
 }
 
@@ -149,7 +156,7 @@ export async function readSharedLegUsages(mg: EntityManager, reader: InterfaceUs
   return {
     items: [
       ...line.configurations.flatMap((configuration) => configuration.usages.map((usage) => ({
-        ...usage, shared_config_id: configuration.id, status: configuration.status,
+        ...usage, scope: configuration.scope, shared_config_id: configuration.id, status: configuration.status,
         source_deployment: configuration.source_deployment, target_deployment: configuration.target_deployment,
       }))),
       ...line.private_cells.map((cell) => ({ ...cell, shared_config_id: null })),

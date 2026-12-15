@@ -123,6 +123,8 @@ type World = {
 let base = '';
 let w: World;
 let queries = 0;
+/** A definition of the first workspace, written by the shapes scenario. */
+let sharedLegId = '';
 
 async function waitForIdlePool() {
   const pool: any = (dataSource.driver as any).master;
@@ -257,8 +259,18 @@ async function malformed() {
     await refused(`${path}?view=rows`, w.member, 400, 'INTERFACE_QUERY_INVALID', 'view');
     await refused(`${path}?view=usages&view=usages`, w.member, 400, 'INTERFACE_QUERY_INVALID', 'view');
   }
-  await refused('/interfaces/map?view=usages&environment=qa&exclude_environment=qa', w.member, 400, null);
+  // The refusals of the instance selection carry the code, and the field their message names.
+  await refused('/interfaces/map?view=usages&environment=qa&exclude_environment=qa', w.member, 400, 'INTERFACE_QUERY_INVALID', 'exclude_environment');
+  await refused('/interfaces/map?view=usages&exclude_environment=prod', w.member, 400, 'INTERFACE_QUERY_INVALID', 'exclude_environment');
+  await refused('/interfaces/map?view=usages&environment=staging', w.member, 400, 'INTERFACE_QUERY_INVALID', 'environment');
+  await refused('/interfaces/map?view=usages&companies=acme', w.member, 400, 'INTERFACE_QUERY_INVALID', 'companies');
+  await refused(`/interfaces/by-application/${w.source}?view=usages&used_environment=mars`, w.member, 400, 'INTERFACE_QUERY_INVALID', 'used_environment');
+  await refused(`${intf}/connection-links?view=usages&cross_source_environment=qa&cross_target_environment=qa`, w.member, 400, 'INTERFACE_QUERY_INVALID');
   const deploymentsOf = `${intf}/binding-deployments`;
+  const cell = `${deploymentsOf}?interface_leg_id=${w.route.load.interface_leg_id}`;
+  await refused(`${cell}&environment=staging`, w.member, 400, 'INTERFACE_QUERY_INVALID', 'environment');
+  await refused(`${cell}&environment=qa&source_environment=mars`, w.member, 400, 'INTERFACE_QUERY_INVALID', 'source_environment');
+  await refused(`${cell}&environment=qa&company_id=${randomUUID()}`, w.member, 404, null);
   await refused(`${deploymentsOf}?environment=qa`, w.member, 400, 'INTERFACE_QUERY_INVALID', 'interface_leg_id');
   await refused(`${deploymentsOf}?interface_leg_id=${w.second.load.interface_leg_id}&environment=qa`, w.member, 400, 'INTERFACE_QUERY_INVALID', 'interface_leg_id');
   await refused(`${deploymentsOf}?interface_leg_id=${w.route.load.interface_leg_id}&environment=prod&interface_instance_id=flow`, w.member, 400, 'INTERFACE_QUERY_INVALID', 'interface_instance_id');
@@ -306,6 +318,9 @@ async function shapes() {
   assert.deepEqual(instancesOf(await get('/interfaces/map?view=usages&environment=all')), [w.prodFlow, qa.id, north.id, south.id].sort());
   assert.deepEqual(instancesOf(await get('/interfaces/map?view=usages&environment=all&used_environment=prod')), [w.prodFlow, qa.id, north.id, south.id].sort());
   assert.deepEqual(instancesOf(await get('/interfaces/map?view=usages&environment=all&used_environment=prod&exclude_environment=prod')), [qa.id]);
+  assert.deepEqual(instancesOf(await get('/interfaces/map?view=usages&environment=qa&used_environment=prod')), [qa.id]);
+  const blank = await get('/interfaces/map?view=usages&environment=%20');
+  assert.deepEqual([blank.environment, instancesOf(blank)], ['prod', instancesOf(prod)]);
   const company = randomUUID();
   const byCompany = await get(`/interfaces/map?view=usages&companies=${company}`);
   assert.deepEqual([byCompany.companies, byCompany.interfaces], [[company], []]);
@@ -330,6 +345,28 @@ async function shapes() {
   assert.deepEqual([served.usage_count, served.impact.binding_ids, served.impact.interface_ids], [1, [northBinding.id], [second.id]]);
   await refused(`/interface-shared-legs/${randomUUID()}`, w.member, 404, null);
   await refused('/interface-shared-legs/not-an-id/usages', w.member, 404, null);
+  sharedLegId = definition;
+
+  // One interface, two instances on the definition: the record and /usages count alike; each usage has its scope.
+  await confirmed({ operation: 'create_instance', interface_id: second.id, environment: 'qa', name: 'West', bindings: [second.qaExtract] });
+  const counts = (row: any) => [row.usage_count, row.interface_count, row.interface_instance_count];
+  const twice = await get(`/interface-shared-legs/${definition}/usages`);
+  assert.deepEqual(counts(twice), [2, 1, 2]);
+  assert.deepEqual(counts(await get(`/interface-shared-legs/${definition}`)), counts(twice));
+  assert.deepEqual(twice.items.map((row: any) => [row.interface_instance_name, row.scope, row.shared_config_id ? 'config' : null]).sort(),
+    [['North', 'shared', 'config'], ['West', 'private', null]]);
+  // An interface whose leg uses a definition without any usage.
+  const third = await seed(w.tenantId, (runner) => seedRoute(runner, w.tenantId));
+  const [ends] = await seed(w.tenantId, (runner) => runner.query(`SELECT i.source_application_id AS source, m.application_id AS hub FROM interfaces i
+    JOIN interface_middleware_applications m ON m.tenant_id = i.tenant_id AND m.interface_id = i.id WHERE i.tenant_id = $1 AND i.id = $2`, [w.tenantId, third.id]));
+  const idle = (await confirmed({ operation: 'create_shared_leg', name: 'Idle extract', leg_type: 'extract', business_application_id: ends.source,
+    middleware_application_id: ends.hub, trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' }))
+    .creates.find((row: any) => row.table === 'interface_shared_legs').id;
+  await confirmed({ operation: 'attach_leg', interface_leg_id: third.extract.interface_leg_id, shared_leg_id: idle });
+  const unbound = await get(`/interface-shared-legs/${idle}/usages`);
+  assert.deepEqual([unbound.items, unbound.unbound_interfaces.map((row: any) => row.id), counts(unbound)], [[], [third.id], [0, 0, 0]]);
+  const idleRecord = await get(`/interface-shared-legs/${idle}`);
+  assert.deepEqual([idleRecord.leg_count, ...counts(idleRecord)], [1, 0, 0, 0]);
 }
 
 /** Each profile on each route; the network links withhold what the other module's right does not give. */
@@ -359,6 +396,13 @@ async function rights() {
   assert.deepEqual((await get('/interfaces/map?view=usages&environment=all', w.stranger)).interfaces, []);
   await refused(`${intf}?include=instances`, w.stranger, 404, null);
   await refused(`${intf}/bindings?view=usages`, w.stranger, 404, null);
+  // A definition of the first workspace, read from the other one by its real id: not found, as an unknown id.
+  for (const suffix of ['', '/configurations', '/usages']) {
+    const real = await call('GET', `/interface-shared-legs/${sharedLegId}${suffix}`, w.stranger);
+    const unknown = await call('GET', `/interface-shared-legs/${randomUUID()}${suffix}`, w.stranger);
+    assert.deepEqual([real.status, real.body], [404, unknown.body], `stranger ${suffix || 'record'}`);
+    assert.equal(unknown.status, 404);
+  }
 }
 
 /** A tenant of production routes through one shared configuration: n of them, written directly. */
