@@ -17,6 +17,8 @@ import { type IntegratedDocumentEditorHandle } from '../../components/Integrated
 import RecordDeleteButton from '../../components/workspace/RecordDeleteButton';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
 import InterfaceBindingsMatrix from './components/InterfaceBindingsMatrix';
+import InterfaceInstancesTab from './components/interface-instances/InterfaceInstancesTab';
+import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
 import ApplicationCompanyRemovalDialog, { companyRemovalOf, type CompanyRemoval } from './components/ApplicationCompanyRemovalDialog';
 import type {
   InterfaceCompany,
@@ -164,6 +166,8 @@ export default function InterfaceWorkspacePage() {
   const { addToRecent } = useRecentlyViewed();
 
   const canManage = hasLevel('applications', 'member');
+  // The instance model's Environments tab, and its read, only once the server announces the model.
+  const instanceModel = useInterfaceTargetModel();
   const canDelete = hasLevel('applications', 'admin');
   const idParam = String(params.id || '');
   const isCreate = idParam === 'new';
@@ -909,7 +913,9 @@ export default function InterfaceWorkspacePage() {
         )}
 
         {routeTab === 'environments' && (
-          !isCreate && current?.source_application_id && current?.target_application_id ? (
+          !isCreate && current?.source_application_id && current?.target_application_id ? instanceModel ? (
+            <InterfaceInstancesTab interfaceId={current.id} canManage={canManage} />
+          ) : (
             <InterfaceBindingsMatrix
               interfaceId={current.id}
               canManage={canManage}
