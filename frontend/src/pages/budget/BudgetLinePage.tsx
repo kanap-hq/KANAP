@@ -1059,25 +1059,37 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     };
   }, [analyticsAxes.enabled, nature]);
 
-  // A value picked on the draft fills the linked fields it proposes that are still empty, before the
-  // line is written (the check holds the write until it answers).
+  // A value picked on the draft fills the linked fields it proposes that are still empty, then offers
+  // to update those that hold another value, as on a saved line ("Update" or "Leave as is"). The
+  // check holds the write until both are done, so the line is written with the person's answer.
   const pickDraftValue = React.useCallback((axisId: string, value: string | null) => {
     editDraft({ analytics_values: { [axisId]: value } });
     if (!value) return;
     void checkDraft(async () => {
       const items = await evaluateLinkedValues(nature, currentDraft());
+      const picked = () => currentDraft().analytics_values[axisId] === value;
+      if (!picked()) return;
       const now = currentDraft();
-      if (now.analytics_values[axisId] !== value) return;
       const fill = linkedPatch(items, axisId, 'empty');
-      if (!fill) return;
-      // A field given meanwhile keeps its value: only those still empty are filled.
-      const patch: Partial<BudgetLineForm> = {};
-      if (fill.patch.run_build && !now.run_build) patch.run_build = fill.patch.run_build;
-      const values = Object.entries(fill.patch.analytics_values ?? {}).filter(([target]) => !now.analytics_values[target]);
-      if (values.length > 0) patch.analytics_values = Object.fromEntries(values);
-      if (Object.keys(patch).length > 0) editDraft(patch);
+      if (fill) {
+        // A field given meanwhile keeps its value: only those still empty are filled.
+        const patch: Partial<BudgetLineForm> = {};
+        if (fill.patch.run_build && !now.run_build) patch.run_build = fill.patch.run_build;
+        const values = Object.entries(fill.patch.analytics_values ?? {}).filter(([target]) => !now.analytics_values[target]);
+        if (values.length > 0) patch.analytics_values = Object.fromEntries(values);
+        if (Object.keys(patch).length > 0) editDraft(patch);
+      }
+      const differ = linkedPatch(items, axisId, 'different');
+      if (!differ) return;
+      const update = await dialogs.confirm({
+        title: t('budget.linkedValues.title'),
+        message: t('budget.linkedValues.message', { count: differ.count }),
+        confirmLabel: t('budget.linkedValues.update'),
+        cancelLabel: t('budget.linkedValues.keep'),
+      });
+      if (update && picked()) editDraft(differ.patch);
     });
-  }, [editDraft, checkDraft, currentDraft, nature]);
+  }, [editDraft, checkDraft, currentDraft, nature, dialogs, t]);
 
   // A value saved on a line: the server filled its empty linked fields; those that hold another value
   // are offered for update, Escape or "Leave as is" keeping them.

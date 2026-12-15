@@ -458,6 +458,39 @@ describe('BudgetLinePage create', () => {
     expect(JSON.parse(draft().getAttribute('data-analytics')!)).toEqual({ 'axis-nature': 'value-2', 'axis-default': 'value-1' });
   });
 
+  it.each([
+    { answer: true, expected: 'value-9' },
+    { answer: false, expected: 'value-1' },
+  ])('asks before replacing a linked field the draft holds with another value (Update: $answer), and fills the empty ones', async ({ answer, expected }) => {
+    const axis = (id: string, sortOrder: number) => ({ id, code: id, name: id, description: null, sort_order: sortOrder, applies_to: null, required: false, status: 'enabled', disabled_at: null });
+    mocked.get.mockImplementation(async (url: string) => (url === '/analytics-axes' ? { data: { items: [axis('axis-default', 0), axis('axis-nature', 1)] } } : { data: {} }));
+    const written = mocked.post.getMockImplementation() as (url: string, body?: unknown) => Promise<unknown>;
+    mocked.post.mockImplementation(async (url: string, body?: unknown) => (url === '/budget-lines/linked-values'
+      ? { data: { items: (body as { analytics_values: Record<string, string> }).analytics_values['axis-nature'] ? [
+        { field: 'run_build', target_axis_id: null, source_axis_id: 'axis-nature', expected: 'run', state: 'empty' },
+        { field: 'dimension', target_axis_id: 'axis-default', source_axis_id: 'axis-nature', expected: 'value-9', state: 'different' },
+      ] : [] } }
+      : written(url, body)));
+    dialogs.confirm.mockClear();
+    dialogs.confirm.mockResolvedValueOnce(answer);
+    renderAt(`/ops/budget/new/overview`);
+    // The dimension shown first is given first, then the value that proposes another one for it.
+    fireEvent.click(within(draft()).getByRole('button', { name: 'pick default value' }));
+    fireEvent.click(within(draft()).getByRole('button', { name: 'pick nature value' }));
+    await waitFor(() => expect(dialogs.confirm).toHaveBeenCalledTimes(1));
+    expect((dialogs.confirm.mock.calls as unknown as Array<[object]>)[0][0]).toMatchObject({
+      message: 'budget.linkedValues.message', confirmLabel: 'budget.linkedValues.update', cancelLabel: 'budget.linkedValues.keep',
+    });
+    await waitFor(() => expect(JSON.parse(draft().getAttribute('data-analytics')!)).toEqual({ 'axis-default': expected, 'axis-nature': 'value-2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'set title' }));
+    fireEvent.click(within(draft()).getByRole('button', { name: 'pick company' }));
+    fireEvent.click(within(draft()).getByRole('button', { name: 'pick account' }));
+    await waitFor(() => expect(mocked.post.mock.calls.filter(([url]) => url === '/budget-lines')).toHaveLength(1));
+    expect(mocked.post.mock.calls.find(([url]) => url === '/budget-lines')![1]).toMatchObject({
+      run_build: 'run', analytics_values: { 'axis-default': expected, 'axis-nature': 'value-2' },
+    });
+  });
+
   it('fills the one company a limited access allows', async () => {
     placement.start = { ready: true, companyId: 'company-1', needsChoice: false };
     renderAt(`/ops/budget/new/overview`);

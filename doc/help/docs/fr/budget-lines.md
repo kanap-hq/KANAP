@@ -329,7 +329,7 @@ Lorsque la ligne en remplace une autre, ou a été remplacée à partir d'une an
 
 **Champs liés**{ #linked-fields } : Une valeur de dimension peut remplir d'autres champs de la ligne : **Run ou build**, ou une autre dimension (voir [Champs liés](analytics.md#linked-fields)). La valeur remplit les champs vides et ne change aucun champ qui a déjà une valeur.
 
-- Sur une nouvelle ligne, choisir une valeur remplit aussitôt ses champs liés vides. Vous pouvez encore les changer avant la création de la ligne
+- Sur une nouvelle ligne, choisir une valeur remplit aussitôt ses champs liés vides. Quand certains ont déjà une autre valeur, la même fenêtre propose **Mettre à jour** ou **Laisser en l'état**. Vous pouvez encore les changer avant la création de la ligne
 - Sur une ligne, une nouvelle valeur remplit ses champs liés vides à l'enregistrement. Quand certains ont une autre valeur, une fenêtre donne leur nombre, par exemple « 2 champs liés ne correspondent plus à la valeur choisie », et propose **Mettre à jour** ou **Laisser en l'état**. Échap les laisse en l'état
 - Un fichier de budget, une modification en masse et [Kad](ai-assistant.md) remplissent les champs liés vides de la même façon. Changer le type d'une ligne ne remplit rien
 - Chaque champ rempli figure dans l'onglet **Historique** de la ligne

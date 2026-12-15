@@ -329,7 +329,7 @@ Cuando la línea sustituye a otra, o fue sustituida a partir de un año posterio
 
 **Campos vinculados**{ #linked-fields }: Un valor de dimensión puede completar otros campos de la línea: **Run o build**, u otra dimensión (vea [Campos vinculados](analytics.md#linked-fields)). El valor completa los campos vacíos y no cambia ninguno que ya tenga un valor.
 
-- En una línea nueva, elegir un valor completa enseguida sus campos vinculados vacíos. Todavía puede cambiarlos antes de crear la línea
+- En una línea nueva, elegir un valor completa enseguida sus campos vinculados vacíos. Cuando algunos ya tienen otro valor, el mismo diálogo ofrece **Actualizar** o **Dejar como está**. Todavía puede cambiarlos antes de crear la línea
 - En una línea, un valor nuevo completa sus campos vinculados vacíos al guardarse. Cuando algunos tienen otro valor, un diálogo indica cuántos, por ejemplo «2 campos vinculados ya no corresponden al valor elegido», y ofrece **Actualizar** o **Dejar como está**. Escape los deja como están
 - Un archivo de presupuesto, un cambio masivo y [Kad](ai-assistant.md) completan los campos vinculados vacíos de la misma forma. Cambiar el tipo de una línea no completa nada
 - Cada campo completado aparece en la pestaña **Historial** de la línea

@@ -329,7 +329,7 @@ Ersetzt die Zeile eine andere, oder wurde sie nach einer Typänderung ab einem s
 
 **Verknüpfte Felder**{ #linked-fields }: Ein Dimensionswert kann andere Felder der Zeile füllen: **Run oder Build** oder eine andere Dimension (siehe [Verknüpfte Felder](analytics.md#linked-fields)). Der Wert füllt die leeren Felder und ändert kein Feld, das bereits einen Wert hat.
 
-- Auf einer neuen Zeile füllt die Wahl eines Werts sofort seine leeren verknüpften Felder. Sie können sie vor dem Erstellen der Zeile noch ändern
+- Auf einer neuen Zeile füllt die Wahl eines Werts sofort seine leeren verknüpften Felder. Wenn einige schon einen anderen Wert haben, bietet derselbe Dialog **Aktualisieren** oder **So lassen** an. Sie können sie vor dem Erstellen der Zeile noch ändern
 - Auf einer Zeile füllt ein neuer Wert beim Speichern seine leeren verknüpften Felder. Wenn einige einen anderen Wert haben, nennt ein Dialog ihre Anzahl, zum Beispiel „2 verknüpfte Felder passen nicht mehr zum gewählten Wert“, und bietet **Aktualisieren** oder **So lassen** an. Escape lässt sie, wie sie sind
 - Eine Budgetdatei, eine Massenänderung und [Kad](ai-assistant.md) füllen die leeren verknüpften Felder auf dieselbe Weise. Eine Änderung des Typs einer Zeile füllt nichts
 - Jedes gefüllte Feld erscheint im Tab **Verlauf** der Zeile
