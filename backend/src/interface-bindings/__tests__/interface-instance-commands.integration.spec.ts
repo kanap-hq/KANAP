@@ -554,6 +554,173 @@ async function definitionCells() {
   });
 }
 
+const reclassify = (interface_instance_id: string, environment: string) => ({ operation: 'reclassify_instance', interface_instance_id, environment });
+const confirmedBy = (commands: InterfaceInstanceCommandsService, actor: any, opts: any) => async (command: object, audit?: object) =>
+  commands.apply(command, actor, { ...opts, audit, fingerprint: (await commands.preview(command, actor, opts)).fingerprint });
+
+/** T22: a QA flow reclassified as Test; only its attachment and its bindings' change, the mapping rules listed; a cancelled preview writes nothing. */
+async function reclassification() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, commands, actor, opts } = await setup(runner, 'reclassify');
+    const f = await seedFlow(runner, tenantId, 'via_middleware');
+    const [extract, transform, load] = f.legs;
+    const [north] = await runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'North', 'FR', 'Lyon') RETURNING id`, [tenantId]);
+    await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) SELECT $1, unnest($2::uuid[]), $3', [tenantId, [f.source, f.target], north.id]);
+    const sourceQa = await f.deploy(f.source, 'qa'), hubQa = await f.deploy(f.hub, 'qa'), sourceDev = await f.deploy(f.source, 'dev'), hubDev = await f.deploy(f.hub, 'dev');
+    await runner.query('INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)', [tenantId, f.source, sourceQa, north.id]);
+    const confirmed = confirmedBy(commands, actor, opts);
+    const path = await confirmed({ operation: 'create_instance', interface_id: f.intf, environment: 'qa', company_ids: [north.id],
+      bindings: [bind(extract, sourceQa, hubQa), bind(transform, hubQa, hubQa)] });
+    const other = await commands.apply({ operation: 'create_instance', interface_id: f.intf, environment: 'dev', bindings: [bind(extract, sourceDev, hubDev)] }, actor, opts);
+    const [connection] = await runner.query(`INSERT INTO connections (tenant_id, name, topology, risk_mode) VALUES ($1, 'Cable', 'server_to_server', 'derived') RETURNING id`, [tenantId]);
+    await runner.query('INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) VALUES ($1, $2, $3)', [tenantId, path!.usages[0].id, connection.id]);
+    const [set] = await runner.query(`INSERT INTO interface_mapping_sets (tenant_id, interface_id, name, is_default) VALUES ($1, $2, 'Default', true) RETURNING id`, [tenantId, f.intf]);
+    for (const [title, scope, leg] of [['All', null, null], ['QA', ['qa'], null], ['Test', ['test'], null], ['QA and Test', ['qa', 'test'], null],
+      ['QA extraction', ['qa'], extract], ['Test transformation', ['test'], transform], ['Test loading', ['test'], load]] as const) {
+      await runner.query(`INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, environment_scope, applies_to_leg_id)
+        VALUES ($1, $2, $3, $4, $5, $6)`, [tenantId, f.intf, set.id, title, scope, leg]);
+    }
+    const rest = async () => (await runner.query(
+      `SELECT (SELECT json_agg(to_jsonb(d) ORDER BY d.id) FROM app_instances d WHERE d.tenant_id = $1) AS deployments,
+              (SELECT json_agg(to_jsonb(c) ORDER BY c.id) FROM connections c WHERE c.tenant_id = $1) AS connections,
+              (SELECT json_agg(to_jsonb(l) ORDER BY l.id) FROM interface_connection_links l WHERE l.tenant_id = $1) AS links,
+              (SELECT json_agg(to_jsonb(r) ORDER BY r.id) FROM interface_mapping_rules r WHERE r.tenant_id = $1) AS rules,
+              (SELECT json_agg(to_jsonb(p)) FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = $2) AS other,
+              (SELECT json_agg(to_jsonb(b) ORDER BY b.id) FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_instance_id = $2) AS other_bindings`,
+      [tenantId, other!.id]))[0];
+    const kept = await rest();
+    const command = reclassify(path!.id, 'test');
+    const untouched = await counts(runner, tenantId);
+    const preview = await commands.preview(command, actor, opts);
+    assert.deepEqual(await counts(runner, tenantId), untouched, 'a preview left unconfirmed writes nothing');
+    assert.deepEqual([preview.blockers, preview.requires_confirmation, preview.creates, preview.removes], [[], true, [], []]);
+    assert.deepEqual(preview.gaps.created.map((gap) => [gap.binding_id, gap.after?.outside_interface_instance_environment]).sort(),
+      path!.usages.map((usage) => [usage.id, true]).sort(), 'the bindings stay on their QA deployments, now outside the attachment');
+    const titles = (rules: Array<{ title: string }>) => rules.map((rule) => rule.title).sort();
+    assert.deepEqual([titles(preview.mapping_rules!.applicable), titles(preview.mapping_rules!.inapplicable)], [['Test', 'Test transformation'], ['QA', 'QA extraction']],
+      'every environment, both, and a step the flow does not use: unchanged');
+    await refused(runner, tenantId, () => commands.apply(command, actor, opts), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
+    const sourceRef = randomUUID();
+    const moved = await commands.apply(command, actor, { ...opts, fingerprint: preview.fingerprint, audit: { sourceRef } });
+    const shape = (p: typeof path) => [p!.id, p!.name, p!.lifecycle, p!.restriction, p!.usages.map((u) => [u.id, u.interface_instance_id, u.source_instance_id, u.target_instance_id])];
+    assert.deepEqual(shape(moved), shape(path), 'identity, lifecycle, companies and deployments kept');
+    assert.deepEqual([moved?.environment, ...moved!.usages.map((usage) => usage.environment)], ['test', 'test', 'test']);
+    assert.deepEqual(await rest(), kept, 'deployments, connections, links, mapping rules and the other flow untouched');
+    const history = await runner.query(
+      `SELECT table_name, record_id, before_json->>'environment' AS before, after_json->>'environment' AS after FROM audit_log
+        WHERE tenant_id = $1 AND source_ref = $2 ORDER BY table_name, record_id`, [tenantId, sourceRef]);
+    assert.deepEqual(history, [
+      ...path!.usages.map((usage) => usage.id).sort().map((record_id) => ({ table_name: 'interface_bindings', record_id, before: 'qa', after: 'test' })),
+      { table_name: 'interface_instances', record_id: path!.id, before: 'qa', after: 'test' },
+    ]);
+    const same = await commands.preview(command, actor, opts);
+    assert.deepEqual([same.requires_confirmation, same.mapping_rules], [false, { applicable: [], inapplicable: [] }]);
+    const before = await counts(runner, tenantId);
+    assert.equal((await commands.apply(command, actor, opts))?.environment, 'test');
+    assert.deepEqual(await counts(runner, tenantId), before, 'no change, nothing written');
+  });
+}
+
+/** Two flows under one attachment after a reclassification, while the older unique key is gone; with it, the cell taken is refused. A shared label is signalled. */
+async function reclassifiedNextToAnother() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, commands, actor, opts } = await setup(runner, 'beside');
+    const route = await seedRoute(runner, tenantId);
+    const prod = await commands.apply({ operation: 'create_instance', interface_id: route.id, environment: 'prod', bindings: [route.extract] }, actor, opts);
+    const qa = await commands.apply({ operation: 'create_instance', interface_id: route.id, environment: 'qa', bindings: [route.qaExtract] }, actor, opts);
+    const taken = await refused(runner, tenantId, () => commands.apply(reclassify(qa!.id, 'prod'), actor, opts), 'INTERFACE_BINDING_TAKEN');
+    assert.deepEqual(taken.params, { binding: qa!.usages[0].id, environment: 'prod' });
+    await withMultipleProductions(runner, async () => {
+      const ambiguous = await commands.preview(reclassify(qa!.id, 'prod'), actor, opts);
+      assert.deepEqual([ambiguous.blockers, ambiguous.signals.filter((signal) => signal.code === 'INTERFACE_INSTANCE_LABEL_AMBIGUOUS')],
+        [[], [{ code: 'INTERFACE_INSTANCE_LABEL_AMBIGUOUS', interface_instance_ids: [prod!.id, qa!.id].sort() }]], 'two flows without a name: a signal, no blocker');
+      await commands.apply({ operation: 'update_instance', interface_instance_id: qa!.id, name: 'Group' }, actor, opts);
+      const named = await commands.preview(reclassify(qa!.id, 'prod'), actor, opts);
+      assert.deepEqual(named.signals.map((signal) => signal.code), ['INTERFACE_PATH_INCOMPLETE']);
+      await commands.apply(reclassify(qa!.id, 'prod'), actor, { ...opts, fingerprint: named.fingerprint });
+      const rows = await runner.query('SELECT id, environment FROM interface_instances WHERE tenant_id = $1 ORDER BY id', [tenantId]);
+      assert.deepEqual(rows, [prod!.id, qa!.id].sort().map((id) => ({ id, environment: 'prod' })), 'two flows, no merge');
+    });
+  });
+}
+
+/** A binding between environments that becomes homogeneous, then the reverse; a flow on a shared configuration follows, the configuration untouched. */
+async function reclassifiedGapsAndSharing() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, commands, actor, opts } = await setup(runner, 'gaps');
+    const confirmed = confirmedBy(commands, actor, opts);
+    const d = await seedFlow(runner, tenantId, 'direct');
+    const erpTest = await d.deploy(d.source, 'test'), whTest = await d.deploy(d.target, 'test');
+    const cross = await confirmed({ operation: 'create_instance', interface_id: d.intf, environment: 'qa', bindings: [bind(d.legs[0], erpTest, whTest)] });
+    const toTest = await commands.preview(reclassify(cross!.id, 'test'), actor, opts);
+    assert.deepEqual([toTest.requires_confirmation, toTest.gaps.created, toTest.gaps.removed.map((gap) => gap.binding_id)], [true, [], [cross!.usages[0].id]]);
+    assert.equal((await commands.apply(reclassify(cross!.id, 'test'), actor, { ...opts, fingerprint: toTest.fingerprint }))?.outside_interface_instance_environment, false);
+    const toQa = await commands.preview(reclassify(cross!.id, 'qa'), actor, opts);
+    assert.deepEqual([toQa.gaps.created.map((gap) => gap.binding_id), toQa.gaps.removed], [[cross!.usages[0].id], []]);
+    assert.equal((await confirmed(reclassify(cross!.id, 'qa')))?.outside_interface_instance_environment, true);
+
+    const f = await seedFlow(runner, tenantId, 'via_middleware');
+    const [definition] = await runner.query(
+      `INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type, integration_pattern, data_format)
+       VALUES ($1, 'ERP to Hub', 'extract', $2, $3, 'schedule', 'batch', 'json') RETURNING id`, [tenantId, f.source, f.hub]);
+    await runner.query('UPDATE interface_legs SET shared_leg_id = $2, trigger_type = NULL, integration_pattern = NULL, data_format = NULL WHERE id = $1', [f.legs[0], definition.id]);
+    const [config] = await runner.query(`INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id)
+      VALUES ($1, $2, $3, $4) RETURNING id`, [tenantId, definition.id, await f.deploy(f.source, 'qa'), await f.deploy(f.hub, 'qa')]);
+    const shared = await commands.apply({ operation: 'create_instance', interface_id: f.intf, environment: 'qa',
+      bindings: [{ interface_leg_id: f.legs[0], shared_config_id: config.id }] }, actor, opts);
+    const configRow = () => runner.query('SELECT to_jsonb(c) AS row FROM interface_shared_configs c WHERE tenant_id = $1 AND id = $2', [tenantId, config.id]);
+    const stored = await configRow();
+    const sourceRef = randomUUID();
+    const followed = await confirmed(reclassify(shared!.id, 'test'), { sourceRef });
+    assert.deepEqual(followed!.usages.map((usage) => [usage.id, usage.environment, usage.shared_config_id]), [[shared!.usages[0].id, 'test', config.id]]);
+    assert.deepEqual(await configRow(), stored, 'the configuration is not touched');
+    const tables = await runner.query('SELECT table_name, count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND source_ref = $2 GROUP BY 1 ORDER BY 1', [tenantId, sourceRef]);
+    assert.deepEqual(tables, [{ table_name: 'interface_bindings', n: 1 }, { table_name: 'interface_instances', n: 1 }]);
+  });
+}
+
+/** A mapping rule changed between the preview and the confirmation of a reclassification: 409, nothing written. */
+async function reclassificationRuleChanged() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, commands, actor, opts } = await setup(runner, 'reclassify-rule');
+    const route = await seedRoute(runner, tenantId);
+    const path = await commands.apply({ operation: 'create_instance', interface_id: route.id, environment: 'qa', bindings: [route.qaExtract] }, actor, opts);
+    const [set] = await runner.query(`INSERT INTO interface_mapping_sets (tenant_id, interface_id, name, is_default) VALUES ($1, $2, 'Default', true) RETURNING id`, [tenantId, route.id]);
+    const [rule] = await runner.query(`INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, environment_scope)
+      VALUES ($1, $2, $3, 'QA', '{qa}') RETURNING id`, [tenantId, route.id, set.id]);
+    const command = reclassify(path!.id, 'test');
+    const preview = await commands.preview(command, actor, opts);
+    assert.deepEqual(preview.mapping_rules!.inapplicable.map((row) => row.id), [rule.id]);
+    await runner.query(`UPDATE interface_mapping_rules SET environment_scope = '{qa,test}', updated_at = clock_timestamp() WHERE tenant_id = $1 AND id = $2`, [tenantId, rule.id]);
+    const instance = () => runner.query('SELECT to_jsonb(p) AS row FROM interface_instances p WHERE tenant_id = $1 AND id = $2', [tenantId, path!.id]);
+    const stored = await instance();
+    const changed = await refused(runner, tenantId, () => commands.apply(command, actor, { ...opts, fingerprint: preview.fingerprint }), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
+    assert.deepEqual(changed.preview.mapping_rules, { applicable: [], inapplicable: [] }, 'the new preview reads the rule as changed');
+    assert.deepEqual(await instance(), stored, 'the flow stays in QA');
+  });
+}
+
+/** Rights: a reader, a restricted Business Contributor and another tenant are refused; an attachment outside the catalog is invalid. */
+async function reclassificationRights() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, commands, actor, opts } = await setup(runner, 'reclassify-rights');
+    const route = await seedRoute(runner, tenantId);
+    const path = await commands.apply({ operation: 'create_instance', interface_id: route.id, environment: 'qa', bindings: [route.qaExtract] }, actor, opts);
+    const command = reclassify(path!.id, 'test');
+    const contributor = await seedPerson(runner, tenantId, { first: 'Bea', last: 'Lee' }, { applications: 'member' }, { exactRoleName: 'Business Contributor' });
+    for (const who of [{ ...actor, permissions: { applications: 'reader' as const } }, { ...actor, userId: contributor.id }]) {
+      await refused(runner, tenantId, () => commands.apply(command, who, opts), 'MODULE_RIGHT_REQUIRED');
+    }
+    for (const environment of ['all', 'staging', undefined]) {
+      await refused(runner, tenantId, () => commands.apply({ ...command, environment }, actor, opts), 'INTERFACE_COMMAND_INVALID');
+    }
+    const other = await setup(runner, 'reclassify-other');
+    await refused(runner, other.tenantId, () => other.commands.apply(command, other.actor, other.opts), 'INTERFACE_INSTANCE_NOT_FOUND');
+    await setCurrentTenant(runner, tenantId);
+    assert.equal((await commands.preview(command, actor, opts)).blockers.length, 0);
+  });
+}
+
 /** The number of statements does not depend on the number of bindings: preview, creation, grouped edit, restriction, removal. */
 async function constantStatements() {
   await inRolledBackTransaction(async (runner) => {
@@ -585,6 +752,8 @@ async function constantStatements() {
       const bindings = path!.usages.map((usage) => ({ interface_binding_id: usage.id, env_notes: 'Hourly' }));
       await counted('update_bindings', () => commands.apply({ operation: 'update_bindings', interface_instance_id: path!.id, bindings }, actor, opts));
       await counted('restriction', () => commands.apply({ operation: 'update_instance', interface_instance_id: path!.id, company_ids: [company.id] }, actor, opts));
+      const moved = await counted('reclassify preview', () => commands.preview(reclassify(path!.id, 'test'), actor, opts));
+      await counted('reclassify', () => commands.apply(reclassify(path!.id, 'test'), actor, { ...opts, fingerprint: moved.fingerprint }));
       assert.equal(await counted('delete_instance', () => commands.apply({ operation: 'delete_instance', interface_instance_id: path!.id }, actor, opts)), null);
       return { ...counts };
     };
@@ -608,4 +777,9 @@ void runSpecs('interface-instance-commands', [
   ['a gap needs a confirmation, a private value then none', gapThenValue],
   ['a private binding under a shared definition', definitionCells],
   ['statements independent of the bindings', constantStatements],
+  ['T22: a flow reclassified from QA to Test', reclassification],
+  ['a flow reclassified next to another: two flows, or the cell taken', reclassifiedNextToAnother],
+  ['a reclassification removes or creates a gap; a shared binding follows', reclassifiedGapsAndSharing],
+  ['a reclassification: rights, tenants and attachment', reclassificationRights],
+  ['a mapping rule changed after the preview of a reclassification', reclassificationRuleChanged],
 ]);

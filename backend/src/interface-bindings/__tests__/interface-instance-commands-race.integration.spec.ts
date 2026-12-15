@@ -79,9 +79,10 @@ const HOLD = "SELECT 'race: hold before commit'";
 
 /**
  * The first party runs its whole work and pauses before its commit (or at `rule`, mid-command);
- * the second, started then, must wait on a lock of the first; both are then let go.
+ * the second, started then, must wait on a lock of the first (`lock`: the table and mode of the
+ * statement it waits in, read in `pg_stat_activity`); both are then let go.
  */
-async function race2<T, U>(race: Race, first: (mg: Mg) => Promise<T>, second: (mg: Mg) => Promise<U>, rule?: GateRule) {
+async function race2<T, U>(race: Race, first: (mg: Mg) => Promise<T>, second: (mg: Mg) => Promise<U>, rule?: GateRule, lock?: string) {
   const a = await race.open('first');
   const b = await race.open('second');
   const gate = race.gate(a, rule ?? { label: 'hold before commit', when: 'before', match: (text) => text === HOLD });
@@ -93,8 +94,14 @@ async function race2<T, U>(race: Race, first: (mg: Mg) => Promise<T>, second: (m
   assert.equal(await progress(one, { party: a, gate }), 'gated', 'the first party reaches its gate');
   const two = race.start(b, second);
   assert.equal(await progress(two, { party: b }), 'blocked', 'the second party waits on a lock of the first');
+  const row = lock ? await race.readOne<{ query: string }>('SELECT query FROM pg_stat_activity WHERE pid = $1', [b.pid]) : null;
   gate.release();
-  return [await settle(one), await settle(two)] as [Outcome<T>, Outcome<U>];
+  const outcomes = [await settle(one), await settle(two)] as [Outcome<T>, Outcome<U>];
+  if (lock) {
+    const held = /\bFROM (\w+)\b.*?\bFOR (NO KEY UPDATE|KEY SHARE|UPDATE|SHARE)\b/i.exec((row?.query ?? '').replace(/\s+/g, ' '));
+    assert.equal(held ? `${held[1]} FOR ${held[2].toUpperCase()}` : row?.query, lock, 'the lock the second party waits on');
+  }
+  return outcomes;
 }
 
 /** The party was refused with `status` and `code` (never a raw database error); returns the body. */
@@ -356,6 +363,67 @@ async function creationAgainstRemovals() {
   });
 }
 
+const reclassify = (interface_instance_id: string, environment: string) => ({ operation: 'reclassify_instance', interface_instance_id, environment });
+const attachments = (race: Race) => race.read<{ id: string; environment: string; bindings: string[] }>(
+  `SELECT p.id, p.environment, array_agg(b.environment ORDER BY b.id)::text[] AS bindings FROM interface_instances p
+     JOIN interface_bindings b ON b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id
+    WHERE p.tenant_id = $1 GROUP BY p.id ORDER BY p.id`, [race.tenantId]);
+
+/** 7. A reclassification against the addition of a binding to the same flow, in both orders. */
+async function reclassifyAgainstAddition() {
+  await withRace('if04b-reclassify-add', async (race) => {
+    const actor = await seedActor(race);
+    const route = await race.seedWith((r) => seedRoute(r, race.tenantId));
+    const flow = await committed(race, apply(actor, { operation: 'create_instance', interface_id: route.id, environment: 'qa', bindings: [route.qaExtract] }));
+    const add = { operation: 'create_binding', interface_instance_id: flow!.id, ...route.qaLoad };
+
+    // The reclassification first: the QA binding added to a Test flow is now outside its attachment and needs a confirmation.
+    const toTest = await preview(race, actor, reclassify(flow!.id, 'test'));
+    const [moved, added] = await race2(race, apply(actor, reclassify(flow!.id, 'test'), toTest.fingerprint), apply(actor, add), undefined, 'interfaces FOR UPDATE');
+    assertSucceeded(moved, 'the reclassification');
+    const confirm = refused(added, 409, 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED', 'the addition to the reclassified flow');
+    assert.deepEqual(confirm.preview.gaps.created.map((gap: any) => gap.binding_id), ['new:0']);
+    assert.deepEqual(await attachments(race), [{ id: flow!.id, environment: 'test', bindings: ['test'] }]);
+
+    // The addition first: it brings a deployment into the INT's scope, the waiting reclassification stops (409 `retry`); sent again, its preview is stale.
+    const toQa = await preview(race, actor, reclassify(flow!.id, 'qa'));
+    const [joined, late] = await race2(race, apply(actor, add, confirm.preview.fingerprint), apply(actor, reclassify(flow!.id, 'qa'), toQa.fingerprint), undefined, 'interfaces FOR UPDATE');
+    assertSucceeded(joined, 'the confirmed addition');
+    refused(late, 409, 'retry', 'the waiting reclassification');
+    const stale = refused(await settle(committed(race, apply(actor, reclassify(flow!.id, 'qa'), toQa.fingerprint))), 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'the stale reclassification');
+    assert.equal(stale.preview.usages.length, 2, 'the new preview shows the binding added');
+    await committed(race, apply(actor, reclassify(flow!.id, 'qa'), stale.preview.fingerprint));
+    assert.deepEqual(await attachments(race), [{ id: flow!.id, environment: 'qa', bindings: ['qa', 'qa'] }]);
+    assert.deepEqual(await history(race), [{ entry: 'interface_bindings:create', n: 2 }, { entry: 'interface_bindings:update', n: 3 },
+      { entry: 'interface_instances:create', n: 1 }, { entry: 'interface_instances:update', n: 2 }]);
+    await assertNoOrphans(race);
+  });
+}
+
+/** 8. Two reclassifications into the same attachment: on the same cell, the second is refused cleanly; a preview taken before the first is stale. */
+async function twoReclassifications() {
+  await withRace('if04b-two-reclassifications', async (race) => {
+    const actor = await seedActor(race);
+    const route = await race.seedWith((r) => seedRoute(r, race.tenantId));
+    const create = (environment: string, binding: object) =>
+      committed(race, apply(actor, { operation: 'create_instance', interface_id: route.id, environment, bindings: [binding] }));
+    const qa = await create('qa', route.qaExtract), prod = await create('prod', route.extract), loads = await create('prod', route.load);
+    const [first, second, third] = [qa, prod, loads].map((flow) => reclassify(flow!.id, 'test'));
+    const seen = await Promise.all([first, second, third].map((command) => preview(race, actor, command)));
+    const [one, two] = await race2(race, apply(actor, first, seen[0].fingerprint), apply(actor, second, seen[1].fingerprint), undefined, 'interfaces FOR UPDATE');
+    assertSucceeded(one, 'the first reclassification');
+    refused(two, 400, 'INTERFACE_BINDING_TAKEN', 'the second reclassification on the same cell');
+    const changed = refused(await settle(committed(race, apply(actor, third, seen[2].fingerprint))), 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'a preview from before the first');
+    assert.deepEqual(changed.preview.signals.filter((signal: any) => signal.code === 'INTERFACE_INSTANCE_LABEL_AMBIGUOUS').map((signal: any) => signal.interface_instance_ids),
+      [[qa!.id, loads!.id].sort()]);
+    assert.deepEqual((await attachments(race)).map((row) => [row.id, row.environment, row.bindings]),
+      [[qa!.id, 'test', ['test']], [prod!.id, 'prod', ['prod']], [loads!.id, 'prod', ['prod']]].sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1)));
+    assert.deepEqual(await history(race), [{ entry: 'interface_bindings:create', n: 3 }, { entry: 'interface_bindings:update', n: 1 },
+      { entry: 'interface_instances:create', n: 3 }, { entry: 'interface_instances:update', n: 1 }]);
+    await assertNoOrphans(race);
+  });
+}
+
 void runRaceSpecs('interface-instance-commands-race', [
   ['1. two sessions remove the two bindings of a flow: the second asks for a confirmation, one removal of the flow', twoRemovals],
   ['2. a binding added during the removal of the last one, in both orders', addDuringLastRemoval],
@@ -363,4 +431,6 @@ void runRaceSpecs('interface-instance-commands-race', [
   ['4. a deployment moved between the preview and the confirmation of a binding between environments', deploymentMoves],
   ['5. opposite lock entry orders on shared connections and deployments: both finish', oppositeOrders],
   ['6. a flow created against the removal of its INT and of a deployment', creationAgainstRemovals],
+  ['7. a reclassification against the addition of a binding to the same flow, in both orders', reclassifyAgainstAddition],
+  ['8. two reclassifications into the same attachment: the cell taken, a stale preview', twoReclassifications],
 ]);

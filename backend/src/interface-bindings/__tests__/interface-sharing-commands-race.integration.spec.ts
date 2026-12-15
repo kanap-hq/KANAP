@@ -437,7 +437,11 @@ async function deploymentMoves() {
     let seen = await preview(race, actor, attachTo(target.config));
     assert.deepEqual([seen.requires_confirmation, seen.gaps], [true, []]);
     let ref = randomUUID();
-    const [moved, confirmation] = await race2(race, 'race 6, move first', 'applications FOR KEY SHARE', move(target.relay), share(actor, attachTo(target.config), seen.fingerprint, ref));
+    // A deployment a shared configuration names changes environment through its own previewed change.
+    const change = { operation: 'change_deployment_environment', app_instance_id: target.relay, environment: 'qa' };
+    const changeSeen = await committed(race, (mg) => wiring(mg).deployments.previewEnvironmentChange(change, actor, { manager: mg }));
+    const changeEnvironment = (mg: Mg) => wiring(mg).deployments.applyEnvironmentChange(change, actor, { manager: mg, fingerprint: changeSeen.fingerprint });
+    const [moved, confirmation] = await race2(race, 'race 6, move first', 'app_instances FOR SHARE', changeEnvironment, share(actor, attachTo(target.config), seen.fingerprint, ref));
     assertSucceeded(moved, 'the move of the deployment');
     const changed = refused(confirmation, 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'the confirmation of the older preview');
     assert.equal(changed.preview.gaps.length, 1, 'the new preview shows the gap between environments');

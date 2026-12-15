@@ -10,6 +10,7 @@ import { ItOpsSettingsService, type ItOpsSettings } from '../it-ops-settings/it-
 import { interfaceBadRequest, lockInterfaceWriteScope } from '../interfaces/interface-companies';
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
 import { readEffectiveLegs, readInterfacePaths, type EffectiveLeg, type InterfacePath } from '../interfaces/interface-usage-read';
+import { mappingScopeChange, readMappingRuleScopes, type MappingScopeChange } from '../interfaces/interface-mapping-scope';
 import { ENVIRONMENTS, assertInterfaceUsageReader, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { bindingBreaks, deploymentOption, readRuleWorld, worldInterfaceCompanies, type RuleWorld, type SideBreak } from './binding-rule';
 import { normalizeBindingAuthMode, normalizeBindingStatus, normalizeBindingText } from './interface-bindings.service';
@@ -29,7 +30,8 @@ import {
  * applications, deployments, INT, then instances, bindings, connections and links), the state read
  * again under them, the effect and its fingerprint; then, for `apply` only, the confirmation when
  * the effect needs one (a gap between environments created or changed, a flow removed with its last
- * binding), the writes, their history under one `sourceRef`, and the cleanup of the parents.
+ * binding, a flow moved to another attachment), the writes, their history under one `sourceRef`, and
+ * the cleanup of the parents.
  * `preview` stops before the confirmation and writes nothing. No route reaches these commands yet.
  */
 
@@ -50,7 +52,9 @@ export type InterfaceInstanceCommand =
   | ({ operation: 'update_binding'; environment?: string } & InterfaceBindingEdit)
   /** A grouped correction of the instance's private bindings, checked on the final path only. */
   | { operation: 'update_bindings'; interface_instance_id: string; environment?: string; bindings: InterfaceBindingEdit[] }
-  | { operation: 'delete_binding'; interface_binding_id: string };
+  | { operation: 'delete_binding'; interface_binding_id: string }
+  /** A change of the instance's attachment (QA to Test): its bindings follow, no deployment changes. */
+  | { operation: 'reclassify_instance'; interface_instance_id: string; environment: string };
 
 export type Shape = [required: readonly string[], optional: readonly string[]];
 const EDIT_SHAPE: Shape = [['interface_binding_id'], [...ENDS, ...VALUES]];
@@ -62,6 +66,7 @@ const SHAPES: Record<InterfaceInstanceCommand['operation'], Shape> = {
   update_binding: [['interface_binding_id'], ['environment', ...EDIT_SHAPE[1]]],
   update_bindings: [['interface_instance_id', 'bindings'], ['environment']],
   delete_binding: [['interface_binding_id'], []],
+  reclassify_instance: [['interface_instance_id', 'environment'], []],
 };
 const BINDING_SHAPE: Shape = [['interface_leg_id'], [...ENDS, ...VALUES, 'shared_config_id']];
 const IDS = new Set(['interface_id', 'interface_instance_id', 'interface_binding_id', 'interface_leg_id', ...ENDS, 'integration_tool_application_id',
@@ -73,15 +78,19 @@ const NEW = 'new';
 /** A refusal of the effect: the preview lists them, `apply` answers 400 with the first one. */
 export type InterfaceChangeBlocker = { code: string; message: string; params: Record<string, unknown> };
 export type InterfaceChangeItem = { table: 'interface_instances' | 'interface_bindings' | 'interface_connection_links'; id: string };
+/** Several instances of one attachment that the same name, or no name, would not tell apart. */
+export type InterfaceInstanceLabelSignal = { code: 'INTERFACE_INSTANCE_LABEL_AMBIGUOUS'; interface_instance_ids: string[] };
 export type InterfaceInstanceChangePreview = {
   command: InterfaceInstanceCommand;
   creates: InterfaceChangeItem[];
   removes: InterfaceChangeItem[];
   usages: PathBindingEnvironments[];
-  /** What the path lacks, without blocking it: a missing relay, empty legs. */
-  signals: PathSignal[];
+  /** What the path lacks, without blocking it: a missing relay, empty legs; a label shared in the new attachment. */
+  signals: Array<PathSignal | InterfaceInstanceLabelSignal>;
   gaps: { created: EnvironmentGap[]; changed: EnvironmentGap[]; removed: EnvironmentGap[] };
   blockers: InterfaceChangeBlocker[];
+  /** `reclassify_instance` only: the mapping rules the new attachment makes applicable or inapplicable. */
+  mapping_rules?: MappingScopeChange;
   requires_confirmation: boolean;
   fingerprint: string;
 };
@@ -236,6 +245,8 @@ type Plan = {
   updated: Array<{ before: BindingRow; after: BindingRow }>;
   removed: BindingRow[];
   removesInstance: boolean;
+  /** The bindings an instance moved to another attachment carries with it. */
+  reattached: BindingRow[];
 };
 
 const stepOf = (row: BindingRow): Step => ({
@@ -276,6 +287,7 @@ function planCommand(command: InterfaceInstanceCommand, interfaceId: string, sta
   const plain = (instance: InstanceRow, steps: Step[]): Plan => ({
     interfaceId, instance, environment: instance.environment, name: instance.name, lifecycle: instance.lifecycle,
     restriction: instance.company_ids, before: steps, after: steps, written: new Set(), created: [], updated: [], removed: [], removesInstance: false,
+    reattached: [],
   });
   /** Edits of stored private bindings, all applied before the path is checked; a moved one is checked for rule I3, an unchanged one writes nothing. */
   const edited = (instance: InstanceRow, steps: Step[], edits: Array<[BindingRow, InterfaceBindingEdit]>): Plan => {
@@ -309,7 +321,7 @@ function planCommand(command: InterfaceInstanceCommand, interfaceId: string, sta
         interfaceId, instance: null, environment: command.environment, name: normalizeBindingText(command.name),
         lifecycle: command.lifecycle === undefined ? state.intf.lifecycle : lifecycleOf(command.lifecycle),
         restriction: command.company_ids ?? [], before: [], after: created, written: new Set(created.map((step) => step.key)),
-        created, updated: [], removed: [], removesInstance: false,
+        created, updated: [], removed: [], removesInstance: false, reattached: [],
       };
     }
     case 'update_instance': {
@@ -347,6 +359,10 @@ function planCommand(command: InterfaceInstanceCommand, interfaceId: string, sta
       const { instance, steps } = instanceOf(row.interface_instance_id);
       const after = steps.filter((step) => step.key !== row.id);
       return { ...plain(instance, steps), after, removed: [row], removesInstance: after.length === 0 };
+    }
+    case 'reclassify_instance': {
+      const { instance, rows, steps } = instanceOf(command.interface_instance_id);
+      return { ...plain(instance, steps), environment: command.environment, reattached: command.environment === instance.environment ? [] : rows };
     }
   }
 }
@@ -445,9 +461,10 @@ function sharedBlockers(plan: Plan, state: State): InterfaceChangeBlocker[] {
   });
 }
 
-/** A new binding on a leg another instance of the attachment holds, while the older unique key is still there. */
+/** A binding new to the attachment (created, or of an instance moved there) on a leg another instance of it holds, while the older unique key is still there. */
 async function legacyTaken(mg: EntityManager, plan: Plan, state: State): Promise<InterfaceChangeBlocker[]> {
-  const taken = plan.created.filter((step) => state.bindings.some((row) => row.interface_leg_id === step.interface_leg_id
+  const arriving = plan.instance && plan.environment !== plan.instance.environment ? plan.after : plan.created;
+  const taken = arriving.filter((step) => state.bindings.some((row) => row.interface_leg_id === step.interface_leg_id
     && row.environment === plan.environment && (!plan.instance || row.interface_instance_id !== plan.instance.id)));
   if (!taken.length) return [];
   const present = await mg.query(
@@ -562,13 +579,19 @@ export class InterfaceInstanceCommandsService {
       ...await legacyTaken(mg, plan, state), ...await ruleBlockers(mg, tenantId, plan, state.legs));
 
     const gaps = environmentGaps(before, after);
+    // A new attachment: the mapping rules it makes applicable or not, and the instances already there (kept apart, no merge).
+    const moved = plan.instance !== null && plan.environment !== plan.instance.environment;
+    const rules = moved ? await readMappingRuleScopes(mg, tenantId, [interfaceId]) : [];
+    const peers = moved ? [...state.instances.values()].filter((row) => row.id !== plan.instance!.id && row.environment === plan.environment) : [];
+    const label = (name: string | null) => name?.trim().toLowerCase() ?? '';
+    const twins = peers.filter((row) => label(row.name) === label(plan.name)).map((row) => row.id);
     const removedIds = plan.removed.map((row) => row.id);
     const links: Array<{ id: string }> = removedIds.length ? await mg.query(
       'SELECT id FROM interface_connection_links WHERE tenant_id = $1 AND interface_binding_id = ANY($2::uuid[]) ORDER BY id', [tenantId, removedIds],
     ) : [];
     const fingerprint = interfaceChangeFingerprint({
       tenant_id: tenantId, user_id: actor.userId, operation: stable(command),
-      usages: [...(plan.instance ? [plan.instance] : []), ...plan.before.map((step) => state.bindings.find((row) => row.id === step.key)!)]
+      usages: [...(plan.instance ? [plan.instance] : []), ...plan.before.map((step) => state.bindings.find((row) => row.id === step.key)!), ...peers, ...rules]
         .map((row) => ({ id: row.id, updated_at: row.updated_at })),
       deployments: [...before.bindings, ...after.bindings].flatMap((binding) => [binding.source, binding.target]),
       company_ids: plan.restriction,
@@ -587,15 +610,18 @@ export class InterfaceInstanceCommandsService {
         ...(plan.removesInstance ? [{ table: 'interface_instances' as const, id: plan.instance!.id }] : []),
       ],
       usages: checked.bindings,
-      signals: plan.removesInstance ? [] : checked.signals,
+      signals: plan.removesInstance ? [] : [...checked.signals, ...(twins.length
+        ? [{ code: 'INTERFACE_INSTANCE_LABEL_AMBIGUOUS' as const, interface_instance_ids: [plan.instance!.id, ...twins].sort() }] : [])],
       gaps: {
         created: gaps.gaps.filter((gap) => gap.change === 'created'),
         changed: gaps.gaps.filter((gap) => gap.change === 'changed'),
         removed: gaps.gaps.filter((gap) => gap.change === 'removed'),
       },
       blockers,
-      // Removing the flow is the intent of `delete_instance`; with a last binding it is an extra effect.
-      requires_confirmation: gaps.requires_confirmation || (plan.removesInstance && command.operation === 'delete_binding'),
+      ...(command.operation === 'reclassify_instance' ? { mapping_rules: mappingScopeChange(rules,
+        { interface_id: interfaceId, leg_ids: plan.before.map((step) => step.interface_leg_id) }, plan.instance!.environment, plan.environment) } : {}),
+      // Removing the flow is the intent of `delete_instance`; with a last binding it is an extra effect. A new attachment always needs one.
+      requires_confirmation: gaps.requires_confirmation || moved || (plan.removesInstance && command.operation === 'delete_binding'),
       fingerprint,
     };
     return { tenantId, command, plan, preview, parents };
@@ -627,13 +653,24 @@ export class InterfaceInstanceCommandsService {
       instanceId = row.id as string;
       await restrict(row.id);
       log('interface_instances', row.id, 'create', null, { ...row, company_ids: plan.restriction }, parent);
-    } else if (!plan.removesInstance && (restricted || plan.name !== plan.instance.name || plan.lifecycle !== plan.instance.lifecycle)) {
+    } else if (!plan.removesInstance && (restricted || plan.name !== plan.instance.name || plan.lifecycle !== plan.instance.lifecycle
+        || plan.environment !== plan.instance.environment)) {
       const [row] = await mg.query(
-        `WITH changed AS (UPDATE interface_instances SET name = $3, lifecycle = $4, updated_at = now()
-          WHERE tenant_id = $1 AND id = $2 RETURNING *) SELECT * FROM changed`, [tenantId, plan.instance.id, plan.name, plan.lifecycle],
+        `WITH changed AS (UPDATE interface_instances SET name = $3, lifecycle = $4, environment = $5, updated_at = now()
+          WHERE tenant_id = $1 AND id = $2 RETURNING *) SELECT * FROM changed`, [tenantId, plan.instance.id, plan.name, plan.lifecycle, plan.environment],
       );
       if (restricted) await restrict(row.id);
       log('interface_instances', row.id, 'update', plan.instance, { ...row, company_ids: plan.restriction }, parent);
+      if (plan.reattached.length) {
+        // The key `fk_interface_bindings_parent` (ON UPDATE CASCADE) carried the attachment to every binding, shared ones too; it writes no history.
+        const rows: BindingRow[] = await mg.query(
+          `WITH changed AS (UPDATE interface_bindings SET updated_at = now() WHERE tenant_id = $1 AND interface_instance_id = $2 RETURNING *)
+           SELECT * FROM changed ORDER BY id`, [tenantId, row.id],
+        );
+        if (rows.length !== plan.reattached.length) throw new ConflictException({ code: 'retry', message: 'The interface changed meanwhile. Reload the page.' });
+        const before = new Map(plan.reattached.map((binding) => [binding.id, binding]));
+        for (const binding of rows) log('interface_bindings', binding.id, 'update', before.get(binding.id), binding);
+      }
     }
     const record = `source_instance_id uuid, target_instance_id uuid,
       ${VALUES.map((field) => `${field} ${field === 'integration_tool_application_id' ? 'uuid' : 'text'}`).join(', ')}`;
