@@ -392,13 +392,14 @@ export type RuleEffect = Pick<Plan, 'interfaceId' | 'environment' | 'restriction
  * Rules I2 and I3 on the state after the command, from one `RuleWorld` (the rule `assertBindingInRule`
  * applies, for any number of bindings): the restriction lies within the INT's companies; each binding
  * whose deployments the command names, or that a new restriction would leave without a served company,
- * keeps I3. A binding already out of rule before stays as it is.
+ * keeps I3. A binding already out of rule before stays as it is. `loaded`: a world already read for
+ * several INTs, when one command checks the instances of each.
  */
-export async function ruleBlockers(mg: EntityManager, tenantId: string, plan: RuleEffect, legs: EffectiveLeg[]): Promise<InterfaceChangeBlocker[]> {
+export async function ruleBlockers(mg: EntityManager, tenantId: string, plan: RuleEffect, legs: EffectiveLeg[], loaded?: RuleWorld): Promise<InterfaceChangeBlocker[]> {
   const stored = plan.instance?.company_ids ?? [];
   const restricted = plan.instance !== null && stable(plan.restriction) !== stable(stored);
   if (!plan.written.size && !restricted) return [];
-  const world = await readRuleWorld(mg, tenantId, [plan.interfaceId]);
+  const world = loaded ?? await readRuleWorld(mg, tenantId, [plan.interfaceId]);
   const intf = world.interfaces.get(plan.interfaceId);
   if (!intf) throw interfaceNotFound();
   const scope = new Set(worldInterfaceCompanies(world, intf));
