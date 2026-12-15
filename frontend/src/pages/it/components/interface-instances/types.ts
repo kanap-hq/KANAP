@@ -1,11 +1,12 @@
+import type { InterfaceBindingValues } from '../../../../api/endpoints/interfaceChanges';
 import type { DeploymentLabelPieces } from '../../../../utils/deploymentLabel';
 import type { InterfaceDetail, InterfaceLeg } from '../interface-workspace/types';
 
 /** A deployment a usage names, with the pieces of its label. */
 export type UsageDeployment = DeploymentLabelPieces & { id: string; application_id: string };
 
-/** One usage (binding) of `GET /interfaces/:id?include=instances`, the fields the screen reads. */
-export type InstanceUsage = {
+/** One usage (binding) of `GET /interfaces/:id?include=instances`, the fields the screen reads (its values are the effective ones). */
+export type InstanceUsage = InterfaceBindingValues & {
   id: string;
   interface_instance_id: string | null;
   interface_leg_id: string | null;
@@ -43,4 +44,25 @@ export type InterfaceInstancesRead = InterfaceDetail & {
   legs: Array<InterfaceLeg & { provenance?: 'shared' | 'private'; shared_leg_name?: string | null }>;
   instances: InterfaceInstanceRow[];
   unassigned_bindings: InstanceUsage[];
+};
+
+/** One end of a binding, named: its deployment and the name of its application. */
+export type BindingEnd = UsageDeployment & { application_name: string | null };
+export type BindingEnds = { source: BindingEnd | null; target: BindingEnd | null };
+
+/**
+ * `GET /interfaces/:id/binding-deployments` with a cell's context: the deployments each end of the leg
+ * may name, the server's suggestion for each, and why an end has none. The shared configurations it
+ * also lists are read by the sharing screens.
+ */
+export type LegDeploymentChoices = {
+  environment: string;
+  interface_leg_id: string;
+  from_role: string;
+  to_role: string;
+  source: Array<BindingEnd & { application_name: string; application_reference: string }>;
+  target: Array<BindingEnd & { application_name: string; application_reference: string }>;
+  suggested_source_deployment_id: string | null;
+  suggested_target_deployment_id: string | null;
+  conflicts: Array<{ side: 'source' | 'target'; code: 'path_conflict' | 'no_deployment' }>;
 };

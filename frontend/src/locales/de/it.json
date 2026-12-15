@@ -3285,7 +3285,33 @@
           "companiesOutOfScope": "Die Unternehmen einer Instanz müssen zu den Unternehmen der Schnittstelle gehören.",
           "deploymentOutOfRule": "{{leg}}: Die Bereitstellung {{deployment}} bedient keines dieser Unternehmen ({{companies}}).",
           "bindingTaken": "{{binding}}: Eine andere Instanz dieser Umgebung belegt diesen Abschnitt bereits.",
-          "deploymentOutOfRuleUnnamed": "Eine Bereitstellung dieser Instanz bedient keines dieser Unternehmen ({{companies}})."
+          "deploymentOutOfRuleUnnamed": "Eine Bereitstellung dieser Instanz bedient keines dieser Unternehmen ({{companies}}).",
+          "duplicateCell": "Dieser Abschnitt hat in dieser Instanz bereits eine Bindung.",
+          "contradictsStep": "Diese Bereitstellung weicht von der des benachbarten Abschnitts der Instanz ab.",
+          "wrongApplication": "Diese Bereitstellung gehört nicht zur Anwendung dieses Endes.",
+          "middlewareNotDeclared": "Diese Bereitstellung gehört zu keiner Middleware der Schnittstelle.",
+          "legOutOfRoute": "Dieser Abschnitt passt nicht mehr zur Route der Schnittstelle.",
+          "deploymentNotFound": "Eine Bereitstellung dieser Bindung existiert nicht mehr.",
+          "bindingTakenHere": "Eine andere Instanz dieser Umgebung belegt diesen Abschnitt bereits."
+        },
+        "add": "Instanz hinzufügen",
+        "addIn": "Instanz in {{environment}} hinzufügen",
+        "instanceRemoved": "Die Instanz {{name}} wird mit ihrer letzten Bindung entfernt.",
+        "path": {
+          "choose": "Bereitstellung wählen",
+          "suggested": "Vorschlag: {{deployment}}",
+          "useSuggestion": "Übernehmen",
+          "useSuggestionFor": "Vorschlag für {{role}} übernehmen",
+          "showOthers": "Andere Umgebungen anzeigen",
+          "onlyEnvironment": "Nur {{environment}}",
+          "loadFailed": "Die Bereitstellungen konnten nicht gelesen werden.",
+          "addBinding": "Bindung hinzufügen: {{name}}",
+          "removeTitle": "Bindung {{name}} entfernen?",
+          "conflicts": {
+            "path": "Der benachbarte Abschnitt der Instanz nutzt eine Bereitstellung, die dieses Ende nicht übernehmen kann.",
+            "none": "Für dieses Ende kann keine Bereitstellung gewählt werden.",
+            "noneIn": "In {{environment}} kann keine Bereitstellung gewählt werden."
+          }
         }
       }
     },

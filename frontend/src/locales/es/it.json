@@ -3285,7 +3285,33 @@
           "companiesOutOfScope": "Las empresas de una instancia deben estar entre las empresas de la interfaz.",
           "deploymentOutOfRule": "{{leg}}: el despliegue {{deployment}} no da servicio a ninguna de estas empresas ({{companies}}).",
           "bindingTaken": "{{binding}}: otra instancia de este entorno ya ocupa este tramo.",
-          "deploymentOutOfRuleUnnamed": "Un despliegue de esta instancia no da servicio a ninguna de estas empresas ({{companies}})."
+          "deploymentOutOfRuleUnnamed": "Un despliegue de esta instancia no da servicio a ninguna de estas empresas ({{companies}}).",
+          "duplicateCell": "Este tramo ya tiene un enlace en esta instancia.",
+          "contradictsStep": "Este despliegue difiere del que usa el tramo contiguo de la instancia.",
+          "wrongApplication": "Este despliegue no pertenece a la aplicación de este extremo.",
+          "middlewareNotDeclared": "Este despliegue no pertenece a ningún middleware de la interfaz.",
+          "legOutOfRoute": "Este tramo ya no corresponde a la ruta de la interfaz.",
+          "deploymentNotFound": "Un despliegue de este enlace ya no existe.",
+          "bindingTakenHere": "Otra instancia de este entorno ya ocupa este tramo."
+        },
+        "add": "Añadir una instancia",
+        "addIn": "Añadir una instancia en {{environment}}",
+        "instanceRemoved": "La instancia {{name}} se elimina con su último enlace.",
+        "path": {
+          "choose": "Elegir un despliegue",
+          "suggested": "Sugerencia: {{deployment}}",
+          "useSuggestion": "Usar",
+          "useSuggestionFor": "Usar la sugerencia para {{role}}",
+          "showOthers": "Ver los otros entornos",
+          "onlyEnvironment": "Solo {{environment}}",
+          "loadFailed": "No se pudieron leer los despliegues.",
+          "addBinding": "Añadir un enlace: {{name}}",
+          "removeTitle": "¿Retirar el enlace {{name}}?",
+          "conflicts": {
+            "path": "El tramo contiguo de la instancia usa un despliegue que este extremo no puede tomar.",
+            "none": "No se puede elegir ningún despliegue para este extremo.",
+            "noneIn": "No se puede elegir ningún despliegue en {{environment}}."
+          }
         }
       }
     },

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, Divider, IconButton, ListSubheader, Menu, MenuItem, Typography } from '@mui/material';
+import { Box, Button, Divider, IconButton, ListSubheader, Menu, MenuItem, Typography } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import { useTranslation } from 'react-i18next';
 import type { EnvironmentGap, InterfaceChangeBlocker, InterfaceInstanceChangePreview, InterfaceInstanceCommand } from '../../../../api/endpoints/interfaceChanges';
@@ -8,17 +9,34 @@ import { useInterfaceChange } from '../../../../components/interface-changes/use
 import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { APPLICATION_ENVIRONMENTS, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
+import { getRoleLabel } from '../InterfaceBindingsMatrix';
+import AddInstanceDialog from './AddInstanceDialog';
+import BindingDialog from './BindingDialog';
 import InstanceEditDialog from './InstanceEditDialog';
+import type { InterfaceLegRow } from './InterfaceInstancesMatrix';
 import { deploymentText, gapKeys, instanceLabel, restrictionText, usageText } from './labels';
-import type { InterfaceInstanceRow, InterfaceInstancesRead } from './types';
+import type { InstanceUsage, InterfaceInstanceRow, InterfaceInstancesRead } from './types';
 
 const listSx = { m: 0, pl: 2.5, fontSize: 13 } as const;
 const textSx = { fontSize: 13 } as const;
+const iconSx = { p: 0.25 } as const;
+/** The path refusals a binding written here may meet, in the screen's words. */
+const PATH_BLOCKERS: Record<string, string> = {
+  INTERFACE_PATH_DUPLICATE_CELL: 'duplicateCell',
+  INTERFACE_PATH_CONTRADICTS_STEP: 'contradictsStep',
+  INTERFACE_PATH_WRONG_APPLICATION: 'wrongApplication',
+  INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED: 'middlewareNotDeclared',
+  INTERFACE_PATH_LEG_OUT_OF_ROUTE: 'legOutOfRoute',
+  INTERFACE_PATH_FOREIGN_LEG: 'legOutOfRoute',
+  INTERFACE_BINDING_DEPLOYMENT_NOT_FOUND: 'deploymentNotFound',
+};
+type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: InstanceUsage | null };
 
 /**
- * The gestures on an interface instance: edit its name, lifecycle and companies, move it to another
- * environment, delete it. Each goes through one change of the interface model, one write at a time;
- * the window names what its preview gives by ids, from the interface's read. `onApplied` reads it again.
+ * The gestures on an interface instance: add one with its first binding, edit its name, lifecycle and
+ * companies, move it to another environment, delete it; and on its cells: add, edit or remove a binding.
+ * Each goes through one change of the interface model, one write at a time; the window names what its
+ * preview gives by ids, from the interface's read. A window closes on its write; `onApplied` reads again.
  */
 export function useInstanceGestures(data: InterfaceInstancesRead | undefined, onApplied: () => void) {
   const { t } = useTranslation(['it', 'common']);
@@ -28,19 +46,30 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
   const [menuInstance, setMenuInstance] = React.useState<InterfaceInstanceRow | null>(null);
   const [editing, setEditing] = React.useState<InterfaceInstanceRow | null>(null);
+  const [cellAnchor, setCellAnchor] = React.useState<HTMLElement | null>(null);
+  const [menuCell, setMenuCell] = React.useState<Cell | null>(null);
+  const [cell, setCell] = React.useState<Cell | null>(null);
+  const [adding, setAdding] = React.useState<{ environment: string | null } | null>(null);
   const [command, setCommand] = React.useState<InterfaceInstanceCommand | null>(null);
-  const change = useInterfaceChange<InterfaceInstanceCommand>(() => { setEditing(null); onApplied(); });
+  const change = useInterfaceChange<InterfaceInstanceCommand>(() => { setEditing(null); setCell(null); setAdding(null); onApplied(); });
 
   const instances = data?.instances ?? [];
   const companies = data?.effective_companies ?? [];
   const usages = instances.flatMap((row) => row.usages);
   const legs = new Map((data?.legs ?? []).map((leg) => [leg.id, leg]));
-  const instance = instances.find((row) => command && 'interface_instance_id' in command && row.id === command.interface_instance_id);
+  const ordered = [...(data?.legs ?? [])].sort((a, b) => a.order_index - b.order_index);
+  // A binding command names its instance through its binding.
+  const instanceId = !command ? undefined : 'interface_instance_id' in command ? command.interface_instance_id
+    : 'interface_binding_id' in command ? usages.find((row) => row.id === command.interface_binding_id)?.interface_instance_id : undefined;
+  const instance = instances.find((row) => row.id === instanceId);
   const name = instance ? instanceLabel(t, instance, instances) : '';
+  const roleLabel = (role: string) => getRoleLabel(t, role, data?.source_application_name, data?.target_application_name);
+  const cellName = (row: InterfaceInstanceRow, leg: { leg_type: InterfaceLegRow['leg_type'] }) => `${legTypeLabel(t, leg.leg_type)} · ${instanceLabel(t, row, instances)}`;
 
   const preview = (next: InterfaceInstanceCommand) => { setAnchor(null); setCommand(next); change.requestPreview(next); };
   const save = (next: InterfaceInstanceCommand) => { setCommand(next); void change.apply(next); };
 
+  const removesInstance = (shown: InterfaceInstanceChangePreview) => shown.removes.some((item) => item.table === 'interface_instances');
   const effects = (shown: InterfaceInstanceChangePreview) => {
     if (shown.command.operation === 'reclassify_instance' && instance) {
       const rules = shown.mapping_rules;
@@ -55,7 +84,7 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
         </Box>
       );
     }
-    if (shown.command.operation !== 'delete_instance') return null;
+    if (shown.command.operation !== 'delete_instance' && shown.command.operation !== 'delete_binding') return null;
     // The preview counts; the read names those it knows.
     const removedIds = shown.removes.filter((item) => item.table === 'interface_bindings').map((item) => item.id);
     const named = removedIds.flatMap((id) => usages.filter((row) => row.id === id));
@@ -73,12 +102,15 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
         </Box>
         {links > 0 && <Typography sx={textSx}>{t(`${base}.linksRemoved`, { count: links })}</Typography>}
         {kept.length > 0 && <Typography sx={textSx}>{t(`${base}.sharedKept`, { names: kept.join(', ') })}</Typography>}
+        {shown.command.operation === 'delete_binding' && removesInstance(shown) && instance
+          && <Typography sx={textSx}>{t(`${base}.instanceRemoved`, { name })}</Typography>}
       </Box>
     );
   };
 
   const gaps = (shown: InterfaceInstanceChangePreview) => {
-    const attachment = shown.command.operation === 'reclassify_instance' ? shown.command.environment : instance?.environment ?? '';
+    const attachment = shown.command.operation === 'reclassify_instance' || shown.command.operation === 'create_instance'
+      ? shown.command.environment : instance?.environment ?? '';
     const items = (gap: EnvironmentGap) => {
       const path = gap.after ?? gap.before!;
       const leg = legTypeLabel(t, legs.get(path.interface_leg_id)?.leg_type);
@@ -100,6 +132,8 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
 
   const blocker = ({ code, params }: InterfaceChangeBlocker) => {
     const usage = usages.find((row) => row.id === params.binding);
+    // The window's title names the cell a binding command writes.
+    if (PATH_BLOCKERS[code]) return t(`${base}.blockers.${PATH_BLOCKERS[code]}`);
     if (code === 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE') return t(`${base}.blockers.companiesOutOfScope`);
     if (code === 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE') {
       // The deployment as the matrix names it; the server's label is not shown.
@@ -111,21 +145,53 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
         deployment: deploymentText(t, usage[`${side}_application_name`], usage[`${side}_deployment`]),
       });
     }
-    if (code === 'INTERFACE_BINDING_TAKEN' && usage) return t(`${base}.blockers.bindingTaken`, { binding: usageText(t, usage) });
+    if (code === 'INTERFACE_BINDING_TAKEN') return usage ? t(`${base}.blockers.bindingTaken`, { binding: usageText(t, usage) }) : t(`${base}.blockers.bindingTakenHere`);
     return null;
   };
 
   const operation = command?.operation;
-  const subtitle = operation === 'delete_instance' && instance
+  const subtitle = (operation === 'delete_instance' || (operation === 'delete_binding' && change.preview && removesInstance(change.preview))) && instance
     ? [labelFor('lifecycleStatus', instance.lifecycle) || instance.lifecycle, restrictionText(t, instance, companies)].filter(Boolean).join(' · ')
     : undefined;
 
   const renderActions = (row: InterfaceInstanceRow) => (
-    <IconButton size="small" sx={{ p: 0.25 }} aria-label={t(`${base}.actions`, { name: instanceLabel(t, row, instances) })}
+    <IconButton size="small" sx={iconSx} aria-label={t(`${base}.actions`, { name: instanceLabel(t, row, instances) })}
       onClick={(event) => { setAnchor(event.currentTarget); setMenuInstance(row); }}>
       <MoreHorizIcon sx={{ fontSize: 16 }} />
     </IconButton>
   );
+  const renderCellAction = (row: InterfaceInstanceRow, leg: InterfaceLegRow, usage: InstanceUsage | null) => (usage ? (
+    <IconButton size="small" sx={iconSx} aria-label={t(`${base}.actions`, { name: cellName(row, leg) })}
+      onClick={(event) => { setCellAnchor(event.currentTarget); setMenuCell({ instance: row, leg, usage }); }}>
+      <MoreHorizIcon sx={{ fontSize: 16 }} />
+    </IconButton>
+  ) : (
+    <IconButton size="small" sx={iconSx} aria-label={t(`${base}.path.addBinding`, { name: cellName(row, leg) })}
+      onClick={() => setCell({ instance: row, leg, usage: null })}>
+      <AddIcon sx={{ fontSize: 16 }} />
+    </IconButton>
+  ));
+  const renderRowAction = (row: InterfaceInstanceRow, usage: InstanceUsage) => {
+    const leg = legs.get(usage.interface_leg_id ?? '');
+    return leg ? renderCellAction(row, leg, usage) : null;
+  };
+  const tabAction = <Button variant="action" size="small" onClick={() => setAdding({ environment: null })}>{t(`${base}.add`)}</Button>;
+  const renderGroupAction = (environment: string) => (
+    <IconButton size="small" sx={iconSx} aria-label={t(`${base}.addIn`, { environment: environmentLabel(t, environment) })}
+      onClick={() => setAdding({ environment })}>
+      <AddIcon sx={{ fontSize: 16 }} />
+    </IconButton>
+  );
+  const shownCell = menuCell?.usage;
+
+  const title = () => {
+    if (operation === 'create_instance') return t(`${base}.add`);
+    const usage = command && 'interface_binding_id' in command ? usages.find((row) => row.id === command.interface_binding_id) : undefined;
+    const leg = command?.operation === 'create_binding' ? legs.get(command.interface_leg_id) : legs.get(usage?.interface_leg_id ?? '');
+    if (operation === 'delete_binding') return t(`${base}.path.removeTitle`, { name: instance && leg ? cellName(instance, leg) : name });
+    if ((operation === 'create_binding' || operation === 'update_binding') && instance && leg) return cellName(instance, leg);
+    return t(`${base}.${operation === 'delete_instance' ? 'deleteTitle' : operation === 'reclassify_instance' ? 'moveTitle' : 'editTitle'}`, { name });
+  };
 
   const dialogs = (
     <>
@@ -142,16 +208,37 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
         <Divider />
         <MenuItem onClick={() => menuInstance && preview({ operation: 'delete_instance', interface_instance_id: menuInstance.id })}>{t('common:buttons.delete')}</MenuItem>
       </Menu>
+      <Menu anchorEl={cellAnchor} open={!!cellAnchor} onClose={() => setCellAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
+        <MenuItem onClick={() => { setCell(menuCell); setCellAnchor(null); }}>
+          {t(shownCell?.shared_config_id ? 'common:buttons.view' : 'common:buttons.edit')}
+        </MenuItem>
+        {shownCell && !shownCell.shared_config_id && (
+          <MenuItem onClick={() => { setCellAnchor(null); preview({ operation: 'delete_binding', interface_binding_id: shownCell.id }); }}>
+            {t('common:buttons.remove')}
+          </MenuItem>
+        )}
+      </Menu>
+      {adding && data && (
+        <AddInstanceDialog data={data} legs={ordered} environment={adding.environment} roleLabel={roleLabel}
+          saving={change.applying} onSave={save} onClose={() => setAdding(null)} />
+      )}
+      {cell && data && (
+        <BindingDialog interfaceId={data.id} instance={cell.instance} leg={cell.leg} legs={ordered} usage={cell.usage}
+          title={cellName(cell.instance, cell.leg)} roleLabel={roleLabel} saving={change.applying}
+          onSave={save} onRemove={preview} onClose={() => setCell(null)} />
+      )}
       {editing && (
         <InstanceEditDialog instance={editing} title={t(`${base}.editTitle`, { name: instanceLabel(t, editing, instances) })}
           companies={companies} saving={change.applying} onSave={save} onClose={() => setEditing(null)} />
       )}
       <InterfaceChangeDialog<InterfaceInstanceCommand>
         change={change}
-        title={t(`${base}.${operation === 'delete_instance' ? 'deleteTitle' : operation === 'reclassify_instance' ? 'moveTitle' : 'editTitle'}`, { name })}
+        title={title()}
         subtitle={subtitle}
-        confirmLabel={operation === 'delete_instance' ? t('common:buttons.delete') : operation === 'reclassify_instance' ? t(`${base}.move`) : t('common:buttons.save')}
-        confirmVariant={operation === 'delete_instance' ? 'action-danger' : undefined}
+        confirmLabel={operation === 'delete_instance' ? t('common:buttons.delete') : operation === 'reclassify_instance' ? t(`${base}.move`)
+          : operation === 'delete_binding' ? t('common:buttons.remove') : operation === 'create_instance' ? t('common:buttons.add') : t('common:buttons.save')}
+        confirmVariant={operation === 'delete_instance' || operation === 'delete_binding' ? 'action-danger' : undefined}
         renderEffects={effects}
         renderGaps={gaps}
         renderBlocker={blocker}
@@ -159,5 +246,5 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
     </>
   );
 
-  return { renderActions, dialogs };
+  return { renderActions, renderCellAction, renderRowAction, renderGroupAction, tabAction, dialogs };
 }

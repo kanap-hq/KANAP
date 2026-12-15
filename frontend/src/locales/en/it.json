@@ -3285,7 +3285,33 @@
           "companiesOutOfScope": "The companies of an instance must be among the companies of the interface.",
           "deploymentOutOfRule": "{{leg}}: the deployment {{deployment}} serves none of these companies ({{companies}}).",
           "bindingTaken": "{{binding}}: another instance of this environment already holds this leg.",
-          "deploymentOutOfRuleUnnamed": "A deployment of this instance serves none of these companies ({{companies}})."
+          "deploymentOutOfRuleUnnamed": "A deployment of this instance serves none of these companies ({{companies}}).",
+          "duplicateCell": "This leg already has a binding in this instance.",
+          "contradictsStep": "This deployment differs from the one the adjacent leg of the instance uses.",
+          "wrongApplication": "This deployment does not belong to the application of this end.",
+          "middlewareNotDeclared": "This deployment does not belong to a middleware of the interface.",
+          "legOutOfRoute": "This leg no longer fits the route of the interface.",
+          "deploymentNotFound": "A deployment of this binding no longer exists.",
+          "bindingTakenHere": "Another instance of this environment already holds this leg."
+        },
+        "add": "Add an instance",
+        "addIn": "Add an instance in {{environment}}",
+        "instanceRemoved": "The instance {{name}} is removed with its last binding.",
+        "path": {
+          "choose": "Choose a deployment",
+          "suggested": "Suggestion: {{deployment}}",
+          "useSuggestion": "Use",
+          "useSuggestionFor": "Use the suggestion for {{role}}",
+          "showOthers": "See the other environments",
+          "onlyEnvironment": "Only {{environment}}",
+          "loadFailed": "The deployments could not be read.",
+          "addBinding": "Add a binding: {{name}}",
+          "removeTitle": "Remove the binding {{name}}?",
+          "conflicts": {
+            "path": "The adjacent leg of the instance uses a deployment this end cannot take.",
+            "none": "No deployment can be chosen for this end.",
+            "noneIn": "No deployment can be chosen in {{environment}}."
+          }
         }
       }
     },

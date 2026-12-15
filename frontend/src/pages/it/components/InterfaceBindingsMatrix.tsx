@@ -198,7 +198,7 @@ export function getRoleLabel(t: TFunction, role: string, sourceName?: string | n
   return role || '';
 }
 
-const DEFAULT_AUTH_OPTIONS = [
+export const DEFAULT_AUTH_OPTIONS = [
   { code: 'service_account', labelKey: 'serviceAccount' },
   { code: 'oauth2', labelKey: 'oauth2' },
   { code: 'api_key', labelKey: 'apiKey' },

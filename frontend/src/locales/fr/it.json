@@ -3285,7 +3285,33 @@
           "companiesOutOfScope": "Les sociétés d'une instance doivent faire partie des sociétés de l'interface.",
           "deploymentOutOfRule": "{{leg}} : le déploiement {{deployment}} ne sert aucune de ces sociétés ({{companies}}).",
           "bindingTaken": "{{binding}} : une autre instance de ce rattachement occupe déjà ce tronçon.",
-          "deploymentOutOfRuleUnnamed": "Un déploiement de cette instance ne sert aucune de ces sociétés ({{companies}})."
+          "deploymentOutOfRuleUnnamed": "Un déploiement de cette instance ne sert aucune de ces sociétés ({{companies}}).",
+          "duplicateCell": "Ce tronçon a déjà une liaison dans cette instance.",
+          "contradictsStep": "Ce déploiement diffère de celui du tronçon voisin de l'instance.",
+          "wrongApplication": "Ce déploiement n'appartient pas à l'application de cette extrémité.",
+          "middlewareNotDeclared": "Ce déploiement n'appartient à aucun middleware de l'interface.",
+          "legOutOfRoute": "Ce tronçon ne correspond plus à la route de l'interface.",
+          "deploymentNotFound": "Un déploiement de cette liaison n'existe plus.",
+          "bindingTakenHere": "Une autre instance de ce rattachement occupe déjà ce tronçon."
+        },
+        "add": "Ajouter une instance",
+        "addIn": "Ajouter une instance au rattachement {{environment}}",
+        "instanceRemoved": "L'instance {{name}} est supprimée avec sa dernière liaison.",
+        "path": {
+          "choose": "Choisir un déploiement",
+          "suggested": "Suggestion : {{deployment}}",
+          "useSuggestion": "Utiliser",
+          "useSuggestionFor": "Utiliser la suggestion pour {{role}}",
+          "showOthers": "Voir les autres environnements",
+          "onlyEnvironment": "Seulement {{environment}}",
+          "loadFailed": "Les déploiements n'ont pas pu être lus.",
+          "addBinding": "Ajouter une liaison : {{name}}",
+          "removeTitle": "Retirer la liaison {{name}} ?",
+          "conflicts": {
+            "path": "Le tronçon voisin de l'instance utilise un déploiement que cette extrémité ne peut pas prendre.",
+            "none": "Aucun déploiement ne peut être choisi pour cette extrémité.",
+            "noneIn": "Aucun déploiement ne peut être choisi dans l'environnement {{environment}}."
+          }
         }
       }
     },

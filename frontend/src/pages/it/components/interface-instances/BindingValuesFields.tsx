@@ -1,0 +1,61 @@
+import { Box, MenuItem, Select, TextField } from '@mui/material';
+import { useTranslation } from 'react-i18next';
+import type { InterfaceBindingValues } from '../../../../api/endpoints/interfaceChanges';
+import { PropertyRow } from '../../../../components/design';
+import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
+import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/catalogOffered';
+import { DEFAULT_AUTH_OPTIONS } from '../InterfaceBindingsMatrix';
+
+type Field = keyof InterfaceBindingValues;
+const TEXTS: Array<{ field: Field; label: string; placeholder?: string; multiline?: boolean }> = [
+  { field: 'source_endpoint', label: 'sourceEndpoint', placeholder: 'endpointPlaceholder' },
+  { field: 'target_endpoint', label: 'targetEndpoint', placeholder: 'endpointPlaceholder' },
+  { field: 'trigger_details', label: 'triggerDetails', placeholder: 'triggerDetailsPlaceholder', multiline: true },
+  { field: 'env_job_name', label: 'jobNameOverride' },
+  { field: 'monitoring_url', label: 'monitoringUrl' },
+  { field: 'env_notes', label: 'notes', placeholder: 'notesPlaceholder', multiline: true },
+];
+
+/**
+ * The technical values of a private binding, the fields of the environments matrix: status,
+ * authentication mode, endpoints, trigger details, job name, monitoring address and notes.
+ * `held` is the binding's stored values; `value(field)` what is shown.
+ */
+export default function BindingValuesFields({ held, value, onChange, jobName }: {
+  held: InterfaceBindingValues;
+  value: (field: Field) => string;
+  onChange: (field: Field, next: string) => void;
+  /** The leg's own job name, offered in place of an empty override. */
+  jobName: string | null;
+}) {
+  const { t } = useTranslation(['it', 'common']);
+  const { byField, labelFor } = useItOpsEnumOptions();
+  const base = 'workspace.interface.bindings';
+  const statuses = offeredCatalogOptions(byField.lifecycleStatus || [], held.status ?? undefined);
+  const authSource = (byField.interfaceAuthMode || []).length > 0 ? byField.interfaceAuthMode
+    : DEFAULT_AUTH_OPTIONS.map((item) => ({ code: item.code, label: t(`${base}.auth.${item.labelKey}`) }));
+  const auths = offeredCatalogOptions(authSource, held.authentication_mode ?? '', (code) => labelFor('interfaceAuthMode', code) || code);
+  const select = (field: Field, options: ReadonlyArray<Parameters<typeof catalogOptionLabel>[0]>, empty?: string) => (
+    <Select variant="standard" fullWidth displayEmpty={!!empty} value={value(field)} onChange={(event) => onChange(field, String(event.target.value))}
+      SelectDisplayProps={{ 'aria-label': t(`${base}.${field === 'status' ? 'status' : 'authMode'}`) }}>
+      {empty && <MenuItem value="">{empty}</MenuItem>}
+      {options.map((option) => <MenuItem key={option.code} value={option.code}>{catalogOptionLabel(option, t)}</MenuItem>)}
+    </Select>
+  );
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+      <PropertyRow label={t(`${base}.status`)}>{select('status', statuses)}</PropertyRow>
+      <PropertyRow label={t(`${base}.authMode`)}>{select('authentication_mode', auths, t(`${base}.notSpecified`))}</PropertyRow>
+      {TEXTS.map(({ field, label, placeholder, multiline }) => (
+        <PropertyRow key={field} label={t(`${base}.${label}`)}>
+          <TextField variant="standard" fullWidth multiline={multiline} minRows={multiline ? 3 : undefined}
+            value={value(field)} onChange={(event) => onChange(field, event.target.value)}
+            placeholder={field === 'env_job_name'
+              ? (jobName ? t(`${base}.usesJobName`, { name: jobName }) : t(`${base}.usesFlowJobName`))
+              : placeholder && t(`${base}.${placeholder}`)} />
+        </PropertyRow>
+      ))}
+    </Box>
+  );
+}

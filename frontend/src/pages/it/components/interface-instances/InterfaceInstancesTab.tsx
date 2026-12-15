@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 import api from '../../../../api';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
-import InterfaceInstancesMatrix, { type RenderCellAction, type RenderGroupAction } from './InterfaceInstancesMatrix';
-import InterfaceInstancesRows, { type InstanceRowFilters, type RenderRowAction } from './InterfaceInstancesRows';
+import InterfaceInstancesMatrix from './InterfaceInstancesMatrix';
+import InterfaceInstancesRows, { type InstanceRowFilters } from './InterfaceInstancesRows';
 import { usageText } from './labels';
 import type { InterfaceInstancesRead } from './types';
 import { useInstanceGestures } from './useInstanceGestures';
@@ -18,19 +18,14 @@ const textSx = { fontSize: 13 } as const;
 export type InterfaceInstancesTabProps = {
   interfaceId: string;
   canManage: boolean;
-  /** The tab's own gesture, beside the count of instances and in the empty state. */
-  tabAction?: React.ReactNode;
-  renderCellAction?: RenderCellAction;
-  renderGroupAction?: RenderGroupAction;
-  renderRowAction?: RenderRowAction;
 };
 
 /**
  * The Environments tab of an interface in the instance model: its instances in columns (or in rows),
  * the bindings still to attach to an instance or outside the route, and, for an Applications member,
- * the gestures on an instance. The interface is read again each time the tab opens.
+ * the gestures on an instance and on its cells. The interface is read again each time the tab opens.
  */
-export default function InterfaceInstancesTab({ interfaceId, canManage, tabAction, renderCellAction, renderGroupAction, renderRowAction }: InterfaceInstancesTabProps) {
+export default function InterfaceInstancesTab({ interfaceId, canManage }: InterfaceInstancesTabProps) {
   const { t } = useTranslation(['it', 'common']);
   const base = 'workspace.interface.instances';
   const read = useQuery({
@@ -51,6 +46,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, tabActio
   const count = data.instances.length;
   const view = chosenView ?? (count > ROWS_FIRST_ABOVE ? 'rows' : 'columns');
   const actions = canManage ? gestures.renderActions : undefined;
+  const tabAction = canManage ? gestures.tabAction : null;
   const legIds = new Set((data.legs ?? []).map((leg) => leg.id));
   const outOfRoute = data.instances.flatMap((row) => row.usages).filter((usage) => !legIds.has(usage.interface_leg_id ?? '')).length;
 
@@ -76,8 +72,10 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, tabActio
             </ToggleButtonGroup>
           </Stack>
           {view === 'columns'
-            ? <InterfaceInstancesMatrix data={data} renderInstanceActions={actions} renderCellAction={renderCellAction} renderGroupAction={renderGroupAction} />
-            : <InterfaceInstancesRows data={data} filters={filters} onFiltersChange={setFilters} renderInstanceActions={actions} renderRowAction={renderRowAction} />}
+            ? <InterfaceInstancesMatrix data={data} renderInstanceActions={actions}
+              renderCellAction={canManage ? gestures.renderCellAction : undefined} renderGroupAction={canManage ? gestures.renderGroupAction : undefined} />
+            : <InterfaceInstancesRows data={data} filters={filters} onFiltersChange={setFilters} renderInstanceActions={actions}
+              renderRowAction={canManage ? gestures.renderRowAction : undefined} />}
           {outOfRoute > 0 && <Typography sx={{ ...textSx, color: 'kanap.text.secondary' }}>{t(`${base}.outOfRoute`, { count: outOfRoute })}</Typography>}
         </>
       )}
