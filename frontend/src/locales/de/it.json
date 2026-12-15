@@ -3620,6 +3620,83 @@
         "outsideInstance": "Nutzt eine andere Umgebung als die der Instanz",
         "productionOutsideProduction": "Produktion außerhalb der Produktion genutzt"
       }
+    },
+    "interfaceSharing": {
+      "halfInterface": "Halbschnittstelle",
+      "halfInterfaceNamed": "Halbschnittstelle {{name}}",
+      "interfaceLabel": "{{reference}} · {{name}}",
+      "instanceLabel": "{{name}} · {{environment}}",
+      "anotherInterface": "Eine andere Schnittstelle",
+      "change": "{{field}}: {{before}} → {{after}}",
+      "name": "Name",
+      "side": "Seite",
+      "application": "Anwendung",
+      "usages": "Verwendet von",
+      "noUsage": "Keine Schnittstelle verwendet diese Halbschnittstelle.",
+      "interfaceCount_one": "{{count}} Schnittstelle",
+      "interfaceCount_other": "{{count}} Schnittstellen",
+      "instanceCount_one": "{{count}} Instanz",
+      "instanceCount_other": "{{count}} Instanzen",
+      "configurationPath": "{{source}} ({{sourceDeployment}}) → {{target}} ({{targetDeployment}})",
+      "actions": {
+        "editForAll": "Für alle bearbeiten",
+        "makeIndependent": "Unabhängig machen",
+        "share": "Diesen Abschnitt teilen"
+      },
+      "reuse": {
+        "suggest": "Eine Halbschnittstelle wiederverwenden",
+        "suggestVia": "Eine Halbschnittstelle über {{middleware}} wiederverwenden",
+        "title": "Eine Halbschnittstelle wiederverwenden",
+        "confirm": "Wiederverwenden",
+        "replaced": "Diese Werte des Abschnitts werden durch die der Halbschnittstelle ersetzt und nicht behalten:",
+        "sameValues": "Der Abschnitt hat bereits die Werte der Halbschnittstelle.",
+        "instances": "Instanzen dieser Schnittstelle",
+        "noInstance": "Diese Schnittstelle hat noch keine Instanz."
+      },
+      "share": {
+        "title": "Diesen Abschnitt teilen",
+        "confirm": "Teilen",
+        "nothingChanges": "Der Abschnitt wird zur Halbschnittstelle {{name}}. Kein angezeigter Wert ändert sich.",
+        "nothingChangesProposed": "Der Abschnitt wird zu einer Halbschnittstelle, benannt nach seinen Anwendungen und dieser Schnittstelle. Kein angezeigter Wert ändert sich."
+      },
+      "edit": {
+        "title": "Für alle bearbeiten",
+        "confirm": "Für alle speichern",
+        "scope": "Betroffene Schnittstellen und Instanzen"
+      },
+      "detach": {
+        "title": "Unabhängig machen",
+        "confirm": "Unabhängig machen",
+        "keeps": "Der Abschnitt behält seine aktuellen Werte als eigene.",
+        "stays": "Die Halbschnittstelle {{name}} bleibt für die anderen Schnittstellen bestehen.",
+        "bindings_one": "{{count}} Bindung dieses Abschnitts verlässt ihre gemeinsame Konfiguration und behält ihre Werte.",
+        "bindings_other": "{{count}} Bindungen dieses Abschnitts verlassen ihre gemeinsame Konfiguration und behalten ihre Werte.",
+        "links_one": "{{count}} Verknüpfung mit einer Verbindung wird auf diese Bindungen kopiert.",
+        "links_other": "{{count}} Verknüpfungen mit Verbindungen werden auf diese Bindungen kopiert.",
+        "staysUnused": "Die Halbschnittstelle {{name}} bleibt verfügbar, ohne Schnittstelle, die sie verwendet."
+      },
+      "delete": {
+        "title": "Halbschnittstelle löschen",
+        "deletes": "Die Halbschnittstelle {{name}} wird gelöscht.",
+        "configurations_one": "Ungenutzte gemeinsame Konfiguration, die mit ihr gelöscht wird",
+        "configurations_other": "{{count}} ungenutzte gemeinsame Konfigurationen, die mit ihr gelöscht werden",
+        "links_one": "{{count}} Verknüpfung dieser Konfigurationen mit einer Verbindung wird gelöscht.",
+        "links_other": "{{count}} Verknüpfungen dieser Konfigurationen mit Verbindungen werden gelöscht."
+      },
+      "blockers": {
+        "INTERFACE_SHARING_LEG_SHARED": "Dieser Abschnitt verwendet bereits eine Halbschnittstelle.",
+        "INTERFACE_SHARING_WRONG_APPLICATION": "Die Anwendung dieser Halbschnittstelle ist nicht die Anwendung an diesem Ende der Schnittstelle.",
+        "INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED": "Die Middleware dieser Halbschnittstelle ist für diese Schnittstelle nicht angegeben.",
+        "INTERFACE_SHARING_CELL_MIDDLEWARE": "Eine Bindung dieses Abschnitts verwendet eine andere Middleware als die Halbschnittstelle.",
+        "INTERFACE_SHARING_CELL_APPLICATION": "Eine Bindung dieses Abschnitts verwendet eine andere Anwendung als die Halbschnittstelle.",
+        "INTERFACE_SHARING_MIDDLEWARE_UNKNOWN": "Die Middleware dieses Abschnitts ist nicht bekannt. Geben Sie eine für die Schnittstelle an oder fügen Sie, wenn mehrere angegeben sind, diesem Abschnitt zuerst eine Bindung hinzu.",
+        "INTERFACE_SHARED_LEG_IN_USE_one": "{{count}} Schnittstelle verwendet diese Halbschnittstelle noch. Machen Sie zuerst ihren Abschnitt unabhängig.",
+        "INTERFACE_SHARED_LEG_IN_USE_other": "{{count}} Schnittstellen verwenden diese Halbschnittstelle noch. Machen Sie zuerst ihre Abschnitte unabhängig.",
+        "INTERFACE_SHARING_LEG_PRIVATE": "Dieser Abschnitt verwendet keine Halbschnittstelle mehr.",
+        "INTERFACE_SHARING_LEG_TYPE": "Nur eine Extraktion oder ein Laden kann eine Halbschnittstelle verwenden."
+      },
+      "actionsHeader": "Aktionen",
+      "menuLabel": "Aktionen für den Abschnitt {{leg}}"
     }
   },
   "enums": {

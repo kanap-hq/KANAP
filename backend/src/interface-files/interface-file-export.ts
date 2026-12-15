@@ -1,0 +1,231 @@
+import { Injectable } from '@nestjs/common';
+import type { EntityManager } from 'typeorm';
+import { validate as isUuid } from 'uuid';
+import { writeListExport, type ListExportFile } from '../common/csv/list-export';
+import type { CsvLanguage } from '../common/csv-sheet/types';
+import { parsePagination } from '../common/pagination';
+import type { ExportFileFormat } from '../common/xlsx/format';
+import { readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
+import { interfaceBadRequest } from '../interfaces/interface-companies';
+import { hasInterfaceInstanceFilter, readInterfaceInstanceSelection } from '../interfaces/interface-instance-selection';
+import { instanceSelection, interfaceQueryInvalid } from '../interfaces/interface-read-query';
+import { readEffectiveBindings, readEffectiveLegs } from '../interfaces/interface-usage-read';
+import { ENVIRONMENTS, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
+import { InterfacesService } from '../interfaces/services/interfaces.service';
+import { INTERFACE_FILE_HEADERS, interfaceFileRow } from './interface-file-columns';
+import { writeDeploymentDesignation, writeDesignationList, type DeploymentCompanyCell } from './interface-file-designations';
+
+export const INTERFACE_FILE_MAX_ROWS = 20_000;
+/** The interface list reads at most this many ids; more interfaces always hold more rows than the file. */
+const MAX_INTERFACES = 10_000;
+export const INTERFACE_FILE_LINKS_WITHHELD = 'INTERFACE_FILE_LINKS_WITHHELD';
+
+type Query = Record<string, unknown>;
+type Row = Array<string | null>;
+const TECHNICAL = ['source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name', 'authentication_mode',
+  'monitoring_url', 'env_notes', 'status'] as const;
+type Technical = Record<(typeof TECHNICAL)[number] | 'integration_tool_application_id', string | null>;
+
+/** 400 `INTERFACE_FILE_TOO_LARGE` beyond the rows an import reads. */
+export function assertInterfaceFileSize(rows: number, max = INTERFACE_FILE_MAX_ROWS): void {
+  if (rows > max) {
+    throw interfaceBadRequest('INTERFACE_FILE_TOO_LARGE', `The file would hold more than ${max} rows. Export fewer interfaces.`, { max: String(max) });
+  }
+}
+
+const rank = (environment: string) => {
+  const at = ENVIRONMENTS.findIndex((known) => known === environment);
+  return at < 0 ? ENVIRONMENTS.length : at;
+};
+/** The number of a business reference (`INT-31`, `CONN-4`), for the order of the rows. */
+const numberOf = (reference: string | null) => Number(/(\d+)\s*$/.exec(reference ?? '')?.[1] ?? Number.MAX_SAFE_INTEGER);
+const byKey = <T>(rows: T[], key: (row: T) => Array<string | number>) => rows
+  .map((row) => ({ row, keys: key(row) }))
+  .sort((a, b) => a.keys.reduce<number>((order, value, i) => order || (typeof value === 'number'
+    ? value - (b.keys[i] as number) : value.localeCompare(String(b.keys[i]), undefined, { sensitivity: 'base' })), 0))
+  .map(({ row }) => row);
+
+@Injectable()
+export class InterfaceFileExportService {
+  constructor(private readonly interfaces: InterfacesService) {}
+
+  /**
+   * The interface file of the interfaces the list keeps (`q`, `filters`) and of their instances the usage reads
+   * keep (`environment`, `used_environment`, ...: every attachment by default), each value written once, on its
+   * owner: interfaces, legs, definitions, configurations, instances, usages, then network links. Definitions and
+   * configurations nobody uses are written without any interface filter, or those of `middleware_application_id`.
+   * Without Infrastructure, no link row and the warning `INTERFACE_FILE_LINKS_WITHHELD`. A constant number of queries.
+   * `maxRows` is the ceiling of the file; only a spec lowers it.
+   */
+  async exportInterfaceFile(
+    mg: EntityManager, reader: InterfaceUsageReader, query: Query, language: CsvLanguage, format: ExportFileFormat,
+    maxRows = INTERFACE_FILE_MAX_ROWS,
+  ): Promise<ListExportFile & { warnings: string[] }> {
+    const { tenantId } = reader;
+    const selection = instanceSelection(query);
+    const rawMiddleware = query.middleware_application_id;
+    if (rawMiddleware !== undefined && rawMiddleware !== '' && (typeof rawMiddleware !== 'string' || !isUuid(rawMiddleware.trim()))) {
+      throw interfaceQueryInvalid('middleware_application_id', 'middleware_application_id must be an id.');
+    }
+    const middleware = typeof rawMiddleware === 'string' && rawMiddleware.trim() ? rawMiddleware.trim().toLowerCase() : null;
+    const listed = await this.interfaces.listIds({ ...query, limit: MAX_INTERFACES }, { manager: mg, usageReader: reader, interfaceInstanceSelection: selection });
+    if (listed.total > listed.ids.length) assertInterfaceFileSize(Number.MAX_SAFE_INTEGER, maxRows);
+    const { q, filters } = parsePagination(query);
+    const unused = middleware != null || !(q || (filters && Object.keys(filters).length) || hasInterfaceInstanceFilter(selection));
+    const kept = new Set((await readInterfaceInstanceSelection(mg, tenantId, selection, listed.ids)).map((row) => row.interface_instance_id));
+
+    const intfs: Array<{ id: string; reference: string; business_code: string | null; name: string; business_purpose: string | null;
+      source_application_id: string; target_application_id: string; route: string; lifecycle: string | null; middleware: string[] }> = await mg.query(
+      `SELECT i.id, i.interface_reference AS reference, i.interface_id AS business_code, i.name, i.business_purpose,
+              i.source_application_id, i.target_application_id, i.integration_route_type AS route, i.lifecycle,
+              ARRAY(SELECT m.application_id FROM interface_middleware_applications m
+                     WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id AND i.integration_route_type = 'via_middleware') AS middleware
+         FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, [tenantId, listed.ids]);
+    const interfaceRows = byKey(intfs, (row) => [numberOf(row.reference), row.id]);
+    const position = new Map(interfaceRows.map((row, i) => [row.id, i]));
+    const references = new Map(intfs.map((row) => [row.id, row.reference]));
+    const referenceOf = (id: string) => references.get(id) ?? null;
+    const legs = byKey(await readEffectiveLegs(mg, tenantId, listed.ids), (leg) => [position.get(leg.interface_id)!, leg.order_index, leg.id]);
+    const instances: Array<{ id: string; interface_id: string; environment: string; name: string | null; lifecycle: string; companies: number[] }> = byKey(await mg.query(
+      `SELECT p.id, p.interface_id, p.environment, p.name, p.lifecycle,
+              ARRAY(SELECT c.item_number FROM interface_instance_companies ic
+                      JOIN companies c ON c.tenant_id = ic.tenant_id AND c.id = ic.company_id
+                     WHERE ic.tenant_id = p.tenant_id AND ic.interface_instance_id = p.id ORDER BY c.item_number) AS companies
+         FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[])`, [tenantId, [...kept]]),
+    (row: any) => [position.get(row.interface_id)!, rank(row.environment), row.name ?? '', row.id]);
+    const instanceAt = new Map(instances.map((row, i) => [row.id, i]));
+    const usages = byKey((await readEffectiveBindings(mg, tenantId, listed.ids))
+      .filter((usage) => usage.interface_instance_id && instanceAt.has(usage.interface_instance_id) && usage.interface_instance_lifecycle != null),
+    (usage) => [instanceAt.get(usage.interface_instance_id!)!, usage.order_index ?? Number.MAX_SAFE_INTEGER, usage.id]);
+    // Refused before the shared values, deployments and links are read: these rows are written whatever follows.
+    assertInterfaceFileSize(intfs.length + legs.length + instances.length + usages.length, maxRows);
+
+    const configs: Array<Technical & { id: string; shared_leg_id: string; source_instance_id: string; target_instance_id: string;
+      source_environment: string | null; target_environment: string | null }> = await mg.query(
+      `SELECT c.id, c.shared_leg_id, c.source_instance_id, c.target_instance_id, s.environment AS source_environment,
+              t.environment AS target_environment, c.integration_tool_application_id, ${TECHNICAL.map((field) => `c.${field}`).join(', ')}
+         FROM interface_shared_configs c
+         JOIN interface_shared_legs sl ON sl.tenant_id = c.tenant_id AND sl.id = c.shared_leg_id
+         LEFT JOIN app_instances s ON s.tenant_id = c.tenant_id AND s.id = c.source_instance_id
+         LEFT JOIN app_instances t ON t.tenant_id = c.tenant_id AND t.id = c.target_instance_id
+        WHERE c.tenant_id = $1 AND (c.id = ANY($2::uuid[]) OR ($3::boolean AND ($4::uuid IS NULL OR sl.middleware_application_id = $4)
+              AND NOT EXISTS (SELECT 1 FROM interface_bindings b WHERE b.tenant_id = c.tenant_id AND b.shared_config_id = c.id)))`,
+      [tenantId, usages.map((usage) => usage.shared_config_id).filter(Boolean), unused, middleware]);
+    const definitions: Array<{ id: string; name: string; leg_type: string; business_application_id: string; middleware_application_id: string;
+      trigger_type: string; integration_pattern: string; data_format: string; job_name: string | null }> = byKey(await mg.query(
+      `SELECT sl.id, sl.name, sl.leg_type, sl.business_application_id, sl.middleware_application_id,
+              sl.trigger_type, sl.integration_pattern, sl.data_format, sl.job_name
+         FROM interface_shared_legs sl
+        WHERE sl.tenant_id = $1 AND (sl.id = ANY($2::uuid[]) OR ($3::boolean AND ($4::uuid IS NULL OR sl.middleware_application_id = $4)
+              AND NOT EXISTS (SELECT 1 FROM interface_legs l JOIN interface_bindings b ON b.tenant_id = l.tenant_id AND b.interface_leg_id = l.id
+                               WHERE l.tenant_id = sl.tenant_id AND l.shared_leg_id = sl.id)))`,
+      [tenantId, [...legs.map((leg) => leg.shared_leg_id), ...configs.map((config) => config.shared_leg_id)].filter(Boolean), unused, middleware]),
+    (row: any) => [row.name, row.id]);
+
+    const privateUsages = usages.filter((usage) => !usage.shared_config_id);
+    const deployments = await readDeploymentCells(mg, tenantId,
+      [...configs, ...usages].flatMap((row) => [row.source_instance_id, row.target_instance_id]));
+    const definitionAt = new Map(definitions.map((row, i) => [row.id, i]));
+    const configRows = byKey(configs, (row) => [definitionAt.get(row.shared_leg_id) ?? 0,
+      deployments.get(row.source_instance_id) ?? '', deployments.get(row.target_instance_id) ?? '', row.id]);
+    const applications = await readApplicationReferences(mg, tenantId, [
+      ...intfs.flatMap((row) => [row.source_application_id, row.target_application_id, ...row.middleware]),
+      ...definitions.flatMap((row) => [row.business_application_id, row.middleware_application_id]),
+      ...[...configs, ...privateUsages].map((row) => row.integration_tool_application_id)]);
+    const app = (id: string | null) => (id ? applications.get(id) ?? null : null);
+    const ends = (row: { source_instance_id: string; target_instance_id: string }) => ({
+      source_deployment: deployments.get(row.source_instance_id) ?? null, target_deployment: deployments.get(row.target_instance_id) ?? null,
+    });
+    const technical = (row: Technical) => ({
+      ...Object.fromEntries(TECHNICAL.map((field) => [field, row[field]])), integration_tool: app(row.integration_tool_application_id),
+    });
+
+    const legCounts = new Map<string, number>();
+    for (const leg of legs) legCounts.set(`${leg.interface_id}:${leg.leg_type}`, (legCounts.get(`${leg.interface_id}:${leg.leg_type}`) ?? 0) + 1);
+    const rows: Row[] = [
+      ...interfaceRows.map((row) => interfaceFileRow('interface', {
+        ref: row.reference, business_code: row.business_code, name: row.name, business_purpose: row.business_purpose,
+        source_application: app(row.source_application_id), target_application: app(row.target_application_id), route_type: row.route,
+        middleware_applications: writeDesignationList(byKey(row.middleware.map(app).filter((ref): ref is string => !!ref), (ref) => [numberOf(ref), ref])) || null,
+        lifecycle: row.lifecycle,
+      })),
+      ...legs.map((leg) => interfaceFileRow('leg', {
+        ref: legCounts.get(`${leg.interface_id}:${leg.leg_type}`)! > 1 ? leg.id : null, interface: referenceOf(leg.interface_id), leg_type: leg.leg_type, definition: leg.shared_leg_id,
+        ...(leg.shared_leg_id ? {} : { trigger_type: leg.trigger_type, integration_pattern: leg.integration_pattern, data_format: leg.data_format, job_name: leg.job_name }),
+      })),
+      ...definitions.map((row) => interfaceFileRow('definition', {
+        ref: row.id, name: row.name, leg_type: row.leg_type, business_application: app(row.business_application_id),
+        middleware_application: app(row.middleware_application_id), trigger_type: row.trigger_type,
+        integration_pattern: row.integration_pattern, data_format: row.data_format, job_name: row.job_name,
+      })),
+      ...configRows.map((row) => interfaceFileRow('configuration', {
+        ref: row.id, definition: row.shared_leg_id, source_environment: row.source_environment, target_environment: row.target_environment, ...ends(row), ...technical(row),
+      })),
+      ...instances.map((row) => interfaceFileRow('instance', {
+        ref: row.id, interface: referenceOf(row.interface_id), name: row.name, environment: row.environment, lifecycle: row.lifecycle,
+        companies: writeDesignationList(row.companies.map((number) => `COMP-${number}`)) || null,
+      })),
+      ...usages.map((usage) => interfaceFileRow('usage', {
+        interface: referenceOf(usage.interface_id), instance: usage.interface_instance_id, environment: usage.environment,
+        leg_type: usage.leg_type, configuration: usage.shared_config_id,
+        // A shared usage repeats the deployments of its configuration, to be read; its technical values stay there.
+        source_environment: usage.source_environment, target_environment: usage.target_environment, ...ends(usage),
+        ...(usage.shared_config_id ? {} : technical(usage)),
+      })),
+    ];
+
+    const warnings: string[] = [];
+    if ((await readCrossReadAccess(mg, reader)).infrastructure) {
+      const links: Array<{ connection: string; notes: string | null; interface_binding_id: string | null; shared_config_id: string | null }> = await mg.query(
+        `SELECT cn.connection_reference AS connection, x.notes, x.interface_binding_id, x.shared_config_id
+           FROM interface_connection_links x
+           JOIN connections cn ON cn.tenant_id = x.tenant_id AND cn.id = x.connection_id
+          WHERE x.tenant_id = $1 AND (x.interface_binding_id = ANY($2::uuid[]) OR x.shared_config_id = ANY($3::uuid[]))`,
+        [tenantId, privateUsages.map((usage) => usage.id), configs.map((config) => config.id)]);
+      const usageOf = new Map(usages.map((usage) => [usage.id, usage]));
+      const owners = new Map<string, number>([...configRows.map((row, i) => [row.id, i] as const),
+        ...usages.map((usage, i) => [usage.id, configRows.length + i] as const)]);
+      for (const link of byKey(links, (row) => [owners.get((row.shared_config_id ?? row.interface_binding_id)!)!, numberOf(row.connection), row.connection])) {
+        const usage = link.interface_binding_id ? usageOf.get(link.interface_binding_id) : undefined;
+        rows.push(interfaceFileRow('link', usage
+          ? { interface: referenceOf(usage.interface_id), instance: usage.interface_instance_id, leg_type: usage.leg_type, connection: link.connection, notes: link.notes }
+          : { configuration: link.shared_config_id, connection: link.connection, notes: link.notes }));
+      }
+    } else {
+      warnings.push(INTERFACE_FILE_LINKS_WITHHELD);
+    }
+    assertInterfaceFileSize(rows.length, maxRows);
+    const sheet = 'Interfaces';
+    const file = writeListExport({ format, language, filename: 'interfaces.csv', sheetNames: { en: sheet, fr: sheet, de: sheet, es: sheet },
+      headers: INTERFACE_FILE_HEADERS, rows });
+    return { ...file, warnings };
+  }
+}
+
+/** The `APP-n` of each application that has one (set at insertion by `trg_applications_sequential_id`). */
+async function readApplicationReferences(mg: EntityManager, tenantId: string, ids: Array<string | null>): Promise<Map<string, string | null>> {
+  const rows: Array<{ id: string; reference: string | null }> = await mg.query(
+    `SELECT a.id, a.sequential_id AS reference FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])`,
+    [tenantId, [...new Set(ids.filter(Boolean))]]);
+  return new Map(rows.map((row) => [row.id, row.reference]));
+}
+
+/**
+ * The designation of each deployment (`writeDeploymentDesignation`), its companies sorted by name; none for a
+ * deployment whose application has no `APP-n`. A company is a homonym when the import, which reads a name
+ * trimmed and in any case, would find another company of the workspace by it.
+ */
+async function readDeploymentCells(mg: EntityManager, tenantId: string, ids: string[]): Promise<Map<string, string>> {
+  const rows: Array<{ id: string; application: string | null; environment: string; name: string | null; companies: DeploymentCompanyCell[] | null }> = await mg.query(
+    `WITH homonyms AS (SELECT lower(btrim(o.name)) AS name FROM companies o WHERE o.tenant_id = $1 GROUP BY 1 HAVING count(*) > 1)
+     SELECT s.id, a.sequential_id AS application, s.environment, s.name,
+            (SELECT jsonb_agg(jsonb_build_object('name', c.name, 'item_number', c.item_number,
+                      'homonym', lower(btrim(c.name)) IN (SELECT h.name FROM homonyms h)) ORDER BY lower(c.name), c.id)
+               FROM app_instance_companies l JOIN companies c ON c.tenant_id = l.tenant_id AND c.id = l.company_id
+              WHERE l.tenant_id = s.tenant_id AND l.app_instance_id = s.id) AS companies
+       FROM app_instances s JOIN applications a ON a.tenant_id = s.tenant_id AND a.id = s.application_id
+      WHERE s.tenant_id = $1 AND s.id = ANY($2::uuid[])`,
+    [tenantId, [...new Set(ids.filter(Boolean))]]);
+  return new Map(rows.filter((row) => row.application)
+    .map((row) => [row.id, writeDeploymentDesignation(row.application!, row.environment, row.name, row.companies ?? [])]));
+}

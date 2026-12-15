@@ -772,6 +772,17 @@ const CLOSED_LISTS: Declared = {
   application_id: null,
   asset_id: null,
   axis_id: null,
+  // The interface file: the instance selection of the usage reads, and the middleware of the definitions nobody uses.
+  used_environment: null,
+  exclude_environment: null,
+  outside_interface_instance_environment: FLAG,
+  cross_environment: FLAG,
+  cross_source_environment: null,
+  cross_target_environment: null,
+  app_instance_id: null,
+  app_instance_role: ['source', 'target', 'middleware'],
+  application_role: ['source', 'target', 'middleware'],
+  middleware_application_id: null,
   // Set by the server itself on the query it hands its list (`{ ...listQuery, __export: true }`): never stored.
   __export: null,
   __classificationExport: null,
