@@ -37,6 +37,33 @@ describe('FeaturesProvider: sample data flag', () => {
 
 });
 
+describe('FeaturesProvider: interface target model flag', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function ModelProbe() {
+    const { config, isLoading } = useFeatures();
+    return <div data-testid="model">{isLoading ? 'loading' : String(config.features.interfaceTargetModel)}</div>;
+  }
+
+  async function readModel(features: Record<string, boolean>) {
+    vi.stubGlobal('fetch', vi.fn(() => ok({ deploymentMode: 'single-tenant', features, version: '1' })));
+    render(<FeaturesProvider><ModelProbe /></FeaturesProvider>);
+    await waitFor(() => expect(screen.getByTestId('model')).not.toHaveTextContent('loading'));
+    return screen.getByTestId('model').textContent;
+  }
+
+  it('stays off when the server says nothing about it', async () => {
+    expect(await readModel({})).toBe('false');
+  });
+
+  it('is on when the server announces it', async () => {
+    expect(await readModel({ interfaceTargetModel: true })).toBe('true');
+  });
+});
+
 describe('FeaturesProvider: a failed read', () => {
   const okResponse = (features: Record<string, boolean>) => ({
     ok: true,

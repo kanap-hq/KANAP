@@ -296,7 +296,7 @@ Rules:
 | File | Role |
 |------|------|
 | `backend/src/config/features.ts` | Feature flag definitions (single source of truth) |
-| `backend/src/common/feature-gates.ts` | Gate utilities: `throwNotAvailableInMode()`, `throwFeatureDisabled()`, `FeatureDisabledError`, `MultiTenantOnlyGuard`, `SingleTenantOnlyGuard` |
+| `backend/src/common/feature-gates.ts` | Gate utilities: `throwNotAvailableInMode()`, `throwFeatureDisabled()`, `FeatureDisabledError`, `MultiTenantOnlyGuard`, `SingleTenantOnlyGuard`, `InterfaceTargetModelGuard` |
 | `backend/src/config/config.controller.ts` | `GET /config/public` — exposes flags to frontend |
 | `frontend/src/config/FeaturesContext.tsx` | React context: fetches `/api/config/public`, provides `useFeatures()` (`config`, `isLoading`, `isSingleTenant`, and `refresh()`, which reads the configuration again) |
 | `backend/src/ai/ai-policy.service.ts` | Central AI surface/capability gating for chat, MCP, settings, and readable AI tools |
@@ -493,6 +493,17 @@ Every data import that takes a CSV file (the master-data lists, the IT and portf
 | `config/config.controller.ts` | `importXlsx` | `Features.IMPORT_XLSX` in `@Get('public')` |
 | `frontend/src/config/FeaturesContext.tsx` | `importXlsx` | False until `GET /config/public` says otherwise |
 | `frontend/src/components/csv/importFiles.tsx` | `useImportFiles`, `ImportLabel` (import dialogs, budget file dialog, "Import CSV" buttons) | `.csv,.xlsx` and "Import" when on; `.csv` and the CSV labels when off |
+
+#### Interface model being built (`Features.INTERFACE_TARGET_MODEL`)
+
+An internal switch for development, the same in both modes and off by default. It closes the change routes of the interface model being built, and is removed when that model opens.
+
+| File | What | Behavior |
+|------|------|----------|
+| `config/features.ts` | `INTERFACE_TARGET_MODEL` | Env value when set, otherwise false |
+| `interface-changes/interface-changes.controller.ts` | `InterfaceTargetModelGuard` on `interfaces/changes/*` and `interfaces/:id/instances` | 403 `FEATURE_DISABLED` (`interfaceTargetModel`) when off, before authentication and rights |
+| `config/config.controller.ts` | `interfaceTargetModel` | `Features.INTERFACE_TARGET_MODEL` in `@Get('public')` |
+| `frontend/src/config/FeaturesContext.tsx` | `interfaceTargetModel` | False until `GET /config/public` says otherwise; no screen reads it yet |
 
 #### Outbound target guard (`backend/src/common/ssrf-guard.ts`)
 

@@ -29,6 +29,7 @@ import { ItOpsSettingsModule } from '../it-ops-settings/it-ops-settings.module';
 import { StorageModule } from '../common/storage/storage.module';
 import { KnowledgeModule } from '../knowledge/knowledge.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { InterfaceRouteChangeService } from './interface-route-change';
 
 // Decomposed services
 import {
@@ -81,8 +82,9 @@ import {
     InterfaceSyncService,
     // Main facade service
     InterfacesService,
+    InterfaceRouteChangeService,
   ],
   controllers: [InterfacesController, InterfaceMappingsController],
-  exports: [InterfacesService, InterfaceMappingsService],
+  exports: [InterfacesService, InterfaceMappingsService, InterfaceRouteChangeService],
 })
 export class InterfacesModule {}

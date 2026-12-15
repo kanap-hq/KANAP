@@ -744,6 +744,17 @@ Notes
     - Source/target instances share the same `environment` (a binding between environments: see `PATCH` above).
     - Instances’ `application_id` values match the leg roles (source/target/middleware) and the interface’s configured applications.
     - At most one binding per `(interface_leg_id, environment)` (per tenant).
+- Interface changes and flows (`backend/src/interface-changes/`)
+  - These routes are not open yet. They answer `403` `FEATURE_DISABLED` (`feature: 'interfaceTargetModel'`) before any other check, for every person, while `INTERFACE_TARGET_MODEL` is off. `GET /config/public` tells it (`features.interfaceTargetModel`).
+  - Rights: applications:member on each route. A Business Contributor with limited access is refused (`403`). Deleting a shared definition or configuration needs applications:admin.
+  - `POST /interfaces/changes/preview` with `{ command: { operation, ... } }` → `200` and the preview of the command. Nothing is written. Every preview carries `blockers`, `requires_confirmation` and `fingerprint`.
+  - `POST /interfaces/changes/apply` with `{ command, fingerprint? }` → `200` and the result of the command. Its writes share one history reference (`source_ref`).
+  - Operations: `create_instance`, `update_instance`, `delete_instance`, `reclassify_instance`, `create_binding`, `update_binding`, `update_bindings`, `delete_binding` (an interface's flows and their bindings, answer: the flow or `null` once removed); `create_shared_leg`, `create_shared_config`, `promote_leg`, `attach_leg`, `attach_binding`, `detach_binding`, `detach_leg`, `delete_shared_config`, `delete_shared_leg`, `update_shared_leg`, `update_shared_config`, `create_shared_link`, `delete_shared_link` (shared legs and configurations, answer: `{ creates, updates, removes }`); `change_interface_route` (route type, applications and middleware of an interface, answer: `{ creates, updates, removes }`); `change_deployment_environment` (answer: the deployment).
+  - Refusals: an unknown operation, field or value is `400` `INTERFACE_COMMAND_INVALID` (`params.field`). A blocker is `400` with its code and `blockers`. A change that needs a confirmation, sent without a fingerprint, is `409` `INTERFACE_CHANGE_CONFIRMATION_REQUIRED`. A fingerprint of another state is `409` `INTERFACE_CHANGE_PREVIEW_CHANGED`. Both carry the new `preview`. A concurrent write is `409` `retry`. A refused apply writes nothing.
+  - `POST /interfaces/:id/instances` with `{ environment, name?, lifecycle?, company_ids?, bindings, fingerprint? }` → `201` and the new flow (`create_instance` on the interface of the path).
+  - `PATCH /interfaces/:id/instances/:instanceId` with `{ environment?, name?, lifecycle?, company_ids?, fingerprint? }` → `200` and the flow. Another environment than the flow's is `reclassify_instance` and must come alone (`400` `INTERFACE_COMMAND_INVALID` otherwise). Any other body is `update_instance`.
+  - `DELETE /interfaces/:id/instances/:instanceId?fingerprint=` → `200` with an empty body (`delete_instance`).
+  - A flow of another interface, or of another workspace, is `404` `INTERFACE_INSTANCE_NOT_FOUND`.
 
 ### Connections
 - Connections (`/connections`)

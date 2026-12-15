@@ -49,6 +49,7 @@ import { IncidentsModule } from './incidents/incidents.module';
 import { AppAssetAssignmentsModule } from './app-asset-assignments/app-asset-assignments.module';
 import { InterfacesModule } from './interfaces/interfaces.module';
 import { InterfaceBindingsModule } from './interface-bindings/interface-bindings.module';
+import { InterfaceChangesModule } from './interface-changes/interface-changes.module';
 import { ItOpsSettingsModule } from './it-ops-settings/it-ops-settings.module';
 import { BusinessProcessesModule } from './business-processes/business-processes.module';
 import { LocationsModule } from './locations/locations.module';
@@ -189,6 +190,7 @@ import { readPoolMax } from './common/db-pool-budget';
     AppAssetAssignmentsModule,
     InterfacesModule,
     InterfaceBindingsModule,
+    InterfaceChangesModule,
     ConnectionsModule,
     ItOpsSettingsModule,
     BusinessProcessesModule,

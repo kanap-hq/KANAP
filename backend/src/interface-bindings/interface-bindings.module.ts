@@ -26,5 +26,6 @@ import { InterfaceConnectionLink } from '../interface-connection-links/interface
   ],
   providers: [InterfaceBindingsService, InterfaceInstanceCommandsService, InterfaceSharingCommandsService],
   controllers: [InterfaceBindingsController],
+  exports: [InterfaceInstanceCommandsService, InterfaceSharingCommandsService],
 })
 export class InterfaceBindingsModule {}
