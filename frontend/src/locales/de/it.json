@@ -2223,8 +2223,8 @@
         "blockedServers": "Das Löschen dieser Bereitstellungen entfernt ihre Server, was die Mitglied-Ebene für die Infrastruktur erfordert.",
         "blockedSetTaken": "Eine Bereitstellung hätte dieselben Unternehmen und denselben Namen wie eine andere ihrer Umgebung. Benennen Sie zuerst eine davon um oder löschen Sie sie.",
         "blockedInstanceEmptied": "Die Unternehmensbeschränkung einer Schnittstelleninstanz wäre leer. Entfernen Sie zuerst die Beschränkung oder die Instanz.",
-        "blockedInstanceScope": "Das Entfernen des Unternehmens ändert die Unternehmen von Schnittstelleninstanzen, was Ihr Zugriff nicht erlaubt.",
-        "blockedOther": "Etwas verhindert diese Entfernung. Laden Sie die Seite neu und prüfen Sie erneut."
+        "blockedInstanceScope": "Das Entfernen des Unternehmens ändert die Unternehmen von Schnittstelleninstanzen, was Ihre Berechtigungen nicht erlauben.",
+        "blockedOther": "Etwas verhindert diese Entfernung."
       }
     },
     "asset": {

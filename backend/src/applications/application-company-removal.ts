@@ -103,10 +103,14 @@ export type CompanyRemovalItem = {
   binding?: { interface_id: string; environment: string; leg_type: string; order_index: number; side: 'source' | 'target' };
   /**
    * An interface instance item: its interface, its attachment, its name (null when it has none) and
-   * the companies of its interface its restriction keeps (none when the thread would empty it).
+   * the companies of its interface its restriction keeps (none when the thread would empty it); an
+   * instance without a name among several of its attachment, the deployments at the ends of its route.
    */
-  interface_instance?: { interface_id: string; environment: string; name: string | null; kept: CompanyRemovalCompany[] };
+  interface_instance?: { interface_id: string; environment: string; name: string | null; kept: CompanyRemovalCompany[]; path?: InstancePath };
 };
+
+/** The deployments at the ends of an instance's route: the source of its first binding, the target of its last. */
+export type InstancePath = { source: DeploymentOption; target: DeploymentOption };
 
 export type CompanyRemovalBlocker = {
   /**
@@ -136,6 +140,8 @@ export type CompanyRemovalEffects = {
     interface_instance_id: string | null;
     /** The instance's name (null when it has none), only when its interface has several instances in the attachment. */
     interface_instance_name?: string | null;
+    /** An instance without a name among several of its attachment: the deployments at the ends of its route. */
+    interface_instance_path?: InstancePath;
   }>;
   /** Network flows whose every link to an interface goes: the connections that lose their last usage. */
   unlinked_connections: Array<{ id: string; reference: string | null; name: string }>;
@@ -375,9 +381,23 @@ async function completeThread(
     [tenantId, toName],
   );
   const nameOf = new Map(instanceNames.map((row) => [row.id, row.name]));
-  for (const step of namedSteps) step.interface_instance_name = nameOf.get(step.interface_instance_id!) ?? null;
+  // An instance without a name among several of its attachment is told apart by the deployments at the
+  // ends of its route, read in `world` (which holds every deployment its bindings name).
+  const pathOf = (instanceId: string, several: boolean): InstancePath | undefined => {
+    if (!several || nameOf.get(instanceId)) return undefined;
+    const own = world.bindings.filter((b) => b.interface_instance_id === instanceId); // by step order
+    const source = own.length ? world.deployments.get(own[0].source_instance_id) : undefined;
+    const target = own.length ? world.deployments.get(own[own.length - 1].target_instance_id) : undefined;
+    return source && target ? { source: deploymentOption(world, source), target: deploymentOption(world, target) } : undefined;
+  };
+  for (const step of namedSteps) {
+    step.interface_instance_name = nameOf.get(step.interface_instance_id!) ?? null;
+    const path = pathOf(step.interface_instance_id!, true);
+    if (path) step.interface_instance_path = path;
+  }
   for (const entry of instanceItems) {
     const intf = world.interfaces.get(entry.interface_id)!;
+    const path = pathOf(entry.id, (perAttachment.get(`${entry.interface_id}|${entry.environment}`) ?? 0) > 1);
     items.push({
       type: 'interface_instance',
       action: 'remove_companies',
@@ -387,6 +407,7 @@ async function completeThread(
       companies: namedIn(world, entry.lost),
       interface_instance: {
         interface_id: entry.interface_id, environment: entry.environment, name: nameOf.get(entry.id) ?? null, kept: namedIn(world, entry.kept),
+        ...(path ? { path } : {}),
       },
     });
   }
@@ -401,7 +422,9 @@ async function completeThread(
     [tenantId, removedBindings],
   );
   const effects: CompanyRemovalEffects = {
-    unbound_steps: [...steps.values()].sort((a, b) => a.name.localeCompare(b.name) || a.environment.localeCompare(b.environment) || a.order_index - b.order_index),
+    // Two instances of an attachment on the same step: by the instance's name, then its id (the preview and its re-reading agree).
+    unbound_steps: [...steps.values()].sort((a, b) => a.name.localeCompare(b.name) || a.environment.localeCompare(b.environment) || a.order_index - b.order_index
+      || (a.interface_instance_name ?? '').localeCompare(b.interface_instance_name ?? '') || (a.interface_instance_id ?? '').localeCompare(b.interface_instance_id ?? '')),
     unlinked_connections: unlinked,
   };
 
@@ -683,7 +706,9 @@ function fingerprintOf(
     bindings: [...carried.bindings].sort(),
     usage: carried.usage,
     assignments: [...carried.assignments].sort(),
-    unbound_steps: effects.unbound_steps.map((step) => `${step.interface_id}|${step.environment}|${step.order_index}`).sort(),
+    // A step carries its instance only when its interface has several in the attachment (`interface_instance_name` sent).
+    unbound_steps: effects.unbound_steps.map((step) => `${step.interface_id}|${step.environment}|${step.order_index}`
+      + (step.interface_instance_name !== undefined ? `|${step.interface_instance_id}` : '')).sort(),
     unlinked_connections: effects.unlinked_connections.map((connection) => connection.id).sort(),
     // Only when an instance is restricted: the fingerprint of a thread without any stays what it was.
     ...(carried.restrictions.length ? { instance_restrictions: carried.restrictions } : {}),

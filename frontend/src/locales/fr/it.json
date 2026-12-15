@@ -2224,7 +2224,7 @@
         "blockedSetTaken": "Un déploiement aurait les mêmes sociétés et le même nom qu'un autre de son environnement. Renommez ou supprimez d'abord l'un d'eux.",
         "blockedInstanceEmptied": "La restriction de sociétés d'une instance d'interface serait vidée. Retirez d'abord la restriction ou l'instance.",
         "blockedInstanceScope": "Retirer la société change les sociétés d'instances d'interface, ce que votre accès ne permet pas.",
-        "blockedOther": "Un élément empêche ce retrait. Rechargez la page et vérifiez à nouveau."
+        "blockedOther": "Un élément empêche ce retrait."
       }
     },
     "asset": {

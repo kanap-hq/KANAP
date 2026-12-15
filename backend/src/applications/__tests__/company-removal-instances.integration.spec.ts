@@ -262,30 +262,101 @@ async function testOnlyTheEmptiedInstanceGoes() {
   });
 }
 
+/** The statement that names the instances of a thread, spied on: its calls and their parameters. */
+const NAMES_SQL = 'FROM interface_instances WHERE tenant_id = $1 AND id = ANY';
+async function spyNames<T>(w: World, work: () => Promise<T>): Promise<{ result: T; calls: unknown[][] }> {
+  const runner = w.runner as any;
+  const original = runner.query.bind(runner);
+  const calls: unknown[][] = [];
+  runner.query = (sql: string, params: unknown[], ...rest: unknown[]) => {
+    if (typeof sql === 'string' && sql.includes(NAMES_SQL)) calls.push(params);
+    return original(sql, params, ...rest);
+  };
+  try {
+    return { result: await work(), calls };
+  } finally {
+    runner.query = original;
+  }
+}
+
 /**
- * Two instances of the same attachment both lose their binding with the deployment deleted: each
- * leaves its step, named by the instance; the step of an interface with one instance there is not.
+ * Three instances of the same attachment lose their binding with the deployment xB: each leaves its
+ * step, named by the instance (the one without a name by the deployments at the ends of its route), in
+ * the same order from the three entry points; the step of an interface with one instance there is not
+ * named. The names are read in the plan's tenant only, another tenant holding an instance as well.
  */
 async function testStepsNamedByTheirInstance() {
-  await inWorld(async (w) => {
+  await inRolledBackTransaction(async (runner) => {
+    const other = await seedWorld(runner, await seedTenant(runner, 'removal-instances-other'));
+    const [otherX, otherY] = [await other.app('Xerus', [other.A, other.B]), await other.app('Yole', [other.A, other.B])];
+    await other.flow(await other.intf('Feed', otherX, otherY), [], await other.deployment(otherX, []), await other.deployment(otherY, []), 'North');
+    const w = await seedWorld(runner, await seedTenant(runner, 'removal-instances'));
     const X = await w.app('Xerus', [w.A, w.B]);
     const Y = await w.app('Yole', [w.A, w.B]);
     const xB = await w.deployment(X, [w.B]);
     const yShared = await w.deployment(Y, []);
+    const yLab = await w.deployment(Y, [], 'Lab');
     const I = await w.intf('Feed', X, Y);
     const J = await w.intf('Return', X, Y);
     await withMultipleProductions(w.runner, async () => {
       const north = await w.flow(I, [], xB, yShared, 'North');
       const south = await w.flow(I, [], xB, yShared, 'South');
+      const unnamed = await w.flow(I, [], xB, yLab);
       const alone = await w.flow(J, [], xB, yShared, 'Alone');
+      const stepsOf = (removal: { effects: { unbound_steps: Array<Record<string, any>> } }) => removal.effects.unbound_steps.map((step) => [
+        step.name, step.interface_instance_id, 'interface_instance_name' in step ? step.interface_instance_name : '-',
+        step.interface_instance_path ? `${step.interface_instance_path.source.id} > ${step.interface_instance_path.target.id}` : '-',
+      ]);
+      const feed = [['Feed', unnamed.id, null, `${xB} > ${yLab}`], ['Feed', north.id, 'North', '-'], ['Feed', south.id, 'South', '-']];
       const body = { company_ids: [w.A] };
-      const { removal } = await w.owners.previewCompaniesAndDepartments(X, body, w.admin, m(w));
-      assert.deepEqual(removal.items.map((item) => [item.type, item.action, item.id]), [['deployment', 'delete', xB]]);
-      const steps = removal.effects.unbound_steps.map((step) => `${step.name}|${step.interface_instance_id}|${'interface_instance_name' in step ? step.interface_instance_name : '-'}`);
-      assert.deepEqual(steps.sort(), [`Feed|${north.id}|North`, `Feed|${south.id}|South`, `Return|${alone.id}|-`].sort(),
-        'one step per instance, named when the attachment has several');
+      const fromApplication = await spyNames(w, () => w.owners.previewCompaniesAndDepartments(X, body, w.admin, m(w)));
+      const fromDeployment = await spyNames(w, () => w.instances.previewUpdate(xB, { company_ids: [] }, w.admin, opts(w)));
+      const fromRestriction = await spyNames(w, () => w.restrictions.previewCompanies(I.id, [w.A], w.admin, m(w)));
+      assert.deepEqual(stepsOf(fromApplication.result.removal), [...feed, ['Return', alone.id, '-', '-']], 'from the application: in a stable order');
+      assert.deepEqual(stepsOf(fromDeployment.result.removal), [...feed, ['Return', alone.id, '-', '-']], 'from the deployment');
+      assert.deepEqual(stepsOf(fromRestriction.result.removal), feed, 'from the restriction of the interface');
+      for (const { calls } of [fromApplication, fromDeployment, fromRestriction]) {
+        assert.deepEqual(calls.map((params) => [params[0], [...(params[1] as string[])].sort()]), [[w.tenantId, [north.id, south.id, unnamed.id].sort()]],
+          'one statement, in the plan\'s tenant, for the instances of the attachment with several');
+      }
+      const { removal } = fromApplication.result;
       await w.owners.replaceCompaniesAndDepartments(X, { ...body, removal_fingerprint: removal.fingerprint }, w.admin, m(w));
       assert.deepEqual(await bindingsOf(w, I.id), [], 'the thread ran with its fingerprint');
+    });
+  });
+}
+
+/** A plan of today (one instance per attachment, no restriction): its steps name no instance, and the names are never read. */
+async function testTodayNamesNothing() {
+  await inWorld(async (w) => {
+    const X = await w.app('Xerus', [w.A, w.B]);
+    const Y = await w.app('Yole', [w.A, w.B]);
+    const xB = await w.deployment(X, [w.B]);
+    const feed = await w.flow(await w.intf('Feed', X, Y), [], xB, await w.deployment(Y, []), 'North');
+    const { result, calls } = await spyNames(w, () => w.owners.previewCompaniesAndDepartments(X, { company_ids: [w.A] }, w.admin, m(w)));
+    assert.deepEqual(result.removal.effects.unbound_steps.map((step) => [step.interface_instance_id, Object.keys(step).sort().join()]),
+      [[feed.id, 'environment,interface_id,interface_instance_id,leg_type,name,order_index,reference']]);
+    assert.deepEqual(calls, [], 'no statement names an instance');
+  });
+}
+
+/** Two instances without a name in one attachment, both narrowed: each item names the deployments at the ends of its route. */
+async function testUnnamedInstancesByTheirRoute() {
+  await inWorld(async (w) => {
+    const X = await w.app('Xerus', [w.A, w.B]);
+    const Y = await w.app('Yole', [w.A, w.B]);
+    const xS = await w.deployment(X, []);
+    const [yS, yLab] = [await w.deployment(Y, []), await w.deployment(Y, [], 'Lab')];
+    const I = await w.intf('Feed', X, Y);
+    await withMultipleProductions(w.runner, async () => {
+      const toGroup = await w.flow(I, [w.A, w.B], xS, yS);
+      const toLab = await w.flow(I, [w.A, w.B], xS, yLab);
+      const { removal } = await w.restrictions.previewCompanies(I.id, [w.A], w.admin, m(w));
+      const routes = Object.fromEntries(removal.items.map((item) => [item.id, [
+        item.interface_instance?.name, `${item.interface_instance?.path?.source.id} > ${item.interface_instance?.path?.target.id}`,
+        item.interface_instance?.path?.target.name,
+      ]]));
+      assert.deepEqual(routes, { [toGroup.id]: [null, `${xS} > ${yS}`, null], [toLab.id]: [null, `${xS} > ${yLab}`, 'Lab'] });
     });
   });
 }
@@ -538,6 +609,8 @@ void runSpecs('company-removal-instances', [
   ['the last company of a restriction blocks', testLastCompanyBlocks],
   ['only the emptied instance goes', testOnlyTheEmptiedInstanceGoes],
   ['steps named by their instance', testStepsNamedByTheirInstance],
+  ['a plan of today names no instance', testTodayNamesNothing],
+  ['instances without a name told apart by their route', testUnnamedInstancesByTheirRoute],
   ['a shared usage is detached', testSharedUsageDetached],
   ['rights and two tenants', testRightsAndTwoTenants],
   ['a restriction changed since the preview', testRestrictionChangedSincePreview],

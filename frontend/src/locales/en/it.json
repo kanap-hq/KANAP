@@ -2224,7 +2224,7 @@
         "blockedSetTaken": "A deployment would be left with the same companies and name as another one of its environment. Rename or delete one of them first.",
         "blockedInstanceEmptied": "The company restriction of an interface instance would be left empty. Remove the restriction or the instance first.",
         "blockedInstanceScope": "Removing the company changes the companies of interface instances, which your access does not allow.",
-        "blockedOther": "Something prevents this removal. Reload the page and check again."
+        "blockedOther": "Something prevents this removal."
       }
     },
     "asset": {

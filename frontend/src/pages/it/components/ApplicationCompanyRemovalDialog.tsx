@@ -35,9 +35,15 @@ export type CompanyRemovalItem = {
   /** A deployment item's deployment; a binding item's, the deployment that would break the rule. */
   deployment?: CompanyRemovalDeployment;
   binding?: { interface_id: string; environment: string; leg_type: string; order_index: number; side: 'source' | 'target' };
-  /** An interface instance item: its interface, its attachment, its name and the companies its restriction keeps. */
-  interface_instance?: { interface_id: string; environment: string; name: string | null; kept: CompanyRemovalCompany[] };
+  /**
+   * An interface instance item: its interface, its attachment, its name and the companies its restriction keeps; one
+   * without a name among several of its attachment, the deployments at the ends of its route.
+   */
+  interface_instance?: { interface_id: string; environment: string; name: string | null; kept: CompanyRemovalCompany[]; path?: InstancePath };
 };
+
+/** The deployments at the ends of an instance's route. */
+export type InstancePath = { source: CompanyRemovalDeployment; target: CompanyRemovalDeployment };
 
 /** What the removal changes without taking it along: steps left without a binding, flows that lose their interface. */
 export type CompanyRemovalEffects = {
@@ -46,6 +52,8 @@ export type CompanyRemovalEffects = {
     interface_instance_id?: string | null;
     /** Sent only when the interface has several instances in the attachment. */
     interface_instance_name?: string | null;
+    /** Sent only for an instance without a name among several of the attachment. */
+    interface_instance_path?: InstancePath;
   }>;
   unlinked_connections: Array<{ id: string; reference: string | null; name: string }>;
 };
@@ -128,12 +136,15 @@ export default function ApplicationCompanyRemovalDialog({
     .join(', ');
   const companiesText = (item: CompanyRemovalItem) => item.companies.map((company) => company.name).join(', ');
   const stepText = (step: { environment: string; leg_type: string }) => `${environmentLabel(t, step.environment)} · ${legTypeLabel(t, step.leg_type)}`;
+  // An instance by its name, else by the deployments at the ends of its route (empty when neither is sent).
+  const instanceText = (name: string | null | undefined, path: InstancePath | undefined) => name
+    || (path ? `${deploymentLabelFull(t, path.source)} → ${deploymentLabelFull(t, path.target)}` : '');
   // What follows an item's name: the companies it loses, or what goes with its deletion; a binding names its step and deployment,
   // an interface instance its attachment and name before, and what its restriction keeps after.
   const detail = (item: CompanyRemovalItem) => {
     const pieces: string[] = [];
     const instance = item.type === 'interface_instance' ? item.interface_instance : undefined;
-    if (instance) pieces.push(environmentLabel(t, instance.environment), instance.name ?? '');
+    if (instance) pieces.push(environmentLabel(t, instance.environment), instanceText(instance.name, instance.path));
     if (item.type === 'binding' && item.binding) pieces.push(stepText(item.binding));
     if (item.type === 'binding' && item.deployment) pieces.push(deploymentLabelFull(t, item.deployment));
     if (item.action === 'delete') pieces.push(contentsText(item));
@@ -191,7 +202,7 @@ export default function ApplicationCompanyRemovalDialog({
                 <li key={`${step.interface_id}-${step.interface_instance_id ?? ''}-${step.environment}-${step.order_index}`}>
                   {step.reference && <><RelationRef>{step.reference}</RelationRef>{' '}</>}
                   <Link component={RouterLink} to={interfaceHref(step.reference, step.interface_id, 'environments')} underline="hover">{step.name}</Link>
-                  <Box component="span" sx={tertiarySx}>{` · ${stepText(step)}${step.interface_instance_name ? ` · ${step.interface_instance_name}` : ''}`}</Box>
+                  <Box component="span" sx={tertiarySx}>{[stepText(step), instanceText(step.interface_instance_name, step.interface_instance_path)].filter(Boolean).map((piece) => ` · ${piece}`).join('')}</Box>
                 </li>
               ))}
             </Box>

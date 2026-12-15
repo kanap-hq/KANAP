@@ -158,6 +158,41 @@ describe('ApplicationCompanyRemovalDialog', () => {
     expect(within(dialog).getAllByRole('alert').map((node) => node.textContent)).toEqual([sentence]);
     expect(within(dialog).queryByRole('button', { name: 'common:buttons.remove' })).toBeNull();
   });
+
+  it('says two blockers it does not know in one sentence', () => {
+    const blocker = (code: string) => ({ code, resource: null, level: null, item_ids: ['p-1'] });
+    const dialog = renderDialog({ ...REMOVAL, blockers: [blocker('A_FIRST_UNKNOWN_BLOCKER'), blocker('A_SECOND_UNKNOWN_BLOCKER')] });
+    expect(within(dialog).getAllByRole('alert').map((node) => node.textContent)).toEqual(['workspace.application.removal.blockedOther']);
+  });
+
+  it('writes an instance without a name, alone in its attachment, without an empty piece', () => {
+    const dialog = renderDialog({ ...REMOVAL, items: [instance('p-1', null, [])], effects: undefined });
+    expect(within(dialog).getByRole('link', { name: 'Orders to ERP' }).closest('li')?.textContent).toBe('INT-4 Orders to ERP · enums.environment.prod · Kaas BV');
+  });
+
+  it('tells two instances without a name apart by the deployments at the ends of their route, in their items and their legs', () => {
+    const route = (target: Array<{ id: string; name: string }>) => ({ source: deployment('dep-x', [FROMAGE]), target: deployment('dep-y', target) });
+    const routeText = (company: string) => `it:enums.environment.prod · Fromage SA → it:enums.environment.prod · ${company}`;
+    const unnamed = (id: string, target: Array<{ id: string; name: string }>) => {
+      const item = instance(id, null, []);
+      return { ...item, interface_instance: { ...item.interface_instance!, path: route(target) } };
+    };
+    const step = (instanceId: string, target: Array<{ id: string; name: string }>) => ({
+      interface_id: 'int-4', reference: 'INT-4', name: 'Orders to ERP', environment: 'prod', leg_type: 'direct', order_index: 1,
+      interface_instance_id: instanceId, interface_instance_name: null, interface_instance_path: route(target),
+    });
+    const dialog = renderDialog({
+      ...REMOVAL,
+      items: [unnamed('p-1', [KAAS]), unnamed('p-2', [{ id: 'c-3', name: 'Formaggio SRL' }])],
+      effects: { unbound_steps: [step('p-3', [KAAS]), step('p-4', [{ id: 'c-3', name: 'Formaggio SRL' }])], unlinked_connections: [] },
+    });
+    expect(within(dialog).getAllByRole('link', { name: 'Orders to ERP' }).map((link) => link.closest('li')?.textContent)).toEqual([
+      `INT-4 Orders to ERP · enums.environment.prod · ${routeText('Kaas BV')} · Kaas BV`,
+      `INT-4 Orders to ERP · enums.environment.prod · ${routeText('Formaggio SRL')} · Kaas BV`,
+      `INT-4 Orders to ERP · enums.environment.prod · it:enums.legType.direct · ${routeText('Kaas BV')}`,
+      `INT-4 Orders to ERP · enums.environment.prod · it:enums.legType.direct · ${routeText('Formaggio SRL')}`,
+    ]);
+  });
 });
 
 describe('companyRemovalOf', () => {

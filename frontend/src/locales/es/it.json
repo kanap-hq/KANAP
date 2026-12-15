@@ -2224,7 +2224,7 @@
         "blockedSetTaken": "Un despliegue quedaría con las mismas empresas y el mismo nombre que otro de su entorno. Cambie primero el nombre de uno de ellos o elimínelo.",
         "blockedInstanceEmptied": "La restricción de empresas de una instancia de interfaz quedaría vacía. Quite primero la restricción o la instancia.",
         "blockedInstanceScope": "Quitar la empresa cambia las empresas de instancias de interfaz, algo que su acceso no permite.",
-        "blockedOther": "Algo impide esta retirada. Vuelva a cargar la página y compruebe de nuevo."
+        "blockedOther": "Algo impide esta retirada."
       }
     },
     "asset": {
