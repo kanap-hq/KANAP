@@ -42,6 +42,7 @@ import { ShareRateLimit } from '../notifications/share-rate-limit';
 import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
 import { interfaceRelationKindOrThrow } from './interface-relations';
 import { cancelCreation, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
+import { detailReader, instanceSelection, usageView } from './interface-read-query';
 import { countEditedManagedDocuments, withChildCount, type CreationChanges } from '../common/creation/creation-changes';
 
 @UseGuards(JwtAuthGuard)
@@ -134,6 +135,10 @@ export class InterfacesController {
     @Tenant() ctx: TenantRequest,
   ) {
     await this.assertUnrestrictedApplicationReader(ctx);
+    const usageReader = usageView(query, ctx);
+    if (usageReader) {
+      return this.svc.getMap(query, ctx.tenantId, { manager: ctx.manager, usageReader, interfaceInstanceSelection: instanceSelection(query, 'prod') });
+    }
     return this.svc.getMap(query, ctx.tenantId, { manager: ctx.manager });
   }
 
@@ -166,8 +171,13 @@ export class InterfacesController {
   async listByApplication(
     @Param('applicationId') applicationId: string,
     @Tenant() ctx: TenantRequest,
+    @Query() query?: Record<string, unknown>,
   ) {
     await this.assertUnrestrictedApplicationReader(ctx);
+    const usageReader = usageView(query, ctx);
+    if (usageReader) {
+      return this.svc.listByApplication(applicationId, ctx.tenantId, { manager: ctx.manager, usageReader, interfaceInstanceSelection: instanceSelection(query) });
+    }
     return this.svc.listByApplication(applicationId, ctx.tenantId, { manager: ctx.manager });
   }
 
@@ -180,6 +190,12 @@ export class InterfacesController {
     @Tenant() ctx: TenantRequest,
   ) {
     await this.assertUnrestrictedApplicationReader(ctx);
+    const usageReader = usageView(query, ctx);
+    if (usageReader) {
+      return this.svc.listConnectionLinksForInterface(id, ctx.tenantId, query, {
+        manager: ctx.manager, usageReader, interfaceInstanceSelection: instanceSelection(query),
+      });
+    }
     return this.svc.listConnectionLinksForInterface(id, ctx.tenantId, query, {
       manager: ctx.manager,
     });
@@ -403,7 +419,7 @@ export class InterfacesController {
     @Tenant() ctx: TenantRequest,
   ) {
     await this.assertUnrestrictedApplicationReader(ctx);
-    return this.svc.get(id, query, { manager: ctx.manager });
+    return this.svc.get(id, query, { manager: ctx.manager, usageReader: detailReader(query, ctx) });
   }
 
   @UseGuards(PermissionGuard)
@@ -412,9 +428,10 @@ export class InterfacesController {
   async listLegs(
     @Param('id') id: string,
     @Tenant() ctx: TenantRequest,
+    @Query() query?: Record<string, unknown>,
   ) {
     await this.assertUnrestrictedApplicationReader(ctx);
-    return this.svc.listLegs(id, { manager: ctx.manager });
+    return this.svc.listLegs(id, { manager: ctx.manager, usageReader: usageView(query, ctx) });
   }
 
   /**

@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { businessContributorNoAccess } from '../auth/module-right-required';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
 import { InterfaceBindingsService } from './interface-bindings.service';
 import { resolveBusinessContributorScope } from '../auth/business-contributor-scope';
+import { deploymentContext, requestReader, usageView } from '../interfaces/interface-read-query';
 
 @UseGuards(JwtAuthGuard)
 @Controller()
@@ -21,17 +22,22 @@ export class InterfaceBindingsController {
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'reader')
   @Get('interfaces/:interfaceId/bindings')
-  async list(@Param('interfaceId') interfaceId: string, @Req() req: any) {
+  async list(@Param('interfaceId') interfaceId: string, @Req() req: any, @Query() query?: Record<string, unknown>) {
     await this.assertUnrestrictedApplicationReader(req);
-    return this.svc.list(interfaceId, { manager: req?.queryRunner?.manager });
+    return this.svc.list(interfaceId, { manager: req?.queryRunner?.manager, usageReader: usageView(query, requestReader(req)) });
   }
 
-  /** The deployments a binding may name, by environment and side (rule I3 kept), the middleware's included. */
+  /**
+   * The deployments a binding may name, by environment and side (rule I3 kept), the middleware's included.
+   * With a cell's context (its leg, environment, instance, company), the candidates of that cell.
+   */
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'reader')
   @Get('interfaces/:interfaceId/binding-deployments')
-  async deploymentChoices(@Param('interfaceId') interfaceId: string, @Req() req: any) {
+  async deploymentChoices(@Param('interfaceId') interfaceId: string, @Req() req: any, @Query() query?: Record<string, unknown>) {
     await this.assertUnrestrictedApplicationReader(req);
+    const context = deploymentContext(query);
+    if (context) return this.svc.deploymentChoices(interfaceId, { manager: req?.queryRunner?.manager, usageReader: requestReader(req), context });
     return this.svc.deploymentChoices(interfaceId, { manager: req?.queryRunner?.manager });
   }
 
@@ -61,9 +67,11 @@ export class InterfaceBindingsController {
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'reader')
   @Get('interface-bindings/:bindingId/connection-links')
-  async listConnectionLinks(@Param('bindingId') bindingId: string, @Req() req: any) {
+  async listConnectionLinks(@Param('bindingId') bindingId: string, @Req() req: any, @Query() query?: Record<string, unknown>) {
     await this.assertUnrestrictedApplicationReader(req);
     const tenantId: string | undefined = req?.tenant?.id;
+    const usageReader = usageView(query, requestReader(req));
+    if (usageReader) return this.svc.listConnectionLinks(bindingId, tenantId ?? '', { manager: req?.queryRunner?.manager, usageReader });
     return this.svc.listConnectionLinks(bindingId, tenantId ?? '', { manager: req?.queryRunner?.manager });
   }
 

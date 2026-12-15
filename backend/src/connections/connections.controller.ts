@@ -8,6 +8,7 @@ import { ShareItemDto } from '../notifications/dto/share-item.dto';
 import { ShareRateLimit } from '../notifications/share-rate-limit';
 import { cancelCreation, creationContextOf, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
 import { withChildCount, type CreationChanges } from '../common/creation/creation-changes';
+import { requestReader, usageView } from '../interfaces/interface-read-query';
 
 @UseGuards(JwtAuthGuard)
 @Controller('connections')
@@ -52,8 +53,10 @@ export class ConnectionsController {
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'reader')
   @Get(':id/interface-links')
-  listInterfaceLinks(@Param('id') id: string, @Req() req: any) {
+  listInterfaceLinks(@Param('id') id: string, @Req() req: any, @Query() query?: Record<string, unknown>) {
     const tenantId: string | undefined = req?.tenant?.id;
+    const usageReader = usageView(query, requestReader(req));
+    if (usageReader) return this.svc.listInterfaceLinks(id, tenantId ?? '', { manager: req?.queryRunner?.manager, usageReader });
     return this.svc.listInterfaceLinks(id, tenantId ?? '', { manager: req?.queryRunner?.manager });
   }
 

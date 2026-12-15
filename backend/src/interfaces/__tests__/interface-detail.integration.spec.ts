@@ -64,6 +64,7 @@ async function historicalContract() {
       'source_deployment', 'target_deployment', 'out_of_rule', 'out_of_rule_sides',
     ].sort());
     const publicChoices = await bindingController.deploymentChoices(id, req);
+    if (!('items' in publicChoices)) assert.fail('without a context, the historical choices');
     assert.deepEqual(publicChoices.items.map((row) => row.environment), ['prod', 'qa']);
     assert.deepEqual(Object.keys(publicChoices.items[0]).sort(), ['environment', 'middleware', 'source', 'target']);
 
@@ -238,10 +239,12 @@ async function access() {
       await assert.rejects(bindings.deploymentChoices(id, { ...accessOpts, context }), ForbiddenException);
     }
     await assert.rejects(interfaces.get(foreign.labRoute.id, query, opts), NotFoundException);
+    // A leg or an instance of another interface is a malformed context; a company outside it is not found.
     for (const wrong of [{ interface_leg_id: foreign.labRoute.extract }, { interface_leg_id: w.pharmacyRoute.extract },
-      { interface_instance_id: foreign.labProd.id }, { interface_instance_id: w.pharmacyNorth.id }, { company_id: randomUUID() }]) {
-      await assert.rejects(bindings.deploymentChoices(id, { ...opts, context: { ...context, ...wrong } }), NotFoundException);
+      { interface_instance_id: foreign.labProd.id }, { interface_instance_id: w.pharmacyNorth.id }]) {
+      await assert.rejects(bindings.deploymentChoices(id, { ...opts, context: { ...context, ...wrong } }), BadRequestException);
     }
+    await assert.rejects(bindings.deploymentChoices(id, { ...opts, context: { ...context, company_id: randomUUID() } }), NotFoundException);
     await assert.rejects(bindings.deploymentChoices(id, { ...opts,
       context: { ...context, interface_instance_id: w.labQa.id } }), BadRequestException);
   });
