@@ -124,5 +124,31 @@ export async function lockInterfaceInstances(
     })));
   }
 
-  return { resolve, cleanup, interfaceIds: allowed };
+  /** The locked instances of one attachment, as `resolve` reads them. */
+  function candidates(group: Group): string[] {
+    return parents.filter((parent) => keyOf(parent) === keyOf(group)).map((parent) => parent.id);
+  }
+
+  return { resolve, cleanup, candidates, interfaceIds: allowed };
+}
+
+/**
+ * The instance an older binding command writes into (`resolve`). Several instances of its attachment:
+ * nothing is guessed, 409 `INTERFACE_INSTANCE_CHOICE_REQUIRED` lists them (id and attachment, by id).
+ * No name: the caller reads them through the readers, which check the right to read.
+ */
+export async function resolveSingleInterfaceInstance(
+  parents: Awaited<ReturnType<typeof lockInterfaceInstances>>, group: Group,
+): Promise<string> {
+  const ids = parents.candidates(group);
+  if (ids.length > 1) {
+    throw new ConflictException({
+      code: 'INTERFACE_INSTANCE_CHOICE_REQUIRED',
+      message: 'Several flows of this interface use this environment. Choose the flow.',
+      params: { environment: group.environment },
+      interface_instances: [...ids].sort().map((id) => ({ id, environment: group.environment })),
+    });
+  }
+  const [id] = await parents.resolve([group]);
+  return id;
 }

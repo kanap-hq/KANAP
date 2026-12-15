@@ -1,7 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { deploymentLabel, deploymentOfCompany, type DeploymentCompany, type DeploymentLabel } from '../app-instances/deployment-label';
-import { lockInterfaceWriteScope } from '../interfaces/interface-companies';
+import { interfaceBadRequest, lockInterfaceWriteScope } from '../interfaces/interface-companies';
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
 import { deploymentLabelText } from '../app-instances/deployment-designation';
 import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
@@ -330,11 +330,20 @@ export async function lockBindingWrite(
   return lockInterfaceInstances(mg, tenantId, [interfaceId]);
 }
 
+/** The instance a binding is written into: an existing one (its stored restriction) or one to create (its proposed restriction). */
+export type BindingRulePath = { interface_instance_id: string } | { restriction: readonly string[] };
+
+const PROPOSED_INSTANCE = 'proposed';
+
 /**
  * Rule I3 for a binding written with the deployments `sourceInstanceId` and `targetInstanceId` on the
  * leg `leg` of the interface `interfaceId`, under its locks (`lockBindingWrite`): a side that breaks
  * it is refused (400 `INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE`), naming the deployment (its label's
  * pieces and text) and the interface's companies it serves none of.
+ *
+ * With `path`, `ends.environment` is the instance's attachment. A non-empty restriction of the instance
+ * replaces the interface's companies for I3; it must lie within them (rule I2), else 400
+ * `INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE`, even for a restriction stored before.
  */
 export async function assertBindingInRule(
   mg: EntityManager,
@@ -342,8 +351,10 @@ export async function assertBindingInRule(
   interfaceId: string,
   leg: { id: string; leg_type: string; order_index: number; from_role: string; to_role: string },
   ends: { source_instance_id: string; target_instance_id: string; environment: string },
+  path?: BindingRulePath,
 ): Promise<void> {
   const world = await readRuleWorld(mg, tenantId, [interfaceId]);
+  const instanceId = path ? pathInRule(world, interfaceId, ends.environment, path) : null;
   const missing = [ends.source_instance_id, ends.target_instance_id].filter((id) => !world.deployments.has(id));
   if (missing.length > 0) {
     // A deployment of an application that is neither the source nor the target (the middleware's).
@@ -353,7 +364,7 @@ export async function assertBindingInRule(
     if (missing.some((id) => !world.deployments.has(id))) throw new BadRequestException('App instance not found');
   }
   const [broken] = bindingBreaks(world, {
-    id: '', interface_id: interfaceId, interface_instance_id: null, interface_leg_id: leg.id, leg_type: leg.leg_type, order_index: leg.order_index,
+    id: '', interface_id: interfaceId, interface_instance_id: instanceId, interface_leg_id: leg.id, leg_type: leg.leg_type, order_index: leg.order_index,
     environment: ends.environment, from_role: leg.from_role, to_role: leg.to_role,
     source_instance_id: ends.source_instance_id, target_instance_id: ends.target_instance_id,
   });
@@ -371,6 +382,29 @@ export async function assertBindingInRule(
     deployment,
     companies,
   });
+}
+
+/** Check the instance's restriction against rule I2 and put it in `world`; returns the instance key `bindingBreaks` reads. */
+function pathInRule(world: RuleWorld, interfaceId: string, environment: string, path: BindingRulePath): string {
+  const intf = world.interfaces.get(interfaceId);
+  if (!intf) throw new NotFoundException('Interface not found');
+  let instance: RuleInterfaceInstance | undefined;
+  if ('interface_instance_id' in path) {
+    instance = world.interfaceInstances.get(path.interface_instance_id.toLowerCase());
+    if (instance?.interface_id !== interfaceId) throw new NotFoundException('Interface instance not found');
+    if (instance.environment !== environment) {
+      throw interfaceBadRequest('INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS', 'The environment does not match the flow.', { environment });
+    }
+  } else {
+    instance = { id: PROPOSED_INSTANCE, interface_id: interfaceId, environment, restriction: Array.from(new Set(path.restriction)) };
+    world.interfaceInstances.set(PROPOSED_INSTANCE, instance);
+  }
+  const scope = new Set(worldInterfaceCompanies(world, intf));
+  if (instance.restriction.some((id) => !scope.has(id))) {
+    // No company named: nothing revealed of a company the author may not read.
+    throw interfaceBadRequest('INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', 'The companies of this flow must be among the companies of its interface.', {});
+  }
+  return instance.id;
 }
 
 async function applicationsOf(mg: EntityManager, tenantId: string, instanceIds: string[]): Promise<string[]> {

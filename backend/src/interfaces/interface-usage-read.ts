@@ -154,11 +154,11 @@ function known(value: string | null): value is EnvironmentValue {
 }
 
 // SQL OR semantics: one confirmed difference is enough, unknown is never evidence of equality.
-function anyTrue(flags: (boolean | null)[]) {
+export function anyTrue(flags: (boolean | null)[]) {
   return flags.includes(true) ? true : flags.includes(null) ? null : false;
 }
 
-function differs(a: string | null, b: string | null) {
+export function differs(a: string | null, b: string | null) {
   return known(a) && known(b) ? a !== b : null;
 }
 

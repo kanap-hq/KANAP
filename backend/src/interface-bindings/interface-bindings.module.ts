@@ -2,6 +2,7 @@ import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { InterfaceBinding } from './interface-binding.entity';
 import { InterfaceBindingsService } from './interface-bindings.service';
+import { InterfaceInstanceCommandsService } from './interface-instance-commands.service';
 import { InterfaceBindingsController } from './interface-bindings.controller';
 import { InterfaceEntity } from '../interfaces/interface.entity';
 import { InterfaceLeg } from '../interfaces/interface-leg.entity';
@@ -22,7 +23,7 @@ import { InterfaceConnectionLink } from '../interface-connection-links/interface
     forwardRef(() => UsersModule),
     ItOpsSettingsModule,
   ],
-  providers: [InterfaceBindingsService],
+  providers: [InterfaceBindingsService, InterfaceInstanceCommandsService],
   controllers: [InterfaceBindingsController],
 })
 export class InterfaceBindingsModule {}

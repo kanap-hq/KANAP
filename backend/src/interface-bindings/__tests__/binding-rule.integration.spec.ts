@@ -15,7 +15,8 @@ import { reject } from '../../migrations/__tests__/interface-instances.fixtures'
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { Tenant } from '../../tenants/tenant.entity';
 import {
-  bindingBreaks, bindingDeploymentChoices, cloneWorld, readInterfaceInstanceCompanies, readRuleWorld,
+  assertBindingInRule, bindingBreaks, bindingDeploymentChoices, cloneWorld, readInterfaceInstanceCompanies, readRuleWorld,
+  type BindingRulePath,
 } from '../binding-rule';
 import { InterfaceBinding } from '../interface-binding.entity';
 import { InterfaceBindingsService } from '../interface-bindings.service';
@@ -357,6 +358,42 @@ async function testMiddlewareChoicesAndEmptyScope() {
   });
 }
 
+/** § 5.2 with the instance's restriction as the requested scope P, existing or proposed. */
+async function testInstanceRestriction() {
+  await inWorld(async (w) => {
+    const lab = await w.app('Laboratory', [w.A, w.B]);
+    const labA = await w.deployment(lab, [w.A]), labB = await w.deployment(lab, [w.B]), labShared = await w.deployment(lab, [], 'Group');
+    const onlyA = await w.app('Records A', [w.A]), onlyB = await w.app('Laboratory B', [w.B]);
+    const fromA = await w.deployment(onlyA, [w.A]), toB = await w.deployment(onlyB, [w.B]);
+    const both = await w.intf(w.S, lab, []);
+    const apart = await w.intf(onlyA, onlyB, []);
+    const leg = (intf: { legs: string[] }) => ({ id: intf.legs[0], leg_type: 'direct', order_index: 0, from_role: 'source', to_role: 'target' });
+    const check = (intf: { id: string; legs: string[] }, from: string, to: string, path?: BindingRulePath) =>
+      assertBindingInRule(w.runner.manager, w.tenantId, intf.id, leg(intf), { source_instance_id: from, target_instance_id: to, environment: 'prod' }, path);
+    const fails = (run: Promise<void>, code: string, message: string) => assert.rejects(run, (error: any) => codeOf(error) === code, message);
+    const scoped = await addPath(w, both.id, w.A);
+    const AB = { restriction: [w.A, w.B] }, A = { restriction: [w.A] };
+    await check(both, w.prodA, labB, AB);
+    await check(both, w.prodA, labShared, AB);
+    await fails(check(both, w.prodA, labB, A), 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE', 'the laboratory of B does not serve A');
+    await fails(check(both, w.prodA, labB, { interface_instance_id: scoped }), 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE', 'the stored restriction');
+    await check(both, w.prodA, labA, { interface_instance_id: scoped });
+    await check(both, w.prodA, labB);
+    await check(both, w.prodA, labB, { restriction: [] });
+    await check(apart, fromA, toB, AB);
+    await check(apart, fromA, toB, A);
+    const body = (run: Promise<void>) => run.then(() => assert.fail('refused'), (error: any) => error.getResponse());
+    const outside = { code: 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', message: 'The companies of this flow must be among the companies of its interface.', params: {} };
+    assert.deepEqual(await body(check(both, w.prodA, labB, { restriction: [w.C] })), outside, 'outside the interface, no company named');
+    const obsolete = await addPath(w, both.id, w.C);
+    assert.deepEqual(await body(check(both, w.prodA, labA, { interface_instance_id: obsolete })), outside, 'a stored one alike');
+    const qa = assertBindingInRule(w.runner.manager, w.tenantId, both.id, leg(both), { source_instance_id: w.prodA, target_instance_id: labA, environment: 'qa' },
+      { interface_instance_id: scoped });
+    assert.deepEqual(await body(qa), { code: 'INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS', message: 'The environment does not match the flow.', params: { environment: 'qa' } });
+    await assert.rejects(check(apart, fromA, toB, { interface_instance_id: scoped }), /instance not found/, 'an instance of another interface');
+  });
+}
+
 void runSpecs('binding-rule', [
   ['the source side', testSourceSide],
   ['the target side', testTargetSide],
@@ -367,4 +404,5 @@ void runSpecs('binding-rule', [
   ['independent restrictions on two production paths', testTwoProductionScopes],
   ['company preference, ties and independent physical environments', testContextualChoices],
   ['incomplete empty scope and middleware choices', testMiddlewareChoicesAndEmptyScope],
+  ['the instance restriction as the requested companies', testInstanceRestriction],
 ]);
