@@ -3287,6 +3287,37 @@
           "bindingTaken": "{{binding}}: Eine andere Instanz dieser Umgebung belegt diesen Abschnitt bereits.",
           "deploymentOutOfRuleUnnamed": "Eine Bereitstellung dieser Instanz bedient keines dieser Unternehmen ({{companies}})."
         }
+      },
+      "routeChange": {
+        "title": "Route ändern",
+        "fieldChange": "{{field}}: {{from}} → {{to}}",
+        "nothingRemoved": "Nichts wird entfernt. Die Instanzen und ihre Bindungen bleiben erhalten.",
+        "instancesRemoved_one": "{{count}} Instanz entfernt",
+        "instancesRemoved_other": "{{count}} Instanzen entfernt",
+        "bindingsRemoved_one": "{{count}} Bindung entfernt",
+        "bindingsRemoved_other": "{{count}} Bindungen entfernt",
+        "bindingOf": "{{instance}}: {{binding}}",
+        "connectionsUnlinked_one": "{{count}} Netzwerkverbindung ohne Verknüpfung mit einer Schnittstelle",
+        "connectionsUnlinked_other": "{{count}} Netzwerkverbindungen ohne Verknüpfung mit einer Schnittstelle",
+        "legsCreated": "Erstellte Abschnitte: {{names}}",
+        "rulesHeading": "Zuordnungsregeln, die auf einen entfernten Abschnitt beschränkt sind",
+        "ruleOfLeg": "{{rule}} ({{leg}})",
+        "ruleUnnamed": "Zuordnungsregel {{number}}",
+        "ruleRemove": "Regel entfernen",
+        "rulesToPlace": "Wählen Sie für jede Zuordnungsregel einen Abschnitt der neuen Route oder ihre Entfernung.",
+        "unknownApplication": "unbekannte Anwendung",
+        "blockers": {
+          "deploymentOutOfRule": "{{leg}}: Die Bereitstellung {{deployment}} bedient keines der Unternehmen ihrer Instanz.",
+          "deploymentOutOfRuleUnnamed": "Eine Bereitstellung dieser Schnittstelle bedient keines der Unternehmen ihrer Instanz.",
+          "wrongApplication": "{{leg}}: Die Bereitstellung {{deployment}} gehört nicht zur neuen Anwendung.",
+          "wrongApplicationUnnamed": "Eine Bereitstellung dieser Schnittstelle gehört nicht zur neuen Anwendung.",
+          "middlewareNotDeclared": "{{leg}}: Die Middleware {{deployment}} gehört nicht zu den Middleware-Anwendungen der Schnittstelle.",
+          "middlewareNotDeclaredUnnamed": "Eine Middleware dieser Schnittstelle gehört nicht mehr zu ihren Middleware-Anwendungen.",
+          "sharing": "Eine Halbschnittstelle dieser Schnittstelle passt nicht zu den neuen Anwendungen.",
+          "path": "Eine Bindung dieser Schnittstelle passt nicht zur neuen Route.",
+          "legTypeAbsent": "Die neue Route hat für eine Zuordnungsregel keinen Abschnitt dieses Typs.",
+          "other": "Diese Änderung ist an dieser Schnittstelle nicht möglich."
+        }
       }
     },
     "location": {

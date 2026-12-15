@@ -19,6 +19,9 @@ import RecordDeleteButton from '../../components/workspace/RecordDeleteButton';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
 import InterfaceBindingsMatrix from './components/InterfaceBindingsMatrix';
 import InterfaceInstancesTab from './components/interface-instances/InterfaceInstancesTab';
+import RouteChangeDialog from './components/interface-changes-route/RouteChangeDialog';
+import { routeChangeOf } from './components/interface-changes-route/routeChange';
+import type { InterfaceRouteChangeCommand } from '../../api/endpoints/interfaceChanges';
 import ApplicationCompanyRemovalDialog, { companyRemovalOf, type CompanyRemoval } from './components/ApplicationCompanyRemovalDialog';
 import type {
   InterfaceCompany,
@@ -329,7 +332,10 @@ export default function InterfaceWorkspacePage() {
     }
   }, [addToRecent, data?.id, data?.interface_reference, data?.name]);
 
-  const writePatch = React.useCallback(async (patch: Partial<InterfaceDetail>) => {
+  // A route, source, target or middleware the server only takes with its preview: the change asked for.
+  const [routeChange, setRouteChange] = React.useState<InterfaceRouteChangeCommand | null>(null);
+  /** Resolves `false` when nothing was written: the route change waits for its preview. */
+  const writePatch = React.useCallback(async (patch: Partial<InterfaceDetail>): Promise<void | false> => {
     if (isCreate) {
       applyLocalPatch(patch, { markCreateDirty: true });
       if (patch.name !== undefined && String(patch.name).trim()) setCreateTitleError(null);
@@ -354,15 +360,21 @@ export default function InterfaceWorkspacePage() {
         replaceCurrent(response.data);
       }
     } catch (panelError) {
+      // The interface shows what it holds; the change asked for opens on its preview.
       replaceCurrent(previous);
+      const asked = instanceModel && previous.id ? routeChangeOf(panelError, previous.id, patch) : null;
+      if (asked) {
+        setRouteChange(asked);
+        return false;
+      }
       throw panelError;
     }
-  }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, isCreate, replaceCurrent, t]);
+  }, [applyLocalPatch, canManage, getCurrentState, instanceModel, interfaceApiId, isCreate, replaceCurrent, t]);
 
   // The top bar says the interface's saves: Saving while one is on its way, then Saved. What a draft
   // holds is not a save, and a draft shows no save state anyway.
   const persistPatch = React.useCallback(
-    (patch: Partial<InterfaceDetail>) => isCreate ? writePatch(patch) : track(writePatch(patch)),
+    async (patch: Partial<InterfaceDetail>) => { await (isCreate ? writePatch(patch) : track(writePatch(patch))); },
     [isCreate, track, writePatch],
   );
 
@@ -822,6 +834,14 @@ export default function InterfaceWorkspacePage() {
           working={companyRemovalWorking}
           onConfirm={() => { void confirmCompanyRemoval(); }}
           onCancel={() => setCompanyRemoval(null)}
+        />
+      )}
+      {instanceModel && current?.id && (
+        <RouteChangeDialog
+          intf={current}
+          command={routeChange}
+          onClose={() => setRouteChange(null)}
+          onApplied={() => { setRouteChange(null); void load(); }}
         />
       )}
       <PortfolioDetailWorkspaceShell

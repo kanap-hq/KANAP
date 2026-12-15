@@ -3287,6 +3287,37 @@
           "bindingTaken": "{{binding}}: otra instancia de este entorno ya ocupa este tramo.",
           "deploymentOutOfRuleUnnamed": "Un despliegue de esta instancia no da servicio a ninguna de estas empresas ({{companies}})."
         }
+      },
+      "routeChange": {
+        "title": "Cambiar la ruta",
+        "fieldChange": "{{field}}: {{from}} → {{to}}",
+        "nothingRemoved": "No se elimina nada. Las instancias y sus enlaces se conservan.",
+        "instancesRemoved_one": "{{count}} instancia eliminada",
+        "instancesRemoved_other": "{{count}} instancias eliminadas",
+        "bindingsRemoved_one": "{{count}} enlace eliminado",
+        "bindingsRemoved_other": "{{count}} enlaces eliminados",
+        "bindingOf": "{{instance}}: {{binding}}",
+        "connectionsUnlinked_one": "{{count}} conexión de red queda sin ningún vínculo de interfaz",
+        "connectionsUnlinked_other": "{{count}} conexiones de red quedan sin ningún vínculo de interfaz",
+        "legsCreated": "Tramos creados: {{names}}",
+        "rulesHeading": "Reglas de mapeo limitadas a un tramo eliminado",
+        "ruleOfLeg": "{{rule}} ({{leg}})",
+        "ruleUnnamed": "Regla de mapeo {{number}}",
+        "ruleRemove": "Eliminar la regla",
+        "rulesToPlace": "Elija, para cada regla de mapeo, un tramo de la nueva ruta o su eliminación.",
+        "unknownApplication": "aplicación desconocida",
+        "blockers": {
+          "deploymentOutOfRule": "{{leg}}: el despliegue {{deployment}} no da servicio a ninguna de las empresas de su instancia.",
+          "deploymentOutOfRuleUnnamed": "Un despliegue de esta interfaz no da servicio a ninguna de las empresas de su instancia.",
+          "wrongApplication": "{{leg}}: el despliegue {{deployment}} no pertenece a la nueva aplicación.",
+          "wrongApplicationUnnamed": "Un despliegue de esta interfaz no pertenece a la nueva aplicación.",
+          "middlewareNotDeclared": "{{leg}}: el middleware {{deployment}} no está entre las aplicaciones middleware de la interfaz.",
+          "middlewareNotDeclaredUnnamed": "Un middleware de esta interfaz ya no está entre sus aplicaciones middleware.",
+          "sharing": "Una media interfaz de esta interfaz no corresponde a las nuevas aplicaciones.",
+          "path": "Un enlace de esta interfaz no corresponde a la nueva ruta.",
+          "legTypeAbsent": "La nueva ruta no tiene ningún tramo de este tipo para una regla de mapeo.",
+          "other": "Este cambio no se puede hacer en esta interfaz."
+        }
       }
     },
     "location": {

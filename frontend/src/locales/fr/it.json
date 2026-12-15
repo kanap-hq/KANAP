@@ -3287,6 +3287,37 @@
           "bindingTaken": "{{binding}} : une autre instance de ce rattachement occupe déjà ce tronçon.",
           "deploymentOutOfRuleUnnamed": "Un déploiement de cette instance ne sert aucune de ces sociétés ({{companies}})."
         }
+      },
+      "routeChange": {
+        "title": "Changer la route",
+        "fieldChange": "{{field}} : {{from}} → {{to}}",
+        "nothingRemoved": "Rien n'est supprimé. Les instances et leurs liaisons restent.",
+        "instancesRemoved_one": "{{count}} instance supprimée",
+        "instancesRemoved_other": "{{count}} instances supprimées",
+        "bindingsRemoved_one": "{{count}} liaison supprimée",
+        "bindingsRemoved_other": "{{count}} liaisons supprimées",
+        "bindingOf": "{{instance}} : {{binding}}",
+        "connectionsUnlinked_one": "{{count}} connexion réseau n'a plus aucun lien d'interface",
+        "connectionsUnlinked_other": "{{count}} connexions réseau n'ont plus aucun lien d'interface",
+        "legsCreated": "Tronçons créés : {{names}}",
+        "rulesHeading": "Règles de mappage limitées à un tronçon supprimé",
+        "ruleOfLeg": "{{rule}} ({{leg}})",
+        "ruleUnnamed": "Règle de mappage {{number}}",
+        "ruleRemove": "Supprimer la règle",
+        "rulesToPlace": "Choisissez, pour chaque règle de mappage, un tronçon de la nouvelle route ou sa suppression.",
+        "unknownApplication": "application inconnue",
+        "blockers": {
+          "deploymentOutOfRule": "{{leg}} : le déploiement {{deployment}} ne dessert aucune des sociétés de son instance.",
+          "deploymentOutOfRuleUnnamed": "Un déploiement de cette interface ne dessert aucune des sociétés de son instance.",
+          "wrongApplication": "{{leg}} : le déploiement {{deployment}} n'appartient pas à la nouvelle application.",
+          "wrongApplicationUnnamed": "Un déploiement de cette interface n'appartient pas à la nouvelle application.",
+          "middlewareNotDeclared": "{{leg}} : le middleware {{deployment}} ne fait pas partie des applications middleware de l'interface.",
+          "middlewareNotDeclaredUnnamed": "Un middleware de cette interface ne fait plus partie de ses applications middleware.",
+          "sharing": "Une demi-interface de cette interface ne correspond pas aux nouvelles applications.",
+          "path": "Une liaison de cette interface ne correspond pas à la nouvelle route.",
+          "legTypeAbsent": "La nouvelle route n'a pas de tronçon de ce type pour une règle de mappage.",
+          "other": "Ce changement ne peut pas être fait sur cette interface."
+        }
       }
     },
     "location": {

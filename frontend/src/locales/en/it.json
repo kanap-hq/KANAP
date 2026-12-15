@@ -3287,6 +3287,37 @@
           "bindingTaken": "{{binding}}: another instance of this environment already holds this leg.",
           "deploymentOutOfRuleUnnamed": "A deployment of this instance serves none of these companies ({{companies}})."
         }
+      },
+      "routeChange": {
+        "title": "Change the route",
+        "fieldChange": "{{field}}: {{from}} → {{to}}",
+        "nothingRemoved": "Nothing is removed. The instances and their bindings stay.",
+        "instancesRemoved_one": "{{count}} instance removed",
+        "instancesRemoved_other": "{{count}} instances removed",
+        "bindingsRemoved_one": "{{count}} binding removed",
+        "bindingsRemoved_other": "{{count}} bindings removed",
+        "bindingOf": "{{instance}}: {{binding}}",
+        "connectionsUnlinked_one": "{{count}} network connection left without any interface link",
+        "connectionsUnlinked_other": "{{count}} network connections left without any interface link",
+        "legsCreated": "Legs created: {{names}}",
+        "rulesHeading": "Mapping rules limited to a removed leg",
+        "ruleOfLeg": "{{rule}} ({{leg}})",
+        "ruleUnnamed": "Mapping rule {{number}}",
+        "ruleRemove": "Remove the rule",
+        "rulesToPlace": "Choose a leg of the new route, or the removal, for each mapping rule.",
+        "unknownApplication": "unknown application",
+        "blockers": {
+          "deploymentOutOfRule": "{{leg}}: the deployment {{deployment}} serves none of the companies of its instance.",
+          "deploymentOutOfRuleUnnamed": "A deployment of this interface serves none of the companies of its instance.",
+          "wrongApplication": "{{leg}}: the deployment {{deployment}} does not belong to the new application.",
+          "wrongApplicationUnnamed": "A deployment of this interface does not belong to the new application.",
+          "middlewareNotDeclared": "{{leg}}: the middleware {{deployment}} is not among the middleware applications of the interface.",
+          "middlewareNotDeclaredUnnamed": "A middleware of this interface is no longer among its middleware applications.",
+          "sharing": "A half-interface of this interface does not fit the new applications.",
+          "path": "A binding of this interface does not fit the new route.",
+          "legTypeAbsent": "The new route has no leg of this type for a mapping rule.",
+          "other": "This change cannot be made on this interface."
+        }
       }
     },
     "location": {
