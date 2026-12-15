@@ -226,10 +226,11 @@ function counted(usages: InventoryUsage[]): Counts {
  * The "Legs" inventory of a middleware application: one line per definition of this middleware, with or without
  * flow or configuration, and one line per private extract or load leg that a usage runs through a deployment of this
  * middleware (or, without any usage, whose interface declares this middleware alone). Lines are paged, in a stable
- * order, before their configurations and cells are read.
+ * order, before their configurations and cells are read. With `definitionId`, only the line of that definition.
  */
 export async function readMiddlewareLegInventory(
   mg: EntityManager, tenantId: string, reader: InterfaceUsageReader, applicationId: string, page: MiddlewareLegPage,
+  definitionId?: string,
 ): Promise<{ items: MiddlewareLegLine[]; total: number }> {
   const appId = await openApplication(mg, tenantId, reader, applicationId);
   const { limit, offset } = page ?? {};
@@ -249,13 +250,13 @@ export async function readMiddlewareLegInventory(
        SELECT 'definition' AS kind, sl.id AS shared_leg_id, sl.name AS shared_leg_name, NULL::uuid AS interface_leg_id,
               NULL::uuid AS interface_id, sl.leg_type, sl.business_application_id AS business_id, sl.name AS label
          FROM interface_shared_legs sl
-        WHERE sl.tenant_id = $1 AND sl.middleware_application_id = $2
+        WHERE sl.tenant_id = $1 AND sl.middleware_application_id = $2 AND ($5::uuid IS NULL OR sl.id = $5)
        UNION ALL
        SELECT 'private_leg', NULL, NULL, l.id, i.id, l.leg_type,
               CASE l.leg_type WHEN 'extract' THEN i.source_application_id ELSE i.target_application_id END, i.name
          FROM interface_legs l
          JOIN interfaces i ON i.tenant_id = l.tenant_id AND i.id = l.interface_id
-        WHERE l.tenant_id = $1 AND l.shared_leg_id IS NULL AND l.leg_type IN ('extract', 'load')
+        WHERE l.tenant_id = $1 AND l.shared_leg_id IS NULL AND l.leg_type IN ('extract', 'load') AND $5::uuid IS NULL
           AND (EXISTS (SELECT 1 FROM interface_bindings b
                  JOIN app_instances m ON m.tenant_id = b.tenant_id AND m.id = ${middlewareEnd}
                 WHERE ${legBinding} AND m.application_id = $2)
@@ -273,7 +274,7 @@ export async function readMiddlewareLegInventory(
      SELECT (SELECT count(*)::int FROM ordered) AS total,
             COALESCE((SELECT json_agg(o ORDER BY o.position) FROM (
               SELECT * FROM ordered ORDER BY position LIMIT $3 OFFSET $4) o), '[]'::json) AS lines`,
-    [tenantId, appId, limit, offset],
+    [tenantId, appId, limit, offset, definitionId ?? null],
   );
   if (!lines.length) return { items: [], total };
 

@@ -187,7 +187,15 @@ export class InterfacesCrudService extends InterfacesBaseService {
       data.configuration_count = new Set(bindings.map((row) => row.configuration_key)).size;
       data.shared_leg_count = new Set(legs.map((leg) => leg.shared_leg_id).filter(Boolean)).size;
       if (include.has('instances')) {
-        data.instances = paths.map((path) => ({ ...path, usages: path.usages.map(usageResponse) }));
+        // The companies of every instance by name, in one query.
+        const companyIds = [...new Set(paths.flatMap((path) => path.effective_company_ids))];
+        const names = new Map<string, string>((companyIds.length ? await mg.query(
+          'SELECT id, name FROM companies WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [entity.tenant_id, companyIds],
+        ) : []).map((row: { id: string; name: string }) => [row.id, row.name]));
+        data.instances = paths.map((path) => ({
+          ...path, usages: path.usages.map(usageResponse),
+          effective_companies: path.effective_company_ids.filter((id) => names.has(id)).map((id) => ({ id, name: names.get(id)! })),
+        }));
         data.unassigned_bindings = bindings.filter((row) => row.anomalies.includes('missing_interface_instance')).map(usageResponse);
       }
       if (include.has('environment_coverage')) {
