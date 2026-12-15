@@ -45,6 +45,14 @@ export function detailReader(query: Query, reader: InterfaceUsageReader): Interf
   return values.some((value) => USAGE_INCLUDES.includes(value)) ? reader : undefined;
 }
 
+/**
+ * `interface_instance_ids` of a duplicate and its preview: the instances a copy for a company starts
+ * from. While the interface model is closed it is ignored, as the other parameters of the model are.
+ */
+export function copyInstanceSelection(body: { interface_instance_ids?: unknown } | undefined): unknown {
+  return Features.INTERFACE_TARGET_MODEL ? body?.interface_instance_ids : undefined;
+}
+
 const SELECTION_FIELDS = ['environment', 'used_environment', 'exclude_environment', 'outside_interface_instance_environment',
   'cross_environment', 'cross_source_environment', 'cross_target_environment', 'companies', 'app_instance_id',
   'app_instance_role', 'application_id', 'application_role'];

@@ -11,7 +11,7 @@ import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../../.
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import type { InterfaceDetail } from '../interface-workspace/types';
-import SharingScope, { lineSx, listSx } from './SharingScope';
+import SharingScope, { gateOnScope, lineSx, listSx, useScopeReads } from './SharingScope';
 import {
   LEG_PROPERTIES, SHARED_LEGS_KEY, useSharedLegCandidates, useSharingWords,
   type CandidateFilters, type LegProperty, type SharedLeg, type SharingLeg,
@@ -127,6 +127,8 @@ export default function LegSharingActions({ leg, intf, middlewareName, reuse, on
     void queryClient.invalidateQueries({ queryKey: [SHARED_LEGS_KEY] });
     onApplied();
   });
+  // The scope a reuse or an edit names: its confirmation waits for the reads that name it.
+  const scopeReads = useScopeReads(intf.id, gesture === 'edit' ? leg.shared_leg_id ?? null : null, gesture === 'reuse' || gesture === 'edit');
   const start = (next: Gesture, command: InterfaceSharingCommand) => {
     setMenu(null);
     setGesture(next);
@@ -274,7 +276,7 @@ export default function LegSharingActions({ leg, intf, middlewareName, reuse, on
       )}
       {gesture && (
         <InterfaceChangeDialog
-          change={change}
+          change={gateOnScope(change, scopeReads.state)}
           title={text(`${gesture}.title`)}
           confirmLabel={text(`${gesture}.confirm`)}
           renderEffects={effects}

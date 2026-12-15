@@ -765,7 +765,7 @@
       "duplicateDialogTitle": "Duplicar interfaz",
       "duplicateDescription": "Crear una copia de \"{{name}}\".",
       "copyEnvBindings": "Copiar enlaces de entorno",
-      "copyEnvBindingsDescription": "Las conexiones de instancia se conservarán, pero los detalles específicos del entorno (endpoints, autenticación, nombres de jobs) se borrarán.",
+      "copyEnvBindingsDescription": "Cada enlace se copia como propuesto, con sus despliegues de origen y destino y su herramienta de integración. Los puntos de conexión, la autenticación, los nombres de job y los demás detalles de su entorno quedan vacíos.",
       "duplicating": "Duplicando…",
       "duplicate": "Duplicar",
       "columns": {
@@ -800,7 +800,14 @@
       "duplicateReason": {
         "tie": "varios despliegues de {{side}} sirven a la empresa",
         "noDeployment": "ningún despliegue de {{side}} sirve a la empresa"
-      }
+      },
+      "duplicateBindingLeftOut": "no copiado, {{reason}}",
+      "duplicateInstances": "Instancias que copiar",
+      "duplicateInstanceNotCopied": "Ninguno de sus enlaces se puede copiar: esta instancia no se crea.",
+      "duplicateInstancesChanged": "Las instancias de esta interfaz han cambiado mientras tanto. Cierre esta ventana y vuelva a abrirla.",
+      "duplicateNotSelected": "No copiado (fuera de la selección)",
+      "duplicateUnassigned_one": "{{count}} enlace sin instancia en {{environment}}",
+      "duplicateUnassigned_other": "{{count}} enlaces sin instancia en {{environment}}"
     },
     "locations": {
       "title": "Ubicaciones",
@@ -1890,7 +1897,23 @@
         "viaNames": "vía {{names}}",
         "unbound": "Sin entorno",
         "unboundHint": "Sin enlace en ningún entorno. Añada un enlace en la ficha de la interfaz.",
-        "loadFailed": "No se pudieron cargar las interfaces."
+        "loadFailed": "No se pudieron cargar las interfaces.",
+        "instances": {
+          "instance": "Instancia",
+          "role": "Rol",
+          "counterpart": "Otra aplicación",
+          "roles": {
+            "source": "Origen",
+            "middleware": "Middleware",
+            "target": "Destino"
+          },
+          "outside": "Entorno {{environment}}, usa este despliegue {{used}}",
+          "noBindingHere": "Sin enlace en esta aplicación",
+          "together_one": "{{label}} · {{count}} instancia",
+          "together_other": "{{label}} · {{count}} instancias",
+          "unknownDeployment": "Despliegue desconocido",
+          "withheld": "Interfaces no legibles con sus permisos."
+        }
       },
       "deployments": {
         "addDeployment": "Añadir despliegue",
@@ -3292,11 +3315,22 @@
           "middlewareNotDeclared": "Este despliegue no pertenece a ningún middleware de la interfaz.",
           "legOutOfRoute": "Este tramo ya no corresponde a la ruta de la interfaz.",
           "bindingTakenHere": "Otra instancia de este entorno ya ocupa este tramo.",
+          "bindingTakenLegs_one": "Otra instancia de este entorno ya ocupa este tramo: {{legs}}.",
+          "bindingTakenLegs_other": "Otra instancia de este entorno ya ocupa estos tramos: {{legs}}.",
           "cellMiddleware": "Un enlace de este tramo usa otro middleware que su media interfaz.",
           "cellApplication": "Un enlace de este tramo usa otra aplicación de negocio que su media interfaz."
         },
         "add": "Añadir una instancia",
         "addIn": "Añadir una instancia en {{environment}}",
+        "forCompany": {
+          "action": "Añadir una instancia para una empresa",
+          "title": "Añadir una instancia para una empresa a partir de {{name}}",
+          "company": "Empresa",
+          "twin_one": "{{names}} ya está restringida a esta empresa.",
+          "twin_other": "{{names}} ya están restringidas a esta empresa.",
+          "private_one": "Los nuevos enlaces son privados. {{names}} se queda con las instancias que la usan.",
+          "private_other": "Los nuevos enlaces son privados. {{names}} se quedan con las instancias que las usan."
+        },
         "instanceRemoved": "La instancia {{name}} se elimina con su último enlace.",
         "path": {
           "choose": "Elegir un despliegue",
@@ -3318,7 +3352,68 @@
         },
         "attachment": "Entorno",
         "choose": "Elegir",
-        "changedMeanwhile": "Este elemento cambió mientras tanto. La interfaz muestra ahora su estado actual."
+        "changedMeanwhile": "Este elemento cambió mientras tanto. La interfaz muestra ahora su estado actual.",
+        "scopeUnread": "No se pudieron leer las interfaces a las que afecta este cambio.",
+        "sharedConfig": {
+          "gapLine": "{{change}}: {{gap}}",
+          "toolGone": "La herramienta de integración elegida ya no existe. Elija otra.",
+          "makeIndependent": "Hacer independiente",
+          "use": "Usar una configuración compartida",
+          "none": "Ninguna configuración compartida compatible.",
+          "choicesFailed": "No se pudieron leer las configuraciones compartidas.",
+          "inEnvironment": "En {{environment}}",
+          "otherEnvironments": "Otros entornos",
+          "usedIn": "Usada en {{environments}}",
+          "otherDeployment": "otro despliegue",
+          "otherApplication": "otra aplicación",
+          "lifecycleKept": "La instancia {{name}} conserva su ciclo de vida ({{lifecycle}}).",
+          "attach": {
+            "compared": "Valores del enlace → valores de la configuración:",
+            "same": "El enlace ya tiene los valores de esta configuración.",
+            "takes": "El enlace toma los valores de esta configuración, con el estado {{status}}.",
+            "lost": "Valores que se pierden con este reemplazo: {{fields}}",
+            "linksLost_one": "Se pierde {{count}} vínculo con una conexión de red.",
+            "linksLost_other": "Se pierden {{count}} vínculos con conexiones de red.",
+            "linksLostNamed_one": "Se pierde {{count}} vínculo con una conexión de red: {{names}}.",
+            "linksLostNamed_other": "Se pierden {{count}} vínculos con conexiones de red: {{names}}.",
+            "replace": "Reemplazar",
+            "confirm": "Usar"
+          },
+          "detach": {
+            "keeps": "El enlace conserva sus valores como propios.",
+            "links_one": "Se copia {{count}} vínculo de conexión en este enlace.",
+            "links_other": "Se copian {{count}} vínculos de conexión en este enlace.",
+            "stays": "La configuración compartida sigue en uso por",
+            "unused": "Ninguna otra instancia usa esta configuración compartida. Sigue disponible."
+          },
+          "edit": {
+            "linksToCheck_one": "{{count}} vínculo con una conexión de red sigue en la configuración: revíselo.",
+            "linksToCheck_other": "{{count}} vínculos con conexiones de red siguen en la configuración: revíselos."
+          },
+          "links": {
+            "title": "Conexiones de red",
+            "none": "Ninguna conexión de red.",
+            "loadFailed": "No se pudieron leer las conexiones de red.",
+            "withheld": "Leer las conexiones de red requiere acceso a Infraestructura.",
+            "remove": "Quitar {{name}}",
+            "addTitle": "Añadir una conexión de red",
+            "removeTitle": "Quitar una conexión de red",
+            "adds": "El vínculo con {{name}} se añade para cada enlace que usa esta configuración.",
+            "removes": "El vínculo con {{name}} se quita para cada enlace que usa esta configuración.",
+            "connectionGone": "Esta conexión ya no existe. Elija otra.",
+            "refine": "Hay más conexiones que coinciden: afine la búsqueda.",
+            "searchFailed": "No se pudieron leer las conexiones."
+          },
+          "blockers": {
+            "INTERFACE_SHARING_BINDING_SHARED": "Este enlace ya usa una configuración compartida. Hágalo independiente primero.",
+            "INTERFACE_SHARING_BINDING_PRIVATE": "Este enlace ya no usa una configuración compartida.",
+            "INTERFACE_SHARING_OTHER_DEFINITION": "Esta configuración pertenece a otra media interfaz distinta de la de este tramo.",
+            "INTERFACE_SHARING_CONFIGURATION_APPLICATION": "Un despliegue de esta configuración no es de la aplicación que exige su media interfaz.",
+            "INTERFACE_SHARED_LINK_TAKEN": "Esta configuración ya está vinculada a esta conexión.",
+            "INTERFACE_SHARING_LINK_PRIVATE": "Este vínculo pertenece a un solo enlace. Quítelo de ese enlace.",
+            "outOfRule": "Un despliegue de esta configuración no da servicio a ninguna de las empresas de una instancia que la usa."
+          }
+        }
       },
       "series": {
         "open": "Crear una serie",
@@ -3409,6 +3504,48 @@
           "modelInstancesReached_other": "{{count}} instancias de esta interfaz se ven afectadas: {{names}}",
           "linksMoved_one": "{{count}} vínculo con una conexión de red pasa a la configuración compartida",
           "linksMoved_other": "{{count}} vínculos con conexiones de red pasan a la configuración compartida"
+        }
+      },
+      "routeChange": {
+        "titles": {
+          "route": "Cambiar la ruta",
+          "applications": "Cambiar las aplicaciones",
+          "middleware": "Cambiar las aplicaciones middleware",
+          "applicationsAndMiddleware": "Cambiar las aplicaciones y el middleware"
+        },
+        "fieldChange": "{{field}}: {{from}} → {{to}}",
+        "nothingRemoved": "No se elimina nada. Las instancias y sus enlaces se conservan.",
+        "instancesRemoved_one": "{{count}} instancia eliminada",
+        "instancesRemoved_other": "{{count}} instancias eliminadas",
+        "bindingsRemoved_one": "{{count}} enlace eliminado",
+        "bindingsRemoved_other": "{{count}} enlaces eliminados",
+        "bindingOf": "{{instance}}: {{binding}}",
+        "connectionsUnlinked_one": "{{count}} conexión de red queda sin ningún vínculo de interfaz",
+        "connectionsUnlinked_other": "{{count}} conexiones de red quedan sin ningún vínculo de interfaz",
+        "legsReplaced": "Los tramos actuales, con su tipo de disparador, patrón, formato y nombre del trabajo, se sustituyen por los tramos de la nueva ruta: {{names}}.",
+        "rulesHeading": "Reglas de mapeo limitadas a un tramo eliminado",
+        "ruleOfLeg": "{{rule}} ({{leg}})",
+        "ruleUnnamed": "Regla de mapeo {{number}}",
+        "ruleRemove": "Eliminar la regla",
+        "rulesToPlace": "Elija, para cada regla de mapeo, un tramo de la nueva ruta o su eliminación.",
+        "forAllRules": "Para cada regla sin elección",
+        "forAllApply": "Aplicar",
+        "rulesUnreadable": "Sus permisos no permiten leer los títulos de estas reglas de mapeo: aparecen numeradas.",
+        "connectionsUnreadable": "Sus permisos no permiten leer los nombres de estas conexiones de red.",
+        "removedMeanwhile": "Una aplicación, una regla de mapeo o la propia interfaz se eliminó mientras tanto.",
+        "notPossible": "Esta interfaz conserva una aplicación de origen y una de destino: elija otra en lugar de dejar el campo vacío.",
+        "unknownApplication": "aplicación desconocida",
+        "blockers": {
+          "deploymentOutOfRule": "{{leg}}: el despliegue {{deployment}} no da servicio a ninguna de las empresas de su instancia.",
+          "deploymentOutOfRuleUnnamed": "Un despliegue de esta interfaz no da servicio a ninguna de las empresas de su instancia.",
+          "wrongApplication": "{{leg}}: el despliegue {{deployment}} no pertenece a la nueva aplicación.",
+          "wrongApplicationUnnamed": "Un despliegue de esta interfaz no pertenece a la nueva aplicación.",
+          "middlewareNotDeclared": "{{leg}}: el middleware {{deployment}} no está entre las aplicaciones middleware de la interfaz.",
+          "middlewareNotDeclaredUnnamed": "Un middleware de esta interfaz ya no está entre sus aplicaciones middleware.",
+          "sharing": "Una media interfaz de esta interfaz no corresponde a las nuevas aplicaciones.",
+          "path": "Un enlace de esta interfaz no corresponde a este cambio.",
+          "legTypeAbsent": "La nueva ruta no tiene ningún tramo de este tipo para una regla de mapeo.",
+          "other": "Este cambio no se puede hacer en esta interfaz."
         }
       }
     },

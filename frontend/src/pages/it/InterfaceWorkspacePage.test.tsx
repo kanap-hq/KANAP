@@ -38,14 +38,27 @@ vi.mock('./components/InterfaceBindingsMatrix', () => ({ default: () => <div dat
 const model = vi.hoisted(() => ({ on: false }));
 vi.mock('../../config/useInterfaceTargetModel', () => ({ useInterfaceTargetModel: () => model.on }));
 vi.mock('./components/interface-instances/InterfaceInstancesTab', () => ({ default: () => <div data-testid="instances-tab" /> }));
+// The route change window, as the page opens it: the command it hands it, and its two ends.
+vi.mock('./components/interface-changes-route/RouteChangeDialog', () => ({
+  default: ({ command, onClose, onApplied }: { command: unknown; onClose: () => void; onApplied: () => void }) => (command ? (
+    <div data-testid="route-change">
+      <pre data-testid="route-command">{JSON.stringify(command)}</pre>
+      <button type="button" onClick={onClose}>cancel route change</button>
+      <button type="button" onClick={onApplied}>route changed</button>
+    </div>
+  ) : null),
+}));
+const routeFlow = vi.hoisted(() => ({ refusals: [] as unknown[], patch: {} as Record<string, unknown> }));
 vi.mock('./components/interface-series/InterfaceSeriesDialog', () => ({ default: () => <div data-testid="series-dialog" /> }));
 // The draft's fields: each button fills one, as the real pickers would.
 vi.mock('./workspace/InterfaceFlowTab', () => ({
   default: ({ onPatch, missingFields, data, onReplaceLegs }: {
     onPatch: (patch: Record<string, unknown>) => Promise<void>; missingFields?: ReadonlySet<string>;
-    data?: { legs?: Array<Record<string, unknown>> } | null; onReplaceLegs: (legs: Array<Record<string, unknown>>) => Promise<void>;
+    data?: { legs?: Array<Record<string, unknown>>; integration_route_type?: string } | null; onReplaceLegs: (legs: Array<Record<string, unknown>>) => Promise<void>;
   }) => (
     <div data-testid="flow-tab">
+      <div data-testid="route">{data?.integration_route_type}</div>
+      <button type="button" onClick={() => { onPatch(routeFlow.patch).catch((error) => { routeFlow.refusals.push(error); }); }}>change route</button>
       <div data-testid="legs">{(data?.legs ?? []).map((leg) => `${leg.id}:${leg.shared_leg_id ?? 'private'}:${leg.trigger_type}`).join(' ')}</div>
       <button type="button" onClick={() => void onReplaceLegs((data?.legs ?? []).map((leg) => (leg.shared_leg_id ? leg : { ...leg, trigger_type: `${leg.trigger_type}+` })))}>change private leg</button>
       <div data-creation-field="source"><input aria-label="source" data-missing={String(!!missingFields?.has('source'))} /></div>
@@ -55,7 +68,12 @@ vi.mock('./workspace/InterfaceFlowTab', () => ({
     </div>
   ),
 }));
-vi.mock('./workspace/InterfaceMappingTab', () => ({ default: () => null }));
+// The mapping tab keeps its rules in its own state: each mount is a new read of them.
+const mappingTab = vi.hoisted(() => ({ mounts: 0 }));
+vi.mock('./workspace/InterfaceMappingTab', async () => {
+  const { useEffect } = await import('react');
+  return { default: function MappingTab() { useEffect(() => { mappingTab.mounts += 1; }, []); return <div data-testid="mapping-tab" />; } };
+});
 vi.mock('./workspace/InterfaceMetadataBar', () => ({ default: () => null }));
 vi.mock('./workspace/InterfaceOverviewTab', () => ({ default: () => null }));
 vi.mock('./workspace/InterfacePropertyPanel', () => ({
@@ -615,6 +633,123 @@ describe('InterfaceWorkspacePage legs with the interface model', () => {
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
     const sent = patch.mock.calls[1][1] as { items: Array<Record<string, unknown>> };
     expect(sent.items.find((item) => item.id === 'leg-s')).toEqual({ id: 'leg-s', trigger_type: 'realtime', integration_pattern: 'api', data_format: 'json', job_name: null });
+  });
+});
+
+describe('InterfaceWorkspacePage route change', () => {
+  const ID = 'b3f1c2d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+  const HUB = '1a2b3c4d-1111-4aaa-8bbb-000000000003';
+  // The interface's own reads, by its id or by the address the page shows (`INT-1` once loaded).
+  const reads = () => get.mock.calls.filter(([url]) => [`/interfaces/${ID}`, '/interfaces/int-1', '/interfaces/INT-1'].includes(url)).length;
+  // As `applicationConflict` answers it from the field write (`interfaces-crud.service.ts`).
+  const previewRequired = {
+    response: { status: 409, data: { code: 'INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED', message: 'This change reaches shared or several flows of the interface. Preview it before applying it.' } },
+  };
+  beforeEach(async () => {
+    auth.admin = true;
+    model.on = true;
+    await i18n.changeLanguage('en');
+    routeFlow.refusals = [];
+    routeFlow.patch = { integration_route_type: 'via_middleware', middleware_application_ids: [HUB] };
+    get.mockReset();
+    patch.mockReset();
+    get.mockImplementation(async (url: string) => (['/interfaces/int-1', '/interfaces/INT-1', `/interfaces/${ID}`].includes(url)
+      ? { data: { ...INTERFACE, id: ID } } : { data: { items: [] } }));
+  });
+  afterEach(() => { cleanup(); model.on = false; patch.mockReset(); });
+
+  it('writes a route the server takes as today, without a preview', async () => {
+    patch.mockResolvedValue({ data: {} });
+    renderRecord('/it/interfaces/int-1/flow');
+    fireEvent.click(await screen.findByRole('button', { name: 'change route' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledWith(`/interfaces/${ID}`, routeFlow.patch));
+    await waitFor(() => expect(reads()).toBe(2));
+    expect(screen.queryByTestId('route-change')).toBeNull();
+    expect(routeFlow.refusals).toEqual([]);
+  });
+
+  it('opens the preview of the values just given on the refusal that asks for it, and shows the interface as the server holds it', async () => {
+    patch.mockRejectedValue(previewRequired);
+    renderRecord('/it/interfaces/int-1/flow');
+    await screen.findByRole('heading', { name: 'Orders sync' });
+    // What the server holds meanwhile: the read after the refusal shows it, not the state kept before the write.
+    get.mockImplementation(async (url: string) => (url === '/interfaces/int-1' || url === `/interfaces/${ID}`
+      ? { data: { ...INTERFACE, id: ID, name: 'Orders sync II' } } : { data: { items: [] } }));
+    fireEvent.click(screen.getByRole('button', { name: 'change route' }));
+    expect(JSON.parse((await screen.findByTestId('route-command')).textContent ?? '')).toEqual({
+      operation: 'change_interface_route', interface_id: ID, integration_route_type: 'via_middleware', middleware_application_ids: [HUB],
+    });
+    expect(await screen.findByRole('heading', { name: 'Orders sync II' })).toBeInTheDocument();
+    expect(screen.getByTestId('route')).toHaveTextContent('direct');
+    expect(reads()).toBe(2);
+    expect(screen.getByTestId('workspace-topbar-status')).not.toHaveTextContent('saved');
+    expect(routeFlow.refusals).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'cancel route change' }));
+    await waitFor(() => expect(screen.queryByTestId('route-change')).toBeNull());
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('route')).toHaveTextContent('direct');
+  });
+
+  it('asks for the route, then the middleware, as the Flow tab writes them one at a time', async () => {
+    patch.mockRejectedValue(previewRequired);
+    routeFlow.patch = { integration_route_type: 'via_middleware' };
+    renderRecord('/it/interfaces/int-1/flow');
+    fireEvent.click(await screen.findByRole('button', { name: 'change route' }));
+    expect(JSON.parse((await screen.findByTestId('route-command')).textContent ?? '')).toEqual({
+      operation: 'change_interface_route', interface_id: ID, integration_route_type: 'via_middleware',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'cancel route change' }));
+    await waitFor(() => expect(screen.queryByTestId('route-change')).toBeNull());
+
+    routeFlow.patch = { middleware_application_ids: [HUB] };
+    fireEvent.click(screen.getByRole('button', { name: 'change route' }));
+    expect(JSON.parse((await screen.findByTestId('route-command')).textContent ?? '')).toEqual({
+      operation: 'change_interface_route', interface_id: ID, middleware_application_ids: [HUB],
+    });
+  });
+
+  it('reads the interface again once the change is written, the mapping tab having left with its tab', async () => {
+    patch.mockRejectedValue(previewRequired);
+    renderRecord('/it/interfaces/int-1/data-mapping');
+    await screen.findByRole('heading', { name: 'Orders sync' });
+    await waitFor(() => expect(mappingTab.mounts).toBeGreaterThan(0));
+    const mounted = mappingTab.mounts;
+    fireEvent.click(screen.getByRole('button', { name: 'go to flow tab' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'change route' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'route changed' }));
+    await waitFor(() => expect(reads()).toBe(3));
+    expect(screen.queryByTestId('route-change')).toBeNull();
+    // The mapping tab left with its tab: it is mounted again, and reads its rules, when it opens next.
+    expect(screen.queryByTestId('mapping-tab')).toBeNull();
+    expect(mappingTab.mounts).toBe(mounted);
+  });
+
+  it('says a change it cannot preview from here, and shows the interface as the server holds it', async () => {
+    patch.mockRejectedValue(previewRequired);
+    routeFlow.patch = { source_application_id: '' };
+    renderRecord('/it/interfaces/int-1/flow');
+    fireEvent.click(await screen.findByRole('button', { name: 'change route' }));
+    expect(await screen.findByText('This interface keeps a source and a target application: choose another one rather than leaving it empty.')).toBeInTheDocument();
+    await waitFor(() => expect(reads()).toBe(2));
+    expect(screen.queryByTestId('route-change')).toBeNull();
+    expect(routeFlow.refusals).toEqual([]);
+  });
+
+  it('keeps today\'s refusal for any other conflict, and while the model is off', async () => {
+    patch.mockRejectedValue({ response: { status: 409, data: { code: 'retry', message: 'An interface changed meanwhile. Reload the page.' } } });
+    const view = renderRecord('/it/interfaces/int-1/flow');
+    fireEvent.click(await screen.findByRole('button', { name: 'change route' }));
+    await waitFor(() => expect(routeFlow.refusals).toHaveLength(1));
+    expect(screen.queryByTestId('route-change')).toBeNull();
+    view.unmount();
+
+    model.on = false;
+    patch.mockRejectedValue(previewRequired);
+    renderRecord('/it/interfaces/int-1/flow');
+    fireEvent.click(await screen.findByRole('button', { name: 'change route' }));
+    await waitFor(() => expect(routeFlow.refusals).toHaveLength(2));
+    expect(screen.queryByTestId('route-change')).toBeNull();
   });
 });
 

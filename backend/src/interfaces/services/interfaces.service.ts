@@ -93,11 +93,11 @@ export class InterfacesService {
     return this.crudService.bulkDelete(ids, userId, opts);
   }
 
-  duplicate(id: string, tenantId: string, userId: string | null, opts?: ServiceOpts & { copyBindings?: boolean; companyId?: unknown }) {
+  duplicate(id: string, tenantId: string, userId: string | null, opts?: ServiceOpts & { copyBindings?: boolean; companyId?: unknown; interfaceInstanceIds?: unknown }) {
     return this.crudService.duplicate(id, tenantId, userId, opts);
   }
 
-  previewDuplicate(id: string, body: { company_id?: unknown }, opts?: ServiceOpts) {
+  previewDuplicate(id: string, body: { company_id?: unknown; interface_instance_ids?: unknown }, opts?: ServiceOpts) {
     return this.crudService.previewDuplicate(id, body, opts);
   }
 
