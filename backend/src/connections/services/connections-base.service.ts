@@ -564,10 +564,11 @@ export abstract class ConnectionsBaseService {
 
   /**
    * The target projection's access, null for the historical one. A connection read needs Infrastructure
-   * (refused otherwise); `false` withholds its interface data, which needs Applications.
+   * (refused otherwise, as in another tenant than the reader's); `false` withholds its interface data, which needs Applications.
    */
-  protected async interfaceReadAccess(mg: EntityManager, opts?: ConnectionReadOptions): Promise<boolean | null> {
+  protected async interfaceReadAccess(mg: EntityManager, tenantId: string, opts?: ConnectionReadOptions): Promise<boolean | null> {
     if (!opts?.usageReader) return null;
+    if (tenantId !== opts.usageReader.tenantId) throw moduleRightRequired('infrastructure', 'reader');
     const access = await readCrossReadAccess(mg, opts.usageReader);
     if (!access.infrastructure) throw moduleRightRequired('infrastructure', 'reader');
     return access.applications;

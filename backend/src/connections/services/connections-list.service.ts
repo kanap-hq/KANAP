@@ -36,7 +36,7 @@ import {
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
 import { readDeploymentDesignations, type DeploymentDesignation } from '../../app-instances/deployment-designation';
 import { connectionLinkUsagesSql } from '../../interface-connection-links/connection-link-usages';
-import { effectiveBindingValue, sharedConfigJoin } from '../../interfaces/interface-usage-read';
+import { effectiveBindingValue, effectiveLegValue, sharedConfigJoin, sharedLegJoin } from '../../interfaces/interface-usage-read';
 
 /**
  * Extended Connection type for list items with additional computed fields.
@@ -152,7 +152,7 @@ function readLinkRows(mg: EntityManager, tenantId: string, connectionId: string)
             ${effectiveBindingValue('status')} AS binding_status,
             ${effectiveBindingValue('source_endpoint')} AS source_endpoint,
             ${effectiveBindingValue('target_endpoint')} AS target_endpoint,
-            leg.leg_type, leg.integration_pattern, leg.order_index,
+            l.leg_type, ${effectiveLegValue('integration_pattern')} AS integration_pattern, l.order_index,
             i.id AS interface_id, i.interface_reference, i.interface_id AS interface_code, i.name AS interface_name,
             i.lifecycle AS interface_lifecycle, i.criticality AS interface_criticality,
             i.data_class AS interface_data_class, i.contains_pii AS interface_contains_pii,
@@ -161,11 +161,12 @@ function readLinkRows(mg: EntityManager, tenantId: string, connectionId: string)
        FROM (${connectionLinkUsagesSql('$2')}) u
        LEFT JOIN interface_bindings b ON b.tenant_id = u.tenant_id AND b.id = u.interface_binding_id
        ${sharedConfigJoin}
-       LEFT JOIN interface_legs leg ON leg.tenant_id = b.tenant_id AND leg.id = b.interface_leg_id
+       LEFT JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
+       ${sharedLegJoin}
        LEFT JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
        LEFT JOIN interface_instances p ON p.tenant_id = u.tenant_id AND p.id = u.interface_instance_id
       WHERE u.connection_id = $1
-      ORDER BY i.name ASC, b.environment ASC, leg.order_index ASC, u.link_id ASC, u.interface_binding_id ASC`,
+      ORDER BY i.name ASC, b.environment ASC, l.order_index ASC, u.link_id ASC, u.interface_binding_id ASC`,
     [connectionId, tenantId],
   );
 }
@@ -417,7 +418,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
     const tenant = this.ensureTenantId(tenantId);
     const repo = this.getRepo(opts?.manager);
     const mg = opts?.manager ?? repo.manager;
-    const applications = await this.interfaceReadAccess(mg, opts);
+    const applications = await this.interfaceReadAccess(mg, tenant, opts);
     const { page, limit, skip, sort } = parsePagination(query);
     const qb = await this.buildFilteredQuery(tenant, query, mg);
     const total = await qb.clone().getCount();
@@ -460,7 +461,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
   async effectiveRiskByIds(tenantId: string, ids: string[], opts?: ConnectionReadOptions) {
     const tenant = this.ensureTenantId(tenantId);
     const mg = opts?.manager ?? this.getRepo().manager;
-    const applications = await this.interfaceReadAccess(mg, opts);
+    const applications = await this.interfaceReadAccess(mg, tenant, opts);
     if (applications === null) return this.computeEffectiveRiskForConnections(tenant, ids.map((id) => ({ id })), mg);
     const risks = await this.readConnectionRisks(tenant, [...new Set(ids)].filter(Boolean), mg);
     return new Map([...risks].map(([id, { interface_instance_count, usage_count, link_count, ...risk }]) =>
@@ -502,7 +503,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
     const tenant = this.ensureTenantId(tenantId);
     const aid = this.normalizeRequiredText(assetId, 'assetId');
     const mg = opts?.manager ?? this.connRepo.manager;
-    const applications = await this.interfaceReadAccess(mg, opts);
+    const applications = await this.interfaceReadAccess(mg, tenant, opts);
 
     // The effective rows of this asset: its named places (an endpoint, a server, the equipment of
     // a hop) and the places its clusters carry. The rest of the item is unchanged.
@@ -622,9 +623,10 @@ export class ConnectionsListService extends ConnectionsBaseService {
   async listInterfaceLinks(connectionId: string, tenantId: string, opts?: ConnectionReadOptions) {
     const tenant = this.ensureTenantId(tenantId);
     const mg = opts?.manager ?? this.connRepo.manager;
-    const applications = await this.interfaceReadAccess(mg, opts);
-    if (applications === false) return withheld();
+    const applications = await this.interfaceReadAccess(mg, tenant, opts);
+    // Existence first: an unknown connection, or another tenant's, is not found for every reader.
     await this.ensureConnection(connectionId, tenant, mg);
+    if (applications === false) return withheld();
     const rows = await readLinkRows(mg, tenant, connectionId);
     // Each binding names its deployments, with the pieces of their labels: one environment may hold several.
     const designations = await readDeploymentDesignations(mg, tenant, rows.flatMap((r) => [r.source_instance_id, r.target_instance_id]));
@@ -689,9 +691,10 @@ export class ConnectionsListService extends ConnectionsBaseService {
   async listInterfaceLinkOptions(connectionId: string, tenantId: string, query: any, opts?: ConnectionReadOptions) {
     const tenant = this.ensureTenantId(tenantId);
     const mg = opts?.manager ?? this.connRepo.manager;
-    const applications = await this.interfaceReadAccess(mg, opts);
-    if (applications === false) return withheld();
+    const applications = await this.interfaceReadAccess(mg, tenant, opts);
+    // Existence first: an unknown connection, or another tenant's, is not found for every reader.
     await this.ensureConnection(connectionId, tenant, mg);
+    if (applications === false) return withheld();
 
     const q = String(query?.q || '').trim();
     const limit = Math.min(Math.max(Number(query?.limit) || 50, 1), 200);
@@ -706,7 +709,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
         OR i.interface_reference ILIKE $${params.length}
         OR i.interface_id ILIKE $${params.length}
         OR COALESCE(b.environment, '') ILIKE $${params.length}
-        OR COALESCE(leg.leg_type, '') ILIKE $${params.length}
+        OR COALESCE(l.leg_type, '') ILIKE $${params.length}
         OR COALESCE(${effectiveBindingValue('source_endpoint')}, '') ILIKE $${params.length}
         OR COALESCE(${effectiveBindingValue('target_endpoint')}, '') ILIKE $${params.length}
       )`;
@@ -722,16 +725,17 @@ export class ConnectionsListService extends ConnectionsBaseService {
          i.interface_id AS interface_code,
          i.name AS interface_name,
          b.environment,
-         leg.leg_type,
+         l.leg_type,
          ${effectiveBindingValue('source_endpoint')} AS source_endpoint,
          ${effectiveBindingValue('target_endpoint')} AS target_endpoint,
-         leg.integration_pattern AS pattern,
+         ${effectiveLegValue('integration_pattern')} AS pattern,
          ${effectiveBindingValue('status')} AS binding_status,
          b.source_instance_id::text AS source_instance_id,
          b.target_instance_id::text AS target_instance_id,
          b.interface_instance_id, p.name AS interface_instance_name, b.shared_config_id
        FROM interface_bindings b
-       JOIN interface_legs leg ON leg.tenant_id = b.tenant_id AND leg.id = b.interface_leg_id
+       JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
+       ${sharedLegJoin}
        JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
        ${sharedConfigJoin}
        LEFT JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
@@ -740,7 +744,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
           WHERE u.connection_id = $1 AND u.interface_binding_id = b.id
        )
        ${whereExtra}
-       ORDER BY i.name ASC, b.environment ASC, leg.order_index ASC, b.id ASC
+       ORDER BY i.name ASC, b.environment ASC, l.order_index ASC, b.id ASC
        LIMIT $${params.length}`,
       params,
     );
@@ -799,7 +803,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
   map(tenantId: string, query: any, opts?: ConnectionHistoricalOptions): Promise<HistoricalConnectionMap>;
   map(tenantId: string, query: any, opts?: ConnectionReadOptions): Promise<HistoricalConnectionMap | TargetConnectionMap>;
   async map(tenantId: string, query: any, opts?: ConnectionReadOptions): Promise<HistoricalConnectionMap | TargetConnectionMap> {
-    const applications = await this.interfaceReadAccess(opts?.manager ?? this.connRepo.manager, opts);
+    const applications = await this.interfaceReadAccess(opts?.manager ?? this.connRepo.manager, tenantId, opts);
     const { map, risks } = await this.historicalMap(tenantId, query, opts);
     if (applications === null) return map;
     const connections = map.connections as Array<HistoricalConnectionMap['connections'][number]>;

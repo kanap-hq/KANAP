@@ -56,6 +56,19 @@ function counting(mg: EntityManager) {
   return state;
 }
 
+/** The statements a read sends, the repository ones included (the query runner sees them all). */
+async function sentBy(runner: QueryRunner, read: () => Promise<unknown>): Promise<number> {
+  const query = runner.query;
+  let sent = 0;
+  runner.query = ((...args: Parameters<QueryRunner['query']>) => { sent += 1; return query.apply(runner, args); }) as QueryRunner['query'];
+  try {
+    await read();
+  } finally {
+    runner.query = query;
+  }
+  return sent;
+}
+
 const counts = (instances: number | null, usages: number | null, links: number | null, interfaces = instances && 1) => ({
   derived_interface_count: interfaces, derived_interface_instance_count: instances, derived_usage_count: usages,
   derived_link_count: links, derived_counts_withheld: instances === null,
@@ -63,15 +76,23 @@ const counts = (instances: number | null, usages: number | null, links: number |
 const countsOf = (item: Record<string, unknown>) => Object.fromEntries(Object.keys(counts(0, 0, 0)).map((key) => [key, item[key]]));
 const noTargetKey = (value: unknown) => assert.ok(!TARGET_KEYS.some((key) => JSON.stringify(value).includes(`"${key}"`)));
 
+/** The integration pattern of a shared leg definition, which its usages take. */
+async function definitionPattern(runner: QueryRunner, tenantId: string, sharedLegId: string): Promise<string> {
+  const [row] = await runner.query('SELECT integration_pattern FROM interface_shared_legs WHERE tenant_id = $1 AND id = $2', [tenantId, sharedLegId]);
+  assert.ok(row?.integration_pattern);
+  return row.integration_pattern;
+}
+
 /** § 2.4: each connection has one physical link on the common configuration, serving two instances. */
 async function commonConfiguration(runner: QueryRunner) {
   const w = await seedMixedEnvironments(runner);
   const { list, facade } = services(runner.manager);
   const opts = { manager: runner.manager }, target = { ...opts, usageReader: reader(w.tenantId) };
+  const pattern = await definitionPattern(runner, w.tenantId, w.extract);
   for (const { connection, link } of w.links) {
     const historical = await list.listInterfaceLinks(connection, w.tenantId, opts);
-    assert.deepEqual(historical.items.map((r) => [r.id, r.binding_id, r.environment, r.binding_status, r.interface_name]),
-      [[link, w.labProd.extract, 'prod', 'active', 'Lab movements'], [link, w.labQa.extract, 'qa', 'active', 'Lab movements']]);
+    assert.deepEqual(historical.items.map((r) => [r.id, r.binding_id, r.environment, r.binding_status, r.interface_name, r.pattern]),
+      [[link, w.labProd.extract, 'prod', 'active', 'Lab movements', pattern], [link, w.labQa.extract, 'qa', 'active', 'Lab movements', pattern]]);
     noTargetKey(historical);
     const links = await list.listInterfaceLinks(connection, w.tenantId, target);
     assert.ok(links.withheld === null);
@@ -114,6 +135,12 @@ async function linkOptions(runner: QueryRunner) {
   assert.ok(options.withheld === null);
   const shared = options.items.find((o) => o.binding_id === a.labQa.extract)!;
   assert.deepEqual([shared.owner, shared.shared_config_id, shared.interface_instance_id], ['shared_config', a.common, a.labQa.id]);
+  const pattern = await definitionPattern(runner, a.tenantId, a.extract);
+  const sharedUsages = [a.labProd.extract, a.labQa.extract];
+  for (const offer of [options.items, (await list.listInterfaceLinkOptions(spare, a.tenantId, {}, opts)).items]) {
+    assert.deepEqual(offer.filter((o) => sharedUsages.includes(o.binding_id)).map((o) => [o.binding_id, o.pattern]),
+      [[a.labProd.extract, pattern], [a.labQa.extract, pattern]]);
+  }
   const own = options.items.find((o) => o.binding_id === a.pharmacyQa.extract)!;
   assert.deepEqual([own.owner, own.shared_config_id, own.interface_instance_id], ['binding', null, a.pharmacyQa.id]);
   const bIds = [b.labProd.extract, b.labQa.extract, b.pharmacyQa.extract, b.inventory];
@@ -180,14 +207,35 @@ async function crossRights(runner: QueryRunner) {
   const as = (usageReader: InterfaceUsageReader) => ({ manager: runner.manager, usageReader });
   await runner.query(`UPDATE interfaces SET criticality = 'alpha_top' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.labRoute.id]);
 
-  const counted = counting(runner.manager);
-  await readCrossReadAccess(counted.mg, infraOnly(w.tenantId));
-  const accessQueries = counted.queries;
+  const accessQueries = await sentBy(runner, () => readCrossReadAccess(runner.manager, infraOnly(w.tenantId)));
   const withheld = { items: [], withheld: 'applications' };
-  assert.deepEqual(await services(counted.mg).list.listInterfaceLinks(primary, w.tenantId,
-    { manager: counted.mg, usageReader: infraOnly(w.tenantId) }), withheld);
-  assert.equal(counted.queries, 2 * accessQueries, 'no other query');
+  const linksQueries = await sentBy(runner, async () => assert.deepEqual(
+    await facade.listInterfaceLinks(primary, w.tenantId, as(infraOnly(w.tenantId))), withheld));
+  // The access read, then the existence of the connection (one more query, by its repository): nothing about interfaces.
+  assert.equal(linksQueries, accessQueries + 1, 'no other query');
   assert.deepEqual(await facade.listInterfaceLinkOptions(primary, w.tenantId, {}, as(infraOnly(w.tenantId))), withheld);
+  const other = await seedTenant(runner, 'links-other');
+  const foreign = await seedConnection(runner, other, 'Foreign');
+  await setCurrentTenant(runner, w.tenantId);
+  for (const connection of [randomUUID(), foreign]) {
+    await assert.rejects(facade.listInterfaceLinks(connection, w.tenantId, as(infraOnly(w.tenantId))), NotFoundException);
+    await assert.rejects(facade.listInterfaceLinkOptions(connection, w.tenantId, {}, as(infraOnly(w.tenantId))), NotFoundException);
+  }
+  // The tenant asked for must be the reader's.
+  await assert.rejects(facade.listInterfaceLinks(foreign, other, as(reader(w.tenantId))), ForbiddenException);
+  await assert.rejects(facade.list(other, {}, as(reader(w.tenantId))), ForbiddenException);
+
+  // Without Applications, the network reads keep their effective risk; the interface counts are null and flagged.
+  const [server] = await runner.query(`INSERT INTO assets (tenant_id, name, kind, provider, environment, status, is_cluster, created_at, updated_at)
+    VALUES ($1, 'Server', 'physical_server', 'on_premise', 'prod', 'active', false, now(), now()) RETURNING id`, [w.tenantId]);
+  await runner.query('UPDATE connections SET source_asset_id = $2 WHERE tenant_id = $1 AND id = $3', [w.tenantId, server.id, primary]);
+  const none = counts(null, null, null, null);
+  const byAsset = (await facade.listByAsset(server.id, w.tenantId, as(infraOnly(w.tenantId)))).items[0];
+  assert.deepEqual([countsOf(byAsset), byAsset.effective_criticality], [none, 'alpha_top']);
+  const drawn = (await facade.map(w.tenantId, { environment: 'prod' }, as(infraOnly(w.tenantId)))).connections.find((c) => c.id === primary)!;
+  assert.deepEqual([countsOf(drawn), drawn.criticality], [none, 'alpha_top']);
+  const risk = (await facade.effectiveRiskByIds(w.tenantId, [primary], as(infraOnly(w.tenantId)))).get(primary)!;
+  assert.deepEqual([countsOf(risk), risk.effective_criticality, risk.classification_incomplete], [none, 'alpha_top', true]);
   const detail = await facade.get(primary, w.tenantId, as(infraOnly(w.tenantId)));
   assert.deepEqual([countsOf(detail), detail.effective_criticality], [counts(null, null, null, null), 'alpha_top']);
   const listed = await facade.list(w.tenantId, {}, as(infraOnly(w.tenantId)));
@@ -224,6 +272,32 @@ async function historicalContract(runner: QueryRunner) {
     assert.deepEqual(routed, served);
     noTargetKey(routed);
   }
+}
+
+/** Without a shared configuration, the historical answers keep the fields and key order they had before the usages. */
+async function historicalShape(runner: QueryRunner) {
+  const tenantId = await seedTenant(runner, 'links-shape');
+  const apps = await seedApps(runner, tenantId);
+  const feed = await seedInterface(runner, tenantId, apps, { name: 'Feed', criticality: 'alpha_top' });
+  const spare = await seedInterface(runner, tenantId, apps, { name: 'Spare' });
+  const connection = await seedConnection(runner, tenantId, 'Shape');
+  const link = await seedConnectionLink(runner, tenantId, connection, { interface_binding_id: feed.bindingId });
+  const rows: Array<{ id: string; interface_reference: string; interface_id: string }> =
+    await runner.query('SELECT id, interface_reference, interface_id FROM interfaces WHERE tenant_id = $1', [tenantId]);
+  const refs = new Map(rows.map((r) => [r.id, r]));
+  const deployment = (id: string, application_id: string) =>
+    ({ id, application_id, environment: 'prod', name: null, companies: [], shared: true, alone: true });
+  const head = (i: { id: string }, name: string) => ({ interface_id: i.id, interface_reference: refs.get(i.id)!.interface_reference,
+    interface_code: refs.get(i.id)!.interface_id, interface_name: name, environment: 'prod', leg_type: 'direct',
+    source_endpoint: null, target_endpoint: null, pattern: 'rest_api_sync', binding_status: 'proposed' });
+  const ends = { source_deployment: deployment(apps.sourceInstance, apps.source), target_deployment: deployment(apps.targetInstance, apps.target) };
+  const { list } = services(runner.manager);
+  const opts = { manager: runner.manager };
+  const linked = { id: link, binding_id: feed.bindingId, ...head(feed, 'Feed'), interface_lifecycle: 'active', interface_criticality: 'alpha_top',
+    interface_data_class: null, interface_contains_pii: false, source_application_id: apps.source, target_application_id: apps.target, ...ends };
+  assert.equal(JSON.stringify(await list.listInterfaceLinks(connection, tenantId, opts)), JSON.stringify({ items: [linked] }));
+  assert.equal(JSON.stringify(await list.listInterfaceLinkOptions(connection, tenantId, {}, opts)),
+    JSON.stringify({ items: [{ binding_id: spare.bindingId, ...head(spare, 'Spare'), ...ends }] }));
 }
 
 /** As many queries for 1 and 200 links, in both projections. */
@@ -263,5 +337,6 @@ void runSpecs('connection-interface-links', [
   ['derived risk and its counts', () => inRolledBackTransaction(risk)],
   ['cross rights', () => inRolledBackTransaction(crossRights)],
   ['historical contract', () => inRolledBackTransaction(historicalContract)],
+  ['historical fields and key order', () => inRolledBackTransaction(historicalShape)],
   ['as many queries for 1 and 200 links', () => inRolledBackTransaction(plan)],
 ]);

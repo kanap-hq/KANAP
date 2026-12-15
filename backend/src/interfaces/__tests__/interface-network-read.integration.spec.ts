@@ -218,6 +218,31 @@ async function mapSummary(runner: QueryRunner) {
   assert.deepEqual(await applications.mapSummary(app, { manager, usageReader: reader(tenantId, appsOnly) }),
     { ...historical, assigned_servers: [], assigned_servers_withheld: true });
   await assert.rejects(applications.mapSummary(app, { manager, appInstanceIds: [deployments[0]] } as any), /usage reader/);
+
+  // The entry record is the application: Infrastructure alone, or a restricted business contributor, is refused.
+  const [{ id: role }] = await runner.query("INSERT INTO roles (tenant_id, role_name) VALUES ($1, 'Business Contributor') RETURNING id", [tenantId]);
+  const [{ id: userId }] = await runner.query(`INSERT INTO users (tenant_id, role_id, email, first_name, last_name)
+    VALUES ($1, $2, 'map-summary@example.invalid', 'Alex', 'Dupont') RETURNING id`, [tenantId, role]);
+  const contributor = reader(tenantId, { userId, permissions: { applications: 'reader', infrastructure: 'reader' } } as any);
+  for (const usageReader of [reader(tenantId, { permissions: { infrastructure: 'reader' } } as any), contributor]) {
+    await assert.rejects(applications.mapSummary(app, { manager, usageReader }), ForbiddenException);
+  }
+}
+
+/** Without a shared configuration, the binding's historical panel keeps its fields and key order. */
+async function historicalShape(runner: QueryRunner) {
+  const tenantId = await seedTenant(runner, 'network-shape');
+  const feed = await seedInterface(runner, tenantId, await seedApps(runner, tenantId), { name: 'Feed' });
+  const connection = await seedConnection(runner, tenantId, 'Shape');
+  const link = await seedConnectionLink(runner, tenantId, connection, { interface_binding_id: feed.bindingId }, 'Primary');
+  const [{ connection_reference }] = await runner.query('SELECT connection_reference FROM connections WHERE tenant_id = $1 AND id = $2',
+    [tenantId, connection]);
+  const { bindings } = services(runner.manager);
+  assert.equal(JSON.stringify(await bindings.listConnectionLinks(feed.bindingId, tenantId, { manager: runner.manager })), JSON.stringify({
+    items: [{ id: link, interface_binding_id: feed.bindingId, connection_id: connection, notes: 'Primary', connection: {
+      id: connection, connection_reference, name: 'Shape', topology: 'server_to_server', lifecycle: 'active',
+      criticality: null, data_class: null, contains_pii: false } }],
+  }));
 }
 
 void runSpecs('interface-network-read', [
@@ -226,4 +251,5 @@ void runSpecs('interface-network-read', [
   ['cross rights and two tenants', () => inRolledBackTransaction(rights)],
   ['same queries for 1 and 200 links', () => inRolledBackTransaction(plan)],
   ['application map summary', () => inRolledBackTransaction(mapSummary)],
+  ['historical fields and key order', () => inRolledBackTransaction(historicalShape)],
 ]);

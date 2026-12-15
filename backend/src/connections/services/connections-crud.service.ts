@@ -70,7 +70,7 @@ export class ConnectionsCrudService extends ConnectionsBaseService {
   get(id: string, tenantId: string, opts?: DetailOptions & ConnectionHistoricalOptions): Promise<ConnectionDetail>;
   get(id: string, tenantId: string, opts?: DetailOptions & ConnectionReadOptions): Promise<ConnectionDetail | WithDerivedCounts<ConnectionDetail>>;
   async get(id: string, tenantId: string, opts?: DetailOptions & ConnectionReadOptions) {
-    const applications = await this.interfaceReadAccess(this.getManager(opts), opts);
+    const applications = await this.interfaceReadAccess(this.getManager(opts), tenantId, opts);
     const { detail, risk } = await this.detail(id, tenantId, opts);
     return applications === null ? detail : { ...detail, ...derivedRiskCounts(risk, applications) };
   }
