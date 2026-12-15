@@ -2,10 +2,11 @@ import React from 'react';
 import { Box, Button, IconButton, MenuItem, Select, Stack, TextField, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
+import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { deploymentLabelFull } from '../../../../utils/deploymentLabel';
 import { deploymentText, instanceLabel, usageText } from '../interface-instances/labels';
 import type { InterfaceInstanceRow, UsageDeployment } from '../interface-instances/types';
-import { MAX_ROW_INSTANCES, type InstanceDraft, type Proposal, type RowDraft, type SeriesSide } from './seriesDraft';
+import { MAX_ROW_INSTANCES, indistinctEnvironments, type InstanceDraft, type Proposal, type RowDraft, type SeriesSide } from './seriesDraft';
 
 /** An interface of the same route between the row's two applications, as the list of interfaces names it. */
 export type SeriesCandidate = { id: string; interface_reference: string | null; name: string };
@@ -22,6 +23,10 @@ export type SeriesRowEditorProps = {
   deployments: SeriesRead<UsageDeployment[]>;
   proposals: Map<string, Proposal>;
   modelInstances: InterfaceInstanceRow[];
+  /** The model's instances not repeated (their path is incomplete), by name. */
+  unproposed: string[];
+  /** An interface to complete: its name, and the model's instances it already has (same environment and name). */
+  completed: { name: string; present: SeriesRead<Set<string>> } | null;
   onChange: (row: RowDraft) => void;
   onRemove: () => void;
 };
@@ -37,14 +42,19 @@ const errorSx = { ...textSx, color: 'kanap.danger' } as const;
  * is chosen for the person.
  */
 export default function SeriesRowEditor({
-  row, side, application, kept, candidates, deployments, proposals, modelInstances, onChange, onRemove,
+  row, side, application, kept, candidates, deployments, proposals, modelInstances, unproposed, completed, onChange, onRemove,
 }: SeriesRowEditorProps) {
   const { t } = useTranslation(['it', 'common']);
   const base = 'workspace.interface.series';
   const pair = side === 'targets' ? { source: kept, target: application } : { source: application, target: kept };
-  const setInstance = (index: number, next: InstanceDraft | null) => onChange({
-    ...row, instances: next ? row.instances.map((draft, k) => (k === index ? next : draft)) : row.instances.filter((_, k) => k !== index),
+  const setInstance = (id: string, next: InstanceDraft | null) => onChange({
+    ...row, instances: row.instances.flatMap((draft) => (draft.modelInstanceId !== id ? [draft] : next ? [next] : [])),
   });
+  const present = completed?.present.data;
+  const sent = row.instances.filter((draft) => !present?.has(draft.modelInstanceId));
+  const labelOf = (id: string) => { const proposal = proposals.get(id); return proposal ? instanceLabel(t, proposal.instance, modelInstances) : ''; };
+  const presentLabels = row.instances.filter((draft) => present?.has(draft.modelInstanceId)).map((draft) => labelOf(draft.modelInstanceId));
+  const indistinct = indistinctEnvironments(sent, proposals);
 
   const choice = candidates.data && candidates.data.length > 0 && (
     <Select variant="standard" fullWidth displayEmpty value={row.target ?? ''} inputProps={{ 'aria-label': t(`${base}.interfaceChoice`, pair) }}
@@ -57,7 +67,7 @@ export default function SeriesRowEditor({
     </Select>
   );
 
-  const instance = (draft: InstanceDraft, index: number) => {
+  const instance = (draft: InstanceDraft) => {
     const proposal = proposals.get(draft.modelInstanceId);
     if (!proposal) return null;
     const { environment } = proposal.instance;
@@ -81,19 +91,19 @@ export default function SeriesRowEditor({
                   {shown.length > 0 ? (
                     <Select variant="standard" fullWidth displayEmpty value={draft.deploymentId ?? ''}
                       inputProps={{ 'aria-label': t(`${base}.deploymentOf`, { instance: label, application }) }}
-                      onChange={(event) => setInstance(index, { ...draft, deploymentId: String(event.target.value) || null })}>
+                      onChange={(event) => setInstance(draft.modelInstanceId, { ...draft, deploymentId: String(event.target.value) || null })}>
                       <MenuItem value="" disabled>{t(`${base}.chooseDeployment`)}</MenuItem>
                       {shown.map((item) => <MenuItem key={item.id} value={item.id}>{deploymentLabelFull(t, item)}</MenuItem>)}
                     </Select>
                   ) : <Typography sx={quietSx}>{t(`${base}.noDeploymentHere`)}</Typography>}
                   {others && (
                     <Button size="small" variant="text" sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}
-                      onClick={() => setInstance(index, { ...draft, showAll: true })}>{t(`${base}.otherEnvironments`)}</Button>
+                      onClick={() => setInstance(draft.modelInstanceId, { ...draft, showAll: true })}>{t(`${base}.otherEnvironments`)}</Button>
                   )}
                 </Stack>
               )}
         </Box>
-        <IconButton size="small" aria-label={t(`${base}.removeInstance`, { instance: label })} onClick={() => setInstance(index, null)}>
+        <IconButton size="small" aria-label={t(`${base}.removeInstance`, { instance: label })} onClick={() => setInstance(draft.modelInstanceId, null)}>
           <CloseIcon sx={{ fontSize: 16 }} />
         </IconButton>
       </Box>
@@ -111,13 +121,21 @@ export default function SeriesRowEditor({
       {row.target === 'new' && (
         <Stack direction="row" spacing={1}>
           <TextField variant="standard" fullWidth value={row.name} inputProps={{ 'aria-label': t(`${base}.name`, pair) }}
-            error={!row.name.trim()} onChange={(event) => onChange({ ...row, name: event.target.value })} />
+            error={!row.name.trim()} helperText={row.name.trim() ? undefined : t('messages.nameRequired')}
+            onChange={(event) => onChange({ ...row, name: event.target.value })} />
           <TextField variant="standard" sx={{ width: 200 }} value={row.code} placeholder={t(`${base}.codePlaceholder`)}
             inputProps={{ 'aria-label': t(`${base}.code`, pair) }} onChange={(event) => onChange({ ...row, code: event.target.value })} />
         </Stack>
       )}
-      {row.instances.length === 0 ? <Typography sx={quietSx}>{t(`${base}.noInstance`)}</Typography> : row.instances.map(instance)}
-      {row.instances.length > MAX_ROW_INSTANCES && <Typography role="alert" sx={errorSx}>{t(`${base}.tooManyInstances`, { max: MAX_ROW_INSTANCES })}</Typography>}
+      {completed?.present.error && <Typography role="alert" sx={errorSx}>{completed.present.error}</Typography>}
+      {completed && !completed.present.error && !present ? <Typography sx={quietSx}>{t('common:status.loading')}</Typography>
+        : sent.length === 0 ? <Typography sx={quietSx}>{t(`${base}.noInstance`)}</Typography> : sent.map(instance)}
+      {presentLabels.length > 0 && <Typography sx={quietSx}>{t(`${base}.alreadyPresent`, { interface: completed!.name, names: presentLabels.join(', ') })}</Typography>}
+      {unproposed.length > 0 && <Typography sx={quietSx}>{t(`${base}.notProposed`, { names: unproposed.join(', ') })}</Typography>}
+      {indistinct.map((environment) => (
+        <Typography key={environment} role="alert" sx={errorSx}>{t(`${base}.indistinct`, { environment: environmentLabel(t, environment) })}</Typography>
+      ))}
+      {sent.length > MAX_ROW_INSTANCES && <Typography role="alert" sx={errorSx}>{t(`${base}.tooManyInstances`, { max: MAX_ROW_INSTANCES })}</Typography>}
     </Box>
   );
 }

@@ -7,6 +7,7 @@ import i18n from '../../../../i18n';
 import { createAppTheme } from '../../../../config/ThemeContext';
 import InterfaceSeriesDialog from './InterfaceSeriesDialog';
 import { newIdempotencyKey } from './seriesDraft';
+import { applyInterfaceChange } from '../../../../api/endpoints/interfaceChanges';
 
 const get = vi.fn();
 const post = vi.fn();
@@ -64,11 +65,15 @@ const BY_APPLICATION = [
   { id: INT12, interface_reference: 'INT-12', name: 'DPI → Pharma', source_application_id: APP.dpi, target_application_id: APP.pharma, middleware_application_ids: [APP.eai] },
 ];
 
-function serve(read: object = READ) {
+// INT-12, read once chosen to complete: its instances (none by default).
+const INT12_READ = { ...READ, id: INT12, interface_reference: 'INT-12', name: 'DPI → Pharma', target_application_id: APP.pharma, instances: [] as object[] };
+function serve(read: object = READ, completed: object = INT12_READ, interfaces: object[] | Error = BY_APPLICATION) {
   get.mockImplementation(async (url: string) => {
     if (url === `/interfaces/${MODEL}`) return { data: read };
+    if (url === `/interfaces/${INT12}`) return { data: completed };
+    if (url === `/interfaces/by-application/${APP.dpi}` && interfaces instanceof Error) throw interfaces;
     if (url === '/applications') return { data: { items: APPLICATIONS } };
-    if (url === `/interfaces/by-application/${APP.dpi}`) return { data: { items: BY_APPLICATION } };
+    if (url === `/interfaces/by-application/${APP.dpi}`) return { data: { items: interfaces } };
     if (url === `/applications/${APP.pharma}/deployments`) return { data: [DEP.pharmaProd, DEP.pharmaQa] };
     if (url === `/applications/${APP.radio}/deployments`) return { data: [DEP.radioProd] };
     return { data: [] };
@@ -77,9 +82,10 @@ function serve(read: object = READ) {
 
 const onClose = vi.fn();
 const onApplied = vi.fn();
-function renderDialog() {
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+function renderDialog(client = newClient()) {
   return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
         <MemoryRouter>
           <InterfaceSeriesDialog interfaceId={MODEL} onClose={onClose} onApplied={onApplied} />
@@ -103,8 +109,8 @@ async function chooseApplications(...names: string[]) {
   await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
 }
 /** Pharma completes INT-12, Radio is created with a business code; every deployment chosen, sharing on. */
-async function compose() {
-  renderDialog();
+async function compose(client = newClient()) {
+  renderDialog(client);
   await chooseApplications('Pharma', 'Radio');
   await pick('Interface DPI → Pharma', 'INT-12 · DPI → Pharma');
   await pick('Deployment of Pharma for Prod · Nord', 'Prod');
@@ -201,7 +207,8 @@ describe('InterfaceSeriesDialog', () => {
 
   it('sends the exact command, shows the preview row by row and keeps the confirmation off while a row is blocked', async () => {
     post.mockResolvedValueOnce(preview([ROW_PHARMA, ROW_RADIO], [{ code: 'INTERFACE_SERIES_CODE_TAKEN', message: 'This business code is already used.', params: { code: 'RAD-1', row: 1 } }]));
-    await compose();
+    const client = newClient();
+    await compose(client);
     fireEvent.click(button('Check'));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     const loadFrom = (relay: typeof DEP.dpiProd, target: typeof DEP.dpiProd) => ({ leg_type: 'load', source_instance_id: relay.id, target_instance_id: target.id });
@@ -226,7 +233,7 @@ describe('InterfaceSeriesDialog', () => {
     // A completed interface: its replaced values and its instances; a signal in words.
     expect(within(pharma).getByText('Completes INT-12 · DPI → Pharma')).toBeInTheDocument();
     expect(within(pharma).getByText('Trigger type: Scheduled → On event')).toBeInTheDocument();
-    expect(within(pharma).getByText('1 instance of this interface uses it: Prod')).toBeInTheDocument();
+    expect(within(pharma).getByText('1 instance of INT-12 · DPI → Pharma uses it: Prod')).toBeInTheDocument();
     expect(within(pharma).getByText('The extraction and the loading go through two different deployments of the middleware.')).toBeInTheDocument();
     expect(within(pharma).getByText('Prod instance: Transform leg to bind')).toBeInTheDocument();
     // A created one: its bindings with their real environments and gaps in words, what is not copied, its blocker on its row.
@@ -238,6 +245,12 @@ describe('InterfaceSeriesDialog', () => {
     expect(within(radio).getByText('Not copied: addresses, transformation, mapping, network links, dependencies')).toBeInTheDocument();
     expect(within(within(radio).getByRole('alert')).getByText('The business code RAD-1 is already used.')).toBeInTheDocument();
     expect(within(pharma).queryByRole('alert')).toBeNull();
+    // The names are those of the moment the preview was asked for, whatever the lists read since.
+    serve(READ, INT12_READ, []);
+    await client.invalidateQueries({ queryKey: ['interfaces', 'by-application'] });
+    await waitFor(() => expect(get.mock.calls.filter(([url]) => url === `/interfaces/by-application/${APP.dpi}`).length).toBeGreaterThan(1));
+    expect(within(pharma).getByText('Completes INT-12 · DPI → Pharma')).toBeInTheDocument();
+    serve();
     expect(button('Create 1 interface')).toBeDisabled();
     expect(document.body.textContent).not.toMatch(UUID);
 
@@ -251,7 +264,9 @@ describe('InterfaceSeriesDialog', () => {
 
   it('sends one idempotency key with every confirmation, lists what it wrote and lets each interface open', async () => {
     post.mockResolvedValueOnce(preview([ROW_PHARMA, ROW_RADIO]));
-    await compose();
+    const client = newClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    await compose(client);
     fireEvent.click(button('Check'));
     await waitFor(() => expect(button('Create 1 interface')).toBeEnabled());
     // A lost answer, then a stale preview, then the confirmation: three sends of the same key.
@@ -275,6 +290,8 @@ describe('InterfaceSeriesDialog', () => {
     expect(link).toHaveAttribute('href', '/it/interfaces/INT-41');
     expect(screen.getByRole('link', { name: 'INT-12 · DPI → Pharma' })).toHaveAttribute('href', '/it/interfaces/INT-12');
     expect(onApplied).toHaveBeenCalledTimes(1);
+    // The interfaces of the kept application are read again at the next opening.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['interfaces', 'by-application'] });
     const applies = post.mock.calls.filter(([url]) => url === '/interfaces/changes/apply');
     expect(applies.map(([, body]) => body.fingerprint)).toEqual(['fp-1', 'fp-1', 'fp-2']);
     const keys = applies.map(([, body]) => body.idempotency_key);
@@ -303,4 +320,151 @@ describe('InterfaceSeriesDialog', () => {
     expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(50);
     expect(screen.getAllByText('No instance')).toHaveLength(50);
   }, 30_000);
+
+  it('waits for the interfaces of the kept application, read again on each opening, before a row is a new one', async () => {
+    const client = newClient();
+    // What an earlier opening read: no interface DPI → Pharma yet.
+    client.setQueryData(['interfaces', 'by-application', APP.dpi], []);
+    const served = get.getMockImplementation()!;
+    let answer: (value: unknown) => void = () => undefined;
+    get.mockImplementation((url: string, ...rest: unknown[]) => (url === `/interfaces/by-application/${APP.dpi}`
+      ? new Promise((resolve) => { answer = resolve; }) : served(url, ...rest)));
+    renderDialog(client);
+    await chooseApplications('Pharma');
+    expect(screen.queryByRole('textbox', { name: 'Name of DPI → Pharma' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Interface DPI → Pharma' })).toBeNull();
+    expect(button('Check')).toBeDisabled();
+    answer({ data: { items: BY_APPLICATION } });
+    expect(await screen.findByRole('combobox', { name: 'Interface DPI → Pharma' })).toBeInTheDocument();
+  });
+
+  it('offers neither application of the model', async () => {
+    renderDialog();
+    fireEvent.click(await screen.findByRole('radio', { name: 'Receives from several sources' }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Applications on the other side' }));
+    const offered = within(await screen.findByRole('listbox')).getAllByRole('option').map((option) => option.textContent);
+    expect(offered).toContain('Pharma');
+    expect(offered).not.toContain('DPI');
+    expect(offered).not.toContain('Labo');
+  });
+
+  it('stops two instances of one environment the server could not tell apart', async () => {
+    const twin = instance(43, ' nord ', 'prod', [usage(54, 43, 0, 'prod', DEP.dpiProd, DEP.eaiProd), usage(55, 43, 2, 'prod', DEP.eaiProd, DEP.laboProd)]);
+    serve({ ...READ, instances: [NORD, twin] });
+    renderDialog();
+    await chooseApplications('Radio');
+    const sentence = 'Two instances of the Prod environment cannot be told apart: remove one, or name them on this interface.';
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    await pick('Deployment of Radio for Prod · Nord', 'Prod');
+    await pick('Deployment of Radio for Prod · nord', 'Prod');
+    expect(button('Check')).toBeDisabled();
+    fireEvent.click(button('Remove the instance Prod · nord'));
+    expect(screen.queryByText(sentence)).toBeNull();
+    expect(button('Check')).toBeEnabled();
+  });
+
+  it('leaves out the instances an interface to complete already has, and says so', async () => {
+    serve(READ, { ...INT12_READ, instances: [instance(71, 'Nord', 'prod', [])] });
+    post.mockResolvedValueOnce(preview([ROW_PHARMA]));
+    renderDialog();
+    await chooseApplications('Pharma');
+    await pick('Interface DPI → Pharma', 'INT-12 · DPI → Pharma');
+    expect(await screen.findByText('Already present on INT-12 · DPI → Pharma: Prod · Nord. Complete them from its Environments tab.')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Deployment of Pharma for Prod · Nord' })).toBeNull();
+    await pick('Deployment of Pharma for QA', 'QA');
+    fireEvent.click(button('Check'));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(post.mock.calls[0][1].command.rows[0].instances.map((item: { environment: string }) => item.environment)).toEqual(['qa']);
+  });
+
+  it('does not guess the relay of an instance on a route with several middlewares', async () => {
+    serve({ ...READ, middleware_application_ids: [APP.eai, id(6)] });
+    renderDialog();
+    await chooseApplications('Pharma');
+    expect(await screen.findByText('Not repeated, their path on this interface is incomplete: QA')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Deployment of Pharma for QA' })).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Deployment of Pharma for Prod · Nord' })).toBeInTheDocument();
+  });
+
+  it('says in one sentence that a profile without the interface list cannot compose a series', async () => {
+    serve(READ, INT12_READ, Object.assign(new Error('Forbidden'), { response: { status: 403, data: { code: 'BUSINESS_CONTRIBUTOR_NO_ACCESS' } } }));
+    renderDialog();
+    fireEvent.click(await screen.findByRole('radio', { name: 'Feeds several targets' }));
+    expect(await screen.findByText('Your access does not include the list of interfaces: a series cannot be composed from here.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
+    expect(button('Close')).toBeInTheDocument();
+  });
+
+  it('says every refusal in the screen words, on its row when the server names it', async () => {
+    const english = 'Server words';
+    post.mockResolvedValueOnce(preview([ROW_PHARMA, ROW_RADIO], [
+      { code: 'INTERFACE_SERIES_MODEL_VALUE_UNKNOWN', message: english, params: { field: 'data_category' } },
+      { code: 'INTERFACE_SERIES_CONFIG_PRIVATE', message: english, params: { row: 0 } },
+      { code: 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE', message: english, params: { row: 0, side: 'target', companies: 'Fromage Nord' } },
+      { code: 'INTERFACE_PATH_WRONG_APPLICATION', message: english, params: { row: 1 } },
+      { code: 'INTERFACE_SERIES_PAIR_CHANGED', message: english, params: { row: 0 } },
+    ]));
+    await compose();
+    fireEvent.click(button('Check'));
+    const [pharma, radio] = await screen.findAllByTestId('series-preview-row');
+    expect(screen.getByText('A value of this interface is no longer offered in the settings. Correct this interface first.')).toBeInTheDocument();
+    expect(within(pharma).getByText(/^A binding of this interface uses no shared configuration/)).toBeInTheDocument();
+    expect(within(pharma).getByText('A deployment of this instance serves none of these companies (Fromage Nord).')).toBeInTheDocument();
+    expect(within(pharma).getByText('INT-12 · DPI → Pharma no longer joins these two applications.')).toBeInTheDocument();
+    expect(within(radio).getByText('This change cannot be made as composed.')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain(english);
+
+    // An object gone meanwhile: said so, and the model read again.
+    const reads = () => get.mock.calls.filter(([url]) => url === `/interfaces/${MODEL}`).length;
+    const before = reads();
+    fireEvent.click(button('Back'));
+    post.mockRejectedValueOnce({ response: { status: 404, data: { code: 'INTERFACE_NOT_FOUND', message: 'Interface not found' } } });
+    fireEvent.click(button('Check'));
+    expect(await screen.findByText('An item of this series changed meanwhile. This interface is read again: check the series again.')).toBeInTheDocument();
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+
+    // A list too long.
+    fireEvent.click(button('Back'));
+    post.mockRejectedValueOnce({ response: { status: 400, data: { code: 'INTERFACE_SERIES_TOO_LARGE', message: english, params: { field: 'rows', max: 50 } } } });
+    fireEvent.click(button('Check'));
+    expect(await screen.findByText('A list of this series is too long: 50 items at most.')).toBeInTheDocument();
+
+    // A 400 at the confirmation: its blockers on their rows, from the preview read again.
+    fireEvent.click(button('Back'));
+    post.mockResolvedValueOnce(preview([ROW_PHARMA, ROW_RADIO]));
+    fireEvent.click(button('Check'));
+    await waitFor(() => expect(button('Create 1 interface')).toBeEnabled());
+    const taken = { code: 'INTERFACE_SERIES_CODE_TAKEN', message: english, params: { code: 'RAD-1', row: 1 } };
+    post.mockRejectedValueOnce({ response: { status: 400, data: { ...taken, blockers: [taken] } } });
+    post.mockResolvedValueOnce(preview([ROW_PHARMA, ROW_RADIO], [taken]));
+    fireEvent.click(button('Create 1 interface'));
+    const [, blocked] = await screen.findAllByTestId('series-preview-row');
+    expect(await within(blocked).findByText('The business code RAD-1 is already used.')).toBeInTheDocument();
+    expect(button('Create 1 interface')).toBeDisabled();
+    expect(document.body.textContent).not.toContain(english);
+  });
+
+  it('keeps the key through a retry and says a key already used in the screen words', async () => {
+    post.mockResolvedValueOnce(preview([ROW_PHARMA, ROW_RADIO]));
+    await compose();
+    fireEvent.click(button('Check'));
+    await waitFor(() => expect(button('Create 1 interface')).toBeEnabled());
+    post.mockRejectedValueOnce({ response: { status: 409, data: { code: 'retry', message: 'The interface changed meanwhile. Reload the page.' } } });
+    post.mockRejectedValueOnce({ response: { status: 409, data: { code: 'INTERFACE_SERIES_KEY_REUSED', message: 'This key was used for another series.' } } });
+    post.mockResolvedValueOnce(preview([ROW_PHARMA, ROW_RADIO]));
+    fireEvent.click(button('Create 1 interface'));
+    expect(await screen.findByText(
+      'A series was already sent from this window and its answer did not come back. Close, check the interfaces created, then start again.',
+    )).toBeInTheDocument();
+    const keys = post.mock.calls.filter(([url]) => url === '/interfaces/changes/apply').map(([, body]) => body.idempotency_key);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toMatch(UUID);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it('sends no key for the other changes of the interface model', async () => {
+    post.mockResolvedValueOnce('');
+    await applyInterfaceChange({ operation: 'delete_instance', interface_instance_id: id(41) }, 'fp-9');
+    expect(post).toHaveBeenCalledWith('/interfaces/changes/apply', { command: { operation: 'delete_instance', interface_instance_id: id(41) }, fingerprint: 'fp-9' }, undefined);
+  });
 });

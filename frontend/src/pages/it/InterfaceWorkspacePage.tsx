@@ -13,6 +13,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
+import { isBusinessContributorProfile } from '../../hooks/useBusinessContributorApplicationVisibility';
 import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
 import { useKanapDialogs } from '../../components/design';
 import { type IntegratedDocumentEditorHandle } from '../../components/IntegratedDocumentEditor';
@@ -161,7 +162,7 @@ function buildCreatePayload(current: Partial<InterfaceDetail>) {
 export default function InterfaceWorkspacePage() {
   const { t } = useTranslation(['it', 'common']);
   const dialogs = useKanapDialogs();
-  const { hasLevel } = useAuth();
+  const { hasLevel, profile } = useAuth();
   const params = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -760,7 +761,8 @@ export default function InterfaceWorkspacePage() {
           {t('workspace.interface.viewInMap')}
         </Button>
       )}
-      {instanceModel && canManage && !isCreate && !creation.beingCreated && current?.source_application_id && current.target_application_id && (
+      {/* A business contributor reads no interface list: the series could not find the interfaces to complete. */}
+      {instanceModel && canManage && !isBusinessContributorProfile(profile) && !isCreate && !creation.beingCreated && current?.source_application_id && current.target_application_id && (
         <Button variant="action" size="small" onClick={() => setSeriesOpen(true)}>{t('workspace.interface.series.open')}</Button>
       )}
       {!isCreate && !creation.beingCreated && current && canDelete && (

@@ -54,11 +54,12 @@ async function withOneRetry<T>(call: () => Promise<T>, signal?: AbortSignal): Pr
  * a refusal without one keeps its blockers or its error and reads the preview again; any other
  * refusal reads through the shared fallback. A preview is dropped on a close, a new request or an
  * unmount; a write sent is never dropped: one at a time, and `onApplied` follows it even unmounted.
- * `idempotencyKey` (a series) goes with every write, the same one on each attempt.
+ * `idempotencyKey` (a series) goes with every write, the same one on each attempt; `describeError`
+ * gives a refusal the screen's own words before the shared fallback.
  */
 export function useInterfaceChange<C extends InterfaceChangeCommand>(
   onApplied?: (result: InterfaceChangeResultOf<C>) => void,
-  options?: { idempotencyKey?: string },
+  options?: { idempotencyKey?: string; describeError?: (error: unknown) => string | null },
 ): InterfaceChange<C> {
   type P = InterfaceChangePreviewOf<C>;
   const { t } = useTranslation(['it', 'errors', 'common']);
@@ -73,7 +74,8 @@ export function useInterfaceChange<C extends InterfaceChangeCommand>(
   const applied = useRef(onApplied);
   const translate = useRef(t);
   const key = useRef(options?.idempotencyKey);
-  useEffect(() => { applied.current = onApplied; translate.current = t; key.current = options?.idempotencyKey; });
+  const describe = useRef(options?.describeError);
+  useEffect(() => { applied.current = onApplied; translate.current = t; key.current = options?.idempotencyKey; describe.current = options?.describeError; });
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; previewCall.current?.abort(); };
@@ -82,7 +84,8 @@ export function useInterfaceChange<C extends InterfaceChangeCommand>(
   const update = useCallback((next: (prev: InterfaceChangeState<P>) => InterfaceChangeState<P>) => {
     if (mounted.current) setState(next);
   }, []);
-  const messageOf = (error: unknown) => getApiErrorMessage(error, translate.current, translate.current('it:components.interfaceChanges.failed'));
+  const messageOf = (error: unknown) => describe.current?.(error)
+    ?? getApiErrorMessage(error, translate.current, translate.current('it:components.interfaceChanges.failed'));
 
   /** Reads the preview of `next`. After a refused write (`afterRefusal`), its error stays and a failure keeps the refusal. */
   const readPreview = useCallback((next: C, afterRefusal: boolean) => {

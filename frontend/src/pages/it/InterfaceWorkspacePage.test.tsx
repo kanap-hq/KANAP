@@ -16,7 +16,7 @@ const post = vi.fn();
 const get = vi.fn();
 const del = vi.fn();
 const patch = vi.mocked(api).patch;
-const auth = vi.hoisted(() => ({ admin: true, member: true }));
+const auth = vi.hoisted(() => ({ admin: true, member: true, profile: null as null | { role: string } }));
 vi.mock('../../api', () => ({
   default: {
     get: (...args: any[]) => get(...args),
@@ -26,7 +26,7 @@ vi.mock('../../api', () => ({
   },
 }));
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ hasLevel: (_resource: string, level: string) => (level === 'admin' ? auth.admin : level !== 'member' || auth.member) }),
+  useAuth: () => ({ profile: auth.profile, hasLevel: (_resource: string, level: string) => (level === 'admin' ? auth.admin : level !== 'member' || auth.member) }),
 }));
 vi.mock('../../hooks/useModuleItemNav', () => ({
   useInterfaceItemNav: () => ({ total: 0, index: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null }),
@@ -630,6 +630,7 @@ describe('InterfaceWorkspacePage environments tab', () => {
     cleanup();
     model.on = false;
     auth.member = true;
+    auth.profile = null;
   });
 
   it('keeps the environments matrix while the instance model is off, and reads no instance', async () => {
@@ -660,7 +661,15 @@ describe('InterfaceWorkspacePage environments tab', () => {
     expect(screen.queryByRole('button', { name: 'Create a series' })).toBeNull();
     reader.unmount();
 
+    // A business contributor reads no interface list: no series either.
     auth.member = true;
+    auth.profile = { role: 'Business Contributor' };
+    const contributor = renderRecord();
+    expect(await screen.findByRole('heading', { name: 'Orders sync' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create a series' })).toBeNull();
+    contributor.unmount();
+
+    auth.profile = null;
     renderRecord();
     fireEvent.click(await screen.findByRole('button', { name: 'Create a series' }));
     expect(screen.getByTestId('series-dialog')).toBeInTheDocument();

@@ -226,7 +226,7 @@ export type InterfaceSeriesRowOutcome = {
   }>;
   /** A completed interface whose kept leg becomes shared: the values it takes and every instance of it. */
   shared_leg_change: { differences: Array<{ field: string; before: string | null; after: string | null }>; interface_instances: SeriesInstanceRef[] } | null;
-  /** `interface_instance_id` null: a leg of a new interface to describe; else a leg to bind in an instance. */
+  /** `environment` null: a leg of a new interface to describe; else a leg to bind in that instance (`interface_instance_id` null for one the series creates). */
   to_complete: Array<{ interface_instance_id: string | null; environment: string | null; leg_type: string }>;
   not_copied: string[];
 };

@@ -26,34 +26,51 @@ export function newIdempotencyKey(): string {
 export const keptLegType = (model: InterfaceInstancesRead, side: SeriesSide) =>
   model.integration_route_type === 'via_middleware' ? (side === 'targets' ? 'extract' : 'load') : 'direct';
 
-/** The model's instances whose kept binding names both deployments: those a row can repeat. */
-export function seriesProposals(model: InterfaceInstancesRead, side: SeriesSide): Proposal[] {
+/** An instance's environment and name as the server tells two new instances of a row apart. */
+export const instanceKey = (instance: { environment: string; name: string | null }) => `${instance.environment}:${(instance.name ?? '').trim().toLowerCase()}`;
+
+/**
+ * The model's instances a row can repeat: their kept binding names both deployments and, through a
+ * middleware, the relay is known (the other binding's, or the kept one's when the route has one middleware
+ * only). The others are not proposed.
+ */
+export function seriesProposals(model: InterfaceInstancesRead, side: SeriesSide): { proposals: Proposal[]; unproposed: InterfaceInstanceRow[] } {
   const keptType = keptLegType(model, side);
-  return model.instances.flatMap((instance) => {
+  const proposals: Proposal[] = [];
+  const unproposed: InterfaceInstanceRow[] = [];
+  for (const instance of model.instances) {
     const kept = instance.usages.find((usage) => usage.leg_type === keptType && usage.source_deployment && usage.target_deployment);
-    if (!kept) return [];
-    if (keptType === 'direct') return [{ instance, kept, relay: null }];
     const other = instance.usages.find((usage) => usage.leg_type === (side === 'targets' ? 'load' : 'extract'));
-    const relay = side === 'targets' ? other?.source_deployment ?? kept.target_deployment : other?.target_deployment ?? kept.source_deployment;
-    return [{ instance, kept, relay: relay?.id ?? null }];
-  });
+    const known = other?.[side === 'targets' ? 'source_deployment' : 'target_deployment']
+      ?? ((model.middleware_application_ids ?? []).length === 1 ? kept?.[side === 'targets' ? 'target_deployment' : 'source_deployment'] : null);
+    if (kept && (keptType === 'direct' || known)) proposals.push({ instance, kept, relay: keptType === 'direct' ? null : known!.id });
+    else unproposed.push(instance);
+  }
+  return { proposals, unproposed };
 }
 
 const ends = (source: string, target: string) => ({ source_instance_id: source, target_instance_id: target });
 
-/** The bindings of a new instance: the model's on the kept side (its configuration when shared), the deployment chosen on the other. */
-function bindings({ kept, relay }: Proposal, side: SeriesSide, share: boolean, chosen: string): InterfaceSeriesBinding[] {
+/**
+ * The bindings of a new instance: on the kept side the model's (its configuration when shared, or the
+ * one the series promotes; by its two deployments otherwise, a binding left private on a leg already
+ * shared included), on the other the deployment chosen.
+ */
+function bindings({ kept, relay }: Proposal, side: SeriesSide, share: boolean, legShared: boolean, chosen: string): InterfaceSeriesBinding[] {
   const [from, to] = [kept.source_deployment!.id, kept.target_deployment!.id];
   if (kept.leg_type === 'direct') return [{ leg_type: 'direct', ...(side === 'targets' ? ends(from, chosen) : ends(chosen, to)) }];
-  const keptBinding = { leg_type: kept.leg_type as 'extract' | 'load', ...(share ? { model_binding_id: kept.id } : ends(from, to)) };
+  const byModel = share && (!!kept.shared_config_id || !legShared);
+  const keptBinding = { leg_type: kept.leg_type as 'extract' | 'load', ...(byModel ? { model_binding_id: kept.id } : ends(from, to)) };
   return [keptBinding, side === 'targets' ? { leg_type: 'load', ...ends(relay!, chosen) } : { leg_type: 'extract', ...ends(chosen, relay!) }];
 }
 
-/** The command of the series, rows in the order shown; every row given and every deployment chosen. */
+/** The command of the series, rows in the order shown, with the instances each row sends; every deployment chosen. */
 export function seriesCommand(
   model: InterfaceInstancesRead, side: SeriesSide, share: boolean, rows: RowDraft[], proposals: Map<string, Proposal>,
 ): InterfaceSeriesCommand {
   const kept = side === 'targets' ? model.source_application_id : model.target_application_id;
+  const legs: Array<{ leg_type: string; provenance?: string }> = model.legs ?? [];
+  const legShared = legs.find((leg) => leg.leg_type === keptLegType(model, side))?.provenance === 'shared';
   return {
     operation: 'create_interface_series', interface_id: model.id, side, share_leg: share,
     rows: rows.map((row) => ({
@@ -64,8 +81,14 @@ export function seriesCommand(
       instances: row.instances.map((draft) => {
         const proposal = proposals.get(draft.modelInstanceId)!;
         const name = proposal.instance.name?.trim();
-        return { environment: proposal.instance.environment, ...(name ? { name } : {}), bindings: bindings(proposal, side, share, draft.deploymentId!) };
+        return { environment: proposal.instance.environment, ...(name ? { name } : {}), bindings: bindings(proposal, side, share, legShared, draft.deploymentId!) };
       }),
     })),
   };
+}
+
+/** The environments where two instances a row sends have the same name (or none): the server refuses the series. */
+export function indistinctEnvironments(drafts: InstanceDraft[], proposals: Map<string, Proposal>): string[] {
+  const keys = drafts.flatMap((draft) => { const proposal = proposals.get(draft.modelInstanceId); return proposal ? [proposal.instance] : []; });
+  return [...new Set(keys.filter((one, k) => keys.findIndex((other) => instanceKey(other) === instanceKey(one)) !== k).map((one) => one.environment))];
 }

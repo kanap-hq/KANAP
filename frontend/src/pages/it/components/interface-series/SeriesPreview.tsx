@@ -88,7 +88,7 @@ export default function SeriesPreview({ preview, rows, relay, modelInstances, bl
         ))}
         {change && change.differences.length > 0 && (
           <>
-            <Typography sx={textSx}>{t(`${base}.replaced`, { leg: keptLeg })}</Typography>
+            <Typography sx={textSx}>{t(`${base}.replaced`, { leg: keptLeg, name: names.interface })}</Typography>
             {items(change.differences.map((item) => (
               <li key={item.field}>{t(`${base}.difference`, {
                 field: LEG_FIELDS[item.field] ? t(`workspace.interface.flow.${LEG_FIELDS[item.field][0]}`) : t(`${base}.otherProperty`),
@@ -99,7 +99,7 @@ export default function SeriesPreview({ preview, rows, relay, modelInstances, bl
         )}
         {change && change.interface_instances.length > 0 && (
           <Typography sx={textSx}>{t(`${base}.instancesReached`, {
-            count: change.interface_instances.length, environments: [...new Set(change.interface_instances.map((item) => env(item.environment)))].join(', '),
+            count: change.interface_instances.length, name: names.interface, environments: [...new Set(change.interface_instances.map((item) => env(item.environment)))].join(', '),
           })}</Typography>
         )}
         {outcome.to_complete.length > 0 && <Typography sx={textSx}>{t(`${base}.toComplete`)}</Typography>}
