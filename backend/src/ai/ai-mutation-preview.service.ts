@@ -23,7 +23,7 @@ import { AiMutationPreview } from './ai-mutation-preview.entity';
 import { AiPolicyService, isRightRefusalMessage } from './ai-policy.service';
 import { LEGACY_GLPI_TICKETING_PROVIDER_KEY } from './control-plane/providers/provider-constants';
 import { AiMutationOperationRegistry } from './mutation/ai-mutation-operation.registry';
-import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview, AiPreviewExecutionRefusal, runAfterExecutionRollback } from './mutation/ai-mutation-operation.types';
+import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview, AiPreviewExecutionRefusal, AiPreviewExecutionRetry, runAfterExecutionRollback } from './mutation/ai-mutation-operation.types';
 import { dataAccessRefusalMessage, mapDatabaseError } from '../common/filters/database-error.mapping';
 import { isBudgetOperationRunning } from '../spend/budget-locks';
 import { isDocumentRevisionConflict } from '../knowledge/document-revision-conflict';
@@ -1386,7 +1386,7 @@ export class AiMutationPreviewService {
         // preview stays pending and can be approved again, with a plain message instead of
         // the database's. Its plan does not move.
         const transient = mapDatabaseError(error);
-        if (transient && (transient.code === 'busy' || transient.code === 'retry')) {
+        if ((transient && (transient.code === 'busy' || transient.code === 'retry')) || error instanceof AiPreviewExecutionRetry) {
           preview.error_message = PREVIEW_DATA_BUSY_MESSAGE;
           return this.toPreviewDto(await repo.save(preview), await this.languageOf(context));
         }
@@ -1402,7 +1402,7 @@ export class AiMutationPreviewService {
       preview.status = 'failed';
       preview.approved_at = new Date();
       // A document written by someone else meanwhile: said in the person's words, never the API's; so is
-      // a change of the interface model only a preview on the screen makes (IF08f).
+      // a route change of an interface only the screen's preview makes (IF08f).
       preview.error_message = isDocumentRevisionConflict(error)
         ? PREVIEW_DOCUMENT_CHANGED_MESSAGE
         : interfacePreviewRequiredMessage(error) ?? dataAccessRefusalMessage(error) ?? (error?.message || 'Preview execution failed.');

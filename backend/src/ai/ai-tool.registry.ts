@@ -1,3 +1,4 @@
+import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
 import { aiFunding, fundingInput } from './mutation/operations/adjust-funded-effort.ai-mutation-operation';
 import { catalogRefusalForModel, hasPreviewCatalogCodes, previewCatalogNamesForModel } from './ai-catalog-refusal';
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
@@ -1123,8 +1124,10 @@ export class AiToolRegistry {
         // As the screen's routes (`VulnerabilityFeedGuard`): no state change while the feed is off.
         return Features.VULNERABILITY_FEED_ENABLED;
       case 'change_interface_instances':
-        // The interface commands do not read the switch: off, the tool is not offered (IF08f).
-        return Features.INTERFACE_TARGET_MODEL;
+        // The interface commands do not read the switch: off, the tool is not offered (IF08f). They refuse a
+        // Business Contributor limited to their applications (`assertInterfaceUsageReader`): not offered either.
+        return Features.INTERFACE_TARGET_MODEL && !await resolveBusinessContributorScopeForUser(
+          { manager: context.manager, userId: context.userId, tenantId: context.tenantId }, 'applications', 'reader');
       default:
         return true;
     }

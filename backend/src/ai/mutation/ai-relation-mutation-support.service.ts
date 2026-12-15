@@ -9,6 +9,7 @@ import {
 } from '../ai-deployment-read';
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import { deploymentEnvironmentRefusal } from './ai-interface-change';
 import { validate as isUuid } from 'uuid';
 import { AuditService } from '../../audit/audit.service';
 import { RecordInUseException } from '../../common/record-in-use';
@@ -2238,6 +2239,9 @@ export class AiRelationMutationSupportService {
     let stored: RelationItem | null;
     try {
       stored = await this.writeDeployment(context, applicationId, change, null, removalFingerprint);
+    } catch (error) {
+      // A move of interface instances only a preview makes (IF-D06): a plain refusal, switch on only.
+      throw deploymentEnvironmentRefusal(error) ?? error;
     } finally {
       await context.manager.query('ROLLBACK TO SAVEPOINT ai_deployment_rehearsal');
       await context.manager.query('RELEASE SAVEPOINT ai_deployment_rehearsal');

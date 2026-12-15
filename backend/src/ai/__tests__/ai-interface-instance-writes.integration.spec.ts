@@ -15,7 +15,11 @@ import { DataSource, QueryRunner } from 'typeorm';
 //   card says what differs, in the person's language. A blocker refuses the card before approval.
 // - Rights (applications member, read again at approval), another tenant, the switch off (tool absent,
 //   a card prepared on and approved off refused), a request without a binding.
-// - The refusals "preview required" of other writes become a sentence (IF-D06, IF-I21).
+// - The route change of `update_business_record` that needs the screen's preview fails in a sentence (IF-I21);
+//   a deployment's environment its interface instances hold is refused at the card (IF-D06).
+// - Companies: a deployment is designated and named by its companies for a person who reads them only.
+// - What the card shows beyond the fingerprint (instances of the environment, a same name, the
+//   interface's lifecycle) is read again at the approval.
 
 process.env.AI_CHAT_ENABLED = 'true';
 process.env.AI_SETTINGS_ENABLED = 'true';
@@ -34,11 +38,13 @@ const STALE = 'The interface changed since this card was prepared, so nothing wa
 const REFUSED = 'The interface no longer allows this change, so nothing was changed.';
 const ROUTE = "This change of route reaches shared or several instances of the interface, so nothing was changed. Make it on the interface's page, where its preview shows what it changes.";
 
-type Harness = { app: any; dataSource: DataSource; tools: any; previews: any; operation: any; features: { INTERFACE_TARGET_MODEL: boolean } };
+type Harness = {
+  app: any; dataSource: DataSource; tools: any; previews: any; operation: any; policy: any; changes: any; features: { INTERFACE_TARGET_MODEL: boolean };
+};
 type Seed = {
   tenantId: string; otherApp: string; /** The other tenant's interface, by name (its INT-n may be this tenant's too). */ otherRef: string; ref: string; interfaceId: string;
-  users: Record<'member' | 'reader', string>; roles: Record<'member' | 'reader', string>;
-  apps: Record<'erp' | 'hub' | 'warehouse' | 'archive', string>; deployments: Record<string, string>;
+  otherCompany: string; users: Record<'member' | 'reader' | 'companies', string>; roles: Record<'member' | 'reader' | 'companies', string>;
+  apps: Record<'erp' | 'hub' | 'warehouse' | 'archive', string>; appIds: string[]; deployments: Record<string, string>;
 };
 
 const tag = () => randomUUID().replace(/-/g, '').slice(0, 8);
@@ -97,21 +103,30 @@ async function seedInterface(runner: QueryRunner, tenantId: string, names: strin
      SELECT $1, $2, s.leg_type, s.from_role, s.to_role, 'schedule', 'batch', 'json', s.n
        FROM unnest($3::text[], $4::text[], $5::text[]) WITH ORDINALITY AS s(leg_type, from_role, to_role, n)`,
     [tenantId, row.id, ['extract', 'transform', 'load'], ['source', 'middleware', 'middleware'], ['middleware', 'middleware', 'target']]);
-  return { interfaceId: String(row.id), ref: String(row.interface_reference), name: String(row.name), deployments };
+  return { interfaceId: String(row.id), ref: String(row.interface_reference), name: String(row.name), deployments, appIds: apps };
 }
 
 async function seedGraph(runner: QueryRunner): Promise<Seed> {
   const t = tag();
-  const other = await seedInterface(runner, await seedTenant(runner, `if08f-other-${t}`), [`Other ERP ${t}`, `Other Hub ${t}`, `Other Warehouse ${t}`]);
+  const otherTenant = await seedTenant(runner, `if08f-other-${t}`);
+  const other = await seedInterface(runner, otherTenant, [`Other ERP ${t}`, `Other Hub ${t}`, `Other Warehouse ${t}`]);
+  await runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Paris')`, [otherTenant, `Foreign Co ${t}`]);
   const tenantId = await seedTenant(runner, `if08f-${t}`);
   const apps = { erp: `ERP ${t}`, hub: `Hub ${t}`, warehouse: `Warehouse ${t}`, archive: `Archive ${t}` };
   const seeded = await seedInterface(runner, tenantId, Object.values(apps));
   const roles = {
     member: await seedRole(runner, tenantId, { ai_chat: 'member', applications: 'member' }),
     reader: await seedRole(runner, tenantId, { ai_chat: 'member', applications: 'reader' }),
+    companies: await seedRole(runner, tenantId, { ai_chat: 'member', applications: 'member', companies: 'reader' }),
   };
-  const users = { member: await seedUser(runner, tenantId, roles.member), reader: await seedUser(runner, tenantId, roles.reader) };
-  return { tenantId, otherApp: `Other ERP ${t}`, otherRef: other.name, ref: seeded.ref, interfaceId: seeded.interfaceId, users, roles, apps, deployments: seeded.deployments };
+  const users = {
+    member: await seedUser(runner, tenantId, roles.member), reader: await seedUser(runner, tenantId, roles.reader),
+    companies: await seedUser(runner, tenantId, roles.companies),
+  };
+  return {
+    tenantId, otherApp: `Other ERP ${t}`, otherRef: other.name, otherCompany: `Foreign Co ${t}`, ref: seeded.ref, interfaceId: seeded.interfaceId,
+    users, roles, apps, appIds: seeded.appIds, deployments: seeded.deployments,
+  };
 }
 
 function context(seed: Seed, runner: QueryRunner, userId = seed.users.member) {
@@ -128,11 +143,14 @@ async function createHarness(): Promise<Harness> {
   const { AiMutationPreviewService } = require('../ai-mutation-preview.service');
   const { ChangeInterfaceInstancesAiMutationOperation } = require('../mutation/operations/change-interface-instances.ai-mutation-operation');
   const { Features } = require('../../config/features');
+  const { AiPolicyService } = require('../ai-policy.service');
+  const { InterfaceChangesService } = require('../../interface-changes/interface-changes.service');
   // The whole application: AiModule imports InterfaceChangesModule without a cycle.
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   return {
     app, dataSource: app.get(DataSource), tools: app.get(AiToolRegistry), previews: app.get(AiMutationPreviewService),
     operation: app.get(ChangeInterfaceInstancesAiMutationOperation, { strict: false }), features: Features,
+    policy: app.get(AiPolicyService, { strict: false }), changes: app.get(InterfaceChangesService, { strict: false }),
   };
 }
 
@@ -155,6 +173,7 @@ async function rejects(fn: () => Promise<unknown>, pattern: RegExp | string) {
   assert.ok(thrown, 'expected a refusal');
   if (typeof pattern === 'string') assert.equal(thrown.message, pattern);
   else assert.match(thrown.message, pattern);
+  return thrown.message as string;
 }
 
 async function withSeed(harness: Harness, test: (runner: QueryRunner, seed: Seed) => Promise<void>) {
@@ -258,6 +277,14 @@ async function testAmbiguityAndRouteRefusal(harness: Harness) {
     assert.equal(failed.status, 'failed');
     assert.equal(failed.error_message, ROUTE);
     assert.equal(failed.error_is_technical, false);
+    harness.features.INTERFACE_TARGET_MODEL = false;
+    try {
+      const off = await harness.tools.execute(ctx, 'update_business_record', { entity_type: 'interfaces', ref: seed.ref, fields: { target_application: lake } }) as any;
+      assert.equal((await harness.previews.executePreview(ctx, off.preview_id)).error_message,
+        'This change reaches shared or several flows of the interface. Preview it before applying it.', 'off, the card fails as before');
+    } finally {
+      harness.features.INTERFACE_TARGET_MODEL = true;
+    }
   });
 }
 
@@ -351,20 +378,120 @@ async function testSwitchOff(harness: Harness) {
   });
 }
 
-/** The three refusals "preview required" become a sentence, switch on only; translated. */
-function testPreviewRequiredSentences(harness: Harness) {
-  const { interfacePreviewRequiredMessage } = require('../mutation/ai-interface-change');
-  const { applicationConflict } = require('../../applications/application-rules');
-  const { previewErrorText, isFixedPreviewError } = require('../ai-write-texts');
-  for (const code of ['INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED', 'INTERFACE_BINDING_PREVIEW_REQUIRED', 'deployment_environment_preview_required']) {
-    const error = applicationConflict(code, 'raw English', {});
-    const message = interfacePreviewRequiredMessage(error);
-    assert.ok(message && isFixedPreviewError(message), code);
-    for (const language of ['fr', 'de', 'es']) assert.notEqual(previewErrorText(language, message), message, `${code} ${language}`);
-    harness.features.INTERFACE_TARGET_MODEL = false;
-    assert.equal(interfacePreviewRequiredMessage(error), null, `${code}: off, the card fails as today`);
-    harness.features.INTERFACE_TARGET_MODEL = true;
+/**
+ * T1: two Prod deployments of ERP that only their companies tell apart. Without the right on companies,
+ * neither the refusal nor the card names a company and none is designated by company; with it, the
+ * deployment of a company is designated and named.
+ */
+async function testDeploymentCompanies(harness: Harness) {
+  await withSeed(harness, async (runner, seed) => {
+    const [erp] = seed.appIds;
+    const company = async (name: string) => (await runner.query(
+      `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Paris') RETURNING id`, [seed.tenantId, name]))[0].id as string;
+    const acmeName = `Acme Secret ${tag()}`;
+    const acme = await company(acmeName);
+    const other = await company(`Group ${tag()}`);
+    for (const id of [acme, other]) await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)', [seed.tenantId, erp, id]);
+    const second = await one(runner, `INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id`, [seed.tenantId, erp]);
+    await runner.query('INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)', [seed.tenantId, erp, second, acme]);
+    const base = { action: 'create_instance', interface: seed.ref, environment: 'prod' };
+    const extract = (source: Record<string, unknown>) => ({ ...base, bindings: [{ leg: 'extract', source: { application: seed.apps.erp, ...source }, target: end(seed.apps.hub) }] });
+    const ctx = context(seed, runner);
+    await ensureConversation(ctx);
+    // T1a: the tie is refused without naming the companies.
+    const message = await rejects(() => harness.tools.execute(ctx, TOOL, extract({})),
+      /^2 deployments of .* in prod are told apart only by the companies they serve, which this person does not read: nothing was prepared\./);
+    assert.ok(!message.includes(acmeName));
+    // T1b: no designation by company without the right, whether the company exists or not.
+    const refusal = 'The companies a deployment serves are read with the right on companies (Master data, reader level), which this person does not have: nothing was prepared.';
+    await rejects(() => harness.tools.execute(ctx, TOOL, extract({ company: acmeName })), refusal);
+    await rejects(() => harness.tools.execute(ctx, TOOL, extract({ company: 'No Such Co' })), refusal);
+    // T1c: named, the deployment is designated; the card names no company.
+    await runner.query(`UPDATE app_instances SET name = 'Europe' WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, second]);
+    const named = await card(harness, ctx, extract({ deployment: 'Europe' }));
+    const text = named.changes.interface_instance.to as string;
+    assert.match(text, /- Extract: .*ERP.* · Prod · Europe → /);
+    assert.ok(!text.includes(acmeName), 'no company on the card');
+    // With the right: the deployment of a company, named on the card.
+    const reads = context(seed, runner, seed.users.companies);
+    await runner.query(`UPDATE app_instances SET name = NULL WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, second]);
+    const byCompany = await card(harness, reads, extract({ company: acmeName }));
+    assert.ok((byCompany.changes.interface_instance.to as string).includes(acmeName));
+    assert.equal((await storedPreview(harness, runner, byCompany.preview_id)).mutation_input.command.bindings[0].source_instance_id, second);
+  });
+}
+
+/** T1x: a restriction to companies by a person who does not read them: one refusal, whatever the name. */
+async function testRestrictionWithoutCompaniesRight(harness: Harness) {
+  await withSeed(harness, async (runner, seed) => {
+    const ctx = context(seed, runner);
+    await ensureConversation(ctx);
+    const own = `Twin Co ${tag()}`;
+    await runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Lyon')`, [seed.tenantId, own]);
+    const base = { action: 'create_instance', interface: seed.ref, environment: 'qa', bindings: [path(seed)[0]] };
+    const messages = [];
+    for (const name of [seed.otherCompany, 'No Such Co', own]) {
+      try { await harness.tools.execute(ctx, TOOL, { ...base, companies: [name] }); messages.push('prepared'); } catch (error: any) { messages.push(error.message); }
+    }
+    assert.match(messages[0], /^You need the right to /);
+    assert.deepEqual(new Set(messages).size, 1, `one refusal: ${messages.join(' | ')}`);
+    assert.ok(!messages[0].includes(own) && !messages[0].includes(seed.otherCompany));
+  });
+}
+
+/** T2: the lifecycle left out is the interface's; changed between the card and the approval, nothing is written. */
+async function testLifecycleDrift(harness: Harness) {
+  await withSeed(harness, async (runner, seed) => {
+    const ctx = context(seed, runner);
+    const preview = await card(harness, ctx, { action: 'create_instance', interface: seed.ref, environment: 'prod', bindings: [path(seed)[0]] });
+    assert.ok(!('lifecycle' in (await storedPreview(harness, runner, preview.preview_id)).mutation_input.command));
+    await runner.query(`UPDATE interfaces SET lifecycle = 'retired' WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, seed.interfaceId]);
+    const failed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
+    assert.equal(failed.status, 'failed');
+    assert.equal(failed.error_message, STALE);
+    assert.deepEqual(await written(runner, seed), { instances: 0, bindings: 0 });
+  });
+}
+
+/** T3a, T3b: an instance created in the same environment between the card and the approval (unnamed, or of the card's name). */
+async function testPeerAfterCard(harness: Harness) {
+  for (const name of [undefined, 'North']) {
+    await withSeed(harness, async (runner, seed) => {
+      const ctx = context(seed, runner);
+      const [extract] = path(seed);
+      const preview = await card(harness, ctx, { action: 'create_instance', interface: seed.ref, environment: 'prod', ...(name ? { name } : {}), bindings: [extract] });
+      const { interfaceChangeReader } = require('../mutation/ai-interface-change');
+      const reader = await interfaceChangeReader(harness.policy, ctx);
+      const [leg] = await runner.query(`SELECT id FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 AND leg_type = 'load'`, [seed.tenantId, seed.interfaceId]);
+      const command = { operation: 'create_instance', interface_id: seed.interfaceId, environment: 'prod', ...(name ? { name } : {}),
+        bindings: [{ interface_leg_id: leg.id, source_instance_id: seed.deployments['hub:prod'], target_instance_id: seed.deployments['warehouse:prod'] }] };
+      const screen = await harness.changes.preview({ command }, reader, { manager: runner.manager });
+      await harness.changes.apply({ command, fingerprint: screen.fingerprint }, reader, { manager: runner.manager });
+      const failed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
+      assert.equal(failed.status, 'failed', `${name ?? 'unnamed'}: refused`);
+      assert.equal(failed.error_message, STALE);
+      assert.deepEqual(await written(runner, seed), { instances: 1, bindings: 1 }, 'only the screen\'s instance');
+    });
   }
+}
+
+/** T9b: the environment of a deployment whose interface instance needs a preview: refused at the card, in a sentence; off, as before. */
+async function testDeploymentEnvironmentRefusal(harness: Harness) {
+  await withSeed(harness, async (runner, seed) => {
+    const ctx = context(seed, runner);
+    const first = await card(harness, ctx, { action: 'create_instance', interface: seed.ref, environment: 'prod', name: 'Main', bindings: [path(seed)[0]] });
+    assert.equal((await harness.previews.executePreview(ctx, first.preview_id)).status, 'executed');
+    const move = { entity_type: 'applications', ref: seed.apps.erp, relation: 'deployments', add: [{ deployment_id: seed.deployments['erp:prod'], environment: 'pre_prod' }] };
+    await rejects(() => harness.tools.execute(ctx, 'update_entity_relations', move),
+      'Changing the environment of this deployment would move instances of its interfaces, which needs a preview the assistant cannot prepare: '
+      + 'the person makes this change in the Deployments tab of the application. Nothing was prepared.');
+    harness.features.INTERFACE_TARGET_MODEL = false;
+    try {
+      await rejects(() => harness.tools.execute(ctx, 'update_entity_relations', move), 'The interfaces of this deployment need a preview of this change of environment.');
+    } finally {
+      harness.features.INTERFACE_TARGET_MODEL = true;
+    }
+  });
 }
 
 async function run() {
@@ -372,7 +499,6 @@ async function run() {
   const before = harness.features.INTERFACE_TARGET_MODEL;
   harness.features.INTERFACE_TARGET_MODEL = true;
   try {
-    testPreviewRequiredSentences(harness);
     await testTwoBindings(harness);
     await testQaOnProd(harness);
     await testAmbiguityAndRouteRefusal(harness);
@@ -381,6 +507,11 @@ async function run() {
     await testRights(harness);
     await testOtherTenant(harness);
     await testSwitchOff(harness);
+    await testDeploymentCompanies(harness);
+    await testRestrictionWithoutCompaniesRight(harness);
+    await testLifecycleDrift(harness);
+    await testPeerAfterCard(harness);
+    await testDeploymentEnvironmentRefusal(harness);
   } finally {
     harness.features.INTERFACE_TARGET_MODEL = before;
     await harness.app.close();

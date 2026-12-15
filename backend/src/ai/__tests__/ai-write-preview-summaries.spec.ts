@@ -22,6 +22,7 @@ import { UpdateTechnologyWebLinksAiMutationOperation } from '../mutation/operati
 import { BulkUpdateBudgetLinesAiMutationOperation } from '../mutation/operations/bulk-update-budget-lines.ai-mutation-operation';
 import { BulkUpdateApplicationsAiMutationOperation } from '../mutation/operations/bulk-update-applications.ai-mutation-operation';
 import { ChangeVulnerabilityStateAiMutationOperation } from '../mutation/operations/change-vulnerability-state.ai-mutation-operation';
+import { ChangeInterfaceInstancesAiMutationOperation } from '../mutation/operations/change-interface-instances.ai-mutation-operation';
 import { SetTechnologyVulnerabilityAlertsAiMutationOperation } from '../mutation/operations/set-technology-vulnerability-alerts.ai-mutation-operation';
 import { UpdateTechnologyVersionsAiMutationOperation } from '../mutation/operations/update-technology-versions.ai-mutation-operation';
 import { UpdateTaskAssigneeAiMutationOperation } from '../mutation/operations/update-task-assignee.ai-mutation-operation';
@@ -716,6 +717,40 @@ function testApplicationBulkEditCards() {
   assert.equal(operation.presentPreview(executed, 'fr').target.title, 'Modification en masse : APP-3, APP-7');
   assert.equal(summary(operation, executed, 'en'), 'Lifecycle changed on 2 applications.');
   assert.equal(summary(operation, executed, 'es'), 'Aplicada: modificación del campo «Ciclo de vida» en 2 aplicaciones.');
+}
+
+/** The card of a new interface instance (IF08f) and its refusals at the approval, in each language. */
+function testInterfaceInstanceCards() {
+  const operation = make(ChangeInterfaceInstancesAiMutationOperation);
+  const end = (application: string, environment: string, name: string | null, companies: string[] | null, alone: boolean) =>
+    ({ id: 'd', application, environment, name, companies, shared: false, alone });
+  const card = {
+    interface_ref: 'INT-31', interface_title: 'INT-31 - Stock', environment: 'qa', name: 'Recette',
+    lifecycle: { code: 'active', label: 'Active' }, lifecycle_code: 'active', companies: [],
+    bindings: [{ key: 'new:0', leg: 'extract', source: end('APP-1 - ERP', 'prod', 'Europe', null, false), target: end('APP-2 - Hub', 'prod', null, null, true),
+      cross: false, outside: true }],
+    peers: 1, same_name: false, confirm: true,
+  };
+  const pending = preview({ tool_name: 'change_interface_instances', target_entity_type: 'interfaces', current_values: { card } });
+  assert.equal(summary(operation, pending, 'en'), 'Create the QA instance "Recette" of INT-31.');
+  assert.equal(summary(operation, pending, 'fr'), "Création de l'instance QA « Recette » de INT-31.");
+  assert.equal(operation.presentPreview(pending, 'en').changes.interface_instance.to,
+    'New QA instance "Recette"\nLifecycle: Active.\n\nBindings:\n- Extract: APP-1 - ERP · Prod · Europe → APP-2 - Hub · Prod (outside the environment of the instance)'
+    + '\n\nQA already has 1 instance: this one is told apart by its name.\n\nApproving confirms the environment gaps marked above.');
+  assert.equal(String(operation.presentPreview(pending, 'de').changes.interface_instance.to).split('\n\n')[1],
+    'Bindungen:\n- Extraktion: APP-1 - ERP · Prod · Europe → APP-2 - Hub · Prod (außerhalb der Umgebung der Instanz)');
+  const failed = (refusal: Record<string, unknown>, message: string) => preview({ tool_name: 'change_interface_instances', status: 'failed',
+    error_message: message, current_values: { card, interface_change_refusal: refusal } });
+  const stale = failed({ kind: 'stale', differences: [{ key: 'new:0', before: ['prod', 'prod'], after: ['pre_prod', 'prod'] }] },
+    'The interface changed since this card was prepared, so nothing was changed. Ask Kad for a new card.');
+  assert.equal(operation.presentPreview(stale, 'es').errorMessage,
+    'La interfaz ha cambiado desde que se preparó esta tarjeta, así que no se ha modificado nada. Pida a Kad una nueva tarjeta.'
+    + '\n\nEntornos ahora:\n- Extracción: Pre-prod → Prod (antes Prod → Prod)');
+  const right = failed({ kind: 'right' }, 'You no longer have the right to change interfaces, so nothing was changed.');
+  assert.equal(summary(operation, right, 'fr'), "Vous n'avez plus le droit de modifier les interfaces : rien n'a été modifié.");
+  const gone = failed({ kind: 'gone' }, 'The interface no longer allows this change, so nothing was changed.');
+  assert.equal(summary(operation, gone, 'de'),
+    'Die Schnittstelle lässt diese Änderung nicht mehr zu, daher wurde nichts geändert. Die Schnittstelle oder ihre Instanz existiert nicht mehr.');
 }
 
 function testVulnerabilityStateCards() {
@@ -1724,6 +1759,7 @@ async function main() {
   testTechnologyVersions();
   testTechnologyPeopleLinksAndAlertsCards();
   testVulnerabilityStateCards();
+  testInterfaceInstanceCards();
   testBudgetLineBulkEditCards();
   testApplicationBulkEditCards();
   testIncidentStateAndConfidentialityCards();
