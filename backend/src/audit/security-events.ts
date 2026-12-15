@@ -330,7 +330,7 @@ export function exportEventEntry(routePath: string, req: ExportRequest): AuditEn
 // Imports
 
 /** The lists only a screen imports (Plaid's are AI_IMPORT_KEYS, ai/import/ai-import-access.ts). */
-export const SCREEN_IMPORT_LISTS = ['users', 'data_access', 'incident_journal'] as const;
+export const SCREEN_IMPORT_LISTS = ['users', 'data_access', 'incident_journal', 'interface_files'] as const;
 
 /** What an import row counts: the data rows of the file, and the records created, updated and left unchanged. */
 export type ImportCounts = { rows: number; inserted: number; updated: number; unchanged: number };

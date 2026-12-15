@@ -146,6 +146,7 @@ export const IMPORT_LIST_KEYS: Readonly<Record<string, string>> = {
   users: 'users',
   data_access: 'dataAccess',
   incident_journal: 'incidentJournal',
+  interface_files: 'interfaceFiles',
 };
 
 /** The label key of an import row's list, or null for a list without one. */

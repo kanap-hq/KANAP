@@ -503,7 +503,7 @@ An internal switch for development, the same in both modes and off by default. I
 | `config/features.ts` | `INTERFACE_TARGET_MODEL` | Env value when set, otherwise false |
 | `interface-changes/interface-changes.controller.ts` | `InterfaceTargetModelGuard` on `interfaces/changes/*` and `interfaces/:id/instances` | 403 `FEATURE_DISABLED` (`interfaceTargetModel`) when off, before authentication and rights |
 | `interface-shared-legs/interface-shared-legs.controller.ts` | `InterfaceTargetModelGuard` on `interface-shared-legs/*` | 403 `FEATURE_DISABLED` (`interfaceTargetModel`) when off, before authentication and rights |
-| `interface-files/interface-files.controller.ts` | `InterfaceTargetModelGuard` on `interface-files/*` | 403 `FEATURE_DISABLED` (`interfaceTargetModel`) when off, before authentication and rights; no audit entry |
+| `interface-files/interface-files.controller.ts` | `InterfaceTargetModelGuard` on `interface-files/*` (export and import) | 403 `FEATURE_DISABLED` (`interfaceTargetModel`) when off, before authentication and rights; no audit entry |
 | `interfaces/interface-read-query.ts` | `usageView`, `detailReader`, `deploymentContext` | When off, `view=usages`, the usage values of `include` and the cell context of `binding-deployments` are ignored: each read answers as before |
 | `config/config.controller.ts` | `interfaceTargetModel` | `Features.INTERFACE_TARGET_MODEL` in `@Get('public')` |
 | `frontend/src/config/FeaturesContext.tsx` | `interfaceTargetModel` | False until `GET /config/public` says otherwise; no screen reads it yet |
