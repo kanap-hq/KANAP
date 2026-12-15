@@ -859,6 +859,8 @@
       "integration_route_type": "Tipo de ruta",
       "classification_incomplete": "Clasificación incompleta",
       "middleware_application_ids": "Aplicaciones middleware",
+      "business_application_id": "Aplicación de negocio",
+      "middleware_application_id": "Aplicación middleware",
       "leg_type": "Tipo de segmento",
       "from_role": "Rol de origen",
       "to_role": "Rol de destino",

@@ -859,6 +859,8 @@
       "integration_route_type": "Routentyp",
       "classification_incomplete": "Klassifizierung unvollständig",
       "middleware_application_ids": "Middleware-Anwendungen",
+      "business_application_id": "Geschäftsanwendung",
+      "middleware_application_id": "Middleware-Anwendung",
       "leg_type": "Segmenttyp",
       "from_role": "Quellrolle",
       "to_role": "Zielrolle",

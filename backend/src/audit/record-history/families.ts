@@ -53,6 +53,7 @@ export type FamilyKey =
   | 'sub_location'
   | 'connection'
   | 'interface'
+  | 'interface_shared_leg'
   | 'incident'
   | 'department'
   | 'business_process'
@@ -250,6 +251,13 @@ export const REFERENCE_FAMILIES: Readonly<Record<FamilyKey, ReferenceFamily>> = 
     reference: 'r.interface_reference',
     // The interface page refuses a Business Contributor whose applications access is limited
     // (`assertUnrestrictedApplicationReader`): the family is not readable for them either.
+    visibility: { closedToScope: 'applications' },
+  },
+  // A shared leg has no business reference of its own; it is part of the interfaces, closed alike.
+  interface_shared_leg: {
+    module: 'applications',
+    table: 'interface_shared_legs',
+    label: 'r.name',
     visibility: { closedToScope: 'applications' },
   },
   incident: {

@@ -18,6 +18,9 @@ import { hidden, hiddenChanged, listChanged, shown } from '../field-rules';
  * - `interface_bindings`, `interface_mapping_sets`, `interface_mapping_groups`,
  *   `interface_mapping_rules` and `interface_attachments` keep their own id in `record_id` and
  *   name the interface in their payload; the parent rule reads `interface_id`.
+ * - `interface_instances` and the network links of a private binding (`interface_connection_links`
+ *   with `interface_binding_id`) keep their own id in `record_id`: their writer hands the interface
+ *   as an explicit parent. The links of a shared configuration go to the shared leg instead.
  *
  * The page is closed to a Business Contributor whose applications access is limited: the reference
  * family carries that rule (`closedToScope`), so the record check answers 404 as the page does.
@@ -38,6 +41,7 @@ export const interfacesRecord = {
     interface_links: 'set',
     interface_bindings: 'binding',
     interface_instances: 'instance',
+    interface_connection_links: 'link',
     interface_mapping_sets: 'set',
     interface_mapping_groups: 'set',
     interface_mapping_rules: 'set',
@@ -54,8 +58,10 @@ export const interfacesRecord = {
     // in the payload and are read by their parent columns.
     interface_links: 'record',
   },
-  explicitParentLabels: ['interface_instances'],
-  exclusions: [],
+  explicitParentLabels: ['interface_instances', 'interface_connection_links'],
+  exclusions: [
+    { table: 'interface_instance_companies', reason: 'a local company restriction is written with its interface instance (company_ids)' },
+  ],
 } as const satisfies RecordHistoryRecord;
 
 /**
@@ -212,6 +218,22 @@ const INTERFACE_BINDING_FIELDS: HistoryFields = {
   updated_at: hidden('timestamp'),
 };
 
+/**
+ * A network link of a private binding or of a shared configuration: added or removed as its
+ * connection, an update as its note. The owner ids are technical links the screens name.
+ */
+const INTERFACE_CONNECTION_LINK_FIELDS: HistoryFields = {
+  connection_id: shown('connection'),
+  notes: shown(),
+  interface_binding_id: hidden('binding link, named by the Environments screen'),
+  shared_config_id: hidden('shared configuration link'),
+  private_binding: hidden('derived from the owner'),
+  id: hidden('identity'),
+  tenant_id: hidden('tenancy'),
+  created_at: hidden('timestamp'),
+  updated_at: hidden('timestamp'),
+};
+
 /* An environment removed with the last binding. The writer supplies the parent explicitly. */
 const INTERFACE_INSTANCE_FIELDS: HistoryFields = {
   environment: shown(),
@@ -313,6 +335,7 @@ export const interfacesFields: Readonly<Record<string, HistoryFields>> = {
   interface_links: INTERFACE_LINK_FIELDS,
   interface_bindings: INTERFACE_BINDING_FIELDS,
   interface_instances: INTERFACE_INSTANCE_FIELDS,
+  interface_connection_links: INTERFACE_CONNECTION_LINK_FIELDS,
   interface_mapping_sets: INTERFACE_MAPPING_SET_FIELDS,
   interface_mapping_groups: INTERFACE_MAPPING_GROUP_FIELDS,
   interface_mapping_rules: INTERFACE_MAPPING_RULE_FIELDS,

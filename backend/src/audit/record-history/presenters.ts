@@ -817,6 +817,17 @@ function linkChanges(row: AuditRow): RecordHistoryChange[] {
   return changes;
 }
 
+/**
+ * A network link of an interface binding or a shared configuration: its creation and removal read
+ * as the connection, named with the reader's rights; an update reads as its allow-listed fields.
+ */
+function networkLinkChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
+  const connection = (payload: unknown) => (isPlainObject(payload) ? referenceValue(ctx, 'connection', payload.connection_id) : null);
+  if (row.before_json === null || row.before_json === undefined) return [{ field: 'link', event: 'added', after: connection(row.after_json) }];
+  if (row.after_json === null || row.after_json === undefined) return [{ field: 'link', event: 'removed', before: connection(row.before_json) }];
+  return genericChanges(row, ctx, { label: row.table_name });
+}
+
 function attachmentChanges(row: AuditRow): RecordHistoryChange[] {
   // A removal has no row after, or keeps the row with its removal date (an incident's attachment).
   if (row.action === 'delete' || row.after_json === null || row.after_json === undefined) {
@@ -2313,7 +2324,7 @@ function changesFor(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: Pag
     case 'round_input':
       return roundInputChanges(row, ctx);
     case 'link':
-      return linkChanges(row);
+      return row.table_name === 'interface_connection_links' ? networkLinkChanges(row, ctx) : linkChanges(row);
     case 'attachment':
       return attachmentChanges(row);
     case 'contact':
