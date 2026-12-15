@@ -3514,7 +3514,8 @@
       "share": {
         "title": "Partager ce tronçon",
         "confirm": "Partager",
-        "nothingChanges": "Le tronçon devient la demi-interface {{name}}. Aucune valeur affichée ne change."
+        "nothingChanges": "Le tronçon devient la demi-interface {{name}}. Aucune valeur affichée ne change.",
+        "nothingChangesProposed": "Le tronçon devient une demi-interface, nommée d'après ses applications et cette interface. Aucune valeur affichée ne change."
       },
       "edit": {
         "title": "Modifier pour tous",
@@ -3529,7 +3530,8 @@
         "bindings_one": "{{count}} liaison de ce tronçon quitte sa configuration partagée et garde ses valeurs.",
         "bindings_other": "{{count}} liaisons de ce tronçon quittent leur configuration partagée et gardent leurs valeurs.",
         "links_one": "{{count}} lien vers une connexion est copié sur ces liaisons.",
-        "links_other": "{{count}} liens vers des connexions sont copiés sur ces liaisons."
+        "links_other": "{{count}} liens vers des connexions sont copiés sur ces liaisons.",
+        "staysUnused": "La demi-interface {{name}} reste disponible, sans interface qui l'utilise."
       },
       "delete": {
         "title": "Supprimer la demi-interface",
@@ -3545,10 +3547,14 @@
         "INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED": "Le middleware de cette demi-interface n'est pas déclaré sur cette interface.",
         "INTERFACE_SHARING_CELL_MIDDLEWARE": "Une liaison de ce tronçon utilise un autre middleware que la demi-interface.",
         "INTERFACE_SHARING_CELL_APPLICATION": "Une liaison de ce tronçon utilise une autre application que la demi-interface.",
-        "INTERFACE_SHARING_MIDDLEWARE_UNKNOWN": "Plusieurs middlewares sont déclarés. Ajoutez d'abord une liaison à ce tronçon pour fixer son middleware.",
+        "INTERFACE_SHARING_MIDDLEWARE_UNKNOWN": "Le middleware de ce tronçon n'est pas connu. Déclarez-en un sur l'interface ou, s'il y en a plusieurs, ajoutez d'abord une liaison à ce tronçon.",
         "INTERFACE_SHARED_LEG_IN_USE_one": "{{count}} interface utilise encore cette demi-interface. Rendez d'abord son tronçon indépendant.",
-        "INTERFACE_SHARED_LEG_IN_USE_other": "{{count}} interfaces utilisent encore cette demi-interface. Rendez d'abord leurs tronçons indépendants."
-      }
+        "INTERFACE_SHARED_LEG_IN_USE_other": "{{count}} interfaces utilisent encore cette demi-interface. Rendez d'abord leurs tronçons indépendants.",
+        "INTERFACE_SHARING_LEG_PRIVATE": "Ce tronçon n'utilise plus de demi-interface.",
+        "INTERFACE_SHARING_LEG_TYPE": "Seule une extraction ou un chargement peut utiliser une demi-interface."
+      },
+      "actionsHeader": "Actions",
+      "menuLabel": "Actions sur le tronçon {{leg}}"
     }
   },
   "enums": {

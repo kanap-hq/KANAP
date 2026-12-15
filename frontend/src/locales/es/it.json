@@ -3514,7 +3514,8 @@
       "share": {
         "title": "Compartir este tramo",
         "confirm": "Compartir",
-        "nothingChanges": "El tramo pasa a ser la media interfaz {{name}}. Ningún valor mostrado cambia."
+        "nothingChanges": "El tramo pasa a ser la media interfaz {{name}}. Ningún valor mostrado cambia.",
+        "nothingChangesProposed": "El tramo pasa a ser una media interfaz, con el nombre de sus aplicaciones y de esta interfaz. Ningún valor mostrado cambia."
       },
       "edit": {
         "title": "Modificar para todas",
@@ -3529,7 +3530,8 @@
         "bindings_one": "{{count}} enlace de este tramo deja su configuración compartida y conserva sus valores.",
         "bindings_other": "{{count}} enlaces de este tramo dejan su configuración compartida y conservan sus valores.",
         "links_one": "{{count}} vínculo con una conexión se copia en estos enlaces.",
-        "links_other": "{{count}} vínculos con conexiones se copian en estos enlaces."
+        "links_other": "{{count}} vínculos con conexiones se copian en estos enlaces.",
+        "staysUnused": "La media interfaz {{name}} sigue disponible, sin ninguna interfaz que la use."
       },
       "delete": {
         "title": "Eliminar la media interfaz",
@@ -3545,10 +3547,14 @@
         "INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED": "El middleware de esta media interfaz no está declarado en esta interfaz.",
         "INTERFACE_SHARING_CELL_MIDDLEWARE": "Un enlace de este tramo usa otro middleware que la media interfaz.",
         "INTERFACE_SHARING_CELL_APPLICATION": "Un enlace de este tramo usa otra aplicación que la media interfaz.",
-        "INTERFACE_SHARING_MIDDLEWARE_UNKNOWN": "Hay varios middlewares declarados. Añada primero un enlace a este tramo para fijar su middleware.",
+        "INTERFACE_SHARING_MIDDLEWARE_UNKNOWN": "No se conoce el middleware de este tramo. Declare uno en la interfaz o, si hay varios declarados, añada primero un enlace a este tramo.",
         "INTERFACE_SHARED_LEG_IN_USE_one": "{{count}} interfaz todavía usa esta media interfaz. Haga primero independiente su tramo.",
-        "INTERFACE_SHARED_LEG_IN_USE_other": "{{count}} interfaces todavía usan esta media interfaz. Haga primero independientes sus tramos."
-      }
+        "INTERFACE_SHARED_LEG_IN_USE_other": "{{count}} interfaces todavía usan esta media interfaz. Haga primero independientes sus tramos.",
+        "INTERFACE_SHARING_LEG_PRIVATE": "Este tramo ya no usa una media interfaz.",
+        "INTERFACE_SHARING_LEG_TYPE": "Solo una extracción o una carga puede usar una media interfaz."
+      },
+      "actionsHeader": "Acciones",
+      "menuLabel": "Acciones del tramo {{leg}}"
     }
   },
   "enums": {

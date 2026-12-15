@@ -12,6 +12,7 @@ import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
+import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
 import { useKanapDialogs } from '../../components/design';
 import { type IntegratedDocumentEditorHandle } from '../../components/IntegratedDocumentEditor';
 import RecordDeleteButton from '../../components/workspace/RecordDeleteButton';
@@ -165,6 +166,7 @@ export default function InterfaceWorkspacePage() {
 
   const canManage = hasLevel('applications', 'member');
   const canDelete = hasLevel('applications', 'admin');
+  const interfaceTargetModel = useInterfaceTargetModel();
   const idParam = String(params.id || '');
   const isCreate = idParam === 'new';
   const id = idParam;
@@ -498,12 +500,14 @@ export default function InterfaceWorkspacePage() {
           job_name: leg.job_name,
         })),
       });
-      applyLocalPatch({ legs: response.data.items || nextLegs });
+      // The answer holds the stored columns: a shared leg would lose its definition. Read it again.
+      if (interfaceTargetModel) await load();
+      else applyLocalPatch({ legs: response.data.items || nextLegs });
     } catch (saveError) {
       replaceCurrent(previous);
       throw saveError;
     }
-  }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, isCreate, replaceCurrent, t]);
+  }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, interfaceTargetModel, isCreate, load, replaceCurrent, t]);
 
   const persistAdditionalState = React.useCallback(async (interfaceId: string, current: Partial<InterfaceDetail>) => {
     const companies = Array.from(new Set(

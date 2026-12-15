@@ -47,15 +47,20 @@ function DeletedConfigurations({ definition, preview }: { definition: SharedLeg;
 /**
  * The card of a half-interface, in a dialog: its side, applications and four properties, the
  * interfaces and instances that use it, its history, and its deletion for an administrator of the
- * module (refused while used). Readable by every reader of the interface.
+ * module, offered only while no leg uses it. Readable by every reader of the interface.
  */
 export default function SharedLegDialog({ id, onClose, onDeleted }: { id: string | null; onClose: () => void; onDeleted: () => void }) {
   const words = useSharingWords();
   const { t, text } = words;
   const canDelete = useAuth().hasLevel('applications', 'admin');
   const queryClient = useQueryClient();
-  const { data: definition } = useSharedLeg(id);
-  const { data: usages } = useSharedLegUsages(id);
+  const read = useSharedLeg(id);
+  const definition = read.data;
+  const usages = useSharedLegUsages(id);
+  // A read still running or refused is said so: it never reads as "none".
+  const pending = (query: { isError: boolean }) => (query.isError
+    ? <Typography role="alert" sx={{ ...lineSx, color: 'kanap.danger' }}>{t('common:messages.loadFailed')}</Typography>
+    : <Typography role="status" sx={{ ...lineSx, color: 'kanap.text.secondary' }}>{t('common:status.loading')}</Typography>);
   const change = useInterfaceChange<InterfaceSharingCommand>(() => {
     onClose();
     onDeleted();
@@ -73,12 +78,13 @@ export default function SharedLegDialog({ id, onClose, onDeleted }: { id: string
         onSave={onClose}
         showSave={false}
         cancelLabel={t('common:buttons.close')}
-        secondaryActions={canDelete && definition && (
+        secondaryActions={canDelete && definition?.leg_count === 0 && (
           <Button variant="action-danger" onClick={() => change.requestPreview({ operation: 'delete_shared_leg', shared_leg_id: definition.id })}>
             {t('common:buttons.delete')}
           </Button>
         )}
       >
+        {!definition && pending(read)}
         {definition && (
           <Stack spacing={1.25}>
             <PropertyRow label={text('side')}>
@@ -96,7 +102,7 @@ export default function SharedLegDialog({ id, onClose, onDeleted }: { id: string
               </PropertyRow>
             ))}
             <PropertyRow label={text('usages')}>
-              <ScopeList groups={usageGroups(words, usages)} empty={text('noUsage')} />
+              {usages.data ? <ScopeList groups={usageGroups(words, usages.data)} empty={text('noUsage')} /> : pending(usages)}
             </PropertyRow>
           </Stack>
         )}

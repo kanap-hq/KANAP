@@ -19,6 +19,8 @@ export type SharedLeg = {
   id: string; name: string; leg_type: 'extract' | 'load'; side: 'source' | 'target';
   business_application: Named; middleware_application: Named;
   trigger_type: string; integration_pattern: string; data_format: string; job_name: string | null;
+  /** Local legs of interfaces that use it, those without any binding included. */
+  leg_count: number;
   interface_count: number; interface_instance_count: number;
 };
 export type SharedLegUsages = {
@@ -72,7 +74,7 @@ export function useSharingWords() {
   return React.useMemo(() => {
     const base = 'it:components.interfaceSharing';
     const property = (field: string) => LEG_PROPERTIES.find((item) => item.field === field);
-    const blockerCodes = new Set(['INTERFACE_SHARING_LEG_SHARED', 'INTERFACE_SHARING_WRONG_APPLICATION', 'INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED',
+    const blockerCodes = new Set(['INTERFACE_SHARING_LEG_SHARED', 'INTERFACE_SHARING_LEG_PRIVATE', 'INTERFACE_SHARING_LEG_TYPE', 'INTERFACE_SHARING_WRONG_APPLICATION', 'INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED',
       'INTERFACE_SHARING_CELL_MIDDLEWARE', 'INTERFACE_SHARING_CELL_APPLICATION', 'INTERFACE_SHARING_MIDDLEWARE_UNKNOWN', 'INTERFACE_SHARED_LEG_IN_USE']);
     return {
       t,
