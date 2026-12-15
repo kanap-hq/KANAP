@@ -61,9 +61,9 @@ async function movingOneLeg() {
     const page = await new RecordHistoryService().list({
       tenantId, manager, userId: actor.id, isAdmin: false, permissions: { applications: 'member' },
     }, 'interfaces', route.id, {});
-    const event = page.items.find((row) => row.subject.kind === 'instance');
+    const event = page.items.find((row) => row.subject.kind === 'interface_instance');
     assert.equal(event?.actor.kind, 'assistant');
-    assert.deepEqual(event?.changes, [{ field: 'instance', event: 'removed', before: 'prod' }]);
+    assert.deepEqual([event?.action, event?.subject.environment, event?.changes], ['delete', 'prod', []]);
     assert.ok(!JSON.stringify(page).includes(prod.id));
     await assert.rejects(() => underSavepoint(runner, async () => {
       await bindings.delete(extract.id, actor.id, opts);

@@ -19,6 +19,8 @@ export type InterfaceChangeState<P> = {
   blockers: InterfaceChangeBlocker[];
   /** A refusal without blockers, in the screen's words (the shared fallback of API errors). */
   error: string | null;
+  /** The code of that refusal, when the server gave one: a screen may say it in its own words. */
+  errorCode: string | null;
 };
 
 export type InterfaceChange<C extends InterfaceChangeCommand> = InterfaceChangeState<InterfaceChangePreviewOf<C>> & {
@@ -32,10 +34,11 @@ export type InterfaceChange<C extends InterfaceChangeCommand> = InterfaceChangeS
   close: () => void;
 };
 
-const IDLE: InterfaceChangeState<never> = { open: false, preview: null, loading: false, applying: false, changed: false, blockers: [], error: null };
+const IDLE: InterfaceChangeState<never> = { open: false, preview: null, loading: false, applying: false, changed: false, blockers: [], error: null, errorCode: null };
 
 type ErrorResponse = { status?: number; data?: { code?: string; blockers?: InterfaceChangeBlocker[]; preview?: unknown } };
 const responseOf = (error: unknown): ErrorResponse | undefined => (error as { response?: ErrorResponse } | null)?.response;
+const codeOf = (error: unknown) => responseOf(error)?.data?.code ?? null;
 
 /** A concurrent write (409 `retry`) is sent once more, then its refusal stands. */
 async function withOneRetry<T>(call: () => Promise<T>, signal?: AbortSignal): Promise<T> {
@@ -99,12 +102,12 @@ export function useInterfaceChange<C extends InterfaceChangeCommand>(
         previewCall.current = null;
         shown.current = preview;
         const { blockers } = preview as InterfaceChangePreviewBase;
-        update((prev) => ({ ...prev, preview, loading: false, blockers, ...(afterRefusal ? {} : { changed: false, error: null }) }));
+        update((prev) => ({ ...prev, preview, loading: false, blockers, ...(afterRefusal ? {} : { changed: false, error: null, errorCode: null }) }));
       },
       (error) => {
         if (!current()) return;
         previewCall.current = null;
-        update((prev) => ({ ...prev, loading: false, ...(afterRefusal ? {} : { error: messageOf(error) }) }));
+        update((prev) => ({ ...prev, loading: false, ...(afterRefusal ? {} : { error: messageOf(error), errorCode: codeOf(error) }) }));
       },
     );
   }, [update]);
@@ -117,14 +120,15 @@ export function useInterfaceChange<C extends InterfaceChangeCommand>(
       shown.current = data.preview as P;
       const { blockers } = data.preview as InterfaceChangePreviewBase;
       update(() => ({ open: true, preview: data.preview as P, loading: false, applying: false,
-        changed: code === INTERFACE_CHANGE_PREVIEW_CHANGED, blockers, error: null }));
+        changed: code === INTERFACE_CHANGE_PREVIEW_CHANGED, blockers, error: null, errorCode: null }));
       return;
     }
     const blockers = response?.status === 400 && Array.isArray(data?.blockers) && data.blockers.length ? data.blockers : null;
     // A refusal that says the state moved without a new preview: read it again, so no stale effect shows.
     const again = !!blockers || (response?.status === 409 && code !== 'retry');
     update((prev) => ({
-      ...prev, open: true, applying: false, loading: again, blockers: blockers ?? prev.blockers, error: blockers ? null : messageOf(error),
+      ...prev, open: true, applying: false, loading: again, blockers: blockers ?? prev.blockers,
+      error: blockers ? null : messageOf(error), errorCode: blockers ? null : codeOf(error),
     }));
     if (again && mounted.current) readPreview(sent, true);
   }, [readPreview, update]);
@@ -134,13 +138,13 @@ export function useInterfaceChange<C extends InterfaceChangeCommand>(
     writing.current = true;
     previewCall.current?.abort();
     previewCall.current = null;
-    update((prev) => ({ ...prev, loading: false, applying: true, error: null }));
+    update((prev) => ({ ...prev, loading: false, applying: true, error: null, errorCode: null }));
     try {
       const idempotencyKey = key.current;
       const result = await withOneRetry(() => (idempotencyKey
         ? applyInterfaceChange(sent, fingerprint, { idempotencyKey }) : applyInterfaceChange(sent, fingerprint)));
       writing.current = false;
-      update((prev) => ({ ...prev, open: false, applying: false, changed: false, error: null }));
+      update((prev) => ({ ...prev, open: false, applying: false, changed: false, error: null, errorCode: null }));
       applied.current?.(result);
       return result;
     } catch (error) {

@@ -3285,8 +3285,40 @@
           "companiesOutOfScope": "The companies of an instance must be among the companies of the interface.",
           "deploymentOutOfRule": "{{leg}}: the deployment {{deployment}} serves none of these companies ({{companies}}).",
           "bindingTaken": "{{binding}}: another instance of this environment already holds this leg.",
-          "deploymentOutOfRuleUnnamed": "A deployment of this instance serves none of these companies ({{companies}})."
-        }
+          "deploymentOutOfRuleUnnamed": "A deployment of this instance serves none of these companies ({{companies}}).",
+          "duplicateCell": "This leg already has a binding in this instance.",
+          "contradictsStep": "This deployment differs from the one the adjacent leg of the instance uses.",
+          "wrongApplication": "This deployment does not belong to the application of this end.",
+          "middlewareNotDeclared": "This deployment does not belong to a middleware of the interface.",
+          "legOutOfRoute": "This leg no longer fits the route of the interface.",
+          "bindingTakenHere": "Another instance of this environment already holds this leg.",
+          "cellMiddleware": "A binding of this leg uses another middleware than its half-interface.",
+          "cellApplication": "A binding of this leg uses another business application than its half-interface."
+        },
+        "add": "Add an instance",
+        "addIn": "Add an instance in {{environment}}",
+        "instanceRemoved": "The instance {{name}} is removed with its last binding.",
+        "path": {
+          "choose": "Choose a deployment",
+          "suggested": "Suggestion: {{deployment}}",
+          "useSuggestion": "Use",
+          "useSuggestionFor": "Use the suggestion for {{role}}",
+          "showOthers": "See the other environments",
+          "loadFailed": "The deployments could not be read.",
+          "addBinding": "Add a binding: {{name}}",
+          "removeTitle": "Remove the binding {{name}}?",
+          "conflicts": {
+            "path": "The adjacent leg of the instance uses a deployment this end cannot take.",
+            "none": "No deployment can be chosen for this end.",
+            "noneIn": "No deployment can be chosen in {{environment}}.",
+            "pathElsewhere": "The adjacent leg of the instance requires a deployment from another environment, listed with the other environments."
+          },
+          "roleSource": "{{role}} · source",
+          "roleTarget": "{{role}} · target"
+        },
+        "attachment": "Environment",
+        "choose": "Choose",
+        "changedMeanwhile": "This changed meanwhile. The interface now shows its current state."
       },
       "series": {
         "open": "Create a series",

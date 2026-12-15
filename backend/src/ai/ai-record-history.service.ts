@@ -5,6 +5,7 @@ import { RECORD_HISTORY, recordHistoryEntry } from '../audit/record-history.inve
 import {
   RecordHistoryService,
   type RecordHistoryActor,
+  type RecordHistoryItem,
   type RecordHistorySubject,
 } from '../audit/record-history.service';
 import { resolveBudgetLine, resolveToUuid } from '../common/resolve-item-id';
@@ -79,7 +80,9 @@ export function noRecordHistoryMessage(entityType: string): string {
 export const AI_RECORD_HISTORY_NOTE = 'These are the entries of the record\'s History tab, newest first, and nothing more: '
   + 'an update with no visible change is left out, and a reference the person may not read is given as hidden '
   + '(deleted when the record no longer exists). A value of a fixed list (a status, a priority...) comes with before_label '
-  + 'and after_label, the words of the History tab in the person\'s language: quote them. next_cursor reads the older entries.';
+  + 'and after_label, the words of the History tab in the person\'s language: quote them. On an interface or a shared leg, '
+  + 'scope.interfaces counts the other interfaces one operation changed (on a shared leg, all of them), on its first entry. '
+  + 'next_cursor reads the older entries.';
 
 export type GetRecordHistoryInput = {
   entity_type: AiDetailEntityType;
@@ -94,6 +97,8 @@ export type AiRecordHistoryEntryDto = {
   actor: RecordHistoryActor;
   subject: RecordHistorySubject;
   changes: unknown[];
+  /** One operation that changed several interfaces: how many others (from a shared leg, how many in all). */
+  scope?: { interfaces: number };
 };
 
 export type AiRecordHistoryDto = {
@@ -193,7 +198,8 @@ export const RECORD_HISTORY_LISTS: {
     // An application's and an interface's data residency rows: a country each. A deployment
     // added or removed reads as its environment (`instance`), as the History tab names it.
     applications: { owner_type: L.ownerType, environment: L.environment, country_iso: L.country, instance: L.environment },
-    interfaces: { country_iso: L.country },
+    // An interface instance's lifecycle and attachment.
+    interfaces: { country_iso: L.country, lifecycle: L.lifecycle, attachment_environment: L.environment, interface_instance: L.environment },
     [BUDGET_LINE_TABLE]: { allocation_method: L.allocationMethod, role: L.contactRole },
     contracts: { role: L.contactRole },
     // A person's data access: its mode, and the level of a node that changed.
@@ -266,10 +272,46 @@ function peopleAndRoleWords(
  * to it (`label_name`), as the History tab titles them.
  */
 export function withSubjectName(subject: RecordHistorySubject, namer: AiCodeNamer): RecordHistorySubject {
-  const entry = subject as { kind?: unknown; label?: unknown };
+  const entry = subject as { kind?: unknown; label?: unknown; environment?: unknown };
+  // An interface instance: its name in `label`, its attachment beside it.
+  if (entry.kind === 'interface_instance') {
+    const name = namer.name(L.environment, entry.environment);
+    return name ? ({ ...subject, environment_name: name } as RecordHistorySubject) : subject;
+  }
   if (entry.kind !== 'instance' && entry.kind !== 'assignment') return subject;
   const name = namer.name(L.environment, entry.label);
   return name ? ({ ...subject, label_name: name } as RecordHistorySubject) : subject;
+}
+
+/** What a leg or a binding did with a shared definition, in plain words. */
+const SHARING_WORDS: Readonly<Record<string, string>> = {
+  promoted: 'became shared, creating the shared definition or configuration',
+  attached: 'attached to an existing shared definition or configuration',
+  detached: 'made independent again, with its own copy of the values',
+};
+
+/**
+ * One entry as Plaid and the MCP server read it. An interface instance added or removed is said as
+ * an event on the instance (its title alone on the History tab), the sharing of a leg or a binding
+ * in plain words, and the reach of an operation over several interfaces.
+ */
+export function aiHistoryEntry(item: RecordHistoryItem, table: string, namer: AiCodeNamer): AiRecordHistoryEntryDto {
+  const subject = item.subject as RecordHistorySubject & { environment?: string };
+  const instanceEvent = subject.kind === 'interface_instance' && item.changes.length === 0 && (item.action === 'create' || item.action === 'delete')
+    ? [{ field: 'interface_instance', event: item.action === 'create' ? 'added' : 'removed', [item.action === 'create' ? 'after' : 'before']: subject.label ?? subject.environment ?? null }]
+    : [];
+  return {
+    at: item.at,
+    action: item.action,
+    actor: withoutActorEmail(item.actor),
+    subject: withSubjectName(withoutRawIds(item.subject) as RecordHistorySubject, namer),
+    changes: [...instanceEvent, ...item.changes].map((change: { field?: unknown; text?: unknown }) => {
+      const labelled = withStateLabels(withoutRawIds(change), table, item.subject, namer) as Record<string, unknown>;
+      const words = change.field === 'sharing' && typeof change.text === 'string' ? SHARING_WORDS[change.text] : undefined;
+      return words ? { ...labelled, text_label: words } : labelled;
+    }),
+    ...(item.scope ? { scope: item.scope } : {}),
+  };
 }
 
 /**
@@ -364,13 +406,7 @@ export class AiRecordHistoryService {
     const language = await aiNamesLanguage(context.manager, context.tenantId, context.userId, context.screenLanguage);
     const catalogs = this.itOpsSettings ? await this.itOpsSettings.getCatalogLabels(context.tenantId, { manager: context.manager }) : null;
     const namer = new AiCodeNamer(language, catalogs);
-    const items = page.items.map((item): AiRecordHistoryEntryDto => ({
-      at: item.at,
-      action: item.action,
-      actor: withoutActorEmail(item.actor),
-      subject: withSubjectName(withoutRawIds(item.subject) as RecordHistorySubject, namer),
-      changes: item.changes.map((change) => withStateLabels(withoutRawIds(change), table, item.subject, namer)),
-    }));
+    const items = page.items.map((item) => aiHistoryEntry(item, table, namer));
     return {
       entity: { type: input.entity_type, id: input.entity_id },
       items,

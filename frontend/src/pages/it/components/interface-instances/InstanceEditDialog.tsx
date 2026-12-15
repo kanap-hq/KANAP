@@ -37,7 +37,7 @@ export default function InstanceEditDialog({ instance, title, companies, saving,
   });
 
   return (
-    <KanapDialog open title={title} onClose={onClose} onSave={save} saveLabel={t('common:buttons.save')} saveLoading={saving}>
+    <KanapDialog open title={title} onClose={() => { if (!saving) onClose(); }} disableEscapeKeyDown={saving} onSave={save} saveLabel={t('common:buttons.save')} saveLoading={saving}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         <PropertyRow label={t('common.name')}>
           <TextField variant="standard" fullWidth value={name} onChange={(event) => setName(event.target.value)}

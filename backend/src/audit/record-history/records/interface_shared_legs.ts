@@ -8,7 +8,7 @@ import { hidden, shown } from '../field-rules';
  *
  * A configuration and its links keep their own id in `record_id`; their writer hands the shared
  * leg as an explicit parent (`parent: { table: 'interface_shared_legs', id }`). A configuration is
- * the shared form of a binding (two deployments and the same technical values), so it shows as one.
+ * the shared form of a binding (two deployments and the same technical values), named by its two deployments.
  * The allow-list of `interface_connection_links` lives with the interface, the other record that
  * reads them (`records/interfaces.ts`).
  *
@@ -22,7 +22,7 @@ export const interfaceSharedLegsRecord = {
   auditLabels: ['interface_shared_legs'],
   family: 'interface_shared_leg',
   children: {
-    interface_shared_configs: 'binding',
+    interface_shared_configs: 'shared_config',
     interface_connection_links: 'link',
   },
   explicitParentLabels: ['interface_shared_configs', 'interface_connection_links'],

@@ -1504,8 +1504,8 @@
           "removed": "Schlüsselbezeichner entfernt: {{label}}"
         },
         "interface_leg": {
-          "added": "Segment hinzugefügt: {{label}}",
-          "removed": "Segment entfernt: {{label}}"
+          "added": "Abschnitt hinzugefügt: {{label}}",
+          "removed": "Abschnitt entfernt: {{label}}"
         },
         "mapping_set": {
           "added": "Zuordnungssatz hinzugefügt: {{label}}",
@@ -1590,6 +1590,10 @@
         "covered_member": {
           "added": "Deckt {{label}} ab",
           "removed": "Deckt {{label}} nicht mehr ab"
+        },
+        "shared_link": {
+          "added": "Verknüpfung aus ihrer Bindung übernommen: {{label}}",
+          "removed": "Verknüpfung in die gemeinsame Konfiguration verschoben: {{label}}"
         }
       },
       "unnamed": {
@@ -1657,7 +1661,9 @@
         "portfolio_team": "ein Team",
         "portfolio_employment_type": "eine Vertragsart",
         "role": "eine Rolle",
-        "task_type": "ein Aufgabentyp"
+        "task_type": "ein Aufgabentyp",
+        "deployment": "eine Bereitstellung",
+        "interface_shared_leg": "eine Halbschnittstelle"
       },
       "deleted": {
         "record": "ein gelöschter Datensatz",
@@ -1720,7 +1726,9 @@
         "criterion_value": "eine gelöschte Option",
         "role": "eine gelöschte Rolle",
         "portfolio_team": "ein gelöschtes Team",
-        "portfolio_employment_type": "eine gelöschte Vertragsart"
+        "portfolio_employment_type": "eine gelöschte Vertragsart",
+        "deployment": "eine gelöschte Bereitstellung",
+        "interface_shared_leg": "eine gelöschte Halbschnittstelle"
       },
       "title": "Verlauf",
       "metricsYear": "Kennzahlen {{year}}",
@@ -1734,16 +1742,37 @@
       "hardwareDeleted": "Hardware entfernt",
       "supportCreated": "Support hinzugefügt",
       "supportDeleted": "Support entfernt",
-      "segment": "Segment {{index}}",
+      "segment": "Abschnitt {{index}}",
       "hop": "Hop {{index}}",
       "hopCreated": "Hop {{index}} hinzugefügt",
       "hopDeleted": "Hop {{index}} entfernt",
       "subItem": "Unterstandort {{name}}",
       "binding": "Bindung {{environment}}",
-      "legCreated": "Segment {{index}} hinzugefügt",
-      "legDeleted": "Segment {{index}} entfernt",
+      "legCreated": "Abschnitt {{index}} hinzugefügt",
+      "legDeleted": "Abschnitt {{index}} entfernt",
       "bindingCreated": "Bindung {{environment}} hinzugefügt",
       "bindingDeleted": "Bindung {{environment}} entfernt",
+      "interfaceInstance": "Instanz {{name}}",
+      "sharedConfig": "Gemeinsame Konfiguration {{deployments}}",
+      "sharedConfigCreated": "Gemeinsame Konfiguration hinzugefügt: {{deployments}}",
+      "sharedConfigDeleted": "Gemeinsame Konfiguration entfernt: {{deployments}}",
+      "attachment": "Umgebung",
+      "scopeOthers_one": "Vorgang an {{count}} weiteren Schnittstelle",
+      "scopeOthers_other": "Vorgang an {{count}} weiteren Schnittstellen",
+      "scopeInterfaces_one": "Vorgang an {{count}} Schnittstelle",
+      "scopeInterfaces_other": "Vorgang an {{count}} Schnittstellen",
+      "sharing": {
+        "leg": {
+          "promoted": "Wird gemeinsam genutzt ({{name}})",
+          "attached": "Der Halbschnittstelle {{name}} zugeordnet",
+          "detached": "Eigenständig gemacht"
+        },
+        "binding": {
+          "promoted": "Wird gemeinsam genutzt ({{name}})",
+          "attached": "Der gemeinsamen Konfiguration von {{name}} zugeordnet",
+          "detached": "Eigenständig gemacht"
+        }
+      },
       "renewalDecided": "Verlängerung entschieden: {{decision}}",
       "renewalUndone": "Verlängerungsentscheidung zurückgenommen",
       "outsideAccess": {

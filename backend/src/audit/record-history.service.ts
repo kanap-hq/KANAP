@@ -254,11 +254,25 @@ export class RecordHistoryService {
     const rows = await readAuditPage(manager, ctx.tenantId, entry, recordId, cursor, limit + 1, closedLabels);
     const page = rows.slice(0, limit);
     const pageContext = await loadPageContext(ctx, entry, recordId, page, reader, { costLinkNames: true });
+    const operationOf = new Map(page.map((row) => [row.id, row.source_ref ?? null]));
+    const scoped = new Set<string>();
     const items = page.map((row) => presentItem(row, entry, pageContext))
       // A write the reader cannot see as a change is not an entry: an update that presents nothing
       // (an import marker, a copied method that did not move) stays out. A creation and a deletion
       // always stay, even when their title is all there is.
-      .filter(isHistoryEntry);
+      .filter(isHistoryEntry)
+      // The reach of an operation is said once, on its first entry of the page.
+      .map((item) => {
+        const operation = operationOf.get(item.id);
+        if (!item.scope || !operation) return item;
+        if (!scoped.has(operation)) {
+          scoped.add(operation);
+          return item;
+        }
+        const rest = { ...item };
+        delete rest.scope;
+        return rest;
+      });
     return {
       items,
       // The cursor stays the last audit row of the page: a page may hold fewer entries than rows,
