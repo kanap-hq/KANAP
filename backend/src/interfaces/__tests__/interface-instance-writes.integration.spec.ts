@@ -159,7 +159,7 @@ async function copiesAndCascades() {
     assert.deepEqual(await groups(manager, tenantId, copy.id), []);
     assert.deepEqual(await runner.query(
       "SELECT table_name FROM audit_log WHERE tenant_id = $1 AND action = 'delete' ORDER BY table_name", [tenantId],
-    ), [{ table_name: 'interfaces' }, { table_name: 'interfaces' }]);
+    ), [{ table_name: 'interface_connection_links' }, { table_name: 'interfaces' }, { table_name: 'interfaces' }], 'the link its route removed above, then the copies');
 
     await assert.rejects(() => underSavepoint(runner, async () => {
       await crud.update(route.id, { integration_route_type: 'direct' }, tenantId, null, opts);

@@ -133,13 +133,10 @@ async function linkOptions(runner: QueryRunner) {
   const spare = await seedConnection(runner, a.tenantId, 'Spare');
   const options = await list.listInterfaceLinkOptions(spare, a.tenantId, {}, { ...opts, usageReader: reader(a.tenantId) });
   assert.ok(options.withheld === null);
-  const shared = options.items.find((o) => o.binding_id === a.labQa.extract)!;
-  assert.deepEqual([shared.owner, shared.shared_config_id, shared.interface_instance_id], ['shared_config', a.common, a.labQa.id]);
-  const pattern = await definitionPattern(runner, a.tenantId, a.extract);
+  // A binding that uses a shared configuration has no link of its own: never offered.
   const sharedUsages = [a.labProd.extract, a.labQa.extract];
   for (const offer of [options.items, (await list.listInterfaceLinkOptions(spare, a.tenantId, {}, opts)).items]) {
-    assert.deepEqual(offer.filter((o) => sharedUsages.includes(o.binding_id)).map((o) => [o.binding_id, o.pattern]),
-      [[a.labProd.extract, pattern], [a.labQa.extract, pattern]]);
+    assert.deepEqual(offer.filter((o) => sharedUsages.includes(o.binding_id)), []);
   }
   const own = options.items.find((o) => o.binding_id === a.pharmacyQa.extract)!;
   assert.deepEqual([own.owner, own.shared_config_id, own.interface_instance_id], ['binding', null, a.pharmacyQa.id]);
