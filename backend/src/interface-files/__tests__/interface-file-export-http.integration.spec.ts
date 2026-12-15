@@ -2,6 +2,7 @@
 import 'dotenv/config';
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { AddressInfo } from 'node:net';
 import { INestApplication, Module } from '@nestjs/common';
@@ -44,7 +45,7 @@ import { Tenant } from '../../tenants/tenant.entity';
 import { User } from '../../users/user.entity';
 import { UsersService } from '../../users/users.service';
 import { INTERFACE_FILE_HEADERS, type InterfaceFileColumn, type InterfaceFileRowType } from '../interface-file-columns';
-import * as fileExport from '../interface-file-export';
+import { InterfaceFileExportService } from '../interface-file-export';
 import { InterfaceFilesController } from '../interface-files.controller';
 
 // The interface file export over HTTP, with the real guards, request pipeline and export audit, on the shapes
@@ -63,11 +64,14 @@ const fixtures = services(m);
 const repos = [m.getRepository(InterfaceEntity), m.getRepository(InterfaceLeg), m.getRepository(InterfaceMiddlewareApplication),
   m.getRepository(Application), m.getRepository(InterfaceBinding)] as const;
 
+const interfaces = new InterfacesService(new InterfacesListService(...repos, settings), fixtures.crud, fixtures.management, {} as any);
+
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 10_000 }])],
   controllers: [InterfaceFilesController],
   providers: [
-    { provide: InterfacesService, useValue: new InterfacesService(new InterfacesListService(...repos, settings), fixtures.crud, fixtures.management, {} as any) },
+    { provide: InterfacesService, useValue: interfaces },
+    InterfaceFileExportService,
     ListContextsService,
     { provide: UsersService, useFactory: () => new (UsersService as any)(dataSource.getRepository(User)) },
     { provide: PermissionsService, useFactory: () => new PermissionsService(dataSource.getRepository(UserPageRole), dataSource.getRepository(RolePermission)) },
@@ -254,21 +258,31 @@ function rows() {
   };
 }
 
-async function exportRows(tenantId: string): Promise<any[]> {
-  return seed(tenantId, (runner) => runner.query(`SELECT after_json FROM audit_log WHERE tenant_id = $1 AND action = 'export' ORDER BY created_at, id`, [tenantId]));
+/**
+ * The export entries of the workspace whose stored query is `query`. A route that answers itself (`@Res()`) sends its
+ * file before its transaction commits: with `wanted`, wait up to 2 s for that many entries.
+ */
+async function exportEntries(query: Record<string, string>, wanted = 0): Promise<any[]> {
+  const deadline = Date.now() + 2000;
+  for (;;) {
+    const rows: any[] = await seed(w.tenantId, (runner) => runner.query(
+      `SELECT after_json FROM audit_log WHERE tenant_id = $1 AND action = 'export' ORDER BY created_at, id`, [w.tenantId]));
+    const found = rows.map((row) => row.after_json).filter((entry) => isDeepStrictEqual(entry.query, query));
+    if (found.length >= wanted || Date.now() > deadline) return found;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
 }
 
 async function closed() {
   assert.equal(Features.INTERFACE_TARGET_MODEL, false, 'off by default');
-  const before = (await exportRows(w.tenantId)).length;
   for (const person of [w.member, w.reader, w.restricted]) {
-    const answer = await call('/interface-files/export', person);
+    const answer = await call('/interface-files/export?probe=closed', person);
     assert.deepEqual([answer.status, code(answer)], [403, 'FEATURE_DISABLED']);
   }
   // Before authentication: without a token too.
-  const anonymous = await fetch(`${base}/interface-files/export`, { headers: { 'x-probe-tenant': w.tenantId } });
+  const anonymous = await fetch(`${base}/interface-files/export?probe=closed`, { headers: { 'x-probe-tenant': w.tenantId } });
   assert.deepEqual([anonymous.status, (await anonymous.json()).code], [403, 'FEATURE_DISABLED']);
-  assert.equal((await exportRows(w.tenantId)).length, before, 'a closed export writes no audit entry');
+  assert.deepEqual(await exportEntries({ probe: 'closed' }), [], 'a closed export writes no audit entry');
 }
 
 async function contents() {
@@ -278,15 +292,16 @@ async function contents() {
   const all = await file('/interface-files/export?format=csv&language=en', w.member);
   assert.equal(all.text, csv([...everything, r.sharedLink, r.privateLink]));
   assert.equal(all.warnings, null);
-  const entry = (await lastExport()).after_json;
-  assert.deepEqual([entry.resource, entry.format, entry.rows, entry.query], ['interface-files', 'csv', 23, { format: 'csv', language: 'en' }]);
+  const [entry] = await exportEntries({ format: 'csv', language: 'en' }, 1);
+  assert.deepEqual([entry?.resource, entry?.format, entry?.rows], ['interface-files', 'csv', 23]);
   // French: the language's separator; a value holding it is quoted.
   const french = (await file('/interface-files/export?language=fr', w.member)).text;
   assert.ok(french.startsWith('row_type;ref;interface;') && french.includes(';"a;b";'));
   // The workbook holds the same cells, the formula triggers behind the same apostrophe.
   const workbook = await file('/interface-files/export?format=xlsx', w.member);
   assert.equal(workbook.type, XLSX_CONTENT_TYPE);
-  assert.deepEqual([(await lastExport()).after_json.format, (await lastExport()).after_json.rows], ['xlsx', 23]);
+  const [book] = await exportEntries({ format: 'xlsx' }, 1);
+  assert.deepEqual([book?.format, book?.rows], ['xlsx', 23]);
   const grid = readXlsxGrid(workbook.body).rows.map((row) => INTERFACE_FILE_HEADERS.map((_, i) => {
     const cell = row[i];
     return !cell || cell.kind === 'empty' ? '' : cell.kind === 'text' || cell.kind === 'number' ? cell.value : cell.iso;
@@ -301,16 +316,12 @@ async function contents() {
   assert.deepEqual(cells('configuration', w.alone).env_job_name, "'=SUM(1)");
 }
 
-async function lastExport(tenantId = w.tenantId) {
-  return (await exportRows(tenantId)).at(-1);
-}
-
 async function filters() {
   const r = rows();
   // The QA attachment: its interfaces, the whole path of each instance, the shared values they read, no unused definition.
   assert.equal((await file('/interface-files/export?environment=qa', w.member)).text,
     csv([r.a, r.c, r.aExtract, r.aLoad, r.cExtract, r.cLoad, r.definition, r.config, r.qaA, r.tested, r.qaExtract, r.testedExtract, r.sharedLink]));
-  assert.deepEqual((await lastExport()).after_json.query, { environment: 'qa' }, 'the audit entry keeps the filters');
+  assert.equal((await exportEntries({ environment: 'qa' }, 1)).length, 1, 'the audit entry keeps the filters');
   // The list's search keeps one interface; the definitions and configurations nobody uses come with their middleware.
   const returns = '/interface-files/export?q=Returns';
   const searched = csv([r.c, r.cExtract, r.cLoad, r.definition, r.config, r.north, r.south, r.tested, r.northExtract, r.southLoad, r.testedExtract, r.sharedLink]);
@@ -321,7 +332,7 @@ async function filters() {
   const model = JSON.stringify({ name: { filterType: 'text', type: 'equals', filter: 'Orders' } });
   const filtered = await file(`/interface-files/export?filters=${encodeURIComponent(model)}`, w.member);
   assert.ok(filtered.text.includes(r.a) && !filtered.text.includes(r.c), 'the list filters apply');
-  assert.deepEqual((await lastExport()).after_json.query, { filters: model });
+  assert.equal((await exportEntries({ filters: model }, 1)).length, 1);
   // Ids of another workspace: nothing of it, and no error.
   assert.equal((await file(`${returns}&middleware_application_id=${foreign}`, w.member)).text, searched);
   assert.equal((await file(`/interface-files/export?application_id=${foreign}`, w.member)).text, csv([]));
@@ -333,6 +344,8 @@ async function filters() {
   }
   assert.equal((await call('/interface-files/export?format=pdf', w.member)).status, 400);
   assert.equal((await call('/interface-files/export?language=it', w.member)).status, 400);
+  // A refused export is rolled back with its audit entry.
+  assert.deepEqual(await exportEntries({ environment: 'staging' }), [], 'a refused export writes no audit entry');
 }
 
 async function rights() {
@@ -342,38 +355,36 @@ async function rights() {
   assert.equal(reader.text, csv([r.a, r.c, r.aExtract, r.aLoad, r.cExtract, r.cLoad, r.definition, r.spare, r.config, r.alone,
     r.prodA, r.qaA, r.north, r.south, r.tested, r.prodExtract, r.prodLoad, r.qaExtract, r.northExtract, r.southLoad, r.testedExtract]));
   assert.equal(reader.warnings, '["INTERFACE_FILE_LINKS_WITHHELD"]');
-  const before = (await exportRows(w.tenantId)).length;
-  for (const person of [w.restricted, w.network]) assert.equal((await call('/interface-files/export', person)).status, 403);
-  assert.equal(code(await call('/interface-files/export', w.restricted)), 'MODULE_RIGHT_REQUIRED');
-  assert.equal((await exportRows(w.tenantId)).length, before, 'a refused export writes no audit entry');
+  for (const person of [w.restricted, w.network]) assert.equal((await call('/interface-files/export?probe=refused', person)).status, 403);
+  assert.equal(code(await call('/interface-files/export?probe=refused', w.restricted)), 'MODULE_RIGHT_REQUIRED');
+  assert.deepEqual(await exportEntries({ probe: 'refused' }), [], 'a refused export writes no audit entry');
   // Another workspace exports its own interfaces: none.
   assert.equal((await file('/interface-files/export', stranger)).text, csv([]));
 }
 
 /**
- * The size refused by the route, with the ceiling lowered for the test (the module reads it at each call): 17 rows of
- * interfaces, legs, instances and usages are counted before anything else is read, the 23rd row comes with the links.
+ * The ceiling of the file, lowered by the service's own parameter: the 17 rows of interfaces, legs, instances and
+ * usages are counted before the shared values, deployments and links are read; the 23rd row comes with the links.
  */
 async function size() {
-  const counted = async (max: number) => {
-    (fileExport as any).INTERFACE_FILE_MAX_ROWS = max;
+  const service = new InterfaceFileExportService(interfaces);
+  const reader = { tenantId: w.tenantId, userId: w.member.id, isAdmin: false, permissions: { applications: 'member', infrastructure: 'reader' } } as any;
+  const counted = async (max?: number) => {
     const before = queries;
-    const answer = await call('/interface-files/export', w.member);
-    return { answer, queries: queries - before };
-  };
-  const exports = (await exportRows(w.tenantId)).length;
-  try {
-    const early = await counted(16);
-    const late = await counted(22);
-    for (const [refused, max] of [[early, '16'], [late, '22']] as const) {
-      assert.deepEqual([refused.answer.status, code(refused.answer), JSON.parse(refused.answer.text).params.max], [400, 'INTERFACE_FILE_TOO_LARGE', max]);
+    try {
+      const done = await seed(w.tenantId, (runner) => service.exportInterfaceFile(runner.manager, reader, {}, 'en', 'csv', max));
+      return { rows: done.rows, code: null, max: null, queries: queries - before };
+    } catch (error: any) {
+      const body = error?.getResponse?.();
+      if (!body?.code) throw error;
+      return { rows: null, code: body.code, max: body.params?.max, queries: queries - before };
     }
-    assert.ok(early.queries + 4 < late.queries, `refused before the shared values are read: ${early.queries} then ${late.queries} queries`);
-    assert.equal((await counted(23)).answer.status, 200);
-  } finally {
-    (fileExport as any).INTERFACE_FILE_MAX_ROWS = 20_000;
-  }
-  assert.equal((await exportRows(w.tenantId)).length, exports + 1, 'a refused export leaves no audit entry');
+  };
+  const early = await counted(16);
+  const late = await counted(22);
+  assert.deepEqual([early.code, early.max, late.code, late.max], ['INTERFACE_FILE_TOO_LARGE', '16', 'INTERFACE_FILE_TOO_LARGE', '22']);
+  assert.ok(early.queries + 4 < late.queries, `refused before the shared values are read: ${early.queries} then ${late.queries} queries`);
+  assert.deepEqual([(await counted(23)).rows, (await counted()).rows], [23, 23]);
 }
 
 /** A tenant of production interfaces through one shared configuration, n more of them, written directly. */
