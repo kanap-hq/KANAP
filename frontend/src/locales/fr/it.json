@@ -3352,7 +3352,68 @@
         },
         "attachment": "Rattachement",
         "choose": "Choisir",
-        "changedMeanwhile": "Cet élément a changé entre-temps. L'interface affiche maintenant son état actuel."
+        "changedMeanwhile": "Cet élément a changé entre-temps. L'interface affiche maintenant son état actuel.",
+        "scopeUnread": "Les interfaces que touche ce changement n'ont pas pu être lues.",
+        "sharedConfig": {
+          "gapLine": "{{change}} : {{gap}}",
+          "toolGone": "L'outil d'intégration choisi n'existe plus. Choisissez-en un autre.",
+          "makeIndependent": "Rendre indépendante",
+          "use": "Utiliser une configuration partagée",
+          "none": "Aucune configuration partagée compatible.",
+          "choicesFailed": "Les configurations partagées n'ont pas pu être lues.",
+          "inEnvironment": "En {{environment}}",
+          "otherEnvironments": "Autres environnements",
+          "usedIn": "Utilisée en {{environments}}",
+          "otherDeployment": "un autre déploiement",
+          "otherApplication": "une autre application",
+          "lifecycleKept": "L'instance {{name}} garde son cycle de vie ({{lifecycle}}).",
+          "attach": {
+            "compared": "Valeurs de la liaison → valeurs de la configuration :",
+            "same": "La liaison a déjà les valeurs de cette configuration.",
+            "takes": "La liaison prend les valeurs de cette configuration, avec le statut {{status}}.",
+            "lost": "Valeurs perdues avec ce remplacement : {{fields}}",
+            "linksLost_one": "{{count}} lien vers une connexion réseau est perdu.",
+            "linksLost_other": "{{count}} liens vers des connexions réseau sont perdus.",
+            "linksLostNamed_one": "{{count}} lien vers une connexion réseau est perdu : {{names}}.",
+            "linksLostNamed_other": "{{count}} liens vers des connexions réseau sont perdus : {{names}}.",
+            "replace": "Remplacer",
+            "confirm": "Utiliser"
+          },
+          "detach": {
+            "keeps": "La liaison garde ses valeurs, en propre.",
+            "links_one": "{{count}} lien de connexion est copié sur cette liaison.",
+            "links_other": "{{count}} liens de connexion sont copiés sur cette liaison.",
+            "stays": "La configuration partagée reste utilisée par",
+            "unused": "Aucune autre instance n'utilise cette configuration partagée. Elle reste disponible."
+          },
+          "edit": {
+            "linksToCheck_one": "{{count}} lien de connexion réseau reste sur la configuration : à vérifier.",
+            "linksToCheck_other": "{{count}} liens de connexion réseau restent sur la configuration : à vérifier."
+          },
+          "links": {
+            "title": "Connexions réseau",
+            "none": "Aucune connexion réseau.",
+            "loadFailed": "Les connexions réseau n'ont pas pu être lues.",
+            "withheld": "La lecture des connexions réseau demande l'accès Infrastructure.",
+            "remove": "Retirer {{name}}",
+            "addTitle": "Ajouter une connexion réseau",
+            "removeTitle": "Retirer une connexion réseau",
+            "adds": "Le lien vers {{name}} est ajouté pour chaque liaison qui utilise cette configuration.",
+            "removes": "Le lien vers {{name}} est retiré pour chaque liaison qui utilise cette configuration.",
+            "connectionGone": "Cette connexion n'existe plus. Choisissez-en une autre.",
+            "refine": "D'autres connexions correspondent : affinez la recherche.",
+            "searchFailed": "Les connexions n'ont pas pu être lues."
+          },
+          "blockers": {
+            "INTERFACE_SHARING_BINDING_SHARED": "Cette liaison utilise déjà une configuration partagée. Rendez-la d'abord indépendante.",
+            "INTERFACE_SHARING_BINDING_PRIVATE": "Cette liaison n'utilise plus de configuration partagée.",
+            "INTERFACE_SHARING_OTHER_DEFINITION": "Cette configuration appartient à une autre demi-interface que celle de ce tronçon.",
+            "INTERFACE_SHARING_CONFIGURATION_APPLICATION": "Un déploiement de cette configuration n'est pas de l'application que demande sa demi-interface.",
+            "INTERFACE_SHARED_LINK_TAKEN": "Cette configuration est déjà liée à cette connexion.",
+            "INTERFACE_SHARING_LINK_PRIVATE": "Ce lien appartient à une seule liaison. Retirez-le de cette liaison.",
+            "outOfRule": "Un déploiement de cette configuration ne sert aucune des sociétés d'une instance qui l'utilise."
+          }
+        }
       },
       "series": {
         "open": "Créer une série",
