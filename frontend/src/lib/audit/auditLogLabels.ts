@@ -84,6 +84,7 @@ export const EXPORT_RESOURCE_KEYS: Readonly<Record<string, string>> = {
   document: 'document',
   incidents: 'incidents',
   'incidents/report': 'incidentReport',
+  'interface-files': 'interfaceFiles',
   knowledge: 'knowledgeDocument',
   'master-data-operations/copy': 'masterDataCopyPreview',
   'portfolio/projects': 'projects',

@@ -203,6 +203,7 @@ const KNOWN_EXPORT_ROUTES = [
   'GET /departments/export',
   'GET /incidents/:id/report',
   'GET /incidents/export',
+  'GET /interface-files/export',
   'GET /master-data-operations/copy/export',
   'GET /portfolio/projects/export',
   'GET /portfolio/reports/capacity-heatmap/export',
