@@ -51,7 +51,7 @@ import {
   AiQueryScope,
 } from '../ai.types';
 import { adaptFilters } from './ai-filter.adapter';
-import { AI_INTERFACE_LIST_NOTE, aiInterfaceTargetRead, readKeptInstanceEnvironments } from './ai-interface-instances';
+import { AI_INTERFACE_LIST_NOTE, aiInterfaceSelectionRefusal, aiInterfaceTargetRead, readKeptInstanceEnvironments } from './ai-interface-instances';
 import { invalidFilterResult } from './ai-filter-description.util';
 import { aiTaskReadOptions, normalizeTaskPersonFilters } from './ai-task-read';
 import {
@@ -2442,8 +2442,10 @@ export class AiQueryExecutor {
     const { query, filtersApplied, filtersIgnored, adapted } = await this.buildBaseQuery(context, input.entity_type, registry, input, sort);
     const page = Number(query.page) || 1;
     const limit = Number(query.limit);
-    if (filtersIgnored.length > 0) {
-      const refusal = invalidFilterResult(registry, adapted);
+    // An interface instance selection the server would refuse is refused as a filter, with its repair.
+    const selectionRefusal = input.entity_type === 'interfaces' && !filtersIgnored.length ? aiInterfaceSelectionRefusal(adapted.filters) : null;
+    if (filtersIgnored.length > 0 || selectionRefusal) {
+      const refusal = selectionRefusal ?? invalidFilterResult(registry, adapted);
       return {
         status: refusal.status,
         items: [],
@@ -2453,8 +2455,8 @@ export class AiQueryExecutor {
         returned: 0,
         truncated: false,
         complete: false,
-        filters_applied: filtersApplied,
-        filters_ignored: filtersIgnored,
+        filters_applied: selectionRefusal ? filtersApplied.filter((field) => !selectionRefusal.ignored.includes(field)) : filtersApplied,
+        filters_ignored: selectionRefusal?.ignored ?? filtersIgnored,
         suggested_repairs: refusal.suggested_repairs,
         ...(refusal.invalid_filter_values ? { invalid_filter_values: refusal.invalid_filter_values } : {}),
         scope: null,

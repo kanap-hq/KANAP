@@ -10,6 +10,7 @@ import {
 import { ENVIRONMENTS, type InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
 import type { AiExecutionContextWithManager } from '../ai.types';
 import type { AiPolicyService } from '../ai-policy.service';
+import type { AiFilterRepairSuggestion, AiInvalidFilterValue } from './ai-filter.types';
 import { INTERFACE_INSTANCE_SELECTION_FIELDS } from './registries/interfaces.registry';
 
 /** What a list of interfaces says of its counters, with the target model on. */
@@ -21,8 +22,9 @@ export const AI_INTERFACE_LIST_NOTE = 'Per interface, interface_instance_count c
 /** What a group by attachment or used environment counts. */
 export const AI_INTERFACE_GROUP_NOTE = 'count is the interfaces of each group, interface_instance_count their instances the filters keep: '
   + 'an interface with two Prod instances counts once in count and twice in interface_instance_count. An interface in several groups '
-  + 'counts in each, and total counts it once. The null group holds the interfaces without a kept instance, and by used_environment '
-  + 'the instances without a known deployment.';
+  + 'counts in each, and total counts it once. By used_environment, an instance counts in each environment it uses: '
+  + 'filtered on qa, a QA instance through a Prod relay also shows under prod. The null group holds the interfaces without a kept '
+  + 'instance, and by used_environment the instances without a known deployment.';
 
 export type AiInterfaceTargetRead = {
   /** The list's filters without the instance selection, which is no column. */
@@ -42,7 +44,7 @@ export async function aiInterfaceTargetRead(
 ): Promise<AiInterfaceTargetRead | null> {
   if (!Features.INTERFACE_TARGET_MODEL) return null;
   if (!policy) throw new Error('AiPolicyService is needed to read the interface instances.');
-  const { rest, selection } = aiInterfaceInstanceSelection(filters);
+  const { rest, selection } = await aiInterfaceInstanceSelection(context, filters);
   const access = await policy.effectiveAccess(context, context.manager);
   return {
     filters: rest,
@@ -54,18 +56,63 @@ export async function aiInterfaceTargetRead(
   };
 }
 
-/** The instance selection of adapted filters (one value per field), and the filters left for the list's columns. */
-export function aiInterfaceInstanceSelection(filters: Record<string, any> | undefined): { rest: Record<string, any>; selection: InterfaceInstanceSelection } {
+/** The single value of a selection field of adapted filters, null when it is absent, given several or blank. */
+function single(model: any): string | null {
+  const values = Array.isArray(model?.values) ? model.values : [];
+  return values.length === 1 && values[0] != null && values[0] !== '' ? String(values[0]) : null;
+}
+
+/**
+ * The selection filters the server would refuse (`parseInterfaceInstanceSelection`), as a filter refusal of the
+ * tools: one value per field, an environment both asked and left out, a crossing between one environment and
+ * itself. Null when none: the selection can be read.
+ */
+export function aiInterfaceSelectionRefusal(filters: Record<string, any> | undefined): {
+  status: 'invalid_filter_value'; ignored: string[]; suggested_repairs: AiFilterRepairSuggestion[]; invalid_filter_values?: AiInvalidFilterValue[];
+} | null {
+  const given = (key: string) => filters?.[key] !== undefined;
+  const repairs: AiFilterRepairSuggestion[] = INTERFACE_INSTANCE_SELECTION_FIELDS
+    .filter((key) => given(key) && single(filters![key]) == null)
+    .map((key) => ({ field: key, reason: `${key} takes one value. Nothing was searched: query once per value, or group_by environment or used_environment.` }));
+  const same = (a: string, b: string) => given(a) && given(b) && single(filters![a]) != null && single(filters![a]) === single(filters![b]);
+  if (same('environment', 'exclude_environment')) {
+    repairs.push({ field: 'exclude_environment', reason: 'exclude_environment leaves out the environment asked in environment, so nothing could match. '
+      + 'Nothing was searched: drop one of the two.' });
+  }
+  if (same('cross_source_environment', 'cross_target_environment')) {
+    repairs.push({ field: 'cross_target_environment', reason: 'A crossing joins two different environments. '
+      + 'Nothing was searched: name two environments, or use used_environment.' });
+  }
+  return repairs.length ? { status: 'invalid_filter_value', ignored: repairs.map((repair) => repair.field), suggested_repairs: repairs } : null;
+}
+
+/** No company: an id that names none, so a company the workspace does not hold matches nothing, as on `companies`. */
+const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * The instance selection of adapted filters (checked by `aiInterfaceSelectionRefusal`), and the filters left for
+ * the list's columns. The instance companies are named by name or COMP reference, read as ids in one statement.
+ */
+export async function aiInterfaceInstanceSelection(
+  context: Pick<AiExecutionContextWithManager, 'manager' | 'tenantId'>, filters: Record<string, any> | undefined,
+): Promise<{ rest: Record<string, any>; selection: InterfaceInstanceSelection }> {
   const rest: Record<string, any> = { ...(filters ?? {}) };
   const input: InterfaceInstanceSelectionInput = {};
   for (const key of INTERFACE_INSTANCE_SELECTION_FIELDS) {
     if (rest[key] === undefined) continue;
-    const values = Array.isArray(rest[key]?.values) ? rest[key].values : [];
+    const value = single(rest[key]);
     delete rest[key];
-    if (values.length !== 1) {
-      throw new BadRequestException(`${key} takes one value: ask once per value, or group by environment or used_environment.`);
+    if (value == null) throw new BadRequestException(`${key} takes one value.`);
+    if (key !== 'interface_instance_companies') {
+      input[key as keyof InterfaceInstanceSelectionInput] = value;
+      continue;
     }
-    input[key as keyof InterfaceInstanceSelectionInput] = values[0];
+    const reference = /^COMP-?(\d+)$/i.exec(value.trim());
+    const rows: Array<{ id: string }> = await context.manager.query(
+      `SELECT id FROM companies WHERE tenant_id = $1 AND (name = $2 OR item_number = $3)`,
+      [context.tenantId, value, reference ? Number(reference[1]) : null],
+    );
+    input.companies = rows.length ? rows.map((row) => row.id) : [NO_COMPANY];
   }
   return { rest, selection: parseInterfaceInstanceSelection(input) };
 }

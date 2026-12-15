@@ -93,6 +93,7 @@ import {
   AI_INTERFACE_GROUP_NOTE,
   aggregateInterfaceInstances,
   aiInterfaceInstanceSelection,
+  aiInterfaceSelectionRefusal,
   aiInterfaceTargetRead,
 } from './ai-interface-instances';
 import { INTERFACE_INSTANCE_GROUPS } from './registries/interfaces.registry';
@@ -2029,8 +2030,10 @@ export class AiAggregateExecutor {
     const metric = ownMetric || budget.metrics ? null : this.resolveMetric(registry, input.metric?.trim(), fn);
     const normalizedFilters = await normalizeTaskPersonFilters(context, input.entity_type, input.filters);
     const adapted = adaptFilters(registry, normalizedFilters);
-    if (adapted.ignored.length > 0) {
-      const refusal = invalidFilterResult(registry, adapted);
+    // An interface instance selection the server would refuse is refused as a filter, with its repair.
+    const selectionRefusal = input.entity_type === 'interfaces' && !adapted.ignored.length ? aiInterfaceSelectionRefusal(adapted.filters) : null;
+    if (adapted.ignored.length > 0 || selectionRefusal) {
+      const refusal = selectionRefusal ?? invalidFilterResult(registry, adapted);
       return {
         status: refusal.status,
         group_by: input.group_by,
@@ -2043,8 +2046,8 @@ export class AiAggregateExecutor {
         returned: 0,
         truncated: false,
         complete: false,
-        filters_applied: adapted.applied,
-        filters_ignored: adapted.ignored,
+        filters_applied: selectionRefusal ? adapted.applied.filter((field) => !selectionRefusal.ignored.includes(field)) : adapted.applied,
+        filters_ignored: selectionRefusal?.ignored ?? adapted.ignored,
         suggested_repairs: refusal.suggested_repairs,
         ...(refusal.invalid_filter_values ? { invalid_filter_values: refusal.invalid_filter_values } : {}),
         scope: null,
@@ -2719,7 +2722,7 @@ export class AiAggregateExecutor {
     // An instance's attachment or used environment counts the interfaces and their kept instances.
     const instanceGroup = input.entity_type === 'interfaces' && INTERFACE_INSTANCE_GROUPS.has(input.group_by);
     const groups = instanceGroup
-      ? await aggregateInterfaceInstances(context.manager, context.tenantId, aiInterfaceInstanceSelection(adapted.filters).selection,
+      ? await aggregateInterfaceInstances(context.manager, context.tenantId, (await aiInterfaceInstanceSelection(context, adapted.filters)).selection,
         ids, input.group_by as 'environment' | 'used_environment')
       : input.entity_type === 'connections' && CONNECTION_EFFECTIVE_RISK_GROUPS.has(input.group_by)
         ? await this.aggregateConnectionsByEffectiveRisk(context, input.group_by, ids, fn, metric)

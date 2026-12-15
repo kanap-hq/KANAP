@@ -217,6 +217,8 @@ const RIGHT_GATED_FIELDS: Partial<Record<AiQueryEntityType, Record<string, { fam
     companies: { family: 'companies', reason: COMPANIES_OF_INTERFACES_WITHHELD },
     restricted_companies: { family: 'companies', reason: COMPANIES_OF_INTERFACES_WITHHELD },
     companies_out_of_rule: { family: 'companies', reason: COMPANIES_OF_INTERFACES_WITHHELD },
+    // The target model's registry only (`interfacesTargetRegistry`): absent from the registry, nothing is withheld.
+    interface_instance_companies: { family: 'companies', reason: COMPANIES_OF_INTERFACES_WITHHELD },
   },
   applications: {
     companies: { family: 'companies', reason: COMPANIES_OF_APPLICATIONS_WITHHELD },

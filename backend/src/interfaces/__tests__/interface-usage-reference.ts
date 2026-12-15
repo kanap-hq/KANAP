@@ -32,8 +32,16 @@ async function reference(runner: QueryRunner, tag: string) {
     rows.get(table)!.push({ tenant_id: tenantId, id, ...values });
     return id;
   };
+  // Named columns: a table without an entity in the data source (`app_instance_companies` under AppModule)
+  // would take the values in the order of the object's keys. An absent value keeps the column's default.
   const flush = async () => {
-    for (const [table, batch] of rows) await runner.manager.insert(table, batch);
+    for (const [table, batch] of rows) {
+      const columns = [...new Set(batch.flatMap((row) => Object.keys(row)))];
+      const params: unknown[] = [];
+      const values = batch.map((row) => `(${columns.map((column) =>
+        (row[column] === undefined ? 'DEFAULT' : `$${params.push(row[column])}`)).join(', ')})`);
+      await runner.query(`INSERT INTO ${table} (${columns.join(', ')}) VALUES ${values.join(', ')}`, params);
+    }
     rows.clear();
   };
   const app = (name: string) => add('applications', { name });

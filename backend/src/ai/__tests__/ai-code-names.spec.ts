@@ -411,7 +411,7 @@ function testEveryCodeFieldIsNamedOrListed() {
   for (const [list, entries] of [['pending', AI_CODE_NAMES_PENDING], ['not a code', AI_NOT_CODE_FIELDS]] as const) {
     for (const [family, fields] of Object.entries(entries)) {
       for (const key of Object.keys(fields)) {
-        const registry = aiEntityRegistries[family as keyof typeof aiEntityRegistries];
+        const registry = family === 'interfaces' ? interfacesTargetRegistry : aiEntityRegistries[family as keyof typeof aiEntityRegistries];
         assert.ok(registry, `${list}: ${family} is a family`);
         assert.ok(key === 'status' || registry.fields[key]?.type === 'set', `${list}: ${family}.${key} is a set field`);
       }

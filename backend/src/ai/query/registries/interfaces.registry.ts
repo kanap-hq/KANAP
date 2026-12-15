@@ -295,6 +295,20 @@ const INTERFACE_INSTANCE_FIELDS: Record<string, AiFilterFieldDef> = {
     sortable: false,
     groupable: false,
   },
+  interface_instance_companies: {
+    ai: 'interface_instance_companies',
+    grid: 'interface_instance_companies',
+    type: 'set',
+    description: 'A company an interface instance runs for, by name or COMP reference (values from get_filter_values). The instance asks for '
+      + 'the companies of its restriction, or without one those of its interface (companies); each end of its links keeps those its '
+      + 'deployment serves, and the instance runs for the companies common to its source and target ends, else for those of both '
+      + '(with an end still missing, for the companies it asks for). An instance without a link runs for none. '
+      + `Read with the right on companies (Master data). ${SAME_INSTANCE}`,
+    dynamic: true,
+    discoverable: true,
+    sortable: false,
+    groupable: false,
+  },
 };
 
 /** The filters that select interface instances (`interfaceInstanceSelection`), by the server's names. */
@@ -309,7 +323,20 @@ export const INTERFACE_INSTANCE_GROUPS = new Set(['environment', 'used_environme
  */
 export const interfacesTargetRegistry: AiEntityFilterRegistry = {
   ...interfacesRegistry,
-  fields: { ...interfacesRegistry.fields, ...INTERFACE_INSTANCE_FIELDS },
+  fields: {
+    ...interfacesRegistry.fields,
+    companies: {
+      ...interfacesRegistry.fields.companies,
+      description: `${interfacesRegistry.fields.companies.description} These are the companies of the interface; `
+        + 'for the companies one of its instances runs for, use interface_instance_companies.',
+    },
+    ...INTERFACE_INSTANCE_FIELDS,
+  },
+  // The values of the instance companies are the companies of the interfaces (get_filter_values); no group.
+  aggregate: {
+    ...interfacesRegistry.aggregate,
+    groupFields: { ...interfacesRegistry.aggregate.groupFields, interface_instance_companies: interfacesRegistry.aggregate.groupFields.companies },
+  },
   sortFields: {
     ...interfacesRegistry.sortFields,
     interface_instance_count: 'interface_instance_count',

@@ -3,13 +3,15 @@ import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
-import { seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
-import { seedMixedEnvironments, withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
+import { parseInterfaceInstanceSelection } from '../../interfaces/interface-instance-selection';
+import { setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
+import { seedMixedEnvironments, seedTwoSites, withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
 
 // Kad and the MCP server read the interfaces by instance with the target model on (IF08a): the instance selection
-// under the server's names (attachment, environment used, crossings), the counters of the kept instances and their
+// under the server's names (attachment, environment used, crossings, companies an instance runs for), the counters of the kept instances and their
 // attachments in each row, the sorts on those counters, and the groups by attachment and by environment used,
-// which count interfaces and instances. query_entities and aggregate_entities keep the same interfaces. A person
+// which count interfaces and instances. query_entities and aggregate_entities keep the same interfaces, those of the
+// service with the same reader and selection; what the selection refuses is a filter refusal with its repair. A person
 // without the right on applications is refused, a tenant reads its own interfaces only. With the model off, the
 // registry, the answers and the groups are today's.
 
@@ -21,7 +23,7 @@ process.env.S3_BUCKET ||= 'ai-interface-instances-read-spec';
 process.env.AWS_ACCESS_KEY_ID ||= 'test';
 process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 
-type Harness = { app: any; dataSource: DataSource; executor: any; aggregates: any; tools: any; registries: any };
+type Harness = { app: any; dataSource: DataSource; executor: any; aggregates: any; tools: any; registries: any; interfaces: any };
 
 async function createHarness(): Promise<Harness> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for ai-interface-instances-read.integration.spec.ts.');
@@ -35,6 +37,7 @@ async function createHarness(): Promise<Harness> {
   return {
     app, dataSource: app.get(DataSource), executor: app.get(AiQueryExecutor), aggregates: app.get(AiAggregateExecutor),
     tools: app.get(AiToolRegistry), registries: require('../query/registries'),
+    interfaces: app.get(require('../../interfaces/services').InterfacesService),
   };
 }
 
@@ -110,7 +113,29 @@ async function testSelection(h: Harness, runner: QueryRunner, w: Awaited<ReturnT
   const lifecycle = await aggregate('lifecycle', { environment: ['qa'], used_environment: ['prod'] });
   assert.deepEqual([lifecycle.total, lifecycle.groups.map((g: any) => g.count)], [2, [2]], 'a group of the interface row');
   assert.equal(lifecycle.interface_instance_note, undefined);
-  await assert.rejects(() => list({ environment: ['prod', 'qa'] }), /environment takes one value/);
+
+  // What the server's selection refuses comes back as a filter refusal, with its repair, never as an error.
+  for (const [filters, field, applied] of [
+    [{ environment: ['prod', 'qa'] }, 'environment', []],
+    [{ environment: ['prod'], exclude_environment: ['prod'] }, 'exclude_environment', ['environment']],
+    [{ cross_source_environment: ['qa'], cross_target_environment: ['qa'] }, 'cross_target_environment', ['cross_source_environment']],
+  ] as Array<[Record<string, unknown>, string, string[]]>) {
+    const refused = await list(filters);
+    assert.deepEqual([refused.status, refused.filters_applied, refused.filters_ignored, refused.suggested_repairs.map((r: any) => r.field), refused.total],
+      ['invalid_filter_value', applied, [field], [field], 0], JSON.stringify(filters));
+    assert.match(refused.suggested_repairs[0].reason, /Nothing was searched/);
+    const grouped = await aggregate('environment', filters);
+    assert.deepEqual([grouped.status, grouped.filters_ignored, grouped.groups], ['invalid_filter_value', [field], []]);
+  }
+
+  // The tool keeps the interfaces and the counters of the service, with the same reader and selection.
+  for (const [filters, input] of [
+    [{}, {}],
+    [{ used_environment: ['prod'] }, { used_environment: 'prod' }],
+    [{ environment: ['qa'], used_environment: ['prod'] }, { environment: 'qa', used_environment: 'prod' }],
+    [{ outside_interface_instance_environment: ['true'] }, { outside_interface_instance_environment: true }],
+    [{ cross_source_environment: ['qa'] }, { cross_source_environment: 'qa' }],
+  ] as Array<[Record<string, unknown>, Record<string, unknown>]>) await sameAsService(h, runner, c, filters, input);
 
   // Through the tools: the names of the environments, in the filters, the rows and the groups.
   const named: any = await h.tools.execute(c, 'query_entities', { entity_type: 'interfaces', filters: { used_environment: ['Prod'], environment: ['QA'] } });
@@ -132,39 +157,66 @@ async function testSelection(h: Harness, runner: QueryRunner, w: Awaited<ReturnT
   return { tenantId: w.tenantId, c };
 }
 
-/** Two Prod instances of one interface count once as an interface, twice as instances; another tenant sees none of it. */
-async function testTwoProductions(h: Harness, runner: QueryRunner, w: Awaited<ReturnType<typeof seedMixedEnvironments>>, mixed: { c: any }) {
-  const other = await seedTenant(runner, 'ai-other');
-  const [app] = await runner.query(`INSERT INTO applications (tenant_id, name) VALUES ($1, 'Elsewhere app') RETURNING id`, [other]);
-  await runner.manager.insert('interfaces', { tenant_id: other, interface_reference: 'INT-1', name: 'Elsewhere', business_purpose: 'Elsewhere',
-    source_application_id: app.id, target_application_id: app.id, integration_route_type: 'direct', data_category: 'operational', lifecycle: 'active' });
-  const elsewhere = ctx(runner, other, await person(runner, other, 'Other reader', ['applications']));
-  await setCurrentTenant(runner, w.tenantId);
+/** The tool reads as `InterfacesListService.list` with the same reader and selection: interfaces, counters, total. */
+async function sameAsService(h: Harness, runner: QueryRunner, c: any, filters: Record<string, unknown>, input: Record<string, unknown>) {
+  const tool = await h.executor.execute(c, { entity_type: 'interfaces', filters, sort: { field: 'interface_reference', direction: 'asc' } });
+  const service = await h.interfaces.list({ sort: 'interface_reference:ASC', limit: tool.limit }, {
+    manager: runner.manager,
+    usageReader: { tenantId: c.tenantId, userId: c.userId, isAdmin: false, permissions: { applications: 'reader' } },
+    interfaceInstanceSelection: parseInterfaceInstanceSelection(input),
+  });
+  const counted = (ref: unknown, m: any) => [ref, m.interface_instance_count, m.environment_count, m.usage_count, m.shared_leg_count];
+  assert.deepEqual(tool.items.map((item: any) => counted(item.metadata.interface_reference, item.metadata)),
+    service.items.map((item: any) => counted(item.interface_reference, item)), JSON.stringify(filters));
+  assert.equal(tool.total, service.total);
+}
+
+/**
+ * § 2.1, two sites: the companies an instance runs for (a Prod instance restricted to North, a QA one without
+ * restriction), two Prod instances of one interface (once an interface, twice instances), another tenant.
+ */
+async function testTwoSites(h: Harness, runner: QueryRunner, mixed: { tenantId: string; c: any }) {
+  const w = await seedTwoSites(runner);
+  const c = ctx(runner, w.tenantId, await person(runner, w.tenantId, 'Sites reader', ['applications', 'companies']));
+  const list = (cx: any, filters: Record<string, unknown>) => h.executor.execute(cx, { entity_type: 'interfaces', filters });
+
+  // The companies of the interface are not those of its instances.
+  assert.deepEqual(refs(await list(c, { environment: ['prod'], companies: ['South'] })), ['INT-12', 'INT-13'], 'the interface');
+  assert.deepEqual(refs(await list(c, { environment: ['prod'], interface_instance_companies: ['South'] })), [], 'its Prod instances run for North');
+  assert.deepEqual(refs(await list(c, { environment: ['prod'], interface_instance_companies: ['North'] })), ['INT-12', 'INT-13']);
+  assert.deepEqual(refs(await list(c, { environment: ['qa'], interface_instance_companies: ['South'] })), ['INT-12'], 'without restriction');
+  const [{ item_number: north }] = await runner.query('SELECT item_number FROM companies WHERE tenant_id = $1 AND id = $2', [w.tenantId, w.north]);
+  assert.deepEqual(refs(await list(c, { environment: ['prod'], interface_instance_companies: [`COMP-${north}`] })), ['INT-12', 'INT-13'], 'by reference');
+  assert.deepEqual([(await list(c, { interface_instance_companies: ['Nowhere'] })).total, (await list(c, { companies: ['Nowhere'] })).total], [0, 0],
+    'an unknown name finds nothing, as on companies');
+  assert.deepEqual(groups(await h.aggregates.execute(c, { entity_type: 'interfaces', group_by: 'environment',
+    filters: { interface_instance_companies: ['South'] } })), { qa: [1, 1] });
+  await sameAsService(h, runner, c, { environment: ['prod'], interface_instance_companies: ['North'] }, { environment: 'prod', companies: w.north });
+  const refused = await list(c, { interface_instance_companies: ['North', 'South'] });
+  assert.deepEqual([refused.status, refused.filters_ignored], ['invalid_filter_value', ['interface_instance_companies']]);
+  // Without the right on companies: refused with the reason, never "none".
+  const landscape = ctx(runner, w.tenantId, await person(runner, w.tenantId, 'Landscape', ['applications']));
+  const withheld = await list(landscape, { interface_instance_companies: ['North'] });
+  assert.deepEqual([withheld.status, withheld.filters_ignored], ['invalid_filter', ['interface_instance_companies']]);
+  assert.match(withheld.suggested_repairs[0].reason, /right on companies/);
+
   await withMultipleProductions(runner, async () => {
-    // A second Prod instance of INT-31, to another Lab deployment, its extract through the shared configuration.
-    const [labSouth] = await runner.query(`INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id`,
-      [w.tenantId, w.lab]);
-    const [south] = await runner.query(`INSERT INTO interface_instances (tenant_id, interface_id, environment, name, lifecycle)
-      VALUES ($1, $2, 'prod', 'South', 'active') RETURNING id`, [w.tenantId, w.labRoute.id]);
-    await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment,
-        source_instance_id, target_instance_id, shared_config_id, shared_leg_id, status)
-      VALUES ($1, $2, $3, $4, 'prod', $5, $6, $7, $8, NULL), ($1, $2, $3, $9, 'prod', $6, $10, NULL, NULL, 'active')`,
-    [w.tenantId, w.labRoute.id, south.id, w.labRoute.extract, w.sourceProd, w.hubProd, w.common, w.extract, w.labRoute.load, labSouth.id]);
-
-    const listed = await h.executor.execute(mixed.c, { entity_type: 'interfaces', filters: { environment: ['prod'] } });
+    await w.addSouth();
+    const listed = await list(c, { environment: ['prod'] });
     assert.deepEqual(listed.items.map((item: any) => [item.metadata.interface_reference, item.metadata.interface_instance_count,
-      item.metadata.environment_count, item.metadata.interface_instance_environments, item.metadata.usage_count]), [['INT-31', 2, 1, 'prod', 4]]);
-    const grouped = await h.aggregates.execute(mixed.c, { entity_type: 'interfaces', group_by: 'environment', filters: { environment: ['prod'] } });
-    assert.deepEqual(groups(grouped), { prod: [1, 2] }, 'one interface, two instances');
+      item.metadata.environment_count, item.metadata.interface_instance_environments]).sort(), [['INT-12', 2, 1, 'prod'], ['INT-13', 2, 1, 'prod']]);
+    const grouped = await h.aggregates.execute(c, { entity_type: 'interfaces', group_by: 'environment', filters: { environment: ['prod'] } });
+    assert.deepEqual(groups(grouped), { prod: [2, 4] }, 'two interfaces, four instances');
     assert.equal(grouped.total, listed.total);
-    const all = await h.aggregates.execute(mixed.c, { entity_type: 'interfaces', group_by: 'environment' });
-    assert.deepEqual(groups(all), { prod: [1, 2], qa: [2, 2], dev: [1, 1], null: [1, 0] });
+    assert.deepEqual(groups(await h.aggregates.execute(c, { entity_type: 'interfaces', group_by: 'environment' })), { prod: [2, 4], qa: [1, 1] });
+    assert.deepEqual(refs(await list(c, { environment: ['prod'], interface_instance_companies: ['South'] })), ['INT-12', 'INT-13'], 'the South instances');
+    await sameAsService(h, runner, c, { environment: ['prod'] }, { environment: 'prod' });
 
-    // Another tenant: its own interfaces only; a reader of one tenant in a session of another is refused.
-    await setCurrentTenant(runner, other);
-    assert.deepEqual(refs(await h.executor.execute(elsewhere, { entity_type: 'interfaces' })), ['INT-1']);
-    assert.deepEqual(groups(await h.aggregates.execute(elsewhere, { entity_type: 'interfaces', group_by: 'environment' })), { null: [1, 0] });
-    await assert.rejects(() => h.executor.execute(mixed.c, { entity_type: 'interfaces' }), (error: any) => error?.getStatus?.() === 403);
+    // Another tenant: each reads its own interfaces; a reader of one tenant in a session of another is refused.
+    assert.deepEqual(refs(await list(c, {})), ['INT-12', 'INT-13']);
+    await assert.rejects(() => list(mixed.c, {}), (error: any) => error?.getStatus?.() === 403);
+    await setCurrentTenant(runner, mixed.tenantId);
+    assert.deepEqual(refs(await list(mixed.c, {})), ['INT-31', 'INT-32', 'INT-33', 'INT-34']);
     await setCurrentTenant(runner, w.tenantId);
   });
 }
@@ -207,7 +259,7 @@ async function run() {
     const seeded = await seedMixedEnvironments(runner);
     Features.INTERFACE_TARGET_MODEL = true;
     const mixed = await testSelection(h, runner, seeded);
-    await testTwoProductions(h, runner, seeded, mixed);
+    await testTwoSites(h, runner, mixed);
     Features.INTERFACE_TARGET_MODEL = false;
     await testModelOff(h, runner, mixed);
   } finally {
