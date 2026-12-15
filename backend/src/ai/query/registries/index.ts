@@ -23,7 +23,8 @@ import { readDecisionWindowDays } from '../../../contracts/contract-settings.ser
 import { departmentsRegistry } from './departments.registry';
 import { documentsRegistry } from './documents.registry';
 import { incidentsRegistry } from './incidents.registry';
-import { interfacesRegistry } from './interfaces.registry';
+import { interfacesRegistry, interfacesTargetRegistry } from './interfaces.registry';
+import { Features } from '../../../config/features';
 import { locationsRegistry } from './locations.registry';
 import { projectsRegistry } from './projects.registry';
 import { requestsRegistry } from './requests.registry';
@@ -85,7 +86,13 @@ export const aiEntityRegistries: Record<AiQueryEntityType, AiEntityFilterRegistr
   exchange_rates: exchangeRatesRegistry,
 };
 
+/**
+ * The registry of a family. The interfaces take their instance fields with the target model on only
+ * (`INTERFACE_TARGET_MODEL`): off, the registry is today's, so are the descriptions and the answers. Decided
+ * here rather than in `tenantRegistry` alone, so the static readers (the names of filter values) follow.
+ */
 export function getAiEntityRegistry(entityType: AiQueryEntityType): AiEntityFilterRegistry {
+  if (entityType === 'interfaces' && Features.INTERFACE_TARGET_MODEL) return interfacesTargetRegistry;
   return aiEntityRegistries[entityType];
 }
 

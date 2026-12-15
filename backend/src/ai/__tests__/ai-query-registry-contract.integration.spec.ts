@@ -8,6 +8,8 @@ import { seedMonths, seedVersion } from '../../spend/__tests__/round-inputs.fixt
 // The contract between the AI query registries (`query/registries/*`) and the list services
 // they call, for every entity family. Plaid chat and the MCP server read through them.
 //
+// - The interfaces are read with the target model on (`INTERFACE_TARGET_MODEL`): their instance
+//   selection and the sorts on the counters of the kept instances are fields of the registry then.
 // - Every sort field a registry advertises is applied: the list's statements differ between
 //   asc and desc, and from a sort the service does not know (which falls back to its own
 //   default column, `SERVICE_FALLBACK_SORT`, or fails). Every filter field is applied: the
@@ -647,6 +649,9 @@ async function run() {
   const { Features } = require('../../config/features');
   const feed = Features.VULNERABILITY_FEED_ENABLED;
   Features.VULNERABILITY_FEED_ENABLED = true;
+  // The interfaces with their instance fields: the target model's registry (`interfacesTargetRegistry`).
+  const targetModel = Features.INTERFACE_TARGET_MODEL;
+  Features.INTERFACE_TARGET_MODEL = true;
   try {
     await testStaticConsistency(harness);
     const runner = harness.dataSource.createQueryRunner();
@@ -669,6 +674,7 @@ async function run() {
     }
   } finally {
     Features.VULNERABILITY_FEED_ENABLED = feed;
+    Features.INTERFACE_TARGET_MODEL = targetModel;
     await harness.app.close();
   }
   console.log('ai-query-registry-contract.integration.spec: ok');

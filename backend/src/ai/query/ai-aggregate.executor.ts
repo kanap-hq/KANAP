@@ -89,6 +89,13 @@ import { SuppliersService } from '../../suppliers/suppliers.service';
 import { UsersService } from '../../users/users.service';
 import { AiExecutionContextWithManager, AiQueryEntityType, AiQueryScope } from '../ai.types';
 import { adaptFilters } from './ai-filter.adapter';
+import {
+  AI_INTERFACE_GROUP_NOTE,
+  aggregateInterfaceInstances,
+  aiInterfaceInstanceSelection,
+  aiInterfaceTargetRead,
+} from './ai-interface-instances';
+import { INTERFACE_INSTANCE_GROUPS } from './registries/interfaces.registry';
 import { invalidFilterResult } from './ai-filter-description.util';
 import { aiTaskReadOptions, normalizeTaskPersonFilters } from './ai-task-read';
 import {
@@ -1093,13 +1100,15 @@ export class AiAggregateExecutor {
     }
 
     if (entityType === 'interfaces') {
+      // The same interfaces as query_entities: the person's instances with the target model, today's list off.
+      const target = await aiInterfaceTargetRead(context, this.policy, adaptedFilters);
       const result = await this.interfaces.listIds(
         {
           q,
           limit: AGGREGATE_ID_COLLECTION_LIMIT,
-          filters: adaptedFilters,
+          filters: target?.filters ?? adaptedFilters,
         },
-        { manager: context.manager },
+        target?.options ?? { manager: context.manager },
       );
       return {
         ids: result.ids || [],
@@ -2707,10 +2716,16 @@ export class AiAggregateExecutor {
       };
     }
 
-    const groups = input.entity_type === 'connections' && CONNECTION_EFFECTIVE_RISK_GROUPS.has(input.group_by)
-      ? await this.aggregateConnectionsByEffectiveRisk(context, input.group_by, ids, fn, metric)
-      : await this.aggregateByIds(context, registry, input.group_by, ids, fn, metric);
+    // An instance's attachment or used environment counts the interfaces and their kept instances.
+    const instanceGroup = input.entity_type === 'interfaces' && INTERFACE_INSTANCE_GROUPS.has(input.group_by);
+    const groups = instanceGroup
+      ? await aggregateInterfaceInstances(context.manager, context.tenantId, aiInterfaceInstanceSelection(adapted.filters).selection,
+        ids, input.group_by as 'environment' | 'used_environment')
+      : input.entity_type === 'connections' && CONNECTION_EFFECTIVE_RISK_GROUPS.has(input.group_by)
+        ? await this.aggregateConnectionsByEffectiveRisk(context, input.group_by, ids, fn, metric)
+        : await this.aggregateByIds(context, registry, input.group_by, ids, fn, metric);
     return {
+      ...(instanceGroup ? { interface_instance_note: AI_INTERFACE_GROUP_NOTE } : {}),
       group_by: input.group_by,
       metric: metric?.key ?? null,
       function: fn,

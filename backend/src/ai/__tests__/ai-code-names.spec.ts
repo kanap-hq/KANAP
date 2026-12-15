@@ -16,6 +16,7 @@ import {
 import { AI_CODE_NAMES_PENDING, AI_NOT_CODE_FIELDS } from '../ai-code-names.inventory';
 import { AiToolRegistry } from '../ai-tool.registry';
 import { aiEntityRegistries } from '../query/registries';
+import { interfacesTargetRegistry } from '../query/registries/interfaces.registry';
 import { assertCodeListIsTheScreens } from './code-list-locale';
 
 /**
@@ -391,7 +392,8 @@ function isYesNo(field: { values?: unknown[] }): boolean {
 
 function testEveryCodeFieldIsNamedOrListed() {
   const missing: string[] = [];
-  for (const [family, registry] of Object.entries(aiEntityRegistries)) {
+  // The interfaces with the target model on (INTERFACE_TARGET_MODEL) hold their instance fields too.
+  for (const [family, registry] of [...Object.entries(aiEntityRegistries), ['interfaces', interfacesTargetRegistry] as const]) {
     for (const [key, field] of Object.entries(registry.fields)) {
       if (field.type !== 'set') continue;
       const places = [
