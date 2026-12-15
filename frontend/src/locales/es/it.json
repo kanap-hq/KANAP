@@ -3410,6 +3410,48 @@
           "linksMoved_one": "{{count}} vínculo con una conexión de red pasa a la configuración compartida",
           "linksMoved_other": "{{count}} vínculos con conexiones de red pasan a la configuración compartida"
         }
+      },
+      "routeChange": {
+        "titles": {
+          "route": "Cambiar la ruta",
+          "applications": "Cambiar las aplicaciones",
+          "middleware": "Cambiar las aplicaciones middleware",
+          "applicationsAndMiddleware": "Cambiar las aplicaciones y el middleware"
+        },
+        "fieldChange": "{{field}}: {{from}} → {{to}}",
+        "nothingRemoved": "No se elimina nada. Las instancias y sus enlaces se conservan.",
+        "instancesRemoved_one": "{{count}} instancia eliminada",
+        "instancesRemoved_other": "{{count}} instancias eliminadas",
+        "bindingsRemoved_one": "{{count}} enlace eliminado",
+        "bindingsRemoved_other": "{{count}} enlaces eliminados",
+        "bindingOf": "{{instance}}: {{binding}}",
+        "connectionsUnlinked_one": "{{count}} conexión de red queda sin ningún vínculo de interfaz",
+        "connectionsUnlinked_other": "{{count}} conexiones de red quedan sin ningún vínculo de interfaz",
+        "legsReplaced": "Los tramos actuales, con su tipo de disparador, patrón, formato y nombre del trabajo, se sustituyen por los tramos de la nueva ruta: {{names}}.",
+        "rulesHeading": "Reglas de mapeo limitadas a un tramo eliminado",
+        "ruleOfLeg": "{{rule}} ({{leg}})",
+        "ruleUnnamed": "Regla de mapeo {{number}}",
+        "ruleRemove": "Eliminar la regla",
+        "rulesToPlace": "Elija, para cada regla de mapeo, un tramo de la nueva ruta o su eliminación.",
+        "forAllRules": "Para cada regla sin elección",
+        "forAllApply": "Aplicar",
+        "rulesUnreadable": "Sus permisos no permiten leer los títulos de estas reglas de mapeo: aparecen numeradas.",
+        "connectionsUnreadable": "Sus permisos no permiten leer los nombres de estas conexiones de red.",
+        "removedMeanwhile": "Una aplicación, una regla de mapeo o la propia interfaz se eliminó mientras tanto.",
+        "notPossible": "Esta interfaz conserva una aplicación de origen y una de destino: elija otra en lugar de dejar el campo vacío.",
+        "unknownApplication": "aplicación desconocida",
+        "blockers": {
+          "deploymentOutOfRule": "{{leg}}: el despliegue {{deployment}} no da servicio a ninguna de las empresas de su instancia.",
+          "deploymentOutOfRuleUnnamed": "Un despliegue de esta interfaz no da servicio a ninguna de las empresas de su instancia.",
+          "wrongApplication": "{{leg}}: el despliegue {{deployment}} no pertenece a la nueva aplicación.",
+          "wrongApplicationUnnamed": "Un despliegue de esta interfaz no pertenece a la nueva aplicación.",
+          "middlewareNotDeclared": "{{leg}}: el middleware {{deployment}} no está entre las aplicaciones middleware de la interfaz.",
+          "middlewareNotDeclaredUnnamed": "Un middleware de esta interfaz ya no está entre sus aplicaciones middleware.",
+          "sharing": "Una media interfaz de esta interfaz no corresponde a las nuevas aplicaciones.",
+          "path": "Un enlace de esta interfaz no corresponde a este cambio.",
+          "legTypeAbsent": "La nueva ruta no tiene ningún tramo de este tipo para una regla de mapeo.",
+          "other": "Este cambio no se puede hacer en esta interfaz."
+        }
       }
     },
     "location": {
