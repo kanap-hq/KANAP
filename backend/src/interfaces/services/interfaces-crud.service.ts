@@ -4,7 +4,7 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
 import { readMiddleware } from '../interface-middleware';
-import { readEffectiveLegs, readInterfaceUsage, type EffectiveBinding } from '../interface-usage-read';
+import { readEffectiveBindings, readEffectiveLegs, readInterfaceUsage, type EffectiveBinding } from '../interface-usage-read';
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
@@ -43,7 +43,9 @@ import { checkIds, RecordInUseException, refusalDetails, refusalsFrom, type Dele
 import type { BulkDeleteResult } from '../../common/delete.types';
 import { touchUpdatedAt } from '../../common/updated-at-trigger';
 import { assertRestrictionFollowsApplications, lockInterfaceWriteScope, readInterfaceCompanies, restrictionKeptFor } from '../interface-companies';
-import { checkCopyCompany, planCopyForCompany, type CopyForCompanyPlan } from '../interface-copy-for-company';
+import {
+  checkCopyCompany, flowOfBinding, insertCopiedFlows, planCopyForCompany, readCopyFlows, type CopyFlow, type CopyForCompanyPlan,
+} from '../interface-copy-for-company';
 
 /**
  * Texts the specification document of an interface is built from
@@ -718,25 +720,29 @@ export class InterfacesCrudService extends InterfacesBaseService {
    * (`interface-copy-for-company.ts`): each binding copied and the deployments it names, or left out
    * and why. Nothing is written; the company is checked as the copy checks it.
    */
-  async previewDuplicate(id: string, body: { company_id?: unknown }, opts?: ServiceOpts): Promise<CopyForCompanyPlan> {
+  async previewDuplicate(id: string, body: { company_id?: unknown; interface_instance_ids?: unknown }, opts?: ServiceOpts): Promise<CopyForCompanyPlan> {
     const mg = opts?.manager ?? this.repo.manager;
     const sourceId = await this.resolveInterfaceIdentifier(id, mg);
     const source = await this.getRepo(mg).findOne({ where: { id: sourceId } });
     if (!source) throw new NotFoundException('Interface not found');
     const companyId = await checkCopyCompany(mg, source.tenant_id, source, body?.company_id);
-    return planCopyForCompany(mg, source.tenant_id, sourceId, companyId);
+    return planCopyForCompany(mg, source.tenant_id, sourceId, companyId, body?.interface_instance_ids);
   }
 
   /**
    * Duplicate an interface. `companyId`: the copy is restricted to that company (a company of the
    * source or the target), and each binding copied (`copyBindings`) moves onto that company's
-   * deployment in its environment, or is left out (`interface-copy-for-company.ts`).
+   * deployment in its environment, or is left out (`interface-copy-for-company.ts`); `interfaceInstanceIds`
+   * limits that copy to the flows it names. The copy is private: legs and bindings carry their effective
+   * values, a shared definition's or configuration's included, and share nothing (`copyFlows`).
    */
-  async duplicate(id: string, tenantId: string, userId: string | null, opts?: ServiceOpts & { copyBindings?: boolean; companyId?: unknown }) {
+  async duplicate(
+    id: string, tenantId: string, userId: string | null,
+    opts?: ServiceOpts & { copyBindings?: boolean; companyId?: unknown; interfaceInstanceIds?: unknown },
+  ) {
     const mg = opts?.manager ?? this.repo.manager;
     const repo = this.getRepo(mg);
     const legRepo = this.getLegRepo(mg);
-    const bindingRepo = this.getBindingRepo(mg);
 
     // Fetch the source interface
     const sourceId = await this.resolveInterfaceIdentifier(id, mg);
@@ -748,7 +754,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     if (!source) throw new NotFoundException('Interface not found');
 
     const where = { tenant_id: tenantId, interface_id: sourceId };
-    const legs = await legRepo.find({ where, order: { order_index: 'ASC' } });
+    const legs = await readEffectiveLegs(mg, tenantId, [sourceId]);
     const owners = await mg.getRepository(InterfaceOwner).find({ where });
     // Rule I2: the copy keeps the links of the restriction that are in rule.
     let companies: string[];
@@ -757,7 +763,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
       const companyId = await checkCopyCompany(mg, source.tenant_id, source, opts?.companyId);
       companies = [companyId];
       if (opts?.copyBindings) {
-        bindingPlan = await planCopyForCompany(mg, source.tenant_id, sourceId, companyId);
+        bindingPlan = await planCopyForCompany(mg, source.tenant_id, sourceId, companyId, opts?.interfaceInstanceIds);
       }
     } else {
       companies = (await restrictionKeptFor(mg, source.tenant_id, sourceId, [source.source_application_id, source.target_application_id])).kept;
@@ -932,29 +938,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
 
     // Copy bindings if requested (with cleared environment-specific fields)
     if (opts?.copyBindings && legMapping.size > 0) {
-      const originalBindings = await bindingRepo.find({ where });
-      const plan = bindingPlan && new Map(bindingPlan.bindings.map((entry) => [entry.binding_id, entry]));
-      const copied = originalBindings.flatMap((binding) => {
-        const newLegId = legMapping.get(binding.interface_leg_id);
-        const planned = plan?.get(binding.id);
-        if (!newLegId || (plan && (!planned?.copied || !planned.source || !planned.target))) return [];
-        // Leave environment-specific fields at their empty defaults.
-        return [{
-          tenant_id: tenantId,
-          interface_id: savedInterface.id,
-          interface_leg_id: newLegId,
-          environment: binding.environment,
-          source_instance_id: planned?.source?.id ?? binding.source_instance_id,
-          target_instance_id: planned?.target?.id ?? binding.target_instance_id,
-          integration_tool_application_id: binding.integration_tool_application_id,
-          status: 'proposed',
-        }];
-      });
-      if (copied.length) {
-        const parents = await lockInterfaceInstances(mg, tenantId, [savedInterface.id]);
-        const parentIds = await parents.resolve(copied);
-        await bindingRepo.insert(copied.map((binding, i) => ({ ...binding, interface_instance_id: parentIds[i] })));
-      }
+      await this.copyFlows(mg, tenantId, sourceId, savedInterface.id, legMapping, bindingPlan, !forCompany);
     }
 
     await this.integratedDocuments.copyInterfaceSpecification(
@@ -971,6 +955,58 @@ export class InterfacesCrudService extends InterfacesBaseService {
     );
 
     return savedInterface;
+  }
+
+  /**
+   * The bindings of a duplicate: one private binding per binding of the source, on the copied leg, with
+   * the deployments it names (those of `plan` for a company) and its effective tool, a shared
+   * configuration's included; the other environment-specific fields stay empty, the status is proposed.
+   * Each flow of the source with a copied binding gets its own copied flow (name, attachment and, with
+   * `keepRestriction`, the companies of its own that the copy keeps; lifecycle of the copied interface),
+   * so two flows of one attachment stay two; a flow that would keep none of its companies is not copied,
+   * nor its bindings (`insertCopiedFlows`). A row an earlier writer left without a flow goes where the
+   * plan places it (`flowOfBinding`), or into one flow created for its attachment. No network link is copied.
+   */
+  private async copyFlows(
+    mg: EntityManager, tenantId: string, sourceId: string, copyId: string,
+    legMapping: ReadonlyMap<string, string>, plan: CopyForCompanyPlan | null, keepRestriction: boolean,
+  ): Promise<void> {
+    const usages = await readEffectiveBindings(mg, tenantId, [sourceId]);
+    const flows = await readCopyFlows(mg, tenantId, [sourceId]);
+    const byId = new Map(flows.map((flow) => [flow.id, flow]));
+    const flowOf = flowOfBinding(flows);
+    const planned = plan && new Map(plan.bindings.map((entry) => [entry.binding_id, entry]));
+    const copies = new Map<string, CopyFlow>();
+    const rows = usages.flatMap((usage) => {
+      const legId = legMapping.get(usage.interface_leg_id);
+      const entry = planned?.get(usage.id);
+      if (!legId || (planned && (!entry?.copied || !entry.source || !entry.target))) return [];
+      const from = byId.get(flowOf(usage) ?? '');
+      const key = from?.id ?? `environment:${usage.environment}`;
+      let copy = copies.get(key);
+      if (!copy) {
+        copy = {
+          id: randomUUID(), interface_id: copyId, environment: usage.environment, name: from?.name ?? null,
+          company_ids: keepRestriction ? from?.company_ids ?? [] : [],
+        };
+        copies.set(key, copy);
+      }
+      return [{
+        tenant_id: tenantId,
+        interface_id: copyId,
+        interface_instance_id: copy.id,
+        interface_leg_id: legId,
+        environment: usage.environment,
+        source_instance_id: entry?.source?.id ?? usage.source_instance_id,
+        target_instance_id: entry?.target?.id ?? usage.target_instance_id,
+        integration_tool_application_id: usage.integration_tool_application_id,
+        status: 'proposed',
+      }];
+    });
+    if (!rows.length) return;
+    const written = await insertCopiedFlows(mg, tenantId, [...copies.values()]);
+    const kept = rows.filter((row) => written.has(row.interface_instance_id));
+    if (kept.length) await this.getBindingRepo(mg).insert(kept);
   }
 }
 

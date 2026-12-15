@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { markLinkedEnds } from '../../common/relations/linked-ends';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { copyClassification } from './application-classification';
@@ -24,7 +25,8 @@ import { InterfaceKeyIdentifier } from '../../interfaces/interface-key-identifie
 import { InterfaceLink } from '../../interfaces/interface-link.entity';
 import { InterfaceDataResidency } from '../../interfaces/interface-data-residency.entity';
 import { lockInterfaceWriteScope, restrictionKeptFor } from '../../interfaces/interface-companies';
-import { lockInterfaceInstances } from '../../interfaces/interface-instance-write';
+import { flowOfBinding, insertCopiedFlows, readCopyFlows, type CopyFlow } from '../../interfaces/interface-copy-for-company';
+import { readEffectiveBindings, readEffectiveLegs } from '../../interfaces/interface-usage-read';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { AuditService } from '../../audit/audit.service';
 import { ApplicationsBaseService, ServiceOpts } from './applications-base.service';
@@ -512,6 +514,23 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     const dataResRepo = mg.getRepository(InterfaceDataResidency);
 
     const copiedBindings: InterfaceBinding[] = [];
+    // One copied flow per flow of each copy, keyed by the copy: an interface named twice gets two copies.
+    const copiedFlows = new Map<string, CopyFlow>();
+    // Read once for all the interfaces: their effective legs and, with the bindings, their usages and flows.
+    const ids = [...new Set(interfaceIds.map((id) => String(id).toLowerCase()))];
+    const byInterface = <T extends { interface_id: string }>(rows: T[]) => {
+      const out = new Map<string, T[]>();
+      for (const row of rows) {
+        const list = out.get(row.interface_id);
+        if (list) list.push(row); else out.set(row.interface_id, [row]);
+      }
+      return out;
+    };
+    const legsOf = byInterface(await readEffectiveLegs(mg, tenantId, ids));
+    const usagesOf = byInterface(copyBindings ? await readEffectiveBindings(mg, tenantId, ids) : []);
+    const sourceFlows = copyBindings ? await readCopyFlows(mg, tenantId, ids) : [];
+    const flowById = new Map(sourceFlows.map((flow) => [flow.id, flow]));
+    const flowOf = flowOfBinding(sourceFlows);
 
     for (const ifaceId of interfaceIds) {
       const original = await repo.findOne({ where: { tenant_id: tenantId, id: ifaceId } });
@@ -557,11 +576,9 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         if (row?.interface_reference) savedCopy.interface_reference = row.interface_reference;
       }
 
+      // A copy is private: a leg on a shared definition becomes a private leg with the definition's values.
       const legMapping = new Map<string, string>();
-      const originalLegs = await legRepo.find({
-        where: { tenant_id: tenantId, interface_id: ifaceId },
-        order: { order_index: 'ASC' } as any,
-      });
+      const originalLegs = legsOf.get(original.id) ?? [];
       if (originalLegs.length > 0) {
         for (const leg of originalLegs) {
           const oldLegId = leg.id;
@@ -658,7 +675,8 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
       );
 
       if (copyBindings && legMapping.size > 0) {
-        const originalBindings = await bindingRepo.find({ where: { tenant_id: tenantId, interface_id: ifaceId } });
+        // Effective values: a binding on a shared configuration is copied as a private one, with its tool.
+        const originalBindings = usagesOf.get(original.id) ?? [];
 
         for (const binding of originalBindings) {
           const newLegId = legMapping.get(binding.interface_leg_id);
@@ -682,9 +700,24 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
 
           if (!newSourceInstanceId || !newTargetInstanceId) continue;
 
+          // One copied flow per flow of the source, in its attachment: two flows never merge. A binding
+          // still without a flow goes where the copies place it (`flowOfBinding`), or into one flow
+          // created for its attachment.
+          const origin = flowById.get(flowOf(binding) ?? '');
+          const key = `${savedCopy.id}:${origin ? origin.id : `environment:${binding.environment}`}`;
+          let flow = copiedFlows.get(key);
+          if (!flow) {
+            flow = {
+              id: randomUUID(), interface_id: savedCopy.id, environment: binding.environment,
+              name: origin?.name ?? null, company_ids: origin?.company_ids ?? [],
+            };
+            copiedFlows.set(key, flow);
+          }
+
           const newBinding = bindingRepo.create({
-            tenant_id: binding.tenant_id,
+            tenant_id: tenantId,
             interface_id: savedCopy.id,
+            interface_instance_id: flow.id,
             interface_leg_id: newLegId,
             environment: binding.environment,
             source_instance_id: newSourceInstanceId,
@@ -720,13 +753,13 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         );
       }
     }
-    // A skipped leg, deployment or restriction creates no empty parent. The copied
-    // interfaces own the new groups and their proposed lifecycle, independently of the source.
+    // A skipped leg, deployment or restriction creates no empty flow. The copied interfaces own the new
+    // flows, proposed like them, independently of the source; a flow keeps the companies of its own that
+    // its copied interface keeps, and is not copied when it would keep none (`insertCopiedFlows`).
     if (copiedBindings.length) {
-      const parents = await lockInterfaceInstances(mg, tenantId, copiedBindings.map((binding) => binding.interface_id));
-      const parentIds = await parents.resolve(copiedBindings);
-      copiedBindings.forEach((binding, i) => { binding.interface_instance_id = parentIds[i]; });
-      await bindingRepo.save(copiedBindings, { chunk: 500 });
+      const written = await insertCopiedFlows(mg, tenantId, [...copiedFlows.values()]);
+      const bindings = copiedBindings.filter((binding) => written.has(binding.interface_instance_id!));
+      if (bindings.length) await bindingRepo.save(bindings, { chunk: 500 });
     }
   }
 }
