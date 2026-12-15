@@ -99,6 +99,9 @@ async function mixedEnvironments() {
       [{}, 'usage_count:DESC', [w.labRoute.id, ...[w.pharmacyRoute.id, w.direct].sort(), empty]],
       [{ environment: 'qa' }, 'usage_count:ASC', null],
       [{}, 'environment_count:DESC', null],
+      // listIds joins the counters only for such a sort: the shared legs' one too.
+      [{}, 'shared_leg_count:DESC', null],
+      [{ environment: 'qa' }, 'shared_leg_count:ASC', null],
     ] as Array<[InterfaceInstanceSelectionInput, string, string[] | null]>) {
       const { items, total } = await l.listed({ sort, limit: 100 }, l.target(input));
       const ids = items.map((item: any) => item.id);
