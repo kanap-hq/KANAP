@@ -33,7 +33,8 @@ import {
   type ConnectionTargetOptions,
   type WithDerivedCounts,
 } from './connections-base.service';
-import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
+import { bindingShared, normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
+import { readConnectionLinks, writeConnectionLinkEffects } from '../../interface-bindings/connection-link-effects';
 import { readDeploymentDesignations, type DeploymentDesignation } from '../../app-instances/deployment-designation';
 import { connectionLinkUsagesSql } from '../../interface-connection-links/connection-link-usages';
 import { effectiveBindingValue, effectiveLegValue, sharedConfigJoin, sharedLegJoin } from '../../interfaces/interface-usage-read';
@@ -739,7 +740,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
        JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
        ${sharedConfigJoin}
        LEFT JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
-       WHERE b.tenant_id = $2 AND NOT EXISTS (
+       WHERE b.tenant_id = $2 AND b.shared_config_id IS NULL AND NOT EXISTS (
          SELECT 1 FROM (${connectionLinkUsagesSql('$2')}) u
           WHERE u.connection_id = $1 AND u.interface_binding_id = b.id
        )
@@ -762,7 +763,9 @@ export class ConnectionsListService extends ConnectionsBaseService {
   }
 
   /**
-   * Create N interface-binding ↔ connection links in one shot (idempotent: skips already-linked).
+   * Create N interface-binding ↔ connection links in one shot (idempotent: skips already-linked), with the
+   * history and the risk mode of a link created one by one. A binding that uses a shared configuration has no
+   * link of its own: 400 `INTERFACE_BINDING_SHARED`, nothing written.
    */
   async bulkLinkInterfaceBindings(
     connectionId: string,
@@ -776,25 +779,28 @@ export class ConnectionsListService extends ConnectionsBaseService {
     const cleanIds = Array.from(new Set((bindingIds || []).map((id) => String(id || '').trim().toLowerCase()).filter(Boolean)));
     // A PATCH locks the bindings of the same interface in id order. Take the keys
     // in that order before touching the connection, regardless of selection order.
-    const bindings: { id: string }[] = cleanIds.length ? await mg.query(
-      `SELECT id FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR KEY SHARE`,
+    const bindings: { id: string; shared_config_id: string | null }[] = cleanIds.length ? await mg.query(
+      `SELECT id, shared_config_id FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR KEY SHARE`,
       [tenant, cleanIds],
     ) : [];
     if (bindings.length !== cleanIds.length) throw new NotFoundException('Binding not found');
+    if (bindings.some((binding) => binding.shared_config_id)) throw bindingShared();
+    // The connection after the bindings, for update, as a link created one by one takes it.
     const [connection] = await mg.query(
-      'SELECT id FROM connections WHERE tenant_id = $1 AND id = $2 FOR KEY SHARE', [tenant, connectionId],
+      'SELECT id FROM connections WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [tenant, connectionId],
     );
     if (!connection) throw new NotFoundException('Connection not found');
     if (!bindings.length) return { linked: 0, skipped: 0 };
 
-    const added = await mg.query(
+    const added: { id: string }[] = await mg.query(
       `INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id)
        SELECT $1, id, $2 FROM unnest($3::uuid[]) AS b(id) ORDER BY id
        ON CONFLICT (tenant_id, interface_binding_id, connection_id) DO NOTHING
        RETURNING id`,
       [tenant, connectionId, cleanIds],
     );
-    void userId; // audit reserved for future use
+    const created = added.length ? await readConnectionLinks(mg, tenant, { ids: added.map((link) => link.id) }) : [];
+    await writeConnectionLinkEffects(mg, tenant, { created }, userId);
     return { linked: added.length, skipped: cleanIds.length - added.length };
   }
 

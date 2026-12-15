@@ -12,6 +12,7 @@ import { BulkDeleteResult } from '../../common/delete.types';
 import { normalizeMarkdownRichText } from '../../common/markdown-worker';
 import { touchUpdatedAt } from '../../common/updated-at-trigger';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import { connectionLinkEntries, readConnectionLinks } from '../../interface-bindings/connection-link-effects';
 import {
   assetSummary,
   AssetSummary,
@@ -319,8 +320,8 @@ export class ConnectionsCrudService extends ConnectionsBaseService {
       : (existing.risk_mode as 'manual' | 'derived') || 'manual';
     if (risk_mode === 'derived') {
       const rows: Array<{ c: string }> = await mg.query(
-        `SELECT COUNT(*)::text AS c FROM interface_connection_links WHERE connection_id = $1`,
-        [id],
+        `SELECT COUNT(*)::text AS c FROM interface_connection_links WHERE tenant_id = $2 AND connection_id = $1`,
+        [id, tenant],
       );
       const linkCount = Number(rows[0]?.c || '0');
       if (linkCount === 0) {
@@ -551,11 +552,13 @@ export class ConnectionsCrudService extends ConnectionsBaseService {
     if (!existing.length) return [];
     const tenant_id = existing[0].tenant_id;
     const deleted = existing.map((row) => row.id);
+    // Their network links go by cascade, those of shared configurations too: one entry each, under its interface or definition.
+    const links = await readConnectionLinks(manager, tenant_id, { connectionIds: deleted });
     await this.getLegRepo(manager).delete({ tenant_id, connection_id: In(deleted) });
     await repo.delete({ tenant_id, id: In(deleted) });
-    await this.audit.logMany(existing.map((before) => ({
+    await this.audit.logMany([...connectionLinkEntries(links, 'delete', userId, opts?.audit), ...existing.map((before) => ({
       table: 'connections', recordId: before.id, action: 'delete', before, after: null, userId, ...opts?.audit,
-    })), { manager });
+    }))], { manager });
     return deleted;
   }
 }

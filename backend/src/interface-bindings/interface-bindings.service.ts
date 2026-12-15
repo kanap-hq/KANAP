@@ -12,16 +12,18 @@ import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
 import { ItOpsSettingsService, type ItOpsSettings } from '../it-ops-settings/it-ops-settings.service';
 import { resolveCatalogCode, resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
 import { interfaceBadRequest } from '../interfaces/interface-companies';
+import { applicationConflict } from '../applications/application-rules';
 import { InterfaceConnectionLink } from '../interface-connection-links/interface-connection-link.entity';
 import { Connection } from '../connections/connection.entity';
-import { assertBindingInRule, bindingDeploymentChoices, lockBindingWrite, readRuleWorld, type BindingDeploymentChoices } from './binding-rule';
+import { assertBindingInRule, bindingDeploymentChoices, lockBindingWrite, readRuleWorld, type BindingDeploymentChoices, type BindingRulePath } from './binding-rule';
 import { readEffectiveBindings, readEffectiveLegs, type EffectiveBinding } from '../interfaces/interface-usage-read';
 import { definitionCellBlockers } from './interface-sharing-rule';
 import type { PathBinding } from './interface-path-rule';
 import { assertInterfaceUsageReader, usageResponse, type InterfaceDetailOptions, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { readLegDeploymentChoices, type LegDeploymentContext } from './leg-deployment-choices';
 import { connectionLinkUsagesSql, readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
-import { resolveSingleInterfaceInstance } from '../interfaces/interface-instance-write';
+import { resolveSingleInterfaceInstance, type lockInterfaceInstances } from '../interfaces/interface-instance-write';
+import { connectionLinkEntries, readConnectionLinks, writeConnectionLinkEffects } from './connection-link-effects';
 
 export type BindingLifecycle = string;
 
@@ -98,10 +100,30 @@ async function assertSharedConfigurationKept(mg: EntityManager, binding: Interfa
       (text) => resolveCatalogCode(normalizeBindingLifecycle(text), settings.lifecycleStates || [])))
     || (sent('integration_tool_application_id') && id(payload.integration_tool_application_id) !== config.integration_tool_application_id)
     || (['source_instance_id', 'target_instance_id'] as const).some((field) => payload[field] && id(payload[field]) !== binding[field]);
-  if (changed) {
-    throw interfaceBadRequest('INTERFACE_BINDING_SHARED', 'This binding uses a shared configuration. Change the configuration instead.');
-  }
+  if (changed) throw bindingShared();
 }
+
+/** 400 `INTERFACE_BINDING_SHARED`: the values and the network links of a binding that uses a shared configuration are its configuration's. */
+export const bindingShared = () =>
+  interfaceBadRequest('INTERFACE_BINDING_SHARED', 'This binding uses a shared configuration. Change the configuration instead.');
+
+/**
+ * The instance rule I3 reads for a binding written into `group` (`assertBindingInRule`): `held`, the one it
+ * stays in, else the single one of that attachment, else a new one (no restriction). With several, 409
+ * `INTERFACE_INSTANCE_CHOICE_REQUIRED`, as the write itself would answer.
+ */
+async function rulePath(
+  parents: Awaited<ReturnType<typeof lockInterfaceInstances>>, group: { interface_id: string; environment: string }, held?: string | null,
+): Promise<BindingRulePath> {
+  if (held) return { interface_instance_id: held };
+  const ids = parents.candidates(group);
+  if (ids.length > 1) await resolveSingleInterfaceInstance(parents, group);
+  return ids.length ? { interface_instance_id: ids[0] } : { restriction: [] };
+}
+
+/** 409 `INTERFACE_BINDING_PREVIEW_REQUIRED`: other deployments for a cell between environments. */
+const previewRequired = () =>
+  applicationConflict('INTERFACE_BINDING_PREVIEW_REQUIRED', 'This change crosses environments. Preview it before applying it.', {});
 
 /** A binding the leg already has in this environment (one binding per leg and environment). */
 function bindingTaken(environment: string) {
@@ -322,6 +344,9 @@ export class InterfaceBindingsService {
     const { sourceDeployment, targetDeployment } = await this.deployments(
       payload.source_instance_id, payload.target_instance_id, tenantId, mg,
     );
+    if (sourceDeployment.environment !== targetDeployment.environment) {
+      throw new BadRequestException('Source and target instances must share the same environment');
+    }
     await this.validateInstanceAlignment(targetInterface, leg, sourceDeployment, targetDeployment, mg);
     // A leg holds one binding per environment: a taken one is refused as such, before rule I3.
     const environment = sourceDeployment.environment;
@@ -337,7 +362,7 @@ export class InterfaceBindingsService {
     }
     await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
       source_instance_id: sourceDeployment.id, target_instance_id: targetDeployment.id, environment,
-    });
+    }, await rulePath(parents, { interface_id: interfaceId, environment }));
     await this.assertDefinitionCell(mg, targetInterface, leg, { id: 'new', interface_leg_id: leg.id, source: sourceDeployment, target: targetDeployment });
 
     const binding = repo.create({
@@ -395,12 +420,21 @@ export class InterfaceBindingsService {
         payload.source_instance_id ?? existing.source_instance_id,
         payload.target_instance_id ?? existing.target_instance_id, tenantId, mg,
       );
-      await this.validateInstanceAlignment(targetInterface, leg, sourceDeployment, targetDeployment, mg);
       // Rule I3 when the binding names other deployments; a binding kept on its deployments stays as it is.
       // A taken environment is refused as such, before the rule (as on a creation).
       const movesDeployments = sourceDeployment.id !== existing.source_instance_id || targetDeployment.id !== existing.target_instance_id;
+      // A cell between environments (an end outside its instance's attachment) stays in its instance: its values
+      // change here, its deployments only through a preview. Deployments of two environments are refused as before.
+      if (movesDeployments) {
+        const held = await this.deployments(existing.source_instance_id, existing.target_instance_id, tenantId, mg);
+        if ([held.sourceDeployment, held.targetDeployment].some((end) => end.environment !== existing.environment)) throw previewRequired();
+        if (sourceDeployment.environment !== targetDeployment.environment) {
+          throw new BadRequestException('Source and target instances must share the same environment');
+        }
+      }
+      await this.validateInstanceAlignment(targetInterface, leg, sourceDeployment, targetDeployment, mg);
 
-      const nextEnvironment = sourceDeployment.environment;
+      const nextEnvironment = movesDeployments ? sourceDeployment.environment : existing.environment;
       if (nextEnvironment !== existing.environment) {
         const duplicate = await repo.findOne({
           where: {
@@ -416,7 +450,8 @@ export class InterfaceBindingsService {
       if (movesDeployments) {
         await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
           source_instance_id: sourceDeployment.id, target_instance_id: targetDeployment.id, environment: nextEnvironment,
-        });
+        }, await rulePath(parents, { interface_id: existing.interface_id, environment: nextEnvironment },
+          nextEnvironment === existing.environment ? existing.interface_instance_id : null));
         await this.assertDefinitionCell(mg, targetInterface, leg, { id: existing.id, interface_leg_id: leg.id, source: sourceDeployment, target: targetDeployment });
       }
 
@@ -472,12 +507,15 @@ export class InterfaceBindingsService {
 
   async delete(bindingId: string, userId: string | null, opts?: WriteOptions) {
     const mg = opts?.manager ?? this.repo.manager;
+    // The interface's lock took its connections and links: its private links go by cascade, recorded with their effects.
     const { existing, parents } = await this.lockExisting(mg, bindingId);
+    const links = await readConnectionLinks(mg, existing.tenant_id, { bindingIds: [bindingId] });
     await this.getRepo(mg).delete({ tenant_id: existing.tenant_id, id: bindingId });
     await this.audit.log(
       { table: 'interface_bindings', recordId: bindingId, action: 'delete', before: existing, after: null, userId, ...opts?.audit },
       { manager: mg },
     );
+    await writeConnectionLinkEffects(mg, existing.tenant_id, { removed: links }, userId, opts?.audit);
     await parents.cleanup(userId, 'binding_deleted', opts?.audit);
     return { deleted: true };
   }
@@ -578,6 +616,7 @@ export class InterfaceBindingsService {
       where: { tenant_id: tenantId, id: bindingId }, lock: { mode: 'for_key_share' },
     });
     if (!binding) throw new NotFoundException('Binding not found');
+    if (binding.shared_config_id) throw bindingShared();
 
     const connRepo = mg.getRepository(Connection);
     const where = { tenant_id: tenantId, id: connectionId };
@@ -613,6 +652,7 @@ export class InterfaceBindingsService {
       notes,
     });
     const saved = await linkRepo.save(link);
+    await this.audit.logMany(connectionLinkEntries(await readConnectionLinks(mg, tenantId, { ids: [saved.id] }), 'create', userId), { manager: mg });
 
     // Auto-switch to derived risk when the first link is created and the
     // connection is still in manual mode. If users later switch back to manual
@@ -656,8 +696,10 @@ export class InterfaceBindingsService {
     const conn = await connRepo.findOne({
       where: { tenant_id: tenantId, id: connectionId }, lock: { mode: 'pessimistic_write' },
     });
+    const record = await readConnectionLinks(mg, tenantId, { ids: [linkId] });
     const removed = await linkRepo.delete({ tenant_id: tenantId, id: linkId, interface_binding_id: bindingId, connection_id: connectionId });
     if (!removed.affected) throw new NotFoundException('Link not found');
+    await this.audit.logMany(connectionLinkEntries(record, 'delete', userId), { manager: mg });
     if (conn?.risk_mode === 'derived' && !await linkRepo.existsBy({ tenant_id: tenantId, connection_id: connectionId })) {
       const before = { ...conn };
       conn.risk_mode = 'manual';
@@ -679,6 +721,7 @@ export class InterfaceBindingsService {
     if (blocker) throw interfaceBadRequest(blocker.code, blocker.message, blocker.params);
   }
 
+  /** The deployments of the leg's roles. The environments are each caller's: a creation requires one, a PATCH keeps the cell's. */
   private async validateInstanceAlignment(
     intf: InterfaceEntity,
     leg: InterfaceLeg,
@@ -686,10 +729,6 @@ export class InterfaceBindingsService {
     target: AppInstance,
     manager?: EntityManager,
   ) {
-    if (source.environment !== target.environment) {
-      throw new BadRequestException('Source and target instances must share the same environment');
-    }
-
     const middlewareRepo = this.getMiddlewareRepo(manager);
     const middleware = await middlewareRepo.find({ where: { interface_id: intf.id, tenant_id: intf.tenant_id } });
     const middlewareAppIds = new Set(middleware.map((m) => m.application_id));

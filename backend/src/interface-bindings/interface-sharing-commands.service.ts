@@ -14,10 +14,11 @@ import { lockInterfaceInstances, lockInterfaceSharing, type InterfaceSharingIds 
 import { readEffectiveLegs, type EffectiveLeg } from '../interfaces/interface-usage-read';
 import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { readRuleWorld } from './binding-rule';
+import { followConnectionRiskModes } from './connection-link-effects';
 import { normalizeBindingText } from './interface-bindings.service';
 import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
 import {
-  PATH_MESSAGES, assertInterfaceWriter, bindingNotFound, bindingValues, followConnectionRiskModes, instanceNotFound, interfaceNotFound, invalid,
+  PATH_MESSAGES, assertInterfaceWriter, bindingNotFound, bindingValues, instanceNotFound, interfaceNotFound, invalid,
   normalizeObject, notFound, refusalKeys, ruleBlockers, stable, type BindingRow, type InterfaceChangeBlocker, type Shape,
 } from './interface-instance-commands.service';
 import {
