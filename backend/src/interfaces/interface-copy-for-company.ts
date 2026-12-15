@@ -25,6 +25,8 @@ export type CopyForCompanyBinding = {
   /** Its flow (`flowOfBinding`): null for a row left without one in an attachment with no single flow. */
   interface_instance_id: string | null;
   environment: string;
+  /** Its leg, which a new instance built from the plan names. */
+  interface_leg_id: string;
   leg_type: string;
   order_index: number;
   copied: boolean;
@@ -180,7 +182,7 @@ function selectedFlows(value: unknown, ids: string[]): Set<string> | null {
 function entryOf(binding: RuleBinding, flowId: string | null): CopyForCompanyBinding {
   return {
     binding_id: binding.id, interface_instance_id: flowId, environment: binding.environment,
-    leg_type: binding.leg_type, order_index: binding.order_index,
+    interface_leg_id: binding.interface_leg_id, leg_type: binding.leg_type, order_index: binding.order_index,
     copied: true, reason: null, side: null, source: null, target: null, candidates: [],
   };
 }

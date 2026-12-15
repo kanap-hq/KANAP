@@ -765,7 +765,7 @@
       "duplicateDialogTitle": "Duplicate interface",
       "duplicateDescription": "Create a copy of \"{{name}}\".",
       "copyEnvBindings": "Copy environment bindings",
-      "copyEnvBindingsDescription": "Instance connections will be preserved, but environment-specific details (endpoints, authentication, job names) will be cleared.",
+      "copyEnvBindingsDescription": "Each binding is copied as proposed, with its source and target deployments and its integration tool. Endpoints, authentication, job names and the other details of its environment are left empty.",
       "duplicating": "Duplicating…",
       "duplicate": "Duplicate",
       "columns": {
@@ -800,7 +800,14 @@
       "duplicateReason": {
         "tie": "several deployments of {{side}} serve the company",
         "noDeployment": "no deployment of {{side}} serves the company"
-      }
+      },
+      "duplicateBindingLeftOut": "not copied, {{reason}}",
+      "duplicateInstances": "Instances to copy",
+      "duplicateInstanceNotCopied": "None of its bindings can be copied: this instance is not created.",
+      "duplicateInstancesChanged": "The instances of this interface changed meanwhile. Close this window and open it again.",
+      "duplicateNotSelected": "Not copied (left out of the selection)",
+      "duplicateUnassigned_one": "{{count}} binding without an instance in {{environment}}",
+      "duplicateUnassigned_other": "{{count}} bindings without an instance in {{environment}}"
     },
     "locations": {
       "title": "Locations",
@@ -3292,11 +3299,22 @@
           "middlewareNotDeclared": "This deployment does not belong to a middleware of the interface.",
           "legOutOfRoute": "This leg no longer fits the route of the interface.",
           "bindingTakenHere": "Another instance of this environment already holds this leg.",
+          "bindingTakenLegs_one": "Another instance of this environment already holds this leg: {{legs}}.",
+          "bindingTakenLegs_other": "Another instance of this environment already holds these legs: {{legs}}.",
           "cellMiddleware": "A binding of this leg uses another middleware than its half-interface.",
           "cellApplication": "A binding of this leg uses another business application than its half-interface."
         },
         "add": "Add an instance",
         "addIn": "Add an instance in {{environment}}",
+        "forCompany": {
+          "action": "Add an instance for a company",
+          "title": "Add an instance for a company from {{name}}",
+          "company": "Company",
+          "twin_one": "{{names}} is already restricted to this company.",
+          "twin_other": "{{names}} are already restricted to this company.",
+          "private_one": "The new bindings are private. {{names}} stays with the instances that use it.",
+          "private_other": "The new bindings are private. {{names}} stay with the instances that use them."
+        },
         "instanceRemoved": "The instance {{name}} is removed with its last binding.",
         "path": {
           "choose": "Choose a deployment",

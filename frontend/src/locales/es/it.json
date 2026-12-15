@@ -765,7 +765,7 @@
       "duplicateDialogTitle": "Duplicar interfaz",
       "duplicateDescription": "Crear una copia de \"{{name}}\".",
       "copyEnvBindings": "Copiar enlaces de entorno",
-      "copyEnvBindingsDescription": "Las conexiones de instancia se conservarán, pero los detalles específicos del entorno (endpoints, autenticación, nombres de jobs) se borrarán.",
+      "copyEnvBindingsDescription": "Cada enlace se copia como propuesto, con sus despliegues de origen y destino y su herramienta de integración. Los puntos de conexión, la autenticación, los nombres de job y los demás detalles de su entorno quedan vacíos.",
       "duplicating": "Duplicando…",
       "duplicate": "Duplicar",
       "columns": {
@@ -800,7 +800,14 @@
       "duplicateReason": {
         "tie": "varios despliegues de {{side}} sirven a la empresa",
         "noDeployment": "ningún despliegue de {{side}} sirve a la empresa"
-      }
+      },
+      "duplicateBindingLeftOut": "no copiado, {{reason}}",
+      "duplicateInstances": "Instancias que copiar",
+      "duplicateInstanceNotCopied": "Ninguno de sus enlaces se puede copiar: esta instancia no se crea.",
+      "duplicateInstancesChanged": "Las instancias de esta interfaz han cambiado mientras tanto. Cierre esta ventana y vuelva a abrirla.",
+      "duplicateNotSelected": "No copiado (fuera de la selección)",
+      "duplicateUnassigned_one": "{{count}} enlace sin instancia en {{environment}}",
+      "duplicateUnassigned_other": "{{count}} enlaces sin instancia en {{environment}}"
     },
     "locations": {
       "title": "Ubicaciones",
@@ -3292,11 +3299,22 @@
           "middlewareNotDeclared": "Este despliegue no pertenece a ningún middleware de la interfaz.",
           "legOutOfRoute": "Este tramo ya no corresponde a la ruta de la interfaz.",
           "bindingTakenHere": "Otra instancia de este entorno ya ocupa este tramo.",
+          "bindingTakenLegs_one": "Otra instancia de este entorno ya ocupa este tramo: {{legs}}.",
+          "bindingTakenLegs_other": "Otra instancia de este entorno ya ocupa estos tramos: {{legs}}.",
           "cellMiddleware": "Un enlace de este tramo usa otro middleware que su media interfaz.",
           "cellApplication": "Un enlace de este tramo usa otra aplicación de negocio que su media interfaz."
         },
         "add": "Añadir una instancia",
         "addIn": "Añadir una instancia en {{environment}}",
+        "forCompany": {
+          "action": "Añadir una instancia para una empresa",
+          "title": "Añadir una instancia para una empresa a partir de {{name}}",
+          "company": "Empresa",
+          "twin_one": "{{names}} ya está restringida a esta empresa.",
+          "twin_other": "{{names}} ya están restringidas a esta empresa.",
+          "private_one": "Los nuevos enlaces son privados. {{names}} se queda con las instancias que la usan.",
+          "private_other": "Los nuevos enlaces son privados. {{names}} se quedan con las instancias que las usan."
+        },
         "instanceRemoved": "La instancia {{name}} se elimina con su último enlace.",
         "path": {
           "choose": "Elegir un despliegue",

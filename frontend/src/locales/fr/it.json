@@ -765,7 +765,7 @@
       "duplicateDialogTitle": "Dupliquer l'interface",
       "duplicateDescription": "Créer une copie de « {{name}} ».",
       "copyEnvBindings": "Copier les liaisons d'environnement",
-      "copyEnvBindingsDescription": "Les connexions d'instance seront conservées, mais les détails spécifiques à l'environnement (endpoints, authentification, noms de jobs) seront effacés.",
+      "copyEnvBindingsDescription": "Chaque liaison est copiée à l'état proposé, avec ses déploiements source et cible et son outil d'intégration. Les points de terminaison, l'authentification, les noms de jobs et les autres détails de son environnement restent vides.",
       "duplicating": "Duplication en cours…",
       "duplicate": "Dupliquer",
       "columns": {
@@ -800,7 +800,14 @@
       "duplicateReason": {
         "tie": "plusieurs déploiements de {{side}} servent la société",
         "noDeployment": "aucun déploiement de {{side}} ne sert la société"
-      }
+      },
+      "duplicateBindingLeftOut": "non copiée, {{reason}}",
+      "duplicateInstances": "Instances à copier",
+      "duplicateInstanceNotCopied": "Aucune de ses liaisons ne peut être copiée : cette instance n'est pas créée.",
+      "duplicateInstancesChanged": "Les instances de cette interface ont changé entre-temps. Fermez cette fenêtre et rouvrez-la.",
+      "duplicateNotSelected": "Non copié (hors de la sélection)",
+      "duplicateUnassigned_one": "{{count}} liaison sans instance au rattachement {{environment}}",
+      "duplicateUnassigned_other": "{{count}} liaisons sans instance au rattachement {{environment}}"
     },
     "locations": {
       "title": "Sites",
@@ -3292,11 +3299,22 @@
           "middlewareNotDeclared": "Ce déploiement n'appartient à aucun middleware de l'interface.",
           "legOutOfRoute": "Ce tronçon ne correspond plus à la route de l'interface.",
           "bindingTakenHere": "Une autre instance de ce rattachement occupe déjà ce tronçon.",
+          "bindingTakenLegs_one": "Une autre instance de ce rattachement occupe déjà ce tronçon : {{legs}}.",
+          "bindingTakenLegs_other": "Une autre instance de ce rattachement occupe déjà ces tronçons : {{legs}}.",
           "cellMiddleware": "Une liaison de ce tronçon utilise un autre middleware que sa demi-interface.",
           "cellApplication": "Une liaison de ce tronçon utilise une autre application métier que sa demi-interface."
         },
         "add": "Ajouter une instance",
         "addIn": "Ajouter une instance au rattachement {{environment}}",
+        "forCompany": {
+          "action": "Ajouter une instance pour une société",
+          "title": "Ajouter une instance pour une société à partir de {{name}}",
+          "company": "Société",
+          "twin_one": "{{names}} est déjà restreinte à cette société.",
+          "twin_other": "{{names}} sont déjà restreintes à cette société.",
+          "private_one": "Les nouvelles liaisons sont privées. {{names}} reste aux instances qui l'utilisent.",
+          "private_other": "Les nouvelles liaisons sont privées. {{names}} restent aux instances qui les utilisent."
+        },
         "instanceRemoved": "L'instance {{name}} est supprimée avec sa dernière liaison.",
         "path": {
           "choose": "Choisir un déploiement",
