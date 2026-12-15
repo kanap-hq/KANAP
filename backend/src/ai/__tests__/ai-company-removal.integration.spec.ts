@@ -10,6 +10,7 @@ import { Tenant } from '../../tenants/tenant.entity';
 import { Application } from '../../applications/application.entity';
 import { ApplicationsOwnersService } from '../../applications/services/applications-owners.service';
 import { INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE_MESSAGE, INTERFACE_INSTANCE_RESTRICTION_EMPTIED_MESSAGE } from '../../applications/application-company-removal';
+import { Features } from '../../config/features';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { InterfaceEntity } from '../../interfaces/interface.entity';
 import { InterfaceLeg } from '../../interfaces/interface-leg.entity';
@@ -271,8 +272,114 @@ async function testInterfaceInstanceRefusals() {
   }
 }
 
+/**
+ * The interface target model (IF08e): the card names the interface instance that loses the company and
+ * the leg the thread leaves without a binding in an interface it keeps; the model off, neither line nor
+ * stored step; a thread changed after the card refuses the approval; the approval runs it whole.
+ */
+async function testInstanceAndUnboundStepLines() {
+  await inTenant(async (env) => {
+    const A = await env.company('Armor');
+    const B = await env.company('Breizh');
+    const X = await env.app('Xerus', [A, B]);
+    const Y = await env.app('Yole', [A, B]);
+    const feed = await env.intf('Feed', X, Y, []);
+    const one = async (sql: string, ...args: string[]) => String((await env.m.query(sql, [env.tenantId, ...args]))[0].id);
+    const leg = (order: string) => one(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+      VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', $3::int) RETURNING id`, feed, order);
+    const [first, second, third] = [await leg('0'), await leg('1'), await leg('2')];
+    const path = await one(`INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) VALUES ($1, $2, 'prod', 'active') RETURNING id`, feed);
+    await env.m.query(`INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id) SELECT $1, $2, unnest($3::uuid[])`, [env.tenantId, path, [A, B]]);
+    const deployment = (app: string, name: string) => one(`INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'prod', $3) RETURNING id`, app, name);
+    const [xProd, yProd, yBreizh] = [await deployment(X, 'Main'), await deployment(Y, 'Main'), await deployment(Y, 'Breizh only')];
+    await env.m.query(`INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)`, [env.tenantId, Y, yBreizh, B]);
+    const bind = (legId: string, target: string) => one(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id)
+      VALUES ($1, $2, $3, $4, 'prod', $5, $6) RETURNING id`, feed, path, legId, xProd, target);
+    await bind(first, yProd);
+    await bind(second, yBreizh);
+    const context = { manager: env.m, tenantId: env.tenantId, userId: await env.user('Administrator', null) } as any;
+    const ask = { entity_type: 'applications' as const, ref: Y, relation: 'companies', remove: [B] };
+    const before = Features.INTERFACE_TARGET_MODEL;
+    try {
+      Features.INTERFACE_TARGET_MODEL = false;
+      const off = await env.kad.prepareUpdatePreview(context, ask);
+      const offCard = env.kad.presentPreview(preview(off));
+      assert.deepEqual([offCard.changes.interface_instances_restricted, offCard.changes.unbound_steps], [undefined, undefined], 'the model off: the card of before');
+      assert.ok(!JSON.stringify(off.mutationInput).includes('unbound_steps'), 'and nothing more stored');
+
+      Features.INTERFACE_TARGET_MODEL = true;
+      const changed = await env.kad.prepareUpdatePreview(context, ask);
+      const card = env.kad.presentPreview(preview(changed));
+      assert.match(String(card.changes.interface_instances_restricted?.from), /Feed, Prod \(Breizh\)$/, 'the instance that loses the company');
+      assert.match(String(card.changes.unbound_steps?.from), /Feed, Prod \(1 leg\)$/, 'the leg left without a binding');
+      assert.match(String(card.changes.deployments_deleted?.from), /Breizh only/, 'with the deployment that goes');
+      // A binding added to the deployment that goes, after the card: the thread changed, the approval refused, nothing written.
+      const added = await bind(third, yBreizh);
+      await assert.rejects(env.kad.executePreview(context, preview(changed)),
+        (error: any) => error.getStatus() === 409 && error.message === 'The Companies relation changed after the preview was created.');
+      await env.m.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = $2', [env.tenantId, added]);
+
+      const prepared = await env.kad.prepareUpdatePreview(context, ask);
+      await env.kad.executePreview(context, preview(prepared));
+      const kept = await env.m.query(`SELECT company_id::text AS id FROM interface_instance_companies WHERE tenant_id = $1 AND interface_instance_id = $2`, [env.tenantId, path]);
+      assert.deepEqual(kept.map((row: any) => row.id), [A], 'the instance keeps Armor');
+      const legs = await env.m.query(`SELECT interface_leg_id::text AS id FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2`, [env.tenantId, feed]);
+      assert.deepEqual(legs.map((row: any) => row.id), [first], 'the second leg is left without a binding');
+    } finally {
+      Features.INTERFACE_TARGET_MODEL = before;
+    }
+  });
+}
+
+/**
+ * Two unnamed instances of one environment (IF08e review): the card titles the one that loses the
+ * company "No name n" as its tab does (by id, whatever the creation dates), never by its route; renaming
+ * it between the card and the approval refuses the approval, nothing written.
+ */
+async function testTwoInstancesOfOneEnvironment() {
+  await inTenant(async (env) => {
+    const A = await env.company('Armor');
+    const B = await env.company('Breizh');
+    const X = await env.app('Xerus', [A, B]);
+    const Y = await env.app('Yole', [A, B]);
+    const feed = await env.intf('Feed', X, Y, []);
+    const one = async (sql: string, ...args: string[]) => String((await env.m.query(sql, [env.tenantId, ...args]))[0].id);
+    const deployment = (app: string) => one(`INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'prod', 'Main') RETURNING id`, app);
+    const [xProd, yProd] = [await deployment(X), await deployment(Y)];
+    // The larger id created first, and it alone loses Breizh: the tab numbers it 2.
+    const [small, large] = [randomUUID(), randomUUID()].sort();
+    for (const [path, created, restriction, order] of [[large, '2020-01-01', [A, B], '0'], [small, '2021-01-01', [A], '1']] as const) {
+      await env.m.query(`INSERT INTO interface_instances (tenant_id, id, interface_id, environment, lifecycle, created_at) VALUES ($1, $2, $3, 'prod', 'active', $4)`,
+        [env.tenantId, path, feed, created]);
+      await env.m.query(`INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id) SELECT $1, $2, unnest($3::uuid[])`, [env.tenantId, path, restriction]);
+      const leg = await one(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+        VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', $3::int) RETURNING id`, feed, order);
+      await env.m.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id)
+        VALUES ($1, $2, $3, $4, 'prod', $5, $6)`, [env.tenantId, feed, path, leg, xProd, yProd]);
+    }
+    const context = { manager: env.m, tenantId: env.tenantId, userId: await env.user('Administrator', null) } as any;
+    const ask = { entity_type: 'applications' as const, ref: Y, relation: 'companies', remove: [B] };
+    const before = Features.INTERFACE_TARGET_MODEL;
+    try {
+      Features.INTERFACE_TARGET_MODEL = true;
+      const prepared = await env.kad.prepareUpdatePreview(context, ask);
+      const card = env.kad.presentPreview(preview(prepared), 'fr');
+      assert.match(String(card.changes.interface_instances_restricted?.from), /^\S+ - Feed, Prod · Sans nom 2 \(Breizh\)$/, 'the tab\'s title, never the route');
+      await env.m.query(`UPDATE interface_instances SET name = 'Renamed' WHERE tenant_id = $1 AND id = $2`, [env.tenantId, large]);
+      await assert.rejects(env.kad.executePreview(context, preview(prepared)),
+        (error: any) => error.getStatus() === 409 && error.message === 'The Companies relation changed after the preview was created.');
+      const kept = await env.m.query(`SELECT company_id::text AS id FROM interface_instance_companies WHERE tenant_id = $1 AND interface_instance_id = $2 ORDER BY 1`, [env.tenantId, large]);
+      assert.deepEqual(kept.map((row: any) => row.id), [A, B].sort(), 'nothing written');
+    } finally {
+      Features.INTERFACE_TARGET_MODEL = before;
+    }
+  });
+}
+
 void runSpecs('ai-company-removal', [
   ['the refusals of an interface instance', testInterfaceInstanceRefusals],
+  ['the instance and the leg left without a binding on the card', testInstanceAndUnboundStepLines],
+  ['two unnamed instances of one environment on the card', testTwoInstancesOfOneEnvironment],
   ['a link added during approval cannot replace the approved fingerprint', linkAfterApprovalCheck],
   ['an interface\'s restriction written by Kad', testInterfaceRestriction],
   ['the whole group by Kad', testWholeGroup],
