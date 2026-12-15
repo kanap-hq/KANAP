@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { AppInstance } from './app-instance.entity';
@@ -28,6 +28,13 @@ import {
   type CompanyRemoval,
   type InterfaceParents,
 } from '../applications/application-company-removal';
+import { interfaceChangeFingerprint } from '../interface-bindings/interface-path-rule';
+import { assertInterfaceWriter, invalid, stable } from '../interface-bindings/interface-instance-commands.service';
+import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
+import {
+  deploymentEnvironmentEffect, deploymentEnvironmentNeedsPreview, lockDeploymentEnvironmentChange,
+  type DeploymentEnvironmentConfiguration, type DeploymentEnvironmentUsage,
+} from './deployment-environment-change';
 
 /** `audit`: the source of a write made for someone else (the assistant's card), as the screen's otherwise. */
 type ServiceOpts = { manager?: EntityManager; tenantId?: string | null; audit?: AuditSourceOptions };
@@ -44,6 +51,22 @@ export type DeploymentRead = AppInstance & { companies: DeploymentCompany[] };
 
 /** The answer of a modification whose guided removal deleted the deployment (its last company removed). */
 export type DeploymentDeleted = { id: string; deleted: true };
+
+/** A change of a deployment's environment that moves no binding and no flow. */
+export type DeploymentEnvironmentCommand = { operation: 'change_deployment_environment'; app_instance_id: string; environment: string };
+export type DeploymentEnvironmentBlocker = { code: string; message: string; params: Record<string, unknown> };
+export type DeploymentEnvironmentChangePreview = {
+  command: DeploymentEnvironmentCommand;
+  deployment: { id: string; application_id: string; environment: { before: string; after: string } };
+  usages: DeploymentEnvironmentUsage[];
+  configurations: DeploymentEnvironmentConfiguration[];
+  /** The network links of these bindings and configurations: none moves or goes, each is to check. */
+  links_to_check: Array<{ table: 'interface_connection_links'; id: string }>;
+  blockers: DeploymentEnvironmentBlocker[];
+  requires_confirmation: boolean;
+  fingerprint: string;
+};
+const ENVIRONMENT_COMMAND_FIELDS = ['operation', 'app_instance_id', 'environment'];
 
 /** The longest name of a deployment (the database's `ck_app_instances_name_length`). */
 export const DEPLOYMENT_NAME_MAX = 200;
@@ -581,7 +604,9 @@ export class AppInstancesService {
    * preview. Without it, removing the last company is refused (409 `deployment_last_company`): a
    * deployment never becomes shared by accident, only by `shared: true`; with it, the deployment is
    * deleted (the answer is `{ id, deleted: true }`). Its environment, companies or name changed, the
-   * uniqueness is checked again; its environment changed, its interface bindings follow it.
+   * uniqueness is checked again; its environment changed, its interface bindings follow it, unless a form
+   * of the interface model the move cannot carry is involved (409 `deployment_environment_preview_required`,
+   * see `deploymentEnvironmentNeedsPreview`): that change goes through `applyEnvironmentChange`.
    */
   async update(instanceId: string, payload: any, userId: string | null, opts?: ServiceOpts): Promise<DeploymentRead | DeploymentDeleted> {
     const mg = opts?.manager ?? this.repo.manager;
@@ -635,6 +660,11 @@ export class AppInstancesService {
     const name = payload.name !== undefined ? this.normalizeName(payload.name) : existing.name;
     const companiesChanged = companySetKey(nextCompanies) !== companySetKey(storedCompanies);
     const environmentChanged = environment !== existing.environment;
+    // Bindings that leave their attachment, shared configurations, several flows in the destination: the move would change them silently.
+    if (environmentChanged && await deploymentEnvironmentNeedsPreview(mg, tenantId, existing.id, environment)) {
+      throw applicationConflict('deployment_environment_preview_required',
+        'The interfaces of this deployment need a preview of this change of environment.', { environment });
+    }
     if (companiesChanged) await this.assertCompaniesOfApplication(mg, tenantId, existing.application_id, nextCompanies);
     if (companiesChanged || environmentChanged || (name ?? '') !== (existing.name ?? '')) {
       await this.assertDeploymentAvailable(mg, tenantId, existing.application_id, { environment, companyIds: nextCompanies, name }, existing.id);
@@ -712,6 +742,98 @@ export class AppInstancesService {
     await this.checkKeysNow(mg, { environment, name });
     const [read] = await this.withCompanies([saved], tenantId, mg);
     return read;
+  }
+
+  /** The command checked field by field: 400 `INTERFACE_COMMAND_INVALID`, or `deployment_environment_invalid` for an unknown environment. */
+  private environmentCommand(raw: unknown): DeploymentEnvironmentCommand {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw invalid('command');
+    const input = raw as Record<string, unknown>;
+    const unknown = Object.keys(input).find((key) => !ENVIRONMENT_COMMAND_FIELDS.includes(key));
+    if (unknown) throw invalid(unknown);
+    if (input.operation !== 'change_deployment_environment') throw invalid('operation');
+    const id = typeof input.app_instance_id === 'string' ? input.app_instance_id.toLowerCase() : '';
+    if (!UUID_RE.test(id)) throw invalid('app_instance_id');
+    return { operation: 'change_deployment_environment', app_instance_id: id, environment: this.normalizeEnvironment(input.environment) };
+  }
+
+  /** What moving a deployment to another environment changes, measured under the locks of the change; nothing is written. */
+  async previewEnvironmentChange(command: unknown, actor: InterfaceUsageReader, opts: { manager: EntityManager }): Promise<DeploymentEnvironmentChangePreview> {
+    return (await this.runEnvironmentChange(command, actor, opts.manager)).preview;
+  }
+
+  /**
+   * Moves a deployment to another environment in the caller's transaction: the deployment alone and its
+   * history entry; every binding keeps its flow and every flow its attachment. A blocker: 409 with its
+   * code (`deployment_environment_taken`). A usage or a configuration without a fingerprint: 409
+   * `INTERFACE_CHANGE_CONFIRMATION_REQUIRED`; a fingerprint of another state: 409
+   * `INTERFACE_CHANGE_PREVIEW_CHANGED`; both carry the new preview and write nothing. No route reaches it yet.
+   */
+  async applyEnvironmentChange(
+    command: unknown, actor: InterfaceUsageReader, opts: { manager: EntityManager; fingerprint?: string | null; audit?: AuditSourceOptions },
+  ): Promise<DeploymentRead> {
+    const mg = opts.manager;
+    const { preview, deployment } = await this.runEnvironmentChange(command, actor, mg);
+    const [blocker] = preview.blockers;
+    if (blocker) throw applicationConflict(blocker.code, blocker.message, blocker.params as Record<string, string>);
+    if (opts.fingerprint ? opts.fingerprint !== preview.fingerprint : preview.requires_confirmation) {
+      throw new ConflictException(opts.fingerprint
+        ? { code: 'INTERFACE_CHANGE_PREVIEW_CHANGED', message: 'The deployment or its interfaces changed since the preview. Check it again.', preview }
+        : { code: 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED', message: 'This change needs a confirmation on its preview.', preview });
+    }
+    let saved = deployment as unknown as AppInstance;
+    if (preview.deployment.environment.after !== deployment.environment) {
+      [saved] = await mg.query(
+        `WITH changed AS (UPDATE app_instances SET environment = $3, updated_at = now() WHERE tenant_id = $1 AND id = $2 RETURNING *)
+         SELECT * FROM changed`, [actor.tenantId, deployment.id, preview.deployment.environment.after],
+      );
+      await this.audit.log({
+        table: 'app_instances', recordId: deployment.id, action: 'update', before: deployment, after: saved, userId: actor.userId,
+        source: opts.audit?.source, sourceRef: opts.audit?.sourceRef ?? randomUUID(),
+      }, { manager: mg });
+      await this.checkKeysNow(mg, { environment: saved.environment, name: saved.name });
+    }
+    const [read] = await this.withCompanies([saved], actor.tenantId, mg);
+    return read;
+  }
+
+  /** The author's rights, the locks of the change, the state read under them, the effect and its fingerprint. */
+  private async runEnvironmentChange(raw: unknown, actor: InterfaceUsageReader, mg: EntityManager) {
+    await assertInterfaceWriter(mg, actor);
+    const command = this.environmentCommand(raw);
+    const { tenantId } = actor;
+    const state = await lockDeploymentEnvironmentChange(mg, tenantId, command.app_instance_id);
+    if (!state) throw new NotFoundException('App instance not found');
+    const { deployment } = state;
+    const changed = command.environment !== deployment.environment;
+    const blockers: DeploymentEnvironmentBlocker[] = [];
+    if (changed) {
+      const companyIds = await this.storedCompanyIds(mg, tenantId, deployment.id);
+      const next = { environment: command.environment, companyIds, name: deployment.name };
+      await this.assertDeploymentAvailable(mg, tenantId, deployment.application_id, next, deployment.id).catch((error) => {
+        const body = error?.getResponse?.();
+        if (body?.code !== 'deployment_environment_taken') throw error;
+        blockers.push({ code: body.code, message: body.message, params: body.params ?? {} });
+      });
+    }
+    const { usages, configurations } = deploymentEnvironmentEffect(state, command.environment);
+    const fingerprint = interfaceChangeFingerprint({
+      tenant_id: tenantId, user_id: actor.userId, operation: stable(command),
+      usages: state.bindings.map((row) => ({ id: row.id, updated_at: row.updated_at })),
+      deployments: [deployment, ...state.deployments.values()].map((row) => ({ id: row.id, environment: row.environment })),
+      company_ids: [],
+      link_ids: state.links.map((link) => link.id),
+      shared: state.configurations.map((row) => ({ id: row.id, updated_at: row.updated_at })),
+    });
+    const preview: DeploymentEnvironmentChangePreview = {
+      command,
+      deployment: { id: deployment.id, application_id: deployment.application_id, environment: { before: deployment.environment, after: command.environment } },
+      usages, configurations,
+      links_to_check: state.links.map((link) => ({ table: 'interface_connection_links' as const, id: link.id })),
+      blockers,
+      requires_confirmation: changed && (usages.length > 0 || configurations.length > 0),
+      fingerprint,
+    };
+    return { preview, deployment };
   }
 
   async delete(instanceId: string, userId: string | null, opts?: ServiceOpts) {
