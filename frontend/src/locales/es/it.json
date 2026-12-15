@@ -1897,7 +1897,23 @@
         "viaNames": "vía {{names}}",
         "unbound": "Sin entorno",
         "unboundHint": "Sin enlace en ningún entorno. Añada un enlace en la ficha de la interfaz.",
-        "loadFailed": "No se pudieron cargar las interfaces."
+        "loadFailed": "No se pudieron cargar las interfaces.",
+        "instances": {
+          "instance": "Instancia",
+          "role": "Rol",
+          "counterpart": "Otra aplicación",
+          "roles": {
+            "source": "Origen",
+            "middleware": "Middleware",
+            "target": "Destino"
+          },
+          "outside": "Entorno {{environment}}, usa este despliegue {{used}}",
+          "noBindingHere": "Sin enlace en esta aplicación",
+          "together_one": "{{label}} · {{count}} instancia",
+          "together_other": "{{label}} · {{count}} instancias",
+          "unknownDeployment": "Despliegue desconocido",
+          "withheld": "Interfaces no legibles con sus permisos."
+        }
       },
       "deployments": {
         "addDeployment": "Añadir despliegue",

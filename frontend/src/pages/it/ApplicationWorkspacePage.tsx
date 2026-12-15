@@ -1,6 +1,5 @@
 import TextTooltip from '../../components/workspace/TextTooltip';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import { classificationText } from '../../utils/applicationClassification';
 import React from 'react';
 import {
@@ -79,6 +78,8 @@ import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/
 import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { catalogOptionLabel, isHeldUnknown, offeredCatalogOptions } from '../../utils/catalogOffered';
+import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
+import ApplicationInterfacesTab, { viaMiddlewareLabel, type ApplicationInterfaceEntry } from './components/application-interfaces/ApplicationInterfacesTab';
 
 type TabKey = 'overview' | 'deployments' | 'interfaces' | 'operations' | 'compliance' | 'relations' | typeof RECORD_HISTORY_TAB_KEY;
 const historyTab = retryableLazy(() => import('../../components/history/RecordHistoryTab'));
@@ -163,25 +164,7 @@ type ApplicationDetail = {
   }>;
 };
 
-type InterfaceMiniRow = {
-  id: string;
-  interface_reference?: string | null;
-  interface_id?: string | null;
-  name: string;
-  /** Null for an interface with no binding yet (listed for its source and target). */
-  environment: string | null;
-  source_application_id?: string | null;
-  source_application_name?: string | null;
-  source_application_reference?: string | null;
-  target_application_id?: string | null;
-  target_application_name?: string | null;
-  target_application_reference?: string | null;
-  middleware_application_ids?: string[];
-  middleware_application_names?: string[];
-  via_middleware: boolean;
-  /** The application's deployment the row's binding names, with the pieces of its label. */
-  deployment?: (DeploymentLabelPieces & { id: string }) | null;
-};
+type InterfaceMiniRow = ApplicationInterfaceEntry;
 
 type ApplicationRelationsCount = {
   opex: number;
@@ -847,19 +830,6 @@ export function OverviewTab({
   );
 }
 
-/** The middleware of an interface row, without the open application itself (it does not route through itself). */
-function viaMiddlewareLabel(row: InterfaceMiniRow, appId: string, t: TFunction) {
-  if (!row.via_middleware) return '—';
-  const ids = row.middleware_application_ids || [];
-  const all = (row.middleware_application_names || []).filter(Boolean);
-  const others = (row.middleware_application_names || [])
-    .map((name, index) => ({ name, id: ids[index] }))
-    .filter((item) => item.name && item.id !== appId)
-    .map((item) => item.name);
-  if (others.length > 0) return t('workspace.application.interfaces.viaNames', { names: others.join(', ') });
-  return all.length > 0 ? '—' : t('components.createVersion.viaMiddleware');
-}
-
 const interfaceLinkSx = {
   display: 'flex',
   alignItems: 'center',
@@ -1333,10 +1303,15 @@ export default function ApplicationWorkspacePage() {
     onError: setError,
   });
 
+  // On the interface model, one row per interface instance and deployment (`view=usages`), under its own key.
+  const interfaceModel = useInterfaceTargetModel();
   const interfacesQuery = useQuery({
-    queryKey: ['application-workspace-interfaces', app?.id],
+    queryKey: interfaceModel ? ['application-workspace-interfaces', app?.id, 'usages'] : ['application-workspace-interfaces', app?.id],
     queryFn: async () => {
-      const res = await api.get<{ items: InterfaceMiniRow[] }>(`/interfaces/by-application/${app?.id}`);
+      const url = `/interfaces/by-application/${app?.id}`;
+      const res = interfaceModel
+        ? await api.get<{ items: InterfaceMiniRow[] }>(url, { params: { view: 'usages' } })
+        : await api.get<{ items: InterfaceMiniRow[] }>(url);
       return res.data.items || [];
     },
     enabled: !!app?.id,
@@ -1766,7 +1741,18 @@ export default function ApplicationWorkspacePage() {
           <DeploymentsEditor applicationId={app.id} deployments={deployments as any} onRefresh={async () => { await appQuery.refetch(); }} readOnly={!canManage} applicationName={app.name} companyIds={(app.companies || []).map((row) => row.company_id).filter(Boolean)} />
         )}
 
-        {!isCreate && app && routeTab === 'interfaces' && (
+        {!isCreate && app && routeTab === 'interfaces' && interfaceModel && (
+          <ApplicationInterfacesTab
+            appId={app.id}
+            rows={interfacesQuery.data || []}
+            loading={interfacesQuery.isLoading}
+            error={interfacesQuery.error}
+            onRetry={() => { void interfacesQuery.refetch(); }}
+            interfaceHref={(id) => `/it/interfaces/${id}/environments`}
+            applicationHref={(id) => canonicalPathFor(id, 'overview')}
+          />
+        )}
+        {!isCreate && app && routeTab === 'interfaces' && !interfaceModel && (
           <InterfacesTab
             app={app}
             rows={interfacesQuery.data || []}

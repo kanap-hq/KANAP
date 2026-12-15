@@ -1897,7 +1897,23 @@
         "viaNames": "via {{names}}",
         "unbound": "Without environment",
         "unboundHint": "Not bound in any environment. Add a binding on the interface's page.",
-        "loadFailed": "The interfaces could not be loaded."
+        "loadFailed": "The interfaces could not be loaded.",
+        "instances": {
+          "instance": "Instance",
+          "role": "Role",
+          "counterpart": "Other application",
+          "roles": {
+            "source": "Source",
+            "middleware": "Middleware",
+            "target": "Target"
+          },
+          "outside": "Environment {{environment}}, uses this {{used}} deployment",
+          "noBindingHere": "No binding on this application",
+          "together_one": "{{label}} · {{count}} instance",
+          "together_other": "{{label}} · {{count}} instances",
+          "unknownDeployment": "Unknown deployment",
+          "withheld": "Interfaces not readable with your access."
+        }
       },
       "deployments": {
         "addDeployment": "Add deployment",
