@@ -74,8 +74,9 @@ import { seedConnection, seedConnectionLink } from './interface-seed-helpers';
 // `/applications/:id/map-summary`. Closed, or open without `view`: today's answer, byte for byte, whatever
 // the new parameters. Open with `view=usages`: the usage projection on the shapes the commands write
 // (two instances of one attachment, a shared leg, an instance restricted to a company), the same
-// selection on the list and its ids, each profile's rights, another workspace, and a number of queries
-// that does not grow with the interfaces.
+// selection on the list and its ids, each profile served as without the view with only the other module
+// withheld, another workspace's ids read as unknown ones, a number of queries that does not grow with the
+// interfaces, and the filtered list within 2 seconds on statistics taken before its rows.
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || `interface-wired-${randomUUID()}`;
 process.env.RATE_LIMIT_ENABLED = 'false';
@@ -135,11 +136,17 @@ type World = {
   hubProd: string; hubQa: string; serverProd: string; serverQa: string; company: string; otherCompany: string;
   prodFlow: string; binding: string; connection: string; volume: string;
   member: Person; reader: Person; network: Person; restricted: Person; stranger: Person;
+  /** Business contributors: owner of the hub; restricted on Applications only; restricted on Infrastructure only. */
+  bcOwner: Person; bcApps: Person; bcInfra: Person;
+  /** Objects of the other workspace, by their real ids. */
+  other: { hub: string; hubProd: string; connection: string; company: string };
 };
 
 let base = '';
 let w: World;
 let queries = 0;
+/** Interfaces of the volume workspace at the end of the volume scenario. */
+const VOLUME = 300;
 
 async function waitForIdlePool() {
   const pool: any = (dataSource.driver as any).master;
@@ -190,13 +197,36 @@ async function confirmed(body: Record<string, unknown>): Promise<any> {
 const one = async (runner: QueryRunner, sql: string, params: unknown[]) => (await runner.query(sql, params))[0];
 
 async function setup(tenantId: string, otherTenantId: string, volume: string): Promise<World> {
-  const stranger = await seed(otherTenantId, (runner) => seedPerson(runner, otherTenantId, { first: 'Sam', last: 'Elsewhere' }, { applications: 'admin', infrastructure: 'admin' }));
+  const { stranger, elsewhere } = await seed(otherTenantId, async (runner) => {
+    const person = await seedPerson(runner, otherTenantId, { first: 'Sam', last: 'Elsewhere' }, { applications: 'admin', infrastructure: 'admin' });
+    const route = await seedRoute(runner, otherTenantId);
+    const hub = (await one(runner, 'SELECT application_id FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2',
+      [otherTenantId, route.id])).application_id as string;
+    const company = (await one(runner, "INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Other SA', 'FR', 'Paris') RETURNING id::text AS id",
+      [otherTenantId])).id as string;
+    const connection = await seedConnection(runner, otherTenantId, 'Other link');
+    return { stranger: person, elsewhere: { hub, hubProd: route.extract.target_instance_id, connection, company } };
+  });
   return seed(tenantId, async (runner) => {
     const member = await seedPerson(runner, tenantId, { first: 'Mia', last: 'Member' }, { applications: 'member', infrastructure: 'reader' });
     const reader = await seedPerson(runner, tenantId, { first: 'Rex', last: 'Reader' }, { applications: 'reader' });
     const network = await seedPerson(runner, tenantId, { first: 'Nia', last: 'Network' }, { infrastructure: 'reader' });
     const restricted = await seedPerson(runner, tenantId, { first: 'Bea', last: 'Scope' }, { applications: 'member', infrastructure: 'member' },
       { exactRoleName: 'Business Contributor' });
+    // The same role as Bea, and an IT owner of the hub below: the hub is his to read today.
+    const bcOwner = await seedPerson(runner, tenantId, { first: 'Bow', last: 'Owner' }, {});
+    await runner.query('UPDATE users SET role_id = (SELECT role_id FROM users WHERE id = $2) WHERE tenant_id = $1 AND id = $3', [tenantId, restricted.id, bcOwner.id]);
+    // A business contributor role, and another role giving the other module unrestricted (role names told apart by their spaces).
+    const extraRole = async (person: Person, resource: string) => {
+      const { id } = await one(runner, 'INSERT INTO roles (tenant_id, role_name) VALUES ($1, $2) RETURNING id', [tenantId, `Extra ${resource}`]);
+      await runner.query("INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1, $2, $3, 'reader')", [tenantId, id, resource]);
+      await runner.query('INSERT INTO user_roles (tenant_id, user_id, role_id, is_primary) VALUES ($1, $2, $3, false)', [tenantId, person.id, id]);
+      return person;
+    };
+    const bcApps = await extraRole(await seedPerson(runner, tenantId, { first: 'Bap', last: 'Apps' }, { applications: 'member' },
+      { exactRoleName: 'Business Contributor ' }), 'infrastructure');
+    const bcInfra = await extraRole(await seedPerson(runner, tenantId, { first: 'Bin', last: 'Infra' }, { infrastructure: 'member' },
+      { exactRoleName: ' Business Contributor' }), 'applications');
     const route = await seedRoute(runner, tenantId);
     const second = await seedRoute(runner, tenantId);
     // An interface without any instance: the list keeps it without an instance filter.
@@ -227,6 +257,7 @@ async function setup(tenantId: string, otherTenantId: string, volume: string): P
     };
     const serverProd = await server('hub-prod-01', 'prod', hubProd);
     const serverQa = await server('hub-qa-01', 'qa', hubQa);
+    await runner.query("INSERT INTO application_owners (tenant_id, application_id, user_id, owner_type) VALUES ($1, $2, $3, 'it')", [tenantId, first.hub, bcOwner.id]);
     // Today's flow: one production instance, written by its command, linked to a production connection.
     const actor = { tenantId, userId: member.id, permissions: { applications: 'member' }, isAdmin: false };
     const flow = await new InterfaceInstanceCommandsService(settings).apply(
@@ -237,7 +268,8 @@ async function setup(tenantId: string, otherTenantId: string, volume: string): P
     await runner.query('UPDATE connections SET source_asset_id = $3, destination_asset_id = $3 WHERE tenant_id = $1 AND id = $2', [tenantId, connection, serverProd]);
     await seedConnectionLink(runner, tenantId, connection, { interface_binding_id: binding });
     return { tenantId, route, second, empty, source: first.source, hub: first.hub, secondSource: other.source, hubProd, hubQa, serverProd, serverQa,
-      company, otherCompany, prodFlow: flow!.id, binding, connection, volume, member, reader, network, restricted, stranger };
+      company, otherCompany, prodFlow: flow!.id, binding, connection, volume, member, reader, network, restricted, stranger,
+      bcOwner, bcApps, bcInfra, other: elsewhere };
   });
 }
 
@@ -261,8 +293,98 @@ async function sameAsToday() {
   }
 }
 
+/**
+ * The keys of each object of an answer, in order, with the type of each value (n number, s string, b boolean,
+ * z null, o object, a array), by path, every item of an array read: each distinct line once, sorted.
+ */
+function shapeOf(value: unknown): string[] {
+  const lines = new Set<string>();
+  const type = (v: unknown) => (v === null ? 'z' : Array.isArray(v) ? 'a' : ({ number: 'n', string: 's', boolean: 'b', object: 'o' } as Record<string, string>)[typeof v] ?? '?');
+  const visit = (v: unknown, path: string) => {
+    if (Array.isArray(v)) return v.forEach((item) => visit(item, `${path}[]`));
+    if (v === null || typeof v !== 'object') return;
+    lines.add(`${path || '.'} ${Object.entries(v).map(([key, item]) => `${key}:${type(item)}`).join(' ')}`);
+    for (const [key, item] of Object.entries(v)) visit(item, `${path}.${key}`);
+  };
+  visit(value, '');
+  return [...lines].sort();
+}
+
+/** Today's answers of the member on the first data set, written down: the wiring must not move a key or a type. */
+const TODAY: Record<string, string[]> = {
+  '/interfaces': [
+    '. items:a total:n page:n limit:n',
+    '.items[] id:s tenant_id:s interface_reference:s interface_id:z name:s business_process_id:z business_purpose:s '
+      + 'source_application_id:s target_application_id:s data_category:s integration_route_type:s lifecycle:s '
+      + 'overview_notes:z criticality:z classification_incomplete:b impact_of_failure:z business_objects:z '
+      + 'main_use_cases:z functional_rules:z core_transformations_summary:z error_handling_summary:z data_class:z '
+      + 'contains_pii:b pii_description:z typical_data:z audit_logging:z security_controls_summary:z created_at:s '
+      + 'updated_at:s source_application_name:s target_application_name:s business_process_name:z integration_pattern:a '
+      + 'data_format:a middleware:a bindings_count:n environment_coverage:n binding_environments:a '
+      + 'binding_deployments:a companies:a restricted_companies:a companies_out_of_rule:b',
+    '.items[].binding_deployments[] id:s environment:s name:z companies:a shared:b alone:b',
+    '.items[].middleware[] name:s reference:s',
+  ],
+  '/interfaces/ids': [
+    '. ids:a refs:a total:n',
+  ],
+  '/connections': [
+    '. items:a total:n page:n limit:n',
+    '.items[] id:s tenant_id:s connection_reference:s name:s description:z topology:s source_asset_id:s '
+      + 'source_entity_code:z destination_asset_id:s destination_entity_code:z lifecycle:s criticality:z data_class:z '
+      + 'contains_pii:b risk_mode:s created_at:s updated_at:s source_server_id:s destination_server_id:s protocols:a '
+      + 'protocol_labels:a source_label:s destination_label:s source_asset_name:s destination_asset_name:s '
+      + 'multi_server_count:n linked_interface_count:n effective_criticality:z effective_data_class:z '
+      + 'effective_contains_pii:b derived_interface_count:n classification_incomplete:b',
+  ],
+  '/connections/ids': [
+    '. ids:a refs:a total:n',
+  ],
+  '/connections/map': [
+    '. environment:s lifecycles:a nodes:a connections:a clusterMemberships:a',
+    '.connections[] id:s connection_reference:s name:s topology:s lifecycle:s criticality:z data_class:z '
+      + 'contains_pii:b classification_incomplete:b description:z protocol_codes:a protocol_labels:a '
+      + 'protocol_port_overrides:o source_asset_id:s source_entity_code:z destination_asset_id:s '
+      + 'destination_entity_code:z source_server_id:s destination_server_id:s server_ids:a legs:a',
+    '.connections[].protocol_port_overrides ',
+    '.nodes[] id:s name:s kind:s is_cluster:b environment:s hosting_category:s graph_tier:s implicit_member:b',
+  ],
+  '/connections/:id': [
+    '. id:s tenant_id:s connection_reference:s name:s description:z topology:s source_asset_id:s '
+      + 'source_entity_code:z destination_asset_id:s destination_entity_code:z lifecycle:s criticality:z data_class:z '
+      + 'contains_pii:b risk_mode:s created_at:s updated_at:s source_server_id:s destination_server_id:s '
+      + 'effective_criticality:z effective_data_class:z effective_contains_pii:b derived_interface_count:n '
+      + 'classification_incomplete:b protocol_codes:a protocols:a servers:a source_server:o destination_server:o',
+    '.destination_server id:s name:s asset_reference:s environment:s kind:s provider:s is_cluster:b',
+    '.source_server id:s name:s asset_reference:s environment:s kind:s provider:s is_cluster:b',
+  ],
+  '/connections/:id/interface-link-options': [
+    '. items:a',
+    '.items[] binding_id:s interface_id:s interface_reference:s interface_code:z interface_name:s environment:s '
+      + 'leg_type:s source_endpoint:z target_endpoint:z pattern:s binding_status:s source_deployment:o '
+      + 'target_deployment:o',
+    '.items[].source_deployment id:s application_id:s environment:s name:z companies:a shared:b alone:b',
+    '.items[].target_deployment id:s application_id:s environment:s name:z companies:a shared:b alone:b',
+  ],
+  '/applications/:id/map-summary': [
+    '. id:s reference:s name:s description:z editor:z criticality:z cyber_criticality:z recovery_wave:z '
+      + 'rto_minutes:z rpo_minutes:z classification_justification:z classification_revision:n classification_review:z '
+      + 'classification_review_state:s classification_reviewed_at:z assigned_servers:a business_owners:a it_owners:a '
+      + 'support_contacts:a',
+    '.assigned_servers[] id:s asset_reference:s name:s is_cluster:b environment:s app_instance_id:s deployment:o '
+      + 'inherited:b via_clusters:a',
+    '.assigned_servers[].deployment name:z companies:a shared:b alone:b',
+    '.it_owners[] owner_type:s user_id:s name:s email:s',
+  ],
+};
+
 async function closed() {
   assert.equal(Features.INTERFACE_TARGET_MODEL, false, 'off by default');
+  for (const [path] of wiredReads()) {
+    const route = path.replace(w.connection, ':id').replace(w.hub, ':id');
+    const shape = shapeOf((await answer(path)).body);
+    assert.deepEqual(shape, TODAY[route], `${route}: today's answer`);
+  }
   await sameAsToday();
 }
 
@@ -395,25 +517,118 @@ async function rights() {
   assert.deepEqual(await get(`${connection}/interface-link-options?view=usages`, w.network), { items: [], withheld: 'applications' });
   assert.equal((await get('/connections', w.network)).items.find((row: any) => row.id === w.connection).linked_interface_count, 2, 'today: counted');
   for (const path of ['/interfaces', '/interfaces/ids', summary]) await refused(`${path}?view=usages`, w.network, 403, null);
-  // A restricted Business Contributor: the interface reads refused, as today; nothing of the other module read.
-  for (const path of ['/interfaces', '/interfaces/ids']) {
-    await refused(path, w.restricted, 403, null);
-    await refused(`${path}?view=usages`, w.restricted, 403, null);
-  }
-  // The usage projection refuses a Business Contributor where today's read serves him (the services' rule since
-  // IF05: `assertInterfaceUsageReader`, and `readCrossReadAccess` that reads Infrastructure as scoped for him).
-  for (const path of ['/connections', connection, `${connection}/interface-link-options`, summary]) {
-    const today = await call('GET', path, w.restricted);
-    const usages = await call('GET', `${path}?view=usages`, w.restricted);
-    assert.deepEqual([today.status, usages.status], [path === summary ? 404 : 200, 403], `${path}: ${usages.text}`);
-  }
+  await profiles();
   // Another workspace finds nothing of the first.
-  assert.deepEqual((await get('/interfaces?view=usages&environment=all', w.stranger)).items, []);
-  assert.deepEqual((await get('/interfaces/ids?view=usages', w.stranger)).ids, []);
+  const ours = [w.route.id, w.second.id, w.empty.id];
+  assert.ok(!(await get('/interfaces?view=usages&environment=all', w.stranger)).items.some((row: any) => ours.includes(row.id)));
+  assert.ok(!(await get('/interfaces/ids?view=usages', w.stranger)).ids.some((id: string) => ours.includes(id)));
   assert.ok(!(await get('/connections?view=usages', w.stranger)).items.some((row: any) => row.id === w.connection));
   for (const path of [connection, `${connection}/interface-link-options`, summary]) {
     const real = await call('GET', `${path}?view=usages`, w.stranger);
     assert.equal(real.status, 404, `${path}: ${real.text}`);
+  }
+}
+
+/** What the usage projection adds to a connection; the rest of it is today's. */
+const DERIVED = ['derived_interface_count', 'derived_interface_instance_count', 'derived_usage_count', 'derived_link_count', 'derived_counts_withheld',
+  'linked_interface_count'];
+/** `value` without `keys`, at every depth. */
+const without = (value: unknown, keys: string[]) => JSON.parse(JSON.stringify(value, (key, v) => (keys.includes(key) ? undefined : v)));
+
+/**
+ * Every profile on every wired read: with the view, whoever today's read serves is served on the same objects,
+ * and only the other module's part is withheld when that module is not read unrestricted. A business contributor
+ * stays refused on the interface reads, as today.
+ */
+async function profiles() {
+  const connection = `/connections/${w.connection}`;
+  const summary = `/applications/${w.hub}/map-summary`;
+  // [person, reads Applications unrestricted, reads Infrastructure unrestricted, served by map-summary today]
+  const people: Array<[string, Person, boolean, boolean, boolean]> = [
+    ['member', w.member, true, true, true], ['applications reader', w.reader, true, false, true], ['infrastructure reader', w.network, false, true, false],
+    ['business contributor', w.restricted, false, false, false], ['business contributor owning the hub', w.bcOwner, false, false, true],
+    ['restricted on Applications', w.bcApps, false, true, false], ['restricted on Infrastructure', w.bcInfra, true, false, true],
+  ];
+  const withheldCounts = { derived_interface_count: null, derived_interface_instance_count: null, derived_usage_count: null, derived_link_count: null,
+    derived_counts_withheld: true };
+  for (const [who, person, applications, infrastructure, ownsSummary] of people) {
+    const pair = async (path: string) => {
+      const [bare, usages] = [await call('GET', path, person), await call('GET', `${path}${path.includes('?') ? '&' : '?'}view=usages`, person)];
+      assert.equal(usages.status, bare.status, `${who} ${path}: ${usages.text}`);
+      return [bare, usages] as const;
+    };
+    for (const path of ['/interfaces', '/interfaces/ids']) {
+      const [bare] = await pair(path);
+      assert.equal(bare.status, applications ? 200 : 403, `${who} ${path}`);
+    }
+    const counts = (row: any) => Object.fromEntries(DERIVED.slice(0, 5).map((key) => [key, row[key]]));
+    const [list, listed] = await pair('/connections');
+    // Every profile but the Applications reader holds the Infrastructure level the connection routes ask.
+    if (person === w.reader) {
+      assert.equal(list.status, 403, `${who} /connections`);
+    } else {
+      assert.equal(list.status, 200, `${who} /connections`);
+      assert.deepEqual(without(listed.body, DERIVED), without(list.body, DERIVED), `${who} /connections: the same connections`);
+      const row = listed.body.items.find((item: any) => item.id === w.connection);
+      if (applications) assert.deepEqual([row.derived_counts_withheld, row.linked_interface_count], [false, row.derived_interface_count]);
+      else assert.deepEqual([counts(row), row.linked_interface_count], [withheldCounts, null], who);
+      const [ids, idsWith] = await pair('/connections/ids');
+      assert.deepEqual(idsWith.body, ids.body);
+      const [, drawn] = await pair('/connections/map');
+      const [map] = await pair('/connections/map');
+      assert.deepEqual(without(drawn.body, DERIVED), without(map.body, DERIVED), `${who} /connections/map`);
+      if (!applications) assert.deepEqual(counts(drawn.body.connections.find((item: any) => item.id === w.connection)), withheldCounts, who);
+      const [record, recordWith] = await pair(connection);
+      assert.deepEqual(without(recordWith.body, DERIVED), without(record.body, DERIVED), `${who} connection record`);
+      if (!applications) assert.deepEqual(counts(recordWith.body), withheldCounts, who);
+      for (const suffix of ['/interface-link-options', '/interface-links']) {
+        const [bare, usages] = await pair(`${connection}${suffix}`);
+        if (!applications) {
+          assert.deepEqual(usages.body, { items: [], withheld: 'applications' }, `${who} ${suffix}`);
+          continue;
+        }
+        const bindings = suffix === '/interface-links'
+          ? usages.body.items.flatMap((link: any) => link.usages.map((u: any) => u.interface_binding_id))
+          : usages.body.items.map((item: any) => item.binding_id);
+        assert.deepEqual(bindings.sort(), bare.body.items.map((item: any) => item.binding_id).sort(), `${who} ${suffix}: the same bindings`);
+      }
+    }
+    const [bare, usages] = await pair(summary);
+    assert.equal(bare.status === 200, ownsSummary, `${who} map-summary: ${bare.status}`);
+    if (bare.status === 200) {
+      const servers = ['assigned_servers', 'assigned_servers_withheld'];
+      assert.deepEqual(without(usages.body, servers), without(bare.body, servers), `${who} map-summary: the same application`);
+      assert.deepEqual([usages.body.assigned_servers_withheld, usages.body.assigned_servers], infrastructure
+        ? [false, bare.body.assigned_servers] : [true, []], `${who} map-summary servers`);
+    }
+  }
+}
+
+/** Another workspace's ids read as unknown ones, on every wired read that takes an id. */
+async function isolation() {
+  const { other } = w;
+  const unknown = randomUUID();
+  const norm = (text: string) => [other.connection, other.hub, other.hubProd, other.company, unknown].reduce((t, id) => t.split(id).join('ID'), text);
+  const pairs: Array<[string, string]> = [
+    [`/connections/${other.connection}`, `/connections/${unknown}`],
+    [`/connections/${other.connection}/interface-link-options`, `/connections/${unknown}/interface-link-options`],
+    [`/connections/${other.connection}/interface-links`, `/connections/${unknown}/interface-links`],
+    [`/applications/${other.hub}/map-summary`, `/applications/${unknown}/map-summary`],
+    [`/applications/${w.hub}/map-summary?app_instance_id=${other.hubProd}`, `/applications/${w.hub}/map-summary?app_instance_id=${unknown}`],
+    [`/interfaces?app_instance_id=${other.hubProd}`, `/interfaces?app_instance_id=${unknown}`],
+    [`/interfaces?application_id=${other.hub}`, `/interfaces?application_id=${unknown}`],
+    [`/interfaces?companies=${other.company}`, `/interfaces?companies=${unknown}`],
+    [`/interfaces/ids?app_instance_id=${other.hubProd}`, `/interfaces/ids?app_instance_id=${unknown}`],
+    [`/interfaces/ids?companies=${other.company}`, `/interfaces/ids?companies=${unknown}`],
+  ];
+  for (const person of [w.member, w.network, w.reader]) {
+    for (const [real, made] of pairs) {
+      for (const view of ['', 'view=usages']) {
+        const at = (path: string) => (view ? `${path}${path.includes('?') ? '&' : '?'}${view}` : path);
+        const [a, b] = [await call('GET', at(real), person), await call('GET', at(made), person)];
+        assert.deepEqual([a.status, norm(a.text)], [b.status, norm(b.text)], `${at(real)} as an unknown id`);
+      }
+    }
   }
 }
 
@@ -466,12 +681,9 @@ async function addVolume(n: number) {
   });
 }
 
-/**
- * Statistics on the rows just written, as a workspace in service has them. Without them, the list's instance
- * filter (`environment=prod&used_environment=prod`) took 4 to more than 15 seconds for 30 interfaces on a fresh
- * test database, 18 ms with them; the map's same selection 27 ms either way (IF-I07, measured in IF07a).
- */
-const analyzed = () => dataSource.query('ANALYZE interfaces, interface_legs, interface_instances, interface_bindings, interface_shared_configs, app_instances');
+/** Statistics taken now, before the volume is written: they are stale for every row added after. */
+const analyzed = () => dataSource.query(`ANALYZE interfaces, interface_legs, interface_instances, interface_bindings, interface_shared_configs,
+  interface_shared_legs, interface_companies, interface_middleware_applications, app_instances, applications`);
 
 async function volume() {
   const person = await seed(w.volume, (runner) => seedPerson(runner, w.volume, { first: 'Vic', last: 'Volume' }, { applications: 'reader', infrastructure: 'reader' }));
@@ -480,8 +692,8 @@ async function volume() {
     await get(path, person);
     return queries - before;
   };
-  const { hub, hubInstance, connection } = await addVolume(1);
   await analyzed();
+  const { hub, hubInstance, connection } = await addVolume(1);
   const paths = ['/interfaces?view=usages', '/interfaces/ids?view=usages', '/interfaces?view=usages&environment=prod&used_environment=prod',
     '/connections?view=usages', '/connections/ids?view=usages', '/connections/map?view=usages', `/connections/${connection}?view=usages`,
     `/connections/${connection}/interface-links?view=usages`, `/connections/${connection}/interface-link-options?view=usages`,
@@ -489,13 +701,26 @@ async function volume() {
   const single: number[] = [];
   for (const path of paths) single.push(await counted(path));
   await addVolume(29);
-  await analyzed();
   const thirty: number[] = [];
   for (const path of paths) thirty.push(await counted(path));
   assert.deepEqual(thirty, single, `queries for 1 and 30 interfaces: ${paths.join(', ')}`);
   assert.equal((await get(`/connections/${connection}?view=usages`, person)).derived_interface_count, 30);
   assert.equal((await get('/interfaces/ids?view=usages', person)).total, 30);
   console.log(`  queries per read, 1 and 30 interfaces: ${paths.map((path, i) => `${path.split('?')[0]} ${single[i]}`).join('; ')}`);
+
+  // Three hundred interfaces on statistics taken before them: the filtered list and its ids within 2 seconds.
+  await addVolume(VOLUME - 30);
+  const timings: string[] = [];
+  for (const path of ['/interfaces?view=usages&environment=prod&used_environment=prod', '/interfaces/ids?view=usages&environment=prod&used_environment=prod',
+    '/interfaces?view=usages&environment=prod&used_environment=prod&sort=usage_count:DESC&page=3&limit=50']) {
+    const started = Date.now();
+    const body = await get(path, person);
+    const ms = Date.now() - started;
+    assert.equal(body.total, VOLUME, path);
+    assert.ok(ms < 2000, `${path}: ${ms} ms on stale statistics`);
+    timings.push(`${ms} ms`);
+  }
+  console.log(`  ${VOLUME} interfaces on stale statistics: list ${timings[0]}, ids ${timings[1]}, page 3 by usages ${timings[2]}`);
 }
 
 async function run() {
@@ -525,7 +750,8 @@ async function run() {
       ['open: the usage projection on two instances of one attachment, a shared leg, a restricted instance', () => withTargetModel(true, shapes)],
       ['closed again on the new shapes: the same bytes as today, open without view too', sameAsToday],
       ['open: the rights of each profile, another workspace', () => withTargetModel(true, rights)],
-      ['open: as many queries for 1 and 30 interfaces', () => withTargetModel(true, volume)],
+      ['open: another workspace\'s ids read as unknown ones', () => withTargetModel(true, isolation)],
+      ['open: as many queries for 1 and 30 interfaces, 300 on stale statistics within 2 seconds', () => withTargetModel(true, volume)],
     ];
     for (const [name, scenario] of scenarios) {
       await scenario();

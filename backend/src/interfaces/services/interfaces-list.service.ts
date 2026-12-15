@@ -51,24 +51,24 @@ export type HistoricalInterfaceMap = ReturnType<InterfacesListService['historica
 export type HistoricalApplicationInterfaces = ReturnType<InterfacesListService['historicalByApplication']>;
 
 /**
- * Per interface, its kept instances (`selectionSql`): their attachments, their number and their usages,
- * counted before sorting and paging, so the list keeps one row per interface.
+ * Per interface, its kept instances (the relation `kept`, the selection's rows): their attachments, their number
+ * and their usages, counted before sorting and paging, so the list keeps one row per interface.
  */
-function keptInterfaceInstancesSql(selectionSql: string): string {
-  return `(SELECT p.tenant_id, p.interface_id, count(DISTINCT p.environment)::int AS environment_count,
+function keptInterfaceInstancesSql(kept: string): string {
+  return `SELECT p.tenant_id, p.interface_id, count(DISTINCT p.environment)::int AS environment_count,
       count(DISTINCT p.id)::int AS interface_instance_count, count(b.id)::int AS usage_count
-    FROM (${selectionSql}) kept
+    FROM ${kept} kept
     JOIN interface_instances p ON p.tenant_id = app_current_tenant() AND p.id = kept.interface_instance_id
     LEFT JOIN interface_bindings b ON b.tenant_id = p.tenant_id AND b.interface_id = p.interface_id
      AND b.interface_instance_id = p.id AND b.environment = p.environment
-   GROUP BY p.tenant_id, p.interface_id)`;
+   GROUP BY p.tenant_id, p.interface_id`;
 }
 
 /** Per interface, the distinct definitions (half-interfaces) its local legs use, even when their cells are private. */
-const SHARED_LEG_COUNTS = `(SELECT l.tenant_id, l.interface_id, count(DISTINCT sl.id)::int AS shared_leg_count
+const SHARED_LEG_COUNTS = `SELECT l.tenant_id, l.interface_id, count(DISTINCT sl.id)::int AS shared_leg_count
     FROM interface_legs l JOIN interface_shared_legs sl ON sl.tenant_id = l.tenant_id AND sl.id = l.shared_leg_id
    WHERE l.tenant_id = app_current_tenant()
-   GROUP BY l.tenant_id, l.interface_id)`;
+   GROUP BY l.tenant_id, l.interface_id`;
 
 /** The target projection's counters (`ii` and `hl`, joined by buildFilteredQuery), which it sorts on too. */
 const INTERFACE_TARGET_COUNTS: Record<string, string> = {
@@ -220,9 +220,14 @@ export class InterfacesListService extends InterfacesBaseService {
         qb.setParameter(name, value);
         return `:${name}`;
       };
-      const kept = keptInterfaceInstancesSql(interfaceInstanceSelectionSql('app_current_tenant()', selection, bind));
-      qb.leftJoin(kept, 'ii', 'ii.tenant_id = i.tenant_id AND ii.interface_id = i.id');
-      qb.leftJoin(SHARED_LEG_COUNTS, 'hl', 'hl.tenant_id = i.tenant_id AND hl.interface_id = i.id');
+      // MATERIALIZED common table expressions: each runs once per statement. Inlined, the planner could put the
+      // selection on the inner side of a nested loop and re-run it for every instance and every interface when the
+      // tenant's statistics are stale (a new tenant, a bulk import before autoanalyze): 72 s for 300 interfaces.
+      qb.addCommonTableExpression(interfaceInstanceSelectionSql('app_current_tenant()', selection, bind), 'ii_kept', { materialized: true });
+      qb.addCommonTableExpression(keptInterfaceInstancesSql('ii_kept'), 'ii', { materialized: true });
+      qb.addCommonTableExpression(SHARED_LEG_COUNTS, 'hl', { materialized: true });
+      qb.leftJoin('ii', 'ii', 'ii.tenant_id = i.tenant_id AND ii.interface_id = i.id');
+      qb.leftJoin('hl', 'hl', 'hl.tenant_id = i.tenant_id AND hl.interface_id = i.id');
       // Without an instance filter, an interface without instance stays.
       if (hasInterfaceInstanceFilter(selection)) qb.andWhere('ii.interface_id IS NOT NULL');
     }
@@ -354,7 +359,10 @@ export class InterfacesListService extends InterfacesBaseService {
 
     const total = await qb.clone().getCount();
     await this.applySort(qb, sort, opts?.manager ?? repo.manager, selection != null);
-    qb.skip(skip).take(limit);
+    // The target projection keeps one row per interface (its joins are one row each at most), so offset and limit page
+    // exactly: no separate query of the page's ids, which would run the instance selection a third time.
+    if (selection) qb.offset(skip).limit(limit);
+    else qb.skip(skip).take(limit);
 
     const { raw, entities } = await qb.getRawAndEntities();
     const pageIds = entities.map((e) => e.id);
