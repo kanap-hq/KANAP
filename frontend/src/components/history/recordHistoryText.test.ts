@@ -520,11 +520,21 @@ describe('application history entries', () => {
     expect(historySubjectText({ kind: 'link' }, en)).toBeNull();
   });
 
+  it('titles a shared configuration added, a binding created on one, and a web link changed', () => {
+    const sides = { source: { environment: 'prod', name: 'Takeover', companies: null, shared: false }, target: { environment: 'prod', name: null, companies: null, shared: false } };
+    expect(historyChildTitle({ ...item({ kind: 'shared_config', bindingDeployments: sides }, []), action: 'create' }, en)).toBe('Shared configuration added: Prod · Takeover → Prod');
+    const born = { ...item({ kind: 'binding', label: 'prod', leg: 'extract' }, [{ field: 'sharing', text: 'attached', after: { kind: 'interface_shared_leg', id: ID, label: 'Orders' } }]), action: 'create' };
+    expect(historyChildTitle(born, fr)).toBe('Liaison Extraction · Prod ajoutée');
+    expect(historyLines(born, { t: fr, locale: 'fr' }).map((line) => line.text)).toEqual(['Rattachée à la configuration partagée de Orders']);
+    expect(historySubjectText({ kind: 'link', label: 'Runbook' }, en, 'interfaces')).toBe('Link Runbook changed');
+    expect(historySubjectText({ kind: 'link', label: 'Runbook' }, en, 'applications')).toBeNull();
+  });
+
   it('says how many other interfaces one change reached', () => {
     const changed = { ...item({ kind: 'binding', label: 'prod' }, [{ field: 'status', before: 'active', after: 'proposed' }]), scope: { interfaces: 2 } };
-    expect(historyLines(changed, { t: en, locale: 'en', table: 'interfaces' }).map((line) => line.text)).toEqual([undefined, 'Same change on 2 other interfaces']);
+    expect(historyLines(changed, { t: en, locale: 'en', table: 'interfaces' }).map((line) => line.text)).toEqual([undefined, 'Operation on 2 other interfaces']);
     expect(historyLines({ ...changed, scope: { interfaces: 1 } }, { t: fr, locale: 'fr', table: 'interface_shared_legs' }).map((line) => line.text))
-      .toEqual([undefined, 'Changement appliqué à 1 interface']);
+      .toEqual([undefined, 'Opération sur 1 interface']);
     expect(historyLines({ ...changed, scope: undefined }, { t: en, locale: 'en', table: 'interfaces' })).toHaveLength(1);
   });
 

@@ -193,12 +193,12 @@ describe('record history locales', () => {
     const legShared = item({ subject: { kind: 'set', label: '1' }, changes: [{ field: 'sharing', text: 'promoted', after: { kind: 'interface_shared_leg', id: ID, label: 'Orders' } }] });
     const bindingShared = item({ subject: { kind: 'binding', label: 'prod' }, changes: [{ field: 'sharing', text: 'detached' }] });
     const instance = item({ subject: { kind: 'interface_instance', label: 'North', environment: 'prod' }, action: 'create' });
-    const config = item({ subject: { kind: 'shared_config', bindingDeployments: { source: { environment: 'prod', name: 'Takeover', companies: null, shared: false }, target: null } }, action: 'delete' });
+    const config = item({ subject: { kind: 'shared_config', bindingDeployments: { source: { environment: 'prod', name: 'Takeover', companies: null, shared: false }, target: { hidden: true, kind: 'deployment', deleted: true } } }, action: 'delete' });
     const expected: Record<string, string[]> = {
-      en: ['Leg 1', 'Becomes shared (Orders)', 'Made independent', 'Instance North · Prod added', 'Shared configuration Prod · Takeover → a deployment deleted'],
-      fr: ['Tronçon 1', 'Devient partagé (Orders)', 'Rendue indépendante', 'Instance North · Prod ajoutée', 'Configuration partagée Prod · Takeover → un déploiement supprimée'],
-      de: ['Abschnitt 1', 'Wird gemeinsam genutzt (Orders)', 'Eigenständig gemacht', 'Instanz North · Prod hinzugefügt', 'Gemeinsame Konfiguration Prod · Takeover → eine Bereitstellung gelöscht'],
-      es: ['Tramo 1', 'Pasa a ser compartido (Orders)', 'Pasa a ser independiente', 'Instancia North · Prod añadida', 'Configuración compartida Prod · Takeover → un despliegue eliminada'],
+      en: ['Leg 1', 'Becomes shared (Orders)', 'Made independent', 'Instance North · Prod added', 'Shared configuration removed: Prod · Takeover → a deleted deployment'],
+      fr: ['Tronçon 1', 'Devient partagé (Orders)', 'Rendue indépendante', 'Instance North · Prod ajoutée', 'Configuration partagée supprimée\u00a0: Prod · Takeover → un déploiement supprimé'],
+      de: ['Abschnitt 1', 'Wird gemeinsam genutzt (Orders)', 'Eigenständig gemacht', 'Instanz North · Prod hinzugefügt', 'Gemeinsame Konfiguration entfernt: Prod · Takeover → eine gelöschte Bereitstellung'],
+      es: ['Tramo 1', 'Pasa a ser compartido (Orders)', 'Pasa a ser independiente', 'Instancia North · Prod añadida', 'Configuración compartida eliminada: Prod · Takeover → un despliegue eliminado'],
     };
     for (const language of LANGUAGE_NAMES) {
       const ctx = { ...context(language), t: i18n.getFixedT(language, ['admin', 'ops', 'common', 'it']) as unknown as Translate };

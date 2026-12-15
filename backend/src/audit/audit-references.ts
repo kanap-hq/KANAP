@@ -43,6 +43,7 @@ type AuditEntryPayload = {
   action?: string;
   user_id?: string | null;
   source?: string | null;
+  source_ref?: string | null;
   created_at?: Date | string;
   table_name: string;
   record_id: string | null;
@@ -706,6 +707,8 @@ export async function loadAuditHistoryItem(
     after_json: entry.after_json,
     user_id: entry.user_id ?? null,
     source: entry.source ?? null,
+    // The operation the row belongs to: a leg shared by it reads as on the record's History tab.
+    source_ref: entry.source_ref ?? null,
     created_at: createdAt,
     created_at_text: new Date(createdAt).toISOString(),
   };

@@ -343,29 +343,38 @@ const INTERFACE_LABELS = [...interfacesRecord.auditLabels, ...Object.keys(interf
 const INTERFACE_RECORD_LABELS = new Set<string>([...interfacesRecord.auditLabels, ...Object.keys(interfacesRecord.childReads)]);
 
 /**
- * The operations of the page's interface rows (`source_ref`): every row of one operation is
- * written in one transaction, so each is read in a window of a minute around the row's time, on the
- * tenant's time index. The interfaces and connections they name join the references to resolve,
- * under the reader's rights.
+ * The operations of the page's interface rows (`source_ref`), read on the tenant's time index in a
+ * window of a minute around each row's time. A row's time is the moment it was written
+ * (`clock_timestamp()`), not the start of its transaction; the interface commands and the
+ * operations made of them write their journal at the end of each command, after their reads and
+ * locks, so the rows of one operation lie seconds apart. The interfaces and connections they name
+ * join the references to resolve, under the reader's rights.
+ *
+ * An operation may create a shared definition or configuration and attach others to it (a series:
+ * the model's leg shared, then each row's leg attached). The first row of the operation that joins
+ * it, in the order of writing, is the one that made it shared; the later ones joined it.
  */
 async function readInterfaceOperations(reader: ReferenceReader, tenantId: string, rows: AuditRow[], ids: Map<FamilyKey, Set<string>>) {
   const refs = new Map<string, string>();
   for (const row of rows) if (row.source_ref && INTERFACE_LABELS.includes(row.table_name)) refs.set(row.source_ref, row.created_at_text);
   const operations = new Map<string, InterfaceOperation>();
   if (refs.size === 0) return operations;
-  const found: Array<{ ref: string; table_name: string; action: string; record_id: string | null; parent_table: string | null; parent_id: string | null;
-    from_binding: string | null; to_config: string | null; connection_id: string | null }> = await reader.manager.query(
-    `SELECT a.source_ref AS ref, a.table_name, a.action, a.record_id::text AS record_id, a.parent_table, a.parent_id::text AS parent_id,
+  const found: Array<{ id: string; ref: string; table_name: string; action: string; record_id: string | null; parent_table: string | null; parent_id: string | null;
+    from_binding: string | null; to_config: string | null; connection_id: string | null; before_json: unknown; after_json: unknown }> = await reader.manager.query(
+    `SELECT a.id::text AS id, a.source_ref AS ref, a.table_name, a.action, a.record_id::text AS record_id, a.parent_table, a.parent_id::text AS parent_id,
             a.before_json->>'interface_binding_id' AS from_binding, a.after_json->>'shared_config_id' AS to_config,
-            a.after_json->>'connection_id' AS connection_id
+            a.after_json->>'connection_id' AS connection_id,
+            CASE WHEN a.action = 'update' AND a.table_name IN ('interface_legs', 'interface_bindings') THEN a.before_json END AS before_json,
+            CASE WHEN a.action = 'update' AND a.table_name IN ('interface_legs', 'interface_bindings') THEN a.after_json END AS after_json
        FROM unnest($2::text[], $3::timestamptz[]) AS o(ref, at)
        JOIN audit_log a ON a.tenant_id = $1 AND a.created_at BETWEEN o.at - interval '1 minute' AND o.at + interval '1 minute'
-                       AND a.source_ref = o.ref AND a.table_name = ANY($4::text[])`,
+                       AND a.source_ref = o.ref AND a.table_name = ANY($4::text[])
+      ORDER BY a.created_at, a.id`,
     [tenantId, [...refs.keys()], [...refs.values()], INTERFACE_LABELS],
   );
   for (const row of found) {
     let operation = operations.get(row.ref);
-    if (!operation) operations.set(row.ref, (operation = { interfaces: new Set(), created: new Set(), movedLinks: new Map() }));
+    if (!operation) operations.set(row.ref, (operation = { interfaces: new Set(), created: new Set(), madeShared: new Map(), movedLinks: new Map() }));
     const id = (value: string | null) => (isUuid(value) ? value.toLowerCase() : null);
     const intf = row.parent_table === 'interfaces' ? id(row.parent_id) : INTERFACE_RECORD_LABELS.has(row.table_name) ? id(row.record_id) : null;
     if (intf) {
@@ -379,6 +388,17 @@ async function readInterfaceOperations(reader: ReferenceReader, tenantId: string
     if (row.table_name === 'interface_connection_links' && row.action === 'update' && binding && id(row.to_config) && id(row.connection_id)) {
       operation.movedLinks.set(binding, [...(operation.movedLinks.get(binding) ?? []), id(row.connection_id)!]);
       addFamilyId({ ids }, 'connection', row.connection_id);
+    }
+  }
+  // The rows, in the order of writing, that make a leg or a binding join a definition or a configuration the operation created.
+  for (const row of found) {
+    const operation = operations.get(row.ref)!;
+    const pairs = row.table_name === 'interface_legs' && Array.isArray(row.after_json)
+      ? row.after_json.filter(isPlainObject).map((leg) => [(Array.isArray(row.before_json) ? row.before_json : []).find((old) => isPlainObject(old) && old.id === leg.id)?.shared_leg_id, leg.shared_leg_id])
+      : isPlainObject(row.before_json) && isPlainObject(row.after_json) ? [[row.before_json.shared_config_id, row.after_json.shared_config_id]] : [];
+    for (const [was, now] of pairs) {
+      const joined = isUuid(now) ? now.toLowerCase() : null;
+      if (joined && was !== now && operation.created.has(joined) && !operation.madeShared.has(joined)) operation.madeShared.set(joined, row.id);
     }
   }
   return operations;
@@ -447,6 +467,23 @@ export async function loadPageContext(
 
   const users: Map<string, ReferenceRow> = new Map();
   const { rows: references, deleted } = await resolveReferences(reader, collected.ids, readable);
+  // A shared leg deleted since is named by its removal in the journal.
+  const goneDefinitions = interfacePage ? Array.from(deleted.get('interface_shared_leg') ?? []) : [];
+  if (goneDefinitions.length > 0) {
+    const named: Array<{ id: string; name: string | null }> = await reader.manager.query(
+      `SELECT DISTINCT ON (record_id) record_id::text AS id, before_json->>'name' AS name
+         FROM audit_log
+        WHERE tenant_id = $1 AND table_name = 'interface_shared_legs' AND action = 'delete' AND record_id = ANY($2::uuid[])
+        ORDER BY record_id, created_at DESC`,
+      [tenantId, goneDefinitions],
+    );
+    for (const row of named.filter((one) => one.name?.trim())) {
+      const definitionId = row.id.toLowerCase();
+      if (!references.has('interface_shared_leg')) references.set('interface_shared_leg', new Map());
+      references.get('interface_shared_leg')!.set(definitionId, { id: definitionId, label: row.name!.trim() });
+      deleted.get('interface_shared_leg')!.delete(definitionId);
+    }
+  }
   const userRows = references.get('user');
   if (userRows) for (const [userId, row] of userRows) users.set(userId, row);
 
@@ -544,16 +581,17 @@ export async function loadPageContext(
     ? await readDeploymentDesignations(reader.manager, tenantId, [...instances.keys(), ...bindingInstances])
     : new Map<string, DeploymentDesignation>();
   // A deployment deleted since reads as the journal keeps it: its environment and its name, from its
-  // last own row under this application.
-  const gone = entry.table === 'applications' ? Array.from(collected.instances).filter((instanceId) => !instances.has(instanceId)) : [];
+  // last own row (under this application, on an application's page).
+  const gone = entry.table === 'applications' ? Array.from(collected.instances).filter((instanceId) => !instances.has(instanceId))
+    : bindingInstances.filter((instanceId) => !instanceLabels.has(instanceId));
   if (gone.length > 0) {
     const rows: Array<{ id: string; payload: unknown }> = await reader.manager.query(
       `SELECT DISTINCT ON (record_id) record_id::text AS id, COALESCE(after_json, before_json) AS payload
          FROM audit_log
-        WHERE tenant_id = $1 AND table_name = 'app_instances' AND parent_table = 'applications' AND parent_id = $2
-          AND record_id = ANY($3::uuid[])
+        WHERE tenant_id = $1 AND table_name = 'app_instances' AND record_id = ANY($3::uuid[])
+          AND ($2::uuid IS NULL OR (parent_table = 'applications' AND parent_id = $2))
         ORDER BY record_id, created_at DESC`,
-      [tenantId, id, gone],
+      [tenantId, entry.table === 'applications' ? id : null, gone],
     );
     for (const row of rows) {
       const payload = isPlainObject(row.payload) ? row.payload : {};
@@ -561,9 +599,9 @@ export async function loadPageContext(
       if (!environment) continue;
       const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim() : null;
       const instanceId = row.id.toLowerCase();
-      instances.set(instanceId, environment);
+      if (entry.table === 'applications') instances.set(instanceId, environment);
       // Its companies are not kept on its row: the name alone tells it apart, if it had one.
-      instanceLabels.set(instanceId, { id: instanceId, application_id: id, environment, name, companies: [], shared: false, alone: !name });
+      instanceLabels.set(instanceId, { id: instanceId, application_id: String(payload.application_id ?? id), environment, name, companies: [], shared: false, alone: !name });
     }
   }
 

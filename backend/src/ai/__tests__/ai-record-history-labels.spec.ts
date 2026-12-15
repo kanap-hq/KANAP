@@ -2,7 +2,7 @@ import * as assert from 'node:assert/strict';
 import { RECORD_HISTORY } from '../../audit/record-history.inventory';
 import { assertCodeListIsTheScreens } from './code-list-locale';
 import { AiCodeNamer } from '../ai-code-names';
-import { RECORD_HISTORY_LISTS, withStateLabels, withSubjectName } from '../ai-record-history.service';
+import { RECORD_HISTORY_LISTS, aiHistoryEntry, withStateLabels, withSubjectName } from '../ai-record-history.service';
 
 /**
  * The values of a fixed list in a record's history, as Kad and the MCP server read them: each with
@@ -169,6 +169,31 @@ function testListsAreTheHistoryTabs() {
   console.log('  every list is the History tab\'s, in the four languages: OK');
 }
 
+/**
+ * An interface instance, a leg made shared and a shared configuration as Kad and the MCP server read
+ * them: the instance by its name and its attachment's word, its removal as an event, the sharing in
+ * plain words, the reach of an operation.
+ */
+function testInterfaceModelEntries() {
+  const namer = new AiCodeNamer('fr');
+  const entry = (action: string, subject: object, changes: object[], scope?: object) => aiHistoryEntry({
+    id: 'x', at: '2026-12-15T10:00:00.000Z', action, actor: { kind: 'user', name: 'Ada' }, subject, changes, ...(scope ? { scope } : {}),
+  } as any, 'interfaces', namer) as any;
+  const created = entry('create', { kind: 'interface_instance', label: 'North', environment: 'prod' }, []);
+  assert.deepEqual([created.subject, created.changes], [{ kind: 'interface_instance', label: 'North', environment: 'prod', environment_name: 'Prod' },
+    [{ field: 'interface_instance', event: 'added', after: 'North' }]]);
+  const removed = entry('delete', { kind: 'interface_instance', environment: 'qa' }, []);
+  assert.deepEqual(removed.changes, [{ field: 'interface_instance', event: 'removed', before: 'qa', before_label: 'QA' }], 'a removal is never an entry without change');
+  const renamed = entry('update', { kind: 'interface_instance', label: 'North', environment: 'prod' }, [
+    { field: 'name', before: 'Nord', after: 'North' }, { field: 'attachment_environment', before: 'qa', after: 'test' }]);
+  assert.deepEqual(renamed.changes[1], { field: 'attachment_environment', before: 'qa', after: 'test', before_label: 'QA', after_label: 'Test' });
+  const shared = entry('update', { kind: 'set', label: '1' }, [{ field: 'sharing', text: 'promoted', after: { kind: 'interface_shared_leg', id: 'd', label: 'Orders' } }], { interfaces: 2 });
+  assert.deepEqual([shared.changes[0].text_label, shared.scope], ['became shared, creating the shared definition or configuration', { interfaces: 2 }]);
+  const config = entry('update', { kind: 'shared_config', bindingDeployments: { source: { environment: 'prod', name: 'Takeover' }, target: null } }, [{ field: 'status', before: 'active', after: 'proposed' }]);
+  assert.deepEqual([config.subject.kind, config.changes.length, config.scope], ['shared_config', 1, undefined]);
+  console.log('  an interface instance, a shared leg and a configuration, as Kad reads them: OK');
+}
+
 function run() {
   console.log('ai-record-history-labels.spec');
   testPriorityInThePersonsWords();
@@ -179,6 +204,7 @@ function run() {
   testPeopleAndRolesInThePersonsWords();
   testNoCodeLeftInPeopleAndRoles();
   testListsAreTheHistoryTabs();
+  testInterfaceModelEntries();
   console.log('ai-record-history-labels.spec: ok');
 }
 

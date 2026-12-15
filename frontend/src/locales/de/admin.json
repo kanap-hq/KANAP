@@ -1745,11 +1745,13 @@
       "bindingDeleted": "Bindung {{environment}} entfernt",
       "interfaceInstance": "Instanz {{name}}",
       "sharedConfig": "Gemeinsame Konfiguration {{deployments}}",
+      "sharedConfigCreated": "Gemeinsame Konfiguration hinzugefügt: {{deployments}}",
+      "sharedConfigDeleted": "Gemeinsame Konfiguration entfernt: {{deployments}}",
       "attachment": "Umgebung",
-      "scopeOthers_one": "Dieselbe Änderung an {{count}} weiteren Schnittstelle",
-      "scopeOthers_other": "Dieselbe Änderung an {{count}} weiteren Schnittstellen",
-      "scopeInterfaces_one": "Änderung an {{count}} Schnittstelle",
-      "scopeInterfaces_other": "Änderung an {{count}} Schnittstellen",
+      "scopeOthers_one": "Vorgang an {{count}} weiteren Schnittstelle",
+      "scopeOthers_other": "Vorgang an {{count}} weiteren Schnittstellen",
+      "scopeInterfaces_one": "Vorgang an {{count}} Schnittstelle",
+      "scopeInterfaces_other": "Vorgang an {{count}} Schnittstellen",
       "sharing": {
         "leg": {
           "promoted": "Wird gemeinsam genutzt ({{name}})",

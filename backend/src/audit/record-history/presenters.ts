@@ -103,7 +103,7 @@ export type RecordHistorySubject = {
    * An interface's binding whose source or target environment holds several deployments: the label's
    * pieces of each side (null for a side its environment names alone, or gone since).
    */
-  bindingDeployments?: { source: BindingDeployment | null; target: BindingDeployment | null };
+  bindingDeployments?: { source: BindingDeployment | RecordHistoryHiddenReference | null; target: BindingDeployment | RecordHistoryHiddenReference | null };
   /**
    * An interface's binding on a route with several legs: the type of its leg (`extract`,
    * `transform`, `load`), as the interface's Environments screen names it. Absent for a direct
@@ -198,7 +198,8 @@ export type PageContext = {
   costLinkLines?: Map<string, RecordHistoryReference>;
 };
 
-export type InterfaceOperation = { interfaces: Set<string>; created: Set<string>; movedLinks: Map<string, string[]> };
+/** `madeShared`: the row that made each created definition or configuration shared, the others joined it. */
+export type InterfaceOperation = { interfaces: Set<string>; created: Set<string>; madeShared: Map<string, string>; movedLinks: Map<string, string[]> };
 
 const AMOUNT_MEASURES = ['planned', 'committed', 'forecast', 'actual', 'expected_landing'] as const;
 
@@ -1410,16 +1411,17 @@ function bindingChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] 
 }
 
 /**
- * A leg or a binding joining a shared definition or configuration (`promoted` when the operation
- * created it, else `attached`, with the definition), or made independent again (`detached`).
+ * A leg or a binding joining a shared definition or configuration (`promoted` for the row that made
+ * it shared, else `attached`, with the definition), or made independent again (`detached`). A
+ * binding created on a shared configuration joins it.
  */
 function sharingChange(row: AuditRow, ctx: PageContext, was: unknown, now: unknown, definition: unknown): RecordHistoryChange | null {
-  if (row.action !== 'update') return null;
+  if (row.action !== 'update' && row.action !== 'create') return null;
   const id = (value: unknown) => (isUuid(value) ? value.toLowerCase() : null);
   if (id(was) === id(now)) return null;
   if (!id(now)) return { field: 'sharing', text: 'detached' };
-  const created = ctx.operations?.get(row.source_ref ?? '')?.created.has(id(now)!) === true;
-  return { field: 'sharing', text: created ? 'promoted' : 'attached', after: referenceValue(ctx, 'interface_shared_leg', definition) };
+  const madeShared = row.action === 'update' && ctx.operations?.get(row.source_ref ?? '')?.madeShared.get(id(now)!) === row.id;
+  return { field: 'sharing', text: madeShared ? 'promoted' : 'attached', after: referenceValue(ctx, 'interface_shared_leg', definition) };
 }
 
 /** A deployment as the binding screens name it, or a deployment gone since. */
@@ -1498,11 +1500,7 @@ function interfaceSubject(row: AuditRow, kind: RecordHistoryChildKind | null, ct
   }
   const config = known(payload.shared_config_id);
   if (!config) return null;
-  const side = (key: string) => {
-    const value = deploymentValue(ctx, config[key]);
-    return value && !('hidden' in value) ? value : null;
-  };
-  return { carrier: 'shared_config', bindingDeployments: { source: side('source_instance_id'), target: side('target_instance_id') } };
+  return { carrier: 'shared_config', bindingDeployments: { source: deploymentValue(ctx, config.source_instance_id), target: deploymentValue(ctx, config.target_instance_id) } };
 }
 
 /** The string states of a whole-set write (`["business:<id>"]`), unique and ordered. */
@@ -1891,11 +1889,7 @@ function subjectBindingDeployments(row: AuditRow, kind: RecordHistoryChildKind |
   // A shared configuration is named by its two deployments, always.
   if (kind === 'shared_config') {
     const payload = isPlainObject(row.after_json) ? row.after_json : isPlainObject(row.before_json) ? row.before_json : {};
-    const side = (key: string) => {
-      const value = deploymentValue(ctx, payload[key]);
-      return value && !('hidden' in value) ? value : null;
-    };
-    return { source: side('source_instance_id'), target: side('target_instance_id') };
+    return { source: deploymentValue(ctx, payload.source_instance_id), target: deploymentValue(ctx, payload.target_instance_id) };
   }
   if (kind !== 'binding') return null;
   const side = (key: 'source_instance_id' | 'target_instance_id'): BindingDeployment | null => {
@@ -2459,6 +2453,11 @@ function valueChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
 function changesFor(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: PageContext): RecordHistoryChange[] {
   if (kind === null) return recordChanges(row, ctx);
   // A technical child's birth or removal is its title: its fields are not a change the reader reads.
+  // A binding created on a shared configuration says so under its title.
+  if (kind === 'binding' && row.action === 'create' && row.table_name === 'interface_bindings' && isPlainObject(row.after_json)) {
+    const sharing = sharingChange(row, ctx, null, row.after_json.shared_config_id, row.after_json.shared_leg_id);
+    return sharing ? [sharing] : [];
+  }
   if (technicalCreation(row, kind) || technicalDeletion(row, kind)) return [];
   switch (kind) {
     case 'amounts':
@@ -2789,7 +2788,8 @@ function subjectLabel(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: P
         return changed.length === 1 ? String(changed[0]) : null;
       }
       if (row.table_name === 'interface_links' && !Array.isArray(row.before_json) && !Array.isArray(row.after_json)) {
-        return labelOf(row, ['description', 'url']);
+        // Its addition or removal names it in its event line; a modification in its title.
+        return row.action === 'update' ? labelOf(row, ['description', 'url']) : null;
       }
       // A deployment's companies: the deployment's environment, as a server of the deployment.
       if (row.table_name === 'app_instance_companies' && isUuid(row.record_id)) {
@@ -2907,7 +2907,10 @@ export function presentItem(row: AuditRow, entry: RecordHistoryRecord, ctx: Page
   // A deployment's companies are an entry on the deployment: titled as the deployment, never as a set.
   const bindingDeployments = subjectBindingDeployments(row, kind, ctx);
   const leg = subjectBindingLeg(row, kind, ctx);
-  const subjectKind = kind === 'set' && row.table_name === 'app_instance_companies' ? 'instance' : kind ?? 'record';
+  // A web link of an interface written row by row reads as the web links of the other records.
+  const subjectKind = kind === 'set' && row.table_name === 'app_instance_companies' ? 'instance'
+    : kind === 'set' && row.table_name === 'interface_links' && !Array.isArray(row.before_json) && !Array.isArray(row.after_json) ? 'link'
+      : kind ?? 'record';
   const interfaceParts = interfaceSubject(row, kind, ctx);
   const scope = operationScope(row, ctx);
   return {

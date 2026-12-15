@@ -78,7 +78,7 @@ export type RecordHistorySubject = {
   /** A deployment (or a server of it) whose environment holds several, or which has a name: the rest of its label beside the environment in `label`. */
   deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
   /** A binding whose source or target environment holds several deployments: each side's label pieces (null: the environment suffices). */
-  bindingDeployments?: { source: BindingSide | null; target: BindingSide | null };
+  bindingDeployments?: { source: BindingSide | RecordHistoryHiddenReference | null; target: BindingSide | RecordHistoryHiddenReference | null };
   /** A binding on a route with several legs: its leg type (`extract`, `transform`, `load`). */
   leg?: string;
   /** An interface instance's attachment environment (its name, when it has one, in `label`). */
@@ -271,9 +271,9 @@ function bindingText(subject: RecordHistorySubject, t: Translate): string | null
 }
 
 /** A shared configuration by its two deployments ("Prod · Takeover → Prod"). */
-function sharedConfigText(subject: RecordHistorySubject, t: Translate): string {
+function sharedConfigText(subject: RecordHistorySubject, t: Translate, key = 'sharedConfig'): string {
   const sides = subject.bindingDeployments;
-  return t('auditLogs.history.sharedConfig', { deployments: `${deploymentText(sides?.source ?? null, t)} → ${deploymentText(sides?.target ?? null, t)}` });
+  return t(`auditLogs.history.${key}`, { deployments: `${deploymentText(sides?.source ?? null, t)} → ${deploymentText(sides?.target ?? null, t)}` });
 }
 
 /** An application deployment's environment, as the IT screens name it (`it:enums.environment`). */
@@ -355,6 +355,8 @@ export function historySubjectText(subject: RecordHistorySubject, t: Translate, 
     return environment ? t('auditLogs.history.binding', { environment }) : null;
   }
   if (subject.kind === 'shared_config' || (subject.kind === 'link' && subject.carrier === 'shared_config')) return sharedConfigText(subject, t);
+  // A web link of an interface changed: the link, by the words of the other records' links.
+  if (subject.kind === 'link' && !subject.carrier && table === 'interfaces' && subject.label) return t('auditLogs.history.linkChanged', { name: subject.label });
   // An interface instance: its name and attachment, or its attachment alone.
   if (subject.kind === 'interface_instance') {
     const environment = subject.environment ? environmentText(subject.environment, t) : null;
@@ -413,6 +415,14 @@ export function historyChildTitle(item: RecordHistoryItem, t: Translate, table?:
     const kind = (item.changes ?? []).find((change) => change.field === 'cost_baseline_kind')?.after;
     const generic = t('auditLogs.history.costBaseline');
     return typeof kind === 'string' ? t(`auditLogs.history.costBaselineKinds.${kind}`, { defaultValue: generic }) : generic;
+  }
+  // A shared configuration added or removed: its own words, which agree with no deployment.
+  if (item.subject.kind === 'shared_config') {
+    return sharedConfigText(item.subject, t, item.action === 'create' ? 'sharedConfigCreated' : 'sharedConfigDeleted');
+  }
+  // A binding created on a shared configuration says so under its title.
+  if (item.subject.kind === 'binding' && item.subject.label && (item.changes ?? []).every((change) => change.field === 'sharing')) {
+    return t(item.action === 'create' ? 'auditLogs.history.bindingCreated' : 'auditLogs.history.bindingDeleted', { environment: bindingText(item.subject, t) });
   }
   // An interface instance's creation lists its companies under its title.
   if (item.subject.kind === 'interface_instance') {

@@ -1745,11 +1745,13 @@
       "bindingDeleted": "Liaison {{environment}} retirée",
       "interfaceInstance": "Instance {{name}}",
       "sharedConfig": "Configuration partagée {{deployments}}",
+      "sharedConfigCreated": "Configuration partagée ajoutée : {{deployments}}",
+      "sharedConfigDeleted": "Configuration partagée supprimée : {{deployments}}",
       "attachment": "Rattachement",
-      "scopeOthers_one": "Même changement sur {{count}} autre interface",
-      "scopeOthers_other": "Même changement sur {{count}} autres interfaces",
-      "scopeInterfaces_one": "Changement appliqué à {{count}} interface",
-      "scopeInterfaces_other": "Changement appliqué à {{count}} interfaces",
+      "scopeOthers_one": "Opération sur {{count}} autre interface",
+      "scopeOthers_other": "Opération sur {{count}} autres interfaces",
+      "scopeInterfaces_one": "Opération sur {{count}} interface",
+      "scopeInterfaces_other": "Opération sur {{count}} interfaces",
       "sharing": {
         "leg": {
           "promoted": "Devient partagé ({{name}})",
