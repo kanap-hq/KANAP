@@ -12,13 +12,13 @@ import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
+import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
 import { useKanapDialogs } from '../../components/design';
 import { type IntegratedDocumentEditorHandle } from '../../components/IntegratedDocumentEditor';
 import RecordDeleteButton from '../../components/workspace/RecordDeleteButton';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
 import InterfaceBindingsMatrix from './components/InterfaceBindingsMatrix';
 import InterfaceInstancesTab from './components/interface-instances/InterfaceInstancesTab';
-import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
 import ApplicationCompanyRemovalDialog, { companyRemovalOf, type CompanyRemoval } from './components/ApplicationCompanyRemovalDialog';
 import type {
   InterfaceCompany,
@@ -502,12 +502,14 @@ export default function InterfaceWorkspacePage() {
           job_name: leg.job_name,
         })),
       });
-      applyLocalPatch({ legs: response.data.items || nextLegs });
+      // The answer holds the stored columns: a shared leg would lose its definition. Read it again.
+      if (instanceModel) await load();
+      else applyLocalPatch({ legs: response.data.items || nextLegs });
     } catch (saveError) {
       replaceCurrent(previous);
       throw saveError;
     }
-  }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, isCreate, replaceCurrent, t]);
+  }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, instanceModel, isCreate, load, replaceCurrent, t]);
 
   const persistAdditionalState = React.useCallback(async (interfaceId: string, current: Partial<InterfaceDetail>) => {
     const companies = Array.from(new Set(
@@ -909,6 +911,7 @@ export default function InterfaceWorkspacePage() {
             onPatch={persistPatch}
             onReplaceLegs={persistLegs}
             missingFields={missingMarks.marked}
+            onReload={() => { void load(); }}
           />
         )}
 

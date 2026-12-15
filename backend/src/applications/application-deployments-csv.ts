@@ -75,7 +75,8 @@ export async function deploymentCellsOf(manager: EntityManager, tenantId: string
   return out;
 }
 
-function deploymentEntry(environment: string, name: string | null, companies: Array<{ name: string; item_number: number | null }>, readingLanguage?: CsvLanguage): string {
+/** One deployment as the cell writes it: `environment[/name][:Company 1|Company 2]`, or its label in `readingLanguage`. */
+export function deploymentEntry(environment: string, name: string | null, companies: Array<{ name: string; item_number: number | null }>, readingLanguage?: CsvLanguage): string {
   if (readingLanguage) {
     const label = assetEnvironmentLabel(environment, readingLanguage);
     const title = name?.trim() ? `${label} (${name.trim()})` : label;
@@ -106,6 +107,22 @@ export async function loadStoredDeployments(manager: EntityManager, tenantId: st
 
 type Entry = { text: string; environment: string; name: string | null; companyIds: string[] };
 
+/**
+ * One entry of the cell read back (`deploymentEntry` without a reading language): its environment as
+ * written (lower case, `pre prod` read `pre_prod`), its name and its company tokens, unescaped. Null when
+ * the text is not an entry. The environment is not checked against the catalog.
+ */
+export function parseDeploymentEntry(text: string): { environment: string; name: string | null; companies: string[] } | null {
+  const at = indexUnescaped(text, COMPANIES_MARK);
+  const head = at < 0 ? text : text.slice(0, at);
+  const slash = indexUnescaped(head, NAME_MARK);
+  const environment = (slash < 0 ? head : head.slice(0, slash)).trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const name = slash < 0 ? null : unescapeName(head.slice(slash + 1)).trim();
+  const companies = at < 0 ? [] : splitUnescaped(text.slice(at + 1), COMPANY_SEPARATOR).map((token) => unescapeName(token).trim());
+  if (!environment || name === '' || (at >= 0 && (companies.length === 0 || companies.some((token) => !token)))) return null;
+  return { environment, name, companies };
+}
+
 const cellError = (code: string, message: string, params: Record<string, string>): DeploymentCellError =>
   ({ column: 'deployments', code, message, params });
 
@@ -127,16 +144,12 @@ export function deploymentRowPlan(
   const ofApplication = new Set(companyIds);
   const entries: Entry[] = [];
   for (const text of splitUnescaped(cell.text, LIST_SEPARATOR.trim()).map((part) => part.trim()).filter(Boolean)) {
-    const at = indexUnescaped(text, COMPANIES_MARK);
-    const head = at < 0 ? text : text.slice(0, at);
-    const slash = indexUnescaped(head, NAME_MARK);
-    const environment = (slash < 0 ? head : head.slice(0, slash)).trim().toLowerCase().replace(/[\s-]+/g, '_');
-    const name = slash < 0 ? null : unescapeName(head.slice(slash + 1)).trim();
-    const tokens = at < 0 ? [] : splitUnescaped(text.slice(at + 1), COMPANY_SEPARATOR).map((token) => unescapeName(token).trim());
-    if (!environment || name === '' || (at >= 0 && (tokens.length === 0 || tokens.some((token) => !token)))) {
+    const read = parseDeploymentEntry(text);
+    if (!read) {
       errors.push(cellError('APPLICATION_DEPLOYMENTS_CELL_INVALID', `"${text}" is not a deployment. Write environment/name:Company 1|Company 2.`, { value: text }));
       continue;
     }
+    const { environment, name, companies: tokens } = read;
     if (name && [...name].length > DEPLOYMENT_NAME_MAX) {
       errors.push(cellError('deployment_name_too_long', `A deployment's name holds at most ${DEPLOYMENT_NAME_MAX} characters.`, { max: String(DEPLOYMENT_NAME_MAX) }));
       continue;
