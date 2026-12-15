@@ -42,7 +42,7 @@ import { ShareRateLimit } from '../notifications/share-rate-limit';
 import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
 import { interfaceRelationKindOrThrow } from './interface-relations';
 import { cancelCreation, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
-import { detailReader, instanceSelection, usageView } from './interface-read-query';
+import { copyInstanceSelection, detailReader, instanceSelection, usageView } from './interface-read-query';
 import { countEditedManagedDocuments, withChildCount, type CreationChanges } from '../common/creation/creation-changes';
 
 @UseGuards(JwtAuthGuard)
@@ -500,11 +500,10 @@ export class InterfacesController {
   @Post(':id/duplicate/preview')
   previewDuplicate(
     @Param('id') id: string,
-    @Body() body: { company_id?: string },
+    @Body() body: { company_id?: string; interface_instance_ids?: string[] },
     @Tenant() ctx: TenantRequest,
   ) {
-    // The selection of flows of a copy for a company has no route yet: only the company is read here.
-    return this.svc.previewDuplicate(id, { company_id: body?.company_id }, { manager: ctx.manager });
+    return this.svc.previewDuplicate(id, { company_id: body?.company_id, interface_instance_ids: copyInstanceSelection(body) }, { manager: ctx.manager });
   }
 
   @UseGuards(PermissionGuard)
@@ -512,13 +511,14 @@ export class InterfacesController {
   @Post(':id/duplicate')
   duplicate(
     @Param('id') id: string,
-    @Body() body: { copyBindings?: boolean; company_id?: string },
+    @Body() body: { copyBindings?: boolean; company_id?: string; interface_instance_ids?: string[] },
     @Tenant() ctx: TenantRequest,
   ) {
     return this.svc.duplicate(id, ctx.tenantId, ctx.userId || null, {
       manager: ctx.manager,
       copyBindings: body?.copyBindings === true,
       companyId: body?.company_id,
+      interfaceInstanceIds: copyInstanceSelection(body),
     });
   }
 

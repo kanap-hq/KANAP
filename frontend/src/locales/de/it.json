@@ -765,7 +765,7 @@
       "duplicateDialogTitle": "Schnittstelle duplizieren",
       "duplicateDescription": "Eine Kopie von \"{{name}}\" erstellen.",
       "copyEnvBindings": "Umgebungs-Bindungen kopieren",
-      "copyEnvBindingsDescription": "Instanzverbindungen werden beibehalten, aber umgebungsspezifische Details (Endpoints, Authentifizierung, Job-Namen) werden gelöscht.",
+      "copyEnvBindingsDescription": "Jede Bindung wird im Status „vorgeschlagen“ kopiert, mit ihrer Quell- und Zielbereitstellung und ihrem Integrationswerkzeug. Endpunkte, Authentifizierung, Jobnamen und die übrigen Details ihrer Umgebung bleiben leer.",
       "duplicating": "Wird dupliziert…",
       "duplicate": "Duplizieren",
       "columns": {
@@ -800,7 +800,14 @@
       "duplicateReason": {
         "tie": "mehrere Bereitstellungen von {{side}} bedienen das Unternehmen",
         "noDeployment": "keine Bereitstellung von {{side}} bedient das Unternehmen"
-      }
+      },
+      "duplicateBindingLeftOut": "nicht kopiert, {{reason}}",
+      "duplicateInstances": "Zu kopierende Instanzen",
+      "duplicateInstanceNotCopied": "Keine ihrer Bindungen kann kopiert werden: Diese Instanz wird nicht angelegt.",
+      "duplicateInstancesChanged": "Die Instanzen dieser Schnittstelle haben sich inzwischen geändert. Schließen Sie dieses Fenster und öffnen Sie es erneut.",
+      "duplicateNotSelected": "Nicht kopiert (nicht ausgewählt)",
+      "duplicateUnassigned_one": "{{count}} Bindung ohne Instanz in {{environment}}",
+      "duplicateUnassigned_other": "{{count}} Bindungen ohne Instanz in {{environment}}"
     },
     "locations": {
       "title": "Standorte",
@@ -3292,11 +3299,22 @@
           "middlewareNotDeclared": "Diese Bereitstellung gehört zu keiner Middleware der Schnittstelle.",
           "legOutOfRoute": "Dieser Abschnitt passt nicht mehr zur Route der Schnittstelle.",
           "bindingTakenHere": "Eine andere Instanz dieser Umgebung belegt diesen Abschnitt bereits.",
+          "bindingTakenLegs_one": "Eine andere Instanz dieser Umgebung belegt diesen Abschnitt bereits: {{legs}}.",
+          "bindingTakenLegs_other": "Eine andere Instanz dieser Umgebung belegt diese Abschnitte bereits: {{legs}}.",
           "cellMiddleware": "Eine Bindung dieses Abschnitts nutzt eine andere Middleware als seine Halbschnittstelle.",
           "cellApplication": "Eine Bindung dieses Abschnitts nutzt eine andere Fachanwendung als seine Halbschnittstelle."
         },
         "add": "Instanz hinzufügen",
         "addIn": "Instanz in {{environment}} hinzufügen",
+        "forCompany": {
+          "action": "Instanz für ein Unternehmen hinzufügen",
+          "title": "Instanz für ein Unternehmen ausgehend von {{name}} hinzufügen",
+          "company": "Unternehmen",
+          "twin_one": "{{names}} ist bereits auf dieses Unternehmen beschränkt.",
+          "twin_other": "{{names}} sind bereits auf dieses Unternehmen beschränkt.",
+          "private_one": "Die neuen Bindungen sind privat. {{names}} bleibt bei den Instanzen, die sie verwenden.",
+          "private_other": "Die neuen Bindungen sind privat. {{names}} bleiben bei den Instanzen, die sie verwenden."
+        },
         "instanceRemoved": "Die Instanz {{name}} wird mit ihrer letzten Bindung entfernt.",
         "path": {
           "choose": "Bereitstellung wählen",
@@ -3470,6 +3488,48 @@
           "modelInstancesReached_other": "{{count}} Instanzen dieser Schnittstelle sind betroffen: {{names}}",
           "linksMoved_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung geht auf die gemeinsame Konfiguration über",
           "linksMoved_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen gehen auf die gemeinsame Konfiguration über"
+        }
+      },
+      "routeChange": {
+        "titles": {
+          "route": "Route ändern",
+          "applications": "Anwendungen ändern",
+          "middleware": "Middleware-Anwendungen ändern",
+          "applicationsAndMiddleware": "Anwendungen und Middleware ändern"
+        },
+        "fieldChange": "{{field}}: {{from}} → {{to}}",
+        "nothingRemoved": "Nichts wird entfernt. Die Instanzen und ihre Bindungen bleiben erhalten.",
+        "instancesRemoved_one": "{{count}} Instanz entfernt",
+        "instancesRemoved_other": "{{count}} Instanzen entfernt",
+        "bindingsRemoved_one": "{{count}} Bindung entfernt",
+        "bindingsRemoved_other": "{{count}} Bindungen entfernt",
+        "bindingOf": "{{instance}}: {{binding}}",
+        "connectionsUnlinked_one": "{{count}} Netzwerkverbindung ohne Verknüpfung mit einer Schnittstelle",
+        "connectionsUnlinked_other": "{{count}} Netzwerkverbindungen ohne Verknüpfung mit einer Schnittstelle",
+        "legsReplaced": "Die aktuellen Abschnitte werden mit Auslösertyp, Muster, Format und Jobname durch die Abschnitte der neuen Route ersetzt: {{names}}.",
+        "rulesHeading": "Zuordnungsregeln, die auf einen entfernten Abschnitt beschränkt sind",
+        "ruleOfLeg": "{{rule}} ({{leg}})",
+        "ruleUnnamed": "Zuordnungsregel {{number}}",
+        "ruleRemove": "Regel entfernen",
+        "rulesToPlace": "Wählen Sie für jede Zuordnungsregel einen Abschnitt der neuen Route oder ihre Entfernung.",
+        "forAllRules": "Für jede Regel ohne Auswahl",
+        "forAllApply": "Anwenden",
+        "rulesUnreadable": "Die Titel dieser Zuordnungsregeln sind mit Ihren Rechten nicht lesbar und werden nummeriert angezeigt.",
+        "connectionsUnreadable": "Mit Ihren Rechten lassen sich die Namen dieser Netzwerkverbindungen nicht lesen.",
+        "removedMeanwhile": "Eine Anwendung, eine Zuordnungsregel oder die Schnittstelle selbst wurde inzwischen entfernt.",
+        "notPossible": "Diese Schnittstelle behält eine Quell- und eine Zielanwendung: Wählen Sie eine andere, statt das Feld leer zu lassen.",
+        "unknownApplication": "unbekannte Anwendung",
+        "blockers": {
+          "deploymentOutOfRule": "{{leg}}: Die Bereitstellung {{deployment}} bedient keines der Unternehmen ihrer Instanz.",
+          "deploymentOutOfRuleUnnamed": "Eine Bereitstellung dieser Schnittstelle bedient keines der Unternehmen ihrer Instanz.",
+          "wrongApplication": "{{leg}}: Die Bereitstellung {{deployment}} gehört nicht zur neuen Anwendung.",
+          "wrongApplicationUnnamed": "Eine Bereitstellung dieser Schnittstelle gehört nicht zur neuen Anwendung.",
+          "middlewareNotDeclared": "{{leg}}: Die Middleware {{deployment}} gehört nicht zu den Middleware-Anwendungen der Schnittstelle.",
+          "middlewareNotDeclaredUnnamed": "Eine Middleware dieser Schnittstelle gehört nicht mehr zu ihren Middleware-Anwendungen.",
+          "sharing": "Eine Halbschnittstelle dieser Schnittstelle passt nicht zu den neuen Anwendungen.",
+          "path": "Eine Bindung dieser Schnittstelle passt nicht zu dieser Änderung.",
+          "legTypeAbsent": "Die neue Route hat für eine Zuordnungsregel keinen Abschnitt dieses Typs.",
+          "other": "Diese Änderung ist an dieser Schnittstelle nicht möglich."
         }
       }
     },

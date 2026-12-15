@@ -765,7 +765,7 @@
       "duplicateDialogTitle": "Dupliquer l'interface",
       "duplicateDescription": "Créer une copie de « {{name}} ».",
       "copyEnvBindings": "Copier les liaisons d'environnement",
-      "copyEnvBindingsDescription": "Les connexions d'instance seront conservées, mais les détails spécifiques à l'environnement (endpoints, authentification, noms de jobs) seront effacés.",
+      "copyEnvBindingsDescription": "Chaque liaison est copiée à l'état proposé, avec ses déploiements source et cible et son outil d'intégration. Les points de terminaison, l'authentification, les noms de jobs et les autres détails de son environnement restent vides.",
       "duplicating": "Duplication en cours…",
       "duplicate": "Dupliquer",
       "columns": {
@@ -800,7 +800,14 @@
       "duplicateReason": {
         "tie": "plusieurs déploiements de {{side}} servent la société",
         "noDeployment": "aucun déploiement de {{side}} ne sert la société"
-      }
+      },
+      "duplicateBindingLeftOut": "non copiée, {{reason}}",
+      "duplicateInstances": "Instances à copier",
+      "duplicateInstanceNotCopied": "Aucune de ses liaisons ne peut être copiée : cette instance n'est pas créée.",
+      "duplicateInstancesChanged": "Les instances de cette interface ont changé entre-temps. Fermez cette fenêtre et rouvrez-la.",
+      "duplicateNotSelected": "Non copié (hors de la sélection)",
+      "duplicateUnassigned_one": "{{count}} liaison sans instance au rattachement {{environment}}",
+      "duplicateUnassigned_other": "{{count}} liaisons sans instance au rattachement {{environment}}"
     },
     "locations": {
       "title": "Sites",
@@ -3292,11 +3299,22 @@
           "middlewareNotDeclared": "Ce déploiement n'appartient à aucun middleware de l'interface.",
           "legOutOfRoute": "Ce tronçon ne correspond plus à la route de l'interface.",
           "bindingTakenHere": "Une autre instance de ce rattachement occupe déjà ce tronçon.",
+          "bindingTakenLegs_one": "Une autre instance de ce rattachement occupe déjà ce tronçon : {{legs}}.",
+          "bindingTakenLegs_other": "Une autre instance de ce rattachement occupe déjà ces tronçons : {{legs}}.",
           "cellMiddleware": "Une liaison de ce tronçon utilise un autre middleware que sa demi-interface.",
           "cellApplication": "Une liaison de ce tronçon utilise une autre application métier que sa demi-interface."
         },
         "add": "Ajouter une instance",
         "addIn": "Ajouter une instance au rattachement {{environment}}",
+        "forCompany": {
+          "action": "Ajouter une instance pour une société",
+          "title": "Ajouter une instance pour une société à partir de {{name}}",
+          "company": "Société",
+          "twin_one": "{{names}} est déjà restreinte à cette société.",
+          "twin_other": "{{names}} sont déjà restreintes à cette société.",
+          "private_one": "Les nouvelles liaisons sont privées. {{names}} reste aux instances qui l'utilisent.",
+          "private_other": "Les nouvelles liaisons sont privées. {{names}} restent aux instances qui les utilisent."
+        },
         "instanceRemoved": "L'instance {{name}} est supprimée avec sa dernière liaison.",
         "path": {
           "choose": "Choisir un déploiement",
@@ -3470,6 +3488,48 @@
           "modelInstancesReached_other": "{{count}} instances de cette interface sont concernées : {{names}}",
           "linksMoved_one": "{{count}} lien vers une connexion réseau passe sur la configuration partagée",
           "linksMoved_other": "{{count}} liens vers des connexions réseau passent sur la configuration partagée"
+        }
+      },
+      "routeChange": {
+        "titles": {
+          "route": "Changer la route",
+          "applications": "Changer les applications",
+          "middleware": "Changer les applications middleware",
+          "applicationsAndMiddleware": "Changer les applications et le middleware"
+        },
+        "fieldChange": "{{field}} : {{from}} → {{to}}",
+        "nothingRemoved": "Rien n'est supprimé. Les instances et leurs liaisons restent.",
+        "instancesRemoved_one": "{{count}} instance supprimée",
+        "instancesRemoved_other": "{{count}} instances supprimées",
+        "bindingsRemoved_one": "{{count}} liaison supprimée",
+        "bindingsRemoved_other": "{{count}} liaisons supprimées",
+        "bindingOf": "{{instance}} : {{binding}}",
+        "connectionsUnlinked_one": "{{count}} connexion réseau n'a plus aucun lien d'interface",
+        "connectionsUnlinked_other": "{{count}} connexions réseau n'ont plus aucun lien d'interface",
+        "legsReplaced": "Les tronçons actuels, avec leur type de déclencheur, leur modèle, leur format et leur nom du job, sont remplacés par les tronçons de la nouvelle route : {{names}}.",
+        "rulesHeading": "Règles de mappage limitées à un tronçon supprimé",
+        "ruleOfLeg": "{{rule}} ({{leg}})",
+        "ruleUnnamed": "Règle de mappage {{number}}",
+        "ruleRemove": "Supprimer la règle",
+        "rulesToPlace": "Choisissez, pour chaque règle de mappage, un tronçon de la nouvelle route ou sa suppression.",
+        "forAllRules": "Pour chaque règle sans choix",
+        "forAllApply": "Appliquer",
+        "rulesUnreadable": "Vos droits ne permettent pas de lire les titres de ces règles de mappage : elles sont numérotées.",
+        "connectionsUnreadable": "Vos droits ne permettent pas de lire les noms de ces connexions réseau.",
+        "removedMeanwhile": "Une application, une règle de mappage ou l'interface elle-même a été supprimée entre-temps.",
+        "notPossible": "Cette interface garde une application source et une application cible : choisissez-en une autre plutôt que de laisser le champ vide.",
+        "unknownApplication": "application inconnue",
+        "blockers": {
+          "deploymentOutOfRule": "{{leg}} : le déploiement {{deployment}} ne dessert aucune des sociétés de son instance.",
+          "deploymentOutOfRuleUnnamed": "Un déploiement de cette interface ne dessert aucune des sociétés de son instance.",
+          "wrongApplication": "{{leg}} : le déploiement {{deployment}} n'appartient pas à la nouvelle application.",
+          "wrongApplicationUnnamed": "Un déploiement de cette interface n'appartient pas à la nouvelle application.",
+          "middlewareNotDeclared": "{{leg}} : le middleware {{deployment}} ne fait pas partie des applications middleware de l'interface.",
+          "middlewareNotDeclaredUnnamed": "Un middleware de cette interface ne fait plus partie de ses applications middleware.",
+          "sharing": "Une demi-interface de cette interface ne correspond pas aux nouvelles applications.",
+          "path": "Une liaison de cette interface ne correspond pas à ce changement.",
+          "legTypeAbsent": "La nouvelle route n'a pas de tronçon de ce type pour une règle de mappage.",
+          "other": "Ce changement ne peut pas être fait sur cette interface."
         }
       }
     },
