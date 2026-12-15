@@ -1908,7 +1908,9 @@
             "target": "Target"
           },
           "outside": "Environment {{environment}}, uses this {{used}} deployment",
-          "withoutInstance": "Without instance",
+          "noBindingHere": "No binding on this application",
+          "together_one": "{{label}} · {{count}} instance",
+          "together_other": "{{label}} · {{count}} instances",
           "unknownDeployment": "Unknown deployment",
           "withheld": "Interfaces not readable with your access."
         }

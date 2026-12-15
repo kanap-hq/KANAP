@@ -1908,7 +1908,9 @@
             "target": "Ziel"
           },
           "outside": "Umgebung {{environment}}, nutzt diese Bereitstellung {{used}}",
-          "withoutInstance": "Ohne Instanz",
+          "noBindingHere": "Keine Bindung an dieser Anwendung",
+          "together_one": "{{label}} · {{count}} Instanz",
+          "together_other": "{{label}} · {{count}} Instanzen",
           "unknownDeployment": "Unbekannte Bereitstellung",
           "withheld": "Schnittstellen mit Ihren Rechten nicht lesbar."
         }

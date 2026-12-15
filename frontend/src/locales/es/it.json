@@ -1908,7 +1908,9 @@
             "target": "Destino"
           },
           "outside": "Entorno {{environment}}, usa este despliegue {{used}}",
-          "withoutInstance": "Sin instancia",
+          "noBindingHere": "Sin enlace en esta aplicación",
+          "together_one": "{{label}} · {{count}} instancia",
+          "together_other": "{{label}} · {{count}} instancias",
           "unknownDeployment": "Despliegue desconocido",
           "withheld": "Interfaces no legibles con sus permisos."
         }

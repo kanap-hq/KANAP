@@ -39,6 +39,9 @@ export type ApplicationInterfaceEntry = {
   roles?: EndRole[];
 };
 
+/** A row of the tab: instances it cannot tell apart (same interface, deployment, attachment and name) are one row. */
+type TabRow = ApplicationInterfaceEntry & { instance_count: number };
+
 /** The middleware of an interface row, without the open application itself (it does not route through itself). */
 export function viaMiddlewareLabel(row: ApplicationInterfaceEntry, appId: string, t: TFunction) {
   if (!row.via_middleware) return '—';
@@ -57,33 +60,45 @@ const linkSx = {
   '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2, borderRadius: '2px' },
 } as const;
 
-const NO_INSTANCE = 'no-instance';
+const NO_BINDING = 'no-binding';
 const NO_DEPLOYMENT = 'no-deployment';
-type Group = { key: string; deployment: ApplicationInterfaceEntry['deployment']; rows: ApplicationInterfaceEntry[] };
+const ROLE_ORDER: EndRole[] = ['source', 'middleware', 'target'];
+type Group = { key: string; deployment: ApplicationInterfaceEntry['deployment']; rows: Map<string, TabRow> };
 
-/** One group per real deployment of the application, then the rows of an unknown deployment, then those without instance. */
-function groupByDeployment(rows: ApplicationInterfaceEntry[], t: TFunction): Group[] {
+/**
+ * One group per real deployment of the application, then the rows of an unknown deployment, then the interfaces
+ * none of whose usages reaches a deployment of the application. In a group, the instances of one interface with the
+ * same attachment and name are one row with their count and their roles together.
+ */
+function groupByDeployment(rows: ApplicationInterfaceEntry[], t: TFunction): Array<Omit<Group, 'rows'> & { rows: TabRow[] }> {
   const groups = new Map<string, Group>();
   for (const row of rows) {
-    const key = !row.interface_instance_id ? NO_INSTANCE : row.deployment?.id ?? NO_DEPLOYMENT;
-    const group = groups.get(key) ?? { key, deployment: row.interface_instance_id ? row.deployment ?? null : null, rows: [] };
-    group.rows.push(row);
+    const key = !row.interface_instance_id ? NO_BINDING : row.deployment?.id ?? NO_DEPLOYMENT;
+    const group = groups.get(key) ?? { key, deployment: row.interface_instance_id ? row.deployment ?? null : null, rows: new Map() };
+    const rowKey = `${row.id}:${row.environment ?? ''}:${row.interface_instance_name?.trim() ?? ''}`;
+    const same = group.rows.get(rowKey);
+    if (same && row.interface_instance_id) {
+      same.instance_count += 1;
+      same.roles = ROLE_ORDER.filter((role) => same.roles?.includes(role) || row.roles?.includes(role));
+    } else if (!same) group.rows.set(rowKey, { ...row, instance_count: row.interface_instance_id ? 1 : 0 });
     groups.set(key, group);
   }
-  const rank = (group: Group) => (group.key === NO_INSTANCE ? 2 : group.deployment ? 0 : 1);
+  const rank = (group: Group) => (group.key === NO_BINDING ? 2 : group.deployment ? 0 : 1);
   return [...groups.values()].sort((a, b) => rank(a) - rank(b)
     || (a.deployment && b.deployment ? compareEnvironments(a.deployment.environment, b.deployment.environment)
-      || deploymentLabelFull(t, a.deployment).localeCompare(deploymentLabelFull(t, b.deployment), undefined, { sensitivity: 'base' }) : 0));
+      || deploymentLabelFull(t, a.deployment).localeCompare(deploymentLabelFull(t, b.deployment), undefined, { sensitivity: 'base' }) : 0))
+    .map((group) => ({ ...group, rows: [...group.rows.values()] }));
 }
 
+/** The roles its usages state, else those of the interface: its business ends, or its declared middleware. */
 function rolesOf(row: ApplicationInterfaceEntry, appId: string): EndRole[] {
   if (row.roles?.length) return row.roles;
-  if (row.source_application_id === appId) return ['source'];
-  if (row.target_application_id === appId) return ['target'];
-  return ['middleware'];
+  const declared = ROLE_ORDER.filter((role) => (role === 'source' ? row.source_application_id === appId
+    : role === 'target' ? row.target_application_id === appId : (row.middleware_application_ids ?? []).includes(appId)));
+  return declared.length ? declared : ['middleware'];
 }
 
-function InstanceCell({ row }: { row: ApplicationInterfaceEntry }) {
+function InstanceCell({ row }: { row: TabRow }) {
   const { t } = useTranslation(['it']);
   if (!row.interface_instance_id) return <>—</>;
   const attachment = environmentLabel((key) => t(key), row.environment);
@@ -95,7 +110,11 @@ function InstanceCell({ row }: { row: ApplicationInterfaceEntry }) {
     : '';
   return (
     <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
-      <span>{name || attachment}</span>
+      <span>
+        {row.instance_count > 1
+          ? t('workspace.application.interfaces.instances.together', { label: name || attachment, count: row.instance_count })
+          : name || attachment}
+      </span>
       {outside && name && (
         <Typography component="span" sx={(theme) => ({ fontSize: 12, color: theme.palette.kanap.text.tertiary })}>{attachment}</Typography>
       )}
@@ -109,7 +128,7 @@ function InstanceCell({ row }: { row: ApplicationInterfaceEntry }) {
 }
 
 function Rows({ appId, rows, interfaceHref, applicationHref }: {
-  appId: string; rows: ApplicationInterfaceEntry[]; interfaceHref: (id: string) => string; applicationHref: (id: string) => string;
+  appId: string; rows: TabRow[]; interfaceHref: (id: string) => string; applicationHref: (id: string) => string;
 }) {
   const { t } = useTranslation(['it', 'common']);
   const navigate = useNavigate();
@@ -144,7 +163,7 @@ function Rows({ appId, rows, interfaceHref, applicationHref }: {
             : `${row.source_application_name || '—'} → ${row.target_application_name || '—'}`;
           return (
             <TableRow
-              key={`${row.id}:${row.interface_instance_id ?? ''}:${row.deployment?.id ?? ''}`}
+              key={`${row.id}:${row.environment ?? ''}:${row.interface_instance_name?.trim() ?? ''}`}
               onClick={(event) => { if (!(event.target as HTMLElement).closest('a')) navigate(href); }}
             >
               <TableCell>
@@ -178,7 +197,8 @@ function Rows({ appId, rows, interfaceHref, applicationHref }: {
 /**
  * The Interfaces tab of an application on the interface model: one row per interface instance and deployment of
  * the application, grouped by that real deployment (an instance of another environment that uses it says so), then
- * the interfaces without instance. The tab's count stays the page's: distinct interfaces.
+ * the interfaces without a binding on the application. The tab's count stays the page's: distinct interfaces. A failed
+ * read is said above the rows it may leave outdated.
  */
 export default function ApplicationInterfacesTab({ appId, rows, loading, error, onRetry, interfaceHref, applicationHref }: {
   appId: string;
@@ -198,26 +218,25 @@ export default function ApplicationInterfacesTab({ appId, rows, loading, error, 
   if (loading) {
     return <Box sx={{ display: 'flex', py: 2 }}><CircularProgress size={20} aria-label={t('common:selects.loadingEllipsis')} /></Box>;
   }
-  if (error && rows.length === 0) {
-    if ((error as { response?: { status?: number } }).response?.status === 403) {
-      return <Typography sx={muted}>{t('workspace.application.interfaces.instances.withheld')}</Typography>;
-    }
-    return (
+  const failure = !error ? null : (error as { response?: { status?: number } }).response?.status === 403
+    ? <Typography sx={muted}>{t('workspace.application.interfaces.instances.withheld')}</Typography>
+    : (
       <Alert severity="error" action={<Button color="inherit" size="small" onClick={onRetry}>{t('common:buttons.retry')}</Button>}>
         {t('workspace.application.interfaces.loadFailed')}
       </Alert>
     );
-  }
+  if (failure && rows.length === 0) return failure;
   if (rows.length === 0) return <Typography sx={muted}>{t('workspace.application.interfaces.noInterfaces')}</Typography>;
 
   return (
     <Stack spacing={3}>
+      {failure}
       {groups.map((group, index) => (
         <Box key={group.key} component="section" aria-labelledby={`${titleId}-${index}`}>
-          <Box id={`${titleId}-${index}`} sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: 14, fontWeight: 500, mb: 1.25 }}>
+          <Box component="h3" id={`${titleId}-${index}`} sx={{ m: 0, mb: 1.25, fontFamily: MONO_FONT_FAMILY, fontSize: 14, fontWeight: 500 }}>
             {group.deployment
               ? <DeploymentLabel deployment={group.deployment} />
-              : t(`workspace.application.interfaces.instances.${group.key === NO_INSTANCE ? 'withoutInstance' : 'unknownDeployment'}`)}
+              : t(`workspace.application.interfaces.instances.${group.key === NO_BINDING ? 'noBindingHere' : 'unknownDeployment'}`)}
           </Box>
           <Rows appId={appId} rows={group.rows} interfaceHref={interfaceHref} applicationHref={applicationHref} />
         </Box>

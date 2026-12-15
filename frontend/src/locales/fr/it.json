@@ -1908,7 +1908,9 @@
             "target": "Cible"
           },
           "outside": "Rattachement {{environment}}, utilise ce déploiement {{used}}",
-          "withoutInstance": "Sans instance",
+          "noBindingHere": "Sans liaison sur cette application",
+          "together_one": "{{label}} · {{count}} instance",
+          "together_other": "{{label}} · {{count}} instances",
           "unknownDeployment": "Déploiement inconnu",
           "withheld": "Interfaces non lisibles avec vos droits."
         }

@@ -58,15 +58,28 @@ function renderTab(props: Partial<React.ComponentProps<typeof ApplicationInterfa
 
 const bodyRows = (region: HTMLElement) => within(region).getAllByRole('row').slice(1);
 
+const headings = () => screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+const cells = (row: HTMLElement) => within(row).getAllByRole('cell').map((cell) => cell.textContent);
+let consoleError: { mock: { calls: unknown[][] }; mockRestore: () => void };
+
 describe('ApplicationInterfacesTab', () => {
-  beforeEach(async () => { await i18n.changeLanguage('en'); });
-  afterEach(cleanup);
+  beforeEach(async () => {
+    await i18n.changeLanguage('en');
+    consoleError = vi.spyOn(console, 'error');
+  });
+  afterEach(() => {
+    cleanup();
+    // No row shares its key with another.
+    expect(consoleError.mock.calls.filter((call) => String(call[0]).includes('same key'))).toEqual([]);
+    consoleError.mockRestore();
+  });
 
   it('groups the rows by real deployment, tells two instances apart and marks the one from another environment', () => {
     renderTab();
     const regions = screen.getAllByRole('region');
+    expect(headings()).toEqual(['Prod', 'QA', 'No binding on this application']);
     expect(regions.map((region) => region.getAttribute('aria-labelledby') && document.getElementById(region.getAttribute('aria-labelledby')!)?.textContent))
-      .toEqual(['Prod', 'QA', 'Without instance']);
+      .toEqual(headings());
     const [prod, qa, none] = regions;
     // Two Prod instances on one deployment: two rows. The QA instance that uses Prod sits under Prod, with its environment and a marker.
     expect(bodyRows(prod).map((row) => within(row).getAllByRole('cell')[1].textContent)).toEqual(['North', 'South', 'AcceptanceQA']);
@@ -99,10 +112,75 @@ describe('ApplicationInterfacesTab', () => {
     expect(screen.queryByText('No interfaces found for this application.')).toBeNull();
   });
 
+  it('makes one row of the instances it cannot tell apart, with their count and roles, and keeps named ones apart', async () => {
+    const instance = (id: string, name: string | null, environment: string, roles: ApplicationInterfaceEntry['roles']) => entry({
+      ...INT31, environment, interface_instance_id: id, interface_instance_name: name, deployment: PROD, roles,
+    });
+    renderTab({ rows: [
+      instance('3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a', 'North', 'prod', ['source']),
+      instance('4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b', ' North ', 'prod', ['middleware']),
+      instance('5f6a7b8c-9d0e-4f1a-8b2c-3d4e5f6a7b8c', 'South', 'prod', ['source']),
+      instance('6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c9d', null, 'qa', ['source']),
+      instance('7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e', null, 'qa', ['source']),
+    ] });
+    const [prod] = screen.getAllByRole('region');
+    expect(bodyRows(prod).map(cells)).toEqual([
+      ['INT-31Movements', 'North · 2 instances', 'Source, Middleware', 'ERP', '—'],
+      ['INT-31Movements', 'South', 'Source', 'ERP', '—'],
+      ['INT-31Movements', 'QA · 2 instances', 'Source', 'ERP', '—'],
+    ]);
+    expect(within(prod).getAllByRole('img', { name: 'Environment QA, uses this Prod deployment' })).toHaveLength(1);
+    cleanup();
+    await i18n.changeLanguage('fr');
+    renderTab({ rows: [
+      instance('6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c9d', null, 'prod', ['source']),
+      instance('7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e', null, 'prod', ['source']),
+    ] });
+    expect(screen.getByText('Prod · 2 instances')).toBeInTheDocument();
+  });
+
+  it('names the roles of a middleware, and of an application at both ends, without roles from the server', () => {
+    const CRM = '8c9d0e1f-2a3b-4c4d-9e5f-6a7b8c9d0e1f';
+    renderTab({ rows: [
+      entry({ id: '9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a', name: 'Orders', interface_reference: 'INT-40',
+        source_application_id: ERP, source_application_name: 'ERP', target_application_id: CRM, target_application_name: 'CRM',
+        middleware_application_ids: [APP], middleware_application_names: ['DPI'], via_middleware: true,
+        interface_instance_id: '0e1f2a3b-4c5d-4e6f-9a7b-8c9d0e1f2a3b', deployment: PROD, roles: ['middleware'] }),
+      entry({ id: '1f2a3b4c-5d6e-4f7a-8b8c-9d0e1f2a3b4c', name: 'Loopback', interface_reference: 'INT-41',
+        target_application_id: APP, target_application_name: 'DPI',
+        interface_instance_id: '2a3b4c5d-6e7f-4a8b-9c9d-0e1f2a3b4c5d', deployment: PROD, roles: [] }),
+    ] });
+    const [prod] = screen.getAllByRole('region');
+    expect(bodyRows(prod).map(cells)).toEqual([
+      ['INT-40Orders', 'Prod', 'Middleware', 'ERP → CRM', '—'],
+      ['INT-41Loopback', 'Prod', 'Source, Target', 'DPI → DPI', '—'],
+    ]);
+    expect(within(prod).queryByRole('link', { name: /→/ })).toBeNull();
+  });
+
+  it('orders the deployments of one environment by their label, before the other environments', () => {
+    const deployment = (id: string, environment: string, name: string) => ({ id, application_id: APP, environment, name, companies: [], shared: true, alone: false });
+    const row = (instance: string, at: ReturnType<typeof deployment>) => entry({ ...INT31, environment: at.environment, interface_instance_id: instance, deployment: at, roles: ['source'] });
+    renderTab({ rows: [
+      row('3b4c5d6e-7f8a-4b9c-8d0e-1f2a3b4c5d6e', deployment('4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f', 'qa', 'Central')),
+      row('5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a', deployment('6e7f8a9b-0c1d-4e2f-9a3b-4c5d6e7f8a9b', 'prod', 'Europe')),
+      row('7f8a9b0c-1d2e-4f3a-8b4c-5d6e7f8a9b0c', deployment('8a9b0c1d-2e3f-4a4b-9c5d-6e7f8a9b0c1d', 'prod', 'Americas')),
+    ] });
+    expect(headings().map((text) => text?.split(' · ').slice(0, 2).join(' · '))).toEqual(['Prod · Americas', 'Prod · Europe', 'QA · Central']);
+  });
+
+  it('keeps the rows on screen when a new read fails, and says so', () => {
+    const onRetry = renderTab({ error: { response: { status: 500 } } });
+    expect(screen.getByText('The interfaces could not be loaded.')).toBeInTheDocument();
+    expect(headings()).toEqual(['Prod', 'QA', 'No binding on this application']);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
   it('speaks French', async () => {
     await i18n.changeLanguage('fr');
     renderTab();
-    expect(screen.getByText('Sans instance')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sans liaison sur cette application' })).toBeInTheDocument();
     expect(screen.getAllByRole('columnheader', { name: 'Rôle' })).toHaveLength(3);
     expect(screen.getByRole('img', { name: 'Rattachement QA, utilise ce déploiement Prod' })).toBeInTheDocument();
     expect(screen.getByText('Cible')).toBeInTheDocument();
