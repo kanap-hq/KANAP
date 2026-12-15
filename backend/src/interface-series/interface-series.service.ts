@@ -99,9 +99,10 @@ export type InterfaceSeriesPreview = {
   command: InterfaceSeriesCommand;
   /**
    * The shared step of the kept side: the model's, `promoted` when this series shares it first, with the
-   * model's bindings that become shared configurations and the model's flows the promotion reaches.
+   * model's bindings that become shared configurations, the model's flows the promotion reaches and the
+   * network links that move from a promoted binding to its configuration (their count, by binding).
    */
-  shared_leg: { id: string | null; promoted: boolean; model_binding_ids: string[]; interface_instances: SeriesInstanceRef[] } | null;
+  shared_leg: ({ id: string | null; promoted: boolean } & Promotion) | null;
   rows: InterfaceSeriesRowOutcome[];
   blockers: InterfaceChangeBlocker[];
   requires_confirmation: true;
@@ -172,7 +173,7 @@ function normalizeInstance(raw: unknown, at: string): InterfaceSeriesInstance {
   if (raws.length > MAX_BINDINGS) throw tooLarge(`${at}.bindings`, MAX_BINDINGS);
   const bindings = raws.map((binding, k) => normalizeBinding(binding, `${at}.bindings.${k}`));
   const twice = bindings.findIndex((binding, k) => bindings.findIndex((other) => other.leg_type === binding.leg_type) < k);
-  if (twice >= 0) throw tooLarge(`${at}.bindings.${twice}.leg_type`, 1);
+  if (twice >= 0) throw invalid(`${at}.bindings.${twice}.leg_type`);
   return compact({
     interface_instance_id: existing ? uuid(flow.interface_instance_id, `${at}.interface_instance_id`) : undefined,
     environment: flow.environment as string | undefined,
@@ -241,7 +242,7 @@ type Done = {
   sharedLegChange: InterfaceSeriesSharedLegChange | null;
 };
 type ModelBinding = { id: string; interface_leg_id: string; shared_config_id: string | null };
-type Promotion = { model_binding_ids: string[]; interface_instances: SeriesInstanceRef[] };
+type Promotion = { model_binding_ids: string[]; interface_instances: SeriesInstanceRef[]; links_moved: Array<{ model_binding_id: string; link_count: number }> };
 type Block = (row: number | null, code: string, message: string, params?: Record<string, unknown>) => void;
 
 @Injectable()
@@ -332,9 +333,11 @@ export class InterfaceSeriesService {
     const locked = await lockInterfaceInstances(mg, tenantId, interfaceIds, { sharing: { sharedLegIds: legIds, sharedConfigIds: configIds } });
     // Read again under the locks: the preview is composed on this state. What chose the locks must not have moved.
     const { model, keptType, keptLeg, modelBindings } = await this.readModel(mg, tenantId, command);
-    const lockKey = (read: typeof seen) => stable({ middleware: read.model.middleware_application_ids, leg: read.keptLeg?.shared_leg_id ?? null,
-      bindings: read.modelBindings.map((one) => [one.id, one.shared_config_id]) });
-    if (lockKey(seen) !== lockKey({ model, keptType, keptLeg, modelBindings })) throw retry();
+    // The deployments of the configurations read before the locks, as the sharing and flow commands check them.
+    const lockKey = (read: typeof seen, configDeployments: string[]) => stable({ middleware: read.model.middleware_application_ids,
+      leg: read.keptLeg?.shared_leg_id ?? null, bindings: read.modelBindings.map((one) => [one.id, one.shared_config_id]), deployments: uniq(configDeployments) });
+    const lockedDeployments = (locked.sharing?.configurations ?? []).flatMap((row) => [row.source_instance_id, row.target_instance_id]);
+    if (lockKey(seen, used.deployment_ids) !== lockKey({ model, keptType, keptLeg, modelBindings }, lockedDeployments)) throw retry();
     // The model's bindings a row may name: those of its kept step; only they reach the promotion.
     const promotable = modelBindings.filter((one) => keptLeg && one.interface_leg_id === keptLeg.id).map((one) => one.id);
 
@@ -431,7 +434,7 @@ export class InterfaceSeriesService {
         command,
         shared_leg: command.share_leg ? {
           id: keptLeg?.shared_leg_id ?? null, promoted: !keptLeg?.shared_leg_id,
-          model_binding_ids: promotion?.model_binding_ids ?? [], interface_instances: promotion?.interface_instances ?? [],
+          model_binding_ids: promotion?.model_binding_ids ?? [], interface_instances: promotion?.interface_instances ?? [], links_moved: promotion?.links_moved ?? [],
         } : null,
         rows: outcome(true), blockers, requires_confirmation: true, fingerprint,
       };
@@ -535,15 +538,25 @@ export class InterfaceSeriesService {
         if (shared) {
           definitionId = shared.result.creates.find((item) => item.table === 'interface_shared_legs')?.id ?? null;
           shared.result.creates.filter((item) => item.table === 'interface_shared_configs').forEach((item) => createdConfigs.add(item.id));
+          // A promoted binding's configuration is keyed `new:<binding id>` in the promotion's preview; the result lists the same items in order.
+          const bindingOf = new Map(shared.result.creates.map((item, k) => [item.id, shared.shown.creates[k].id.replace(/^new:/, '')]));
+          const moved = shared.shown.updates.filter((item) => item.table === 'interface_connection_links').map((item) => item.id);
+          // The network links of a promoted binding follow it to its configuration.
+          const links: Array<{ shared_config_id: string; count: number }> = moved.length ? await mg.query(
+            `SELECT shared_config_id, count(*)::int AS count FROM interface_connection_links
+              WHERE tenant_id = $1 AND id = ANY($2::uuid[]) GROUP BY shared_config_id`, [tenantId, moved],
+          ) : [];
           promotion = {
-            // A promoted binding's configuration is keyed `new:<binding id>` in the promotion's preview.
-            model_binding_ids: shared.shown.creates.filter((item) => item.table === 'interface_shared_configs').map((item) => item.id.replace(/^new:/, '')).sort(),
+            model_binding_ids: [...createdConfigs].map((id) => bindingOf.get(id)!).sort(),
             interface_instances: shared.shown.scope.interface_instances.map(({ id, environment }) => ({ id, environment })),
+            links_moved: links.map((row) => ({ model_binding_id: bindingOf.get(row.shared_config_id)!, link_count: row.count }))
+              .sort((a, b) => a.model_binding_id.localeCompare(b.model_binding_id)),
           };
         }
       }
-      if (!definitionId) return { done: [], definitionId, promotion, createdConfigs };
     }
+    // A promotion refused: each row still shows its INT, created or completed, without its flows.
+    const stopped = command.share_leg && keptType !== 'direct' && !definitionId;
     const modelIds = uniq(command.rows.flatMap((row) => row.instances.flatMap((flow) => flow.bindings.map((binding) => binding.model_binding_id))));
     const configOf = new Map<string, string | null>((modelIds.length ? await mg.query(
       'SELECT id, shared_config_id FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, modelIds],
@@ -563,6 +576,7 @@ export class InterfaceSeriesService {
         if (!created) continue;
         entry.interfaceId = created.id;
       }
+      if (stopped) continue;
       const interfaceId = entry.interfaceId;
       const legs = await readEffectiveLegs(mg, tenantId, [interfaceId]);
       const leg = legs.find((one) => one.leg_type === keptType);

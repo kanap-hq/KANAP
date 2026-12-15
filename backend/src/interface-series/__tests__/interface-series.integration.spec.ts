@@ -133,7 +133,7 @@ async function testYInBothDirections() {
         assert.deepEqual(shown.blockers, [], `${side} ${share}: no blocker`);
         // The promotion: the model's binding that becomes a configuration, and the model's flows it reaches.
         assert.deepEqual(shown.shared_leg, share
-          ? { id: null, promoted: true, model_binding_ids: [w.modelBinding(kept)], interface_instances: [{ id: w.modelFlow.id, environment: 'prod' }] } : null);
+          ? { id: null, promoted: true, model_binding_ids: [w.modelBinding(kept)], interface_instances: [{ id: w.modelFlow.id, environment: 'prod' }], links_moved: [] } : null);
         assert.deepEqual([shown.rows[0].interface, shown.rows[0].instances[0].id, shown.rows[0].shared_leg_change], [{ id: null, interface_reference: null, created: true }, null, null]);
         const keptBinding = (rows: typeof shown.rows) => rows[0].instances[0].bindings.find((binding) => binding.leg_type === kept)!;
         // A configuration the series creates has no id in the preview; the result gives it.
@@ -206,6 +206,7 @@ async function testCompletionsAndEmptyInterface() {
     assert.deepEqual(result.rows[0].interface, { id: existing.id, interface_reference: result.rows[0].interface.interface_reference, created: false });
     assert.deepEqual(result.rows[0].instances.map((flow) => [flow.id, flow.created, flow.bindings.length]), [[half.id, false, 2]]);
     assert.deepEqual([result.rows[1].interface.created, result.rows[1].instances], [true, []], 'an INT without flow');
+    assert.equal(result.rows[0].shared_leg_change, null, 'a completion without sharing leaves its step private');
     assert.deepEqual(result.rows[1].to_complete.map((item) => item.leg_type).sort(), ['load', 'transform'], 'its own steps are left to describe');
     // A row joining other applications than its INT, a flow of another INT: blocked, by row.
     const wrong = await w.preview(w.command([{ source_application_id: w.dpi, target_application_id: w.radio, interface_id: existing.id },
@@ -399,15 +400,23 @@ async function testCompletionWithSharing() {
     const existing = await w.intf('DPI → Pharma', w.dpi, w.pharma, w.eai);
     const sharing = (w.series as any).sharing;
     const original = sharing.preview.bind(sharing);
+    let hiddenOn = 'attach_leg';
     sharing.preview = async (body: any, ...rest: unknown[]) => {
       const preview = await original(body, ...rest);
-      return body.operation === 'attach_leg' ? { ...preview, losses: [{ interface_binding_id: randomUUID(), fields: ['endpoint'], connection_ids: null, connection_count: 0 }] } : preview;
+      return body.operation === hiddenOn ? { ...preview, losses: [{ interface_binding_id: randomUUID(), fields: ['endpoint'], connection_ids: null, connection_count: 0 }] } : preview;
     };
     const command = w.command([{ source_application_id: w.dpi, target_application_id: w.pharma, interface_id: existing.id }], { share_leg: true });
     const shown = await w.preview(command);
     assert.deepEqual(shown.blockers.map((item) => [item.code, item.params]),
       [['INTERFACE_SERIES_STEP_NEEDS_REVIEW', { operation: 'attach_leg', effects: ['losses'], row: 0 }]]);
     await refused(w, () => w.apply(command, shown.fingerprint), 400, 'INTERFACE_SERIES_STEP_NEEDS_REVIEW');
+    // A promotion that blocks: the series still shows each row's INT, without flows.
+    hiddenOn = 'promote_leg';
+    const both = w.command([{ source_application_id: w.dpi, target_application_id: w.radio, name: 'New' }, command.rows[0]], { share_leg: true });
+    const stopped = await w.preview(both);
+    assert.deepEqual(stopped.blockers.map((item) => [item.code, item.params]), [['INTERFACE_SERIES_STEP_NEEDS_REVIEW', { operation: 'promote_leg', effects: ['losses'] }]]);
+    assert.deepEqual(stopped.rows.map((row) => [row.interface.created, row.interface.id, row.instances]), [[true, null, []], [false, existing.id, []]]);
+    assert.deepEqual([stopped.shared_leg?.id, stopped.shared_leg?.promoted], [null, true]);
   });
 }
 
@@ -423,7 +432,7 @@ async function testBoundsAndDuplicates() {
       [[row([flow(0, [extractPrivate(w, w.dep.dpi), { leg_type: 'transform', source_instance_id: w.dep.eai, target_instance_id: w.dep.eai },
         loadPrivate(w, w.dep.pharma), { leg_type: 'direct', source_instance_id: w.dep.dpi, target_instance_id: w.dep.pharma }])])],
       'INTERFACE_SERIES_TOO_LARGE', 'rows.0.instances.0.bindings', { max: 3 }],
-      [[row([flow(0, [loadPrivate(w, w.dep.pharma), loadPrivate(w, w.dep.labo)])])], 'INTERFACE_SERIES_TOO_LARGE', 'rows.0.instances.0.bindings.1.leg_type', { max: 1 }],
+      [[row([flow(0, [loadPrivate(w, w.dep.pharma), loadPrivate(w, w.dep.labo)])])], 'INTERFACE_COMMAND_INVALID', 'rows.0.instances.0.bindings.1.leg_type', {}],
       // The same INT in two rows, the same flow twice, two new flows of one attachment and one name.
       [[row([], { name: undefined, interface_id: w.model.id, target_application_id: w.labo }), row([], { name: undefined, interface_id: w.model.id, target_application_id: w.labo })],
         'INTERFACE_COMMAND_INVALID', 'rows.1.interface_id', {}],
@@ -494,10 +503,13 @@ async function testOtherWorkspaceIds() {
 async function testStaleDefinition() {
   await inRolledBackTransaction(async (runner) => {
     const w = await setup(runner, 'stale-definition');
-    const first = await w.confirmed(w.command([{ source_application_id: w.dpi, target_application_id: w.pharma, name: 'Shared' }], { share_leg: true }));
+    // The model's step shared with a configuration; the series below names neither the configuration nor sharing.
+    await w.confirmed(w.command([{ source_application_id: w.dpi, target_application_id: w.pharma, name: 'Shared',
+      instances: [{ environment: 'prod', bindings: [{ leg_type: 'extract', model_binding_id: w.modelBinding('extract') }, loadPrivate(w, w.dep.pharma)] }] }], { share_leg: true }));
+    const [{ shared_config_id: config }] = await runner.query('SELECT shared_config_id FROM interface_bindings WHERE tenant_id = $1 AND id = $2', [w.tenantId, w.modelBinding('extract')]);
     const command = w.command([{ source_application_id: w.dpi, target_application_id: w.radio, name: 'Copied' }]);
     const shown = await w.preview(command);
-    await runner.query("UPDATE interface_shared_legs SET job_name = 'changed', updated_at = clock_timestamp() WHERE tenant_id = $1 AND id = $2", [w.tenantId, first.shared_leg_id]);
+    await runner.query('UPDATE interface_shared_configs SET updated_at = clock_timestamp() WHERE tenant_id = $1 AND id = $2', [w.tenantId, config]);
     await refused(w, () => w.apply(command, shown.fingerprint), 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED');
   });
 }
@@ -543,6 +555,69 @@ async function testErrorMidComposition() {
   });
 }
 
+const sharedRow = (w: World, target: string, deployment: string, name: string) => ({ source_application_id: w.dpi, target_application_id: target, name,
+  instances: [{ environment: 'prod', bindings: [{ leg_type: 'extract', model_binding_id: w.modelBinding('extract') }, loadPrivate(w, deployment)] }] });
+
+/** What chose the locks changed between the first read and the locks (a middleware, a configuration's deployment): 409 `retry`. */
+async function testRetryUnderLocks() {
+  for (const change of ['middleware', 'configuration'] as const) {
+    await inRolledBackTransaction(async (runner) => {
+      const w = await setup(runner, `retry-${change}`);
+      await w.confirmed(w.command([sharedRow(w, w.pharma, w.dep.pharma, 'First')], { share_leg: true }));
+      const [{ shared_config_id: config }] = await runner.query('SELECT shared_config_id FROM interface_bindings WHERE tenant_id = $1 AND id = $2', [w.tenantId, w.modelBinding('extract')]);
+      const other = change === 'middleware' ? await w.app('Bus') : await w.deploy(w.dpi);
+      const settings = (w.series as any).settings;
+      const original = settings.lockSettingsForWrite.bind(settings);
+      // The settings lock is the series' first lock: the change lands after its first read.
+      settings.lockSettingsForWrite = async (...args: unknown[]) => {
+        if (change === 'middleware') await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [w.tenantId, w.model.id, other]);
+        else await runner.query('UPDATE interface_shared_configs SET source_instance_id = $3 WHERE tenant_id = $1 AND id = $2', [w.tenantId, config, other]);
+        settings.lockSettingsForWrite = original;
+        return original(...args);
+      };
+      await assert.rejects(() => w.preview(w.command([sharedRow(w, w.radio, w.dep.radio, 'Next')], { share_leg: true })), (error: any) => {
+        assert.deepEqual([error.getStatus?.(), error.getResponse?.().code], [409, 'retry'], change);
+        return true;
+      });
+    });
+  }
+}
+
+/** A promoted model binding with a network link: the link moves to its configuration, and the preview says so. */
+async function testPromotionMovesLinks() {
+  await inRolledBackTransaction(async (runner) => {
+    const w = await setup(runner, 'links');
+    const [connection] = await runner.query(`INSERT INTO connections (tenant_id, name, topology) VALUES ($1, 'Cable', 'server_to_server') RETURNING id`, [w.tenantId]);
+    await runner.query('INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) VALUES ($1, $2, $3)', [w.tenantId, w.modelBinding('extract'), connection.id]);
+    const command = w.command([sharedRow(w, w.pharma, w.dep.pharma, 'Linked')], { share_leg: true });
+    const shown = await w.preview(command);
+    assert.deepEqual(shown.blockers, []);
+    assert.deepEqual(shown.shared_leg?.links_moved, [{ model_binding_id: w.modelBinding('extract'), link_count: 1 }]);
+    await w.apply(command, shown.fingerprint);
+    const [{ shared_config_id: config }] = await runner.query('SELECT shared_config_id FROM interface_bindings WHERE tenant_id = $1 AND id = $2', [w.tenantId, w.modelBinding('extract')]);
+    assert.deepEqual(await runner.query('SELECT interface_binding_id, shared_config_id FROM interface_connection_links WHERE tenant_id = $1 AND connection_id = $2', [w.tenantId, connection.id]),
+      [{ interface_binding_id: null, shared_config_id: config }], 'the link is on the configuration');
+  });
+}
+
+/** A completion with sharing when the model's step is already shared: no promotion, the completed INT attached. */
+async function testCompletionWhenAlreadyShared() {
+  await inRolledBackTransaction(async (runner) => {
+    const w = await setup(runner, 'already-shared');
+    const first = await w.confirmed(w.command([{ source_application_id: w.dpi, target_application_id: w.radio, name: 'First' }], { share_leg: true }));
+    const existing = await w.intf('DPI → Pharma', w.dpi, w.pharma, w.eai);
+    const half = await w.flow(existing.id, 'prod', [{ interface_leg_id: existing.leg('extract'), source_instance_id: w.dep.dpi, target_instance_id: w.dep.eai }]);
+    const command = w.command([{ source_application_id: w.dpi, target_application_id: w.pharma, interface_id: existing.id }], { share_leg: true });
+    const shown = await w.preview(command);
+    assert.deepEqual(shown.blockers, []);
+    assert.deepEqual(shown.shared_leg, { id: first.shared_leg_id, promoted: false, model_binding_ids: [], interface_instances: [], links_moved: [] });
+    assert.deepEqual(shown.rows[0].shared_leg_change, { differences: [], interface_instances: [{ id: half.id, environment: 'prod' }] });
+    await w.apply(command, shown.fingerprint);
+    const [leg] = await runner.query('SELECT shared_leg_id FROM interface_legs WHERE tenant_id = $1 AND id = $2', [w.tenantId, existing.leg('extract')]);
+    assert.equal(leg.shared_leg_id, first.shared_leg_id);
+  });
+}
+
 void runSpecs('interface-series.integration.spec', [
   ['the Y in both directions, shared or not', testYInBothDirections],
   ['flows across environments', testAcrossEnvironments],
@@ -552,6 +627,9 @@ void runSpecs('interface-series.integration.spec', [
   ['the model bindings a row names', testModelBindingsChecked],
   ['ids of another workspace', testOtherWorkspaceIds],
   ['a stale definition of the kept step', testStaleDefinition],
+  ['a change before the locks', testRetryUnderLocks],
+  ['a promotion moves network links', testPromotionMovesLinks],
+  ['a completion when the model step is shared', testCompletionWhenAlreadyShared],
   ['a model value out of the catalog', testModelValueOutOfCatalog],
   ['an error mid-composition', testErrorMidComposition],
   ['business codes', testBusinessCodes],

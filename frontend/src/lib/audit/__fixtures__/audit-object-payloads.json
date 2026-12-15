@@ -2592,13 +2592,18 @@
                   "name": null,
                   "created": true,
                   "bindings": [
-                    { "leg_type": "extract", "shared_config_id": "5a7c9e1b-3d5f-4a8c-9e2b-4d6f8a0c2e4b", "shared": true, "source_environment": "prod", "target_environment": "prod", "cross_environment": false, "outside_interface_instance_environment": false }
+                    { "leg_type": "extract", "shared_config_id": "5a7c9e1b-3d5f-4a8c-9e2b-4d6f8a0c2e4b", "shared": true, "source_environment": "prod", "target_environment": "prod", "cross_environment": false, "outside_interface_instance_environment": false },
+                    { "leg_type": "load", "shared_config_id": null, "shared": false, "source_environment": "prod", "target_environment": "prod", "cross_environment": false, "outside_interface_instance_environment": false }
                   ],
                   "signals": ["INTERFACE_PATH_MISSING_RELAY"]
                 }
               ],
               "shared_leg_change": null,
-              "to_complete": [{ "interface_instance_id": null, "environment": null, "leg_type": "transform" }],
+              "to_complete": [
+                { "interface_instance_id": null, "environment": null, "leg_type": "transform" },
+                { "interface_instance_id": null, "environment": null, "leg_type": "load" },
+                { "interface_instance_id": "9e1d3c5b-7a2f-4c6e-8b0d-2f4a6c8e0b1d", "environment": "prod", "leg_type": "transform" }
+              ],
               "not_copied": ["endpoints", "transformation", "mapping", "network_links", "dependencies"]
             }
           ]
