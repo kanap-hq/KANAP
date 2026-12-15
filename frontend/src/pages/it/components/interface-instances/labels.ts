@@ -82,7 +82,7 @@ export function pathOf(legs: ReadonlyArray<{ id: string }>, endsOf: (legId: stri
   return { environment: attachment, stops, crossEnvironment, outsideInstance };
 }
 
-export type GapKey ='crossEnvironment' | 'outsideInstance' | 'productionOutsideProduction';
+export type GapKey = 'crossEnvironment' | 'outsideInstance' | 'productionOutsideProduction';
 
 /** The environment gaps of a binding, as the path labels name them; production outside production included. */
 export function gapKeys(flags: { cross_environment: boolean | null; outside_interface_instance_environment: boolean | null;

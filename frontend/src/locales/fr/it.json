@@ -3291,8 +3291,9 @@
           "wrongApplication": "Ce déploiement n'appartient pas à l'application de cette extrémité.",
           "middlewareNotDeclared": "Ce déploiement n'appartient à aucun middleware de l'interface.",
           "legOutOfRoute": "Ce tronçon ne correspond plus à la route de l'interface.",
-          "deploymentNotFound": "Un déploiement de cette liaison n'existe plus.",
-          "bindingTakenHere": "Une autre instance de ce rattachement occupe déjà ce tronçon."
+          "bindingTakenHere": "Une autre instance de ce rattachement occupe déjà ce tronçon.",
+          "cellMiddleware": "Une liaison de ce tronçon utilise un autre middleware que sa demi-interface.",
+          "cellApplication": "Une liaison de ce tronçon utilise une autre application métier que sa demi-interface."
         },
         "add": "Ajouter une instance",
         "addIn": "Ajouter une instance au rattachement {{environment}}",
@@ -3303,16 +3304,21 @@
           "useSuggestion": "Utiliser",
           "useSuggestionFor": "Utiliser la suggestion pour {{role}}",
           "showOthers": "Voir les autres environnements",
-          "onlyEnvironment": "Seulement {{environment}}",
           "loadFailed": "Les déploiements n'ont pas pu être lus.",
           "addBinding": "Ajouter une liaison : {{name}}",
           "removeTitle": "Retirer la liaison {{name}} ?",
           "conflicts": {
             "path": "Le tronçon voisin de l'instance utilise un déploiement que cette extrémité ne peut pas prendre.",
             "none": "Aucun déploiement ne peut être choisi pour cette extrémité.",
-            "noneIn": "Aucun déploiement ne peut être choisi dans l'environnement {{environment}}."
-          }
-        }
+            "noneIn": "Aucun déploiement ne peut être choisi dans l'environnement {{environment}}.",
+            "pathElsewhere": "Le tronçon voisin de l'instance impose un déploiement d'un autre environnement, proposé avec les autres environnements."
+          },
+          "roleSource": "{{role}} · source",
+          "roleTarget": "{{role}} · cible"
+        },
+        "attachment": "Rattachement",
+        "choose": "Choisir",
+        "changedMeanwhile": "Cet élément a changé entre-temps. L'interface affiche maintenant son état actuel."
       }
     },
     "location": {

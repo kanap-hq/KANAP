@@ -3291,8 +3291,9 @@
           "wrongApplication": "Este despliegue no pertenece a la aplicación de este extremo.",
           "middlewareNotDeclared": "Este despliegue no pertenece a ningún middleware de la interfaz.",
           "legOutOfRoute": "Este tramo ya no corresponde a la ruta de la interfaz.",
-          "deploymentNotFound": "Un despliegue de este enlace ya no existe.",
-          "bindingTakenHere": "Otra instancia de este entorno ya ocupa este tramo."
+          "bindingTakenHere": "Otra instancia de este entorno ya ocupa este tramo.",
+          "cellMiddleware": "Un enlace de este tramo usa otro middleware que su media interfaz.",
+          "cellApplication": "Un enlace de este tramo usa otra aplicación de negocio que su media interfaz."
         },
         "add": "Añadir una instancia",
         "addIn": "Añadir una instancia en {{environment}}",
@@ -3303,16 +3304,21 @@
           "useSuggestion": "Usar",
           "useSuggestionFor": "Usar la sugerencia para {{role}}",
           "showOthers": "Ver los otros entornos",
-          "onlyEnvironment": "Solo {{environment}}",
           "loadFailed": "No se pudieron leer los despliegues.",
           "addBinding": "Añadir un enlace: {{name}}",
           "removeTitle": "¿Retirar el enlace {{name}}?",
           "conflicts": {
             "path": "El tramo contiguo de la instancia usa un despliegue que este extremo no puede tomar.",
             "none": "No se puede elegir ningún despliegue para este extremo.",
-            "noneIn": "No se puede elegir ningún despliegue en {{environment}}."
-          }
-        }
+            "noneIn": "No se puede elegir ningún despliegue en {{environment}}.",
+            "pathElsewhere": "El tramo contiguo de la instancia exige un despliegue de otro entorno, listado con los otros entornos."
+          },
+          "roleSource": "{{role}} · origen",
+          "roleTarget": "{{role}} · destino"
+        },
+        "attachment": "Entorno",
+        "choose": "Elegir",
+        "changedMeanwhile": "Este elemento cambió mientras tanto. La interfaz muestra ahora su estado actual."
       }
     },
     "location": {

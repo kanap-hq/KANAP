@@ -23,6 +23,7 @@ export type InstanceUsage = InterfaceBindingValues & {
   target_deployment: UsageDeployment | null;
   cross_environment: boolean | null;
   outside_interface_instance_environment: boolean | null;
+  integration_tool_application_name?: string | null;
 };
 
 /** One interface instance of the same read. */

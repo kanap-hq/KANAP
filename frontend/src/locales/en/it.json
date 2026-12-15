@@ -3291,8 +3291,9 @@
           "wrongApplication": "This deployment does not belong to the application of this end.",
           "middlewareNotDeclared": "This deployment does not belong to a middleware of the interface.",
           "legOutOfRoute": "This leg no longer fits the route of the interface.",
-          "deploymentNotFound": "A deployment of this binding no longer exists.",
-          "bindingTakenHere": "Another instance of this environment already holds this leg."
+          "bindingTakenHere": "Another instance of this environment already holds this leg.",
+          "cellMiddleware": "A binding of this leg uses another middleware than its half-interface.",
+          "cellApplication": "A binding of this leg uses another business application than its half-interface."
         },
         "add": "Add an instance",
         "addIn": "Add an instance in {{environment}}",
@@ -3303,16 +3304,21 @@
           "useSuggestion": "Use",
           "useSuggestionFor": "Use the suggestion for {{role}}",
           "showOthers": "See the other environments",
-          "onlyEnvironment": "Only {{environment}}",
           "loadFailed": "The deployments could not be read.",
           "addBinding": "Add a binding: {{name}}",
           "removeTitle": "Remove the binding {{name}}?",
           "conflicts": {
             "path": "The adjacent leg of the instance uses a deployment this end cannot take.",
             "none": "No deployment can be chosen for this end.",
-            "noneIn": "No deployment can be chosen in {{environment}}."
-          }
-        }
+            "noneIn": "No deployment can be chosen in {{environment}}.",
+            "pathElsewhere": "The adjacent leg of the instance requires a deployment from another environment, listed with the other environments."
+          },
+          "roleSource": "{{role}} · source",
+          "roleTarget": "{{role}} · target"
+        },
+        "attachment": "Environment",
+        "choose": "Choose",
+        "changedMeanwhile": "This changed meanwhile. The interface now shows its current state."
       }
     },
     "location": {

@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Button, Divider, IconButton, ListSubheader, Menu, MenuItem, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { EnvironmentGap, InterfaceChangeBlocker, InterfaceInstanceChangePreview, InterfaceInstanceCommand } from '../../../../api/endpoints/interfaceChanges';
 import InterfaceChangeDialog from '../../../../components/interface-changes/InterfaceChangeDialog';
@@ -12,10 +13,11 @@ import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import { getRoleLabel } from '../InterfaceBindingsMatrix';
 import AddInstanceDialog from './AddInstanceDialog';
 import BindingDialog from './BindingDialog';
+import { LEG_CHOICES_KEY } from './DeploymentPairFields';
 import InstanceEditDialog from './InstanceEditDialog';
 import type { InterfaceLegRow } from './InterfaceInstancesMatrix';
 import { deploymentText, gapKeys, instanceLabel, restrictionText, usageText } from './labels';
-import type { InstanceUsage, InterfaceInstanceRow, InterfaceInstancesRead } from './types';
+import type { BindingEnds, InstanceUsage, InterfaceInstanceRow, InterfaceInstancesRead } from './types';
 
 const listSx = { m: 0, pl: 2.5, fontSize: 13 } as const;
 const textSx = { fontSize: 13 } as const;
@@ -28,8 +30,11 @@ const PATH_BLOCKERS: Record<string, string> = {
   INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED: 'middlewareNotDeclared',
   INTERFACE_PATH_LEG_OUT_OF_ROUTE: 'legOutOfRoute',
   INTERFACE_PATH_FOREIGN_LEG: 'legOutOfRoute',
-  INTERFACE_BINDING_DEPLOYMENT_NOT_FOUND: 'deploymentNotFound',
+  INTERFACE_SHARING_CELL_MIDDLEWARE: 'cellMiddleware',
+  INTERFACE_SHARING_CELL_APPLICATION: 'cellApplication',
 };
+/** Refusals of what was removed or moved meanwhile: the window says so and the interface is read again. */
+const GONE = ['INTERFACE_BINDING_NOT_FOUND', 'INTERFACE_INSTANCE_NOT_FOUND', 'INTERFACE_BINDING_DEPLOYMENT_NOT_FOUND'];
 type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: InstanceUsage | null };
 
 /**
@@ -51,7 +56,22 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
   const [cell, setCell] = React.useState<Cell | null>(null);
   const [adding, setAdding] = React.useState<{ environment: string | null } | null>(null);
   const [command, setCommand] = React.useState<InterfaceInstanceCommand | null>(null);
-  const change = useInterfaceChange<InterfaceInstanceCommand>(() => { setEditing(null); setCell(null); setAdding(null); onApplied(); });
+  // The ends the last write named, as the person chose them: a refusal names them.
+  const [sentEnds, setSentEnds] = React.useState<BindingEnds | null>(null);
+  const queryClient = useQueryClient();
+  const reread = React.useRef(onApplied);
+  React.useEffect(() => { reread.current = onApplied; });
+  const interfaceId = data?.id;
+  const readAgain = React.useCallback(() => {
+    // The deployments a cell may name follow from its instance's other bindings: read them again too.
+    void queryClient.invalidateQueries({ queryKey: [LEG_CHOICES_KEY, interfaceId] });
+    reread.current();
+  }, [queryClient, interfaceId]);
+  const change = useInterfaceChange<InterfaceInstanceCommand>(() => { setEditing(null); setCell(null); setAdding(null); readAgain(); });
+  const gone = !!change.errorCode && GONE.includes(change.errorCode);
+  React.useEffect(() => { if (gone) readAgain(); }, [gone, readAgain]);
+  const shownChange = { ...change, error: gone ? t(`${base}.changedMeanwhile`)
+    : change.errorCode === 'INTERFACE_COMMAND_INVALID' ? t('components.interfaceChanges.failed') : change.error };
 
   const instances = data?.instances ?? [];
   const companies = data?.effective_companies ?? [];
@@ -67,7 +87,7 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
   const cellName = (row: InterfaceInstanceRow, leg: { leg_type: InterfaceLegRow['leg_type'] }) => `${legTypeLabel(t, leg.leg_type)} · ${instanceLabel(t, row, instances)}`;
 
   const preview = (next: InterfaceInstanceCommand) => { setAnchor(null); setCommand(next); change.requestPreview(next); };
-  const save = (next: InterfaceInstanceCommand) => { setCommand(next); void change.apply(next); };
+  const save = (next: InterfaceInstanceCommand, ends: BindingEnds | null = null) => { setCommand(next); setSentEnds(ends); void change.apply(next); };
 
   const removesInstance = (shown: InterfaceInstanceChangePreview) => shown.removes.some((item) => item.table === 'interface_instances');
   const effects = (shown: InterfaceInstanceChangePreview) => {
@@ -139,11 +159,16 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
       // The deployment as the matrix names it; the server's label is not shown.
       const side = params.side === 'source' || params.side === 'target' ? params.side : null;
       const companiesText = typeof params.companies === 'string' ? params.companies : '';
-      if (!usage || !side) return t(`${base}.blockers.deploymentOutOfRuleUnnamed`, { companies: companiesText });
-      return t(`${base}.blockers.deploymentOutOfRule`, {
-        leg: legTypeLabel(t, usage.leg_type), companies: companiesText,
-        deployment: deploymentText(t, usage[`${side}_application_name`], usage[`${side}_deployment`]),
-      });
+      // The deployment the command names, else the stored one.
+      const sent = side && sentEnds?.[side];
+      const named = sent && command && (command.operation === 'create_binding' || command.operation === 'create_instance'
+        || (command.operation === 'update_binding' && command[`${side}_instance_id`] === sent.id));
+      const leg = usage?.leg_type ?? legs.get(command?.operation === 'create_binding' ? command.interface_leg_id
+        : command?.operation === 'create_instance' ? command.bindings[0]?.interface_leg_id ?? '' : '')?.leg_type;
+      const deployment = named ? deploymentText(t, sent.application_name, sent)
+        : usage && side ? deploymentText(t, usage[`${side}_application_name`], usage[`${side}_deployment`]) : null;
+      if (!deployment || !leg) return t(`${base}.blockers.deploymentOutOfRuleUnnamed`, { companies: companiesText });
+      return t(`${base}.blockers.deploymentOutOfRule`, { leg: legTypeLabel(t, leg), companies: companiesText, deployment });
     }
     if (code === 'INTERFACE_BINDING_TAKEN') return usage ? t(`${base}.blockers.bindingTaken`, { binding: usageText(t, usage) }) : t(`${base}.blockers.bindingTakenHere`);
     return null;
@@ -175,8 +200,9 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
     const leg = legs.get(usage.interface_leg_id ?? '');
     return leg ? renderCellAction(row, leg, usage) : null;
   };
-  const tabAction = <Button variant="action" size="small" onClick={() => setAdding({ environment: null })}>{t(`${base}.add`)}</Button>;
-  const renderGroupAction = (environment: string) => (
+  // An instance starts with a binding: an interface without legs offers none.
+  const tabAction = ordered.length > 0 && <Button variant="action" size="small" onClick={() => setAdding({ environment: null })}>{t(`${base}.add`)}</Button>;
+  const renderGroupAction = (environment: string) => ordered.length > 0 && (
     <IconButton size="small" sx={iconSx} aria-label={t(`${base}.addIn`, { environment: environmentLabel(t, environment) })}
       onClick={() => setAdding({ environment })}>
       <AddIcon sx={{ fontSize: 16 }} />
@@ -198,6 +224,11 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
       <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
         <MenuItem onClick={() => { setEditing(menuInstance); setAnchor(null); }}>{t('common:buttons.edit')}</MenuItem>
+        {menuInstance && ordered.filter((leg) => !menuInstance.usages.some((row) => row.interface_leg_id === leg.id)).map((leg) => (
+          <MenuItem key={leg.id} onClick={() => { setCell({ instance: menuInstance, leg, usage: null }); setAnchor(null); }}>
+            {t(`${base}.path.addBinding`, { name: legTypeLabel(t, leg.leg_type) })}
+          </MenuItem>
+        ))}
         <Divider />
         <ListSubheader sx={{ lineHeight: '28px' }}>{t(`${base}.moveTo`)}</ListSubheader>
         {menuInstance && APPLICATION_ENVIRONMENTS.filter((env) => env.value !== menuInstance.environment).map((env) => (
@@ -233,7 +264,7 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
           companies={companies} saving={change.applying} onSave={save} onClose={() => setEditing(null)} />
       )}
       <InterfaceChangeDialog<InterfaceInstanceCommand>
-        change={change}
+        change={shownChange}
         title={title()}
         subtitle={subtitle}
         confirmLabel={operation === 'delete_instance' ? t('common:buttons.delete') : operation === 'reclassify_instance' ? t(`${base}.move`)
