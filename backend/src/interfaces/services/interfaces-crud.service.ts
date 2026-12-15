@@ -17,8 +17,11 @@ import { InterfaceAttachment } from '../interface-attachment.entity';
 import { InterfaceDataResidency } from '../interface-data-residency.entity';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { lockInterfaceInstances } from '../interface-instance-write';
+import { routeChangeNeedsPreview } from '../interface-route-change';
+import { followConnectionRiskModes, readConnectionLinks, writeConnectionLinkEffects } from '../../interface-bindings/connection-link-effects';
+import { applicationConflict } from '../../applications/application-rules';
 import { Application } from '../../applications/application.entity';
-import { AuditService, AuditSourceOptions } from '../../audit/audit.service';
+import { AuditService, AuditSourceOptions, writeAuditLogs } from '../../audit/audit.service';
 import { withSavepoint } from '../../common/savepoint.util';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { IntegratedDocumentsService } from '../../knowledge/integrated-documents.service';
@@ -434,6 +437,10 @@ export class InterfacesCrudService extends InterfacesBaseService {
       where: { tenant_id: tenantId, id: interfaceDbId }, lock: { mode: 'pessimistic_write' },
     });
     if (!existing) throw new NotFoundException('Interface not found');
+    // A route, source, target or middleware change on shared or several flows goes through its preview.
+    if (routing && await routeChangeNeedsPreview(mg, tenantId, existing, body)) {
+      throw applicationConflict('INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED', 'This change reaches shared or several flows of the interface. Preview it before applying it.');
+    }
     const before = { ...existing };
     if (has('name')) {
       existing.name = this.normalizeRequiredText(body.name, 'name');
@@ -469,9 +476,15 @@ export class InterfacesCrudService extends InterfacesBaseService {
         // Replacing the legs cascades to the bindings. Keep the environment identities until
         // the replacement has finished so cleanup can record the actual removals once.
         const parents = await lockInterfaceInstances(mg, tenantId, [existing.id]);
+        const bindingIds: Array<{ id: string }> = await mg.query(
+          'SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2', [existing.tenant_id, existing.id],
+        );
+        const links = bindingIds.length ? await readConnectionLinks(mg, existing.tenant_id, { bindingIds: bindingIds.map((row) => row.id) }) : [];
         existing.integration_route_type = nextRoute;
         await this.createDefaultLegs(existing, tenantId, mg);
         await parents.cleanup(userId, 'route_changed', opts?.audit);
+        // The private network links went with the bindings: their history, and a connection left without links is `manual` again.
+        if (links.length) await writeConnectionLinkEffects(mg, existing.tenant_id, { removed: links }, userId, opts?.audit);
       }
     }
     if (has('lifecycle')) {
@@ -613,9 +626,16 @@ export class InterfacesCrudService extends InterfacesBaseService {
       manager: mg,
       checkAccess: false,
     });
+    // The connections of its private links, locked with its instances: one left without links is `manual` again.
+    const linked: Array<{ connection_id: string }> = count ? await mg.query(
+      `SELECT DISTINCT l.connection_id FROM interface_connection_links l
+         JOIN interface_bindings b ON b.tenant_id = l.tenant_id AND b.id = l.interface_binding_id
+        WHERE l.tenant_id = $1 AND b.interface_id = $2`, [existing.tenant_id, interfaceDbId],
+    ) : [];
     // A whole interface has one delete entry. Its own foreign keys remove the
     // environments, bindings and private connection links together.
     await this.getRepo(mg).delete({ tenant_id: existing.tenant_id, id: interfaceDbId });
+    const source = opts?.audit ? { source: opts.audit.source, sourceRef: opts.audit.sourceRef ?? null } : {};
     await this.audit.log(
       {
         table: 'interfaces',
@@ -624,10 +644,14 @@ export class InterfacesCrudService extends InterfacesBaseService {
         before: existing,
         after: null,
         userId,
-        ...(opts?.audit ? { source: opts.audit.source, sourceRef: opts.audit.sourceRef ?? null } : {}),
+        ...source,
       },
       { manager: mg },
     );
+    if (linked.length) {
+      const modes = await followConnectionRiskModes(mg, existing.tenant_id, [], linked.map((row) => row.connection_id));
+      await writeAuditLogs(mg, modes.map((row) => ({ table: 'connections', recordId: row.id, action: 'update', before: row.before, after: row.after, userId, ...source })));
+    }
     return { deleted: true, bindingsDeleted: count };
   }
 
