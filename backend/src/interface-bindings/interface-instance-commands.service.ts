@@ -146,8 +146,8 @@ function normalizeField(key: string, value: unknown, at: string, items: Shape): 
     if (!Array.isArray(value) || value.length === 0) throw items === BINDING_SHAPE ? bindingRequired() : invalid(at);
     const out = value.map((binding, i) => normalizeObject(binding, items, `${at}.${i}`))
       .map((binding, i) => (items === BINDING_SHAPE ? sharedOrPrivate(binding, `${at}.${i}.`) : binding));
-    const ids = out.map((edit) => edit.interface_binding_id);
-    const twice = ids.findIndex((id, i) => id && ids.indexOf(id) < i);
+    const seen = new Set<unknown>();
+    const twice = out.findIndex(({ interface_binding_id: id }) => id && (seen.has(id) || !seen.add(id)));
     if (twice >= 0) throw invalid(`${at}.${twice}.interface_binding_id`);
     return out;
   }

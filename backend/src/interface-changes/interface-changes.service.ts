@@ -8,7 +8,7 @@ import {
 } from '../interface-bindings/interface-instance-commands.service';
 import { InterfaceSharingCommandsService, type InterfaceSharingCommand } from '../interface-bindings/interface-sharing-commands.service';
 import { InterfaceRouteChangeService } from '../interfaces/interface-route-change';
-import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
+import { ENVIRONMENTS, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 
 type Family = 'instance' | 'sharing' | 'route' | 'deployment';
 type Operation = InterfaceInstanceCommand['operation'] | InterfaceSharingCommand['operation']
@@ -48,9 +48,10 @@ function envelope(body: unknown): { command: Record<string, unknown>; family: Fa
   return { command, family: FAMILIES[operation as Operation], fingerprint: fingerprintOf(body.fingerprint) };
 }
 
-/** The body of an instance route: the command's fields, less those the path gives, and the fingerprint. */
+/** The body of an instance route, an object: the command's fields, less those the path gives, and the fingerprint. */
 function routeBody(body: unknown, fromPath: string[]): { fields: Record<string, unknown>; fingerprint: string | null } {
-  const { fingerprint, ...fields } = isObject(body) ? body : {};
+  if (!isObject(body)) throw invalid('command');
+  const { fingerprint, ...fields } = body;
   const named = ['operation', ...fromPath].find((key) => key in fields);
   if (named) throw invalid(named);
   return { fields, fingerprint: fingerprintOf(fingerprint) };
@@ -105,8 +106,11 @@ export class InterfaceChangesService {
    */
   async updateInstance(interfaceId: string, instanceId: string, body: unknown, actor: InterfaceUsageReader, opts: InterfaceChangeOptions) {
     const { fields, fingerprint } = routeBody(body, ['interface_instance_id']);
+    // The environment first, read as both commands read it: a catalog value, exactly.
+    const environment = Object.hasOwn(fields, 'environment');
+    if (environment && !(ENVIRONMENTS as readonly unknown[]).includes(fields.environment)) throw invalid('environment');
     const instance = await this.instanceOf(interfaceId, instanceId, actor, opts.manager);
-    const reclassify = fields.environment !== undefined && fields.environment !== instance.environment;
+    const reclassify = environment && fields.environment !== instance.environment;
     const other = Object.keys(fields).find((key) => key !== 'environment');
     if (reclassify && other) throw invalid(other);
     const command = reclassify

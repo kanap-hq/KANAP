@@ -19,6 +19,7 @@ import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
 import { buildAccessTokenPayload } from '../../auth/auth.service';
 import { StripeConfigService } from '../../billing/stripe/stripe.config';
+import { createBodyParsers } from '../../common/body-parsers';
 import { ListContextsService } from '../../common/list-context/list-contexts.service';
 import { useRequestPipeline } from '../../common/request-pipeline';
 import { StorageService } from '../../common/storage/storage.service';
@@ -53,7 +54,8 @@ import { InterfaceChangesService } from '../interface-changes.service';
 // commit, rollback on a refusal). Closed by the switch: 403 `FEATURE_DISABLED` before anything
 // else, the public routes unchanged. Open: one operation of each family by preview then apply,
 // the refusals passed through, nothing written on a refusal, one history reference per apply,
-// the rights of each profile, another workspace, and the instance routes.
+// long, misread and non-object bodies, the rights of each profile (shared deletions: administrators),
+// another workspace, and the instance routes.
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || `interface-changes-${randomUUID()}`;
 process.env.RATE_LIMIT_ENABLED = 'false';
@@ -67,7 +69,7 @@ const deployments = new AppInstancesService(dataSource.getRepository(AppInstance
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 1000 }])],
   // The order of the application module: interfaces, bindings, then the changes.
-  controllers: [InterfacesController, InterfaceBindingsController, InterfaceChangesController],
+  controllers: [InterfacesController, InterfaceBindingsController, InterfaceChangesController, ConfigController],
   providers: [
     { provide: InterfacesService, useValue: new InterfacesService({} as any, fixtures.crud, {} as any, {} as any) },
     { provide: InterfaceBindingsService, useValue: fixtures.bindings },
@@ -111,10 +113,12 @@ async function waitForIdlePool() {
   assert.fail(`a request left a connection out of the pool (total ${pool.totalCount}, idle ${pool.idleCount})`);
 }
 
-async function call(method: string, path: string, person: Person | null, body?: unknown): Promise<Answer> {
-  const headers: Record<string, string> = { 'x-probe-tenant': person?.tenant_id ?? w.tenantId, 'content-type': 'application/json' };
+/** A JSON body, or with another `type` the body as it is. */
+async function call(method: string, path: string, person: Person | null, body?: unknown, type = 'application/json'): Promise<Answer> {
+  const headers: Record<string, string> = { 'x-probe-tenant': person?.tenant_id ?? w.tenantId, 'content-type': type };
   if (person) headers.authorization = `Bearer ${jwt.sign(buildAccessTokenPayload(person), process.env.JWT_SECRET as string, { expiresIn: '10m' })}`;
-  const res = await fetch(`${base}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
+  const sent = body === undefined ? undefined : type === 'application/json' ? JSON.stringify(body) : String(body);
+  const res = await fetch(`${base}${path}`, { method, headers, body: sent, signal: AbortSignal.timeout(15_000) });
   const text = await res.text();
   await waitForIdlePool();
   let parsed: any = null;
@@ -151,6 +155,12 @@ const auditIds = async (tenantId: string): Promise<Set<string>> =>
   new Set((await read(tenantId, 'SELECT id FROM audit_log WHERE tenant_id = $1', [tenantId])).map((row: { id: string }) => row.id));
 
 const command = (body: Record<string, unknown>) => ({ command: body });
+/** A preview, then its apply with the preview's fingerprint. */
+async function confirmed(person: Person, body: Record<string, unknown>): Promise<Answer> {
+  const preview = await call('POST', '/interfaces/changes/preview', person, command(body));
+  expectAnswer(preview, 200, null, `${body.operation} preview`);
+  return call('POST', '/interfaces/changes/apply', person, { ...command(body), fingerprint: preview.body.fingerprint });
+}
 const createFlow = (environment: string, bindings: object[], name: string | null = null) =>
   ({ operation: 'create_instance', interface_id: w.intf, environment, name, bindings });
 
@@ -208,6 +218,18 @@ async function publicReads() {
   return { detail: detail.body, list: list.body };
 }
 
+/** Routes of the interfaces controller beside the new ones: a copy's preview, an empty bulk delete, a read. */
+async function neighbourRoutes() {
+  const answers = [
+    await call('POST', `/interfaces/${w.invoices}/duplicate/preview`, w.member, {}),
+    await call('DELETE', '/interfaces/bulk', w.admin, { ids: [] }),
+    await call('GET', `/interfaces/${w.invoices}`, w.member),
+  ];
+  // The copy's preview asks for a company: its refusal is the interfaces controller's own.
+  assert.deepEqual(answers.map((res) => [res.status, res.body?.code ?? null]), [[400, 'INTERFACE_COMPANY_INVALID'], [200, null], [200, null]]);
+  return answers.map(({ status, body }) => ({ status, body }));
+}
+
 /** The PATCH of a binding of today: its value changed, nothing else. */
 async function publicPatch(notes: string) {
   const patch = await call('PATCH', `/interface-bindings/${w.binding}`, w.member, { env_notes: notes });
@@ -229,15 +251,16 @@ async function closed() {
   const off = await publicReads();
   const on = await withTargetModel(true, publicReads);
   assert.deepEqual(on, off, 'the public reads answer the same, open or closed');
+  assert.deepEqual(await withTargetModel(true, neighbourRoutes), await neighbourRoutes(), 'the neighbour routes answer the same, open or closed');
   await publicPatch('closed');
   await withTargetModel(true, () => publicPatch('open'));
 }
 
 async function publicConfig() {
   for (const enabled of [false, true]) {
-    await withTargetModel(enabled, async () => {
-      assert.equal(new ConfigController().getPublicConfig().features.interfaceTargetModel, enabled);
-    });
+    const res = await withTargetModel(enabled, () => call('GET', '/config/public', null));
+    expectAnswer(res, 200, null, 'GET /config/public without a token');
+    assert.equal(res.body.features.interfaceTargetModel, enabled);
   }
 }
 
@@ -306,6 +329,10 @@ async function malformed() {
   const before = await counts(w.tenantId);
   const cases: Array<[unknown, string]> = [
     [command({ operation: 'rename_everything' }), 'operation'],
+    [command({ operation: 'constructor' }), 'operation'],
+    [command({ operation: '__proto__' }), 'operation'],
+    [command({ operation: 'toString' }), 'operation'],
+    [{ command: [{ operation: 'delete_instance', interface_instance_id: w.prodFlow }] }, 'command'],
     [command({ interface_id: w.intf }), 'operation'],
     [{ command: 'create_instance' }, 'command'],
     [{}, 'command'],
@@ -322,6 +349,66 @@ async function malformed() {
     }
   }
   assert.deepEqual(await counts(w.tenantId), before, 'nothing written');
+}
+
+/** Bodies of every size and shape: a long list checked in linear time, an environment read first, a body that is not an object. */
+async function bodies() {
+  const before = await counts(w.tenantId);
+  const edits = Array.from({ length: 50_000 }, () => ({ interface_binding_id: randomUUID() }));
+  const started = Date.now();
+  const long = await call('POST', '/interfaces/changes/apply', w.member, command({ operation: 'update_bindings', interface_instance_id: w.prodFlow, bindings: edits }));
+  expectAnswer(long, 404, 'INTERFACE_BINDING_NOT_FOUND', 'update_bindings with 50,000 bindings');
+  assert.ok(Date.now() - started < 2000, `50,000 bindings took ${Date.now() - started} ms`);
+  const twice = await call('POST', '/interfaces/changes/apply', w.member,
+    command({ operation: 'update_bindings', interface_instance_id: w.prodFlow, bindings: [edits[0], edits[1], edits[0]] }));
+  expectAnswer(twice, 400, 'INTERFACE_COMMAND_INVALID', 'a binding named twice');
+  assert.equal(twice.body.params.field, 'bindings.2.interface_binding_id');
+
+  // PATCH of a flow: the environment is checked first, as the commands read it.
+  const flow = `/interfaces/${w.intf}/instances/${w.prodFlow}`;
+  for (const body of [{ environment: 'PROD', name: 'Renamed' }, { environment: null, name: 'Renamed' }, { environment: 'Prod' }]) {
+    const res = await call('PATCH', flow, w.member, body);
+    expectAnswer(res, 400, 'INTERFACE_COMMAND_INVALID', `PATCH ${JSON.stringify(body)}`);
+    assert.equal(res.body.params.field, 'environment', res.text);
+  }
+  // A body that is not an object, on the flow routes.
+  for (const [method, path, body, type] of [
+    ['POST', `/interfaces/${w.intf}/instances`, [], undefined],
+    ['PATCH', flow, [{ name: 'Renamed' }], undefined],
+    ['PATCH', flow, 'name=Renamed', 'text/plain'],
+  ] as Array<[string, string, unknown, string | undefined]>) {
+    const res = await call(method, path, w.member, body, type);
+    expectAnswer(res, 400, 'INTERFACE_COMMAND_INVALID', `${method} ${path} with ${JSON.stringify(body)}`);
+    assert.equal(res.body.params.field, 'command', res.text);
+  }
+  const fingerprints = await call('DELETE', `${flow}?fingerprint=a&fingerprint=b`, w.member);
+  expectAnswer(fingerprints, 400, 'INTERFACE_COMMAND_INVALID', 'DELETE with two fingerprints');
+  assert.equal(fingerprints.body.params.field, 'fingerprint');
+  assert.deepEqual(await counts(w.tenantId), before, 'nothing written');
+}
+
+/** A shared configuration and a shared leg are deleted by an Applications administrator only. */
+async function sharedDeletes() {
+  const leg = await confirmed(w.member, { operation: 'create_shared_leg', name: 'Spare extract', leg_type: 'extract', business_application_id: w.source,
+    middleware_application_id: w.hub, trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' });
+  expectAnswer(leg, 200, null, 'create_shared_leg');
+  const legId = leg.body.creates.find((item: { table: string }) => item.table === 'interface_shared_legs').id;
+  const config = await confirmed(w.member, { operation: 'create_shared_config', shared_leg_id: legId,
+    source_instance_id: w.route.qaExtract.source_instance_id, target_instance_id: w.route.qaExtract.target_instance_id });
+  expectAnswer(config, 200, null, 'create_shared_config');
+  const configId = config.body.creates.find((item: { table: string }) => item.table === 'interface_shared_configs').id;
+  for (const [deletion, table, id] of [
+    [{ operation: 'delete_shared_config', shared_config_id: configId }, 'interface_shared_configs', configId],
+    [{ operation: 'delete_shared_leg', shared_leg_id: legId }, 'interface_shared_legs', legId],
+  ] as Array<[Record<string, unknown>, string, string]>) {
+    const before = await counts(w.tenantId);
+    for (const path of ['/interfaces/changes/preview', '/interfaces/changes/apply']) {
+      expectAnswer(await call('POST', path, w.member, command(deletion)), 403, 'MODULE_RIGHT_REQUIRED', `${deletion.operation} by a member`);
+    }
+    assert.deepEqual(await counts(w.tenantId), before, 'nothing written');
+    expectAnswer(await confirmed(w.admin, deletion), 200, null, `${deletion.operation} by an administrator`);
+    assert.deepEqual(await read(w.tenantId, `SELECT id FROM ${table} WHERE tenant_id = $1 AND id = $2`, [w.tenantId, id]), []);
+  }
 }
 
 async function rights() {
@@ -393,7 +480,9 @@ async function run() {
   const tenants = [await createRaceTenant('interface-changes'), await createRaceTenant('interface-changes-other')];
   try {
     w = await setup(tenants[0], tenants[1]);
-    app = await NestFactory.create(InterfaceChangesProbeModule, { logger: false });
+    app = await NestFactory.create(InterfaceChangesProbeModule, { logger: false, bodyParser: false });
+    // The body parsers of main.ts (a JSON body up to 20 MB).
+    app.use(...createBodyParsers());
     // The tenant middleware's job, from a header: the token must name the same tenant.
     app.use((req: any, _res: any, next: () => void) => {
       const header = req.headers['x-probe-tenant'];
@@ -409,7 +498,9 @@ async function run() {
       ['GET /config/public tells the switch', publicConfig],
       ['open: one operation of each family, the refusals passed through', () => withTargetModel(true, families)],
       ['open: an unknown operation and malformed commands', () => withTargetModel(true, malformed)],
+      ['open: long, misread and non-object bodies', () => withTargetModel(true, bodies)],
       ['open: the rights of each profile', () => withTargetModel(true, rights)],
+      ['open: shared deletions by an administrator only', () => withTargetModel(true, sharedDeletes)],
       ['open: another workspace finds nothing', () => withTargetModel(true, otherWorkspace)],
       ['open: the instance routes', () => withTargetModel(true, instanceRoutes)],
     ];

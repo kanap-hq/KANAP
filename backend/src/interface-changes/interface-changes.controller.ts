@@ -16,7 +16,7 @@ function options(ctx: TenantRequest): InterfaceChangeOptions {
 
 /**
  * The commands of the interface model being built: a preview, then its application with the
- * preview's fingerprint. Closed (403 `FEATURE_DISABLED`, before any other check) until the model
+ * preview's fingerprint. Closed (403 `FEATURE_DISABLED`, before authentication and rights) until the model
  * opens. Applications member: each service checks the author again. The static `changes/*` paths
  * meet no `:id` route of the interfaces controller, which has no two-segment POST on them.
  */
