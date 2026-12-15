@@ -17,6 +17,7 @@ import { assertBindingInRule, bindingDeploymentChoices, lockBindingWrite, readRu
 import { readEffectiveBindings, type EffectiveBinding } from '../interfaces/interface-usage-read';
 import { assertInterfaceUsageReader, usageResponse, type InterfaceDetailOptions, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { readLegDeploymentChoices, type LegDeploymentContext } from './leg-deployment-choices';
+import { connectionLinkUsagesSql, readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
 
 export type BindingLifecycle = string;
 
@@ -71,6 +72,23 @@ function linkResponse({ shared_config_id, private_binding, ...link }: InterfaceC
 }
 
 type WriteOptions = { manager?: EntityManager; audit?: AuditSourceOptions };
+
+/** A network link of a binding, as the historical list gives it (stored risk values). */
+export type BindingLink = {
+  id: string;
+  interface_binding_id: string;
+  connection_id: string;
+  notes: string | null;
+  connection: {
+    id: string; connection_reference: string; name: string; topology: string; lifecycle: string;
+    criticality: string; data_class: string; contains_pii: boolean;
+  };
+};
+export type TargetBindingLinkOptions = { manager?: EntityManager; usageReader: InterfaceUsageReader };
+export type TargetBindingLinks = {
+  items: Array<BindingLink & { owner: 'binding' | 'shared_config'; shared_config_id: string | null; usage_count: number }>;
+  withheld: 'infrastructure' | null;
+};
 
 @Injectable()
 export class InterfaceBindingsService {
@@ -403,22 +421,43 @@ export class InterfaceBindingsService {
     return { deleted: true };
   }
 
+  /**
+   * The network links of a binding, through both owners: its own links, or those of the shared
+   * configuration it uses. With a usage reader (server side only), each link also gives its owner
+   * and the usages of the physical link (`usage_count`), and nothing without Infrastructure (`withheld`).
+   */
+  listConnectionLinks(bindingId: string, tenantId: string, opts: TargetBindingLinkOptions): Promise<TargetBindingLinks>;
+  listConnectionLinks(bindingId: string, tenantId: string, opts?: { manager?: EntityManager; usageReader?: undefined }):
+    Promise<{ items: BindingLink[] }>;
   async listConnectionLinks(
-    bindingId: string,
-    tenantId: string,
-    opts?: { manager?: EntityManager },
-  ) {
+    bindingId: string, tenantId: string, opts?: InterfaceDetailOptions,
+  ): Promise<TargetBindingLinks | { items: BindingLink[] }> {
     if (!tenantId) throw new BadRequestException('Tenant context is required');
     const mg = opts?.manager ?? this.repo.manager;
+    const reader = opts?.usageReader;
+    if (reader) {
+      await assertInterfaceUsageReader(mg, reader);
+      tenantId = reader.tenantId;
+    }
 
     const binding = await this.getRepo(mg).findOne({ where: { tenant_id: tenantId, id: bindingId } });
     if (!binding) throw new NotFoundException('Binding not found');
+    if (reader && !(await readCrossReadAccess(mg, reader)).infrastructure) {
+      return { items: [], withheld: 'infrastructure' as const };
+    }
 
+    // The usages of each physical link, counted through the same reader (target projection only).
+    const usageCount = reader
+      ? `, (SELECT count(v.interface_binding_id)::int FROM (${connectionLinkUsagesSql('$1')}) v WHERE v.link_id = u.link_id) AS usage_count`
+      : '';
     const rows: Array<{
       id: string;
       interface_binding_id: string;
       connection_id: string;
       notes: string | null;
+      owner: 'binding' | 'shared_config';
+      shared_config_id: string | null;
+      usage_count?: number;
       connection_reference: string;
       name: string;
       topology: string;
@@ -427,42 +466,37 @@ export class InterfaceBindingsService {
       data_class: string;
       contains_pii: boolean;
     }> = await mg.query(
-      `SELECT
-         l.id,
-         l.interface_binding_id,
-         l.connection_id,
-         l.notes,
-         c.connection_reference,
-         c.name,
-         c.topology,
-         c.lifecycle,
-         c.criticality,
-         c.data_class,
-         c.contains_pii
-       FROM interface_connection_links l
-       JOIN connections c ON c.tenant_id = l.tenant_id AND c.id = l.connection_id
-       WHERE l.tenant_id = $2 AND l.interface_binding_id = $1
-       ORDER BY c.name ASC, c.connection_reference ASC`,
-      [bindingId, tenantId],
+      `SELECT u.link_id AS id, u.interface_binding_id, u.connection_id, u.notes, u.owner, u.shared_config_id${usageCount},
+              c.connection_reference, c.name, c.topology, c.lifecycle, c.criticality, c.data_class, c.contains_pii
+         FROM (${connectionLinkUsagesSql('$1')}) u
+         JOIN connections c ON c.tenant_id = u.tenant_id AND c.id = u.connection_id
+        WHERE u.interface_binding_id = $2
+        ORDER BY c.name ASC, c.connection_reference ASC, u.link_id`,
+      [tenantId, bindingId],
     );
 
+    const items: BindingLink[] = rows.map((r) => ({
+      id: r.id,
+      interface_binding_id: r.interface_binding_id,
+      connection_id: r.connection_id,
+      notes: r.notes,
+      connection: {
+        id: r.connection_id,
+        connection_reference: r.connection_reference,
+        name: r.name,
+        topology: r.topology,
+        lifecycle: r.lifecycle,
+        criticality: r.criticality,
+        data_class: r.data_class,
+        contains_pii: r.contains_pii,
+      },
+    }));
+    if (!reader) return { items };
     return {
-      items: rows.map((r) => ({
-        id: r.id,
-        interface_binding_id: r.interface_binding_id,
-        connection_id: r.connection_id,
-        notes: r.notes,
-        connection: {
-          id: r.connection_id,
-          connection_reference: r.connection_reference,
-          name: r.name,
-          topology: r.topology,
-          lifecycle: r.lifecycle,
-          criticality: r.criticality,
-          data_class: r.data_class,
-          contains_pii: r.contains_pii,
-        },
+      items: items.map((item, i) => ({
+        ...item, owner: rows[i].owner, shared_config_id: rows[i].shared_config_id, usage_count: rows[i].usage_count ?? 0,
       })),
+      withheld: null,
     };
   }
 

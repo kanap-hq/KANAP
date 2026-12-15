@@ -3,7 +3,10 @@ import { EntityManager } from 'typeorm';
 import { ParticipationAccessScope } from '../../auth/business-contributor-scope';
 import { Application } from '../application.entity';
 import { ApplicationLink } from '../application-link.entity';
-import { ApplicationsListService } from './applications-list.service';
+import {
+  ApplicationsListService, type HistoricalMapSummary, type HistoricalMapSummaryOptions, type MapSummaryOptions,
+  type TargetMapSummary, type TargetMapSummaryOptions,
+} from './applications-list.service';
 import { ApplicationsCrudService } from './applications-crud.service';
 import { ApplicationsOwnersService, type ApplicationAudienceInput } from './applications-owners.service';
 import { ApplicationsInstancesService } from './applications-instances.service';
@@ -78,7 +81,10 @@ export class ApplicationsService {
     return this.listService.listFilterValues(query, opts);
   }
 
-  mapSummary(id: string, opts?: ServiceOpts) {
+  mapSummary(id: string, opts: TargetMapSummaryOptions): TargetMapSummary;
+  mapSummary(id: string, opts?: HistoricalMapSummaryOptions): HistoricalMapSummary;
+  mapSummary(id: string, opts?: MapSummaryOptions): ReturnType<ApplicationsListService['mapSummary']>;
+  mapSummary(id: string, opts?: MapSummaryOptions) {
     return this.listService.mapSummary(id, opts);
   }
 

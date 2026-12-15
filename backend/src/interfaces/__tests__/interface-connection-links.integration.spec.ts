@@ -7,6 +7,7 @@ import { Application } from '../../applications/application.entity';
 import { AuditService } from '../../audit/audit.service';
 import { AuditLog } from '../../audit/audit.entity';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
+import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
 import type { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
@@ -72,8 +73,17 @@ async function run() {
       [tenantId, iface.bindingId, connectionId],
     );
 
+    await runner.query(
+      `INSERT INTO connection_protocols (tenant_id, connection_id, connection_type_code) VALUES ($1, $2, 'sftp'), ($1, $2, 'https')`,
+      [tenantId, connectionId],
+    );
+    await runner.query(
+      `UPDATE connections SET source_entity_code = ' HQ ', destination_entity_code = 'Plant' WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, connectionId],
+    );
+
     const manager = runner.manager;
-    const itOpsSettings = { getSettings: async () => ({ entities: [] }) } as unknown as ItOpsSettingsService;
+    const itOpsSettings = { getSettings: async () => ({ entities: [{ code: 'hq', label: 'Head office' }] }) } as unknown as ItOpsSettingsService;
     const service = new InterfaceBindingsManagementService(
       manager.getRepository(InterfaceEntity),
       manager.getRepository(InterfaceLeg),
@@ -92,6 +102,36 @@ async function run() {
       [...items[0].connection.server_ids].sort(),
       [source, destination, firewall, extra].sort(),
     );
+
+    // The historical response, field for field and in its order, without any key of the target projection.
+    const [stored] = await runner.query(
+      `SELECT l.id AS link_id, c.connection_reference, c.lifecycle, c.risk_mode, b.status
+         FROM interface_connection_links l
+         JOIN connections c ON c.tenant_id = l.tenant_id AND c.id = l.connection_id
+         JOIN interface_bindings b ON b.tenant_id = l.tenant_id AND b.id = l.interface_binding_id
+        WHERE l.tenant_id = $1 AND l.connection_id = $2`,
+      [tenantId, connectionId],
+    );
+    const expected = {
+      id: stored.link_id, binding_id: iface.bindingId, environment: 'prod', leg_type: 'direct',
+      binding_status: normalizeBindingLifecycle(stored.status),
+      connection: {
+        id: connectionId, connection_reference: stored.connection_reference, name: 'Paris to Gouda', topology: 'server_to_server',
+        lifecycle: stored.lifecycle, criticality: null, data_class: null, contains_pii: false, risk_mode: stored.risk_mode || 'manual',
+        protocol_codes: ['https', 'sftp'], source_server_id: source, destination_server_id: destination,
+        source_asset_id: source, destination_asset_id: destination, source_entity_code: 'hq', destination_entity_code: 'plant',
+        source_server_name: 'par-app-01', destination_server_name: 'gou-wms-01', source_is_cluster: false, destination_is_cluster: false,
+        source_entity_label: 'Head office', destination_entity_label: 'Plant', server_ids: items[0].connection.server_ids,
+      },
+    };
+    assert.deepEqual(items, [expected]);
+    assert.deepEqual(Object.keys(items[0]), Object.keys(expected));
+    assert.deepEqual(Object.keys(items[0].connection), Object.keys(expected.connection));
+    // Values slipped into the query change nothing.
+    const smuggled = await service.listConnectionLinksForInterface(iface.id, tenantId, {
+      environment: 'prod', usageReader: { tenantId, isAdmin: true }, interfaceInstanceSelection: { environment: 'dev' }, withheld: 'infrastructure',
+    }, { manager });
+    assert.deepEqual(smuggled, { items });
 
     // A destination cluster and a hop cluster reach the servers through their members in service;
     // the retired members stay out.
