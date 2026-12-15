@@ -3451,6 +3451,25 @@
     },
     "deploymentLabel": {
       "allCompanies": "toutes les sociétés"
+    },
+    "interfaceChanges": {
+      "failed": "Le changement n'a pas pu être fait.",
+      "changed": "La situation a changé. Vérifiez cet aperçu avant de confirmer.",
+      "zones": {
+        "effects": "Ce qui change",
+        "gaps": "Environnements",
+        "blockers": "Ce qui empêche ce changement"
+      }
+    },
+    "interfacePath": {
+      "instance": "Instance {{environment}}",
+      "missingLink": "Maillon manquant",
+      "unknownEnvironment": "environnement inconnu",
+      "gaps": {
+        "crossEnvironment": "Franchit un environnement",
+        "outsideInstance": "Utilise un environnement hors de son rattachement",
+        "productionOutsideProduction": "Production utilisée hors production"
+      }
     }
   },
   "enums": {
