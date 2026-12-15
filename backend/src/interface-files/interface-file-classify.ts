@@ -124,8 +124,6 @@ class FileClassifier {
   private readonly byCode: Map<string, Iface>;
   /** `new:<line>` to the label of its row, which names it in an answer. */
   private readonly labelOfHandle = new Map<string, string>();
-  /** The stored business codes a row of the file changes or clears. */
-  private readonly freedCodes = new Set<string>();
 
   constructor(private readonly state: InterfaceFileState) {
     this.byReference = new Map(state.interfaces.map((i) => [i.reference, i]));
@@ -147,12 +145,6 @@ class FileClassifier {
       }
     }
     const autos = new Set<string>();
-    for (const [row, type] of typed) {
-      const number = type === 'interface' ? parseReferenceNumber(row.cells.ref, 'INT', { prefixRequired: true }) : null;
-      const stored = number === null ? undefined : this.byReference.get(`INT-${number}`);
-      const code = readImportCell(row.cells.business_code);
-      if (stored?.business_code && (code.kind === 'clear' || (code.kind === 'value' && code.text !== stored.business_code))) this.freedCodes.add(stored.business_code);
-    }
     for (const kind of ORDER) {
       const classified = new Map<CsvDataRow, Classified>();
       for (const [row, type] of typed) {
@@ -394,9 +386,10 @@ class FileClassifier {
         { value: code!, candidates: uncoded.map((i) => i.reference).join(', ') });
     }
     stored ??= this.pick(code ? byCode : byName, 'ref', code ?? name ?? '', (i) => i.reference);
-    // A code another stored interface keeps: two interfaces would share it.
+    // A code another stored interface holds, even when the file takes it from that one: the load writes row after row,
+    // two interfaces would hold it for a moment. Moving a code takes two files.
     const holder = code && code !== stored?.business_code ? this.byCode.get(code) : undefined;
-    if (holder && holder.id !== stored?.id && !this.freedCodes.has(code!)) {
+    if (holder && holder.id !== stored?.id) {
       refuse('INTERFACE_FILE_CODE_TAKEN', 'business_code', `${holder.reference} already has the business code "${code}".`, { value: code!, interface: holder.reference });
     }
     const taken = code && code !== stored?.business_code ? code : undefined;

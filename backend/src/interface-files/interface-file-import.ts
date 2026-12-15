@@ -78,7 +78,9 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
   const deployments = cells('source_deployment', 'target_deployment').map(readDeploymentDesignation).filter((read) => read !== null);
   const companies = [...cells('companies').flatMap((text) => readDesignationList('company', text)), ...deployments.flatMap((read) => read.companies)];
   const uuids = [...new Set(cells('ref', 'definition', 'configuration', 'instance').filter((text) => isUuid(text)).map((text) => text.toLowerCase()))];
-  const names = [...new Set(cells('name').map(nameKey))];
+  // A name is a natural key on its own row type only: an interface row's name never reads a definition.
+  const names = (type: InterfaceFileRowType) => [...new Set(rows.filter((row) => row.cells.row_type?.trim().toLowerCase() === type)
+    .map((row) => nameKey(row.cells.name)).filter(Boolean))];
   const q = <T>(sql: string, params: unknown[]): Promise<T[]> => mg.query(sql, [tenantId, ...params]);
 
   const applications = await q<InterfaceFileState['applications'][number]>(
@@ -105,7 +107,7 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
     [[...interfaceTexts, ...references('INT', interfaceTexts.map((text) => {
       const number = parseReferenceNumber(text, 'INT', { prefixRequired: true });
       return number === null ? null : { number };
-    }))], names, uuids]);
+    }))], names('interface'), uuids]);
   const interfaceIds = interfaces.map((row) => row.id);
   const instances = await q<InterfaceFileState['instances'][number]>(
     `SELECT p.id, p.interface_id, p.environment, p.name, p.lifecycle,
@@ -121,7 +123,7 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
     `SELECT sl.id, sl.name, sl.leg_type, sl.business_application_id, sl.middleware_application_id, sl.trigger_type, sl.integration_pattern,
             sl.data_format, sl.job_name
        FROM interface_shared_legs sl WHERE sl.tenant_id = $1 AND (sl.id = ANY($2::uuid[]) OR lower(btrim(sl.name)) = ANY($3::text[]))`,
-    [[...uuids, ...legs.flatMap((leg) => (leg.shared_leg_id ? [leg.shared_leg_id] : []))], names]);
+    [[...uuids, ...legs.flatMap((leg) => (leg.shared_leg_id ? [leg.shared_leg_id] : []))], names('definition')]);
   const configurations = await q<InterfaceFileState['configurations'][number]>(
     `SELECT c.id, c.shared_leg_id, c.source_instance_id, c.target_instance_id, ${technical('c')}
        FROM interface_shared_configs c WHERE c.tenant_id = $1 AND (c.id = ANY($2::uuid[]) OR c.shared_leg_id = ANY($3::uuid[]))`,

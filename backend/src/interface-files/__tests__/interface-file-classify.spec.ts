@@ -276,12 +276,15 @@ function interfaceCodes() {
   // Two labelled rows of one business code.
   assert.deepEqual(outcomes(classify({ row_type: 'interface', ref: '#a', business_code: 'NEW-3', name: 'One', ...coded },
     { row_type: 'interface', ref: '#b', business_code: 'NEW-3', name: 'Two', ...coded })), ['error INTERFACE_FILE_DUPLICATE_ROW', 'error INTERFACE_FILE_DUPLICATE_ROW']);
-  // A code a row gives: one row only, and never the code another stored interface keeps, unless the file frees it.
+  // A code a row gives: one row only, and never the code another stored interface holds, even one the file takes from it (two files).
   const moved = { row_type: 'interface', ref: 'INT-7', business_code: 'MOVED' };
   assert.deepEqual(outcomes(classify(moved, { row_type: 'interface', business_code: 'MOVED', name: 'Fresh', ...coded })),
     ['error INTERFACE_FILE_DUPLICATE_ROW', 'error INTERFACE_FILE_DUPLICATE_ROW']);
   assert.equal(one({ ...moved, business_code: 'IF-1' }), 'error INTERFACE_FILE_CODE_TAKEN business_code');
-  assert.deepEqual(outcomes(classify({ ...moved, business_code: 'IF-1' }, edit('i1', { business_code: 'IF-1B' }))), ['update', 'update']);
+  assert.deepEqual(outcomes(classify({ ...moved, business_code: 'IF-1' }, edit('i1', { business_code: 'IF-1B' }))), ['error INTERFACE_FILE_CODE_TAKEN business_code', 'update']);
+  // A swap of two codes: both refused.
+  assert.deepEqual(outcomes(classify(edit('i1', { business_code: 'INT-007' }), { row_type: 'interface', ref: 'INT-2', business_code: 'IF-1' })),
+    ['error INTERFACE_FILE_CODE_TAKEN business_code', 'error INTERFACE_FILE_CODE_TAKEN business_code']);
   // An interface the file creates is named in candidates by its label, else its line.
   for (const [ref, name] of [['#mine', '#mine'], ['', '2']]) {
     const results = classify({ row_type: 'interface', ref, business_code: 'INT-008', name: 'Late', ...coded }, { row_type: 'instance', interface: 'INT-008', environment: 'prod' });

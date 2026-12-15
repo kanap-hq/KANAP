@@ -607,6 +607,25 @@ async function volume(tenantId: string) {
 
 // The load ------------------------------------------------------------------------------------------------
 
+/** A transaction of another connection, in the workspace. */
+async function holder(tenantId: string): Promise<QueryRunner> {
+  const runner = dataSource.createQueryRunner();
+  await runner.connect();
+  await runner.startTransaction();
+  await runner.query("SELECT set_config('app.current_tenant', $1, true)", [tenantId]);
+  return runner;
+}
+/** The lock waits of the given kinds in this database, once `want` of them are there or after 15 s. */
+async function waiters(kinds: string[], want: number): Promise<number> {
+  const deadline = Date.now() + 15_000;
+  for (;;) {
+    const [row] = await dataSource.query(`SELECT count(*)::int AS n FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+      WHERE NOT l.granted AND l.locktype = ANY($1) AND a.datname = current_database()`, [kinds]);
+    if (row.n >= want || Date.now() > deadline) return row.n;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
 const IMPORT = '/interface-files/import';
 const LOAD = '/interface-files/import?dryRun=false';
 /** A check, then its load on the check's fingerprint. */
@@ -648,6 +667,9 @@ async function loadExported() {
   assert.deepEqual(loaded, { status: 201, body: { ...check(23, { unchanged: 23 }).body, dryRun: false } });
   assert.deepEqual(await stored(w.tenantId), { ...before, audit: String(Number(before.audit) + 1), imports: String(Number(before.imports) + 1) },
     'no command ran: one import entry, nothing else');
+  // The import entry: the list, the file, the counts; written for the load alone.
+  const entries = await seed(w.tenantId, (runner) => runner.query("SELECT after_json FROM audit_log WHERE tenant_id = $1 AND action = 'import'", [w.tenantId]));
+  assert.deepEqual(entries.map((row: any) => row.after_json), [{ list: 'interface_files', filename: 'interfaces.csv', rows: 23, inserted: 0, updated: 0, unchanged: 23 }]);
 }
 
 /** A file written by hand: what the check shows is what the load writes; loaded again, it creates nothing. */
@@ -710,6 +732,8 @@ async function loadRefusals() {
   const good = line('interface', { ref: w.refs.a, name: 'Orders renamed' });
   const mixed = await upload(LOAD, w.member, csv([good, line('instance', { interface: w.refs.a, environment: 'mars' })]));
   assert.deepEqual([mixed.status, mixed.body.updated, mixed.body.errors.map((error: any) => [error.row, error.code])], [400, 1, [[3, 'INTERFACE_FILE_VALUE_INVALID']]]);
+  const [kept] = await seed(w.tenantId, (runner) => runner.query('SELECT name FROM interfaces WHERE tenant_id = $1 AND interface_reference = $2', [w.tenantId, w.refs.a]));
+  assert.equal(kept.name, 'Orders', 'the valid update of a refused load is not kept');
   // Refused by the commands, on their rows: a category the catalog does not know, a leg the route has not.
   const commands = await upload(IMPORT, w.member, csv([
     line('interface', { ref: w.refs.c, data_category: 'nonsense' }),
@@ -761,8 +785,16 @@ async function loadRace() {
   const content = handWritten('IF-RACE');
   await upload(IMPORT, w.member, content);
   const shown = fingerprint;
-  const answers = await Promise.all([1, 2].map(() => upload(LOAD, w.member, content, 'interfaces.csv', { fingerprint: shown })));
-  assert.deepEqual(answers.map((answer) => [answer.status, answer.body.code ?? null]).sort(), [[201, null], [409, 'INTERFACE_CHANGE_PREVIEW_CHANGED']]);
+  // The workspace lock held elsewhere: both loads wait on it together, then pass one after the other.
+  const held = await holder(w.tenantId);
+  await held.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`interface_file:${w.tenantId}`]);
+  const pending = Promise.all([1, 2].map(() => upload(LOAD, w.member, content, 'interfaces.csv', { fingerprint: shown })));
+  assert.equal(await waiters(['advisory'], 2), 2, 'both loads wait on the workspace lock');
+  await held.commitTransaction();
+  await held.release();
+  const answers = await pending;
+  assert.deepEqual(answers.map((answer) => [answer.status, answer.body.code ?? null, !!answer.body.preview]).sort(),
+    [[201, null, false], [409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', true]]);
   const [count] = await seed(w.tenantId, (runner) => runner.query("SELECT count(*)::int AS n FROM interfaces WHERE tenant_id = $1 AND interface_id = 'IF-RACE'", [w.tenantId]));
   assert.equal(count.n, 1);
 }
@@ -790,10 +822,46 @@ async function loadVolume(n: number) {
 }
 
 async function loadBound() {
-  const rows = Array.from({ length: 501 }, (_, i) => line('interface', { name: `Bound ${i}`, business_purpose: 'x', data_category: 'transactional',
+  const rows = Array.from({ length: 101 }, (_, i) => line('interface', { name: `Bound ${i}`, business_purpose: 'x', data_category: 'transactional',
     source_application: w.refs.source, target_application: w.refs.target, route_type: 'direct' }));
-  const answer = await upload(IMPORT, w.member, csv(rows));
-  assert.deepEqual([answer.status, answer.body.code, answer.body.params], [400, 'INTERFACE_FILE_TOO_MANY_INTERFACES', { max: 500, count: 501 }]);
+  for (const path of [IMPORT, LOAD]) {
+    const answer = await upload(path, w.member, csv(rows));
+    assert.deepEqual([answer.status, answer.body.code, answer.body.params], [400, 'INTERFACE_FILE_TOO_MANY_INTERFACES', { max: 100, count: 101 }], path);
+  }
+}
+
+/**
+ * The scope of a load: a new interface named as a definition neither waits on the interfaces that use the definition nor is
+ * refused when they change. A deployment that appears while a load waits for its locks: 409 without a check to show.
+ */
+async function loadScope() {
+  const content = csv([line('interface', { business_code: 'IF-PH', name: 'Orders extract', business_purpose: 'P', data_category: 'transactional',
+    source_application: w.refs.source, target_application: w.refs.target, route_type: 'direct' })]);
+  const held = await holder(w.tenantId);
+  await held.query('SELECT id FROM interfaces WHERE tenant_id = $1 AND interface_reference = $2 FOR UPDATE', [w.tenantId, w.refs.a]);
+  const started = Date.now();
+  const checked = await upload(IMPORT, w.member, content);
+  assert.deepEqual([checked.status, checked.body.ok, Date.now() - started < 3000], [201, true, true], 'no wait on an interface the file does not write');
+  await held.rollbackTransaction();
+  await held.release();
+  const shown = fingerprint;
+  await seed(w.tenantId, (runner) => runner.query("UPDATE interfaces SET business_purpose = 'Elsewhere', updated_at = now() WHERE tenant_id = $1 AND interface_reference = $2",
+    [w.tenantId, w.refs.a]));
+  assert.equal((await upload(LOAD, w.member, content, 'interfaces.csv', { fingerprint: shown })).status, 201);
+  // A deployment of an application the file names, created while the load waits for that application.
+  const late = csv([line('interface', { business_code: 'IF-LATE', name: 'Late', business_purpose: 'P', data_category: 'transactional',
+    source_application: w.refs.source, target_application: w.refs.target, route_type: 'direct' })]);
+  await upload(IMPORT, w.member, late);
+  const blocker = await holder(w.tenantId);
+  await blocker.query('SELECT id FROM applications WHERE tenant_id = $1 AND sequential_id = $2 FOR UPDATE', [w.tenantId, w.refs.source]);
+  await blocker.query("INSERT INTO app_instances (tenant_id, application_id, environment) SELECT tenant_id, id, 'dev' FROM applications WHERE tenant_id = $1 AND sequential_id = $2",
+    [w.tenantId, w.refs.source]);
+  const waiting = upload(LOAD, w.member, late, 'interfaces.csv', { fingerprint });
+  assert.equal(await waiters(['transactionid', 'tuple'], 1), 1, 'the load waits for the application');
+  await blocker.commitTransaction();
+  await blocker.release();
+  const moved = await waiting;
+  assert.deepEqual([moved.status, Object.keys(moved.body).sort(), moved.body.code], [409, ['code', 'message'], 'INTERFACE_CHANGE_PREVIEW_CHANGED']);
 }
 
 async function run() {
@@ -841,7 +909,8 @@ async function run() {
       ['load: refused whole on a moved instance, a row in error, a refused command; rights, switch, 413', () => withTargetModel(true, loadRefusals)],
       ['load: gaps to confirm, a stale fingerprint', () => withTargetModel(true, loadGaps)],
       ['load: two loads at once', () => withTargetModel(true, loadRace)],
-      ['load: more interfaces than a load takes', () => withTargetModel(true, loadBound)],
+      ['load: more interfaces than a check or a load takes', () => withTargetModel(true, loadBound)],
+      ['load: the scope locked is what the file writes; a record that appears meanwhile', () => withTargetModel(true, loadScope)],
       ['load: the cost of a check and a load of 30 interfaces (or INTERFACE_FILE_LOAD_VOLUME), measured', () => withTargetModel(true, () => loadVolume(Number(process.env.INTERFACE_FILE_LOAD_VOLUME ?? 30)))],
     ];
     for (const [name, scenario] of scenarios) {

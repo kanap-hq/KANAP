@@ -31,8 +31,11 @@ import { interfaceFileReport, readInterfaceFileState, type InterfaceFileGap, typ
  * holds, all or nothing. A refused command is the error of its row. An unchanged row costs no command.
  */
 
-/** The interfaces one load touches at most (created, or with a leg, an instance, a usage or a link written). */
-export const INTERFACE_FILE_MAX_INTERFACES = 500;
+/**
+ * The interfaces one file creates or changes at most (an interface row, or a leg, an instance, a usage or a link written).
+ * A check holds its locks and the reference counter while it composes, about 25 ms an interface: 100 hold them 2.5 s.
+ */
+export const INTERFACE_FILE_MAX_INTERFACES = 100;
 const SAVEPOINT = 'interface_file';
 /** A file column as the commands name it. */
 const KEYS: Record<string, string> = {
@@ -47,6 +50,8 @@ const CATALOG_COLUMNS: Record<string, string> = {
 };
 const uniq = (ids: Array<string | null | undefined>) => [...new Set(ids.filter((id): id is string => !!id))].sort();
 const isNew = (handle: string) => handle.startsWith('new:') || handle.startsWith('auto:');
+/** The rows the load writes. */
+const written = (results: InterfaceFileRowResult[]) => results.filter((r) => !r.error && (r.outcome === 'create' || r.outcome === 'update'));
 const body = (values: Record<string, unknown> = {}) => Object.fromEntries(Object.entries(values)
   .map(([column, value]) => [KEYS[column] ?? column, column === 'companies' && value === null ? [] : value]));
 
@@ -80,26 +85,26 @@ export class InterfaceFileLoadService {
     // Two checks or loads of one workspace wait for each other, before anything is read: the second reads what the first wrote.
     await mg.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`interface_file:${tenantId}`]);
     const seen = await readInterfaceFileState(mg, actor, read.rows);
-    const touched = uniq(classifyInterfaceFile(read.rows, seen).filter((r) => !r.error && (r.outcome === 'create' || r.outcome === 'update'))
-      .map((r) => (r.type === 'interface' ? r.handle : r.of?.interface)));
+    const before = classifyInterfaceFile(read.rows, seen);
+    const touched = uniq(written(before).map((r) => (r.type === 'interface' ? r.handle : r.of?.interface)));
     if (touched.length > INTERFACE_FILE_MAX_INTERFACES) {
       throw interfaceBadRequest('INTERFACE_FILE_TOO_MANY_INTERFACES', `A file changes ${INTERFACE_FILE_MAX_INTERFACES} interfaces at most: split it.`,
         { max: INTERFACE_FILE_MAX_INTERFACES, count: touched.length });
     }
 
     // The order of the repository: tenant, applications, deployments, INTs, instances, shared resources, bindings.
-    const scope = await this.scopeOf(mg, tenantId, seen);
+    const scope = await this.scopeOf(mg, tenantId, seen, before);
     await this.settings.lockSettingsForWrite(tenantId, mg);
     await lockInterfaceWriteScope(mg, tenantId, scope.interfaceIds, { deploymentIds: scope.deploymentIds, applicationIds: scope.applicationIds });
     const locked = await lockInterfaceInstances(mg, tenantId, scope.interfaceIds, { sharing: { sharedLegIds: scope.legIds, sharedConfigIds: scope.configIds } });
-    // Read again under the locks; a record that appeared since chose no lock: the state changed.
+    // Read again under the locks; a record that appeared since chose no lock: the state changed, without a check to show.
     const state = await readInterfaceFileState(mg, actor, read.rows);
-    const now = await this.scopeOf(mg, tenantId, state);
+    const results = classifyInterfaceFile(read.rows, state);
+    const now = await this.scopeOf(mg, tenantId, state, results);
     if ((Object.keys(now) as Array<keyof typeof now>).some((set) => { const held = new Set(scope[set]); return now[set].some((id) => !held.has(id)); })) {
       throw new ConflictException(opts.dryRun ? { code: 'retry', message: 'The interfaces changed meanwhile. Check the file again.' }
         : { code: 'INTERFACE_CHANGE_PREVIEW_CHANGED', message: 'The interfaces changed since the check. Check the file again.' });
     }
-    const results = classifyInterfaceFile(read.rows, state);
     const canonical = Object.fromEntries(Object.entries(state).map(([set, rows]) => [set, Array.isArray(rows) ? rows.map(stable).sort() : rows]));
     const fingerprint = interfaceChangeFingerprint({
       tenant_id: tenantId, user_id: userId, usages: await readInterfaceVersions(mg, tenantId, scope.interfaceIds),
@@ -123,12 +128,18 @@ export class InterfaceFileLoadService {
     throw new ConflictException({ code: 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED', message: 'This file needs a confirmation on its check.', preview });
   }
 
-  /** What the load locks: the INTs the file names and those that use its definitions and configurations, their applications and deployments. */
-  private async scopeOf(mg: EntityManager, tenantId: string, state: InterfaceFileState) {
-    const [legIds, configIds] = [uniq(state.definitions.map((row) => row.id)), uniq(state.configurations.map((row) => row.id))];
+  /**
+   * What the load locks: the stored INTs its rows write, the stored definitions and configurations they change or use
+   * and the INTs those reach, the applications the file names and their deployments.
+   */
+  private async scopeOf(mg: EntityManager, tenantId: string, state: InterfaceFileState, results: InterfaceFileRowResult[]) {
+    const rows = written(results);
+    const stored = (handle: string | null | undefined) => (handle && !isNew(handle) ? [handle] : []);
+    const legIds = uniq(rows.flatMap((r) => (r.type === 'definition' ? stored(r.handle) : stored(r.of?.definition))));
+    const configIds = uniq(rows.flatMap((r) => (r.type === 'configuration' ? stored(r.handle) : stored(r.of?.configuration))));
     const reach = await readSharingReach(mg, tenantId, legIds, configIds);
     return {
-      interfaceIds: uniq([...state.interfaces.map((row) => row.id), ...reach.interface_ids]),
+      interfaceIds: uniq([...rows.flatMap((r) => stored(r.type === 'interface' ? r.handle : r.of?.interface)), ...reach.interface_ids]),
       applicationIds: uniq(state.applications.map((row) => row.id)),
       deploymentIds: uniq([...state.deployments.map((row) => row.id), ...reach.deployment_ids]),
       legIds, configIds,
