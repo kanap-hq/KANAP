@@ -305,6 +305,8 @@ describe('InterfaceInstancesTab', () => {
     expect(await within(dialog).findByText(/Extract · DPI/)).toHaveTextContent('Extract · DPI Prod → EAI QA');
     expect(dialog).toHaveTextContent('Transform · EAI Prod → EAI Prod');
     expect(dialog).toHaveTextContent('Load · not copied, several deployments of Lab serve the company');
+    expect(dialog).toHaveTextContent('The new bindings are private. Shared configuration of DPI to EAI movements stays with the instances that use it.');
+    expect(dialog).not.toHaveTextContent('already restricted');
     // A name tells it apart from Nord, in the same environment.
     expect(within(dialog).getByRole('button', { name: 'Continue' })).toBeDisabled();
     fireEvent.change(within(dialog).getByPlaceholderText('e.g., North site'), { target: { value: 'Sud bis' } });
@@ -318,6 +320,71 @@ describe('InterfaceInstancesTab', () => {
     });
     expect(change.apply).not.toHaveBeenCalled();
     noUuid();
+  });
+
+  it('says once which legs another instance of the environment holds, and comes back to its choices on Cancel', async () => {
+    const client = newClient();
+    const view = renderTab(READ, true, client);
+    await openMenu('Prod · Nord');
+    post.mockResolvedValue({ data: {
+      company: { id: id(92), name: 'Fromage Sud' },
+      interface_instances: [{ id: id(1), name: 'Nord', environment: 'prod', selected: true, copied: true }],
+      bindings: [0, 1].map((leg) => ({ binding_id: id(22 + leg), interface_instance_id: id(1), environment: 'prod', interface_leg_id: LEGS[leg + 1].id,
+        leg_type: LEGS[leg + 1].leg_type, order_index: leg + 1, copied: true, reason: null, side: null,
+        source: { ...deployment(330 + leg, 'prod'), application_id: id(172 + leg) }, target: { ...deployment(430 + leg, 'prod'), application_id: id(272 + leg) }, candidates: [] })),
+    } });
+    // As the server refuses it while the former unique key stands: one blocker per binding of the command.
+    const taken = (n: number) => ({ code: 'INTERFACE_BINDING_TAKEN', message: 'Binding already exists for this leg and environment', params: { binding: `new:${n}`, environment: 'prod' } });
+    change.requestPreview.mockImplementation((command: unknown) => {
+      change.state = { ...IDLE, open: true, blockers: [taken(0), taken(1)], preview: {
+        command, blockers: [taken(0), taken(1)], requires_confirmation: false, fingerprint: 'f', creates: [], removes: [], usages: [], signals: [],
+        gaps: { created: [], changed: [], removed: [] },
+      } };
+    });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Add an instance for a company' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Add an instance for a company from Prod · Nord' });
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Company' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Fromage Sud' }));
+    await within(dialog).findByText(/Transform · EAI/);
+    fireEvent.change(within(dialog).getByPlaceholderText('e.g., North site'), { target: { value: 'Sud bis' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
+
+    const preview = await screen.findByRole('dialog', { name: 'Add an instance for a company' });
+    expect(within(preview).getAllByRole('listitem').map((item) => item.textContent))
+      .toEqual(['Another instance of this environment already holds these legs: Transform, Load.']);
+    expect(screen.queryByRole('dialog', { name: /from Prod · Nord/ })).toBeNull();
+
+    // Cancel of the preview: the window comes back with the company and the name chosen.
+    change.state = { ...IDLE };
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <ThemeProvider theme={createAppTheme('light')}><InterfaceInstancesTab interfaceId={id(99)} canManage /></ThemeProvider>
+      </QueryClientProvider>,
+    );
+    dialog = await screen.findByRole('dialog', { name: 'Add an instance for a company from Prod · Nord' });
+    expect(within(dialog).getByRole('combobox', { name: 'Company' })).toHaveTextContent('Fromage Sud');
+    expect(within(dialog).getByPlaceholderText('e.g., North site')).toHaveValue('Sud bis');
+  });
+
+  it('offers no company the instance is restricted to, and names another instance of its environment restricted to the one chosen', async () => {
+    const sud = { ...SUD, restriction: [id(92)] };
+    renderTab({ ...READ, instances: [NORD, sud, QA] });
+    post.mockResolvedValue({ data: { company: { id: id(92), name: 'Fromage Sud' }, interface_instances: [], bindings: [] } });
+    await openMenu('Prod · Sud');
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Add an instance for a company' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Add an instance for a company from Prod · Sud' });
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Company' }));
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['Fromage Nord']);
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await openMenu('Prod · Nord');
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Add an instance for a company' }));
+    dialog = await screen.findByRole('dialog', { name: 'Add an instance for a company from Prod · Nord' });
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Company' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Fromage Sud' }));
+    expect(await within(dialog).findByText('Prod · Sud is already restricted to this company.')).toBeInTheDocument();
   });
 
   it('offers no instance for a company when the copy takes none of its bindings', async () => {

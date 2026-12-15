@@ -107,7 +107,7 @@ export default function InterfaceDuplicateDialog({
   // A preview that failed, worded at the render (the effect does not follow the translation function).
   const [previewFailure, setPreviewFailure] = React.useState<unknown>(null);
 
-  // Each opening starts afresh and reads the companies of the source and the target.
+  // Each opening starts afresh.
   React.useEffect(() => {
     if (!open || !interfaceId) return;
     setCopyBindings(false);
@@ -117,6 +117,11 @@ export default function InterfaceDuplicateDialog({
     setCompanies([]);
     setInstances([]);
     setSelected([]);
+  }, [interfaceId, open]);
+
+  // It reads the companies of the source and the target, again when the model opens meanwhile (the choices made stay).
+  React.useEffect(() => {
+    if (!open || !interfaceId) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -140,9 +145,13 @@ export default function InterfaceDuplicateDialog({
     return () => { cancelled = true; };
   }, [interfaceId, open, model]);
 
-  // The instances a copy of the bindings for a company starts from, as ticked (model open, the interface having some).
-  const selection = model && copyBindings && !!companyId && instances.length > 0 ? selected : null;
+  // The instances a copy of the bindings for a company starts from (model open, the interface having some). All of
+  // them ticked is the copy of before, which takes the bindings without an instance too: the field is not sent.
+  const choosing = model && copyBindings && !!companyId && instances.length > 0;
+  const selection = choosing && instances.some((row) => !selected.includes(row.id)) ? selected : null;
   const selectionKey = selection?.join(',') ?? null;
+  // With the model open, nothing is copied before its preview is read.
+  const waiting = model && copyBindings && !!companyId && (!plan || previewFailure != null);
 
   // The preview of the copy for the company chosen, when the bindings go with it.
   React.useEffect(() => {
@@ -198,7 +207,7 @@ export default function InterfaceDuplicateDialog({
       onSave={() => { void confirm(); }}
       saveLabel={t('it:pages.interfaces.duplicate')}
       saveLoading={duplicating}
-      saveDisabled={selection?.length === 0}
+      saveDisabled={waiting}
     >
       {(error || previewFailure != null) && (
         <Alert severity="error" sx={{ mb: 2 }}>{error ?? failureText(t, previewFailure)}</Alert>
@@ -237,7 +246,7 @@ export default function InterfaceDuplicateDialog({
       <Typography variant="caption" color="text.secondary" display="block" sx={{ ml: 4 }}>
         {t('it:pages.interfaces.copyEnvBindingsDescription')}
       </Typography>
-      {selection && (
+      {choosing && (
         <InstanceChoice instances={instances} companies={ends?.effective_companies ?? []} selected={selected} onChange={setSelected} disabled={duplicating} />
       )}
       {model && plan && plan.bindings.length > 0 && (

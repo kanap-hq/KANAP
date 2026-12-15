@@ -804,7 +804,10 @@
       "duplicateBindingLeftOut": "nicht kopiert, {{reason}}",
       "duplicateInstances": "Zu kopierende Instanzen",
       "duplicateInstanceNotCopied": "Keine ihrer Bindungen kann kopiert werden: Diese Instanz wird nicht angelegt.",
-      "duplicateInstancesChanged": "Die Instanzen dieser Schnittstelle haben sich inzwischen geändert. Schließen Sie dieses Fenster und öffnen Sie es erneut."
+      "duplicateInstancesChanged": "Die Instanzen dieser Schnittstelle haben sich inzwischen geändert. Schließen Sie dieses Fenster und öffnen Sie es erneut.",
+      "duplicateNotSelected": "Nicht kopiert (nicht ausgewählt)",
+      "duplicateUnassigned_one": "{{count}} Bindung ohne Instanz in {{environment}}",
+      "duplicateUnassigned_other": "{{count}} Bindungen ohne Instanz in {{environment}}"
     },
     "locations": {
       "title": "Standorte",
@@ -3296,6 +3299,8 @@
           "middlewareNotDeclared": "Diese Bereitstellung gehört zu keiner Middleware der Schnittstelle.",
           "legOutOfRoute": "Dieser Abschnitt passt nicht mehr zur Route der Schnittstelle.",
           "bindingTakenHere": "Eine andere Instanz dieser Umgebung belegt diesen Abschnitt bereits.",
+          "bindingTakenLegs_one": "Eine andere Instanz dieser Umgebung belegt diesen Abschnitt bereits: {{legs}}.",
+          "bindingTakenLegs_other": "Eine andere Instanz dieser Umgebung belegt diese Abschnitte bereits: {{legs}}.",
           "cellMiddleware": "Eine Bindung dieses Abschnitts nutzt eine andere Middleware als seine Halbschnittstelle.",
           "cellApplication": "Eine Bindung dieses Abschnitts nutzt eine andere Fachanwendung als seine Halbschnittstelle."
         },
@@ -3304,7 +3309,11 @@
         "forCompany": {
           "action": "Instanz für ein Unternehmen hinzufügen",
           "title": "Instanz für ein Unternehmen ausgehend von {{name}} hinzufügen",
-          "company": "Unternehmen"
+          "company": "Unternehmen",
+          "twin_one": "{{names}} ist bereits auf dieses Unternehmen beschränkt.",
+          "twin_other": "{{names}} sind bereits auf dieses Unternehmen beschränkt.",
+          "private_one": "Die neuen Bindungen sind privat. {{names}} bleibt bei den Instanzen, die sie verwenden.",
+          "private_other": "Die neuen Bindungen sind privat. {{names}} bleiben bei den Instanzen, die sie verwenden."
         },
         "instanceRemoved": "Die Instanz {{name}} wird mit ihrer letzten Bindung entfernt.",
         "path": {

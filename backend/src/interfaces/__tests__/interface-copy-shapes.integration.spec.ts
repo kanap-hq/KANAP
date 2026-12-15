@@ -390,6 +390,33 @@ async function flowRestrictionNarrowed() {
   });
 }
 
+/** Naming every instance is not the copy without a selection: a binding without an instance is left out. */
+async function everyInstanceNamed() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await setup(runner, 'copy-every-named');
+    const records = await s.app('Records'), lab = await s.app('Laboratory'), hub = await s.app('Hub');
+    const a = await s.intf('Movements', records, lab, hub);
+    const source = await s.deploy(records), relay = await s.deploy(hub), target = await s.deploy(lab);
+    const qsource = await s.deploy(records, 'qa'), qrelay = await s.deploy(hub, 'qa'), qtarget = await s.deploy(lab, 'qa');
+    const north = await s.flow(a.id, 'prod', [[a.extract, source, relay], [a.load, relay, target]], { name: 'North' });
+    const qa = await s.flow(a.id, 'qa', [[a.extract, qsource, qrelay], [a.load, qrelay, qtarget]]);
+    // The QA bindings as an earlier writer left them: without an instance.
+    await runner.query('UPDATE interface_bindings SET interface_instance_id = NULL WHERE tenant_id = $1 AND interface_instance_id = $2', [s.tenantId, qa.id]);
+    await runner.query('DELETE FROM interface_instances WHERE tenant_id = $1 AND id = $2', [s.tenantId, qa.id]);
+    const outcome = async (extra: object) => (await s.crud.previewDuplicate(a.id, { company_id: s.A, ...extra }, s.opts)).bindings
+      .map((entry) => [entry.environment, entry.copied, entry.reason]);
+    const written = async (extra: object) => (await s.flowsOf((await s.crud.duplicate(a.id, s.tenantId, null,
+      { manager: s.manager, copyBindings: true, companyId: s.A, ...extra })).id)).map((p: any) => [p.environment, p.bindings.length]);
+    for (const selection of [undefined, null]) {
+      assert.deepEqual(await outcome({ interface_instance_ids: selection }), [['prod', true, null], ['prod', true, null], ['qa', true, null], ['qa', true, null]]);
+      assert.deepEqual(await written({ interfaceInstanceIds: selection }), [['qa', 2], ['prod', 2]], 'no selection: every binding');
+    }
+    assert.deepEqual(await outcome({ interface_instance_ids: [north.id] }),
+      [['prod', true, null], ['prod', true, null], ['qa', false, 'not_selected'], ['qa', false, 'not_selected']]);
+    assert.deepEqual(await written({ interfaceInstanceIds: [north.id] }), [['prod', 2]], 'every instance named: the bindings without one stay out');
+  });
+}
+
 /** The two copy routes pass `interface_instance_ids` while the model is open and ignore it while it is closed. */
 async function routeSelection() {
   await inRolledBackTransaction(async (runner) => {
@@ -462,4 +489,5 @@ void runSpecs('interface-copy-shapes', [
   ['bindings without a flow: preview and copy agree', bindingsWithoutFlow],
   ['a flow restriction follows the companies of the copy', flowRestrictionNarrowed],
   ['the copy routes and the selection of instances', routeSelection],
+  ['every instance named is not the copy without a selection', everyInstanceNamed],
 ]);

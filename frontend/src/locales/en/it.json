@@ -804,7 +804,10 @@
       "duplicateBindingLeftOut": "not copied, {{reason}}",
       "duplicateInstances": "Instances to copy",
       "duplicateInstanceNotCopied": "None of its bindings can be copied: this instance is not created.",
-      "duplicateInstancesChanged": "The instances of this interface changed meanwhile. Close this window and open it again."
+      "duplicateInstancesChanged": "The instances of this interface changed meanwhile. Close this window and open it again.",
+      "duplicateNotSelected": "Not copied (left out of the selection)",
+      "duplicateUnassigned_one": "{{count}} binding without an instance in {{environment}}",
+      "duplicateUnassigned_other": "{{count}} bindings without an instance in {{environment}}"
     },
     "locations": {
       "title": "Locations",
@@ -3296,6 +3299,8 @@
           "middlewareNotDeclared": "This deployment does not belong to a middleware of the interface.",
           "legOutOfRoute": "This leg no longer fits the route of the interface.",
           "bindingTakenHere": "Another instance of this environment already holds this leg.",
+          "bindingTakenLegs_one": "Another instance of this environment already holds this leg: {{legs}}.",
+          "bindingTakenLegs_other": "Another instance of this environment already holds these legs: {{legs}}.",
           "cellMiddleware": "A binding of this leg uses another middleware than its half-interface.",
           "cellApplication": "A binding of this leg uses another business application than its half-interface."
         },
@@ -3304,7 +3309,11 @@
         "forCompany": {
           "action": "Add an instance for a company",
           "title": "Add an instance for a company from {{name}}",
-          "company": "Company"
+          "company": "Company",
+          "twin_one": "{{names}} is already restricted to this company.",
+          "twin_other": "{{names}} are already restricted to this company.",
+          "private_one": "The new bindings are private. {{names}} stays with the instances that use it.",
+          "private_other": "The new bindings are private. {{names}} stay with the instances that use them."
         },
         "instanceRemoved": "The instance {{name}} is removed with its last binding.",
         "path": {
