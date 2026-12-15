@@ -6,7 +6,8 @@ import { IncidentViewer, taskIncidentVisibilitySql } from '../incidents/incident
  * The objects that keep a company from being deleted, read like a supplier's usages
  * (`suppliers/supplier-usages.ts`): budget lines of both natures that it pays or that allocate to
  * it, the default allocation methods of the years that spread over it, contracts, cost centers,
- * departments, users, locations it operates, tasks, applications, the deployments that name it, interfaces, portfolio projects
+ * departments, users, locations it operates, tasks, applications, the deployments that name it, interfaces (their
+ * restriction or that of one of their instances), portfolio projects
  * and requests, and the team members it is the default company of. Every key into companies is ON DELETE RESTRICT (migration 1854090000000) except its own
  * yearly metrics, which go with it. There is no "Used by" panel for a company yet; these are the
  * delete check's groups.
@@ -147,12 +148,16 @@ export const COMPANY_USAGE_QUERIES: readonly UsageQuery[] = [
   {
     type: 'interfaces',
     resource: 'applications',
-    // The interfaces whose restriction names the company (`interface-companies.ts`), by their `INT-n`.
+    // The interfaces whose restriction, or that of one of their instances (`interface_instance_companies`),
+    // names the company (`interface-companies.ts`), by their `INT-n`.
     sql: `SELECT i.id, COALESCE(i.interface_reference, i.interface_id) AS reference, i.name, i.lifecycle AS status, true AS active, count(*) OVER () AS total
             FROM interfaces i
            WHERE i.tenant_id = $1
-             AND EXISTS (SELECT 1 FROM interface_companies l
-                          WHERE l.tenant_id = $1 AND l.interface_id = i.id AND l.company_id = $2)
+             AND (EXISTS (SELECT 1 FROM interface_companies l
+                           WHERE l.tenant_id = $1 AND l.interface_id = i.id AND l.company_id = $2)
+                  OR EXISTS (SELECT 1 FROM interface_instance_companies r
+                               JOIN interface_instances p ON p.tenant_id = r.tenant_id AND p.id = r.interface_instance_id
+                              WHERE r.tenant_id = $1 AND p.interface_id = i.id AND r.company_id = $2))
            ORDER BY lower(i.name), i.id
            LIMIT $3`,
   },

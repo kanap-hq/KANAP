@@ -1,0 +1,391 @@
+import 'dotenv/config';
+import 'reflect-metadata';
+import type { QueryRunner } from 'typeorm';
+import { AppInstancesService } from '../../app-instances/app-instances.service';
+import { AuditLog } from '../../audit/audit.entity';
+import { AuditService } from '../../audit/audit.service';
+import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
+import { withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
+import { InterfaceEntity } from '../../interfaces/interface.entity';
+import { InterfaceLeg } from '../../interfaces/interface-leg.entity';
+import { InterfaceMiddlewareApplication } from '../../interfaces/interface-middleware-application.entity';
+import { InterfaceBindingsManagementService } from '../../interfaces/services/interface-bindings.service';
+import { InterfacesCrudService } from '../../interfaces/services/interfaces-crud.service';
+import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import { Location } from '../../locations/location.entity';
+import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
+import { Tenant } from '../../tenants/tenant.entity';
+import { Application } from '../application.entity';
+import type { DeploymentDeletionContents } from '../application-company-removal';
+import { ApplicationsOwnersService } from '../services/applications-owners.service';
+
+/**
+ * The guided removal of a company and the restrictions of interface instances
+ * (`application-company-removal.ts`): a company that leaves an interface's companies leaves the
+ * restriction of its instances (never emptied, never widened), rule I3 is measured on what each
+ * restriction keeps, an instance goes only when its last binding goes, a binding on a shared
+ * configuration is detached as a private one, and the links of the bindings deleted are recorded with
+ * their connections' risk mode. Companies Armor (A) and Breizh (B).
+ */
+
+type World = Awaited<ReturnType<typeof seedWorld>>;
+
+async function seedWorld(runner: QueryRunner, tenantId: string) {
+  const manager = runner.manager;
+  const audit = new AuditService(manager.getRepository(AuditLog));
+  const settings = new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), audit);
+  const repos = [
+    manager.getRepository(InterfaceEntity), manager.getRepository(InterfaceLeg), manager.getRepository(InterfaceMiddlewareApplication),
+    manager.getRepository(Application), manager.getRepository(InterfaceBinding), settings,
+  ] as const;
+  const crud = new InterfacesCrudService(...repos, audit, { deleteForEntity: async () => {} } as any, {} as any, {} as any);
+  const one = async (sql: string, params: unknown[]) => String((await runner.query(sql, params))[0].id);
+  const company = (name: string) => one(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Quimper') RETURNING id`, [tenantId, name]);
+  const A = await company('Armor');
+  const B = await company('Breizh');
+  const app = async (name: string, companies: string[]) => {
+    const id = await one(`INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id`, [tenantId, name]);
+    for (const companyId of companies) await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [tenantId, id, companyId]);
+    return id;
+  };
+  const deployment = async (appId: string, companies: string[], name: string | null = null, environment = 'prod') => {
+    const id = await one(`INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, $3, $4) RETURNING id`, [tenantId, appId, environment, name]);
+    for (const companyId of companies) {
+      await runner.query(`INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)`, [tenantId, appId, id, companyId]);
+    }
+    return id;
+  };
+  const intf = async (name: string, source: string, target: string, restriction: string[] = []) => {
+    const id = await one(
+      `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
+       VALUES ($1, $2, 'Purpose', $3, $4, 'master_data', 'direct', 'active') RETURNING id`,
+      [tenantId, name, source, target],
+    );
+    for (const companyId of restriction) await runner.query(`INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)`, [tenantId, id, companyId]);
+    const leg = await one(
+      `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+       VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', 0) RETURNING id`, [tenantId, id]);
+    return { id, leg };
+  };
+  /** An instance of `on` with its restriction and one binding `source` → `target` on its leg. */
+  const flow = async (on: { id: string; leg: string }, restriction: string[], source: string, target: string, name: string | null = null, environment = 'prod') => {
+    const id = await one(`INSERT INTO interface_instances (tenant_id, interface_id, environment, name, lifecycle) VALUES ($1, $2, $3, $4, 'active') RETURNING id`,
+      [tenantId, on.id, environment, name]);
+    for (const companyId of restriction) await runner.query(`INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id) VALUES ($1, $2, $3)`, [tenantId, id, companyId]);
+    const binding = await one(
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, [tenantId, on.id, id, on.leg, environment, source, target]);
+    return { id, binding };
+  };
+  const connection = (reference: string, riskMode: string, bindings: string[]) => one(
+    `WITH c AS (INSERT INTO connections (tenant_id, connection_reference, name, topology, risk_mode) VALUES ($1, $2, $2, 'server_to_server', $3) RETURNING id),
+          l AS (INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) SELECT $1, unnest($4::uuid[]), id FROM c)
+     SELECT id FROM c`, [tenantId, reference, riskMode, bindings]);
+  const user = async (role: string, levels: Array<[string, string]>) => {
+    const roleId = await one(
+      `INSERT INTO roles (tenant_id, role_name, role_description, is_system, is_built_in, created_at, updated_at) VALUES ($1, $2, $2, false, false, now(), now()) RETURNING id`,
+      [tenantId, role],
+    );
+    for (const [resource, level] of levels) {
+      await runner.query(`INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1, $2, $3, $4)`, [tenantId, roleId, resource, level]);
+    }
+    return one(
+      `INSERT INTO users (tenant_id, first_name, last_name, email, role_id, mfa_enabled, status, created_at, updated_at)
+       VALUES ($1, $2, 'Test', $3, $4, false, 'enabled', now(), now()) RETURNING id`,
+      [tenantId, role, `${role.toLowerCase().replace(/\W/g, '')}-${tenantId.slice(0, 8)}@example.com`, roleId],
+    );
+  };
+  const admin = await user('Administrator', []);
+  return {
+    runner, tenantId, A, B, admin, app, deployment, intf, flow, connection, user, one,
+    owners: new ApplicationsOwnersService(manager.getRepository(Application), audit, crud as any),
+    instances: new AppInstancesService(null as any, null as any, null as any, null as any, audit, settings),
+    restrictions: new InterfaceBindingsManagementService(...repos, audit),
+  };
+}
+
+async function inWorld(fn: (w: World) => Promise<void>) {
+  await inRolledBackTransaction(async (runner) => fn(await seedWorld(runner, await seedTenant(runner, 'removal-instances'))));
+}
+
+const m = (w: World) => ({ manager: w.runner.manager });
+const opts = (w: World) => ({ manager: w.runner.manager, tenantId: w.tenantId });
+const codeOf = (error: any) => error?.getResponse?.()?.code;
+const refused = (w: World, work: () => Promise<unknown>, status: number, code: string, message: string) =>
+  assert.rejects(() => underSavepoint(w.runner, work), (error: any) => error?.getStatus?.() === status && codeOf(error) === code, message);
+const ids = async (w: World, sql: string, params: unknown[] = []) => (await w.runner.query(sql, [w.tenantId, ...params])).map((row: { id: string }) => row.id).sort();
+const restrictionOf = (w: World, instance: string) =>
+  ids(w, `SELECT company_id::text AS id FROM interface_instance_companies WHERE tenant_id = $1 AND interface_instance_id = $2`, [instance]);
+const instancesOf = (w: World, intf: string) => ids(w, `SELECT id::text AS id FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2`, [intf]);
+const bindingsOf = (w: World, intf: string) => ids(w, `SELECT id::text AS id FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2`, [intf]);
+const auditOf = async (w: World) => (await w.runner.query(
+  `SELECT table_name, action, record_id::text AS record_id, before_json, after_json, source, source_ref FROM audit_log WHERE tenant_id = $1 ORDER BY table_name, action, record_id`,
+  [w.tenantId])) as Array<{ table_name: string; action: string; record_id: string; before_json: any; after_json: any; source: string; source_ref: string }>;
+
+/**
+ * The five rows of the rule for each instance, with a restriction narrowed from A and B to A by the
+ * restriction of its interface: A → B breaks on the target (row 3, its instance goes with its last
+ * binding), A → shared stays (row 2), source at A and target at B stays (row 5); a restriction that
+ * keeps a company loses the other one, recorded on the instance.
+ */
+async function testFiveRowsWithAnInstanceRestriction() {
+  await inWorld(async (w) => {
+    const X = await w.app('Xerus', [w.A, w.B]);
+    const Y = await w.app('Yole', [w.A, w.B]);
+    const Z = await w.app('Zephyr', [w.A]);
+    const V = await w.app('Vannes', [w.B]);
+    const xA = await w.deployment(X, [w.A]);
+    const yB = await w.deployment(Y, [w.B]);
+    const yShared = await w.deployment(Y, [], 'Group');
+    const zA = await w.deployment(Z, [w.A]);
+    const vB = await w.deployment(V, [w.B]);
+    const I1 = await w.intf('Both at A and B', X, Y);
+    const I2 = await w.intf('Source A, target B', Z, V);
+    await withMultipleProductions(w.runner, async () => {
+      const toB = await w.flow(I1, [w.A, w.B], xA, yB, 'To B');
+      const toGroup = await w.flow(I1, [w.A, w.B], xA, yShared, 'To group');
+      const crossing = await w.flow(I2, [w.A, w.B], zA, vB);
+
+      const { removal } = await w.restrictions.previewCompanies(I1.id, [w.A], w.admin, m(w));
+      assert.deepEqual(removal.items.map((item) => [item.type, item.action, item.id, item.binding?.side, item.companies.map((c) => c.name)]), [
+        ['binding', 'delete', toB.binding, 'target', ['Armor']],
+        ['interface_instance', 'remove_companies', toGroup.id, undefined, ['Breizh']],
+      ], 'A → B breaks on the target; A → shared keeps its binding and loses Breizh; the instance left without binding is no item');
+      assert.deepEqual(removal.items[1].interface_instance, { interface_id: I1.id, environment: 'prod' });
+      assert.deepEqual(removal.effects.unbound_steps, [], 'the step stays bound in production by the other instance');
+      assert.deepEqual(removal.blockers, []);
+      await refused(w, () => w.restrictions.bulkReplaceCompanies(I1.id, [w.A], w.admin, m(w)), 409, 'INTERFACE_COMPANY_REMOVAL_HAS_EFFECTS', 'without the preview');
+      await w.restrictions.bulkReplaceCompanies(I1.id, [w.A], w.admin, { ...m(w), removalFingerprint: removal.fingerprint });
+      assert.deepEqual(await instancesOf(w, I1.id), [toGroup.id], 'only the instance left without binding goes');
+      assert.deepEqual(await bindingsOf(w, I1.id), [toGroup.binding]);
+      assert.deepEqual(await restrictionOf(w, toGroup.id), [w.A], 'narrowed, never emptied');
+
+      const crossed = await w.restrictions.previewCompanies(I2.id, [w.A], w.admin, m(w));
+      assert.deepEqual(crossed.removal.items.map((item) => [item.type, item.id, item.companies.map((c) => c.name)]), [['interface_instance', crossing.id, ['Breizh']]],
+        'Vannes holds no company of A: its side is free, the binding stays');
+      await w.restrictions.bulkReplaceCompanies(I2.id, [w.A], w.admin, { ...m(w), removalFingerprint: crossed.removal.fingerprint });
+      assert.deepEqual([await bindingsOf(w, I2.id), await restrictionOf(w, crossing.id)], [[crossing.binding], [w.A]]);
+
+      const audit = await auditOf(w);
+      const instances = audit.filter((row) => row.table_name === 'interface_instances');
+      assert.deepEqual(instances.map((row) => [row.action, row.record_id]).sort(),
+        [['delete', toB.id], ['update', crossing.id], ['update', toGroup.id]].sort(), 'one entry per instance');
+      const update = instances.find((row) => row.record_id === toGroup.id)!;
+      assert.deepEqual([update.before_json.company_ids, update.after_json.company_ids, update.after_json.name], [[w.A, w.B].sort(), [w.A], 'To group']);
+      assert.ok(audit.every((row) => row.source === 'company_removal'), 'under the removal');
+      const first = audit.filter((row) => [I1.id, toB.id, toB.binding, toGroup.id].includes(row.record_id));
+      assert.deepEqual([first.length, new Set(first.map((row) => row.source_ref)).size], [4, 1], 'one reference for the first removal');
+    });
+  });
+}
+
+/** A restriction that would lose its last company blocks the removal: nothing written, nothing widened. */
+async function testLastCompanyBlocks() {
+  await inWorld(async (w) => {
+    const X = await w.app('Xerus', [w.A, w.B]);
+    const Y = await w.app('Yole', [w.A, w.B]);
+    const I = await w.intf('Feed', X, Y);
+    const atB = await w.flow(I, [w.B], await w.deployment(X, []), await w.deployment(Y, []));
+    const body = { company_ids: [w.A] };
+    const { removal } = await w.owners.previewCompaniesAndDepartments(Y, body, w.admin, m(w));
+    assert.deepEqual(removal.items.map((item) => [item.type, item.action, item.id]), [['interface_instance', 'remove_companies', atB.id]]);
+    assert.deepEqual(removal.blockers, [{ code: 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED', resource: null, level: null, item_ids: [atB.id] }],
+      'named by the instance alone');
+    await refused(w, () => w.owners.replaceCompaniesAndDepartments(Y, body, w.admin, m(w)), 409, 'APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS', 'without the preview');
+    await refused(w, () => w.owners.replaceCompaniesAndDepartments(Y, { ...body, removal_fingerprint: removal.fingerprint }, w.admin, m(w)),
+      409, 'APPLICATION_COMPANY_REMOVAL_BLOCKED', 'with it');
+    assert.deepEqual(await restrictionOf(w, atB.id), [w.B], 'not widened');
+    assert.deepEqual(await ids(w, `SELECT company_id::text AS id FROM application_companies WHERE tenant_id = $1 AND application_id = $2`, [Y]), [w.A, w.B].sort());
+    assert.deepEqual(await auditOf(w), [], 'nothing written');
+  });
+}
+
+/**
+ * Two instances of the same attachment: the removal deletes the deployment of one of them, which goes
+ * with its last binding; the other one, its restriction and the connection both use stay.
+ */
+async function testOnlyTheEmptiedInstanceGoes() {
+  await inWorld(async (w) => {
+    const X = await w.app('Xerus', [w.A, w.B]);
+    const Y = await w.app('Yole', [w.A, w.B]);
+    const xA = await w.deployment(X, [w.A]);
+    const xB = await w.deployment(X, [w.B]);
+    const yShared = await w.deployment(Y, []);
+    const I = await w.intf('Feed', X, Y);
+    await withMultipleProductions(w.runner, async () => {
+      const north = await w.flow(I, [w.A], xA, yShared, 'North');
+      const south = await w.flow(I, [], xB, yShared, 'South');
+      const shared = await w.connection('CON-1', 'derived', [north.binding, south.binding]);
+      const own = await w.connection('CON-2', 'derived', [south.binding]);
+      const body = { company_ids: [w.A] };
+      const { removal } = await w.owners.previewCompaniesAndDepartments(X, body, w.admin, m(w));
+      assert.deepEqual(removal.items.map((item) => [item.type, item.action, item.id]), [['deployment', 'delete', xB]]);
+      assert.deepEqual(removal.items[0].contents as DeploymentDeletionContents, { server_assignments: 0, bindings: 1, connection_links: 2 });
+      assert.deepEqual(removal.effects.unbound_steps, [], 'production keeps the step through North');
+      assert.deepEqual(removal.effects.unlinked_connections.map((c) => c.reference), ['CON-2'], 'the connection that loses its last usage');
+      assert.deepEqual(removal.blockers, []);
+      await w.owners.replaceCompaniesAndDepartments(X, { ...body, removal_fingerprint: removal.fingerprint }, w.admin, m(w));
+
+      assert.deepEqual([await instancesOf(w, I.id), await bindingsOf(w, I.id), await restrictionOf(w, north.id)], [[north.id], [north.binding], [w.A]]);
+      const modes = await w.runner.query(`SELECT id::text AS id, risk_mode FROM connections WHERE tenant_id = $1 ORDER BY connection_reference`, [w.tenantId]);
+      assert.deepEqual(modes.map((row: { id: string; risk_mode: string }) => [row.id, row.risk_mode]), [[shared, 'derived'], [own, 'manual']],
+        'the connection still used keeps its mode; the other one is manual again');
+      const audit = await auditOf(w);
+      assert.deepEqual(audit.map((row) => `${row.table_name}:${row.action}`), [
+        'app_instances:delete', 'application_companies:update', 'connections:update',
+        'interface_bindings:delete', 'interface_connection_links:delete', 'interface_connection_links:delete', 'interface_instances:delete',
+      ], 'the instance removed once, each link and the connection changed recorded');
+      assert.equal(audit.find((row) => row.table_name === 'interface_instances')?.record_id, south.id);
+      assert.ok(audit.every((row) => row.source === 'company_removal' && row.source_ref === audit[0].source_ref), 'one operation');
+    });
+  });
+}
+
+/**
+ * A binding on a shared configuration that the change of a deployment's companies leaves out of rule
+ * is detached like a private one: the configuration, its definition and its link stay. A deployment a
+ * configuration names cannot be deleted (unchanged).
+ */
+async function testSharedUsageDetached() {
+  await inWorld(async (w) => {
+    const R = await w.app('Records', [w.A, w.B]);
+    const H = await w.app('Hub', []);
+    const L = await w.app('Laboratory', [w.A, w.B]);
+    const rA = await w.deployment(R, [w.A]);
+    const hub = await w.deployment(H, []);
+    const lab = await w.deployment(L, []);
+    const { tenantId } = w;
+    const definition = await w.one(
+      `INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type, integration_pattern, data_format)
+       VALUES ($1, 'Movements', 'extract', $2, $3, 'schedule', 'batch', 'csv') RETURNING id`, [tenantId, R, H]);
+    const config = await w.one(`INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, status) VALUES ($1, $2, $3, $4, 'active') RETURNING id`,
+      [tenantId, definition, rA, hub]);
+    const configLink = await w.one(
+      `WITH c AS (INSERT INTO connections (tenant_id, connection_reference, name, topology) VALUES ($1, 'CON-9', 'Extract', 'server_to_server') RETURNING id)
+       INSERT INTO interface_connection_links (tenant_id, shared_config_id, connection_id) SELECT $1, $2, id FROM c RETURNING id`, [tenantId, config]);
+    const intf = await w.one(
+      `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
+       VALUES ($1, 'Lab movements', 'Purpose', $2, $3, 'master_data', 'via_middleware', 'active') RETURNING id`, [tenantId, R, L]);
+    await w.runner.query(`INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)`, [tenantId, intf, H]);
+    const extract = await w.one(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, order_index, shared_leg_id)
+      VALUES ($1, $2, 'extract', 'source', 'middleware', 0, $3) RETURNING id`, [tenantId, intf, definition]);
+    const load = await w.one(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+      VALUES ($1, $2, 'load', 'middleware', 'target', 'schedule', 'batch', 'json', 1) RETURNING id`, [tenantId, intf]);
+    const path = await w.one(`INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) VALUES ($1, $2, 'prod', 'active') RETURNING id`, [tenantId, intf]);
+    await w.runner.query(`INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id) VALUES ($1, $2, $3)`, [tenantId, path, w.A]);
+    const usage = await w.one(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id, shared_config_id, shared_leg_id, status)
+      VALUES ($1, $2, $3, $4, 'prod', $5, $6, $7, $8, NULL) RETURNING id`, [tenantId, intf, path, extract, rA, hub, config, definition]);
+    const own = await w.one(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id)
+      VALUES ($1, $2, $3, $4, 'prod', $5, $6) RETURNING id`, [tenantId, intf, path, load, hub, lab]);
+
+    const body = { company_ids: [w.B] };
+    const { removal } = await w.instances.previewUpdate(rA, body, w.admin, opts(w));
+    assert.deepEqual(removal.items.map((item) => [item.type, item.action, item.id, item.binding?.side, item.companies.map((c) => c.name)]),
+      [['binding', 'delete', usage, 'source', ['Armor']]], 'the flow restricted to Armor: its use of the configuration is to detach');
+    assert.deepEqual(removal.effects.unbound_steps.map((step) => [step.interface_instance_id, step.leg_type]), [[path, 'extract']]);
+    await refused(w, () => w.instances.update(rA, body, w.admin, opts(w)), 409, 'DEPLOYMENT_COMPANY_REMOVAL_HAS_EFFECTS', 'without the preview');
+    await w.instances.update(rA, { ...body, removal_fingerprint: removal.fingerprint }, w.admin, opts(w));
+    assert.deepEqual(await bindingsOf(w, intf), [own], 'the use is detached, the flow keeps its own binding');
+    assert.deepEqual(await ids(w, `SELECT id::text AS id FROM interface_shared_configs WHERE tenant_id = $1
+      UNION ALL SELECT id::text FROM interface_shared_legs WHERE tenant_id = $1 UNION ALL SELECT id::text FROM interface_connection_links WHERE tenant_id = $1`),
+    [config, definition, configLink].sort(), 'the configuration, its definition and its link stay');
+
+    // Its last company: the deployment would go, and a configuration names it.
+    await assert.rejects(() => underSavepoint(w.runner, () => w.instances.previewUpdate(rA, { company_ids: [] }, w.admin, opts(w))),
+      (error: any) => error?.getStatus?.() === 409 && error.code === 'DEPLOYMENT_IN_USE', 'the configuration it serves is invalidated: refused');
+  });
+}
+
+/**
+ * Rights and tenants: the author who may not write an interface instance (a limited Business
+ * Contributor) sees the confirmation blocked, nothing named; a second tenant is never read nor written.
+ */
+async function testRightsAndTwoTenants() {
+  await inRolledBackTransaction(async (runner) => {
+    const other = await seedWorld(runner, await seedTenant(runner, 'removal-instances-other'));
+    const [otherX, otherY] = [await other.app('Xerus', [other.A, other.B]), await other.app('Yole', [other.A, other.B])];
+    const otherFlow = await other.flow(await other.intf('Feed', otherX, otherY), [other.A, other.B], await other.deployment(otherX, []), await other.deployment(otherY, []));
+    const w = await seedWorld(runner, await seedTenant(runner, 'removal-instances'));
+    const X = await w.app('Xerus', [w.A, w.B]);
+    const Y = await w.app('Yole', [w.A, w.B]);
+    const both = await w.flow(await w.intf('Feed', X, Y), [w.A, w.B], await w.deployment(X, []), await w.deployment(Y, []));
+    const contributor = await w.user('Business Contributor', [['applications', 'member']]);
+    const body = { company_ids: [w.A] };
+
+    const { removal } = await w.owners.previewCompaniesAndDepartments(Y, body, contributor, m(w));
+    assert.deepEqual(removal.items.map((item) => [item.type, item.id]), [['interface_instance', both.id]], 'this tenant only');
+    assert.deepEqual(removal.blockers, [{ code: 'INTERFACE_INSTANCE_MEMBER_REQUIRED', resource: 'applications', level: 'member', item_ids: [both.id] }]);
+    await refused(w, () => w.owners.replaceCompaniesAndDepartments(Y, { ...body, removal_fingerprint: removal.fingerprint }, contributor, m(w)),
+      403, 'APPLICATION_COMPANY_REMOVAL_FORBIDDEN', 'the confirmation is blocked');
+    assert.deepEqual([await restrictionOf(w, both.id), await auditOf(w)], [[w.A, w.B].sort(), []], 'nothing written');
+
+    const allowed = await w.owners.previewCompaniesAndDepartments(Y, body, w.admin, m(w));
+    assert.deepEqual(allowed.removal.blockers, []);
+    await w.owners.replaceCompaniesAndDepartments(Y, { ...body, removal_fingerprint: allowed.removal.fingerprint }, w.admin, m(w));
+    assert.deepEqual(await restrictionOf(w, both.id), [w.A]);
+    await setTenant(runner, other.tenantId);
+    assert.deepEqual(await restrictionOf(other, otherFlow.id), [other.A, other.B].sort(), 'the other tenant is untouched');
+  });
+}
+
+/** A restriction of an instance read by the thread and changed since the preview: 409, nothing written. */
+async function testRestrictionChangedSincePreview() {
+  await inWorld(async (w) => {
+    const X = await w.app('Xerus', [w.A, w.B]);
+    const Y = await w.app('Yole', [w.A, w.B]);
+    const [xS, yS] = [await w.deployment(X, []), await w.deployment(Y, [])];
+    const both = await w.flow(await w.intf('Feed', X, Y), [w.A, w.B], xS, yS);
+    const free = await w.flow(await w.intf('Return', Y, X), [], yS, xS);
+    const body = { company_ids: [w.A] };
+    const { removal } = await w.owners.previewCompaniesAndDepartments(Y, body, w.admin, m(w));
+    await w.runner.query(`INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id) VALUES ($1, $2, $3)`, [w.tenantId, free.id, w.A]);
+    const again = await w.owners.previewCompaniesAndDepartments(Y, body, w.admin, m(w));
+    assert.deepEqual(again.removal.items, removal.items, 'the same items');
+    await refused(w, () => w.owners.replaceCompaniesAndDepartments(Y, { ...body, removal_fingerprint: removal.fingerprint }, w.admin, m(w)),
+      409, 'APPLICATION_COMPANY_REMOVAL_CHANGED', 'another restriction was read');
+    assert.deepEqual([await restrictionOf(w, both.id), await auditOf(w)], [[w.A, w.B].sort(), []]);
+  });
+}
+
+/** The statements of a removal do not grow with the instances it narrows (1 and 30). */
+async function testStatementsPerInstances() {
+  const count = async (instances: number) => {
+    let statements = 0;
+    await inWorld(async (w) => {
+      const X = await w.app('Xerus', [w.A, w.B]);
+      const Y = await w.app('Yole', [w.A, w.B]);
+      const [xS, yS] = [await w.deployment(X, []), await w.deployment(Y, [])];
+      const I = await w.intf('Feed', X, Y);
+      await withMultipleProductions(w.runner, async () => {
+        const flows = [];
+        for (let i = 0; i < instances; i += 1) flows.push(await w.flow(I, [w.A, w.B], xS, yS, `Site ${i}`));
+        const runner = w.runner as any;
+        const original = runner.query.bind(runner);
+        runner.query = (...args: unknown[]) => { statements += 1; return original(...args); };
+        try {
+          const { removal } = await w.owners.previewCompaniesAndDepartments(Y, { company_ids: [w.A] }, w.admin, m(w));
+          await w.owners.replaceCompaniesAndDepartments(Y, { company_ids: [w.A], removal_fingerprint: removal.fingerprint }, w.admin, m(w));
+        } finally {
+          runner.query = original;
+        }
+        const left = await w.runner.query(`SELECT count(*)::int AS n FROM interface_instance_companies WHERE tenant_id = $1 AND company_id = $2`, [w.tenantId, w.B]);
+        assert.equal(left[0].n, 0, 'every restriction narrowed');
+        assert.equal((await auditOf(w)).filter((row) => row.table_name === 'interface_instances').length, instances);
+      });
+    });
+    return statements;
+  };
+  const [many, single] = [await count(30), await count(1)];
+  assert.ok(single > 0, 'the statements are counted');
+  assert.equal(many, single, 'as many statements for 30 instances as for one');
+}
+
+void runSpecs('company-removal-instances', [
+  ['the five rows with an instance restriction', testFiveRowsWithAnInstanceRestriction],
+  ['the last company of a restriction blocks', testLastCompanyBlocks],
+  ['only the emptied instance goes', testOnlyTheEmptiedInstanceGoes],
+  ['a shared usage is detached', testSharedUsageDetached],
+  ['rights and two tenants', testRightsAndTwoTenants],
+  ['a restriction changed since the preview', testRestrictionChangedSincePreview],
+  ['statements independent of the instances', testStatementsPerInstances],
+]);

@@ -181,8 +181,8 @@ async function testFromAnApplication() {
       `SELECT table_name, action, source, source_ref FROM audit_log WHERE tenant_id = $1 ORDER BY table_name, action`, [ctx.tenantId]);
     assert.deepEqual(audit.map((row) => `${row.table_name}:${row.action}`), [
       'app_asset_assignments:delete', 'app_instance_companies:update', 'app_instances:delete', 'application_companies:update',
-      'interface_bindings:delete', 'interface_bindings:delete', 'interface_bindings:delete',
-    ], 'each change audited');
+      'interface_bindings:delete', 'interface_bindings:delete', 'interface_bindings:delete', 'interface_connection_links:delete',
+    ], 'each change audited, the flow link of a binding deleted included');
     assert.ok(audit.every((row) => row.source === 'company_removal' && row.source_ref === audit[0].source_ref), 'one common cause');
   });
 }
