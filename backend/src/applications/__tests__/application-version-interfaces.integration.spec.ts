@@ -45,7 +45,7 @@ async function setup(runner: QueryRunner, tag: string) {
     `SELECT i.source_application_id AS source, i.target_application_id AS target, d.application_id AS hub
        FROM interfaces i JOIN app_instances d ON d.tenant_id = i.tenant_id AND d.id = $3 WHERE i.tenant_id = $1 AND i.id = $2`,
     route.id, route.load.source_instance_id);
-  const { bindings } = services(manager);
+  const { bindings, crud } = services(manager);
   /** A binding through the route that predates the flows: one flow per attachment. */
   const legacy = (ends: Ends, values: object = {}) => bindings.create(route.id, { ...ends, ...values }, tenantId, null, opts);
   /** A flow through the instance command, confirmed with its own preview. */
@@ -57,16 +57,19 @@ async function setup(runner: QueryRunner, tag: string) {
   };
   const share = async (command: object) =>
     sharing.apply(command, actor, { manager, fingerprint: (await sharing.preview(command, actor, { manager })).fingerprint });
-  /** A new version of `app` with its deployments and the route's bindings; returns the copied interface. */
+  /** A new version of `app` with its deployments and the route's bindings; returns the copied interface (`ids`: every copy). */
   const version = async (app: string, name: string, extra: object = {}) => {
     const created = await lifecycle.createVersion(app, { name, copyInstances: true, copyBindings: true, interfaceIds: [route.id], ...extra }, null, opts);
-    const [copy] = await query(
+    const copies: Array<{ id: string }> = await query(
       `SELECT i.id FROM interfaces i WHERE i.tenant_id = $1 AND i.id <> $3 AND (i.source_application_id = $2 OR i.target_application_id = $2
           OR EXISTS (SELECT 1 FROM interface_middleware_applications m WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id AND m.application_id = $2))`,
       created.id, route.id);
     const deployments: Array<{ id: string; environment: string }> = await query(
       'SELECT id, environment FROM app_instances WHERE tenant_id = $1 AND application_id = $2', created.id);
-    return { app: created.id, id: copy.id as string, deployment: (environment: string) => deployments.find((row) => row.environment === environment)!.id };
+    return {
+      app: created.id, id: copies[0]?.id, ids: copies.map((row) => row.id),
+      deployment: (environment: string) => deployments.find((row) => row.environment === environment)!.id,
+    };
   };
   /** Each flow of an interface: attachment, name, lifecycle, own companies and cells (`leg source target`). */
   const flows = (interfaceId: string) => query(
@@ -82,7 +85,7 @@ async function setup(runner: QueryRunner, tag: string) {
   const shared = async () => (await query(
     `SELECT (SELECT count(*) FROM interface_shared_legs WHERE tenant_id = $1)::int AS definitions,
             (SELECT count(*) FROM interface_shared_configs WHERE tenant_id = $1)::int AS configurations`))[0];
-  return { tenantId, route, manager, opts, query, apps, legacy, flow, share, version, flows, cell, shared };
+  return { tenantId, route, manager, opts, query, apps, legacy, flow, share, version, flows, cell, shared, crud, lifecycle };
 }
 
 /** Today's shape (one flow per attachment, nothing shared): the rows and values the version wrote before. */
@@ -264,6 +267,98 @@ async function statementsPerFlow() {
   assert.equal(await statements(30), await statements(1));
 }
 
+/** The flows the version wrote before for the route's Prod extract and load and QA load (`todayShape`). */
+function todayFlows(route: Awaited<ReturnType<typeof setup>>['route'], copy: { deployment: (environment: string) => string }, cell: (leg: string, ends: Ends) => string, qa = true) {
+  const prod = copy.deployment('prod');
+  return [
+    { environment: 'prod', name: null, lifecycle: 'proposed', companies: [], cells: [
+      cell('extract', { ...route.extract, target_instance_id: prod }), cell('load', { ...route.load, source_instance_id: prod })].sort() },
+    ...(qa ? [{ environment: 'qa', name: null, lifecycle: 'proposed', companies: [], cells: [cell('load', { ...route.qaLoad, source_instance_id: copy.deployment('qa') })] }] : []),
+  ];
+}
+
+/** An interface named twice, then twice in two cases: two copies each time, as before, each with its own flows. */
+async function sameInterfaceTwice() {
+  await inRolledBackTransaction(async (runner) => {
+    const { route, apps, legacy, version, flows, cell } = await setup(runner, 'twice');
+    await legacy(route.extract);
+    await legacy(route.load);
+    for (const [name, interfaceIds] of [['Hub 2', [route.id, route.id]], ['Hub 3', [route.id, route.id.toUpperCase()]]] as const) {
+      const copy = await version(apps.hub, name, { interfaceIds });
+      assert.equal(copy.ids.length, 2, name);
+      for (const id of copy.ids) assert.deepEqual(await flows(id), todayFlows(route, copy, cell, false), name);
+    }
+  });
+}
+
+/** Bindings an earlier writer left without a flow: the rows the version wrote before, beside the source's flows or without them. */
+async function bindingsWithoutFlow() {
+  await inRolledBackTransaction(async (runner) => {
+    const { route, query, apps, legacy, version, flows, cell } = await setup(runner, 'no-flow');
+    await legacy(route.extract);
+    await legacy(route.load);
+    await legacy(route.qaLoad);
+    await query('UPDATE interface_bindings SET interface_instance_id = NULL WHERE tenant_id = $1 AND interface_id = $2', route.id);
+    const beside = await version(apps.hub, 'Hub 2');
+    assert.deepEqual(await flows(beside.id), todayFlows(route, beside, cell), 'the single flow of each attachment');
+    await query('DELETE FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2', route.id);
+    const bare = await version(apps.hub, 'Hub 3');
+    assert.deepEqual(await flows(bare.id), todayFlows(route, bare, cell), 'no flow in the source');
+  });
+}
+
+/** The legs, bindings and flows of the copied interfaces are read once for all of them. */
+async function readsPerInterface() {
+  const reads = async (count: number) => {
+    let n = 0;
+    await inRolledBackTransaction(async (runner) => {
+      const { tenantId, route, manager, apps, legacy, version, crud } = await setup(runner, `reads-${count}`);
+      await legacy(route.extract);
+      await legacy(route.load);
+      const interfaceIds = [route.id];
+      for (let i = 1; i < count; i++) interfaceIds.push((await crud.duplicate(route.id, tenantId, null, { manager, copyBindings: true })).id);
+      const query = runner.query.bind(runner);
+      runner.query = ((sql: string, ...rest: unknown[]) => {
+        if (/\bFROM interface_(legs|bindings|instances)\b/.test(sql) && !/^\s*(INSERT|UPDATE|DELETE)\b/i.test(sql)) n++;
+        return (query as (...args: unknown[]) => Promise<unknown>)(sql, ...rest);
+      }) as QueryRunner['query'];
+      try {
+        assert.equal((await version(apps.hub, 'Hub 2', { interfaceIds })).ids.length, count);
+      } finally {
+        runner.query = query;
+      }
+    });
+    return n;
+  };
+  const one = await reads(1);
+  assert.ok(one > 0, 'the reads are counted');
+  assert.equal(await reads(5), one);
+}
+
+/** A version asked from another space reads and writes nothing of this one. */
+async function anotherSpace() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, route, query, apps, legacy, lifecycle, manager } = await setup(runner, 'space');
+    await legacy(route.extract);
+    const rows = () => query(
+      `SELECT (SELECT count(*) FROM applications WHERE tenant_id = $1)::int AS applications,
+              (SELECT count(*) FROM interfaces WHERE tenant_id = $1)::int AS interfaces,
+              (SELECT count(*) FROM interface_instances WHERE tenant_id = $1)::int AS flows,
+              (SELECT count(*) FROM interface_bindings WHERE tenant_id = $1)::int AS bindings`);
+    const held = await rows();
+    const other = await seedTenant(runner, 'space-other');
+    await assert.rejects(
+      () => lifecycle.createVersion(apps.hub, { name: 'Hub 2', copyInstances: true, copyBindings: true, interfaceIds: [route.id] }, null, { manager, tenantId: other }),
+      (error: any) => error.getStatus?.() === 404,
+    );
+    assert.deepEqual(await manager.query(
+      `SELECT (SELECT count(*) FROM applications WHERE tenant_id = $1)::int AS applications,
+              (SELECT count(*) FROM interfaces WHERE tenant_id = $1)::int AS interfaces`, [other]), [{ applications: 0, interfaces: 0 }]);
+    await setCurrentTenant(runner, tenantId);
+    assert.deepEqual(await rows(), held);
+  });
+}
+
 void runSpecs('interface copies of an application version', [
   ['today: same rows and values as before', todayShape],
   ['a shared leg and a shared binding are copied private with their values', sharedLegAndBinding],
@@ -271,4 +366,8 @@ void runSpecs('interface copies of an application version', [
   ['a flow between environments keeps each side by deployment', betweenEnvironments],
   ['a flow keeps the companies the copy keeps', flowCompanies],
   ['statements do not grow with the flows', statementsPerFlow],
+  ['an interface named twice is copied twice', sameInterfaceTwice],
+  ['bindings without a flow: the rows of before', bindingsWithoutFlow],
+  ['legs, bindings and flows are read once for all the interfaces', readsPerInterface],
+  ['another space reads and writes nothing', anotherSpace],
 ]);

@@ -43,7 +43,9 @@ import { checkIds, RecordInUseException, refusalDetails, refusalsFrom, type Dele
 import type { BulkDeleteResult } from '../../common/delete.types';
 import { touchUpdatedAt } from '../../common/updated-at-trigger';
 import { assertRestrictionFollowsApplications, lockInterfaceWriteScope, readInterfaceCompanies, restrictionKeptFor } from '../interface-companies';
-import { checkCopyCompany, planCopyForCompany, type CopyForCompanyPlan } from '../interface-copy-for-company';
+import {
+  checkCopyCompany, flowOfBinding, insertCopiedFlows, planCopyForCompany, readCopyFlows, type CopyFlow, type CopyForCompanyPlan,
+} from '../interface-copy-for-company';
 
 /**
  * Texts the specification document of an interface is built from
@@ -960,38 +962,33 @@ export class InterfacesCrudService extends InterfacesBaseService {
    * the deployments it names (those of `plan` for a company) and its effective tool, a shared
    * configuration's included; the other environment-specific fields stay empty, the status is proposed.
    * Each flow of the source with a copied binding gets its own copied flow (name, attachment and, with
-   * `keepRestriction`, its companies; lifecycle of the copied interface), so two flows of one attachment
-   * stay two. A row an earlier writer left without a flow joins the single flow of its attachment, or one
-   * created for that attachment. No network link is copied.
+   * `keepRestriction`, the companies of its own that the copy keeps; lifecycle of the copied interface),
+   * so two flows of one attachment stay two; a flow that would keep none of its companies is not copied,
+   * nor its bindings (`insertCopiedFlows`). A row an earlier writer left without a flow goes where the
+   * plan places it (`flowOfBinding`), or into one flow created for its attachment. No network link is copied.
    */
   private async copyFlows(
     mg: EntityManager, tenantId: string, sourceId: string, copyId: string,
     legMapping: ReadonlyMap<string, string>, plan: CopyForCompanyPlan | null, keepRestriction: boolean,
   ): Promise<void> {
     const usages = await readEffectiveBindings(mg, tenantId, [sourceId]);
-    const flows: Array<{ id: string; environment: string; name: string | null; company_ids: string[] }> = await mg.query(
-      `SELECT p.id::text AS id, p.environment, p.name,
-              COALESCE(array_agg(c.company_id::text ORDER BY c.company_id) FILTER (WHERE c.company_id IS NOT NULL), '{}') AS company_ids
-         FROM interface_instances p
-         LEFT JOIN interface_instance_companies c ON c.tenant_id = p.tenant_id AND c.interface_instance_id = p.id
-        WHERE p.tenant_id = $1 AND p.interface_id = $2
-        GROUP BY p.id`,
-      [tenantId, sourceId],
-    );
+    const flows = await readCopyFlows(mg, tenantId, [sourceId]);
     const byId = new Map(flows.map((flow) => [flow.id, flow]));
-    const single = new Map<string, string>();
-    for (const flow of flows) single.set(flow.environment, single.has(flow.environment) ? '' : flow.id);
+    const flowOf = flowOfBinding(flows);
     const planned = plan && new Map(plan.bindings.map((entry) => [entry.binding_id, entry]));
-    const copies = new Map<string, { id: string; environment: string; name: string | null; company_ids: string[] }>();
+    const copies = new Map<string, CopyFlow>();
     const rows = usages.flatMap((usage) => {
       const legId = legMapping.get(usage.interface_leg_id);
       const entry = planned?.get(usage.id);
       if (!legId || (planned && (!entry?.copied || !entry.source || !entry.target))) return [];
-      const from = byId.get(usage.interface_instance_id ?? single.get(usage.environment) ?? '');
+      const from = byId.get(flowOf(usage) ?? '');
       const key = from?.id ?? `environment:${usage.environment}`;
       let copy = copies.get(key);
       if (!copy) {
-        copy = { id: randomUUID(), environment: usage.environment, name: from?.name ?? null, company_ids: keepRestriction ? from?.company_ids ?? [] : [] };
+        copy = {
+          id: randomUUID(), interface_id: copyId, environment: usage.environment, name: from?.name ?? null,
+          company_ids: keepRestriction ? from?.company_ids ?? [] : [],
+        };
         copies.set(key, copy);
       }
       return [{
@@ -1007,23 +1004,9 @@ export class InterfacesCrudService extends InterfacesBaseService {
       }];
     });
     if (!rows.length) return;
-    const created = [...copies.values()];
-    await mg.query(
-      `INSERT INTO interface_instances (id, tenant_id, interface_id, environment, name, lifecycle)
-       SELECT g.id, i.tenant_id, i.id, g.environment, g.name, i.lifecycle
-         FROM unnest($3::uuid[], $4::text[], $5::text[]) AS g(id, environment, name)
-         JOIN interfaces i ON i.tenant_id = $1 AND i.id = $2`,
-      [tenantId, copyId, created.map((c) => c.id), created.map((c) => c.environment), created.map((c) => c.name)],
-    );
-    const restricted = created.flatMap((c) => c.company_ids.map((companyId) => [c.id, companyId]));
-    if (restricted.length) {
-      await mg.query(
-        `INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id)
-         SELECT $1, r.instance_id, r.company_id FROM unnest($2::uuid[], $3::uuid[]) AS r(instance_id, company_id)`,
-        [tenantId, restricted.map(([instanceId]) => instanceId), restricted.map(([, companyId]) => companyId)],
-      );
-    }
-    await this.getBindingRepo(mg).insert(rows);
+    const written = await insertCopiedFlows(mg, tenantId, [...copies.values()]);
+    const kept = rows.filter((row) => written.has(row.interface_instance_id));
+    if (kept.length) await this.getBindingRepo(mg).insert(kept);
   }
 }
 

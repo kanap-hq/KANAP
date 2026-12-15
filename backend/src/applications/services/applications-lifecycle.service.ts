@@ -24,7 +24,8 @@ import { InterfaceCompany } from '../../interfaces/interface-company.entity';
 import { InterfaceKeyIdentifier } from '../../interfaces/interface-key-identifier.entity';
 import { InterfaceLink } from '../../interfaces/interface-link.entity';
 import { InterfaceDataResidency } from '../../interfaces/interface-data-residency.entity';
-import { effectiveCompanyIdsSql, lockInterfaceWriteScope, restrictionKeptFor } from '../../interfaces/interface-companies';
+import { lockInterfaceWriteScope, restrictionKeptFor } from '../../interfaces/interface-companies';
+import { flowOfBinding, insertCopiedFlows, readCopyFlows, type CopyFlow } from '../../interfaces/interface-copy-for-company';
 import { readEffectiveBindings, readEffectiveLegs } from '../../interfaces/interface-usage-read';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { AuditService } from '../../audit/audit.service';
@@ -513,18 +514,23 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     const dataResRepo = mg.getRepository(InterfaceDataResidency);
 
     const copiedBindings: InterfaceBinding[] = [];
-    type Flow = { id: string; interface_id: string; environment: string; name: string | null; company_ids: string[] };
-    const copiedFlows = new Map<string, Flow>();
-    // The source's flows (interface instances) with their own companies, for all the interfaces at once.
-    const sourceFlows: Flow[] = copyBindings ? await mg.query(
-      `SELECT p.id::text AS id, p.interface_id::text AS interface_id, p.environment, p.name,
-              coalesce(array_agg(c.company_id::text ORDER BY c.company_id) FILTER (WHERE c.company_id IS NOT NULL), '{}') AS company_ids
-         FROM interface_instances p
-         LEFT JOIN interface_instance_companies c ON c.tenant_id = p.tenant_id AND c.interface_instance_id = p.id
-        WHERE p.tenant_id = $1 AND p.interface_id = ANY($2::uuid[])
-        GROUP BY p.id`,
-      [tenantId, interfaceIds],
-    ) : [];
+    // One copied flow per flow of each copy, keyed by the copy: an interface named twice gets two copies.
+    const copiedFlows = new Map<string, CopyFlow>();
+    // Read once for all the interfaces: their effective legs and, with the bindings, their usages and flows.
+    const ids = [...new Set(interfaceIds.map((id) => String(id).toLowerCase()))];
+    const byInterface = <T extends { interface_id: string }>(rows: T[]) => {
+      const out = new Map<string, T[]>();
+      for (const row of rows) {
+        const list = out.get(row.interface_id);
+        if (list) list.push(row); else out.set(row.interface_id, [row]);
+      }
+      return out;
+    };
+    const legsOf = byInterface(await readEffectiveLegs(mg, tenantId, ids));
+    const usagesOf = byInterface(copyBindings ? await readEffectiveBindings(mg, tenantId, ids) : []);
+    const sourceFlows = copyBindings ? await readCopyFlows(mg, tenantId, ids) : [];
+    const flowById = new Map(sourceFlows.map((flow) => [flow.id, flow]));
+    const flowOf = flowOfBinding(sourceFlows);
 
     for (const ifaceId of interfaceIds) {
       const original = await repo.findOne({ where: { tenant_id: tenantId, id: ifaceId } });
@@ -572,7 +578,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
 
       // A copy is private: a leg on a shared definition becomes a private leg with the definition's values.
       const legMapping = new Map<string, string>();
-      const originalLegs = await readEffectiveLegs(mg, tenantId, [ifaceId]);
+      const originalLegs = legsOf.get(original.id) ?? [];
       if (originalLegs.length > 0) {
         for (const leg of originalLegs) {
           const oldLegId = leg.id;
@@ -670,8 +676,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
 
       if (copyBindings && legMapping.size > 0) {
         // Effective values: a binding on a shared configuration is copied as a private one, with its tool.
-        const originalBindings = await readEffectiveBindings(mg, tenantId, [ifaceId]);
-        const flowsOf = sourceFlows.filter((flow) => flow.interface_id === original.id);
+        const originalBindings = usagesOf.get(original.id) ?? [];
 
         for (const binding of originalBindings) {
           const newLegId = legMapping.get(binding.interface_leg_id);
@@ -696,14 +701,16 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
           if (!newSourceInstanceId || !newTargetInstanceId) continue;
 
           // One copied flow per flow of the source, in its attachment: two flows never merge. A binding
-          // still without a flow joins the single flow of its attachment, as the instance cleanup does.
-          const sole = flowsOf.filter((flow) => flow.environment === binding.environment);
-          const from = binding.interface_instance_id ?? (sole.length === 1 ? sole[0].id : null);
-          const key = from ?? `${ifaceId}:${binding.environment}`;
+          // still without a flow goes where the copies place it (`flowOfBinding`), or into one flow
+          // created for its attachment.
+          const origin = flowById.get(flowOf(binding) ?? '');
+          const key = `${savedCopy.id}:${origin ? origin.id : `environment:${binding.environment}`}`;
           let flow = copiedFlows.get(key);
           if (!flow) {
-            const origin = flowsOf.find((row) => row.id === from);
-            flow = { id: randomUUID(), interface_id: savedCopy.id, environment: binding.environment, name: origin?.name ?? null, company_ids: origin?.company_ids ?? [] };
+            flow = {
+              id: randomUUID(), interface_id: savedCopy.id, environment: binding.environment,
+              name: origin?.name ?? null, company_ids: origin?.company_ids ?? [],
+            };
             copiedFlows.set(key, flow);
           }
 
@@ -747,37 +754,12 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
       }
     }
     // A skipped leg, deployment or restriction creates no empty flow. The copied interfaces own the new
-    // flows, proposed, independently of the source. A flow's companies stay those of the copied interface
-    // (rule I2): the companies it keeps, or, when it would keep none, no copy (it would serve more companies).
-    const restricted = [...copiedFlows.values()].filter((flow) => flow.company_ids.length > 0);
-    if (restricted.length) {
-      const scopes: Array<{ id: string; company_ids: string[] }> = await mg.query(
-        `SELECT i.id::text AS id, ${effectiveCompanyIdsSql('i')}::text[] AS company_ids
-           FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`,
-        [tenantId, [...new Set(restricted.map((flow) => flow.interface_id))]],
-      );
-      const scope = new Map(scopes.map((row) => [row.id, new Set(row.company_ids)]));
-      for (const flow of restricted) flow.company_ids = flow.company_ids.filter((id) => scope.get(flow.interface_id)?.has(id));
-    }
-    const flows = [...copiedFlows.values()].filter((flow) => !restricted.includes(flow) || flow.company_ids.length > 0);
-    const kept = new Set(flows.map((flow) => flow.id));
-    const bindings = copiedBindings.filter((binding) => kept.has(binding.interface_instance_id!));
-    if (bindings.length) {
-      await mg.query(
-        `INSERT INTO interface_instances (id, tenant_id, interface_id, environment, name, lifecycle)
-         SELECT g.id, $1, g.interface_id, g.environment, g.name, 'proposed'
-           FROM unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[]) AS g(id, interface_id, environment, name)`,
-        [tenantId, flows.map((flow) => flow.id), flows.map((flow) => flow.interface_id), flows.map((flow) => flow.environment), flows.map((flow) => flow.name)],
-      );
-      const links = flows.flatMap((flow) => flow.company_ids.map((companyId) => [flow.id, companyId]));
-      if (links.length) {
-        await mg.query(
-          `INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id)
-           SELECT $1, l.flow_id, l.company_id FROM unnest($2::uuid[], $3::uuid[]) AS l(flow_id, company_id)`,
-          [tenantId, links.map(([flowId]) => flowId), links.map(([, companyId]) => companyId)],
-        );
-      }
-      await bindingRepo.save(bindings, { chunk: 500 });
+    // flows, proposed like them, independently of the source; a flow keeps the companies of its own that
+    // its copied interface keeps, and is not copied when it would keep none (`insertCopiedFlows`).
+    if (copiedBindings.length) {
+      const written = await insertCopiedFlows(mg, tenantId, [...copiedFlows.values()]);
+      const bindings = copiedBindings.filter((binding) => written.has(binding.interface_instance_id!));
+      if (bindings.length) await bindingRepo.save(bindings, { chunk: 500 });
     }
   }
 }

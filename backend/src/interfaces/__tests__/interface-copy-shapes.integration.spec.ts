@@ -11,8 +11,8 @@ import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.serv
 import { Location } from '../../locations/location.entity';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { Tenant } from '../../tenants/tenant.entity';
-import { services } from './interface-instance.fixtures';
-import { seedTenant } from './interface-seed-helpers';
+import { seedRoute, services } from './interface-instance.fixtures';
+import { seedTenant, setCurrentTenant } from './interface-seed-helpers';
 import { withMultipleProductions } from './interface-usage-reference';
 
 /**
@@ -138,9 +138,16 @@ async function sharedBecomesPrivate() {
     assert.deepEqual(history, [{ table_name: 'interfaces', action: 'create', record_id: copy.id }], 'the history of a duplicate is unchanged');
 
     // Another workspace neither reads nor receives anything.
+    const interfaces = (tenantId: string) => runner.query('SELECT id FROM interfaces WHERE tenant_id = $1 ORDER BY id', [tenantId]);
+    const held = await interfaces(s.tenantId);
     const other = await seedTenant(runner, 'copy-shared-other');
     await assert.rejects(() => s.crud.duplicate(a.id, other, null, { manager: s.manager, copyBindings: true }), (error: any) => error.getStatus() === 404);
     assert.deepEqual(await runner.query('SELECT id FROM interfaces WHERE tenant_id = $1', [other]), []);
+    // Its context alone hides the source, even to a call that names the source's workspace.
+    await assert.rejects(() => s.crud.duplicate(a.id, s.tenantId, null, { manager: s.manager, copyBindings: true }), (error: any) => error.getStatus() === 404);
+    await assert.rejects(() => s.crud.previewDuplicate(a.id, { company_id: s.A }, s.opts), (error: any) => error.getStatus() === 404);
+    await setCurrentTenant(runner, s.tenantId);
+    assert.deepEqual(await interfaces(s.tenantId), held, 'nothing written in the source\'s workspace');
   });
 }
 
@@ -265,9 +272,127 @@ async function statementsPerFlow() {
   });
 }
 
+/** The route of `seedRoute` (Source → Hub → Target) in the workspace of `s`, its bindings written by today's binding route. */
+async function todayRoute(runner: QueryRunner, s: Awaited<ReturnType<typeof setup>>) {
+  const route = await seedRoute(runner, s.tenantId);
+  const { bindings } = services(s.manager);
+  const [apps] = await runner.query(
+    `SELECT i.source_application_id::text AS source, d.application_id::text AS hub
+       FROM interfaces i JOIN app_instances d ON d.tenant_id = i.tenant_id AND d.id = $3 WHERE i.tenant_id = $1 AND i.id = $2`,
+    [s.tenantId, route.id, route.load.source_instance_id]);
+  const legacy = (ends: object, values: object = {}) =>
+    bindings.create(route.id, { ...ends, ...values }, s.tenantId, null, { manager: s.manager });
+  /** Armor becomes a company of the source application, for a copy for Armor. */
+  const holdA = () => runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)', [s.tenantId, apps.source, s.A]);
+  return { route, hub: apps.hub as string, legacy, holdA };
+}
+
+/** Today's shape (one flow per attachment, nothing shared): the legs, flows and bindings a duplicate wrote before, column by column, with or without a company. */
+async function todayShape() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await setup(runner, 'copy-today');
+    const { route, hub, legacy, holdA } = await todayRoute(runner, s);
+    await legacy(route.extract, { env_notes: 'Prod notes', integration_tool_application_id: hub, source_endpoint: 'sftp://north' });
+    await legacy(route.load, { monitoring_url: 'https://watch' });
+    await legacy(route.qaLoad);
+    await holdA();
+    const legs = (id: string) => runner.query(
+      `SELECT leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, job_name, order_index, shared_leg_id
+         FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 ORDER BY order_index`, [s.tenantId, id]);
+    const rows = async (id: string) => (await runner.query(
+      `SELECT b.*, l.leg_type, p.name AS flow_name, p.environment AS flow_environment, p.lifecycle AS flow_lifecycle,
+              (SELECT count(*) FROM interface_instance_companies c WHERE c.tenant_id = p.tenant_id AND c.interface_instance_id = p.id)::int AS flow_companies
+         FROM interface_bindings b JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
+         JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
+        WHERE b.tenant_id = $1 AND b.interface_id = $2 ORDER BY b.environment, l.order_index`, [s.tenantId, id],
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    )).map(({ id: _id, interface_id: _i, interface_instance_id: _p, interface_leg_id: _l, created_at: _c, updated_at: _u, ...row }: any) => row);
+    const flowCount = async (id: string) => (await runner.query(
+      'SELECT count(*)::int AS n FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2', [s.tenantId, id]))[0].n;
+    // What the duplicate wrote before: the source's bindings, proposed, environment-specific fields empty, one flow per attachment.
+    const expected = (await rows(route.id)).map((row: object) => ({
+      ...row, status: 'proposed', source_endpoint: null, target_endpoint: null, trigger_details: null, env_job_name: null,
+      authentication_mode: null, monitoring_url: null, env_notes: null, flow_name: null, flow_lifecycle: 'deprecated', flow_companies: 0,
+    }));
+    for (const companyId of [undefined, s.A]) {
+      const label = companyId ? 'for a company' : 'plain';
+      const before = await runner.query('SELECT id FROM audit_log WHERE tenant_id = $1', [s.tenantId]);
+      const copy = await s.crud.duplicate(route.id, s.tenantId, null, { manager: s.manager, copyBindings: true, companyId });
+      assert.deepEqual(await legs(copy.id), await legs(route.id), label);
+      assert.deepEqual(await rows(copy.id), expected, label);
+      assert.equal(await flowCount(copy.id), 2, label);
+      assert.deepEqual(await runner.query(
+        'SELECT table_name, action, record_id::text AS record_id FROM audit_log WHERE tenant_id = $1 AND NOT (id = ANY($2::uuid[]))',
+        [s.tenantId, before.map((row: { id: string }) => row.id)],
+      ), [{ table_name: 'interfaces', action: 'create', record_id: copy.id }], label);
+    }
+  });
+}
+
+/** Bindings an earlier writer left without a flow: preview and copy agree, and a plain duplicate writes the rows of before. */
+async function bindingsWithoutFlow() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await setup(runner, 'copy-no-flow');
+    const { route, legacy, holdA } = await todayRoute(runner, s);
+    await legacy(route.extract);
+    await legacy(route.load);
+    await holdA();
+    const [{ id: flow }] = await runner.query('SELECT id::text AS id FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2', [s.tenantId, route.id]);
+    await runner.query('UPDATE interface_bindings SET interface_instance_id = NULL WHERE tenant_id = $1 AND interface_id = $2', [s.tenantId, route.id]);
+    const plain = [{ name: null, environment: 'prod', lifecycle: 'deprecated', companies: [], bindings: [
+      cell('extract', route.extract.source_instance_id, route.extract.target_instance_id, 'prod'),
+      cell('load', route.load.source_instance_id, route.load.target_instance_id, 'prod')] }];
+    const copied = async (extra: object) =>
+      s.flowsOf((await s.crud.duplicate(route.id, s.tenantId, null, { manager: s.manager, copyBindings: true, ...extra })).id);
+    const preview = async (extra: object = {}) => {
+      const plan = await s.crud.previewDuplicate(route.id, { company_id: s.A, ...extra }, s.opts);
+      return [plan.interface_instances.map((p) => [p.id, p.selected, p.copied]), plan.bindings.map((b) => [b.interface_instance_id, b.copied, b.reason])];
+    };
+
+    // The single flow of the attachment, all flows or that one selected.
+    for (const selection of [undefined, [flow]]) {
+      assert.deepEqual(await preview({ interface_instance_ids: selection }), [[[flow, true, true]], [[flow, true, null], [flow, true, null]]]);
+      assert.deepEqual(await copied({ companyId: s.A, interfaceInstanceIds: selection }), plain);
+    }
+    assert.deepEqual(await copied({}), plain, 'a plain duplicate');
+
+    // An attachment without a flow: the preview names none, the copy writes one for the attachment.
+    await runner.query('DELETE FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2', [s.tenantId, route.id]);
+    assert.deepEqual(await preview(), [[], [[null, true, null], [null, true, null]]]);
+    assert.deepEqual(await copied({ companyId: s.A }), plain);
+    assert.deepEqual(await copied({}), plain, 'a plain duplicate');
+  });
+}
+
+/** A plain duplicate keeps the companies of a flow that the copy keeps; a flow left with none is not copied, nor its bindings. */
+async function flowRestrictionNarrowed() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await setup(runner, 'copy-narrowed');
+    const records = await s.app('Records'), lab = await s.app('Laboratory'), hub = await s.app('Hub');
+    const a = await s.intf('Movements', records, lab, hub);
+    const source = await s.deploy(records), relay = await s.deploy(hub), target = await s.deploy(lab);
+    await runner.query('INSERT INTO interface_companies (tenant_id, interface_id, company_id) SELECT $1, $2, unnest($3::uuid[])', [s.tenantId, a.id, [s.A, s.B]]);
+    await withMultipleProductions(runner, async () => {
+      await s.flow(a.id, 'prod', [[a.extract, source, relay], [a.load, relay, target]], { name: 'North', company_ids: [s.A, s.B] });
+      await s.flow(a.id, 'prod', [[a.extract, source, relay]], { name: 'South', company_ids: [s.B] });
+      // Bretagne leaves both applications of the interface: the copy keeps Armor alone.
+      await runner.query('DELETE FROM application_companies WHERE tenant_id = $1 AND company_id = $2 AND application_id = ANY($3::uuid[])', [s.tenantId, s.B, [records, lab]]);
+      const copy = await s.crud.duplicate(a.id, s.tenantId, null, { manager: s.manager, copyBindings: true });
+      assert.deepEqual((await runner.query('SELECT company_id::text AS id FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2',
+        [s.tenantId, copy.id])).map((row: { id: string }) => row.id), [s.A]);
+      assert.deepEqual(await s.flowsOf(copy.id), [{ name: 'North', environment: 'prod', lifecycle: 'active', companies: [s.A],
+        bindings: [cell('extract', source, relay, 'prod'), cell('load', relay, target, 'prod')] }], 'South would serve no company of the copy');
+      assert.equal((await s.bindingRows(copy.id)).length, 2, 'nor are its bindings copied');
+    });
+  });
+}
+
 void runSpecs('interface-copy-shapes', [
   ['a shared leg and binding become private', sharedBecomesPrivate],
   ['two flows of one attachment', twoFlowsOfOneAttachment],
   ['a binding across environments', acrossEnvironments],
   ['statements per flow', statementsPerFlow],
+  ['today: the rows and values of before', todayShape],
+  ['bindings without a flow: preview and copy agree', bindingsWithoutFlow],
+  ['a flow restriction follows the companies of the copy', flowRestrictionNarrowed],
 ]);
