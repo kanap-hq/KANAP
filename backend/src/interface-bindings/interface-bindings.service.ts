@@ -10,11 +10,14 @@ import { AppInstance } from '../app-instances/app-instance.entity';
 import { Application } from '../applications/application.entity';
 import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
 import { ItOpsSettingsService, type ItOpsSettings } from '../it-ops-settings/it-ops-settings.service';
-import { resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
+import { resolveCatalogCode, resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
+import { interfaceBadRequest } from '../interfaces/interface-companies';
 import { InterfaceConnectionLink } from '../interface-connection-links/interface-connection-link.entity';
 import { Connection } from '../connections/connection.entity';
 import { assertBindingInRule, bindingDeploymentChoices, lockBindingWrite, readRuleWorld, type BindingDeploymentChoices } from './binding-rule';
-import { readEffectiveBindings, type EffectiveBinding } from '../interfaces/interface-usage-read';
+import { readEffectiveBindings, readEffectiveLegs, type EffectiveBinding } from '../interfaces/interface-usage-read';
+import { definitionCellBlockers } from './interface-sharing-rule';
+import type { PathBinding } from './interface-path-rule';
 import { assertInterfaceUsageReader, usageResponse, type InterfaceDetailOptions, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { readLegDeploymentChoices, type LegDeploymentContext } from './leg-deployment-choices';
 import { connectionLinkUsagesSql, readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
@@ -67,6 +70,37 @@ export function normalizeBindingAuthMode(value: unknown, settings: ItOpsSettings
   const code = String(value || '').trim();
   if (!code) return null;
   return resolveOfferedCatalogCode(code, settings.interfaceAuthModes || [], { held, what: 'authentication mode', list: 'interfaceAuthModes' });
+}
+
+const TEXT_VALUES = ['source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name', 'monitoring_url', 'env_notes'] as const;
+
+/**
+ * T24: a PATCH of a binding that uses a shared configuration never changes it. A technical value, the
+ * status, the tool or a deployment sent with a value other than the effective one: 400
+ * `INTERFACE_BINDING_SHARED`, as the interface instance commands answer. Values compare as the private
+ * write normalizes them; an empty status keeps the held one, as it does on a private binding.
+ */
+async function assertSharedConfigurationKept(mg: EntityManager, binding: InterfaceBinding, payload: any, settings: ItOpsSettings) {
+  const [config] = await mg.query(
+    'SELECT * FROM interface_shared_configs WHERE tenant_id = $1 AND id = $2', [binding.tenant_id, binding.shared_config_id],
+  );
+  const sent = (field: string) => payload[field] !== undefined;
+  const id = (value: unknown) => (value ? String(value).toLowerCase() : null);
+  // A catalog value: the held one as stored, or one resolving to the same code.
+  const differs = (value: unknown, held: string | null, resolve: (text: string) => string | null) => {
+    const text = normalizeBindingText(value);
+    return text !== held && (text === null || held === null || resolve(text) !== resolve(held));
+  };
+  const changed = TEXT_VALUES.some((field) => sent(field) && normalizeBindingText(payload[field]) !== config[field])
+    || (sent('authentication_mode') && differs(payload.authentication_mode, config.authentication_mode,
+      (text) => resolveCatalogCode(text, settings.interfaceAuthModes || [])))
+    || (normalizeBindingText(payload.status) !== null && differs(payload.status, config.status,
+      (text) => resolveCatalogCode(normalizeBindingLifecycle(text), settings.lifecycleStates || [])))
+    || (sent('integration_tool_application_id') && id(payload.integration_tool_application_id) !== config.integration_tool_application_id)
+    || (['source_instance_id', 'target_instance_id'] as const).some((field) => payload[field] && id(payload[field]) !== binding[field]);
+  if (changed) {
+    throw interfaceBadRequest('INTERFACE_BINDING_SHARED', 'This binding uses a shared configuration. Change the configuration instead.');
+  }
 }
 
 /** A binding the leg already has in this environment (one binding per leg and environment). */
@@ -304,6 +338,7 @@ export class InterfaceBindingsService {
     await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
       source_instance_id: sourceDeployment.id, target_instance_id: targetDeployment.id, environment,
     });
+    await this.assertDefinitionCell(mg, targetInterface, leg, { id: 'new', interface_leg_id: leg.id, source: sourceDeployment, target: targetDeployment });
 
     const binding = repo.create({
       tenant_id: tenantId,
@@ -349,6 +384,9 @@ export class InterfaceBindingsService {
     const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, mg);
     const { existing, parents } = await this.lockExisting(mg, bindingId, payload);
     if (existing.tenant_id !== tenantId) throw new NotFoundException('Binding not found');
+    // A shared binding takes its values from its configuration: only a PATCH that changes nothing goes on.
+    const shared = !!existing.shared_config_id;
+    if (shared) await assertSharedConfigurationKept(mg, existing, payload, settings);
     const before = { ...existing };
     if (payload.source_instance_id || payload.target_instance_id) {
       const targetInterface = await this.ensureInterface(existing.interface_id, mg);
@@ -379,6 +417,7 @@ export class InterfaceBindingsService {
         await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
           source_instance_id: sourceDeployment.id, target_instance_id: targetDeployment.id, environment: nextEnvironment,
         });
+        await this.assertDefinitionCell(mg, targetInterface, leg, { id: existing.id, interface_leg_id: leg.id, source: sourceDeployment, target: targetDeployment });
       }
 
       existing.source_instance_id = sourceDeployment.id;
@@ -386,34 +425,37 @@ export class InterfaceBindingsService {
       existing.environment = nextEnvironment;
     }
 
-    if (payload.source_endpoint !== undefined) {
-      existing.source_endpoint = this.normalizeNullable(payload.source_endpoint);
-    }
-    if (payload.target_endpoint !== undefined) {
-      existing.target_endpoint = this.normalizeNullable(payload.target_endpoint);
-    }
-    if (payload.trigger_details !== undefined) {
-      existing.trigger_details = this.normalizeNullable(payload.trigger_details);
-    }
-    if (payload.env_job_name !== undefined) {
-      existing.env_job_name = this.normalizeNullable(payload.env_job_name);
-    }
-    if (payload.authentication_mode !== undefined) {
-      existing.authentication_mode = this.normalizeAuthMode(payload.authentication_mode, settings, existing.authentication_mode);
-    }
-    if (payload.monitoring_url !== undefined) {
-      existing.monitoring_url = this.normalizeNullable(payload.monitoring_url);
-    }
-    if (payload.env_notes !== undefined) {
-      existing.env_notes = this.normalizeNullable(payload.env_notes);
-    }
-    if (payload.status !== undefined) {
-      existing.status = this.normalizeStatus(payload.status ?? existing.status, settings, existing.status ?? 'proposed', existing.status);
-    }
-    if (payload.integration_tool_application_id !== undefined) {
-      existing.integration_tool_application_id = payload.integration_tool_application_id
-        ? (await this.ensureIntegrationTool(payload.integration_tool_application_id, tenantId, mg)).id
-        : null;
+    // The private columns of a shared binding stay empty: its values were checked unchanged above.
+    if (!shared) {
+      if (payload.source_endpoint !== undefined) {
+        existing.source_endpoint = this.normalizeNullable(payload.source_endpoint);
+      }
+      if (payload.target_endpoint !== undefined) {
+        existing.target_endpoint = this.normalizeNullable(payload.target_endpoint);
+      }
+      if (payload.trigger_details !== undefined) {
+        existing.trigger_details = this.normalizeNullable(payload.trigger_details);
+      }
+      if (payload.env_job_name !== undefined) {
+        existing.env_job_name = this.normalizeNullable(payload.env_job_name);
+      }
+      if (payload.authentication_mode !== undefined) {
+        existing.authentication_mode = this.normalizeAuthMode(payload.authentication_mode, settings, existing.authentication_mode);
+      }
+      if (payload.monitoring_url !== undefined) {
+        existing.monitoring_url = this.normalizeNullable(payload.monitoring_url);
+      }
+      if (payload.env_notes !== undefined) {
+        existing.env_notes = this.normalizeNullable(payload.env_notes);
+      }
+      if (payload.status !== undefined) {
+        existing.status = this.normalizeStatus(payload.status ?? existing.status, settings, existing.status ?? 'proposed', existing.status);
+      }
+      if (payload.integration_tool_application_id !== undefined) {
+        existing.integration_tool_application_id = payload.integration_tool_application_id
+          ? (await this.ensureIntegrationTool(payload.integration_tool_application_id, tenantId, mg)).id
+          : null;
+      }
     }
     if (!existing.interface_instance_id || existing.environment !== before.environment) {
       existing.interface_instance_id = await resolveSingleInterfaceInstance(parents, existing);
@@ -627,6 +669,14 @@ export class InterfaceBindingsService {
     }
 
     return { deleted: true };
+  }
+
+  /** A binding written on a leg that uses a shared definition follows it, as the interface commands require; a private leg reads nothing more. */
+  private async assertDefinitionCell(mg: EntityManager, intf: InterfaceEntity, leg: InterfaceLeg, cell: PathBinding) {
+    if (!leg.shared_leg_id) return;
+    // Only the cell rule is read: the INT's middlewares are not needed.
+    const [blocker] = definitionCellBlockers({ ...intf, middleware_application_ids: [] }, await readEffectiveLegs(mg, intf.tenant_id, [intf.id]), [cell]);
+    if (blocker) throw interfaceBadRequest(blocker.code, blocker.message, blocker.params);
   }
 
   private async validateInstanceAlignment(

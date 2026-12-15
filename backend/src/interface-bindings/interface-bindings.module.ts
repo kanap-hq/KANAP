@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { InterfaceBinding } from './interface-binding.entity';
 import { InterfaceBindingsService } from './interface-bindings.service';
 import { InterfaceInstanceCommandsService } from './interface-instance-commands.service';
+import { InterfaceSharingCommandsService } from './interface-sharing-commands.service';
 import { InterfaceBindingsController } from './interface-bindings.controller';
 import { InterfaceEntity } from '../interfaces/interface.entity';
 import { InterfaceLeg } from '../interfaces/interface-leg.entity';
@@ -23,7 +24,7 @@ import { InterfaceConnectionLink } from '../interface-connection-links/interface
     forwardRef(() => UsersModule),
     ItOpsSettingsModule,
   ],
-  providers: [InterfaceBindingsService, InterfaceInstanceCommandsService],
+  providers: [InterfaceBindingsService, InterfaceInstanceCommandsService, InterfaceSharingCommandsService],
   controllers: [InterfaceBindingsController],
 })
 export class InterfaceBindingsModule {}

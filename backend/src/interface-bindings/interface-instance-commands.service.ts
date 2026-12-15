@@ -14,6 +14,8 @@ import { ENVIRONMENTS, assertInterfaceUsageReader, type InterfaceUsageReader } f
 import { bindingBreaks, deploymentOption, readRuleWorld, worldInterfaceCompanies, type RuleWorld, type SideBreak } from './binding-rule';
 import { normalizeBindingAuthMode, normalizeBindingStatus, normalizeBindingText } from './interface-bindings.service';
 import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
+import type { InterfaceSharedConfig } from '../interfaces/interface-shared-config.entity';
+import { checkCellConfiguration, definitionCellBlockers, sharingBlocker, sharingDefinitionOf } from './interface-sharing-rule';
 import {
   checkInterfacePath, environmentGaps, interfaceChangeFingerprint,
   type EnvironmentGap, type PathBinding, type PathBindingEnvironments, type PathDeployment, type PathInterface, type PathRefusal,
@@ -35,7 +37,8 @@ const VALUES = ['status', 'source_endpoint', 'target_endpoint', 'trigger_details
 const ENDS = ['source_instance_id', 'target_instance_id'] as const;
 
 export type InterfaceBindingValues = Partial<Record<typeof VALUES[number], string | null>>;
-export type InterfaceBindingInput = InterfaceBindingValues & { interface_leg_id: string; source_instance_id: string; target_instance_id: string };
+/** A private binding names its two deployments; a binding on a shared configuration names it alone (its deployments and values are the configuration's). */
+export type InterfaceBindingInput = InterfaceBindingValues & { interface_leg_id: string; source_instance_id: string; target_instance_id: string; shared_config_id?: string };
 export type InterfaceBindingEdit = InterfaceBindingValues & { interface_binding_id: string; source_instance_id?: string; target_instance_id?: string };
 export type InterfaceInstanceCommand =
   | { operation: 'create_instance'; interface_id: string; environment: string; name?: string | null; lifecycle?: string;
@@ -48,19 +51,20 @@ export type InterfaceInstanceCommand =
   | { operation: 'update_bindings'; interface_instance_id: string; environment?: string; bindings: InterfaceBindingEdit[] }
   | { operation: 'delete_binding'; interface_binding_id: string };
 
-type Shape = [required: readonly string[], optional: readonly string[]];
+export type Shape = [required: readonly string[], optional: readonly string[]];
 const EDIT_SHAPE: Shape = [['interface_binding_id'], [...ENDS, ...VALUES]];
 const SHAPES: Record<InterfaceInstanceCommand['operation'], Shape> = {
   create_instance: [['interface_id', 'environment', 'bindings'], ['name', 'lifecycle', 'company_ids']],
   update_instance: [['interface_instance_id'], ['environment', 'name', 'lifecycle', 'company_ids']],
   delete_instance: [['interface_instance_id'], []],
-  create_binding: [['interface_instance_id', 'interface_leg_id', ...ENDS], ['environment', ...VALUES]],
+  create_binding: [['interface_instance_id', 'interface_leg_id'], ['environment', ...ENDS, ...VALUES, 'shared_config_id']],
   update_binding: [['interface_binding_id'], ['environment', ...EDIT_SHAPE[1]]],
   update_bindings: [['interface_instance_id', 'bindings'], ['environment']],
   delete_binding: [['interface_binding_id'], []],
 };
-const BINDING_SHAPE: Shape = [['interface_leg_id', ...ENDS], VALUES];
-const IDS = new Set(['interface_id', 'interface_instance_id', 'interface_binding_id', 'interface_leg_id', ...ENDS, 'integration_tool_application_id']);
+const BINDING_SHAPE: Shape = [['interface_leg_id'], [...ENDS, ...VALUES, 'shared_config_id']];
+const IDS = new Set(['interface_id', 'interface_instance_id', 'interface_binding_id', 'interface_leg_id', ...ENDS, 'integration_tool_application_id',
+  'shared_leg_id', 'shared_config_id', 'business_application_id', 'middleware_application_id']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The key of the instance a creation proposes; its bindings are `new:<index>`. */
 const NEW = 'new';
@@ -83,15 +87,15 @@ export type InterfaceInstanceChangePreview = {
 export type InterfaceInstanceCommandOptions = { manager: EntityManager };
 export type InterfaceInstanceApplyOptions = InterfaceInstanceCommandOptions & { fingerprint?: string | null; audit?: AuditSourceOptions };
 
-const invalid = (field: string) => interfaceBadRequest('INTERFACE_COMMAND_INVALID', 'This change is not valid.', { field });
+export const invalid = (field: string) => interfaceBadRequest('INTERFACE_COMMAND_INVALID', 'This change is not valid.', { field });
 const bindingRequired = () => interfaceBadRequest('INTERFACE_INSTANCE_BINDING_REQUIRED', 'A flow needs at least one binding.');
-const notFound = (code: string, message: string) => new NotFoundException({ code, message });
-const interfaceNotFound = () => notFound('INTERFACE_NOT_FOUND', 'Interface not found');
-const instanceNotFound = () => notFound('INTERFACE_INSTANCE_NOT_FOUND', 'Interface flow not found');
-const bindingNotFound = () => notFound('INTERFACE_BINDING_NOT_FOUND', 'Binding not found');
+export const notFound = (code: string, message: string) => new NotFoundException({ code, message });
+export const interfaceNotFound = () => notFound('INTERFACE_NOT_FOUND', 'Interface not found');
+export const instanceNotFound = () => notFound('INTERFACE_INSTANCE_NOT_FOUND', 'Interface flow not found');
+export const bindingNotFound = () => notFound('INTERFACE_BINDING_NOT_FOUND', 'Binding not found');
 
 /** `items` is the shape of the entries of `bindings`: a creation's bindings, or the edits of `update_bindings`. */
-function normalizeObject(raw: unknown, [required, optional]: Shape, at: string, items = BINDING_SHAPE): Record<string, unknown> {
+export function normalizeObject(raw: unknown, [required, optional]: Shape, at: string, items = BINDING_SHAPE): Record<string, unknown> {
   const name = (key: string) => (at ? `${at}.${key}` : key);
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw invalid(at || 'command');
   const out: Record<string, unknown> = {};
@@ -121,9 +125,17 @@ function normalizeField(key: string, value: unknown, at: string, items: Shape): 
     if (!Array.isArray(value) || value.some((id) => typeof id !== 'string' || !UUID.test(id))) throw invalid(at);
     return [...new Set(value.map((id: string) => id.toLowerCase()))].sort();
   }
+  if (key === 'binding_ids') {
+    // A set of bindings: no duplicate, in a stable order.
+    if (!Array.isArray(value) || value.some((id) => typeof id !== 'string' || !UUID.test(id))) throw invalid(at);
+    const ids = value.map((id: string) => id.toLowerCase());
+    if (new Set(ids).size !== ids.length) throw invalid(at);
+    return ids.sort();
+  }
   if (key === 'bindings') {
     if (!Array.isArray(value) || value.length === 0) throw items === BINDING_SHAPE ? bindingRequired() : invalid(at);
-    const out = value.map((binding, i) => normalizeObject(binding, items, `${at}.${i}`));
+    const out = value.map((binding, i) => normalizeObject(binding, items, `${at}.${i}`))
+      .map((binding, i) => (items === BINDING_SHAPE ? sharedOrPrivate(binding, `${at}.${i}.`) : binding));
     const ids = out.map((edit) => edit.interface_binding_id);
     const twice = ids.findIndex((id, i) => id && ids.indexOf(id) < i);
     if (twice >= 0) throw invalid(`${at}.${twice}.interface_binding_id`);
@@ -133,20 +145,28 @@ function normalizeField(key: string, value: unknown, at: string, items: Shape): 
   return value;
 }
 
+/** A binding names its two deployments (and its private values), or a shared configuration and nothing else. */
+function sharedOrPrivate(binding: Record<string, unknown>, at: string): Record<string, unknown> {
+  const field = 'shared_config_id' in binding ? [...ENDS, ...VALUES].find((key) => key in binding) : ENDS.find((key) => !(key in binding));
+  if (field) throw invalid(at + field);
+  return binding;
+}
+
 /** The command checked field by field: an unknown operation or field, or a malformed value, is refused (400 `INTERFACE_COMMAND_INVALID`). */
 export function normalizeInterfaceInstanceCommand(raw: unknown): InterfaceInstanceCommand {
   const operation = (raw as { operation?: unknown } | null)?.operation;
   if (typeof operation !== 'string' || !Object.hasOwn(SHAPES, operation)) throw invalid('operation');
   const items = operation === 'update_bindings' ? EDIT_SHAPE : BINDING_SHAPE;
-  return { operation, ...normalizeObject(raw, SHAPES[operation as InterfaceInstanceCommand['operation']], '', items) } as InterfaceInstanceCommand;
+  const out = normalizeObject(raw, SHAPES[operation as InterfaceInstanceCommand['operation']], '', items);
+  return { operation, ...(operation === 'create_binding' ? sharedOrPrivate(out, '') : out) } as InterfaceInstanceCommand;
 }
 
 /** One stable string per intent: object keys sorted at every level. */
-const stable = (value: unknown) => JSON.stringify(value, (_key, item) => (item && typeof item === 'object' && !Array.isArray(item)
+export const stable = (value: unknown) => JSON.stringify(value, (_key, item) => (item && typeof item === 'object' && !Array.isArray(item)
   ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : item));
 
 /** The author: applications member, no restricted Business Contributor, the session's tenant (the reader's check, one level up). */
-async function assertInterfaceWriter(mg: EntityManager, actor: InterfaceUsageReader): Promise<void> {
+export async function assertInterfaceWriter(mg: EntityManager, actor: InterfaceUsageReader): Promise<void> {
   if (!hasLevel(actor, 'applications', 'member')) throw moduleRightRequired('applications', 'member');
   await assertInterfaceUsageReader(mg, actor);
 }
@@ -154,7 +174,7 @@ async function assertInterfaceWriter(mg: EntityManager, actor: InterfaceUsageRea
 type InstanceRow = Record<string, unknown> & {
   id: string; environment: string; name: string | null; lifecycle: string; company_ids: string[]; updated_at: Date;
 };
-type BindingRow = Record<string, unknown> & {
+export type BindingRow = Record<string, unknown> & {
   id: string; interface_instance_id: string | null; interface_leg_id: string; environment: string;
   source_instance_id: string; target_instance_id: string; shared_config_id: string | null; updated_at: Date;
 };
@@ -164,6 +184,8 @@ type State = {
   instances: Map<string, InstanceRow>;
   bindings: BindingRow[];
   deployments: Map<string, PathDeployment>;
+  /** The shared configurations the command names, locked. */
+  configurations: Map<string, InterfaceSharedConfig>;
 };
 
 /** The INT, its legs, instances (with their restriction), bindings and the deployments named, read under the locks. */
@@ -188,14 +210,14 @@ async function readState(mg: EntityManager, tenantId: string, interfaceId: strin
     'SELECT id, application_id, environment FROM app_instances WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, ids],
   );
   return {
-    intf, legs, bindings,
+    intf, legs, bindings, configurations: new Map(),
     instances: new Map(instances.map((row) => [row.id, row])),
     deployments: new Map(deployments.map((row) => [row.id, row])),
   };
 }
 
 /** A binding of the path: a stored one (`key` is its id) or a proposed one (`new:<index>`). */
-type Step = { key: string; interface_leg_id: string; source_instance_id: string; target_instance_id: string };
+export type Step = { key: string; interface_leg_id: string; source_instance_id: string; target_instance_id: string };
 type Created = Step & { values: Record<string, unknown> };
 
 type Plan = {
@@ -231,7 +253,7 @@ function bindingValue(key: typeof VALUES[number], input: InterfaceBindingValues,
 }
 
 /** The private values as `InterfaceBindingsService` normalizes them: all of them on a creation, those given on an edit. */
-const bindingValues = (input: InterfaceBindingValues, settings: ItOpsSettings, held?: BindingRow) => Object.fromEntries(
+export const bindingValues = (input: InterfaceBindingValues, settings: ItOpsSettings, held?: BindingRow) => Object.fromEntries(
   VALUES.filter((key) => !held || input[key] !== undefined).map((key) => [key, bindingValue(key, input, settings, held)]),
 );
 
@@ -268,10 +290,17 @@ function planCommand(command: InterfaceInstanceCommand, interfaceId: string, sta
     const moved = updated.filter(({ before, after }) => before.source_instance_id !== after.source_instance_id || before.target_instance_id !== after.target_instance_id);
     return { ...plain(instance, steps), after: steps.map((step) => next.get(step.key) ?? step), written: new Set(moved.map(({ after }) => after.id)), updated };
   };
-  const proposed = (input: InterfaceBindingInput, i: number): Created => ({
-    key: `${NEW}:${i}`, interface_leg_id: input.interface_leg_id, source_instance_id: input.source_instance_id,
-    target_instance_id: input.target_instance_id, values: bindingValues(input, settings),
-  });
+  const proposed = (input: InterfaceBindingInput, i: number): Created => {
+    // On a shared configuration: its deployments, no private value, no status of its own.
+    const config = input.shared_config_id ? state.configurations.get(input.shared_config_id)
+      ?? (() => { throw notFound('INTERFACE_SHARED_CONFIG_NOT_FOUND', 'Shared configuration not found'); })() : null;
+    return {
+      key: `${NEW}:${i}`, interface_leg_id: input.interface_leg_id,
+      source_instance_id: config?.source_instance_id ?? input.source_instance_id, target_instance_id: config?.target_instance_id ?? input.target_instance_id,
+      values: config ? { ...Object.fromEntries(VALUES.map((field) => [field, null])), shared_config_id: config.id, shared_leg_id: config.shared_leg_id }
+        : bindingValues(input, settings),
+    };
+  };
   switch (command.operation) {
     case 'create_instance': {
       const created = command.bindings.map(proposed);
@@ -321,7 +350,7 @@ function planCommand(command: InterfaceInstanceCommand, interfaceId: string, sta
   }
 }
 
-const PATH_MESSAGES: Record<PathRefusal['code'], string> = {
+export const PATH_MESSAGES: Record<PathRefusal['code'], string> = {
   INTERFACE_PATH_FOREIGN_LEG: 'This step is not a step of the interface.',
   INTERFACE_PATH_LEG_OUT_OF_ROUTE: 'This step does not fit the route of the interface.',
   INTERFACE_PATH_WRONG_APPLICATION: 'This deployment is not a deployment of the application of this end.',
@@ -333,7 +362,7 @@ const PATH_MESSAGES: Record<PathRefusal['code'], string> = {
  * A refusal and the deployments it is about: the end on its side, both ends without a side, and for a
  * contradiction the transformation's end it meets. A stored refusal is tolerated while these stay put.
  */
-const refusalKeys = (path: PathState) => {
+export const refusalKeys = (path: PathState) => {
   const byId = new Map(path.bindings.map((binding) => [binding.id, binding]));
   return (r: PathRefusal) => {
     const own = byId.get(r.binding_id)!;
@@ -354,13 +383,18 @@ function outOfRule(world: RuleWorld, broken: SideBreak, key: string): InterfaceC
   };
 }
 
+/** What rules I2 and I3 read of an effect: the instance and its restriction, the path after, the bindings written or edited. */
+export type RuleEffect = Pick<Plan, 'interfaceId' | 'environment' | 'restriction' | 'after' | 'written'> & {
+  instance: { id: string; company_ids: string[] } | null;
+  updated: Array<{ before: BindingRow }>;
+};
 /**
  * Rules I2 and I3 on the state after the command, from one `RuleWorld` (the rule `assertBindingInRule`
  * applies, for any number of bindings): the restriction lies within the INT's companies; each binding
  * whose deployments the command names, or that a new restriction would leave without a served company,
  * keeps I3. A binding already out of rule before stays as it is.
  */
-async function ruleBlockers(mg: EntityManager, tenantId: string, plan: Plan, legs: EffectiveLeg[]): Promise<InterfaceChangeBlocker[]> {
+export async function ruleBlockers(mg: EntityManager, tenantId: string, plan: RuleEffect, legs: EffectiveLeg[]): Promise<InterfaceChangeBlocker[]> {
   const stored = plan.instance?.company_ids ?? [];
   const restricted = plan.instance !== null && stable(plan.restriction) !== stable(stored);
   if (!plan.written.size && !restricted) return [];
@@ -390,6 +424,23 @@ async function ruleBlockers(mg: EntityManager, tenantId: string, plan: Plan, leg
   const moved = (step: Step, broken: SideBreak) => restricted || held.get(step.key)?.[`${broken.side}_instance_id`] !== broken.deployment_id;
   return checked.flatMap((step) => breaks(step, plan.restriction).filter((broken) => moved(step, broken)).slice(0, 1)
     .map((broken) => outOfRule(world, broken, step.key)));
+}
+
+/** A new binding on a shared configuration: its leg uses the configuration's definition, and the configuration fits it. */
+function sharedBlockers(plan: Plan, state: State): InterfaceChangeBlocker[] {
+  const deployment = (id: string): PathDeployment => state.deployments.get(id) ?? { id, application_id: null, environment: null };
+  return plan.created.flatMap((step) => {
+    const config = state.configurations.get(step.values.shared_config_id as string);
+    const leg = state.legs.find((row) => row.id === step.interface_leg_id);
+    // A leg foreign to the INT is refused by the path rule.
+    if (!config || !leg) return [];
+    if (!leg.shared_leg_id) {
+      return [{ code: 'INTERFACE_SHARING_LEG_PRIVATE', message: 'This step must use the shared leg of this configuration first.', params: { binding: step.key } }];
+    }
+    const configuration = { ...config, source: deployment(config.source_instance_id), target: deployment(config.target_instance_id), connection_ids: [] };
+    return checkCellConfiguration({ definition: sharingDefinitionOf(leg), configuration, cell: null }).refusals
+      .map((refusal) => sharingBlocker({ ...refusal, binding_id: step.key }));
+  });
 }
 
 /** A new binding on a leg another instance of the attachment holds, while the older unique key is still there. */
@@ -448,6 +499,7 @@ export class InterfaceInstanceCommandsService {
       ? command.bindings : command.operation === 'create_binding' || command.operation === 'update_binding' ? [command] : [];
     const deploymentIds = inputs.flatMap((input) => [input.source_instance_id, input.target_instance_id]).filter((id): id is string => !!id);
     const toolIds = [...new Set(inputs.map((input) => input.integration_tool_application_id).filter((id): id is string => !!id))];
+    const configIds = [...new Set(inputs.map((input) => input.shared_config_id).filter((id): id is string => !!id))].sort();
 
     let interfaceId = command.operation === 'create_instance' ? command.interface_id : null;
     if (!interfaceId) {
@@ -460,9 +512,22 @@ export class InterfaceInstanceCommandsService {
       interfaceId = row.interface_id as string;
     }
     const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, mg);
-    if (!await lockInterfaceWriteScope(mg, tenantId, [interfaceId], { deploymentIds, applicationIds: toolIds })) throw interfaceNotFound();
-    const parents = await lockInterfaceInstances(mg, tenantId, [interfaceId]);
-    const state = await readState(mg, tenantId, interfaceId, deploymentIds);
+    // A shared configuration named: its deployments, and the INTs that use it, are locked with this one (`lockInterfaceSharing`).
+    const [shared] = configIds.length ? await mg.query(
+      `SELECT ARRAY(SELECT interface_id FROM interface_bindings WHERE tenant_id = $1 AND shared_config_id = ANY($2::uuid[]))::text[] AS interface_ids,
+              ARRAY(SELECT unnest(ARRAY[source_instance_id, target_instance_id]) FROM interface_shared_configs
+                     WHERE tenant_id = $1 AND id = ANY($2::uuid[]))::text[] AS deployment_ids`, [tenantId, configIds],
+    ) : [{ interface_ids: [], deployment_ids: [] }];
+    const interfaceIds = [...new Set([interfaceId, ...shared.interface_ids as string[]])].sort();
+    const named = [...deploymentIds, ...shared.deployment_ids as string[]];
+    if (!await lockInterfaceWriteScope(mg, tenantId, interfaceIds, { deploymentIds: named, applicationIds: toolIds })) throw interfaceNotFound();
+    const parents = await lockInterfaceInstances(mg, tenantId, interfaceIds, configIds.length ? { sharing: { sharedLegIds: [], sharedConfigIds: configIds } } : undefined);
+    const configurations = parents.sharing?.configurations ?? [];
+    if (configurations.some((row) => !named.includes(row.source_instance_id) || !named.includes(row.target_instance_id))) {
+      throw new ConflictException({ code: 'retry', message: 'The interface changed meanwhile. Reload the page.' });
+    }
+    const state = await readState(mg, tenantId, interfaceId, named);
+    state.configurations = new Map(configurations.map((row) => [row.id, row]));
     const plan = planCommand(command, interfaceId, state, settings);
 
     if (toolIds.length) {
@@ -488,7 +553,11 @@ export class InterfaceInstanceCommandsService {
       code: refusal.code, message: PATH_MESSAGES[refusal.code],
       params: { binding: refusal.binding_id, ...(refusal.side ? { side: refusal.side } : {}), ...(refusal.with_binding_id ? { with_binding: refusal.with_binding_id } : {}) },
     }));
-    blockers.push(...await legacyTaken(mg, plan, state), ...await ruleBlockers(mg, tenantId, plan, state.legs));
+    // A binding created on a shared configuration is checked against it (`sharedBlockers`); a private one written, against the definition.
+    const writtenPrivate = after.bindings.filter((binding) => plan.written.has(binding.id)
+      && !plan.created.some((step) => step.key === binding.id && step.values.shared_config_id));
+    blockers.push(...sharedBlockers(plan, state), ...definitionCellBlockers(state.intf, state.legs, writtenPrivate),
+      ...await legacyTaken(mg, plan, state), ...await ruleBlockers(mg, tenantId, plan, state.legs));
 
     const gaps = environmentGaps(before, after);
     const removedIds = plan.removed.map((row) => row.id);
@@ -502,6 +571,7 @@ export class InterfaceInstanceCommandsService {
       deployments: [...before.bindings, ...after.bindings].flatMap((binding) => [binding.source, binding.target]),
       company_ids: plan.restriction,
       link_ids: links.map((link) => link.id),
+      shared: [...state.configurations.values()].map((row) => ({ id: row.id, updated_at: row.updated_at })),
     });
     const preview: InterfaceInstanceChangePreview = {
       command,
@@ -568,9 +638,10 @@ export class InterfaceInstanceCommandsService {
     if (plan.created.length) {
       const rows: BindingRow[] = await mg.query(
         `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment,
-                                         interface_leg_id, source_instance_id, target_instance_id, ${VALUES.join(', ')})
-         SELECT $1, $2, $3, $4, x.interface_leg_id, x.source_instance_id, x.target_instance_id, ${VALUES.map((field) => `x.${field}`).join(', ')}
-           FROM jsonb_to_recordset($5::jsonb) AS x(interface_leg_id uuid, ${record})
+                                         interface_leg_id, source_instance_id, target_instance_id, shared_config_id, shared_leg_id, ${VALUES.join(', ')})
+         SELECT $1, $2, $3, $4, x.interface_leg_id, x.source_instance_id, x.target_instance_id, x.shared_config_id, x.shared_leg_id,
+                ${VALUES.map((field) => `x.${field}`).join(', ')}
+           FROM jsonb_to_recordset($5::jsonb) AS x(interface_leg_id uuid, shared_config_id uuid, shared_leg_id uuid, ${record})
          RETURNING *`,
         [tenantId, plan.interfaceId, instanceId, plan.environment, JSON.stringify(plan.created.map(({ key, values, ...ends }) => ({ ...ends, ...values })))],
       );

@@ -162,11 +162,13 @@ export function auditCatalogList(field: string, table: string | undefined): Audi
   if (field === 'role_map' && table === 'ai_adapter_configs') return 'serverKinds';
   if (field === 'provider' && (table === 'assets' || table === 'locations')) return 'serverProviders';
   if (field === 'hosting_type') return 'hostingTypes';
-  // An interface leg's trigger, format and pattern, a binding's authentication: as the interface screens name them.
-  if (field === 'trigger_type' && table === 'interface_legs') return 'interfaceTriggerTypes';
-  if (field === 'data_format' && table === 'interface_legs') return 'interfaceFormats';
-  if (field === 'integration_pattern' && table === 'interface_legs') return 'interfacePatterns';
-  if (field === 'authentication_mode' && table === 'interface_bindings') return 'interfaceAuthModes';
+  // An interface leg's trigger, format and pattern, a binding's authentication, and the same of a
+  // shared leg and a shared configuration: as the interface screens name them.
+  const leg = table === 'interface_legs' || table === 'interface_shared_legs';
+  if (field === 'trigger_type' && leg) return 'interfaceTriggerTypes';
+  if (field === 'data_format' && leg) return 'interfaceFormats';
+  if (field === 'integration_pattern' && leg) return 'interfacePatterns';
+  if (field === 'authentication_mode' && (table === 'interface_bindings' || table === 'interface_shared_configs')) return 'interfaceAuthModes';
   // A server's and a technology's administration zone, a server's domain.
   if (field === 'admin_zone' && (table === 'assets' || table === 'technologies')) return 'adminZones';
   if (field === 'domain' && table === 'assets') return 'domains';
@@ -470,6 +472,9 @@ const OMITTED_PATHS = new Set([
   // Interface environments are named by the environment itself, as on the History tab.
   'interface_bindings.interface_instance_id', 'interface_bindings.shared_config_id', 'interface_bindings.shared_leg_id',
   'interface_bindings.is_private', 'interface_legs.shared_leg_id', 'interface_instances.cause',
+  // A shared configuration and a network link are named by the record whose history reads them.
+  'interface_shared_configs.shared_leg_id', 'interface_connection_links.interface_binding_id',
+  'interface_connection_links.shared_config_id', 'interface_connection_links.private_binding',
   'spend_allocations.rule_id', 'capex_allocations.rule_id', 'spend_versions.fx_rate_set_id', 'capex_versions.fx_rate_set_id',
 ]);
 
@@ -1432,6 +1437,10 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'interface_legs.data_format': 'it:catalogDefaults.interfaceFormats',
   'interface_legs.integration_pattern': 'it:catalogDefaults.interfacePatterns',
   'interface_bindings.authentication_mode': 'it:catalogDefaults.interfaceAuthModes',
+  'interface_shared_legs.trigger_type': 'it:catalogDefaults.interfaceTriggerTypes',
+  'interface_shared_legs.data_format': 'it:catalogDefaults.interfaceFormats',
+  'interface_shared_legs.integration_pattern': 'it:catalogDefaults.interfacePatterns',
+  'interface_shared_configs.authentication_mode': 'it:catalogDefaults.interfaceAuthModes',
   // A project's phases and milestones, named as the project's timeline names them.
   'portfolio_project_phases.status': 'portfolio:statuses.phase',
   'portfolio_project_milestones.status': 'portfolio:statuses.milestone',

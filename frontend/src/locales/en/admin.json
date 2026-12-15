@@ -859,6 +859,8 @@
       "integration_route_type": "Route type",
       "classification_incomplete": "Classification incomplete",
       "middleware_application_ids": "Middleware applications",
+      "business_application_id": "Business application",
+      "middleware_application_id": "Middleware application",
       "leg_type": "Leg type",
       "from_role": "From role",
       "to_role": "To role",

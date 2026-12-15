@@ -14,6 +14,7 @@ import { costCentersRecord } from './record-history/records/cost_centers';
 import { departmentsRecord } from './record-history/records/departments';
 import { documentsRecord } from './record-history/records/documents';
 import { incidentsRecord } from './record-history/records/incidents';
+import { interfaceSharedLegsRecord } from './record-history/records/interface_shared_legs';
 import { interfacesRecord } from './record-history/records/interfaces';
 import { locationsRecord } from './record-history/records/locations';
 import { portfolioProjectsRecord } from './record-history/records/portfolio_projects';
@@ -197,6 +198,7 @@ const RECORD_HISTORY_DEFINITION = [
   departmentsRecord,
   documentsRecord,
   incidentsRecord,
+  interfaceSharedLegsRecord,
   interfacesRecord,
   locationsRecord,
   portfolioProjectsRecord,

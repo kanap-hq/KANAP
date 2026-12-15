@@ -23,6 +23,7 @@ describe('record history tables', () => {
       'departments',
       'documents',
       'incidents',
+      'interface_shared_legs',
       'interfaces',
       'locations',
       'portfolio_projects',

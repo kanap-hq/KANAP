@@ -19,6 +19,7 @@ import { AuditService, AuditSourceOptions } from '../../audit/audit.service';
 import { assertRestrictionAdds, interfaceBadRequest, lockInterfaceForRestriction, readInterfaceCompanies } from '../interface-companies';
 import { assertWebLinkUrl } from '../../common/web-link-url';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import { resolveCatalogCode } from '../../it-ops-settings/catalog-resolve';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
 import { effectiveBindingValue, readEffectiveLegs, sharedConfigJoin } from '../interface-usage-read';
 import { interfaceInstanceSelectionSql, type InterfaceInstanceSelection } from '../interface-instance-selection';
@@ -132,6 +133,12 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
       legById.set(leg.id, leg);
     }
 
+    // T24: a leg on a shared definition takes its four properties from it; its own columns stay empty.
+    const definitions = legs.some((leg) => leg.shared_leg_id)
+      ? new Map((await readEffectiveLegs(mg, tenantId, [interfaceId])).map((leg) => [leg.id, leg])) : null;
+    const settings = definitions && await this.itOpsSettings.getSettingsForWrite(tenantId, mg);
+    const catalogs = { trigger_type: 'interfaceTriggerTypes', integration_pattern: 'interfacePatterns', data_format: 'interfaceFormats' } as const;
+
     // Rule P7, the interface being the record: a retired value one of its legs holds stays offered to its legs.
     const toUpdate: InterfaceLeg[] = [];
     for (const item of body.items as any[]) {
@@ -140,6 +147,20 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
       const found = legById.get(legId);
       if (!found) continue;
       const next = { ...found };
+      const effective = found.shared_leg_id ? definitions?.get(found.id) : undefined;
+      if (effective && settings) {
+        // A catalog value: the effective one as stored, or one resolving to the same code.
+        const resolve = (field: keyof typeof catalogs, value: unknown) => resolveCatalogCode(value, settings[catalogs[field]] || []);
+        const changed = (Object.keys(catalogs) as Array<keyof typeof catalogs>).some((field) => item[field] !== undefined
+            && String(item[field] ?? '').trim() !== effective[field] && resolve(field, item[field]) !== resolve(field, effective[field]))
+          || (item.job_name !== undefined && (String(item.job_name ?? '').trim() || null) !== effective.job_name);
+        if (changed) {
+          throw interfaceBadRequest('INTERFACE_LEG_SHARED', 'This step uses a shared definition. Change the definition instead.');
+        }
+        next.updated_at = new Date();
+        toUpdate.push(next);
+        continue;
+      }
 
       if (item.trigger_type !== undefined) {
         next.trigger_type = await this.normalizeLegEnum(

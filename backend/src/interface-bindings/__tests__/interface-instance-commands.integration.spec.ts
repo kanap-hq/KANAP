@@ -474,6 +474,56 @@ async function gapThenValue() {
   });
 }
 
+/** § 4.3.5: a private binding written under a shared definition follows it, by the four commands and the public writes; one left in place is tolerated. */
+async function definitionCells() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, manager, commands, actor, opts } = await setup(runner, 'definition');
+    const f = await seedFlow(runner, tenantId, 'via_middleware');
+    const [extract, , load] = f.legs;
+    const [other] = await runner.query(`INSERT INTO applications (tenant_id, name) VALUES ($1, 'Hub 2') RETURNING id`, [tenantId]);
+    await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [tenantId, f.intf, other.id]);
+    const [definition] = await runner.query(
+      `INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type, integration_pattern, data_format)
+       VALUES ($1, 'ERP to Hub', 'extract', $2, $3, 'schedule', 'batch', 'json') RETURNING id`, [tenantId, f.source, f.hub]);
+    await runner.query('UPDATE interface_legs SET shared_leg_id = $2, trigger_type = NULL, integration_pattern = NULL, data_format = NULL WHERE id = $1', [extract, definition.id]);
+    const erp = await f.deploy(f.source), hub = await f.deploy(f.hub), hub2 = await f.deploy(f.hub), wrong = await f.deploy(other.id), wh = await f.deploy(f.target);
+    const apply = (command: object) => () => commands.apply(command, actor, opts);
+    const outside = async (run: () => Promise<unknown>, binding: string) => {
+      const body = await refused(runner, tenantId, run, 'INTERFACE_SHARING_CELL_MIDDLEWARE');
+      assert.deepEqual(body.params, { binding, side: 'target' });
+      return body;
+    };
+    await withMultipleProductions(runner, async () => {
+      const create = (target: string) => ({ operation: 'create_instance', interface_id: f.intf, environment: 'prod', bindings: [bind(extract, erp, target)] });
+      const refusal = await outside(apply(create(wrong)), 'new:0');
+      const path = await commands.apply(create(hub), actor, opts);
+      const cell = path!.usages[0].id;
+      const loads = await commands.apply({ operation: 'create_instance', interface_id: f.intf, environment: 'prod', bindings: [bind(load, hub, wh)] }, actor, opts);
+      await outside(apply({ operation: 'create_binding', interface_instance_id: loads!.id, ...bind(extract, erp, wrong) }), 'new:0');
+      await commands.apply({ operation: 'create_binding', interface_instance_id: loads!.id, ...bind(extract, erp, hub) }, actor, opts);
+      await outside(apply({ operation: 'update_binding', interface_binding_id: cell, target_instance_id: wrong }), cell);
+      await outside(apply({ operation: 'update_bindings', interface_instance_id: path!.id, bindings: [{ interface_binding_id: cell, target_instance_id: wrong }] }), cell);
+      await commands.apply({ operation: 'update_binding', interface_binding_id: cell, target_instance_id: hub2 }, actor, opts);
+
+      // The public writes answer the same refusal; a private leg is not read for it.
+      const { bindings } = services(manager);
+      const erpDev = await f.deploy(f.source, 'dev'), hubDev = await f.deploy(f.hub, 'dev'), wrongDev = await f.deploy(other.id, 'dev');
+      const write = { tenantId, userId: actor.userId, opts: { manager } };
+      const publicRefusal = await outside(() => bindings.create(f.intf, bind(extract, erpDev, wrongDev), write.tenantId, write.userId, write.opts), 'new');
+      assert.equal(publicRefusal.message, refusal.message);
+      const created = await bindings.create(f.intf, bind(extract, erpDev, hubDev), write.tenantId, write.userId, write.opts);
+      await outside(() => bindings.update(created.id, { target_instance_id: wrongDev }, write.tenantId, write.userId, write.opts), created.id);
+
+      // A binding stored out of the definition stays while it is left in place.
+      await runner.query('UPDATE interface_bindings SET target_instance_id = $2 WHERE id = $1', [cell, wrong]);
+      await commands.apply({ operation: 'update_instance', interface_instance_id: path!.id, name: 'North' }, actor, opts);
+      await commands.apply({ operation: 'update_binding', interface_binding_id: cell, env_notes: 'Kept' }, actor, opts);
+      await bindings.update(cell, { env_notes: 'Public' }, write.tenantId, write.userId, write.opts);
+      assert.deepEqual(await runner.query('SELECT target_instance_id, env_notes FROM interface_bindings WHERE id = $1', [cell]), [{ target_instance_id: wrong, env_notes: 'Public' }]);
+    });
+  });
+}
+
 /** The number of statements does not depend on the number of bindings: preview, creation, grouped edit, restriction, removal. */
 async function constantStatements() {
   await inRolledBackTransaction(async (runner) => {
@@ -525,5 +575,6 @@ void runSpecs('interface-instance-commands', [
   ['T03 and a partial path: signals in the preview', previewSignals],
   ['a grouped correction of a path', groupedCorrection],
   ['a gap needs a confirmation, a private value then none', gapThenValue],
+  ['a private binding under a shared definition', definitionCells],
   ['statements independent of the bindings', constantStatements],
 ]);
