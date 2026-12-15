@@ -3336,7 +3336,68 @@
         },
         "attachment": "Entorno",
         "choose": "Elegir",
-        "changedMeanwhile": "Este elemento cambió mientras tanto. La interfaz muestra ahora su estado actual."
+        "changedMeanwhile": "Este elemento cambió mientras tanto. La interfaz muestra ahora su estado actual.",
+        "scopeUnread": "No se pudieron leer las interfaces a las que afecta este cambio.",
+        "sharedConfig": {
+          "gapLine": "{{change}}: {{gap}}",
+          "toolGone": "La herramienta de integración elegida ya no existe. Elija otra.",
+          "makeIndependent": "Hacer independiente",
+          "use": "Usar una configuración compartida",
+          "none": "Ninguna configuración compartida compatible.",
+          "choicesFailed": "No se pudieron leer las configuraciones compartidas.",
+          "inEnvironment": "En {{environment}}",
+          "otherEnvironments": "Otros entornos",
+          "usedIn": "Usada en {{environments}}",
+          "otherDeployment": "otro despliegue",
+          "otherApplication": "otra aplicación",
+          "lifecycleKept": "La instancia {{name}} conserva su ciclo de vida ({{lifecycle}}).",
+          "attach": {
+            "compared": "Valores del enlace → valores de la configuración:",
+            "same": "El enlace ya tiene los valores de esta configuración.",
+            "takes": "El enlace toma los valores de esta configuración, con el estado {{status}}.",
+            "lost": "Valores que se pierden con este reemplazo: {{fields}}",
+            "linksLost_one": "Se pierde {{count}} vínculo con una conexión de red.",
+            "linksLost_other": "Se pierden {{count}} vínculos con conexiones de red.",
+            "linksLostNamed_one": "Se pierde {{count}} vínculo con una conexión de red: {{names}}.",
+            "linksLostNamed_other": "Se pierden {{count}} vínculos con conexiones de red: {{names}}.",
+            "replace": "Reemplazar",
+            "confirm": "Usar"
+          },
+          "detach": {
+            "keeps": "El enlace conserva sus valores como propios.",
+            "links_one": "Se copia {{count}} vínculo de conexión en este enlace.",
+            "links_other": "Se copian {{count}} vínculos de conexión en este enlace.",
+            "stays": "La configuración compartida sigue en uso por",
+            "unused": "Ninguna otra instancia usa esta configuración compartida. Sigue disponible."
+          },
+          "edit": {
+            "linksToCheck_one": "{{count}} vínculo con una conexión de red sigue en la configuración: revíselo.",
+            "linksToCheck_other": "{{count}} vínculos con conexiones de red siguen en la configuración: revíselos."
+          },
+          "links": {
+            "title": "Conexiones de red",
+            "none": "Ninguna conexión de red.",
+            "loadFailed": "No se pudieron leer las conexiones de red.",
+            "withheld": "Leer las conexiones de red requiere acceso a Infraestructura.",
+            "remove": "Quitar {{name}}",
+            "addTitle": "Añadir una conexión de red",
+            "removeTitle": "Quitar una conexión de red",
+            "adds": "El vínculo con {{name}} se añade para cada enlace que usa esta configuración.",
+            "removes": "El vínculo con {{name}} se quita para cada enlace que usa esta configuración.",
+            "connectionGone": "Esta conexión ya no existe. Elija otra.",
+            "refine": "Hay más conexiones que coinciden: afine la búsqueda.",
+            "searchFailed": "No se pudieron leer las conexiones."
+          },
+          "blockers": {
+            "INTERFACE_SHARING_BINDING_SHARED": "Este enlace ya usa una configuración compartida. Hágalo independiente primero.",
+            "INTERFACE_SHARING_BINDING_PRIVATE": "Este enlace ya no usa una configuración compartida.",
+            "INTERFACE_SHARING_OTHER_DEFINITION": "Esta configuración pertenece a otra media interfaz distinta de la de este tramo.",
+            "INTERFACE_SHARING_CONFIGURATION_APPLICATION": "Un despliegue de esta configuración no es de la aplicación que exige su media interfaz.",
+            "INTERFACE_SHARED_LINK_TAKEN": "Esta configuración ya está vinculada a esta conexión.",
+            "INTERFACE_SHARING_LINK_PRIVATE": "Este vínculo pertenece a un solo enlace. Quítelo de ese enlace.",
+            "outOfRule": "Un despliegue de esta configuración no da servicio a ninguna de las empresas de una instancia que la usa."
+          }
+        }
       },
       "series": {
         "open": "Crear una serie",
