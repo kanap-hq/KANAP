@@ -235,6 +235,7 @@
       "functional_rules": "Fachliche Regeln",
       "hosting_model": "Hosting-Modell",
       "impact_of_failure": "Auswirkung eines Ausfalls",
+      "interface_instance": "Schnittstelleninstanz",
       "inline_images": "Eingebettete Bilder",
       "input_grain": "Erfassungsgranularität",
       "is_default": "Standard für das Land",

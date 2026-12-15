@@ -235,6 +235,7 @@
       "functional_rules": "Functional rules",
       "hosting_model": "Hosting model",
       "impact_of_failure": "Impact of failure",
+      "interface_instance": "Interface instance",
       "inline_images": "Inline images",
       "input_grain": "Input grain",
       "is_default": "Default for country",

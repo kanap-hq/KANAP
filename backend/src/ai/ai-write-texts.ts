@@ -1650,6 +1650,194 @@ export function unassignedText(language: AiWriteLanguage): string {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Writes of the interface model (IF08f): the card of an instance and the refusals of an approval
+// ---------------------------------------------------------------------------------------------
+
+export const INTERFACE_CHANGE_OFF_MESSAGE = 'Interface instances are not turned on in this workspace, so nothing was changed.';
+/** A 409 of the interface commands at the approval: the state the card showed is gone. */
+export const INTERFACE_CHANGE_STALE_MESSAGE = 'The interface changed since this card was prepared, so nothing was changed. Ask Kad for a new card.';
+/** A coded refusal of the interface commands at the approval; its reason follows (`interfaceChangeRefusalText`). */
+export const INTERFACE_CHANGE_REFUSED_MESSAGE = 'The interface no longer allows this change, so nothing was changed.';
+/** The changes another write meets that only a preview on the screen makes (IF-D06, IF-I21). */
+export const INTERFACE_ROUTE_SCREEN_MESSAGE = "This change of route reaches shared or several instances of the interface, so nothing was changed. Make it on the interface's page, where its preview shows what it changes.";
+export const INTERFACE_BINDING_SCREEN_MESSAGE = 'This change of binding crosses environments, so nothing was changed. Make it on the Environments tab of the interface, where its preview shows what it changes.';
+export const DEPLOYMENT_ENVIRONMENT_SCREEN_MESSAGE = 'Changing the environment of this deployment would move instances of its interfaces, so nothing was changed. Kad cannot make this change.';
+
+const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
+  [INTERFACE_CHANGE_OFF_MESSAGE]: {
+    fr: "Les instances d'interface ne sont pas activées dans cet espace : rien n'a été modifié.",
+    de: 'Schnittstelleninstanzen sind in diesem Arbeitsbereich nicht aktiviert, daher wurde nichts geändert.',
+    es: 'Las instancias de interfaz no están activadas en este espacio, así que no se ha modificado nada.',
+  },
+  [INTERFACE_CHANGE_STALE_MESSAGE]: {
+    fr: "L'interface a changé depuis la préparation de cette carte : rien n'a été modifié. Demandez une nouvelle carte à Kad.",
+    de: 'Die Schnittstelle hat sich seit der Vorbereitung dieser Karte geändert, daher wurde nichts geändert. Bitten Sie Kad um eine neue Karte.',
+    es: 'La interfaz ha cambiado desde que se preparó esta tarjeta, así que no se ha modificado nada. Pida a Kad una nueva tarjeta.',
+  },
+  [INTERFACE_CHANGE_REFUSED_MESSAGE]: {
+    fr: "L'interface ne permet plus cette modification : rien n'a été modifié.",
+    de: 'Die Schnittstelle lässt diese Änderung nicht mehr zu, daher wurde nichts geändert.',
+    es: 'La interfaz ya no permite este cambio, así que no se ha modificado nada.',
+  },
+  [INTERFACE_ROUTE_SCREEN_MESSAGE]: {
+    fr: "Ce changement de route touche des instances partagées ou plusieurs instances de l'interface : rien n'a été modifié. Faites-le sur la page de l'interface, dont l'aperçu montre ce qu'il change.",
+    de: 'Diese Routenänderung betrifft gemeinsame oder mehrere Instanzen der Schnittstelle, daher wurde nichts geändert. Nehmen Sie sie auf der Seite der Schnittstelle vor, deren Vorschau zeigt, was sie ändert.',
+    es: 'Este cambio de ruta afecta a instancias compartidas o a varias instancias de la interfaz, así que no se ha modificado nada. Hágalo en la página de la interfaz, cuya vista previa muestra lo que cambia.',
+  },
+  [INTERFACE_BINDING_SCREEN_MESSAGE]: {
+    fr: "Ce changement de liaison passe d'un environnement à un autre : rien n'a été modifié. Faites-le dans l'onglet Environnements de l'interface, dont l'aperçu montre ce qu'il change.",
+    de: 'Diese Änderung der Bindung überschreitet Umgebungen, daher wurde nichts geändert. Nehmen Sie sie im Reiter Umgebungen der Schnittstelle vor, deren Vorschau zeigt, was sie ändert.',
+    es: 'Este cambio de enlace pasa de un entorno a otro, así que no se ha modificado nada. Hágalo en la pestaña Entornos de la interfaz, cuya vista previa muestra lo que cambia.',
+  },
+  [DEPLOYMENT_ENVIRONMENT_SCREEN_MESSAGE]: {
+    fr: "Changer l'environnement de ce déploiement déplacerait des instances de ses interfaces : rien n'a été modifié. Kad ne peut pas faire ce changement.",
+    de: 'Eine Änderung der Umgebung dieser Bereitstellung würde Instanzen ihrer Schnittstellen verschieben, daher wurde nichts geändert. Kad kann diese Änderung nicht vornehmen.',
+    es: 'Cambiar el entorno de este despliegue movería instancias de sus interfaces, así que no se ha modificado nada. Kad no puede hacer este cambio.',
+  },
+};
+
+/** Why the interface commands refused an approval, by kind of their coded refusals (`ai-interface-change.ts`). */
+export type InterfaceRefusalKind = 'gone' | 'deployment' | 'right' | 'route' | 'application' | 'taken' | 'companies';
+const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLanguage, string>> = {
+  gone: {
+    en: 'The interface or its instance no longer exists.', fr: "L'interface ou son instance n'existe plus.",
+    de: 'Die Schnittstelle oder ihre Instanz existiert nicht mehr.', es: 'La interfaz o su instancia ya no existe.',
+  },
+  deployment: {
+    en: 'A deployment of these bindings no longer exists.', fr: "Un déploiement de ces liaisons n'existe plus.",
+    de: 'Eine Bereitstellung dieser Bindungen existiert nicht mehr.', es: 'Un despliegue de estos enlaces ya no existe.',
+  },
+  right: {
+    en: 'You no longer have the right to change interfaces.', fr: "Vous n'avez plus le droit de modifier les interfaces.",
+    de: 'Sie haben nicht mehr das Recht, Schnittstellen zu ändern.', es: 'Ya no tiene derecho a modificar las interfaces.',
+  },
+  route: {
+    en: 'A leg no longer fits the route of the interface.', fr: "Un tronçon ne correspond plus à la route de l'interface.",
+    de: 'Ein Abschnitt passt nicht mehr zur Route der Schnittstelle.', es: 'Un tramo ya no corresponde a la ruta de la interfaz.',
+  },
+  application: {
+    en: 'A deployment no longer belongs to the application of its end.', fr: "Un déploiement n'appartient plus à l'application de son extrémité.",
+    de: 'Eine Bereitstellung gehört nicht mehr zur Anwendung ihres Endpunkts.', es: 'Un despliegue ya no pertenece a la aplicación de su extremo.',
+  },
+  taken: {
+    en: 'A leg already has a binding in this environment.', fr: 'Un tronçon a déjà une liaison dans cet environnement.',
+    de: 'Ein Abschnitt hat in dieser Umgebung bereits eine Bindung.', es: 'Un tramo ya tiene un enlace en este entorno.',
+  },
+  companies: {
+    en: 'The companies no longer fit: a deployment or the instance serves none of the companies of the interface.',
+    fr: "Les sociétés ne correspondent plus : un déploiement ou l'instance ne sert aucune des sociétés de l'interface.",
+    de: 'Die Unternehmen passen nicht mehr: Eine Bereitstellung oder die Instanz bedient keines der Unternehmen der Schnittstelle.',
+    es: 'Las empresas ya no corresponden: un despliegue o la instancia no sirve a ninguna de las empresas de la interfaz.',
+  },
+};
+
+/** A leg's type as the Environments tab names it (`it:enums.legType`). */
+export const INTERFACE_LEG_TYPE_LABELS: Record<AiWriteLanguage, Record<string, string>> = {
+  en: { extract: 'Extract', transform: 'Transform', load: 'Load', direct: 'Direct' },
+  fr: { extract: 'Extraction', transform: 'Transformation', load: 'Chargement', direct: 'Direct' },
+  de: { extract: 'Extraktion', transform: 'Transformation', load: 'Laden', direct: 'Direkt' },
+  es: { extract: 'Extracción', transform: 'Transformación', load: 'Carga', direct: 'Directo' },
+};
+
+const INSTANCE_CARD_WORDS: Record<AiWriteLanguage, {
+  instance: (environment: string) => string; lifecycle: string; restricted: string; bindings: string; cross: string; outside: string;
+  peers: (count: number, environment: string) => string; sameName: string; confirm: string; now: string; was: string; allCompanies: string;
+}> = {
+  en: {
+    instance: (environment) => `New ${environment} instance`, lifecycle: 'Lifecycle', restricted: 'Restricted to', bindings: 'Bindings',
+    cross: 'between environments', outside: 'outside the environment of the instance',
+    peers: (count, environment) => `${environment} already has ${count} instance${count === 1 ? '' : 's'}: this one is told apart by its name.`,
+    sameName: 'Another instance of this environment has the same name. Rename one of them to tell them apart.',
+    confirm: 'Approving confirms the environment gaps marked above.', now: 'Environments now:', was: 'was', allCompanies: 'All companies',
+  },
+  fr: {
+    instance: (environment) => `Nouvelle instance ${environment}`, lifecycle: 'Cycle de vie', restricted: 'Limitée à', bindings: 'Liaisons',
+    cross: 'entre environnements', outside: "hors du rattachement de l'instance",
+    peers: (count, environment) => `Le rattachement ${environment} a déjà ${count} instance${count === 1 ? '' : 's'} : celle-ci se distingue par son nom.`,
+    sameName: "Une autre instance de ce rattachement porte le même nom. Renommez l'une d'elles pour les distinguer.",
+    confirm: "L'approbation confirme les écarts d'environnement signalés ci-dessus.", now: 'Environnements désormais :', was: 'avant', allCompanies: 'Toutes les sociétés',
+  },
+  de: {
+    instance: (environment) => `Neue Instanz ${environment}`, lifecycle: 'Lebenszyklus', restricted: 'Beschränkt auf', bindings: 'Bindungen',
+    cross: 'zwischen Umgebungen', outside: 'außerhalb der Umgebung der Instanz',
+    peers: (count, environment) => `Die Umgebung ${environment} hat bereits ${count} ${count === 1 ? 'Instanz' : 'Instanzen'}: Diese unterscheidet sich durch ihren Namen.`,
+    sameName: 'Eine andere Instanz dieser Umgebung trägt denselben Namen. Benennen Sie eine davon um, um sie zu unterscheiden.',
+    confirm: 'Mit der Genehmigung bestätigen Sie die oben markierten Umgebungsabweichungen.', now: 'Umgebungen jetzt:', was: 'vorher', allCompanies: 'Alle Unternehmen',
+  },
+  es: {
+    instance: (environment) => `Nueva instancia ${environment}`, lifecycle: 'Ciclo de vida', restricted: 'Limitada a', bindings: 'Enlaces',
+    cross: 'entre entornos', outside: 'fuera del entorno de la instancia',
+    peers: (count, environment) => `El entorno ${environment} ya tiene ${count} instancia${count === 1 ? '' : 's'}: esta se distingue por su nombre.`,
+    sameName: 'Otra instancia de este entorno tiene el mismo nombre. Cambie el nombre de una de ellas para distinguirlas.',
+    confirm: 'La aprobación confirma las diferencias de entorno señaladas arriba.', now: 'Entornos ahora:', was: 'antes', allCompanies: 'Todas las empresas',
+  },
+};
+
+/** "All companies", for a deployment shared by every company, in the words of the Environments tab. */
+export function interfaceAllCompaniesText(language: AiWriteLanguage): string {
+  return INSTANCE_CARD_WORDS[language].allCompanies;
+}
+
+/** The card of a new instance; every name already in the person's language (environments, legs, deployments). */
+export type InterfaceInstanceCardText = {
+  environment: string;
+  name: string | null;
+  lifecycle: string | null;
+  companies: string[];
+  bindings: Array<{ step: string; source: string; target: string; cross: boolean; outside: boolean }>;
+  peers: number;
+  sameName: boolean;
+  confirm: boolean;
+};
+
+export function interfaceInstanceCardText(language: AiWriteLanguage, card: InterfaceInstanceCardText): string {
+  const words = INSTANCE_CARD_WORDS[language];
+  const head = `${words.instance(card.environment)}${card.name ? ` ${quoted(language, escapeMarkdownLabel(card.name))}` : ''}`;
+  const facts = [
+    card.lifecycle ? labelled(language, words.lifecycle, escapeMarkdownLabel(card.lifecycle)) : null,
+    card.companies.length ? labelled(language, words.restricted, card.companies.map(escapeMarkdownLabel).join(', ')) : null,
+  ].filter(Boolean).join(' ');
+  const bindings = card.bindings.map((row) => {
+    const gaps = [row.cross ? words.cross : null, row.outside ? words.outside : null].filter(Boolean).join(', ');
+    return `- ${row.step}${listColon(language)} ${escapeMarkdownLabel(row.source)} → ${escapeMarkdownLabel(row.target)}${gaps ? ` (${gaps})` : ''}`;
+  });
+  const notes = [card.peers ? words.peers(card.peers, card.environment) : null, card.sameName ? words.sameName : null,
+    card.confirm ? words.confirm : null].filter(Boolean);
+  return [[head, facts].filter(Boolean).join('\n'), `${words.bindings}${listColon(language)}\n${bindings.join('\n')}`, ...notes].join('\n\n');
+}
+
+function listColon(language: AiWriteLanguage): string {
+  return language === 'fr' ? ' :' : ':';
+}
+
+/** The summary's action for a new instance, in French, German or Spanish. */
+export function interfaceInstanceActionText(language: AiTranslatedWriteLanguage, environment: string, name: string | null, ref: string): string {
+  const named = name ? ` ${quoted(language, name)}` : '';
+  switch (language) {
+    case 'fr': return `création de l'instance ${environment}${named} de ${ref}`;
+    case 'de': return `Instanz ${environment}${named} von ${ref} anlegen`;
+    case 'es': return `creación de la instancia ${environment}${named} de ${ref}`;
+  }
+}
+
+/** A refused approval in the person's language: what refused it, and for a changed state what differs (environments by leg). */
+export type InterfaceChangeRefusalText =
+  | { kind: 'stale'; differences?: Array<{ step: string; before: string | null; after: string }> }
+  | { kind: InterfaceRefusalKind | 'other' };
+
+export function interfaceChangeRefusalText(language: AiWriteLanguage, refusal: InterfaceChangeRefusalText): string {
+  if (refusal.kind !== 'stale') {
+    const head = previewErrorText(language, INTERFACE_CHANGE_REFUSED_MESSAGE)!;
+    const reason = refusal.kind === 'other' ? null : INTERFACE_REFUSAL_REASONS[refusal.kind][language];
+    return reason ? `${head} ${reason}` : head;
+  }
+  const head = previewErrorText(language, INTERFACE_CHANGE_STALE_MESSAGE)!;
+  const words = INSTANCE_CARD_WORDS[language];
+  const lines = (refusal.differences ?? []).map((row) => `- ${row.step}${listColon(language)} ${row.after}${row.before ? ` (${words.was} ${row.before})` : ''}`);
+  return lines.length ? `${head}\n\n${words.now}\n${lines.join('\n')}` : head;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Fixed preview errors and the messages written after an approval or a rejection
 // ---------------------------------------------------------------------------------------------
 
@@ -1692,6 +1880,7 @@ export const PREVIEW_BUDGET_OPERATION_RUNNING_MESSAGE =
   'Another budget operation was running for this workspace, so nothing was changed. Approve it again once it has finished.';
 
 const FIXED_PREVIEW_ERRORS: Record<string, TranslatedTexts> = {
+  ...INTERFACE_CHANGE_FIXED_ERRORS,
   // The list of a change in bulk changed between the card and its approval (`bulkListChanged`).
   [BULK_LIST_CHANGED_MESSAGE]: {
     fr: 'La liste a changé depuis le comptage : demandez une nouvelle carte à Kad.',
