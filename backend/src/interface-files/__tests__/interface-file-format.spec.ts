@@ -23,6 +23,12 @@ function columns() {
   assert.equal(interfaceFileColumnUse('source_deployment', 'configuration'), 'required');
   assert.equal(interfaceFileColumnUse('source_deployment', 'usage'), 'optional');
   assert.equal(interfaceFileColumnUse('connection', 'usage'), null);
+  // An unknown column, inherited names included, is none, and a row refuses it by name.
+  for (const column of ['colour', 'toString', 'constructor', '__proto__']) {
+    assert.equal(interfaceFileColumnUse(column, 'usage'), null, column);
+    assert.throws(() => interfaceFileRow('usage', { [column]: 'x' } as any), (error: Error) => !(error instanceof TypeError)
+      && error.message === `A usage row has no ${column} column.`, column);
+  }
   // A row fills only the columns its type carries; blank values elsewhere are allowed.
   assert.throws(() => interfaceFileRow('usage', { connection: 'CONN-1' }), /A usage row has no connection column/);
   assert.equal(interfaceFileRow('usage', { connection: null, name: '' }).filter(Boolean).join(), 'usage');

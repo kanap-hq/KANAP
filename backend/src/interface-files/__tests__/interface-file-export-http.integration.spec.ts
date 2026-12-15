@@ -22,6 +22,7 @@ import { createBodyParsers } from '../../common/body-parsers';
 import { ListContextsService } from '../../common/list-context/list-contexts.service';
 import { useRequestPipeline } from '../../common/request-pipeline';
 import { XLSX_CONTENT_TYPE } from '../../common/xlsx';
+import { readXlsxGrid } from '../../common/xlsx/read';
 import { Features } from '../../config/features';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
@@ -43,6 +44,7 @@ import { Tenant } from '../../tenants/tenant.entity';
 import { User } from '../../users/user.entity';
 import { UsersService } from '../../users/users.service';
 import { INTERFACE_FILE_HEADERS, type InterfaceFileColumn, type InterfaceFileRowType } from '../interface-file-columns';
+import * as fileExport from '../interface-file-export';
 import { InterfaceFilesController } from '../interface-files.controller';
 
 // The interface file export over HTTP, with the real guards, request pipeline and export audit, on the shapes
@@ -75,16 +77,18 @@ const repos = [m.getRepository(InterfaceEntity), m.getRepository(InterfaceLeg), 
 })
 class InterfaceFilesProbeModule {}
 
-type Answer = { status: number; text: string; type: string | null; warnings: string | null };
+type Answer = { status: number; text: string; body: Buffer; type: string | null; warnings: string | null };
 let base = '';
 let queries = 0;
 
 async function call(path: string, person: Person): Promise<Answer> {
   const token = jwt.sign(buildAccessTokenPayload(person), process.env.JWT_SECRET as string, { expiresIn: '10m' });
   const res = await fetch(`${base}${path}`, { headers: { 'x-probe-tenant': person.tenant_id, authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
-  const text = res.headers.get('content-type')?.includes('sheet') ? '' : await res.text();
-  if (!text) await res.arrayBuffer();
-  return { status: res.status, text, type: res.headers.get('content-type'), warnings: res.headers.get('x-csv-warnings') };
+  const body = Buffer.from(await res.arrayBuffer());
+  const sheet = !!res.headers.get('content-type')?.includes('sheet');
+  // The text without its byte order mark.
+  const text = sheet ? '' : body.toString('utf8').replace(/^\uFEFF/, '');
+  return { status: res.status, text, body, type: res.headers.get('content-type'), warnings: res.headers.get('x-csv-warnings') };
 }
 async function file(path: string, person: Person): Promise<Answer> {
   const answer = await call(path, person);
@@ -138,7 +142,9 @@ async function setup(tenantId: string) {
     const companies = await runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city)
       VALUES ($1, 'Armor', 'FR', 'Rennes'), ($1, ' armor ', 'FR', 'Brest'), ($1, 'Brest: North', 'FR', 'Brest') RETURNING id, item_number`, [tenantId]);
     for (const company of [companies[0], companies[2]]) {
-      await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)', [tenantId, apps.hub, company.id]);
+      for (const application of [apps.hub, apps.source, apps.target]) {
+        await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)', [tenantId, application, company.id]);
+      }
       await runner.query('INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)',
         [tenantId, apps.hub, hubProd, company.id]);
     }
@@ -168,6 +174,15 @@ async function setup(tenantId: string) {
       .creates.find((row: any) => row.table === 'interface_shared_legs').id;
     const alone = (await run(sharing, { operation: 'create_shared_config', shared_leg_id: definition, source_instance_id: sourceQa, target_instance_id: hubQa }))
       .creates.find((row: any) => row.table === 'interface_shared_configs').id;
+    // The values a file must keep as they are: separators, a line break, formula triggers, an integration tool.
+    await run(sharing, { operation: 'update_shared_config', shared_config_id: alone, target_endpoint: 'https://hub.example/in',
+      monitoring_url: 'https://monitor.example', env_notes: 'a;b', env_job_name: '=SUM(1)', integration_tool_application_id: apps.source });
+    // A private usage on a leg that uses a definition: its own values, its leg still pointing at the definition.
+    const tested = await run(instances, { operation: 'create_instance', interface_id: c.id, environment: 'qa', name: 'Tested',
+      bindings: [{ interface_leg_id: cLeg('extract'), source_instance_id: sourceQa, target_instance_id: hubQa, source_endpoint: 'sftp://records;in',
+        env_notes: 'First line\nSecond, line', trigger_details: '-', env_job_name: '=cmd', authentication_mode: 'api_key', integration_tool_application_id: apps.hub }] });
+    // A restriction of the production flow to the two companies, named in another order.
+    await run(instances, { operation: 'update_instance', interface_instance_id: prodA.id, company_ids: [companies[2].id, companies[0].id] });
     await seedConnectionLink(runner, tenantId, await seedConnection(runner, tenantId, 'Orders link'),
       { interface_binding_id: await bindingOf(prodA.id, a.load.interface_leg_id) }, 'Primary');
     await seedConnectionLink(runner, tenantId, await seedConnection(runner, tenantId, 'Shared link'), { shared_config_id: config });
@@ -182,19 +197,24 @@ async function setup(tenantId: string) {
         (SELECT connection_reference FROM connections WHERE tenant_id = $1 AND name = 'Shared link') AS shared_link`,
     [tenantId, a.id, c.id, apps.source, apps.target, apps.hub]);
     return { tenantId, member, reader, network, restricted, refs, hub: apps.hub, armor: companies[0].item_number,
-      prodA: prodA.id, qaA: qaA.id, north: north.id, south: south.id, definition, config, spare, alone };
+      brest: companies[2].item_number, tested: tested.id, prodA: prodA.id, qaA: qaA.id, north: north.id, south: south.id, definition, config, spare, alone };
   });
 }
 
 type World = Awaited<ReturnType<typeof setup>>;
 let w: World;
 let stranger: Person;
+/** An application of the other workspace. */
+let foreign = '';
 
 /** The rows the scenarios expect, by name. */
 function rows() {
   const { refs } = w;
   const hubProd = `${refs.hub} prod:COMP-${w.armor}|Brest\\: North`;
   const prod = { source_environment: 'prod', target_environment: 'prod' };
+  // A shared usage repeats the deployments of its configuration.
+  const shared = { configuration: w.config, source_deployment: `${refs.source} prod`, target_deployment: hubProd, ...prod };
+  const qa = { source_deployment: `${refs.source} qa`, target_deployment: `${refs.hub} qa`, source_environment: 'qa', target_environment: 'qa' };
   return {
     a: line('interface', { ref: refs.a, name: 'Orders', business_purpose: 'Orders', source_application: refs.source, target_application: refs.target,
       route_type: 'via_middleware', middleware_applications: refs.hub, lifecycle: 'active' }),
@@ -210,20 +230,25 @@ function rows() {
       middleware_application: refs.hub, trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' }),
     config: line('configuration', { ref: w.config, definition: w.definition, source_deployment: `${refs.source} prod`, target_deployment: hubProd,
       ...prod, status: 'proposed' }),
-    alone: line('configuration', { ref: w.alone, definition: w.definition, source_deployment: `${refs.source} qa`, target_deployment: `${refs.hub} qa`,
-      source_environment: 'qa', target_environment: 'qa', status: 'proposed' }),
-    prodA: line('instance', { ref: w.prodA, interface: refs.a, environment: 'prod', lifecycle: 'active' }),
+    // A formula trigger is written behind the apostrophe of the formula guard.
+    alone: line('configuration', { ref: w.alone, definition: w.definition, ...qa, target_endpoint: 'https://hub.example/in', env_job_name: "'=SUM(1)",
+      monitoring_url: 'https://monitor.example', env_notes: 'a;b', status: 'proposed', integration_tool: refs.source }),
+    prodA: line('instance', { ref: w.prodA, interface: refs.a, environment: 'prod', lifecycle: 'active', companies: `COMP-${w.armor}|COMP-${w.brest}` }),
     qaA: line('instance', { ref: w.qaA, interface: refs.a, name: 'QA on prod', environment: 'qa', lifecycle: 'active' }),
     north: line('instance', { ref: w.north, interface: refs.c, name: 'North', environment: 'prod', lifecycle: 'active' }),
     south: line('instance', { ref: w.south, interface: refs.c, name: 'South', environment: 'prod', lifecycle: 'active' }),
-    prodExtract: line('usage', { interface: refs.a, instance: w.prodA, environment: 'prod', leg_type: 'extract', configuration: w.config, ...prod }),
+    tested: line('instance', { ref: w.tested, interface: refs.c, name: 'Tested', environment: 'qa', lifecycle: 'active' }),
+    prodExtract: line('usage', { interface: refs.a, instance: w.prodA, environment: 'prod', leg_type: 'extract', ...shared }),
     prodLoad: line('usage', { interface: refs.a, instance: w.prodA, environment: 'prod', leg_type: 'load', source_deployment: hubProd,
       target_deployment: `${refs.target} prod`, ...prod, status: 'proposed' }),
     // The QA instance's extraction is the production one: its attachment is QA, its deployments are in production.
-    qaExtract: line('usage', { interface: refs.a, instance: w.qaA, environment: 'qa', leg_type: 'extract', configuration: w.config, ...prod }),
-    northExtract: line('usage', { interface: refs.c, instance: w.north, environment: 'prod', leg_type: 'extract', configuration: w.config, ...prod }),
+    qaExtract: line('usage', { interface: refs.a, instance: w.qaA, environment: 'qa', leg_type: 'extract', ...shared }),
+    northExtract: line('usage', { interface: refs.c, instance: w.north, environment: 'prod', leg_type: 'extract', ...shared }),
     southLoad: line('usage', { interface: refs.c, instance: w.south, environment: 'prod', leg_type: 'load', source_deployment: hubProd,
       target_deployment: `${refs.target} prod`, ...prod, status: 'proposed' }),
+    testedExtract: line('usage', { interface: refs.c, instance: w.tested, environment: 'qa', leg_type: 'extract', ...qa,
+      source_endpoint: 'sftp://records;in', trigger_details: "'-", env_job_name: "'=cmd", authentication_mode: 'api_key', env_notes: '"First line\nSecond, line"',
+      status: 'proposed', integration_tool: refs.hub }),
     sharedLink: line('link', { configuration: w.config, connection: refs.shared_link }),
     privateLink: line('link', { interface: refs.a, instance: w.prodA, leg_type: 'load', connection: refs.private_link, notes: 'Primary' }),
   };
@@ -248,37 +273,66 @@ async function closed() {
 
 async function contents() {
   const r = rows();
+  const everything = [r.a, r.c, r.aExtract, r.aLoad, r.cExtract, r.cLoad, r.definition, r.spare, r.config, r.alone,
+    r.prodA, r.qaA, r.north, r.south, r.tested, r.prodExtract, r.prodLoad, r.qaExtract, r.northExtract, r.southLoad, r.testedExtract];
   const all = await file('/interface-files/export?format=csv&language=en', w.member);
-  assert.equal(all.text, csv([r.a, r.c, r.aExtract, r.aLoad, r.cExtract, r.cLoad, r.definition, r.spare, r.config, r.alone,
-    r.prodA, r.qaA, r.north, r.south, r.prodExtract, r.prodLoad, r.qaExtract, r.northExtract, r.southLoad, r.sharedLink, r.privateLink]));
+  assert.equal(all.text, csv([...everything, r.sharedLink, r.privateLink]));
   assert.equal(all.warnings, null);
-  const entry = (await exportRows(w.tenantId)).at(-1).after_json;
-  assert.deepEqual([entry.resource, entry.format, entry.rows], ['interface-files', 'csv', 21]);
-  // French: the language's separator.
-  assert.ok((await file('/interface-files/export?language=fr', w.member)).text.startsWith('row_type;ref;interface;'));
+  const entry = (await lastExport()).after_json;
+  assert.deepEqual([entry.resource, entry.format, entry.rows, entry.query], ['interface-files', 'csv', 23, { format: 'csv', language: 'en' }]);
+  // French: the language's separator; a value holding it is quoted.
+  const french = (await file('/interface-files/export?language=fr', w.member)).text;
+  assert.ok(french.startsWith('row_type;ref;interface;') && french.includes(';"a;b";'));
+  // The workbook holds the same cells, the formula triggers behind the same apostrophe.
   const workbook = await file('/interface-files/export?format=xlsx', w.member);
   assert.equal(workbook.type, XLSX_CONTENT_TYPE);
-  assert.deepEqual([(await exportRows(w.tenantId)).at(-1).after_json.format, (await exportRows(w.tenantId)).at(-1).after_json.rows], ['xlsx', 21]);
+  assert.deepEqual([(await lastExport()).after_json.format, (await lastExport()).after_json.rows], ['xlsx', 23]);
+  const grid = readXlsxGrid(workbook.body).rows.map((row) => INTERFACE_FILE_HEADERS.map((_, i) => {
+    const cell = row[i];
+    return !cell || cell.kind === 'empty' ? '' : cell.kind === 'text' || cell.kind === 'number' ? cell.value : cell.iso;
+  }));
+  assert.deepEqual([grid.length, grid[0]], [24, [...INTERFACE_FILE_HEADERS]]);
+  const cells = (rowType: string, ref: string) => Object.fromEntries(INTERFACE_FILE_HEADERS.map((column, i) => [column,
+    grid.find((row) => row[0] === rowType && (row[1] === ref || row[20] === ref))![i]]).filter(([, value]) => value !== ''));
+  assert.deepEqual(cells('usage', w.tested), { row_type: 'usage', interface: w.refs.c, instance: w.tested, environment: 'qa', leg_type: 'extract',
+    source_deployment: `${w.refs.source} qa`, target_deployment: `${w.refs.hub} qa`, source_environment: 'qa', target_environment: 'qa',
+    source_endpoint: 'sftp://records;in', trigger_details: "'-", env_job_name: "'=cmd", authentication_mode: 'api_key', env_notes: 'First line\nSecond, line',
+    status: 'proposed', integration_tool: w.refs.hub });
+  assert.deepEqual(cells('configuration', w.alone).env_job_name, "'=SUM(1)");
+}
+
+async function lastExport(tenantId = w.tenantId) {
+  return (await exportRows(tenantId)).at(-1);
 }
 
 async function filters() {
   const r = rows();
-  // The QA attachment: its interface, the whole path of its instance, the shared values it reads, no unused definition.
+  // The QA attachment: its interfaces, the whole path of each instance, the shared values they read, no unused definition.
   assert.equal((await file('/interface-files/export?environment=qa', w.member)).text,
-    csv([r.a, r.aExtract, r.aLoad, r.definition, r.config, r.qaA, r.qaExtract, r.sharedLink]));
+    csv([r.a, r.c, r.aExtract, r.aLoad, r.cExtract, r.cLoad, r.definition, r.config, r.qaA, r.tested, r.qaExtract, r.testedExtract, r.sharedLink]));
+  assert.deepEqual((await lastExport()).after_json.query, { environment: 'qa' }, 'the audit entry keeps the filters');
   // The list's search keeps one interface; the definitions and configurations nobody uses come with their middleware.
-  const returns = `/interface-files/export?q=Returns`;
-  assert.equal((await file(returns, w.member)).text,
-    csv([r.c, r.cExtract, r.cLoad, r.definition, r.config, r.north, r.south, r.northExtract, r.southLoad, r.sharedLink]));
+  const returns = '/interface-files/export?q=Returns';
+  const searched = csv([r.c, r.cExtract, r.cLoad, r.definition, r.config, r.north, r.south, r.tested, r.northExtract, r.southLoad, r.testedExtract, r.sharedLink]);
+  assert.equal((await file(returns, w.member)).text, searched);
   assert.equal((await file(`${returns}&middleware_application_id=${w.hub}`, w.member)).text,
-    csv([r.c, r.cExtract, r.cLoad, r.definition, r.spare, r.config, r.alone, r.north, r.south, r.northExtract, r.southLoad, r.sharedLink]));
-  const filtered = await file(`/interface-files/export?filters=${encodeURIComponent(JSON.stringify({ name: { filterType: 'text', type: 'equals', filter: 'Orders' } }))}`, w.member);
+    csv([r.c, r.cExtract, r.cLoad, r.definition, r.spare, r.config, r.alone, r.north, r.south, r.tested, r.northExtract, r.southLoad,
+      r.testedExtract, r.sharedLink]));
+  const model = JSON.stringify({ name: { filterType: 'text', type: 'equals', filter: 'Orders' } });
+  const filtered = await file(`/interface-files/export?filters=${encodeURIComponent(model)}`, w.member);
   assert.ok(filtered.text.includes(r.a) && !filtered.text.includes(r.c), 'the list filters apply');
+  assert.deepEqual((await lastExport()).after_json.query, { filters: model });
+  // Ids of another workspace: nothing of it, and no error.
+  assert.equal((await file(`${returns}&middleware_application_id=${foreign}`, w.member)).text, searched);
+  assert.equal((await file(`/interface-files/export?application_id=${foreign}`, w.member)).text, csv([]));
+  const foreignModel = JSON.stringify({ business_process_id: { filterType: 'text', type: 'equals', filter: foreign } });
+  assert.equal((await file(`/interface-files/export?filters=${encodeURIComponent(foreignModel)}`, w.member)).text, csv([]));
   for (const [query, field] of [['middleware_application_id=hub', 'middleware_application_id'], ['environment=staging', 'environment'], ['used_environment=mars', 'used_environment']]) {
     const answer = await call(`/interface-files/export?${query}`, w.member);
     assert.deepEqual([answer.status, code(answer), JSON.parse(answer.text).params?.field], [400, 'INTERFACE_QUERY_INVALID', field], query);
   }
   assert.equal((await call('/interface-files/export?format=pdf', w.member)).status, 400);
+  assert.equal((await call('/interface-files/export?language=it', w.member)).status, 400);
 }
 
 async function rights() {
@@ -286,7 +340,7 @@ async function rights() {
   // Without Infrastructure: no link row, and the warning that says so.
   const reader = await file('/interface-files/export', w.reader);
   assert.equal(reader.text, csv([r.a, r.c, r.aExtract, r.aLoad, r.cExtract, r.cLoad, r.definition, r.spare, r.config, r.alone,
-    r.prodA, r.qaA, r.north, r.south, r.prodExtract, r.prodLoad, r.qaExtract, r.northExtract, r.southLoad]));
+    r.prodA, r.qaA, r.north, r.south, r.tested, r.prodExtract, r.prodLoad, r.qaExtract, r.northExtract, r.southLoad, r.testedExtract]));
   assert.equal(reader.warnings, '["INTERFACE_FILE_LINKS_WITHHELD"]');
   const before = (await exportRows(w.tenantId)).length;
   for (const person of [w.restricted, w.network]) assert.equal((await call('/interface-files/export', person)).status, 403);
@@ -294,6 +348,32 @@ async function rights() {
   assert.equal((await exportRows(w.tenantId)).length, before, 'a refused export writes no audit entry');
   // Another workspace exports its own interfaces: none.
   assert.equal((await file('/interface-files/export', stranger)).text, csv([]));
+}
+
+/**
+ * The size refused by the route, with the ceiling lowered for the test (the module reads it at each call): 17 rows of
+ * interfaces, legs, instances and usages are counted before anything else is read, the 23rd row comes with the links.
+ */
+async function size() {
+  const counted = async (max: number) => {
+    (fileExport as any).INTERFACE_FILE_MAX_ROWS = max;
+    const before = queries;
+    const answer = await call('/interface-files/export', w.member);
+    return { answer, queries: queries - before };
+  };
+  const exports = (await exportRows(w.tenantId)).length;
+  try {
+    const early = await counted(16);
+    const late = await counted(22);
+    for (const [refused, max] of [[early, '16'], [late, '22']] as const) {
+      assert.deepEqual([refused.answer.status, code(refused.answer), JSON.parse(refused.answer.text).params.max], [400, 'INTERFACE_FILE_TOO_LARGE', max]);
+    }
+    assert.ok(early.queries + 4 < late.queries, `refused before the shared values are read: ${early.queries} then ${late.queries} queries`);
+    assert.equal((await counted(23)).answer.status, 200);
+  } finally {
+    (fileExport as any).INTERFACE_FILE_MAX_ROWS = 20_000;
+  }
+  assert.equal((await exportRows(w.tenantId)).length, exports + 1, 'a refused export leaves no audit entry');
 }
 
 /** A tenant of production interfaces through one shared configuration, n more of them, written directly. */
@@ -364,6 +444,7 @@ async function run() {
   try {
     w = await setup(tenants[0]);
     stranger = await seed(tenants[1], (runner) => seedPerson(runner, tenants[1], { first: 'Sam', last: 'Elsewhere' }, { applications: 'admin', infrastructure: 'admin' }));
+    foreign = await seed(tenants[1], async (runner) => (await one(runner, "INSERT INTO applications (tenant_id, name) VALUES ($1, 'Elsewhere') RETURNING id", [tenants[1]])).id);
     app = await NestFactory.create(InterfaceFilesProbeModule, { logger: false, bodyParser: false, abortOnError: false });
     app.use(...createBodyParsers());
     app.use((req: any, _res: any, next: () => void) => {
@@ -376,9 +457,10 @@ async function run() {
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
     const scenarios: Array<[string, () => Promise<void>]> = [
       ['closed: 403 before authentication, no audit entry', closed],
-      ['open: the exact file, each value on its owner, the audit entry, csv and xlsx', () => withTargetModel(true, contents)],
-      ['open: the filters of the list and of the instances, unused definitions and configurations', () => withTargetModel(true, filters)],
+      ['open: the exact file, each value on its owner, the audit entry, csv and the workbook read back', () => withTargetModel(true, contents)],
+      ['open: the filters of the list and of the instances, unused definitions and configurations, ids of another workspace', () => withTargetModel(true, filters)],
       ['open: Infrastructure withheld, refused profiles, another workspace', () => withTargetModel(true, rights)],
+      ['open: too many rows refused before the shared values are read, and after the links', () => withTargetModel(true, size)],
       ['open: as many queries for 1 and 30 interfaces', () => withTargetModel(true, () => volume(tenants[2]))],
     ];
     for (const [name, scenario] of scenarios) {

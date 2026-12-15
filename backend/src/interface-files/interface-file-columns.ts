@@ -68,15 +68,17 @@ export const INTERFACE_FILE_COLUMNS = {
 export type InterfaceFileColumn = keyof typeof INTERFACE_FILE_COLUMNS;
 export const INTERFACE_FILE_HEADERS = Object.keys(INTERFACE_FILE_COLUMNS) as InterfaceFileColumn[];
 
-/** The use of `column` on a row of `type`, or null when that row type does not carry it. */
-export function interfaceFileColumnUse(column: InterfaceFileColumn, type: InterfaceFileRowType): InterfaceFileColumnUse | null {
-  return (INTERFACE_FILE_COLUMNS[column] as Partial<Record<InterfaceFileRowType, InterfaceFileColumnUse>>)[type] ?? null;
+/** The use of `column` on a row of `type`, or null when that row type does not carry it or the column is unknown. */
+export function interfaceFileColumnUse(column: string, type: InterfaceFileRowType): InterfaceFileColumnUse | null {
+  if (!Object.hasOwn(INTERFACE_FILE_COLUMNS, column)) return null;
+  const uses: Partial<Record<string, InterfaceFileColumnUse>> = INTERFACE_FILE_COLUMNS[column as InterfaceFileColumn];
+  return Object.hasOwn(uses, type) ? uses[type]! : null;
 }
 
 /** The cells of one row, in the order of the headers. A value in a column its type does not carry is a programming error. */
 export function interfaceFileRow(type: InterfaceFileRowType, values: Partial<Record<InterfaceFileColumn, string | null>>): Array<string | null> {
   for (const [column, value] of Object.entries(values)) {
-    if (value != null && value !== '' && !interfaceFileColumnUse(column as InterfaceFileColumn, type)) {
+    if (value != null && value !== '' && !interfaceFileColumnUse(column, type)) {
       throw new Error(`A ${type} row has no ${column} column.`);
     }
   }

@@ -92,6 +92,8 @@ export async function exportInterfaceFile(
   const usages = byKey((await readEffectiveBindings(mg, tenantId, listed.ids))
     .filter((usage) => usage.interface_instance_id && instanceAt.has(usage.interface_instance_id) && usage.interface_instance_lifecycle != null),
   (usage) => [instanceAt.get(usage.interface_instance_id!)!, usage.order_index ?? Number.MAX_SAFE_INTEGER, usage.id]);
+  // Refused before the shared values, deployments and links are read: these rows are written whatever follows.
+  assertInterfaceFileSize(intfs.length + legs.length + instances.length + usages.length);
 
   const configs: Array<Technical & { id: string; shared_leg_id: string; source_instance_id: string; target_instance_id: string;
     source_environment: string | null; target_environment: string | null }> = await mg.query(
@@ -117,7 +119,7 @@ export async function exportInterfaceFile(
 
   const privateUsages = usages.filter((usage) => !usage.shared_config_id);
   const deployments = await readDeploymentCells(mg, tenantId,
-    [...configs, ...privateUsages].flatMap((row) => [row.source_instance_id, row.target_instance_id]));
+    [...configs, ...usages].flatMap((row) => [row.source_instance_id, row.target_instance_id]));
   const definitionAt = new Map(definitions.map((row, i) => [row.id, i]));
   const configRows = byKey(configs, (row) => [definitionAt.get(row.shared_leg_id) ?? 0,
     deployments.get(row.source_instance_id) ?? '', deployments.get(row.target_instance_id) ?? '', row.id]);
@@ -126,8 +128,10 @@ export async function exportInterfaceFile(
     ...definitions.flatMap((row) => [row.business_application_id, row.middleware_application_id]),
     ...[...configs, ...privateUsages].map((row) => row.integration_tool_application_id)]);
   const app = (id: string | null) => (id ? applications.get(id) ?? null : null);
-  const technical = (row: Technical & { source_instance_id: string; target_instance_id: string }) => ({
+  const ends = (row: { source_instance_id: string; target_instance_id: string }) => ({
     source_deployment: deployments.get(row.source_instance_id) ?? null, target_deployment: deployments.get(row.target_instance_id) ?? null,
+  });
+  const technical = (row: Technical) => ({
     ...Object.fromEntries(TECHNICAL.map((field) => [field, row[field]])), integration_tool: app(row.integration_tool_application_id),
   });
 
@@ -137,7 +141,7 @@ export async function exportInterfaceFile(
     ...interfaceRows.map((row) => interfaceFileRow('interface', {
       ref: row.reference, business_code: row.business_code, name: row.name, business_purpose: row.business_purpose,
       source_application: app(row.source_application_id), target_application: app(row.target_application_id), route_type: row.route,
-      middleware_applications: writeDesignationList(byKey(row.middleware.map((id) => app(id) ?? id), (ref) => [numberOf(ref), ref])) || null,
+      middleware_applications: writeDesignationList(byKey(row.middleware.map(app).filter((ref): ref is string => !!ref), (ref) => [numberOf(ref), ref])) || null,
       lifecycle: row.lifecycle,
     })),
     ...legs.map((leg) => interfaceFileRow('leg', {
@@ -150,7 +154,7 @@ export async function exportInterfaceFile(
       integration_pattern: row.integration_pattern, data_format: row.data_format, job_name: row.job_name,
     })),
     ...configRows.map((row) => interfaceFileRow('configuration', {
-      ref: row.id, definition: row.shared_leg_id, source_environment: row.source_environment, target_environment: row.target_environment, ...technical(row),
+      ref: row.id, definition: row.shared_leg_id, source_environment: row.source_environment, target_environment: row.target_environment, ...ends(row), ...technical(row),
     })),
     ...instances.map((row) => interfaceFileRow('instance', {
       ref: row.id, interface: referenceOf(row.interface_id), name: row.name, environment: row.environment, lifecycle: row.lifecycle,
@@ -159,7 +163,8 @@ export async function exportInterfaceFile(
     ...usages.map((usage) => interfaceFileRow('usage', {
       interface: referenceOf(usage.interface_id), instance: usage.interface_instance_id, environment: usage.environment,
       leg_type: usage.leg_type, configuration: usage.shared_config_id,
-      source_environment: usage.source_environment, target_environment: usage.target_environment,
+      // A shared usage repeats the deployments of its configuration, to be read; its technical values stay there.
+      source_environment: usage.source_environment, target_environment: usage.target_environment, ...ends(usage),
       ...(usage.shared_config_id ? {} : technical(usage)),
     })),
   ];
@@ -191,25 +196,30 @@ export async function exportInterfaceFile(
   return { ...file, warnings };
 }
 
-/** The `APP-n` of each application, its name when it has none. */
-async function readApplicationReferences(mg: EntityManager, tenantId: string, ids: Array<string | null>): Promise<Map<string, string>> {
-  const rows: Array<{ id: string; reference: string }> = await mg.query(
-    `SELECT a.id, COALESCE(a.sequential_id, a.name) AS reference FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])`,
+/** The `APP-n` of each application that has one (set at insertion by `trg_applications_sequential_id`). */
+async function readApplicationReferences(mg: EntityManager, tenantId: string, ids: Array<string | null>): Promise<Map<string, string | null>> {
+  const rows: Array<{ id: string; reference: string | null }> = await mg.query(
+    `SELECT a.id, a.sequential_id AS reference FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])`,
     [tenantId, [...new Set(ids.filter(Boolean))]]);
   return new Map(rows.map((row) => [row.id, row.reference]));
 }
 
-/** The designation of each deployment (`writeDeploymentDesignation`), its companies sorted by name. */
+/**
+ * The designation of each deployment (`writeDeploymentDesignation`), its companies sorted by name; none for a
+ * deployment whose application has no `APP-n`. A company is a homonym when the import, which reads a name
+ * trimmed and in any case, would find another company of the workspace by it.
+ */
 async function readDeploymentCells(mg: EntityManager, tenantId: string, ids: string[]): Promise<Map<string, string>> {
-  const rows: Array<{ id: string; application: string; environment: string; name: string | null; companies: DeploymentCompanyCell[] | null }> = await mg.query(
-    `SELECT s.id, COALESCE(a.sequential_id, a.name) AS application, s.environment, s.name,
-            (SELECT jsonb_agg(jsonb_build_object('name', c.name, 'item_number', c.item_number, 'homonym', EXISTS (
-                      SELECT 1 FROM companies o WHERE o.tenant_id = c.tenant_id AND o.id <> c.id AND lower(btrim(o.name)) = lower(btrim(c.name))))
-                    ORDER BY lower(c.name), c.id)
+  const rows: Array<{ id: string; application: string | null; environment: string; name: string | null; companies: DeploymentCompanyCell[] | null }> = await mg.query(
+    `WITH homonyms AS (SELECT lower(btrim(o.name)) AS name FROM companies o WHERE o.tenant_id = $1 GROUP BY 1 HAVING count(*) > 1)
+     SELECT s.id, a.sequential_id AS application, s.environment, s.name,
+            (SELECT jsonb_agg(jsonb_build_object('name', c.name, 'item_number', c.item_number,
+                      'homonym', lower(btrim(c.name)) IN (SELECT h.name FROM homonyms h)) ORDER BY lower(c.name), c.id)
                FROM app_instance_companies l JOIN companies c ON c.tenant_id = l.tenant_id AND c.id = l.company_id
               WHERE l.tenant_id = s.tenant_id AND l.app_instance_id = s.id) AS companies
        FROM app_instances s JOIN applications a ON a.tenant_id = s.tenant_id AND a.id = s.application_id
       WHERE s.tenant_id = $1 AND s.id = ANY($2::uuid[])`,
     [tenantId, [...new Set(ids.filter(Boolean))]]);
-  return new Map(rows.map((row) => [row.id, writeDeploymentDesignation(row.application, row.environment, row.name, row.companies ?? [])]));
+  return new Map(rows.filter((row) => row.application)
+    .map((row) => [row.id, writeDeploymentDesignation(row.application!, row.environment, row.name, row.companies ?? [])]));
 }
