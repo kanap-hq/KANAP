@@ -10,7 +10,7 @@ export type InstanceUsage = {
   interface_instance_id: string | null;
   interface_leg_id: string | null;
   environment: string;
-  status: string;
+  status: string | null;
   shared_config_id: string | null;
   shared_leg_name: string | null;
   leg_type: InterfaceLeg['leg_type'] | null;

@@ -27,12 +27,13 @@ export default function InstanceEditDialog({ instance, title, companies, saving,
   const [name, setName] = React.useState(instance.name ?? '');
   const [lifecycle, setLifecycle] = React.useState(instance.lifecycle);
   const [chosen, setChosen] = React.useState<Company[]>(() => companies.filter((company) => instance.restriction.includes(company.id)));
+  // The restriction is sent only once the field is changed: it may hold a company the list cannot show.
+  const [companiesChanged, setCompaniesChanged] = React.useState(false);
   const lifecycles = offeredCatalogOptions(byField.lifecycleStatus, instance.lifecycle);
-  const ids = (list: Company[]) => list.map((company) => company.id).sort().join(',');
 
   const save = () => onSave({
     operation: 'update_instance', interface_instance_id: instance.id, name: name.trim() || null, lifecycle,
-    ...(ids(chosen) === [...instance.restriction].sort().join(',') ? {} : { company_ids: chosen.map((company) => company.id) }),
+    ...(companiesChanged ? { company_ids: chosen.map((company) => company.id) } : {}),
   });
 
   return (
@@ -49,7 +50,7 @@ export default function InstanceEditDialog({ instance, title, companies, saving,
         </PropertyRow>
         <PropertyRow label={t('workspace.interface.fields.companies')}>
           <MultiChoiceField<Company>
-            size="small" options={companies} value={chosen} onChange={setChosen}
+            size="small" options={companies} value={chosen} onChange={(next) => { setChosen(next); setCompaniesChanged(true); }}
             getOptionLabel={(company) => company.name} getOptionKey={(company) => company.id}
             isOptionEqualToValue={(a, b) => a.id === b.id} allLabel={t('workspace.interface.instances.allCompanies')}
             ariaLabel={t('workspace.interface.fields.companies')}

@@ -5,20 +5,35 @@ import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import type { InstanceUsage, InterfaceInstanceRow, UsageDeployment } from './types';
 
 const base = 'it:workspace.interface.instances';
+type Company = { id: string; name: string };
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
 
-/** The instance's name; without one, its environment when it is alone there, else "No name". */
-export function instanceName(t: TFunction, instance: InterfaceInstanceRow, all: readonly InterfaceInstanceRow[]): string {
+/**
+ * What tells an instance apart within its environment: its name; without one, "No name 1", "No name 2"
+ * in the read's order when several have none; nothing when it is the only one there.
+ */
+export function instanceTitle(t: TFunction, instance: InterfaceInstanceRow, all: readonly InterfaceInstanceRow[]): string | null {
   const name = instance.name?.trim();
   if (name) return name;
-  const alone = all.filter((other) => other.environment === instance.environment).length === 1;
-  return alone ? environmentLabel(t, instance.environment) : t(`${base}.unnamed`);
+  const peers = all.filter((other) => other.environment === instance.environment);
+  if (peers.length === 1) return null;
+  const unnamed = peers.filter((other) => !other.name?.trim());
+  return unnamed.length === 1 ? t(`${base}.unnamed`) : t(`${base}.unnamedNumbered`, { number: unnamed.indexOf(instance) + 1 });
 }
 
-/** The instance named outside its group: its environment, then its name. */
+/** The instance named outside its group: its environment, then what tells it apart. */
 export function instanceLabel(t: TFunction, instance: InterfaceInstanceRow, all: readonly InterfaceInstanceRow[]): string {
-  const environment = environmentLabel(t, instance.environment);
-  const name = instanceName(t, instance, all);
-  return name === environment ? environment : `${environment} · ${name}`;
+  return [environmentLabel(t, instance.environment), instanceTitle(t, instance, all)].filter(Boolean).join(' · ');
+}
+
+/** The instance's own restriction, named by the interface's companies; those outside them are counted. Null without one. */
+export function restrictionText(t: TFunction, instance: InterfaceInstanceRow, companies: readonly Company[]): string | null {
+  if (instance.restriction.length === 0) return null;
+  const names = new Map(companies.map((company) => [company.id, company.name]));
+  const known = instance.restriction.flatMap((id) => (names.has(id) ? [names.get(id)!] : [])).sort(byName).join(', ');
+  const count = instance.restriction.length - instance.restriction.filter((id) => names.has(id)).length;
+  if (count === 0) return t(`${base}.restrictedTo`, { names: known });
+  return known ? t(`${base}.restrictedOutside`, { names: known, count }) : t(`${base}.restrictedOnlyOutside`, { count });
 }
 
 /** A deployment of a usage: its application, then its label with its real environment. */
@@ -27,10 +42,10 @@ export function deploymentText(t: TFunction, application: string | null, deploym
   return [application, deploymentLabelFull(t, deployment)].filter(Boolean).join(' ');
 }
 
-/** The leg of a usage and its two deployments. */
+/** The leg of a usage, when known, and its two deployments. */
 export function usageText(t: TFunction, usage: InstanceUsage): string {
   const ends = `${deploymentText(t, usage.source_application_name, usage.source_deployment)} → ${deploymentText(t, usage.target_application_name, usage.target_deployment)}`;
-  return `${legTypeLabel(t, usage.leg_type)} · ${ends}`;
+  return [legTypeLabel(t, usage.leg_type), ends].filter(Boolean).join(' · ');
 }
 
 export type GapKey = 'crossEnvironment' | 'outsideInstance' | 'productionOutsideProduction';
