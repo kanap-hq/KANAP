@@ -16,7 +16,7 @@ const post = vi.fn();
 const get = vi.fn();
 const del = vi.fn();
 const patch = vi.mocked(api).patch;
-const auth = vi.hoisted(() => ({ admin: true }));
+const auth = vi.hoisted(() => ({ admin: true, member: true, profile: null as null | { role: string } }));
 vi.mock('../../api', () => ({
   default: {
     get: (...args: any[]) => get(...args),
@@ -26,7 +26,7 @@ vi.mock('../../api', () => ({
   },
 }));
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ hasLevel: (_resource: string, level: string) => level !== 'admin' || auth.admin }),
+  useAuth: () => ({ profile: auth.profile, hasLevel: (_resource: string, level: string) => (level === 'admin' ? auth.admin : level !== 'member' || auth.member) }),
 }));
 vi.mock('../../hooks/useModuleItemNav', () => ({
   useInterfaceItemNav: () => ({ total: 0, index: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null }),
@@ -38,6 +38,7 @@ vi.mock('./components/InterfaceBindingsMatrix', () => ({ default: () => <div dat
 const model = vi.hoisted(() => ({ on: false }));
 vi.mock('../../config/useInterfaceTargetModel', () => ({ useInterfaceTargetModel: () => model.on }));
 vi.mock('./components/interface-instances/InterfaceInstancesTab', () => ({ default: () => <div data-testid="instances-tab" /> }));
+vi.mock('./components/interface-series/InterfaceSeriesDialog', () => ({ default: () => <div data-testid="series-dialog" /> }));
 // The draft's fields: each button fills one, as the real pickers would.
 vi.mock('./workspace/InterfaceFlowTab', () => ({
   default: ({ onPatch, missingFields, data, onReplaceLegs }: {
@@ -628,6 +629,8 @@ describe('InterfaceWorkspacePage environments tab', () => {
   afterEach(async () => {
     cleanup();
     model.on = false;
+    auth.member = true;
+    auth.profile = null;
   });
 
   it('keeps the environments matrix while the instance model is off, and reads no instance', async () => {
@@ -643,5 +646,32 @@ describe('InterfaceWorkspacePage environments tab', () => {
     renderRecord('/it/interfaces/int-1/environments');
     expect(await screen.findByTestId('instances-tab')).toBeInTheDocument();
     expect(screen.queryByTestId('environments-matrix')).toBeNull();
+  });
+
+  it('offers a series only once the model is on, to an Applications member', async () => {
+    const view = renderRecord();
+    expect(await screen.findByRole('heading', { name: 'Orders sync' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create a series' })).toBeNull();
+    view.unmount();
+
+    model.on = true;
+    auth.member = false;
+    const reader = renderRecord();
+    expect(await screen.findByRole('heading', { name: 'Orders sync' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create a series' })).toBeNull();
+    reader.unmount();
+
+    // A business contributor reads no interface list: no series either.
+    auth.member = true;
+    auth.profile = { role: 'Business Contributor' };
+    const contributor = renderRecord();
+    expect(await screen.findByRole('heading', { name: 'Orders sync' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create a series' })).toBeNull();
+    contributor.unmount();
+
+    auth.profile = null;
+    renderRecord();
+    fireEvent.click(await screen.findByRole('button', { name: 'Create a series' }));
+    expect(screen.getByTestId('series-dialog')).toBeInTheDocument();
   });
 });
