@@ -1660,9 +1660,13 @@ export const INTERFACE_CHANGE_STALE_MESSAGE = 'The interface changed since this 
 export const INTERFACE_CHANGE_REFUSED_MESSAGE = 'The interface no longer allows this change, so nothing was changed.';
 /** A route change another write meets that only the screen's preview makes (IF-I21). */
 export const INTERFACE_ROUTE_SCREEN_MESSAGE = "This change of route reaches shared or several instances of the interface, so nothing was changed. Make it on the interface's page, where its preview shows what it changes.";
-/** For the model, at the preparation of a deployment card (IF-D06): not a card's sentence. */
-export const DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE = 'Changing the environment of this deployment would move instances of its interfaces, which needs a preview '
-  + 'the assistant cannot prepare: the person makes this change in the Deployments tab of the application. Nothing was prepared.';
+/**
+ * A deployment card that would move the environment of a deployment its interface instances use
+ * (IF-D06): neither Kad nor a screen changes it (the Deployments tab disables the environment of an
+ * existing deployment). Said to the model at the preparation; translated for a card that meets it.
+ */
+export const DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE = 'The environment of a deployment that interfaces use is not changed, so nothing was prepared. '
+  + 'Create a deployment in the other environment, then attach the bindings of the interfaces to it.';
 /** The right to change interfaces lost between the card and its approval. */
 export const INTERFACE_CHANGE_RIGHT_MESSAGE = 'You no longer have the right to change interfaces, so nothing was changed.';
 
@@ -1686,6 +1690,11 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
     fr: "Ce changement de route touche des instances partagées ou plusieurs instances de l'interface : rien n'a été modifié. Faites-le sur la page de l'interface, dont l'aperçu montre ce qu'il change.",
     de: 'Diese Routenänderung betrifft gemeinsame oder mehrere Instanzen der Schnittstelle, daher wurde nichts geändert. Nehmen Sie sie auf der Seite der Schnittstelle vor, deren Vorschau zeigt, was sie ändert.',
     es: 'Este cambio de ruta afecta a instancias compartidas o a varias instancias de la interfaz, así que no se ha modificado nada. Hágalo en la página de la interfaz, cuya vista previa muestra lo que cambia.',
+  },
+  [DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE]: {
+    fr: "L'environnement d'un déploiement utilisé par des interfaces ne se change pas : rien n'a été préparé. Créez un déploiement dans l'autre environnement, puis rattachez-y les liaisons des interfaces.",
+    de: 'Die Umgebung einer Bereitstellung, die von Schnittstellen genutzt wird, wird nicht geändert, daher wurde nichts vorbereitet. Legen Sie eine Bereitstellung in der anderen Umgebung an und ordnen Sie ihr dann die Bindungen der Schnittstellen zu.',
+    es: 'El entorno de un despliegue que usan interfaces no se cambia, así que no se ha preparado nada. Cree un despliegue en el otro entorno y asígnele después los enlaces de las interfaces.',
   },
   [INTERFACE_CHANGE_RIGHT_MESSAGE]: {
     fr: "Vous n'avez plus le droit de modifier les interfaces : rien n'a été modifié.",
@@ -1724,6 +1733,11 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     es: 'Las empresas ya no corresponden: un despliegue o la instancia no sirve a ninguna de las empresas de la interfaz.',
   },
 };
+
+/** The reason of a coded refusal of the interface commands, in one language. */
+export function interfaceRefusalReasonText(language: AiWriteLanguage, kind: InterfaceRefusalKind): string {
+  return INTERFACE_REFUSAL_REASONS[kind][language];
+}
 
 /** A leg's type as the Environments tab names it (`it:enums.legType`). */
 export const INTERFACE_LEG_TYPE_LABELS: Record<AiWriteLanguage, Record<string, string>> = {

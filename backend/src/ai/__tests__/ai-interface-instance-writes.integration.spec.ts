@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { ConflictException } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 
@@ -36,6 +37,9 @@ const TOOL = 'change_interface_instances';
 const OFF = 'Interface instances are not turned on in this workspace, so nothing was changed.';
 const STALE = 'The interface changed since this card was prepared, so nothing was changed. Ask Kad for a new card.';
 const REFUSED = 'The interface no longer allows this change, so nothing was changed.';
+const BUSY = 'The data this change writes was busy with another operation, so nothing was changed. Approve it again in a moment.';
+const DEPLOYMENT_MOVE = 'The environment of a deployment that interfaces use is not changed, so nothing was prepared. '
+  + 'Create a deployment in the other environment, then attach the bindings of the interfaces to it.';
 const ROUTE = "This change of route reaches shared or several instances of the interface, so nothing was changed. Make it on the interface's page, where its preview shows what it changes.";
 
 type Harness = {
@@ -312,10 +316,36 @@ async function testBlockerAndCodedRefusal(harness: Harness) {
     await ensureConversation(ctx);
     const wrong = { leg: 'extract', source: end(seed.apps.warehouse), target: end(seed.apps.hub) };
     await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'create_instance', interface: seed.ref, environment: 'prod', bindings: [wrong] }),
-      'This change cannot be made. extract leg: This deployment is not a deployment of the application of this end.');
+      /^This change cannot be made\. extract leg: The source deployment "APP-\d+ - Warehouse .* · prod" is not a deployment of the application of its end\.$/);
+
+    // A blocker of a code the assistant does not know (fabricated in the service's answer: every code
+    // `create_instance` meets is worded): said without the server's message.
+    const original = harness.changes.preview;
+    harness.changes.preview = async (...args: unknown[]) => {
+      const answer = await original.apply(harness.changes, args);
+      return { ...answer, blockers: [{ code: 'INTERFACE_SOMETHING_NEW', message: 'Server words Acme Secret', params: { binding: 'new:0' } }] };
+    };
+    try {
+      await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'create_instance', interface: seed.ref, environment: 'prod', bindings: [path(seed)[0]] }),
+        'This change cannot be made. extract leg: A rule of the interface refuses it; the Environments tab of the interface shows why.');
+    } finally {
+      harness.changes.preview = original;
+    }
     await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'create_instance', interface: seed.ref, environment: 'prod' }),
       'An instance is created with at least one binding: name a leg of the interface and its two deployments (source and target).');
     assert.equal((await runner.query('SELECT count(*)::int AS n FROM ai_mutation_previews WHERE tenant_id = $1', [seed.tenantId]))[0].n, 0);
+
+    // A 409 `retry` of the commands (fabricated in their answer: a concurrent change of the locked scope): the card stays to approve.
+    const busy = await card(harness, ctx, { action: 'create_instance', interface: seed.ref, environment: 'prod', bindings: [path(seed)[1]] });
+    const apply = harness.changes.apply;
+    harness.changes.apply = async () => { throw new ConflictException({ code: 'retry', message: 'The interface changed meanwhile. Reload the page.' }); };
+    try {
+      const pending = await harness.previews.executePreview(ctx, busy.preview_id) as any;
+      assert.equal(pending.status, 'pending');
+      assert.equal(pending.error_message, BUSY);
+    } finally {
+      harness.changes.apply = apply;
+    }
 
     const preview = await card(harness, ctx, { action: 'create_instance', interface: seed.ref, environment: 'prod', bindings: [path(seed)[0]] });
     await runner.query('DELETE FROM app_instances WHERE tenant_id = $1 AND id = $2', [seed.tenantId, seed.deployments['erp:prod']]);
@@ -418,6 +448,18 @@ async function testDeploymentCompanies(harness: Harness) {
     const byCompany = await card(harness, reads, extract({ company: acmeName }));
     assert.ok((byCompany.changes.interface_instance.to as string).includes(acmeName));
     assert.equal((await storedPreview(harness, runner, byCompany.preview_id)).mutation_input.command.bindings[0].source_instance_id, second);
+
+    // N1f: a blocker of the preview (rule I3: the interface serves only Beta) names the deployment as the person reads it.
+    const betaName = `Beta Secret ${tag()}`;
+    const beta = await company(betaName);
+    await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)', [seed.tenantId, erp, beta]);
+    await runner.query('INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)', [seed.tenantId, seed.interfaceId, beta]);
+    await runner.query(`UPDATE app_instances SET name = 'Europe' WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, second]);
+    const outOfRule = /^This change cannot be made\. extract leg: The source deployment "APP-\d+ - ERP .* · prod · Europe.*" serves none of the companies of this interface: choose a deployment that serves one of them\.$/;
+    const without = await rejects(() => harness.tools.execute(ctx, TOOL, extract({ deployment: 'Europe' })), outOfRule);
+    assert.ok(!without.includes(acmeName) && !without.includes(betaName), without);
+    const withRight = await rejects(() => harness.tools.execute(context(seed, runner, seed.users.companies), TOOL, extract({ deployment: 'Europe' })), outOfRule);
+    assert.ok(withRight.includes(acmeName), withRight);
   });
 }
 
@@ -483,8 +525,10 @@ async function testDeploymentEnvironmentRefusal(harness: Harness) {
     assert.equal((await harness.previews.executePreview(ctx, first.preview_id)).status, 'executed');
     const move = { entity_type: 'applications', ref: seed.apps.erp, relation: 'deployments', add: [{ deployment_id: seed.deployments['erp:prod'], environment: 'pre_prod' }] };
     await rejects(() => harness.tools.execute(ctx, 'update_entity_relations', move),
-      'Changing the environment of this deployment would move instances of its interfaces, which needs a preview the assistant cannot prepare: '
-      + 'the person makes this change in the Deployments tab of the application. Nothing was prepared.');
+      DEPLOYMENT_MOVE);
+    const { previewErrorText } = require('../ai-write-texts');
+    assert.equal(previewErrorText('fr', DEPLOYMENT_MOVE), "L'environnement d'un déploiement utilisé par des interfaces ne se change pas : rien n'a été préparé. "
+      + "Créez un déploiement dans l'autre environnement, puis rattachez-y les liaisons des interfaces.");
     harness.features.INTERFACE_TARGET_MODEL = false;
     try {
       await rejects(() => harness.tools.execute(ctx, 'update_entity_relations', move), 'The interfaces of this deployment need a preview of this change of environment.');

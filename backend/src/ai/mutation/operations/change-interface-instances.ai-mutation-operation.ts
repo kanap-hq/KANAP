@@ -143,8 +143,13 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
       ...(companies.length ? { company_ids: companies.map((row) => row.id) } : {}),
       bindings: legIds.map((legId, i) => ({ interface_leg_id: legId, source_instance_id: ends[2 * i].id, target_instance_id: ends[2 * i + 1].id })),
     };
-    const legOf = (key: string) => bindings[Number(key.split(':')[1])]?.leg ?? null;
-    const preview = await previewInterfaceChange(this.changes, reader, context, command, (key) => (legOf(key) ? `${legOf(key)} leg` : null));
+    // A blocker names the leg and the deployments as this person reads them (companies with the right only).
+    const label = (end: ResolvedDeployment) => `${end.application} · ${aiDeploymentCardLabel(end, end.environment, 'en')}`;
+    const endOf = (key: string) => {
+      const i = Number(key.split(':')[1]);
+      return bindings[i] ? { step: `${bindings[i].leg} leg`, source: label(ends[2 * i]), target: label(ends[2 * i + 1]) } : null;
+    };
+    const preview = await previewInterfaceChange(this.changes, reader, context, command, endOf);
     const usages = new Map(preview.usages.map((row) => [row.id, row]));
     // Left out, the lifecycle is the interface's when the command runs: the approval checks it is still the card's.
     const code = lifecycle ?? String(intf.row.lifecycle ?? '');

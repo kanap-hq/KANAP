@@ -1,10 +1,10 @@
-import { BadRequestException, HttpException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, NotFoundException } from '@nestjs/common';
 import { readDeploymentDesignations } from '../../app-instances/deployment-designation';
 import { deploymentOfCompany } from '../../app-instances/deployment-label';
 import { codedErrorOf } from '../../applications/application-rules';
 import { moduleRightRequired } from '../../auth/module-right-required';
 import { Features } from '../../config/features';
-import type { InterfaceInstanceChangePreview } from '../../interface-bindings/interface-instance-commands.service';
+import type { InterfaceChangeBlocker, InterfaceInstanceChangePreview } from '../../interface-bindings/interface-instance-commands.service';
 import type { PathBindingEnvironments } from '../../interface-bindings/interface-path-rule';
 import type { InterfaceChangesService } from '../../interface-changes/interface-changes.service';
 import type { InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
@@ -13,7 +13,7 @@ import type { AiMutationPreview } from '../ai-mutation-preview.entity';
 import type { AiPolicyService } from '../ai-policy.service';
 import {
   DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE, INTERFACE_CHANGE_OFF_MESSAGE, INTERFACE_CHANGE_REFUSED_MESSAGE, INTERFACE_CHANGE_RIGHT_MESSAGE,
-  INTERFACE_CHANGE_STALE_MESSAGE, INTERFACE_ROUTE_SCREEN_MESSAGE, type InterfaceRefusalKind,
+  INTERFACE_CHANGE_STALE_MESSAGE, INTERFACE_ROUTE_SCREEN_MESSAGE, interfaceRefusalReasonText, PREVIEW_DATA_BUSY_MESSAGE, type InterfaceRefusalKind,
 } from '../ai-write-texts';
 import type { AiExecutionContextWithManager } from '../ai.types';
 import type { AiBusinessRecordMutationSupportService } from './ai-business-record-mutation-support.service';
@@ -43,20 +43,60 @@ export async function interfaceChangeReader(policy: AiPolicyService, context: Ai
 /** What a card keeps of the server's preview to say, at its approval, what differs: each binding's environments. */
 export type StoredInterfaceUsage = { key: string; source_environment: string | null; target_environment: string | null };
 
+/** A binding of the card as the person may read it: its leg, and its two deployments labelled with the person's right on companies. */
+export type InterfaceBlockerEnd = { step: string; source: string; target: string };
+
+/**
+ * The blockers `create_instance` can meet (`InterfaceInstanceCommandsService.run`): the path rule
+ * (`PATH_MESSAGES`), the cell rule of a shared leg (`definitionCellBlockers`), the older unique key
+ * (`legacyTaken`) and rules I2 and I3 (`ruleBlockers`). Worded here from the code, never from the
+ * server's message, which names deployments and companies without the reader's rights.
+ */
+const BLOCKER_SENTENCES: Record<string, (deployment: string) => string> = {
+  INTERFACE_PATH_FOREIGN_LEG: () => 'this leg is not a leg of the interface.',
+  INTERFACE_PATH_LEG_OUT_OF_ROUTE: () => 'this leg does not fit the route of the interface.',
+  INTERFACE_PATH_WRONG_APPLICATION: (deployment) => `${deployment} is not a deployment of the application of its end.`,
+  INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED: (deployment) => `${deployment} is not a deployment of a middleware of the interface.`,
+  INTERFACE_PATH_DUPLICATE_CELL: () => 'this leg already has a binding in this instance.',
+  INTERFACE_PATH_CONTRADICTS_STEP: (deployment) => `${deployment} does not meet the transformation on the same deployment.`,
+  INTERFACE_SHARING_CELL_MIDDLEWARE: (deployment) => `${deployment} is not a deployment of the middleware of the shared half-interface of this leg.`,
+  INTERFACE_SHARING_CELL_APPLICATION: (deployment) => `${deployment} is not a deployment of the business application of the shared half-interface of this leg.`,
+  INTERFACE_BINDING_TAKEN: () => 'another instance of this environment already has a binding on this leg.',
+  INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE: () => 'the companies of the instance must be among the companies of its interface.',
+  INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE: (deployment) => `${deployment} serves none of the companies of this interface: choose a deployment that serves one of them.`,
+};
+
+/** A blocker in the words of the assistant; an unknown code is said without the server's message. */
+export function interfaceBlockerSentence(blocker: InterfaceChangeBlocker, end: InterfaceBlockerEnd | null): string {
+  const side = blocker.params?.side === 'source' || blocker.params?.side === 'target' ? blocker.params.side : null;
+  const deployment = end && side ? `the ${side} deployment "${end[side]}"` : 'a deployment';
+  const sentence = BLOCKER_SENTENCES[blocker.code]?.(deployment) ?? 'a rule of the interface refuses it; the Environments tab of the interface shows why.';
+  return `${end ? `${end.step}: ` : ''}${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}`;
+}
+
 /**
  * The server's preview of `command`, for a card. A preview that blocks refuses the card with its
- * reasons, each one after the leg it is about (`stepName` of a binding key such as `new:0`).
+ * reasons, each one after the leg it is about (`endOf` a binding key such as `new:0`); a refusal of
+ * the preview itself is said by its kind. No message of the commands reaches the model.
  */
 export async function previewInterfaceChange(
   changes: InterfaceChangesService, reader: InterfaceUsageReader, context: AiExecutionContextWithManager,
-  command: Record<string, unknown>, stepName: (key: string) => string | null,
+  command: Record<string, unknown>, endOf: (key: string) => InterfaceBlockerEnd | null,
 ): Promise<InterfaceInstanceChangePreview> {
-  const preview = await changes.preview({ command }, reader, { manager: context.manager }) as InterfaceInstanceChangePreview;
+  let preview: InterfaceInstanceChangePreview;
+  try {
+    preview = await changes.preview({ command }, reader, { manager: context.manager }) as InterfaceInstanceChangePreview;
+  } catch (error) {
+    if (!(error instanceof HttpException)) throw error;
+    const { code } = codedErrorOf(error);
+    if (code === 'retry') throw new ConflictException('The interface changed meanwhile: prepare the card again.');
+    if (code === 'MODULE_RIGHT_REQUIRED') throw error;
+    const kind = code ? REFUSAL_KINDS[code] : undefined;
+    throw new BadRequestException(`This change cannot be made.${kind ? ` ${interfaceRefusalReasonText('en', kind)}` : ''}`);
+  }
   if (preview.blockers.length) {
-    const reasons = preview.blockers.map((blocker) => {
-      const step = typeof blocker.params?.binding === 'string' ? stepName(blocker.params.binding) : null;
-      return step ? `${step}: ${blocker.message}` : blocker.message;
-    });
+    const reasons = preview.blockers.map((blocker) => interfaceBlockerSentence(blocker,
+      typeof blocker.params?.binding === 'string' ? endOf(blocker.params.binding) : null));
     throw new BadRequestException(`This change cannot be made. ${reasons.join(' ')}`);
   }
   return preview;
@@ -85,7 +125,7 @@ export const staleInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_
  * shows that the server's fingerprint does not cover. A 409 (state changed, confirmation) and a coded
  * refusal become an `AiPreviewExecutionRefusal` whose message is fixed and whose
  * `interface_change_refusal` the card words; a 409 `retry` (a concurrent change of the locked scope)
- * leaves the card pending. Nothing was written (the approval rolls back to its savepoint).
+ * leaves the card pending, with the fixed "busy" sentence (failed with it outside a transaction). Nothing was written (the approval rolls back to its savepoint).
  */
 export async function applyInterfaceChange(
   changes: InterfaceChangesService, reader: InterfaceUsageReader, context: AiExecutionContextWithManager, preview: AiMutationPreview,
@@ -99,7 +139,7 @@ export async function applyInterfaceChange(
   } catch (error) {
     if (!(error instanceof HttpException)) throw error;
     const { code } = codedErrorOf(error);
-    if (code === 'retry') throw new AiPreviewExecutionRetry(error.message);
+    if (code === 'retry') throw new AiPreviewExecutionRetry(PREVIEW_DATA_BUSY_MESSAGE);
     if (error.getStatus() === 409) {
       const after = (error.getResponse() as { preview?: InterfaceInstanceChangePreview }).preview?.usages;
       const before = (preview.current_values?.usages ?? []) as StoredInterfaceUsage[];
@@ -108,8 +148,8 @@ export async function applyInterfaceChange(
       });
     }
     if (code === 'MODULE_RIGHT_REQUIRED') throw new AiPreviewExecutionRefusal(INTERFACE_CHANGE_RIGHT_MESSAGE, { interface_change_refusal: { kind: 'right' } });
-    if (!code) throw error;
-    throw new AiPreviewExecutionRefusal(INTERFACE_CHANGE_REFUSED_MESSAGE, { interface_change_refusal: { kind: REFUSAL_KINDS[code] ?? 'other' } });
+    // An uncoded refusal too: its message is the server's, never the card's.
+    throw new AiPreviewExecutionRefusal(INTERFACE_CHANGE_REFUSED_MESSAGE, { interface_change_refusal: { kind: (code && REFUSAL_KINDS[code]) || 'other' } });
   }
 }
 
