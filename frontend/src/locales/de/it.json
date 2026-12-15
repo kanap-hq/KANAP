@@ -1897,7 +1897,21 @@
         "viaNames": "über {{names}}",
         "unbound": "Ohne Umgebung",
         "unboundHint": "In keiner Umgebung verbunden. Fügen Sie auf der Seite der Schnittstelle eine Bindung hinzu.",
-        "loadFailed": "Die Schnittstellen konnten nicht geladen werden."
+        "loadFailed": "Die Schnittstellen konnten nicht geladen werden.",
+        "instances": {
+          "instance": "Instanz",
+          "role": "Rolle",
+          "counterpart": "Andere Anwendung",
+          "roles": {
+            "source": "Quelle",
+            "middleware": "Middleware",
+            "target": "Ziel"
+          },
+          "outside": "Umgebung {{environment}}, nutzt diese Bereitstellung {{used}}",
+          "withoutInstance": "Ohne Instanz",
+          "unknownDeployment": "Unbekannte Bereitstellung",
+          "withheld": "Schnittstellen mit Ihren Rechten nicht lesbar."
+        }
       },
       "deployments": {
         "addDeployment": "Bereitstellung hinzufügen",

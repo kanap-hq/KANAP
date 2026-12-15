@@ -1897,7 +1897,21 @@
         "viaNames": "via {{names}}",
         "unbound": "Sans environnement",
         "unboundHint": "Liée à aucun environnement. Ajoutez une liaison dans la fiche de l'interface.",
-        "loadFailed": "Les interfaces n'ont pas pu être chargées."
+        "loadFailed": "Les interfaces n'ont pas pu être chargées.",
+        "instances": {
+          "instance": "Instance",
+          "role": "Rôle",
+          "counterpart": "Autre application",
+          "roles": {
+            "source": "Source",
+            "middleware": "Middleware",
+            "target": "Cible"
+          },
+          "outside": "Rattachement {{environment}}, utilise ce déploiement {{used}}",
+          "withoutInstance": "Sans instance",
+          "unknownDeployment": "Déploiement inconnu",
+          "withheld": "Interfaces non lisibles avec vos droits."
+        }
       },
       "deployments": {
         "addDeployment": "Ajouter un déploiement",
