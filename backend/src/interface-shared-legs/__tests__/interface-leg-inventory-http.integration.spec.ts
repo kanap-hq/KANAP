@@ -27,6 +27,10 @@ import { InterfaceBinding } from '../../interface-bindings/interface-binding.ent
 import { InterfaceConnectionLinksController } from '../../interface-connection-links/interface-connection-links.controller';
 import { InterfaceFileExportService } from '../../interface-files/interface-file-export';
 import { InterfaceFilesController } from '../../interface-files/interface-files.controller';
+import { InterfaceFileLoadService } from '../../interface-files/interface-file-load';
+import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
+import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
+import { InterfaceBindingsService } from '../../interface-bindings/interface-bindings.service';
 import { services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { seedConnection, seedConnectionLink } from '../../interfaces/__tests__/interface-seed-helpers';
 import { InterfaceEntity } from '../../interfaces/interface.entity';
@@ -68,6 +72,10 @@ const repos = [m.getRepository(InterfaceEntity), m.getRepository(InterfaceLeg), 
   providers: [
     { provide: InterfacesService, useValue: new InterfacesService(new InterfacesListService(...repos, settings), fixtures.crud, fixtures.management, {} as any) },
     InterfaceFileExportService,
+    InterfaceFileLoadService,
+    { provide: InterfaceInstanceCommandsService, useValue: new InterfaceInstanceCommandsService(settings) },
+    { provide: InterfaceSharingCommandsService, useValue: new InterfaceSharingCommandsService(settings) },
+    { provide: InterfaceBindingsService, useValue: fixtures.bindings },
     ListContextsService,
     { provide: UsersService, useFactory: () => new (UsersService as any)(dataSource.getRepository(User)) },
     { provide: PermissionsService, useFactory: () => new PermissionsService(dataSource.getRepository(UserPageRole), dataSource.getRepository(RolePermission)) },
