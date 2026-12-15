@@ -1105,6 +1105,7 @@
     },
     "interface_instances": {
       "cause": null,
+      "company_ids": "company",
       "created_at": null,
       "environment": null,
       "id": null,
@@ -5424,6 +5425,10 @@
     "interface_instances": {
       "cause": {
         "kind": "payload"
+      },
+      "company_ids": {
+        "kind": "payload",
+        "family": "company"
       },
       "created_at": {
         "kind": "date"

@@ -18,6 +18,7 @@ import { readEffectiveBindings, type EffectiveBinding } from '../interfaces/inte
 import { assertInterfaceUsageReader, usageResponse, type InterfaceDetailOptions, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { readLegDeploymentChoices, type LegDeploymentContext } from './leg-deployment-choices';
 import { connectionLinkUsagesSql, readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
+import { resolveSingleInterfaceInstance } from '../interfaces/interface-instance-write';
 
 export type BindingLifecycle = string;
 
@@ -27,6 +28,45 @@ export function normalizeBindingLifecycle(value: unknown): BindingLifecycle {
   if (raw === 'enabled') return 'active';
   if (raw === 'paused') return 'active';
   return raw;
+}
+
+function pickLifecycleFallback(candidate: string, allowed: string[]): string {
+  const normalized = String(candidate || '').trim().toLowerCase();
+  if (normalized && allowed.includes(normalized)) {
+    return normalized;
+  }
+  if (allowed.includes('active')) return 'active';
+  return allowed[0] || 'active';
+}
+
+/** The status of a private binding: a catalog lifecycle, `fallback` when empty. */
+export function normalizeBindingStatus(
+  value: unknown,
+  settings: ItOpsSettings,
+  fallback: string = 'proposed',
+  held?: string | null,
+): BindingLifecycle {
+  const allowed = (settings.lifecycleStates || []).map((item) => item.code);
+  const fallbackCode = pickLifecycleFallback(fallback, allowed);
+  if (value === undefined || value === null || String(value).trim() === '') {
+    return fallbackCode;
+  }
+  // Rule P7: a retired state only on the binding that holds it.
+  return resolveOfferedCatalogCode(normalizeBindingLifecycle(value), settings.lifecycleStates || [], { held, what: 'status', list: 'lifecycleStates' });
+}
+
+export function normalizeBindingText(value: unknown): string | null {
+  if (value == null) return null;
+  const text = String(value).trim();
+  return text.length === 0 ? null : text;
+}
+
+/** Rule P7: a retired mode, or one the catalog does not know, only on the binding that holds it. */
+export function normalizeBindingAuthMode(value: unknown, settings: ItOpsSettings, held?: string | null): string | null {
+  if (value == null || value === '') return null;
+  const code = String(value || '').trim();
+  if (!code) return null;
+  return resolveOfferedCatalogCode(code, settings.interfaceAuthModes || [], { held, what: 'authentication mode', list: 'interfaceAuthModes' });
 }
 
 /** A binding the leg already has in this environment (one binding per leg and environment). */
@@ -133,37 +173,16 @@ export class InterfaceBindingsService {
   }
 
   // Status is stored as a lifecycle string on the binding
-  private normalizeStatus(
-    value: unknown,
-    settings: ItOpsSettings,
-    fallback: string = 'proposed',
-    held?: string | null,
-  ): BindingLifecycle {
-    const allowed = (settings.lifecycleStates || []).map((item) => item.code);
-    const fallbackCode = this.pickLifecycleFallback(fallback, allowed);
-    if (value === undefined || value === null || String(value).trim() === '') {
-      return fallbackCode;
-    }
-    // Rule P7: a retired state only on the binding that holds it.
-    return resolveOfferedCatalogCode(normalizeBindingLifecycle(value), settings.lifecycleStates || [], { held, what: 'status', list: 'lifecycleStates' });
+  private normalizeStatus(value: unknown, settings: ItOpsSettings, fallback: string = 'proposed', held?: string | null): BindingLifecycle {
+    return normalizeBindingStatus(value, settings, fallback, held);
   }
 
   private normalizeNullable(value: unknown): string | null {
-    if (value == null) return null;
-    const text = String(value).trim();
-    return text.length === 0 ? null : text;
+    return normalizeBindingText(value);
   }
 
-  /** Rule P7: a retired mode, or one the catalog does not know, only on the binding that holds it. */
-  private normalizeAuthMode(
-    value: unknown,
-    settings: ItOpsSettings,
-    held?: string | null,
-  ): string | null {
-    if (value == null || value === '') return null;
-    const code = String(value || '').trim();
-    if (!code) return null;
-    return resolveOfferedCatalogCode(code, settings.interfaceAuthModes || [], { held, what: 'authentication mode', list: 'interfaceAuthModes' });
+  private normalizeAuthMode(value: unknown, settings: ItOpsSettings, held?: string | null): string | null {
+    return normalizeBindingAuthMode(value, settings, held);
   }
 
   private async ensureInterface(id: string, manager?: EntityManager) {
@@ -305,7 +324,7 @@ export class InterfaceBindingsService {
         ? (await this.ensureIntegrationTool(payload.integration_tool_application_id, tenantId, mg)).id
         : null,
     });
-    [binding.interface_instance_id] = await parents.resolve([binding]);
+    binding.interface_instance_id = await resolveSingleInterfaceInstance(mg, tenantId, parents, binding);
     const saved = await repo.save(binding);
     await this.audit.log(
       { table: 'interface_bindings', recordId: saved.id, action: 'create', before: null, after: saved, userId, ...opts?.audit },
@@ -397,7 +416,7 @@ export class InterfaceBindingsService {
         : null;
     }
     if (!existing.interface_instance_id || existing.environment !== before.environment) {
-      [existing.interface_instance_id] = await parents.resolve([existing]);
+      existing.interface_instance_id = await resolveSingleInterfaceInstance(mg, tenantId, parents, existing);
     }
     existing.updated_at = new Date();
     const saved = await repo.save(existing);
@@ -638,14 +657,5 @@ export class InterfaceBindingsService {
     if (!matchesRole(leg.to_role, target.application_id)) {
       throw new BadRequestException('Target instance does not match leg target role');
     }
-  }
-
-  private pickLifecycleFallback(candidate: string, allowed: string[]): string {
-    const normalized = String(candidate || '').trim().toLowerCase();
-    if (normalized && allowed.includes(normalized)) {
-      return normalized;
-    }
-    if (allowed.includes('active')) return 'active';
-    return allowed[0] || 'active';
   }
 }

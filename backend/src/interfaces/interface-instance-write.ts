@@ -124,5 +124,35 @@ export async function lockInterfaceInstances(
     })));
   }
 
-  return { resolve, cleanup, interfaceIds: allowed };
+  /** The locked instances of one attachment, as `resolve` reads them. */
+  function candidates(group: Group): string[] {
+    return parents.filter((parent) => keyOf(parent) === keyOf(group)).map((parent) => parent.id);
+  }
+
+  return { resolve, cleanup, candidates, interfaceIds: allowed };
+}
+
+/**
+ * The instance an older binding command writes into (`resolve`). Several instances of its attachment:
+ * nothing is guessed, 409 `INTERFACE_INSTANCE_CHOICE_REQUIRED` lists them (id, name, attachment).
+ */
+export async function resolveSingleInterfaceInstance(
+  mg: EntityManager, tenantId: string, parents: Awaited<ReturnType<typeof lockInterfaceInstances>>, group: Group,
+): Promise<string> {
+  const ids = parents.candidates(group);
+  if (ids.length > 1) {
+    const choices: Array<{ id: string; name: string | null; environment: string }> = await mg.query(
+      `SELECT id, name, environment FROM interface_instances
+        WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY name NULLS FIRST, id`,
+      [tenantId, ids],
+    );
+    throw new ConflictException({
+      code: 'INTERFACE_INSTANCE_CHOICE_REQUIRED',
+      message: 'Several flows of this interface use this environment. Choose the flow.',
+      params: { environment: group.environment },
+      interface_instances: choices,
+    });
+  }
+  const [id] = await parents.resolve([group]);
+  return id;
 }

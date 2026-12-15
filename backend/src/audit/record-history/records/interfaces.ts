@@ -217,6 +217,7 @@ const INTERFACE_INSTANCE_FIELDS: HistoryFields = {
   environment: shown(),
   name: shown(),
   lifecycle: shown(),
+  company_ids: shown('company'),
   cause: hidden('operation recorded with the removal'),
   interface_id: hidden('interface link', 'interface'),
   id: hidden('identity'),
