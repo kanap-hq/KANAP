@@ -196,27 +196,77 @@ export type DeploymentEnvironmentChangePreview = InterfaceChangePreviewBase & {
 /** The deployment the command answers; the deployment reads type the rest. */
 export type DeploymentEnvironmentResult = { id: string; application_id: string; environment: string; name: string | null };
 
+// ---- Series of interfaces from a model
+
+type Ends = { source_instance_id: string; target_instance_id: string };
+/** Its two deployments, a shared configuration, or a binding of the model whose configuration it uses. */
+export type InterfaceSeriesBinding = { leg_type: 'direct' | 'extract' | 'transform' | 'load' }
+  & (Ends | { shared_config_id: string } | { model_binding_id: string });
+/** A new instance (its environment), or an existing instance of the row's interface to complete. */
+export type InterfaceSeriesInstance =
+  | { environment: string; name?: string | null; lifecycle?: string; bindings: InterfaceSeriesBinding[] }
+  | { interface_instance_id: string; bindings: InterfaceSeriesBinding[] };
+/** An interface to complete (`interface_id`), or a new one with its name and an optional business code. */
+export type InterfaceSeriesRow = { source_application_id: string; target_application_id: string; instances?: InterfaceSeriesInstance[] }
+  & ({ interface_id: string } | { name: string; business_code?: string });
+export type InterfaceSeriesCommand = {
+  operation: 'create_interface_series'; interface_id: string; side: 'sources' | 'targets'; share_leg?: boolean; rows: InterfaceSeriesRow[];
+};
+type SeriesInstanceRef = { id: string; environment: string };
+/** One row as the preview shows it (what the series creates has no id yet) and the confirmation returns it. */
+export type InterfaceSeriesRowOutcome = {
+  row: number;
+  interface: { id: string | null; interface_reference: string | null; created: boolean };
+  instances: Array<{
+    id: string | null; environment: string; name: string | null; created: boolean; signals: string[];
+    bindings: Array<{
+      leg_type: string | null; shared_config_id: string | null; shared: boolean; source_environment: string | null; target_environment: string | null;
+      cross_environment: boolean | null; outside_interface_instance_environment: boolean | null;
+    }>;
+  }>;
+  /** A completed interface whose kept leg becomes shared: the values it takes and every instance of it. */
+  shared_leg_change: { differences: Array<{ field: string; before: string | null; after: string | null }>; interface_instances: SeriesInstanceRef[] } | null;
+  /** `interface_instance_id` null: a leg of a new interface to describe; else a leg to bind in an instance. */
+  to_complete: Array<{ interface_instance_id: string | null; environment: string | null; leg_type: string }>;
+  not_copied: string[];
+};
+export type InterfaceSeriesPreview = InterfaceChangePreviewBase & {
+  command: InterfaceSeriesCommand;
+  /** With `share_leg`: the model's kept leg, promoted by this series or already shared, and what the promotion reaches. */
+  shared_leg: {
+    id: string | null; promoted: boolean; model_binding_ids: string[]; interface_instances: SeriesInstanceRef[];
+    links_moved: Array<{ model_binding_id: string; link_count: number }>;
+  } | null;
+  rows: InterfaceSeriesRowOutcome[];
+};
+export type InterfaceSeriesResult = { shared_leg_id: string | null; rows: InterfaceSeriesRowOutcome[] };
+
 // ---- One command, its preview and its result
 
-export type InterfaceChangeCommand = InterfaceInstanceCommand | InterfaceSharingCommand | InterfaceRouteChangeCommand | DeploymentEnvironmentCommand;
+export type InterfaceChangeCommand =
+  InterfaceInstanceCommand | InterfaceSharingCommand | InterfaceRouteChangeCommand | DeploymentEnvironmentCommand | InterfaceSeriesCommand;
 
 export type InterfaceChangePreviewOf<C extends InterfaceChangeCommand> =
   C extends InterfaceInstanceCommand ? InterfaceInstanceChangePreview
     : C extends InterfaceSharingCommand ? InterfaceSharingChangePreview
       : C extends InterfaceRouteChangeCommand ? InterfaceRouteChangePreview
-        : DeploymentEnvironmentChangePreview;
+        : C extends InterfaceSeriesCommand ? InterfaceSeriesPreview
+          : DeploymentEnvironmentChangePreview;
 
 export type InterfaceChangeResultOf<C extends InterfaceChangeCommand> =
   C extends InterfaceInstanceCommand ? InterfaceInstanceResult
     : C extends InterfaceSharingCommand ? InterfaceSharingResult
       : C extends InterfaceRouteChangeCommand ? InterfaceRouteChangeResult
-        : DeploymentEnvironmentResult;
+        : C extends InterfaceSeriesCommand ? InterfaceSeriesResult
+          : DeploymentEnvironmentResult;
 
 /** The 409 codes whose body carries the new preview. */
 export const INTERFACE_CHANGE_CONFIRMATION_REQUIRED = 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED';
 export const INTERFACE_CHANGE_PREVIEW_CHANGED = 'INTERFACE_CHANGE_PREVIEW_CHANGED';
 
 type CallOptions = { signal?: AbortSignal };
+/** A series' confirmation carries its idempotency key (a UUID): the same key and command answer the first result. */
+type ApplyOptions = CallOptions & { idempotencyKey?: string };
 
 /** A command with no fingerprint key at all when none is given (the server reads `null` the same). */
 const withFingerprint = <T extends object>(body: T, fingerprint?: string | null) => (fingerprint ? { ...body, fingerprint } : body);
@@ -229,8 +279,10 @@ export function previewInterfaceChange<C extends InterfaceChangeCommand>(command
 }
 
 export async function applyInterfaceChange<C extends InterfaceChangeCommand>(
-  command: C, fingerprint?: string | null, options?: CallOptions,
+  command: C, fingerprint?: string | null, options?: ApplyOptions,
 ): Promise<InterfaceChangeResultOf<C>> {
-  const data = await api.post<InterfaceChangeResultOf<C> | ''>('/interfaces/changes/apply', withFingerprint({ command }, fingerprint), options);
+  const { idempotencyKey, ...call } = options ?? {};
+  const body = withFingerprint({ command, ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}) }, fingerprint);
+  const data = await api.post<InterfaceChangeResultOf<C> | ''>('/interfaces/changes/apply', body, options ? call : undefined);
   return orNull(data) as InterfaceChangeResultOf<C>;
 }

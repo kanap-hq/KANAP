@@ -3287,6 +3287,87 @@
           "bindingTaken": "{{binding}}: Eine andere Instanz dieser Umgebung belegt diesen Abschnitt bereits.",
           "deploymentOutOfRuleUnnamed": "Eine Bereitstellung dieser Instanz bedient keines dieser Unternehmen ({{companies}})."
         }
+      },
+      "series": {
+        "open": "Serie erstellen",
+        "title": "Serie von Schnittstellen erstellen",
+        "side": "Diese Schnittstelle",
+        "sides": {
+          "targets": "Versorgt mehrere Ziele",
+          "sources": "Empfängt von mehreren Quellen"
+        },
+        "applications": "Anwendungen auf der anderen Seite",
+        "tooManyRows": "Eine Serie umfasst höchstens {{max}} Schnittstellen.",
+        "tooManyInstances": "Eine Zeile umfasst höchstens {{max}} Instanzen.",
+        "tooManyInstancesInAll": "Eine Serie umfasst höchstens {{max}} Instanzen.",
+        "share": "Gemeinsamen Abschnitt teilen",
+        "shareHint": "Der Abschnitt {{leg}} dieser Schnittstelle wird zu einer Halbschnittstelle, die jede Schnittstelle der Serie nutzt.",
+        "pair": "{{source}} → {{target}}",
+        "removeRow": "{{source}} → {{target}} entfernen",
+        "interfaceChoice": "Schnittstelle {{source}} → {{target}}",
+        "chooseInterface": "Schnittstelle erstellen oder ergänzen",
+        "newInterface": "Neue Schnittstelle",
+        "interfaceLabel": "{{reference}} · {{name}}",
+        "name": "Name von {{source}} → {{target}}",
+        "code": "Fachcode von {{source}} → {{target}}",
+        "codePlaceholder": "z. B. ORD-12",
+        "noInstance": "Keine Instanz",
+        "deploymentOf": "Bereitstellung von {{application}} für {{instance}}",
+        "chooseDeployment": "Bereitstellung wählen",
+        "noDeploymentHere": "Keine Bereitstellung in dieser Umgebung",
+        "otherEnvironments": "Andere Umgebungen anzeigen",
+        "removeInstance": "Instanz {{instance}} entfernen",
+        "check": "Prüfen",
+        "confirm_one": "{{count}} Schnittstelle erstellen",
+        "confirm_other": "{{count}} Schnittstellen erstellen",
+        "confirmCompletion": "Schnittstellen ergänzen",
+        "done": "Schnittstellen der Serie:",
+        "completed": "ergänzt",
+        "blockers": {
+          "codeTaken": "Der Fachcode {{code}} wird bereits verwendet.",
+          "pairChanged": "Diese Schnittstelle verbindet diese beiden Anwendungen nicht mehr.",
+          "sideChanged": "Die Anwendungen dieser Schnittstelle haben sich geändert. Schließen Sie dieses Fenster und beginnen Sie neu.",
+          "shareNeedsMiddleware": "Nur ein Abschnitt über eine Middleware kann geteilt werden.",
+          "stepNeedsReview": "Diese Zeile ändert mehr, als dieses Fenster zeigt. Nehmen Sie diese Änderung zuerst für sich vor.",
+          "modelValueUnknown": "Ein Wert dieser Schnittstelle wird in den Einstellungen nicht mehr angeboten. Korrigieren Sie zuerst diese Schnittstelle."
+        },
+        "preview": {
+          "creates": "Neue Schnittstelle {{name}}",
+          "completes": "Ergänzt {{name}}",
+          "newInstance": "Neue Instanz {{instance}}",
+          "completedInstance": "Instanz {{instance}} ergänzt",
+          "binding": "{{leg}}: {{path}}",
+          "shared": "gemeinsame Konfiguration",
+          "signals": {
+            "missingRelay": "Extraktion und Laden laufen über zwei verschiedene Bereitstellungen der Middleware.",
+            "sameName": "Eine andere Instanz dieser Umgebung trägt denselben Namen.",
+            "other": "Ein Punkt dieser Instanz ist noch zu prüfen."
+          },
+          "replaced": "Der Abschnitt {{leg}} dieser Schnittstelle übernimmt die Werte der Halbschnittstelle:",
+          "difference": "{{field}}: {{before}} → {{after}}",
+          "otherProperty": "Andere Eigenschaft",
+          "instancesReached_one": "{{count}} Instanz dieser Schnittstelle nutzt ihn: {{environments}}",
+          "instancesReached_other": "{{count}} Instanzen dieser Schnittstelle nutzen ihn: {{environments}}",
+          "toComplete": "Noch zu ergänzen:",
+          "toBind": "Instanz {{instance}}: Abschnitt {{leg}} zu verbinden",
+          "toDescribe": "Abschnitt {{leg}} zu beschreiben",
+          "notCopied": "Nicht kopiert: {{items}}",
+          "notCopiedItems": {
+            "endpoints": "Adressen",
+            "transformation": "Transformation",
+            "mapping": "Zuordnung",
+            "network_links": "Netzwerkverknüpfungen",
+            "dependencies": "Abhängigkeiten"
+          },
+          "sharePromoted": "Der Abschnitt {{leg}} dieser Schnittstelle wird zu einer Halbschnittstelle, die die Serie teilt.",
+          "shareReused": "Die Serie nutzt die Halbschnittstelle des Abschnitts {{leg}} dieser Schnittstelle.",
+          "configurationsShared_one": "{{count}} Bindung dieser Schnittstelle wird zu einer gemeinsamen Konfiguration",
+          "configurationsShared_other": "{{count}} Bindungen dieser Schnittstelle werden zu gemeinsamen Konfigurationen",
+          "modelInstancesReached_one": "{{count}} Instanz dieser Schnittstelle ist betroffen: {{names}}",
+          "modelInstancesReached_other": "{{count}} Instanzen dieser Schnittstelle sind betroffen: {{names}}",
+          "linksMoved_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung geht auf die gemeinsame Konfiguration über",
+          "linksMoved_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen gehen auf die gemeinsame Konfiguration über"
+        }
       }
     },
     "location": {

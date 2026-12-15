@@ -54,9 +54,11 @@ async function withOneRetry<T>(call: () => Promise<T>, signal?: AbortSignal): Pr
  * a refusal without one keeps its blockers or its error and reads the preview again; any other
  * refusal reads through the shared fallback. A preview is dropped on a close, a new request or an
  * unmount; a write sent is never dropped: one at a time, and `onApplied` follows it even unmounted.
+ * `idempotencyKey` (a series) goes with every write, the same one on each attempt.
  */
 export function useInterfaceChange<C extends InterfaceChangeCommand>(
   onApplied?: (result: InterfaceChangeResultOf<C>) => void,
+  options?: { idempotencyKey?: string },
 ): InterfaceChange<C> {
   type P = InterfaceChangePreviewOf<C>;
   const { t } = useTranslation(['it', 'errors', 'common']);
@@ -70,7 +72,8 @@ export function useInterfaceChange<C extends InterfaceChangeCommand>(
   // The callbacks keep their identity across renders: a screen may start a preview from an effect.
   const applied = useRef(onApplied);
   const translate = useRef(t);
-  useEffect(() => { applied.current = onApplied; translate.current = t; });
+  const key = useRef(options?.idempotencyKey);
+  useEffect(() => { applied.current = onApplied; translate.current = t; key.current = options?.idempotencyKey; });
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; previewCall.current?.abort(); };
@@ -130,7 +133,9 @@ export function useInterfaceChange<C extends InterfaceChangeCommand>(
     previewCall.current = null;
     update((prev) => ({ ...prev, loading: false, applying: true, error: null }));
     try {
-      const result = await withOneRetry(() => applyInterfaceChange(sent, fingerprint));
+      const idempotencyKey = key.current;
+      const result = await withOneRetry(() => (idempotencyKey
+        ? applyInterfaceChange(sent, fingerprint, { idempotencyKey }) : applyInterfaceChange(sent, fingerprint)));
       writing.current = false;
       update((prev) => ({ ...prev, open: false, applying: false, changed: false, error: null }));
       applied.current?.(result);

@@ -10,6 +10,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useKanapDialogs } from '../../components/design';
@@ -18,6 +19,7 @@ import RecordDeleteButton from '../../components/workspace/RecordDeleteButton';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
 import InterfaceBindingsMatrix from './components/InterfaceBindingsMatrix';
 import InterfaceInstancesTab from './components/interface-instances/InterfaceInstancesTab';
+import InterfaceSeriesDialog from './components/interface-series/InterfaceSeriesDialog';
 import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
 import ApplicationCompanyRemovalDialog, { companyRemovalOf, type CompanyRemoval } from './components/ApplicationCompanyRemovalDialog';
 import type {
@@ -191,6 +193,8 @@ export default function InterfaceWorkspacePage() {
   const [error, setError] = React.useState<string | null>(null);
   const [createTitleError, setCreateTitleError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
+  const [seriesOpen, setSeriesOpen] = React.useState(false);
+  const queryClient = useQueryClient();
   const { status: saveStatus, track } = useRecordSaveStatus(id);
 
   React.useEffect(() => {
@@ -754,6 +758,9 @@ export default function InterfaceWorkspacePage() {
           {t('workspace.interface.viewInMap')}
         </Button>
       )}
+      {instanceModel && canManage && !isCreate && !creation.beingCreated && current?.source_application_id && current.target_application_id && (
+        <Button variant="action" size="small" onClick={() => setSeriesOpen(true)}>{t('workspace.interface.series.open')}</Button>
+      )}
       {!isCreate && !creation.beingCreated && current && canDelete && (
         <RecordDeleteButton
           base="/interfaces"
@@ -813,6 +820,12 @@ export default function InterfaceWorkspacePage() {
 
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      {seriesOpen && current && (
+        <InterfaceSeriesDialog interfaceId={current.id} onClose={() => setSeriesOpen(false)} onApplied={() => {
+          void load();
+          void queryClient.invalidateQueries({ queryKey: ['interface-instances', current.id] });
+        }} />
+      )}
       {companyRemoval && (
         <ApplicationCompanyRemovalDialog
           removal={companyRemoval.removal}

@@ -3287,6 +3287,87 @@
           "bindingTaken": "{{binding}} : une autre instance de ce rattachement occupe déjà ce tronçon.",
           "deploymentOutOfRuleUnnamed": "Un déploiement de cette instance ne sert aucune de ces sociétés ({{companies}})."
         }
+      },
+      "series": {
+        "open": "Créer une série",
+        "title": "Créer une série d'interfaces",
+        "side": "Cette interface",
+        "sides": {
+          "targets": "Alimente plusieurs cibles",
+          "sources": "Reçoit de plusieurs sources"
+        },
+        "applications": "Applications de l'autre côté",
+        "tooManyRows": "Une série compte {{max}} interfaces au plus.",
+        "tooManyInstances": "Une ligne compte {{max}} instances au plus.",
+        "tooManyInstancesInAll": "Une série compte {{max}} instances au plus.",
+        "share": "Partager le tronçon commun",
+        "shareHint": "Le tronçon {{leg}} de cette interface devient une demi-interface, utilisée par chaque interface de la série.",
+        "pair": "{{source}} → {{target}}",
+        "removeRow": "Retirer {{source}} → {{target}}",
+        "interfaceChoice": "Interface {{source}} → {{target}}",
+        "chooseInterface": "Créer ou compléter une interface",
+        "newInterface": "Nouvelle interface",
+        "interfaceLabel": "{{reference}} · {{name}}",
+        "name": "Nom de {{source}} → {{target}}",
+        "code": "Code métier de {{source}} → {{target}}",
+        "codePlaceholder": "ex. : CMD-12",
+        "noInstance": "Aucune instance",
+        "deploymentOf": "Déploiement de {{application}} pour {{instance}}",
+        "chooseDeployment": "Choisir un déploiement",
+        "noDeploymentHere": "Aucun déploiement dans cet environnement",
+        "otherEnvironments": "Voir les autres environnements",
+        "removeInstance": "Retirer l'instance {{instance}}",
+        "check": "Vérifier",
+        "confirm_one": "Créer {{count}} interface",
+        "confirm_other": "Créer {{count}} interfaces",
+        "confirmCompletion": "Compléter les interfaces",
+        "done": "Interfaces de la série :",
+        "completed": "complétée",
+        "blockers": {
+          "codeTaken": "Le code métier {{code}} est déjà utilisé.",
+          "pairChanged": "Cette interface ne relie plus ces deux applications.",
+          "sideChanged": "Les applications de cette interface ont changé. Fermez cette fenêtre et recommencez.",
+          "shareNeedsMiddleware": "Seul un tronçon qui passe par un middleware peut être partagé.",
+          "stepNeedsReview": "Cette ligne change plus que ce que montre cette fenêtre. Faites d'abord ce changement à part.",
+          "modelValueUnknown": "Une valeur de cette interface n'est plus proposée dans les paramètres. Corrigez d'abord cette interface."
+        },
+        "preview": {
+          "creates": "Nouvelle interface {{name}}",
+          "completes": "Complète {{name}}",
+          "newInstance": "Nouvelle instance {{instance}}",
+          "completedInstance": "Instance {{instance}} complétée",
+          "binding": "{{leg}} : {{path}}",
+          "shared": "configuration partagée",
+          "signals": {
+            "missingRelay": "L'extraction et le chargement passent par deux déploiements différents du middleware.",
+            "sameName": "Une autre instance de ce rattachement porte le même nom.",
+            "other": "Un point de cette instance reste à vérifier."
+          },
+          "replaced": "Le tronçon {{leg}} de cette interface prend les valeurs de la demi-interface :",
+          "difference": "{{field}} : {{before}} → {{after}}",
+          "otherProperty": "Autre propriété",
+          "instancesReached_one": "{{count}} instance de cette interface l'utilise : {{environments}}",
+          "instancesReached_other": "{{count}} instances de cette interface l'utilisent : {{environments}}",
+          "toComplete": "Reste à compléter :",
+          "toBind": "Instance {{instance}} : tronçon {{leg}} à rattacher",
+          "toDescribe": "Tronçon {{leg}} à décrire",
+          "notCopied": "Non copiés : {{items}}",
+          "notCopiedItems": {
+            "endpoints": "adresses",
+            "transformation": "transformation",
+            "mapping": "mappage",
+            "network_links": "liens réseau",
+            "dependencies": "dépendances"
+          },
+          "sharePromoted": "Le tronçon {{leg}} de cette interface devient une demi-interface partagée par la série.",
+          "shareReused": "La série utilise la demi-interface du tronçon {{leg}} de cette interface.",
+          "configurationsShared_one": "{{count}} liaison de cette interface devient une configuration partagée",
+          "configurationsShared_other": "{{count}} liaisons de cette interface deviennent des configurations partagées",
+          "modelInstancesReached_one": "{{count}} instance de cette interface est concernée : {{names}}",
+          "modelInstancesReached_other": "{{count}} instances de cette interface sont concernées : {{names}}",
+          "linksMoved_one": "{{count}} lien vers une connexion réseau passe sur la configuration partagée",
+          "linksMoved_other": "{{count}} liens vers des connexions réseau passent sur la configuration partagée"
+        }
       }
     },
     "location": {
