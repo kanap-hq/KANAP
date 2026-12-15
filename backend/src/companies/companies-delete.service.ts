@@ -27,6 +27,7 @@ const COMPANY_REFERENCING_TABLES: Record<string, string> = {
   application_companies: 'applications',
   app_instance_companies: 'deployments',
   interface_companies: 'interfaces',
+  interface_instance_companies: 'interfaces',
   portfolio_projects: 'projects',
   portfolio_requests: 'requests',
   portfolio_team_member_configs: 'team members',

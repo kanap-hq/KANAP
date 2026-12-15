@@ -1,6 +1,11 @@
 import { BadRequestException, type HttpException } from '@nestjs/common';
-import type { CompanyRemoval, CompanyRemovalItem } from '../../applications/application-company-removal';
-import { moduleRightRequired } from '../../auth/module-right-required';
+import {
+  INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE_MESSAGE,
+  INTERFACE_INSTANCE_RESTRICTION_EMPTIED_MESSAGE,
+  type CompanyRemoval,
+  type CompanyRemovalItem,
+} from '../../applications/application-company-removal';
+import { businessContributorScope, moduleRightRequired } from '../../auth/module-right-required';
 import type { AiMutationPreviewChangeDto } from '../ai.types';
 import { ENVIRONMENT_LABELS } from '../ai-code-names';
 import { aiDeploymentCardLabel } from '../ai-deployment-read';
@@ -99,7 +104,9 @@ export function companyRemovalCardChanges(
 /**
  * The refusal of a card whose thread has a blocker, at its preview: a right the person lacks (deleting
  * an interface: the administrator level on applications; deleting a deployment with its servers: the
- * member level on infrastructure), or a deployment that would be left as another of its environment.
+ * member level on infrastructure; changing the companies of an interface instance: no limited Business
+ * Contributor), a deployment that would be left as another of its environment, or an interface instance
+ * that would be left with none of its interface's companies.
  * `gesture` opens the sentence ("Removing "Armor SA"", "Clearing the whole group").
  */
 export function companyRemovalRefusal(removal: CompanyRemoval, gesture: string): HttpException {
@@ -114,6 +121,14 @@ export function companyRemovalRefusal(removal: CompanyRemoval, gesture: string):
     return moduleRightRequired('infrastructure', 'member',
       `${gesture} deletes the deployments ${named(blocker.item_ids)} with their servers: `
       + 'that needs the member level on infrastructure, which this person does not have. Nothing was proposed.');
+  }
+  // No level suffices: the person is a Business Contributor limited to their own records.
+  if (blocker?.code === 'INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE') {
+    return businessContributorScope('applications',
+      `${INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE_MESSAGE} Interfaces: ${named(blocker.item_ids)}. Nothing was proposed.`);
+  }
+  if (blocker?.code === 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED') {
+    return new BadRequestException(`${INTERFACE_INSTANCE_RESTRICTION_EMPTIED_MESSAGE} Interfaces: ${named(blocker.item_ids)}. Nothing was proposed.`);
   }
   return new BadRequestException(
     `${gesture} would leave the deployments ${named(blocker?.item_ids ?? [])} with the same companies and name as another deployment of their environment. `

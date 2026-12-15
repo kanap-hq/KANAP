@@ -9,6 +9,7 @@ import { companiesRegistry } from '../../ai/query/registries/companies.registry'
 import { adaptFilters } from '../../ai/query/ai-filter.adapter';
 import { resolveToUuid } from '../../common/resolve-item-id';
 import { readUsages } from '../../common/record-usages';
+import { assertNotInUse } from '../../common/record-in-use';
 import { COMPANY_USAGE_QUERIES, companyUsageQueries } from '../company-usages';
 import {
   assert,
@@ -438,8 +439,39 @@ async function testUsagesNameRestrictedInterfaces() {
   });
 }
 
+// The restriction of an interface instance counts too: the delete announces it (no key error), the
+// interface by its `INT-n`, once, in the group of interfaces; a reader without applications sees none.
+async function testUsagesNameInstanceRestrictions() {
+  await withCompanies('ref-usages-instances', async (seeded) => {
+    const { runner, tenantId } = seeded;
+    const [app] = await runner.query(`INSERT INTO applications (tenant_id, name) VALUES ($1, 'Billing') RETURNING id`, [tenantId]);
+    await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [tenantId, app.id, seeded.idOf(1)]);
+    const [intf] = await runner.query(
+      `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
+       VALUES ($1, 'Flow feed', 'Purpose', $2, $2, 'master_data', 'direct', 'active') RETURNING id, interface_reference`,
+      [tenantId, app.id],
+    );
+    for (const environment of ['prod', 'qa']) {
+      const [path] = await runner.query(
+        `INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) VALUES ($1, $2, $3, 'active') RETURNING id`,
+        [tenantId, intf.id, environment],
+      );
+      await runner.query(`INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id) VALUES ($1, $2, $3)`, [tenantId, path.id, seeded.idOf(1)]);
+    }
+    const usages = await readUsages(runner.manager, tenantId, seeded.idOf(1), { isAdmin: true }, COMPANY_USAGE_QUERIES);
+    const group = usages.groups.find((g) => g.type === 'interfaces');
+    assert.deepEqual([group?.total, group?.items.map((item) => [item.id, item.reference, item.name])], [1, [[intf.id, intf.interface_reference, 'Flow feed']]]);
+    const reader = await readUsages(runner.manager, tenantId, seeded.idOf(1), { isAdmin: false, permissions: { budget: 'reader' } }, COMPANY_USAGE_QUERIES);
+    assert.equal(reader.groups.some((g) => g.type === 'interfaces'), false, 'the group follows the rights on applications');
+    await assert.rejects(() => assertNotInUse(runner.manager, tenantId, seeded.idOf(1), COMPANY_USAGE_QUERIES, { code: 'COMPANY_IN_USE', entity: 'company', name: 'Company' }),
+      (error: any) => error?.getStatus?.() === 409 && error.code === 'COMPANY_IN_USE'
+        && error.usages.some((usage: { type: string; total: number }) => usage.type === 'interfaces' && usage.total === 1), 'the delete check announces it, before the key');
+  });
+}
+
 void runSpecs('company references', [
   ['the usages name the interfaces whose restriction names the company', testUsagesNameRestrictedInterfaces],
+  ['the usages name the interfaces whose instance restriction names the company', testUsagesNameInstanceRestrictions],
   ['a created company comes back with its reference', testCreateReturnsReference],
   ['the reference column filters the list, the ids and the totals alike', testReferenceColumnFilter],
   ['the quick search finds a typed reference and every reference that starts with it', testQuickSearch],

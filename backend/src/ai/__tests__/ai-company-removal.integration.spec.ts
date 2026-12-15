@@ -9,6 +9,7 @@ import { Location } from '../../locations/location.entity';
 import { Tenant } from '../../tenants/tenant.entity';
 import { Application } from '../../applications/application.entity';
 import { ApplicationsOwnersService } from '../../applications/services/applications-owners.service';
+import { INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE_MESSAGE, INTERFACE_INSTANCE_RESTRICTION_EMPTIED_MESSAGE } from '../../applications/application-company-removal';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { InterfaceEntity } from '../../interfaces/interface.entity';
 import { InterfaceLeg } from '../../interfaces/interface-leg.entity';
@@ -230,7 +231,48 @@ async function linkAfterApprovalCheck() {
   });
 }
 
+/** The refusals of an interface instance in a thread: a limited Business Contributor (403), a restriction left empty (400); nothing written. */
+async function testInterfaceInstanceRefusals() {
+  for (const code of ['INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE', 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED'] as const) {
+    await inTenant(async (env) => {
+      const A = await env.company('Armor');
+      const B = await env.company('Breizh');
+      const X = await env.app('Xerus', [A, B]);
+      const Y = await env.app('Yole', [A, B]);
+      const feed = await env.intf('Feed', X, Y, []);
+      const one = async (sql: string, ...args: string[]) => String((await env.m.query(sql, [env.tenantId, ...args]))[0].id);
+      const leg = await one(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+        VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', 0) RETURNING id`, feed);
+      const path = await one(`INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) VALUES ($1, $2, 'prod', 'active') RETURNING id`, feed);
+      const restriction = code === 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED' ? [B] : [A, B];
+      await env.m.query(`INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id) SELECT $1, $2, unnest($3::uuid[])`, [env.tenantId, path, restriction]);
+      const deployment = (app: string) => one(`INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id`, app);
+      await env.m.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id)
+        VALUES ($1, $2, $3, $4, 'prod', $5, $6)`, [env.tenantId, feed, path, leg, await deployment(X), await deployment(Y)]);
+      const userId = code === 'INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE' ? await env.user('Business Contributor', 'member') : await env.user('Administrator', null);
+      // The contributor finds the application through its participation.
+      if (code === 'INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE') {
+        await env.m.query(`INSERT INTO application_owners (tenant_id, application_id, user_id, owner_type) VALUES ($1, $2, $3, 'it')`, [env.tenantId, Y, userId]);
+      }
+      const [{ named }] = await env.m.query(`SELECT COALESCE(NULLIF(interface_reference, ''), name) AS named FROM interfaces WHERE tenant_id = $1 AND id = $2`, [env.tenantId, feed]);
+      const context = { manager: env.m, tenantId: env.tenantId, userId } as any;
+      const [status, errorCode, message] = code === 'INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE'
+        ? [403, 'BUSINESS_CONTRIBUTOR_SCOPE', INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE_MESSAGE]
+        : [400, undefined, INTERFACE_INSTANCE_RESTRICTION_EMPTIED_MESSAGE];
+      await assert.rejects(() => env.kad.prepareUpdatePreview(context, { entity_type: 'applications', ref: Y, relation: 'companies', remove: [B] }), (error: any) => {
+        assert.deepEqual([error.getStatus(), error.getResponse?.()?.code, error.message], [status, errorCode, `${message} Interfaces: ${named}. Nothing was proposed.`], code);
+        return true;
+      });
+      const restricted = await env.m.query(`SELECT company_id::text AS id FROM interface_instance_companies WHERE tenant_id = $1 AND interface_instance_id = $2 ORDER BY 1`, [env.tenantId, path]);
+      const companies = await env.m.query(`SELECT company_id::text AS id FROM application_companies WHERE tenant_id = $1 AND application_id = $2 ORDER BY 1`, [env.tenantId, Y]);
+      const audit = await env.m.query(`SELECT 1 FROM audit_log WHERE tenant_id = $1`, [env.tenantId]);
+      assert.deepEqual([restricted.map((row: any) => row.id), companies.map((row: any) => row.id), audit.length], [[...restriction].sort(), [A, B].sort(), 0], `${code}: nothing written`);
+    });
+  }
+}
+
 void runSpecs('ai-company-removal', [
+  ['the refusals of an interface instance', testInterfaceInstanceRefusals],
   ['a link added during approval cannot replace the approved fingerprint', linkAfterApprovalCheck],
   ['an interface\'s restriction written by Kad', testInterfaceRestriction],
   ['the whole group by Kad', testWholeGroup],
