@@ -48,7 +48,9 @@ import { UsersService } from '../../users/users.service';
 import { INTERFACE_FILE_HEADERS, type InterfaceFileColumn, type InterfaceFileRowType } from '../interface-file-columns';
 import { nameKey } from '../interface-file-classify';
 import { InterfaceFileExportService } from '../interface-file-export';
+import { InterfaceFileLoadService } from '../interface-file-load';
 import { InterfaceFilesController } from '../interface-files.controller';
+import { InterfaceBindingsService } from '../../interface-bindings/interface-bindings.service';
 
 // The interface file export over HTTP, with the real guards, request pipeline and export audit, on the shapes
 // the commands write: two instances of one attachment, a QA instance on production deployments, a leg shared
@@ -64,6 +66,8 @@ const m = dataSource.manager;
 const audit = new AuditService(dataSource.getRepository(AuditLog));
 const settings = new ItOpsSettingsService(dataSource.getRepository(Tenant), dataSource.getRepository(Location), audit);
 const fixtures = services(m);
+// The interface documents are not under test: a creation and a rename go without them.
+Object.assign((fixtures.crud as any).integratedDocuments, { provisionForInterface: async () => undefined, syncTitles: async () => undefined });
 const repos = [m.getRepository(InterfaceEntity), m.getRepository(InterfaceLeg), m.getRepository(InterfaceMiddlewareApplication),
   m.getRepository(Application), m.getRepository(InterfaceBinding)] as const;
 
@@ -75,6 +79,11 @@ const interfaces = new InterfacesService(new InterfacesListService(...repos, set
   providers: [
     { provide: InterfacesService, useValue: interfaces },
     InterfaceFileExportService,
+    InterfaceFileLoadService,
+    { provide: InterfaceInstanceCommandsService, useValue: new InterfaceInstanceCommandsService(settings) },
+    { provide: InterfaceSharingCommandsService, useValue: new InterfaceSharingCommandsService(settings) },
+    { provide: InterfaceBindingsService, useValue: fixtures.bindings },
+    { provide: ItOpsSettingsService, useValue: settings },
     ListContextsService,
     { provide: UsersService, useFactory: () => new (UsersService as any)(dataSource.getRepository(User)) },
     { provide: PermissionsService, useFactory: () => new PermissionsService(dataSource.getRepository(UserPageRole), dataSource.getRepository(RolePermission)) },
@@ -224,9 +233,9 @@ function rows() {
   const shared = { configuration: w.config, source_deployment: `${refs.source} prod`, target_deployment: hubProd, ...prod };
   const qa = { source_deployment: `${refs.source} qa`, target_deployment: `${refs.hub} qa`, source_environment: 'qa', target_environment: 'qa' };
   return {
-    a: line('interface', { ref: refs.a, name: 'Orders', business_purpose: 'Orders', source_application: refs.source, target_application: refs.target,
+    a: line('interface', { ref: refs.a, name: 'Orders', business_purpose: 'Orders', data_category: 'operational', source_application: refs.source, target_application: refs.target,
       route_type: 'via_middleware', middleware_applications: refs.hub, lifecycle: 'active' }),
-    c: line('interface', { ref: refs.c, business_code: 'IF-RET', name: 'Returns', business_purpose: 'Goods sent back', source_application: refs.source,
+    c: line('interface', { ref: refs.c, business_code: 'IF-RET', name: 'Returns', business_purpose: 'Goods sent back', data_category: 'operational', source_application: refs.source,
       target_application: refs.target, route_type: 'via_middleware', middleware_applications: refs.hub, lifecycle: 'active' }),
     aExtract: line('leg', { interface: refs.a, leg_type: 'extract', definition: w.definition }),
     aLoad: line('leg', { interface: refs.a, leg_type: 'load', trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'json' }),
@@ -277,17 +286,25 @@ async function exportEntries(query: Record<string, string>, wanted = 0): Promise
   }
 }
 
-async function upload(path: string, person: Person | null, content: Buffer | string, filename = 'interfaces.csv'): Promise<{ status: number; body: any }> {
+/** The fingerprint of the last answer; the answer carries `FINGERPRINT` in its place. */
+let fingerprint = '';
+const FINGERPRINT = '<fingerprint>';
+async function upload(path: string, person: Person | null, content: Buffer | string, filename = 'interfaces.csv', fields: Record<string, string> = {}): Promise<{ status: number; body: any }> {
   const form = new FormData();
   form.append('file', new Blob([typeof content === 'string' ? content : new Uint8Array(content)]), filename);
+  for (const [name, value] of Object.entries(fields)) form.append(name, value);
   const headers: Record<string, string> = { 'x-probe-tenant': person?.tenant_id ?? w.tenantId };
   if (person) headers.authorization = `Bearer ${jwt.sign(buildAccessTokenPayload(person), process.env.JWT_SECRET as string, { expiresIn: '10m' })}`;
-  const res = await fetch(`${base}${path}`, { method: 'POST', body: form, headers, signal: AbortSignal.timeout(15_000) });
-  return { status: res.status, body: await res.json() };
+  const res = await fetch(`${base}${path}`, { method: 'POST', body: form, headers, signal: AbortSignal.timeout(600_000) });
+  const body = await res.json();
+  for (const answer of [body, body?.preview]) {
+    if (typeof answer?.fingerprint === 'string' && /^[0-9a-f]{32}$/.test(answer.fingerprint)) [fingerprint, answer.fingerprint] = [answer.fingerprint, FINGERPRINT];
+  }
+  return { status: res.status, body };
 }
 const check = (total: number, counts: { inserted?: number; updated?: number; unchanged?: number }, errors: unknown[] = [], extra: Record<string, unknown> = {}) => ({
   status: 201, body: { ok: errors.length === 0, dryRun: true, total, inserted: 0, updated: 0, unchanged: 0, ...counts, errors, warnings: [], matched: [],
-    notices: { dates: null, amounts: null }, ...extra } });
+    notices: { dates: null, amounts: null }, gaps: [], requires_confirmation: false, fingerprint: FINGERPRINT, ...extra } });
 
 const TABLES = ['interfaces', 'interface_legs', 'interface_middleware_applications', 'interface_instances', 'interface_instance_companies',
   'interface_bindings', 'interface_shared_legs', 'interface_shared_configs', 'interface_connection_links', 'app_instances'];
@@ -334,7 +351,7 @@ async function contents() {
   }));
   assert.deepEqual([grid.length, grid[0]], [24, [...INTERFACE_FILE_HEADERS]]);
   const cells = (rowType: string, ref: string) => Object.fromEntries(INTERFACE_FILE_HEADERS.map((column, i) => [column,
-    grid.find((row) => row[0] === rowType && (row[1] === ref || row[20] === ref))![i]]).filter(([, value]) => value !== ''));
+    grid.find((row) => row[0] === rowType && (row[1] === ref || row[INTERFACE_FILE_HEADERS.indexOf('instance')] === ref))![i]]).filter(([, value]) => value !== ''));
   assert.deepEqual(cells('usage', w.tested), { row_type: 'usage', interface: w.refs.c, instance: w.tested, environment: 'qa', leg_type: 'extract',
     source_deployment: `${w.refs.source} qa`, target_deployment: `${w.refs.hub} qa`, source_environment: 'qa', target_environment: 'qa',
     source_endpoint: 'sftp://records;in', trigger_details: "'-", env_job_name: "'=cmd", authentication_mode: 'api_key', env_notes: 'First line\nSecond, line',
@@ -424,13 +441,14 @@ async function reimport() {
   assert.deepEqual(await stored(w.tenantId), before, 'a check writes nothing');
 }
 
-/** The refusals of the check: the load, the rights, the ids of another workspace; a check that creates writes nothing either. */
+/** The refusals of the check: a command refused on its row, the rights, the ids of another workspace; a check that creates writes nothing either. */
 async function refusals() {
   const before = await stored(w.tenantId);
   const created = csv([line('instance', { ref: '#dev', interface: w.refs.a, environment: 'dev' })]);
-  assert.deepEqual(await upload('/interface-files/import?dryRun=true', w.member, created), check(1, { inserted: 1 }));
+  const refused = [{ row: 2, code: 'INTERFACE_INSTANCE_BINDING_REQUIRED', message: 'A flow needs at least one binding.', params: {} }];
+  assert.deepEqual(await upload('/interface-files/import?dryRun=true', w.member, created), check(1, {}, refused));
   const load = await upload('/interface-files/import?dryRun=false', w.member, created);
-  assert.deepEqual([load.status, load.body.code], [400, 'INTERFACE_FILE_LOAD_UNAVAILABLE']);
+  assert.deepEqual(load, { status: 400, body: { ...check(1, {}, refused).body, dryRun: false } });
   for (const person of [w.reader, w.restricted, w.network]) assert.equal((await upload('/interface-files/import', person, created)).status, 403);
   assert.equal((await upload('/interface-files/import', w.restricted, created)).body.code, 'MODULE_RIGHT_REQUIRED');
   assert.deepEqual(await stored(w.tenantId), before, 'nothing written, no import entry');
@@ -451,7 +469,10 @@ async function answerShape() {
   assert.deepEqual(answer, check(3, { inserted: 2, updated: 1, unchanged: 1 }, [], {
     warnings: [{ row: 4, column: 'instance', code: 'INTERFACE_FILE_INSTANCE_CREATED', message: `An instance of ${w.refs.c} in dev will be created for this usage.`,
       params: { interface: w.refs.c, environment: 'dev' } }],
-    matched: [{ row: 3, type: 'instance', ref: w.south }], updates: [{ row: 2, ref: w.refs.a, name: 'Orders', fields: ['name'] }], updatesTotal: 1 }));
+    matched: [{ row: 3, type: 'instance', ref: w.south }], updates: [{ row: 2, ref: w.refs.a, name: 'Orders', fields: ['name'] }], updatesTotal: 1,
+    // The dev instance the usage creates uses production deployments: a gap to confirm.
+    gaps: [{ row: 4, code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT', operation: 'create_instance', environments: [{ source_environment: 'prod', target_environment: 'prod',
+      cross_environment: false, outside_interface_instance_environment: true }] }], requires_confirmation: true }));
   // A workbook of two sheets: the first is read, and the answer says so.
   const cells = { row_type: 'instance', ref: w.prodA, interface: w.refs.a, environment: 'prod' } as Record<string, string>;
   const book = writeXlsx({ language: 'en', sheets: [{ name: 'Interfaces', headers: INTERFACE_FILE_HEADERS, rows: [INTERFACE_FILE_HEADERS.map((column) => cells[column] ?? '')] },
@@ -474,7 +495,8 @@ async function linksWithheld() {
   // With it, the same rows say what they find.
   const member = await upload('/interface-files/import', w.member, csv([lines[0], lines[1], lines[3]]));
   assert.deepEqual([member.body.errors.map((error: any) => error.code), member.body.unchanged], [['INTERFACE_FILE_NOT_FOUND'], 2]);
-  assert.equal((await upload('/interface-files/import', w.member, csv([lines[2]]))).body.updated, 1);
+  assert.deepEqual((await upload('/interface-files/import', w.member, csv([lines[2]]))).body.errors.map((error: any) => [error.code, error.column]),
+    [['INTERFACE_FILE_LINK_NOTES_FIXED', 'notes']]);
 }
 
 /**
@@ -583,6 +605,197 @@ async function volume(tenantId: string) {
   assert.equal(thirtyCheck, singleCheck, 'as many queries to check 1 and 30 interfaces');
 }
 
+// The load ------------------------------------------------------------------------------------------------
+
+const IMPORT = '/interface-files/import';
+const LOAD = '/interface-files/import?dryRun=false';
+/** A check, then its load on the check's fingerprint. */
+async function checkThenLoad(person: Person, content: string | Buffer, filename = 'interfaces.csv') {
+  const checked = await upload(IMPORT, person, content, filename);
+  const shown = fingerprint;
+  const loaded = await upload(LOAD, person, content, filename, { fingerprint: shown });
+  return { checked, loaded, shown };
+}
+
+/** A new interface through the hub, written by hand with labels: its three legs, a definition, a configuration, an instance, two usages, two links. */
+function handWritten(code = 'IF-NEW') {
+  const { refs } = w;
+  const hubProd = `${refs.hub} prod:COMP-${w.armor}|Brest\\: North`;
+  const values = { trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' };
+  return csv([
+    line('interface', { ref: '#new', business_code: code, name: `New ${code}`, business_purpose: 'New orders', data_category: 'transactional',
+      source_application: refs.source, target_application: refs.target, route_type: 'via_middleware', middleware_applications: refs.hub }),
+    line('definition', { ref: `#def-${code}`, name: `Extract ${code}`, leg_type: 'extract', business_application: refs.source, middleware_application: refs.hub, ...values }),
+    line('leg', { interface: '#new', leg_type: 'extract', definition: `#def-${code}` }),
+    line('leg', { interface: '#new', leg_type: 'load', ...values, job_name: 'new-job' }),
+    line('configuration', { ref: '#cfg', definition: `#def-${code}`, source_deployment: `${refs.source} prod`, target_deployment: hubProd }),
+    line('instance', { ref: '#prod', interface: '#new', environment: 'prod', name: 'Main' }),
+    line('usage', { instance: '#prod', leg_type: 'extract', configuration: '#cfg' }),
+    line('usage', { instance: '#prod', leg_type: 'load', source_deployment: hubProd, target_deployment: `${refs.target} prod`, status: 'proposed' }),
+    line('link', { configuration: '#cfg', connection: refs.shared_link }),
+    line('link', { instance: '#prod', leg_type: 'load', connection: refs.private_link, notes: 'New' }),
+  ]);
+}
+
+/** The exported file loaded back: nothing changes, no command, the same fingerprint, one import entry. */
+async function loadExported() {
+  const before = await stored(w.tenantId);
+  const exported = await file('/interface-files/export', w.member);
+  const { checked, loaded, shown } = await checkThenLoad(w.member, exported.body);
+  assert.deepEqual(checked, check(23, { unchanged: 23 }));
+  await upload(IMPORT, w.member, exported.body);
+  assert.equal(fingerprint, shown, 'the fingerprint of an unchanged state is stable');
+  assert.deepEqual(loaded, { status: 201, body: { ...check(23, { unchanged: 23 }).body, dryRun: false } });
+  assert.deepEqual(await stored(w.tenantId), { ...before, audit: String(Number(before.audit) + 1), imports: String(Number(before.imports) + 1) },
+    'no command ran: one import entry, nothing else');
+}
+
+/** A file written by hand: what the check shows is what the load writes; loaded again, it creates nothing. */
+async function loadHandWritten() {
+  const before = await stored(w.tenantId);
+  const { checked, loaded } = await checkThenLoad(w.member, handWritten());
+  assert.deepEqual(checked.body.errors, []);
+  assert.deepEqual(loaded, { status: 201, body: { ...checked.body, dryRun: false } }, 'the check is the load');
+  assert.deepEqual([checked.body.inserted, checked.body.gaps], [10, []]);
+  const after = await stored(w.tenantId);
+  assert.deepEqual(['interfaces', 'interface_legs', 'interface_instances', 'interface_bindings', 'interface_shared_legs', 'interface_shared_configs',
+    'interface_connection_links', 'imports'].map((table) => Number(after[table]) - Number(before[table])), [1, 3, 1, 2, 1, 1, 2, 1]);
+  const made = await seed(w.tenantId, (runner) => one(runner, `SELECT i.data_category, i.interface_id AS code,
+      (SELECT json_agg(json_build_object('type', l.leg_type, 'shared', l.shared_leg_id IS NOT NULL, 'job', l.job_name, 'pattern', l.integration_pattern) ORDER BY l.order_index)
+         FROM interface_legs l WHERE l.tenant_id = i.tenant_id AND l.interface_id = i.id) AS legs,
+      (SELECT count(*)::int FROM audit_log a WHERE a.tenant_id = i.tenant_id AND a.table_name = 'interfaces' AND a.record_id::text = i.id::text) AS history
+    FROM interfaces i WHERE i.tenant_id = $1 AND i.interface_id = 'IF-NEW'`, [w.tenantId]));
+  // The transform leg of the route keeps the catalog's values; the other two take the file's.
+  assert.deepEqual(made, { data_category: 'transactional', code: 'IF-NEW', history: 1, legs: [
+    { type: 'extract', shared: true, job: null, pattern: null }, { type: 'transform', shared: false, job: null, pattern: made.legs[1].pattern },
+    { type: 'load', shared: false, job: 'new-job', pattern: 'etl_batch' }] });
+  // Loaded again: every row finds its record.
+  const again = await checkThenLoad(w.member, handWritten());
+  assert.deepEqual([again.checked.body.inserted, again.checked.body.updated, again.checked.body.unchanged, again.loaded.status], [0, 0, 10, 201]);
+  assert.deepEqual({ ...await stored(w.tenantId), imports: after.imports, audit: after.audit }, after, 'no duplicate');
+}
+
+/**
+ * Two production instances of one name, on a new interface: created by their labels (each on its own leg, as one leg takes one binding
+ * per environment until the final constraints), then both ambiguous on a second load, nothing written.
+ */
+async function loadHomonyms() {
+  const { refs } = w;
+  const hubProd = `${refs.hub} prod:COMP-${w.armor}|Brest\\: North`;
+  const values = { trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' };
+  const content = csv([
+    line('interface', { business_code: 'IF-TWIN', name: 'Twins', business_purpose: 'Twins', data_category: 'transactional', source_application: refs.source,
+      target_application: refs.target, route_type: 'via_middleware', middleware_applications: refs.hub }),
+    line('leg', { interface: 'IF-TWIN', leg_type: 'extract', ...values }),
+    line('leg', { interface: 'IF-TWIN', leg_type: 'load', ...values }),
+    line('instance', { ref: '#one', interface: 'IF-TWIN', environment: 'prod', name: 'Twin' }),
+    line('usage', { instance: '#one', leg_type: 'extract', source_deployment: `${refs.source} prod`, target_deployment: hubProd }),
+    line('instance', { ref: '#two', interface: 'IF-TWIN', environment: 'prod', name: 'Twin' }),
+    line('usage', { instance: '#two', leg_type: 'load', source_deployment: hubProd, target_deployment: `${refs.target} prod` }),
+  ]);
+  const first = (await checkThenLoad(w.member, content)).loaded;
+  assert.equal(first.status, 201, JSON.stringify(first.body.errors));
+  const before = await stored(w.tenantId);
+  const again = await upload(LOAD, w.member, content);
+  assert.deepEqual([again.status, again.body.errors.map((error: any) => [error.row, error.code])],
+    [400, [[5, 'INTERFACE_FILE_AMBIGUOUS'], [6, 'INTERFACE_FILE_REF_REFUSED'], [7, 'INTERFACE_FILE_AMBIGUOUS'], [8, 'INTERFACE_FILE_REF_REFUSED']]]);
+  assert.deepEqual(await stored(w.tenantId), before, 'same quantities');
+}
+
+/** What a load refuses whole: a moved instance, a row in error beside a good one, a command refused on its row; nothing written, no entry. */
+async function loadRefusals() {
+  const before = await stored(w.tenantId);
+  const moved = await upload(LOAD, w.member, csv([line('instance', { ref: w.prodA, interface: w.refs.a, environment: 'qa' })]));
+  assert.deepEqual([moved.status, moved.body.ok, moved.body.errors[0].code], [400, false, 'INTERFACE_FILE_ATTACHMENT_CHANGED']);
+  const good = line('interface', { ref: w.refs.a, name: 'Orders renamed' });
+  const mixed = await upload(LOAD, w.member, csv([good, line('instance', { interface: w.refs.a, environment: 'mars' })]));
+  assert.deepEqual([mixed.status, mixed.body.updated, mixed.body.errors.map((error: any) => [error.row, error.code])], [400, 1, [[3, 'INTERFACE_FILE_VALUE_INVALID']]]);
+  // Refused by the commands, on their rows: a category the catalog does not know, a leg the route has not.
+  const commands = await upload(IMPORT, w.member, csv([
+    line('interface', { ref: w.refs.c, data_category: 'nonsense' }),
+    line('leg', { interface: w.refs.a, leg_type: 'transform', trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' }),
+    good,
+  ]));
+  assert.deepEqual(commands.body.errors.map((error: any) => [error.row, error.code, error.column]),
+    [[2, 'INTERFACE_FILE_VALUE_INVALID', 'data_category'], [3, 'INTERFACE_LEG_NOT_FOUND', 'leg_type']]);
+  assert.deepEqual([commands.body.updated, (await upload(LOAD, w.member, csv([line('interface', { ref: w.refs.c, data_category: 'nonsense' })]))).status], [1, 400]);
+  for (const person of [w.reader, w.restricted]) assert.equal((await upload(LOAD, person, csv([good]))).status, 403);
+  assert.deepEqual(await stored(w.tenantId), before);
+  // Closed: before authentication.
+  assert.deepEqual(await withTargetModel(false, () => upload(LOAD, w.member, csv([good]))).then((a) => [a.status, a.body.code]), [403, 'FEATURE_DISABLED']);
+  // Over 10 MB: 413 in plain words.
+  const heavy = await upload(IMPORT, w.member, `${INTERFACE_FILE_HEADERS.join(',')}\n${'x'.repeat(10 * 1024 * 1024 + 1)}`);
+  assert.deepEqual([heavy.status, heavy.body.code], [413, 'INTERFACE_FILE_TOO_HEAVY']);
+}
+
+/** A usage outside its attachment and a change of a stored definition for all: 409 without the fingerprint, written with it. */
+async function loadGaps() {
+  const content = csv([
+    line('instance', { ref: '#qa', interface: 'IF-NEW', environment: 'qa', name: 'QA on prod' }),
+    line('usage', { instance: '#qa', leg_type: 'load', source_deployment: `${w.refs.hub} prod:COMP-${w.armor}|Brest\\: North`, target_deployment: `${w.refs.target} prod` }),
+    line('definition', { ref: w.definition, name: 'Orders extract (all)' }),
+  ]);
+  const checked = await upload(IMPORT, w.member, content);
+  assert.deepEqual([checked.body.ok, checked.body.requires_confirmation, checked.body.gaps.map((gap: any) => [gap.row, gap.code, gap.operation])],
+    [true, true, [[2, 'INTERFACE_FILE_OUTSIDE_ATTACHMENT', 'create_instance'], [4, 'INTERFACE_FILE_SHARED_CHANGE', 'update_shared_leg']]]);
+  assert.deepEqual(checked.body.gaps[0].environments, [{ source_environment: 'prod', target_environment: 'prod', cross_environment: false, outside_interface_instance_environment: true }]);
+  assert.deepEqual(checked.body.gaps[1].scope, { interface_count: 2, interface_instance_count: 5, environment_count: 2 });
+  const shown = fingerprint;
+  const before = await stored(w.tenantId);
+  const unconfirmed = await upload(LOAD, w.member, content);
+  assert.deepEqual([unconfirmed.status, unconfirmed.body.code, unconfirmed.body.preview], [409, 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED', checked.body]);
+  // Another fingerprint: the state changed since the check.
+  const stale = await upload(LOAD, w.member, content, 'interfaces.csv', { fingerprint: '0'.repeat(32) });
+  assert.deepEqual([stale.status, stale.body.code, stale.body.preview], [409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', checked.body]);
+  assert.deepEqual(await stored(w.tenantId), before);
+  // The state moves after the check: its fingerprint no longer holds.
+  await seed(w.tenantId, (runner) => runner.query("UPDATE interfaces SET name = 'Returns moved' WHERE tenant_id = $1 AND interface_reference = $2", [w.tenantId, w.refs.c]));
+  assert.equal((await upload(LOAD, w.member, content, 'interfaces.csv', { fingerprint: shown })).body.code, 'INTERFACE_CHANGE_PREVIEW_CHANGED');
+  const confirmed = await upload(LOAD, w.member, content, 'interfaces.csv', { fingerprint });
+  assert.deepEqual([confirmed.status, confirmed.body.ok, confirmed.body.dryRun], [201, true, false]);
+  assert.equal(Number((await stored(w.tenantId)).interface_instances), Number(before.interface_instances) + 1);
+}
+
+/** Two loads of one new interface at once: the second waits, then finds the state changed; one interface. */
+async function loadRace() {
+  const content = handWritten('IF-RACE');
+  await upload(IMPORT, w.member, content);
+  const shown = fingerprint;
+  const answers = await Promise.all([1, 2].map(() => upload(LOAD, w.member, content, 'interfaces.csv', { fingerprint: shown })));
+  assert.deepEqual(answers.map((answer) => [answer.status, answer.body.code ?? null]).sort(), [[201, null], [409, 'INTERFACE_CHANGE_PREVIEW_CHANGED']]);
+  const [count] = await seed(w.tenantId, (runner) => runner.query("SELECT count(*)::int AS n FROM interfaces WHERE tenant_id = $1 AND interface_id = 'IF-RACE'", [w.tenantId]));
+  assert.equal(count.n, 1);
+}
+
+/** Interfaces created by one file: direct, a leg, an instance taken from its usage. The cost of a check and a load, and the bound. */
+async function loadVolume(n: number) {
+  const { refs } = w;
+  const rowsOf = (i: number) => [
+    line('interface', { business_code: `VOL-${n}-${i}`, name: `Volume ${n} ${i}`, business_purpose: 'Volume', data_category: 'transactional',
+      source_application: refs.source, target_application: refs.target, route_type: 'direct' }),
+    line('leg', { interface: `VOL-${n}-${i}`, leg_type: 'direct', trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' }),
+    line('usage', { interface: `VOL-${n}-${i}`, environment: 'prod', leg_type: 'direct', source_deployment: `${refs.source} prod`, target_deployment: `${refs.target} prod` }),
+  ];
+  const content = csv(Array.from({ length: n }, (_, i) => rowsOf(i)).flat());
+  const measure = async (fields: Record<string, string>, path: string) => {
+    const [started, before] = [Date.now(), queries];
+    const answer = await upload(path, w.member, content, 'interfaces.csv', fields);
+    assert.equal(answer.status, 201, JSON.stringify(answer.body).slice(0, 500));
+    return { ms: Date.now() - started, queries: queries - before, inserted: answer.body.inserted };
+  };
+  const checked = await measure({}, IMPORT);
+  const loaded = await measure({ fingerprint }, LOAD);
+  console.log(`measure ${n} interfaces: check ${checked.ms} ms ${checked.queries} queries, load ${loaded.ms} ms ${loaded.queries} queries`);
+  assert.deepEqual([checked.inserted, loaded.inserted], [4 * n, 4 * n]);
+}
+
+async function loadBound() {
+  const rows = Array.from({ length: 501 }, (_, i) => line('interface', { name: `Bound ${i}`, business_purpose: 'x', data_category: 'transactional',
+    source_application: w.refs.source, target_application: w.refs.target, route_type: 'direct' }));
+  const answer = await upload(IMPORT, w.member, csv(rows));
+  assert.deepEqual([answer.status, answer.body.code, answer.body.params], [400, 'INTERFACE_FILE_TOO_MANY_INTERFACES', { max: 500, count: 501 }]);
+}
+
 async function run() {
   await dataSource.initialize();
   const original = PostgresQueryRunner.prototype.query;
@@ -591,7 +804,8 @@ async function run() {
     return (original as any).apply(this, args);
   } as any;
   let app: INestApplication | undefined;
-  const tenants = [await createRaceTenant('interface-files'), await createRaceTenant('interface-files-other'), await createRaceTenant('interface-files-volume')];
+  const tenants = [await createRaceTenant('interface-files'), await createRaceTenant('interface-files-other'), await createRaceTenant('interface-files-volume'),
+    await createRaceTenant('interface-files-load')];
   try {
     w = await setup(tenants[0]);
     stranger = await seed(tenants[1], (runner) => seedPerson(runner, tenants[1], { first: 'Sam', last: 'Elsewhere' }, { applications: 'admin', infrastructure: 'admin' }));
@@ -619,6 +833,16 @@ async function run() {
       ['open: as many queries for 1 and 30 interfaces, to export and to check', () => withTargetModel(true, () => volume(tenants[2]))],
       ['open: two instances of one name written by hand are both ambiguous', () => withTargetModel(true, homonyms)],
       ['open: a middleware without reference and a business code that is another reference, read back unchanged', () => withTargetModel(true, middlewareWithoutReference)],
+      // The load, on a workspace of its own.
+      ['load: a workspace of its own', async () => { w = await setup(tenants[3]); }],
+      ['load: the exported file loaded back changes nothing, one import entry', () => withTargetModel(true, loadExported)],
+      ['load: a file written by hand, the check is the load, loaded again without duplicate', () => withTargetModel(true, loadHandWritten)],
+      ['load: two instances of one name created by their labels, then ambiguous', () => withTargetModel(true, loadHomonyms)],
+      ['load: refused whole on a moved instance, a row in error, a refused command; rights, switch, 413', () => withTargetModel(true, loadRefusals)],
+      ['load: gaps to confirm, a stale fingerprint', () => withTargetModel(true, loadGaps)],
+      ['load: two loads at once', () => withTargetModel(true, loadRace)],
+      ['load: more interfaces than a load takes', () => withTargetModel(true, loadBound)],
+      ['load: the cost of a check and a load of 30 interfaces (or INTERFACE_FILE_LOAD_VOLUME), measured', () => withTargetModel(true, () => loadVolume(Number(process.env.INTERFACE_FILE_LOAD_VOLUME ?? 30)))],
     ];
     for (const [name, scenario] of scenarios) {
       await scenario();

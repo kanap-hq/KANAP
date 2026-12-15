@@ -28,15 +28,15 @@ const state: InterfaceFileState = {
     // Two deployments whose names differ by their case only.
     deployment(d10, a3, 'qa', 'West'), deployment(d11, a3, 'qa', 'west')],
   interfaces: [
-    { id: i1, reference: 'INT-1', business_code: 'IF-1', name: 'Orders', business_purpose: 'Orders', source_application_id: a1,
+    { id: i1, reference: 'INT-1', business_code: 'IF-1', name: 'Orders', business_purpose: 'Orders', data_category: 'operational', source_application_id: a1,
       target_application_id: a3, route: 'via_middleware', lifecycle: 'active', middleware: [a2] },
     // A business code that reads as the reference of another interface.
-    { id: i2, reference: 'INT-2', business_code: 'INT-007', name: 'Twin', business_purpose: 'Twin', source_application_id: a1,
+    { id: i2, reference: 'INT-2', business_code: 'INT-007', name: 'Twin', business_purpose: 'Twin', data_category: 'operational', source_application_id: a1,
       target_application_id: a3, route: 'via_middleware', lifecycle: 'active', middleware: [a2] },
-    { id: i7, reference: 'INT-7', business_code: null, name: 'Spare', business_purpose: 'Spare', source_application_id: a1,
+    { id: i7, reference: 'INT-7', business_code: null, name: 'Spare', business_purpose: 'Spare', data_category: 'operational', source_application_id: a1,
       target_application_id: a3, route: 'direct', lifecycle: 'active', middleware: [] },
     // A business code that is the exact reference of another interface: `INT-1` still names INT-1.
-    { id: i8, reference: 'INT-8', business_code: 'INT-1', name: 'Eight', business_purpose: 'Eight', source_application_id: a1,
+    { id: i8, reference: 'INT-8', business_code: 'INT-1', name: 'Eight', business_purpose: 'Eight', data_category: 'operational', source_application_id: a1,
       target_application_id: a3, route: 'direct', lifecycle: 'active', middleware: [] },
   ],
   legs: [
@@ -70,7 +70,7 @@ const state: InterfaceFileState = {
 type Cells = Partial<Record<InterfaceFileColumn, string>> & { row_type: string };
 /** The rows as the export writes the stored records. */
 const stored: Record<string, Cells> = {
-  i1: { row_type: 'interface', ref: 'INT-1', business_code: 'IF-1', name: 'Orders', business_purpose: 'Orders', source_application: 'APP-1',
+  i1: { row_type: 'interface', ref: 'INT-1', business_code: 'IF-1', name: 'Orders', business_purpose: 'Orders', data_category: 'operational', source_application: 'APP-1',
     target_application: 'APP-3', route_type: 'via_middleware', middleware_applications: 'APP-2', lifecycle: 'active' },
   l1: { row_type: 'leg', interface: 'INT-1', leg_type: 'extract', definition: s1 },
   l2: { row_type: 'leg', interface: 'INT-1', leg_type: 'load', trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'json' },
@@ -107,12 +107,18 @@ function unchanged() {
 }
 
 function updates() {
-  const results = classify(edit('i1', { name: 'Orders v2', business_code: '-' }), edit('l2', { job_name: 'nightly' }), edit('s1', { data_format: 'xml' }),
+  const results = classify(edit('i1', { name: 'Orders v2', business_code: '-', data_category: 'reference' }), edit('l2', { job_name: 'nightly' }), edit('s1', { data_format: 'xml' }),
     edit('g1', { status: 'retired', target_deployment: 'APP-2 prod/East:Brest' }), edit('p1', { name: 'Main', companies: 'COMP-3|COMP-1' }),
-    edit('u2', { env_notes: '-', trigger_details: '', integration_tool: 'APP-2' }), edit('x1', { notes: '-' }));
+    edit('u2', { env_notes: '-', trigger_details: '', integration_tool: 'APP-2' }));
   assert.deepEqual(outcomes(results), results.map(() => 'update'));
-  assert.deepEqual(results.map((r) => r.fields), [['business_code', 'name'], ['job_name'], ['data_format'], ['target_deployment', 'status'],
-    ['name', 'companies'], ['env_notes', 'integration_tool'], ['notes']]);
+  assert.deepEqual(results.map((r) => r.fields), [['business_code', 'name', 'data_category'], ['job_name'], ['data_format'], ['target_deployment', 'status'],
+    ['name', 'companies'], ['env_notes', 'integration_tool']]);
+  // What the load writes: the changed values, ids resolved, `-` as null.
+  assert.deepEqual([results[0].values, results[4].values], [{ business_code: null, name: 'Orders v2', data_category: 'reference' }, { name: 'Main', companies: [c3, c1] }]);
+  // No write changes the note of a stored link; a category is never cleared.
+  assert.equal(one(edit('x1', { notes: '-' })), 'error INTERFACE_FILE_LINK_NOTES_FIXED notes');
+  assert.equal(one(edit('x1', { notes: 'Primary' })), 'unchanged');
+  assert.equal(one(edit('i1', { data_category: '-' })), 'error CSV_VALUE_CANNOT_BE_CLEARED data_category');
   // Blank keeps, a guarded dash is the value "-", `-` on a value already empty changes nothing.
   assert.equal(one(edit('u2', { trigger_details: '', env_notes: '', source_endpoint: '-' })), 'unchanged');
   assert.deepEqual(classify(edit('u2', { trigger_details: '-' }))[0].fields, ['trigger_details']);
@@ -121,7 +127,7 @@ function updates() {
 function creations() {
   const results = classify(
     { row_type: 'interface', ref: '#new', name: 'Returns', business_purpose: 'Returns', source_application: 'APP-3', target_application: 'APP-1',
-      route_type: 'via_middleware', middleware_applications: 'APP-2', business_code: 'IF-NEW' },
+      route_type: 'via_middleware', middleware_applications: 'APP-2', business_code: 'IF-NEW', data_category: 'operational' },
     { row_type: 'definition', ref: '#def', name: 'Returns extract', leg_type: 'extract', business_application: 'APP-3', middleware_application: 'APP-2',
       trigger_type: 'event', integration_pattern: 'api', data_format: 'json' },
     { row_type: 'leg', interface: '#new', leg_type: 'extract', definition: '#def' },
@@ -143,6 +149,8 @@ function creations() {
     'error INTERFACE_FILE_VALUE_REQUIRED business_purpose');
   assert.equal(one({ row_type: 'interface', name: 'Hub', business_purpose: 'x', source_application: 'APP-1', target_application: 'APP-3', route_type: 'via_middleware' }),
     'error INTERFACE_FILE_VALUE_REQUIRED middleware_applications');
+  assert.equal(one({ row_type: 'interface', name: 'Bare', business_purpose: 'x', source_application: 'APP-1', target_application: 'APP-3', route_type: 'direct' }),
+    'error INTERFACE_FILE_VALUE_REQUIRED data_category');
   assert.equal(one({ row_type: 'leg', interface: 'INT-1', leg_type: 'transform' }), 'error INTERFACE_FILE_VALUE_REQUIRED trigger_type');
   assert.equal(one({ row_type: 'usage', instance: p2, leg_type: 'load' }), 'error INTERFACE_FILE_VALUE_REQUIRED source_deployment');
   assert.equal(one({ row_type: 'instance', interface: 'INT-1', environment: 'mars' }), 'error INTERFACE_FILE_VALUE_INVALID environment');
@@ -261,7 +269,7 @@ function interfaceCodes() {
   assert.equal(named[0].error!.params!.candidates, 'INT-2, INT-7');
   assert.equal(one({ row_type: 'instance', ref: p4, interface: 'INT-007', environment: 'prod' }), 'ambiguous INTERFACE_FILE_AMBIGUOUS interface');
   // A new code on the name and applications of an interface without code: the row must name it; another code is a creation.
-  const coded = { business_purpose: 'x', source_application: 'APP-1', target_application: 'APP-3', route_type: 'direct' };
+  const coded = { business_purpose: 'x', data_category: 'operational', source_application: 'APP-1', target_application: 'APP-3', route_type: 'direct' };
   assert.equal(one({ row_type: 'interface', business_code: 'NEW-1', name: 'spare', ...coded }), 'ambiguous INTERFACE_FILE_AMBIGUOUS business_code');
   assert.equal(one({ row_type: 'interface', business_code: 'NEW-2', name: 'Orders', ...coded }), 'create');
   assert.equal(one({ row_type: 'interface', ref: 'INT-7', business_code: 'NEW-1', name: 'Spare' }), 'update');
