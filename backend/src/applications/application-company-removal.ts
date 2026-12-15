@@ -110,12 +110,13 @@ export type CompanyRemovalBlocker = {
    * `INTERFACE_DELETE_ADMIN_REQUIRED` (applications, admin), `DEPLOYMENT_SERVERS_MEMBER_REQUIRED`
    * (infrastructure, member): rights to ask for; `DEPLOYMENT_SET_TAKEN` (no right): a deployment would
    * be left with the companies and name of another of its environment; rename or delete one first.
-   * `INTERFACE_INSTANCE_MEMBER_REQUIRED` (applications, member): the right to change the companies of
-   * an interface instance; `INTERFACE_INSTANCE_RESTRICTION_EMPTIED` (no right): an interface instance
-   * would lose its last company; change its companies or remove it first.
+   * `INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE` (applications, no level suffices): a Business Contributor
+   * limited to their own records cannot change the companies of an interface instance;
+   * `INTERFACE_INSTANCE_RESTRICTION_EMPTIED` (no right): an interface instance would be left with none
+   * of its interface's companies; change its companies or remove it first.
    */
   code: 'INTERFACE_DELETE_ADMIN_REQUIRED' | 'DEPLOYMENT_SERVERS_MEMBER_REQUIRED' | 'DEPLOYMENT_SET_TAKEN'
-    | 'INTERFACE_INSTANCE_MEMBER_REQUIRED' | 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED';
+    | 'INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE' | 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED';
   resource: 'applications' | 'infrastructure' | null;
   level: PermissionLevel | null;
   item_ids: string[];
@@ -232,7 +233,8 @@ async function completeThread(
     if (next === null) deletedInterfaces.add(id);
     else intf.restriction = [...next];
   }
-  // The restriction of each instance keeps within its interface's companies; one left with none stays as it is (blocked below).
+  // The restriction of each instance keeps within its interface's companies. One left with none of them
+  // (what stays already outside them does not count) stays as it is, blocked below: nothing is measured on that remainder.
   const narrowed: Array<{ id: string; interface_id: string; environment: string; lost: string[]; emptied: boolean }> = [];
   for (const instance of world.interfaceInstances.values()) {
     const intf = world.interfaces.get(instance.interface_id);
@@ -242,8 +244,9 @@ async function completeThread(
     const lost = instance.restriction.filter((id) => scopeBefore.has(id) && !scopeAfter.has(id));
     if (!lost.length) continue;
     const left = instance.restriction.filter((id) => !lost.includes(id));
-    if (left.length) after.interfaceInstances.get(instance.id)!.restriction = left;
-    narrowed.push({ id: instance.id, interface_id: intf.id, environment: instance.environment, lost, emptied: !left.length });
+    const emptied = !left.some((id) => scopeAfter.has(id));
+    if (!emptied) after.interfaceInstances.get(instance.id)!.restriction = left;
+    narrowed.push({ id: instance.id, interface_id: intf.id, environment: instance.environment, lost, emptied });
   }
 
   // The bindings the change breaks: in rule on a side before, out of rule on it after.
@@ -388,7 +391,7 @@ async function completeThread(
   }
   const instanceIds = instanceItems.map((entry) => entry.id).sort();
   if (instanceIds.length > 0 && !(await writesInterfaceInstances(mg, tenantId, userId))) {
-    blockers.push({ code: 'INTERFACE_INSTANCE_MEMBER_REQUIRED', resource: 'applications', level: 'member', item_ids: instanceIds });
+    blockers.push({ code: 'INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE', resource: 'applications', level: null, item_ids: instanceIds });
   }
   // Never widened: the person changes or removes the instance first (no company named).
   const emptied = instanceItems.filter((entry) => entry.emptied).map((entry) => entry.id).sort();
@@ -789,6 +792,13 @@ export async function lockDeploymentRemoval(
 /** Where a removal starts: the codes of its refusals name it. */
 export type RemovalOrigin = 'APPLICATION' | 'DEPLOYMENT' | 'INTERFACE';
 
+/** The refusal of the blocker `INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE` (the assistant says it too). */
+export const INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE_MESSAGE =
+  'Removing this company changes the companies of interface flows, which a Business Contributor limited to their own records cannot do.';
+/** The refusal of the blocker `INTERFACE_INSTANCE_RESTRICTION_EMPTIED` (the assistant says it too). */
+export const INTERFACE_INSTANCE_RESTRICTION_EMPTIED_MESSAGE =
+  'A flow of an interface would be left without any of its companies. Change its companies or remove it first, then check again.';
+
 /** The answer of a removal refused, with its thread (`removal`): `<ORIGIN>_COMPANY_REMOVAL_HAS_EFFECTS`, `…_CHANGED` or `…_BLOCKED`. */
 export function removalConflict(code: string, removal: CompanyRemoval): ConflictException {
   const name = removal.items.flatMap((item) => item.companies)[0]?.name ?? removal.companies[0]?.name ?? '';
@@ -796,7 +806,7 @@ export function removalConflict(code: string, removal: CompanyRemoval): Conflict
     ? 'What removing the company takes with it changed since the preview. Check it again.'
     : code.endsWith('_BLOCKED')
       ? (removal.blockers.find((blocker) => !blocker.resource)?.code === 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED'
-        ? 'A flow of an interface would be left without any of its companies. Change its companies or remove it first, then check again.'
+        ? INTERFACE_INSTANCE_RESTRICTION_EMPTIED_MESSAGE
         : 'A deployment would be left with the same companies and name as another one of its environment. Rename or delete one of them first.')
       : `Removing the company "${name}" changes interfaces or deployments. Remove it from the page, which shows what goes with it.`;
   return new ConflictException({ code, message, params: { name }, removal });
@@ -804,6 +814,8 @@ export function removalConflict(code: string, removal: CompanyRemoval): Conflict
 
 export function removalForbidden(removal: CompanyRemoval, origin: RemovalOrigin = 'APPLICATION'): ForbiddenException {
   const blocker = removal.blockers.find((entry) => entry.resource) ?? removal.blockers[0];
+  // No level lets a limited Business Contributor change an interface instance: its refusal names none.
+  const scoped = blocker?.code === 'INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE';
   // `codedForbidden`'s body, with the thread.
   return new ForbiddenException({
     statusCode: HttpStatus.FORBIDDEN,
@@ -811,10 +823,10 @@ export function removalForbidden(removal: CompanyRemoval, origin: RemovalOrigin 
     code: `${origin}_COMPANY_REMOVAL_FORBIDDEN`,
     message: blocker?.resource === 'infrastructure'
       ? 'Removing this company deletes deployments with servers, which needs the member level on infrastructure.'
-      : blocker?.code === 'INTERFACE_INSTANCE_MEMBER_REQUIRED'
-        ? 'Removing this company changes the companies of interface flows, which needs the member level on applications.'
+      : scoped
+        ? INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE_MESSAGE
         : 'Removing this company deletes interfaces, which needs the administrator level on applications.',
-    params: { resource: blocker?.resource ?? 'applications', level: blocker?.level ?? 'admin' },
+    params: scoped ? { resource: 'applications' } : { resource: blocker?.resource ?? 'applications', level: blocker?.level ?? 'admin' },
     removal,
   });
 }

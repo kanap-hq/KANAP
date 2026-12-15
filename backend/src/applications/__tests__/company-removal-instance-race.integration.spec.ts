@@ -31,8 +31,8 @@ function wiring(mg: EntityManager) {
   return { owners: new ApplicationsOwnersService(mg.getRepository(Application), audit, crud as any), commands: new InterfaceInstanceCommandsService(settings) };
 }
 
-/** Xerus and Yole at Armor and Breizh, shared production deployments, one interface with one unrestricted instance. */
-async function seedWorld(race: Race) {
+/** Xerus and Yole at Armor and Breizh, shared production deployments, one interface with one instance (`restriction`: its companies). */
+async function seedWorld(race: Race, restriction: 'none' | 'both' = 'none') {
   const person = await race.seedWith((r) => seedPerson(r, race.tenantId, { first: 'Ada', last: 'Race' }, { applications: 'member' }));
   const actor = { tenantId: race.tenantId, userId: person.id, permissions: { applications: 'member' as const }, isAdmin: false };
   const world = await race.seedWith(async (runner: QueryRunner) => {
@@ -52,6 +52,9 @@ async function seedWorld(race: Race) {
     const leg = await one(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
       VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', 0) RETURNING id`, [t, intf]);
     const instance = await one(`INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) VALUES ($1, $2, 'prod', 'active') RETURNING id`, [t, intf]);
+    if (restriction === 'both') {
+      await runner.query(`INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id) VALUES ($1, $2, $3), ($1, $2, $4)`, [t, instance, A, B]);
+    }
     await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id)
       VALUES ($1, $2, $3, $4, 'prod', $5, $6)`, [t, intf, instance, leg, X.prod, Y.prod]);
     return { A, B, Y: Y.id, instance };
@@ -64,8 +67,15 @@ const restrictB = (w: Awaited<ReturnType<typeof seedWorld>>) => (mg: EntityManag
   wiring(mg).commands.apply({ operation: 'update_instance', interface_instance_id: w.instance, company_ids: [w.B] }, w.actor, { manager: mg });
 const removeB = (w: Awaited<ReturnType<typeof seedWorld>>) => (mg: EntityManager) =>
   wiring(mg).owners.replaceCompaniesAndDepartments(w.Y, { company_ids: [w.A] }, null, { manager: mg });
+/** The preview of removing Breizh from Yole, then its confirmation with the fingerprint, by the person. */
+const previewB = (w: Awaited<ReturnType<typeof seedWorld>>) => (mg: EntityManager) =>
+  wiring(mg).owners.previewCompaniesAndDepartments(w.Y, { company_ids: [w.A] }, w.actor.userId, { manager: mg });
+const confirmB = (w: Awaited<ReturnType<typeof seedWorld>>, fingerprint: string | null) => (mg: EntityManager) =>
+  wiring(mg).owners.replaceCompaniesAndDepartments(w.Y, { company_ids: [w.A], removal_fingerprint: fingerprint }, w.actor.userId, { manager: mg });
+const renameInstance = (w: Awaited<ReturnType<typeof seedWorld>>) => (mg: EntityManager) =>
+  wiring(mg).commands.apply({ operation: 'update_instance', interface_instance_id: w.instance, name: 'North' }, w.actor, { manager: mg });
 const stateOf = async (race: Race, w: Awaited<ReturnType<typeof seedWorld>>) => ({
-  restriction: (await race.read(`SELECT company_id::text AS id FROM interface_instance_companies WHERE interface_instance_id = $1`, [w.instance])).map((row) => row.id),
+  restriction: (await race.read(`SELECT company_id::text AS id FROM interface_instance_companies WHERE interface_instance_id = $1 ORDER BY 1`, [w.instance])).map((row) => row.id),
   yole: (await race.read(`SELECT company_id::text AS id FROM application_companies WHERE application_id = $1 ORDER BY 1`, [w.Y])).map((row) => row.id),
 });
 
@@ -90,27 +100,66 @@ async function restrictionThenRemoval() {
   });
 }
 
-/** The removal first: the command waits, then finds Breizh outside the interface's companies, and refuses. */
-async function removalThenRestriction() {
-  await withRace('removal-instance-second', async (race) => {
-    const w = await seedWorld(race);
+/** A preview read before a command changes the restriction it measured: its confirmation answers 409, nothing written. */
+async function previewThenRestriction() {
+  await withRace('removal-instance-preview', async (race) => {
+    const w = await seedWorld(race, 'both');
     const remover = await race.open('remove Breizh from Yole');
     const writer = await race.open('restrict the instance to Breizh');
+    const { removal } = await race.start(remover, previewB(w));
+    assert.deepEqual(removal.items.map((item) => [item.type, item.id]), [['interface_instance', w.instance]]);
+    assertSucceeded(await settle(race.start(writer, restrictB(w))), 'command');
+    const outcome = await settle(race.start(remover, confirmB(w, removal.fingerprint)));
+    assert.ok(!outcome.ok && httpStatus(outcome.error) === 409 && codeOf(outcome.error) === 'APPLICATION_COMPANY_REMOVAL_CHANGED', 'the plan changed');
+    assert.deepEqual(await stateOf(race, w), { restriction: [w.B], yole: [w.A, w.B].sort() }, 'nothing written');
+  });
+}
+
+/** A command on the instance first: the removal that narrows it waits, then narrows what the command left. */
+async function commandThenNarrowing() {
+  await withRace('removal-instance-narrow-second', async (race) => {
+    const w = await seedWorld(race, 'both');
+    const remover = await race.open('remove Breizh from Yole');
+    const writer = await race.open('rename the instance');
+    const { removal } = await race.start(remover, previewB(w));
+    const gate = race.gate(writer, { label: 'instance renamed', when: 'after', match: (text) => /UPDATE interface_instances SET name/.test(text) });
+    const write = race.start(writer, renameInstance(w));
+    assert.equal(await progress(write, { party: writer, gate }), 'gated');
+    const narrowing = race.start(remover, confirmB(w, removal.fingerprint));
+    assert.equal(await progress(narrowing, { party: remover }), 'blocked', 'the removal waits for the command');
+    gate.release();
+    assertSucceeded(await settle(write), 'command');
+    assertSucceeded(await settle(narrowing), 'removal');
+    assert.deepEqual(await stateOf(race, w), { restriction: [w.A], yole: [w.A] }, 'narrowed within the interface\'s companies');
+    const [instance] = await race.read(`SELECT name FROM interface_instances WHERE id = $1`, [w.instance]);
+    assert.equal(instance?.name, 'North', 'the command\'s change kept');
+  });
+}
+
+/** The narrowing first: the command waits, then finds Breizh outside the interface's companies, and refuses. */
+async function narrowingThenRestriction() {
+  await withRace('removal-instance-narrow-first', async (race) => {
+    const w = await seedWorld(race, 'both');
+    const remover = await race.open('remove Breizh from Yole');
+    const writer = await race.open('restrict the instance to Breizh');
+    const { removal } = await race.start(remover, previewB(w));
     const gate = race.gate(remover, { label: 'company removed', when: 'after', match: sql.deleteFrom('application_companies') });
-    const removal = race.start(remover, removeB(w));
-    assert.equal(await progress(removal, { party: remover, gate }), 'gated');
+    const narrowing = race.start(remover, confirmB(w, removal.fingerprint));
+    assert.equal(await progress(narrowing, { party: remover, gate }), 'gated');
     const write = race.start(writer, restrictB(w));
     assert.equal(await progress(write, { party: writer }), 'blocked', 'the command waits for the removal');
     gate.release();
-    assertSucceeded(await settle(removal), 'removal');
+    assertSucceeded(await settle(narrowing), 'removal');
     const outcome = await settle(write);
     assert.ok(!outcome.ok && httpStatus(outcome.error) === 400 && codeOf(outcome.error) === 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE',
       'Breizh is no longer a company of the interface: refused');
-    assert.deepEqual(await stateOf(race, w), { restriction: [], yole: [w.A] });
+    assert.deepEqual(await stateOf(race, w), { restriction: [w.A], yole: [w.A] }, 'the restriction narrowed, nothing outside the interface\'s companies');
   });
 }
 
 void runRaceSpecs('company-removal-instance-race', [
   ['a restriction of an instance, then a removal', restrictionThenRemoval],
-  ['a removal, then a restriction of an instance', removalThenRestriction],
+  ['a preview, a restriction, then the confirmation', previewThenRestriction],
+  ['a command on the instance, then a narrowing', commandThenNarrowing],
+  ['a narrowing, then a restriction of the instance', narrowingThenRestriction],
 ]);

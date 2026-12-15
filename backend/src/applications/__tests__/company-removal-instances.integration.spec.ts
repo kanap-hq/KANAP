@@ -5,6 +5,7 @@ import { AppInstancesService } from '../../app-instances/app-instances.service';
 import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
+import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
 import { withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
 import { InterfaceEntity } from '../../interfaces/interface.entity';
 import { InterfaceLeg } from '../../interfaces/interface-leg.entity';
@@ -16,7 +17,11 @@ import { Location } from '../../locations/location.entity';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { Tenant } from '../../tenants/tenant.entity';
 import { Application } from '../application.entity';
-import type { DeploymentDeletionContents } from '../application-company-removal';
+import {
+  INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE_MESSAGE,
+  INTERFACE_INSTANCE_RESTRICTION_EMPTIED_MESSAGE,
+  type DeploymentDeletionContents,
+} from '../application-company-removal';
 import { ApplicationsOwnersService } from '../services/applications-owners.service';
 
 /**
@@ -101,6 +106,7 @@ async function seedWorld(runner: QueryRunner, tenantId: string) {
     owners: new ApplicationsOwnersService(manager.getRepository(Application), audit, crud as any),
     instances: new AppInstancesService(null as any, null as any, null as any, null as any, audit, settings),
     restrictions: new InterfaceBindingsManagementService(...repos, audit),
+    commands: new InterfaceInstanceCommandsService(settings),
   };
 }
 
@@ -113,9 +119,21 @@ const opts = (w: World) => ({ manager: w.runner.manager, tenantId: w.tenantId })
 const codeOf = (error: any) => error?.getResponse?.()?.code;
 const refused = (w: World, work: () => Promise<unknown>, status: number, code: string, message: string) =>
   assert.rejects(() => underSavepoint(w.runner, work), (error: any) => error?.getStatus?.() === status && codeOf(error) === code, message);
+/** A refusal with its status, code and message (and its `params` when given); nothing kept of the attempt. */
+const refusedWith = (w: World, work: () => Promise<unknown>, status: number, code: string, message: string, params?: unknown) =>
+  assert.rejects(() => underSavepoint(w.runner, work), (error: any) => {
+    const body = error?.getResponse?.();
+    assert.deepEqual([error?.getStatus?.(), body?.code, body?.message], [status, code, message]);
+    if (params) assert.deepEqual(body.params, params);
+    return true;
+  });
+/** The administrator as the commands of an interface instance read their author. */
+const actor = (w: World) => ({ tenantId: w.tenantId, userId: w.admin, permissions: { applications: 'admin' as const }, isAdmin: true });
 const ids = async (w: World, sql: string, params: unknown[] = []) => (await w.runner.query(sql, [w.tenantId, ...params])).map((row: { id: string }) => row.id).sort();
 const restrictionOf = (w: World, instance: string) =>
   ids(w, `SELECT company_id::text AS id FROM interface_instance_companies WHERE tenant_id = $1 AND interface_instance_id = $2`, [instance]);
+const interfaceRestrictionOf = (w: World, intf: string) =>
+  ids(w, `SELECT company_id::text AS id FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2`, [intf]);
 const instancesOf = (w: World, intf: string) => ids(w, `SELECT id::text AS id FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2`, [intf]);
 const bindingsOf = (w: World, intf: string) => ids(w, `SELECT id::text AS id FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2`, [intf]);
 const auditOf = async (w: World) => (await w.runner.query(
@@ -314,9 +332,10 @@ async function testRightsAndTwoTenants() {
 
     const { removal } = await w.owners.previewCompaniesAndDepartments(Y, body, contributor, m(w));
     assert.deepEqual(removal.items.map((item) => [item.type, item.id]), [['interface_instance', both.id]], 'this tenant only');
-    assert.deepEqual(removal.blockers, [{ code: 'INTERFACE_INSTANCE_MEMBER_REQUIRED', resource: 'applications', level: 'member', item_ids: [both.id] }]);
-    await refused(w, () => w.owners.replaceCompaniesAndDepartments(Y, { ...body, removal_fingerprint: removal.fingerprint }, contributor, m(w)),
-      403, 'APPLICATION_COMPANY_REMOVAL_FORBIDDEN', 'the confirmation is blocked');
+    assert.deepEqual(removal.blockers, [{ code: 'INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE', resource: 'applications', level: null, item_ids: [both.id] }],
+      'no level lets a limited Business Contributor change an instance');
+    await refusedWith(w, () => w.owners.replaceCompaniesAndDepartments(Y, { ...body, removal_fingerprint: removal.fingerprint }, contributor, m(w)),
+      403, 'APPLICATION_COMPANY_REMOVAL_FORBIDDEN', INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE_MESSAGE, { resource: 'applications' });
     assert.deepEqual([await restrictionOf(w, both.id), await auditOf(w)], [[w.A, w.B].sort(), []], 'nothing written');
 
     const allowed = await w.owners.previewCompaniesAndDepartments(Y, body, w.admin, m(w));
@@ -344,6 +363,109 @@ async function testRestrictionChangedSincePreview() {
     await refused(w, () => w.owners.replaceCompaniesAndDepartments(Y, { ...body, removal_fingerprint: removal.fingerprint }, w.admin, m(w)),
       409, 'APPLICATION_COMPANY_REMOVAL_CHANGED', 'another restriction was read');
     assert.deepEqual([await restrictionOf(w, both.id), await auditOf(w)], [[w.A, w.B].sort(), []]);
+  });
+}
+
+/**
+ * A restriction left with companies outside its interface's companies only. Source at Armor, Target at
+ * Breizh and Cornouaille (the interface's companies: all three), an instance restricted to Armor and
+ * Breizh; Breizh joins Source (the interface's companies: Breizh; Armor stays in the restriction,
+ * outside them), then the interface is restricted to Cornouaille. Losing Breizh leaves the instance
+ * none of the interface's companies: blocked, nothing written. With Cornouaille in the instance's
+ * restriction too, it loses Breizh alone.
+ */
+async function testRestrictionLeftOutsideTheInterfaceCompanies() {
+  for (const withC of [false, true]) {
+    await inWorld(async (w) => {
+      const C = await w.one(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Cornouaille', 'FR', 'Quimper') RETURNING id`, [w.tenantId]);
+      const S = await w.app('Source', [w.A]);
+      const T = await w.app('Target', [w.B, C]);
+      const I = await w.intf('Feed', S, T);
+      const path = await w.flow(I, [], await w.deployment(S, []), await w.deployment(T, []));
+      await w.commands.apply({ operation: 'update_instance', interface_instance_id: path.id, company_ids: withC ? [w.A, w.B, C] : [w.A, w.B] }, actor(w), m(w));
+      await w.owners.replaceCompaniesAndDepartments(S, { company_ids: [w.A, w.B] }, w.admin, m(w));
+      const written = (await auditOf(w)).length;
+
+      const { removal } = await w.restrictions.previewCompanies(I.id, [C], w.admin, m(w));
+      assert.deepEqual(removal.items.map((item) => [item.type, item.action, item.id, item.companies.map((c) => c.name)]),
+        [['interface_instance', 'remove_companies', path.id, ['Breizh']]], `with Cornouaille: ${withC}`);
+      if (!withC) {
+        assert.deepEqual(removal.blockers, [{ code: 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED', resource: null, level: null, item_ids: [path.id] }],
+          'Armor alone would stay, outside the interface\'s companies');
+        await refusedWith(w, () => w.restrictions.bulkReplaceCompanies(I.id, [C], w.admin, { ...m(w), removalFingerprint: removal.fingerprint }),
+          409, 'INTERFACE_COMPANY_REMOVAL_BLOCKED', INTERFACE_INSTANCE_RESTRICTION_EMPTIED_MESSAGE);
+        assert.deepEqual([await restrictionOf(w, path.id), await interfaceRestrictionOf(w, I.id), (await auditOf(w)).length],
+          [[w.A, w.B].sort(), [], written], 'nothing written, nothing widened');
+        return;
+      }
+      assert.deepEqual(removal.blockers, []);
+      await w.restrictions.bulkReplaceCompanies(I.id, [C], w.admin, { ...m(w), removalFingerprint: removal.fingerprint });
+      assert.deepEqual([await restrictionOf(w, path.id), await interfaceRestrictionOf(w, I.id), await bindingsOf(w, I.id)],
+        [[w.A, C].sort(), [C], [path.binding]], 'Breizh leaves the restriction, the binding stays');
+    });
+  }
+}
+
+/** From the restriction of an interface: a limited Business Contributor is refused (403, its message), nothing written. */
+async function testContributorRefusedFromAnInterface() {
+  await inWorld(async (w) => {
+    const X = await w.app('Xerus', [w.A, w.B]);
+    const Y = await w.app('Yole', [w.A, w.B]);
+    const I = await w.intf('Feed', X, Y);
+    const both = await w.flow(I, [w.A, w.B], await w.deployment(X, []), await w.deployment(Y, []));
+    const contributor = await w.user('Business Contributor', [['applications', 'member']]);
+    const { removal } = await w.restrictions.previewCompanies(I.id, [w.A], contributor, m(w));
+    assert.deepEqual(removal.items.map((item) => [item.type, item.id]), [['interface_instance', both.id]]);
+    assert.deepEqual(removal.blockers, [{ code: 'INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE', resource: 'applications', level: null, item_ids: [both.id] }]);
+    await refusedWith(w, () => w.restrictions.bulkReplaceCompanies(I.id, [w.A], contributor, { ...m(w), removalFingerprint: removal.fingerprint }),
+      403, 'INTERFACE_COMPANY_REMOVAL_FORBIDDEN', INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE_MESSAGE, { resource: 'applications' });
+    assert.deepEqual([await restrictionOf(w, both.id), await interfaceRestrictionOf(w, I.id), await auditOf(w)], [[w.A, w.B].sort(), [], []], 'nothing written');
+  });
+}
+
+/** An interface the thread deletes takes its restricted instance with it: no item nor blocker of the instance, one entry per object. */
+async function testDeletedInterfaceTakesItsInstance() {
+  await inWorld(async (w) => {
+    const X = await w.app('Xerus', [w.A, w.B]);
+    const Y = await w.app('Yole', [w.B]);
+    const I = await w.intf('Armor feed', X, Y, [w.A]);
+    const path = await w.flow(I, [w.A], await w.deployment(X, []), await w.deployment(Y, []));
+    const body = { company_ids: [w.B] };
+    const { removal } = await w.owners.previewCompaniesAndDepartments(X, body, w.admin, m(w));
+    assert.deepEqual(removal.items.map((item) => [item.type, item.action, item.id]), [['interface', 'delete', I.id]]);
+    assert.deepEqual(removal.blockers, []);
+    await w.owners.replaceCompaniesAndDepartments(X, { ...body, removal_fingerprint: removal.fingerprint }, w.admin, m(w));
+    assert.deepEqual([await instancesOf(w, I.id), await restrictionOf(w, path.id)], [[], []], 'the instance and its restriction go with the interface');
+    const audit = await auditOf(w);
+    const objects = audit.map((row) => `${row.table_name}:${row.record_id}`);
+    assert.equal(new Set(objects).size, objects.length, `one entry per object: ${objects.join(', ')}`);
+    assert.ok(objects.includes(`interfaces:${I.id}`), 'the interface deleted is recorded');
+  });
+}
+
+/** The entry of an instance narrowed by a removal is the one its own command writes for the same change. */
+async function testHistoryLikeTheCommand() {
+  await inWorld(async (w) => {
+    const X = await w.app('Xerus', [w.A, w.B]);
+    const Y = await w.app('Yole', [w.A, w.B]);
+    const [xS, yS] = [await w.deployment(X, []), await w.deployment(Y, [])];
+    const byRemoval = await w.flow(await w.intf('Feed', X, Y), [w.A, w.B], xS, yS);
+    const byCommand = await w.flow(await w.intf('Return', X, Y), [w.A, w.B], xS, yS);
+    await w.commands.apply({ operation: 'update_instance', interface_instance_id: byCommand.id, company_ids: [w.A] }, actor(w), m(w));
+    const body = { company_ids: [w.A] };
+    const { removal } = await w.owners.previewCompaniesAndDepartments(Y, body, w.admin, m(w));
+    assert.deepEqual(removal.items.map((item) => [item.type, item.id]), [['interface_instance', byRemoval.id]]);
+    await w.owners.replaceCompaniesAndDepartments(Y, { ...body, removal_fingerprint: removal.fingerprint }, w.admin, m(w));
+
+    const entries = (await auditOf(w)).filter((row) => row.table_name === 'interface_instances' && row.action === 'update');
+    const of = (id: string) => entries.find((row) => row.record_id === id)!;
+    const values = (json: Record<string, unknown>) => Object.fromEntries(Object.entries(json)
+      .filter(([key]) => !['id', 'interface_id', 'created_at', 'updated_at'].includes(key)));
+    const [removed, commanded] = [of(byRemoval.id), of(byCommand.id)];
+    assert.deepEqual([Object.keys(removed.before_json).sort(), Object.keys(removed.after_json).sort()],
+      [Object.keys(commanded.before_json).sort(), Object.keys(commanded.after_json).sort()], 'the same keys');
+    assert.deepEqual([values(removed.before_json), values(removed.after_json)], [values(commanded.before_json), values(commanded.after_json)],
+      'the same values, dates and identifiers aside');
   });
 }
 
@@ -387,5 +509,9 @@ void runSpecs('company-removal-instances', [
   ['a shared usage is detached', testSharedUsageDetached],
   ['rights and two tenants', testRightsAndTwoTenants],
   ['a restriction changed since the preview', testRestrictionChangedSincePreview],
+  ['a restriction left outside the interface\'s companies', testRestrictionLeftOutsideTheInterfaceCompanies],
+  ['a limited contributor refused from an interface', testContributorRefusedFromAnInterface],
+  ['an interface deleted takes its instance', testDeletedInterfaceTakesItsInstance],
+  ['the history of a narrowed instance', testHistoryLikeTheCommand],
   ['statements independent of the instances', testStatementsPerInstances],
 ]);
