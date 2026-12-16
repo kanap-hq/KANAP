@@ -1790,8 +1790,22 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
 export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'application' | 'taken' | 'companies' | 'shared' | 'moved'
   | 'leg_shared' | 'leg_private' | 'leg_type' | 'sharing_application' | 'sharing_middleware' | 'middleware_unknown' | 'cell_middleware'
   | 'cell_application' | 'binding_shared' | 'other_definition' | 'configuration_application' | 'leg_gone' | 'shared_leg_gone' | 'shared_config_gone'
-  | 'binding_gone' | 'binding_private';
+  | 'binding_gone' | 'binding_private' | 'shared_leg_in_use' | 'application_gone' | 'catalog_value';
 const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLanguage, string>> = {
+  shared_leg_in_use: {
+    en: 'Interfaces now use this half-interface: make their legs independent first.',
+    fr: "Des interfaces emploient désormais cette demi-interface : rendez d'abord leurs tronçons indépendants.",
+    de: 'Schnittstellen nutzen jetzt diese Halbschnittstelle: Machen Sie zuerst ihre Abschnitte unabhängig.',
+    es: 'Ahora hay interfaces que usan esta media interfaz: independice primero sus tramos.',
+  },
+  application_gone: {
+    en: 'An application of the half-interface no longer exists.', fr: "Une application de la demi-interface n'existe plus.",
+    de: 'Eine Anwendung der Halbschnittstelle existiert nicht mehr.', es: 'Una aplicación de la media interfaz ya no existe.',
+  },
+  catalog_value: {
+    en: 'A value of the card is no longer offered by its list in the settings.', fr: "Une valeur de la carte n'est plus proposée par sa liste dans les paramètres.",
+    de: 'Ein Wert der Karte wird von seiner Liste in den Einstellungen nicht mehr angeboten.', es: 'Un valor de la tarjeta ya no lo ofrece su lista en la configuración.',
+  },
   // The refusals of the sharing commands, by their code (`ai-interface-change.ts`).
   leg_shared: {
     en: 'This leg already uses a half-interface.', fr: 'Ce tronçon emploie déjà une demi-interface.',
@@ -2143,6 +2157,7 @@ export function interfaceSharingActionText(language: AiWriteLanguage, action: In
 
 /** The values a sharing card compares, as the Environments tab labels them. */
 const SHARING_FIELDS: Record<string, Record<AiWriteLanguage, string>> = {
+  name: { en: 'Name', fr: 'Nom', de: 'Name', es: 'Nombre' },
   trigger_type: { en: 'Trigger type', fr: 'Type de déclenchement', de: 'Auslösertyp', es: 'Tipo de disparador' },
   integration_pattern: { en: 'Integration pattern', fr: "Modèle d'intégration", de: 'Integrationsmuster', es: 'Patrón de integración' },
   data_format: { en: 'Data format', fr: 'Format de données', de: 'Datenformat', es: 'Formato de datos' },
@@ -2300,6 +2315,93 @@ export function interfaceSharingCardText(language: AiWriteLanguage, card: Interf
     card.manual ? `${change.manual}${colon} ${card.manual}` : null, gaps,
     card.instances ? (card.instances.length ? `${words.instances}${colon} ${card.instances.map(text).join(', ')}` : words.noInstance) : null,
     others, card.action === 'attach_leg' ? words.stayPrivate : null, card.confirm ? words.confirm : null, words.undo].filter(Boolean).join('\n\n');
+}
+
+/** The gestures on a half-interface itself, for every interface that uses it. */
+export type InterfaceSharedDefinitionAction = 'create_shared_leg' | 'update_shared_leg' | 'delete_shared_leg';
+
+const DEFINITION_ACTION_WORDS: Record<InterfaceSharedDefinitionAction, { en: [pending: string, done: string] } & Record<AiTranslatedWriteLanguage, string>> = {
+  create_shared_leg: { en: ['create the half-interface {n} through {m}', 'Half-interface {n} through {m} created'],
+    fr: 'création de la demi-interface {n} via {m}', de: 'Halbschnittstelle {n} über {m} anlegen', es: 'creación de la media interfaz {n} mediante {m}' },
+  update_shared_leg: { en: ['change the half-interface {n} through {m} for every interface that uses it',
+    'Half-interface {n} through {m} changed for every interface that uses it'],
+  fr: "modification de la demi-interface {n} via {m} pour toutes les interfaces qui l'emploient",
+  de: 'Halbschnittstelle {n} über {m} für alle Schnittstellen ändern, die sie nutzen',
+  es: 'modificación de la media interfaz {n} mediante {m} para todas las interfaces que la usan' },
+  delete_shared_leg: { en: ['delete the half-interface {n} through {m}', 'Half-interface {n} through {m} deleted'],
+    fr: 'suppression de la demi-interface {n} via {m}', de: 'Halbschnittstelle {n} über {m} löschen', es: 'eliminación de la media interfaz {n} mediante {m}' },
+};
+
+/** The summary's action of a half-interface card; in English, `done` gives the sentence of an executed card. */
+export function interfaceSharedDefinitionActionText(
+  language: AiWriteLanguage, action: InterfaceSharedDefinitionAction, p: { name: string; middleware: string }, done = false,
+): string {
+  const words = DEFINITION_ACTION_WORDS[action];
+  return (language === 'en' ? words.en[done ? 1 : 0] : words[language]).replace('{n}', () => quoted(language, p.name)).replace('{m}', () => p.middleware);
+}
+
+const DEFINITION_CARD_WORDS: Record<AiWriteLanguage, {
+  scope: (interfaces: number, instances: number, environments: number) => string; unused: string; deleted: string; values: string;
+  forAll: string; configs: string; noConfig: string; links: string; attaches: string;
+}> = {
+  en: {
+    scope: (i, n, e) => `Used by ${i} interface${i === 1 ? '' : 's'}${n ? `, ${n} instance${n === 1 ? '' : 's'} in ${e} environment${e === 1 ? '' : 's'}` : ', no instance yet'}`,
+    unused: 'Used by no interface.', deleted: 'Half-interface deleted', values: 'Its values', forAll: 'Changed for every interface that uses it',
+    configs: 'Unused shared configurations deleted with it', noConfig: 'It has no shared configuration.', links: 'Network links of these configurations deleted',
+    attaches: 'Creating it attaches nothing: a leg of an interface uses it once attached to it ("Reuse a half-interface" on the Environments tab of the interface).',
+  },
+  fr: {
+    scope: (i, n, e) => `Employée par ${i} interface${i > 1 ? 's' : ''}${n ? `, ${n} instance${n > 1 ? 's' : ''} dans ${e} environnement${e > 1 ? 's' : ''}` : ", sans instance pour l'instant"}`,
+    unused: 'Employée par aucune interface.', deleted: 'Demi-interface supprimée', values: 'Ses valeurs', forAll: "Modifié pour toutes les interfaces qui l'emploient",
+    configs: 'Configurations partagées sans usage supprimées avec elle', noConfig: "Elle n'a aucune configuration partagée.", links: 'Liens réseau de ces configurations supprimés',
+    attaches: "La créer ne rattache rien : un tronçon d'interface l'emploie une fois rattaché à elle (« Réutiliser une demi-interface » dans l'onglet Environnements de l'interface).",
+  },
+  de: {
+    scope: (i, n, e) => `Genutzt von ${i} ${i === 1 ? 'Schnittstelle' : 'Schnittstellen'}${n ? `, ${n} ${n === 1 ? 'Instanz' : 'Instanzen'} in ${e} ${e === 1 ? 'Umgebung' : 'Umgebungen'}` : ', noch ohne Instanz'}`,
+    unused: 'Von keiner Schnittstelle genutzt.', deleted: 'Gelöschte Halbschnittstelle', values: 'Ihre Werte', forAll: 'Geändert für alle Schnittstellen, die sie nutzen',
+    configs: 'Ungenutzte gemeinsame Konfigurationen, die mit ihr gelöscht werden', noConfig: 'Sie hat keine gemeinsame Konfiguration.', links: 'Gelöschte Netzwerkverknüpfungen dieser Konfigurationen',
+    attaches: 'Das Anlegen ordnet nichts zu: Ein Abschnitt einer Schnittstelle nutzt sie erst, wenn er ihr zugeordnet ist („Eine Halbschnittstelle wiederverwenden“ im Tab Umgebungen der Schnittstelle).',
+  },
+  es: {
+    scope: (i, n, e) => `Usada por ${i} ${i === 1 ? 'interfaz' : 'interfaces'}${n ? `, ${n} ${n === 1 ? 'instancia' : 'instancias'} en ${e} ${e === 1 ? 'entorno' : 'entornos'}` : ', aún sin instancias'}`,
+    unused: 'No la usa ninguna interfaz.', deleted: 'Media interfaz eliminada', values: 'Sus valores', forAll: 'Modificado para todas las interfaces que la usan',
+    configs: 'Configuraciones compartidas sin uso eliminadas con ella', noConfig: 'No tiene ninguna configuración compartida.', links: 'Vínculos de red de estas configuraciones eliminados',
+    attaches: 'Crearla no vincula nada: un tramo de una interfaz la usa una vez vinculado a ella («Reutilizar una media interfaz» en la pestaña Entornos de la interfaz).',
+  },
+};
+
+/**
+ * The card of a gesture on a half-interface; every name already in the person's language. It starts with its scope (the
+ * interfaces named, the rest counted), then the half-interface, then what the gesture writes.
+ */
+export type InterfaceSharedDefinitionCardText = {
+  action: InterfaceSharedDefinitionAction; name: string; leg: string; application: string; middleware: string;
+  scope: { interfaces: number; instances: number; environments: number; names: string[] };
+  /** create: its values; update: each value changed, before and after; delete: its configurations (named up to a cap) and their links. */
+  values?: Array<{ field: string; value: string | null }>; differences?: Array<{ field: string; before: string | null; after: string | null }>;
+  configs?: { total: number; rows: string[] }; links?: SharingLinks; manual?: number; confirm: boolean;
+};
+
+export function interfaceSharedDefinitionCardText(language: AiWriteLanguage, card: InterfaceSharedDefinitionCardText): string {
+  const words = DEFINITION_CARD_WORDS[language];
+  const sharing = SHARING_CARD_WORDS[language];
+  const colon = listColon(language);
+  const text = escapeMarkdownLabel;
+  const named = (names: string[], total: number) => [...names.map(text), ...(total > names.length ? [sharing.more(total - names.length)] : [])].join(', ');
+  const scope = card.scope.interfaces
+    ? labelled(language, words.scope(card.scope.interfaces, card.scope.instances, card.scope.environments), named(card.scope.names, card.scope.interfaces)) : words.unused;
+  const label = { create_shared_leg: sharing.newDefinition, update_shared_leg: sharing.definition, delete_shared_leg: words.deleted }[card.action];
+  const head = labelled(language, label, `${quoted(language, text(card.name))} (${text(card.leg)}, ${text(card.application)} ${sharing.through} ${text(card.middleware)})`);
+  const lines = (rows: string[]) => rows.map((row) => `- ${row}`).join('\n');
+  const body = card.action === 'create_shared_leg'
+    ? `${words.values}${colon}\n${lines((card.values ?? []).map((row) => `${text(row.field)}${colon} ${text(row.value ?? sharing.none)}`))}`
+    : card.action === 'update_shared_leg'
+      ? `${words.forAll}${colon}\n${lines((card.differences ?? []).map((row) => `${text(row.field)}${colon} ${text(row.before ?? sharing.none)} → ${text(row.after ?? sharing.none)}`))}`
+      : card.configs?.total ? `${words.configs}${colon} ${card.configs.total}\n${lines(card.configs.rows.map(text))}${card.configs.total > card.configs.rows.length
+        ? `\n- ${sharing.more(card.configs.total - card.configs.rows.length)}` : ''}` : words.noConfig;
+  const links = card.links?.count ? `${words.links}${colon} ${card.links.count}${card.links.names ? ` (${card.links.names.map(text).join(', ')})` : ''}` : null;
+  return [`${scope}\n${head}`, body, card.action === 'create_shared_leg' ? words.attaches : null, links,
+    card.manual ? `${CHANGE_CARD_WORDS[language].manual}${colon} ${card.manual}` : null, card.confirm ? sharing.confirm : null, sharing.undo].filter(Boolean).join('\n\n');
 }
 
 // ---------------------------------------------------------------------------------------------

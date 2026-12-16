@@ -62,6 +62,9 @@ const SHARING_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_SHARING_CELL_APPLICATION: 'cell_application', INTERFACE_SHARING_BINDING_SHARED: 'binding_shared', INTERFACE_SHARING_BINDING_PRIVATE: 'binding_private',
   INTERFACE_SHARING_OTHER_DEFINITION: 'other_definition', INTERFACE_SHARING_CONFIGURATION_APPLICATION: 'configuration_application',
   INTERFACE_LEG_NOT_FOUND: 'leg_gone', INTERFACE_SHARED_LEG_NOT_FOUND: 'shared_leg_gone', INTERFACE_SHARED_CONFIG_NOT_FOUND: 'shared_config_gone',
+  // A half-interface created, changed or deleted for all (`change_interface_shared_definition`).
+  INTERFACE_SHARED_LEG_IN_USE: 'shared_leg_in_use', INTERFACE_APPLICATION_NOT_FOUND: 'application_gone',
+  catalog_value_unknown: 'catalog_value', catalog_value_retired: 'catalog_value', catalog_value_ambiguous: 'catalog_value',
 };
 
 /**
@@ -413,14 +416,19 @@ export async function readOrphanInstances(context: AiExecutionContextWithManager
     .map(([id, row]) => ({ id, environment: row.environment, name: row.name, ...(row.unnamed === undefined ? {} : { unnamed: row.unnamed }) }));
 }
 
-/** How many connections go back to manual risk once these bindings and their links are removed (`followConnectionRiskModes`). */
-export async function readRiskModeReturns(context: AiExecutionContextWithManager, bindingIds: string[]): Promise<number> {
-  if (!bindingIds.length) return 0;
+/**
+ * How many connections go back to manual risk once these bindings, or these shared configurations (`owner`), and their
+ * links are removed (`followConnectionRiskModes`).
+ */
+export async function readRiskModeReturns(
+  context: AiExecutionContextWithManager, ids: string[], owner: 'interface_binding_id' | 'shared_config_id' = 'interface_binding_id',
+): Promise<number> {
+  if (!ids.length) return 0;
   const [row] = await context.manager.query(
     `SELECT count(*)::int AS n FROM connections c WHERE c.tenant_id = $1 AND c.risk_mode = 'derived'
-        AND EXISTS (SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = $1 AND l.connection_id = c.id AND l.interface_binding_id = ANY($2::uuid[]))
+        AND EXISTS (SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = $1 AND l.connection_id = c.id AND l.${owner} = ANY($2::uuid[]))
         AND NOT EXISTS (SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = $1 AND l.connection_id = c.id
-                         AND (l.interface_binding_id IS NULL OR l.interface_binding_id <> ALL($2::uuid[])))`, [context.tenantId, bindingIds]);
+                         AND (l.${owner} IS NULL OR l.${owner} <> ALL($2::uuid[])))`, [context.tenantId, ids]);
   return Number(row?.n ?? 0);
 }
 

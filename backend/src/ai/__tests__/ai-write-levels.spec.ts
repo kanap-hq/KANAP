@@ -154,6 +154,10 @@ const TABLE: Record<AiMutationWriteToolName, Record<string, Row>> = {
   change_interface_sharing: {
     interfaces: { resource: 'applications', level: 'member', route: [InterfaceChangesController, 'apply'] },
   },
+  // Its delete needs the administrator level besides, checked by the command and the tool (as the Legs tab offers it).
+  change_interface_shared_definition: {
+    interfaces: { resource: 'applications', level: 'member', route: [InterfaceChangesController, 'apply'] },
+  },
   bulk_update_budget_lines: {
     budget_lines: { resource: 'budget', level: 'member', route: [BudgetLinesController, 'bulkUpdate'] },
   },
