@@ -205,6 +205,8 @@ export function aggregateSharedLegRows(rows: AiSharedLegRow[], groupBy: 'leg_typ
 
 /** Two half-interfaces of the name given: refused with their middlewares, as `AnalyticsDimensionAmbiguity`. */
 export class SharedLegNameAmbiguity extends BadRequestException {}
+/** A private leg's designation, or an INT-n, given as a half-interface: its interface is named, kept by every read. */
+export class PrivateLegReference extends NotFoundException {}
 
 /**
  * The id of the half-interface a name designates, compared without case, else the one name that holds it. Two of the same
@@ -222,11 +224,11 @@ export async function aiSharedLegIdByName(opts: AiSharedLegOpts, name: string): 
     throw new SharedLegNameAmbiguity(`"${name}" names ${exact.length} half-interfaces: ${which.join('; ')}. Ask the person which one, then `
       + 'query_entities on interface_shared_legs filtered on name and middleware gives its id, which get_entity_detail and get_record_history take.');
   }
-  // A private leg of an inventory is designated by its interface (`INT-12 → middleware`): its interface's detail reads it.
+  // A private leg of an inventory is designated by its interface (`INT-12 → middleware`): its interface reads it.
   const reference = /\bINT-\d+\b/i.exec(name)?.[0].toUpperCase();
   if (reference) {
-    throw new NotFoundException(`${reference} is an interface, not a half-interface: a private leg of an inventory has no detail of its own. `
-      + `get_entity_detail on interfaces with ${reference} reads it, its legs included.`);
+    throw new PrivateLegReference(`${reference} is an interface, not a half-interface: a private leg of an inventory has no record of its own. `
+      + `get_entity_detail on interfaces with ${reference} reads it, its legs included, and get_record_history on interfaces its history.`);
   }
   throw entityNotFound('interface_shared_legs', name);
 }
@@ -238,12 +240,13 @@ export async function aiSharedLegIdByName(opts: AiSharedLegOpts, name: string): 
 export async function searchAiSharedLegs(opts: AiSharedLegOpts, words: string[], rest: string, limit: number) {
   if (!words.length) return { items: [], total: 0 };
   const params: unknown[] = [opts.reader.tenantId, rest, limit];
-  const holds = words.map((word) => `strpos(lower(public.unaccent(sl.name)), $${params.push(word)}) > 0`).join(' AND ');
+  // The name and the words normalized alike (`cœur` finds `Cœur feed`, as `coeur` does).
+  const holds = words.map((word) => `strpos(lower(public.unaccent(sl.name)), lower(public.unaccent($${params.push(word)}))) > 0`).join(' AND ');
   const rows: Array<{ id: string; name: string; leg_type: string; middleware: string; middleware_reference: string | null;
     business_application: string; business_application_reference: string | null; exact: boolean; total: number }> = await opts.manager.query(
     `SELECT sl.id::text AS id, sl.name, sl.leg_type, ma.name AS middleware, ma.sequential_id AS middleware_reference,
             ba.name AS business_application, ba.sequential_id AS business_application_reference,
-            lower(public.unaccent(sl.name)) = $2 AS exact, count(*) OVER ()::int AS total
+            lower(public.unaccent(sl.name)) = lower(public.unaccent($2)) AS exact, count(*) OVER ()::int AS total
        FROM interface_shared_legs sl
        JOIN applications ma ON ma.tenant_id = sl.tenant_id AND ma.id = sl.middleware_application_id
        JOIN applications ba ON ba.tenant_id = sl.tenant_id AND ba.id = sl.business_application_id

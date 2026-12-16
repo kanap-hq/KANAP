@@ -140,8 +140,10 @@ async function testInventory(h: Harness, runner: QueryRunner, w: World) {
   assert.match(all.inventory_note, /Legs tab/);
   // A private leg has no detail of its own: its interface's detail is named, never "search for it".
   for (const id of [archive.id, 'INT-15']) {
-    await assert.rejects(() => h.tools.execute(c, 'get_entity_detail', { entity_type: FAMILY, entity_id: id }),
-      (error: any) => /^INT-15 is an interface, not a half-interface: .* get_entity_detail on interfaces with INT-15/.test(error?.message), id);
+    for (const tool of ['get_entity_detail', 'get_record_history']) {
+      await assert.rejects(() => h.tools.execute(c, tool, { entity_type: FAMILY, entity_id: id }),
+        (error: any) => /^INT-15 is an interface, not a half-interface: .* get_record_history on interfaces its history\.$/.test(error?.message), `${tool} ${id}`);
+    }
   }
   const described: any = await h.tools.execute(c, 'describe_entity_filters', { entity_type: FAMILY });
   const field = described.fields.find((entry: any) => entry.field === 'inventory_of');
@@ -241,6 +243,29 @@ async function testSearch(h: Harness, runner: QueryRunner, w: World) {
   // Named families do not take it; without the family's right, nothing of it.
   assert.ok(!JSON.stringify(await search(w.reader.id, 'Prescriptions', { entity_types: ['interfaces'] })).includes(FAMILY));
   for (const person of [w.budget, w.restricted]) assert.ok(!JSON.stringify(await search(person.id, 'Prescriptions')).includes(FAMILY));
+
+  // Ligatures and accents: the words and the names normalized alike. Every name the other families' rule keeps is found.
+  const { referenceSearchMatches, referenceSearchWords } = require('../ai-unread-families');
+  const c = ctx(runner, w.tenantId, w.reader.id);
+  await undone(runner, async () => {
+    const names = ['Cœur feed', 'Æro load', 'Straße sync', 'Crème data'];
+    for (const name of names) {
+      await runner.query(`INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id,
+        trigger_type, integration_pattern, data_format) VALUES ($1, $2, 'load', $3, $4, 'schedule', 'batch', 'csv')`, [w.tenantId, name, w.pharmacy, w.hub]);
+    }
+    const seen: string[] = [];
+    for (const query of ['cœur', 'CŒUR feed', 'æro', 'straße', 'crème', 'creme', 'coeur', 'aero', 'strasse']) {
+      const { words } = referenceSearchWords(FAMILY, query);
+      const rule = names.filter((name) => referenceSearchMatches(words, '', name));
+      const found = (await h.executor.searchReferenceData(c, FAMILY, query, 5)).items.map((entry: any) => entry.item.label);
+      assert.ok(rule.every((name) => found.includes(name)), `${query}: the rule keeps ${rule}, the search finds ${found}`);
+      seen.push(`${query}: ${found.join(', ') || '-'} (rule: ${rule.join(', ') || '-'})`);
+    }
+    for (const [query, name] of [['cœur', 'Cœur feed'], ['æro', 'Æro load'], ['straße', 'Straße sync'], ['crème', 'Crème data'], ['creme', 'Crème data']]) {
+      assert.deepEqual((await h.executor.searchReferenceData(c, FAMILY, query, 5)).items.map((entry: any) => entry.item.label), [name], query);
+    }
+    console.log(`  accents and ligatures: ${seen.join('; ')}`);
+  });
 }
 
 async function testRights(h: Harness, runner: QueryRunner, w: World) {
@@ -294,39 +319,36 @@ async function testVolume(h: Harness, runner: QueryRunner, w: World) {
 }
 
 /**
- * The worst pages, as the MCP server writes them: 50 private legs of names of 115 characters fit whole; of 2,000 characters
- * the page keeps what fits, says so, and the next page follows it exactly.
+ * The page ceiling: 62 private legs whose every text is past its cut (names of 5,000 characters, INT-n of the largest number), the
+ * largest rows there are. A limit of 50 is brought to 30 and said; a page of 30 such rows, as the MCP server writes it,
+ * stays under 40,000 characters; the pages followed to the end are the service's rows.
  */
-async function testWorstCase(h: Harness, runner: QueryRunner, w: World) {
+async function testPageCeiling(h: Harness, runner: QueryRunner, w: World) {
   const c = ctx(runner, w.tenantId, w.reader.id);
   const page = (extra: Record<string, unknown>) => h.tools.execute(c, 'query_entities', { entity_type: FAMILY, filters: { inventory_of: 'Hub' }, ...extra });
-  for (const length of [115, 2000]) {
-    await undone(runner, async () => {
-      const long = (prefix: string) => `${prefix} ${'x'.repeat(length)}`.slice(0, length);
-      const business = await one(runner, 'INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [w.tenantId, long('Business')]);
-      const deployment = await one(runner, "INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id",
-        [w.tenantId, business]);
-      for (let n = 0; n < 50; n++) await privateExtract(runner, w, { app: business, deployment }, `INT-${8000 + n}`, long(`Flow ${n}`));
-      const first: any = await page({ limit: 50 });
-      const text = JSON.stringify(first);
-      console.log(`  names of ${length}: ${first.returned} rows, ${text.length} characters`);
-      assert.ok(text.length < 48_000, String(text.length));
-      if (length === 115) {
-        assert.deepEqual([first.returned, first.page_cut_note], [50, undefined]);
-        return;
-      }
-      assert.ok(first.items.every((item: any) => item.label.length <= 200 && /cut to their first 200/.test(item.metadata.names_cut)));
-      assert.ok(first.returned < 50 && first.limit === first.returned && first.truncated, JSON.stringify([first.returned, first.limit]));
-      assert.equal(first.page_cut_note, `The page holds its first ${first.limit} rows only, to fit the answer: page 2 with limit ${first.limit} follows.`);
-      const next: any = await page({ limit: first.limit, page: 2 });
-      assert.deepEqual(rows(next), (await service(runner, w, { limit: first.limit, offset: first.limit })).rows);
-      assert.equal(next.total, 55);
-      // A later page cut by size keeps rows that divide its offset: page 2 of 30 is read from row 31.
-      const later: any = await page({ limit: 30, page: 2 });
-      assert.equal((later.page - 1) * later.limit, 30);
-      assert.deepEqual(rows(later), (await service(runner, w, { limit: later.limit, offset: 30 })).rows);
-    });
-  }
+  await undone(runner, async () => {
+    const huge = (prefix: string) => `${prefix} ${'x'.repeat(5_000)}`;
+    const business = await one(runner, 'INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [w.tenantId, huge('Business')]);
+    const deployment = await one(runner, "INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id",
+      [w.tenantId, business]);
+    for (let n = 0; n < 62; n++) await privateExtract(runner, w, { app: business, deployment }, `INT-${2_147_483_580 + n}`, huge(`Flow ${n}`));
+    const first: any = await page({ limit: 50 });
+    const text = JSON.stringify(first);
+    console.log(`  a page of 30 of the largest rows: ${text.length} characters`);
+    assert.ok(text.length < 40_000, String(text.length));
+    assert.deepEqual([first.page, first.limit, first.returned, first.total, first.limit_capped], [1, 30, 30, 67, { requested: 50, applied: 30 }]);
+    assert.equal(first.limit_note, 'An inventory page holds at most 30 rows: this is page 1 of 30 rows, and the next pages are read with limit 30.');
+    assert.ok(first.items.every((item: any) => item.label.length === 200 && item.ref.length === 14
+      && item.metadata.business_application.length === 200), 'every name at its cut, the references at their largest (generated from a number)');
+    const followed: unknown[] = [];
+    for (let at = 1; ; at++) {
+      const next: any = await page({ limit: 30, page: at });
+      followed.push(...rows(next));
+      if (!next.truncated) break;
+      assert.ok(at < 10, 'the pages end');
+    }
+    assert.deepEqual(followed, (await service(runner, w, { limit: 500, offset: 0 })).rows, 'the pages, followed to the end, are the service\'s rows');
+  });
 }
 
 /**
@@ -389,7 +411,7 @@ async function run() {
       ['search_all finds a half-interface by its name, with the family\'s right', testSearch],
       ['the rights of the routes', testRights],
       ['as many queries for 1 and 30 more', testVolume],
-      ['the worst pages within the MCP limit', testWorstCase],
+      ['the page ceiling: the largest rows within the budget, the pages followed to the end', testPageCeiling],
       ['names nothing bounds, cut and said', testHugeNames],
     ] as const) {
       await scenario(h, runner, w);

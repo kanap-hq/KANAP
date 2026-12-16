@@ -19,9 +19,13 @@ export const AI_LEG_INVENTORY_NOTE = 'The inventory of a middleware, as the Legs
 
 /** The filters that narrow an inventory, as the tab: the others are refused in words. */
 const INVENTORY_FILTERS = new Set(['inventory_of', 'leg_type', 'business_application']);
-/** The characters the items of a page may take, with an allowance per row for the names the tools add to its codes. */
-const PAGE_BUDGET = 40_000;
-const NAMES_PER_ROW = 120;
+/**
+ * The rows of an inventory page. Every text of a row is cut to a fixed length (names, references), so a row has a bounded
+ * size: 30 of the largest possible stay under 40,000 characters as the MCP server writes them (measured by the spec).
+ */
+export const AI_INVENTORY_MAX_LIMIT = 30;
+/** The characters a reference keeps (an INT-n, an APP-n): generated, a few characters in practice. */
+const REFERENCE_CUT = 40;
 const APP_REFERENCE = /^APP-\d+$/i;
 
 type Application = { id: string; name: string; reference: string | null };
@@ -58,7 +62,7 @@ export function privateLegDesignation(reference: string, side: 'source' | 'targe
  */
 function inventoryItem(line: MiddlewareLegLine, references: Map<string, string | null>): AiEntitySummaryDto {
   const legType = line.side === 'source' ? 'extract' : 'load';
-  const reference = line.interface?.interface_reference ?? null;
+  const reference = cutText(line.interface?.interface_reference ?? null, REFERENCE_CUT).text;
   const label = cutText(line.kind === 'definition' ? line.shared_leg_name ?? '' : line.interface?.name ?? '');
   const business = cutText(line.business_application?.name ?? null);
   const cut = [...(label.cut ? ['label'] : []), ...(business.cut ? ['business_application'] : [])];
@@ -76,7 +80,8 @@ function inventoryItem(line: MiddlewareLegLine, references: Map<string, string |
       leg_type: legType,
       ...(line.kind === 'private_leg' ? { interface_reference: reference } : {}),
       business_application: business.text,
-      business_application_reference: line.business_application ? references.get(line.business_application.id) ?? null : null,
+      business_application_reference: line.business_application
+        ? cutText(references.get(line.business_application.id) ?? null, REFERENCE_CUT).text : null,
       interface_count: line.interface_count,
       interface_instance_count: line.interface_instance_count,
       usage_count: line.usage_count,
@@ -88,8 +93,8 @@ function inventoryItem(line: MiddlewareLegLine, references: Map<string, string |
 }
 
 /**
- * One page of the inventory of the middleware `inventory_of` names. A page whose rows exceed the budget keeps the first
- * rows that fit and divide its offset, and is answered as that smaller page (`page`, `limit`), so the next page follows it.
+ * One page of the inventory of the middleware `inventory_of` names, of at most `AI_INVENTORY_MAX_LIMIT` rows: a larger
+ * limit is brought down to it, said in `limit_note` (and `limit_capped`), the page counted in pages of that size.
  */
 export async function listAiMiddlewareLegInventory(opts: AiSharedLegOpts, query: Record<string, any>, sorted: boolean) {
   const filters: Record<string, any> = query.filters ?? {};
@@ -106,7 +111,8 @@ export async function listAiMiddlewareLegInventory(opts: AiSharedLegOpts, query:
   const business = filters.business_application ? await oneApplication(opts, 'business_application', text(filters.business_application)) : null;
   if (filters.business_application && !business) unknown.push(`business_application (${text(filters.business_application)})`);
   const page = Math.max(Number(query.page) || 1, 1);
-  const limit = Math.min(Math.max(Number(query.limit) || 25, 1), 500);
+  const asked = Math.max(Number(query.limit) || 25, 1);
+  const limit = Math.min(asked, AI_INVENTORY_MAX_LIMIT);
   if (!middleware || unknown.length) {
     return { items: [], total: 0, page, limit, unmatched_note: `No application has the reference or the exact name given in ${unknown.join(' and ')}: `
       + 'nothing was listed. search_all finds an application by a part of its name.' };
@@ -121,14 +127,6 @@ export async function listAiMiddlewareLegInventory(opts: AiSharedLegOpts, query:
     'SELECT id::text AS id, sequential_id FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [opts.reader.tenantId, ids],
   )).map((row: { id: string; sequential_id: string | null }) => [row.id, row.sequential_id]) : []);
   const items = lines.map((line) => inventoryItem(line, references));
-  let fit = 0;
-  for (let size = 0; fit < items.length; fit += 1) {
-    size += JSON.stringify(items[fit]).length + NAMES_PER_ROW;
-    if (size > PAGE_BUDGET) break;
-  }
-  let kept = Math.max(fit, 1);
-  while (kept < items.length && offset % kept) kept -= 1;
-  const cut = kept < items.length;
   const narrowed = !!side || !!business || !!q;
   return {
     inventory: { middleware: cutText(middleware.name).text, middleware_reference: middleware.reference },
@@ -136,10 +134,11 @@ export async function listAiMiddlewareLegInventory(opts: AiSharedLegOpts, query:
     ...(total === 0 ? { empty_note: narrowed
       ? `No row of the inventory of ${middleware.reference ?? 'this application'} matches these filters.`
       : `No leg runs through ${middleware.reference ?? 'this application'} as a middleware: no half-interface of it, no private leg through it.` } : {}),
-    items: items.slice(0, kept),
+    items,
     total,
-    page: cut ? offset / kept + 1 : page,
-    limit: cut ? kept : limit,
-    ...(cut ? { page_cut_note: `The page holds its first ${kept} rows only, to fit the answer: page ${offset / kept + 2} with limit ${kept} follows.` } : {}),
+    page,
+    limit,
+    ...(asked > limit ? { limit_note: `An inventory page holds at most ${limit} rows: this is page ${page} of ${limit} rows, `
+      + `and the next pages are read with limit ${limit}.` } : {}),
   };
 }
