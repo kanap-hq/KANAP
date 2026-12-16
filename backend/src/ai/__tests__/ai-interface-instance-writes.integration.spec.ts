@@ -40,7 +40,9 @@ const REFUSED = 'The interface no longer allows this change, so nothing was chan
 const BUSY = 'The data this change writes was busy with another operation, so nothing was changed. Approve it again in a moment.';
 const DEPLOYMENT_MOVE = 'The environment of a deployment that interfaces use is not changed, so nothing was prepared. '
   + 'Create a deployment in the other environment, then attach the bindings of the interfaces to it.';
-const ROUTE = "This change of route reaches shared or several instances of the interface, so nothing was changed. Make it on the interface's page, where its preview shows what it changes.";
+const ROUTE = 'This change of route reaches shared or several instances of the interface, so nothing was changed. Ask Kad to change the route of the interface: its card shows what the change removes.';
+const ROUTE_FIELDS = 'The route type, source, target and middleware applications of an interface are changed with change_interface_route, '
+  + 'whose card shows what the change removes; nothing was prepared. Change the other fields of the interface without them.';
 
 type Harness = {
   app: any; dataSource: DataSource; tools: any; previews: any; operation: any; policy: any; changes: any; features: { INTERFACE_TARGET_MODEL: boolean };
@@ -273,22 +275,29 @@ async function testAmbiguityAndRouteRefusal(harness: Harness) {
       { message: `${seed.ref} in prod has 2 instances (one without a name, "North"): say which one by its name.` });
     assert.equal(pickAttachmentInstance(rows, ' north ', 'x').name, 'North');
 
-    // IF-I21: update_business_record meets INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED at its approval.
+    // update_business_record leaves an interface's route to change_interface_route: switch on, refused at the card, the whole
+    // request as a refused field is (another field with it too); another field alone as before. Off, as before.
     await one(runner, 'INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [seed.tenantId, `Lake ${tag()}`]);
     const lake = (await runner.query(`SELECT name FROM applications WHERE tenant_id = $1 AND name LIKE 'Lake %'`, [seed.tenantId]))[0].name;
-    const route = await harness.tools.execute(ctx, 'update_business_record', { entity_type: 'interfaces', ref: seed.ref, fields: { target_application: lake } }) as any;
-    const failed = await harness.previews.executePreview(ctx, route.preview_id) as any;
-    assert.equal(failed.status, 'failed');
-    assert.equal(failed.error_message, ROUTE);
-    assert.equal(failed.error_is_technical, false);
+    const record = (fields: Record<string, unknown>) => harness.tools.execute(ctx, 'update_business_record', { entity_type: 'interfaces', ref: seed.ref, fields }) as any;
+    for (const fields of [{ target_application: lake }, { name: 'Renamed', target_application: lake }, { middleware_applications: [] }, { integration_route_type: 'direct' }]) {
+      await rejects(() => record(fields), ROUTE_FIELDS);
+    }
+    const renamed = await record({ business_purpose: 'Stock and orders' });
+    assert.equal((await harness.previews.executePreview(ctx, renamed.preview_id)).status, 'executed');
     harness.features.INTERFACE_TARGET_MODEL = false;
+    let prepared: any;
     try {
-      const off = await harness.tools.execute(ctx, 'update_business_record', { entity_type: 'interfaces', ref: seed.ref, fields: { target_application: lake } }) as any;
+      const off = await record({ target_application: lake });
       assert.equal((await harness.previews.executePreview(ctx, off.preview_id)).error_message,
         'This change reaches shared or several flows of the interface. Preview it before applying it.', 'off, the card fails as before');
+      prepared = await record({ target_application: lake });
     } finally {
       harness.features.INTERFACE_TARGET_MODEL = true;
     }
+    // A card prepared off and approved on: the route card's sentence, never the server's.
+    const failed = await harness.previews.executePreview(ctx, prepared.preview_id) as any;
+    assert.deepEqual([failed.status, failed.error_message, failed.error_is_technical], ['failed', ROUTE, false]);
   });
 }
 
@@ -535,6 +544,32 @@ async function testDeploymentEnvironmentRefusal(harness: Harness) {
     } finally {
       harness.features.INTERFACE_TARGET_MODEL = true;
     }
+    // The guard lit between the card and its approval (a shared configuration now names the deployment): on, the
+    // sentence of the preparation; off, as before.
+    const cards = [];
+    for (const environment of ['test', 'dev']) {
+      const other = context(seed, runner);
+      await ensureConversation(other);
+      const prepared = await harness.tools.execute(other, 'update_entity_relations', { entity_type: 'applications', ref: seed.apps.erp, relation: 'deployments',
+        add: [{ deployment_id: seed.deployments['erp:qa'], environment }] }) as any;
+      assert.equal(prepared.status, 'pending');
+      cards.push([other, prepared] as const);
+    }
+    const definition = await one(runner, `INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id,
+      trigger_type, integration_pattern, data_format) VALUES ($1, 'Feed', 'extract', $2, $3, 'schedule', 'batch', 'json') RETURNING id`, [seed.tenantId, seed.appIds[0], seed.appIds[1]]);
+    await runner.query(`INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, status) VALUES ($1, $2, $3, $4, 'active')`,
+      [seed.tenantId, definition, seed.deployments['erp:qa'], seed.deployments['hub:qa']]);
+    const on = await harness.previews.executePreview(cards[0][0], cards[0][1].preview_id) as any;
+    assert.deepEqual([on.status, on.error_message, on.error_is_technical], ['failed', DEPLOYMENT_MOVE, false]);
+    harness.features.INTERFACE_TARGET_MODEL = false;
+    try {
+      const off = await harness.previews.executePreview(cards[1][0], cards[1][1].preview_id) as any;
+      assert.deepEqual([off.status, off.error_message], ['failed', 'The interfaces of this deployment need a preview of this change of environment.']);
+    } finally {
+      harness.features.INTERFACE_TARGET_MODEL = true;
+    }
+    const [qa] = await runner.query('SELECT environment FROM app_instances WHERE tenant_id = $1 AND id = $2', [seed.tenantId, seed.deployments['erp:qa']]);
+    assert.equal(qa.environment, 'qa', 'nothing written');
   });
 }
 

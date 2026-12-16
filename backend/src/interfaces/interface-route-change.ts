@@ -32,7 +32,7 @@ import { ROUTE_TYPES, replaceDefaultLegs, type InterfaceUsageReader, type RouteT
  * mapping rule limited to a removed leg is removed, or moved to the leg of the type the command names
  * (`mapping_rule_legs`); it is never widened to every leg. Without a new route type nothing is removed:
  * a binding or a shared leg the new applications or middleware no longer fit is a blocker.
- * No route reaches this operation yet.
+ * Reached through `InterfaceChangesService` (the interface page and Kad's `change_interface_route`).
  */
 
 export type InterfaceRouteChangeCommand = {

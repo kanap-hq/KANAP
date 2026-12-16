@@ -1402,7 +1402,7 @@ export class AiMutationPreviewService {
       preview.status = 'failed';
       preview.approved_at = new Date();
       // A document written by someone else meanwhile: said in the person's words, never the API's; so is
-      // a route change of an interface only the screen's preview makes (IF08f).
+      // a change only a preview makes (an interface's route, the environment of a deployment its interfaces use).
       preview.error_message = isDocumentRevisionConflict(error)
         ? PREVIEW_DOCUMENT_CHANGED_MESSAGE
         : interfacePreviewRequiredMessage(error) ?? dataAccessRefusalMessage(error) ?? (error?.message || 'Preview execution failed.');
