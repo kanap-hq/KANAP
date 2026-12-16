@@ -188,6 +188,8 @@ import { UpdateTechnologyPeopleAiMutationOperation } from './mutation/operations
 import { UpdateTechnologyWebLinksAiMutationOperation } from './mutation/operations/update-technology-web-links.ai-mutation-operation';
 import { SetTechnologyVulnerabilityAlertsAiMutationOperation } from './mutation/operations/set-technology-vulnerability-alerts.ai-mutation-operation';
 import { ChangeVulnerabilityStateAiMutationOperation } from './mutation/operations/change-vulnerability-state.ai-mutation-operation';
+import { ChangeInterfaceInstancesAiMutationOperation } from './mutation/operations/change-interface-instances.ai-mutation-operation';
+import { InterfaceChangesModule } from '../interface-changes/interface-changes.module';
 import { BulkUpdateBudgetLinesAiMutationOperation } from './mutation/operations/bulk-update-budget-lines.ai-mutation-operation';
 import { AlignBudgetLinesLinkedValuesAiMutationOperation } from './mutation/operations/align-budget-lines-linked-values.ai-mutation-operation';
 import { BulkUpdateApplicationsAiMutationOperation } from './mutation/operations/bulk-update-applications.ai-mutation-operation';
@@ -266,6 +268,7 @@ import { AiHelpManualService } from './ai-help-manual.service';
     DepartmentsModule,
     IncidentsModule,
     InterfacesModule,
+    InterfaceChangesModule,
     ItOpsSettingsModule,
     KnowledgeModule,
     LocationsModule,
@@ -362,6 +365,7 @@ import { AiHelpManualService } from './ai-help-manual.service';
     UpdateTechnologyWebLinksAiMutationOperation,
     SetTechnologyVulnerabilityAlertsAiMutationOperation,
     ChangeVulnerabilityStateAiMutationOperation,
+    ChangeInterfaceInstancesAiMutationOperation,
     BulkUpdateBudgetLinesAiMutationOperation,
     AlignBudgetLinesLinkedValuesAiMutationOperation,
     BulkUpdateApplicationsAiMutationOperation,

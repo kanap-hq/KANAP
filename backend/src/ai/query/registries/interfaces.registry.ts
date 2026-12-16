@@ -1,4 +1,5 @@
-import { AiEntityFilterRegistry } from '../ai-filter.types';
+import { AiEntityFilterRegistry, AiFilterFieldDef } from '../ai-filter.types';
+import { ENVIRONMENTS } from '../../../interfaces/services/interfaces-base.service';
 import { flowGroup } from '../../../interfaces/interface-flow-values';
 import { middlewareJoins } from '../../../interfaces/interface-middleware';
 import { effectiveCompanyIdsSql, hasOutOfRuleSql } from '../../../interfaces/interface-companies';
@@ -206,5 +207,141 @@ export const interfacesRegistry: AiEntityFilterRegistry = {
       },
       companies_out_of_rule: { expression: `CASE WHEN ${hasOutOfRuleSql('i')} THEN 'true' ELSE 'false' END` },
     },
+  },
+};
+
+const ENVIRONMENT_VALUES: string[] = [...ENVIRONMENTS];
+const SAME_INSTANCE = 'Every instance condition holds on the same instance of the interface. One value.';
+
+/**
+ * The instance selection of the target model (`interface-instance-selection.ts`), under the server's names: the
+ * executors pass these filters to the list as its `interfaceInstanceSelection`, never as columns. Grouped by
+ * `environment` or `used_environment`, a group counts its interfaces (`count`) and its instances
+ * (`interface_instance_count`).
+ */
+const INTERFACE_INSTANCE_FIELDS: Record<string, AiFilterFieldDef> = {
+  environment: {
+    ai: 'environment',
+    grid: 'environment',
+    type: 'set',
+    description: 'Attachment of an interface instance: the environment the flow is for, chosen when the instance is created. '
+      + 'A QA instance whose links use Prod deployments is attached to qa, not prod; used_environment reads the deployments. '
+      + `Keeps the interfaces with an instance attached there. ${SAME_INSTANCE}`,
+    values: ENVIRONMENT_VALUES,
+    discoverable: true,
+    sortable: false,
+    groupable: true,
+  },
+  used_environment: {
+    ai: 'used_environment',
+    grid: 'used_environment',
+    type: 'set',
+    description: 'An environment an interface instance really uses: one deployment of its links (source, target or middleware relay) is in it, '
+      + 'whatever the attachment (environment). A QA instance using a Prod middleware matches prod here. '
+      + `Grouped, an instance using several environments counts in each. ${SAME_INSTANCE}`,
+    values: ENVIRONMENT_VALUES,
+    discoverable: true,
+    sortable: false,
+    groupable: true,
+  },
+  exclude_environment: {
+    ai: 'exclude_environment',
+    grid: 'exclude_environment',
+    type: 'set',
+    description: 'Leaves out the instances attached to this environment: with used_environment prod and exclude_environment prod, '
+      + `the non-production instances that use production. ${SAME_INSTANCE}`,
+    values: ENVIRONMENT_VALUES,
+    discoverable: true,
+    sortable: false,
+    groupable: false,
+  },
+  outside_interface_instance_environment: {
+    ai: 'outside_interface_instance_environment',
+    grid: 'outside_interface_instance_environment',
+    type: 'set',
+    description: `true keeps the instances that use a deployment of another environment than their attachment. ${SAME_INSTANCE}`,
+    values: ['true'],
+    discoverable: true,
+    sortable: false,
+    groupable: false,
+  },
+  cross_environment: {
+    ai: 'cross_environment',
+    grid: 'cross_environment',
+    type: 'set',
+    description: `true keeps the instances with a link from a deployment of one environment to a deployment of another. ${SAME_INSTANCE}`,
+    values: ['true'],
+    discoverable: true,
+    sortable: false,
+    groupable: false,
+  },
+  cross_source_environment: {
+    ai: 'cross_source_environment',
+    grid: 'cross_source_environment',
+    type: 'set',
+    description: `Keeps the instances with a link that leaves a deployment of this environment for another environment. ${SAME_INSTANCE}`,
+    values: ENVIRONMENT_VALUES,
+    discoverable: true,
+    sortable: false,
+    groupable: false,
+  },
+  cross_target_environment: {
+    ai: 'cross_target_environment',
+    grid: 'cross_target_environment',
+    type: 'set',
+    description: `Keeps the instances with a link that reaches a deployment of this environment from another environment. ${SAME_INSTANCE}`,
+    values: ENVIRONMENT_VALUES,
+    discoverable: true,
+    sortable: false,
+    groupable: false,
+  },
+  interface_instance_companies: {
+    ai: 'interface_instance_companies',
+    grid: 'interface_instance_companies',
+    type: 'set',
+    description: 'A company an interface instance runs for, by name or COMP reference (values from get_filter_values). The instance asks for '
+      + 'the companies of its restriction, or without one those of its interface (companies); each end of its links keeps those its '
+      + 'deployment serves, and the instance runs for the companies common to its source and target ends, else for those of both '
+      + '(with an end still missing, for the companies it asks for). An instance without a link runs for none. '
+      + `Read with the right on companies (Master data). ${SAME_INSTANCE}`,
+    dynamic: true,
+    discoverable: true,
+    sortable: false,
+    groupable: false,
+  },
+};
+
+/** The filters that select interface instances (`interfaceInstanceSelection`), by the server's names. */
+export const INTERFACE_INSTANCE_SELECTION_FIELDS = Object.keys(INTERFACE_INSTANCE_FIELDS);
+
+/** The groups that read the kept instances rather than the interface row. */
+export const INTERFACE_INSTANCE_GROUPS = new Set(['environment', 'used_environment']);
+
+/**
+ * The registry with the target model on (`INTERFACE_TARGET_MODEL`): the instance selection, and the sorts on the
+ * counters of the kept instances (`interfaces-list.service.ts`). One object, as the static registries.
+ */
+export const interfacesTargetRegistry: AiEntityFilterRegistry = {
+  ...interfacesRegistry,
+  fields: {
+    ...interfacesRegistry.fields,
+    companies: {
+      ...interfacesRegistry.fields.companies,
+      description: `${interfacesRegistry.fields.companies.description} These are the companies of the interface; `
+        + 'for the companies one of its instances runs for, use interface_instance_companies.',
+    },
+    ...INTERFACE_INSTANCE_FIELDS,
+  },
+  // The values of the instance companies are the companies of the interfaces (get_filter_values); no group.
+  aggregate: {
+    ...interfacesRegistry.aggregate,
+    groupFields: { ...interfacesRegistry.aggregate.groupFields, interface_instance_companies: interfacesRegistry.aggregate.groupFields.companies },
+  },
+  sortFields: {
+    ...interfacesRegistry.sortFields,
+    interface_instance_count: 'interface_instance_count',
+    environment_count: 'environment_count',
+    usage_count: 'usage_count',
+    shared_leg_count: 'shared_leg_count',
   },
 };

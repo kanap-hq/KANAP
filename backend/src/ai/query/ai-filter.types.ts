@@ -312,6 +312,8 @@ export type AiQueryResult = {
   contributor_note?: string;
   /** `analytics_axes`: where the values of a dimension and a line's value on it are read. */
   values_note?: string;
+  /** `interfaces` with the target model: what the counters of the kept instances count. */
+  interface_instance_note?: string;
   /** `exchange_rates`: the currency settings, the pairs in use without a rate, the cross-rate currency and the notes on the rates. */
   exchange_rates?: AiExchangeRatesBlock;
   scope: {
@@ -377,6 +379,8 @@ export type AiAggregateResult = {
   contributor_note?: string;
   /** `analytics_axes`: where the values of a dimension and a line's value on it are read. */
   values_note?: string;
+  /** `interfaces` with the target model: what the counters of the kept instances count. */
+  interface_instance_note?: string;
   /** `exchange_rates`: the currency settings, the pairs in use without a rate, the cross-rate currency and the notes on the rates. */
   exchange_rates?: AiExchangeRatesBlock;
   group_by: string;
@@ -396,7 +400,8 @@ export type AiAggregateResult = {
     // `distinct_count`: a family with `distinctRecord` (vulnerabilities: the distinct CVE of the group).
     // `then_key`: budget lines with `then_by`, the group's value of the second field (null: the lines without one).
     // `title`: budget lines grouped by line, the line's title (its `key` is its reference, BL-12).
-    | { key: string | null; title?: string | null; then_key?: string | null; count: number; distinct_count?: number }
+    // `interface_instance_count`: interfaces grouped by an instance's environment, the kept instances of the group.
+    | { key: string | null; title?: string | null; then_key?: string | null; count: number; distinct_count?: number; interface_instance_count?: number }
     // `unknown`: FTE metrics only, the lines of the group without an FTE (left out of the value).
     | { key: string | null; title?: string | null; then_key?: string | null; value: number | string | null; unknown?: number }
     | ({ key: string | null; title?: string | null; count: number; value: number | null } & AiBudgetStaffFigures)

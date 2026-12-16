@@ -8,6 +8,8 @@ import { seedMonths, seedVersion } from '../../spend/__tests__/round-inputs.fixt
 // The contract between the AI query registries (`query/registries/*`) and the list services
 // they call, for every entity family. Plaid chat and the MCP server read through them.
 //
+// - The interfaces are read with the target model on (`INTERFACE_TARGET_MODEL`), then off: on, their
+//   instance selection and the sorts on the counters of the kept instances are fields of the registry.
 // - Every sort field a registry advertises is applied: the list's statements differ between
 //   asc and desc, and from a sort the service does not know (which falls back to its own
 //   default column, `SERVICE_FALLBACK_SORT`, or fails). Every filter field is applied: the
@@ -349,7 +351,9 @@ function probeValue(entityType: string, name: string, field: any): unknown {
 }
 
 async function testStaticConsistency(harness: Harness) {
-  for (const [entityType, registry] of Object.entries<any>(harness.registries.aiEntityRegistries)) {
+  // The interfaces with the target model on are checked too (`interfacesTargetRegistry`).
+  const { interfacesTargetRegistry } = require('../query/registries/interfaces.registry');
+  for (const [entityType, registry] of [...Object.entries<any>(harness.registries.aiEntityRegistries), ['interfaces', interfacesTargetRegistry]]) {
     for (const [name, field] of Object.entries<any>(registry.fields)) {
       const listed = Object.prototype.hasOwnProperty.call(registry.sortFields, name);
       assert.equal(field.sortable === true, listed, `${entityType}.${name}: flagged sortable exactly when it is a sort field`);
@@ -370,10 +374,10 @@ async function testStaticConsistency(harness: Harness) {
   }
 }
 
-async function testEveryAdvertisedSortAndFilterApplies(harness: Harness, runner: QueryRunner, seed: Seed) {
+async function testEveryAdvertisedSortAndFilterApplies(harness: Harness, runner: QueryRunner, seed: Seed, families?: string[]) {
   const ctx = context(runner, seed);
   const failures: string[] = [];
-  for (const entityType of Object.keys(harness.registries.aiEntityRegistries)) {
+  for (const entityType of families ?? Object.keys(harness.registries.aiEntityRegistries)) {
     const registry = await harness.registries.resolveAiEntityRegistry(ctx, entityType);
     // An unknown column, through the registry so the executor passes it on: the service's own fallback.
     registry.sortFields.__contract_probe__ = '__no_such_column__';
@@ -599,11 +603,11 @@ async function runAggregate(runner: QueryRunner, aggregates: any, ctx: any, inpu
   }
 }
 
-async function testEveryFilterShapeIsAccepted(harness: Harness, runner: QueryRunner, seed: Seed) {
+async function testEveryFilterShapeIsAccepted(harness: Harness, runner: QueryRunner, seed: Seed, families?: string[]) {
   const ctx = context(runner, seed);
   const failures: string[] = [];
   let checked = 0;
-  for (const entityType of Object.keys(harness.registries.aiEntityRegistries)) {
+  for (const entityType of families ?? Object.keys(harness.registries.aiEntityRegistries)) {
     const registry = await harness.registries.resolveAiEntityRegistry(ctx, entityType);
     const groupBy = Object.entries<any>(registry.fields).find(([, field]) => field.groupable)?.[0];
     for (const [name, field] of Object.entries<any>(registry.fields)) {
@@ -637,7 +641,7 @@ async function testEveryFilterShapeIsAccepted(harness: Harness, runner: QueryRun
       }
     }
   }
-  assert.ok(checked > 100, `the filter shapes are checked (${checked})`);
+  assert.ok(checked > (families ? 10 : 100), `the filter shapes are checked (${checked})`);
   assert.deepEqual(failures, [], `every filter the AI may send is accepted:\n${failures.join('\n')}`);
 }
 
@@ -647,6 +651,9 @@ async function run() {
   const { Features } = require('../../config/features');
   const feed = Features.VULNERABILITY_FEED_ENABLED;
   Features.VULNERABILITY_FEED_ENABLED = true;
+  // The interfaces with their instance fields: the target model's registry (`interfacesTargetRegistry`).
+  const targetModel = Features.INTERFACE_TARGET_MODEL;
+  Features.INTERFACE_TARGET_MODEL = true;
   try {
     await testStaticConsistency(harness);
     const runner = harness.dataSource.createQueryRunner();
@@ -663,12 +670,17 @@ async function run() {
       await testUnknownSortIsReported(harness, runner, seed);
       await testPageSizes(harness, runner, seed);
       await testAmountsCurrency(harness, runner, seed);
+      // The interfaces with the target model off: today's registry.
+      Features.INTERFACE_TARGET_MODEL = false;
+      await testEveryAdvertisedSortAndFilterApplies(harness, runner, seed, ['interfaces']);
+      await testEveryFilterShapeIsAccepted(harness, runner, seed, ['interfaces']);
     } finally {
       await runner.rollbackTransaction();
       await runner.release();
     }
   } finally {
     Features.VULNERABILITY_FEED_ENABLED = feed;
+    Features.INTERFACE_TARGET_MODEL = targetModel;
     await harness.app.close();
   }
   console.log('ai-query-registry-contract.integration.spec: ok');

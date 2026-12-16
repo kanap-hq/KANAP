@@ -13,5 +13,6 @@ import { InterfaceChangesService } from './interface-changes.service';
   imports: [InterfacesModule, InterfaceBindingsModule, AppInstancesModule, ItOpsSettingsModule, PermissionsModule, forwardRef(() => UsersModule)],
   providers: [InterfaceChangesService, InterfaceSeriesService],
   controllers: [InterfaceChangesController],
+  exports: [InterfaceChangesService],
 })
 export class InterfaceChangesModule {}

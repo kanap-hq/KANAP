@@ -42,6 +42,7 @@ import { TasksController } from '../../spend/tasks.controller';
 import { SuppliersController } from '../../suppliers/suppliers.controller';
 import { TechnologiesController } from '../../technologies/technologies.controller';
 import { VulnerabilitiesController } from '../../vulnerabilities/vulnerabilities.controller';
+import { InterfaceChangesController } from '../../interface-changes/interface-changes.controller';
 import { AI_IMPORT_ACCESS, AI_IMPORT_KEYS } from '../import/ai-import-access';
 import { AI_IMPORT_ROUTES } from './ai-import-routes';
 
@@ -146,6 +147,9 @@ const TABLE: Record<AiMutationWriteToolName, Record<string, Row>> = {
   },
   change_vulnerability_state: {
     vulnerabilities: { resource: 'infrastructure', level: 'member', route: [VulnerabilitiesController, 'bulkState'] },
+  },
+  change_interface_instances: {
+    interfaces: { resource: 'applications', level: 'member', route: [InterfaceChangesController, 'apply'] },
   },
   bulk_update_budget_lines: {
     budget_lines: { resource: 'budget', level: 'member', route: [BudgetLinesController, 'bulkUpdate'] },
