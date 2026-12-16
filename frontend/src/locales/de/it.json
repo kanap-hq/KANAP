@@ -1045,6 +1045,13 @@
       "viewInConnectionMap": "In der Verbindungskarte anzeigen",
       "openConnection": "Verbindung öffnen",
       "openInterface": "Schnittstelle öffnen",
+      "buildingAll": "Schnittstellenkarte für alle Umgebungen wird erstellt…",
+      "technicalAttachmentOnly": "Die technische Ansicht berücksichtigt nur die Umgebung der Instanz.",
+      "technicalOneEnvironment": "Die technische Ansicht zeigt jeweils eine Umgebung der Instanz.",
+      "instances": {
+        "attachment": "Umgebung der Instanz: {{env}}",
+        "used": "Nutzt: {{envs}}"
+      },
       "clusterEndpoint": "{{name}} (Cluster)"
     },
     "settings": {
