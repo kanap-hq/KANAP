@@ -1210,10 +1210,17 @@ async function testVulnerabilityStateToolFollowsTheRightAndTheFeed() {
   }
 }
 
-/** The interface instance tool (IF08f) needs applications member and the interface model switch, as the Environments tab; never on the MCP server. */
+/**
+ * The interface write tools (an instance, a half-interface for all) need applications member and the interface model switch, as
+ * the Environments and Legs tabs; never on the MCP server.
+ */
 async function testInterfaceInstanceToolFollowsTheRightAndTheSwitch() {
+  for (const toolName of ['change_interface_instances', 'change_interface_shared_definition']) await interfaceToolFollowsTheRightAndTheSwitch(toolName);
+}
+
+async function interfaceToolFollowsTheRightAndTheSwitch(toolName: string) {
   const operation = {
-    toolName: 'change_interface_instances',
+    toolName,
     description: 'Create a preview to add an instance to an interface.',
     inputSchema: { safeParse: (value: any) => ({ success: true, data: value }) },
     inputSummary: { action: 'create_instance.' },
@@ -1234,7 +1241,7 @@ async function testInterfaceInstanceToolFollowsTheRightAndTheSwitch() {
     mutationOperations,
   });
   const offered = async (level: 'member' | 'reader', context: any = createChatContext()) => (await registry(level).listAvailableTools(context))
-    .some((tool) => tool.name === 'change_interface_instances');
+    .some((tool) => tool.name === toolName);
   const before = Features.INTERFACE_TARGET_MODEL;
   try {
     Features.INTERFACE_TARGET_MODEL = true;

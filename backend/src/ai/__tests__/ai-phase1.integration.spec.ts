@@ -2231,6 +2231,7 @@ function buildToolIsolationCases(
     case 'change_vulnerability_state':
     case 'change_interface_instances':
     case 'change_interface_sharing':
+    case 'change_interface_shared_definition':
     case 'bulk_update_budget_lines':
     case 'align_budget_lines_linked_values':
     case 'bulk_update_applications':

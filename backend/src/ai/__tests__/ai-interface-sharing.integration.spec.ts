@@ -736,6 +736,16 @@ async function testDetachDrift(harness: Harness) {
   });
 }
 
+/** The other interfaces named in the order of their reference's number (INT-2 before INT-10). */
+async function testOthersOrder(harness: Harness) {
+  await withSeed(harness, async (runner, seed) => {
+    await sharedWorld(harness, runner, seed);
+    await runner.query(`UPDATE interfaces SET interface_reference = 'INT-10' WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, seed.a.id]);
+    const preview = await card(harness, context(seed, runner, seed.users.full), { action: 'attach_leg', interface: seed.c.ref, leg: 'extract', half_interface: 'ERP extract' });
+    assert.match(textOf(preview), new RegExp(`\\n\\nAlso used by: ${seed.b.ref} - ${seed.b.name}, INT-10 - ${seed.a.name}\\n\\n`));
+  });
+}
+
 async function run() {
   const harness = await createHarness();
   const before = harness.features.INTERFACE_TARGET_MODEL;
@@ -752,6 +762,7 @@ async function run() {
     await testDetach(harness);
     await testDetachDrift(harness);
     await testInstanceNames(harness);
+    await testOthersOrder(harness);
   } finally {
     harness.features.INTERFACE_TARGET_MODEL = before;
     await harness.app.close();

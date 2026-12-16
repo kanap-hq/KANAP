@@ -24,6 +24,7 @@ import { SetTechnologyVulnerabilityAlertsAiMutationOperation } from './operation
 import { ChangeVulnerabilityStateAiMutationOperation } from './operations/change-vulnerability-state.ai-mutation-operation';
 import { ChangeInterfaceInstancesAiMutationOperation } from './operations/change-interface-instances.ai-mutation-operation';
 import { ChangeInterfaceSharingAiMutationOperation } from './operations/change-interface-sharing.ai-mutation-operation';
+import { ChangeInterfaceSharedDefinitionAiMutationOperation } from './operations/change-interface-shared-definition.ai-mutation-operation';
 import { BulkUpdateBudgetLinesAiMutationOperation } from './operations/bulk-update-budget-lines.ai-mutation-operation';
 import { AlignBudgetLinesLinkedValuesAiMutationOperation } from './operations/align-budget-lines-linked-values.ai-mutation-operation';
 import { BulkUpdateApplicationsAiMutationOperation } from './operations/bulk-update-applications.ai-mutation-operation';
@@ -69,6 +70,7 @@ export class AiMutationOperationRegistry {
     changeVulnerabilityState: ChangeVulnerabilityStateAiMutationOperation,
     changeInterfaceInstances: ChangeInterfaceInstancesAiMutationOperation,
     changeInterfaceSharing: ChangeInterfaceSharingAiMutationOperation,
+    changeInterfaceSharedDefinition: ChangeInterfaceSharedDefinitionAiMutationOperation,
     bulkUpdateBudgetLines: BulkUpdateBudgetLinesAiMutationOperation,
     alignBudgetLinesLinkedValues: AlignBudgetLinesLinkedValuesAiMutationOperation,
     bulkUpdateApplications: BulkUpdateApplicationsAiMutationOperation,
@@ -112,6 +114,7 @@ export class AiMutationOperationRegistry {
       changeVulnerabilityState,
       changeInterfaceInstances,
       changeInterfaceSharing,
+      changeInterfaceSharedDefinition,
       bulkUpdateBudgetLines,
       alignBudgetLinesLinkedValues,
       bulkUpdateApplications,
