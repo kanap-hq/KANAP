@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import i18n from '../../i18n';
 import ConnectionMapPage from './ConnectionMapPage';
-import { CONNECTION_ID, LINKS, LINKS_WITH_UNUSED, UUID, WITHHELD } from './components/connection-interface-links/connectionInterfaceLinks.testData';
+import { CONNECTION_ID, LINKS, LINKS_WITH_UNUSED, LINKS_WITHOUT_HALF_INTERFACE, UUID, WITHHELD } from './components/connection-interface-links/connectionInterfaceLinks.testData';
 
 const get = vi.hoisted(() => vi.fn());
 const features = vi.hoisted(() => ({ interfaceTargetModel: true }));
@@ -91,7 +91,7 @@ describe('ConnectionMapPage, linked interfaces by usage', () => {
 
   it('lists each usage with its instance, and opens the interface map on the instance attachment', async () => {
     renderPage(async () => LINKS);
-    expect(await screen.findByText('Shared configuration · 3 usages')).toBeInTheDocument();
+    expect(await screen.findByText('Shared configuration · half-interface Orders extract (Extract) · 3 usages')).toBeInTheDocument();
     expect(linkCalls()[0][1]).toEqual({ params: { view: 'usages' } });
     expect(screen.getByText('Leg: Direct · Instance: North')).toBeInTheDocument();
     expect(screen.getByText('Leg: Extract · Instance: South')).toBeInTheDocument();
@@ -110,7 +110,14 @@ describe('ConnectionMapPage, linked interfaces by usage', () => {
 
   it('names a shared configuration no instance uses', async () => {
     renderPage(async () => LINKS_WITH_UNUSED);
-    expect(await screen.findByText('Shared configuration · unused')).toBeInTheDocument();
+    expect(await screen.findByText('Shared configuration · half-interface Stock load (Load) · unused')).toBeInTheDocument();
+  });
+
+  it('without the half-interface in the answer, a shared configuration keeps its plain line', async () => {
+    renderPage(async () => LINKS_WITHOUT_HALF_INTERFACE);
+    expect(await screen.findByText('Shared configuration · 3 usages')).toBeInTheDocument();
+    expect(screen.getByText('Shared configuration · unused')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/undefined|half-interface|\{\{/);
   });
 
   it('without Applications: not readable, never none', async () => {

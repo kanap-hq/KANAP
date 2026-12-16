@@ -8,7 +8,7 @@ import i18n from '../../i18n';
 import { createAppTheme } from '../../config/ThemeContext';
 import { KanapDialogProvider } from '../../components/design';
 import ConnectionWorkspacePage from './ConnectionWorkspacePage';
-import { CONNECTION_ID, LINKS, LINKS_WITH_UNUSED, PRIVATE_BINDING_ID, PRIVATE_LINK_ID, UUID, WITHHELD } from './components/connection-interface-links/connectionInterfaceLinks.testData';
+import { CONNECTION_ID, LINKS, LINKS_WITH_UNUSED, LINKS_WITHOUT_HALF_INTERFACE, PRIVATE_BINDING_ID, PRIVATE_LINK_ID, UUID, WITHHELD } from './components/connection-interface-links/connectionInterfaceLinks.testData';
 
 const apiGet = vi.hoisted(() => vi.fn());
 const apiDelete = vi.hoisted(() => vi.fn());
@@ -161,7 +161,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
   it('lists each link with its usages: a private one to unlink, a shared one read only, QA on Prod marked', async () => {
     answer(CONNECTION, async () => LINKS);
     renderPage();
-    expect(await screen.findByText('Shared configuration · 3 usages')).toBeInTheDocument();
+    expect(await screen.findByText('Shared configuration · half-interface Orders extract (Extract) · 3 usages')).toBeInTheDocument();
     expect(callsTo(`/connections/${CONNECTION_ID}`)[0][1]).toEqual({ params: { include: 'legs', view: 'usages' } });
     expect(callsTo(`/connections/${CONNECTION_ID}/interface-links`)[0][1]).toEqual({ params: { view: 'usages' } });
     expect(screen.getByText('Linked interfaces (2)')).toBeInTheDocument();
@@ -207,9 +207,17 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
   it('names a shared configuration no instance uses, on a line with nothing to do', async () => {
     answer(CONNECTION, async () => LINKS_WITH_UNUSED);
     renderPage();
-    expect(await screen.findByText('Shared configuration · unused')).toBeInTheDocument();
+    expect(await screen.findByText('Shared configuration · half-interface Stock load (Load) · unused')).toBeInTheDocument();
     expect(screen.getAllByLabelText("Change in the interface's Environments tab")).toHaveLength(3);
-    expect(screen.queryByText('Shared configuration · 0 usages')).toBeNull();
+    expect(screen.queryByText(/0 usages/)).toBeNull();
+  });
+
+  it('without the half-interface in the answer, a shared configuration keeps its plain line', async () => {
+    answer(CONNECTION, async () => LINKS_WITHOUT_HALF_INTERFACE);
+    renderPage();
+    expect(await screen.findByText('Shared configuration · 3 usages')).toBeInTheDocument();
+    expect(screen.getByText('Shared configuration · unused')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/undefined|half-interface|\{\{/);
   });
 
   it('without Applications, a write keeps the counts withheld (its answer is read without view)', async () => {
@@ -261,7 +269,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     await i18n.changeLanguage('fr');
     answer(CONNECTION, async () => LINKS);
     renderPage();
-    expect(await screen.findByText('Configuration partagée · 3 usages')).toBeInTheDocument();
+    expect(await screen.findByText('Configuration partagée · demi-interface Orders extract (Extraction) · 3 usages')).toBeInTheDocument();
     const headers = Array.from(document.querySelectorAll('thead th')).map((cell) => cell.textContent);
     expect(headers).toEqual(expect.arrayContaining(['Tronçon', 'Instance', 'Rattachement', 'Déploiements']));
     expect(screen.getAllByLabelText('Rattachement QA, utilise ce déploiement Prod')).toHaveLength(2);

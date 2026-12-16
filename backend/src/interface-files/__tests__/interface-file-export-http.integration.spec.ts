@@ -476,7 +476,7 @@ async function answerShape() {
     matched: [{ row: 3, type: 'instance', ref: w.south }], updates: [{ row: 2, ref: w.refs.a, name: 'Orders', fields: ['name'] }], updatesTotal: 1,
     // The dev instance the usage creates uses production deployments: a gap to confirm.
     gaps: [{ row: 4, code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT', operation: 'create_instance', environments: [{ source_environment: 'prod', target_environment: 'prod',
-      cross_environment: false, outside_interface_instance_environment: true }] }], requires_confirmation: true }));
+      cross_environment: false, outside_interface_instance_environment: true }], instance: { name: null, environment: 'dev' } }], requires_confirmation: true }));
   // A workbook of two sheets: the first is read, and the answer says so.
   const cells = { row_type: 'instance', ref: w.prodA, interface: w.refs.a, environment: 'prod' } as Record<string, string>;
   const book = writeXlsx({ language: 'en', sheets: [{ name: 'Interfaces', headers: INTERFACE_FILE_HEADERS, rows: [INTERFACE_FILE_HEADERS.map((column) => cells[column] ?? '')] },
@@ -774,6 +774,8 @@ async function loadGaps() {
     [true, true, [[2, 'INTERFACE_FILE_OUTSIDE_ATTACHMENT', 'create_instance'], [4, 'INTERFACE_FILE_SHARED_CHANGE', 'update_shared_leg']]]);
   assert.deepEqual(checked.body.gaps[0].environments, [{ source_environment: 'prod', target_environment: 'prod', cross_environment: false, outside_interface_instance_environment: true }]);
   assert.deepEqual(checked.body.gaps[1].scope, { interface_count: 2, interface_instance_count: 5, environment_count: 2 });
+  // The gap names the instance it is about.
+  assert.deepEqual(checked.body.gaps[0].instance, { name: 'QA on prod', environment: 'qa' });
   const shown = fingerprint;
   const before = await stored(w.tenantId);
   const unconfirmed = await upload(LOAD, w.member, content);

@@ -1025,7 +1025,7 @@
     "interfaceMap": {
       "unavailable": "Diese Schnittstelle ist nicht verfügbar.",
       "filtered": "Die aktuellen Filter blenden {{ref}} aus.",
-      "noBindings": "Für {{ref}} ist noch keine Umgebungsverknüpfung gespeichert.",
+      "noBindings": "Für {{ref}} ist noch keine Umgebungsbindung gespeichert.",
       "title": "Schnittstellenkarte",
       "company": "Unternehmen",
       "allCompanies": "Alle Unternehmen",
@@ -1142,7 +1142,7 @@
         },
         "serverRoles": {
           "title": "Serverrollen",
-          "description": "Rollen, die Servern beim Verknüpfen von Anwendungsinstanzen zugewiesen werden. Die Graph-Ebene bestimmt ihre Position auf der Verbindungskarte.",
+          "description": "Rollen, die Servern beim Verknüpfen von Bereitstellungen zugewiesen werden. Die Graph-Ebene bestimmt ihre Position auf der Verbindungskarte.",
           "usage": "Server / Anwendungsverknüpfung"
         },
         "hostingTypes": {
@@ -1156,7 +1156,7 @@
         },
         "lifecycleStates": {
           "title": "Lebenszyklus-Status",
-          "description": "Gemeinsame Lebenszyklus-Optionen für Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstellen-Bindungen und Server.",
+          "description": "Gemeinsame Lebenszyklus-Optionen für Anwendungen, Bereitstellungen, Schnittstellen, Schnittstellen-Bindungen und Server.",
           "usage": "Anwendungen, Schnittstellen und Server / Status"
         },
         "interfaceProtocols": {
@@ -1830,7 +1830,6 @@
       "indexOfTotal": "({{index}} von {{total}})",
       "tabs": {
         "overview": "Übersicht",
-        "instances": "Instanzen",
         "servers": "Server",
         "interfaces": "Schnittstellen",
         "legs": "Abschnitte",
@@ -2906,13 +2905,11 @@
       },
       "layers": {
         "title": "Schichten",
-        "description": "Dokumentieren Sie bis zu drei geordnete Abschnitte. Jeder Abschnitt benötigt eine Quelle und ein Ziel (Server oder Entität).",
         "resetLayers": "Schichten zurücksetzen",
         "addLayer": "Schicht hinzufügen",
         "saveLayers": "Schichten speichern",
         "saving": "Wird gespeichert…",
         "saveFirst": "Speichern Sie zuerst die Verbindung, um Schichten hinzuzufügen.",
-        "noLayers": "Noch keine Schichten. Fügen Sie Reverse Proxys, Firewalls oder Hops als Abschnitte hinzu (max. 3).",
         "layer": "Schicht {{index}}",
         "remove": "Entfernen",
         "order": "Reihenfolge",
@@ -2951,8 +2948,7 @@
         "targetEndpoint": "Zielendpunkt",
         "lifecycle": "Lebenszyklus",
         "actions": "Aktionen",
-        "goToInterface": "Zur Schnittstelle",
-        "leg": "Abschnitt: {{type}}"
+        "goToInterface": "Zur Schnittstelle"
       },
       "untitled": "Unbenannte Verbindung",
       "notFound": "Verbindung nicht gefunden.",
@@ -3044,9 +3040,12 @@
         "selectHint": "Wählen Sie eine oder mehrere Schnittstellen-Bindungen aus, die mit dieser Verbindung verknüpft werden sollen."
       },
       "interfaceLinks": {
-        "sharedConfiguration_one": "Gemeinsame Konfiguration · {{count}} Nutzung",
-        "sharedConfiguration_other": "Gemeinsame Konfiguration · {{count}} Nutzungen",
-        "sharedConfigurationUnused": "Gemeinsame Konfiguration · ungenutzt",
+        "sharedConfiguration_one": "Gemeinsame Konfiguration · Halbschnittstelle {{name}} ({{type}}) · {{count}} Nutzung",
+        "sharedConfiguration_other": "Gemeinsame Konfiguration · Halbschnittstelle {{name}} ({{type}}) · {{count}} Nutzungen",
+        "sharedConfiguration_bare_one": "Gemeinsame Konfiguration · {{count}} Nutzung",
+        "sharedConfiguration_bare_other": "Gemeinsame Konfiguration · {{count}} Nutzungen",
+        "sharedConfigurationUnused": "Gemeinsame Konfiguration · Halbschnittstelle {{name}} ({{type}}) · ungenutzt",
+        "sharedConfigurationUnused_bare": "Gemeinsame Konfiguration · ungenutzt",
         "changeInEnvironments": "Im Tab Umgebungen der Schnittstelle ändern"
       },
       "path": {
@@ -3335,7 +3334,7 @@
         "clickToAdd": "Zum Hinzufügen klicken",
         "clickToEdit": "Zum Bearbeiten klicken",
         "legAndTemplate": "Abschnitt und technische Vorlage",
-        "keepEnvironment": "Fügen Sie eine Verknüpfung hinzu, um diese Umgebung zu behalten.",
+        "keepEnvironment": "Fügen Sie eine Bindung hinzu, um diese Umgebung zu behalten.",
         "deleteEnvironment": "Umgebung löschen",
         "noLegs": "Für diese Schnittstelle sind noch keine Abschnitte definiert.",
         "closePanel": "Bindungsbereich schließen",
@@ -3352,7 +3351,7 @@
         },
         "bindingIn": "Bindung in {{env}}",
         "noPii": "Keine PII",
-        "deleteBindingMessage": "Diese Umgebungsbindung löschen. Die mit ihr verknüpften Infrastrukturverbindungen werden ebenfalls entfernt.",
+        "deleteBindingMessage": "Diese Umgebungsbindung löschen. Ihre Verknüpfungen zu Verbindungen werden entfernt. Die Verbindungen bleiben erhalten.",
         "deleteEnvironmentMessage_one": "{{count}} Bindung für {{env}} löschen.",
         "deleteEnvironmentMessage_other": "Alle {{count}} Bindungen für {{env}} löschen.",
         "deleteEnvironmentFallback": "Diese Umgebung löschen.",
@@ -3763,13 +3762,9 @@
       "loadFailed": "Vorfälle konnten nicht geladen werden."
     },
     "instances": {
-      "title": "Instanzen",
       "description": "Verwalten Sie Bereitstellungsumgebungen und Zugriffsdetails.",
       "addEnvironment": "Umgebung hinzufügen",
       "bulkApply": "Massenanwendung ({{count}})",
-      "noEnvironments": "Noch keine Umgebungen. Fügen Sie die erste Instanz hinzu, um zu beginnen.",
-      "instanceSaved": "Instanz gespeichert",
-      "instanceRemoved": "Instanz entfernt",
       "bulkUpdateApplied": "Massenaktualisierung angewendet",
       "addDialog": "Umgebung hinzufügen",
       "editDialog": "Umgebung bearbeiten",
@@ -3784,14 +3779,12 @@
     },
     "serverAssignments": {
       "title": "Serverzuordnungen",
-      "description": "Verfolgen Sie, welche Server jede Anwendungsinstanz hosten.",
       "noRolesWarning": "Keine Serverrollen konfiguriert. Aktualisieren Sie die IT-Landschaft-Einstellungen, bevor Sie neue Zuordnungen erstellen.",
       "addAssignment": "Zuordnung hinzufügen",
       "noServersAssigned": "Keine Server zugeordnet.",
       "assignmentUpdated": "Zuordnung aktualisiert",
       "serverAssigned": "Server hinzugefügt",
       "assignmentRemoved": "Zuordnung entfernt",
-      "addFirstInstance": "Fügen Sie zuerst eine Instanz hinzu, um Serverzuordnungen zu verwalten.",
       "addServerTo": "Server zu {{env}} hinzufügen",
       "editServerAssignment": "Serverzuordnung bearbeiten ({{env}})",
       "hosting": "Hosting-Modell",
@@ -4009,7 +4002,8 @@
       "gaps": "Zu bestätigen",
       "load": "Laden",
       "loadConfirm": "Bestätigen und laden",
-      "pair": "{{source}} → {{target}}"
+      "pair": "{{source}} → {{target}}",
+      "instance": "Instanz: {{instance}}."
     }
   },
   "enums": {
@@ -4076,7 +4070,6 @@
     "unsavedLeaveTab": "Sie haben nicht gespeicherte Änderungen. Diesen Tab verlassen?",
     "unsavedContinue": "Sie haben nicht gespeicherte Änderungen. Ohne Speichern fortfahren?",
     "removeAssignment": "Zuordnung von {{name}} entfernen?",
-    "deleteInstance": "Instanz {{env}} löschen?",
     "deleteLocation": "Standort löschen?",
     "removeBinding": "Diese Bindung entfernen?",
     "deleteAttachment": "Diesen Anhang löschen?",
@@ -4117,10 +4110,8 @@
     "saveLayersFailed": "Fehler beim Speichern der Schichten",
     "duplicateInterfaceFailed": "Fehler beim Duplizieren der Schnittstelle",
     "duplicateSuccess": "Schnittstelle als \"{{name}}\" dupliziert",
-    "saveInstanceFailed": "Fehler beim Speichern der Instanz",
-    "deleteInstanceFailed": "Fehler beim Löschen der Instanz",
     "bulkUpdateFailed": "Massenaktualisierung fehlgeschlagen",
-    "loadAppInstancesFailed": "Fehler beim Laden der Anwendungsinstanzen",
+    "loadAppInstancesFailed": "Fehler beim Laden der Bereitstellungen",
     "assignServerFailed": "Fehler beim Zuordnen des Servers",
     "removeServerFailed": "Fehler beim Entfernen der Zuordnung",
     "loadServerAssignmentsFailed": "Fehler beim Laden der Zuordnungen",

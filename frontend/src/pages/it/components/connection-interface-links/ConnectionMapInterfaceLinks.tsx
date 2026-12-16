@@ -2,7 +2,7 @@ import { Box, Button, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
-import { instanceLabel, namedDeploymentLabel, useConnectionInterfaceLinks, type ConnectionLinkUsage } from './connectionInterfaceLinks';
+import { instanceLabel, namedDeploymentLabel, sharedConfigurationText, useConnectionInterfaceLinks, type ConnectionLinkUsage } from './connectionInterfaceLinks';
 
 /**
  * The linked interfaces of the connection selected on the connection map, on the interface model: each usage
@@ -58,9 +58,7 @@ export default function ConnectionMapInterfaceLinks({ connectionId }: { connecti
       {data.items.map((link) => (link.owner === 'shared_config' ? (
         <Stack key={link.id} spacing={0.5}>
           <Typography variant="caption" color="text.secondary">
-            {link.usages.length > 0
-              ? t('workspace.connection.interfaceLinks.sharedConfiguration', { count: link.usage_count })
-              : t('workspace.connection.interfaceLinks.sharedConfigurationUnused')}
+            {sharedConfigurationText(t, link)}
           </Typography>
           {link.usages.map((usage) => card(usage, `${link.id}:${usage.interface_binding_id}`))}
         </Stack>

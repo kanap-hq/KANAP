@@ -210,10 +210,14 @@ export class InterfaceFileLoadService {
       } catch (error) {
         const answer = error instanceof HttpException && error.getStatus() === 409 ? error.getResponse() as { code?: string; preview?: InterfaceInstanceChangePreview } : null;
         if (answer?.code !== 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED' || !answer.preview) throw error;
-        gaps.push({ row: r.row, code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT', operation: String(command.operation), environments: [...answer.preview.gaps.created, ...answer.preview.gaps.changed]
+        const gap: InterfaceFileGap = { row: r.row, code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT', operation: String(command.operation), environments: [...answer.preview.gaps.created, ...answer.preview.gaps.changed]
           .flatMap(({ after }) => (after ? [{ source_environment: after.source_environment, target_environment: after.target_environment,
-            cross_environment: after.cross_environment, outside_interface_instance_environment: after.outside_interface_instance_environment }] : [])) });
-        return this.instances.apply(command, actor, { ...opts, fingerprint: answer.preview.fingerprint });
+            cross_environment: after.cross_environment, outside_interface_instance_environment: after.outside_interface_instance_environment }] : [])) };
+        gaps.push(gap);
+        const path = await this.instances.apply(command, actor, { ...opts, fingerprint: answer.preview.fingerprint });
+        // Two instances of one attachment: the gap names the one it is about.
+        if (path) gap.instance = { name: path.name?.trim() || null, environment: path.environment };
+        return path;
       }
     }, blamed);
 
