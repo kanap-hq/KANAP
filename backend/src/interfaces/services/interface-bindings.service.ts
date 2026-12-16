@@ -21,8 +21,8 @@ import { assertWebLinkUrl } from '../../common/web-link-url';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { resolveCatalogCode } from '../../it-ops-settings/catalog-resolve';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
-import { effectiveBindingValue, readEffectiveLegs, sharedConfigJoin } from '../interface-usage-read';
-import { interfaceInstanceSelectionSql, type InterfaceInstanceSelection } from '../interface-instance-selection';
+import { readEffectiveLegs } from '../interface-usage-read';
+import { readKeptInterfaceInstances, type InterfaceInstanceSelection } from '../interface-instance-selection';
 import {
   assertInterfaceUsageReader,
   type InterfaceDetailOptions,
@@ -34,7 +34,9 @@ import type { HistoricalListOptions, InterfaceListOptions, TargetListOptions } f
 import { readInterfaceRelations, setInterfaceRelation, type InterfaceRelationsDeps } from '../interface-relations';
 import { effectiveConnectionAssetsSql } from '../../connections/effective-connection-assets';
 import { readEffectiveRiskOfConnections } from '../../connections/services/connections-base.service';
-import { connectionLinkUsagesSql, readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
+import {
+  databaseOrder, linkUsagesOf, readCrossReadAccess, type StoredConnectionLink,
+} from '../../interface-connection-links/connection-link-usages';
 import {
   assertRemovalRuns,
   COMPANY_REMOVAL_SOURCE,
@@ -53,7 +55,7 @@ type InterfaceLinkRow = {
   protocol_codes: string[] | null; source_asset_id: string | null; destination_asset_id: string | null;
   source_entity_code: string | null; destination_entity_code: string | null;
   source_server_name: string | null; destination_server_name: string | null;
-  source_is_cluster: boolean | null; destination_is_cluster: boolean | null;
+  source_is_cluster: boolean | null; destination_is_cluster: boolean | null; order_index?: number;
 };
 
 export type InterfaceConnectionLinksTarget = ReturnType<InterfaceBindingsManagementService['targetConnectionLinks']>;
@@ -331,49 +333,72 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
   }
 
   /**
-   * The usages of the interface with their links, through the common reader of both owners: the
-   * attachment `environment` (historical filter) or the instances of a `selection`. A link whose
-   * binding has no leg in this tenant stays out, as before. One query.
+   * The usages of the interface with their links, through both owners of a link: the attachment `environment`
+   * (historical filter) or the instances of a `selection`. A link whose binding has no leg in this tenant stays out, as
+   * before. The usages, then each table by ids, put together here: joined to the links of the workspace, a planner with
+   * stale statistics reads a whole table for each usage.
    */
-  private readInterfaceLinkRows(
+  private async readInterfaceLinkRows(
     mg: EntityManager, tenantId: string, interfaceId: string,
     by: { environment?: string | null; selection?: InterfaceInstanceSelection },
   ): Promise<InterfaceLinkRow[]> {
-    const params: unknown[] = [tenantId, interfaceId];
-    const bind = (value: unknown) => `$${params.push(value)}`;
-    const where = ['u.interface_id = $2'];
-    if (by.environment) where.push(`u.environment = ${bind(by.environment)}`);
-    if (by.selection) {
-      const kept = interfaceInstanceSelectionSql('$1', by.selection, bind, 'ARRAY[$2::uuid]');
-      where.push(`u.interface_instance_id IN (SELECT kept.interface_instance_id FROM (${kept}) kept)`);
-    }
-    return mg.query(
-      `SELECT u.link_id, u.interface_binding_id AS binding_id, u.owner, u.shared_config_id, u.notes,
-              p.id AS interface_instance_id, p.name AS interface_instance_name, u.environment,
-              s.environment AS source_environment, t.environment AS target_environment,
-              ${effectiveBindingValue('status')} AS binding_status, leg.leg_type,
-              c.id AS connection_id, c.connection_reference, c.name AS connection_name, c.topology, c.lifecycle,
-              c.criticality, c.data_class, c.contains_pii, c.risk_mode,
-              c.source_asset_id, c.destination_asset_id, c.source_entity_code, c.destination_entity_code,
-              src.name AS source_server_name, src.is_cluster AS source_is_cluster,
-              dst.name AS destination_server_name, dst.is_cluster AS destination_is_cluster,
-              ARRAY(SELECT DISTINCT cp.connection_type_code FROM connection_protocols cp
-                     WHERE cp.tenant_id = c.tenant_id AND cp.connection_id = c.id AND cp.connection_type_code IS NOT NULL
-                     ORDER BY 1) AS protocol_codes
-         FROM (${connectionLinkUsagesSql('$1')}) u
-         JOIN interface_bindings b ON b.tenant_id = u.tenant_id AND b.id = u.interface_binding_id
-         ${sharedConfigJoin}
-         JOIN interface_legs leg ON leg.tenant_id = b.tenant_id AND leg.id = b.interface_leg_id
-         JOIN connections c ON c.tenant_id = u.tenant_id AND c.id = u.connection_id
-         LEFT JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
-         LEFT JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
-         LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
-         LEFT JOIN assets src ON src.tenant_id = c.tenant_id AND src.id = c.source_asset_id
-         LEFT JOIN assets dst ON dst.tenant_id = c.tenant_id AND dst.id = c.destination_asset_id
-        WHERE ${where.join(' AND ')}
-        ORDER BY c.name ASC, c.connection_reference ASC, u.environment ASC, leg.order_index ASC, u.link_id, u.interface_binding_id`,
-      params,
-    );
+    const kept = by.selection ? new Set((await readKeptInterfaceInstances(mg, tenantId, by.selection, [interfaceId])).map((row) => row.id)) : null;
+    const bindings: Array<Record<string, any> & { id: string; shared_config_id: string | null }> = (await mg.query(
+      `SELECT b.id, b.interface_instance_id, b.environment, b.interface_leg_id, b.shared_config_id, b.status, b.source_instance_id, b.target_instance_id
+         FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = $2`, [tenantId, interfaceId]))
+      .filter((b: Record<string, any>) => (!by.environment || b.environment === by.environment) && (!kept || kept.has(b.interface_instance_id)));
+    const byId = async (sql: string, values: unknown[]) => {
+      const wanted = [...new Set(values.filter(Boolean))];
+      return new Map<string, Record<string, any>>((wanted.length ? await mg.query(sql, [tenantId, wanted]) : [])
+        .map((row: Record<string, any>) => [row.id, row]));
+    };
+    const ids = (values: unknown[]) => [...new Set(values.filter(Boolean))];
+    const links: StoredConnectionLink[] = bindings.length ? await mg.query(`SELECT x.id, x.connection_id, x.notes, x.interface_binding_id, x.shared_config_id
+        FROM interface_connection_links x WHERE x.tenant_id = $1 AND (x.interface_binding_id = ANY($2::uuid[]) OR x.shared_config_id = ANY($3::uuid[]))`,
+    [tenantId, ids(bindings.map((b) => b.id)), ids(bindings.map((b) => b.shared_config_id))]) : [];
+    const usages = linkUsagesOf(links, bindings).filter((usage) => usage.binding);
+    const used = usages.map(({ binding }) => binding!);
+    const configs = await byId('SELECT sc.id, sc.status FROM interface_shared_configs sc WHERE sc.tenant_id = $1 AND sc.id = ANY($2::uuid[])',
+      used.map((b) => b.shared_config_id));
+    const legs = await byId('SELECT l.id, l.leg_type, l.order_index FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
+      used.map((b) => b.interface_leg_id));
+    const connections = await byId(`SELECT c.id, c.connection_reference, c.name, c.topology, c.lifecycle, c.criticality, c.data_class, c.contains_pii,
+        c.risk_mode, c.source_asset_id, c.destination_asset_id, c.source_entity_code, c.destination_entity_code
+       FROM connections c WHERE c.tenant_id = $1 AND c.id = ANY($2::uuid[])`, usages.map(({ link }) => link.connection_id));
+    const instances = await byId('SELECT p.id, p.name FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[])',
+      used.map((b) => b.interface_instance_id));
+    const deployments = await byId('SELECT s.id, s.environment FROM app_instances s WHERE s.tenant_id = $1 AND s.id = ANY($2::uuid[])',
+      used.flatMap((b) => [b.source_instance_id, b.target_instance_id]));
+    const servers = await byId('SELECT a.id, a.name, a.is_cluster FROM assets a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])',
+      [...connections.values()].flatMap((c) => [c.source_asset_id, c.destination_asset_id]));
+    const protocols = new Map<string, string[]>((connections.size ? await mg.query(
+      `SELECT cp.connection_id, array_agg(DISTINCT cp.connection_type_code ORDER BY cp.connection_type_code) AS codes FROM connection_protocols cp
+        WHERE cp.tenant_id = $1 AND cp.connection_id = ANY($2::uuid[]) AND cp.connection_type_code IS NOT NULL GROUP BY cp.connection_id`,
+      [tenantId, [...connections.keys()]]) : []).map((row: { connection_id: string; codes: string[] }) => [row.connection_id, row.codes]));
+    const rows: InterfaceLinkRow[] = usages.flatMap(({ link, owner, shared_config_id, binding }) => {
+      const b = binding!;
+      const [leg, c] = [legs.get(b.interface_leg_id), connections.get(link.connection_id)];
+      if (!leg || !c) return [];
+      const p = b.interface_instance_id ? instances.get(b.interface_instance_id) : undefined;
+      const [src, dst] = [c.source_asset_id ? servers.get(c.source_asset_id) : undefined, c.destination_asset_id ? servers.get(c.destination_asset_id) : undefined];
+      return [{
+        link_id: link.id, binding_id: b.id, owner, shared_config_id, notes: link.notes, interface_instance_id: p?.id ?? null,
+        interface_instance_name: p?.name ?? null, environment: b.environment,
+        source_environment: deployments.get(b.source_instance_id)?.environment ?? null, target_environment: deployments.get(b.target_instance_id)?.environment ?? null,
+        binding_status: b.shared_config_id == null ? b.status : configs.get(b.shared_config_id)?.status ?? null, leg_type: leg.leg_type,
+        connection_id: c.id, connection_reference: c.connection_reference, connection_name: c.name, topology: c.topology, lifecycle: c.lifecycle,
+        criticality: c.criticality, data_class: c.data_class, contains_pii: c.contains_pii, risk_mode: c.risk_mode,
+        source_asset_id: c.source_asset_id, destination_asset_id: c.destination_asset_id,
+        source_entity_code: c.source_entity_code, destination_entity_code: c.destination_entity_code,
+        source_server_name: src?.name ?? null, source_is_cluster: src?.is_cluster ?? null,
+        destination_server_name: dst?.name ?? null, destination_is_cluster: dst?.is_cluster ?? null,
+        protocol_codes: protocols.get(c.id) ?? [], order_index: leg.order_index,
+      }];
+    });
+    const order = await databaseOrder(mg, [['text', rows.map((r) => r.connection_name)], ['text', rows.map((r) => r.connection_reference)],
+      ['text', rows.map((r) => r.environment)], ['int', rows.map((r) => r.order_index)], ['uuid', rows.map((r) => r.link_id)],
+      ['uuid', rows.map((r) => r.binding_id)]]);
+    return order.map((at) => rows[at]);
   }
 
   /**

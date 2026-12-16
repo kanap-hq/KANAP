@@ -1,5 +1,6 @@
 import * as assert from 'node:assert/strict';
 import type { QueryRunner } from 'typeorm';
+import dataSource from '../../data-source';
 import { seed } from '../../spend/__tests__/race-harness';
 
 /**
@@ -100,4 +101,40 @@ export async function assertNoScanPerRow(tenantId: string, statements: Statement
   }).catch(unfinished);
   assert.deepEqual(failures, [], `${label}: a scan per row`);
   return `${reads.length} reads, at most ${worst.ratio.toFixed(2)} times (${worst.at})`;
+}
+
+/**
+ * Keeps the planner's statistics of `tables` as they are until the release it returns (call it in a `finally`; once
+ * is enough), which tells how many analyses ran meanwhile (0 expected). Autovacuum skips an ANALYZE whose lock it cannot take at once; this lock (share update
+ * exclusive, on a connection of its own outside the pool) blocks no read or write, and an ANALYZE run by hand waits for
+ * the release. Without it, autovacuum may refresh the statistics after a bulk write, even between a read and its
+ * replay, which then proves the plan of fresh statistics.
+ */
+export async function holdStatistics(tables: readonly string[]): Promise<() => Promise<number>> {
+  // The driver's own library, outside its pool: a connection of the pool held here would keep it busy.
+  const { Client } = (dataSource.driver as any).postgres;
+  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  // A connection lost while held (the server restarted, or ended it) must not end the process as an unhandled error.
+  client.on('error', (error: Error) => console.error(`statistics hold: ${error.message}`));
+  await client.connect();
+  const analyses = async () => {
+    await client.query('SELECT pg_stat_clear_snapshot()');
+    return Number((await client.query(`SELECT COALESCE(sum(analyze_count + autoanalyze_count), 0) AS n FROM pg_stat_user_tables
+      WHERE schemaname = current_schema() AND relname = ANY($1)`, [tables])).rows[0].n);
+  };
+  await client.query('BEGIN');
+  await client.query("SET LOCAL lock_timeout = '60s'");
+  await client.query(`LOCK TABLE ${tables.join(', ')} IN SHARE UPDATE EXCLUSIVE MODE`);
+  const before = await analyses();
+  let released: Promise<number> | null = null;
+  // Once only: a `finally` may call it again after the count was read.
+  return () => (released ??= (async () => {
+    try {
+      const after = await analyses();
+      await client.query('COMMIT');
+      return after - before;
+    } finally {
+      await client.end();
+    }
+  })());
 }
