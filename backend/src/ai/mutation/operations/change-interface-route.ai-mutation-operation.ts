@@ -6,14 +6,13 @@ import { InterfaceChangesService } from '../../../interface-changes/interface-ch
 import type { InterfaceRouteChangePreview } from '../../../interfaces/interface-route-change';
 import { readEffectiveLegs } from '../../../interfaces/interface-usage-read';
 import { ROUTE_TYPES, type InterfaceUsageReader, type RouteType } from '../../../interfaces/services/interfaces-base.service';
-import { InterfaceMappingsService } from '../../../interfaces/services/interface-mappings.service';
 import { ENVIRONMENT_LABELS, ROUTE_TYPE_LABELS } from '../../ai-code-names';
 import { aiDeploymentCardLabel } from '../../ai-deployment-read';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiPolicyService } from '../../ai-policy.service';
 import {
   AiWriteLanguage, INTERFACE_LEG_TYPE_LABELS, interfaceChangeRefusalText, interfaceInstanceTitleText, interfaceRouteActionText, interfaceRouteCardText,
-  previewSummaryText, quoted, type InterfaceRefusalKind, type InterfaceRouteField,
+  interfaceRouteRuleText, previewSummaryText, type InterfaceRefusalKind, type InterfaceRouteField,
 } from '../../ai-write-texts';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mutation-support.service';
@@ -49,7 +48,8 @@ export const ChangeInterfaceRouteInputSchema = z.object({
   source: z.string().trim().min(1).optional().describe('The new source application: its APP-n reference or exact name.'),
   target: z.string().trim().min(1).optional().describe('The new target application: its APP-n reference or exact name.'),
   middleware: z.array(z.string().trim().min(1)).max(20).optional()
-    .describe('The middleware applications, all of them (APP-n references or exact names): replaces the list; an empty list removes them.'),
+    .describe('The middleware applications, all of them (APP-n references or exact names): replaces the list; an empty list removes them. '
+      + 'A via_middleware route only: a new direct route removes them.'),
   mapping_rules: z.array(RULE).max(200).optional()
     .describe('With a new route type only: for each mapping rule limited to a leg the new route removes, where it goes, as the person chooses.'),
   other_rules: z.enum(CHOICES).optional()
@@ -68,7 +68,8 @@ type Facts = {
   changed: boolean; instances: Capped<Title>;
   bindings: Capped<{ instance: Title | null; leg: string; source: ResolvedDeployment; target: ResolvedDeployment }>;
   links: number; unlinked: { count: number; names: string[] | null }; manual: number; kept: { definitions: string[]; configs: string[] }; legs: string[];
-  moved: Array<{ title: string; from: string; to: string }>; removed: Array<{ title: string; from: string }>; confirm: boolean;
+  /** Mapping rules by title ('' for a rule without one) and leg today. */
+  moved: Capped<{ title: string; from: string; to: string }>; removed: Capped<{ title: string; from: string }>; confirm: boolean;
 };
 type Card = { interface_ref: string; interface_title: string; command: Record<string, unknown>; rights: Rights; facts: Facts };
 type Rule = { id: string; title: string; leg: string };
@@ -85,7 +86,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
     route_type: 'direct or via_middleware.',
     source: 'APP-n reference or exact name.',
     target: 'APP-n reference or exact name.',
-    middleware: 'All the middleware applications (APP-n or exact names); an empty list removes them.',
+    middleware: 'All the middleware applications (APP-n or exact names); an empty list removes them; none with a direct route.',
     mapping_rules: 'New route type only: rule (title), leg (its leg today, when two share the title), to (a leg of the new route, or remove).',
     other_rules: 'New route type only: one choice for every rule not named.',
   };
@@ -106,7 +107,6 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
     private readonly policy: AiPolicyService,
     private readonly records: AiBusinessRecordMutationSupportService,
     private readonly changes: InterfaceChangesService,
-    private readonly mappings: InterfaceMappingsService,
   ) {}
 
   resolveWriteFamily(): string {
@@ -137,11 +137,25 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
       const id = await app(said);
       if (id !== now[field]) command[field] = id;
     }
+    // As the page: a direct route has no middleware (the new one clears them), and only an application marked for data integration is one.
+    const direct = (input.route_type ?? now.route) === 'direct';
+    if (direct && input.middleware?.length) {
+      throw new BadRequestException('A direct route has no middleware applications: give middleware only with the route type via_middleware; nothing was prepared.');
+    }
     if (input.middleware !== undefined) {
       const ids: string[] = [];
       for (const ref of input.middleware) ids.push(await app(ref));
       const sorted = [...new Set(ids)].sort();
+      const refused: string[] = sorted.length ? (await manager.query(
+        `SELECT concat_ws(' - ', sequential_id, name) AS label FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND etl_enabled IS NOT TRUE ORDER BY 1`,
+        [tenantId, sorted])).map((row: { label: string }) => row.label) : [];
+      if (refused.length) {
+        throw new BadRequestException(`${refused.join(', ')} ${refused.length === 1 ? 'is' : 'are'} not offered as middleware: only an application marked `
+          + '"Data integration / ETL" on its page is; nothing was prepared.');
+      }
       if (stable(sorted) !== stable(now.middleware_application_ids)) command.middleware_application_ids = sorted;
+    } else if (direct && command.integration_route_type && now.middleware_application_ids.length) {
+      command.middleware_application_ids = [];
     }
     if (Object.keys(command).length === 2) {
       throw new BadRequestException(`${intf.label} already has this route type, these applications and these middleware applications: nothing to change; nothing was prepared.`);
@@ -194,17 +208,17 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
   }
 
   /**
-   * The mapping rules the preview removes or moves, by the screen's own reader (`GET /interfaces/mapping-rules/:id`, Applications
-   * reader not restricted: the author's right on interfaces holds it), with their leg today; in the order of their titles.
+   * The mapping rules the preview removes or moves, with their leg today, in the order of their titles; one statement. The right of
+   * the screen's reader of a rule (Applications reader, not restricted) is held: the author changes interfaces (`assertInterfaceWriter`).
    */
   private async readRules(context: AiExecutionContextWithManager, preview: InterfaceRouteChangePreview, legs: Map<string, { leg_type: string }>): Promise<Rule[]> {
     const ids = [...preview.removes, ...preview.updates].filter((item) => item.table === 'interface_mapping_rules').map((item) => item.id);
-    const rules: Rule[] = [];
-    for (const id of ids) {
-      const rule = await this.mappings.getRule(id, { manager: context.manager });
-      rules.push({ id, title: String(rule.title ?? ''), leg: legs.get(String(rule.applies_to_leg_id))?.leg_type ?? '?' });
-    }
-    return rules.sort((a, b) => a.title.localeCompare(b.title) || a.leg.localeCompare(b.leg) || (a.id < b.id ? -1 : 1));
+    if (!ids.length) return [];
+    const rows: Array<{ id: string; title: string | null; leg_id: string | null }> = await context.manager.query(
+      `SELECT id::text AS id, title, applies_to_leg_id::text AS leg_id FROM interface_mapping_rules WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+      [context.tenantId, ids]);
+    return rows.map((rule) => ({ id: rule.id, title: String(rule.title ?? '').trim(), leg: (rule.leg_id && legs.get(rule.leg_id)?.leg_type) || '?' }))
+      .sort((a, b) => a.title.localeCompare(b.title) || a.leg.localeCompare(b.leg) || (a.id < b.id ? -1 : 1));
   }
 
   /**
@@ -228,7 +242,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
     const legs = await readEffectiveLegs(manager, tenantId, [interfaceId]);
     const facts: Facts = {
       interface: now.label, fields, changed: preview.route_changed, instances: { total: 0, rows: [] }, bindings: { total: 0, rows: [] }, links: 0,
-      unlinked: { count: 0, names: null }, manual: 0, kept: { definitions: [], configs: [] }, legs: [], moved: [], removed: [], confirm: preview.requires_confirmation,
+      unlinked: { count: 0, names: null }, manual: 0, kept: { definitions: [], configs: [] }, legs: [], moved: { total: 0, rows: [] }, removed: { total: 0, rows: [] }, confirm: preview.requires_confirmation,
     };
     if (!preview.route_changed) return facts;
     const removed = (table: string) => new Set(preview.removes.filter((item) => item.table === table).map((item) => item.id));
@@ -240,11 +254,16 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
     const bindings = bound.rows.filter((row) => removed('interface_bindings').has(row.id)).sort((a, b) => (order.indexOf(a.instance ?? '') - order.indexOf(b.instance ?? ''))
       || ((legOrder.get(a.leg_id) ?? 0) - (legOrder.get(b.leg_id) ?? 0)) || (a.id < b.id ? -1 : 1));
     const { ids: unlinked, count } = preview.connections_unlinked;
+    // The first connections by name; the count says the rest.
     const names: string[] = card.rights.connections && unlinked?.length ? (await manager.query(
-      `SELECT concat_ws(' - ', connection_reference, name) AS label FROM connections WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY 1`,
+      `SELECT concat_ws(' - ', connection_reference, name) AS label FROM connections WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY 1 LIMIT ${NAMED}`,
       [tenantId, unlinked])).map((row: { label: string }) => row.label) : [];
-    const rules = new Map((await this.readRules(context, preview, new Map(legs.map((leg) => [leg.id, leg])))).map((rule) => [rule.id, rule]));
+    const rules = await this.readRules(context, preview, new Map(legs.map((leg) => [leg.id, leg])));
     const unique = (values: Array<string | null>) => [...new Set(values.filter((value): value is string => !!value))].sort((a, b) => a.localeCompare(b));
+    const moves = new Map(preview.updates.filter((item) => item.table === 'interface_mapping_rules').map((item) => [item.id, String(item.leg_type)]));
+    const drops = removed('interface_mapping_rules');
+    const moved = rules.filter((rule) => moves.has(rule.id)).map((rule) => ({ title: rule.title, from: rule.leg, to: moves.get(rule.id)! }));
+    const dropped = rules.filter((rule) => drops.has(rule.id)).map((rule) => ({ title: rule.title, from: rule.leg }));
     return {
       ...facts, instances: { total: instances.size, rows: titles.slice(0, NAMED) },
       bindings: { total: bindings.length, rows: bindings.slice(0, NAMED).map((row) => ({ instance: row.instance ? bound.titles.get(row.instance) ?? null : null, leg: row.leg,
@@ -253,9 +272,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
       manual: await readRiskModeReturns(context, bindings.map((row) => row.id)),
       kept: { definitions: unique(legs.map((leg) => (leg.shared_leg_id ? leg.shared_leg_name : null))), configs: unique(bindings.map((row) => row.config_of)) },
       legs: ROUTE_LEGS[preview.command.integration_route_type ?? 'direct'],
-      moved: preview.updates.filter((item) => item.table === 'interface_mapping_rules')
-        .map((item) => ({ title: rules.get(item.id)?.title ?? '?', from: rules.get(item.id)?.leg ?? '?', to: String(item.leg_type) })).sort((a, b) => a.title.localeCompare(b.title)),
-      removed: [...removed('interface_mapping_rules')].map((id) => ({ title: rules.get(id)?.title ?? '?', from: rules.get(id)?.leg ?? '?' })).sort((a, b) => a.title.localeCompare(b.title)),
+      moved: { total: moves.size, rows: moved.slice(0, NAMED) }, removed: { total: drops.size, rows: dropped.slice(0, NAMED) },
     };
   }
 
@@ -278,8 +295,8 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
       instances: { total: facts.instances.total, rows: facts.instances.rows.map(title) },
       bindings: { total: facts.bindings.total, rows: facts.bindings.rows.map((row) => `${row.instance ? `${title(row.instance)}${colon} ` : ''}${leg(row.leg)}${colon} `
         + `${deployment(row.source)} → ${deployment(row.target)}`) },
-      moved: facts.moved.map((row) => `${quoted(language, row.title)} (${leg(row.from)}) → ${leg(row.to)}`),
-      removed: facts.removed.map((row) => `${quoted(language, row.title)} (${leg(row.from)})`),
+      moved: { total: facts.moved.total, rows: facts.moved.rows.map((row) => `${interfaceRouteRuleText(language, row.title)} (${leg(row.from)}) → ${leg(row.to)}`) },
+      removed: { total: facts.removed.total, rows: facts.removed.rows.map((row) => `${interfaceRouteRuleText(language, row.title)} (${leg(row.from)})`) },
     });
     const errorMessage = preview.status === 'failed' && refusal ? interfaceChangeRefusalText(language, refusal.kind === 'stale' ? { kind: 'stale' } : { kind: refusal.kind }) : undefined;
     const action = interfaceRouteActionText(language, card.interface_ref);
@@ -316,7 +333,15 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
       fresh = await this.changes.preview({ command }, reader, { manager: context.manager }) as InterfaceRouteChangePreview;
     } catch (error) {
       // A command the card made, now refused as malformed: its mapping rules met a route type changed meanwhile.
-      if (error instanceof HttpException && codedErrorOf(error).code === 'INTERFACE_COMMAND_INVALID') throw staleInterfaceCard();
+      const code = error instanceof HttpException ? codedErrorOf(error).code : null;
+      if (code === 'INTERFACE_COMMAND_INVALID') throw staleInterfaceCard();
+      // A rule of the card no longer limited to a leg (moved to every leg) is not found by the command, but it is still there.
+      if (code === 'INTERFACE_MAPPING_RULE_NOT_FOUND') {
+        const ids = Object.keys((command.mapping_rule_legs ?? {}) as Record<string, string>);
+        const [row] = await context.manager.query('SELECT count(*)::int AS n FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 AND id = ANY($3::uuid[])',
+          [context.tenantId, command.interface_id, ids]);
+        if (ids.length && Number(row?.n) === ids.length) throw staleInterfaceCard();
+      }
       throw error;
     }
     const companies = card.facts.bindings.rows.some((row) => [row.source, row.target].some((end) => !end.alone && !!end.companies?.length));
@@ -363,7 +388,7 @@ async function readBindings(context: AiExecutionContextWithManager, interfaceId:
  */
 function choose(rules: Rule[], input: Input, route: RouteType, intf: string): Record<string, string> {
   const legs = ROUTE_LEGS[route];
-  const listed = (rows: Rule[]) => [...rows.slice(0, NAMED).map((rule) => `"${rule.title}" (${rule.leg} leg)`),
+  const listed = (rows: Rule[]) => [...rows.slice(0, NAMED).map((rule) => `${rule.title ? `"${rule.title}"` : 'a rule without a title'} (${rule.leg} leg)`),
     ...(rows.length > NAMED ? [`and ${rows.length - NAMED} more`] : [])].join(', ');
   const allowed = (to: string) => {
     if (to !== 'remove' && !legs.includes(to)) throw new BadRequestException(`The new route has no ${to} leg: its legs are ${legs.join(', ')}; or remove the rule.`);
@@ -393,7 +418,8 @@ function choose(rules: Rule[], input: Input, route: RouteType, intf: string): Re
   if (open.length) {
     throw new BadRequestException(`The new route type replaces the legs of ${intf}: each mapping rule limited to one of them moves to a leg of the new route `
       + `(${legs.join(', ')}) or is removed, as the person chooses; nothing is removed by default. Ask the person, then give each one in mapping_rules: `
-      + `${listed(open)}; nothing was prepared.`);
+      + `${listed(open)}${open.some((rule) => !rule.title) ? '. A rule without a title cannot be named: give its choice with other_rules, '
+        + 'which applies to every rule not named in mapping_rules' : ''}; nothing was prepared.`);
   }
   return choices;
 }

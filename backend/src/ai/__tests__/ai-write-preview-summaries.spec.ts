@@ -880,7 +880,7 @@ function testInterfaceRouteCards() {
   const operation = make(ChangeInterfaceRouteAiMutationOperation);
   const end = (application: string, environment: string) => ({ id: 'd', application, environment, name: null, companies: null, shared: false, alone: true });
   const empty = { instances: { total: 0, rows: [] }, bindings: { total: 0, rows: [] }, links: 0, unlinked: { count: 0, names: null }, manual: 0,
-    kept: { definitions: [], configs: [] }, legs: [], moved: [], removed: [] };
+    kept: { definitions: [], configs: [] }, legs: [], moved: { total: 0, rows: [] }, removed: { total: 0, rows: [] } };
   const card = (facts: Record<string, unknown>) => preview({ tool_name: 'change_interface_route', target_entity_type: 'interfaces', current_values: { card: {
     interface_ref: 'INT-4', interface_title: 'INT-4 - Stock', command: {}, rights: { companies: false, connections: true }, facts: { interface: 'INT-4 - Stock', ...empty, ...facts } } } });
   const apps = card({ changed: false, confirm: false, fields: [{ field: 'target', before: ['APP-3 - Warehouse'], after: ['APP-7 - Store'] },
@@ -895,20 +895,20 @@ function testInterfaceRouteCards() {
     instances: { total: 2, rows: [{ environment: 'prod', name: null }, { environment: 'qa', name: 'North' }] },
     bindings: { total: 21, rows: [{ instance: { environment: 'prod', name: null }, leg: 'extract', source: end('APP-1 - ERP', 'prod'), target: end('APP-2 - Hub', 'prod') }] },
     links: 1, unlinked: { count: 1, names: ['CON-1 - Bus'] }, manual: 1, kept: { definitions: ['ERP feed'], configs: ['Hub out'] }, legs: ['direct'],
-    moved: [{ title: 'Codes', from: 'extract', to: 'direct' }], removed: [{ title: 'Dates', from: 'load' }] });
+    moved: { total: 30, rows: [{ title: 'Codes', from: 'extract', to: 'direct' }] }, removed: { total: 2, rows: [{ title: '', from: 'extract' }, { title: 'Dates', from: 'load' }] } });
   assert.equal(operation.presentPreview(route, 'fr').changes.interface_route.to, 'Type de route : Via middleware → Direct.'
     + '\n\nInstances supprimées : 2\n- Prod\n- QA « North »'
     + '\n\nLiaisons supprimées : 21\n- Prod : Extraction : APP-1 - ERP · Prod → APP-2 - Hub · Prod\n- et 20 autres'
-    + '\n\nLiens réseau privés de ces liaisons supprimés : 1'
-    + "\n\nConnexions réseau qui n'ont plus aucun lien d'interface : 1 (CON-1 - Bus)"
-    + '\n\nConnexions qui ne sont plus liées à une interface, de nouveau en risque manuel : 1'
-    + "\n\nConservées pour les autres interfaces qui les emploient : demi-interface « ERP feed », configuration partagée de « Hub out »."
-    + '\n\nLes tronçons actuels, avec leur type de déclencheur, leur modèle, leur format et leur nom du job, sont remplacés par les tronçons de la nouvelle route : Direct.'
-    + '\n\nRègles de mappage déplacées vers un tronçon de la nouvelle route : 1\n- « Codes » (Extraction) → Direct'
-    + '\n\nRègles de mappage supprimées : 1\n- « Dates » (Chargement)'
+    + '\n\nLiens réseau privés de ces liaisons supprimés : 1.'
+    + "\n\nConnexions réseau qui n'ont plus aucun lien d'interface : 1 (CON-1 - Bus)."
+    + '\n\nConnexions qui ne sont plus liées à une interface, de nouveau en risque manuel : 1.'
+    + '\n\nÉléments partagés conservés : demi-interface « ERP feed », configuration partagée de « Hub out ».'
+    + '\n\nLes tronçons actuels, avec leur type de déclencheur, leur modèle, leur format et leur nom de job, sont remplacés par les tronçons de la nouvelle route : Direct.'
+    + '\n\nRègles de mappage déplacées vers un tronçon de la nouvelle route : 30\n- « Codes » (Extraction) → Direct\n- et 29 autres'
+    + '\n\nRègles de mappage supprimées : 2\n- règle de mappage sans titre (Extraction)\n- « Dates » (Chargement)'
     + "\n\nL'approbation confirme les changements ci-dessus.\n\nKad ne peut pas annuler cette modification.");
-  assert.match(String(operation.presentPreview(route, 'de').changes.interface_route.to), /^Routentyp: Über Middleware → Direkt\.\n\nEntfernte Instanzen: 2\n- Prod\n- QA „North“\n\nEntfernte Bindungen: 21\n- Prod: Extraktion: .+\n- und 20 weitere\n\n.+\n\nZuordnungsregeln, verschoben auf einen Abschnitt der neuen Route: 1\n- „Codes“ \(Extraktion\) → Direkt\n\nEntfernte Zuordnungsregeln: 1\n- „Dates“ \(Laden\)\n\n.+\n\nKad kann diese Änderung nicht rückgängig machen\.$/s);
-  assert.match(String(operation.presentPreview(route, 'es').changes.interface_route.to), /^Tipo de ruta: Vía middleware → Directo\.\n\nInstancias eliminadas: 2\n.+Conservados para las otras interfaces que los usan: media interfaz «ERP feed», configuración compartida de «Hub out»\.\n\n.+Reglas de mapeo eliminadas: 1\n- «Dates» \(Carga\)\n\n/s);
+  assert.match(String(operation.presentPreview(route, 'de').changes.interface_route.to), /^Routentyp: Über Middleware → Direkt\.\n\nEntfernte Instanzen: 2\n- Prod\n- QA „North“\n\nEntfernte Bindungen: 21\n- Prod: Extraktion: .+\n- und 20 weitere\n\n.+\n\nGemeinsame Elemente bleiben erhalten: Halbschnittstelle „ERP feed“, gemeinsame Konfiguration von „Hub out“\.\n\n.+Zuordnungsregeln, verschoben auf einen Abschnitt der neuen Route: 30\n- „Codes“ \(Extraktion\) → Direkt\n- und 29 weitere\n\nEntfernte Zuordnungsregeln: 2\n- Zuordnungsregel ohne Titel \(Extraktion\)\n- „Dates“ \(Laden\)\n\n.+\n\nKad kann diese Änderung nicht rückgängig machen\.$/s);
+  assert.match(String(operation.presentPreview(route, 'es').changes.interface_route.to), /^Tipo de ruta: Vía middleware → Directo\.\n\nInstancias eliminadas: 2\n.+Elementos compartidos conservados: media interfaz «ERP feed», configuración compartida de «Hub out»\.\n\n.+Reglas de mapeo eliminadas: 2\n- regla de mapeo sin título \(Extracción\)\n- «Dates» \(Carga\)\n\n/s);
   assert.equal(summary(operation, route, 'es'), 'Cambio de la ruta de INT-4.');
   const failed = preview({ ...route, status: 'failed', error_message: 'The interface no longer allows this change, so nothing was changed.',
     current_values: { ...route.current_values, interface_change_refusal: { kind: 'company_outside' } } });

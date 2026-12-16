@@ -1,7 +1,7 @@
 import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { takenRefusal } from '../../common/duplicate-name';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, Raw, Repository } from 'typeorm';
 import { AuditService } from '../../audit/audit.service';
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
@@ -179,7 +179,10 @@ export class InterfaceMappingsService {
   }
 
   private async ensureMappingRule(ruleId: string, manager?: EntityManager) {
-    const rule = await this.getRuleRepo(manager).findOne({ where: { id: ruleId } as any });
+    // The tenant of the request's transaction, named explicitly besides its row policy.
+    const rule = await this.getRuleRepo(manager).findOne({
+      where: { id: ruleId, tenant_id: Raw((column) => `${column} = current_setting('app.current_tenant', true)::uuid`) } as any,
+    });
     if (!rule) throw new NotFoundException('Mapping rule not found');
     return rule;
   }

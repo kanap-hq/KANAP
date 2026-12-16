@@ -16,7 +16,11 @@ import { DataSource, QueryRunner } from 'typeorm';
 // - The applications alone: nothing removed; each blocker named (binding, half-interface, company with the right
 //   on companies only) with the way out; nothing to change.
 // - Every change between the card and its approval refuses without writing or auditing, some caught by the tool's
-//   own reading only (an application, the interface or a connection renamed); a second approval.
+//   own reading only (an application, a deployment, the interface or a connection renamed, a deployment's companies, a
+//   connection back to manual risk); a mapping rule moved to every leg is that change too; a second approval.
+// - Long lists: the first twenty connections and mapping rules named, the rest counted; the statements of a card and of
+//   its approval do not grow with the mapping rules.
+// - update_business_record: a route card prepared switch off and approved on writes nothing.
 // - Profiles: reader, restricted Business Contributor, member without Companies and Infrastructure (nothing named:
 //   card, refusal, stored data), rights lost before the approval, another tenant; coded refusals in their sentence;
 //   the switch off.
@@ -38,6 +42,8 @@ const STALE = 'The interface changed since this card was prepared, so nothing wa
 const REFUSED = 'The interface no longer allows this change, so nothing was changed.';
 const READ_RIGHT = 'You no longer have the right to read the companies or the connections this card names, so nothing was changed.';
 const UNDO = 'Kad cannot undo this change.';
+const RECORD_ROUTE = 'The route of an interface now has its own card, so nothing was changed. '
+  + 'Ask Kad to change the route of the interface: its card shows what the change removes.';
 const WAY = 'Change or remove what blocks first (a binding with change_interface_instances, a half-interface with change_interface_sharing, '
   + 'the companies of the interface on its page), or keep the current applications; nothing was prepared.';
 
@@ -106,6 +112,7 @@ async function seedGraph(harness: Harness, runner: QueryRunner): Promise<Seed> {
   const apps = { erp: `ERP ${t}`, hub: `Hub ${t}`, wh: `Warehouse ${t}`, store: `Store ${t}` };
   const appIds = {} as Seed['appIds'];
   for (const [key, name] of Object.entries(apps)) appIds[key as keyof typeof apps] = await one(runner, 'INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, name]);
+  await runner.query('UPDATE applications SET etl_enabled = true WHERE tenant_id = $1 AND id = $2', [tenantId, appIds.hub]);
   const deployments: Record<string, string> = {};
   for (const key of Object.keys(apps)) {
     for (const environment of ['prod', 'qa']) {
@@ -245,6 +252,8 @@ async function testRouteType(harness: Harness) {
     await rejects(() => execute({ ...direct(seed), mapping_rules: [{ rule: 'Codes', to: 'extract' }] }), 'The new route has no extract leg: its legs are direct; or remove the rule.');
     await rejects(() => execute({ ...direct(seed), mapping_rules: [{ rule: 'General', to: 'direct' }] }), /^No mapping rule titled "General" among those the new route type removes or moves: /);
     await rejects(() => execute({ interface: seed.a.ref, target: seed.apps.store, other_rules: 'remove' }), 'Mapping rules move only with a new route type, which replaces the legs; nothing was prepared.');
+    await rejects(() => execute({ ...direct(seed), middleware: [seed.apps.hub] }),
+      'A direct route has no middleware applications: give middleware only with the route type via_middleware; nothing was prepared.');
     // Two rules of one title on two legs: the leg tells them apart.
     await runner.query('UPDATE interface_mapping_rules SET title = $3 WHERE tenant_id = $1 AND id = $2', [seed.tenantId, seed.rules.dates, 'Codes']);
     await rejects(() => execute({ ...direct(seed), mapping_rules: [{ rule: 'Codes', to: 'direct' }] }),
@@ -253,15 +262,17 @@ async function testRouteType(harness: Harness) {
 
     const preview = await card(harness, ctx, direct(seed));
     assert.equal(preview.summary, `Change the route of ${seed.a.ref}.`);
-    assert.equal(textOf(preview), 'Route type: Via middleware → Direct.\n\nInstances removed: 2\n- Prod\n- QA "North"\n\nBindings removed: 3\n'
+    // The new direct route clears the middleware, as the page does.
+    assert.equal(textOf(preview), `Route type: Via middleware → Direct.\nMiddleware applications: APP-2 - ${seed.apps.hub} → none.\n\n`
+      + 'Instances removed: 2\n- Prod\n- QA "North"\n\nBindings removed: 3\n'
       + `- Prod: Extract: ${deployment(seed, 'erp')} → ${deployment(seed, 'hub')}\n- Prod: Load: ${deployment(seed, 'hub')} → ${deployment(seed, 'wh')}\n`
-      + `- QA "North": Extract: ${deployment(seed, 'erp', 'QA')} → ${deployment(seed, 'hub', 'QA')}\n\nPrivate network links of these bindings removed: 1\n\n`
-      + 'Network connections left without any interface link: 1 (CON-1 - Bus)\n\nConnections left without a link to an interface, back to manual risk: 1\n\n'
-      + 'Kept for the other interfaces that use them: half-interface "ERP feed".\n\nThe current legs, with their trigger type, pattern, format and job name, '
+      + `- QA "North": Extract: ${deployment(seed, 'erp', 'QA')} → ${deployment(seed, 'hub', 'QA')}\n\nPrivate network links of these bindings removed: 1.\n\n`
+      + 'Network connections left without any interface link: 1 (CON-1 - Bus).\n\nConnections left without a link to an interface, back to manual risk: 1.\n\n'
+      + 'Shared items kept: half-interface "ERP feed".\n\nThe current legs, with their trigger type, pattern, format and job name, '
       + 'are replaced by the legs of the new route: Direct.\n\nMapping rules moved to a leg of the new route: 1\n- "Codes" (Extract) → Direct\n\n'
       + `Mapping rules removed: 1\n- "Dates" (Load)\n\nApproving confirms the changes above.\n\n${UNDO}`);
     assert.match(harness.operation.presentPreview(await storedPreview(runner, preview.preview_id), 'fr').changes.interface_route.to,
-      /^Type de route : Via middleware → Direct\.\n\nInstances supprimées : 2\n- Prod\n- QA « North »\n\nLiaisons supprimées : 3\n/);
+      /^Type de route : Via middleware → Direct\.\nApplications middleware : APP-2 - Hub \w+ → aucune\.\n\nInstances supprimées : 2\n- Prod\n- QA « North »\n\nLiaisons supprimées : 3\n/);
     const done = await harness.previews.executePreview(ctx, preview.preview_id) as any;
     assert.equal(done.status, 'executed', done.error_message);
     assert.equal(done.summary, `Route of ${seed.a.ref} changed.`);
@@ -274,10 +285,11 @@ async function testRouteType(harness: Harness) {
         (SELECT risk_mode FROM connections WHERE tenant_id = i.tenant_id AND id = $3) AS risk,
         (SELECT json_agg(json_build_array(r.title, l.leg_type) ORDER BY r.title) FROM interface_mapping_rules r
            LEFT JOIN interface_legs l ON l.tenant_id = r.tenant_id AND l.id = r.applies_to_leg_id WHERE r.tenant_id = i.tenant_id AND r.interface_id = i.id) AS rules,
-        (SELECT count(*)::int FROM interface_shared_legs WHERE tenant_id = i.tenant_id AND id = $4) AS definition
+        (SELECT count(*)::int FROM interface_shared_legs WHERE tenant_id = i.tenant_id AND id = $4) AS definition,
+        (SELECT count(*)::int FROM interface_middleware_applications WHERE tenant_id = i.tenant_id AND interface_id = i.id) AS middleware
       FROM interfaces i WHERE i.tenant_id = $1 AND i.id = $2`, [seed.tenantId, seed.a.id, seed.bus, seed.definition]);
     assert.deepEqual(row, { route: 'direct', legs: ['direct'], instances: 0, bindings: 0, links: 0, risk: 'manual',
-      rules: [['Codes', 'direct'], ['General', null]], definition: 1 });
+      rules: [['Codes', 'direct'], ['General', null]], definition: 1, middleware: 0 });
     assert.deepEqual(await audited(runner, seed, preview.preview_id), [['connections', 'update'], ['interface_bindings', 'delete'], ['interface_bindings', 'delete'],
       ['interface_bindings', 'delete'], ['interface_connection_links', 'delete'], ['interface_instances', 'delete'], ['interface_instances', 'delete'],
       ['interface_mapping_rules', 'delete'], ['interface_mapping_rules', 'update'], ['interfaces', 'update']]);
@@ -295,6 +307,9 @@ async function testApplications(harness: Harness) {
       `${seed.a.label} already has this route type, these applications and these middleware applications: nothing to change; nothing was prepared.`);
     await rejects(() => execute({ interface: seed.a.ref, target: `Nowhere ${seed.t}` }), /^No applications found matching/);
     await rejects(() => execute({ interface: seed.elsewhere.name, target: seed.apps.store }), /^No interfaces found matching/);
+    // Only what the page's selector offers is a middleware: an application marked for data integration.
+    await rejects(() => execute({ interface: seed.c.ref, middleware: [seed.apps.hub, seed.apps.store] }), `APP-4 - ${seed.apps.store} is not offered as middleware: `
+      + 'only an application marked "Data integration / ETL" on its page is; nothing was prepared.');
     // A binding the new target no longer fits, named with its instance and deployments, and the way out.
     await rejects(() => execute({ interface: seed.a.ref, target: seed.apps.store }), `This change cannot be made. load binding of the instance Prod: `
       + `The target deployment "${deployment(seed, 'wh')}" is not a deployment of the application of its end. ${WAY}`);
@@ -351,8 +366,21 @@ async function testDriftBetweenCardAndApproval(harness: Harness) {
     ['the interface renamed', sql(`UPDATE interfaces SET name = 'Renamed' WHERE tenant_id = $1 AND id = $2`, (seed) => [seed.tenantId, seed.a.id])],
     ['a connection renamed', sql(`UPDATE connections SET name = 'Renamed bus' WHERE tenant_id = $1 AND id = $2`, (seed) => [seed.tenantId, seed.bus])],
     ['a mapping rule renamed', sql(`UPDATE interface_mapping_rules SET title = 'Codes 2' WHERE tenant_id = $1 AND id = $2`, (seed) => [seed.tenantId, seed.rules.codes])],
+    ['a deployment renamed', sql(`UPDATE app_instances SET name = 'Blue' WHERE tenant_id = $1 AND id = $2`, (seed) => [seed.tenantId, seed.deployments['erp:prod']])],
+    ['a connection back to manual risk', sql(`UPDATE connections SET risk_mode = 'manual' WHERE tenant_id = $1 AND id = $2`, (seed) => [seed.tenantId, seed.bus])],
+    ['the companies of a deployment changed', async (runner, seed) => {
+      const company = await one(runner, `INSERT INTO companies (tenant_id, name, city, country_iso) VALUES ($1, 'Acme South', 'Lyon', 'FR') RETURNING id`, [seed.tenantId]);
+      await runner.query('INSERT INTO app_instance_companies (tenant_id, app_instance_id, application_id, company_id) VALUES ($1, $2, $3, $4)',
+        [seed.tenantId, seed.deployments['erp:prod'], seed.appIds.erp, company]);
+    }],
+    // The command no longer finds a rule moved to every leg: still the change of an ordinary drift.
+    ['a moved mapping rule now on every leg', sql(`UPDATE interface_mapping_rules SET applies_to_leg_id = NULL WHERE tenant_id = $1 AND id = $2`,
+      (seed) => [seed.tenantId, seed.rules.codes])],
+    ['a moved mapping rule deleted', sql('DELETE FROM interface_mapping_rules WHERE tenant_id = $1 AND id = $2', (seed) => [seed.tenantId, seed.rules.codes])],
   ];
-  const toolOnly = new Set(['an application renamed', 'the interface renamed', 'a connection renamed']);
+  const toolOnly = new Set(['an application renamed', 'the interface renamed', 'a connection renamed', 'a deployment renamed', 'a connection back to manual risk',
+    'the companies of a deployment changed', 'a moved mapping rule now on every leg']);
+  const gone = `${REFUSED} A mapping rule of this change no longer exists: prepare the card again.`;
   for (const [what, drift] of cases) {
     await withSeed(harness, async (runner, seed) => {
       const ctx = context(seed, runner, seed.users.member);
@@ -364,6 +392,7 @@ async function testDriftBetweenCardAndApproval(harness: Harness) {
       assert.ok(failed.error_message === STALE || failed.error_message.startsWith(REFUSED), `${what}: ${failed.error_message}`);
       assert.ok(!/INTERFACE_|[0-9a-f]{8}-[0-9a-f]{4}/.test(failed.error_message), 'no code, no id');
       if (toolOnly.has(what)) assert.equal(failed.error_message, STALE, what);
+      if (what === 'a moved mapping rule deleted') assert.equal(failed.error_message, gone, what);
       assert.deepEqual(await state(runner, seed), before, `${what}: nothing written nor audited`);
     });
   }
@@ -404,7 +433,7 @@ async function testRights(harness: Harness) {
     // A member without Companies or Infrastructure: the connections counted, none named, on the card and in what it keeps.
     const bare = context(seed, runner, seed.users.bare);
     const counted = await card(harness, bare, direct(seed));
-    assert.match(textOf(counted), /\n\nNetwork connections left without any interface link: 1\n\n/);
+    assert.match(textOf(counted), /\n\nNetwork connections left without any interface link: 1\.\n\n/);
     for (const text of [textOf(counted), JSON.stringify((await storedPreview(runner, counted.preview_id)).current_values)]) assert.ok(!/Bus|CON-1/.test(text), text);
     // The right to change interfaces lost before the approval.
     await runner.query(`UPDATE role_permissions SET level = 'reader' WHERE tenant_id = $1 AND role_id = $2 AND resource = 'applications'`, [seed.tenantId, seed.roles.bare]);
@@ -474,6 +503,85 @@ async function testSwitchOff(harness: Harness) {
   });
 }
 
+/**
+ * Long lists: 25 connections left unlinked and 30 mapping rules (one without a title), the first twenty named and the rest
+ * counted. The statements of a card and of its approval's reading do not grow with the mapping rules.
+ */
+async function testCapsAndStatements(harness: Harness) {
+  const counted = async (runner: QueryRunner, fn: () => Promise<unknown>) => {
+    const query = runner.query.bind(runner);
+    let count = 0;
+    (runner as any).query = (...args: any[]) => { count += 1; return (query as any)(...args); };
+    try { await fn(); } finally { (runner as any).query = query; }
+    return count;
+  };
+  const scenario = (extraRules: number) => {
+    const result = { card: 0, approval: 0, text: '', refusal: '' };
+    return withSeed(harness, async (runner, seed) => {
+      const ctx = context(seed, runner, seed.users.member);
+      await ensureConversation(ctx);
+      const load = String((await runner.query(`SELECT b.id FROM interface_bindings b JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
+        WHERE b.tenant_id = $1 AND b.interface_instance_id = $2 AND l.leg_type = 'load'`, [seed.tenantId, seed.prod]))[0].id);
+      await runner.query(`WITH c AS (INSERT INTO connections (tenant_id, connection_reference, name, topology, risk_mode)
+          SELECT $1, 'CON-' || n, 'Link ' || n, 'server_to_server', 'derived' FROM generate_series(2, 25) n RETURNING id)
+        INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) SELECT $1, $2, id FROM c`, [seed.tenantId, load]);
+      if (extraRules) {
+        await runner.query(`INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, applies_to_leg_id)
+          SELECT tenant_id, interface_id, mapping_set_id, CASE WHEN n = 1 THEN '' ELSE 'Rule ' || lpad(n::text, 2, '0') END, applies_to_leg_id
+            FROM interface_mapping_rules, generate_series(1, $3) n WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, seed.rules.dates, extraRules]);
+        result.refusal = await rejects(() => harness.tools.execute(ctx, TOOL, { interface: seed.a.ref, route_type: 'direct' }), /nothing was prepared\.$/);
+      }
+      const input = { interface: seed.a.ref, route_type: 'direct', other_rules: 'direct' };
+      let preview: any;
+      result.card = await counted(runner, async () => { preview = await card(harness, ctx, input); });
+      result.text = textOf(preview);
+      const stored = await storedPreview(runner, preview.preview_id);
+      const reader = await require('../mutation/ai-interface-change').interfaceChangeReader(harness.policy, ctx);
+      result.approval = await counted(runner, () => harness.operation.assertCardHolds(ctx, reader, stored));
+    }).then(() => result);
+  };
+  const few = await scenario(0);
+  const many = await scenario(28);
+  assert.deepEqual([many.card, many.approval], [few.card, few.approval], 'the statements do not grow with the mapping rules');
+  assert.match(many.text, /\n\nNetwork connections left without any interface link: 25 \((?:CON-\d+ - [A-Za-z ]+\d*, ){20}and 5 more\)\.\n\n/);
+  assert.match(many.text, /\n\nMapping rules moved to a leg of the new route: 30\n- mapping rule without a title \(Load\) → Direct\n(?:- .+\n){19}- and 10 more\n\n/);
+  // A rule without a title is listed, with the way to place it.
+  assert.match(many.refusal, /in mapping_rules: a rule without a title \(load leg\), "Codes" \(extract leg\), "Dates" \(load leg\), .+, and 10 more\. A rule without a title cannot be named: give its choice with other_rules, which applies to every rule not named in mapping_rules; nothing was prepared\.$/);
+}
+
+/** update_business_record on a simple interface (one instance, one binding, nothing shared): prepared switch off, approved on, nothing written. */
+async function testRecordFieldsAtApproval(harness: Harness) {
+  await withSeed(harness, async (runner, seed) => {
+    const ctx = context(seed, runner, seed.users.member);
+    await ensureConversation(ctx);
+    const instance = await one(runner, `INSERT INTO interface_instances (tenant_id, interface_id, environment, name, lifecycle) VALUES ($1, $2, 'prod', null, 'active') RETURNING id`,
+      [seed.tenantId, seed.c.id]);
+    await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id, status)
+      VALUES ($1, $2, $3, $4, 'prod', $5, $6, 'active')`, [seed.tenantId, seed.c.id, instance, await legOf(runner, seed.tenantId, seed.c, 'extract'),
+      seed.deployments['erp:prod'], seed.deployments['hub:prod']]);
+    const record = (fields: Record<string, unknown>) => harness.tools.execute(ctx, 'update_business_record', { entity_type: 'interfaces', ref: seed.c.ref, fields }) as any;
+    const prepared: any[] = [];
+    harness.features.INTERFACE_TARGET_MODEL = false;
+    try {
+      for (const fields of [{ integration_route_type: 'direct' }, { name: `Results renamed ${seed.t}`, target_application: seed.apps.store }]) {
+        const preview = await record(fields);
+        assert.equal(preview.status, 'pending');
+        prepared.push(preview);
+      }
+    } finally {
+      harness.features.INTERFACE_TARGET_MODEL = true;
+    }
+    const before = await state(runner, seed);
+    for (const preview of prepared) {
+      const failed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
+      assert.deepEqual([failed.status, failed.error_message, failed.error_is_technical], ['failed', RECORD_ROUTE, false]);
+    }
+    assert.deepEqual(await state(runner, seed), before, 'nothing written nor audited');
+    assert.equal(require('../ai-write-texts').previewErrorText('fr', RECORD_ROUTE), "La route d'une interface a désormais sa propre carte : rien n'a été modifié. "
+      + "Demandez à Kad de changer la route de l'interface : sa carte montre ce que le changement supprime.");
+  });
+}
+
 async function run() {
   const harness = await createHarness();
   const before = harness.features.INTERFACE_TARGET_MODEL;
@@ -485,6 +593,8 @@ async function run() {
     await testRights(harness);
     await testCodedRefusals(harness);
     await testSwitchOff(harness);
+    await testCapsAndStatements(harness);
+    await testRecordFieldsAtApproval(harness);
   } finally {
     harness.features.INTERFACE_TARGET_MODEL = before;
     await harness.app.close();

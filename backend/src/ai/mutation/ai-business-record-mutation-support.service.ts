@@ -79,6 +79,7 @@ import { IncidentsService } from '../../incidents/services/incidents.service';
 import { givenMembership, memberLabel, memberNotFound, pickMemberByParent, PORTFOLIO_PAIRS, settleRecordMembership } from '../../common/record-membership';
 import {
   AiWriteLanguage,
+  INTERFACE_ROUTE_FIELDS_APPROVAL_MESSAGE,
   INTERFACE_ROUTE_FIELDS_MESSAGE,
   PREVIEW_INCIDENT_REVIEW_LOCKED_MESSAGE,
   incidentClosureWarning,
@@ -2712,6 +2713,10 @@ export class AiBusinessRecordMutationSupportService {
     }
     if (action !== 'update') throw new BadRequestException('Unsupported business record mutation action.');
     if (!preview.target_entity_id) throw new BadRequestException('Preview is missing the target record.');
+    // Switch on, an interface's route is left to its own card at the approval too: a card prepared while it was off writes nothing.
+    if (Features.INTERFACE_TARGET_MODEL && entityType === 'interfaces' && Object.keys(fields).some((name) => INTERFACE_ROUTE_FIELDS.has(name))) {
+      throw new BadRequestException(INTERFACE_ROUTE_FIELDS_APPROVAL_MESSAGE);
+    }
 
     const expectedValues = coerceRecord(preview.current_values?.values, 'current_values.values');
     // A budget line is locked, by its stored nature, before what the preview saw is compared

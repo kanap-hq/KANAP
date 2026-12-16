@@ -1739,6 +1739,9 @@ export const INTERFACE_ROUTE_SCREEN_MESSAGE = 'This change of route reaches shar
 /** To the model: with the interface model on, `update_business_record` leaves an interface's route to `change_interface_route`. */
 export const INTERFACE_ROUTE_FIELDS_MESSAGE = 'The route type, source, target and middleware applications of an interface are changed with change_interface_route, '
   + 'whose card shows what the change removes; nothing was prepared. Change the other fields of the interface without them.';
+/** An `update_business_record` card on an interface's route, prepared while the interface model was off and approved on. */
+export const INTERFACE_ROUTE_FIELDS_APPROVAL_MESSAGE = 'The route of an interface now has its own card, so nothing was changed. '
+  + 'Ask Kad to change the route of the interface: its card shows what the change removes.';
 /**
  * A deployment card that would move the environment of a deployment its interface instances use
  * (IF-D06): neither Kad nor a screen changes it (the Deployments tab disables the environment of an
@@ -1771,6 +1774,11 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
     fr: "Ce changement de route touche des instances partagées ou plusieurs instances de l'interface : rien n'a été modifié. Demandez à Kad de changer la route de l'interface : sa carte montre ce que le changement supprime.",
     de: 'Diese Routenänderung betrifft gemeinsame oder mehrere Instanzen der Schnittstelle, daher wurde nichts geändert. Bitten Sie Kad, die Route der Schnittstelle zu ändern: Seine Karte zeigt, was die Änderung entfernt.',
     es: 'Este cambio de ruta afecta a instancias compartidas o a varias instancias de la interfaz, así que no se ha modificado nada. Pida a Kad que cambie la ruta de la interfaz: su tarjeta muestra lo que elimina el cambio.',
+  },
+  [INTERFACE_ROUTE_FIELDS_APPROVAL_MESSAGE]: {
+    fr: "La route d'une interface a désormais sa propre carte : rien n'a été modifié. Demandez à Kad de changer la route de l'interface : sa carte montre ce que le changement supprime.",
+    de: 'Für die Route einer Schnittstelle gibt es jetzt eine eigene Karte, daher wurde nichts geändert. Bitten Sie Kad, die Route der Schnittstelle zu ändern: Seine Karte zeigt, was die Änderung entfernt.',
+    es: 'La ruta de una interfaz tiene ahora su propia tarjeta, así que no se ha modificado nada. Pida a Kad que cambie la ruta de la interfaz: su tarjeta muestra lo que elimina el cambio.',
   },
   [DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE]: {
     fr: "L'environnement d'un déploiement utilisé par des interfaces ne se change pas : rien n'a été préparé. Créez un déploiement dans l'autre environnement, puis rattachez-y les liaisons des interfaces.",
@@ -2534,37 +2542,42 @@ export type InterfaceRouteField = 'route' | 'source' | 'target' | 'middleware';
 
 const ROUTE_CARD_WORDS: Record<AiWriteLanguage, {
   fields: Record<InterfaceRouteField, string>; action: string; nothing: string; instances: string; bindings: string;
-  links: string; unlinked: string; kept: string; definition: string; config: string; legs: string; moved: string; removed: string;
+  links: string; unlinked: string; kept: string; definition: string; config: string; legs: string; moved: string; removed: string; untitled: string;
 }> = {
   en: { fields: { route: 'Route type', source: 'Source application', target: 'Target application', middleware: 'Middleware applications' },
     action: 'change the route of {r}', nothing: 'Nothing is removed: the instances and their bindings stay.',
     instances: 'Instances removed', bindings: 'Bindings removed', links: 'Private network links of these bindings removed',
-    unlinked: 'Network connections left without any interface link', kept: 'Kept for the other interfaces that use them', definition: 'half-interface',
+    unlinked: 'Network connections left without any interface link', kept: 'Shared items kept', definition: 'half-interface',
     config: 'shared configuration of', legs: 'The current legs, with their trigger type, pattern, format and job name, are replaced by the legs of the new route',
-    moved: 'Mapping rules moved to a leg of the new route', removed: 'Mapping rules removed' },
+    moved: 'Mapping rules moved to a leg of the new route', removed: 'Mapping rules removed', untitled: 'mapping rule without a title' },
   fr: { fields: { route: 'Type de route', source: 'Application source', target: 'Application cible', middleware: 'Applications middleware' },
     action: 'changement de la route de {r}', nothing: "Rien n'est supprimé : les instances et leurs liaisons restent.",
     instances: 'Instances supprimées', bindings: 'Liaisons supprimées', links: 'Liens réseau privés de ces liaisons supprimés',
-    unlinked: "Connexions réseau qui n'ont plus aucun lien d'interface", kept: "Conservées pour les autres interfaces qui les emploient", definition: 'demi-interface',
-    config: 'configuration partagée de', legs: 'Les tronçons actuels, avec leur type de déclencheur, leur modèle, leur format et leur nom du job, sont remplacés par les tronçons de la nouvelle route',
-    moved: 'Règles de mappage déplacées vers un tronçon de la nouvelle route', removed: 'Règles de mappage supprimées' },
+    unlinked: "Connexions réseau qui n'ont plus aucun lien d'interface", kept: 'Éléments partagés conservés', definition: 'demi-interface',
+    config: 'configuration partagée de', legs: 'Les tronçons actuels, avec leur type de déclencheur, leur modèle, leur format et leur nom de job, sont remplacés par les tronçons de la nouvelle route',
+    moved: 'Règles de mappage déplacées vers un tronçon de la nouvelle route', removed: 'Règles de mappage supprimées', untitled: 'règle de mappage sans titre' },
   de: { fields: { route: 'Routentyp', source: 'Quellanwendung', target: 'Zielanwendung', middleware: 'Middleware-Anwendungen' },
     action: 'Route von {r} ändern', nothing: 'Nichts wird entfernt: Die Instanzen und ihre Bindungen bleiben erhalten.',
     instances: 'Entfernte Instanzen', bindings: 'Entfernte Bindungen', links: 'Entfernte private Netzwerkverknüpfungen dieser Bindungen',
-    unlinked: 'Netzwerkverbindungen ohne Verknüpfung mit einer Schnittstelle', kept: 'Für die anderen Schnittstellen, die sie nutzen, erhalten', definition: 'Halbschnittstelle',
+    unlinked: 'Netzwerkverbindungen ohne Verknüpfung mit einer Schnittstelle', kept: 'Gemeinsame Elemente bleiben erhalten', definition: 'Halbschnittstelle',
     config: 'gemeinsame Konfiguration von', legs: 'Die aktuellen Abschnitte werden mit Auslösertyp, Muster, Format und Jobname durch die Abschnitte der neuen Route ersetzt',
-    moved: 'Zuordnungsregeln, verschoben auf einen Abschnitt der neuen Route', removed: 'Entfernte Zuordnungsregeln' },
+    moved: 'Zuordnungsregeln, verschoben auf einen Abschnitt der neuen Route', removed: 'Entfernte Zuordnungsregeln', untitled: 'Zuordnungsregel ohne Titel' },
   es: { fields: { route: 'Tipo de ruta', source: 'Aplicación de origen', target: 'Aplicación de destino', middleware: 'Aplicaciones middleware' },
     action: 'cambio de la ruta de {r}', nothing: 'No se elimina nada: las instancias y sus enlaces se conservan.',
     instances: 'Instancias eliminadas', bindings: 'Enlaces eliminados', links: 'Vínculos de red privados de estos enlaces eliminados',
-    unlinked: 'Conexiones de red que quedan sin ningún vínculo de interfaz', kept: 'Conservados para las otras interfaces que los usan', definition: 'media interfaz',
+    unlinked: 'Conexiones de red que quedan sin ningún vínculo de interfaz', kept: 'Elementos compartidos conservados', definition: 'media interfaz',
     config: 'configuración compartida de', legs: 'Los tramos actuales, con su tipo de disparador, patrón, formato y nombre del trabajo, se sustituyen por los tramos de la nueva ruta',
-    moved: 'Reglas de mapeo movidas a un tramo de la nueva ruta', removed: 'Reglas de mapeo eliminadas' },
+    moved: 'Reglas de mapeo movidas a un tramo de la nueva ruta', removed: 'Reglas de mapeo eliminadas', untitled: 'regla de mapeo sin título' },
 };
 
 /** The summary's action of a route card; in English, `done` gives the sentence of an executed card. */
 export function interfaceRouteActionText(language: AiWriteLanguage, ref: string, done = false): string {
   return (language === 'en' && done ? 'Route of {r} changed' : ROUTE_CARD_WORDS[language].action).replace('{r}', () => ref);
+}
+
+/** A mapping rule of a route card: its title quoted, or the words of a rule without one. */
+export function interfaceRouteRuleText(language: AiWriteLanguage, title: string): string {
+  return title ? quoted(language, title) : ROUTE_CARD_WORDS[language].untitled;
 }
 
 /**
@@ -2576,7 +2589,7 @@ export type InterfaceRouteCardText = {
   fields: Array<{ field: InterfaceRouteField; before: string; after: string }>; changed: boolean;
   instances: { total: number; rows: string[] }; bindings: { total: number; rows: string[] }; links: number;
   unlinked: { count: number; names: string[] | null }; manual: number; kept: { definitions: string[]; configs: string[] }; legs: string[];
-  moved: string[]; removed: string[]; confirm: boolean;
+  moved: { total: number; rows: string[] }; removed: { total: number; rows: string[] }; confirm: boolean;
 };
 
 export function interfaceRouteCardText(language: AiWriteLanguage, card: InterfaceRouteCardText): string {
@@ -2591,11 +2604,12 @@ export function interfaceRouteCardText(language: AiWriteLanguage, card: Interfac
   const kept = [...card.kept.definitions.map((name) => `${words.definition} ${quoted(language, name)}`),
     ...card.kept.configs.map((name) => `${words.config} ${quoted(language, name)}`)].map(text);
   return [fields, list(words.instances, card.instances), list(words.bindings, card.bindings),
-    card.links ? `${words.links}${colon} ${card.links}` : null,
-    card.unlinked.count ? `${words.unlinked}${colon} ${card.unlinked.count}${card.unlinked.names ? ` (${card.unlinked.names.map(text).join(', ')})` : ''}` : null,
-    card.manual ? `${CHANGE_CARD_WORDS[language].manual}${colon} ${card.manual}` : null,
+    card.links ? labelled(language, words.links, card.links) : null,
+    card.unlinked.count ? labelled(language, words.unlinked, `${card.unlinked.count}${card.unlinked.names?.length ? ` (${[...card.unlinked.names.map(text),
+      ...(card.unlinked.count > card.unlinked.names.length ? [sharing.more(card.unlinked.count - card.unlinked.names.length)] : [])].join(', ')})` : ''}`) : null,
+    card.manual ? labelled(language, CHANGE_CARD_WORDS[language].manual, card.manual) : null,
     kept.length ? labelled(language, words.kept, kept.join(', ')) : null, labelled(language, words.legs, card.legs.join(', ')),
-    list(words.moved, { total: card.moved.length, rows: card.moved }), list(words.removed, { total: card.removed.length, rows: card.removed }),
+    list(words.moved, card.moved), list(words.removed, card.removed),
     card.confirm ? sharing.confirm : null, sharing.undo].filter(Boolean).join('\n\n');
 }
 

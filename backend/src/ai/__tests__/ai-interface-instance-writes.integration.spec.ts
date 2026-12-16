@@ -40,7 +40,7 @@ const REFUSED = 'The interface no longer allows this change, so nothing was chan
 const BUSY = 'The data this change writes was busy with another operation, so nothing was changed. Approve it again in a moment.';
 const DEPLOYMENT_MOVE = 'The environment of a deployment that interfaces use is not changed, so nothing was prepared. '
   + 'Create a deployment in the other environment, then attach the bindings of the interfaces to it.';
-const ROUTE = 'This change of route reaches shared or several instances of the interface, so nothing was changed. Ask Kad to change the route of the interface: its card shows what the change removes.';
+const ROUTE = 'The route of an interface now has its own card, so nothing was changed. Ask Kad to change the route of the interface: its card shows what the change removes.';
 const ROUTE_FIELDS = 'The route type, source, target and middleware applications of an interface are changed with change_interface_route, '
   + 'whose card shows what the change removes; nothing was prepared. Change the other fields of the interface without them.';
 
@@ -295,7 +295,7 @@ async function testAmbiguityAndRouteRefusal(harness: Harness) {
     } finally {
       harness.features.INTERFACE_TARGET_MODEL = true;
     }
-    // A card prepared off and approved on: the route card's sentence, never the server's.
+    // A card prepared off and approved on: refused before any write, in a sentence that points to the route card.
     const failed = await harness.previews.executePreview(ctx, prepared.preview_id) as any;
     assert.deepEqual([failed.status, failed.error_message, failed.error_is_technical], ['failed', ROUTE, false]);
   });
