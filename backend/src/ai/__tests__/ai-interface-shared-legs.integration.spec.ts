@@ -79,7 +79,7 @@ async function seed(runner: QueryRunner) {
     VALUES ($1, $2, 'extract', 'source', 'middleware', 0, $3)`, [w.tenantId, attached, w.extract]);
   const refs = Object.fromEntries((await runner.query('SELECT id::text AS id, sequential_id FROM applications WHERE tenant_id = $1', [w.tenantId]))
     .map((row: any) => [row.id, row.sequential_id]));
-  const reader = await seedPerson(runner, w.tenantId, { first: 'Rea', last: 'Der' }, { applications: 'reader', companies: 'reader' });
+  const reader = await seedPerson(runner, w.tenantId, { first: 'Rea', last: 'Der' }, { applications: 'reader', companies: 'reader', infrastructure: 'reader' });
   const landscape = await seedPerson(runner, w.tenantId, { first: 'Lan', last: 'Dscape' }, { applications: 'reader' });
   const restricted = await seedPerson(runner, w.tenantId, { first: 'Bea', last: 'Scope' }, { applications: 'member', companies: 'reader' },
     { exactRoleName: 'Business Contributor' });
@@ -94,7 +94,7 @@ async function testList(h: Harness, runner: QueryRunner, w: World) {
   const all = await list();
   assert.deepEqual(names(all), ['Movements', 'Prescriptions', 'Unused orders'], 'every definition, those without interface included');
   assert.equal(all.total, 3);
-  assert.ok(all.shared_leg_note.includes('not read by this family for now'));
+  assert.ok(all.shared_leg_note.includes('names its network links by their connection'));
   const counts = (result: any) => Object.fromEntries(result.items.map((item: any) => [item.label, [item.metadata.interface_count,
     item.metadata.interface_instance_count, item.metadata.usage_count, item.metadata.configuration_count]]));
   // Movements: INT-12 and INT-13 through the northern configuration, INT-12 in QA on its own; the southern one is unused.
@@ -177,7 +177,7 @@ async function testDetail(h: Harness, runner: QueryRunner, w: World) {
 
   // Without the right on companies: withheld with the reason, never "shared" nor empty; the two configurations stay apart by their mark.
   const landscape: any = await h.tools.execute(ctx(runner, w.tenantId, w.landscape.id), 'get_entity_detail', { entity_type: FAMILY, entity_id: w.extract });
-  assert.deepEqual(landscape.fields_withheld.map((entry: any) => entry.field), ['deployments.companies']);
+  assert.deepEqual(landscape.fields_withheld.map((entry: any) => entry.field), ['deployments.companies', 'configurations.network_links']);
   assert.match(landscape.fields_withheld[0].reason, /right on companies/);
   assert.deepEqual(landscape.data.configurations.map((row: any) => [row.configuration, row.source]).sort(),
     [['C1', `${records} · prod`], ['C2', `${records} · prod`]]);
