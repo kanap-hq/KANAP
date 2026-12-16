@@ -8,13 +8,14 @@ import i18n from '../../i18n';
 import { createAppTheme } from '../../config/ThemeContext';
 import { KanapDialogProvider } from '../../components/design';
 import ConnectionWorkspacePage from './ConnectionWorkspacePage';
-import { CONNECTION_ID, LINKS, PRIVATE_BINDING_ID, PRIVATE_LINK_ID, UUID, WITHHELD } from './components/connection-interface-links/connectionInterfaceLinks.testData';
+import { CONNECTION_ID, LINKS, LINKS_WITH_UNUSED, PRIVATE_BINDING_ID, PRIVATE_LINK_ID, UUID, WITHHELD } from './components/connection-interface-links/connectionInterfaceLinks.testData';
 
 const apiGet = vi.hoisted(() => vi.fn());
 const apiDelete = vi.hoisted(() => vi.fn());
+const apiPatch = vi.hoisted(() => vi.fn());
 const features = vi.hoisted(() => ({ interfaceTargetModel: true }));
 
-vi.mock('../../api', () => ({ default: { get: apiGet, patch: vi.fn(), post: vi.fn(), delete: apiDelete } }));
+vi.mock('../../api', () => ({ default: { get: apiGet, patch: apiPatch, post: vi.fn(), delete: apiDelete } }));
 vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features }, isLoading: false }) }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () => ({ data: undefined }) }));
@@ -36,11 +37,19 @@ vi.mock('../../components/MarkdownEditor', () => ({ default: () => null }));
 vi.mock('../../components/fields/MultiChoiceField', () => ({ default: () => null }));
 vi.mock('./workspace/ConnectionEndpointPicker', () => ({ default: () => null }));
 vi.mock('./workspace/ConnectionProtocolsTable', () => ({ default: () => null }));
-vi.mock('./workspace/ConnectionLinkInterfacesDialog', () => ({ default: () => null }));
+// The dialog's own reading is tested apart: here it only says a link was written.
+vi.mock('./workspace/ConnectionLinkInterfacesDialog', () => ({
+  default: (props: { open: boolean; onLinked: (count: number) => void }) => (
+    props.open ? <button type="button" onClick={() => props.onLinked(1)}>linked in the dialog</button> : null
+  ),
+}));
 vi.mock('./workspace/ConnectionPathTab', () => ({ default: () => null }));
 vi.mock('./workspace/ConnectionPropertiesDrawer', () => ({
-  default: (props: { derivedInterfaceCount: number | null; derivedAvailable: boolean }) => (
-    <div data-testid="drawer">{`count:${String(props.derivedInterfaceCount)} available:${String(props.derivedAvailable)}`}</div>
+  default: (props: { derivedInterfaceCount: number | null; derivedAvailable: boolean; onLifecycleChange: (next: string) => void }) => (
+    <div>
+      <div data-testid="drawer">{`count:${String(props.derivedInterfaceCount)} available:${String(props.derivedAvailable)}`}</div>
+      <button type="button" onClick={() => props.onLifecycleChange('retired')}>retire</button>
+    </div>
   ),
 }));
 vi.mock('./workspace/ConnectionMetadataBar', () => ({ default: () => null }));
@@ -106,6 +115,8 @@ function answer(record: unknown, links: () => Promise<unknown>) {
 }
 
 const callsTo = (url: string) => apiGet.mock.calls.filter((call) => call[0] === url);
+const usageReads = () => callsTo(`/connections/${CONNECTION_ID}/interface-links`)
+  .filter((call) => (call[1] as { params?: { view?: string } } | undefined)?.params?.view === 'usages').length;
 // Label and text queries: role queries over the whole tab are too slow for jsdom.
 const deleteDialog = async (name = 'Delete') => {
   fireEvent.click(screen.getAllByLabelText(name)[0]);
@@ -122,6 +133,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
   beforeEach(async () => {
     apiGet.mockReset();
     apiDelete.mockReset();
+    apiPatch.mockReset();
     features.interfaceTargetModel = true;
     await i18n.changeLanguage('en');
   });
@@ -181,10 +193,35 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     renderPage();
     fireEvent.click(await screen.findByLabelText('Unlink interface binding'));
     await waitFor(() => expect(apiDelete).toHaveBeenCalledWith(`/interface-bindings/${PRIVATE_BINDING_ID}/connection-links/${PRIVATE_LINK_ID}`));
+    // The links are read again by their usages after the unlink, then after a link written in the dialog.
+    await waitFor(() => expect(usageReads()).toBe(2));
+    fireEvent.click(screen.getByText('Link existing'));
+    fireEvent.click(await screen.findByText('linked in the dialog'));
+    await waitFor(() => expect(usageReads()).toBe(3));
     // The last 'Stock' is in the links table (the risk derivation lists it first).
     const stock = screen.getAllByText('Stock');
     fireEvent.click(stock[stock.length - 1]);
     expect(await screen.findByText('interface INT-2 environments')).toBeInTheDocument();
+  });
+
+  it('names a shared configuration no instance uses, on a line with nothing to do', async () => {
+    answer(CONNECTION, async () => LINKS_WITH_UNUSED);
+    renderPage();
+    expect(await screen.findByText('Shared configuration · unused')).toBeInTheDocument();
+    expect(screen.getAllByLabelText("Change in the interface's Environments tab")).toHaveLength(3);
+    expect(screen.queryByText('Shared configuration · 0 usages')).toBeNull();
+  });
+
+  it('without Applications, a write keeps the counts withheld (its answer is read without view)', async () => {
+    answer(WITHHELD_CONNECTION, async () => WITHHELD);
+    // `PATCH /connections/:id` answers without `view`: the count of every interface, and no withheld flag.
+    const { derived_interface_instance_count: _i, derived_usage_count: _u, derived_link_count: _l, derived_counts_withheld: _w, ...historical } = CONNECTION;
+    apiPatch.mockResolvedValue({ data: { ...historical, lifecycle: 'retired', derived_interface_count: 2 } });
+    renderPage();
+    expect(await screen.findByText('Interfaces not readable with your access.')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('retire'));
+    await waitFor(() => expect(apiPatch).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByTestId('drawer')).toHaveTextContent('count:null available:false'));
   });
 
   it('without Applications: not readable, never none, and nothing counted', async () => {

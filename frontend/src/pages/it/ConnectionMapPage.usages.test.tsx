@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import i18n from '../../i18n';
 import ConnectionMapPage from './ConnectionMapPage';
-import { CONNECTION_ID, LINKS, UUID, WITHHELD } from './components/connection-interface-links/connectionInterfaceLinks.testData';
+import { CONNECTION_ID, LINKS, LINKS_WITH_UNUSED, UUID, WITHHELD } from './components/connection-interface-links/connectionInterfaceLinks.testData';
 
 const get = vi.hoisted(() => vi.fn());
 const features = vi.hoisted(() => ({ interfaceTargetModel: true }));
@@ -103,8 +103,14 @@ describe('ConnectionMapPage, linked interfaces by usage', () => {
     const params = new URLSearchParams(opened.textContent!.split('?')[1]);
     expect(Object.fromEntries(params)).toEqual({
       environment: 'qa', lifecycles: 'active', focusInterfaceId: 'INT-1', depth: '1',
-      rootIds: '7b3c4d5e-6f70-4b8c-9d0e-1f2a3b4c5d03,7b3c4d5e-6f70-4b8c-9d0e-1f2a3b4c5d02',
+      // The interface's applications: every usage of INT-1 carries the same.
+      rootIds: '7b3c4d5e-6f70-4b8c-9d0e-1f2a3b4c5d01,7b3c4d5e-6f70-4b8c-9d0e-1f2a3b4c5d02',
     });
+  });
+
+  it('names a shared configuration no instance uses', async () => {
+    renderPage(async () => LINKS_WITH_UNUSED);
+    expect(await screen.findByText('Shared configuration · unused')).toBeInTheDocument();
   });
 
   it('without Applications: not readable, never none', async () => {

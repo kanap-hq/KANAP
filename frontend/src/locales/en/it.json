@@ -3003,6 +3003,7 @@
       "interfaceLinks": {
         "sharedConfiguration_one": "Shared configuration · {{count}} usage",
         "sharedConfiguration_other": "Shared configuration · {{count}} usages",
+        "sharedConfigurationUnused": "Shared configuration · unused",
         "changeInEnvironments": "Change in the interface's Environments tab"
       },
       "path": {

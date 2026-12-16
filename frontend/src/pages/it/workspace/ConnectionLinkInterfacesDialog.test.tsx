@@ -71,8 +71,8 @@ describe('ConnectionLinkInterfacesDialog', () => {
     renderDialog();
     expect(await screen.findByText('North · Prod · Extract')).toBeInTheDocument();
     expect(screen.getByText('South · Prod · Extract')).toBeInTheDocument();
-    expect(screen.getByText('Prod · Prod · Europe → Prod · Extract')).toBeInTheDocument();
-    expect(screen.getByText('Prod · Prod · Asia → Prod · Extract')).toBeInTheDocument();
+    expect(screen.getByText('Prod (Prod · Europe → Prod) · Extract')).toBeInTheDocument();
+    expect(screen.getByText('Prod (Prod · Asia → Prod) · Extract')).toBeInTheDocument();
     expect(apiGet).toHaveBeenCalledWith(`/connections/${CONNECTION_ID}/interface-link-options`, { params: { q: undefined, limit: 100, view: 'usages' } });
     expect(document.body.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
   });

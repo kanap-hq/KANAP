@@ -135,9 +135,11 @@ export default function ConnectionPropertiesDrawer({
               {t('it:workspace.connection.properties.derivedFromInterfaces')}
             </MenuItem>
           </TextField>
-          {!derivedAvailable && riskMode === 'manual' && derivedInterfaceCount !== null && (
+          {!derivedAvailable && riskMode === 'manual' && (
             <Typography sx={{ fontSize: 11, color: 'kanap.text.tertiary', mt: 0.25 }}>
-              {t('it:workspace.connection.properties.linkToDerive')}
+              {derivedInterfaceCount === null
+                ? t('it:workspace.application.interfaces.instances.withheld')
+                : t('it:workspace.connection.properties.linkToDerive')}
             </Typography>
           )}
         </PropertyRow>

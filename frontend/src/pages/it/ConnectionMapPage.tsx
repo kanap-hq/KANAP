@@ -1285,7 +1285,7 @@ export default function ConnectionMapPage() {
                         {linkedInterfacesError}
                       </Typography>
                     )}
-                    {!interfaceModel && !linkedInterfacesLoading && !linkedInterfacesError && linkedInterfaces.length === 0 && (
+                    {(!interfaceModel || !selectedLink.connectionDbId) && !linkedInterfacesLoading && !linkedInterfacesError && linkedInterfaces.length === 0 && (
                       <Typography variant="body2" color="text.secondary">
                         {t('pages.connectionMap.noLinked')}
                       </Typography>

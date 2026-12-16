@@ -17,7 +17,8 @@ export type TargetLinkOption = {
 
 /**
  * How each option names its instance, by binding: its name and attachment ("North · Production"), else its
- * attachment. Two options of one interface and one leg that would still read the same also name their deployments.
+ * attachment. Two options of one interface and one leg that would still read the same also name their two deployments,
+ * in brackets ("Prod (Prod · Europe → Prod)"): the options carry no application name, only the deployments' labels.
  */
 export function linkOptionInstanceLines(t: TFunction, options: TargetLinkOption[]): Map<string, string> {
   const env = (value: string) => environmentLabel((key) => t(`it:${key}`), value);
@@ -27,6 +28,6 @@ export function linkOptionInstanceLines(t: TFunction, options: TargetLinkOption[
   for (const opt of options) seen.set(sameAs(opt), (seen.get(sameAs(opt)) ?? 0) + 1);
   const deployment = (value: DeploymentLabelPieces | null | undefined) => (value ? deploymentLabelFull(t, value) : '—');
   return new Map(options.map((opt) => [opt.binding_id, (seen.get(sameAs(opt)) ?? 0) > 1
-    ? `${label(opt)} · ${deployment(opt.source_deployment)} → ${deployment(opt.target_deployment)}`
+    ? `${label(opt)} (${deployment(opt.source_deployment)} → ${deployment(opt.target_deployment)})`
     : label(opt)]));
 }

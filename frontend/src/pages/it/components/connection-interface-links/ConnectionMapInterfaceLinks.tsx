@@ -58,7 +58,9 @@ export default function ConnectionMapInterfaceLinks({ connectionId }: { connecti
       {data.items.map((link) => (link.owner === 'shared_config' ? (
         <Stack key={link.id} spacing={0.5}>
           <Typography variant="caption" color="text.secondary">
-            {t('workspace.connection.interfaceLinks.sharedConfiguration', { count: link.usage_count })}
+            {link.usages.length > 0
+              ? t('workspace.connection.interfaceLinks.sharedConfiguration', { count: link.usage_count })
+              : t('workspace.connection.interfaceLinks.sharedConfigurationUnused')}
           </Typography>
           {link.usages.map((usage) => card(usage, `${link.id}:${usage.interface_binding_id}`))}
         </Stack>

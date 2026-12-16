@@ -63,10 +63,18 @@ export default function ConnectionInterfaceLinksTable({ data, loading, failed, c
           const shared = link.owner === 'shared_config';
           return (
             <React.Fragment key={link.id}>
-              {shared && (
+              {shared && link.usages.length > 0 && (
                 <TableRow>
                   <TableCell colSpan={6} sx={{ fontSize: 12, color: 'kanap.text.tertiary', pt: 1.25 }}>
                     {t('workspace.connection.interfaceLinks.sharedConfiguration', { count: link.usage_count })}
+                  </TableCell>
+                </TableRow>
+              )}
+              {/* A shared configuration no instance uses keeps its link: one line, nothing to do here. */}
+              {shared && link.usages.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={6} sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
+                    {t('workspace.connection.interfaceLinks.sharedConfigurationUnused')}
                   </TableCell>
                 </TableRow>
               )}

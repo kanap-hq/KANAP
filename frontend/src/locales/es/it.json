@@ -3003,6 +3003,7 @@
       "interfaceLinks": {
         "sharedConfiguration_one": "Configuración compartida · {{count}} uso",
         "sharedConfiguration_other": "Configuración compartida · {{count}} usos",
+        "sharedConfigurationUnused": "Configuración compartida · sin usar",
         "changeInEnvironments": "Se modifica en la pestaña Entornos de la interfaz"
       },
       "path": {

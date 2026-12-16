@@ -30,7 +30,7 @@ vi.mock('../../../hooks/useApplicationClassificationCatalog', () => ({
   }),
 }));
 
-function renderDrawer() {
+function renderDrawer(derivedInterfaceCount: number | null = 0) {
   return render(
     <ThemeProvider theme={createAppTheme('light')}>
     <ConnectionPropertiesDrawer
@@ -44,7 +44,7 @@ function renderDrawer() {
       effectiveCriticality=""
       effectiveDataClass=""
       effectiveContainsPii={false}
-      derivedInterfaceCount={0}
+      derivedInterfaceCount={derivedInterfaceCount}
       derivedAvailable={false}
       createdAt={null}
       updatedAt={null}
@@ -82,5 +82,14 @@ describe('ConnectionPropertiesDrawer', () => {
     expect(screen.getByText('Active')).toBeTruthy();
     expect(screen.getByText('High')).toBeTruthy();
     expect(screen.getByText('Internal')).toBeTruthy();
+  });
+
+  it('says why the derived risk is closed: nothing linked, or interfaces not readable (count withheld)', () => {
+    renderDrawer(0);
+    expect(screen.getByText('it:workspace.connection.properties.linkToDerive')).toBeTruthy();
+    cleanup();
+    renderDrawer(null);
+    expect(screen.getByText('it:workspace.application.interfaces.instances.withheld')).toBeTruthy();
+    expect(screen.queryByText('it:workspace.connection.properties.linkToDerive')).toBeNull();
   });
 });

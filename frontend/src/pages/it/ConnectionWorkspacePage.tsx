@@ -92,6 +92,13 @@ type ConnectionDetail = {
   updated_at: string;
 };
 
+/** A connection without its interface counts (`derived_*`). */
+function withoutDerivedCounts<T extends Partial<ConnectionDetail>>(connection: T): Partial<ConnectionDetail> {
+  const { derived_interface_count: _count, derived_counts_withheld: _withheld, ...rest } = connection as T & Record<string, unknown>;
+  for (const key of ['derived_interface_instance_count', 'derived_usage_count', 'derived_link_count']) delete (rest as Record<string, unknown>)[key];
+  return rest as Partial<ConnectionDetail>;
+}
+
 /** The value of a required field, to tell when it changed (its mark goes, `useMissingMarks`). */
 function creationFieldValue(connection: ConnectionDetail | null, key: string): unknown {
   if (!connection) return null;
@@ -376,7 +383,10 @@ export default function ConnectionWorkspacePage() {
       setData((prev) => (prev ? { ...prev, ...(local as any) } as ConnectionDetail : prev));
       try {
         const res = await api.patch<ConnectionDetail & { absorbed?: AbsorbedAsset[] }>(`/connections/${id}`, patch);
-        const { absorbed: absorbedItems, ...saved } = res.data;
+        const { absorbed: absorbedItems, ...answer } = res.data;
+        // The answer of a write is read without `view`: on the interface model its interface counts are not the
+        // reader's, so the counts read by usage stay (a write changes no link).
+        const saved = interfaceModel ? withoutDerivedCounts(answer) : answer;
         setData((prev) => (prev ? { ...prev, ...saved } : saved as ConnectionDetail));
         notifyAbsorbed(absorbedItems);
         setError(null);
@@ -390,7 +400,7 @@ export default function ConnectionWorkspacePage() {
         setSaving(false);
       }
     },
-    [connectionId, isCreate, notifyAbsorbed, t],
+    [connectionId, interfaceModel, isCreate, notifyAbsorbed, t],
   );
 
   const listContextParams = React.useMemo(() => {

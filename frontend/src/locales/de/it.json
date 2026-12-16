@@ -3003,6 +3003,7 @@
       "interfaceLinks": {
         "sharedConfiguration_one": "Gemeinsame Konfiguration · {{count}} Nutzung",
         "sharedConfiguration_other": "Gemeinsame Konfiguration · {{count}} Nutzungen",
+        "sharedConfigurationUnused": "Gemeinsame Konfiguration · ungenutzt",
         "changeInEnvironments": "Im Tab Umgebungen der Schnittstelle ändern"
       },
       "path": {
