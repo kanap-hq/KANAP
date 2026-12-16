@@ -316,7 +316,7 @@ async function testBlockerAndCodedRefusal(harness: Harness) {
     await ensureConversation(ctx);
     const wrong = { leg: 'extract', source: end(seed.apps.warehouse), target: end(seed.apps.hub) };
     await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'create_instance', interface: seed.ref, environment: 'prod', bindings: [wrong] }),
-      /^This change cannot be made\. extract leg: The source deployment "APP-\d+ - Warehouse .* · prod" is not a deployment of the application of its end\.$/);
+      /^This change cannot be made\. extract leg: The source deployment "APP-\d+ - Warehouse .* · Prod" is not a deployment of the application of its end\.$/);
 
     // A blocker of a code the assistant does not know (fabricated in the service's answer: every code
     // `create_instance` meets is worded): said without the server's message.
@@ -455,7 +455,7 @@ async function testDeploymentCompanies(harness: Harness) {
     await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)', [seed.tenantId, erp, beta]);
     await runner.query('INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)', [seed.tenantId, seed.interfaceId, beta]);
     await runner.query(`UPDATE app_instances SET name = 'Europe' WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, second]);
-    const outOfRule = /^This change cannot be made\. extract leg: The source deployment "APP-\d+ - ERP .* · prod · Europe.*" serves none of the companies of this interface: choose a deployment that serves one of them\.$/;
+    const outOfRule = /^This change cannot be made\. extract leg: The source deployment "APP-\d+ - ERP .* · Prod · Europe.*" serves none of the companies of this interface: choose a deployment that serves one of them\.$/;
     const without = await rejects(() => harness.tools.execute(ctx, TOOL, extract({ deployment: 'Europe' })), outOfRule);
     assert.ok(!without.includes(acmeName) && !without.includes(betaName), without);
     const withRight = await rejects(() => harness.tools.execute(context(seed, runner, seed.users.companies), TOOL, extract({ deployment: 'Europe' })), outOfRule);
