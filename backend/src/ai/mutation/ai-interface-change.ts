@@ -68,6 +68,11 @@ const SHARING_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_SHARED_CONFIG_IN_USE: 'shared_config_in_use', INTERFACE_SHARED_LINK_TAKEN: 'shared_link_taken', INTERFACE_SHARING_LINK_PRIVATE: 'link_private',
   INTERFACE_CONNECTION_NOT_FOUND: 'connection_gone', INTERFACE_CONNECTION_LINK_NOT_FOUND: 'link_gone', INTERFACE_INTEGRATION_TOOL_NOT_FOUND: 'application_gone',
 };
+/** The codes of a route change (`InterfaceRouteChangeService`) besides those of the path and sharing rules, with their reasons. */
+const ROUTE_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
+  INTERFACE_COMPANY_OUTSIDE_APPLICATIONS: 'company_outside', INTERFACE_ROUTE_CHANGE_LEG_TYPE_ABSENT: 'route_leg_absent',
+  INTERFACE_MAPPING_RULE_NOT_FOUND: 'mapping_rule_gone',
+};
 /** Refusals said at the approval only: a value the card resolved is no longer offered (at a card, it is the person's value that is refused). */
 const APPROVAL_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   catalog_value_unknown: 'catalog_value_retired', catalog_value_retired: 'catalog_value_retired', catalog_value_ambiguous: 'catalog_value_retired',
@@ -86,7 +91,7 @@ export function interfaceReferenceOrder(alias = ''): string {
  * server's message, which names deployments and companies without the reader's rights.
  */
 const BLOCKER_SENTENCES: Record<string, (deployment: string) => string> = {
-  ...Object.fromEntries(Object.entries(SHARING_REFUSAL_KINDS).map(([code, kind]) => [code, () => interfaceRefusalReasonText('en', kind)])),
+  ...Object.fromEntries(Object.entries({ ...SHARING_REFUSAL_KINDS, ...ROUTE_REFUSAL_KINDS }).map(([code, kind]) => [code, () => interfaceRefusalReasonText('en', kind)])),
   INTERFACE_PATH_FOREIGN_LEG: () => 'this leg is not a leg of the interface.',
   INTERFACE_PATH_LEG_OUT_OF_ROUTE: () => 'this leg does not fit the route of the interface.',
   INTERFACE_PATH_WRONG_APPLICATION: (deployment) => `${deployment} is not a deployment of the application of its end.`,
@@ -109,17 +114,24 @@ export function interfaceBlockerSentence(blocker: InterfaceChangeBlocker, end: I
 }
 
 /**
+ * How a tool words the blockers of its preview: `say`, a blocker its tool names itself (null: the sentence
+ * of its code, after the leg of `endOf`); `way`, the way out said once after them.
+ */
+export type InterfaceBlockerWords = { say?: (blocker: InterfaceChangeBlocker) => string | null; way?: string };
+
+/**
  * The server's preview of `command`, for a card. A preview that blocks refuses the card with its
  * reasons, each one after the leg it is about (`endOf` a binding key such as `new:0`); a refusal of
- * the preview itself is said by its kind. No message of the commands reaches the model.
+ * the preview itself is said by its kind. No message of the commands reaches the model. Any
+ * command's preview (`P`), as long as it lists its blockers.
  */
-export async function previewInterfaceChange(
+export async function previewInterfaceChange<P extends { blockers: InterfaceChangeBlocker[] } = InterfaceInstanceChangePreview>(
   changes: InterfaceChangesService, reader: InterfaceUsageReader, context: AiExecutionContextWithManager,
-  command: Record<string, unknown>, endOf: (key: string) => InterfaceBlockerEnd | null,
-): Promise<InterfaceInstanceChangePreview> {
-  let preview: InterfaceInstanceChangePreview;
+  command: Record<string, unknown>, endOf: (key: string) => InterfaceBlockerEnd | null, words: InterfaceBlockerWords = {},
+): Promise<P> {
+  let preview: P;
   try {
-    preview = await changes.preview({ command }, reader, { manager: context.manager }) as InterfaceInstanceChangePreview;
+    preview = await changes.preview({ command }, reader, { manager: context.manager }) as P;
   } catch (error) {
     if (!(error instanceof HttpException)) throw error;
     const { code } = codedErrorOf(error);
@@ -129,9 +141,9 @@ export async function previewInterfaceChange(
     throw new BadRequestException(`This change cannot be made.${kind ? ` ${interfaceRefusalReasonText('en', kind)}` : ''}`);
   }
   if (preview.blockers.length) {
-    const reasons = preview.blockers.map((blocker) => interfaceBlockerSentence(blocker,
+    const reasons = preview.blockers.map((blocker) => words.say?.(blocker) ?? interfaceBlockerSentence(blocker,
       typeof blocker.params?.binding === 'string' ? endOf(blocker.params.binding) : null));
-    throw new BadRequestException(`This change cannot be made. ${reasons.join(' ')}`);
+    throw new BadRequestException(`This change cannot be made. ${reasons.join(' ')}${words.way ? ` ${words.way}` : ''}`);
   }
   return preview;
 }
@@ -149,7 +161,7 @@ const REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_PATH_DUPLICATE_CELL: 'taken', INTERFACE_BINDING_TAKEN: 'taken',
   INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE: 'companies', INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE: 'companies',
   INTERFACE_BINDING_SHARED: 'shared', INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS: 'moved',
-  ...SHARING_REFUSAL_KINDS,
+  ...SHARING_REFUSAL_KINDS, ...ROUTE_REFUSAL_KINDS,
 };
 
 /** The card no longer holds (`assertCardHolds` of an operation): nothing is written, the card says the data changed. */
@@ -197,7 +209,9 @@ export async function applyInterfaceChange(
     if (code === 'retry' && preview.error_message === PREVIEW_DATA_BUSY_MESSAGE) throw staleInterfaceCard();
     if (code === 'retry') throw new AiPreviewExecutionRetry(PREVIEW_DATA_BUSY_MESSAGE);
     if (error.getStatus() === 409) {
-      const after = (error.getResponse() as { preview?: InterfaceInstanceChangePreview }).preview?.usages;
+      // Only the previews of instances list their bindings' environments; any other is said without detail.
+      const usages = (error.getResponse() as { preview?: Partial<InterfaceInstanceChangePreview> }).preview?.usages;
+      const after = Array.isArray(usages) ? usages : undefined;
       const before = (preview.current_values?.usages ?? []) as StoredInterfaceUsage[];
       throw new AiPreviewExecutionRefusal(INTERFACE_CHANGE_STALE_MESSAGE, {
         interface_change_refusal: { kind: 'stale', ...(after ? { differences: usageDifferences(before, after) } : {}) },
@@ -220,12 +234,17 @@ function usageDifferences(before: StoredInterfaceUsage[], after: PathBindingEnvi
 }
 
 /**
- * The approval of `update_business_record` on an interface that met a route change only the screen's
- * preview makes (IF-I21): its fixed sentence, switch on only (off, the card fails as it does today).
+ * An approval that met a change only a preview makes, switch on only (off, the card fails as it does today): a
+ * route change (`update_business_record`, a card prepared before its fields were refused), or the environment of
+ * a deployment whose interfaces need a preview (`update_entity_relations`), in the sentence of its preparation.
  */
 export function interfacePreviewRequiredMessage(error: unknown): string | null {
-  return Features.INTERFACE_TARGET_MODEL && codedErrorOf(error).code === 'INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED' ? INTERFACE_ROUTE_SCREEN_MESSAGE : null;
+  if (!Features.INTERFACE_TARGET_MODEL) return null;
+  const { code } = codedErrorOf(error);
+  return code === 'INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED' ? INTERFACE_ROUTE_SCREEN_MESSAGE
+    : code === 'deployment_environment_preview_required' ? DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE : null;
 }
+
 
 /**
  * A deployment card whose rehearsal met the move of interface instances only a preview makes (IF-D06):
