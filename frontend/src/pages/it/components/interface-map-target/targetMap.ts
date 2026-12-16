@@ -1,3 +1,7 @@
+import type { TFunction } from 'i18next';
+import { environmentLabel } from '../../../../utils/applicationEnvironments';
+import { deploymentLabel } from '../../../../utils/deploymentLabel';
+import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import type { MapGraphLink, MapGraphNode } from '../InterfaceMapGraph';
 
 /** One visible instance of an interface, as `GET /interfaces/map?view=usages` returns it. */
@@ -48,6 +52,53 @@ export type TargetMapApplication = {
   total_interfaces: number;
 };
 
+/** A visible usage (binding), as an edge or a deployment lists it. */
+export type TargetMapUsage = {
+  id: string;
+  interface_id: string;
+  interface_instance_id: string | null;
+  interface_instance_name: string | null;
+  interface_leg_id: string | null;
+  leg_type: string | null;
+  /** The attachment of its instance. */
+  environment: string;
+  source_environment: string | null;
+  target_environment: string | null;
+  cross_environment: boolean | null;
+  outside_interface_instance_environment: boolean | null;
+};
+
+/** A real deployment at one end of a visible usage. */
+export type TargetMapDeployment = {
+  id: string;
+  application_id: string;
+  application_name: string | null;
+  name: string | null;
+  environment: string;
+  companies: Array<{ id: string; name: string }>;
+  shared: boolean;
+  alone: boolean;
+  roles: Array<'source' | 'target' | 'middleware'>;
+  /** Transformations from this deployment to itself: listed by its panel, never drawn. */
+  internal_usages: TargetMapUsage[];
+};
+
+/** One shared configuration, or one private usage, between two different deployments. */
+export type TargetMapEdge = {
+  id: string;
+  provenance: 'shared' | 'private';
+  shared_config_id: string | null;
+  shared_leg_name: string | null;
+  source_deployment_id: string;
+  target_deployment_id: string;
+  source_environment: string | null;
+  target_environment: string | null;
+  cross_environment: boolean | null;
+  outside_interface_instance_environment: boolean | null;
+  usage_count: number;
+  usages: TargetMapUsage[];
+};
+
 export type TargetMapResponse = {
   /** The attachment shown, `all` for every one. */
   environment: string;
@@ -55,6 +106,8 @@ export type TargetMapResponse = {
   companies: string[];
   nodes: TargetMapApplication[];
   interfaces: TargetMapInterface[];
+  /** With `includeBindings` only. */
+  technical?: { nodes: TargetMapDeployment[]; edges: TargetMapEdge[] };
 };
 
 /**
@@ -109,4 +162,124 @@ export function instanceGapKeys(instance: TargetMapInstance): InstanceGapKey[] {
 /** The address of an instance: its interface's Environments tab, opened on it. */
 export function instanceHref(intf: { id: string; interface_reference?: string | null }, instanceId: string): string {
   return `/it/interfaces/${intf.interface_reference || intf.id}/environments?instance=${encodeURIComponent(instanceId)}`;
+}
+
+const tech = 'pages.interfaceMap.technical';
+
+/** What designates a deployment, as the Environments tab writes it; its application's name when it is readable. */
+export function deploymentNames(t: TFunction, deployment: TargetMapDeployment) {
+  const label = deploymentLabel(t, deployment).text;
+  return { name: deployment.application_name?.trim() || label, detail: deployment.application_name?.trim() ? label : null };
+}
+
+/**
+ * The technical view of the interface model: one node per real deployment, one link per edge of the server (a shared
+ * configuration or a private usage), never one rebuilt here. One usage keeps the label of its interface and its leg;
+ * several name the half-interface and count them. The environments crossed and a usage outside its instance's
+ * environment are written on the link.
+ */
+export function buildTargetTechnicalGraph(t: TFunction, data: TargetMapResponse): { nodes: MapGraphNode[]; links: MapGraphLink[] } {
+  const { nodes: deployments = [], edges = [] } = data.technical ?? {};
+  const applications = new Map(data.nodes.map((app) => [app.id, app]));
+  const interfaces = new Map(data.interfaces.map((intf) => [intf.id, intf]));
+  const routes = new Map<string, Set<string>>();
+  for (const edge of edges) {
+    for (const end of [edge.source_deployment_id, edge.target_deployment_id]) {
+      routes.set(end, new Set([...(routes.get(end) ?? []), ...edge.usages.map((usage) => usage.interface_id)]));
+    }
+  }
+  const nodes: MapGraphNode[] = deployments.map((deployment) => {
+    const app = applications.get(deployment.application_id);
+    const relayOnly = deployment.roles.length > 0 && deployment.roles.every((role) => role === 'middleware');
+    return {
+      id: deployment.id,
+      applicationId: deployment.application_id,
+      ...deploymentNames(t, deployment),
+      lifecycle: app?.lifecycle ?? '',
+      criticality: app?.criticality ?? '',
+      externalFacing: !!app?.external_facing,
+      isMiddleware: relayOnly,
+      totalInterfaces: routes.get(deployment.id)?.size ?? 0,
+      inDegree: 0,
+      outDegree: 0,
+    };
+  });
+  const env = (code: string | null) => environmentLabel(t, code);
+  const links: MapGraphLink[] = edges.map((edge) => {
+    const first = edge.usages[0];
+    const intf = first ? interfaces.get(first.interface_id) : undefined;
+    const several = edge.usage_count > 1;
+    return {
+      id: edge.id,
+      interfaceDbId: first?.interface_id ?? edge.id,
+      interfaceCode: intf?.interface_id || null,
+      interfaceReference: intf?.interface_reference || null,
+      interfaceName: intf?.name || null,
+      source: edge.source_deployment_id,
+      target: edge.target_deployment_id,
+      lifecycle: intf?.lifecycle ?? '',
+      criticality: intf?.criticality ?? '',
+      containsPii: !!intf?.contains_pii,
+      hasMiddleware: !!intf?.has_middleware,
+      integrationRouteType: intf?.integration_route_type ?? '',
+      bindingsCount: edge.usage_count,
+      fixedLabel: several ? [edge.shared_leg_name?.trim(), t(`${tech}.usages`, { count: edge.usage_count })].filter(Boolean).join(' · ') : null,
+      labelDetail: [
+        !several && first ? legTypeLabel(t, first.leg_type) : null,
+        edge.cross_environment ? `${env(edge.source_environment)} → ${env(edge.target_environment)}` : null,
+        edge.outside_interface_instance_environment ? t(`${tech}.outside`) : null,
+      ].filter(Boolean).join(' · ') || null,
+    };
+  });
+  return { nodes, links };
+}
+
+/**
+ * The part of the technical view within `limit` business steps of `roots`, along declared paths: from a node, the
+ * deployments of the interface instances that use it; a relay reached this way leads nowhere else, so two interfaces
+ * through the same relay deployment are not neighbours. A step to a relay costs nothing, as on today's map.
+ */
+export function technicalWithinDepth(
+  graph: { nodes: MapGraphNode[]; links: MapGraphLink[] }, edges: TargetMapEdge[], roots: string[], limit: number,
+) {
+  const nodeOf = new Map(graph.nodes.map((node) => [node.id, node]));
+  const pathOf = new Map<string, Set<string>>();
+  const instancesAt = new Map<string, Set<string>>();
+  const add = <K, V>(map: Map<K, Set<V>>, key: K, value: V) => map.set(key, (map.get(key) ?? new Set<V>()).add(value));
+  for (const edge of edges) {
+    for (const usage of edge.usages) {
+      if (!usage.interface_instance_id) continue;
+      for (const end of [edge.source_deployment_id, edge.target_deployment_id]) {
+        add(pathOf, usage.interface_instance_id, end);
+        add(instancesAt, end, usage.interface_instance_id);
+      }
+    }
+  }
+  const depth = new Map<string, number>();
+  const followed = new Set<string>();
+  const queue = roots.filter((id) => nodeOf.has(id));
+  queue.forEach((id) => depth.set(id, 0));
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    for (const instance of instancesAt.get(id) ?? []) {
+      followed.add(instance);
+      for (const other of pathOf.get(instance) ?? []) {
+        const node = nodeOf.get(other);
+        if (!node || other === id) continue;
+        const next = depth.get(id)! + (node.isMiddleware ? 0 : 1);
+        if (next > limit || (depth.has(other) && depth.get(other)! <= next)) continue;
+        depth.set(other, next);
+        if (!node.isMiddleware) queue.push(other);
+      }
+    }
+  }
+  const edgeOf = new Map(edges.map((edge) => [edge.id, edge]));
+  return {
+    nodes: graph.nodes.filter((node) => depth.has(node.id)),
+    links: graph.links.filter((link) => {
+      const edge = edgeOf.get(link.id);
+      return !!edge && depth.has(edge.source_deployment_id) && depth.has(edge.target_deployment_id)
+        && edge.usages.some((usage) => !!usage.interface_instance_id && followed.has(usage.interface_instance_id));
+    }),
+  };
 }

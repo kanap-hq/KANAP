@@ -28,9 +28,12 @@ vi.mock('./components/InterfaceMapGraph', async () => {
     resolveLinkLabel: actual.resolveLinkLabel,
     default: (props: React.ComponentProps<typeof actual.default>) => (
       <div>
-        {props.nodes.map((node) => <span key={node.id} data-testid="node">{node.name}</span>)}
+        {props.nodes.map((node) => (
+          <button key={node.id} data-testid="node" data-detail={node.detail ?? ''} onClick={() => props.onSelectNode?.(node.id)}>{node.name}</button>
+        ))}
         {props.links.map((link) => (
-          <button key={link.id} data-testid="link" onClick={() => props.onSelectLink?.(link.id)}>
+          <button key={link.id} data-testid="link" data-label={actual.resolveLinkLabel(link, props.linkLabelMode ?? 'code')}
+            onClick={() => props.onSelectLink?.(link.id)}>
             {`${String(link.source)}>${String(link.target)}`}
           </button>
         ))}
@@ -86,11 +89,12 @@ function Where() {
   return <div data-testid="where">{`${location.pathname}${location.search}`}</div>;
 }
 
-function renderPage(entry: string, answer: (params: Record<string, unknown>) => Promise<unknown> | unknown) {
+function renderPage(entry: string, answer: (params: Record<string, unknown>) => Promise<unknown> | unknown,
+  other: (url: string) => Promise<unknown> | unknown = () => ({ items: [], withheld: null })) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   get.mockImplementation(async (url: string, config?: { params?: Record<string, unknown> }) => {
     if (url === '/interfaces/map') return { data: await answer(config?.params ?? {}) };
-    return { data: { items: [] } };
+    return { data: await other(url) };
   });
   render(
     <ThemeProvider theme={createAppTheme('light')}>
@@ -219,23 +223,6 @@ describe('InterfaceMapPage, business view of the interface model', () => {
     expect(screen.queryByText(/pages\.interfaceMap\.empty/)).toBeNull();
   });
 
-  it('keeps the map of before for the technical view, for one attachment', async () => {
-    renderPage('/it/interface-map?environment=qa', (params) => (params.view ? THREE : LEGACY));
-    await waitFor(() => expect(pairs()).toHaveLength(3));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'pages.interfaceMap.showMiddleware' }));
-    await waitFor(() => expect(lastCall()).toEqual({ environment: 'qa', lifecycles: 'active', includeBindings: true }));
-    expect(screen.queryAllByTestId('link')).toHaveLength(0);
-    expect(screen.queryByText('pages.interfaceMap.technicalAttachmentOnly')).toBeNull();
-  });
-
-  it('says the technical view keeps the attachment only when another setting is in use', async () => {
-    renderPage('/it/interface-map?environment=qa&used_environment=prod', (params) => (params.view ? THREE : LEGACY));
-    await waitFor(() => expect(pairs()).toHaveLength(3));
-    expect(screen.queryByText('pages.interfaceMap.technicalAttachmentOnly')).toBeNull();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'pages.interfaceMap.showMiddleware' }));
-    expect(await screen.findByText('pages.interfaceMap.technicalAttachmentOnly')).toBeVisible();
-  });
-
   it('replaces an interface of the address the map does not show with the link clicked', async () => {
     renderPage('/it/interface-map?focusInterfaceId=INT-9', () => THREE);
     expect(await screen.findByText('pages.interfaceMap.unavailable')).toBeVisible();
@@ -249,12 +236,170 @@ describe('InterfaceMapPage, business view of the interface model', () => {
     expect(await screen.findByText('pages.interfaceMap.buildingAll')).toBeVisible();
   });
 
-  it('asks the technical view for one attachment instead of all', async () => {
-    renderPage('/it/interface-map?environment=all', (params) => (params.view ? THREE : LEGACY));
-    await waitFor(() => expect(pairs()).toHaveLength(3));
+  it('reads the connections of a business link by instance, with the selection', async () => {
+    renderPage('/it/interface-map?environment=qa&used_environment=prod', () => THREE);
+    fireEvent.click(await screen.findByRole('button', { name: `${RECORDS}>${LAB}` }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith(`/interfaces/${MOVEMENTS.id}/connection-links`,
+      expect.objectContaining({ params: { view: 'usages', environment: 'qa', used_environment: 'prod' } })));
+    expect(get.mock.calls.filter(([url]) => String(url).endsWith('/connection-links'))).toHaveLength(1);
+    expect(await screen.findByText('pages.interfaceMap.technical.noConnections')).toBeVisible();
+  });
+});
+
+// The technical part of the same read (`technicalView` of `interface-map-read.ts`): deployments and edges.
+const D_REC = id(201), D_HUB = id(202), D_NORTH = id(203), D_SOUTH = id(204), D_QA = id(205), D_PHARMA = id(206);
+const SHARED = id(301);
+const deployment = (depId: string, appId: string, name: string | null, environment: string, roles: string[], extra: Record<string, unknown> = {}) => ({
+  id: depId, application_id: appId, application_name: NODES.find((node) => node.id === appId)?.name ?? null, name, environment,
+  companies: [], shared: false, alone: name === null, roles, internal_usages: [], ...extra,
+});
+const usage = (n: number, interfaceId: string, instanceN: number, legType: string, environment: string, ends: [string, string], extra: Record<string, unknown> = {}) => ({
+  id: id(400 + n), interface_id: interfaceId, interface_instance_id: id(instanceN), interface_instance_name: null, interface_leg_id: id(500 + n),
+  leg_type: legType, environment, source_environment: ends[0], target_environment: ends[1], cross_environment: ends[0] !== ends[1],
+  outside_interface_instance_environment: ends[0] !== environment || ends[1] !== environment, anomalies: [], ...extra,
+});
+const edge = (edgeId: string, from: string, to: string, usages: ReturnType<typeof usage>[], shared: string | null = null, name: string | null = null) => ({
+  id: edgeId, provenance: shared ? 'shared' : 'private', shared_config_id: shared, shared_leg_name: name,
+  source_deployment_id: from, target_deployment_id: to, source_environment: usages[0].source_environment,
+  target_environment: usages[0].target_environment, cross_environment: usages.some((u) => u.cross_environment),
+  outside_interface_instance_environment: usages.some((u) => u.outside_interface_instance_environment), usage_count: usages.length, usages,
+});
+// § 2.4: one extraction Records Prod → Hub A Prod serves three instances of Movements (two Prod sites and the QA one);
+// § 2.1: Lab has two Prod deployments; § 2.5: Prescriptions passes through the same Hub A deployment.
+const SITES = { ...MOVEMENTS, instances: [instance(11, 'prod'), QA_ON_PROD, instance(13, 'prod', { name: 'South' })] };
+const EXTRACT = edge(`shared:${SHARED}`, D_REC, D_HUB, [usage(1, SITES.id, 11, 'extract', 'prod', ['prod', 'prod']),
+  usage(2, SITES.id, 12, 'extract', 'qa', ['prod', 'prod'], { interface_instance_name: 'Lab QA' }),
+  usage(3, SITES.id, 13, 'extract', 'prod', ['prod', 'prod'], { interface_instance_name: 'South' })], SHARED, 'Movements');
+const LOAD_NORTH = edge(`private:${id(404)}`, D_HUB, D_NORTH, [usage(4, SITES.id, 11, 'load', 'prod', ['prod', 'prod'])]);
+const LOAD_SOUTH = edge(`private:${id(405)}`, D_HUB, D_SOUTH, [usage(5, SITES.id, 13, 'load', 'prod', ['prod', 'prod'])]);
+const LOAD_QA = edge(`private:${id(406)}`, D_HUB, D_QA, [usage(6, SITES.id, 12, 'load', 'qa', ['prod', 'qa'])]);
+const PRESC_IN = edge(`private:${id(407)}`, D_REC, D_HUB, [usage(7, PRESCRIPTIONS.id, 21, 'extract', 'prod', ['prod', 'prod'])]);
+const PRESC_OUT = edge(`private:${id(408)}`, D_HUB, D_PHARMA, [usage(8, PRESCRIPTIONS.id, 21, 'load', 'prod', ['prod', 'prod'])]);
+const TECHNICAL = {
+  ...target([SITES, PRESCRIPTIONS]),
+  technical: {
+    nodes: [deployment(D_REC, RECORDS, null, 'prod', ['source']),
+      deployment(D_HUB, HUB_A, null, 'prod', ['middleware'], { internal_usages: [usage(9, SITES.id, 11, 'transform', 'prod', ['prod', 'prod'])] }),
+      deployment(D_NORTH, LAB, 'North', 'prod', ['target']), deployment(D_SOUTH, LAB, 'South', 'prod', ['target']),
+      deployment(D_QA, LAB, null, 'qa', ['target']), deployment(D_PHARMA, PHARMACY, null, 'prod', ['target'])],
+    edges: [EXTRACT, LOAD_NORTH, LOAD_SOUTH, LOAD_QA, PRESC_IN, PRESC_OUT],
+  },
+};
+const label = (from: string, to: string) => screen.getByRole('button', { name: `${from}>${to}` }).getAttribute('data-label');
+const linkCalls = () => get.mock.calls.filter(([url]) => String(url).endsWith('/connection-links'));
+const showTechnical = async () => {
+  await waitFor(() => expect(screen.queryAllByTestId('link').length).toBeGreaterThan(0));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'pages.interfaceMap.showMiddleware' }));
+  await waitFor(() => expect(screen.queryAllByTestId('node').some((node) => node.getAttribute('data-detail'))).toBe(true));
+};
+const answer = (params: Record<string, unknown>) => (params.includeBindings ? TECHNICAL : THREE);
+
+describe('InterfaceMapPage, technical view of the interface model', () => {
+  beforeEach(() => { get.mockReset(); flag.on = true; });
+
+  it('reads the same map by instance with its technical part, the whole selection included', async () => {
+    renderPage('/it/interface-map?environment=all&used_environment=prod', answer);
+    await showTechnical();
+    expect(mapCalls()[mapCalls().length - 1]).toEqual({ view: 'usages', environment: 'all', used_environment: 'prod', lifecycles: 'active', includeBindings: true });
+  });
+
+  it('draws one node per deployment, two Prod deployments of Lab told apart', async () => {
+    renderPage('/it/interface-map', answer);
+    await showTechnical();
+    const labs = screen.getAllByRole('button', { name: 'Lab' }).map((node) => node.getAttribute('data-detail'));
+    expect(labs).toEqual(['it:enums.environment.prod · North', 'it:enums.environment.prod · South', 'it:enums.environment.qa']);
+    expect(screen.getAllByTestId('node')).toHaveLength(6);
+  });
+
+  it('draws one link per edge: a shared configuration named and counted, a private usage by its interface and leg, gaps written', async () => {
+    renderPage('/it/interface-map', answer);
+    await showTechnical();
+    expect(pairs()).toEqual([`${D_HUB}>${D_NORTH}`, `${D_HUB}>${D_PHARMA}`, `${D_HUB}>${D_QA}`, `${D_HUB}>${D_SOUTH}`, `${D_REC}>${D_HUB}`, `${D_REC}>${D_HUB}`].sort());
+    const extract = screen.getAllByRole('button', { name: `${D_REC}>${D_HUB}` }).map((link) => link.getAttribute('data-label'));
+    expect(extract).toContain('Movements · pages.interfaceMap.technical.usages {"count":3} · pages.interfaceMap.technical.outside');
+    expect(label(D_HUB, D_NORTH)).toBe('INT-1 · it:enums.legType.load {"defaultValue":"load"}');
+    expect(label(D_HUB, D_QA)).toBe('INT-1 · it:enums.legType.load {"defaultValue":"load"} · enums.environment.prod → enums.environment.qa · pages.interfaceMap.technical.outside');
+    // The transformation inside Hub A is not drawn.
+    expect(pairs()).not.toContain(`${D_HUB}>${D_HUB}`);
+  });
+
+  it('lists the usages of a shared link, opens one, and reads its connections once', async () => {
+    const links = { items: [
+      { id: id(601), owner: 'shared_config', shared_config_id: SHARED, connection: { id: id(611), connection_reference: 'CONN-4', name: 'DPI to hub' }, usages: [] },
+      { id: id(602), owner: 'binding', shared_config_id: null, connection: { id: id(612), connection_reference: 'CONN-5', name: 'Other' },
+        usages: [{ interface_binding_id: id(404) }] },
+    ], withheld: null };
+    renderPage('/it/interface-map', answer, () => links);
+    await showTechnical();
+    const shared = screen.getAllByRole('button', { name: `${D_REC}>${D_HUB}` })
+      .find((link) => link.getAttribute('data-label')?.startsWith('Movements'))!;
+    fireEvent.click(shared);
+    expect(await screen.findByText('pages.interfaceMap.technical.usages {"count":3}')).toBeVisible();
+    expect(await screen.findByText('CONN-4 · DPI to hub')).toBeVisible();
+    expect(screen.queryByText('CONN-5 · Other')).toBeNull();
+    expect(linkCalls()).toEqual([[`/interfaces/${SITES.id}/connection-links`, expect.objectContaining({ params: { view: 'usages', environment: 'prod' } })]]);
+    expect(screen.getAllByRole('button', { name: 'INT-1 · Movements' })).toHaveLength(3);
+    fireEvent.click(screen.getAllByRole('button', { name: 'INT-1 · Movements' })[1]);
+    expect(where()).toBe(`/it/interfaces/INT-1/environments?instance=${id(12)}`);
+  });
+
+  it('keeps the private link of its own usage, and shows ten usages with the rest counted', async () => {
+    const many = Array.from({ length: 12 }, (_, n) => usage(20 + n, SITES.id, 11, 'extract', 'prod', ['prod', 'prod']));
+    const crowded = { ...TECHNICAL, technical: { ...TECHNICAL.technical, edges: [edge(`shared:${SHARED}`, D_REC, D_HUB, many, SHARED, 'Movements'), LOAD_NORTH] } };
+    renderPage('/it/interface-map', (params) => (params.includeBindings ? crowded : THREE));
+    await showTechnical();
+    fireEvent.click(screen.getByRole('button', { name: `${D_REC}>${D_HUB}` }));
+    expect(await screen.findByText('pages.interfaceMap.technical.moreUsages {"count":2}')).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'INT-1 · Movements' })).toHaveLength(10);
+  });
+
+  it('says connections withheld or failed, never none', async () => {
+    renderPage('/it/interface-map', answer, () => ({ items: [], withheld: 'infrastructure' }));
+    await showTechnical();
+    fireEvent.click(screen.getByRole('button', { name: `${D_HUB}>${D_NORTH}` }));
+    expect(await screen.findByText('pages.interfaceMap.technical.connectionsWithheld')).toBeVisible();
+    expect(screen.queryByText('pages.interfaceMap.technical.noConnections')).toBeNull();
+  });
+
+  it('says a failed connection read, never none', async () => {
+    renderPage('/it/interface-map', answer, (url) => (url.endsWith('/connection-links') ? Promise.reject({}) : {}));
+    await showTechnical();
+    fireEvent.click(screen.getByRole('button', { name: `${D_HUB}>${D_NORTH}` }));
+    expect(await screen.findByText('messages.loadConnectionsFailed')).toBeVisible();
+    expect(screen.queryByText('pages.interfaceMap.technical.noConnections')).toBeNull();
+  });
+
+  it('opens a deployment: its roles, its internal transformation, its servers on this deployment', async () => {
+    renderPage('/it/interface-map', answer, (url) => (url.endsWith('/map-summary')
+      ? { id: HUB_A, reference: 'APP-4', name: 'Hub A', description: null, editor: null, criticality: 'high', assigned_servers: [],
+        assigned_servers_withheld: true, business_owners: [], it_owners: [], support_contacts: [] }
+      : { items: [], withheld: null }));
+    await showTechnical();
+    fireEvent.click(screen.getByRole('button', { name: 'Hub A' }));
+    expect(await screen.findByText('pages.interfaceMap.technical.serversWithheld')).toBeVisible();
+    expect(get).toHaveBeenCalledWith(`/applications/${HUB_A}/map-summary`, { params: { view: 'usages', app_instance_id: D_HUB } });
+    expect(screen.getByText('pages.interfaceMap.technical.roles {"value":"it:workspace.interface.flow.middleware"}')).toBeVisible();
+    expect(screen.getByText('pages.interfaceMap.technical.internal')).toBeVisible();
+    expect(screen.getByText('it:enums.legType.transform {"defaultValue":"transform"}')).toBeVisible();
+  });
+
+  it('follows declared paths for the depth: two interfaces through the same hub deployment are not neighbours', async () => {
+    renderPage('/it/interface-map', answer);
+    await showTechnical();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'pages.maps.applications' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Lab · it:enums.environment.prod · North' }));
+    await waitFor(() => expect(screen.queryAllByTestId('node').map((node) => node.textContent).sort()).toEqual(['Hub A', 'Lab', 'Records']));
+    expect(pairs()).not.toContain(`${D_HUB}>${D_PHARMA}`);
+    expect(pairs()).not.toContain(`${D_HUB}>${D_SOUTH}`);
+    expect(pairs()).toContain(`${D_HUB}>${D_NORTH}`);
+  });
+
+  it('says a refused selection, with no map under it', async () => {
+    renderPage('/it/interface-map?used_environment=moon', (params) => (params.includeBindings ? Promise.reject(refusal) : THREE));
+    await waitFor(() => expect(screen.queryAllByTestId('link').length).toBeGreaterThan(0));
     fireEvent.click(screen.getByRole('checkbox', { name: 'pages.interfaceMap.showMiddleware' }));
-    expect(await screen.findByText('pages.interfaceMap.technicalOneEnvironment')).toBeVisible();
-    expect(mapCalls()).toHaveLength(1);
+    expect(await screen.findByText('components.interfaceSelection.invalid')).toBeVisible();
+    expect(screen.queryAllByTestId('link')).toHaveLength(0);
     expect(screen.queryByText(/pages\.interfaceMap\.empty/)).toBeNull();
   });
 });
