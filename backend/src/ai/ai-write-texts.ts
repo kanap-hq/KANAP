@@ -1789,7 +1789,8 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
 /** Why the interface commands refused an approval, by kind of their coded refusals (`ai-interface-change.ts`). */
 export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'application' | 'taken' | 'companies' | 'shared' | 'moved'
   | 'leg_shared' | 'leg_private' | 'leg_type' | 'sharing_application' | 'sharing_middleware' | 'middleware_unknown' | 'cell_middleware'
-  | 'cell_application' | 'binding_shared' | 'other_definition' | 'configuration_application' | 'leg_gone' | 'shared_leg_gone' | 'shared_config_gone';
+  | 'cell_application' | 'binding_shared' | 'other_definition' | 'configuration_application' | 'leg_gone' | 'shared_leg_gone' | 'shared_config_gone'
+  | 'binding_gone';
 const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLanguage, string>> = {
   // The refusals of the sharing commands, by their code (`ai-interface-change.ts`).
   leg_shared: {
@@ -1853,6 +1854,10 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     fr: "Un déploiement de cette configuration n'est pas de l'application que demande sa demi-interface.",
     de: 'Eine Bereitstellung dieser Konfiguration gehört nicht zu der Anwendung, die ihre Halbschnittstelle verlangt.',
     es: 'Un despliegue de esta configuración no es de la aplicación que exige su media interfaz.',
+  },
+  binding_gone: {
+    en: 'The binding no longer exists: prepare the card again.', fr: "La liaison n'existe plus : préparez de nouveau la carte.",
+    de: 'Die Bindung existiert nicht mehr: Bereiten Sie die Karte erneut vor.', es: 'El enlace ya no existe: prepare de nuevo la tarjeta.',
   },
   leg_gone: {
     en: 'The leg no longer exists: prepare the card again.', fr: "Le tronçon n'existe plus : préparez de nouveau la carte.",
@@ -2155,7 +2160,7 @@ export function interfaceSharingFieldText(language: AiWriteLanguage, field: stri
 const SHARING_CARD_WORDS: Record<AiWriteLanguage, {
   leg: string; instance: string; newDefinition: string; definition: string; through: string; config: string; stayPrivate: string; nothingShown: string;
   replaced: string; legSame: string; instances: string; noInstance: string; others: string; more: (count: number) => string; created: string;
-  compared: string; bindingSame: string; lost: string; linksLost: string; linksServe: string; gaps: string; confirm: string; undo: string; none: string;
+  compared: string; bindingSame: string; lost: string; linksLost: string; linksKept: string; linksDropped: string; linksNotes: string; linksServe: string; gaps: string; confirm: string; undo: string; none: string;
 }> = {
   en: { leg: 'Leg', instance: 'Instance', newDefinition: 'New half-interface', definition: 'Half-interface', through: 'through', config: 'Shared configuration of',
     stayPrivate: 'Its bindings stay private, with their own values.', nothingShown: 'No value shown changes.',
@@ -2163,7 +2168,8 @@ const SHARING_CARD_WORDS: Record<AiWriteLanguage, {
     instances: 'Instances of this interface touched', noInstance: 'This interface has no instance yet.', others: 'Also used by', more: (count) => `and ${count} more`,
     created: 'A binding is created on this leg, with the values of this configuration.', compared: 'Values of the binding → values of the configuration',
     bindingSame: 'The binding already holds the values of this configuration.', lost: 'Values lost with this replacement',
-    linksLost: 'Network links of the binding removed', linksServe: 'Network links of the configuration that now serve it',
+    linksLost: 'Network links of the binding removed (all its own)', linksKept: 'Of these, connections the configuration still serves',
+    linksDropped: 'Of these, connections the binding loses', linksNotes: 'The notes of the removed links are not kept.', linksServe: 'Network links of the configuration that now serve it',
     gaps: 'Environment gaps', confirm: 'Approving confirms the changes above.', undo: 'Kad cannot undo this change.', none: 'none' },
   fr: { leg: 'Tronçon', instance: 'Instance', newDefinition: 'Nouvelle demi-interface', definition: 'Demi-interface', through: 'via', config: 'Configuration partagée de',
     stayPrivate: 'Ses liaisons restent privées, avec leurs propres valeurs.', nothingShown: "Aucune valeur affichée ne change.",
@@ -2171,7 +2177,8 @@ const SHARING_CARD_WORDS: Record<AiWriteLanguage, {
     instances: 'Instances de cette interface touchées', noInstance: "Cette interface n'a pas encore d'instance.", others: 'Employée aussi par', more: (count) => `et ${count} autre${count === 1 ? '' : 's'}`,
     created: 'Une liaison est créée sur ce tronçon, avec les valeurs de cette configuration.', compared: 'Valeurs de la liaison → valeurs de la configuration',
     bindingSame: 'La liaison a déjà les valeurs de cette configuration.', lost: 'Valeurs perdues avec ce remplacement',
-    linksLost: 'Liens réseau de la liaison retirés', linksServe: 'Liens réseau de la configuration qui la servent désormais',
+    linksLost: 'Liens réseau de la liaison retirés (tous les siens)', linksKept: 'Parmi eux, connexions que la configuration continue de servir',
+    linksDropped: 'Parmi eux, connexions que la liaison perd', linksNotes: 'Les notes des liens retirés ne sont pas reprises.', linksServe: 'Liens réseau de la configuration qui la servent désormais',
     gaps: "Écarts d'environnement", confirm: "L'approbation confirme les changements ci-dessus.", undo: 'Kad ne peut pas annuler cette modification.', none: 'aucun' },
   de: { leg: 'Abschnitt', instance: 'Instanz', newDefinition: 'Neue Halbschnittstelle', definition: 'Halbschnittstelle', through: 'über', config: 'Gemeinsame Konfiguration von',
     stayPrivate: 'Seine Bindungen bleiben privat, mit ihren eigenen Werten.', nothingShown: 'Kein angezeigter Wert ändert sich.',
@@ -2179,7 +2186,8 @@ const SHARING_CARD_WORDS: Record<AiWriteLanguage, {
     instances: 'Betroffene Instanzen dieser Schnittstelle', noInstance: 'Diese Schnittstelle hat noch keine Instanz.', others: 'Auch genutzt von', more: (count) => `und ${count} weitere`,
     created: 'Eine Bindung wird auf diesem Abschnitt angelegt, mit den Werten dieser Konfiguration.', compared: 'Werte der Bindung → Werte der Konfiguration',
     bindingSame: 'Die Bindung hat bereits die Werte dieser Konfiguration.', lost: 'Mit dieser Ersetzung verlorene Werte',
-    linksLost: 'Entfernte Netzwerkverknüpfungen der Bindung', linksServe: 'Netzwerkverknüpfungen der Konfiguration, die sie jetzt bedienen',
+    linksLost: 'Entfernte Netzwerkverknüpfungen der Bindung (alle eigenen)', linksKept: 'Davon Verbindungen, die die Konfiguration weiter bedient',
+    linksDropped: 'Davon Verbindungen, die die Bindung verliert', linksNotes: 'Die Notizen der entfernten Verknüpfungen werden nicht übernommen.', linksServe: 'Netzwerkverknüpfungen der Konfiguration, die sie jetzt bedienen',
     gaps: 'Umgebungsabweichungen', confirm: 'Mit der Genehmigung bestätigen Sie die obigen Änderungen.', undo: 'Kad kann diese Änderung nicht rückgängig machen.', none: 'keiner' },
   es: { leg: 'Tramo', instance: 'Instancia', newDefinition: 'Nueva media interfaz', definition: 'Media interfaz', through: 'mediante', config: 'Configuración compartida de',
     stayPrivate: 'Sus enlaces siguen siendo privados, con sus propios valores.', nothingShown: 'Ningún valor mostrado cambia.',
@@ -2187,7 +2195,8 @@ const SHARING_CARD_WORDS: Record<AiWriteLanguage, {
     instances: 'Instancias de esta interfaz afectadas', noInstance: 'Esta interfaz aún no tiene instancias.', others: 'Usada también por', more: (count) => `y ${count} más`,
     created: 'Se crea un enlace en este tramo, con los valores de esta configuración.', compared: 'Valores del enlace → valores de la configuración',
     bindingSame: 'El enlace ya tiene los valores de esta configuración.', lost: 'Valores perdidos con esta sustitución',
-    linksLost: 'Vínculos de red del enlace retirados', linksServe: 'Vínculos de red de la configuración que ahora le sirven',
+    linksLost: 'Vínculos de red del enlace retirados (todos los suyos)', linksKept: 'De ellos, conexiones que la configuración sigue sirviendo',
+    linksDropped: 'De ellos, conexiones que el enlace pierde', linksNotes: 'Las notas de los vínculos retirados no se conservan.', linksServe: 'Vínculos de red de la configuración que ahora le sirven',
     gaps: 'Diferencias de entorno', confirm: 'La aprobación confirma los cambios de arriba.', undo: 'Kad no puede deshacer este cambio.', none: 'ninguno' },
 };
 
@@ -2198,7 +2207,8 @@ export type InterfaceSharingCardText = {
   /** attach_binding on an empty cell: the status the new binding takes. */
   created?: { status: string | null };
   differences?: Array<{ field: string; before: string | null; after: string | null }>; lost?: string[];
-  links?: { lost: SharingLinks; serve: SharingLinks }; manual?: number; gaps?: { cross: boolean; outside: boolean };
+  /** `removed`: every own link of the binding; among them `kept` (connections the configuration serves) and `lost`; `notes`: some had notes. */
+  links?: { removed: SharingLinks; kept: SharingLinks; lost: SharingLinks; notes: boolean; serve: SharingLinks }; manual?: number; gaps?: { cross: boolean; outside: boolean };
   instances?: string[]; others?: { names: string[]; total: number }; confirm: boolean;
 };
 
@@ -2226,7 +2236,9 @@ export function interfaceSharingCardText(language: AiWriteLanguage, card: Interf
     : null;
   return [head.join('\n'), values,
     card.lost?.length ? labelled(language, words.lost, card.lost.map(text).join(', ')) : null,
-    card.links ? links(words.linksLost, card.links.lost) : null, card.links ? links(words.linksServe, card.links.serve) : null,
+    card.links ? links(words.linksLost, card.links.removed) : null, card.links ? links(words.linksKept, card.links.kept) : null,
+    card.links ? links(words.linksDropped, card.links.lost) : null, card.links?.notes ? words.linksNotes : null,
+    card.links ? links(words.linksServe, card.links.serve) : null,
     card.manual ? `${change.manual}${colon} ${card.manual}` : null, gaps,
     card.instances ? (card.instances.length ? `${words.instances}${colon} ${card.instances.map(text).join(', ')}` : words.noInstance) : null,
     others, card.action === 'attach_leg' ? words.stayPrivate : null, card.confirm ? words.confirm : null, words.undo].filter(Boolean).join('\n\n');

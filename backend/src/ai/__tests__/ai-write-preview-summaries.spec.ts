@@ -761,15 +761,15 @@ function testInterfaceSharingCards() {
   const end = (application: string, environment: string) => ({ id: 'd', application, environment, name: null, companies: null, shared: false, alone: true });
   const base = { interface_id: 'i', leg_id: 'l', leg: 'extract', interface_ref: 'INT-4', interface_title: 'INT-4 - Stock', rights: { companies: false, connections: false } };
   const promote = preview({ tool_name: 'change_interface_sharing', target_entity_type: 'interfaces', current_values: { card: { ...base, action: 'promote_leg', name: 'ERP → Hub · Stock',
-    facts: { legs: 1, leg_shared: null, confirm: false } } } });
+    facts: { legs: 1, leg_shared: null, confirm: false, definition: { name: 'ERP → Hub · Stock', middleware: 'Hub' }, middleware_id: 'h' } } } });
   assert.equal(summary(operation, promote, 'en'), 'Share the Extract leg of INT-4 as a half-interface.');
   assert.equal(summary(operation, promote, 'de'), 'Abschnitt Extraktion von INT-4 als Halbschnittstelle teilen.');
-  assert.equal(operation.presentPreview(promote, 'fr').changes.interface_sharing.to, 'Tronçon : Extraction.\nNouvelle demi-interface : « ERP → Hub · Stock ».'
+  assert.equal(operation.presentPreview(promote, 'fr').changes.interface_sharing.to, 'Tronçon : Extraction.\nNouvelle demi-interface : « ERP → Hub · Stock » (via Hub).'
     + "\n\nSes liaisons restent privées, avec leurs propres valeurs. Aucune valeur affichée ne change.\n\nKad ne peut pas annuler cette modification.");
   const attach = preview({ tool_name: 'change_interface_sharing', target_entity_type: 'interfaces', current_values: { card: { ...base, action: 'attach_binding', instance_id: 'p',
     binding_id: null, config_id: 'c', facts: { legs: 1, leg_shared: 's', confirm: true, binding: false, cells: 0, instance: { environment: 'qa', name: null },
       config: { name: 'Feed', source: end('APP-1 - ERP', 'prod'), target: end('APP-2 - Hub', 'prod'), status: { list: 'lifecycleStates', code: 'active', label: 'Active' } },
-      differences: [], lost: [], links: { lost: { count: 0, names: null }, serve: { count: 2, names: null } }, manual: 0, gaps: { cross: false, outside: true },
+      differences: [], lost: [], links: { removed: { count: 0, names: null }, kept: { count: 0, names: null }, lost: { count: 0, names: null }, notes: false, serve: { count: 2, names: null } }, manual: 0, gaps: { cross: false, outside: true },
       others: { names: ['INT-5 - Orders'], total: 12 } } } } });
   assert.equal(operation.presentPreview(attach, 'es').changes.interface_sharing.to, 'Instancia: QA · Tramo Extracción.\nConfiguración compartida de «Feed»: APP-1 - ERP · Prod → APP-2 - Hub · Prod.'
     + '\n\nSe crea un enlace en este tramo, con los valores de esta configuración. Estado: Activo.\n\nVínculos de red de la configuración que ahora le sirven: 2'

@@ -10,6 +10,7 @@ import { assert, assertSucceeded, describe, pgCode, progress, runRaceSpecs, sett
 // then reads the card again and applies. The first pauses holding its locks; the second waits on a lock
 // of the first; once both are let go, neither ends in a deadlock (40P01): the first writes, the second
 // writes or is refused in the card's sentence (after the command's `retry`, at its next approval). Both orders.
+// And the relay of a leg moved on one connection between a promote card and its approval on another: refused.
 
 process.env.AI_CHAT_ENABLED = 'true';
 process.env.AI_SETTINGS_ENABLED = 'true';
@@ -26,6 +27,8 @@ let app: any;
 let operation: Operation;
 let refusal: new (...args: any[]) => Error;
 let retry: new (...args: any[]) => Error;
+let changes: any;
+let policy: any;
 
 const one = async (runner: QueryRunner, text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
 const context = (tenantId: string, userId: string, manager: EntityManager) =>
@@ -70,7 +73,19 @@ async function world(race: Race) {
         { action: 'attach_leg', interface: ref, leg: 'extract', half_interface: 'ERP extract' });
       return { id: randomUUID(), target_entity_id: prepared.targetEntityId, mutation_input: prepared.mutationInput, current_values: prepared.currentValues, error_message: null };
     };
-    return { userId, definition, a: { ...a, card: await card(a.ref) }, b: { ...b, card: await card(b.ref) } };
+    // M declares Hub and Hub2; its Prod extract goes through Hub: its promote card names Hub.
+    const hub2 = await one(runner, 'INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, `Hub2 ${tag}`]);
+    const deployment = (application: string) => one(runner, `INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id`, [tenantId, application]);
+    const ends = { erp: await deployment(apps[0]), hub: await deployment(apps[1]), hub2: await deployment(hub2) };
+    const m = await intf('Stocks');
+    await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [tenantId, m.id, hub2]);
+    const flow = await one(runner, `INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) VALUES ($1, $2, 'prod', 'active') RETURNING id`, [tenantId, m.id]);
+    const binding = await one(runner, `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id, status)
+      SELECT $1, $2, $3, l.id, 'prod', $4, $5, 'active' FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = $2 AND l.leg_type = 'extract' RETURNING id`,
+    [tenantId, m.id, flow, ends.erp, ends.hub]);
+    const prepared = await operation.prepareCreatePreview(context(tenantId, userId, runner.manager), { action: 'promote_leg', interface: m.ref, leg: 'extract', name: 'Shared feed' });
+    const promote = { id: randomUUID(), target_entity_id: prepared.targetEntityId, mutation_input: prepared.mutationInput, current_values: prepared.currentValues, error_message: null };
+    return { userId, definition, a: { ...a, card: await card(a.ref) }, b: { ...b, card: await card(b.ref) }, m: { ...m, binding, hub2: ends.hub2, card: promote } };
   });
 }
 
@@ -104,6 +119,30 @@ async function crossed(order: 'a' | 'b') {
   });
 }
 
+/**
+ * The relay of a leg moved on one connection between a promote card and its approval on another: the half-interface
+ * would be born on the other middleware than the card names, so the approval refuses and writes nothing.
+ */
+async function movedRelay() {
+  await withRace('if08g-sharing-relay', async (race) => {
+    const w = await world(race);
+    assert.match(String(w.m.card.current_values.card.facts.definition.middleware), /^Hub [0-9a-f]{8}$/, 'the card names Hub');
+    const screen = await race.open('the Environments tab');
+    const approval = await race.open('the approval');
+    await race.start(screen, async (manager) => {
+      const { interfaceChangeReader } = require('../mutation/ai-interface-change');
+      const reader = await interfaceChangeReader(policy, context(race.tenantId, w.userId, manager));
+      const command = { operation: 'update_binding', interface_binding_id: w.m.binding, target_instance_id: w.m.hub2 };
+      const preview = await changes.preview({ command }, reader, { manager });
+      await changes.apply({ command, fingerprint: preview.fingerprint }, reader, { manager });
+    });
+    const done = await settle(race.start(approval, (manager) => operation.executePreview(context(race.tenantId, w.userId, manager), w.m.card)));
+    assert.ok(!done.ok && done.error instanceof refusal, `refused in the card's sentence: ${describe(done)}`);
+    assert.equal((done as any).error.message, 'The interface changed since this card was prepared, so nothing was changed. Ask Kad for a new card.');
+    assert.deepEqual(await race.read(`SELECT id FROM interface_shared_legs WHERE name = 'Shared feed'`), [], 'no half-interface written');
+  });
+}
+
 void (async () => {
   const { AppModule } = require('../../app.module');
   const { Features } = require('../../config/features');
@@ -111,11 +150,14 @@ void (async () => {
   ({ AiPreviewExecutionRefusal: refusal, AiPreviewExecutionRetry: retry } = require('../mutation/ai-mutation-operation.types'));
   app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   operation = app.get(ChangeInterfaceSharingAiMutationOperation, { strict: false });
+  changes = app.get(require('../../interface-changes/interface-changes.service').InterfaceChangesService, { strict: false });
+  policy = app.get(require('../ai-policy.service').AiPolicyService, { strict: false });
   Features.INTERFACE_TARGET_MODEL = true;
   try {
     await runRaceSpecs('AI interface sharing approval races', [
       ['two approvals on two interfaces taking one half-interface, A first: no deadlock', () => crossed('a')],
       ['the same, B first: no deadlock', () => crossed('b')],
+      ['the relay of a leg moved on another connection between a promote card and its approval: refused', movedRelay],
     ]);
   } finally {
     await app.close();

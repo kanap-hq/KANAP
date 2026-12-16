@@ -65,9 +65,9 @@ type Title = { environment: string; name: string | null; unnamed?: number };
 /** What a card shows beyond its command, read at the card and again under the command's locks at its approval. */
 type Facts = {
   legs: number; leg_shared: string | null; confirm: boolean;
-  definition?: { name: string; middleware: string } | null; differences?: Difference[]; instances?: Title[]; others?: { names: string[]; total: number };
+  definition?: { name: string; middleware: string } | null; middleware_id?: string | null; differences?: Difference[]; instances?: Title[]; others?: { names: string[]; total: number };
   instance?: Title | null; config?: { name: string; source: ResolvedDeployment | null; target: ResolvedDeployment | null; status: Value } | null;
-  binding?: boolean; cells?: number; lost?: string[]; links?: { lost: Links; serve: Links }; manual?: number; gaps?: { cross: boolean; outside: boolean };
+  binding?: boolean; cells?: number; lost?: string[]; links?: { removed: Links; kept: Links; lost: Links; notes: boolean; serve: Links }; manual?: number; gaps?: { cross: boolean; outside: boolean };
 };
 /** The ids a card is about; the command written is rebuilt from them at the approval. */
 type Base = {
@@ -141,18 +141,18 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     let ends: ResolvedDeployment[] = [];
     if (input.action === 'promote_leg') {
       const [names] = await manager.query(
-        `SELECT i.name, (SELECT a.name FROM applications a WHERE a.tenant_id = i.tenant_id AND a.id = CASE WHEN $3 THEN i.source_application_id ELSE i.target_application_id END) AS business,
-                ARRAY(SELECT a.name FROM interface_middleware_applications m JOIN applications a ON a.tenant_id = m.tenant_id AND a.id = m.application_id
-                       WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id) AS middlewares
+        `SELECT i.name, (SELECT a.name FROM applications a WHERE a.tenant_id = i.tenant_id AND a.id = CASE WHEN $3 THEN i.source_application_id ELSE i.target_application_id END) AS business
            FROM interfaces i WHERE i.tenant_id = $1 AND i.id = $2`, [tenantId, intf.id, input.leg === 'extract']);
-      // The screen's name ("<application> → <middleware> · <interface>", in the direction of the leg), sent so the card says what is written.
-      const middlewares = (names?.middlewares ?? []) as string[];
-      if (!input.name && middlewares.length > 1) throw new BadRequestException(`${intf.label} declares ${middlewares.length} middlewares: give the half-interface a name.`);
-      const [from, to] = input.leg === 'extract' ? [names?.business ?? '', middlewares[0]] : [middlewares[0], names?.business ?? ''];
-      base.name = input.name ?? (middlewares.length === 1 ? `${from} → ${to} · ${names.name}` : undefined);
+      const { middleware, declared } = await promoteMiddleware(context, intf.id, leg.id, input.leg === 'extract');
+      if (!input.name && !middleware && declared > 1) {
+        throw new BadRequestException(`${intf.label} declares ${declared} middlewares and no binding of this leg tells which one: give the half-interface a name.`);
+      }
+      // The screen's name ("<application> → <middleware> · <interface>", in the direction of the leg), with the middleware the command takes, sent so the card says what is written.
+      const [from, to] = input.leg === 'extract' ? [names?.business ?? '', middleware?.name] : [middleware?.name, names?.business ?? ''];
+      base.name = input.name ?? (middleware ? `${from} → ${to} · ${names.name}` : undefined);
     } else if (input.action === 'attach_leg') {
       if (!input.half_interface) throw new BadRequestException('attach_leg names the half-interface (half_interface).');
-      base.definition_id = await this.definitionId(context, input.half_interface, input.middleware);
+      base.definition_id = await this.definitionId(context, input.half_interface, input.middleware, intf.id, input.leg);
     } else {
       if (!input.environment || !input.source || !input.target) {
         throw new BadRequestException('attach_binding names the environment of the instance and the two deployments of the shared configuration (source and target).');
@@ -187,18 +187,29 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     };
   }
 
-  /** The half-interface of a name, read directly (exact name, without case); several: refused with their middlewares unless `middleware` tells them apart. */
-  private async definitionId(context: AiExecutionContextWithManager, name: string, middleware: string | undefined): Promise<string> {
-    const rows: Array<{ id: string; name: string; middleware: string; reference: string | null }> = await context.manager.query(
-      `SELECT d.id::text AS id, d.name, m.name AS middleware, m.sequential_id AS reference FROM interface_shared_legs d
+  /**
+   * The half-interface of a name (exact, without case) that fits the leg: its type and the application at that end of the
+   * interface, read directly. Several through different middlewares: refused with them unless `middleware` tells them apart;
+   * several left through one middleware: told apart on the Environments tab only.
+   */
+  private async definitionId(context: AiExecutionContextWithManager, name: string, middleware: string | undefined, interfaceId: string, leg: 'extract' | 'load'): Promise<string> {
+    const rows: Array<{ id: string; middleware: string; reference: string | null }> = await context.manager.query(
+      `SELECT d.id::text AS id, m.name AS middleware, m.sequential_id AS reference FROM interface_shared_legs d
          JOIN applications m ON m.tenant_id = d.tenant_id AND m.id = d.middleware_application_id
-        WHERE d.tenant_id = $1 AND lower(d.name) = lower($2) ORDER BY lower(m.name), d.id`, [context.tenantId, name.trim()]);
+         JOIN interfaces i ON i.tenant_id = d.tenant_id AND i.id = $3
+        WHERE d.tenant_id = $1 AND lower(d.name) = lower($2) AND d.leg_type = $4
+          AND d.business_application_id = CASE WHEN $4 = 'extract' THEN i.source_application_id ELSE i.target_application_id END
+        ORDER BY lower(m.name), d.id`, [context.tenantId, name.trim(), interfaceId, leg]);
     const said = middleware?.trim().toLowerCase();
     const found = said ? rows.filter((row) => row.middleware.toLowerCase() === said || row.reference?.toLowerCase() === said) : rows;
     if (found.length === 1) return found[0].id;
-    if (!found.length) throw new NotFoundException(`No half-interface is named "${name}"${middleware ? ` through ${middleware}` : ''}.`);
-    throw new BadRequestException(`"${name}" names ${found.length} half-interfaces: ${found.map((row) => `through ${row.middleware}${row.reference ? ` (${row.reference})` : ''}`)
-      .join('; ')}. Ask the person which one, then name its middleware (middleware); nothing was prepared.`);
+    if (!found.length) throw new NotFoundException(`No half-interface named "${name}"${middleware ? ` through ${middleware}` : ''} fits the ${leg} leg of this interface.`);
+    const through = [...new Set(found.map((row) => `through ${row.middleware}${row.reference ? ` (${row.reference})` : ''}`))];
+    if (!said && through.length === found.length) {
+      throw new BadRequestException(`"${name}" names ${found.length} half-interfaces: ${through.join('; ')}. Ask the person which one, then name its middleware (middleware); nothing was prepared.`);
+    }
+    throw new BadRequestException(`"${name}" names ${found.length} half-interfaces ${through.length === 1 ? through[0] : 'here'} for this leg, which only the Environments tab `
+      + 'of the interface tells apart: the leg is attached there; nothing was prepared.');
   }
 
   /**
@@ -212,7 +223,10 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     const { manager, tenantId } = context;
     const legs = (await readEffectiveLegs(manager, tenantId, [base.interface_id])).filter((row) => row.leg_type === base.leg);
     const facts: Facts = { legs: legs.length, leg_shared: legs.find((row) => row.id === base.leg_id)?.shared_leg_id ?? null, confirm: preview.requires_confirmation };
-    if (base.action === 'promote_leg') return facts;
+    if (base.action === 'promote_leg') {
+      const { middleware } = await promoteMiddleware(context, base.interface_id, base.leg_id, base.leg === 'extract');
+      return { ...facts, definition: { name: base.name ?? '', middleware: middleware?.name ?? '' }, middleware_id: middleware?.id ?? null };
+    }
     const catalogs = catalogLabelsOf(await this.settings.getSettingsForWrite(tenantId, manager));
     const titles = await readInterfaceInstanceTitles(manager, tenantId, [base.interface_id]);
     const title = ({ environment, name, unnamed }: { environment: string; name: string | null; unnamed?: number }): Title =>
@@ -249,12 +263,16 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
       return { ...facts, ...shared, definition: definition ? { name: definition.name, middleware: definition.middleware } : null, instances: [...titles.values()].map(title) };
     }
     const loss = preview.losses.find((row) => row.interface_binding_id === base.binding_id);
-    // Connections named with the right on Infrastructure only; counted for everyone.
-    const labels = async (where: string, params: unknown[]): Promise<string[]> => (await manager.query(
-      `SELECT concat_ws(' - ', c.connection_reference, c.name) AS label FROM connections c WHERE c.tenant_id = $1 AND ${where} ORDER BY 1`, params))
-      .map((row: { label: string }) => row.label);
-    const lost = rights.connections && loss?.connection_ids?.length ? await labels('c.id = ANY($2::uuid[])', [tenantId, loss.connection_ids]) : [];
-    const serve = await labels('c.id IN (SELECT k.connection_id FROM interface_connection_links k WHERE k.tenant_id = $1 AND k.shared_config_id = $2)', [tenantId, base.config_id]);
+    // The command removes every own link of the binding (those to connections the configuration serves too, with their
+    // notes); the configuration's links serve it instead. Connections named with the right on Infrastructure only, counted for everyone.
+    type LinkRow = { connection_id: string; notes: string | null; label: string };
+    const links = (owner: 'interface_binding_id' | 'shared_config_id', id: string | null | undefined): Promise<LinkRow[]> => (id ? manager.query(
+      `SELECT k.connection_id::text AS connection_id, k.notes, concat_ws(' - ', c.connection_reference, c.name) AS label FROM interface_connection_links k
+         JOIN connections c ON c.tenant_id = k.tenant_id AND c.id = k.connection_id WHERE k.tenant_id = $1 AND k.${owner} = $2 ORDER BY 3, 1`, [tenantId, id]) : Promise.resolve([]));
+    const own = await links('interface_binding_id', base.binding_id);
+    const serve = await links('shared_config_id', base.config_id);
+    const served = new Set(serve.map((row) => row.connection_id));
+    const named = (rows: LinkRow[]): Links => ({ count: rows.length, names: rights.connections ? rows.map((row) => row.label) : null });
     const [{ cells }] = await manager.query('SELECT count(*)::int AS cells FROM interface_bindings WHERE tenant_id = $1 AND interface_instance_id = $2 AND interface_leg_id = $3',
       [tenantId, base.instance_id, base.leg_id]);
     const gaps = (preview.gaps.find((row) => row.interface_instance_id === base.instance_id)?.gaps ?? []).flatMap((gap) => (gap.after ? [gap.after] : []));
@@ -263,7 +281,8 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
       ...facts, ...shared, binding: !!base.binding_id, cells, instance: instance ? title(instance) : null,
       config: config ? { name: config.name, source: ends.get(config.source) ?? null, target: ends.get(config.target) ?? null, status: value('status', config.status) } : null,
       lost: loss?.fields ?? [],
-      links: { lost: { count: loss?.connection_count ?? 0, names: rights.connections ? lost : null }, serve: { count: serve.length, names: rights.connections ? serve : null } },
+      links: { removed: named(own), kept: named(own.filter((row) => served.has(row.connection_id))), lost: named(own.filter((row) => !served.has(row.connection_id))),
+        notes: own.some((row) => !!row.notes?.trim()), serve: named(serve) },
       manual: base.binding_id ? await readRiskModeReturns(context, [base.binding_id]) : 0,
       gaps: { cross: gaps.some((row) => row.cross_environment !== false), outside: gaps.some((row) => row.outside_interface_instance_environment !== false) },
     };
@@ -327,7 +346,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     const ends = [facts.config?.source, facts.config?.target, ...(facts.differences ?? []).flatMap((row) => [row.before, row.after])
       .map((value) => (value && 'end' in value ? value.end : null))];
     const companies = ends.some((end) => !!end && !end.alone && !!end.companies?.length);
-    const connections = !!facts.links && [facts.links.lost, facts.links.serve].some((row) => !!row.names?.length);
+    const connections = !!facts.links && [facts.links.removed, facts.links.serve].some((row) => !!row.names?.length);
     if ((companies && !await this.policy.canReadEntityType(context, 'companies', context.manager))
         || (connections && !await this.policy.canReadEntityType(context, 'connections', context.manager))) throw readRightInterfaceCard();
     if (stable(await this.facts(context, card, fresh, rights)) !== stable(facts)) throw staleInterfaceCard();
@@ -342,4 +361,21 @@ function commandOf(base: Base): Record<string, unknown> {
     case 'attach_binding': return { operation: 'attach_binding', shared_config_id: base.config_id,
       ...(base.binding_id ? { interface_binding_id: base.binding_id } : { interface_instance_id: base.instance_id, interface_leg_id: base.leg_id }) };
   }
+}
+
+/**
+ * The middleware `promote_leg` gives the new half-interface, by the command's rule (`InterfaceSharingCommandsService`,
+ * `promote_leg`): the relay application its bindings reach (the lowest id when several, which the command then refuses),
+ * else the only middleware the interface declares; `declared`: how many it declares.
+ */
+async function promoteMiddleware(context: AiExecutionContextWithManager, interfaceId: string, legId: string, extract: boolean) {
+  const [row]: Array<{ relays: string[]; declared: string[] }> = await context.manager.query(
+    `SELECT ARRAY(SELECT DISTINCT d.application_id::text FROM interface_bindings b
+                   JOIN app_instances d ON d.tenant_id = b.tenant_id AND d.id = CASE WHEN $4 THEN b.target_instance_id ELSE b.source_instance_id END
+                  WHERE b.tenant_id = $1 AND b.interface_leg_id = $3) AS relays,
+            ARRAY(SELECT m.application_id::text FROM interface_middleware_applications m WHERE m.tenant_id = $1 AND m.interface_id = $2) AS declared`,
+    [context.tenantId, interfaceId, legId, extract]);
+  const id = [...row.relays].sort()[0] ?? (row.declared.length === 1 ? row.declared[0] : null);
+  const [app] = id ? await context.manager.query('SELECT name FROM applications WHERE tenant_id = $1 AND id = $2', [context.tenantId, id]) : [];
+  return { middleware: id ? { id, name: String(app?.name ?? '?') } : null, declared: row.declared.length };
 }

@@ -38,7 +38,7 @@ const FIELDS: Record<typeof ACTIONS[number], string[]> = {
   delete_instance: ['instance'], create_binding: ['instance', 'leg', 'source', 'target'], update_binding: ['instance', 'leg', 'source', 'target'],
   delete_binding: ['instance', 'leg'],
 };
-/** A binding of the sharing model stays on the screen until Kad writes the sharing (the next lot). */
+/** A binding of the sharing model is not changed here: `change_interface_sharing` attaches it, the Environments tab does the rest. */
 const SHARED = (leg: string) => `The ${leg} binding of this instance uses a shared configuration or a shared leg: it is changed on the Environments tab `
   + 'of the interface; nothing was prepared.';
 

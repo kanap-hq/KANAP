@@ -127,7 +127,7 @@ export function storedInterfaceUsages(preview: InterfaceInstanceChangePreview): 
 
 /** The coded refusals of the commands, by the reason the card gives; any other code gives no reason. */
 const REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
-  INTERFACE_NOT_FOUND: 'gone', INTERFACE_INSTANCE_NOT_FOUND: 'gone', INTERFACE_BINDING_NOT_FOUND: 'gone',
+  INTERFACE_NOT_FOUND: 'gone', INTERFACE_INSTANCE_NOT_FOUND: 'gone', INTERFACE_BINDING_NOT_FOUND: 'binding_gone',
   INTERFACE_BINDING_DEPLOYMENT_NOT_FOUND: 'deployment',
   INTERFACE_PATH_FOREIGN_LEG: 'route', INTERFACE_PATH_LEG_OUT_OF_ROUTE: 'route', INTERFACE_PATH_CONTRADICTS_STEP: 'route',
   INTERFACE_PATH_WRONG_APPLICATION: 'application', INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED: 'application',

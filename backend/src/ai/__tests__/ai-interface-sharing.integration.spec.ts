@@ -257,10 +257,10 @@ async function testEachGesture(harness: Harness) {
     const promote = await card(harness, ctx, { action: 'promote_leg', interface: seed.a.ref, leg: 'extract' });
     const name = `${seed.apps.erp} → ${seed.apps.hub} · ${seed.a.name}`;
     assert.equal(promote.summary, `Share the Extract leg of ${seed.a.ref} as a half-interface.`);
-    assert.equal(textOf(promote), `Leg: Extract.\nNew half-interface: "${name}".\n\nIts bindings stay private, with their own values. No value shown changes.\n\nKad cannot undo this change.`);
+    assert.equal(textOf(promote), `Leg: Extract.\nNew half-interface: "${name}" (through ${seed.apps.hub}).\n\nIts bindings stay private, with their own values. No value shown changes.\n\nKad cannot undo this change.`);
     assert.equal((await storedPreview(runner, promote.preview_id)).mutation_input.command.name, name);
     assert.match(harness.operation.presentPreview(await storedPreview(runner, promote.preview_id), 'fr').changes.interface_sharing.to,
-      /^Tronçon : Extraction\.\nNouvelle demi-interface : « .+ »\.\n\nSes liaisons restent privées/);
+      /^Tronçon : Extraction\.\nNouvelle demi-interface : « .+ » \(via .+\)\.\n\nSes liaisons restent privées/);
     assert.equal((await approve(promote, [['interface_legs', 'update'], ['interface_shared_legs', 'create']])).summary, `Extract leg of ${seed.a.ref} shared as a half-interface.`);
     const [definition] = await runner.query('SELECT id, name FROM interface_shared_legs WHERE tenant_id = $1', [seed.tenantId]);
     assert.equal(definition.name, name);
@@ -285,13 +285,17 @@ async function testEachGesture(harness: Harness) {
     const [cell] = await runner.query(`SELECT b.id FROM interface_bindings b JOIN interface_legs l ON l.id = b.interface_leg_id WHERE b.tenant_id = $1 AND b.interface_id = $2 AND l.leg_type = 'extract'`, [seed.tenantId, seed.b.id]);
     await runner.query(`UPDATE interface_bindings SET source_endpoint = 'sftp://b' WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, cell.id]);
     await runner.query('INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) VALUES ($1, $2, $3)', [seed.tenantId, cell.id, own]);
+    // A private link to a connection the configuration serves too, with notes: removed as well, its notes not kept.
+    await runner.query(`INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id, notes) VALUES ($1, $2, $3, 'Port 5672')`, [seed.tenantId, cell.id, shared]);
     const ends = { source: { application: seed.apps.erp }, target: { application: seed.apps.hub } };
     const replace = await card(harness, ctx, { action: 'attach_binding', interface: seed.b.ref, leg: 'extract', environment: 'prod', ...ends });
     assert.equal(textOf(replace), `Instance: Prod "Main" · Leg Extract.\nShared configuration of "${name}": APP-1 - ${seed.apps.erp} · Prod → APP-2 - ${seed.apps.hub} · Prod.\n\n`
       + 'Values of the binding → values of the configuration:\n- Source endpoint: sftp://b → none\n\nValues lost with this replacement: Source endpoint.\n\n'
-      + 'Network links of the binding removed: 1 (CON-9 - Secret MQ)\n\nNetwork links of the configuration that now serve it: 1 (CON-1 - Shared bus)\n\n'
+      + 'Network links of the binding removed (all its own): 2 (CON-1 - Shared bus, CON-9 - Secret MQ)\n\n'
+      + 'Of these, connections the configuration still serves: 1 (CON-1 - Shared bus)\n\nOf these, connections the binding loses: 1 (CON-9 - Secret MQ)\n\n'
+      + 'The notes of the removed links are not kept.\n\nNetwork links of the configuration that now serve it: 1 (CON-1 - Shared bus)\n\n'
       + 'Connections left without a link to an interface, back to manual risk: 1\n\nApproving confirms the changes above.\n\nKad cannot undo this change.');
-    await approve(replace, [['connections', 'update'], ['interface_bindings', 'update'], ['interface_connection_links', 'delete']]);
+    await approve(replace, [['connections', 'update'], ['interface_bindings', 'update'], ['interface_connection_links', 'delete'], ['interface_connection_links', 'delete']]);
     assert.equal((await runner.query('SELECT risk_mode FROM connections WHERE tenant_id = $1 AND id = $2', [seed.tenantId, own]))[0].risk_mode, 'manual');
 
     // An empty cell of a QA instance on the Prod configuration: a binding is created, its status and the gap said.
@@ -329,7 +333,53 @@ async function testAmbiguityAndBlockers(harness: Harness) {
       'This change cannot be made. This leg already uses a half-interface.');
     await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [seed.tenantId, seed.b.id, warehouse]);
     await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'promote_leg', interface: seed.b.ref, leg: 'load' }),
-      `${seed.b.ref} - ${seed.b.name} declares 2 middlewares: give the half-interface a name.`);
+      `${seed.b.ref} - ${seed.b.name} declares 2 middlewares and no binding of this leg tells which one: give the half-interface a name.`);
+    // Two half-interfaces of one name through one middleware for this leg: only the Environments tab tells them apart (no list said twice).
+    for (let i = 0; i < 2; i++) {
+      await runner.query(`INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type, integration_pattern, data_format)
+        VALUES ($1, 'Twin', 'extract', $2, $3, 'schedule', 'batch', 'json')`, [seed.tenantId, erp, hub]);
+    }
+    for (const middleware of [undefined, seed.apps.hub]) {
+      await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'attach_leg', interface: seed.c.ref, leg: 'extract', half_interface: 'Twin', ...(middleware ? { middleware } : {}) }),
+        `"Twin" names 2 half-interfaces through ${seed.apps.hub} (APP-2) for this leg, which only the Environments tab of the interface tells apart: the leg is attached there; nothing was prepared.`);
+    }
+    // A half-interface of the name, but of another type: it does not fit the leg.
+    await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'attach_leg', interface: seed.c.ref, leg: 'load', half_interface: 'Twin' }),
+      'No half-interface named "Twin" fits the load leg of this interface.');
+  });
+}
+
+/**
+ * The middleware of a new half-interface is the one the command takes: the relay of the leg's bindings, even when the
+ * interface declares two. Said on the card, written so; a binding moved to the other middleware before the approval refuses.
+ */
+async function testPromoteMiddleware(harness: Harness) {
+  await withSeed(harness, async (runner, seed) => {
+    const hub2 = await one(runner, 'INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [seed.tenantId, `Hub2 ${tag()}`]);
+    const [{ name: hub2Name }] = await runner.query('SELECT name FROM applications WHERE tenant_id = $1 AND id = $2', [seed.tenantId, hub2]);
+    seed.deployments['hub2:prod'] = await one(runner, `INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id`, [seed.tenantId, hub2]);
+    for (const intf of [seed.a, seed.b]) {
+      await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [seed.tenantId, intf.id, hub2]);
+    }
+    await seedInstance(runner, seed, seed.a, 'prod', null, [['extract', 'erp:prod', 'hub2:prod']]);
+    const ctx = context(seed, runner);
+    const proposed = await card(harness, ctx, { action: 'promote_leg', interface: seed.a.ref, leg: 'extract' });
+    assert.equal(textOf(proposed).split('\n')[1], `New half-interface: "${seed.apps.erp} → ${hub2Name} · ${seed.a.name}" (through ${hub2Name}).`);
+    const named = await card(harness, ctx, { action: 'promote_leg', interface: seed.a.ref, leg: 'extract', name: 'Shared feed' });
+    assert.equal(textOf(named).split('\n')[1], `New half-interface: "Shared feed" (through ${hub2Name}).`);
+    assert.equal((await harness.previews.executePreview(ctx, named.preview_id)).status, 'executed');
+    const [written] = await runner.query(`SELECT middleware_application_id::text AS id FROM interface_shared_legs WHERE tenant_id = $1 AND name = 'Shared feed'`, [seed.tenantId]);
+    assert.equal(written.id, hub2, 'the card named the middleware the command wrote');
+
+    // B's binding goes through Hub at the card, through Hub2 at the approval: refused, nothing written.
+    const { bindings } = await seedInstance(runner, seed, seed.b, 'prod', null, [extract]);
+    const before = await card(harness, ctx, { action: 'promote_leg', interface: seed.b.ref, leg: 'extract', name: 'B feed' });
+    assert.equal(textOf(before).split('\n')[1], `New half-interface: "B feed" (through ${seed.apps.hub}).`);
+    await screenWrite(harness, ctx, { operation: 'update_binding', interface_binding_id: bindings.extract, target_instance_id: seed.deployments['hub2:prod'] });
+    const kept = await state(runner, seed);
+    const failed = await harness.previews.executePreview(ctx, before.preview_id) as any;
+    assert.deepEqual([failed.status, failed.error_message], ['failed', STALE]);
+    assert.deepEqual(await state(runner, seed), kept);
   });
 }
 
@@ -340,7 +390,8 @@ async function testDriftBetweenCardAndApproval(harness: Harness) {
     ['leg promoted elsewhere', (seed) => ({ action: 'promote_leg', interface: seed.c.ref, leg: 'extract', name: 'C feed' }),
       async (runner, seed, ctx) => screenWrite(harness, ctx, { operation: 'promote_leg', interface_leg_id: await legOf(runner, seed, seed.c), name: 'Other' })],
     ['leg attached elsewhere', (seed) => ({ action: 'attach_leg', interface: seed.c.ref, leg: 'extract', half_interface: 'ERP extract' }),
-      async (runner, seed, ctx) => screenWrite(harness, ctx, { operation: 'promote_leg', interface_leg_id: await legOf(runner, seed, seed.c), name: 'Other' })],
+      async (runner, seed, ctx) => screenWrite(harness, ctx, { operation: 'attach_leg', interface_leg_id: await legOf(runner, seed, seed.c),
+        shared_leg_id: String((await runner.query(`SELECT id FROM interface_shared_legs WHERE tenant_id = $1 AND name = 'Spare'`, [seed.tenantId]))[0].id) })],
     ['half-interface renamed', (seed) => ({ action: 'attach_leg', interface: seed.c.ref, leg: 'extract', half_interface: 'ERP extract' }),
       (runner, seed, _ctx, world) => runner.query(`UPDATE interface_shared_legs SET name = 'Renamed', updated_at = now() WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, world.definition])],
     ['half-interface deleted', (seed) => ({ action: 'attach_leg', interface: seed.c.ref, leg: 'extract', half_interface: 'Spare' }),
@@ -375,6 +426,7 @@ async function testDriftBetweenCardAndApproval(harness: Harness) {
       assert.equal(failed.status, 'failed', what);
       assert.ok(failed.error_message === STALE || failed.error_message.startsWith(REFUSED), `${what}: ${failed.error_message}`);
       assert.ok(!/INTERFACE_|[0-9a-f]{8}-[0-9a-f]{4}/.test(failed.error_message), 'no code, no id');
+      if (what === 'binding removed') assert.equal(failed.error_message, `${REFUSED} The binding no longer exists: prepare the card again.`);
       assert.deepEqual(await state(runner, seed), before, `${what}: nothing written nor audited`);
     });
   }
@@ -423,14 +475,14 @@ async function testRights(harness: Harness) {
     const input = { action: 'attach_binding', interface: seed.b.ref, leg: 'extract', environment: 'prod', source: { application: seed.apps.erp }, target: { application: seed.apps.hub } };
     const member = context(seed, runner);
     const hidden = await card(harness, member, input);
-    assert.match(textOf(hidden), /\n\nNetwork links of the binding removed: 1\n\nNetwork links of the configuration that now serve it: 1\n\n/);
+    assert.match(textOf(hidden), /\n\nNetwork links of the binding removed \(all its own\): 1\n\nOf these, connections the binding loses: 1\n\nNetwork links of the configuration that now serve it: 1\n\n/);
     for (const text of [textOf(hidden), JSON.stringify((await storedPreview(runner, hidden.preview_id)).current_values)]) {
       assert.ok(!/Secret MQ|CON-9|Shared bus|CON-1/.test(text), text);
     }
     // The Infrastructure right lost between a card that names connections and its approval.
     const full = context(seed, runner, seed.users.full);
     const named = await card(harness, full, input);
-    assert.match(textOf(named), /removed: 1 \(CON-9 - Secret MQ\)/);
+    assert.match(textOf(named), /removed \(all its own\): 1 \(CON-9 - Secret MQ\)/);
     await runner.query(`DELETE FROM role_permissions WHERE tenant_id = $1 AND role_id = $2 AND resource = 'infrastructure'`, [seed.tenantId, seed.roles.full]);
     const before = await state(runner, seed);
     const failed = await harness.previews.executePreview(full, named.preview_id) as any;
@@ -518,6 +570,7 @@ async function run() {
   try {
     await testEachGesture(harness);
     await testAmbiguityAndBlockers(harness);
+    await testPromoteMiddleware(harness);
     await testDriftBetweenCardAndApproval(harness);
     await testRights(harness);
     await testCodedRefusals(harness);
