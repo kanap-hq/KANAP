@@ -105,7 +105,7 @@ export function effectiveBindingValue(field: typeof technicalFields[number]) {
   return `CASE WHEN b.shared_config_id IS NULL THEN b.${field} ELSE sc.${field} END`;
 }
 
-type CheckedRow = BindingRow & {
+export type CheckedRow = BindingRow & {
   route: RouteType | null;
   expected_source: string | null;
   expected_target: string | null;
@@ -162,46 +162,74 @@ export function differs(a: string | null, b: string | null) {
   return known(a) && known(b) ? a !== b : null;
 }
 
+/** The usages of `interfaceIds` with what their checks read. */
+export async function readBindingRows(mg: EntityManager, tenantId: string, interfaceIds: string[]): Promise<CheckedRow[]> {
+  // One table at a time by ids, put together here: joined, a planner with stale statistics (a bulk import read at once)
+  // scans a whole table for each usage. Ordered by interface, attachment, leg order, then creation.
+  const bindings: Array<Record<string, any>> = await mg.query(
+    `SELECT b.id, b.interface_id, b.interface_instance_id, b.interface_leg_id, b.environment, b.shared_config_id, b.shared_leg_id,
+            b.created_at, b.updated_at, b.source_instance_id, b.target_instance_id, ${technicalFields.map((field) => `b.${field}`).join(', ')},
+            dense_rank() OVER (ORDER BY b.interface_id, b.environment) AS attachment_rank, row_number() OVER (ORDER BY b.created_at, b.id) AS position
+       FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])`,
+    [tenantId, interfaceIds],
+  );
+  const byId = async (sql: string, ids: Array<string | null>) => {
+    const wanted = [...new Set(ids.filter(Boolean))];
+    return new Map<string, Record<string, any>>((wanted.length ? await mg.query(sql, [tenantId, wanted]) : []).map((row: any) => [row.id, row]));
+  };
+  const intfs = await byId(`SELECT i.id, i.lifecycle, i.integration_route_type, i.source_application_id, i.target_application_id
+    FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, bindings.map((b) => b.interface_id));
+  const paths = await byId(`SELECT p.id, p.interface_id, p.environment, p.name, p.lifecycle FROM interface_instances p
+    WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[])`, bindings.map((b) => b.interface_instance_id));
+  const legs = await byId(`SELECT l.id, l.interface_id, l.leg_type, l.from_role, l.to_role, l.order_index, l.shared_leg_id FROM interface_legs l
+    WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])`, bindings.map((b) => b.interface_leg_id));
+  const definitions = await byId(`SELECT sl.id, sl.name, sl.business_application_id, sl.middleware_application_id FROM interface_shared_legs sl
+    WHERE sl.tenant_id = $1 AND sl.id = ANY($2::uuid[])`, [...legs.values()].map((l) => l.shared_leg_id));
+  const configs = await byId(`SELECT sc.id, ${technicalFields.map((field) => `sc.${field}`).join(', ')} FROM interface_shared_configs sc
+    WHERE sc.tenant_id = $1 AND sc.id = ANY($2::uuid[])`, bindings.map((b) => b.shared_config_id));
+  const deployments = await byId('SELECT s.id, s.application_id, s.environment FROM app_instances s WHERE s.tenant_id = $1 AND s.id = ANY($2::uuid[])',
+    bindings.flatMap((b) => [b.source_instance_id, b.target_instance_id]));
+  const effective = (b: Record<string, any>, field: string) => (b.shared_config_id == null ? b[field] : configs.get(b.shared_config_id)?.[field] ?? null);
+  const applications = await byId('SELECT a.id, a.name FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])',
+    [...[...deployments.values()].map((d) => d.application_id), ...bindings.map((b) => effective(b, 'integration_tool_application_id'))]);
+  const declared = new Set((await mg.query(`SELECT m.interface_id, m.application_id FROM interface_middleware_applications m
+    WHERE m.tenant_id = $1 AND m.interface_id = ANY($2::uuid[])`, [tenantId, interfaceIds]))
+    .map((m: { interface_id: string; application_id: string }) => `${m.interface_id}:${m.application_id}`));
+  return bindings.map((b) => {
+    const { attachment_rank, position, ...binding } = b;
+    const i = intfs.get(b.interface_id);
+    const found = b.interface_instance_id ? paths.get(b.interface_instance_id) : undefined;
+    const p = found && found.interface_id === b.interface_id && found.environment === b.environment ? found : undefined;
+    const found_leg = legs.get(b.interface_leg_id);
+    const l = found_leg && found_leg.interface_id === b.interface_id ? found_leg : undefined;
+    const sl = l?.shared_leg_id ? definitions.get(l.shared_leg_id) : undefined;
+    const [s, t] = [deployments.get(b.source_instance_id), deployments.get(b.target_instance_id)];
+    const tool = effective(b, 'integration_tool_application_id');
+    return { row: {
+      ...binding, ...Object.fromEntries(technicalFields.map((field) => [field, effective(b, field)])),
+      interface_instance_name: p?.name ?? null, interface_instance_lifecycle: p?.lifecycle ?? null,
+      interface_lifecycle: i?.lifecycle ?? null, route: i?.integration_route_type ?? null,
+      expected_source: i?.source_application_id ?? null, expected_target: i?.target_application_id ?? null,
+      leg_type: l?.leg_type ?? null, from_role: l?.from_role ?? null, to_role: l?.to_role ?? null, order_index: l?.order_index ?? null,
+      leg_shared_leg_id: l?.shared_leg_id ?? null, shared_leg_name: sl?.name ?? null,
+      business_application_id: sl?.business_application_id ?? null, middleware_application_id: sl?.middleware_application_id ?? null,
+      source_application_id: s?.application_id ?? null, target_application_id: t?.application_id ?? null,
+      source_environment: s?.environment ?? null, target_environment: t?.environment ?? null,
+      source_application_name: (s && applications.get(s.application_id)?.name) ?? null,
+      target_application_name: (t && applications.get(t.application_id)?.name) ?? null,
+      integration_tool_application_name: (tool && applications.get(tool)?.name) ?? null,
+      source_middleware: !!s && declared.has(`${b.interface_id}:${s.application_id}`),
+      target_middleware: !!t && declared.has(`${b.interface_id}:${t.application_id}`),
+    } as CheckedRow, keys: [Number(attachment_rank), l?.order_index ?? Number.MAX_SAFE_INTEGER, Number(position)] };
+  }).sort((a, b) => a.keys.reduce((order, key, at) => order || key - b.keys[at], 0)).map(({ row }) => row);
+}
+
 /** One row per usage, including historical bindings still missing a parent or deployment. */
 export async function readEffectiveBindings(
   mg: EntityManager, tenantId: string, interfaceIds: string[],
 ): Promise<EffectiveBinding[]> {
   if (!interfaceIds.length) return [];
-  const rows: CheckedRow[] = await mg.query(
-    `SELECT b.id, b.interface_id, b.interface_instance_id, b.interface_leg_id, b.environment,
-            b.shared_config_id, b.shared_leg_id, b.created_at, b.updated_at,
-            b.source_instance_id, b.target_instance_id,
-            ${technicalFields.map((field) => `${effectiveBindingValue(field)} AS ${field}`).join(', ')},
-            p.name AS interface_instance_name, p.lifecycle AS interface_instance_lifecycle,
-            i.lifecycle AS interface_lifecycle, i.integration_route_type AS route,
-            i.source_application_id AS expected_source, i.target_application_id AS expected_target,
-            l.leg_type, l.from_role, l.to_role, l.order_index, l.shared_leg_id AS leg_shared_leg_id,
-            sl.name AS shared_leg_name, sl.business_application_id, sl.middleware_application_id,
-            s.application_id AS source_application_id, t.application_id AS target_application_id,
-            s.environment AS source_environment, t.environment AS target_environment,
-            sa.name AS source_application_name, ta.name AS target_application_name,
-            tool.name AS integration_tool_application_name,
-            sm.id IS NOT NULL AS source_middleware, tm.id IS NOT NULL AS target_middleware
-       FROM interface_bindings b
-       LEFT JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
-       LEFT JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
-             AND p.interface_id = b.interface_id AND p.environment = b.environment
-       LEFT JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id AND l.interface_id = b.interface_id
-       ${sharedLegJoin}
-       ${sharedConfigJoin}
-       LEFT JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
-       LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
-       LEFT JOIN applications sa ON sa.tenant_id = b.tenant_id AND sa.id = s.application_id
-       LEFT JOIN applications ta ON ta.tenant_id = b.tenant_id AND ta.id = t.application_id
-       LEFT JOIN applications tool ON tool.tenant_id = b.tenant_id AND tool.id = ${effectiveBindingValue('integration_tool_application_id')}
-       LEFT JOIN interface_middleware_applications sm ON sm.tenant_id = b.tenant_id
-             AND sm.interface_id = b.interface_id AND sm.application_id = s.application_id
-       LEFT JOIN interface_middleware_applications tm ON tm.tenant_id = b.tenant_id
-             AND tm.interface_id = b.interface_id AND tm.application_id = t.application_id
-      WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])
-      ORDER BY b.interface_id, b.environment, l.order_index, b.created_at, b.id`,
-    [tenantId, interfaceIds],
-  );
+  const rows = await readBindingRows(mg, tenantId, interfaceIds);
   if (!rows.length) return [];
   // RuleWorld normally finds middleware through local legs. Keep the known ends of a broken leg as well.
   const extraApps = rows.filter((row) => !row.leg_type)
