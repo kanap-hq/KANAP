@@ -240,9 +240,9 @@ async function testEachAction(harness: Harness) {
 
     const changed = await card(harness, ctx, change(seed));
     assert.equal(textOf(changed), `Used by 2 interfaces, 1 instance in 1 environment: ${seed.a.label}, ${seed.b.label}.\n${head(seed, 'Half-interface', 'ERP feed')}\n\n`
-      + `Changed for every interface that uses it:\n- Name: ERP feed → ERP stream\n- Data format: JSON → XML\n\nApproving confirms the changes above.\n\n${UNDO}`);
+      + `Changes for every interface that uses it:\n- Name: ERP feed → ERP stream\n- Data format: JSON → XML\n\nApproving confirms the changes above.\n\n${UNDO}`);
     assert.match(harness.operation.presentPreview(await storedPreview(runner, changed.preview_id), 'fr').changes.interface_shared_definition.to,
-      /^Employée par 2 interfaces, 1 instance dans 1 environnement : .+\.\nDemi-interface : « ERP feed » \(Extraction, .+ via .+\)\.\n\nModifié pour toutes les interfaces qui l'emploient :\n- Nom : ERP feed → ERP stream\n- Format de données : JSON → XML\n\n/);
+      /^Employée par 2 interfaces, 1 instance dans 1 environnement : .+\.\nDemi-interface : « ERP feed » \(Extraction, .+ via .+\)\.\n\nModifications pour toutes les interfaces qui l'emploient :\n- Nom : ERP feed → ERP stream\n- Format de données : JSON → XML\n\n/);
     await approve(changed, [['interface_legs', 'update'], ['interface_legs', 'update'], ['interface_shared_legs', 'update']]);
     assert.deepEqual((await runner.query('SELECT name, data_format FROM interface_shared_legs WHERE tenant_id = $1 AND id = $2', [seed.tenantId, seed.definition]))[0],
       { name: 'ERP stream', data_format: 'xml' });
@@ -285,6 +285,38 @@ async function testDesignationAndRefusals(harness: Harness) {
     await rejects(() => execute({ action: 'update_shared_leg', middleware: seed.apps.hub, half_interface: 'Spare' }), /^update_shared_leg names at least one value to change/);
     await rejects(() => execute({ ...removal(seed), name: 'x' }), 'delete_shared_leg does not take name.');
     await rejects(() => execute({ ...removal(seed), middleware: seed.bare }), /^No applications found matching/);
+    // Three of one name: the type tells the load apart, only the Legs tab the two extracts.
+    for (const leg of ['extract', 'extract', 'load']) {
+      await runner.query(`INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type, integration_pattern, data_format)
+        VALUES ($1, 'Trio', $2, $3, $4, 'scheduled', 'etl_batch', 'json')`, [seed.tenantId, leg, seed.appIds[0], seed.appIds[1]]);
+    }
+    await rejects(() => execute({ action: 'delete_shared_leg', middleware: seed.apps.hub, half_interface: 'Trio' }), `"Trio" names 3 half-interfaces through ${hub}: `
+      + '2 extracts and a load. Ask the person which one, then name its type (leg); its extracts are told apart only on the Legs tab of the middleware; nothing was prepared.');
+    assert.match(textOf(await card(harness, ctx, { action: 'delete_shared_leg', middleware: seed.apps.hub, half_interface: 'Trio', leg: 'load' })), /\nHalf-interface deleted: "Trio" \(Load, /);
+    // Two of one type told apart only by case: the exact name designates.
+    for (const name of ['Case', 'CASE']) {
+      await runner.query(`INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type, integration_pattern, data_format)
+        VALUES ($1, $2, 'extract', $3, $4, 'scheduled', 'etl_batch', 'json')`, [seed.tenantId, name, seed.appIds[0], seed.appIds[1]]);
+    }
+    assert.match(textOf(await card(harness, ctx, { action: 'delete_shared_leg', middleware: seed.apps.hub, half_interface: 'CASE' })), /\nHalf-interface deleted: "CASE" \(Extract, /);
+    await rejects(() => execute({ action: 'delete_shared_leg', middleware: seed.apps.hub, half_interface: 'case' }), /^"case" names 2 half-interfaces of one type through .+ only the Legs tab/);
+    // A homonym of the same type and middleware is not created: neither could be named again.
+    await rejects(() => execute({ ...creation(seed), name: 'erp FEED' }), `The half-interface "ERP feed" (extract) through ${hub} already has this name: change that one `
+      + '(update_shared_leg), or choose another name; nothing was prepared.');
+    // A half-interface used by an interface without instance: said without a count of zero.
+    await screenWrite(harness, ctx, { operation: 'attach_leg', interface_leg_id: await legOf(runner, seed, seed.c), shared_leg_id: seed.spare });
+    await rejects(() => execute(removal(seed)), `The half-interface "Spare" is used by 1 interface (${seed.c.label}): make their legs independent first `
+      + '(change_interface_sharing, detach_leg); nothing was prepared.');
+  });
+  // The interfaces named in the order of their reference's number; a connection linked twice named once, its links counted.
+  await withSeed(harness, async (runner, seed) => {
+    const ctx = context(seed, runner, seed.users.admin);
+    await runner.query(`UPDATE interfaces SET interface_reference = 'INT-10' WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, seed.a.id]);
+    assert.match(textOf(await card(harness, ctx, change(seed))), new RegExp(`^Used by 2 interfaces, 1 instance in 1 environment: ${seed.b.label}, INT-10 - ${seed.a.name}\\.\\n`));
+    await runner.query(`INSERT INTO interface_connection_links (tenant_id, shared_config_id, connection_id)
+      SELECT $1, id, $2 FROM interface_shared_configs WHERE tenant_id = $1 AND shared_leg_id = $3 AND id NOT IN (SELECT shared_config_id FROM interface_connection_links WHERE shared_config_id IS NOT NULL)`,
+    [seed.tenantId, seed.bus, seed.spare]);
+    assert.match(textOf(await card(harness, ctx, removal(seed))), /\n\nNetwork links of these configurations deleted: 2 \(CON-1 - Shared bus\)\n\n/);
   });
 }
 
@@ -310,6 +342,8 @@ async function testDriftBetweenCardAndApproval(harness: Harness) {
     ['its business application renamed', creation, sql(`UPDATE applications SET name = 'Renamed ERP' WHERE tenant_id = $1 AND id = $2`, (seed) => [seed.tenantId, seed.appIds[0]])],
     ['a connection it deletes renamed', removal, sql(`UPDATE connections SET name = 'Renamed bus' WHERE tenant_id = $1 AND id = $2`, (seed) => [seed.tenantId, seed.bus])],
   ];
+  cases.push(['a homonym created meanwhile', creation, sql(`INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id,
+    trigger_type, integration_pattern, data_format) VALUES ($1, 'STOCK FEED', 'extract', $2, $3, 'scheduled', 'etl_batch', 'json')`, (seed) => [seed.tenantId, seed.appIds[0], seed.appIds[1]])]);
   const toolOnly = new Set(['an interface that uses it renamed', 'its business application renamed', 'a connection it deletes renamed']);
   for (const [what, input, drift] of cases) {
     await withSeed(harness, async (runner, seed) => {
@@ -322,6 +356,9 @@ async function testDriftBetweenCardAndApproval(harness: Harness) {
       assert.ok(failed.error_message === STALE || failed.error_message.startsWith(REFUSED), `${what}: ${failed.error_message}`);
       assert.ok(!/INTERFACE_|[0-9a-f]{8}-[0-9a-f]{4}/.test(failed.error_message), 'no code, no id');
       if (toolOnly.has(what)) assert.equal(failed.error_message, STALE, what);
+      if (what === 'a homonym created meanwhile') {
+        assert.equal(failed.error_message, `${REFUSED} Another half-interface of this name, type and middleware now exists: change that one, or choose another name.`);
+      }
       if (what === 'deleted by the screen') assert.equal(failed.error_message, `${REFUSED} The half-interface no longer exists: prepare the card again.`);
       assert.deepEqual(await state(runner, seed), before, `${what}: nothing written nor audited`);
     });
@@ -390,7 +427,7 @@ async function testCodedRefusals(harness: Harness) {
     try {
       for (const [code, said] of [
         ['INTERFACE_SHARED_LEG_IN_USE', `${REFUSED} Interfaces now use this half-interface: make their legs independent first.`],
-        ['INTERFACE_APPLICATION_NOT_FOUND', `${REFUSED} An application of the half-interface no longer exists.`],
+        ['INTERFACE_APPLICATION_NOT_FOUND', `${REFUSED} An application of this change no longer exists.`],
         ['catalog_value_retired', `${REFUSED} A value of the card is no longer offered by its list in the settings.`],
       ]) {
         const next = await card(harness, ctx, change(seed));

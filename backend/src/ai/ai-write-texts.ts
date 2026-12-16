@@ -1790,7 +1790,7 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
 export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'application' | 'taken' | 'companies' | 'shared' | 'moved'
   | 'leg_shared' | 'leg_private' | 'leg_type' | 'sharing_application' | 'sharing_middleware' | 'middleware_unknown' | 'cell_middleware'
   | 'cell_application' | 'binding_shared' | 'other_definition' | 'configuration_application' | 'leg_gone' | 'shared_leg_gone' | 'shared_config_gone'
-  | 'binding_gone' | 'binding_private' | 'shared_leg_in_use' | 'application_gone' | 'catalog_value';
+  | 'binding_gone' | 'binding_private' | 'shared_leg_in_use' | 'application_gone' | 'catalog_value' | 'shared_leg_taken';
 const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLanguage, string>> = {
   shared_leg_in_use: {
     en: 'Interfaces now use this half-interface: make their legs independent first.',
@@ -1799,8 +1799,14 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     es: 'Ahora hay interfaces que usan esta media interfaz: independice primero sus tramos.',
   },
   application_gone: {
-    en: 'An application of the half-interface no longer exists.', fr: "Une application de la demi-interface n'existe plus.",
-    de: 'Eine Anwendung der Halbschnittstelle existiert nicht mehr.', es: 'Una aplicación de la media interfaz ya no existe.',
+    en: 'An application of this change no longer exists.', fr: "Une application de ce changement n'existe plus.",
+    de: 'Eine Anwendung dieser Änderung existiert nicht mehr.', es: 'Una aplicación de este cambio ya no existe.',
+  },
+  shared_leg_taken: {
+    en: 'Another half-interface of this name, type and middleware now exists: change that one, or choose another name.',
+    fr: "Une autre demi-interface de ce nom, de ce type et de ce middleware existe désormais : modifiez-la, ou choisissez un autre nom.",
+    de: 'Eine andere Halbschnittstelle mit diesem Namen, Typ und dieser Middleware existiert jetzt: Ändern Sie diese, oder wählen Sie einen anderen Namen.',
+    es: 'Ahora existe otra media interfaz con este nombre, tipo y middleware: modifíquela, o elija otro nombre.',
   },
   catalog_value: {
     en: 'A value of the card is no longer offered by its list in the settings.', fr: "Une valeur de la carte n'est plus proposée par sa liste dans les paramètres.",
@@ -2346,25 +2352,25 @@ const DEFINITION_CARD_WORDS: Record<AiWriteLanguage, {
 }> = {
   en: {
     scope: (i, n, e) => `Used by ${i} interface${i === 1 ? '' : 's'}${n ? `, ${n} instance${n === 1 ? '' : 's'} in ${e} environment${e === 1 ? '' : 's'}` : ', no instance yet'}`,
-    unused: 'Used by no interface.', deleted: 'Half-interface deleted', values: 'Its values', forAll: 'Changed for every interface that uses it',
+    unused: 'Used by no interface.', deleted: 'Half-interface deleted', values: 'Its values', forAll: 'Changes for every interface that uses it',
     configs: 'Unused shared configurations deleted with it', noConfig: 'It has no shared configuration.', links: 'Network links of these configurations deleted',
     attaches: 'Creating it attaches nothing: a leg of an interface uses it once attached to it ("Reuse a half-interface" on the Environments tab of the interface).',
   },
   fr: {
     scope: (i, n, e) => `Employée par ${i} interface${i > 1 ? 's' : ''}${n ? `, ${n} instance${n > 1 ? 's' : ''} dans ${e} environnement${e > 1 ? 's' : ''}` : ", sans instance pour l'instant"}`,
-    unused: 'Employée par aucune interface.', deleted: 'Demi-interface supprimée', values: 'Ses valeurs', forAll: "Modifié pour toutes les interfaces qui l'emploient",
+    unused: 'Employée par aucune interface.', deleted: 'Demi-interface supprimée', values: 'Ses valeurs', forAll: "Modifications pour toutes les interfaces qui l'emploient",
     configs: 'Configurations partagées sans usage supprimées avec elle', noConfig: "Elle n'a aucune configuration partagée.", links: 'Liens réseau de ces configurations supprimés',
     attaches: "La créer ne rattache rien : un tronçon d'interface l'emploie une fois rattaché à elle (« Réutiliser une demi-interface » dans l'onglet Environnements de l'interface).",
   },
   de: {
     scope: (i, n, e) => `Genutzt von ${i} ${i === 1 ? 'Schnittstelle' : 'Schnittstellen'}${n ? `, ${n} ${n === 1 ? 'Instanz' : 'Instanzen'} in ${e} ${e === 1 ? 'Umgebung' : 'Umgebungen'}` : ', noch ohne Instanz'}`,
-    unused: 'Von keiner Schnittstelle genutzt.', deleted: 'Gelöschte Halbschnittstelle', values: 'Ihre Werte', forAll: 'Geändert für alle Schnittstellen, die sie nutzen',
+    unused: 'Von keiner Schnittstelle genutzt.', deleted: 'Gelöschte Halbschnittstelle', values: 'Ihre Werte', forAll: 'Änderungen für alle Schnittstellen, die sie nutzen',
     configs: 'Ungenutzte gemeinsame Konfigurationen, die mit ihr gelöscht werden', noConfig: 'Sie hat keine gemeinsame Konfiguration.', links: 'Gelöschte Netzwerkverknüpfungen dieser Konfigurationen',
     attaches: 'Das Anlegen ordnet nichts zu: Ein Abschnitt einer Schnittstelle nutzt sie erst, wenn er ihr zugeordnet ist („Eine Halbschnittstelle wiederverwenden“ im Tab Umgebungen der Schnittstelle).',
   },
   es: {
     scope: (i, n, e) => `Usada por ${i} ${i === 1 ? 'interfaz' : 'interfaces'}${n ? `, ${n} ${n === 1 ? 'instancia' : 'instancias'} en ${e} ${e === 1 ? 'entorno' : 'entornos'}` : ', aún sin instancias'}`,
-    unused: 'No la usa ninguna interfaz.', deleted: 'Media interfaz eliminada', values: 'Sus valores', forAll: 'Modificado para todas las interfaces que la usan',
+    unused: 'No la usa ninguna interfaz.', deleted: 'Media interfaz eliminada', values: 'Sus valores', forAll: 'Cambios para todas las interfaces que la usan',
     configs: 'Configuraciones compartidas sin uso eliminadas con ella', noConfig: 'No tiene ninguna configuración compartida.', links: 'Vínculos de red de estas configuraciones eliminados',
     attaches: 'Crearla no vincula nada: un tramo de una interfaz la usa una vez vinculado a ella («Reutilizar una media interfaz» en la pestaña Entornos de la interfaz).',
   },

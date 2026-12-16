@@ -849,13 +849,13 @@ function testInterfaceSharedDefinitionCards() {
       differences: [{ field: 'name', before: { label: 'Feed' }, after: { label: 'Stream' } }, { field: 'data_format', before: format('json', 'JSON'), after: format('xml', 'XML') }] } } } });
   assert.equal(operation.presentPreview(update, 'fr').changes.interface_shared_definition.to,
     `Employée par 12 interfaces, 1 instance dans 1 environnement : ${names.join(', ')}, et 2 autres.\nDemi-interface : « Feed » (Extraction, APP-1 - ERP via APP-2 - Hub).`
-    + "\n\nModifié pour toutes les interfaces qui l'emploient :\n- Nom : Feed → Stream\n- Format de données : JSON → XML"
+    + "\n\nModifications pour toutes les interfaces qui l'emploient :\n- Nom : Feed → Stream\n- Format de données : JSON → XML"
     + "\n\nL'approbation confirme les changements ci-dessus.\n\nKad ne peut pas annuler cette modification.");
   assert.equal(summary(operation, update, 'de'), 'Halbschnittstelle „Feed“ über APP-2 für alle Schnittstellen ändern, die sie nutzen.');
   assert.match(String(operation.presentPreview(update, 'de').changes.interface_shared_definition.to),
-    /^Genutzt von 12 Schnittstellen, 1 Instanz in 1 Umgebung: INT-1 - Flow 1, .+, INT-10 - Flow 10, und 2 weitere\.\n.+\n\nGeändert für alle Schnittstellen, die sie nutzen:\n- Name: Feed → Stream\n- Datenformat: JSON → XML\n\n/);
+    /^Genutzt von 12 Schnittstellen, 1 Instanz in 1 Umgebung: INT-1 - Flow 1, .+, INT-10 - Flow 10, und 2 weitere\.\n.+\n\nÄnderungen für alle Schnittstellen, die sie nutzen:\n- Name: Feed → Stream\n- Datenformat: JSON → XML\n\n/);
   assert.match(String(operation.presentPreview(update, 'es').changes.interface_shared_definition.to),
-    /^Usada por 12 interfaces, 1 instancia en 1 entorno: .+, y 2 más\.\n.+\n\nModificado para todas las interfaces que la usan:\n- Nombre: Feed → Stream\n/);
+    /^Usada por 12 interfaces, 1 instancia en 1 entorno: .+, y 2 más\.\n.+\n\nCambios para todas las interfaces que la usan:\n- Nombre: Feed → Stream\n/);
   // Deleted: its configurations, their links (named for an Infrastructure reader) and the connections back to manual risk.
   const remove = preview({ tool_name: 'change_interface_shared_definition', target_entity_type: 'applications', current_values: { card: { ...base, action: 'delete_shared_leg',
     facts: { definition, scope: unused, confirm: true, configs: { total: 1, rows: [{ source: end('APP-1 - ERP', 'prod'), target: end('APP-2 - Hub', 'prod') }] },

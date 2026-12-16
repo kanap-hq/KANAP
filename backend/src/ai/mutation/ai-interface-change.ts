@@ -64,8 +64,17 @@ const SHARING_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_LEG_NOT_FOUND: 'leg_gone', INTERFACE_SHARED_LEG_NOT_FOUND: 'shared_leg_gone', INTERFACE_SHARED_CONFIG_NOT_FOUND: 'shared_config_gone',
   // A half-interface created, changed or deleted for all (`change_interface_shared_definition`).
   INTERFACE_SHARED_LEG_IN_USE: 'shared_leg_in_use', INTERFACE_APPLICATION_NOT_FOUND: 'application_gone',
+};
+/** Refusals said at the approval only: a value the card resolved is no longer offered (at a card, it is the person's value that is refused). */
+const APPROVAL_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   catalog_value_unknown: 'catalog_value', catalog_value_retired: 'catalog_value', catalog_value_ambiguous: 'catalog_value',
 };
+
+/** Interfaces in the order of the number of their reference (INT-2 before INT-10), then by reference, name and id. */
+export function interfaceReferenceOrder(alias = ''): string {
+  const p = alias ? `${alias}.` : '';
+  return `substring(${p}interface_reference from '[0-9]+$')::numeric NULLS LAST, ${p}interface_reference, lower(${p}name), ${p}id`;
+}
 
 /**
  * The blockers `create_instance` can meet (`InterfaceInstanceCommandsService.run`): the path rule
@@ -193,7 +202,7 @@ export async function applyInterfaceChange(
     }
     if (code === 'MODULE_RIGHT_REQUIRED') throw new AiPreviewExecutionRefusal(INTERFACE_CHANGE_RIGHT_MESSAGE, { interface_change_refusal: { kind: 'right' } });
     // An uncoded refusal too: its message is the server's, never the card's.
-    throw new AiPreviewExecutionRefusal(INTERFACE_CHANGE_REFUSED_MESSAGE, { interface_change_refusal: { kind: (code && REFUSAL_KINDS[code]) || 'other' } });
+    throw new AiPreviewExecutionRefusal(INTERFACE_CHANGE_REFUSED_MESSAGE, { interface_change_refusal: { kind: (code && (REFUSAL_KINDS[code] ?? APPROVAL_REFUSAL_KINDS[code])) || 'other' } });
   }
 }
 

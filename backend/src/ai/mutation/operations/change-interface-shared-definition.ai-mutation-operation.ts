@@ -15,16 +15,16 @@ import { aiDeploymentCardLabel } from '../../ai-deployment-read';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiPolicyService } from '../../ai-policy.service';
 import {
-  AiWriteLanguage, INTERFACE_LEG_TYPE_LABELS, interfaceChangeRefusalText, interfaceSharedDefinitionActionText, interfaceSharedDefinitionCardText,
+  AiWriteLanguage, INTERFACE_CHANGE_REFUSED_MESSAGE, INTERFACE_LEG_TYPE_LABELS, interfaceChangeRefusalText, interfaceSharedDefinitionActionText, interfaceSharedDefinitionCardText,
   interfaceSharingFieldText, previewSummaryText, type InterfaceRefusalKind, type InterfaceSharedDefinitionAction,
 } from '../../ai-write-texts';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mutation-support.service';
 import {
-  applyInterfaceChange, assertInterfaceTargetModel, interfaceChangeReader, previewInterfaceChange, readCardDeployments, readRightInterfaceCard,
+  applyInterfaceChange, assertInterfaceTargetModel, interfaceChangeReader, interfaceReferenceOrder, previewInterfaceChange, readCardDeployments, readRightInterfaceCard,
   readRiskModeReturns, staleInterfaceCard, type ResolvedDeployment,
 } from '../ai-interface-change';
-import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
+import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview, AiPreviewExecutionRefusal } from '../ai-mutation-operation.types';
 
 const TOOL = 'change_interface_shared_definition';
 const ACTIONS = ['create_shared_leg', 'update_shared_leg', 'delete_shared_leg'] as const;
@@ -70,6 +70,8 @@ type Facts = {
   differences?: Array<{ field: string; before: Value; after: Value }>;
   configs?: { total: number; rows: Array<{ source: ResolvedDeployment | null; target: ResolvedDeployment | null }> };
   links?: { count: number; names: string[] | null }; manual?: number;
+  /** create: the half-interfaces of its name (without case), type and middleware, which the tool could no longer tell apart. */
+  homonyms?: number;
 };
 /** The ids and values a card is about; the command written is rebuilt from them at the approval. */
 type Base = {
@@ -145,6 +147,12 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
       }
       base.leg = input.leg;
       base.application_id = (await this.records.resolveRecordReference(context, 'applications', input.application)).id;
+      // A homonym through the same middleware: neither could be named again here (the command itself allows it).
+      const [taken] = await readHomonyms(context, middleware.id, input.name, input.leg);
+      if (taken) {
+        throw new BadRequestException(`The half-interface "${taken.name}" (${input.leg}) through ${middleware.label} already has this name: change that one `
+          + '(update_shared_leg), or choose another name; nothing was prepared.');
+      }
       base.values.name = normalizeBindingText(input.name);
     } else {
       if (!input.half_interface) throw new BadRequestException(`${input.action} names the half-interface (half_interface).`);
@@ -182,22 +190,25 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
   }
 
   /**
-   * The half-interface of a middleware by its name (exact, without case), and its type when given. Two of the name with
-   * different types: refused with them unless `leg` tells them apart; several of one type: told apart on the Legs tab only.
+   * The half-interface of a middleware by its name (without case, the exact name when it tells them apart), and its type when
+   * given. Several left: their type is asked when it tells some apart; those of one type are told apart on the Legs tab only.
    */
   private async definitionOf(context: AiExecutionContextWithManager, middleware: { id: string; label: string }, name: string, leg: string | undefined) {
-    const rows: Array<Record<string, string | null> & { id: string; name: string; leg_type: string }> = await context.manager.query(
-      `SELECT id::text AS id, name, leg_type, ${LEG_PROPERTIES.join(', ')} FROM interface_shared_legs
-        WHERE tenant_id = $1 AND middleware_application_id = $2 AND lower(name) = lower($3) AND ($4::text IS NULL OR leg_type = $4) ORDER BY leg_type, id`,
-      [context.tenantId, middleware.id, name.trim(), leg ?? null]);
+    const rows = await readHomonyms(context, middleware.id, name, leg);
     if (rows.length === 1) return rows[0];
     if (!rows.length) throw new NotFoundException(`No half-interface named "${name}"${leg ? ` of type ${leg}` : ''} through ${middleware.label}.`);
-    if (!leg && new Set(rows.map((row) => row.leg_type)).size === rows.length) {
-      throw new BadRequestException(`"${name}" names ${rows.length} half-interfaces through ${middleware.label}: ${rows.map((row) => (row.leg_type === 'extract' ? 'an extract' : 'a load')).join(' and ')}. `
-        + 'Ask the person which one, then name its type (leg); nothing was prepared.');
+    const exact = rows.filter((row) => row.name.trim() === name.trim());
+    if (exact.length === 1) return exact[0];
+    const types = [...new Set(rows.map((row) => row.leg_type))];
+    const count = (type: string) => rows.filter((row) => row.leg_type === type).length;
+    const tied = types.filter((type) => count(type) > 1);
+    if (!leg && tied.length < types.length) {
+      const said = types.map((type) => (count(type) > 1 ? `${count(type)} ${type}s` : type === 'extract' ? 'an extract' : 'a load')).join(' and ');
+      throw new BadRequestException(`"${name}" names ${rows.length} half-interfaces through ${middleware.label}: ${said}. Ask the person which one, then name `
+        + `its type (leg)${tied.length ? `; its ${tied.map((type) => `${type}s`).join(' and ')} are told apart only on the Legs tab of the middleware` : ''}; nothing was prepared.`);
     }
-    throw new BadRequestException(`"${name}" names ${rows.length} half-interfaces of one type through ${middleware.label}, which only the Legs tab of the `
-      + 'middleware tells apart: change it there; nothing was prepared.');
+    throw new BadRequestException(`"${name}" names ${rows.length} half-interfaces ${types.length === 1 ? 'of one type ' : ''}through ${middleware.label}, which only `
+      + 'the Legs tab of the middleware tells apart: change it there; nothing was prepared.');
   }
 
   /** A half-interface a leg uses is not deleted (the command refuses it): said with what uses it, the interfaces named up to a cap. */
@@ -205,13 +216,15 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
     const users: Array<{ label: string; instances: number }> = await context.manager.query(
       `SELECT concat_ws(' - ', i.interface_reference, i.name) AS label,
               (SELECT count(*)::int FROM interface_instances p WHERE p.tenant_id = i.tenant_id AND p.interface_id = i.id) AS instances
-         FROM interfaces i WHERE i.tenant_id = $1 AND i.id IN (SELECT interface_id FROM interface_legs WHERE tenant_id = $1 AND shared_leg_id = $2) ORDER BY 1`,
+         FROM interfaces i WHERE i.tenant_id = $1 AND i.id IN (SELECT interface_id FROM interface_legs WHERE tenant_id = $1 AND shared_leg_id = $2)
+        ORDER BY ${interfaceReferenceOrder('i')}`,
       [context.tenantId, definition.id]);
     if (!users.length) return;
     const instances = users.reduce((sum, row) => sum + Number(row.instances), 0);
     const names = [...users.slice(0, NAMED).map((row) => row.label), ...(users.length > NAMED ? [`${users.length - NAMED} more`] : [])].join(', ');
-    throw new BadRequestException(`The half-interface "${definition.name}" is used by ${users.length} interface${users.length === 1 ? '' : 's'} and their `
-      + `${instances} instance${instances === 1 ? '' : 's'} (${names}): make their legs independent first (change_interface_sharing, detach_leg); nothing was prepared.`);
+    const their = instances ? ` and their ${instances} instance${instances === 1 ? '' : 's'}` : '';
+    throw new BadRequestException(`The half-interface "${definition.name}" is used by ${users.length} interface${users.length === 1 ? '' : 's'}${their} (${names}): `
+      + 'make their legs independent first (change_interface_sharing, detach_leg); nothing was prepared.');
   }
 
   /**
@@ -237,7 +250,7 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
       `SELECT id::text AS id, concat_ws(' - ', sequential_id, name) AS label FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
       [tenantId, [row.application_id, base.middleware_id].filter(Boolean)])).map((item: { id: string; label: string }) => [item.id, item.label]));
     const names: string[] = (await manager.query(
-      `SELECT concat_ws(' - ', interface_reference, name) AS label FROM interfaces WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY 1 LIMIT $3`,
+      `SELECT concat_ws(' - ', interface_reference, name) AS label FROM interfaces WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY ${interfaceReferenceOrder()} LIMIT $3`,
       [tenantId, preview.scope.interface_ids, NAMED])).map((item: { label: string }) => item.label);
     const facts: Facts = {
       definition: { name: String(row.name ?? ''), leg: String(row.leg_type ?? ''), application: labels.get(String(row.application_id)) ?? '?', middleware: labels.get(base.middleware_id) ?? '?',
@@ -249,6 +262,7 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
       facts.differences = ['name', ...LEG_PROPERTIES].filter((field) => field in base.values && (base.values[field] ?? null) !== (row[field] ?? null))
         .map((field) => ({ field, before: value(field, row[field]), after: value(field, base.values[field]) }));
     }
+    if (base.action === 'create_shared_leg') facts.homonyms = (await readHomonyms(context, base.middleware_id, String(base.values.name), String(base.leg))).length;
     if (base.action !== 'delete_shared_leg') return facts;
     // What the command deletes with it, as its preview lists them.
     const removed = (table: string) => preview.removes.filter((item) => item.table === table).map((item) => item.id);
@@ -264,7 +278,7 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
     const links: string[] = (linkIds.length ? await manager.query(
       `SELECT concat_ws(' - ', c.connection_reference, c.name) AS label FROM interface_connection_links k JOIN connections c ON c.tenant_id = k.tenant_id AND c.id = k.connection_id
         WHERE k.tenant_id = $1 AND k.id = ANY($2::uuid[]) ORDER BY 1`, [tenantId, linkIds]) : []).map((item: { label: string }) => item.label);
-    return { ...facts, configs: { total: rows.length, rows: rows.slice(0, NAMED) }, links: { count: links.length, names: rights.connections ? links : null },
+    return { ...facts, configs: { total: rows.length, rows: rows.slice(0, NAMED) }, links: { count: links.length, names: rights.connections ? [...new Set(links)] : null },
       manual: await readRiskModeReturns(context, configIds, 'shared_config_id') };
   }
 
@@ -320,8 +334,20 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
     const companies = (facts.configs?.rows ?? []).some((row) => [row.source, row.target].some((end) => !!end && !end.alone && !!end.companies?.length));
     if ((companies && !await this.policy.canReadEntityType(context, 'companies', context.manager))
         || (facts.links?.names?.length && !await this.policy.canReadEntityType(context, 'connections', context.manager))) throw readRightInterfaceCard();
-    if (stable(await this.facts(context, card, fresh, rights)) !== stable(facts)) throw staleInterfaceCard();
+    const now = await this.facts(context, card, fresh, rights);
+    // A homonym created since the card: said so, the tool could no longer tell them apart.
+    if (now.homonyms) throw new AiPreviewExecutionRefusal(INTERFACE_CHANGE_REFUSED_MESSAGE, { interface_change_refusal: { kind: 'shared_leg_taken' } });
+    if (stable(now) !== stable(facts)) throw staleInterfaceCard();
   }
+}
+
+/** The half-interfaces of a middleware by a name (without case) and a type when given: the key the tool designates them by. */
+function readHomonyms(context: AiExecutionContextWithManager, middlewareId: string, name: string, leg: string | undefined)
+  : Promise<Array<Record<string, string | null> & { id: string; name: string; leg_type: string }>> {
+  return context.manager.query(
+    `SELECT id::text AS id, name, leg_type, ${LEG_PROPERTIES.join(', ')} FROM interface_shared_legs
+      WHERE tenant_id = $1 AND middleware_application_id = $2 AND lower(name) = lower($3) AND ($4::text IS NULL OR leg_type = $4) ORDER BY leg_type, id`,
+    [context.tenantId, middlewareId, name.trim(), leg ?? null]);
 }
 
 /** The command of the Legs tab for a card's ids and values. */
