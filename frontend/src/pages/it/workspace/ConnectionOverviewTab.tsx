@@ -36,6 +36,8 @@ import { legTypeLabel } from '../../../utils/interfaceLegType';
 import { classificationText } from '../../../utils/applicationClassification';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import { deploymentLabelFull, deploymentLabelNamesMore, type DeploymentLabelPieces } from '../../../utils/deploymentLabel';
+import ConnectionInterfaceLinksTable from '../components/connection-interface-links/ConnectionInterfaceLinksTable';
+import { usagesOf, type InterfaceLinksReading } from '../components/connection-interface-links/connectionInterfaceLinks';
 
 const NOTES_DEBOUNCE_MS = 900;
 
@@ -67,6 +69,18 @@ type LinkedInterfaceRow = {
   interface_contains_pii?: boolean;
 };
 
+/** What a risk derivation line reads of a link: the interface, its risk fields and the environment. */
+type DerivationSource = {
+  interface_id: string;
+  interface_reference?: string | null;
+  interface_code?: string | null;
+  interface_name: string;
+  environment: string | null;
+  interface_criticality?: string | null;
+  interface_data_class?: string | null;
+  interface_contains_pii?: boolean | null;
+};
+
 type Props = {
   connectionId: string;
   /**
@@ -86,6 +100,8 @@ type Props = {
   linkedInterfaces: LinkedInterfaceRow[];
   linkedInterfacesLoading: boolean;
   linkedInterfacesError: string | null;
+  /** The links read by their usages (interface model): shown in place of `linkedInterfaces` when given. */
+  interfaceLinks?: InterfaceLinksReading;
   derivedInterfaceCount: number;
   /** Fields Create found missing (`protocols`, `source`, `destination`, `servers`): their labels turn red. */
   missingFields?: ReadonlySet<string>;
@@ -154,6 +170,7 @@ export default function ConnectionOverviewTab({
   linkedInterfaces,
   linkedInterfacesLoading,
   linkedInterfacesError,
+  interfaceLinks,
   derivedInterfaceCount,
   missingFields,
   refusals,
@@ -191,12 +208,12 @@ export default function ConnectionOverviewTab({
   const [unlinkError, setUnlinkError] = React.useState<string | null>(null);
 
   const handleUnlink = React.useCallback(
-    async (row: LinkedInterfaceRow) => {
+    async (linkId: string, bindingId: string) => {
       if (!canManage) return;
-      setUnlinkingLinkId(row.id);
+      setUnlinkingLinkId(linkId);
       setUnlinkError(null);
       try {
-        await api.delete(`/interface-bindings/${row.binding_id}/connection-links/${row.id}`);
+        await api.delete(`/interface-bindings/${bindingId}/connection-links/${linkId}`);
         onLinkedInterfacesChanged();
       } catch (e: any) {
         setUnlinkError(getApiErrorMessage(e, t, t('workspace.connection.overview.unlinkFailed')));
@@ -318,14 +335,18 @@ export default function ConnectionOverviewTab({
   // One line per interface (its risk fields are the interface's), with the environments it is bound in.
   const derivationRows = React.useMemo(() => {
     if (riskMode !== 'derived') return [];
-    const byInterface = new Map<string, LinkedInterfaceRow & { environments: string[] }>();
-    for (const row of linkedInterfaces) {
+    const rows: DerivationSource[] = interfaceLinks ? usagesOf(interfaceLinks.data) : linkedInterfaces;
+    const byInterface = new Map<string, DerivationSource & { environments: string[] }>();
+    for (const row of rows) {
       const existing = byInterface.get(row.interface_id);
-      if (!existing) byInterface.set(row.interface_id, { ...row, environments: [row.environment] });
-      else if (!existing.environments.includes(row.environment)) existing.environments.push(row.environment);
+      const environments = row.environment ? [row.environment] : [];
+      if (!existing) byInterface.set(row.interface_id, { ...row, environments });
+      else if (row.environment && !existing.environments.includes(row.environment)) existing.environments.push(row.environment);
     }
     return Array.from(byInterface.values());
-  }, [riskMode, linkedInterfaces]);
+  }, [riskMode, linkedInterfaces, interfaceLinks]);
+  const targetLinks = interfaceLinks?.data;
+  const targetWithheld = !!targetLinks?.withheld;
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -490,7 +511,7 @@ export default function ConnectionOverviewTab({
       {later(<Box>
         <SectionHeader
           action={
-            canManage ? (
+            canManage && !targetWithheld ? (
               <Typography
                 component="button"
                 onClick={() => setLinkDialogOpen(true)}
@@ -512,15 +533,28 @@ export default function ConnectionOverviewTab({
             ) : null
           }
         >
-          {t('workspace.connection.overview.linkedInterfaces', { count: linkedInterfaces.length })}
+          {!interfaceLinks
+            ? t('workspace.connection.overview.linkedInterfaces', { count: linkedInterfaces.length })
+            : targetLinks && targetLinks.withheld === null && !interfaceLinks.failed
+              ? t('workspace.connection.overview.linkedInterfaces', { count: targetLinks.interface_count })
+              : t('pages.connections.columns.linkedInterfaces')}
         </SectionHeader>
+        {interfaceLinks && (
+          <ConnectionInterfaceLinksTable
+            {...interfaceLinks}
+            canManage={canManage}
+            unlinkingLinkId={unlinkingLinkId}
+            onUnlink={(linkId, bindingId) => { void handleUnlink(linkId, bindingId); }}
+            onLink={() => setLinkDialogOpen(true)}
+          />
+        )}
         {linkedInterfacesLoading && (
           <Typography sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>{t('common:status.loading')}</Typography>
         )}
         {linkedInterfacesError && (
           <Typography sx={{ fontSize: 13, color: 'error.main' }}>{linkedInterfacesError}</Typography>
         )}
-        {!linkedInterfacesLoading && !linkedInterfacesError && linkedInterfaces.length === 0 && (
+        {!interfaceLinks && !linkedInterfacesLoading && !linkedInterfacesError && linkedInterfaces.length === 0 && (
           <Typography sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>
             {t('workspace.connection.overview.noLinkedBindings')}{' '}
             {canManage && (
@@ -597,7 +631,7 @@ export default function ConnectionOverviewTab({
                           disabled={unlinkingLinkId === row.id}
                           onClick={(e) => {
                             e.stopPropagation();
-                            void handleUnlink(row);
+                            void handleUnlink(row.id, row.binding_id);
                           }}
                           sx={{
                             color: 'kanap.text.tertiary',
