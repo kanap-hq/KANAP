@@ -69,5 +69,8 @@ export function gapSentence(gap: InterfaceFileGap, t: TFunction): string {
   const environments = [...new Set((gap.environments ?? []).map(({ source_environment: source, target_environment: target }) => (source && target
     ? t('it:components.interfaceFileImport.pair', { source: env(source), target: env(target) })
     : env(source ?? target))).filter(Boolean))];
-  return t('errors:INTERFACE_FILE_OUTSIDE_ATTACHMENT', { context: environments.length ? '' : 'bare', environments: environments.join(', ') });
+  const sentence = t('errors:INTERFACE_FILE_OUTSIDE_ATTACHMENT', { context: environments.length ? '' : 'bare', environments: environments.join(', ') });
+  // The instance by its attachment and name: two instances of one attachment are told apart.
+  const instance = gap.instance && [env(gap.instance.environment), gap.instance.name?.trim()].filter(Boolean).join(' · ');
+  return instance ? `${sentence} ${t('it:components.interfaceFileImport.instance', { instance })}` : sentence;
 }

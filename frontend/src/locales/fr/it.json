@@ -1142,7 +1142,7 @@
         },
         "serverRoles": {
           "title": "Rôles de serveur",
-          "description": "Rôles attribués aux serveurs lors de la liaison avec les instances d'application. Le niveau du graphe fixe leur position sur la carte des connexions.",
+          "description": "Rôles attribués aux serveurs lors de la liaison avec les déploiements. Le niveau du graphe fixe leur position sur la carte des connexions.",
           "usage": "Serveurs / Lien applicatif"
         },
         "hostingTypes": {
@@ -1156,7 +1156,7 @@
         },
         "lifecycleStates": {
           "title": "Statuts du cycle de vie",
-          "description": "Options de cycle de vie partagées par les applications, les instances d'application, les interfaces, les liaisons d'interface et les serveurs.",
+          "description": "Options de cycle de vie partagées par les applications, les déploiements, les interfaces, les instances d'interface, les liaisons d'interface et les serveurs.",
           "usage": "Applications, interfaces et serveurs / Statut"
         },
         "interfaceProtocols": {
@@ -1169,15 +1169,15 @@
         },
         "interfaceTriggerTypes": {
           "title": "Types de déclenchement d'interface",
-          "usage": "Segments d'interface / Déclenchement"
+          "usage": "Tronçons d'interface / Déclenchement"
         },
         "interfacePatterns": {
           "title": "Modèles d'intégration",
-          "usage": "Segments d'interface / Modèle"
+          "usage": "Tronçons d'interface / Modèle"
         },
         "interfaceFormats": {
           "title": "Formats de données d'interface",
-          "usage": "Segments d'interface / Format des données"
+          "usage": "Tronçons d'interface / Format des données"
         },
         "interfaceAuthModes": {
           "title": "Modes d'authentification d'interface",
@@ -1830,7 +1830,6 @@
       "indexOfTotal": "({{index}} sur {{total}})",
       "tabs": {
         "overview": "Vue d'ensemble",
-        "instances": "Instances",
         "servers": "Serveurs",
         "interfaces": "Interfaces",
         "legs": "Tronçons",
@@ -1923,7 +1922,7 @@
         "supportNotesPlaceholder": "Ajoutez des notes de support…",
         "newSupportContact": "Nouveau contact de support",
         "externalFacingHelp": "L'application est accessible depuis Internet, par des clients, des partenaires ou du personnel à distance.",
-        "dataIntegrationEtlHelp": "L'application transfère des données entre d'autres applications. Elle apparaît alors comme intergiciel sur les interfaces."
+        "dataIntegrationEtlHelp": "L'application transfère des données entre d'autres applications. Elle apparaît alors comme middleware sur les interfaces."
       },
       "interfaces": {
         "title": "Interfaces",
@@ -2951,8 +2950,7 @@
         "targetEndpoint": "Endpoint cible",
         "lifecycle": "Cycle de vie",
         "actions": "Actions",
-        "goToInterface": "Aller à l'interface",
-        "leg": "Segment : {{type}}"
+        "goToInterface": "Aller à l'interface"
       },
       "untitled": "Connexion sans nom",
       "notFound": "Connexion introuvable.",
@@ -3044,9 +3042,12 @@
         "selectHint": "Sélectionnez une ou plusieurs liaisons d'interface à associer à cette connexion."
       },
       "interfaceLinks": {
-        "sharedConfiguration_one": "Configuration partagée · {{count}} usage",
-        "sharedConfiguration_other": "Configuration partagée · {{count}} usages",
-        "sharedConfigurationUnused": "Configuration partagée · inutilisée",
+        "sharedConfiguration_one": "Configuration partagée · demi-interface {{name}} ({{type}}) · {{count}} usage",
+        "sharedConfiguration_other": "Configuration partagée · demi-interface {{name}} ({{type}}) · {{count}} usages",
+        "sharedConfiguration_bare_one": "Configuration partagée · {{count}} usage",
+        "sharedConfiguration_bare_other": "Configuration partagée · {{count}} usages",
+        "sharedConfigurationUnused": "Configuration partagée · demi-interface {{name}} ({{type}}) · inutilisée",
+        "sharedConfigurationUnused_bare": "Configuration partagée · inutilisée",
         "changeInEnvironments": "Se modifie dans l'onglet Environnements de l'interface"
       },
       "path": {
@@ -3352,7 +3353,7 @@
         },
         "bindingIn": "Liaison en {{env}}",
         "noPii": "Pas de PII",
-        "deleteBindingMessage": "Supprimer cette liaison d'environnement. Les connexions d'infrastructure liées à cette liaison seront aussi retirées.",
+        "deleteBindingMessage": "Supprimer cette liaison d'environnement. Ses liens vers des connexions sont retirés. Les connexions restent.",
         "deleteEnvironmentMessage_one": "Supprimer {{count}} liaison pour {{env}}.",
         "deleteEnvironmentMessage_other": "Supprimer les {{count}} liaisons pour {{env}}.",
         "deleteEnvironmentFallback": "Supprimer cet environnement.",
@@ -3763,13 +3764,9 @@
       "loadFailed": "Impossible de charger les incidents."
     },
     "instances": {
-      "title": "Instances",
       "description": "Gérez les environnements de déploiement et les détails d'accès.",
       "addEnvironment": "Ajouter un environnement",
       "bulkApply": "Application en masse ({{count}})",
-      "noEnvironments": "Aucun environnement pour le moment. Ajoutez la première instance pour commencer.",
-      "instanceSaved": "Instance enregistrée",
-      "instanceRemoved": "Instance supprimée",
       "bulkUpdateApplied": "Mise à jour en masse appliquée",
       "addDialog": "Ajouter un environnement",
       "editDialog": "Modifier l'environnement",
@@ -3784,14 +3781,12 @@
     },
     "serverAssignments": {
       "title": "Affectations serveur",
-      "description": "Suivez quels serveurs hébergent chaque instance d'application.",
       "noRolesWarning": "Aucun rôle serveur configuré. Mettez à jour les paramètres de la cartographie avant de créer de nouvelles affectations.",
       "addAssignment": "Ajouter une affectation",
       "noServersAssigned": "Aucun serveur affecté.",
       "assignmentUpdated": "Affectation mise à jour",
       "serverAssigned": "Serveur ajouté",
       "assignmentRemoved": "Affectation supprimée",
-      "addFirstInstance": "Ajoutez d'abord une instance pour gérer les affectations serveur.",
       "addServerTo": "Ajouter un serveur à {{env}}",
       "editServerAssignment": "Modifier l'affectation serveur ({{env}})",
       "hosting": "Hébergement",
@@ -3823,7 +3818,7 @@
       "copyContracts": "Contrats",
       "copyInstances": "Déploiements",
       "copyBindings": "Liaisons de déploiement",
-      "bindingsHint": "Les liaisons connectent les segments d'interface aux déploiements, et les détails propres à chaque environnement sont effacés.",
+      "bindingsHint": "Les liaisons connectent les tronçons d'interface aux déploiements, et les détails propres à chaque environnement sont effacés.",
       "suitesNotCopied": "Non copiés : les suites, les pièces jointes, les dates, le dernier test de reprise et la revue de classification.",
       "loadingInterfaces": "Chargement des interfaces…",
       "noInterfaces": "Aucune interface trouvée pour cette application.",
@@ -4009,7 +4004,8 @@
       "gaps": "À confirmer",
       "load": "Charger",
       "loadConfirm": "Confirmer et charger",
-      "pair": "{{source}} → {{target}}"
+      "pair": "{{source}} → {{target}}",
+      "instance": "Instance : {{instance}}."
     }
   },
   "enums": {
@@ -4076,7 +4072,6 @@
     "unsavedLeaveTab": "Vous avez des modifications non enregistrées. Quitter cet onglet ?",
     "unsavedContinue": "Vous avez des modifications non enregistrées. Continuer sans enregistrer ?",
     "removeAssignment": "Retirer l'affectation de {{name}} ?",
-    "deleteInstance": "Supprimer l'instance {{env}} ?",
     "deleteLocation": "Supprimer le site ?",
     "removeBinding": "Retirer cette liaison ?",
     "deleteAttachment": "Supprimer cette pièce jointe ?",
@@ -4117,10 +4112,8 @@
     "saveLayersFailed": "Échec de l'enregistrement des couches",
     "duplicateInterfaceFailed": "Échec de la duplication de l'interface",
     "duplicateSuccess": "Interface dupliquée sous le nom « {{name}} »",
-    "saveInstanceFailed": "Échec de l'enregistrement de l'instance",
-    "deleteInstanceFailed": "Échec de la suppression de l'instance",
     "bulkUpdateFailed": "Échec de la mise à jour en masse",
-    "loadAppInstancesFailed": "Échec du chargement des instances d'application",
+    "loadAppInstancesFailed": "Échec du chargement des déploiements",
     "assignServerFailed": "Échec de l'affectation du serveur",
     "removeServerFailed": "Échec du retrait de l'affectation",
     "loadServerAssignmentsFailed": "Échec du chargement des affectations",

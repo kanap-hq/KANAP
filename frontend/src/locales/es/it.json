@@ -1142,7 +1142,7 @@
         },
         "serverRoles": {
           "title": "Roles de servidor",
-          "description": "Roles asignados a los servidores al vincular instancias de aplicación. El nivel del grafo define su posición en el mapa de conexiones.",
+          "description": "Roles asignados a los servidores al vincular despliegues. El nivel del grafo define su posición en el mapa de conexiones.",
           "usage": "Servidores / Vínculo con aplicaciones"
         },
         "hostingTypes": {
@@ -1156,7 +1156,7 @@
         },
         "lifecycleStates": {
           "title": "Estados del ciclo de vida",
-          "description": "Opciones de ciclo de vida compartidas por aplicaciones, instancias de aplicación, interfaces, enlaces de interfaz y servidores.",
+          "description": "Opciones de ciclo de vida compartidas por aplicaciones, despliegues, interfaces, instancias de interfaz, enlaces de interfaz y servidores.",
           "usage": "Aplicaciones, interfaces y servidores / Estado"
         },
         "interfaceProtocols": {
@@ -1169,15 +1169,15 @@
         },
         "interfaceTriggerTypes": {
           "title": "Tipos de disparador de interfaz",
-          "usage": "Segmentos de interfaz / Disparador"
+          "usage": "Tramos de interfaz / Disparador"
         },
         "interfacePatterns": {
           "title": "Patrones de integración",
-          "usage": "Segmentos de interfaz / Patrón"
+          "usage": "Tramos de interfaz / Patrón"
         },
         "interfaceFormats": {
           "title": "Formatos de datos de interfaz",
-          "usage": "Segmentos de interfaz / Formato de datos"
+          "usage": "Tramos de interfaz / Formato de datos"
         },
         "interfaceAuthModes": {
           "title": "Modos de autenticación de interfaz",
@@ -1830,7 +1830,6 @@
       "indexOfTotal": "({{index}} de {{total}})",
       "tabs": {
         "overview": "Vista general",
-        "instances": "Instancias",
         "servers": "Servidores",
         "interfaces": "Interfaces",
         "legs": "Tramos",
@@ -2951,8 +2950,7 @@
         "targetEndpoint": "Endpoint de destino",
         "lifecycle": "Ciclo de vida",
         "actions": "Acciones",
-        "goToInterface": "Ir a la interfaz",
-        "leg": "Segmento: {{type}}"
+        "goToInterface": "Ir a la interfaz"
       },
       "untitled": "Conexión sin nombre",
       "notFound": "Conexión no encontrada.",
@@ -3044,9 +3042,12 @@
         "selectHint": "Seleccione uno o varios enlaces de interfaz para asociarlos a esta conexión."
       },
       "interfaceLinks": {
-        "sharedConfiguration_one": "Configuración compartida · {{count}} uso",
-        "sharedConfiguration_other": "Configuración compartida · {{count}} usos",
-        "sharedConfigurationUnused": "Configuración compartida · sin usar",
+        "sharedConfiguration_one": "Configuración compartida · media interfaz {{name}} ({{type}}) · {{count}} uso",
+        "sharedConfiguration_other": "Configuración compartida · media interfaz {{name}} ({{type}}) · {{count}} usos",
+        "sharedConfiguration_bare_one": "Configuración compartida · {{count}} uso",
+        "sharedConfiguration_bare_other": "Configuración compartida · {{count}} usos",
+        "sharedConfigurationUnused": "Configuración compartida · media interfaz {{name}} ({{type}}) · sin usar",
+        "sharedConfigurationUnused_bare": "Configuración compartida · sin usar",
         "changeInEnvironments": "Se modifica en la pestaña Entornos de la interfaz"
       },
       "path": {
@@ -3352,7 +3353,7 @@
         },
         "bindingIn": "Enlace en {{env}}",
         "noPii": "Sin PII",
-        "deleteBindingMessage": "Eliminar este enlace de entorno. También se quitarán las conexiones de infraestructura vinculadas a este enlace.",
+        "deleteBindingMessage": "Eliminar este enlace de entorno. Se quitan sus enlaces a conexiones. Las conexiones se conservan.",
         "deleteEnvironmentMessage_one": "Eliminar {{count}} enlace de {{env}}.",
         "deleteEnvironmentMessage_other": "Eliminar los {{count}} enlaces de {{env}}.",
         "deleteEnvironmentFallback": "Eliminar este entorno.",
@@ -3763,13 +3764,9 @@
       "loadFailed": "No se han podido cargar los incidentes."
     },
     "instances": {
-      "title": "Instancias",
       "description": "Gestione los entornos de implementación y los detalles de acceso.",
       "addEnvironment": "Añadir entorno",
       "bulkApply": "Aplicación masiva ({{count}})",
-      "noEnvironments": "Aún no hay entornos. Añada la primera instancia para comenzar.",
-      "instanceSaved": "Instancia guardada",
-      "instanceRemoved": "Instancia eliminada",
       "bulkUpdateApplied": "Actualización masiva aplicada",
       "addDialog": "Añadir entorno",
       "editDialog": "Editar entorno",
@@ -3784,14 +3781,12 @@
     },
     "serverAssignments": {
       "title": "Asignaciones de servidor",
-      "description": "Controle qué servidores alojan cada instancia de aplicación.",
       "noRolesWarning": "No hay roles de servidor configurados. Actualice la configuración del panorama IT antes de crear nuevas asignaciones.",
       "addAssignment": "Añadir asignación",
       "noServersAssigned": "No hay servidores asignados.",
       "assignmentUpdated": "Asignación actualizada",
       "serverAssigned": "Servidor añadido",
       "assignmentRemoved": "Asignación eliminada",
-      "addFirstInstance": "Añada primero una instancia para gestionar las asignaciones de servidor.",
       "addServerTo": "Añadir servidor a {{env}}",
       "editServerAssignment": "Editar asignación de servidor ({{env}})",
       "hosting": "Modelo de alojamiento",
@@ -3823,7 +3818,7 @@
       "copyContracts": "Contratos",
       "copyInstances": "Despliegues",
       "copyBindings": "Enlaces de despliegue",
-      "bindingsHint": "Los enlaces conectan los segmentos de interfaz con los despliegues, y sus detalles específicos del entorno se borran.",
+      "bindingsHint": "Los enlaces conectan los tramos de interfaz con los despliegues, y sus detalles específicos del entorno se borran.",
       "suitesNotCopied": "No se copian: las suites, los archivos adjuntos, las fechas, la última prueba de recuperación y la revisión de la clasificación.",
       "loadingInterfaces": "Cargando interfaces…",
       "noInterfaces": "No se encontraron interfaces para esta aplicación.",
@@ -4009,7 +4004,8 @@
       "gaps": "Por confirmar",
       "load": "Cargar",
       "loadConfirm": "Confirmar y cargar",
-      "pair": "{{source}} → {{target}}"
+      "pair": "{{source}} → {{target}}",
+      "instance": "Instancia: {{instance}}."
     }
   },
   "enums": {
@@ -4076,7 +4072,6 @@
     "unsavedLeaveTab": "Tiene cambios no guardados. ¿Salir de esta pestaña?",
     "unsavedContinue": "Tiene cambios no guardados. ¿Continuar sin guardar?",
     "removeAssignment": "¿Eliminar la asignación de {{name}}?",
-    "deleteInstance": "¿Eliminar la instancia {{env}}?",
     "deleteLocation": "¿Eliminar ubicación?",
     "removeBinding": "¿Eliminar este enlace?",
     "deleteAttachment": "¿Eliminar este archivo adjunto?",
@@ -4117,10 +4112,8 @@
     "saveLayersFailed": "Error al guardar las capas",
     "duplicateInterfaceFailed": "Error al duplicar la interfaz",
     "duplicateSuccess": "Interfaz duplicada como \"{{name}}\"",
-    "saveInstanceFailed": "Error al guardar la instancia",
-    "deleteInstanceFailed": "Error al eliminar la instancia",
     "bulkUpdateFailed": "Error en la actualización masiva",
-    "loadAppInstancesFailed": "Error al cargar las instancias de aplicación",
+    "loadAppInstancesFailed": "Error al cargar los despliegues",
     "assignServerFailed": "Error al asignar el servidor",
     "removeServerFailed": "Error al eliminar la asignación",
     "loadServerAssignmentsFailed": "Error al cargar las asignaciones",

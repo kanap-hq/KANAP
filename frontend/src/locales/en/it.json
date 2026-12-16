@@ -1142,7 +1142,7 @@
         },
         "serverRoles": {
           "title": "Server roles",
-          "description": "Roles assigned to servers when linking app instances. The graph tier sets their placement on the connection map.",
+          "description": "Roles assigned to servers when linking deployments. The graph tier sets their placement on the connection map.",
           "usage": "Servers / App link"
         },
         "hostingTypes": {
@@ -1156,7 +1156,7 @@
         },
         "lifecycleStates": {
           "title": "Lifecycle statuses",
-          "description": "Shared lifecycle options for applications, app instances, interfaces, interface bindings, and servers.",
+          "description": "Shared lifecycle options for applications, deployments, interfaces, interface instances, interface bindings, and servers.",
           "usage": "Apps, interfaces & servers / Status"
         },
         "interfaceProtocols": {
@@ -1830,7 +1830,6 @@
       "indexOfTotal": "({{index}} of {{total}})",
       "tabs": {
         "overview": "Overview",
-        "instances": "Instances",
         "servers": "Servers",
         "interfaces": "Interfaces",
         "legs": "Legs",
@@ -2951,8 +2950,7 @@
         "targetEndpoint": "Target endpoint",
         "lifecycle": "Lifecycle",
         "actions": "Actions",
-        "goToInterface": "Go to interface",
-        "leg": "Leg: {{type}}"
+        "goToInterface": "Go to interface"
       },
       "untitled": "Untitled connection",
       "notFound": "Connection not found.",
@@ -3044,9 +3042,12 @@
         "selectHint": "Select one or more interface bindings to link to this connection."
       },
       "interfaceLinks": {
-        "sharedConfiguration_one": "Shared configuration · {{count}} usage",
-        "sharedConfiguration_other": "Shared configuration · {{count}} usages",
-        "sharedConfigurationUnused": "Shared configuration · unused",
+        "sharedConfiguration_one": "Shared configuration · half-interface {{name}} ({{type}}) · {{count}} usage",
+        "sharedConfiguration_other": "Shared configuration · half-interface {{name}} ({{type}}) · {{count}} usages",
+        "sharedConfiguration_bare_one": "Shared configuration · {{count}} usage",
+        "sharedConfiguration_bare_other": "Shared configuration · {{count}} usages",
+        "sharedConfigurationUnused": "Shared configuration · half-interface {{name}} ({{type}}) · unused",
+        "sharedConfigurationUnused_bare": "Shared configuration · unused",
         "changeInEnvironments": "Change in the interface's Environments tab"
       },
       "path": {
@@ -3352,7 +3353,7 @@
         },
         "bindingIn": "Binding in {{env}}",
         "noPii": "No PII",
-        "deleteBindingMessage": "Delete this environment binding. Linked infra connections for this binding will also be removed.",
+        "deleteBindingMessage": "Delete this environment binding. Its links to connections are removed. The connections stay.",
         "deleteEnvironmentMessage_one": "Delete {{count}} binding for {{env}}.",
         "deleteEnvironmentMessage_other": "Delete all {{count}} bindings for {{env}}.",
         "deleteEnvironmentFallback": "Delete this environment.",
@@ -3763,13 +3764,9 @@
       "loadFailed": "Could not load incidents."
     },
     "instances": {
-      "title": "Instances",
       "description": "Manage deployment environments and access details.",
       "addEnvironment": "Add environment",
       "bulkApply": "Bulk apply ({{count}})",
-      "noEnvironments": "No environments yet. Add the first instance to get started.",
-      "instanceSaved": "Instance saved",
-      "instanceRemoved": "Instance removed",
       "bulkUpdateApplied": "Bulk update applied",
       "addDialog": "Add environment",
       "editDialog": "Edit environment",
@@ -3784,14 +3781,12 @@
     },
     "serverAssignments": {
       "title": "Server assignments",
-      "description": "Track which servers host each application instance.",
       "noRolesWarning": "No server roles configured. Update IT Landscape settings before creating new assignments.",
       "addAssignment": "Add assignment",
       "noServersAssigned": "No servers assigned.",
       "assignmentUpdated": "Assignment updated",
       "serverAssigned": "Server added",
       "assignmentRemoved": "Assignment removed",
-      "addFirstInstance": "Add an instance first to manage server assignments.",
       "addServerTo": "Add server to {{env}}",
       "editServerAssignment": "Edit server assignment ({{env}})",
       "hosting": "Hosting",
@@ -4009,7 +4004,8 @@
       "gaps": "To confirm",
       "load": "Load",
       "loadConfirm": "Confirm and load",
-      "pair": "{{source}} → {{target}}"
+      "pair": "{{source}} → {{target}}",
+      "instance": "Instance: {{instance}}."
     }
   },
   "enums": {
@@ -4076,7 +4072,6 @@
     "unsavedLeaveTab": "You have unsaved changes. Leave this tab?",
     "unsavedContinue": "You have unsaved changes. Continue without saving?",
     "removeAssignment": "Remove the {{name}} assignment?",
-    "deleteInstance": "Delete {{env}} instance?",
     "deleteLocation": "Delete location?",
     "removeBinding": "Remove this binding?",
     "deleteAttachment": "Delete this attachment?",
@@ -4117,10 +4112,8 @@
     "saveLayersFailed": "Failed to save layers",
     "duplicateInterfaceFailed": "Failed to duplicate interface",
     "duplicateSuccess": "Interface duplicated as \"{{name}}\"",
-    "saveInstanceFailed": "Failed to save instance",
-    "deleteInstanceFailed": "Failed to delete instance",
     "bulkUpdateFailed": "Bulk update failed",
-    "loadAppInstancesFailed": "Failed to load application instances",
+    "loadAppInstancesFailed": "Failed to load deployments",
     "assignServerFailed": "Failed to assign server",
     "removeServerFailed": "Failed to remove assignment",
     "loadServerAssignmentsFailed": "Failed to load assignments",

@@ -355,6 +355,20 @@ describe('InterfaceFileImportDialog', () => {
     expect(post).toHaveBeenCalledTimes(2);
   });
 
+  it('names the instance of each gap, by its attachment and its name when it has one', async () => {
+    const outside = { code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT', operation: 'create_binding',
+      environments: [{ source_environment: 'prod', target_environment: 'prod', cross_environment: false, outside_interface_instance_environment: true }] };
+    post.mockResolvedValueOnce(report({ requires_confirmation: true, gaps: [
+      { ...outside, row: 2, instance: { name: 'North', environment: 'qa' } },
+      { ...outside, row: 3, instance: { name: null, environment: 'qa' } },
+    ] }));
+    open();
+    pick();
+    const list = (await screen.findByText('À confirmer')).parentElement as HTMLElement;
+    expect(within(list).getByText(/sort du rattachement de son instance : Prod → Prod\. Instance : QA · North\.$/)).toHaveTextContent(/^Ligne 2 :/);
+    expect(within(list).getByText(/sort du rattachement de son instance : Prod → Prod\. Instance : QA\.$/)).toHaveTextContent(/^Ligne 3 :/);
+  });
+
   it('words an instance that disagrees with its row, and each environment pair once', async () => {
     post.mockResolvedValueOnce(report({ ok: false, requires_confirmation: true, errors: [
       { row: 2, column: 'interface', code: 'INTERFACE_FILE_REF_MISMATCH', message: 'interface cannot change through the file: use the interface screen.', params: { column: 'interface', value: 'INT-9' } },
