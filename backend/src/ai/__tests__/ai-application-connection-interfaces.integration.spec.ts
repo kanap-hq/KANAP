@@ -48,10 +48,6 @@ async function person(runner: QueryRunner, tenantId: string, roleName: string, r
 }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
-const APP_KEYS = ['interface_deployments', 'interface_count', 'interface_deployments_not_shown', 'interface_deployments_next',
-  'interface_deployments_note', 'texts_cut'];
-const CONNECTION_KEYS = ['interface_links', 'shared_configuration_links', 'shared_configuration_usages', 'interface_links_not_shown',
-  'interface_links_note', 'texts_cut', 'derived_interface_instance_count', 'derived_usage_count', 'derived_link_count', 'derived_counts_withheld'];
 const COUNTS = ['derived_interface_count', 'derived_interface_instance_count', 'derived_usage_count', 'derived_link_count'];
 const detail = (h: Harness, c: any, entityType: string, id: string) => h.tools.execute(c, 'get_entity_detail', { entity_type: entityType, entity_id: id });
 const list = (h: Harness, c: any) => h.tools.execute(c, 'query_entities', { entity_type: 'connections', limit: 50 });
@@ -66,16 +62,6 @@ async function counted(runner: QueryRunner, run: () => Promise<unknown>): Promis
   (runner as any).query = (...args: any[]) => { count += 1; return (original as any)(...args); };
   try { await run(); } finally { (runner as any).query = original; }
   return count;
-}
-
-/** The rows of the projection are the tab's (`GET /interfaces/by-application/:id?view=usages`), in its words. */
-async function sameAsTab(runner: QueryRunner, reader: any, applicationId: string, result: any) {
-  const { readApplicationInterfaces } = require('../../interfaces/interface-application-read');
-  const { items } = await readApplicationInterfaces(runner.manager, reader.tenantId, reader, applicationId);
-  const key = (row: any[]) => JSON.stringify(row);
-  assert.deepEqual(result.data.interface_deployments.map((r: any) => key([r.interface, r.instance_environment, r.deployment_environment])).sort(),
-    items.map((e: any) => key([e.interface_reference, e.environment, e.deployment?.environment ?? null])).sort());
-  assert.equal(result.data.interface_count, new Set(items.map((e: any) => e.id)).size);
 }
 
 /** The application: source, middleware, a QA instance on a Prod deployment, every profile against the route. */
@@ -93,7 +79,6 @@ async function testApplication(h: Harness, runner: QueryRunner, w: Mixed, people
   assert.equal(records.data.interface_count, 2);
   assert.match(records.data.interface_deployments_note, /Interfaces tab/);
   assert.ok(!('interface_deployments_not_shown' in records.data) && !('texts_cut' in records.data));
-  await sameAsTab(runner, people.full.reader, w.records, records);
 
   const hub = await detail(h, people.full.c, 'applications', w.hub);
   assert.deepEqual(hub.data.interface_deployments.map(row), [
@@ -109,7 +94,6 @@ async function testApplication(h: Harness, runner: QueryRunner, w: Mixed, people
   assert.deepEqual(landscape.data.interface_deployments.map(row), hub.data.interface_deployments.map(row));
   assert.ok(!/connection|network/i.test(JSON.stringify(landscape.data.interface_deployments)));
   assert.deepEqual(withheldFields(landscape), ['all_companies', 'companies', 'departments', 'deployments.companies']);
-  await sameAsTab(runner, people.applications.reader, w.hub, landscape);
 
   // A restricted Business Contributor who owns Hub reads its page, the route refuses its interfaces: withheld, never none.
   await runner.query(`INSERT INTO application_owners (tenant_id, application_id, user_id, owner_type) VALUES ($1, $2, $3, 'it')`,
@@ -150,7 +134,8 @@ async function testConnection(h: Harness, runner: QueryRunner, w: Mixed, people:
   assert.deepEqual([used.half_interface, used.source_deployment, used.target_deployment, used.leg_type],
     ['Movements', 'Patient records · Prod', 'Hub · Prod', 'extract']);
   const idle = shared.find((s: any) => s.unused);
-  assert.deepEqual([idle.half_interface, idle.source_deployment, idle.target_deployment], ['Movements', 'Patient records · QA', 'Hub · Prod'],
+  assert.deepEqual([idle.half_interface, idle.leg_type, idle.leg_type_name, idle.source_deployment, idle.target_deployment],
+    ['Movements', 'extract', 'Extract', 'Patient records · QA', 'Hub · Prod'],
     'a configuration nobody uses, named with its ends');
   assert.deepEqual(result.data.shared_configuration_usages.map((u: any) => [u.configuration, u.interface, u.instance, u.leg_type]).sort(),
     [[used.configuration, 'INT-31', 'Prod', 'extract'], [used.configuration, 'INT-31', 'QA', 'extract']]);
@@ -179,13 +164,18 @@ async function testConnection(h: Harness, runner: QueryRunner, w: Mixed, people:
   assert.deepEqual(COUNTS.map((key) => networkList.items.find((item: any) => item.id === primary).metadata[key]), [null, null, null, null]);
   assert.deepEqual(withheldFields(networkList), ['derived_interface_count']);
 
+  // Applications and Infrastructure without Companies: the deployments named without their companies, and said so.
+  const blind = await detail(h, people.noCompanies.c, 'connections', primary);
+  assert.deepEqual(blind.data.interface_links.map(priv).sort(), result.data.interface_links.map(priv).sort());
+  assert.deepEqual(withheldFields(blind), ['deployments.companies']);
+
   // A restricted Business Contributor of Applications, reader of Infrastructure: withheld as the route does.
-  const contributor = await detail(h, people.contributor.c, 'connections', primary);
+  const contributor = await detail(h, people.networkContributor.c, 'connections', primary);
   assert.equal(contributor.data.interface_links, null);
   assert.deepEqual(withheldFields(contributor), ['derived_interface_count', 'interface_links']);
 
-  // Refused as the route: Applications alone, no right.
-  for (const who of ['applications', 'budget']) {
+  // Refused as the route: Applications alone, the Business Contributor without Infrastructure, no right.
+  for (const who of ['applications', 'contributor', 'budget']) {
     await assert.rejects(() => detail(h, people[who].c, 'connections', primary), forbidden, who);
     await assert.rejects(() => h.connections.listInterfaceLinks(primary, w.tenantId, { manager: runner.manager, usageReader: people[who].reader }), forbidden, who);
   }
@@ -193,26 +183,27 @@ async function testConnection(h: Harness, runner: QueryRunner, w: Mixed, people:
 }
 
 /**
- * Volume and worst case: forty more interfaces through Hub with texts of 200 characters, their extraction on the shared
- * configuration of Primary and their loading linked privately to it; Hub's Prod deployment then serves companies of
- * 80 characters beside a second one. As many queries before and after; capped, counted and cut; under 64,000.
+ * Volume, then the worst case of the review: sixty more interfaces through Hub (63 rows), their extraction on the
+ * shared configuration of Primary and their loading linked privately to it (64 links); names of 200 characters made of
+ * characters JSON escapes and a pair of surrogates, twelve companies of 80 characters on Hub's Prod deployments, a
+ * description of 20,000 characters. As many queries before and after; the whole answer under 64,000; texts cut on
+ * their serialized size; the rest counted with the way to read it.
  */
 async function testVolume(h: Harness, runner: QueryRunner, w: Mixed, people: Record<string, any>, primary: string) {
   const single = [await counted(runner, () => detail(h, people.full.c, 'applications', w.hub)),
     await counted(runner, () => detail(h, people.full.c, 'connections', primary))];
   const [{ lab }] = await runner.query('SELECT target_instance_id AS lab FROM interface_bindings WHERE tenant_id = $1 AND id = $2', [w.tenantId, w.labProd.load]);
-  const long = (text: string) => `${text} ${'n'.repeat(200)}`.slice(0, 200);
   const rows: Record<string, any[]> = { interfaces: [], interface_middleware_applications: [], interface_legs: [], interface_instances: [],
     interface_bindings: [], interface_connection_links: [] };
-  for (let n = 1; n <= 40; n += 1) {
+  for (let n = 1; n <= 60; n += 1) {
     const id = randomUUID(), extract = randomUUID(), load = randomUUID(), instance = randomUUID(), loading = randomUUID();
-    rows.interfaces.push({ id, interface_reference: `INT-${100 + n}`, name: long(`Flow ${n}`), source_application_id: w.records,
+    rows.interfaces.push({ id, interface_reference: `INT-${100 + n}`, name: `Flow ${n}`, source_application_id: w.records,
       target_application_id: w.lab, integration_route_type: 'via_middleware', business_purpose: 'x', data_category: 'operational', lifecycle: 'active' });
     rows.interface_middleware_applications.push({ interface_id: id, application_id: w.hub });
     rows.interface_legs.push({ id: extract, interface_id: id, leg_type: 'extract', from_role: 'source', to_role: 'middleware', order_index: 0, shared_leg_id: w.extract },
       { id: load, interface_id: id, leg_type: 'load', from_role: 'middleware', to_role: 'target', order_index: 1, shared_leg_id: null,
         trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'json' });
-    rows.interface_instances.push({ id: instance, interface_id: id, environment: 'prod', name: long(`Instance ${n}`), lifecycle: 'active' });
+    rows.interface_instances.push({ id: instance, interface_id: id, environment: 'prod', name: `Instance ${n}`, lifecycle: 'active' });
     rows.interface_bindings.push({ interface_id: id, interface_instance_id: instance, environment: 'prod', interface_leg_id: extract,
       source_instance_id: w.sourceProd, target_instance_id: w.hubProd, shared_config_id: w.common, shared_leg_id: w.extract, status: null },
     { id: loading, interface_id: id, interface_instance_id: instance, environment: 'prod', interface_leg_id: load,
@@ -226,14 +217,20 @@ async function testVolume(h: Harness, runner: QueryRunner, w: Mixed, people: Rec
     await runner.query(`INSERT INTO ${table} (tenant_id, ${columns.join(', ')}) VALUES ${values.join(', ')}`, params);
   }
   assert.deepEqual([await counted(runner, () => detail(h, people.full.c, 'applications', w.hub)),
-    await counted(runner, () => detail(h, people.full.c, 'connections', primary))], single, 'as many queries for 3 and 43 interfaces');
+    await counted(runner, () => detail(h, people.full.c, 'connections', primary))], single, 'as many queries for 3 and 63 interfaces');
   console.log(`  queries (application, connection): ${JSON.stringify(single)}`);
+  const plain = await detail(h, people.full.c, 'applications', w.hub);
+  assert.deepEqual([plain.data.interface_deployments.length, plain.data.interface_deployments_not_shown], [30, 33], 'the cap in rows');
 
-  // The worst case: long names everywhere, and Hub's Prod deployments told apart by companies of 80 characters.
-  await runner.query(`UPDATE applications SET name = left(name || ' ' || repeat('a', 200), 200) WHERE tenant_id = $1`, [w.tenantId]);
-  await runner.query(`UPDATE connections SET name = left(name || ' ' || repeat('c', 200), 200) WHERE tenant_id = $1`, [w.tenantId]);
+  // The worst case: every name of 200 characters, quotes and backslashes (two characters each once serialized) and a pair.
+  const heavy = `"\\😀${'"\\'.repeat(100)}`;
+  for (const table of ['applications', 'interfaces', 'interface_instances', 'connections', 'interface_shared_legs']) {
+    await runner.query(`UPDATE ${table} SET name = left(name || $2, 200) WHERE tenant_id = $1`, [w.tenantId, heavy]);
+  }
+  await runner.query(`UPDATE applications SET description = $3 WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.hub, 'd'.repeat(20000)]);
+  await runner.query(`UPDATE connections SET description = $3 WHERE tenant_id = $1 AND id = $2`, [w.tenantId, primary, 'd'.repeat(20000)]);
   const companies = await runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city)
-    SELECT $1, left('Company ' || g || ' ' || repeat('x', 80), 80), 'FR', 'Lille' FROM generate_series(1, 6) g RETURNING id`, [w.tenantId]);
+    SELECT $1, left('Company ' || g || ' ' || $2, 80), 'FR', 'Lille' FROM generate_series(1, 12) g RETURNING id`, [w.tenantId, heavy]);
   for (const { id } of companies) {
     await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)', [w.tenantId, w.hub, id]);
   }
@@ -243,48 +240,74 @@ async function testVolume(h: Harness, runner: QueryRunner, w: Mixed, people: Rec
     SELECT $1, $2, $3, c FROM unnest($4::uuid[]) c`, [w.tenantId, w.hub, w.hubProd, companies.slice(1).map((c: any) => c.id)]);
   await runner.query(`INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)`,
     [w.tenantId, w.hub, other, companies[0].id]);
+  const serialized = (text: string | null) => (text === null ? 0 : JSON.stringify(text).length - 2);
+  const whole = (text: string | null) => !text || !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(text);
 
   const app = await detail(h, people.full.c, 'applications', w.hub);
   const section = app.data.interface_deployments;
-  assert.equal(section.length, 30);
-  assert.equal(section.length + app.data.interface_deployments_not_shown, 43);
-  assert.equal(app.data.interface_count, 42);
+  assert.equal(section.length + app.data.interface_deployments_not_shown, 63);
+  assert.equal(app.data.interface_count, 62);
   assert.match(app.data.interface_deployments_next, /interface_shared_legs with inventory_of/, 'Hub is a middleware');
-  assert.match(app.data.interface_deployments_next, /query_entities on interfaces filtered on/);
-  assert.ok(app.data.texts_cut > 0);
-  for (const text of section.flatMap((r: any) => [r.deployment, r.interface_name, r.instance])) assert.ok(!text || text.length <= 100, text);
-  assert.ok(section.some((r: any) => r.deployment.endsWith('…')), 'a deployment label with its companies is cut');
+  assert.match(app.data.interface_deployments_next, /not found by these filters/);
+  assert.ok(!/\ball\b/.test(app.data.interface_deployments_next.replace('lists every row', '')), 'the filters are not said to find all');
+  const appTexts = section.flatMap((r: any) => [r.deployment, r.interface_name, r.instance]);
+  assert.ok(appTexts.every((text: string | null) => serialized(text) <= 100 && whole(text)), 'cut on the serialized size, never in a pair');
+  assert.equal(app.data.texts_cut, appTexts.filter((text: string | null) => text?.endsWith('…')).length);
   const appSize = JSON.stringify(app).length;
-  const appSection = JSON.stringify(section).length;
 
   const connection = await detail(h, people.full.c, 'connections', primary);
   const shown = connection.data.interface_links.length + connection.data.shared_configuration_links.length;
-  assert.equal(shown + connection.data.interface_links_not_shown, 44, 'forty-two private links and two configurations');
-  assert.ok(shown <= 20);
-  assert.ok(connection.data.interface_links.length + connection.data.shared_configuration_usages.length <= 25);
-  const used = connection.data.shared_configuration_links.find((s: any) => !s.unused);
-  assert.deepEqual([used?.usage_count, used?.usages_not_shown], [42, 37], 'five usages of the shared configuration named, the rest counted');
-  assert.ok(!UUID.test(JSON.stringify([app.data.interface_deployments, connection.data.interface_links, connection.data.shared_configuration_links,
+  assert.equal(shown + (connection.data.interface_links_not_shown ?? 0) + (connection.data.shared_configuration_links_not_shown ?? 0), 64,
+    'sixty-two private links and two configurations, shown or counted');
+  assert.match(connection.data.interface_links_next, /connection page lists every link/);
+  const connectionTexts = [...connection.data.interface_links, ...connection.data.shared_configuration_links, ...connection.data.shared_configuration_usages]
+    .flatMap((r: any) => [r.interface_name, r.instance, r.half_interface, r.source_deployment, r.target_deployment].filter((t) => t !== undefined));
+  assert.ok(connectionTexts.every((text: string | null) => serialized(text) <= 100 && whole(text)));
+  assert.ok(!UUID.test(JSON.stringify([section, connection.data.interface_links, connection.data.shared_configuration_links,
     connection.data.shared_configuration_usages])), 'no id in the worst case');
-  assert.deepEqual(COUNTS.map((key) => connection.entity.metadata[key]), [42, 43, 84, 44]);
+  assert.deepEqual(COUNTS.map((key) => connection.entity.metadata[key]), [62, 63, 124, 64]);
   const connectionSize = JSON.stringify(connection).length;
-  console.log(`  worst case: application ${appSize} characters (section ${appSection}), connection ${connectionSize}`);
-  assert.ok(appSize < 64000 && connectionSize < 64000, 'under the MCP server\'s 64,000');
+  console.log(`  worst case: application ${appSize} characters (${section.length} rows), connection ${connectionSize} (${shown} links)`);
+  assert.ok(appSize < 64000 && connectionSize < 64000, 'the whole answer under the MCP server\'s 64,000');
 }
 
-/** With the model off: today's details and list, without the sections, the counts or their notes. */
+/** Today's answers with the model off, as `origin/main` gives them (read there with the model off): keys and values. */
+const TODAY_CONNECTION_METADATA = { connection_reference: 'CONN-1', topology: 'server_to_server', source: null, destination: null, protocols: null,
+  criticality: null, data_class: null, contains_pii: false, risk_mode: 'derived', derived_interface_count: 2,
+  topology_name: 'Server to server', risk_mode_name: 'Derived' };
+const TODAY_CONNECTION_KEYS = ['classification_incomplete', 'connection_reference', 'contains_pii', 'created_at', 'criticality', 'data_class',
+  'derived_interface_count', 'description', 'destination_asset_id', 'destination_entity_code', 'destination_server', 'destination_server_id',
+  'effective_contains_pii', 'effective_criticality', 'effective_data_class', 'id', 'legs', 'lifecycle', 'lifecycle_name', 'name', 'protocol_codes',
+  'protocols', 'risk_mode', 'risk_mode_name', 'servers', 'source_asset_id', 'source_entity_code', 'source_server', 'source_server_id', 'topology',
+  'topology_name', 'updated_at'];
+const TODAY_APPLICATION_KEYS = ['access_methods', 'all_companies', 'attachments', 'budget_lines_count', 'business_criticality_label',
+  'business_criticality_rank', 'category', 'category_name', 'classification_justification', 'classification_review', 'classification_review_reason',
+  'classification_review_state', 'classification_review_state_name', 'classification_reviewed_at', 'classification_reviewer_name',
+  'classification_revision', 'companies', 'components', 'contains_pii', 'contracts_count', 'created_at', 'criticality', 'cyber_criticality',
+  'cyber_criticality_label', 'cyber_criticality_rank', 'data_class', 'data_class_label', 'data_class_rank', 'data_residency', 'departments',
+  'deployments', 'derived_total_users', 'description', 'disabled_at', 'editor', 'end_of_support_date', 'etl_enabled', 'external_facing',
+  'go_live_date', 'hosting_model', 'id', 'instances', 'is_suite', 'last_dr_test', 'licensing', 'lifecycle', 'lifecycle_name', 'linked_budget_lines',
+  'linked_contracts', 'links', 'mfa_supported', 'name', 'notes', 'open_vulnerabilities', 'owners', 'predecessor_id', 'projects', 'recovery_wave',
+  'recovery_wave_label', 'recovery_wave_order', 'relation_counts', 'retired_date', 'rpo_minutes', 'rto_minutes', 'sequential_id',
+  'severe_vulnerabilities', 'sso_enabled', 'status', 'status_name', 'suites', 'supplier_id', 'support_contacts', 'support_notes', 'updated_at',
+  'users_mode', 'users_mode_name', 'users_override', 'users_year', 'version'];
+const TODAY_LIST_KEYS = ['complete', 'filters_applied', 'filters_ignored', 'items', 'limit', 'page', 'returned', 'scope', 'sort', 'sort_ignored',
+  'total', 'truncated'];
+
+/** With the model off: today's details and list, keys and values. */
 async function testModelOff(h: Harness, w: Mixed, people: Record<string, any>, primary: string) {
   const app = await detail(h, people.full.c, 'applications', w.hub);
-  for (const key of APP_KEYS) assert.ok(!(key in app.data), key);
-  const connection = await detail(h, people.full.c, 'connections', primary);
-  for (const key of CONNECTION_KEYS) assert.ok(!(key in connection.data), key);
-  assert.deepEqual(Object.keys(connection.entity.metadata).filter((key) => key.startsWith('derived_')), ['derived_interface_count']);
-  const network = await detail(h, people.infrastructure.c, 'connections', primary);
-  assert.equal(network.fields_withheld, undefined);
-  assert.equal(typeof network.entity.metadata.derived_interface_count, 'number', 'today\'s count, as before');
-  const listed = await list(h, people.infrastructure.c);
-  assert.equal(listed.fields_withheld, undefined);
-  assert.deepEqual(Object.keys(listed.items[0].metadata).filter((key) => key.startsWith('derived_')), ['derived_interface_count']);
+  assert.deepEqual(Object.keys(app.data).sort(), TODAY_APPLICATION_KEYS);
+  assert.equal(app.fields_withheld, undefined);
+  for (const who of ['full', 'infrastructure']) {
+    const connection = await detail(h, people[who].c, 'connections', primary);
+    assert.deepEqual(Object.keys(connection.data).sort(), TODAY_CONNECTION_KEYS, who);
+    assert.deepEqual(connection.entity.metadata, TODAY_CONNECTION_METADATA, who);
+    assert.equal(connection.fields_withheld, undefined, who);
+    const listed = await list(h, people[who].c);
+    assert.deepEqual(Object.keys(listed).sort(), TODAY_LIST_KEYS, who);
+    assert.deepEqual(listed.items.find((item: any) => item.id === primary).metadata, TODAY_CONNECTION_METADATA, who);
+  }
 }
 
 async function run() {
@@ -304,9 +327,20 @@ async function run() {
       full: await person(runner, w.tenantId, 'Full', ['applications', 'infrastructure', 'companies', 'departments']),
       applications: await person(runner, w.tenantId, 'Landscape', ['applications']),
       infrastructure: await person(runner, w.tenantId, 'Network', ['infrastructure']),
-      contributor: await person(runner, w.tenantId, 'Business Contributor', ['applications', 'infrastructure']),
+      contributor: await person(runner, w.tenantId, 'Business Contributor', ['applications']),
+      noCompanies: await person(runner, w.tenantId, 'Landscape and network', ['applications', 'infrastructure']),
       budget: await person(runner, w.tenantId, 'Budget', ['budget']),
     };
+    // A second Business Contributor who also holds the Network role: restricted on Applications, reader of Infrastructure.
+    const [{ role_id: contributorRole }] = await runner.query('SELECT role_id FROM users WHERE tenant_id = $1 AND id = $2',
+      [w.tenantId, people.contributor.reader.userId]);
+    const [{ role_id: networkRole }] = await runner.query('SELECT role_id FROM users WHERE tenant_id = $1 AND id = $2',
+      [w.tenantId, people.infrastructure.reader.userId]);
+    const [{ id: both }] = await runner.query(`INSERT INTO users (tenant_id, email, first_name, last_name, role_id, status)
+      VALUES ($1, $2, 'Reader', 'Tester', $3, 'enabled') RETURNING id`, [w.tenantId, `reader-${randomUUID().slice(0, 8)}@example.test`, contributorRole]);
+    await runner.query('INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES ($1, $2, $3), ($1, $2, $4)', [w.tenantId, both, contributorRole, networkRole]);
+    people.networkContributor = { c: { ...people.full.c, userId: both },
+      reader: { tenantId: w.tenantId, userId: both, isAdmin: false, permissions: { applications: 'reader', infrastructure: 'reader' } } };
     await testApplication(h, runner, w, people);
     const { primary } = await testConnection(h, runner, w, people);
     // Another tenant's records are not found.

@@ -311,11 +311,11 @@ async function sharedConfigurations(runner: QueryRunner) {
   const counted = counting(runner.manager);
   const { list } = services(counted.mg);
   const target = { manager: counted.mg, usageReader: reader(w.tenantId) };
-  const ends = (link: any) => [link.shared_leg_name, link.source_deployment?.application_name, link.source_deployment?.environment,
+  const ends = (link: any) => [link.shared_leg_name, link.shared_leg_type, link.source_deployment?.application_name, link.source_deployment?.environment,
     link.target_deployment?.application_name, link.target_deployment?.environment];
   const first = await list.listInterfaceLinks(primary.connection, w.tenantId, target);
   assert.ok(first.withheld === null);
-  assert.deepEqual(first.items.map(ends), [['Movements', 'Patient records', 'prod', 'Hub', 'prod']]);
+  assert.deepEqual(first.items.map(ends), [['Movements', 'extract', 'Patient records', 'prod', 'Hub', 'prod']]);
   const single = counted.queries;
 
   // Twenty configurations nobody uses, each linked: their ends are known all the same; a private link has none of its own.
@@ -331,9 +331,9 @@ async function sharedConfigurations(runner: QueryRunner) {
   assert.ok(many.withheld === null);
   const unused = many.items.filter((link) => link.owner === 'shared_config' && link.usage_count === 0);
   assert.equal(unused.length, 20);
-  assert.ok(unused.every((link) => JSON.stringify(ends(link)) === JSON.stringify(['Movements', 'Patient records', 'qa', 'Hub', 'prod'])));
+  assert.ok(unused.every((link) => JSON.stringify(ends(link)) === JSON.stringify(['Movements', 'extract', 'Patient records', 'qa', 'Hub', 'prod'])));
   const own = many.items.find((link) => link.owner === 'binding')!;
-  assert.deepEqual([own.shared_leg_name, own.source_deployment, own.target_deployment], [null, null, null]);
+  assert.deepEqual([own.shared_leg_name, own.shared_leg_type, own.source_deployment, own.target_deployment], [null, null, null, null]);
   assert.deepEqual(await list.listInterfaceLinks(primary.connection, w.tenantId, { manager: runner.manager, usageReader: infraOnly(w.tenantId) }),
     { items: [], withheld: 'applications' }, 'withheld with the link');
 }

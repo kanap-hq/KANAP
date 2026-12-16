@@ -4231,7 +4231,7 @@ export class AiQueryExecutor {
         // The companies read as its deployments' (`applicationAudienceRead`), not probed again.
         readsCompanies: !audience.fields_withheld?.some((entry) => entry.field === 'companies'),
         language: (await readAiScreenLanguage(context.manager, context.tenantId, context.userId)) ?? 'en',
-      });
+      }, (data) => JSON.stringify({ ...this.toDetailResult(this.mapApplication(row), { ...row, ...data }), ...audience }).length);
       const withheld = mergeFieldNotes(audience.fields_withheld, interfaces.withheld);
       return { ...this.toDetailResult(this.mapApplication(row), { ...row, ...interfaces.data }), ...(withheld ? { fields_withheld: withheld } : {}) };
     }
@@ -4427,11 +4427,12 @@ export class AiQueryExecutor {
       }
       // The target model: the four counts and the interface links by usage, as the connection page reads them.
       const row = await this.connections.get(entityId, context.tenantId, { manager: context.manager, includeLegs: true, usageReader });
+      const counts = row.derived_counts_withheld ? [AI_CONNECTION_COUNTS_WITHHELD] : [];
       const links = await aiConnectionInterfaceLinks(this.connections, context.manager, usageReader, row.id, {
         readsCompanies: await this.readProbe(context)('companies'),
         language: (await readAiScreenLanguage(context.manager, context.tenantId, context.userId)) ?? 'en',
-      });
-      const withheld = [...links.withheld, ...(row.derived_counts_withheld ? [AI_CONNECTION_COUNTS_WITHHELD] : [])];
+      }, (data) => JSON.stringify({ ...this.toDetailResult(this.mapConnection(row), { ...row, ...data }), fields_withheld: counts }).length);
+      const withheld = [...links.withheld, ...counts];
       return { ...this.toDetailResult(this.mapConnection(row), { ...row, ...links.data }), ...(withheld.length ? { fields_withheld: withheld } : {}) };
     }
 

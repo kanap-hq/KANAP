@@ -111,6 +111,7 @@ export type ConnectionPhysicalLink = {
   usage_count: number;
   /** A shared configuration's half-interface and ends, known without any usage; null for a private link (its usage has them). */
   shared_leg_name: string | null;
+  shared_leg_type: string | null;
   source_deployment: NamedDeployment | null;
   target_deployment: NamedDeployment | null;
 };
@@ -194,12 +195,12 @@ function readLinkRows(mg: EntityManager, tenantId: string, connectionId: string)
   );
 }
 
-type SharedConfigRow = { id: string; shared_leg_name: string; source_instance_id: string; target_instance_id: string };
+type SharedConfigRow = { id: string; shared_leg_name: string; shared_leg_type: string; source_instance_id: string; target_instance_id: string };
 /** The half-interface and ends of the shared configurations the links are set on, in one statement of the tenant. */
 async function readSharedConfigs(mg: EntityManager, tenantId: string, rows: LinkRow[]): Promise<Map<string, SharedConfigRow>> {
   const ids = [...new Set(rows.flatMap((r) => (r.owner === 'shared_config' && r.shared_config_id ? [r.shared_config_id] : [])))];
   const found: SharedConfigRow[] = ids.length ? await mg.query(
-    `SELECT sc.id::text AS id, sl.name AS shared_leg_name,
+    `SELECT sc.id::text AS id, sl.name AS shared_leg_name, sl.leg_type AS shared_leg_type,
             sc.source_instance_id::text AS source_instance_id, sc.target_instance_id::text AS target_instance_id
        FROM interface_shared_configs sc
        JOIN interface_shared_legs sl ON sl.tenant_id = sc.tenant_id AND sl.id = sc.shared_leg_id
@@ -676,7 +677,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
     for (const r of rows) {
       const config = r.owner === 'shared_config' && r.shared_config_id ? configs.get(r.shared_config_id) : undefined;
       const link = links.get(r.link_id) ?? { id: r.link_id, owner: r.owner, shared_config_id: r.shared_config_id, notes: r.notes,
-        usages: [], usage_count: 0, shared_leg_name: config?.shared_leg_name ?? null,
+        usages: [], usage_count: 0, shared_leg_name: config?.shared_leg_name ?? null, shared_leg_type: config?.shared_leg_type ?? null,
         source_deployment: (config && named.get(config.source_instance_id)) || null,
         target_deployment: (config && named.get(config.target_instance_id)) || null };
       links.set(r.link_id, link);

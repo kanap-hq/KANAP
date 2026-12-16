@@ -64,7 +64,7 @@ export async function aiInterfaceDetailReader(
 }
 
 /** Keep the first items whose sizes fit in `budget`; the sizes are those of the compact JSON. */
-function fitting<T>(items: T[], budget: number, extra: number): T[] {
+export function fitting<T>(items: T[], budget: number, extra: number): T[] {
   let used = 0;
   const kept: T[] = [];
   for (const item of items) {
