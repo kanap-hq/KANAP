@@ -51,6 +51,7 @@ import {
   AiQueryScope,
 } from '../ai.types';
 import { adaptFilters } from './ai-filter.adapter';
+import { AI_INTERFACE_LIST_NOTE, aiInterfaceSelectionRefusal, aiInterfaceTargetRead, readKeptInstanceEnvironments } from './ai-interface-instances';
 import { invalidFilterResult } from './ai-filter-description.util';
 import { aiTaskReadOptions, normalizeTaskPersonFilters } from './ai-task-read';
 import {
@@ -2034,8 +2035,23 @@ export class AiQueryExecutor {
   /**
    * With the list's `registry`, the companies it withholds are null (`RIGHT_GATED_FIELDS`); the detail
    * sets them null itself (`interfaceCompaniesRead`): never read as "none".
+   * With `environments` (a list of the target model), the counters of the kept instances replace the binding
+   * counts, which read every binding whatever the selection and take a binding's attachment for its environment.
    */
-  private mapInterface(row: any, registry?: AiEntityFilterRegistry): AiEntitySummaryDto {
+  private mapInterface(row: any, registry?: AiEntityFilterRegistry, environments?: Map<string, string[]>): AiEntitySummaryDto {
+    const counts: AiEntityMetadata = environments
+      ? {
+        interface_instance_count: numericScalar(row.interface_instance_count),
+        environment_count: numericScalar(row.environment_count),
+        interface_instance_environments: scalar((environments.get(row.id) ?? []).join(', ')),
+        usage_count: numericScalar(row.usage_count),
+        shared_leg_count: numericScalar(row.shared_leg_count),
+      }
+      : {
+        bindings_count: numericScalar(row.bindings_count),
+        environment_coverage: numericScalar(row.environment_coverage),
+        binding_environments: scalar(Array.isArray(row.binding_environments) ? row.binding_environments.join(', ') : null),
+      };
     const names = (field: string) => ((registry && !registry.fields[field]) || !Array.isArray(row[field])
       ? null
       : scalar(row[field].map((item: any) => (typeof item === 'string' ? item : item?.name)).filter(Boolean).join(', ')));
@@ -2061,9 +2077,7 @@ export class AiQueryExecutor {
         data_format: scalar(row.data_format?.join(', ')),
         middleware: scalar(row.middleware?.map((app: { name: string; reference: string }) => `${app.name} (${app.reference})`).join(', ')),
         contains_pii: row.contains_pii == null ? null : Boolean(row.contains_pii),
-        bindings_count: numericScalar(row.bindings_count),
-        environment_coverage: numericScalar(row.environment_coverage),
-        binding_environments: scalar(Array.isArray(row.binding_environments) ? row.binding_environments.join(', ') : null),
+        ...counts,
         companies: names('companies'),
         restricted_companies: names('restricted_companies'),
         companies_out_of_rule: (registry && !registry.fields.companies_out_of_rule) || row.companies_out_of_rule == null ? null : Boolean(row.companies_out_of_rule),
@@ -2428,8 +2442,10 @@ export class AiQueryExecutor {
     const { query, filtersApplied, filtersIgnored, adapted } = await this.buildBaseQuery(context, input.entity_type, registry, input, sort);
     const page = Number(query.page) || 1;
     const limit = Number(query.limit);
-    if (filtersIgnored.length > 0) {
-      const refusal = invalidFilterResult(registry, adapted);
+    // An interface instance selection the server would refuse is refused as a filter, with its repair.
+    const selectionRefusal = input.entity_type === 'interfaces' && !filtersIgnored.length ? aiInterfaceSelectionRefusal(adapted.filters) : null;
+    if (filtersIgnored.length > 0 || selectionRefusal) {
+      const refusal = selectionRefusal ?? invalidFilterResult(registry, adapted);
       return {
         status: refusal.status,
         items: [],
@@ -2439,8 +2455,8 @@ export class AiQueryExecutor {
         returned: 0,
         truncated: false,
         complete: false,
-        filters_applied: filtersApplied,
-        filters_ignored: filtersIgnored,
+        filters_applied: selectionRefusal ? filtersApplied.filter((field) => !selectionRefusal.ignored.includes(field)) : filtersApplied,
+        filters_ignored: selectionRefusal?.ignored ?? filtersIgnored,
         suggested_repairs: refusal.suggested_repairs,
         ...(refusal.invalid_filter_values ? { invalid_filter_values: refusal.invalid_filter_values } : {}),
         scope: null,
@@ -3161,13 +3177,22 @@ export class AiQueryExecutor {
     }
 
     if (input.entity_type === 'interfaces') {
-      const result = await this.interfaces.list(scoped.query, { manager: context.manager });
+      // The target model reads the person's instances (`interfaceInstanceSelection`); off, today's list.
+      const target = await aiInterfaceTargetRead(context, this.policy, scoped.query.filters);
+      const listQuery = target ? { ...scoped.query, filters: target.filters } : scoped.query;
+      if (target && !Object.keys(target.filters).length) delete listQuery.filters;
+      const result = await this.interfaces.list(listQuery, target?.options ?? { manager: context.manager });
       const resultPage = result.page ?? page;
       const resultLimit = result.limit ?? limit;
       const returned = Array.isArray(result.items) ? result.items.length : 0;
       const truncated = (result.total ?? 0) > ((resultPage - 1) * resultLimit + returned);
+      const environments = target
+        ? await readKeptInstanceEnvironments(context.manager, context.tenantId, target.options.interfaceInstanceSelection,
+          (result.items || []).map((row: any) => row.id))
+        : undefined;
       return {
-        items: (result.items || []).map((row: any) => this.mapInterface(row, registry)),
+        ...(target ? { interface_instance_note: AI_INTERFACE_LIST_NOTE } : {}),
+        items: (result.items || []).map((row: any) => this.mapInterface(row, registry, environments)),
         total: result.total ?? 0,
         page: resultPage,
         limit: resultLimit,

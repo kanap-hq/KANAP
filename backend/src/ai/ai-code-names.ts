@@ -552,6 +552,13 @@ export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, Ai
     data_class: one(L.dataClass),
     data_category: one(L.interfaceDataCategory),
     binding_environments: many(L.environment),
+    // The target model (`interfacesTargetRegistry`): an instance's attachment, the environments it uses.
+    environment: one(L.environment),
+    used_environment: one(L.environment),
+    exclude_environment: one(L.environment),
+    cross_source_environment: one(L.environment),
+    cross_target_environment: one(L.environment),
+    interface_instance_environments: many(L.environment),
     integration_route_type: one(L.routeType),
     integration_pattern: many(L.interfacePattern),
     data_format: many(L.interfaceFormat),
