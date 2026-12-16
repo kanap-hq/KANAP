@@ -37,3 +37,28 @@ export async function readMiddleware(manager: EntityManager, tenantId: string, i
   }
   return result;
 }
+
+/**
+ * The middleware applications each interface of `ids` declares, as ids in the order of `order` (an ORDER BY on the
+ * applications `a`): one read of the links and one of their applications for all the interfaces. Read for each interface,
+ * a planner with stale statistics scans the links of the workspace each time.
+ */
+export async function readDeclaredMiddleware(manager: EntityManager, tenantId: string, ids: string[], order: string)
+  : Promise<Map<string, Array<{ id: string; name: string }>>> {
+  const result = new Map<string, Array<{ id: string; name: string }>>();
+  if (!ids.length) return result;
+  const links: Array<{ interface_id: string; application_id: string }> = await manager.query(
+    'SELECT m.interface_id::text AS interface_id, m.application_id::text AS application_id FROM interface_middleware_applications m WHERE m.tenant_id = $1 AND m.interface_id = ANY($2::uuid[])',
+    [tenantId, ids]);
+  const applications: Array<{ id: string; name: string }> = links.length ? await manager.query(
+    `SELECT a.id::text AS id, a.name FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[]) ORDER BY ${order}`,
+    [tenantId, [...new Set(links.map((link) => link.application_id))]]) : [];
+  const at = new Map(applications.map((application, i) => [application.id, i]));
+  for (const link of links) {
+    if (!at.has(link.application_id)) continue;
+    if (!result.has(link.interface_id)) result.set(link.interface_id, []);
+    result.get(link.interface_id)!.push(applications[at.get(link.application_id)!]);
+  }
+  for (const list of result.values()) list.sort((a, b) => at.get(a.id)! - at.get(b.id)!);
+  return result;
+}

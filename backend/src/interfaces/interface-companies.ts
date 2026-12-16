@@ -48,6 +48,7 @@ export type InterfaceCompaniesRead = { effective: InterfaceCompanyName[]; restri
 export async function readInterfaceCompanies(mg: EntityManager, tenantId: string, ids: string[]): Promise<Map<string, InterfaceCompaniesRead>> {
   const result = new Map<string, InterfaceCompaniesRead>(ids.map((id) => [id, { effective: [], restriction: [] }]));
   if (ids.length === 0) return result;
+  // `interface_effective_company_ids` runs once per interface of `ids`: a page of the list or one detail, never a whole workspace.
   const effective: Array<{ interface_id: string; id: string; name: string }> = await mg.query(
     `SELECT i.id::text AS interface_id, c.id::text AS id, c.name
        FROM interfaces i

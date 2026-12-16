@@ -68,7 +68,8 @@ import { UsersService } from '../../users/users.service';
 import { InterfaceEntity } from '../interface.entity';
 import { hasInterfaceInstanceFilter, interfaceInstanceSelectionSql, parseInterfaceInstanceSelection } from '../interface-instance-selection';
 import { InterfaceLeg } from '../interface-leg.entity';
-import { middlewareJoins, readMiddleware } from '../interface-middleware';
+import { flowCodes, readFlowCodes } from '../interface-flow-values';
+import { middlewareJoins, readDeclaredMiddleware, readMiddleware } from '../interface-middleware';
 import { effectiveBindingValue, readBindingRows, sharedConfigJoin, sharedLegJoin } from '../interface-usage-read';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
 import { InterfaceRouteChangeService } from '../interface-route-change';
@@ -920,6 +921,28 @@ async function rewrittenAsBefore(tenantId: string, person: Person) {
     }
     assert.ok(middleware.size > 0);
     assert.deepEqual(await readMiddleware(mg, tenantId, all), middleware, 'middleware');
+    // The declared middlewares of the map (by name) and of the file (a route through one), as their subqueries read them.
+    const declaredBefore: Array<{ id: string; map: string[]; file: string[] }> = await runner.query(`SELECT i.id,
+        ARRAY(SELECT m.application_id::text FROM interface_middleware_applications m
+                JOIN applications ma ON ma.tenant_id = m.tenant_id AND ma.id = m.application_id
+               WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id ORDER BY lower(ma.name), ma.id) AS map,
+        ARRAY(SELECT m.application_id::text FROM interface_middleware_applications m
+               WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id AND i.integration_route_type = 'via_middleware') AS file,
+        i.integration_route_type = 'via_middleware' AS routed
+      FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, [tenantId, all]);
+    const byName = await readDeclaredMiddleware(mg, tenantId, all, 'lower(a.name), a.id');
+    assert.ok(declaredBefore.some((row) => row.map.length > 0), 'a declared middleware');
+    for (const row of declaredBefore as any[]) {
+      assert.deepEqual((byName.get(row.id) ?? []).map((application) => application.id), row.map, `map middleware of ${row.id}`);
+      assert.deepEqual(row.routed ? (byName.get(row.id) ?? []).map((application) => application.id).sort() : [], [...row.file].sort(), `file middleware of ${row.id}`);
+    }
+    // The flow codes of the list's rows, as their subqueries read them.
+    const flowsBefore: Array<{ id: string; integration_pattern: string[]; data_format: string[] }> = await runner.query(
+      `SELECT i.id, ${flowCodes('integration_pattern')} AS integration_pattern, ${flowCodes('data_format')} AS data_format
+         FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, [tenantId, all]);
+    assert.ok(flowsBefore.some((row) => row.integration_pattern.length > 0), 'a flow code');
+    assert.deepEqual(await readFlowCodes(mg, tenantId, all),
+      new Map(flowsBefore.map(({ id, ...codes }) => [id, codes])), 'flow codes');
     // The interfaces of each application and the ends of their usages, without and with an instance selection.
     const applications: string[] = (await runner.query('SELECT id FROM applications WHERE tenant_id = $1', [tenantId])).map((row: any) => row.id);
     let ends = 0;

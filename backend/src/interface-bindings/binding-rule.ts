@@ -145,6 +145,7 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
     ...extraApplicationIds,
   ].filter((id): id is string => !!id)));
   const appInstanceIds = Array.from(new Set(bindings.flatMap((b) => [b.source_instance_id, b.target_instance_id])));
+  // Its companies subquery runs once per deployment of the applications involved (a few each), not per interface or usage.
   const deployments: Array<RuleDeployment & { companies: DeploymentCompany[] | null }> = await mg.query(
     `SELECT s.id::text AS id, s.application_id::text AS application_id, s.environment, s.name,
             (SELECT jsonb_agg(jsonb_build_object('id', c.id::text, 'name', c.name) ORDER BY lower(c.name), c.id)

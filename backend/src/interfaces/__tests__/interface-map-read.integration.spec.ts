@@ -244,7 +244,8 @@ async function plan(runner: QueryRunner) {
     queries = 0;
     await assertInterfaceUsageReader(counted, reader(tenantId));
     await readInterfaceUsage(counted, tenantId, m.interfaces.map((i) => i.id));
-    assert.ok(total - queries <= 3, `${total - queries} more queries than the shared readers`);
+    // Its own: the kept instances, their interfaces, their declared middlewares (links, then applications when there are), the applications.
+    assert.ok(total - queries <= 5, `${total - queries} more queries than the shared readers`);
     totals.push(total);
   }
   assert.equal(totals[0], totals[1], 'the same queries for 1 and 200 instances');
