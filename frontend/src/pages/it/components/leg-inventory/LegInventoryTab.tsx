@@ -13,6 +13,12 @@ import api from '../../../../api';
 import ExportFormatButton from '../../../../components/csv/ExportFormatButton';
 import type { ExportFormat } from '../../../../components/csv/exportFormat';
 import { downloadServerExport } from '../../../../components/csv/serverExport';
+import { useNotify } from '../../../../components/notify/NotifyProvider';
+import InstanceSelectionButton from '../interface-selection/InstanceSelectionButton';
+import {
+  INSTANCE_SELECTION_PARAMS, instanceSelectionCount, interfaceExportWarningKeys, readInstanceSelection, writeInstanceSelection,
+  type InstanceSelection,
+} from '../interface-selection/instanceSelection';
 import LegInventoryDetails, { InterfaceLink } from './LegInventoryDetails';
 import { exportRefusalKey } from './exportRefusal';
 import type { LegInventoryPage, LegLine } from './types';
@@ -24,11 +30,14 @@ export const LEG_PAGE_SIZE = 50;
  * on the tab of its application: the page leaves it out of every other address it builds (`withoutLegParams`).
  */
 export const LEG_PARAMS = { q: 'legs_q', side: 'legs_side', page: 'legs_page' } as const;
+/** The tab's instance selection, under the server's names after this prefix. */
+const SELECTION_PREFIX = 'legs_';
 
 /** The address parameters without the state of the Legs tab. */
 export function withoutLegParams(params: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams(params);
   for (const name of Object.values(LEG_PARAMS)) next.delete(name);
+  for (const name of INSTANCE_SELECTION_PARAMS) next.delete(`${SELECTION_PREFIX}${name}`);
   return next;
 }
 const SIDES = ['source', 'target'] as const;
@@ -53,6 +62,8 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
   const rawPage = Number(searchParams.get(LEG_PARAMS.page));
   const page = Number.isSafeInteger(rawPage) && rawPage > 1 ? rawPage : 1;
   const offset = (page - 1) * LEG_PAGE_SIZE;
+  const selection = readInstanceSelection(searchParams, SELECTION_PREFIX);
+  const notify = useNotify();
   const [draft, setDraft] = React.useState(q);
   const [open, setOpen] = React.useState<Set<string>>(() => new Set());
   const [exportError, setExportError] = React.useState<string | null>(null);
@@ -69,6 +80,14 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
     }, { replace: true });
   }, [setSearchParams]);
 
+  const select = React.useCallback((next: InstanceSelection) => {
+    setSearchParams((previous) => {
+      const params = writeInstanceSelection(previous, next, SELECTION_PREFIX);
+      params.delete(LEG_PARAMS.page);
+      return params;
+    }, { replace: true });
+  }, [setSearchParams]);
+
   // The search is written to the address once typing pauses; a change of the address (filters cleared) shows in the field.
   React.useEffect(() => { setDraft((current) => (current === q ? current : q)); }, [q]);
   React.useEffect(() => {
@@ -78,11 +97,11 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
   }, [draft, q, update]);
 
   const query = useQuery({
-    queryKey: ['interface-leg-inventory', applicationId, q.trim(), side, offset],
+    queryKey: ['interface-leg-inventory', applicationId, q.trim(), side, offset, selection],
     queryFn: async () => (await api.get<LegInventoryPage>('/interface-shared-legs/inventory', {
       params: {
         middleware_application_id: applicationId, limit: LEG_PAGE_SIZE, offset,
-        ...(q.trim() ? { q: q.trim() } : {}), ...(side ? { side } : {}),
+        ...(q.trim() ? { q: q.trim() } : {}), ...(side ? { side } : {}), ...selection,
       },
     })).data,
   });
@@ -90,10 +109,12 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
   const exportRegister = async (format: ExportFormat) => {
     setExportError(null);
     try {
-      await downloadServerExport({
+      const result = await downloadServerExport({
         url: '/interface-files/export', format, language: i18n.resolvedLanguage,
-        params: { middleware_application_id: applicationId }, fileBase: 'interfaces',
+        params: { middleware_application_id: applicationId, ...selection }, fileBase: 'interfaces',
       });
+      const keys = interfaceExportWarningKeys(result?.warnings ?? []);
+      if (keys.length) notify({ message: keys.map((key) => t(key)).join(' '), tone: 'info' });
     } catch (error) {
       setExportError(await exportRefusalKey(error));
     }
@@ -106,7 +127,7 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
   React.useEffect(() => {
     if (beyond) update({ page: lastPage > 1 ? String(lastPage) : '' });
   }, [beyond, lastPage, update]);
-  const filtered = !!q.trim() || !!side;
+  const filtered = !!q.trim() || !!side || instanceSelectionCount(selection) > 0;
   const muted = { fontSize: 13, color: 'kanap.text.tertiary' } as const;
   const toggle = (key: string) => setOpen((current) => {
     const next = new Set(current);
@@ -124,7 +145,7 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
   } else if (status === 400) {
     body = (
       <Alert severity="warning" action={(
-        <Button color="inherit" size="small" onClick={() => { setDraft(''); update({ q: '', side: '', page: '' }); }}>
+        <Button color="inherit" size="small" onClick={() => { setDraft(''); setSearchParams((previous) => withoutLegParams(previous), { replace: true }); }}>
           {t('common:buttons.resetFilters')}
         </Button>
       )}>
@@ -214,6 +235,7 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
           <MenuItem value="">{t(`${base}.side.all`)}</MenuItem>
           {SIDES.map((value) => <MenuItem key={value} value={value}>{t(`${base}.side.${value}`)}</MenuItem>)}
         </Select>
+        <InstanceSelectionButton value={selection} onChange={select} />
         <Box sx={{ flex: 1 }} />
         {data && <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${base}.count`, { count: total })}</Typography>}
         {status !== 404 && <ExportFormatButton label={t(`${base}.export`)} tooltip={t(`${base}.exportHint`)} onExport={exportRegister} />}

@@ -786,7 +786,9 @@
         "dataCategory": "Catégorie de données",
         "containsPii": "Contient des PII",
         "envCoverage": "Couverture env.",
-        "bindings": "Liaisons"
+        "bindings": "Liaisons",
+        "instances": "Instances",
+        "halfInterfaces": "Demi-interfaces"
       },
       "duplicated": "Interface dupliquée sous le nom « {{name}} »",
       "thisInterface": "cette interface",
@@ -807,7 +809,13 @@
       "duplicateInstancesChanged": "Les instances de cette interface ont changé entre-temps. Fermez cette fenêtre et rouvrez-la.",
       "duplicateNotSelected": "Non copié (hors de la sélection)",
       "duplicateUnassigned_one": "{{count}} liaison sans instance au rattachement {{environment}}",
-      "duplicateUnassigned_other": "{{count}} liaisons sans instance au rattachement {{environment}}"
+      "duplicateUnassigned_other": "{{count}} liaisons sans instance au rattachement {{environment}}",
+      "exportErrors": {
+        "exportTooLarge": "Ces interfaces comptent trop de lignes pour un seul fichier.",
+        "exportForbidden": "Votre accès ne permet pas d'exporter ces interfaces.",
+        "exportFailed": "Les interfaces n'ont pas pu être exportées.",
+        "invalid": "Cette sélection d'instances ne peut pas être lue."
+      }
     },
     "locations": {
       "title": "Sites",
@@ -2293,7 +2301,7 @@
         "previousPage": "Page précédente",
         "nextPage": "Page suivante",
         "export": "Exporter le registre",
-        "exportHint": "Le fichier contient toutes les interfaces de ce middleware, sans tenir compte de la recherche ni du sens.",
+        "exportHint": "Le fichier contient les interfaces de ce middleware que retient la sélection d'instances, sans tenir compte de la recherche ni du sens.",
         "exportFailed": "Le registre n'a pas pu être exporté.",
         "exportTooLarge": "Le registre compte trop de lignes pour un seul fichier.",
         "exportGone": "Ce middleware n'existe plus.",
@@ -3926,6 +3934,20 @@
       },
       "actionsHeader": "Actions",
       "menuLabel": "Actions sur le tronçon {{leg}}"
+    },
+    "interfaceSelection": {
+      "button": "Instances",
+      "buttonCount": "Instances ({{count}})",
+      "clear": "Effacer la sélection d'instances",
+      "environment": "Rattachement",
+      "allEnvironments": "Tous",
+      "usedEnvironment": "Utilise un déploiement de",
+      "anyEnvironment": "Indifférent",
+      "outside": "Utilise un autre environnement que son rattachement",
+      "crossing": "Passage entre environnements",
+      "counted": "Compté sur les instances que retient le menu Instances",
+      "invalid": "Cette sélection d'instances ne peut pas être lue.",
+      "linksWithheld": "Le fichier ne contient aucun lien réseau, faute d'accès à l'Infrastructure."
     }
   },
   "enums": {

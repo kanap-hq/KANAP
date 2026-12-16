@@ -786,7 +786,9 @@
         "dataCategory": "Categoría de datos",
         "containsPii": "Contiene PII",
         "envCoverage": "Cobertura de entorno",
-        "bindings": "Enlaces"
+        "bindings": "Enlaces",
+        "instances": "Instancias",
+        "halfInterfaces": "Medias interfaces"
       },
       "duplicated": "Interfaz duplicada como «{{name}}»",
       "thisInterface": "esta interfaz",
@@ -807,7 +809,13 @@
       "duplicateInstancesChanged": "Las instancias de esta interfaz han cambiado mientras tanto. Cierre esta ventana y vuelva a abrirla.",
       "duplicateNotSelected": "No copiado (fuera de la selección)",
       "duplicateUnassigned_one": "{{count}} enlace sin instancia en {{environment}}",
-      "duplicateUnassigned_other": "{{count}} enlaces sin instancia en {{environment}}"
+      "duplicateUnassigned_other": "{{count}} enlaces sin instancia en {{environment}}",
+      "exportErrors": {
+        "exportTooLarge": "Estas interfaces tienen demasiadas filas para un solo archivo.",
+        "exportForbidden": "Su acceso no permite exportar estas interfaces.",
+        "exportFailed": "No se pudieron exportar las interfaces.",
+        "invalid": "Esta selección de instancias no se puede leer."
+      }
     },
     "locations": {
       "title": "Ubicaciones",
@@ -2293,7 +2301,7 @@
         "previousPage": "Página anterior",
         "nextPage": "Página siguiente",
         "export": "Exportar el registro",
-        "exportHint": "El archivo contiene todas las interfaces de este middleware, sin tener en cuenta la búsqueda ni el sentido.",
+        "exportHint": "El archivo contiene las interfaces de este middleware que retiene la selección de instancias, sin tener en cuenta la búsqueda ni el sentido.",
         "exportFailed": "No se pudo exportar el registro.",
         "exportTooLarge": "El registro tiene demasiadas filas para un solo archivo.",
         "exportGone": "Este middleware ya no existe.",
@@ -3926,6 +3934,20 @@
       },
       "actionsHeader": "Acciones",
       "menuLabel": "Acciones del tramo {{leg}}"
+    },
+    "interfaceSelection": {
+      "button": "Instancias",
+      "buttonCount": "Instancias ({{count}})",
+      "clear": "Borrar la selección de instancias",
+      "environment": "Entorno de la instancia",
+      "allEnvironments": "Todos",
+      "usedEnvironment": "Usa un despliegue de",
+      "anyEnvironment": "Indiferente",
+      "outside": "Usa otro entorno que el suyo",
+      "crossing": "Paso entre entornos",
+      "counted": "Contado sobre las instancias que retiene el menú Instancias",
+      "invalid": "Esta selección de instancias no se puede leer.",
+      "linksWithheld": "El archivo no contiene enlaces de red: su acceso no incluye Infraestructura."
     }
   },
   "enums": {

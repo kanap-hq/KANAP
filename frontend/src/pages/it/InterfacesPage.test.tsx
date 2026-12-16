@@ -1,14 +1,14 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
-import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-i18next', () => {
   const translation = { t: (key: string) => key, i18n: { language: 'en', resolvedLanguage: 'en' } };
   return { useTranslation: () => translation };
 });
-vi.mock('../../i18n', () => ({ default: { t: (key: string) => key, language: 'en' } }));
+vi.mock('../../i18n', () => ({ default: { t: (key: string) => key, language: 'en' }, resolveSupportedLocale: () => 'en' }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
 vi.mock('../../components/PageHeader', () => ({ default: ({ actions }: { actions?: React.ReactNode }) => <>{actions}</> }));
@@ -27,6 +27,13 @@ vi.mock('../../hooks/useItOpsEnumOptions', () => ({
       rest_api_sync: 'REST API', soap_webservice: 'SOAP web service', xml: 'XML', csv: 'CSV' } as Record<string, string>)[code] ?? code,
   }),
 }));
+// The interface model's switch: off unless a test opens it.
+const model = vi.hoisted(() => ({ on: false }));
+vi.mock('../../config/useInterfaceTargetModel', () => ({ useInterfaceTargetModel: () => model.on }));
+const exportFile = vi.hoisted(() => vi.fn());
+vi.mock('../../components/csv/serverExport', () => ({ downloadServerExport: (...args: unknown[]) => exportFile(...args) }));
+const notify = vi.hoisted(() => vi.fn());
+vi.mock('../../components/notify/NotifyProvider', () => ({ useNotify: () => notify }));
 const grid = vi.fn();
 vi.mock('../../components/ServerDataGrid', () => ({
   default: (props: unknown) => {
@@ -263,5 +270,174 @@ describe('InterfacesPage', () => {
     const deselectAll = vi.fn();
     await duplicate({ isDestroyed: () => false, deselectAll });
     expect(deselectAll).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Real ids, as the server answers them.
+const INT_7 = '3f2b8c1d-9a4e-4b7f-8c2d-1e5f6a7b8c9d';
+const SELECTED = '?environment=qa&used_environment=prod&outside_interface_instance_environment=true&cross_environment=true';
+
+function Where() {
+  return <div data-testid="where">{useLocation().search}</div>;
+}
+const renderList = (search = '') => render(
+  <MemoryRouter initialEntries={[`/it/interfaces${search}`]}>
+    <ThemeProvider theme={createAppTheme('light')}><InterfacesPage /><Where /></ThemeProvider>
+  </MemoryRouter>,
+);
+const hrefOf = () => {
+  const Cell = lastProps().columns.find((c) => c.field === 'name')!.cellRenderer!;
+  const { container, unmount } = render(<MemoryRouter><Cell value="Payslips" data={{ id: INT_7, interface_reference: 'INT-7', name: 'Payslips' }} /></MemoryRouter>);
+  const href = container.querySelector('a')?.getAttribute('href') ?? '';
+  unmount();
+  return href;
+};
+const fields = () => lastProps().columns.map((c) => c.field);
+const blobRefusal = (status: number, body: Record<string, unknown>) => Object.assign(new Error(`status ${status}`), {
+  response: { status, data: new Blob([JSON.stringify(body)], { type: 'application/json' }) },
+});
+
+describe('InterfacesPage, interface model', () => {
+  afterEach(() => { model.on = false; exportFile.mockReset(); notify.mockReset(); });
+
+  it('is the page of today with the switch off: call, columns, toolbar and links, whatever the address holds', () => {
+    renderList(SELECTED);
+    const props = lastProps() as any;
+    expect(props.endpoint).toBe('/interfaces');
+    expect(props.extraParams).toBeUndefined();
+    for (const name of ['toolbarExtras', 'extraNarrows', 'onResetFilters', 'renderLoadError']) expect(props[name]).toBeUndefined();
+    expect(fields()).not.toContain('interface_instance_count');
+    expect(fields()).not.toContain('shared_leg_count');
+    expect(lastProps().columns.some((c: any) => c.headerTooltip)).toBe(false);
+    const coverage = lastProps().columns.find((c) => c.field === 'environment_coverage') as any;
+    expect(coverage.valueFormatter({ value: 2, data: { environment_coverage: 2 } })).toBe('2');
+    expect(screen.queryByRole('button', { name: 'common:buttons.export' })).toBeNull();
+    expect(new URLSearchParams(hrefOf().split('?')[1]).get('environment')).toBeNull();
+  });
+
+  it('reads the usage projection, under the selection of its address', () => {
+    model.on = true;
+    renderList();
+    expect((lastProps() as any).extraParams).toEqual({ view: 'usages' });
+    expect((lastProps() as any).extraNarrows).toBe(false);
+    cleanup();
+    renderList(SELECTED);
+    expect((lastProps() as any).extraParams).toEqual({
+      view: 'usages', environment: 'qa', used_environment: 'prod', outside_interface_instance_environment: 'true', cross_environment: 'true',
+    });
+    expect((lastProps() as any).extraNarrows).toBe(true);
+    // The workspace link carries it, so prev/next walks the same rows and the way back keeps it.
+    const params = new URLSearchParams(hrefOf().split('?')[1]);
+    expect([params.get('environment'), params.get('used_environment'), params.get('cross_environment')]).toEqual(['qa', 'prod', 'true']);
+  });
+
+  it('writes each setting of its menu into the address and the request, and clears it', async () => {
+    model.on = true;
+    renderList('?sort=name:ASC');
+    const toolbar = render(<ThemeProvider theme={createAppTheme('light')}>{(lastProps() as any).toolbarExtras}</ThemeProvider>);
+    fireEvent.click(toolbar.getByRole('button', { name: 'components.interfaceSelection.button' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'components.interfaceSelection.crossing' }));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?sort=name%3AASC&cross_environment=true'));
+    expect((lastProps() as any).extraParams).toEqual({ view: 'usages', cross_environment: 'true' });
+    act(() => { (lastProps() as any).onResetFilters(); });
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?sort=name%3AASC'));
+    expect((lastProps() as any).extraParams).toEqual({ view: 'usages' });
+  });
+
+  it('reads the counts of the selection under the column ids of today, and adds instances and half-interfaces', () => {
+    model.on = true;
+    renderList();
+    const column = (field: string) => lastProps().columns.find((c) => c.field === field) as any;
+    const data = { environment_coverage: 3, bindings_count: 9, environment_count: 1, interface_instance_count: 2, usage_count: 4, shared_leg_count: 1 };
+    expect(column('environment_coverage').valueFormatter({ value: 3, data })).toBe('1');
+    expect(column('bindings_count').valueFormatter({ value: 9, data })).toBe('4');
+    for (const field of ['interface_instance_count', 'shared_leg_count']) {
+      expect(column(field).defaultHidden).toBe(true);
+      expect(column(field).sortable).not.toBe(false);
+      expect(column(field).valueFormatter({ value: data[field as keyof typeof data], data })).toBe(field === 'shared_leg_count' ? '1' : '2');
+    }
+    expect(column('shared_leg_count').headerName).toBe('pages.interfaces.columns.halfInterfaces');
+    for (const field of ['environment_coverage', 'bindings_count', 'interface_instance_count', 'shared_leg_count']) {
+      expect(column(field).headerTooltip).toBe('components.interfaceSelection.counted');
+    }
+  });
+
+  it('shows the attachments of the instances kept, as the server lists them, with and without a selection', () => {
+    const shown = (data: Record<string, unknown>) => {
+      const Cell = lastProps().columns.find((c) => c.field === 'binding_environments')!.cellRenderer!;
+      const { container, unmount } = render(<MemoryRouter><Cell data={{ id: INT_7, interface_reference: 'INT-7', ...data }} /></MemoryRouter>);
+      const text = container.textContent;
+      unmount();
+      return text;
+    };
+    const row = { binding_environments: ['prod', 'qa'], environment_count: 1, interface_instance_environments: ['qa'] };
+    renderList();
+    expect(shown(row)).toBe('enums.environment.prodenums.environment.qa');
+    cleanup();
+    model.on = true;
+    renderList('?used_environment=prod');
+    // A row kept by its QA instance alone: QA only, as the Environments count says 1.
+    expect(shown(row)).toBe('enums.environment.qa');
+    expect(shown({ ...row, interface_instance_environments: ['prod', 'qa'], environment_count: 2 })).toBe('enums.environment.prodenums.environment.qa');
+    expect(shown({ ...row, interface_instance_environments: [] })).toBe('');
+  });
+
+  it('sorts the four count columns on the server field, the two of today only with the model', () => {
+    const sortable = () => ['environment_coverage', 'bindings_count'].map((field) => (lastProps().columns.find((c) => c.field === field) as any).sortable);
+    renderList();
+    expect(sortable()).toEqual([false, false]);
+    expect((lastProps() as any).serverSort).toBeUndefined();
+    cleanup();
+    model.on = true;
+    renderList();
+    expect(sortable()).toEqual([true, true]);
+    const { serverSort } = lastProps() as any;
+    expect(['environment_coverage:DESC', 'bindings_count:ASC', 'interface_instance_count:ASC', 'shared_leg_count:DESC'].map(serverSort))
+      .toEqual(['environment_count:DESC', 'usage_count:ASC', 'interface_instance_count:ASC', 'shared_leg_count:DESC']);
+  });
+
+  it('words a selection the server refuses and offers to clear it, never the English of the server', async () => {
+    model.on = true;
+    renderList('?environment=nowhere&q=pay');
+    const { renderLoadError } = lastProps() as any;
+    const refused = Object.assign(new Error('Request failed with status code 400'), {
+      response: { status: 400, data: { code: 'INTERFACE_QUERY_INVALID', message: 'Invalid environment "nowhere"', params: { field: 'environment' } } },
+    });
+    expect(renderLoadError(Object.assign(new Error('down'), { response: { status: 500, data: {} } }))).toBeNull();
+    const alert = render(<ThemeProvider theme={createAppTheme('light')}>{renderLoadError(refused)}</ThemeProvider>);
+    expect(alert.getByText('components.interfaceSelection.invalid')).toBeInTheDocument();
+    expect(alert.queryByText(/Invalid environment/)).toBeNull();
+    fireEvent.click(alert.getByRole('button', { name: 'components.interfaceSelection.clear' }));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?q=pay'));
+  });
+
+  it('exports the interfaces of its search, filters and selection, and says the warnings of the file', async () => {
+    model.on = true;
+    exportFile.mockResolvedValue({ warnings: ['INTERFACE_FILE_LINKS_WITHHELD'] });
+    renderList('?environment=qa&used_environment=prod');
+    const filters = { lifecycle: { filterType: 'set', values: ['active'] } };
+    act(() => { lastProps().onQueryStateChange({ sort: 'name:ASC', q: 'pay', filterModel: filters }); });
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.export' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'ops:reports.shared.exportCsv' }));
+    await waitFor(() => expect(exportFile).toHaveBeenCalledTimes(1));
+    expect(exportFile.mock.calls[0][0]).toEqual({
+      url: '/interface-files/export', format: 'csv', language: 'en', fileBase: 'interfaces',
+      params: { q: 'pay', filters: JSON.stringify(filters), environment: 'qa', used_environment: 'prod' },
+    });
+    await waitFor(() => expect(notify).toHaveBeenCalledWith({ message: 'components.interfaceSelection.linksWithheld', tone: 'info' }));
+
+    const refusals: Array<[Error, string]> = [
+      [blobRefusal(400, { code: 'INTERFACE_QUERY_INVALID', message: 'Invalid used_environment "x"' }), 'pages.interfaces.exportErrors.invalid'],
+      [blobRefusal(400, { code: 'INTERFACE_FILE_TOO_LARGE', message: 'Too many rows' }), 'pages.interfaces.exportErrors.exportTooLarge'],
+      [blobRefusal(403, { message: 'Forbidden resource' }), 'pages.interfaces.exportErrors.exportForbidden'],
+      [blobRefusal(404, { message: 'Not found' }), 'pages.interfaces.exportErrors.exportFailed'],
+    ];
+    for (const [error, sentence] of refusals) {
+      exportFile.mockRejectedValueOnce(error);
+      fireEvent.click(screen.getByRole('button', { name: 'common:buttons.export' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'ops:reports.shared.exportCsv' }));
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(screen.queryByText(/Invalid used|Too many rows|Forbidden resource|Not found/)).toBeNull();
+    }
   });
 });
