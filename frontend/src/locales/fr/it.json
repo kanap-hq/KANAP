@@ -832,7 +832,8 @@
         "noInterface": "Aucune interface.",
         "withheld": "Interfaces non lisibles avec vos droits.",
         "loadFailed": "Les interfaces n'ont pas pu être chargées.",
-        "invalid": "La recherche ou les filtres de la liste ne peuvent pas être lus."
+        "invalid": "La recherche ou les filtres de la liste ne peuvent pas être lus.",
+        "clearFilter": "Effacer le filtre par demi-interface"
       }
     },
     "locations": {

@@ -2,7 +2,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Keys as text, with the name or count a sentence takes.
@@ -60,7 +60,8 @@ const refusal = (status: number, data: Record<string, unknown> = {}) => Object.a
 const FILTERS = JSON.stringify({ lifecycle: { filterType: 'set', values: ['active'] } });
 
 function Where() {
-  return <div data-testid="where">{useLocation().search}</div>;
+  const navigate = useNavigate();
+  return <><div data-testid="where">{useLocation().search}</div><button type="button" onClick={() => navigate(-1)}>back</button></>;
 }
 const where = () => new URLSearchParams(screen.getByTestId('where').textContent ?? '');
 const renderList = (search = '') => render(
@@ -70,13 +71,15 @@ const renderList = (search = '') => render(
     </MemoryRouter>
   </QueryClientProvider>,
 );
+const reads = (url: string) => get.mock.calls.filter(([called]) => called === url).length;
 const callsTo = (url: string) => get.mock.calls.filter(([called]) => called === url).map(([, config]) => (config as { params: unknown }).params);
-const lastGrid = () => grid.mock.calls[grid.mock.calls.length - 1][0] as { extraParams?: Record<string, string> };
+const lastGrid = () => grid.mock.calls[grid.mock.calls.length - 1][0] as { extraParams?: Record<string, string>; renderLoadError: (error: Error) => React.ReactNode };
 
 describe('InterfacesPage by half-interface', () => {
   const serve = () => get.mockImplementation(async (url: string) => {
     if (url === '/interfaces/half-interfaces') return { data: groups() };
     if (url === '/interfaces') return { data: { items: [INT_31], total: 30, page: 1, limit: 25 } };
+    if (url === `/interface-shared-legs/${LOAD}`) return { data: { id: LOAD, name: 'Lab results', leg_type: 'load' } };
     return { data: [] };
   });
   beforeEach(serve);
@@ -104,6 +107,12 @@ describe('InterfacesPage by half-interface', () => {
     fireEvent.click(screen.getByRole('button', { name: 'pages.interfaces.byHalfInterface.byInterface' }));
     await waitFor(() => expect(where().get('group')).toBeNull());
     expect(screen.getByTestId('grid')).toBeInTheDocument();
+    // Each change of view is a step back.
+    fireEvent.click(screen.getByRole('button', { name: 'back' }));
+    await waitFor(() => expect(where().get('group')).toBe('half-interface'));
+    fireEvent.click(screen.getByRole('button', { name: 'back' }));
+    await waitFor(() => expect(where().get('group')).toBeNull());
+    expect(where().get('shared_leg_id')).toBe(EXTRACT);
   });
 
   it('reads the groups under the search, filters and selection of the list, then the interfaces without any', async () => {
@@ -152,35 +161,63 @@ describe('InterfacesPage by half-interface', () => {
     expect(lastGrid().extraParams).toEqual({ view: 'usages', environment: 'qa', shared_leg_id: EXTRACT });
     expect(screen.getByText('pages.interfaces.byHalfInterface.filter:DPI movements')).toBeInTheDocument();
     expect(callsTo('/interfaces/half-interfaces')).toHaveLength(1);
+    expect(reads(`/interface-shared-legs/${EXTRACT}`)).toBe(0);
     fireEvent.click(within(screen.getByTestId('grid')).getByTestId('CancelIcon'));
     await waitFor(() => expect(where().get('shared_leg_id')).toBeNull());
     expect(lastGrid().extraParams).toEqual({ view: 'usages', environment: 'qa' });
+    fireEvent.click(screen.getByRole('button', { name: 'back' }));
+    await waitFor(() => expect(where().get('group')).toBe('half-interface'));
   });
 
-  it('reads the name again on a reload, and says an id it cannot read before clearing it', async () => {
+  it('reads the name of a reload from the half-interface, and clears only an id the server does not know', async () => {
     renderList(`?shared_leg_id=${LOAD}`);
     expect(await screen.findByText('pages.interfaces.byHalfInterface.filter:Lab results')).toBeInTheDocument();
-    expect(callsTo('/interfaces/half-interfaces')).toEqual([{ view: 'usages', shared_leg_id: LOAD, limit: 500 }]);
+    expect(reads(`/interface-shared-legs/${LOAD}`)).toBe(1);
+    expect(where().get('shared_leg_id')).toBe(LOAD);
     cleanup();
 
-    get.mockImplementation(async () => ({ data: groups({ items: [], total: 0 }) }));
-    renderList(`?shared_leg_id=0f4a8c7e-2b9d-4e5f-9a1c-7d8e9f0a1b2c`);
-    expect(await screen.findByText('components.interfaceSelection.halfInterfaceInvalid')).toBeInTheDocument();
-    await waitFor(() => expect(where().get('shared_leg_id')).toBeNull());
-    cleanup();
+    const UNKNOWN = '0f4a8c7e-2b9d-4e5f-9a1c-7d8e9f0a1b2c';
+    for (const [search, error] of [
+      [`?shared_leg_id=${UNKNOWN}`, refusal(404, { message: 'Half-interface not found' })],
+      ['?shared_leg_id=nowhere', refusal(400, { message: 'shared_leg_id takes the id' })],
+    ] as const) {
+      get.mockImplementation(async (url: string) => { if (url.startsWith('/interface-shared-legs/')) throw error; return { data: [] }; });
+      renderList(search);
+      expect(await screen.findByText('components.interfaceSelection.halfInterfaceInvalid')).toBeInTheDocument();
+      await waitFor(() => expect(where().get('shared_leg_id')).toBeNull());
+      expect(screen.queryByText(/not found|takes the id/)).toBeNull();
+      // The notice leaves with a change of view.
+      fireEvent.click(screen.getByRole('button', { name: 'pages.interfaces.byHalfInterface.byHalfInterface' }));
+      await waitFor(() => expect(screen.queryByText('components.interfaceSelection.halfInterfaceInvalid')).toBeNull());
+      cleanup();
+    }
 
-    get.mockImplementation(async () => { throw refusal(400, { code: 'INTERFACE_QUERY_INVALID', message: 'shared_leg_id takes the id', params: { field: 'shared_leg_id' } }); });
-    renderList('?shared_leg_id=nowhere');
-    expect(await screen.findByText('components.interfaceSelection.halfInterfaceInvalid')).toBeInTheDocument();
+    // Any other failure keeps the filter, its name unread.
+    for (const status of [403, 500]) {
+      get.mockImplementation(async (url: string) => { if (url.startsWith('/interface-shared-legs/')) throw refusal(status); return { data: [] }; });
+      renderList(`?shared_leg_id=${LOAD}`);
+      expect(await screen.findByText('pages.interfaces.byHalfInterface.filter:pages.interfaces.byHalfInterface.filterUnread')).toBeInTheDocument();
+      expect(where().get('shared_leg_id')).toBe(LOAD);
+      expect(screen.queryByText('components.interfaceSelection.halfInterfaceInvalid')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('words a half-interface the list refuses with a button that clears that filter only', async () => {
+    renderList(`?shared_leg_id=nowhere&environment=qa`);
+    const refused = refusal(400, { code: 'INTERFACE_QUERY_INVALID', message: 'shared_leg_id takes the id', params: { field: 'shared_leg_id' } });
+    const alert = render(<ThemeProvider theme={createAppTheme('light')}>{lastGrid().renderLoadError(refused)}</ThemeProvider>);
+    expect(alert.getByText('components.interfaceSelection.halfInterfaceInvalid')).toBeInTheDocument();
+    fireEvent.click(alert.getByRole('button', { name: 'pages.interfaces.byHalfInterface.clearFilter' }));
     await waitFor(() => expect(where().get('shared_leg_id')).toBeNull());
-    expect(screen.queryByText(/shared_leg_id takes/)).toBeNull();
+    expect(where().get('environment')).toBe('qa');
   });
 
   it('names the interfaces without a half-interface without any read', () => {
     renderList('?shared_leg_id=none');
     expect(screen.getByText('pages.interfaces.byHalfInterface.without')).toBeInTheDocument();
     expect(lastGrid().extraParams).toEqual({ view: 'usages', shared_leg_id: 'none' });
-    expect(callsTo('/interfaces/half-interfaces')).toEqual([]);
+    expect(get.mock.calls.filter(([url]) => String(url).startsWith('/interface-shared-legs/'))).toEqual([]);
   });
 
   it('exports under the half-interface filter, and under the settings of the address in the groups', async () => {
@@ -226,11 +263,17 @@ describe('InterfacesPage by half-interface', () => {
   });
 
   it('offers to reset what the server refuses, and says an empty result under settings or without any', async () => {
-    get.mockImplementation(async () => { throw refusal(400, { code: 'INTERFACE_QUERY_INVALID', message: 'Invalid environment "x"' }); });
+    get.mockImplementation(async () => { throw refusal(400, { code: 'INTERFACE_QUERY_INVALID', message: 'Invalid environment "x"', params: { field: 'environment' } }); });
     renderList('?group=half-interface&environment=x&q=pay');
-    expect(await screen.findByText('pages.interfaces.byHalfInterface.invalid')).toBeInTheDocument();
+    expect(await screen.findByText('components.interfaceSelection.invalid')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.resetFilters' }));
     await waitFor(() => expect(where().toString()).toBe('group=half-interface'));
+    cleanup();
+
+    get.mockImplementation(async () => { throw refusal(400, { message: 'Invalid filters' }); });
+    renderList('?group=half-interface&q=pay');
+    expect(await screen.findByText('pages.interfaces.byHalfInterface.invalid')).toBeInTheDocument();
+    expect(screen.queryByText(/Invalid/)).toBeNull();
     cleanup();
 
     get.mockImplementation(async () => ({ data: groups({ items: [], total: 0, without_half_interface_count: 0, interface_count: 0 }) }));
@@ -239,7 +282,27 @@ describe('InterfacesPage by half-interface', () => {
     expect(screen.queryByText('pages.interfaces.byHalfInterface.without')).toBeNull();
     cleanup();
     renderList('?group=half-interface');
-    expect(await screen.findByText('pages.interfaces.empty')).toBeInTheDocument();
+    // The empty state of the list, with its add action.
+    const empty = await screen.findByTestId('interfaces-empty');
+    expect(within(empty).getByText('pages.interfaces.empty')).toBeInTheDocument();
+    expect(within(empty).getByRole('button', { name: 'pages.interfaces.addInterface' })).toBeInTheDocument();
+  });
+
+  it('drops saved filters the server no longer has and says so, instead of a failure', async () => {
+    const CTX = '7b2c4d6e-8f0a-4b1c-9d2e-3f4a5b6c7d8e';
+    get.mockImplementation(async (url: string, config?: { params: Record<string, unknown> }) => {
+      if (config?.params.ctx) throw refusal(400, { code: 'list_context_not_found', message: 'Unknown list context' });
+      return url === '/interfaces/half-interfaces' ? { data: groups() } : { data: { items: [INT_31], total: 1 } };
+    });
+    renderList(`?group=half-interface&ctx=${CTX}&environment=qa`);
+    expect(await screen.findByText('common:filters.linkFiltersLost')).toBeInTheDocument();
+    await waitFor(() => expect(where().get('ctx')).toBeNull());
+    expect(where().get('environment')).toBe('qa');
+    expect(await screen.findByText('DPI movements')).toBeInTheDocument();
+    expect(screen.queryByText('pages.interfaces.byHalfInterface.loadFailed')).toBeNull();
+    expect(callsTo('/interfaces/half-interfaces')).toEqual([
+      { view: 'usages', ctx: CTX, environment: 'qa', limit: 50, offset: 0 }, { view: 'usages', environment: 'qa', limit: 50, offset: 0 },
+    ]);
   });
 
   it('reads more groups by pages of 50, the interfaces without any coming last', async () => {

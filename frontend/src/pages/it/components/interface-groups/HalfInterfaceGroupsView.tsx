@@ -7,12 +7,12 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../../../api';
-import { withListContext } from '../../../../lib/listContext';
+import { getWithListContext, isListContextNotFound } from '../../../../lib/listContext';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import InstanceSelectionButton from '../interface-selection/InstanceSelectionButton';
-import { instanceSelectionCount, type InstanceSelection } from '../interface-selection/instanceSelection';
+import { INSTANCE_SELECTION_PARAMS, instanceSelectionCount, type InstanceSelection } from '../interface-selection/instanceSelection';
 import { InterfaceLink } from '../leg-inventory/LegInventoryDetails';
-import { WITHOUT_HALF_INTERFACE, type HalfInterfaceGroups } from './halfInterfaceView';
+import { WITHOUT_HALF_INTERFACE, refusedField, type HalfInterfaceGroups } from './halfInterfaceView';
 
 const base = 'pages.interfaces.byHalfInterface';
 const legs = 'workspace.application.legs';
@@ -39,11 +39,13 @@ const tableSx = (theme: Theme) => ({
 function Failure({ error, onRetry, onReset }: { error: unknown; onRetry: () => void; onReset?: () => void }) {
   const { t } = useTranslation(['it', 'common']);
   const status = statusOf(error);
+  // Saved filters gone: the page drops them from its address and the read starts again.
+  if (isListContextNotFound(error)) return <Loading />;
   if (status === 403) return <Typography sx={muted}>{t(`${base}.withheld`)}</Typography>;
   if (status === 400) {
     return (
       <Alert severity="warning" action={onReset && <Button color="inherit" size="small" onClick={onReset}>{t('common:buttons.resetFilters')}</Button>}>
-        {t(`${base}.invalid`)}
+        {t((INSTANCE_SELECTION_PARAMS as readonly string[]).includes(refusedField(error) ?? '') ? 'components.interfaceSelection.invalid' : `${base}.invalid`)}
       </Alert>
     );
   }
@@ -68,15 +70,14 @@ export function HalfInterfaceFilterChip({ id, name, onClear, onRefused }: { id: 
   const { t } = useTranslation(['it', 'common']);
   const none = id === WITHOUT_HALF_INTERFACE;
   const query = useQuery({
-    queryKey: ['interface-half-interface-name', id],
+    queryKey: ['interface-shared-leg-name', id],
     enabled: !none && !name,
     staleTime: 0,
-    queryFn: async () => (await api.get<HalfInterfaceGroups>('/interfaces/half-interfaces', {
-      params: { view: 'usages', shared_leg_id: id, limit: 500 },
-    })).data,
+    queryFn: async () => (await api.get<{ name: string }>(`/interface-shared-legs/${encodeURIComponent(id)}`)).data,
   });
-  const found = query.data?.items.find((item) => item.id === id.toLowerCase())?.name;
-  const refused = !none && !name && ((query.isError && statusOf(query.error) === 400) || (query.isSuccess && !found));
+  const found = query.data?.name;
+  // Unknown or malformed: refused. Any other failure keeps the filter, its name unread.
+  const refused = !none && !name && query.isError && [400, 404].includes(statusOf(query.error) ?? 0);
   const onRefusedRef = React.useRef(onRefused);
   onRefusedRef.current = onRefused;
   React.useEffect(() => { if (refused) onRefusedRef.current(); }, [refused]);
@@ -92,17 +93,26 @@ type MemberProps = {
   interfaceHref: (reference: string, sharedLegId: string) => string;
   lifecycleLabel: (code: string) => string;
   onSeeInList: (id: string, name: string) => void;
+  onContextLost: () => void;
 };
 
+/** Reports saved filters of the address the server no longer has, once per failed read. */
+function useContextLost(error: unknown, onContextLost: () => void) {
+  const report = React.useRef(onContextLost);
+  report.current = onContextLost;
+  React.useEffect(() => { if (isListContextNotFound(error)) report.current(); }, [error]);
+}
+
 /** The interfaces of one group, read as the list filtered on it, the first ones only. */
-function GroupInterfaces({ id, name, params, sort, interfaceHref, lifecycleLabel, onSeeInList }: MemberProps) {
+function GroupInterfaces({ id, name, params, sort, interfaceHref, lifecycleLabel, onSeeInList, onContextLost }: MemberProps) {
   const { t } = useTranslation(['it', 'common']);
   const query = useQuery({
     queryKey: ['interface-half-interface-members', id, params, sort],
-    queryFn: async () => (await api.get<{ items: GroupInterface[]; total: number }>('/interfaces', {
-      params: await withListContext('/interfaces', { ...params, shared_leg_id: id, sort, page: 1, limit: GROUP_INTERFACE_LIMIT }),
-    })).data,
+    queryFn: async () => (await getWithListContext<{ items: GroupInterface[]; total: number }>(
+      '/interfaces', { ...params, shared_leg_id: id, sort, page: 1, limit: GROUP_INTERFACE_LIMIT },
+    )).data,
   });
+  useContextLost(query.error, onContextLost);
   let body: React.ReactNode;
   if (query.isPending) body = <Loading />;
   else if (query.isError) body = <Failure error={query.error} onRetry={() => { void query.refetch(); }} />;
@@ -150,6 +160,7 @@ type Props = Omit<MemberProps, 'id' | 'name' | 'params'> & {
   onSelection: (next: InstanceSelection) => void;
   onClearListQuery: () => void;
   onReset: () => void;
+  emptyState: React.ReactNode;
 };
 
 /**
@@ -157,7 +168,7 @@ type Props = Omit<MemberProps, 'id' | 'name' | 'params'> & {
  * sorts them), each unfolding into its interfaces, then the interfaces without any. The search, the column filters
  * and the instance selection of the list apply; only the selection is edited here.
  */
-export default function HalfInterfaceGroupsView({ listQuery, selection, onSelection, onClearListQuery, onReset, ...member }: Props) {
+export default function HalfInterfaceGroupsView({ listQuery, selection, onSelection, onClearListQuery, onReset, emptyState, ...member }: Props) {
   const { t } = useTranslation(['it', 'common']);
   const [open, setOpen] = React.useState<string | null>(null);
   const detailsId = React.useId();
@@ -165,9 +176,9 @@ export default function HalfInterfaceGroupsView({ listQuery, selection, onSelect
   const groups = useInfiniteQuery({
     queryKey: ['interface-half-interface-groups', params],
     initialPageParam: 0,
-    queryFn: async ({ pageParam }) => (await api.get<HalfInterfaceGroups>('/interfaces/half-interfaces', {
-      params: await withListContext('/interfaces', { ...params, limit: GROUP_PAGE_SIZE, offset: pageParam }),
-    })).data,
+    queryFn: async ({ pageParam }) => (await getWithListContext<HalfInterfaceGroups>(
+      '/interfaces/half-interfaces', { ...params, limit: GROUP_PAGE_SIZE, offset: pageParam },
+    )).data,
     getNextPageParam: (last) => {
       const next = last.offset + last.items.length;
       return last.items.length && next < last.total ? next : undefined;
@@ -177,6 +188,7 @@ export default function HalfInterfaceGroupsView({ listQuery, selection, onSelect
   const items = groups.data?.pages.flatMap((page) => page.items) ?? [];
   const without = first?.without_half_interface_count ?? 0;
   const applied = Object.keys(listQuery).length > 0;
+  useContextLost(groups.error, member.onContextLost);
 
   const line = (id: string, name: string, cells: React.ReactNode[], count: number) => {
     const expanded = open === id;
@@ -207,7 +219,7 @@ export default function HalfInterfaceGroupsView({ listQuery, selection, onSelect
   if (groups.isPending) body = <Loading />;
   else if (!groups.data) body = <Failure error={groups.error} onRetry={() => { void groups.refetch(); }} onReset={onReset} />;
   else if (!items.length && !without) {
-    body = <Typography sx={muted}>{t(applied || instanceSelectionCount(selection) ? `${base}.noMatch` : 'pages.interfaces.empty')}</Typography>;
+    body = applied || instanceSelectionCount(selection) ? <Typography sx={muted}>{t(`${base}.noMatch`)}</Typography> : emptyState;
   } else {
     body = (
       <Table size="small" sx={(theme) => ({ ...tableSx(theme), '& tbody tr.group-line': { cursor: 'pointer' }, '& tbody tr.group-line:hover': { bgcolor: theme.palette.kanap.bg.hover } })}>

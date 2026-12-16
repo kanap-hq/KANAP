@@ -832,7 +832,8 @@
         "noInterface": "No interface.",
         "withheld": "Interfaces not readable with your access.",
         "loadFailed": "The interfaces could not be loaded.",
-        "invalid": "The search or filters of the list cannot be read."
+        "invalid": "The search or filters of the list cannot be read.",
+        "clearFilter": "Clear the half-interface filter"
       }
     },
     "locations": {

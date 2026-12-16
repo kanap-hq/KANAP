@@ -17,6 +17,11 @@ export function listQueryOf(params: URLSearchParams): Record<string, string> {
   return query;
 }
 
+/** The parameter a 400 of an interface read names (`params.field`), if any. */
+export function refusedField(error: unknown): string | undefined {
+  return (error as { response?: { data?: { params?: { field?: string } } } } | null)?.response?.data?.params?.field;
+}
+
 /** Copies the view and the half-interface filter of `source` into `target`, so the way back to the list keeps them. */
 export function carryHalfInterfaceView(target: URLSearchParams, source: URLSearchParams): URLSearchParams {
   for (const name of [GROUP_PARAM, SHARED_LEG_PARAM]) {

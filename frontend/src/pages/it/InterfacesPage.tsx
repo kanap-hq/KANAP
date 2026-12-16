@@ -52,7 +52,7 @@ import InterfaceFileImportDialog from './components/interface-file-import/Interf
 import { isBusinessContributorProfile } from '../../hooks/useBusinessContributorApplicationVisibility';
 import HalfInterfaceGroupsView, { HalfInterfaceFilterChip } from './components/interface-groups/HalfInterfaceGroupsView';
 import {
-  GROUP_BY_HALF_INTERFACE, GROUP_PARAM, SHARED_LEG_PARAM, listQueryOf,
+  GROUP_BY_HALF_INTERFACE, GROUP_PARAM, SHARED_LEG_PARAM, listQueryOf, refusedField,
 } from './components/interface-groups/halfInterfaceView';
 type InterfaceRow = {
   id: string;
@@ -129,6 +129,8 @@ export default function InterfacesPage() {
   // The name of the half-interface the person came from, so the filter shows it without a read.
   const [legName, setLegName] = useState<{ id: string; name: string } | null>(null);
   const [legRefused, setLegRefused] = useState(false);
+  // The saved filters of the address are gone: the groups read without them, and one line says so.
+  const [contextLost, setContextLost] = useState(false);
   const extraParams = useMemo(
     () => (targetModel ? { view: 'usages', ...selection, ...(sharedLegId ? { [SHARED_LEG_PARAM]: sharedLegId } : {}) } : undefined),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -143,10 +145,15 @@ export default function InterfacesPage() {
   const clearNarrowing = () => writeAddress((params) => { params.delete(SHARED_LEG_PARAM); return writeInstanceSelection(params, {}); });
   const clearListQuery = (params: URLSearchParams) => { for (const name of ['q', 'filters', 'ctx']) params.delete(name); };
   // A change of view is a step of the history: the way back returns to the other view.
-  const setGrouped = (on: boolean) => writeAddress((params) => {
-    params.delete(SHARED_LEG_PARAM);
-    if (on) params.set(GROUP_PARAM, GROUP_BY_HALF_INTERFACE); else params.delete(GROUP_PARAM);
-  }, true);
+  // The notices of one view leave with it.
+  const setGrouped = (on: boolean) => {
+    setLegRefused(false);
+    setContextLost(false);
+    writeAddress((params) => {
+      params.delete(SHARED_LEG_PARAM);
+      if (on) params.set(GROUP_PARAM, GROUP_BY_HALF_INTERFACE); else params.delete(GROUP_PARAM);
+    }, true);
+  };
   const seeInList = (id: string, name: string) => {
     setLegName({ id, name });
     setLegRefused(false);
@@ -593,6 +600,17 @@ export default function InterfacesPage() {
     </Stack>
   );
 
+  const emptyState = (
+    <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="center" data-testid="interfaces-empty">
+      <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('pages.interfaces.empty')}</Typography>
+      {canCreate && (
+        <Button variant="contained" size="small" onClick={openNewInterface}>
+          {t('pages.interfaces.addInterface')}
+        </Button>
+      )}
+    </Stack>
+  );
+
   return (
     <>
       <PageHeader title={t('pages.interfaces.title')} actions={actions} />
@@ -601,6 +619,9 @@ export default function InterfacesPage() {
       )}
       {legRefused && (
         <Alert severity="warning" onClose={() => setLegRefused(false)} sx={{ mb: 1 }}>{t('components.interfaceSelection.halfInterfaceInvalid')}</Alert>
+      )}
+      {contextLost && (
+        <Alert severity="info" onClose={() => setContextLost(false)} sx={{ mb: 1 }}>{t('common:filters.linkFiltersLost')}</Alert>
       )}
       {targetModel && (
         <ToggleButtonGroup size="small" exclusive value={grouped ? 'group' : 'list'} sx={{ mb: 1.5 }}
@@ -620,19 +641,12 @@ export default function InterfacesPage() {
           onSeeInList={seeInList}
           interfaceHref={groupInterfaceHref}
           lifecycleLabel={(code) => labelFor('lifecycleStatus', code) || code}
+          emptyState={emptyState}
+          onContextLost={() => { setContextLost(true); writeAddress((params) => { params.delete('ctx'); }); }}
         />
       ) : (
       <ServerDataGrid<InterfaceRow>
-        emptyState={(
-          <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="center" data-testid="interfaces-empty">
-            <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('pages.interfaces.empty')}</Typography>
-            {canCreate && (
-              <Button variant="contained" size="small" onClick={openNewInterface}>
-                {t('pages.interfaces.addInterface')}
-              </Button>
-            )}
-          </Stack>
-        )}
+        emptyState={emptyState}
         columns={columns}
         endpoint="/interfaces"
         extraParams={extraParams}
@@ -656,10 +670,11 @@ export default function InterfacesPage() {
           renderLoadError: (error: Error) => (isInterfaceQueryRefusal(error) ? (
             <Alert
               severity="warning"
-              action={<Button color="inherit" size="small" onClick={clearNarrowing}>{t('components.interfaceSelection.clear')}</Button>}
+              action={refusedField(error) === SHARED_LEG_PARAM
+                ? <Button color="inherit" size="small" onClick={clearSharedLeg}>{t('pages.interfaces.byHalfInterface.clearFilter')}</Button>
+                : <Button color="inherit" size="small" onClick={() => setSelection({})}>{t('components.interfaceSelection.clear')}</Button>}
             >
-              {t((error as { response?: { data?: { params?: { field?: string } } } }).response?.data?.params?.field === SHARED_LEG_PARAM
-                ? 'components.interfaceSelection.halfInterfaceInvalid' : 'components.interfaceSelection.invalid')}
+              {t(refusedField(error) === SHARED_LEG_PARAM ? 'components.interfaceSelection.halfInterfaceInvalid' : 'components.interfaceSelection.invalid')}
             </Alert>
           ) : null),
         } : {})}

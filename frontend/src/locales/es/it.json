@@ -832,7 +832,8 @@
         "noInterface": "Ninguna interfaz.",
         "withheld": "Interfaces no legibles con sus permisos.",
         "loadFailed": "No se pudieron cargar las interfaces.",
-        "invalid": "La búsqueda o los filtros de la lista no se pueden leer."
+        "invalid": "La búsqueda o los filtros de la lista no se pueden leer.",
+        "clearFilter": "Borrar el filtro por media interfaz"
       }
     },
     "locations": {

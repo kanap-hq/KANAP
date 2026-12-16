@@ -832,7 +832,8 @@
         "noInterface": "Keine Schnittstelle.",
         "withheld": "Schnittstellen mit Ihren Rechten nicht lesbar.",
         "loadFailed": "Die Schnittstellen konnten nicht geladen werden.",
-        "invalid": "Die Suche oder die Filter der Liste können nicht gelesen werden."
+        "invalid": "Die Suche oder die Filter der Liste können nicht gelesen werden.",
+        "clearFilter": "Halbschnittstellenfilter löschen"
       }
     },
     "locations": {
