@@ -346,7 +346,8 @@
       },
       "serverCount_one": "{{count}} server",
       "serverCount_other": "{{count}} servers",
-      "empty": "No connections yet."
+      "empty": "No connections yet.",
+      "notReadable": "Not readable"
     },
     "endOfSupport": {
       "title": "End of support",
@@ -786,7 +787,9 @@
         "dataCategory": "Data category",
         "containsPii": "Contains PII",
         "envCoverage": "Env coverage",
-        "bindings": "Bindings"
+        "bindings": "Bindings",
+        "instances": "Instances",
+        "halfInterfaces": "Half-interfaces"
       },
       "duplicated": "Interface duplicated as \"{{name}}\"",
       "thisInterface": "this interface",
@@ -807,7 +810,13 @@
       "duplicateInstancesChanged": "The instances of this interface changed meanwhile. Close this window and open it again.",
       "duplicateNotSelected": "Not copied (left out of the selection)",
       "duplicateUnassigned_one": "{{count}} binding without an instance in {{environment}}",
-      "duplicateUnassigned_other": "{{count}} bindings without an instance in {{environment}}"
+      "duplicateUnassigned_other": "{{count}} bindings without an instance in {{environment}}",
+      "exportErrors": {
+        "exportTooLarge": "These interfaces hold too many rows for one file.",
+        "exportForbidden": "Your access does not allow exporting these interfaces.",
+        "exportFailed": "The interfaces could not be exported.",
+        "invalid": "This instance selection cannot be read."
+      }
     },
     "locations": {
       "title": "Locations",
@@ -868,7 +877,8 @@
         "server": "Servers"
       },
       "hiddenMembers_one": "{{count}} more member",
-      "hiddenMembers_other": "{{count}} more members"
+      "hiddenMembers_other": "{{count}} more members",
+      "interfaceUsage": "Leg: {{leg}} · Instance: {{instance}}"
     },
     "administrationView": {
       "tabs": {
@@ -2293,7 +2303,7 @@
         "previousPage": "Previous page",
         "nextPage": "Next page",
         "export": "Export the register",
-        "exportHint": "The file holds every interface of this middleware, whatever the search and the direction.",
+        "exportHint": "The file holds the interfaces of this middleware that the instance selection keeps, whatever the search and the direction.",
         "exportFailed": "The register could not be exported.",
         "exportTooLarge": "The register holds too many rows for one file.",
         "exportGone": "This middleware no longer exists.",
@@ -2937,7 +2947,14 @@
         "hops_other": "its {{count}} hops",
         "messageWithHops": "This will permanently delete this connection and {{hops}}.",
         "messageWithBindingsAndHops_one": "This will permanently delete this connection and {{hops}}, and unlink it from {{count}} interface binding. The interfaces themselves are not deleted.",
-        "messageWithBindingsAndHops_other": "This will permanently delete this connection and {{hops}}, and unlink it from {{count}} interface bindings. The interfaces themselves are not deleted."
+        "messageWithBindingsAndHops_other": "This will permanently delete this connection and {{hops}}, and unlink it from {{count}} interface bindings. The interfaces themselves are not deleted.",
+        "messageWithUsages_one": "This will permanently delete this connection and unlink it from {{count}} interface usage ({{interfaces}}). The interfaces themselves are not deleted.",
+        "messageWithUsages_other": "This will permanently delete this connection and unlink it from {{count}} interface usages ({{interfaces}}). The interfaces themselves are not deleted.",
+        "messageWithUsagesAndHops_one": "This will permanently delete this connection and {{hops}}, and unlink it from {{count}} interface usage ({{interfaces}}). The interfaces themselves are not deleted.",
+        "messageWithUsagesAndHops_other": "This will permanently delete this connection and {{hops}}, and unlink it from {{count}} interface usages ({{interfaces}}). The interfaces themselves are not deleted.",
+        "interfaces_one": "{{count}} interface",
+        "interfaces_other": "{{count}} interfaces",
+        "withheldLinks": "Interfaces not readable with your access: any links to them are removed too."
       },
       "discardDialog": {
         "title": "Discard connection draft",
@@ -2990,6 +3007,12 @@
         "selected_one": "{{count}} binding selected",
         "selected_other": "{{count}} bindings selected",
         "selectHint": "Select one or more interface bindings to link to this connection."
+      },
+      "interfaceLinks": {
+        "sharedConfiguration_one": "Shared configuration · {{count}} usage",
+        "sharedConfiguration_other": "Shared configuration · {{count}} usages",
+        "sharedConfigurationUnused": "Shared configuration · unused",
+        "changeInEnvironments": "Change in the interface's Environments tab"
       },
       "path": {
         "title_one": "Network path ({{count}} hop)",
@@ -3926,6 +3949,20 @@
       },
       "actionsHeader": "Actions",
       "menuLabel": "Actions on the leg {{leg}}"
+    },
+    "interfaceSelection": {
+      "button": "Instances",
+      "buttonCount": "Instances ({{count}})",
+      "clear": "Clear the instance selection",
+      "environment": "Instance environment",
+      "allEnvironments": "All",
+      "usedEnvironment": "Uses a deployment in",
+      "anyEnvironment": "Any",
+      "outside": "Uses another environment than its own",
+      "crossing": "Crosses environments",
+      "counted": "Counted on the instances the Instances menu keeps",
+      "invalid": "This instance selection cannot be read.",
+      "linksWithheld": "The file holds no network link: your access does not include Infrastructure."
     }
   },
   "enums": {

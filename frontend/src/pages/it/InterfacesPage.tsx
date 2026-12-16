@@ -1,6 +1,7 @@
 import useApplicationClassificationCatalog from '../../hooks/useApplicationClassificationCatalog';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   Box,
   Button,
   Stack,
@@ -8,7 +9,7 @@ import {
   Link,
   useTheme,
 } from '@mui/material';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ICellRendererParams } from 'ag-grid-community';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import PageHeader from '../../components/PageHeader';
@@ -32,8 +33,19 @@ import { useLocale } from '../../i18n/useLocale';
 import { formatShortDateTime } from '../../lib/dateFormat';
 import { classificationText } from '../../utils/applicationClassification';
 import { environmentLabel } from '../../utils/applicationEnvironments';
-import { setListFiltersParam } from '../../lib/listContext';
+import { setListFiltersParam, withListContext } from '../../lib/listContext';
 import { countValueFormatter } from '../../components/grid/countValueFormatter';
+import ExportFormatButton from '../../components/csv/ExportFormatButton';
+import type { ExportFormat } from '../../components/csv/exportFormat';
+import { downloadServerExport } from '../../components/csv/serverExport';
+import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
+import InstanceSelectionButton from './components/interface-selection/InstanceSelectionButton';
+import {
+  instanceSelectionCount, interfaceExportWarningKeys, interfaceTargetSort, isInterfaceQueryRefusal, readInstanceSelection,
+  writeInstanceSelection,
+  type InstanceSelection,
+} from './components/interface-selection/instanceSelection';
+import { exportRefusalKey, type ExportRefusalKey } from './components/leg-inventory/exportRefusal';
 type InterfaceRow = {
   id: string;
   interface_reference: string;
@@ -60,13 +72,20 @@ type InterfaceRow = {
   bindings_count?: number;
   environment_coverage?: number;
   binding_environments?: string[];
+  /** With the interface model (`view=usages`): counted on the instances the selection keeps. */
+  environment_count?: number;
+  interface_instance_count?: number;
+  usage_count?: number;
+  shared_leg_count?: number;
+  /** The attachments of the instances kept, in the order of the environments. */
+  interface_instance_environments?: string[];
   created_at: string;
 };
 
 export default function InterfacesPage() {
   const { data: classificationCatalog } = useApplicationClassificationCatalog();
   const businessLabel = (code?: string | null) => classificationCatalog?.businessCriticalityLevels.find((item) => item.code === code)?.label || code || classificationText('Not set');
-  const { t } = useTranslation(['it', 'common']);
+  const { t, i18n } = useTranslation(['it', 'common']);
   const locale = useLocale();
   const theme = useTheme();
   const navigate = useNavigate();
@@ -80,6 +99,22 @@ export default function InterfacesPage() {
   const canCreate = hasLevel('applications', 'manager');
   const openNewInterface = () => navigate('/it/interfaces/new/flow');
   const canAdmin = hasLevel('applications', 'admin');
+  // With the interface model, the list reads its usage projection and the instance selection of its address.
+  const targetModel = useInterfaceTargetModel();
+  const location = useLocation();
+  const selection = useMemo<InstanceSelection>(
+    () => (targetModel ? readInstanceSelection(new URLSearchParams(location.search)) : {}),
+    [targetModel, location.search],
+  );
+  const selectionKey = JSON.stringify(selection);
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const extraParams = useMemo(() => (targetModel ? { view: 'usages', ...selection } : undefined), [targetModel, selectionKey]);
+  const setSelection = useCallback((next: InstanceSelection) => {
+    navigate({ search: writeInstanceSelection(new URLSearchParams(location.search), next).toString() }, { replace: true });
+  }, [location.search, navigate]);
+  const [exportError, setExportError] = useState<ExportRefusalKey | null>(null);
 
   const isPlainLeftClick = useCallback((event: React.MouseEvent) => {
     return (
@@ -100,6 +135,7 @@ export default function InterfacesPage() {
     if (state?.sort) sp.set('sort', state.sort);
     if (state?.q) sp.set('q', state.q);
     setListFiltersParam(sp, '/interfaces', state?.filters);
+    for (const [name, value] of Object.entries(selectionRef.current)) if (value) sp.set(name, value);
     const qs = sp.toString();
     return `/it/interfaces/${row.interface_reference || row.id}/overview${qs ? `?${qs}` : ''}`;
   }, []);
@@ -141,7 +177,8 @@ export default function InterfacesPage() {
   const EnvPills = useMemo(() => {
     const mode = theme.palette.mode;
     const Cell: React.FC<ICellRendererParams<InterfaceRow, any>> = (params) => {
-      const envs = (params.data?.binding_environments || []) as string[];
+      // With the interface model, the attachments of the instances the selection keeps, as the Environments count.
+      const envs = ((targetModel ? params.data?.interface_instance_environments : params.data?.binding_environments) || []) as string[];
       if (!envs || envs.length === 0) return null;
       return (
         <Link
@@ -181,7 +218,7 @@ export default function InterfacesPage() {
       );
     };
     return Cell;
-  }, [getInterfaceHref, handleInternalNavigate, t, theme.palette.mode]);
+  }, [getInterfaceHref, handleInternalNavigate, t, targetModel, theme.palette.mode]);
 
   // Business processes the interfaces use, read through the interfaces permission.
   const getBusinessProcessValues = useCallback(async (): Promise<CheckboxSetFilterOption[]> => {
@@ -206,6 +243,9 @@ export default function InterfacesPage() {
   if (!hasLevel('applications', 'reader')) {
     return <ForbiddenPage resource="applications" level="reader" />;
   }
+
+  // The counts follow the instance selection: the header says so on hover.
+  const countedHint = targetModel ? { headerTooltip: t('components.interfaceSelection.counted') } : {};
 
   // Set filters send codes; the options show the same labels as the cells.
   const setFilter = (values: CheckboxSetFilterOption[]) => ({
@@ -405,23 +445,54 @@ export default function InterfacesPage() {
       headerName: t('pages.interfaces.columns.envCoverage'),
       field: 'environment_coverage',
       width: 140,
-      sortable: false,
+      sortable: targetModel,
       filter: false,
-      valueFormatter: (p) => countValueFormatter({ value: p.value ?? 0 }),
+      valueFormatter: (p) => countValueFormatter({ value: p.data?.environment_count ?? p.value ?? 0 }),
       cellRenderer: ClickToWorkspace,
       defaultHidden: true,
+      ...countedHint,
     },
     {
       headerName: t('pages.interfaces.columns.bindings'),
       field: 'bindings_count',
       width: 120,
-      sortable: false,
+      sortable: targetModel,
+      filter: false,
+      valueFormatter: (p) => countValueFormatter({ value: p.data?.usage_count ?? p.value ?? 0 }),
+      cellRenderer: ClickToWorkspace,
+      defaultHidden: true,
+      ...countedHint,
+    },
+    ...(targetModel ? (['interface_instance_count', 'shared_leg_count'] as const).map((field): EnhancedColDef<InterfaceRow> => ({
+      headerName: t(field === 'interface_instance_count' ? 'pages.interfaces.columns.instances' : 'pages.interfaces.columns.halfInterfaces'),
+      field,
+      width: 130,
       filter: false,
       valueFormatter: (p) => countValueFormatter({ value: p.value ?? 0 }),
       cellRenderer: ClickToWorkspace,
       defaultHidden: true,
-    },
+      ...countedHint,
+    })) : []),
   ];
+
+  const exportList = async (format: ExportFormat) => {
+    setExportError(null);
+    const state = lastQueryRef.current;
+    try {
+      // Filters too long for an address go as the list's saved context, as the list requests send them.
+      const params = await withListContext('/interfaces', {
+        q: state?.q, filters: state?.filters && Object.keys(state.filters).length ? JSON.stringify(state.filters) : undefined, ...selection,
+      }) as Record<string, string | undefined>;
+      const { warnings } = await downloadServerExport({
+        url: '/interface-files/export', format, language: i18n.resolvedLanguage, fileBase: 'interfaces', params,
+      });
+      const keys = interfaceExportWarningKeys(warnings);
+      if (keys.length) notify({ message: keys.map((key) => t(key)).join(' '), tone: 'info' });
+    } catch (error) {
+      const key = await exportRefusalKey(error);
+      setExportError(key === 'exportGone' ? 'exportFailed' : key);
+    }
+  };
 
   const actions = (
     <Stack direction="row" spacing={1}>
@@ -464,12 +535,16 @@ export default function InterfacesPage() {
           }}
         />
       )}
+      {targetModel && <ExportFormatButton label={t('common:buttons.export')} onExport={exportList} />}
     </Stack>
   );
 
   return (
     <>
       <PageHeader title={t('pages.interfaces.title')} actions={actions} />
+      {exportError && (
+        <Alert severity="error" onClose={() => setExportError(null)} sx={{ mb: 1 }}>{t(`pages.interfaces.exportErrors.${exportError}`)}</Alert>
+      )}
       <ServerDataGrid<InterfaceRow>
         emptyState={(
           <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="center" data-testid="interfaces-empty">
@@ -483,6 +558,21 @@ export default function InterfacesPage() {
         )}
         columns={columns}
         endpoint="/interfaces"
+        extraParams={extraParams}
+        {...(targetModel ? {
+          toolbarExtras: <InstanceSelectionButton value={selection} onChange={setSelection} />,
+          extraNarrows: instanceSelectionCount(selection) > 0,
+          serverSort: interfaceTargetSort,
+          onResetFilters: () => setSelection({}),
+          renderLoadError: (error: Error) => (isInterfaceQueryRefusal(error) ? (
+            <Alert
+              severity="warning"
+              action={<Button color="inherit" size="small" onClick={() => setSelection({})}>{t('components.interfaceSelection.clear')}</Button>}
+            >
+              {t('components.interfaceSelection.invalid')}
+            </Alert>
+          ) : null),
+        } : {})}
         showRowCount
         queryKey="interfaces"
         enableColumnChooser

@@ -346,7 +346,8 @@
       },
       "serverCount_one": "{{count}} servidor",
       "serverCount_other": "{{count}} servidores",
-      "empty": "Todavía no hay conexiones."
+      "empty": "Todavía no hay conexiones.",
+      "notReadable": "No legible"
     },
     "endOfSupport": {
       "title": "Fin de soporte",
@@ -786,7 +787,9 @@
         "dataCategory": "Categoría de datos",
         "containsPii": "Contiene PII",
         "envCoverage": "Cobertura de entorno",
-        "bindings": "Enlaces"
+        "bindings": "Enlaces",
+        "instances": "Instancias",
+        "halfInterfaces": "Medias interfaces"
       },
       "duplicated": "Interfaz duplicada como «{{name}}»",
       "thisInterface": "esta interfaz",
@@ -807,7 +810,13 @@
       "duplicateInstancesChanged": "Las instancias de esta interfaz han cambiado mientras tanto. Cierre esta ventana y vuelva a abrirla.",
       "duplicateNotSelected": "No copiado (fuera de la selección)",
       "duplicateUnassigned_one": "{{count}} enlace sin instancia en {{environment}}",
-      "duplicateUnassigned_other": "{{count}} enlaces sin instancia en {{environment}}"
+      "duplicateUnassigned_other": "{{count}} enlaces sin instancia en {{environment}}",
+      "exportErrors": {
+        "exportTooLarge": "Estas interfaces tienen demasiadas filas para un solo archivo.",
+        "exportForbidden": "Su acceso no permite exportar estas interfaces.",
+        "exportFailed": "No se pudieron exportar las interfaces.",
+        "invalid": "Esta selección de instancias no se puede leer."
+      }
     },
     "locations": {
       "title": "Ubicaciones",
@@ -868,7 +877,8 @@
         "server": "Servidores"
       },
       "hiddenMembers_one": "{{count}} miembro más",
-      "hiddenMembers_other": "{{count}} miembros más"
+      "hiddenMembers_other": "{{count}} miembros más",
+      "interfaceUsage": "Tramo: {{leg}} · Instancia: {{instance}}"
     },
     "administrationView": {
       "tabs": {
@@ -2293,7 +2303,7 @@
         "previousPage": "Página anterior",
         "nextPage": "Página siguiente",
         "export": "Exportar el registro",
-        "exportHint": "El archivo contiene todas las interfaces de este middleware, sin tener en cuenta la búsqueda ni el sentido.",
+        "exportHint": "El archivo contiene las interfaces de este middleware que retiene la selección de instancias, sin tener en cuenta la búsqueda ni el sentido.",
         "exportFailed": "No se pudo exportar el registro.",
         "exportTooLarge": "El registro tiene demasiadas filas para un solo archivo.",
         "exportGone": "Este middleware ya no existe.",
@@ -2937,7 +2947,14 @@
         "hops_other": "sus {{count}} saltos",
         "messageWithHops": "Esta conexión se eliminará de forma permanente, junto con {{hops}}.",
         "messageWithBindingsAndHops_one": "Esta conexión se eliminará de forma permanente, junto con {{hops}}, y se desvinculará de {{count}} enlace de interfaz. Las interfaces en sí no se eliminan.",
-        "messageWithBindingsAndHops_other": "Esta conexión se eliminará de forma permanente, junto con {{hops}}, y se desvinculará de {{count}} enlaces de interfaz. Las interfaces en sí no se eliminan."
+        "messageWithBindingsAndHops_other": "Esta conexión se eliminará de forma permanente, junto con {{hops}}, y se desvinculará de {{count}} enlaces de interfaz. Las interfaces en sí no se eliminan.",
+        "messageWithUsages_one": "Esta conexión se eliminará de forma permanente y se desvinculará de {{count}} uso de interfaz ({{interfaces}}). Las interfaces en sí no se eliminan.",
+        "messageWithUsages_other": "Esta conexión se eliminará de forma permanente y se desvinculará de {{count}} usos de interfaz ({{interfaces}}). Las interfaces en sí no se eliminan.",
+        "messageWithUsagesAndHops_one": "Esta conexión se eliminará de forma permanente, junto con {{hops}}, y se desvinculará de {{count}} uso de interfaz ({{interfaces}}). Las interfaces en sí no se eliminan.",
+        "messageWithUsagesAndHops_other": "Esta conexión se eliminará de forma permanente, junto con {{hops}}, y se desvinculará de {{count}} usos de interfaz ({{interfaces}}). Las interfaces en sí no se eliminan.",
+        "interfaces_one": "{{count}} interfaz",
+        "interfaces_other": "{{count}} interfaces",
+        "withheldLinks": "Interfaces no legibles con sus permisos: sus posibles vínculos también se eliminan."
       },
       "discardDialog": {
         "title": "Descartar el borrador de conexión",
@@ -2990,6 +3007,12 @@
         "selected_one": "{{count}} enlace seleccionado",
         "selected_other": "{{count}} enlaces seleccionados",
         "selectHint": "Seleccione uno o varios enlaces de interfaz para asociarlos a esta conexión."
+      },
+      "interfaceLinks": {
+        "sharedConfiguration_one": "Configuración compartida · {{count}} uso",
+        "sharedConfiguration_other": "Configuración compartida · {{count}} usos",
+        "sharedConfigurationUnused": "Configuración compartida · sin usar",
+        "changeInEnvironments": "Se modifica en la pestaña Entornos de la interfaz"
       },
       "path": {
         "title_one": "Ruta de red ({{count}} salto)",
@@ -3926,6 +3949,20 @@
       },
       "actionsHeader": "Acciones",
       "menuLabel": "Acciones del tramo {{leg}}"
+    },
+    "interfaceSelection": {
+      "button": "Instancias",
+      "buttonCount": "Instancias ({{count}})",
+      "clear": "Borrar la selección de instancias",
+      "environment": "Entorno de la instancia",
+      "allEnvironments": "Todos",
+      "usedEnvironment": "Usa un despliegue de",
+      "anyEnvironment": "Indiferente",
+      "outside": "Usa otro entorno que el suyo",
+      "crossing": "Paso entre entornos",
+      "counted": "Contado sobre las instancias que retiene el menú Instancias",
+      "invalid": "Esta selección de instancias no se puede leer.",
+      "linksWithheld": "El archivo no contiene enlaces de red: su acceso no incluye Infraestructura."
     }
   },
   "enums": {

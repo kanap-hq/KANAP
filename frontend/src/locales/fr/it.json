@@ -346,7 +346,8 @@
       },
       "serverCount_one": "{{count}} serveur",
       "serverCount_other": "{{count}} serveurs",
-      "empty": "Aucune connexion pour l'instant."
+      "empty": "Aucune connexion pour l'instant.",
+      "notReadable": "Non lisible"
     },
     "endOfSupport": {
       "title": "Fins de support",
@@ -786,7 +787,9 @@
         "dataCategory": "Catégorie de données",
         "containsPii": "Contient des PII",
         "envCoverage": "Couverture env.",
-        "bindings": "Liaisons"
+        "bindings": "Liaisons",
+        "instances": "Instances",
+        "halfInterfaces": "Demi-interfaces"
       },
       "duplicated": "Interface dupliquée sous le nom « {{name}} »",
       "thisInterface": "cette interface",
@@ -807,7 +810,13 @@
       "duplicateInstancesChanged": "Les instances de cette interface ont changé entre-temps. Fermez cette fenêtre et rouvrez-la.",
       "duplicateNotSelected": "Non copié (hors de la sélection)",
       "duplicateUnassigned_one": "{{count}} liaison sans instance au rattachement {{environment}}",
-      "duplicateUnassigned_other": "{{count}} liaisons sans instance au rattachement {{environment}}"
+      "duplicateUnassigned_other": "{{count}} liaisons sans instance au rattachement {{environment}}",
+      "exportErrors": {
+        "exportTooLarge": "Ces interfaces comptent trop de lignes pour un seul fichier.",
+        "exportForbidden": "Votre accès ne permet pas d'exporter ces interfaces.",
+        "exportFailed": "Les interfaces n'ont pas pu être exportées.",
+        "invalid": "Cette sélection d'instances ne peut pas être lue."
+      }
     },
     "locations": {
       "title": "Sites",
@@ -868,7 +877,8 @@
         "server": "Serveurs"
       },
       "hiddenMembers_one": "{{count}} membre de plus",
-      "hiddenMembers_other": "{{count}} membres de plus"
+      "hiddenMembers_other": "{{count}} membres de plus",
+      "interfaceUsage": "Tronçon : {{leg}} · Instance : {{instance}}"
     },
     "administrationView": {
       "tabs": {
@@ -2293,7 +2303,7 @@
         "previousPage": "Page précédente",
         "nextPage": "Page suivante",
         "export": "Exporter le registre",
-        "exportHint": "Le fichier contient toutes les interfaces de ce middleware, sans tenir compte de la recherche ni du sens.",
+        "exportHint": "Le fichier contient les interfaces de ce middleware que retient la sélection d'instances, sans tenir compte de la recherche ni du sens.",
         "exportFailed": "Le registre n'a pas pu être exporté.",
         "exportTooLarge": "Le registre compte trop de lignes pour un seul fichier.",
         "exportGone": "Ce middleware n'existe plus.",
@@ -2937,7 +2947,14 @@
         "hops_other": "ses {{count}} sauts",
         "messageWithHops": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}.",
         "messageWithBindingsAndHops_one": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} liaison d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
-        "messageWithBindingsAndHops_other": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} liaisons d'interface. Les interfaces elles-mêmes ne sont pas supprimées."
+        "messageWithBindingsAndHops_other": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} liaisons d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
+        "messageWithUsages_one": "Cette connexion sera définitivement supprimée et détachée de {{count}} usage d'interface ({{interfaces}}). Les interfaces elles-mêmes ne sont pas supprimées.",
+        "messageWithUsages_other": "Cette connexion sera définitivement supprimée et détachée de {{count}} usages d'interface ({{interfaces}}). Les interfaces elles-mêmes ne sont pas supprimées.",
+        "messageWithUsagesAndHops_one": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} usage d'interface ({{interfaces}}). Les interfaces elles-mêmes ne sont pas supprimées.",
+        "messageWithUsagesAndHops_other": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} usages d'interface ({{interfaces}}). Les interfaces elles-mêmes ne sont pas supprimées.",
+        "interfaces_one": "{{count}} interface",
+        "interfaces_other": "{{count}} interfaces",
+        "withheldLinks": "Interfaces non lisibles avec vos droits : leurs liens éventuels sont supprimés aussi."
       },
       "discardDialog": {
         "title": "Abandonner le brouillon de connexion",
@@ -2990,6 +3007,12 @@
         "selected_one": "{{count}} liaison sélectionnée",
         "selected_other": "{{count}} liaisons sélectionnées",
         "selectHint": "Sélectionnez une ou plusieurs liaisons d'interface à associer à cette connexion."
+      },
+      "interfaceLinks": {
+        "sharedConfiguration_one": "Configuration partagée · {{count}} usage",
+        "sharedConfiguration_other": "Configuration partagée · {{count}} usages",
+        "sharedConfigurationUnused": "Configuration partagée · inutilisée",
+        "changeInEnvironments": "Se modifie dans l'onglet Environnements de l'interface"
       },
       "path": {
         "title_one": "Chemin réseau ({{count}} saut)",
@@ -3926,6 +3949,20 @@
       },
       "actionsHeader": "Actions",
       "menuLabel": "Actions sur le tronçon {{leg}}"
+    },
+    "interfaceSelection": {
+      "button": "Instances",
+      "buttonCount": "Instances ({{count}})",
+      "clear": "Effacer la sélection d'instances",
+      "environment": "Rattachement",
+      "allEnvironments": "Tous",
+      "usedEnvironment": "Utilise un déploiement de",
+      "anyEnvironment": "Indifférent",
+      "outside": "Utilise un autre environnement que son rattachement",
+      "crossing": "Passage entre environnements",
+      "counted": "Compté sur les instances que retient le menu Instances",
+      "invalid": "Cette sélection d'instances ne peut pas être lue.",
+      "linksWithheld": "Le fichier ne contient aucun lien réseau, faute d'accès à l'Infrastructure."
     }
   },
   "enums": {
