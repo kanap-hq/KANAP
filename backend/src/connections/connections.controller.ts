@@ -23,6 +23,8 @@ export class ConnectionsController {
   @Get()
   list(@Query() query: any, @Req() req: any) {
     const tenantId: string | undefined = req?.tenant?.id;
+    const usageReader = usageView(query, requestReader(req));
+    if (usageReader) return this.svc.list(tenantId ?? '', query, { manager: req?.queryRunner?.manager, usageReader });
     return this.svc.list(tenantId ?? '', query, { manager: req?.queryRunner?.manager });
   }
 
@@ -31,6 +33,8 @@ export class ConnectionsController {
   @Get('ids')
   listIds(@Query() query: any, @Req() req: any) {
     const tenantId: string | undefined = req?.tenant?.id;
+    // The ids carry no count: `view` is read as the list reads it, and the ids are the same.
+    usageView(query, requestReader(req));
     return this.svc.listIds(tenantId ?? '', query, { manager: req?.queryRunner?.manager });
   }
 
@@ -39,6 +43,8 @@ export class ConnectionsController {
   @Get('map')
   map(@Req() req: any, @Query() query: any) {
     const tenantId: string | undefined = req?.tenant?.id;
+    const usageReader = usageView(query, requestReader(req));
+    if (usageReader) return this.svc.map(tenantId ?? '', query, { manager: req?.queryRunner?.manager, usageReader });
     return this.svc.map(tenantId ?? '', query, { manager: req?.queryRunner?.manager });
   }
 
@@ -65,6 +71,8 @@ export class ConnectionsController {
   @Get(':id/interface-link-options')
   listInterfaceLinkOptions(@Param('id') id: string, @Query() query: any, @Req() req: any) {
     const tenantId: string | undefined = req?.tenant?.id;
+    const usageReader = usageView(query, requestReader(req));
+    if (usageReader) return this.svc.listInterfaceLinkOptions(id, tenantId ?? '', query, { manager: req?.queryRunner?.manager, usageReader });
     return this.svc.listInterfaceLinkOptions(id, tenantId ?? '', query, {
       manager: req?.queryRunner?.manager,
     });
@@ -181,8 +189,9 @@ export class ConnectionsController {
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'reader')
   @Get(':id')
-  get(@Param('id') id: string, @Req() req: any, @Query('include') include?: string | string[]) {
+  get(@Param('id') id: string, @Req() req: any, @Query() query?: Record<string, unknown>) {
     const tenantId: string | undefined = req?.tenant?.id;
+    const include = query?.include as string | string[] | undefined;
     const includeList = Array.isArray(include)
       ? include.map((v) => String(v || '')).join(',')
       : String(include || '');
@@ -190,6 +199,8 @@ export class ConnectionsController {
       .split(',')
       .map((v) => v.trim().toLowerCase())
       .includes('legs');
+    const usageReader = usageView(query, requestReader(req));
+    if (usageReader) return this.svc.get(id, tenantId ?? '', { manager: req?.queryRunner?.manager, includeLegs, usageReader });
     return this.svc.get(id, tenantId ?? '', { manager: req?.queryRunner?.manager, includeLegs });
   }
 

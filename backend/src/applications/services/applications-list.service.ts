@@ -35,7 +35,9 @@ import {
   vulnerabilitySortKeySql,
 } from '../../vulnerabilities/vulnerability-list-column';
 import { readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
-import { assertInterfaceUsageReader, type InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
+import type { InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
+import { hasLevel } from '../../common/relations/relations-access';
+import { moduleRightRequired } from '../../auth/module-right-required';
 
 /** Server side only: the map summary's target projection, its servers bounded to these deployments when given. */
 export type MapSummaryOptions = ServiceOpts & { usageReader?: InterfaceUsageReader; appInstanceIds?: string[] };
@@ -1629,8 +1631,9 @@ export class ApplicationsListService extends ApplicationsBaseService {
       return this.historicalMapSummary(id, opts);
     }
     const { usageReader, appInstanceIds, ...rest } = opts;
-    // The entry record first: Applications in read, a restricted business contributor excluded, same tenant.
-    await assertInterfaceUsageReader(this.getManager(opts), usageReader);
+    // The application as without the projection (a business contributor reads the ones in his scope), same tenant;
+    // its servers only for an unrestricted Infrastructure reader.
+    if (!hasLevel(usageReader, 'applications', 'reader')) throw moduleRightRequired('applications', 'reader');
     const { infrastructure } = await readCrossReadAccess(this.getManager(opts), usageReader);
     const summary = await this.historicalMapSummary(id, rest, infrastructure ? { appInstanceIds } : null);
     return { ...summary, assigned_servers_withheld: !infrastructure };

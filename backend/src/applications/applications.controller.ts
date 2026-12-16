@@ -58,6 +58,7 @@ import type { CreationChanges } from '../common/creation/creation-changes';
 import { assertLinkedModuleRead, assertLinkedRecordsReadable } from '../common/relations/linked-reads';
 import { budgetLineIdsByNature, joinLinkedLines, joinReplacements, type LinkedBudgetLine } from '../spend/budget-line-links';
 import type { ApplicationAudience, ApplicationAudienceInput } from './services/applications-owners.service';
+import { deploymentIds, usageView } from '../interfaces/interface-read-query';
 
 @UseGuards(JwtAuthGuard)
 @Controller('applications')
@@ -856,8 +857,12 @@ export class ApplicationsController {
   async mapSummary(
     @Param('id') id: string,
     @Tenant() ctx: TenantRequest,
+    @Query() query?: Record<string, unknown>,
   ): Promise<ApplicationMapSummaryResponse> {
-    return this.svc.mapSummary(id, await this.readApplicationOpts(ctx));
+    const opts = await this.readApplicationOpts(ctx);
+    const usageReader = usageView(query, ctx);
+    if (usageReader) return this.svc.mapSummary(id, { ...opts, usageReader, appInstanceIds: deploymentIds(query) });
+    return this.svc.mapSummary(id, opts);
   }
 
   // Support contacts

@@ -32,6 +32,17 @@ export function usageView(query: Query, reader: InterfaceUsageReader): Interface
   return reader;
 }
 
+/**
+ * `app_instance_id` of a usage read that bounds its servers to deployments (a list, or comma separated);
+ * undefined when absent or blank. A malformed id is `INTERFACE_QUERY_INVALID`.
+ */
+export function deploymentIds(query: Query): string[] | undefined {
+  const raw = query?.app_instance_id;
+  const values = (Array.isArray(raw) ? raw : String(raw ?? '').split(',')).map((value) => String(value).trim().toLowerCase()).filter(Boolean);
+  if (values.some((value) => !isUuid(value))) throw interfaceQueryInvalid('app_instance_id', 'app_instance_id must be a list of deployment ids.');
+  return values.length ? [...new Set(values)] : undefined;
+}
+
 const USAGE_INCLUDES = ['instances', 'legs', 'environment_coverage'];
 
 /**
