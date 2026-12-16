@@ -346,7 +346,8 @@
       },
       "serverCount_one": "{{count}} serveur",
       "serverCount_other": "{{count}} serveurs",
-      "empty": "Aucune connexion pour l'instant."
+      "empty": "Aucune connexion pour l'instant.",
+      "notReadable": "Non lisible"
     },
     "endOfSupport": {
       "title": "Fins de support",
@@ -868,7 +869,8 @@
         "server": "Serveurs"
       },
       "hiddenMembers_one": "{{count}} membre de plus",
-      "hiddenMembers_other": "{{count}} membres de plus"
+      "hiddenMembers_other": "{{count}} membres de plus",
+      "interfaceUsage": "Tronçon : {{leg}} · Instance : {{instance}}"
     },
     "administrationView": {
       "tabs": {
@@ -2937,7 +2939,14 @@
         "hops_other": "ses {{count}} sauts",
         "messageWithHops": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}.",
         "messageWithBindingsAndHops_one": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} liaison d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
-        "messageWithBindingsAndHops_other": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} liaisons d'interface. Les interfaces elles-mêmes ne sont pas supprimées."
+        "messageWithBindingsAndHops_other": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} liaisons d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
+        "messageWithUsages_one": "Cette connexion sera définitivement supprimée et détachée de {{count}} usage d'interface ({{interfaces}}). Les interfaces elles-mêmes ne sont pas supprimées.",
+        "messageWithUsages_other": "Cette connexion sera définitivement supprimée et détachée de {{count}} usages d'interface ({{interfaces}}). Les interfaces elles-mêmes ne sont pas supprimées.",
+        "messageWithUsagesAndHops_one": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} usage d'interface ({{interfaces}}). Les interfaces elles-mêmes ne sont pas supprimées.",
+        "messageWithUsagesAndHops_other": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} usages d'interface ({{interfaces}}). Les interfaces elles-mêmes ne sont pas supprimées.",
+        "interfaces_one": "{{count}} interface",
+        "interfaces_other": "{{count}} interfaces",
+        "withheldLinks": "Interfaces non lisibles avec vos droits : leurs liens éventuels sont supprimés aussi."
       },
       "discardDialog": {
         "title": "Abandonner le brouillon de connexion",
@@ -2990,6 +2999,11 @@
         "selected_one": "{{count}} liaison sélectionnée",
         "selected_other": "{{count}} liaisons sélectionnées",
         "selectHint": "Sélectionnez une ou plusieurs liaisons d'interface à associer à cette connexion."
+      },
+      "interfaceLinks": {
+        "sharedConfiguration_one": "Configuration partagée · {{count}} usage",
+        "sharedConfiguration_other": "Configuration partagée · {{count}} usages",
+        "changeInEnvironments": "Se modifie dans l'onglet Environnements de l'interface"
       },
       "path": {
         "title_one": "Chemin réseau ({{count}} saut)",

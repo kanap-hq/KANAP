@@ -346,7 +346,8 @@
       },
       "serverCount_one": "{{count}} servidor",
       "serverCount_other": "{{count}} servidores",
-      "empty": "Todavía no hay conexiones."
+      "empty": "Todavía no hay conexiones.",
+      "notReadable": "No legible"
     },
     "endOfSupport": {
       "title": "Fin de soporte",
@@ -868,7 +869,8 @@
         "server": "Servidores"
       },
       "hiddenMembers_one": "{{count}} miembro más",
-      "hiddenMembers_other": "{{count}} miembros más"
+      "hiddenMembers_other": "{{count}} miembros más",
+      "interfaceUsage": "Tramo: {{leg}} · Instancia: {{instance}}"
     },
     "administrationView": {
       "tabs": {
@@ -2937,7 +2939,14 @@
         "hops_other": "sus {{count}} saltos",
         "messageWithHops": "Esta conexión se eliminará de forma permanente, junto con {{hops}}.",
         "messageWithBindingsAndHops_one": "Esta conexión se eliminará de forma permanente, junto con {{hops}}, y se desvinculará de {{count}} enlace de interfaz. Las interfaces en sí no se eliminan.",
-        "messageWithBindingsAndHops_other": "Esta conexión se eliminará de forma permanente, junto con {{hops}}, y se desvinculará de {{count}} enlaces de interfaz. Las interfaces en sí no se eliminan."
+        "messageWithBindingsAndHops_other": "Esta conexión se eliminará de forma permanente, junto con {{hops}}, y se desvinculará de {{count}} enlaces de interfaz. Las interfaces en sí no se eliminan.",
+        "messageWithUsages_one": "Esta conexión se eliminará de forma permanente y se desvinculará de {{count}} uso de interfaz ({{interfaces}}). Las interfaces en sí no se eliminan.",
+        "messageWithUsages_other": "Esta conexión se eliminará de forma permanente y se desvinculará de {{count}} usos de interfaz ({{interfaces}}). Las interfaces en sí no se eliminan.",
+        "messageWithUsagesAndHops_one": "Esta conexión se eliminará de forma permanente, junto con {{hops}}, y se desvinculará de {{count}} uso de interfaz ({{interfaces}}). Las interfaces en sí no se eliminan.",
+        "messageWithUsagesAndHops_other": "Esta conexión se eliminará de forma permanente, junto con {{hops}}, y se desvinculará de {{count}} usos de interfaz ({{interfaces}}). Las interfaces en sí no se eliminan.",
+        "interfaces_one": "{{count}} interfaz",
+        "interfaces_other": "{{count}} interfaces",
+        "withheldLinks": "Interfaces no legibles con sus permisos: sus posibles vínculos también se eliminan."
       },
       "discardDialog": {
         "title": "Descartar el borrador de conexión",
@@ -2990,6 +2999,11 @@
         "selected_one": "{{count}} enlace seleccionado",
         "selected_other": "{{count}} enlaces seleccionados",
         "selectHint": "Seleccione uno o varios enlaces de interfaz para asociarlos a esta conexión."
+      },
+      "interfaceLinks": {
+        "sharedConfiguration_one": "Configuración compartida · {{count}} uso",
+        "sharedConfiguration_other": "Configuración compartida · {{count}} usos",
+        "changeInEnvironments": "Se modifica en la pestaña Entornos de la interfaz"
       },
       "path": {
         "title_one": "Ruta de red ({{count}} salto)",

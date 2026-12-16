@@ -21,7 +21,8 @@ type Props = {
   effectiveCriticality: string;
   effectiveDataClass: string;
   effectiveContainsPii: boolean;
-  derivedInterfaceCount: number;
+  /** Null when the reader may not read the interfaces (interface model): no count is shown. */
+  derivedInterfaceCount: number | null;
   classificationIncomplete?: boolean;
   derivedAvailable: boolean;
   createdAt: string | null;
@@ -134,7 +135,7 @@ export default function ConnectionPropertiesDrawer({
               {t('it:workspace.connection.properties.derivedFromInterfaces')}
             </MenuItem>
           </TextField>
-          {!derivedAvailable && riskMode === 'manual' && (
+          {!derivedAvailable && riskMode === 'manual' && derivedInterfaceCount !== null && (
             <Typography sx={{ fontSize: 11, color: 'kanap.text.tertiary', mt: 0.25 }}>
               {t('it:workspace.connection.properties.linkToDerive')}
             </Typography>
@@ -145,7 +146,9 @@ export default function ConnectionPropertiesDrawer({
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, fontSize: 13, color: 'kanap.text.primary' }}>
               {CRITICALITIES.find((c) => c.code === effectiveCriticality)?.label || effectiveCriticality}
               <Typography component="span" sx={{ fontSize: 11, color: 'kanap.text.tertiary' }}>
-                {t('it:workspace.connection.metadata.derivedFrom', { count: derivedInterfaceCount })}
+                {derivedInterfaceCount === null
+              ? t('it:workspace.connection.metadata.derived')
+              : t('it:workspace.connection.metadata.derivedFrom', { count: derivedInterfaceCount })}
               </Typography>
               {classificationIncomplete && (
                 <Typography component="span" sx={{ fontSize: 11, color: 'kanap.text.tertiary' }}>

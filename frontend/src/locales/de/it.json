@@ -346,7 +346,8 @@
       },
       "serverCount_one": "{{count}} Server",
       "serverCount_other": "{{count}} Server",
-      "empty": "Noch keine Verbindungen."
+      "empty": "Noch keine Verbindungen.",
+      "notReadable": "Nicht lesbar"
     },
     "endOfSupport": {
       "title": "Supportende",
@@ -868,7 +869,8 @@
         "server": "Server"
       },
       "hiddenMembers_one": "{{count}} weiteres Mitglied",
-      "hiddenMembers_other": "{{count}} weitere Mitglieder"
+      "hiddenMembers_other": "{{count}} weitere Mitglieder",
+      "interfaceUsage": "Abschnitt: {{leg}} · Instanz: {{instance}}"
     },
     "administrationView": {
       "tabs": {
@@ -2937,7 +2939,14 @@
         "hops_other": "ihren {{count}} Hops",
         "messageWithHops": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}.",
         "messageWithBindingsAndHops_one": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}, und von {{count}} Schnittstellen-Bindung getrennt. Die Schnittstellen selbst werden nicht gelöscht.",
-        "messageWithBindingsAndHops_other": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}, und von {{count}} Schnittstellen-Bindungen getrennt. Die Schnittstellen selbst werden nicht gelöscht."
+        "messageWithBindingsAndHops_other": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}, und von {{count}} Schnittstellen-Bindungen getrennt. Die Schnittstellen selbst werden nicht gelöscht.",
+        "messageWithUsages_one": "Diese Verbindung wird dauerhaft gelöscht und von {{count}} Schnittstellennutzung getrennt ({{interfaces}}). Die Schnittstellen selbst werden nicht gelöscht.",
+        "messageWithUsages_other": "Diese Verbindung wird dauerhaft gelöscht und von {{count}} Schnittstellennutzungen getrennt ({{interfaces}}). Die Schnittstellen selbst werden nicht gelöscht.",
+        "messageWithUsagesAndHops_one": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}, und von {{count}} Schnittstellennutzung getrennt ({{interfaces}}). Die Schnittstellen selbst werden nicht gelöscht.",
+        "messageWithUsagesAndHops_other": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}, und von {{count}} Schnittstellennutzungen getrennt ({{interfaces}}). Die Schnittstellen selbst werden nicht gelöscht.",
+        "interfaces_one": "{{count}} Schnittstelle",
+        "interfaces_other": "{{count}} Schnittstellen",
+        "withheldLinks": "Schnittstellen mit Ihren Rechten nicht lesbar: etwaige Verknüpfungen zu ihnen werden ebenfalls entfernt."
       },
       "discardDialog": {
         "title": "Verbindungsentwurf verwerfen",
@@ -2990,6 +2999,11 @@
         "selected_one": "{{count}} Bindung ausgewählt",
         "selected_other": "{{count}} Bindungen ausgewählt",
         "selectHint": "Wählen Sie eine oder mehrere Schnittstellen-Bindungen aus, die mit dieser Verbindung verknüpft werden sollen."
+      },
+      "interfaceLinks": {
+        "sharedConfiguration_one": "Gemeinsame Konfiguration · {{count}} Nutzung",
+        "sharedConfiguration_other": "Gemeinsame Konfiguration · {{count}} Nutzungen",
+        "changeInEnvironments": "Im Tab Umgebungen der Schnittstelle ändern"
       },
       "path": {
         "title_one": "Netzwerkpfad ({{count}} Hop)",

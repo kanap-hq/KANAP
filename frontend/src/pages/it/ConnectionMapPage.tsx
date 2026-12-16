@@ -28,6 +28,8 @@ import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import ViaAssetNames from '../../components/workspace/ViaAssetNames';
 import api from '../../api';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
+import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
+import ConnectionMapInterfaceLinks from './components/connection-interface-links/ConnectionMapInterfaceLinks';
 import ConnectionMapGraph, { ClusterMembership, ConnectionMapLink, ConnectionMapNode, GraphControlsApi } from './components/ConnectionMapGraph';
 import { foldMembers, withImplicitMembers } from './connectionMapMembers';
 
@@ -361,6 +363,8 @@ export default function ConnectionMapPage() {
   const [roleTierEnabled, setRoleTierEnabled] = React.useState<boolean>(true);
   const zoomApiRef = React.useRef<{ zoomIn: () => void; zoomOut: () => void } | null>(null);
   const graphControlsRef = React.useRef<GraphControlsApi | null>(null);
+  // On the interface model, the panel reads the links by their usages (`ConnectionMapInterfaceLinks`).
+  const interfaceModel = useInterfaceTargetModel();
   const [linkedInterfaces, setLinkedInterfaces] = React.useState<LinkedInterfaceBinding[]>([]);
   const [linkedInterfacesLoading, setLinkedInterfacesLoading] = React.useState<boolean>(false);
   const [linkedInterfacesError, setLinkedInterfacesError] = React.useState<string | null>(null);
@@ -744,7 +748,7 @@ export default function ConnectionMapPage() {
 
   React.useEffect(() => {
     let cancelled = false;
-    if (!selectedLink || !selectedLink.connectionDbId) {
+    if (!selectedLink || !selectedLink.connectionDbId || interfaceModel) {
       setLinkedInterfaces([]);
       setLinkedInterfacesError(null);
       setLinkedInterfacesLoading(false);
@@ -779,7 +783,7 @@ export default function ConnectionMapPage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedLink]);
+  }, [selectedLink, interfaceModel]);
 
   const lifecycleSelectValue = lifecycles.length > 0 ? lifecycles : ['active'];
 
@@ -1268,6 +1272,9 @@ export default function ConnectionMapPage() {
 
                   <Box sx={{ mt: 0.5 }}>
                     <Typography variant="subtitle2">{t('pages.connections.columns.linkedInterfaces')}</Typography>
+                    {interfaceModel && selectedLink.connectionDbId && (
+                      <ConnectionMapInterfaceLinks connectionId={selectedLink.connectionDbId} />
+                    )}
                     {linkedInterfacesLoading && (
                       <Typography variant="body2" color="text.secondary">
                         {t('workspace.connection.interfaces.loadingLinked')}
@@ -1278,7 +1285,7 @@ export default function ConnectionMapPage() {
                         {linkedInterfacesError}
                       </Typography>
                     )}
-                    {!linkedInterfacesLoading && !linkedInterfacesError && linkedInterfaces.length === 0 && (
+                    {!interfaceModel && !linkedInterfacesLoading && !linkedInterfacesError && linkedInterfaces.length === 0 && (
                       <Typography variant="body2" color="text.secondary">
                         {t('pages.connectionMap.noLinked')}
                       </Typography>

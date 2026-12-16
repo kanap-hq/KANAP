@@ -16,7 +16,8 @@ type Props = {
   criticality: string;
   effectiveCriticality: string;
   riskMode: 'manual' | 'derived';
-  derivedInterfaceCount: number;
+  /** Null when the reader may not read the interfaces (interface model): no count is shown. */
+  derivedInterfaceCount: number | null;
   classificationIncomplete?: boolean;
   protocolCodes: string[] | undefined;
   protocolLabels: string[] | undefined;
@@ -138,7 +139,9 @@ export default function ConnectionMetadataBar({
         <Typography component="span" sx={{ fontSize: 12 }}>{effectiveCritLabel}</Typography>
         {riskMode === 'derived' && (
           <Typography component="span" sx={{ fontSize: 11, color: 'kanap.text.tertiary', ml: 0.5 }}>
-            {t('it:workspace.connection.metadata.derivedFrom', { count: derivedInterfaceCount })}
+            {derivedInterfaceCount === null
+              ? t('it:workspace.connection.metadata.derived')
+              : t('it:workspace.connection.metadata.derivedFrom', { count: derivedInterfaceCount })}
           </Typography>
         )}
         {classificationIncomplete && (

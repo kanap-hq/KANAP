@@ -17,6 +17,8 @@ import api from '../../../api';
 import KanapDialog from '../../../components/design/KanapDialog';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { legTypeLabel } from '../../../utils/interfaceLegType';
+import { useInterfaceTargetModel } from '../../../config/useInterfaceTargetModel';
+import { linkOptionInstanceLines } from '../components/connection-interface-links/linkOptionLabels';
 
 export type LinkOption = {
   binding_id: string;
@@ -53,6 +55,10 @@ export default function ConnectionLinkInterfacesDialog({
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // On the interface model each option names its instance; a reader without Applications gets them withheld.
+  const model = useInterfaceTargetModel();
+  const [withheld, setWithheld] = React.useState(false);
+  const [readFailed, setReadFailed] = React.useState(false);
 
   React.useEffect(() => {
     if (!open) return;
@@ -66,16 +72,22 @@ export default function ConnectionLinkInterfacesDialog({
     let cancelled = false;
     const handle = setTimeout(async () => {
       setLoading(true);
+      setReadFailed(false);
       try {
-        const res = await api.get<{ items: LinkOption[] }>(
+        const params = { q: search || undefined, limit: 100 };
+        const res = await api.get<{ items: LinkOption[]; withheld?: 'applications' | null }>(
           `/connections/${connectionId}/interface-link-options`,
-          { params: { q: search || undefined, limit: 100 } },
+          { params: model ? { ...params, view: 'usages' } : params },
         );
-        if (!cancelled) setOptions(res.data.items || []);
+        if (!cancelled) {
+          setOptions(res.data.items || []);
+          setWithheld(model && res.data.withheld === 'applications');
+        }
       } catch (e: any) {
         if (!cancelled) {
           setOptions([]);
-          setError(getApiErrorMessage(e, t, t('it:workspace.connection.linkInterfaces.loadFailed')));
+          setReadFailed(true);
+          setError(model ? t('it:workspace.connection.linkInterfaces.loadFailed') : getApiErrorMessage(e, t, t('it:workspace.connection.linkInterfaces.loadFailed')));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -85,7 +97,11 @@ export default function ConnectionLinkInterfacesDialog({
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [open, search, connectionId, t]);
+  }, [open, search, connectionId, t, model]);
+  const instanceLines = React.useMemo(
+    () => (model ? linkOptionInstanceLines(t, options) : null),
+    [model, options, t],
+  );
 
   const toggle = (bindingId: string) => {
     setSelectedIds((prev) => {
@@ -124,7 +140,7 @@ export default function ConnectionLinkInterfacesDialog({
       onClose={() => !submitting && onClose()}
       onSave={handleSave}
       saveLabel={selectedIds.size > 0 ? t('it:workspace.connection.linkInterfaces.linkCount', { count: selectedIds.size }) : t('common:buttons.link')}
-      saveDisabled={submitting || selectedIds.size === 0}
+      saveDisabled={submitting || selectedIds.size === 0 || (model && (loading || readFailed))}
       saveLoading={submitting}
       sx={{ maxWidth: 720 }}
     >
@@ -158,10 +174,10 @@ export default function ConnectionLinkInterfacesDialog({
               <CircularProgress size={14} />
             </Box>
           )}
-          {!loading && options.length === 0 && (
+          {!loading && options.length === 0 && !(model && readFailed) && (
             <Box sx={{ p: 3, textAlign: 'center' }}>
               <Typography sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>
-                {search
+                {withheld ? t('it:workspace.application.interfaces.instances.withheld') : search
                   ? t('it:workspace.connection.linkInterfaces.noMatch')
                   : t('it:workspace.connection.linkInterfaces.allLinked')}
               </Typography>
@@ -205,7 +221,7 @@ export default function ConnectionLinkInterfacesDialog({
                         </Stack>
                         <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.25, flexWrap: 'wrap' }}>
                           <Typography component="span" sx={{ fontSize: 11, color: 'kanap.text.tertiary' }}>
-                            {opt.environment.toUpperCase()} · {legTypeLabel(t, opt.leg_type)}
+                            {instanceLines?.get(opt.binding_id) ?? opt.environment.toUpperCase()} · {legTypeLabel(t, opt.leg_type)}
                             {opt.pattern ? ` · ${labelFor('interfacePattern', opt.pattern)}` : ''}
                           </Typography>
                           {endpointLine && (
