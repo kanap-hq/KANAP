@@ -24,6 +24,9 @@ export type InstanceUsage = InterfaceBindingValues & {
   cross_environment: boolean | null;
   outside_interface_instance_environment: boolean | null;
   integration_tool_application_name?: string | null;
+  /** A business-side deployment of the usage serves none of the interface's companies, and on which sides. */
+  out_of_rule?: boolean;
+  out_of_rule_sides?: Array<'source' | 'target'>;
 };
 
 /** One interface instance of the same read. */

@@ -1,11 +1,13 @@
 import React from 'react';
 import { Box, Button, IconButton, List, ListItemButton, ListItemText, Stack, TextField, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../../../api';
 import { KanapDialog, PropertyRow } from '../../../../components/design';
+import { getApiErrorCode } from '../../../../utils/apiErrorMessage';
 import { SHARED_LEGS_KEY } from '../interface-sharing/sharedLegs';
+import { INTERFACE_LINKS_KEY } from './UsageLinks';
 
 /** One network link a binding reaches, its own or its shared configuration's (`view=usages`). */
 export type ConfigLink = {
@@ -79,46 +81,103 @@ function AddLinkDialog({ linked, onClose, onChoose }: { linked: Set<string>; onC
   );
 }
 
+/** The refusals of a 403 that are a matter of rights; another one (a feature turned off, a frozen subscription) is a failure. */
+const RIGHTS = ['', 'Forbidden', 'MODULE_RIGHT_REQUIRED', 'BUSINESS_CONTRIBUTOR_NO_ACCESS', 'BUSINESS_CONTRIBUTOR_SCOPE', 'DATA_ACCESS_LIMITED', 'NO_ACCESS'];
+const isRefused = (error: unknown) => {
+  const response = (error as { response?: { status?: number } } | null)?.response;
+  return response?.status === 403 && RIGHTS.includes(getApiErrorCode({ response } as Parameters<typeof getApiErrorCode>[0]));
+};
+
 /**
- * The network connections of a shared configuration, in the view of a cell that uses it: their names,
- * or why they are not shown (a read running, refused or withheld is never "none"). An existing connection
- * is added, or a link removed, for every binding of the configuration, through its preview.
+ * The network connections of a binding, of one owner: those of its shared configuration (the default),
+ * or its own. Their names, or why they are not shown (a read running, failed, refused or withheld is
+ * never "none"). Without `onAdd` and `onRemove` they are only shown; `busy` holds the gestures while a
+ * write runs, `error` says how the last one ended.
  */
-export default function SharedConfigLinks({ bindingId, onAdd, onRemove }: {
+export default function SharedConfigLinks({ bindingId, owner = 'shared_config', onAdd, onRemove, busy = false, error = null }: {
   bindingId: string;
-  onAdd: (option: ConnectionOption) => void;
-  onRemove: (link: ConfigLink) => void;
+  owner?: ConfigLink['owner'];
+  onAdd?: (option: ConnectionOption) => void;
+  onRemove?: (link: ConfigLink) => void;
+  busy?: boolean;
+  error?: string | null;
 }) {
   const { t } = useTranslation(['it', 'common']);
   const links = useBindingLinks(bindingId);
   const [adding, setAdding] = React.useState(false);
-  const shared = (links.data?.items ?? []).filter((link) => link.owner === 'shared_config');
-  const body = links.isError ? <Typography role="alert" sx={failedSx}>{t(`${base}.loadFailed`)}</Typography>
+  const own = (links.data?.items ?? []).filter((link) => link.owner === owner);
+  const body = links.isError ? (isRefused(links.error) ? <Typography sx={quietSx}>{t(`${base}.readRefused`)}</Typography> : (
+    <Stack direction="row" spacing={1} alignItems="center">
+      <Typography role="alert" sx={failedSx}>{t(`${base}.loadFailed`)}</Typography>
+      <Button size="small" variant="text" onClick={() => { void links.refetch(); }}>{t('common:buttons.retry')}</Button>
+    </Stack>
+  ))
     : !links.data ? <Typography role="status" sx={quietSx}>{t('common:status.loading')}</Typography>
       : links.data.withheld ? <Typography sx={quietSx}>{t(`${base}.withheld`)}</Typography>
         : (
           <Stack spacing={0.25}>
-            {shared.length === 0 && <Typography sx={{ ...lineSx, color: 'kanap.text.tertiary' }}>{t(`${base}.none`)}</Typography>}
-            {shared.map((link) => (
+            {own.length === 0 && <Typography sx={{ ...lineSx, color: 'kanap.text.tertiary' }}>{t(`${base}.none`)}</Typography>}
+            {own.map((link) => (
               <Stack key={link.id} direction="row" alignItems="center" spacing={0.5}>
                 <Typography sx={lineSx}>{link.connection.name}</Typography>
-                <IconButton size="small" sx={{ p: 0.25 }} aria-label={t(`${base}.remove`, { name: link.connection.name })} onClick={() => onRemove(link)}>
-                  <CloseIcon sx={{ fontSize: 14 }} />
-                </IconButton>
+                {onRemove && (
+                  <IconButton size="small" sx={{ p: 0.25 }} disabled={busy} aria-label={t(`${base}.remove`, { name: link.connection.name })} onClick={() => onRemove(link)}>
+                    <CloseIcon sx={{ fontSize: 14 }} />
+                  </IconButton>
+                )}
               </Stack>
             ))}
-            <Box>
-              <Button size="small" variant="text" onClick={() => setAdding(true)}>{t('common:buttons.add')}</Button>
-            </Box>
+            {onAdd && (
+              <Box>
+                <Button size="small" variant="text" disabled={busy} onClick={() => setAdding(true)}>{t('common:buttons.add')}</Button>
+              </Box>
+            )}
+            {error && <Typography role="alert" sx={failedSx}>{error}</Typography>}
           </Stack>
         );
   return (
     <Box sx={{ mt: 1.5 }}>
       <PropertyRow label={t(`${base}.title`)}>{body}</PropertyRow>
-      {adding && (
-        <AddLinkDialog linked={new Set(shared.map((link) => link.connection_id))} onClose={() => setAdding(false)}
+      {adding && onAdd && (
+        <AddLinkDialog linked={new Set(own.map((link) => link.connection_id))} onClose={() => setAdding(false)}
           onChoose={(option) => { setAdding(false); onAdd(option); }} />
       )}
     </Box>
+  );
+}
+
+/**
+ * The network connections of a private binding, added and removed at once (`/interface-bindings/:id/connection-links`).
+ * A refusal is said in the screen's words; a binding or link gone meanwhile reads the interface again (`onGone`):
+ * the cell's window closes once the read no longer holds its binding as it was.
+ */
+export function BindingLinks({ bindingId, onGone }: { bindingId: string; onGone: () => void }) {
+  const { t } = useTranslation(['it', 'common']);
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const write = async (run: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await run();
+    } catch (failure) {
+      const status = (failure as { response?: { status?: number } } | null)?.response?.status;
+      const code = getApiErrorCode(failure as Parameters<typeof getApiErrorCode>[0]);
+      const gone = status === 404 || code === 'INTERFACE_BINDING_SHARED';
+      // A 400 or 409 to an addition: the connection chosen was deleted meanwhile.
+      setError(t(isRefused(failure) ? `${base}.writeRefused` : gone ? 'workspace.interface.instances.changedMeanwhile'
+        : status === 400 || status === 409 ? `${base}.connectionGone` : 'components.interfaceChanges.failed'));
+      if (gone) onGone();
+    } finally {
+      setBusy(false);
+      void queryClient.invalidateQueries({ queryKey: [SHARED_LEGS_KEY, 'links', bindingId] });
+      void queryClient.invalidateQueries({ queryKey: INTERFACE_LINKS_KEY });
+    }
+  };
+  return (
+    <SharedConfigLinks bindingId={bindingId} owner="binding" busy={busy} error={error}
+      onAdd={(option) => { void write(() => api.post(`/interface-bindings/${bindingId}/connection-links`, { connection_id: option.id })); }}
+      onRemove={(link) => { void write(() => api.delete(`/interface-bindings/${bindingId}/connection-links/${link.id}`)); }} />
   );
 }

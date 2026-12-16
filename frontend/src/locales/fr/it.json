@@ -3509,7 +3509,9 @@
             "removes": "Le lien vers {{name}} est retiré pour chaque liaison qui utilise cette configuration.",
             "connectionGone": "Cette connexion n'existe plus. Choisissez-en une autre.",
             "refine": "D'autres connexions correspondent : affinez la recherche.",
-            "searchFailed": "Les connexions n'ont pas pu être lues."
+            "searchFailed": "Les connexions n'ont pas pu être lues.",
+            "readRefused": "Votre accès ne couvre pas les connexions réseau de cette liaison.",
+            "writeRefused": "Votre accès ne permet pas de modifier ces connexions réseau."
           },
           "blockers": {
             "INTERFACE_SHARING_BINDING_SHARED": "Cette liaison utilise déjà une configuration partagée. Rendez-la d'abord indépendante.",

@@ -10,6 +10,7 @@ import InterfaceInstancesRows, { type InstanceRowFilters } from './InterfaceInst
 import { usageText } from './labels';
 import type { InterfaceInstancesRead } from './types';
 import { useInstanceGestures } from './useInstanceGestures';
+import { useInterfaceLinks } from './UsageLinks';
 
 /** Beyond this many instances the columns no longer fit: the rows are shown first. */
 const ROWS_FIRST_ABOVE = 8;
@@ -37,7 +38,9 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
     })).data,
     refetchOnMount: 'always',
   });
-  const gestures = useInstanceGestures(read.data, () => { void read.refetch(); });
+  // The network links of every cell, read once with the tab.
+  const links = useInterfaceLinks(interfaceId);
+  const gestures = useInstanceGestures(read.data, () => { void read.refetch(); }, canManage);
   const [chosenView, setChosenView] = React.useState<'columns' | 'rows' | null>(null);
   const [filters, setFilters] = React.useState<InstanceRowFilters>({ environments: [], companies: [] });
 
@@ -75,10 +78,10 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
             </ToggleButtonGroup>
           </Stack>
           {view === 'columns'
-            ? <InterfaceInstancesMatrix data={data} renderInstanceActions={actions}
-              renderCellAction={canManage ? gestures.renderCellAction : undefined} renderGroupAction={canManage ? gestures.renderGroupAction : undefined} openedInstanceId={opened} />
-            : <InterfaceInstancesRows data={data} filters={filters} onFiltersChange={setFilters} renderInstanceActions={actions}
-              renderRowAction={canManage ? gestures.renderRowAction : undefined} openedInstanceId={opened} />}
+            ? <InterfaceInstancesMatrix data={data} links={links} renderInstanceActions={actions}
+              renderCellAction={gestures.renderCellAction} renderGroupAction={canManage ? gestures.renderGroupAction : undefined} openedInstanceId={opened} />
+            : <InterfaceInstancesRows data={data} links={links} filters={filters} onFiltersChange={setFilters} renderInstanceActions={actions}
+              renderRowAction={gestures.renderRowAction} openedInstanceId={opened} />}
           {outOfRoute > 0 && <Typography sx={{ ...textSx, color: 'kanap.text.secondary' }}>{t(`${base}.outOfRoute`, { count: outOfRoute })}</Typography>}
         </>
       )}
@@ -90,7 +93,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
           </Box>
         </Box>
       )}
-      {canManage && gestures.dialogs}
+      {gestures.dialogs}
     </Box>
   );
 }
