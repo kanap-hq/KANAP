@@ -1045,6 +1045,13 @@
       "viewInConnectionMap": "Ver en el mapa de conexiones",
       "openConnection": "Abrir conexión",
       "openInterface": "Abrir interfaz",
+      "buildingAll": "Creando el mapa de interfaces para todos los entornos…",
+      "technicalAttachmentOnly": "La vista técnica solo tiene en cuenta el entorno de la instancia.",
+      "technicalOneEnvironment": "La vista técnica muestra un entorno de la instancia a la vez.",
+      "instances": {
+        "attachment": "Entorno de la instancia: {{env}}",
+        "used": "Usa: {{envs}}"
+      },
       "clusterEndpoint": "{{name}} (clúster)"
     },
     "settings": {
@@ -3963,6 +3970,17 @@
       "counted": "Contado sobre las instancias que retiene el menú Instancias",
       "invalid": "Esta selección de instancias no se puede leer.",
       "linksWithheld": "El archivo no contiene enlaces de red: su acceso no incluye Infraestructura."
+    },
+    "interfaceFileImport": {
+      "title": "Importar el archivo de interfaces",
+      "checking": "Comprobando el archivo",
+      "changed": "Las interfaces han cambiado desde la comprobación. Lea este nuevo informe y vuelva a cargar.",
+      "failed": "No se pudo importar el archivo.",
+      "unknown": "La carga no recibió respuesta y puede que se haya escrito. Revise la lista antes de volver a importar el archivo.",
+      "gaps": "Por confirmar",
+      "load": "Cargar",
+      "loadConfirm": "Confirmar y cargar",
+      "pair": "{{source}} → {{target}}"
     }
   },
   "enums": {

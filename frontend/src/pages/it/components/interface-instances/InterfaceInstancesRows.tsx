@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import MultiChoiceField from '../../../../components/fields/MultiChoiceField';
 import { compareEnvironments, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
-import InstanceSummary, { StatusText } from './InstanceSummary';
+import InstanceSummary, { openedCellProps, openedCellSx, StatusText } from './InstanceSummary';
 import UsageSummary from './UsageSummary';
 import type { InstanceUsage, InterfaceInstanceRow, InterfaceInstancesRead } from './types';
 
@@ -19,13 +19,15 @@ const filterSx = { width: 220 } as const;
 const topSx = { verticalAlign: 'top' } as const;
 
 /** The same instances as the matrix, one row per binding of the route, filtered by environment and by company. */
-export default function InterfaceInstancesRows({ data, filters, onFiltersChange, renderInstanceActions, renderRowAction }: {
+export default function InterfaceInstancesRows({ data, filters, onFiltersChange, renderInstanceActions, renderRowAction, openedInstanceId }: {
   data: InterfaceInstancesRead;
   filters: InstanceRowFilters;
   onFiltersChange: (next: InstanceRowFilters) => void;
   /** The gestures on one instance, in its cell. */
   renderInstanceActions?: (instance: InterfaceInstanceRow) => React.ReactNode;
   renderRowAction?: RenderRowAction;
+  /** The instance the address opens on, marked and scrolled into view. */
+  openedInstanceId?: string | null;
 }) {
   const { t } = useTranslation(['it', 'common']);
   const base = 'workspace.interface.instances';
@@ -75,7 +77,7 @@ export default function InterfaceInstancesRows({ data, filters, onFiltersChange,
             <TableRow key={usage.id}>
               {index === 0 && (
                 <>
-                  <TableCell rowSpan={usages.length} sx={{ ...topSx, width: 220 }}>
+                  <TableCell rowSpan={usages.length} {...openedCellProps(instance.id === openedInstanceId)} sx={{ ...topSx, width: 220, ...openedCellSx }}>
                     <InstanceSummary instance={instance} all={data.instances} companies={data.effective_companies ?? []} actions={renderInstanceActions?.(instance)} />
                   </TableCell>
                   <TableCell rowSpan={usages.length} sx={topSx}>{environmentLabel(t, instance.environment)}</TableCell>

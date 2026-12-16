@@ -9,7 +9,7 @@ export const HOME_HERO_SCREENSHOTS = {
 export const FEATURE_HUB_SCREENSHOTS = [
   '/screenshots/budget-top-lines-2026-11-09.png',
   '/screenshots/it-interface-map-2026-11-09.png',
-  '/screenshots/portfolio-capacity-2026-11-09.png',
+  '/screenshots/portfolio-roadmap-2026-12-15.png',
   '/screenshots/feature-plaid-query-2026-11-09.png',
   '/screenshots/it-applications-2026-11-09.png',
   '/screenshots/agent-queue-2026-11-09.png',
@@ -34,7 +34,7 @@ export const FEATURE_SCREENSHOTS = {
     '/screenshots/portfolio-request-scoring-2026-11-09.png',
     '/screenshots/portfolio-request-summary-2026-11-09.png',
     '/screenshots/portfolio-project-timeline-2026-11-09.png',
-    '/screenshots/portfolio-capacity-2026-11-09.png',
+    '/screenshots/portfolio-roadmap-2026-12-15.png',
   ],
   knowledge: [
     '/screenshots/knowledge-editor-2026-11-09.png',

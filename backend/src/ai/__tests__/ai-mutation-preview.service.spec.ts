@@ -660,9 +660,10 @@ function createService(options?: {
     updateEntityRelationsOperation as any,
     updateIncidentLinksOperation as any,
     // The technology links, versions, people, web links and alerts, the vulnerability state, the
-    // instances of an interface, the changes in bulk of budget lines and of applications, and the
-    // alignment of budget lines on their linked values, are not under test here; the registry only
-    // needs them registered.
+    // instances and the sharing of an interface, the changes in bulk of budget lines and of applications,
+    // and the alignment of budget lines on their linked values, are not under test here; the registry
+    // only needs them registered.
+    {} as any,
     {} as any,
     {} as any,
     {} as any,

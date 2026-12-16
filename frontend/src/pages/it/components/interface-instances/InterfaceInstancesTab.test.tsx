@@ -434,3 +434,43 @@ describe('InterfaceInstancesTab', () => {
     noUuid();
   });
 });
+
+describe('InterfaceInstancesTab opened on an instance', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('en');
+    get.mockReset();
+  });
+  afterEach(cleanup);
+
+  function renderOpened(openInstanceId: string) {
+    get.mockResolvedValue({ data: READ });
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) { scrolled.push(this); };
+    render(
+      <QueryClientProvider client={newClient()}>
+        <ThemeProvider theme={createAppTheme('light')}>
+          <InterfaceInstancesTab interfaceId={id(99)} canManage={false} openInstanceId={openInstanceId} />
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    return scrolled;
+  }
+  const opened = () => document.querySelectorAll('[aria-current="true"]');
+
+  it('marks the instance of the address and brings it into view', async () => {
+    const scrolled = renderOpened(id(2));
+    await screen.findByText('3 instances');
+    expect([...opened()].map((cell) => cell.textContent)).toEqual(['SudProposed2 of 3 legs']);
+    expect(scrolled).toEqual([opened()[0]]);
+    fireEvent.click(screen.getByRole('button', { name: 'Rows' }));
+    expect([...opened()].map((cell) => cell.textContent)).toEqual(['SudProposed2 of 3 legs']);
+  });
+
+  it('opens the tab as usual on an instance it does not hold', async () => {
+    const scrolled = renderOpened(id(55));
+    await screen.findByText('3 instances');
+    expect(opened()).toHaveLength(0);
+    expect(scrolled).toHaveLength(0);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});

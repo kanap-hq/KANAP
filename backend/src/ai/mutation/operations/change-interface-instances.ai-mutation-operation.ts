@@ -38,11 +38,11 @@ const FIELDS: Record<typeof ACTIONS[number], string[]> = {
   delete_instance: ['instance'], create_binding: ['instance', 'leg', 'source', 'target'], update_binding: ['instance', 'leg', 'source', 'target'],
   delete_binding: ['instance', 'leg'],
 };
-/** A binding of the sharing model stays on the screen until Kad writes the sharing (the next lot). */
+/** A binding of the sharing model is not changed here: `change_interface_sharing` attaches it, the Environments tab does the rest. */
 const SHARED = (leg: string) => `The ${leg} binding of this instance uses a shared configuration or a shared leg: it is changed on the Environments tab `
   + 'of the interface; nothing was prepared.';
 
-const END = z.object({
+export const END = z.object({
   application: z.string().trim().min(1).describe('The application of this end: its APP-n reference or its exact name.'),
   environment: z.enum(ENVIRONMENTS).optional()
     .describe('The environment of the deployment. Left out: the environment of the instance. A QA instance on Prod deployments names prod here.'),
