@@ -4,9 +4,8 @@ import { validate as isUuid } from 'uuid';
 import { readDeploymentDesignations, type DeploymentDesignation } from '../app-instances/deployment-designation';
 import { moduleRightRequired } from '../auth/module-right-required';
 import {
-  hasInterfaceInstanceFilter, interfaceInstanceSelectionSql, readKeptInterfaceInstances, type InterfaceEndRole, type InterfaceInstanceSelection,
+  hasInterfaceInstanceFilter, readKeptInterfaceInstances, type InterfaceEndRole, type InterfaceInstanceSelection,
 } from './interface-instance-selection';
-import { effectiveBindingValue, sharedConfigJoin } from './interface-usage-read';
 import { assertInterfaceUsageReader, ENVIRONMENTS, type InterfaceUsageReader } from './services/interfaces-base.service';
 
 /** The reader may read applications, and the application exists in its tenant. */
@@ -52,6 +51,123 @@ export type ApplicationInterfaceEntry = {
   integration_tools: Array<{ id: string; name: string }>;
 };
 
+type Lookup = { rows: <T>(sql: string, ids: Iterable<string | null | undefined>, ...more: unknown[]) => Promise<T[]> };
+/** `SELECT ... WHERE tenant_id = $1 AND ... = ANY($2)` for the ids given, none read without one. */
+function lookup(mg: EntityManager, tenantId: string): Lookup {
+  return {
+    rows: async (sql, ids, ...more) => {
+      const wanted = [...new Set([...ids].filter((id): id is string => !!id))];
+      return wanted.length ? mg.query(sql, [tenantId, wanted, ...more]) : [];
+    },
+  };
+}
+type InterfaceRow = Omit<ApplicationInterfaceEntry, 'interface_instance_id' | 'interface_instance_name' | 'environment' | 'deployment' | 'roles'
+  | 'integration_tools' | 'via_middleware'> & { route_via_middleware: boolean; is_middleware: boolean; is_integration_tool: boolean };
+type ApplicationEnd = { interface_id: string; interface_instance_id: string; interface_instance_name: string | null; environment: string;
+  app_instance_id: string; role: InterfaceEndRole | null; tool_id: string | null; tool_name: string | null };
+
+/**
+ * The interfaces an application's tab lists, by name: those of its business ends, and those with a usage (on an existing
+ * leg) that names one of its deployments, has it as integration tool, or belongs to an interface declaring it as middleware.
+ * One table at a time by ids: joined, a planner with stale statistics scans the usages of the workspace for each interface.
+ */
+export async function readApplicationInterfaceRows(mg: EntityManager, tenantId: string, appId: string): Promise<InterfaceRow[]> {
+  const { rows } = lookup(mg, tenantId);
+  const deployments = await rows<{ id: string }>('SELECT s.id FROM app_instances s WHERE s.tenant_id = $1 AND s.application_id = ANY($2::uuid[])', [appId]);
+  const ends = await rows<{ id: string; interface_id: string; interface_leg_id: string }>(`SELECT b.id, b.interface_id, b.interface_leg_id
+    FROM interface_bindings b WHERE b.tenant_id = $1 AND (b.source_instance_id = ANY($2::uuid[]) OR b.target_instance_id = ANY($2::uuid[]))`,
+  deployments.map((d) => d.id));
+  const configs = await rows<{ id: string }>(`SELECT c.id FROM interface_shared_configs c
+    WHERE c.tenant_id = $1 AND c.integration_tool_application_id = ANY($2::uuid[])`, [appId]);
+  const tooled: Array<{ id: string; interface_id: string; interface_leg_id: string }> = await mg.query(`SELECT b.id, b.interface_id, b.interface_leg_id
+    FROM interface_bindings b WHERE b.tenant_id = $1 AND ((b.shared_config_id IS NULL AND b.integration_tool_application_id = $2)
+      OR b.shared_config_id = ANY($3::uuid[]))`, [tenantId, appId, configs.map((c) => c.id)]);
+  const declaring = new Set((await rows<{ interface_id: string }>(`SELECT m.interface_id FROM interface_middleware_applications m
+    WHERE m.tenant_id = $1 AND m.application_id = ANY($2::uuid[])`, [appId])).map((m) => m.interface_id));
+  const ofDeclaring = await rows<{ id: string; interface_id: string; interface_leg_id: string }>(`SELECT b.id, b.interface_id, b.interface_leg_id
+    FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])`, declaring);
+  const usages = [...ends, ...tooled, ...ofDeclaring];
+  const legs = new Set((await rows<{ id: string }>('SELECT l.id FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
+    usages.map((b) => b.interface_leg_id))).map((l) => l.id));
+  const byUsage = new Set(usages.filter((b) => legs.has(b.interface_leg_id)).map((b) => b.interface_id));
+  const business = await rows<{ id: string }>(`SELECT i.id FROM interfaces i
+    WHERE i.tenant_id = $1 AND (i.source_application_id = ANY($2::uuid[]) OR i.target_application_id = ANY($2::uuid[]))`, [appId]);
+  const found = await rows<{ id: string; interface_reference: string | null; interface_id: string | null; name: string;
+    source_application_id: string | null; target_application_id: string | null; integration_route_type: string }>(`SELECT i.id, i.interface_reference,
+      i.interface_id, i.name, i.source_application_id, i.target_application_id, i.integration_route_type
+    FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) ORDER BY lower(i.name), i.id`, [...business.map((i) => i.id), ...byUsage]);
+  const links = await rows<{ interface_id: string; application_id: string }>(`SELECT m.interface_id, m.application_id
+    FROM interface_middleware_applications m WHERE m.tenant_id = $1 AND m.interface_id = ANY($2::uuid[])`, found.map((i) => i.id));
+  const applications = await rows<{ id: string; name: string; sequential_id: string | null }>(`SELECT a.id, a.name, a.sequential_id
+    FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[]) ORDER BY a.name, a.id`,
+  [...found.flatMap((i) => [i.source_application_id, i.target_application_id]), ...links.map((m) => m.application_id)]);
+  const at = new Map(applications.map((a, i) => [a.id, { ...a, at: i }]));
+  const tools = new Set(tooled.map((b) => b.interface_id));
+  const linked = new Map<string, Array<{ id: string; name: string; at: number }>>();
+  for (const m of links) {
+    const application = at.get(m.application_id);
+    if (!application) continue;
+    if (!linked.has(m.interface_id)) linked.set(m.interface_id, []);
+    linked.get(m.interface_id)!.push(application);
+  }
+  return found.map((i) => {
+    const [sa, ta] = [at.get(i.source_application_id ?? ''), at.get(i.target_application_id ?? '')];
+    const middleware = (linked.get(i.id) ?? []).sort((a, b) => a.at - b.at);
+    return {
+      id: i.id, interface_reference: i.interface_reference, interface_id: i.interface_id, name: i.name,
+      source_application_id: sa?.id ?? null, source_application_name: sa?.name ?? null, source_application_reference: sa?.sequential_id ?? null,
+      target_application_id: ta?.id ?? null, target_application_name: ta?.name ?? null, target_application_reference: ta?.sequential_id ?? null,
+      middleware_application_ids: middleware.map((a) => a.id), middleware_application_names: middleware.map((a) => a.name),
+      route_via_middleware: i.integration_route_type == null ? null as unknown as boolean : i.integration_route_type === 'via_middleware', is_middleware: declaring.has(i.id), is_integration_tool: tools.has(i.id),
+    };
+  });
+}
+
+/**
+ * The ends of the usages of `interfaceIds` that are deployments of the application: the usage's instance in its
+ * attachment, the deployment, its role on the local leg, the effective integration tool; under a selection, only the
+ * instances `kept`. One table at a time by ids.
+ */
+export async function readApplicationEnds(
+  mg: EntityManager, tenantId: string, appId: string, interfaceIds: string[], kept: Set<string> | null,
+): Promise<ApplicationEnd[]> {
+  const { rows } = lookup(mg, tenantId);
+  const usages = await rows<{ interface_id: string; interface_instance_id: string | null; environment: string; interface_leg_id: string;
+    source_instance_id: string | null; target_instance_id: string | null; shared_config_id: string | null; integration_tool_application_id: string | null }>(
+    `SELECT b.interface_id, b.interface_instance_id, b.environment, b.interface_leg_id, b.source_instance_id, b.target_instance_id,
+            b.shared_config_id, b.integration_tool_application_id
+       FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])`, interfaceIds);
+  const deployments = new Map((await rows<{ id: string; application_id: string }>(
+    'SELECT s.id, s.application_id FROM app_instances s WHERE s.tenant_id = $1 AND s.id = ANY($2::uuid[])',
+    usages.flatMap((b) => [b.source_instance_id, b.target_instance_id]))).map((d) => [d.id, d]));
+  const mine = usages.filter((b) => [b.source_instance_id, b.target_instance_id].some((id) => deployments.get(id ?? '')?.application_id === appId));
+  const paths = new Map((await rows<{ id: string; interface_id: string; environment: string; name: string | null }>(
+    'SELECT p.id, p.interface_id, p.environment, p.name FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[])',
+    mine.map((b) => b.interface_instance_id))).map((p) => [p.id, p]));
+  const legs = new Map((await rows<{ id: string; interface_id: string; from_role: InterfaceEndRole; to_role: InterfaceEndRole }>(
+    'SELECT l.id, l.interface_id, l.from_role, l.to_role FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
+    mine.map((b) => b.interface_leg_id))).map((l) => [l.id, l]));
+  const configs = new Map((await rows<{ id: string; integration_tool_application_id: string | null }>(
+    'SELECT c.id, c.integration_tool_application_id FROM interface_shared_configs c WHERE c.tenant_id = $1 AND c.id = ANY($2::uuid[])',
+    mine.map((b) => b.shared_config_id))).map((c) => [c.id, c]));
+  const toolOf = (b: (typeof mine)[number]) => (b.shared_config_id == null ? b.integration_tool_application_id
+    : configs.get(b.shared_config_id)?.integration_tool_application_id ?? null);
+  const tools = new Map((await rows<{ id: string; name: string }>('SELECT a.id, a.name FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])',
+    mine.map(toolOf))).map((a) => [a.id, a]));
+  return mine.flatMap((b) => {
+    const path = paths.get(b.interface_instance_id ?? '');
+    if (!path || path.interface_id !== b.interface_id || path.environment !== b.environment || (kept && !kept.has(path.id))) return [];
+    const found = legs.get(b.interface_leg_id);
+    const leg = found?.interface_id === b.interface_id ? found : undefined;
+    const tool = tools.get(toolOf(b) ?? '');
+    return ([[b.source_instance_id, leg?.from_role], [b.target_instance_id, leg?.to_role]] as const).flatMap(([id, role]) => {
+      const d = deployments.get(id ?? '');
+      return d?.application_id === appId ? [{ interface_id: b.interface_id, interface_instance_id: path.id, interface_instance_name: path.name,
+        environment: path.environment, app_instance_id: d.id, role: role ?? null, tool_id: tool?.id ?? null, tool_name: tool?.name ?? null }] : [];
+    });
+  });
+}
+
 /**
  * The interfaces of an application: one entry per interface, interface instance and deployment of the application
  * that is an end of one of the instance's usages. An interface the historical tab lists without such a usage (an
@@ -66,66 +182,11 @@ export async function readApplicationInterfaces(
   selection?: InterfaceInstanceSelection,
 ): Promise<{ items: ApplicationInterfaceEntry[] }> {
   const appId = await openApplication(mg, tenantId, reader, applicationId);
-  const tool = effectiveBindingValue('integration_tool_application_id');
-  const interfaces: Array<Omit<ApplicationInterfaceEntry, 'interface_instance_id' | 'interface_instance_name'
-    | 'environment' | 'deployment' | 'roles' | 'integration_tools' | 'via_middleware'>
-    & { route_via_middleware: boolean; is_middleware: boolean; is_integration_tool: boolean }> = await mg.query(
-    `SELECT i.id, i.interface_reference, i.interface_id, i.name,
-            sa.id AS source_application_id, sa.name AS source_application_name, sa.sequential_id AS source_application_reference,
-            ta.id AS target_application_id, ta.name AS target_application_name, ta.sequential_id AS target_application_reference,
-            ARRAY(SELECT mw.application_id::text FROM interface_middleware_applications mw
-                    JOIN applications mwa ON mwa.tenant_id = mw.tenant_id AND mwa.id = mw.application_id
-                   WHERE mw.tenant_id = i.tenant_id AND mw.interface_id = i.id ORDER BY mwa.name, mwa.id) AS middleware_application_ids,
-            ARRAY(SELECT mwa.name FROM interface_middleware_applications mw
-                    JOIN applications mwa ON mwa.tenant_id = mw.tenant_id AND mwa.id = mw.application_id
-                   WHERE mw.tenant_id = i.tenant_id AND mw.interface_id = i.id ORDER BY mwa.name, mwa.id) AS middleware_application_names,
-            i.integration_route_type = 'via_middleware' AS route_via_middleware,
-            EXISTS (SELECT 1 FROM interface_middleware_applications mw
-                     WHERE mw.tenant_id = i.tenant_id AND mw.interface_id = i.id AND mw.application_id = $2) AS is_middleware,
-            EXISTS (SELECT 1 FROM interface_bindings b ${sharedConfigJoin}
-                     WHERE b.tenant_id = i.tenant_id AND b.interface_id = i.id AND ${tool} = $2) AS is_integration_tool
-       FROM interfaces i
-       LEFT JOIN applications sa ON sa.tenant_id = i.tenant_id AND sa.id = i.source_application_id
-       LEFT JOIN applications ta ON ta.tenant_id = i.tenant_id AND ta.id = i.target_application_id
-      WHERE i.tenant_id = $1
-        AND (i.source_application_id = $2 OR i.target_application_id = $2
-          OR EXISTS (SELECT 1 FROM interface_bindings b
-               JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
-               LEFT JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
-               LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
-               ${sharedConfigJoin}
-              WHERE b.tenant_id = i.tenant_id AND b.interface_id = i.id
-                AND ($2 IN (s.application_id, t.application_id) OR ${tool} = $2
-                  OR EXISTS (SELECT 1 FROM interface_middleware_applications mw
-                              WHERE mw.tenant_id = i.tenant_id AND mw.interface_id = i.id AND mw.application_id = $2))))
-      ORDER BY lower(i.name), i.id`,
-    [tenantId, appId],
-  );
+  const interfaces = await readApplicationInterfaceRows(mg, tenantId, appId);
   if (!interfaces.length) return { items: [] };
-
-  const params: unknown[] = [tenantId, appId, interfaces.map((row) => row.id)];
-  const bind = (value: unknown) => `$${params.push(value)}`;
   const filtered = selection != null && hasInterfaceInstanceFilter(selection);
-  const kept = filtered
-    ? `AND p.id IN (SELECT kept.interface_instance_id FROM (${interfaceInstanceSelectionSql('$1', selection, bind, '$3')}) kept)`
-    : '';
-  const ends: Array<{ interface_id: string; interface_instance_id: string; interface_instance_name: string | null;
-    environment: string; app_instance_id: string; role: InterfaceEndRole | null; tool_id: string | null; tool_name: string | null }> = await mg.query(
-    `SELECT b.interface_id, p.id AS interface_instance_id, p.name AS interface_instance_name, p.environment,
-            e.app_instance_id, e.role, tool.id AS tool_id, tool.name AS tool_name
-       FROM interface_bindings b
-       JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
-             AND p.interface_id = b.interface_id AND p.environment = b.environment
-       LEFT JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id AND l.interface_id = b.interface_id
-       ${sharedConfigJoin}
-       LEFT JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
-       LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
-       CROSS JOIN LATERAL (VALUES (s.id, s.application_id, l.from_role), (t.id, t.application_id, l.to_role))
-             AS e(app_instance_id, application_id, role)
-       LEFT JOIN applications tool ON tool.tenant_id = b.tenant_id AND tool.id = ${tool}
-      WHERE b.tenant_id = $1 AND e.application_id = $2 AND b.interface_id = ANY($3::uuid[]) ${kept}`,
-    params,
-  );
+  const kept = filtered ? new Set((await readKeptInterfaceInstances(mg, tenantId, selection!, interfaces.map((row) => row.id))).map((row) => row.id)) : null;
+  const ends = await readApplicationEnds(mg, tenantId, appId, interfaces.map((row) => row.id), kept);
   const designations = await readDeploymentDesignations(mg, tenantId, ends.map((end) => end.app_instance_id));
 
   type Found = (typeof ends)[number] & { roles: Set<InterfaceEndRole>; tools: Map<string, string> };
@@ -281,6 +342,54 @@ async function readKeptUsages(mg: EntityManager, tenantId: string, appId: string
   return { bindingIds, lineIds: [...lineIds] };
 }
 
+/** A line of the inventory before its order: `key` is the definition or the private leg. */
+type InventoryLine = { kind: MiddlewareLegLine['kind']; shared_leg_id: string | null; shared_leg_name: string | null; interface_leg_id: string | null;
+  leg_type: 'extract' | 'load'; interface_id: string | null; interface_reference: string | null; interface_name: string | null;
+  business_id: string | null; label: string; key: string };
+
+/**
+ * The private extract or load legs of the inventory of `appId`: a usage runs them through a deployment of it, or, without
+ * any usage, their interface declares it alone. One table at a time by ids.
+ */
+async function readPrivateLegLines(mg: EntityManager, tenantId: string, appId: string): Promise<InventoryLine[]> {
+  const deployments = new Set<string>((await mg.query('SELECT s.id FROM app_instances s WHERE s.tenant_id = $1 AND s.application_id = $2',
+    [tenantId, appId])).map((row: { id: string }) => row.id));
+  const through: Array<{ interface_id: string; interface_leg_id: string; source_instance_id: string; target_instance_id: string }> = deployments.size
+    ? await mg.query(`SELECT b.interface_id, b.interface_leg_id, b.source_instance_id, b.target_instance_id FROM interface_bindings b
+        WHERE b.tenant_id = $1 AND (b.source_instance_id = ANY($2::uuid[]) OR b.target_instance_id = ANY($2::uuid[]))`, [tenantId, [...deployments]]) : [];
+  const declaring: string[] = (await mg.query('SELECT m.interface_id FROM interface_middleware_applications m WHERE m.tenant_id = $1 AND m.application_id = $2',
+    [tenantId, appId])).map((row: { interface_id: string }) => row.interface_id);
+  const alone = new Set(declaring);
+  for (const row of declaring.length ? await mg.query(`SELECT m.interface_id FROM interface_middleware_applications m
+    WHERE m.tenant_id = $1 AND m.interface_id = ANY($2::uuid[]) AND m.application_id <> $3`, [tenantId, declaring, appId]) : []) alone.delete(row.interface_id);
+  const legs: Array<{ id: string; interface_id: string; leg_type: 'extract' | 'load' }> = await mg.query(
+    `SELECT l.id, l.interface_id, l.leg_type FROM interface_legs l WHERE l.tenant_id = $1 AND l.shared_leg_id IS NULL
+        AND l.leg_type IN ('extract', 'load') AND (l.id = ANY($2::uuid[]) OR l.interface_id = ANY($3::uuid[]))`,
+    [tenantId, [...new Set(through.map((row) => row.interface_leg_id))], [...alone]]);
+  const legOf = new Map(legs.map((leg) => [leg.id, leg]));
+  const runs = new Set(through.filter((row) => {
+    const leg = legOf.get(row.interface_leg_id);
+    return leg?.interface_id === row.interface_id && deployments.has(leg.leg_type === 'extract' ? row.target_instance_id : row.source_instance_id);
+  }).map((row) => row.interface_leg_id));
+  const loose = legs.filter((leg) => !runs.has(leg.id) && alone.has(leg.interface_id)).map((leg) => leg.id);
+  const bound = new Set((loose.length ? await mg.query(
+    'SELECT b.interface_leg_id, b.interface_id FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_leg_id = ANY($2::uuid[])', [tenantId, loose],
+  ) : []).filter((row: { interface_leg_id: string; interface_id: string }) => legOf.get(row.interface_leg_id)?.interface_id === row.interface_id)
+    .map((row: { interface_leg_id: string }) => row.interface_leg_id));
+  const chosen = legs.filter((leg) => runs.has(leg.id) || (alone.has(leg.interface_id) && !bound.has(leg.id)));
+  const interfaces = new Map<string, { id: string; interface_reference: string | null; name: string; source_application_id: string | null;
+    target_application_id: string | null }>((chosen.length ? await mg.query(
+    `SELECT i.id, i.interface_reference, i.name, i.source_application_id, i.target_application_id FROM interfaces i
+      WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, [tenantId, [...new Set(chosen.map((leg) => leg.interface_id))]]) : [])
+    .map((row: any) => [row.id, row]));
+  return chosen.flatMap((leg) => {
+    const intf = interfaces.get(leg.interface_id);
+    return intf ? [{ kind: 'private_leg' as const, shared_leg_id: null, shared_leg_name: null, interface_leg_id: leg.id, leg_type: leg.leg_type,
+      interface_id: intf.id, interface_reference: intf.interface_reference, interface_name: intf.name,
+      business_id: leg.leg_type === 'extract' ? intf.source_application_id : intf.target_application_id, label: intf.name, key: leg.id }] : [];
+  });
+}
+
 /**
  * The "Legs" inventory of a middleware application: one line per definition of this middleware, with or without
  * flow or configuration, and one line per private extract or load leg that a usage runs through a deployment of this
@@ -297,103 +406,130 @@ export async function readMiddlewareLegInventory(
   if (!Number.isInteger(limit) || limit < 1 || limit > 500 || !Number.isInteger(offset) || offset < 0) {
     throw new BadRequestException('A page needs a limit from 1 to 500 and an offset from 0.');
   }
-  const middlewareEnd = "CASE l.leg_type WHEN 'extract' THEN b.target_instance_id ELSE b.source_instance_id END";
-  const legBinding = 'b.tenant_id = l.tenant_id AND b.interface_id = l.interface_id AND b.interface_leg_id = l.id';
-  const declared = (condition: string) => `EXISTS (SELECT 1 FROM interface_middleware_applications mw
-    WHERE mw.tenant_id = l.tenant_id AND mw.interface_id = l.interface_id AND ${condition})`;
   const filtered = filters.selection != null && hasInterfaceInstanceFilter(filters.selection);
   const kept = filtered ? await readKeptUsages(mg, tenantId, appId, filters.selection!) : null;
   if (kept && !kept.lineIds.length) return { items: [], total: 0 };
-  const params: unknown[] = [tenantId, appId, limit, offset, filters.definitionId ?? null,
-    filters.side ? (filters.side === 'source' ? 'extract' : 'load') : null, filters.businessApplicationId ?? null,
-    filters.q?.trim().toLowerCase() || null, kept?.lineIds ?? null];
-  const found = (text: string) => `strpos(lower(${text}), $8) > 0`;
-  const [{ total, lines }]: Array<{ total: number; lines: Array<{
-    kind: MiddlewareLegLine['kind']; shared_leg_id: string | null; shared_leg_name: string | null;
-    interface_leg_id: string | null; leg_type: 'extract' | 'load'; interface_id: string | null;
-    interface_reference: string | null; interface_name: string | null;
-    business_application_id: string | null; business_application_name: string | null }> }> = await mg.query(
-    `WITH line AS (
-       SELECT 'definition' AS kind, sl.id AS shared_leg_id, sl.name AS shared_leg_name, NULL::uuid AS interface_leg_id,
-              NULL::uuid AS interface_id, sl.leg_type, sl.business_application_id AS business_id, sl.name AS label
-         FROM interface_shared_legs sl
-        WHERE sl.tenant_id = $1 AND sl.middleware_application_id = $2 AND ($5::uuid IS NULL OR sl.id = $5)
-       UNION ALL
-       SELECT 'private_leg', NULL, NULL, l.id, i.id, l.leg_type,
-              CASE l.leg_type WHEN 'extract' THEN i.source_application_id ELSE i.target_application_id END, i.name
-         FROM interface_legs l
-         JOIN interfaces i ON i.tenant_id = l.tenant_id AND i.id = l.interface_id
-        WHERE l.tenant_id = $1 AND l.shared_leg_id IS NULL AND l.leg_type IN ('extract', 'load') AND $5::uuid IS NULL
-          AND (EXISTS (SELECT 1 FROM interface_bindings b
-                 JOIN app_instances m ON m.tenant_id = b.tenant_id AND m.id = ${middlewareEnd}
-                WHERE ${legBinding} AND m.application_id = $2)
-            OR (NOT EXISTS (SELECT 1 FROM interface_bindings b WHERE ${legBinding})
-              AND ${declared('mw.application_id = $2')} AND NOT ${declared('mw.application_id <> $2')}))
-     ), ordered AS (
-       SELECT line.kind, line.shared_leg_id, line.shared_leg_name, line.interface_leg_id, line.leg_type, line.interface_id,
-              i.interface_reference, i.name AS interface_name, a.id AS business_application_id, a.name AS business_application_name,
-              row_number() OVER (ORDER BY lower(a.name) NULLS LAST, a.id, line.leg_type, lower(line.label), line.kind,
-                COALESCE(line.shared_leg_id, line.interface_leg_id)) AS position
-         FROM line
-         LEFT JOIN applications a ON a.tenant_id = $1 AND a.id = line.business_id
-         LEFT JOIN interfaces i ON i.tenant_id = $1 AND i.id = line.interface_id
-        WHERE ($6::text IS NULL OR line.leg_type = $6) AND ($7::uuid IS NULL OR line.business_id = $7)
-          AND ($8::text IS NULL OR ${found("concat_ws(' ', line.label, i.interface_reference, i.name, a.name)")}
-            OR EXISTS (SELECT 1 FROM interface_legs ql JOIN interfaces qi ON qi.tenant_id = ql.tenant_id AND qi.id = ql.interface_id
-                        WHERE ql.tenant_id = $1 AND ql.shared_leg_id = line.shared_leg_id
-                          AND ${found("concat_ws(' ', qi.interface_reference, qi.name)")}))
-          AND ($9::uuid[] IS NULL OR COALESCE(line.shared_leg_id, line.interface_leg_id) = ANY($9::uuid[]))
-     )
-     SELECT (SELECT count(*)::int FROM ordered) AS total,
-            COALESCE((SELECT json_agg(o ORDER BY o.position) FROM (
-              SELECT * FROM ordered ORDER BY position LIMIT $3 OFFSET $4) o), '[]'::json) AS lines`,
-    params,
-  );
+  // The lines, one table at a time by ids, put together here; their search and their order in SQL on their values (the
+  // database's lower() and collation): joined, a planner with stale statistics reads the interfaces for each leg.
+  const definitions: Array<{ id: string; name: string; leg_type: 'extract' | 'load'; business_application_id: string }> = await mg.query(
+    `SELECT sl.id, sl.name, sl.leg_type, sl.business_application_id FROM interface_shared_legs sl
+      WHERE sl.tenant_id = $1 AND sl.middleware_application_id = $2 AND ($3::uuid IS NULL OR sl.id = $3)`, [tenantId, appId, filters.definitionId ?? null]);
+  const candidates: InventoryLine[] = definitions.map((row) => ({ kind: 'definition', shared_leg_id: row.id, shared_leg_name: row.name,
+    interface_leg_id: null, leg_type: row.leg_type, interface_id: null, interface_reference: null, interface_name: null,
+    business_id: row.business_application_id, label: row.name, key: row.id }));
+  if (!filters.definitionId) candidates.push(...await readPrivateLegLines(mg, tenantId, appId));
+  const businessIds = [...new Set(candidates.flatMap((line) => line.business_id ?? []))];
+  const businessOf = new Map<string, { id: string; name: string }>((businessIds.length ? await mg.query(
+    'SELECT a.id, a.name FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])', [tenantId, businessIds]) : [])
+    .map((row: { id: string; name: string }) => [row.id, row]));
+  const legType = filters.side ? (filters.side === 'source' ? 'extract' : 'load') : null;
+  const keptLines = kept ? new Set(kept.lineIds) : null;
+  let chosen = candidates.filter((line) => (!legType || line.leg_type === legType)
+    && (!filters.businessApplicationId || line.business_id === filters.businessApplicationId) && (!keptLines || keptLines.has(line.key)));
+  const q = filters.q?.trim().toLowerCase() || null;
+  if (q && chosen.length) {
+    // The line's text, or for a definition the reference and name of an interface whose leg uses it.
+    const texts: Array<[string, string]> = chosen.map((line) => [line.key, [line.label, line.interface_reference, line.interface_name,
+      businessOf.get(line.business_id ?? '')?.name].filter((part) => part != null).join(' ')]);
+    const used = chosen.flatMap((line) => line.shared_leg_id ?? []);
+    const legs: Array<{ shared_leg_id: string; interface_id: string }> = used.length ? await mg.query(
+      'SELECT l.shared_leg_id, l.interface_id FROM interface_legs l WHERE l.tenant_id = $1 AND l.shared_leg_id = ANY($2::uuid[])', [tenantId, used]) : [];
+    const interfaces = new Map<string, { interface_reference: string | null; name: string }>((legs.length ? await mg.query(
+      'SELECT i.id, i.interface_reference, i.name FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])',
+      [tenantId, [...new Set(legs.map((leg) => leg.interface_id))]]) : []).map((row: any) => [row.id, row]));
+    for (const leg of legs) {
+      const intf = interfaces.get(leg.interface_id);
+      if (intf) texts.push([leg.shared_leg_id, [intf.interface_reference, intf.name].filter((part) => part != null).join(' ')]);
+    }
+    const matched = new Set((await mg.query('SELECT DISTINCT x.k FROM unnest($1::text[], $2::text[]) x(k, t) WHERE strpos(lower(x.t), $3) > 0',
+      [texts.map(([key]) => key), texts.map(([, text]) => text), q])).map((row: { k: string }) => row.k));
+    chosen = chosen.filter((line) => matched.has(line.key));
+  }
+  const total = chosen.length;
+  const byKey = new Map(chosen.map((line) => [line.key, line]));
+  const app = (line: InventoryLine) => businessOf.get(line.business_id ?? '') ?? null;
+  const lines: Array<Omit<InventoryLine, 'business_id' | 'label' | 'key'> & { business_application_id: string | null;
+    business_application_name: string | null }> = total ? (await mg.query(
+    `SELECT x.k FROM unnest($1::text[], $2::text[], $3::uuid[], $4::text[], $5::text[], $6::text[]) x(k, app_name, app_id, leg_type, label, kind)
+      ORDER BY lower(x.app_name) NULLS LAST, x.app_id, x.leg_type, lower(x.label), x.kind, x.k::uuid LIMIT $7 OFFSET $8`,
+    [chosen.map((line) => line.key), chosen.map((line) => app(line)?.name ?? null), chosen.map((line) => app(line)?.id ?? null),
+      chosen.map((line) => line.leg_type), chosen.map((line) => line.label), chosen.map((line) => line.kind), limit, offset],
+  )).map(({ k }: { k: string }) => {
+    const { business_id: _business, label: _label, key: _key, ...line } = byKey.get(k)!;
+    const application = app(byKey.get(k)!);
+    return { ...line, business_application_id: application?.id ?? null, business_application_name: application?.name ?? null };
+  }) : [];
   if (!lines.length) return { items: [], total };
 
   const definitionIds = lines.flatMap((line) => line.shared_leg_id ?? []);
   const privateLegIds = lines.flatMap((line) => line.interface_leg_id ?? []);
-  const configs: Array<{ id: string; shared_leg_id: string; source_instance_id: string; target_instance_id: string;
-    status: string }> = definitionIds.length ? await mg.query(
+  // The usages of the lines, one table at a time by ids, put together here: joined, a planner with stale statistics (a
+  // bulk import read at once) scans a whole table for each row.
+  const legs: Array<{ id: string; interface_id: string; shared_leg_id: string | null; leg_type: string }> = await mg.query(
+    `SELECT l.id, l.interface_id, l.shared_leg_id, l.leg_type FROM interface_legs l
+      WHERE l.tenant_id = $1 AND (l.shared_leg_id = ANY($2::uuid[]) OR (l.shared_leg_id IS NULL AND l.id = ANY($3::uuid[])))`,
+    [tenantId, definitionIds, privateLegIds]);
+  const legOf = new Map(legs.map((row) => [row.id, row]));
+  const bindings: Array<{ id: string; interface_id: string; interface_leg_id: string; interface_instance_id: string | null; environment: string;
+    shared_config_id: string | null; source_instance_id: string; target_instance_id: string; status: string | null;
+    environment_rank: string; position: string }> = (legs.length ? await mg.query(
+    `SELECT b.id, b.interface_id, b.interface_leg_id, b.interface_instance_id, b.environment, b.shared_config_id, b.source_instance_id,
+            b.target_instance_id, b.status, row_number() OVER (ORDER BY b.created_at, b.id) AS position,
+            dense_rank() OVER (ORDER BY array_position($3::text[], b.environment::text) NULLS LAST, b.environment) AS environment_rank
+       FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_leg_id = ANY($2::uuid[])`,
+    [tenantId, [...legOf.keys()], [...ENVIRONMENTS]]) : []).filter((row: any) => legOf.get(row.interface_leg_id)!.interface_id === row.interface_id);
+  const endOf = (row: (typeof bindings)[number]) =>
+    (legOf.get(row.interface_leg_id)!.leg_type === 'extract' ? row.target_instance_id : row.source_instance_id);
+  const privateEnds = [...new Set(bindings.filter((row) => !legOf.get(row.interface_leg_id)!.shared_leg_id).map(endOf))];
+  const endApplication = new Map((privateEnds.length ? await mg.query(
+    'SELECT s.id, s.application_id FROM app_instances s WHERE s.tenant_id = $1 AND s.id = ANY($2::uuid[])', [tenantId, privateEnds],
+  ) : []).map((row: { id: string; application_id: string }) => [row.id, row.application_id]));
+  const keptBindings = kept ? new Set(kept.bindingIds) : null;
+  // Under an instance filter, only the kept usages (none without instance).
+  const own = bindings.filter((row) => (legOf.get(row.interface_leg_id)!.shared_leg_id || endApplication.get(endOf(row)) === appId)
+    && (!keptBindings || keptBindings.has(row.id)));
+  const usedConfigs = [...new Set(own.flatMap((row) => row.shared_config_id ?? []))];
+  const allConfigs: Array<{ id: string; shared_leg_id: string; source_instance_id: string; target_instance_id: string;
+    status: string }> = definitionIds.length || usedConfigs.length ? await mg.query(
     `SELECT sc.id, sc.shared_leg_id, sc.source_instance_id, sc.target_instance_id, sc.status
        FROM interface_shared_configs sc
-      WHERE sc.tenant_id = $1 AND sc.shared_leg_id = ANY($2::uuid[])
+      WHERE sc.tenant_id = $1 AND (sc.shared_leg_id = ANY($2::uuid[]) OR sc.id = ANY($3::uuid[]))
       ORDER BY sc.created_at, sc.id`,
-    [tenantId, definitionIds],
+    [tenantId, definitionIds, usedConfigs],
   ) : [];
-  const flows: Array<{ shared_leg_id: string; interface_id: string; interface_reference: string | null;
-    interface_name: string; bound: boolean }> = definitionIds.length ? await mg.query(
-    `SELECT l.shared_leg_id, i.id AS interface_id, i.interface_reference, i.name AS interface_name,
-            EXISTS (SELECT 1 FROM interface_bindings b WHERE ${legBinding}) AS bound
-       FROM interface_legs l
-       JOIN interfaces i ON i.tenant_id = l.tenant_id AND i.id = l.interface_id
-      WHERE l.tenant_id = $1 AND l.shared_leg_id = ANY($2::uuid[])
-      ORDER BY lower(i.name), i.id, l.id`,
-    [tenantId, definitionIds],
-  ) : [];
-  const usageParams: unknown[] = [tenantId, definitionIds, privateLegIds, appId, [...ENVIRONMENTS], kept?.bindingIds ?? null];
-  const usages: Array<{ id: string; shared_config_id: string | null; leg_shared_leg_id: string | null;
-    interface_leg_id: string; interface_id: string; interface_reference: string | null; interface_name: string;
-    interface_instance_id: string | null; interface_instance_name: string | null; environment: string;
-    source_instance_id: string; target_instance_id: string; status: string | null }> = await mg.query(
-    // Under an instance filter, only the kept usages (none without instance).
-    `SELECT b.id, b.shared_config_id, l.shared_leg_id AS leg_shared_leg_id, l.id AS interface_leg_id,
-            i.id AS interface_id, i.interface_reference, i.name AS interface_name,
-            p.id AS interface_instance_id, p.name AS interface_instance_name, b.environment,
-            b.source_instance_id, b.target_instance_id, ${effectiveBindingValue('status')} AS status
-       FROM interface_bindings b
-       JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id AND l.interface_id = b.interface_id
-       JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
-       LEFT JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
-             AND p.interface_id = b.interface_id AND p.environment = b.environment
-       ${sharedConfigJoin}
-       LEFT JOIN app_instances m ON m.tenant_id = b.tenant_id AND m.id = ${middlewareEnd}
-      WHERE b.tenant_id = $1 AND (l.shared_leg_id = ANY($2::uuid[])
-        OR (l.shared_leg_id IS NULL AND l.id = ANY($3::uuid[]) AND m.application_id = $4)) AND ($6::uuid[] IS NULL OR b.id = ANY($6::uuid[]))
-      ORDER BY lower(i.name), i.id, array_position($5::text[], b.environment::text) NULLS LAST, b.environment,
-               lower(p.name) NULLS FIRST, b.created_at, b.id`,
-    usageParams,
-  );
+  const configs = allConfigs.filter((config) => definitionIds.includes(config.shared_leg_id));
+  const statusOf = new Map(allConfigs.map((config) => [config.id, config.status]));
+  const interfaceIds = [...new Set(legs.map((row) => row.interface_id))];
+  const interfaces: Array<{ id: string; interface_reference: string | null; name: string }> = interfaceIds.length ? await mg.query(
+    'SELECT i.id, i.interface_reference, i.name FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) ORDER BY lower(i.name), i.id',
+    [tenantId, interfaceIds]) : [];
+  const interfaceAt = new Map(interfaces.map((row, at) => [row.id, { ...row, at }]));
+  const instanceIds = [...new Set(own.flatMap((row) => row.interface_instance_id ?? []))];
+  type Path = { id: string; interface_id: string; environment: string; name: string | null; name_rank: string };
+  const instanceOf = new Map<string, Path>((instanceIds.length ? await mg.query(
+    `SELECT p.id, p.interface_id, p.environment, p.name, dense_rank() OVER (ORDER BY lower(p.name)) AS name_rank
+       FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[])`, [tenantId, instanceIds],
+  ) : []).map((row: Path) => [row.id, row]));
+  const ordered = <T>(rows: Array<{ row: T; keys: number[] }>) => rows
+    .sort((a, b) => a.keys.reduce((order, key, i) => order || key - b.keys[i], 0)).map(({ row }) => row);
+  const bound = new Set(bindings.map((row) => row.interface_leg_id));
+  const flows = ordered(legs.filter((leg) => leg.shared_leg_id && interfaceAt.has(leg.interface_id)).sort((a, b) => (a.id < b.id ? -1 : 1))
+    .map((leg, at) => {
+      const intf = interfaceAt.get(leg.interface_id)!;
+      return { row: { shared_leg_id: leg.shared_leg_id!, interface_id: intf.id, interface_reference: intf.interface_reference,
+        interface_name: intf.name, bound: bound.has(leg.id) }, keys: [intf.at, at] };
+    }));
+  const usages = ordered(own.filter((row) => interfaceAt.has(row.interface_id)).map((row) => {
+    const intf = interfaceAt.get(row.interface_id)!;
+    const found = row.interface_instance_id ? instanceOf.get(row.interface_instance_id) : undefined;
+    const path = found && found.interface_id === row.interface_id && found.environment === row.environment ? found : null;
+    return { row: { id: row.id, shared_config_id: row.shared_config_id, leg_shared_leg_id: legOf.get(row.interface_leg_id)!.shared_leg_id,
+      interface_leg_id: row.interface_leg_id, interface_id: intf.id, interface_reference: intf.interface_reference, interface_name: intf.name,
+      interface_instance_id: path?.id ?? null, interface_instance_name: path?.name ?? null, environment: row.environment,
+      source_instance_id: row.source_instance_id, target_instance_id: row.target_instance_id,
+      status: row.shared_config_id ? statusOf.get(row.shared_config_id) ?? null : row.status },
+    keys: [intf.at, Number(row.environment_rank), path?.name != null ? Number(path.name_rank) : 0, Number(row.position)] };
+  }));
   const designations = await readDeploymentDesignations(mg, tenantId,
     [...configs, ...usages].flatMap((row) => [row.source_instance_id, row.target_instance_id]));
   const applications: Array<{ id: string; name: string; reference: string | null }> = designations.size ? await mg.query(

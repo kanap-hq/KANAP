@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
-import { interfaceInstanceCompaniesSql } from '../interface-bindings/interface-instance-companies';
+import { interfaceInstanceCompaniesSql, readInterfaceInstanceCompanies } from '../interface-bindings/interface-instance-companies';
 import { ENVIRONMENTS, type EnvironmentValue } from './services/interfaces-base.service';
 
 /** The role of a usage end, as its local leg states it. */
@@ -253,11 +253,9 @@ export async function readKeptInterfaceInstances(
   }
   if (selection.companyIds.length && instances.length) {
     // The companies of the instances left, computed once for their interfaces.
-    const served = new Set((await mg.query(
-      `SELECT c.interface_instance_id FROM (${interfaceInstanceCompaniesSql('$1', '$2')}) c WHERE c.effective_company_ids && $3::uuid[]`,
-      [tenantId, [...new Set(instances.map((row) => row.interface_id))], selection.companyIds],
-    )).map((row: { interface_instance_id: string }) => row.interface_instance_id));
-    instances = instances.filter((row) => served.has(row.id));
+    const companies = await readInterfaceInstanceCompanies(mg, tenantId, [...new Set(instances.map((row) => row.interface_id))]);
+    const wanted = new Set(selection.companyIds.map((id) => id.toLowerCase()));
+    instances = instances.filter((row) => companies.get(row.id)?.effective_company_ids.some((id) => wanted.has(id)));
   }
   return instances;
 }

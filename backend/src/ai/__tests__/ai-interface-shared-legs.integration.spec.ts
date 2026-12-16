@@ -7,6 +7,7 @@ import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { listSharedLegs, readSharedLegConfigurations, readSharedLegUsages } from '../../interface-shared-legs/interface-shared-legs-read';
 import { setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 import { seedFork, seedTwoSites } from '../../interfaces/__tests__/interface-usage-reference';
+import { assertNoScanPerRow, type Statement } from '../../interfaces/__tests__/plan-scans';
 
 // Kad and the MCP server read the half-interfaces of the middlewares (IF08c-1): the family `interface_shared_legs`, in a
 // list (filters by middleware, business application by name or APP-n, direction, search; sorts; groups) and in a detail
@@ -260,7 +261,8 @@ async function testVolume(h: Harness, runner: QueryRunner, w: World) {
 
 /**
  * 4,000 more usages of Movements and 1,000 more half-interfaces, never analyzed: uncommitted, no statistics see them,
- * and the planner estimates the reads from the small set. The list stays under 2 s; the detail is measured.
+ * and the planner estimates the reads from the small set. No statement of the list scans a table of the model per row,
+ * counted in rows whatever the load; the times are printed.
  */
 async function testStale(h: Harness, runner: QueryRunner, w: World) {
   const c = ctx(runner, w.tenantId, w.reader.id);
@@ -283,13 +285,21 @@ async function testStale(h: Harness, runner: QueryRunner, w: World) {
     integration_pattern, data_format) SELECT $1, 'Bulk leg ' || g, 'load', $2, $3, 'schedule', 'batch', 'csv' FROM generate_series(1, 1000) g`,
   [w.tenantId, w.pharmacy, w.hub]);
   const timed = async (run: () => Promise<any>) => { const t0 = Date.now(); const value = await run(); return { value, ms: Date.now() - t0 }; };
-  const list = await timed(() => h.executor.execute(c, { entity_type: FAMILY, filters: { usage_count: { op: 'gt', value: 100 } } }));
-  const detail = await timed(() => h.executor.executeDetail(c, { entity_type: FAMILY, entity_id: w.extract }));
+  // The statements `run` sends, for the proof of their plan.
+  const captured = async (run: () => Promise<any>) => {
+    const statements: Statement[] = [];
+    const query = runner.query.bind(runner);
+    (runner as any).query = (...args: any[]) => { if (typeof args[0] === 'string') statements.push([args[0], args[1]]); return (query as any)(...args); };
+    try { return { ...await timed(run), statements }; } finally { (runner as any).query = query; }
+  };
+  const list = await captured(() => h.executor.execute(c, { entity_type: FAMILY, filters: { usage_count: { op: 'gt', value: 100 } } }));
+  const detail = await captured(() => h.executor.executeDetail(c, { entity_type: FAMILY, entity_id: w.extract }));
   assert.deepEqual([names(list.value), detail.value.data.usages_total], [['Movements'], detail.value.data.usage_count]);
   assert.ok(detail.value.data.usage_count > 4000);
   console.log(`  ms with 4,000 more usages and 1,000 more half-interfaces, statistics of the small set: list ${list.ms}, detail ${detail.ms}`);
-  // Measured and printed, not asserted: a duration depends on the machine and on the plan of the moment, and a bound
-  // on it fails a run that proves nothing wrong.
+  // The list's counts and the detail's usages are read one table at a time by ids: no scan per row whatever the statistics.
+  console.log(`  list plan: ${await assertNoScanPerRow(w.tenantId, list.statements, 'list', { runner })}`);
+  console.log(`  detail plan: ${await assertNoScanPerRow(w.tenantId, detail.statements, 'detail', { runner })}`);
 }
 
 /** Inside a savepoint: what `run` writes is undone. */
