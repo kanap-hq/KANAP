@@ -2347,7 +2347,7 @@
           "deletes": "Die gemeinsame Konfiguration wird gelöscht.",
           "links_one": "{{count}} Netzwerkverknüpfung wird mit ihr gelöscht.",
           "links_other": "{{count}} Netzwerkverknüpfungen werden mit ihr gelöscht.",
-          "manualRisk": "Eine Verbindung ohne verbleibende Verknüpfung kehrt zum manuellen Risiko zurück.",
+          "deleteNamed": "Gemeinsame Konfiguration {{path}} löschen",
           "inUse": "Diese gemeinsame Konfiguration wird inzwischen verwendet. Machen Sie ihre Verwendungen zuerst unabhängig.",
           "gone": "Diese gemeinsame Konfiguration existiert nicht mehr."
         }
@@ -3924,6 +3924,7 @@
       "application": "Anwendung",
       "usages": "Verwendet von",
       "noUsage": "Keine Schnittstelle verwendet diese Halbschnittstelle.",
+      "gone": "Diese Halbschnittstelle existiert nicht mehr.",
       "interfaceCount_one": "{{count}} Schnittstelle",
       "interfaceCount_other": "{{count}} Schnittstellen",
       "instanceCount_one": "{{count}} Instanz",

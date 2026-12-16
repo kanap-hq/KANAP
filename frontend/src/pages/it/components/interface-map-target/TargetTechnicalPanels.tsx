@@ -15,8 +15,24 @@ const markSx = { ...lineSx, display: 'flex', alignItems: 'center', gap: 0.5, col
 const boxSx = { borderRadius: 1, border: (theme: any) => `1px solid ${theme.palette.divider}`, p: 0.75 } as const;
 const tech = 'pages.interfaceMap.technical';
 
-/** A usage: its interface, its instance (title, attachment), its leg and its gaps in words; a click opens the instance. */
-function UsageCard({ usage, intf }: { usage: TargetMapUsage; intf?: TargetMapInterface }) {
+/** The job name and endpoints of a usage, one line per value set, nothing for an empty one. */
+function ValueLines({ usage }: { usage: TargetMapUsage }) {
+  const { t } = useTranslation(['it']);
+  return (
+    <>
+      {([['pages.interfaceMap.job', usage.env_job_name], ['pages.maps.sourceEndpoint', usage.source_endpoint],
+        ['pages.maps.targetEndpoint', usage.target_endpoint]] as const).filter(([, value]) => value?.trim()).map(([key, value]) => (
+        <Typography key={key} sx={{ ...lineSx, overflowWrap: 'anywhere' }}>{t(key, { value })}</Typography>
+      ))}
+    </>
+  );
+}
+
+/**
+ * A usage: its interface, its instance (title, attachment), its leg, its own values unless its link says them once,
+ * and its gaps in words; a click opens the instance.
+ */
+function UsageCard({ usage, intf, values = true }: { usage: TargetMapUsage; intf?: TargetMapInterface; values?: boolean }) {
   const { t } = useTranslation(['it', 'common']);
   const navigate = useNavigate();
   const name = usage.interface_instance_name?.trim();
@@ -31,11 +47,7 @@ function UsageCard({ usage, intf }: { usage: TargetMapUsage; intf?: TargetMapInt
       <Typography sx={lineSx}>{name || environmentLabel(t, usage.environment)}</Typography>
       {name && <Typography sx={lineSx}>{t('pages.interfaceMap.instances.attachment', { env: environmentLabel(t, usage.environment) })}</Typography>}
       {usage.leg_type && <Typography sx={lineSx}>{legTypeLabel(t, usage.leg_type)}</Typography>}
-      {/* One line per value set, nothing for an empty one. */}
-      {([['pages.interfaceMap.job', usage.env_job_name], ['pages.maps.sourceEndpoint', usage.source_endpoint],
-        ['pages.maps.targetEndpoint', usage.target_endpoint]] as const).filter(([, value]) => value?.trim()).map(([key, value]) => (
-        <Typography key={key} sx={{ ...lineSx, overflowWrap: 'anywhere' }}>{t(key, { value })}</Typography>
-      ))}
+      {values && <ValueLines usage={usage} />}
       {gapKeys(usage, usage.environment).map((key) => (
         <Typography key={key} sx={markSx}>
           <WarningAmberRoundedIcon aria-hidden sx={{ fontSize: 14, color: 'kanap.orange' }} />
@@ -47,7 +59,8 @@ function UsageCard({ usage, intf }: { usage: TargetMapUsage; intf?: TargetMapInt
 }
 
 /**
- * The panel of a link of the technical view: its visible usages (ten shown, the rest counted), then the network
+ * The panel of a link of the technical view: a shared configuration's values once (the same for all its usages),
+ * its visible usages (ten shown, the rest counted, each with its own values when private), then the network
  * connections of its configuration, read once.
  */
 export function TargetEdgePanel({ edge, interfaces, params, heading }: {
@@ -59,11 +72,15 @@ export function TargetEdgePanel({ edge, interfaces, params, heading }: {
   const { t } = useTranslation(['it', 'common']);
   const first = edge.usages[0];
   const ids = new Set(edge.usages.map((usage) => usage.id));
+  const shared = edge.provenance === 'shared';
   return (
     <Stack spacing={0.75}>
       {edge.shared_leg_name && <Typography sx={lineSx}>{t('workspace.interface.instances.halfInterface', { name: edge.shared_leg_name })}</Typography>}
+      {shared && first && <ValueLines usage={first} />}
       <Typography variant="subtitle2">{t(`${tech}.usages`, { count: edge.usage_count })}</Typography>
-      {edge.usages.slice(0, SHOWN_USAGES).map((usage) => <UsageCard key={usage.id} usage={usage} intf={interfaces.get(usage.interface_id)} />)}
+      {edge.usages.slice(0, SHOWN_USAGES).map((usage) => (
+        <UsageCard key={usage.id} usage={usage} intf={interfaces.get(usage.interface_id)} values={!shared} />
+      ))}
       {edge.usages.length > SHOWN_USAGES && (
         <Typography sx={{ ...lineSx, color: 'kanap.text.secondary' }}>{t(`${tech}.moreUsages`, { count: edge.usages.length - SHOWN_USAGES })}</Typography>
       )}

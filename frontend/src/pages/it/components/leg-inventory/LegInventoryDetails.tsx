@@ -1,5 +1,6 @@
 import type React from 'react';
-import { Box, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Box, IconButton, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import type { Theme } from '@mui/material/styles';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import { useTranslation } from 'react-i18next';
@@ -7,8 +8,8 @@ import { Link as RouterLink } from 'react-router-dom';
 import TextTooltip from '../../../../components/workspace/TextTooltip';
 import { MONO_FONT_FAMILY } from '../../../../config/ThemeContext';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
-import DeleteIconButton from '../../../../components/workspace/DeleteIconButton';
 import DeploymentLabel from '../DeploymentLabel';
+import { configurationPath } from './ConfigurationDeletion';
 import type { InventoryCell, InventoryConfiguration, InventoryDeployment, InventoryInterface, LegLine } from './types';
 
 const base = 'workspace.application.legs';
@@ -88,7 +89,7 @@ export default function LegInventoryDetails({ line, interfaceHref, onDelete }: {
   interfaceHref: (id: string) => string;
   onDelete?: (configuration: InventoryConfiguration) => void;
 }) {
-  const { t } = useTranslation(['it']);
+  const { t } = useTranslation(['it', 'common']);
   const empty = !line.configurations.length && !line.private_cells.length && !line.unbound_interfaces.length;
   return (
     <Stack spacing={1.5} sx={{ py: 1, pl: 5 }}>
@@ -109,7 +110,14 @@ export default function LegInventoryDetails({ line, interfaceHref, onDelete }: {
                     {configuration.usage_count ? t(`${base}.usages`, { count: configuration.usage_count }) : (
                       <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
                         <span>{t(`${base}.unused`)}</span>
-                        {onDelete && <DeleteIconButton onClick={() => onDelete(configuration)} />}
+                        {onDelete && (
+                          <TextTooltip title={t('common:buttons.delete')} asChild>
+                            <IconButton size="small" sx={{ p: 0.25, my: -0.25 }} onClick={() => onDelete(configuration)}
+                              aria-label={t(`${base}.deleteConfiguration.deleteNamed`, { path: configurationPath(t, configuration) })}>
+                              <DeleteOutlineIcon sx={{ fontSize: 16 }} />
+                            </IconButton>
+                          </TextTooltip>
+                        )}
                       </Stack>
                     )}
                   </TableCell>

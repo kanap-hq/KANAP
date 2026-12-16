@@ -2347,7 +2347,7 @@
           "deletes": "La configuration partagée est supprimée.",
           "links_one": "{{count}} lien réseau est supprimé avec elle.",
           "links_other": "{{count}} liens réseau sont supprimés avec elle.",
-          "manualRisk": "Une connexion qui n'a plus aucun lien repasse en risque manuel.",
+          "deleteNamed": "Supprimer la configuration partagée {{path}}",
           "inUse": "Cette configuration partagée est désormais employée. Rendez d'abord ses usages indépendants.",
           "gone": "Cette configuration partagée n'existe plus."
         }
@@ -3924,6 +3924,7 @@
       "application": "Application",
       "usages": "Utilisée par",
       "noUsage": "Aucune interface n'utilise cette demi-interface.",
+      "gone": "Cette demi-interface n'existe plus.",
       "interfaceCount_one": "{{count}} interface",
       "interfaceCount_other": "{{count}} interfaces",
       "instanceCount_one": "{{count}} instance",

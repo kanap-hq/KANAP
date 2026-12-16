@@ -15,18 +15,19 @@ const usage = (n: number, values: Partial<TargetMapUsage> = {}): TargetMapUsage 
   leg_type: 'extract', environment: 'prod', source_environment: 'prod', target_environment: 'prod', cross_environment: false,
   outside_interface_instance_environment: false, source_endpoint: null, target_endpoint: null, env_job_name: null, ...values,
 });
-const edge = (usages: TargetMapUsage[]): TargetMapEdge => ({
-  id: `private:${id(50)}`, provenance: 'private', shared_config_id: null, shared_leg_name: null, source_deployment_id: id(60),
+const edge = (usages: TargetMapUsage[], shared = false): TargetMapEdge => ({
+  id: shared ? `shared:${id(70)}` : `private:${id(50)}`, provenance: shared ? 'shared' : 'private',
+  shared_config_id: shared ? id(70) : null, shared_leg_name: shared ? 'Movements' : null, source_deployment_id: id(60),
   target_deployment_id: id(61), source_environment: 'prod', target_environment: 'prod', cross_environment: false,
   outside_interface_instance_environment: false, usage_count: usages.length, usages,
 } as TargetMapEdge);
 const interfaces = new Map([[id(1), { id: id(1), interface_reference: 'INT-4', name: 'Orders' } as TargetMapInterface]]);
 
-function renderPanel(usages: TargetMapUsage[]) {
+function renderPanel(usages: TargetMapUsage[], shared = false) {
   render(
     <ThemeProvider theme={createAppTheme('light')}>
       <MemoryRouter>
-        <TargetEdgePanel edge={edge(usages)} interfaces={interfaces} params={{}} heading="Network connections" />
+        <TargetEdgePanel edge={edge(usages, shared)} interfaces={interfaces} params={{}} heading="Network connections" />
       </MemoryRouter>
     </ThemeProvider>,
   );
@@ -53,6 +54,16 @@ describe('TargetEdgePanel', () => {
 
     renderPanel([usage(4)]);
     expect(screen.queryByText(/Job:|endpoint:/)).toBeNull();
+  });
+
+  it('says the values of a shared configuration once for its link, not on each usage', async () => {
+    const values = { env_job_name: 'MOVE_01', source_endpoint: 'sftp://records/out' };
+    renderPanel([usage(2, values), usage(3, { ...values, interface_instance_name: 'Acceptance', environment: 'qa' })], true);
+    expect(screen.getAllByText('Job: MOVE_01')).toHaveLength(1);
+    expect(screen.getAllByText('Source endpoint: sftp://records/out')).toHaveLength(1);
+    for (const shown of screen.getAllByRole('button', { name: 'INT-4 · Orders' })) {
+      expect(within(shown.parentElement as HTMLElement).queryByText(/Job:|endpoint:/)).toBeNull();
+    }
   });
 
   it('speaks French', async () => {

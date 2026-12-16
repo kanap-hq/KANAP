@@ -15,6 +15,14 @@ export const LEG_INVENTORY_KEY = 'interface-leg-inventory';
 const base = 'workspace.application.legs.deleteConfiguration';
 const IN_USE = 'INTERFACE_SHARED_CONFIG_IN_USE';
 const GONE = 'INTERFACE_SHARED_CONFIG_NOT_FOUND';
+const codeOf = (error: unknown) => (error as { response?: { data?: { code?: string } } } | null)?.response?.data?.code;
+
+/** A configuration by its two deployments, as its line shows them. */
+export function configurationPath(t: (key: string, options?: Record<string, unknown>) => string, configuration: Pick<InventoryConfiguration, 'source_deployment' | 'target_deployment'>) {
+  const end = (deployment: InventoryDeployment | null) => (deployment
+    ? `${deployment.application_name} · ${deploymentLabelFull(t, deployment)}` : t('workspace.application.interfaces.instances.unknownDeployment'));
+  return `${end(configuration.source_deployment)} → ${end(configuration.target_deployment)}`;
+}
 
 /**
  * The deletion of an unused shared configuration, through its preview: the network links deleted with it.
@@ -28,14 +36,11 @@ export function useConfigurationDeletion() {
     void queryClient.invalidateQueries({ queryKey: [LEG_INVENTORY_KEY] });
     void queryClient.invalidateQueries({ queryKey: [SHARED_LEGS_KEY] });
   }, [queryClient]);
-  const change = useInterfaceChange<InterfaceSharingCommand>(reread);
+  // A configuration gone meanwhile in the screen's words; any other refusal through the shared messages.
+  const change = useInterfaceChange<InterfaceSharingCommand>(reread, { describeError: (error) => (codeOf(error) === GONE ? t(`${base}.gone`) : null) });
   const stale = change.errorCode === GONE || change.blockers.some((blocker) => blocker.code === IN_USE);
   React.useEffect(() => { if (stale) reread(); }, [stale, reread]);
 
-  const end = (deployment: InventoryDeployment | null) => (deployment
-    ? `${deployment.application_name} · ${deploymentLabelFull(t, deployment)}` : t('workspace.application.interfaces.instances.unknownDeployment'));
-  const error = !change.errorCode ? change.error
-    : change.errorCode === GONE ? t(`${base}.gone`) : t('components.interfaceChanges.failed');
   const blocker = (item: InterfaceChangeBlocker) => t(item.code === IN_USE ? `${base}.inUse` : 'components.interfaceChanges.failed');
   const effects = (preview: InterfaceSharingChangePreview) => {
     const links = preview.removes.filter((item) => item.table === 'interface_connection_links').length;
@@ -43,7 +48,6 @@ export function useConfigurationDeletion() {
       <Stack spacing={1}>
         <Typography sx={lineSx}>{t(`${base}.deletes`)}</Typography>
         {links > 0 && <Typography sx={lineSx}>{t(`${base}.links`, { count: links })}</Typography>}
-        {links > 0 && <Typography sx={lineSx}>{t(`${base}.manualRisk`)}</Typography>}
       </Stack>
     );
   };
@@ -54,9 +58,9 @@ export function useConfigurationDeletion() {
   };
   const dialog = target && (
     <InterfaceChangeDialog<InterfaceSharingCommand>
-      change={{ ...change, error }}
+      change={change}
       title={t(`${base}.title`)}
-      subtitle={`${end(target.source_deployment)} → ${end(target.target_deployment)}`}
+      subtitle={configurationPath(t, target)}
       confirmLabel={t('common:buttons.delete')}
       confirmVariant="action-danger"
       renderEffects={effects}

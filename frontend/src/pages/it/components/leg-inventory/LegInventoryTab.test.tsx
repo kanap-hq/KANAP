@@ -116,7 +116,7 @@ function renderTab(search = '') {
 function serve(routes: Record<string, unknown>) {
   get.mockImplementation(async (url: string) => {
     if (url === '/interface-shared-legs/inventory') return page();
-    if (url in routes) return { data: routes[url] };
+    if (url in routes) return { data: typeof routes[url] === 'function' ? (routes[url] as () => unknown)() : routes[url] };
     if (url.endsWith('/usages')) return { data: { items: [], unbound_interfaces: [] } };
     if (url.endsWith('/configurations')) return { data: { items: [] } };
     throw refusal(404);
@@ -388,7 +388,8 @@ describe('LegInventoryTab', () => {
     expect(await within(used).findByText('No interface uses this half-interface.')).toBeInTheDocument();
     // A half-interface in use is only shown; its name does not unfold its line.
     expect(within(used).queryByRole('button', { name: 'Delete' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Shared configurations' })).toBeNull();
+    // Read with the rest of the page, hidden while the card is open.
+    expect(screen.queryByRole('heading', { name: 'Shared configurations', hidden: true })).toBeNull();
     fireEvent.keyDown(used, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
@@ -418,7 +419,7 @@ describe('LegInventoryTab', () => {
     fireEvent.click(within(shown).getByRole('button', { name: 'Close' }));
     fireEvent.click(lineRow('Lab results'));
     expect(screen.getByText('Unused')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
     expect(mocks.preview).not.toHaveBeenCalled();
   });
 
@@ -435,14 +436,16 @@ describe('LegInventoryTab', () => {
     await screen.findByText('DPI movements');
     fireEvent.click(lineRow('DPI movements'));
     fireEvent.click(lineRow('Lab results'));
-    // The configuration in use has no deletion.
-    expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(1);
-    fireEvent.click(within(screen.getByText('Unused').closest('tr') as HTMLElement).getByRole('button', { name: 'Delete' }));
+    // The configuration in use has no deletion; the unused one's names its two deployments, with the tooltip Delete.
+    const remove = within(screen.getByText('Unused').closest('tr') as HTMLElement).getByRole('button', { name: 'Delete the shared configuration EAI · Prod → Laboratoire · Prod' });
+    expect(screen.getAllByRole('button', { name: /^Delete the shared configuration/ })).toEqual([remove]);
+    expect(remove.getAttribute('aria-description')).toBe('Delete');
+    fireEvent.click(remove);
     const confirm = await screen.findByRole('dialog', { name: 'Delete the shared configuration' });
     expect(mocks.preview).toHaveBeenCalledWith({ operation: 'delete_shared_config', shared_config_id: CONFIG }, expect.anything());
     expect(within(confirm).getByText('EAI · Prod → Laboratoire · Prod')).toBeInTheDocument();
     expect(await within(confirm).findByText('2 network links are deleted with it.')).toBeInTheDocument();
-    expect(within(confirm).getByText('A connection left without any link goes back to a manual risk.')).toBeInTheDocument();
+    expect(within(confirm).queryByText(/manual risk/)).toBeNull();
     expect(document.body.textContent).not.toMatch(UUID);
     fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(mocks.apply).toHaveBeenCalledWith({ operation: 'delete_shared_config', shared_config_id: CONFIG }, 'fp-1'));
@@ -458,7 +461,7 @@ describe('LegInventoryTab', () => {
     renderTab();
     await screen.findByText('Lab results');
     fireEvent.click(lineRow('Lab results'));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete the shared configuration EAI · Prod → Laboratoire · Prod' }));
     let confirm = await screen.findByRole('dialog', { name: 'Delete the shared configuration' });
     expect(await within(confirm).findByText('This shared configuration is now in use. Make its usages independent first.')).toBeInTheDocument();
     expect(within(confirm).getByRole('button', { name: 'Delete' })).toBeDisabled();
@@ -469,11 +472,72 @@ describe('LegInventoryTab', () => {
 
     mocks.preview.mockRejectedValueOnce(Object.assign(new Error('status 404'), {
       response: { status: 404, data: { code: 'INTERFACE_SHARED_CONFIG_NOT_FOUND', message: 'Shared configuration not found' } } }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete the shared configuration EAI · Prod → Laboratoire · Prod' }));
     confirm = await screen.findByRole('dialog', { name: 'Delete the shared configuration' });
     expect(await within(confirm).findByText('This shared configuration no longer exists.')).toBeInTheDocument();
     expect(screen.queryByText(/not found/)).toBeNull();
     await waitFor(() => expect(inventoryReads()).toBe(3));
+    expect(mocks.apply).not.toHaveBeenCalled();
+  });
+
+  it('says a refusal at the confirmation in its own words: used meanwhile, or a right lost', async () => {
+    mocks.admin.on = true;
+    serve({});
+    const inUse = { code: 'INTERFACE_SHARED_CONFIG_IN_USE', message: 'This configuration is in use. Make its usages independent first.',
+      params: { interfaces: 1, interface_instances: 1 } };
+    mocks.preview.mockImplementationOnce((command: unknown) => Promise.resolve(sharingPreview(command, [])))
+      .mockImplementationOnce((command: unknown) => Promise.resolve({ ...sharingPreview(command, []), blockers: [inUse] }));
+    mocks.apply.mockRejectedValueOnce(Object.assign(new Error('status 400'), { response: { status: 400, data: { ...inUse, blockers: [inUse] } } }));
+    renderTab();
+    await screen.findByText('Lab results');
+    fireEvent.click(lineRow('Lab results'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete the shared configuration EAI · Prod → Laboratoire · Prod' }));
+    let confirm = await screen.findByRole('dialog', { name: 'Delete the shared configuration' });
+    fireEvent.click(await within(confirm).findByRole('button', { name: 'Delete' }));
+    expect(await within(confirm).findByText('This shared configuration is now in use. Make its usages independent first.')).toBeInTheDocument();
+    await waitFor(() => expect(inventoryReads()).toBe(2));
+    expect(screen.queryByText(/This configuration is in use/)).toBeNull();
+    fireEvent.keyDown(confirm, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // A right lost between the reading and the click: the sentence on rights, not the general one, nor the server's English.
+    mocks.preview.mockImplementationOnce((command: unknown) => Promise.resolve(sharingPreview(command, [])));
+    mocks.apply.mockRejectedValueOnce(Object.assign(new Error('status 403'), { response: { status: 403,
+      data: { code: 'MODULE_RIGHT_REQUIRED', message: 'Applications admin required', params: { resource: 'applications', level: 'admin' } } } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete the shared configuration EAI · Prod → Laboratoire · Prod' }));
+    confirm = await screen.findByRole('dialog', { name: 'Delete the shared configuration' });
+    fireEvent.click(await within(confirm).findByRole('button', { name: 'Delete' }));
+    expect(await within(confirm).findByText(/Ask an administrator of your workspace/)).toBeInTheDocument();
+    expect(screen.queryByText(/The change could not be made|Applications admin required/)).toBeNull();
+  });
+
+  it('says a half-interface gone since the inventory was read, and reads the inventory again', async () => {
+    serve({});
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'Orders' }));
+    const shown = await screen.findByRole('dialog');
+    expect(await within(shown).findByText('This half-interface no longer exists.')).toBeInTheDocument();
+    expect(screen.queryByText('Failed to load data')).toBeNull();
+    await waitFor(() => expect(inventoryReads()).toBe(2));
+  });
+
+  it('reads the card and the inventory again when the half-interface is used meanwhile, its deletion then gone', async () => {
+    mocks.admin.on = true;
+    const ORDERS = LINES[2].shared_leg_id!;
+    let reads = 0;
+    serve({ [`/interface-shared-legs/${ORDERS}`]: () => card(ORDERS, 'Orders', (reads += 1) > 1 ? 1 : 0) });
+    mocks.preview.mockImplementation((command: unknown) => Promise.resolve({ ...sharingPreview(command, []), blockers: [{
+      code: 'INTERFACE_SHARED_LEG_IN_USE', message: 'Steps of interfaces use this shared leg.', params: { interfaces: 1 } }] }));
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'Orders' }));
+    const shown = await screen.findByRole('dialog', { name: /Orders/ });
+    fireEvent.click(await within(shown).findByRole('button', { name: 'Delete' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Delete the half-interface' });
+    expect(await within(confirm).findByText('1 interface still uses this half-interface. Make its leg independent first.')).toBeInTheDocument();
+    await waitFor(() => expect(inventoryReads()).toBe(2));
+    await waitFor(() => expect(reads).toBe(2));
+    fireEvent.keyDown(confirm, { key: 'Escape' });
+    await waitFor(() => expect(within(shown).queryByRole('button', { name: 'Delete' })).toBeNull());
     expect(mocks.apply).not.toHaveBeenCalled();
   });
 

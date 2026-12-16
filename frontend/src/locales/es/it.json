@@ -2347,7 +2347,7 @@
           "deletes": "La configuración compartida se elimina.",
           "links_one": "{{count}} vínculo de red se elimina con ella.",
           "links_other": "{{count}} vínculos de red se eliminan con ella.",
-          "manualRisk": "Una conexión que se queda sin vínculos vuelve al riesgo manual.",
+          "deleteNamed": "Eliminar la configuración compartida {{path}}",
           "inUse": "Esta configuración compartida ya está en uso. Primero haga independientes sus usos.",
           "gone": "Esta configuración compartida ya no existe."
         }
@@ -3924,6 +3924,7 @@
       "application": "Aplicación",
       "usages": "Usada por",
       "noUsage": "Ninguna interfaz usa esta media interfaz.",
+      "gone": "Esta media interfaz ya no existe.",
       "interfaceCount_one": "{{count}} interfaz",
       "interfaceCount_other": "{{count}} interfaces",
       "instanceCount_one": "{{count}} instancia",
