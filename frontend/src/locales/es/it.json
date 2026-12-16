@@ -2281,18 +2281,23 @@
         "interface": "Interfaz",
         "attachedWithoutBinding": "Interfaces asociadas sin enlace",
         "nothing": "Ninguna configuración compartida ni enlace.",
+        "noBinding": "Ningún enlace.",
         "outside": "Entorno {{environment}}, usa un despliegue de {{used}}",
         "empty": "Todavía no hay tramos.",
         "noMatch": "Ningún tramo coincide con estos filtros.",
         "withheld": "Tramos no legibles con sus permisos.",
         "loadFailed": "No se pudieron cargar los tramos.",
+        "gone": "Esta aplicación ya no existe.",
         "invalid": "Estos filtros no se pueden leer.",
         "range": "{{from}} a {{to}} de {{total}}",
         "previousPage": "Página anterior",
         "nextPage": "Página siguiente",
         "export": "Exportar el registro",
-        "exportHint": "El archivo contiene las interfaces completas de este middleware y se puede volver a importar tal cual.",
-        "exportFailed": "No se pudo exportar el registro."
+        "exportHint": "El archivo contiene todas las interfaces de este middleware, sin tener en cuenta la búsqueda ni el sentido.",
+        "exportFailed": "No se pudo exportar el registro.",
+        "exportTooLarge": "El registro tiene demasiadas filas para un solo archivo.",
+        "exportGone": "Este middleware ya no existe.",
+        "exportForbidden": "Sus permisos no permiten exportar este registro."
       }
     },
     "asset": {

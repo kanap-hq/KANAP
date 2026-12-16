@@ -75,6 +75,10 @@ const LINES: LegLine[] = [
 ];
 const page = (over: Partial<LegInventoryPage> = {}): { data: LegInventoryPage } => ({ data: { items: LINES, total: LINES.length, limit: 50, offset: 0, ...over } });
 const refusal = (status: number) => Object.assign(new Error(`status ${status}`), { response: { status, data: {} } });
+// A refused download: the server's JSON error arrives as a blob.
+const blobRefusal = (status: number, body: Record<string, unknown>) => Object.assign(new Error(`status ${status}`), {
+  response: { status, data: new Blob([JSON.stringify(body)], { type: 'application/json' }) },
+});
 
 function Location() {
   return <div data-testid="location">{useLocation().search}</div>;
@@ -144,12 +148,40 @@ describe('LegInventoryTab', () => {
     expect(screen.getByText('Acceptance')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Environment QA, uses a Prod deployment' })).toBeInTheDocument();
     expect(screen.getAllByRole('img', { name: /uses a/ })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { expanded: true })).toHaveLength(4);
+    const unfolded = screen.getAllByRole('button', { expanded: true });
+    expect(unfolded).toHaveLength(4);
+    for (const button of unfolded) expect(document.getElementById(button.getAttribute('aria-controls') ?? '')).not.toBeNull();
     // Unfolding reads nothing more, and no identifier shows.
     expect(get).toHaveBeenCalledTimes(1);
     expect(document.body.textContent).not.toMatch(UUID);
     fireEvent.click(screen.getByRole('button', { name: 'Details of Orders' }));
     expect(screen.queryByText('No shared configuration and no binding.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Details of Orders' }).getAttribute('aria-controls')).toBeNull();
+  });
+
+  it('says a private leg without usage has no binding', async () => {
+    const INT36 = { id: '5d9e3a2c-7f4b-4c0d-8e6a-2b3c4d5e6f7a', interface_reference: 'INT-36', name: 'Samples' };
+    get.mockResolvedValue(page({ items: [line({ kind: 'private_leg', interface_leg_id: '6e0f4b3d-8a5c-4d1e-9f7b-3c4d5e6f7a8b', interface: INT36, flow_count: 1 })], total: 1 }));
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'Details of Samples' }));
+    expect(screen.getByText('No binding.')).toBeInTheDocument();
+    expect(screen.queryByText('No shared configuration and no binding.')).toBeNull();
+  });
+
+  it('brings a page beyond the last back to the last one, and an empty list back to the first', async () => {
+    get.mockImplementation(async (_url: string, options: { params: { offset: number } }) => (options.params.offset >= 100
+      ? page({ items: [], total: 60, offset: options.params.offset }) : page({ total: 60, offset: options.params.offset })));
+    renderTab('?legs_page=5&q=billing');
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('?legs_page=2&q=billing'));
+    expect(await screen.findByText('51 to 54 of 60')).toBeInTheDocument();
+    expect(screen.queryByText(/No leg/)).toBeNull();
+    cleanup();
+    get.mockReset();
+    get.mockResolvedValue(page({ items: [], total: 0 }));
+    renderTab('?legs_page=3');
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(''));
+    expect(await screen.findByText('No leg yet.')).toBeInTheDocument();
+    expect(params()[params().length - 1]).toEqual(['/interface-shared-legs/inventory', { middleware_application_id: EAI, limit: 50, offset: 0 }]);
   });
 
   it('sends the search and the direction to the server, keeps them in the address and reads nothing in the browser', async () => {
@@ -189,10 +221,17 @@ describe('LegInventoryTab', () => {
     renderTab('?legs_q=mouv&legs_side=source');
     await screen.findByText('DPI movements');
     const button = screen.getByRole('button', { name: 'Export the register' });
-    expect(button.closest('[aria-description]')?.getAttribute('aria-description'))
-      .toBe('The file holds the whole interfaces of this middleware and can be imported again as is.');
+    const hint = 'The file holds every interface of this middleware, whatever the search and the direction.';
+    // The tooltip is the button's own, and gives way to the menu of formats.
+    expect(button.getAttribute('aria-description')).toBe(hint);
+    fireEvent.mouseOver(button);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(hint);
     fireEvent.click(button);
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
+    const csv = await screen.findByRole('menuitem', { name: 'CSV' });
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+    fireEvent.mouseOver(csv);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.click(csv);
     await waitFor(() => expect(exportFile).toHaveBeenCalledTimes(1));
     expect(exportFile.mock.calls[0][0]).toEqual({
       url: '/interface-files/export', format: 'csv', language: 'en', params: { middleware_application_id: EAI }, fileBase: 'interfaces',
@@ -201,6 +240,39 @@ describe('LegInventoryTab', () => {
     fireEvent.click(button);
     fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
     expect(await screen.findByText('The register could not be exported.')).toBeInTheDocument();
+  });
+
+  it('says why the server refuses the register, in the screen language, without its code or its English', async () => {
+    get.mockResolvedValue(page());
+    renderTab();
+    await screen.findByText('DPI movements');
+    const refusals: Array<[Error, string]> = [
+      [blobRefusal(400, { code: 'INTERFACE_FILE_TOO_LARGE', message: 'The file would hold more than 10000 rows. Export fewer interfaces.', params: { max: '10000' } }),
+        'The register holds too many rows for one file.'],
+      [blobRefusal(404, { statusCode: 404, message: 'Application not found' }), 'This middleware no longer exists.'],
+      [blobRefusal(403, { code: 'MODULE_RIGHT_REQUIRED', message: 'Applications reader required' }), 'Your access does not allow exporting this register.'],
+      [blobRefusal(400, { code: 'SOMETHING_ELSE', message: 'Other' }), 'The register could not be exported.'],
+    ];
+    for (const [error, sentence] of refusals) {
+      exportFile.mockRejectedValueOnce(error);
+      fireEvent.click(screen.getByRole('button', { name: 'Export the register' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(screen.queryByText(/INTERFACE_FILE_TOO_LARGE|MODULE_RIGHT_REQUIRED|not found|rows\. Export/)).toBeNull();
+    }
+    await i18n.changeLanguage('fr');
+    exportFile.mockRejectedValueOnce(refusals[0][0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter le registre' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
+    expect(await screen.findByText('Le registre compte trop de lignes pour un seul fichier.')).toBeInTheDocument();
+  });
+
+  it('says an application gone, without offering to try again', async () => {
+    get.mockRejectedValue(refusal(404));
+    renderTab();
+    expect(await screen.findByText('This application no longer exists.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByText(/No leg/)).toBeNull();
   });
 
   it('says a read in progress, offers to retry a failed one, and never reads either as no leg', async () => {
@@ -245,7 +317,7 @@ describe('LegInventoryTab', () => {
     renderTab();
     await screen.findByText('DPI movements');
     expect(cells(lineRow('DPI movements'))).toEqual(['DPI movements', 'Demi-interface', 'Vers le middleware', 'DPI', '2', '3']);
-    expect(screen.getByRole('columnheader', { name: 'Genre' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Type' })).toBeInTheDocument();
     expect(screen.getByText('Tronçon privé')).toBeInTheDocument();
     fireEvent.click(lineRow('Lab results'));
     expect(screen.getByText('Inutilisée')).toBeInTheDocument();

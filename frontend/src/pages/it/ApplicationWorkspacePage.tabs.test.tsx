@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -26,9 +26,8 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features } }) }));
-vi.mock('../../hooks/useApplicationNav', () => ({
-  useApplicationNav: () => ({ total: 0, index: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null }),
-}));
+const appNav = vi.hoisted(() => ({ value: { total: 0, index: 0, hasPrev: false, hasNext: false, prevId: null as string | null, nextId: null as string | null } }));
+vi.mock('../../hooks/useApplicationNav', () => ({ useApplicationNav: () => appNav.value }));
 vi.mock('../workspace/hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () => ({ addToRecent: () => undefined }) }));
 vi.mock('../../components/workspace/SendLinkButton', () => ({ default: () => null }));
 vi.mock('../../components/fields/SupplierSelect', () => ({ default: () => null }));
@@ -94,7 +93,8 @@ const relationsData = (extra: Record<string, unknown> = {}) => ({
 const servers = [{ asset_id: 'srv-1', name: 'srv-etl-1', asset_reference: 'AST-1', environments: ['prod'], roles: [] }];
 
 function Location() {
-  return <div data-testid="location">{useLocation().pathname}</div>;
+  const location = useLocation();
+  return <div data-testid="location">{location.pathname}<span data-testid="search">{location.search}</span></div>;
 }
 
 function renderTab(accessMethods: string[] = []) {
@@ -140,6 +140,7 @@ beforeEach(() => {
   mocked.post.mockReset();
   features.vulnerabilityFeed = true;
   features.interfaceTargetModel = false;
+  appNav.value = { total: 0, index: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null };
   enumOptions.byField.accessMethod = [];
   auth.hasLevel = () => true;
 });
@@ -485,6 +486,55 @@ describe('Application workspace vulnerabilities', () => {
       await waitFor(() => expect(inventoryCalls()).toHaveLength(1));
       expect(inventoryCalls()[0][1]).toEqual({ params: { middleware_application_id: eai, limit: 50, offset: 0 } });
       expect(await screen.findByText('workspace.application.legs.empty')).toBeInTheDocument();
+    });
+
+    it('shows for an application that a usage crosses as middleware, though no interface declares it', async () => {
+      features.interfaceTargetModel = true;
+      appUuid = eai;
+      const [row] = routed();
+      renderPage(`/it/applications/${eai}/interfaces`, reach, async () => ({ data: { ...APP, id: eai } }), [{
+        ...row, middleware_application_ids: [], middleware_application_names: [], via_middleware: false,
+        interface_instance_id: '6b8d0e2a-4c5e-4f7a-9b9c-1d3e5f7a9b1c', interface_instance_name: null, environment: 'prod',
+        deployment: { id: '7c9e1f3b-5d6f-4a8b-8c0d-2e4f6a8b0c2d', application_id: eai, environment: 'prod', name: null, companies: [], shared: true, alone: true },
+        roles: ['middleware'],
+      }]);
+      expect(await screen.findByRole('tab', { name: /workspace\.application\.tabs\.legs/ })).toBeInTheDocument();
+      expect(inventoryCalls()).toEqual([]);
+    });
+
+    it('keeps the tab on its address when the interfaces cannot be read, and lets the inventory answer', async () => {
+      features.interfaceTargetModel = true;
+      appUuid = eai;
+      renderPage(`/it/applications/${eai}/legs`, reach, async () => ({ data: { ...APP, id: eai } }), async () => { throw new Error('boom'); });
+      expect(await screen.findByRole('tab', { name: /workspace\.application\.tabs\.legs/, selected: true })).toBeInTheDocument();
+      await waitFor(() => expect(inventoryCalls()).toHaveLength(1));
+      expect(screen.getByTestId('location').firstChild?.textContent).toBe(`/it/applications/${eai}/legs`);
+    });
+
+    it('keeps its search and page on its own tab: not on another tab, another application or the list', async () => {
+      features.interfaceTargetModel = true;
+      appUuid = eai;
+      appNav.value = { total: 2, index: 0, hasPrev: false, hasNext: true, prevId: null, nextId: 'APP-9' };
+      renderPage(`/it/applications/${eai}/legs?q=billing&legs_q=mouv&legs_side=source&legs_page=2`, reach,
+        async () => ({ data: { ...APP, id: eai, etl_enabled: true } }), routed());
+      await waitFor(() => expect(inventoryCalls()).toHaveLength(1));
+      fireEvent.click(screen.getByRole('button', { name: 'workspace.application.next' }));
+      await waitFor(() => expect(screen.getByTestId('location').firstChild?.textContent).toBe('/it/applications/APP-9/legs'));
+      expect(screen.getByTestId('search').textContent).toBe('?q=billing');
+      cleanup();
+      mocked.get.mockReset();
+      renderPage(`/it/applications/${eai}/legs?q=billing&legs_q=mouv&legs_page=2`, reach,
+        async () => ({ data: { ...APP, id: eai, etl_enabled: true } }), routed());
+      fireEvent.click(await screen.findByRole('tab', { name: /workspace\.application\.tabs\.interfaces/ }));
+      await waitFor(() => expect(screen.getByTestId('location').firstChild?.textContent).toBe('/it/applications/APP-1-billing/interfaces'));
+      expect(screen.getByTestId('search').textContent).toBe('?q=billing');
+      cleanup();
+      mocked.get.mockReset();
+      renderPage(`/it/applications/${eai}/legs?q=billing&legs_q=mouv&legs_page=2`, reach,
+        async () => ({ data: { ...APP, id: eai, etl_enabled: true } }), routed());
+      fireEvent.click(await screen.findByRole('button', { name: 'pages.applications.title' }));
+      await waitFor(() => expect(screen.getByTestId('location').firstChild?.textContent).toBe('/it/applications'));
+      expect(screen.getByTestId('search').textContent).toBe('?q=billing');
     });
 
     it('is absent for an ordinary application, whose Legs address opens the overview', async () => {

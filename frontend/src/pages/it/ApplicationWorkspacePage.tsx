@@ -80,7 +80,7 @@ import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTa
 import { catalogOptionLabel, isHeldUnknown, offeredCatalogOptions } from '../../utils/catalogOffered';
 import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
 import ApplicationInterfacesTab, { viaMiddlewareLabel, type ApplicationInterfaceEntry } from './components/application-interfaces/ApplicationInterfacesTab';
-import LegInventoryTab from './components/leg-inventory/LegInventoryTab';
+import LegInventoryTab, { withoutLegParams } from './components/leg-inventory/LegInventoryTab';
 
 type TabKey = 'overview' | 'deployments' | 'interfaces' | 'legs' | 'operations' | 'compliance' | 'relations' | typeof RECORD_HISTORY_TAB_KEY;
 const historyTab = retryableLazy(() => import('../../components/history/RecordHistoryTab'));
@@ -1279,7 +1279,8 @@ export default function ApplicationWorkspacePage() {
   const [error, setError] = React.useState<string | null>(null);
   const feedbackRef = React.useRef<ReturnType<typeof useApplicationFeedback>>({ error: () => undefined, undo: () => undefined, info: () => undefined });
 
-  const listContextParams = React.useMemo(() => new URLSearchParams(searchParams), [searchParams]);
+  // The state of the Legs tab stays on it: no other tab, application or list address carries it.
+  const listContextParams = React.useMemo(() => withoutLegParams(searchParams), [searchParams]);
   const sort = searchParams.get('sort') || 'name:ASC';
   const q = searchParams.get('q') || '';
   const filters = searchParams.get('filters') || '';
@@ -1383,13 +1384,15 @@ export default function ApplicationWorkspacePage() {
     navigate(canonicalPathFor(canonical, nextTab as TabKey));
   }, [app?.name, app?.sequential_id, canonicalPathFor, navigate, routeId]);
 
-  // A middleware has a Legs tab: declared ETL, or named as middleware by one of its interfaces (rows already read).
+  // A middleware has a Legs tab: declared ETL, named as middleware by one of its interfaces, or a middleware end of a
+  // usage (rows already read). When that read fails, its address keeps the tab: the inventory answers for itself.
   const legsTab = interfaceModel && !!app && (app.etl_enabled
-    || (interfacesQuery.data ?? []).some((row) => (row.middleware_application_ids ?? []).includes(app.id)));
+    || (interfacesQuery.data ?? []).some((row) => (row.middleware_application_ids ?? []).includes(app.id) || !!row.roles?.includes('middleware'))
+    || (routeTab === 'legs' && interfacesQuery.isError));
   React.useEffect(() => {
-    if (routeTab !== 'legs' || !app || interfacesQuery.isPending || legsTab) return;
+    if (routeTab !== 'legs' || !app || !interfacesQuery.isSuccess || legsTab) return;
     navigate(canonicalPathFor(app.sequential_id ? `${app.sequential_id}-${slugify(app.name)}` : routeId, 'overview'), { replace: true });
-  }, [app, canonicalPathFor, interfacesQuery.isPending, legsTab, navigate, routeId, routeTab]);
+  }, [app, canonicalPathFor, interfacesQuery.isSuccess, legsTab, navigate, routeId, routeTab]);
 
   const updateApplicationCache = React.useCallback((updater: (prev: ApplicationDetail) => ApplicationDetail) => {
     const keys = new Set<string>([routeId]);

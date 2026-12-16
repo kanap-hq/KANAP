@@ -13,14 +13,24 @@ import api from '../../../../api';
 import ExportFormatButton from '../../../../components/csv/ExportFormatButton';
 import type { ExportFormat } from '../../../../components/csv/exportFormat';
 import { downloadServerExport } from '../../../../components/csv/serverExport';
-import TextTooltip from '../../../../components/workspace/TextTooltip';
 import LegInventoryDetails, { InterfaceLink } from './LegInventoryDetails';
+import { exportRefusalKey } from './exportRefusal';
 import type { LegInventoryPage, LegLine } from './types';
 
 const base = 'workspace.application.legs';
 export const LEG_PAGE_SIZE = 50;
-/** The tab's state in the page address, apart from the list context the page carries (`q`, `sort`, `filters`). */
+/**
+ * The tab's state in the page address, apart from the list context the page carries (`q`, `sort`, `filters`). It stays
+ * on the tab of its application: the page leaves it out of every other address it builds (`withoutLegParams`).
+ */
 export const LEG_PARAMS = { q: 'legs_q', side: 'legs_side', page: 'legs_page' } as const;
+
+/** The address parameters without the state of the Legs tab. */
+export function withoutLegParams(params: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams(params);
+  for (const name of Object.values(LEG_PARAMS)) next.delete(name);
+  return next;
+}
 const SIDES = ['source', 'target'] as const;
 
 const lineKey = (line: LegLine) => `${line.kind}:${line.shared_leg_id ?? line.interface_leg_id}`;
@@ -45,7 +55,8 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
   const offset = (page - 1) * LEG_PAGE_SIZE;
   const [draft, setDraft] = React.useState(q);
   const [open, setOpen] = React.useState<Set<string>>(() => new Set());
-  const [exportError, setExportError] = React.useState(false);
+  const [exportError, setExportError] = React.useState<string | null>(null);
+  const detailsId = React.useId();
 
   const update = React.useCallback((changes: Partial<Record<keyof typeof LEG_PARAMS, string>>) => {
     setSearchParams((previous) => {
@@ -77,18 +88,24 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
   });
 
   const exportRegister = async (format: ExportFormat) => {
-    setExportError(false);
+    setExportError(null);
     try {
       await downloadServerExport({
         url: '/interface-files/export', format, language: i18n.resolvedLanguage,
         params: { middleware_application_id: applicationId }, fileBase: 'interfaces',
       });
-    } catch {
-      setExportError(true);
+    } catch (error) {
+      setExportError(await exportRefusalKey(error));
     }
   };
 
   const status = statusOf(query.error);
+  // A page beyond the last (a shorter list since, an address written by hand): the last page, or the first when none.
+  const beyond = !!query.data && !query.data.items.length && offset > 0;
+  const lastPage = Math.max(1, Math.ceil((query.data?.total ?? 0) / LEG_PAGE_SIZE));
+  React.useEffect(() => {
+    if (beyond) update({ page: lastPage > 1 ? String(lastPage) : '' });
+  }, [beyond, lastPage, update]);
   const filtered = !!q.trim() || !!side;
   const muted = { fontSize: 13, color: 'kanap.text.tertiary' } as const;
   const toggle = (key: string) => setOpen((current) => {
@@ -102,7 +119,7 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
   const data = query.data;
   const total = data?.total ?? 0;
   let body: React.ReactNode;
-  if (query.isPending) {
+  if (query.isPending || beyond) {
     body = <Box sx={{ display: 'flex', py: 2 }}><CircularProgress size={20} aria-label={t('common:selects.loadingEllipsis')} /></Box>;
   } else if (status === 400) {
     body = (
@@ -114,6 +131,8 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
         {t(`${base}.invalid`)}
       </Alert>
     );
+  } else if (status === 404) {
+    body = <Typography sx={muted}>{t(`${base}.gone`)}</Typography>;
   } else if (query.isError || !data) {
     body = (
       <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => { void query.refetch(); }}>{t('common:buttons.retry')}</Button>}>
@@ -121,7 +140,7 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
       </Alert>
     );
   } else if (!data.items.length) {
-    body = <Typography sx={muted}>{t(filtered || offset ? `${base}.noMatch` : `${base}.empty`)}</Typography>;
+    body = <Typography sx={muted}>{t(filtered ? `${base}.noMatch` : `${base}.empty`)}</Typography>;
   } else {
     body = (
       <Table
@@ -153,7 +172,8 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
               <React.Fragment key={key}>
                 <TableRow className="leg-line" onClick={() => toggle(key)}>
                   <TableCell sx={{ px: 0.5 }}>
-                    <IconButton size="small" aria-expanded={expanded} aria-label={t(`${base}.details`, { name })}
+                    <IconButton size="small" aria-expanded={expanded} aria-controls={expanded ? `${detailsId}-${key}` : undefined}
+                      aria-label={t(`${base}.details`, { name })}
                       onClick={(event) => { event.stopPropagation(); toggle(key); }}>
                       <ExpandMoreIcon sx={{ fontSize: 18, transform: expanded ? 'none' : 'rotate(-90deg)', transition: 'transform 150ms' }} />
                     </IconButton>
@@ -168,7 +188,7 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
                   <TableCell align="right">{line.interface_instance_count}</TableCell>
                 </TableRow>
                 {expanded && (
-                  <TableRow>
+                  <TableRow id={`${detailsId}-${key}`}>
                     <TableCell colSpan={7} sx={{ p: 0 }}>
                       <LegInventoryDetails line={line} interfaceHref={interfaceHref} />
                     </TableCell>
@@ -196,11 +216,9 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
         </Select>
         <Box sx={{ flex: 1 }} />
         {data && <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${base}.count`, { count: total })}</Typography>}
-        <TextTooltip title={t(`${base}.exportHint`)}>
-          <ExportFormatButton label={t(`${base}.export`)} onExport={exportRegister} />
-        </TextTooltip>
+        {status !== 404 && <ExportFormatButton label={t(`${base}.export`)} tooltip={t(`${base}.exportHint`)} onExport={exportRegister} />}
       </Stack>
-      {exportError && <Alert severity="error" onClose={() => setExportError(false)}>{t(`${base}.exportFailed`)}</Alert>}
+      {exportError && <Alert severity="error" onClose={() => setExportError(null)}>{t(`${base}.${exportError}`)}</Alert>}
       {body}
       {data && (total > LEG_PAGE_SIZE || page > 1) && (
         <Stack direction="row" spacing={1} alignItems="center" justifyContent="flex-end">

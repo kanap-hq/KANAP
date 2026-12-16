@@ -2262,7 +2262,7 @@
         },
         "columns": {
           "name": "Name",
-          "kind": "Kind",
+          "kind": "Type",
           "application": "Business application",
           "interfaces": "Interfaces",
           "instances": "Instances"
@@ -2281,18 +2281,23 @@
         "interface": "Interface",
         "attachedWithoutBinding": "Interfaces attached without binding",
         "nothing": "No shared configuration and no binding.",
+        "noBinding": "No binding.",
         "outside": "Environment {{environment}}, uses a {{used}} deployment",
         "empty": "No leg yet.",
         "noMatch": "No leg matches these filters.",
         "withheld": "Legs not readable with your access.",
         "loadFailed": "The legs could not be loaded.",
+        "gone": "This application no longer exists.",
         "invalid": "These filters cannot be read.",
         "range": "{{from}} to {{to}} of {{total}}",
         "previousPage": "Previous page",
         "nextPage": "Next page",
         "export": "Export the register",
-        "exportHint": "The file holds the whole interfaces of this middleware and can be imported again as is.",
-        "exportFailed": "The register could not be exported."
+        "exportHint": "The file holds every interface of this middleware, whatever the search and the direction.",
+        "exportFailed": "The register could not be exported.",
+        "exportTooLarge": "The register holds too many rows for one file.",
+        "exportGone": "This middleware no longer exists.",
+        "exportForbidden": "Your access does not allow exporting this register."
       }
     },
     "asset": {

@@ -136,7 +136,11 @@ export default function LegInventoryDetails({ line, interfaceHref }: { line: Leg
           </Stack>
         </Section>
       )}
-      {empty && <Typography sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.tertiary })}>{t(`${base}.nothing`)}</Typography>}
+      {empty && (
+        <Typography sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.tertiary })}>
+          {t(line.kind === 'private_leg' ? `${base}.noBinding` : `${base}.nothing`)}
+        </Typography>
+      )}
     </Stack>
   );
 }

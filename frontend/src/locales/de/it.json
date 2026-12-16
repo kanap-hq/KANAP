@@ -2262,7 +2262,7 @@
         },
         "columns": {
           "name": "Name",
-          "kind": "Art",
+          "kind": "Typ",
           "application": "Fachanwendung",
           "interfaces": "Schnittstellen",
           "instances": "Instanzen"
@@ -2281,18 +2281,23 @@
         "interface": "Schnittstelle",
         "attachedWithoutBinding": "Zugeordnete Schnittstellen ohne Bindung",
         "nothing": "Keine gemeinsame Konfiguration und keine Bindung.",
+        "noBinding": "Keine Bindung.",
         "outside": "Umgebung {{environment}}, nutzt eine Bereitstellung {{used}}",
         "empty": "Noch kein Abschnitt.",
         "noMatch": "Kein Abschnitt entspricht diesen Filtern.",
         "withheld": "Abschnitte mit Ihren Rechten nicht lesbar.",
         "loadFailed": "Die Abschnitte konnten nicht geladen werden.",
+        "gone": "Diese Anwendung existiert nicht mehr.",
         "invalid": "Diese Filter können nicht gelesen werden.",
         "range": "{{from}} bis {{to}} von {{total}}",
         "previousPage": "Vorherige Seite",
         "nextPage": "Nächste Seite",
         "export": "Register exportieren",
-        "exportHint": "Die Datei enthält die vollständigen Schnittstellen dieser Middleware und lässt sich unverändert wieder importieren.",
-        "exportFailed": "Das Register konnte nicht exportiert werden."
+        "exportHint": "Die Datei enthält alle Schnittstellen dieser Middleware, unabhängig von Suche und Richtung.",
+        "exportFailed": "Das Register konnte nicht exportiert werden.",
+        "exportTooLarge": "Das Register hat zu viele Zeilen für eine Datei.",
+        "exportGone": "Diese Middleware existiert nicht mehr.",
+        "exportForbidden": "Ihre Rechte erlauben den Export dieses Registers nicht."
       }
     },
     "asset": {
