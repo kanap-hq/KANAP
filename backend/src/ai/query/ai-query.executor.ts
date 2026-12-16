@@ -4228,7 +4228,8 @@ export class AiQueryExecutor {
       if (!usageReader) return { ...this.toDetailResult(this.mapApplication(row), row), ...audience };
       const interfaces = await aiApplicationInterfaces(context.manager, usageReader, row.id, {
         restricted: !!accessScope,
-        readsCompanies: await this.readProbe(context)('companies'),
+        // The companies read as its deployments' (`applicationAudienceRead`), not probed again.
+        readsCompanies: !audience.fields_withheld?.some((entry) => entry.field === 'companies'),
         language: (await readAiScreenLanguage(context.manager, context.tenantId, context.userId)) ?? 'en',
       });
       const withheld = mergeFieldNotes(audience.fields_withheld, interfaces.withheld);

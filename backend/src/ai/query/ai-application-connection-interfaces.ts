@@ -68,7 +68,8 @@ function nextSentence(middleware: boolean) {
   return 'query_entities on interfaces filtered on source_application or target_application (the application\'s name) or middleware '
     + '(its APP reference), with used_environment for a deployment\'s environment, lists them all; get_entity_detail on an interface gives '
     + 'its instances and bindings.'
-    + (middleware ? ' The application is a middleware: query_entities on interface_shared_legs filtered on middleware lists its half-interfaces.' : '');
+    + (middleware ? ' The application is a middleware: query_entities on interface_shared_legs with inventory_of set to its APP reference lists its inventory, '
+      + 'its half-interfaces and the private legs that run through it.' : '');
 }
 
 /** The roles its usages state, else those the interface declares, as the tab (`rolesOf`). */
@@ -124,10 +125,9 @@ export async function aiApplicationInterfaces(
 
 export const AI_CONNECTION_INTERFACES_NOTE = 'interface_links lists the private links of the connection, one usage each: the interface, its instance '
   + '(its name, else its attachment), the leg and both deployments. shared_configuration_links lists the links set on a shared configuration '
-  + '(S1, S2...), which every usage of that configuration takes; shared_configuration_usages names those usages, each with its configuration. '
-  + 'unused is true for a configuration nobody uses: its deployments are then unknown here. The half-interface of a shared configuration is not '
-  + 'named by this read: get_entity_detail on one of its interfaces names it (half_interface). The derived counts are those of the connection '
-  + `page. ${CUT_SENTENCE}`;
+  + '(S1, S2...) with its half-interface and its two deployments, which every usage of that configuration takes; shared_configuration_usages '
+  + 'names those usages, each with its configuration. unused is true for a configuration nobody uses. The derived counts are those of the '
+  + `connection page. ${CUT_SENTENCE}`;
 
 export const AI_CONNECTION_INTERFACES_WITHHELD: AiWithheldField = {
   field: 'interface_links',
@@ -173,7 +173,6 @@ export async function aiConnectionInterfaceLinks(
     if (shown >= AI_CONNECTION_LINKS || rows + want > AI_CONNECTION_USAGE_ROWS) break;
     shown += 1;
     rows += want;
-    const [first] = link.usages;
     if (link.owner === 'binding') {
       for (const u of link.usages) {
         privateLinks.push({ ...usage(u), source_deployment: deployment(u.source_deployment), target_deployment: deployment(u.target_deployment) });
@@ -183,9 +182,10 @@ export async function aiConnectionInterfaceLinks(
     const configuration = `S${sharedLinks.length + 1}`;
     sharedLinks.push({
       configuration,
-      source_deployment: first ? deployment(first.source_deployment) : null,
-      target_deployment: first ? deployment(first.target_deployment) : null,
-      leg_type: first?.leg_type ?? null,
+      half_interface: t.take(link.shared_leg_name),
+      source_deployment: deployment(link.source_deployment),
+      target_deployment: deployment(link.target_deployment),
+      leg_type: link.usages[0]?.leg_type ?? null,
       usage_count: link.usage_count,
       unused: link.usage_count === 0,
       ...(link.usage_count > want ? { usages_not_shown: link.usage_count - want } : {}),

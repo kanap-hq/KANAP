@@ -147,11 +147,15 @@ async function testConnection(h: Harness, runner: QueryRunner, w: Mixed, people:
   const shared = result.data.shared_configuration_links;
   assert.deepEqual(shared.map((s: any) => [s.usage_count, s.unused]).sort(), [[0, true], [2, false]]);
   const used = shared.find((s: any) => !s.unused);
-  assert.deepEqual([used.source_deployment, used.target_deployment, used.leg_type], ['Patient records · Prod', 'Hub · Prod', 'extract']);
+  assert.deepEqual([used.half_interface, used.source_deployment, used.target_deployment, used.leg_type],
+    ['Movements', 'Patient records · Prod', 'Hub · Prod', 'extract']);
+  const idle = shared.find((s: any) => s.unused);
+  assert.deepEqual([idle.half_interface, idle.source_deployment, idle.target_deployment], ['Movements', 'Patient records · QA', 'Hub · Prod'],
+    'a configuration nobody uses, named with its ends');
   assert.deepEqual(result.data.shared_configuration_usages.map((u: any) => [u.configuration, u.interface, u.instance, u.leg_type]).sort(),
     [[used.configuration, 'INT-31', 'Prod', 'extract'], [used.configuration, 'INT-31', 'QA', 'extract']]);
   assert.ok(!UUID.test(JSON.stringify([result.data.interface_links, shared, result.data.shared_configuration_usages])), 'no id');
-  assert.match(result.data.interface_links_note, /half-interface of a shared configuration is not named/);
+  assert.ok(!/not named/.test(result.data.interface_links_note));
   assert.equal(result.fields_withheld, undefined);
 
   // The four counts are the route's (`GET /connections/:id` and its interface links, with the same reader).
@@ -245,7 +249,7 @@ async function testVolume(h: Harness, runner: QueryRunner, w: Mixed, people: Rec
   assert.equal(section.length, 30);
   assert.equal(section.length + app.data.interface_deployments_not_shown, 43);
   assert.equal(app.data.interface_count, 42);
-  assert.match(app.data.interface_deployments_next, /interface_shared_legs filtered on middleware/, 'Hub is a middleware');
+  assert.match(app.data.interface_deployments_next, /interface_shared_legs with inventory_of/, 'Hub is a middleware');
   assert.match(app.data.interface_deployments_next, /query_entities on interfaces filtered on/);
   assert.ok(app.data.texts_cut > 0);
   for (const text of section.flatMap((r: any) => [r.deployment, r.interface_name, r.instance])) assert.ok(!text || text.length <= 100, text);
