@@ -73,7 +73,7 @@ type Facts = {
   definition?: { name: string; middleware: string } | null; middleware_id?: string | null; differences?: Difference[]; instances?: Title[]; others?: { names: string[]; total: number };
   instance?: Title | null; config?: { name: string; source: ResolvedDeployment | null; target: ResolvedDeployment | null; status: Value } | null;
   /** detach: the values kept as own, the bindings that leave their configuration, the links copied, the shared resources left behind. */
-  kept?: Array<{ field: string; value: Value }>; leaving?: Array<{ instance: Title | null; source: ResolvedDeployment | null; target: ResolvedDeployment | null; links: Links }>;
+  kept?: Array<{ field: string; value: Value }>; leaving?: Array<{ instance: Title | null; source: ResolvedDeployment | null; target: ResolvedDeployment | null; status: Value; links: Links }>;
   copied?: Links; sharing?: Pick<AiInterfaceDeleteSharing, 'configs_kept' | 'configs_unused' | 'legs_unused'>;
   binding?: boolean; cells?: number; lost?: string[]; links?: { removed: Links; kept: Links; lost: Links; notes: boolean; serve: Links }; manual?: number; gaps?: { cross: boolean; outside: boolean };
 };
@@ -349,7 +349,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     const leaving = [...read.leaving].sort((a, b) => order.indexOf(a.instance) - order.indexOf(b.instance)).map((row) => {
       const config = configs.get(row.config);
       return { instance: title(row.instance), source: config ? ends.get(config.source!) ?? null : null, target: config ? ends.get(config.target!) ?? null : null,
-        links: named(links.filter((link) => link.config === row.config).map((link) => link.label)) };
+        status: config ? value('status', config.status) : null, links: named(links.filter((link) => link.config === row.config).map((link) => link.label)) };
     });
     const leg = legs.find((row) => row.id === base.leg_id);
     const held: Record<string, unknown> | undefined = base.action === 'detach_binding' ? configs.get(read.leaving[0]?.config ?? '') : leg as unknown as Record<string, unknown> | undefined;
@@ -361,7 +361,9 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     const usage = await readSharedConfigUsages(context, base.action === 'detach_binding' ? 'id' : 'interface_leg_id', base.action === 'detach_binding' ? base.binding_id! : base.leg_id);
     return {
       kept: held ? fields.flatMap((field) => { const kept = value(field, (held[field] as string | null) ?? null); return kept ? [{ field, value: kept }] : []; }) : [],
-      leaving, copied: named(leaving.flatMap((row) => row.links.names ?? Array(row.links.count).fill(''))),
+      // A leg's card names the links on each binding: its total is a count.
+      leaving, copied: base.action === 'detach_leg' ? { count: leaving.reduce((sum, row) => sum + row.links.count, 0), names: null }
+        : named(leaving.flatMap((row) => row.links.names ?? Array(row.links.count).fill(''))),
       sharing: { ...usage, legs_unused: base.action === 'detach_leg' && definition && !definition.others ? [definition.name] : [] },
       ...(base.action === 'detach_leg'
         ? { definition: definition ? { name: definition.name, middleware: definition.middleware } : null }
@@ -392,7 +394,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
       ...(facts.kept ? { kept: facts.kept.map((row) => ({ field: interfaceSharingFieldText(language, row.field), value: valueText(row.value) ?? '' })) } : {}),
       ...(facts.leaving && card.action === 'detach_leg' ? { leaving: facts.leaving.map((row) => ({
         instance: row.instance ? interfaceInstanceTitleText(language, env(row.instance.environment), row.instance) : '?',
-        ends: `${deployment(row.source)} → ${deployment(row.target)}`, links: row.links })) } : {}),
+        ends: `${deployment(row.source)} → ${deployment(row.target)}`, status: valueText(row.status), links: row.links })) } : {}),
       ...(facts.copied ? { copied: facts.copied } : {}),
       ...(facts.sharing ? { sharing: deleteSharingLines(language, { instances: [], ...facts.sharing,
         configs_kept: facts.sharing.configs_kept.map((row) => ({ ...row, environment: environments(row.environment) })),

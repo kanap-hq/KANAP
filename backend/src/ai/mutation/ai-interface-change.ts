@@ -252,8 +252,15 @@ export function pickAttachmentInstance(rows: AttachmentInstance[], name: string 
   const matches = name === undefined ? rows : rows.filter((row) => instanceNameKey(row.name) === said || titled(row));
   if (matches.length === 1) return matches[0];
   if (!matches.length) throw new NotFoundException(`${where} has no instance${name === undefined ? '' : ` named "${name}"`}.`);
+  // Names that differ only by case or spaces: the exact name, spaces aside, tells them apart.
+  const exact = name === undefined ? [] : matches.filter((row) => row.name?.trim() === name.trim());
+  if (exact.length === 1) return exact[0];
+  const named = matches.filter((row) => row.name);
+  if (name !== undefined && named.length > 1 && new Set(named.map((row) => row.name!.trim())).size === 1) {
+    throw new BadRequestException(`${where} has ${named.length} instances named "${named[0].name!.trim()}": rename one on the Environments tab of the interface; nothing was prepared.`);
+  }
   const names = matches.map((row) => (row.name ? `"${row.name}"` : row.unnamed !== undefined ? `"${unnamedInstanceText('en', row.unnamed)}"` : 'one without a name')).join(', ');
-  throw new BadRequestException(`${where} has ${matches.length} instances (${names}): say which one by its name${matches.some((row) => row.unnamed !== undefined) ? ' or title' : ''}.`);
+  throw new BadRequestException(`${where} has ${matches.length} instances (${names}): say which one by its ${name === undefined ? '' : 'exact '}name${matches.some((row) => row.unnamed !== undefined) ? ' or title' : ''}.`);
 }
 
 /** The refusal of a company named by a person who does not read the companies, as the deployments of the Relations tab (whether it exists or not). */
