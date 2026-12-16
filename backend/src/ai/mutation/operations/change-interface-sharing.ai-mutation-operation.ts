@@ -199,14 +199,16 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
          JOIN interfaces i ON i.tenant_id = d.tenant_id AND i.id = $3
         WHERE d.tenant_id = $1 AND lower(d.name) = lower($2) AND d.leg_type = $4
           AND d.business_application_id = CASE WHEN $4 = 'extract' THEN i.source_application_id ELSE i.target_application_id END
-        ORDER BY lower(m.name), d.id`, [context.tenantId, name.trim(), interfaceId, leg]);
+        ORDER BY lower(m.name), m.sequential_id, d.id`, [context.tenantId, name.trim(), interfaceId, leg]);
     const said = middleware?.trim().toLowerCase();
     const found = said ? rows.filter((row) => row.middleware.toLowerCase() === said || row.reference?.toLowerCase() === said) : rows;
     if (found.length === 1) return found[0].id;
     if (!found.length) throw new NotFoundException(`No half-interface named "${name}"${middleware ? ` through ${middleware}` : ''} fits the ${leg} leg of this interface.`);
     const through = [...new Set(found.map((row) => `through ${row.middleware}${row.reference ? ` (${row.reference})` : ''}`))];
-    if (!said && through.length === found.length) {
-      throw new BadRequestException(`"${name}" names ${found.length} half-interfaces: ${through.join('; ')}. Ask the person which one, then name its middleware (middleware); nothing was prepared.`);
+    // Each candidate has its own middleware, by name or at least by reference: `middleware` can still tell them apart.
+    if (through.length === found.length) {
+      throw new BadRequestException(`"${name}" names ${found.length} half-interfaces: ${through.join('; ')}. Ask the person which one, then name its middleware `
+        + `(middleware)${said ? ', by its reference since the name is shared' : ''}; nothing was prepared.`);
     }
     throw new BadRequestException(`"${name}" names ${found.length} half-interfaces ${through.length === 1 ? through[0] : 'here'} for this leg, which only the Environments tab `
       + 'of the interface tells apart: the leg is attached there; nothing was prepared.');

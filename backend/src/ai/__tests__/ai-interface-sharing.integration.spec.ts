@@ -343,6 +343,14 @@ async function testAmbiguityAndBlockers(harness: Harness) {
       await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'attach_leg', interface: seed.c.ref, leg: 'extract', half_interface: 'Twin', ...(middleware ? { middleware } : {}) }),
         `"Twin" names 2 half-interfaces through ${seed.apps.hub} (APP-2) for this leg, which only the Environments tab of the interface tells apart: the leg is attached there; nothing was prepared.`);
     }
+    // Two middlewares of one name: the name no longer tells the two "Feed" apart, their references do.
+    await runner.query('UPDATE applications SET name = $3 WHERE tenant_id = $1 AND id = $2', [seed.tenantId, warehouse, seed.apps.hub]);
+    await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'attach_leg', interface: seed.c.ref, leg: 'extract', half_interface: 'Feed', middleware: seed.apps.hub }),
+      `"Feed" names 2 half-interfaces: through ${seed.apps.hub} (APP-2); through ${seed.apps.hub} (APP-3). Ask the person which one, then name its middleware (middleware), by its reference since the name is shared; nothing was prepared.`);
+    const byReference = await harness.tools.execute(ctx, TOOL, { action: 'attach_leg', interface: seed.c.ref, leg: 'extract', half_interface: 'Feed', middleware: 'APP-2' })
+      .then(() => '', (error: Error) => error.message);
+    assert.doesNotMatch(byReference, /names 2 half-interfaces/);
+    await runner.query('UPDATE applications SET name = $3 WHERE tenant_id = $1 AND id = $2', [seed.tenantId, warehouse, seed.apps.warehouse]);
     // A half-interface of the name, but of another type: it does not fit the leg.
     await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'attach_leg', interface: seed.c.ref, leg: 'load', half_interface: 'Twin' }),
       'No half-interface named "Twin" fits the load leg of this interface.');
