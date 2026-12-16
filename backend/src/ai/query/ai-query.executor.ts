@@ -4336,10 +4336,13 @@ export class AiQueryExecutor {
       const detail = row.integration_route_type === 'direct' ? { ...row, middleware_application_ids: [] } : row;
       if (!usageReader) return { ...this.toDetailResult(this.mapInterface(row), detail), ...companies };
       // `companies` is null for a person who does not read them.
-      const target = await aiInterfaceInstancesDetail(context, this.interfaces, usageReader, detail, interfaceCompanies, row.companies !== null);
+      const environments = new Map([[row.id, [...new Set<string>((row.instances ?? []).map((instance: any) => instance.environment))]]]);
+      // The answer around the instances, as rendered, which their lists may not push past the MCP server's limit.
+      const measure = (data: Record<string, unknown>) => JSON.stringify({ ...this.toDetailResult(this.mapInterface(row, undefined, environments), data), ...companies }).length;
+      const target = await aiInterfaceInstancesDetail(context, this.interfaces, usageReader, detail, interfaceCompanies, row.companies !== null, measure);
       const withheld = mergeFieldNotes(companies.fields_withheld, target.fields_withheld);
       return {
-        ...this.toDetailResult(this.mapInterface(row, undefined, new Map([[row.id, target.environments]])), target.detail),
+        ...this.toDetailResult(this.mapInterface(row, undefined, environments), target.detail),
         ...(withheld ? { fields_withheld: withheld } : {}),
       };
     }

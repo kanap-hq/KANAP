@@ -155,15 +155,38 @@ async function testWorstCase(h: Harness, runner: QueryRunner, w: Awaited<ReturnT
           FROM p CROSS JOIN interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = $2 RETURNING id)
       INSERT INTO interface_connection_links (tenant_id, connection_id, interface_binding_id) SELECT $1, c.id, b.id FROM b CROSS JOIN c`,
     [w.tenantId, w.pharmacyRoute.id, w.sourceQa, relay, target]);
+    // The reviewer's loaded interface: eleven texts of 1,500 characters, fifteen web links and fifteen key identifiers.
+    const text = (n: number) => `repeat('t', ${n})`;
+    const texts = ['business_purpose', 'overview_notes', 'impact_of_failure', 'main_use_cases', 'functional_rules', 'core_transformations_summary',
+      'error_handling_summary', 'pii_description', 'typical_data', 'audit_logging', 'security_controls_summary'];
+    await runner.query(`UPDATE interfaces SET ${texts.map((column) => `${column} = ${text(1500)}`).join(', ')} WHERE tenant_id = $1 AND id = $2`,
+      [w.tenantId, w.pharmacyRoute.id]);
+    await runner.query(`INSERT INTO interface_links (tenant_id, interface_id, kind, description, url)
+      SELECT $1, $2, 'url', ${long("'Link ' || g")}, ${long("'https://example.test/' || g")} FROM generate_series(1, 15) g`, [w.tenantId, w.pharmacyRoute.id]);
+    await runner.query(`INSERT INTO interface_key_identifiers (tenant_id, interface_id, source_identifier, destination_identifier, identifier_notes)
+      SELECT $1, $2, ${long("'Source ' || g")}, ${long("'Target ' || g")}, ${long("'Note ' || g")} FROM generate_series(1, 15) g`, [w.tenantId, w.pharmacyRoute.id]);
     const worst = await detail(h, full, 'INT-32');
     const size = JSON.stringify(worst).length;
-    console.log(`  worst case: ${size} characters, ${worst.data.interface_instances.length} instances and `
+    console.log(`  loaded case: ${size} characters, ${worst.data.interface_instances.length} instances and `
       + `${worst.data.interface_instance_bindings.length} bindings given`);
-    assert.ok(size < 48000, `${size} characters`);
+    assert.ok(size < 60000, `${size} characters, under the MCP server's 64,000`);
     assert.equal(worst.data.interface_instances.length + worst.data.interface_instances_not_shown, 31);
     assert.equal(worst.data.interface_instance_bindings.length + worst.data.interface_instance_bindings_not_shown, 92);
     assert.ok(worst.data.interface_instance_bindings.length >= 15, 'the budget still gives bindings');
     assert.ok(worst.data.interface_instance_bindings.every((b: any) => b.network_links.length === 3));
+    // Each instance given says how many of its bindings are not: their sum and the bindings given make the whole.
+    const perInstance = worst.data.interface_instances.reduce((sum: number, i: any) => sum + (i.bindings_not_shown ?? 0), 0);
+    assert.equal(worst.data.interface_instance_bindings.length + perInstance + (31 - worst.data.interface_instances.length) * 3 - 1,
+      92, 'the QA instance has two bindings, the others three');
+    assert.match(worst.data.interface_instances_note, /bounded by the size of the answer/);
+    assert.ok(!('configuration_count' in worst.data));
+
+    // A rest that fills the answer by itself: the lists are empty and the counts say everything.
+    await runner.query(`UPDATE interfaces SET ${texts.map((column) => `${column} = ${text(6000)}`).join(', ')} WHERE tenant_id = $1 AND id = $2`,
+      [w.tenantId, w.pharmacyRoute.id]);
+    const full_ = await detail(h, full, 'INT-32');
+    assert.deepEqual([full_.data.interface_instances.length, full_.data.interface_instances_not_shown, full_.data.interface_instance_bindings.length,
+      full_.data.interface_instance_bindings_not_shown, typeof full_.data.interface_instances_note], [0, 31, 0, 92, 'string']);
 
     // In French: the environments by their names, "Sans nom n", never a code.
     const [{ id, leg, source, target: warehouse }] = await runner.query(`SELECT interface_id AS id, interface_leg_id AS leg,

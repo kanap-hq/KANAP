@@ -17,11 +17,13 @@ export const AI_INTERFACE_DETAIL_INSTANCES = 25;
 export const AI_INTERFACE_DETAIL_BINDINGS = 35;
 export const AI_INTERFACE_DETAIL_LINKS = 5;
 /**
- * The characters of the instances and bindings, their code names counted (`ROW_NAMES`): with the rest of the detail,
- * the answer stays well under the MCP server's 64,000 (`ai-mcp.controller.ts`), which would cut it and lose the counts.
+ * The characters of the whole answer: the instances and bindings get what the rest of the detail leaves, as rendered,
+ * under the MCP server's 64,000 (`ai-mcp.controller.ts`), which would cut it and lose the counts. Each row counts its
+ * code names (`ROW_NAMES`), the rest of the detail its own and the instances' withheld fields (`REST_NAMES`).
  */
-export const AI_INTERFACE_DETAIL_CHARS = 32_000;
+export const AI_INTERFACE_DETAIL_CHARS = 58_000;
 const ROW_NAMES = 100;
+const REST_NAMES = 4_000;
 
 export const AI_INTERFACE_DETAIL_NOTE = 'interface_instances lists the instances of the interface as its Environments tab orders and titles them, '
   + 'interface_instance_bindings their bindings, one per leg, each with the title of its instance; the deployments are named as on the tab. '
@@ -31,8 +33,10 @@ export const AI_INTERFACE_DETAIL_NOTE = 'interface_instances lists the instances
   + 'discontinuous_path is true when the instance\'s bindings do not chain from source to target; covered_legs of total_legs have a binding. '
   + 'restricted_to lists the companies an instance is restricted to (empty: it runs for every company of the interface); '
   + 'companies_provisional means its companies are not settled, and companies_out_of_rule that its bindings break the company rules. '
-  + 'bindings_without_instance counts older bindings attached to no instance, which the tab does not show. The *_not_shown counts are '
-  + 'what the limits leave out: say the answer is partial, and point to the Environments tab of the interface page, which shows them all.';
+  + 'unknown_environment is true when an environment is outside the known list (the label then shows it as stored). '
+  + 'bindings_without_instance counts older bindings attached to no instance, which the tab does not show. The lists are bounded by the size '
+  + 'of the answer: interface_instances_not_shown, interface_instance_bindings_not_shown and each instance\'s bindings_not_shown count what '
+  + 'they leave out and are the reference. Say the answer is partial, and point to the Environments tab of the interface page, which shows them all.';
 
 export const AI_INTERFACE_INSTANCE_COMPANIES_WITHHELD: AiWithheldField = {
   field: 'interface_instances.companies',
@@ -86,7 +90,9 @@ export async function aiInterfaceInstancesDetail(
   row: any,
   interfaceCompanies: Array<{ id: string; name: string }>,
   readsCompanies: boolean,
-): Promise<{ detail: Record<string, unknown>; environments: string[]; fields_withheld: AiWithheldField[] }> {
+  /** The characters of the answer around `detail`, as the tools render it. */
+  measure: (detail: Record<string, unknown>) => number,
+): Promise<{ detail: Record<string, unknown>; fields_withheld: AiWithheldField[] }> {
   const links = await interfaces.listConnectionLinksForInterface(row.id, context.tenantId, {}, { manager: context.manager, usageReader });
   const titles = await readInterfaceInstanceTitles(context.manager, context.tenantId, [row.id]);
   const language = (await readAiScreenLanguage(context.manager, context.tenantId, context.userId)) ?? 'en';
@@ -131,9 +137,12 @@ export async function aiInterfaceInstancesDetail(
       covered_legs: instance.covered_legs,
       total_legs: instance.total_legs,
       binding_count: instance.usages.length,
+      ...(instance.anomalies.includes('unknown_environment') ? { unknown_environment: true } : {}),
     };
   });
-  const bindings = all.slice(0, instances.length).flatMap((instance) => instance.usages.map((usage: any) => {
+  const owners: number[] = [];
+  const bindings = all.slice(0, instances.length).flatMap((instance, owner) => instance.usages.map((usage: any) => {
+    owners.push(owner);
     const named = linksOf.get(usage.id) ?? [];
     return {
       instance: title(instance),
@@ -153,28 +162,31 @@ export async function aiInterfaceInstancesDetail(
       ...(!links.withheld && named.length > AI_INTERFACE_DETAIL_LINKS ? { network_links_not_shown: named.length - AI_INTERFACE_DETAIL_LINKS } : {}),
     };
   })).slice(0, AI_INTERFACE_DETAIL_BINDINGS);
-  // Within the budget: bindings from the end first, then instances from the end; their counts stay exact.
-  const keptInstances = fitting(instances, AI_INTERFACE_DETAIL_CHARS / 4, ROW_NAMES);
-  // The bindings come in their instances' order: those of the kept instances are the first ones.
-  const reachable = all.slice(0, keptInstances.length).reduce((sum, instance) => sum + instance.usages.length, 0);
-  const keptBindings = fitting(bindings.slice(0, reachable),
-    AI_INTERFACE_DETAIL_CHARS - keptInstances.reduce((sum, instance) => sum + JSON.stringify(instance).length + 1 + ROW_NAMES, 0), ROW_NAMES);
   const bindingTotal = all.reduce((sum, instance) => sum + instance.usages.length, 0);
   const unassigned = (row.unassigned_bindings ?? []).length;
-
-  const { instances: _instances, unassigned_bindings: _unassigned, environment_coverage: _coverage, ...rest } = row;
-  const detail: Record<string, unknown> = {
+  const { instances: _instances, unassigned_bindings: _unassigned, environment_coverage: _coverage, configuration_count: _configurations, ...rest } = row;
+  const detail = (shownInstances: unknown[], shownBindings: unknown[]): Record<string, unknown> => ({
     ...rest,
     ...(Array.isArray(row.legs) ? { legs: row.legs.map(publicLeg) } : {}),
-    interface_instances: keptInstances,
-    interface_instance_bindings: keptBindings,
-    ...(all.length > keptInstances.length ? { interface_instances_not_shown: all.length - keptInstances.length } : {}),
-    ...(bindingTotal > keptBindings.length ? { interface_instance_bindings_not_shown: bindingTotal - keptBindings.length } : {}),
+    interface_instances: shownInstances,
+    interface_instance_bindings: shownBindings,
+    ...(all.length > shownInstances.length ? { interface_instances_not_shown: all.length - shownInstances.length } : {}),
+    ...(bindingTotal > shownBindings.length ? { interface_instance_bindings_not_shown: bindingTotal - shownBindings.length } : {}),
     ...(unassigned ? { bindings_without_instance: unassigned } : {}),
     interface_instances_note: AI_INTERFACE_DETAIL_NOTE,
-  };
+  });
+  // What the rest of the answer leaves: a quarter at most for instances, from the start, then the bindings of the kept
+  // ones, which come first in their order. Past the budget, the counts alone say what is left out.
+  const budget = Math.max(0, AI_INTERFACE_DETAIL_CHARS - measure(detail([], [])) - REST_NAMES);
+  const keptInstances = fitting(instances, budget / 4, ROW_NAMES);
+  const reachable = all.slice(0, keptInstances.length).reduce((sum, instance) => sum + instance.usages.length, 0);
+  const keptBindings = fitting(bindings.slice(0, reachable),
+    budget - keptInstances.reduce((sum, instance) => sum + JSON.stringify(instance).length + 1 + ROW_NAMES, 0), ROW_NAMES);
+  const shownOf = owners.slice(0, keptBindings.length).reduce((counts, owner) => counts.set(owner, (counts.get(owner) ?? 0) + 1), new Map<number, number>());
+  const shown = keptInstances.map((instance, owner) => (instance.binding_count > (shownOf.get(owner) ?? 0)
+    ? { ...instance, bindings_not_shown: instance.binding_count - (shownOf.get(owner) ?? 0) } : instance));
   const withheld: AiWithheldField[] = [];
   if (!readsCompanies && all.length) withheld.push(AI_INTERFACE_INSTANCE_COMPANIES_WITHHELD, AI_DEPLOYMENT_COMPANIES_WITHHELD);
   if (links.withheld) withheld.push(AI_INTERFACE_NETWORK_LINKS_WITHHELD);
-  return { detail, environments: [...new Set(all.map((instance) => instance.environment as string))], fields_withheld: withheld };
+  return { detail: detail(shown, keptBindings), fields_withheld: withheld };
 }
