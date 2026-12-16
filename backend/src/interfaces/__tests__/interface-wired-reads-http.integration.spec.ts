@@ -728,7 +728,7 @@ async function volume() {
 
   // 4,000 interfaces on statistics taken before the sets (run()), then analyzed: the filtered list, a page sorted by a
   // counter, the ids, the filtered map, the filtered file and the detail of the half-interface they share. The proof is
-  // the plan's, counted in rows whatever the load (IF-I51): no read scans a table of the model per row; none runs the
+  // the plan's, counted in rows whatever the load: no read scans a table of the model per row; none runs the
   // selection's SQL nor a joined aggregate. The times are printed, not bounded.
   await bulkVolume(VOLUME - 30, 'a');
   const filter = 'environment=prod&used_environment=prod';
@@ -739,7 +739,7 @@ async function volume() {
     ['half-interface configurations', `/interface-shared-legs/${leg}/configurations`], ['half-interface usages', `/interface-shared-legs/${leg}/usages`],
     ['by company', `/interfaces?view=usages&companies=${randomUUID()}`],
   ];
-  // Measured and printed, not held to the proof: they still run the selection's SQL (IF07j, point 4).
+  // Measured and printed, not held to the proof: they still run the selection's SQL.
   const measured: Array<[string, string | ((mg: EntityManager) => Promise<unknown>)]> = [
     ['by application', `/interfaces/by-application/${hub}?view=usages&${filter}`],
     ['assistant: attachments of a page', (mg) => readKeptInstanceEnvironments(mg, w.volume, parseInterfaceInstanceSelection({ environment: 'prod' }),
@@ -811,7 +811,7 @@ async function volume() {
 const TECHNICAL = ['status', 'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name', 'authentication_mode', 'monitoring_url',
   'env_notes', 'integration_tool_application_id'];
 
-/** The reads IF07j wrote one table at a time, as their SQL read them joined before (main 301a854fe). */
+/** The reads written one table at a time, as their SQL read them joined before (main 301a854fe). */
 const BEFORE = {
   bindingRows: `SELECT b.id, b.interface_id, b.interface_instance_id, b.interface_leg_id, b.environment,
             b.shared_config_id, b.shared_leg_id, b.created_at, b.updated_at,
@@ -868,7 +868,7 @@ const BEFORE = {
 };
 
 /**
- * Every interface of a workspace through the reads IF07j rewrote and through their SQL of before: the usages with what
+ * Every interface of a workspace through the rewritten reads and through their SQL of before: the usages with what
  * their checks read, the bindings of the rule, the companies of the instances, the middleware of the list and the
  * deployments a list row names. The same rows, in the same order.
  */

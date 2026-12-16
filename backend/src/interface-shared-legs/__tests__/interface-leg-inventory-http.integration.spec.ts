@@ -338,7 +338,7 @@ async function lines() {
 const KINDS = ['binding', 'interface_instance', 'interface', 'interface_leg', 'shared_config', 'connection_link'];
 const unusedBefore = (key: string) => `ARRAY(SELECT ${key} FROM refs WHERE ${key} IS NOT NULL AND binding IS NULL
   EXCEPT SELECT ${key} FROM refs WHERE binding IS NOT NULL ORDER BY 1) AS unused_${key}_ids`;
-/** The usages and flows of the inventory's lines and the references of a definition, as their SQL read them joined before IF07j (main 301a854fe). */
+/** The usages and flows of the inventory's lines and the references of a definition, as their SQL read them joined before (main 301a854fe). */
 const BEFORE = {
   usages: `SELECT b.id, b.shared_config_id, l.shared_leg_id AS leg_shared_leg_id, l.id AS interface_leg_id,
             i.id AS interface_id, i.interface_reference, i.name AS interface_name,
@@ -480,7 +480,7 @@ async function inventoryAsBefore(middleware: string, query = '', { filtered = fa
   return { lines: page.items.length, usages: shown.size };
 }
 
-/** The definitions and their counts as their SQL read them joined before IF07j (main 5e3caccc7). */
+/** The definitions and their counts as their SQL read them joined before (main 5e3caccc7). */
 const DEFINITIONS_BEFORE = `SELECT sl.id, sl.name, sl.leg_type, sl.business_application_id, ba.name AS business_application_name,
             sl.middleware_application_id, ma.name AS middleware_application_name,
             sl.trigger_type, sl.integration_pattern, sl.data_format, sl.job_name,
@@ -509,7 +509,7 @@ const definitionBefore = ({ business_application_id, business_application_name, 
     middleware_application: { id: middleware_application_id, name: middleware_application_name } }));
 
 /**
- * The list of the definitions (the screen and the assistant) after a bulk import read at once (IF07j, point 6): the usages,
+ * The list of the definitions (the screen and the assistant) after a bulk import read at once: the usages,
  * legs and instances analyzed nearly empty, then 4,000 usages of one definition and 1,000 more definitions in the other
  * workspace. No read scans a table of the model per row, in rows whatever the load; then analyzed, every page, filter
  * and detail reads as the SQL of before, counts, order and keys.
@@ -874,7 +874,7 @@ async function bound() {
 /**
  * The filtered inventory and the detail of a definition on stale statistics: analyzed, then a definition the statistics do
  * not know receives 300 interfaces then 4,000 (a bulk import read at once), then analyzed again. The proof is the plan's,
- * counted in rows whatever the load of the machine (IF-I51): no read scans a table of the model for each row of another
+ * counted in rows whatever the load of the machine: no read scans a table of the model for each row of another
  * (`assertNoScanPerRow`). The times and the planner's estimate of the definition's legs are printed, not bounded.
  */
 async function stale() {

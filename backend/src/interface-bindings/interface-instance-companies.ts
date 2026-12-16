@@ -71,7 +71,7 @@ export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql
 
 /**
  * `interfaceInstanceCompaniesSql` for the instances of `interfaceIds`, read one table at a time by ids and computed here:
- * joined, a planner with stale statistics (a bulk import read at once) scans a whole table for each instance (IF-I50).
+ * joined, a planner with stale statistics (a bulk import read at once) scans a whole table for each instance.
  * The selection's SQL keeps the joined form; a spec holds both to the same result.
  */
 export async function readInterfaceInstanceCompanies(

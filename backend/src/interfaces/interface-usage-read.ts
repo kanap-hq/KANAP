@@ -165,7 +165,7 @@ export function differs(a: string | null, b: string | null) {
 /** The usages of `interfaceIds` with what their checks read. */
 export async function readBindingRows(mg: EntityManager, tenantId: string, interfaceIds: string[]): Promise<CheckedRow[]> {
   // One table at a time by ids, put together here: joined, a planner with stale statistics (a bulk import read at once)
-  // scans a whole table for each usage (IF-I50). Ordered by interface, attachment, leg order, then creation.
+  // scans a whole table for each usage. Ordered by interface, attachment, leg order, then creation.
   const bindings: Array<Record<string, any>> = await mg.query(
     `SELECT b.id, b.interface_id, b.interface_instance_id, b.interface_leg_id, b.environment, b.shared_config_id, b.shared_leg_id,
             b.created_at, b.updated_at, b.source_instance_id, b.target_instance_id, ${technicalFields.map((field) => `b.${field}`).join(', ')},

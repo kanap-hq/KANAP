@@ -79,7 +79,7 @@ const sorted = (ids: Array<string | null>) => [...new Set(ids.filter((id): id is
 /**
  * The references of a definition: its legs and their usages, the instances with a usage of the interfaces of those legs,
  * its configurations; unused, a leg without usage and a configuration none of them uses. One table at a time by ids:
- * joined, a planner with stale statistics scans a whole table for each leg (IF-I50).
+ * joined, a planner with stale statistics scans a whole table for each leg.
  */
 async function readDefinitionImpact(mg: EntityManager, tenantId: string, id: string): Promise<InterfaceUsageImpact> {
   const legs: Array<{ id: string; interface_id: string }> = await mg.query(

@@ -349,7 +349,7 @@ export async function readMiddlewareLegInventory(
   const kept = filtered ? await readKeptUsages(mg, tenantId, appId, filters.selection!) : null;
   if (kept && !kept.lineIds.length) return { items: [], total: 0 };
   // The lines, one table at a time by ids, put together here; their search and their order in SQL on their values (the
-  // database's lower() and collation): joined, a planner with stale statistics reads the interfaces for each leg (IF-I50).
+  // database's lower() and collation): joined, a planner with stale statistics reads the interfaces for each leg.
   const definitions: Array<{ id: string; name: string; leg_type: 'extract' | 'load'; business_application_id: string }> = await mg.query(
     `SELECT sl.id, sl.name, sl.leg_type, sl.business_application_id FROM interface_shared_legs sl
       WHERE sl.tenant_id = $1 AND sl.middleware_application_id = $2 AND ($3::uuid IS NULL OR sl.id = $3)`, [tenantId, appId, filters.definitionId ?? null]);
@@ -403,7 +403,7 @@ export async function readMiddlewareLegInventory(
   const definitionIds = lines.flatMap((line) => line.shared_leg_id ?? []);
   const privateLegIds = lines.flatMap((line) => line.interface_leg_id ?? []);
   // The usages of the lines, one table at a time by ids, put together here: joined, a planner with stale statistics (a
-  // bulk import read at once) scans a whole table for each row (IF-I50).
+  // bulk import read at once) scans a whole table for each row.
   const legs: Array<{ id: string; interface_id: string; shared_leg_id: string | null; leg_type: string }> = await mg.query(
     `SELECT l.id, l.interface_id, l.shared_leg_id, l.leg_type FROM interface_legs l
       WHERE l.tenant_id = $1 AND (l.shared_leg_id = ANY($2::uuid[]) OR (l.shared_leg_id IS NULL AND l.id = ANY($3::uuid[])))`,

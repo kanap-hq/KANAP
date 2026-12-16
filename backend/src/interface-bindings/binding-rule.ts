@@ -105,7 +105,7 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
        FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`,
     [tenantId, ids],
   );
-  // The bindings, then their legs: joined, a planner with stale statistics scans the legs for each binding (IF-I50).
+  // The bindings, then their legs: joined, a planner with stale statistics scans the legs for each binding.
   const usages: Array<Omit<RuleBinding, 'leg_type' | 'order_index' | 'from_role' | 'to_role'> & { attachment_rank: string }> = ids.length === 0
     ? [] : await mg.query(
       `SELECT b.id::text AS id, b.interface_id::text AS interface_id, b.interface_leg_id::text AS interface_leg_id, b.interface_instance_id,

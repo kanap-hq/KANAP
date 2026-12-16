@@ -15,7 +15,7 @@ type MiddlewareApplication = { name: string; reference: string };
 export async function readMiddleware(manager: EntityManager, tenantId: string, ids: string[]) {
   const result = new Map<string, MiddlewareApplication[]>();
   if (!ids.length) return result;
-  // One table at a time by ids: joined, a planner with stale statistics reads the workspace's links for each interface (IF-I50).
+  // One table at a time by ids: joined, a planner with stale statistics reads the workspace's links for each interface.
   const routed: string[] = (await manager.query(
     "SELECT i.id FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) AND i.integration_route_type = 'via_middleware'",
     [tenantId, ids])).map((row: { id: string }) => row.id);

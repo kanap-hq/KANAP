@@ -63,7 +63,7 @@ async function readDefinitions(mg: EntityManager, tenantId: string, filters: Fil
     [...params, page.limit, page.skip],
   ) : [];
   // The counts of the page, one table at a time by ids: joined, a planner with stale statistics reads every usage of the
-  // workspace for each definition (IF-I50). Counted as the inventory of /usages counts: an instance only when it is the
+  // workspace for each definition. Counted as the inventory of /usages counts: an instance only when it is the
   // usage's own, in its attachment.
   const ids = rows.map((row) => row.id);
   const legs: Array<{ id: string; interface_id: string; shared_leg_id: string }> = ids.length ? await mg.query(

@@ -3,7 +3,7 @@ import type { QueryRunner } from 'typeorm';
 import { seed } from '../../spend/__tests__/race-harness';
 
 /**
- * The proof of a read's plan that does not depend on the load of the machine (IF-I51): its statements replayed under
+ * The proof of a read's plan that does not depend on the load of the machine: its statements replayed under
  * EXPLAIN ANALYZE, on the statistics of the moment, counting the rows each node of the plan handles over all its loops.
  * A plan of stale statistics reads a whole table (or a whole intermediate result) for each row of another: the node
  * handles the table's rows times the outer rows. A read passes when no scan of a table of the model handles more than

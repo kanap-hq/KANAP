@@ -419,7 +419,7 @@ export class InterfacesListService extends InterfacesBaseService {
         [pageIds],
       );
       // The deployments of the source and the target its bindings name (the middleware's aside), one table at a time by ids:
-      // joined, a planner with stale statistics reads the workspace's bindings for each interface (IF-I50).
+      // joined, a planner with stale statistics reads the workspace's bindings for each interface.
       const named: Array<{ interface_id: string; source_instance_id: string | null; target_instance_id: string | null }> = await manager.query(
         `SELECT b.interface_id, b.source_instance_id, b.target_instance_id FROM interface_bindings b
           WHERE b.tenant_id = app_current_tenant() AND b.interface_id = ANY($1)`, [pageIds]);
