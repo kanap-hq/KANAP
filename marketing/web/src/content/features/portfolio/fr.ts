@@ -4,7 +4,7 @@ const content: FeatureContent = {
   meta: {
     title: 'Gestion de portefeuille',
     description:
-      'Scoring des demandes, génération automatique de feuille de route, planification selon la capacité, suivi du cycle de vie projet. Open source.',
+      'Scoring des demandes, génération automatique de feuille de route (roadmap), planification selon la capacité, suivi du cycle de vie projet. Open source.',
   },
   header: {
     eyebrow: 'Gestion de portefeuille',
@@ -49,15 +49,14 @@ const content: FeatureContent = {
       shotAlt: 'Fiche d\'un projet avec ses dates de référence et ses dates réelles',
     },
     {
-      title: "Une feuille de route calculée, à simuler avant de valider",
-      body: "Kadratis calcule les dates de chaque projet à partir de son rang, de la charge qui reste à faire, de ses dépendances et de la disponibilité de chaque personne. Vous voyez quels projets finiront en retard et pourquoi, vous essayez un autre plan, puis vous validez les nouvelles dates. Ces données de scoring et de feuille de route font partie de ce sur quoi un agent raisonne lorsqu'il prend en charge un travail associé.",
+      title: "Le générateur de roadmap",
+      body: "Kadratis calcule une roadmap réaliste à partir de la priorité des projets, de la charge restante, des dépendances entre les projets et bien sûr, de la capacité des contributeurs. Vous voyez les projets à risque et pourquoi, jouez avec les critères, simulez l'introduction de nouvelles demandes, puis actualisez votre feuille de route en un clic. Vous pouvez également mener ces réflexions avec Kad.",
       bullets: [
-        "Projets en retard, ressources critiques et explication de chaque date",
-        "Échéance, date « Pas avant » et travail en équipe sur chaque projet",
-        "Simulation : ordre, projets retirés, échéances, demandes à l'étude",
-        "Validation versionnée qui met à jour les dates prévues des projets",
-        "Charge par personne et par équipe, export CSV ou Excel",
-        "Kad explique les dates et prépare la validation sous approbation",
+        "Projets en retard, ressources critiques, analyse des causes",
+        "Gestion des échéances imposées, des dépendances et d'un démarrage « au plus tôt le… »",
+        "Pour chaque projet, décider si l'équipe projet travaille en même temps ou si les contributeurs peuvent avancer seuls",
+        "Simulation : changer les priorités, retirer des projets, intégrer de nouvelles demandes, et voir leur impact en temps réel",
+        "Charge par personne et par équipe",
       ],
       shotAlt: "Feuille de route du portefeuille avec le panneau « Pourquoi cette date »",
     },
