@@ -8,6 +8,7 @@ import { seedConnection, seedConnectionLink } from '../../interfaces/__tests__/i
 import { seedFork, seedMixedEnvironments, seedTwoSites } from '../../interfaces/__tests__/interface-usage-reference';
 import { lockInterfaceInstances, lockInterfaceSharing } from '../../interfaces/interface-instance-write';
 import { readEffectiveLegs } from '../../interfaces/interface-usage-read';
+import { publicLeg } from '../../interfaces/services/interfaces-base.service';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { interfaceChangeFingerprint, type PathBinding } from '../interface-path-rule';
 import {
@@ -252,10 +253,14 @@ async function testPublicPatchGuards() {
       await runner.query('ROLLBACK TO SAVEPOINT legs');
     }
     assert.deepEqual(await legs(), before, 'nothing written');
-    await management.updateLegs(w.via, { items: [
+    const answer = await management.updateLegs(w.via, { items: [
       { id: w.extract, trigger_type: 'Scheduled', integration_pattern: 'etl_batch', data_format: 'json', job_name: '' },
       { id: w.load, trigger_type: 'event_based', job_name: 'Day' },
     ] }, w.tenantId, null, opts);
+    assert.deepEqual(answer.items, (await readEffectiveLegs(runner.manager, w.tenantId, [w.via])).map(publicLeg), 'the answer gives the legs as their list reads them');
+    const shared = answer.items.find((leg: any) => leg.id === w.extract) as any;
+    assert.deepEqual([shared.trigger_type, shared.integration_pattern, shared.data_format], ['scheduled', 'etl_batch', 'json'],
+      'a shared leg answers with the values of its definition');
     const [extract, load] = [w.extract, w.load].map((id) => (before as any[]).find((leg) => leg.id === id));
     const now = new Map<string, any>((await legs()).map((leg: any) => [leg.id, leg]));
     assert.deepEqual(['trigger_type', 'integration_pattern', 'data_format', 'job_name'].map((f) => now.get(extract.id)[f]), [null, null, null, null],

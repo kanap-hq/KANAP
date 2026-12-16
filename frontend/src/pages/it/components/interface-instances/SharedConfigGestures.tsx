@@ -12,7 +12,7 @@ import { useInterfaceChange } from '../../../../components/interface-changes/use
 import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
-import { getRoleLabel } from '../InterfaceBindingsMatrix';
+import { getRoleLabel } from '../../../../utils/interfaceBindingLabels';
 import SharingScope, { gateOnScope, lineSx, listSx, useScopeReads } from '../interface-sharing/SharingScope';
 import { SHARED_LEGS_KEY, useSharingWords } from '../interface-sharing/sharedLegs';
 import BindingValuesFields from './BindingValuesFields';

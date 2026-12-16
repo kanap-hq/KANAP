@@ -2,7 +2,7 @@ import { Box, Button, Stack, Typography } from '@mui/material';
 import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { getRoleLabel } from '../InterfaceBindingsMatrix';
+import { getRoleLabel } from '../../../../utils/interfaceBindingLabels';
 import { gapKeys } from '../interface-instances/labels';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';

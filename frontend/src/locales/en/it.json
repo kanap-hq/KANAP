@@ -3509,7 +3509,9 @@
             "removes": "The link to {{name}} is removed for every binding that uses this configuration.",
             "connectionGone": "This connection no longer exists. Choose another one.",
             "refine": "More connections match: refine the search.",
-            "searchFailed": "The connections could not be read."
+            "searchFailed": "The connections could not be read.",
+            "readRefused": "Your access does not include the network connections of this binding.",
+            "writeRefused": "Your access does not allow changing these network connections."
           },
           "blockers": {
             "INTERFACE_SHARING_BINDING_SHARED": "This binding already uses a shared configuration. Make it independent first.",

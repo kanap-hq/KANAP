@@ -529,7 +529,7 @@ export default function InterfaceWorkspacePage() {
           job_name: leg.job_name,
         })),
       });
-      // The answer holds the stored columns: a shared leg would lose its definition. Read it again.
+      // The answer gives the effective values but never names the definition a leg uses: only the read says which legs are shared.
       if (instanceModel) await load();
       else applyLocalPatch({ legs: response.data.items || nextLegs });
     } catch (saveError) {

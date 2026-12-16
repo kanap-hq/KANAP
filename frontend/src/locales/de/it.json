@@ -3509,7 +3509,9 @@
             "removes": "Die Verknüpfung mit {{name}} wird für jede Bindung entfernt, die diese Konfiguration verwendet.",
             "connectionGone": "Diese Verbindung existiert nicht mehr. Wählen Sie eine andere.",
             "refine": "Weitere Verbindungen passen: Suche eingrenzen.",
-            "searchFailed": "Die Verbindungen konnten nicht gelesen werden."
+            "searchFailed": "Die Verbindungen konnten nicht gelesen werden.",
+            "readRefused": "Ihr Zugriff umfasst die Netzwerkverbindungen dieser Bindung nicht.",
+            "writeRefused": "Ihr Zugriff erlaubt es nicht, diese Netzwerkverbindungen zu ändern."
           },
           "blockers": {
             "INTERFACE_SHARING_BINDING_SHARED": "Diese Bindung verwendet bereits eine gemeinsame Konfiguration. Machen Sie sie zuerst unabhängig.",

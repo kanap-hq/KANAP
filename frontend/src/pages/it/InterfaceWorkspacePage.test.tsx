@@ -675,9 +675,10 @@ describe('InterfaceWorkspacePage legs with the interface model', () => {
       reads += 1;
       return { data: { ...INTERFACE, legs: [{ ...own, trigger_type: reads > 1 ? `batch${'+'.repeat(reads - 1)}` : 'batch' }, shared] } };
     });
-    // The legs route answers the stored columns: a shared leg without its definition and with empty properties.
+    // The legs route answers the effective values, without naming the definition a leg uses.
     patch.mockImplementation(async (_url: string, data?: unknown) => ({
-      data: { items: (data as { items: Array<Record<string, unknown>> }).items.map((item) => (item.id === 'leg-s' ? { id: 'leg-s', leg_type: 'load', trigger_type: null, integration_pattern: null, data_format: null, job_name: null } : item)) },
+      data: { items: (data as { items: Array<Record<string, unknown>> }).items.map((item) => (item.id === 'leg-s'
+        ? { id: 'leg-s', leg_type: 'load', trigger_type: 'realtime', integration_pattern: 'api', data_format: 'json', job_name: null } : item)) },
     }));
   });
   afterEach(() => { cleanup(); model.on = false; patch.mockReset(); });
@@ -687,6 +688,7 @@ describe('InterfaceWorkspacePage legs with the interface model', () => {
     await waitFor(() => expect(screen.getByTestId('legs')).toHaveTextContent('leg-p:private:batch leg-s:def-1:realtime'));
     fireEvent.click(screen.getByRole('button', { name: 'change private leg' }));
     await waitFor(() => expect(screen.getByTestId('legs')).toHaveTextContent('leg-p:private:batch+ leg-s:def-1:realtime'));
+    expect(reads).toBe(2);
     fireEvent.click(screen.getByRole('button', { name: 'change private leg' }));
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
     const sent = patch.mock.calls[1][1] as { items: Array<Record<string, unknown>> };

@@ -328,7 +328,9 @@ describe('InterfaceInstancesTab, composing a path', () => {
     renderTab(false);
     expect(await screen.findByText('3 instances')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Actions on/ })).toBeNull();
+    // A reader only opens a cell that has a binding: no gesture on an instance, nothing to add.
+    expect(screen.getAllByRole('button', { name: /^Actions on/ }).map((button) => button.getAttribute('aria-label'))
+      .every((name) => /^Actions on (Extract|Transform|Load) · /.test(name ?? ''))).toBe(true);
     expect(choiceCalls()).toEqual([]);
   });
 });

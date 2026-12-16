@@ -386,9 +386,13 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
   it('offers no gesture and reads nothing more for a reader', async () => {
     renderTab(false);
     expect(await screen.findByText('3 instances')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Actions on|^Add a binding/ })).toBeNull();
+    // A reader only opens a cell that has a binding: no gesture on an instance, nothing to add.
+    expect(screen.getAllByRole('button', { name: /^Actions on/ }).map((button) => button.getAttribute('aria-label'))
+      .every((name) => /^Actions on (Extract|Transform|Load) · /.test(name ?? ''))).toBe(true);
+    expect(screen.queryByRole('button', { name: /^Add a binding/ })).toBeNull();
     expect(calls('/binding-deployments')).toEqual([]);
-    expect(calls('/connection-links')).toEqual([]);
+    // The tab reads the links of the interface once for its cells; no binding's own links are read.
+    expect(calls('/connection-links').map(([url]) => url)).toEqual([`/interfaces/${id(99)}/connection-links`]);
   });
 
   it('shows the new preview the server sends on a confirmation, and asks for it again', async () => {
@@ -458,7 +462,11 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
   it('counts the links lost for a reader without Infrastructure, without reading them', async () => {
     renderTab();
     await openMenu('Actions on Extract · QA', 'Edit');
-    const list = await chooser(await screen.findByRole('dialog', { name: 'Extract · QA' }));
+    const cell = await screen.findByRole('dialog', { name: 'Extract · QA' });
+    // The cell's window reads its own links once; the loss reads none.
+    await within(cell).findByText('VPN Nord');
+    const read = calls('/connection-links').length;
+    const list = await chooser(cell);
     fireEvent.click(within(list).getByText('DPI QA → EAI QA'));
     showPreview(sharingPreview({ operation: 'attach_binding', shared_config_id: id(82), interface_binding_id: id(27) }, {
       losses: [{ interface_binding_id: id(27), fields: [], connection_ids: null, connection_count: 2 }],
@@ -466,7 +474,7 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
     fireEvent.click(within(list).getByRole('button', { name: 'Continue' }));
     const window = await topDialog('Use a shared configuration');
     expect(within(window).getByText('2 links to network connections are lost.')).toBeInTheDocument();
-    expect(calls('/connection-links')).toEqual([]);
+    expect(calls('/connection-links')).toHaveLength(read);
   });
 
   it('offers no shared configuration on a private leg', async () => {

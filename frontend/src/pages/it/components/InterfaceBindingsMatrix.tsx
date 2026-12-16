@@ -44,6 +44,7 @@ import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import { environmentLabel } from '../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../utils/interfaceLegType';
+import { DEFAULT_AUTH_OPTIONS, getRoleLabel } from '../../../utils/interfaceBindingLabels';
 import { deploymentLabelFull, deploymentLabelNamesMore, type DeploymentLabelPieces } from '../../../utils/deploymentLabel';
 const ENVIRONMENTS = ['prod', 'pre_prod', 'qa', 'test', 'dev', 'sandbox'] as const;
 
@@ -189,22 +190,6 @@ type BindingAutosavePatch = Partial<
     | 'integration_tool_application_id'
   >
 >;
-
-export function getRoleLabel(t: TFunction, role: string, sourceName?: string | null, targetName?: string | null): string {
-  const r = String(role || '').toLowerCase();
-  if (r === 'source') return sourceName || t('it:workspace.interface.flow.source');
-  if (r === 'target') return targetName || t('it:workspace.interface.flow.target');
-  if (r === 'middleware') return t('it:workspace.interface.flow.middleware');
-  return role || '';
-}
-
-export const DEFAULT_AUTH_OPTIONS = [
-  { code: 'service_account', labelKey: 'serviceAccount' },
-  { code: 'oauth2', labelKey: 'oauth2' },
-  { code: 'api_key', labelKey: 'apiKey' },
-  { code: 'certificate', labelKey: 'certificate' },
-  { code: 'none', labelKey: 'none' },
-];
 
 function formatInstanceOption(
   t: TFunction,
