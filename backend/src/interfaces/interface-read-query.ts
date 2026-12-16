@@ -63,7 +63,7 @@ export type SharedLegFilter = string[] | 'none';
  */
 export function sharedLegFilter(query: Query): SharedLegFilter | undefined {
   const raw = query?.shared_leg_id;
-  if (raw === undefined || raw === '') return undefined;
+  if (raw === undefined || (typeof raw === 'string' && raw.trim() === '')) return undefined;
   const value = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
   if (value === 'none') return 'none';
   if (!isUuid(value)) throw interfaceQueryInvalid('shared_leg_id', 'shared_leg_id takes the id of a half-interface, or none.');

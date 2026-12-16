@@ -320,7 +320,7 @@ const HALF_INTERFACE: AiFilterFieldDef = {
   ai: HALF_INTERFACE_FIELD,
   grid: HALF_INTERFACE_FIELD,
   type: 'set',
-  description: 'A half-interface (a leg shared through a middleware) one of the interface\'s legs uses, by its exact name (values from get_filter_values). '
+  description: 'A half-interface (a leg shared through a middleware) one of the interface\'s legs uses, by its whole name, case ignored (values from get_filter_values). '
     + 'A name several half-interfaces carry keeps the interfaces of each, and the answer says so. [null] keeps the interfaces none of whose legs '
     + 'uses one. One value.',
   dynamic: true,

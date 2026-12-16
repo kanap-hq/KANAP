@@ -79,8 +79,11 @@ export function aiInterfaceSelectionRefusal(filters: Record<string, any> | undef
   const repairs: AiFilterRepairSuggestion[] = INTERFACE_INSTANCE_SELECTION_FIELDS
     .filter((key) => given(key) && single(filters![key]) == null)
     .map((key) => ({ field: key, reason: `${key} takes one value. Nothing was searched: query once per value, or group_by environment or used_environment.` }));
-  if (given(HALF_INTERFACE_FIELD) && filters![HALF_INTERFACE_FIELD]?.values?.length !== 1) {
-    repairs.push({ field: HALF_INTERFACE_FIELD, reason: `${HALF_INTERFACE_FIELD} takes one value. Nothing was searched: query once per value.` });
+  // One name, or null for the interfaces without a half-interface: a blank name is no value.
+  const half: unknown[] | undefined = filters?.[HALF_INTERFACE_FIELD]?.values;
+  if (given(HALF_INTERFACE_FIELD) && (half?.length !== 1 || (half[0] !== null && String(half[0]).trim() === ''))) {
+    repairs.push({ field: HALF_INTERFACE_FIELD, reason: `${HALF_INTERFACE_FIELD} takes one value, a name or null for none. `
+      + 'Nothing was searched: query once per value.' });
   }
   const same = (a: string, b: string) => given(a) && given(b) && single(filters![a]) != null && single(filters![a]) === single(filters![b]);
   if (same('environment', 'exclude_environment')) {
@@ -100,7 +103,7 @@ const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 /**
  * The instance selection of adapted filters (checked by `aiInterfaceSelectionRefusal`), and the filters left for
  * the list's columns. The instance companies are named by name or COMP reference, read as ids in one statement.
- * The half-interface by its exact name (every half-interface of that name, said in `note` with an unknown one), null for none.
+ * The half-interface by its whole name, case ignored (every half-interface of that name, said in `note` with an unknown one), null for none.
  */
 export async function aiInterfaceInstanceSelection(
   context: Pick<AiExecutionContextWithManager, 'manager' | 'tenantId'>, filters: Record<string, any> | undefined,
@@ -126,8 +129,10 @@ export async function aiInterfaceInstanceSelection(
   const half = rest[HALF_INTERFACE_FIELD];
   delete rest[HALF_INTERFACE_FIELD];
   if (half === undefined) return { rest, selection: parseInterfaceInstanceSelection(input) };
-  if (half?.values?.length !== 1) throw new BadRequestException(`${HALF_INTERFACE_FIELD} takes one value.`);
-  const name = half.values[0] == null || half.values[0] === '' ? null : String(half.values[0]);
+  if (half?.values?.length !== 1 || (half.values[0] !== null && String(half.values[0]).trim() === '')) {
+    throw new BadRequestException(`${HALF_INTERFACE_FIELD} takes one value, a name or null for none.`);
+  }
+  const name = half.values[0] === null ? null : String(half.values[0]);
   const named: Array<{ id: string; middleware: string | null; business: string | null }> = name === null ? [] : await context.manager.query(
     `SELECT sl.id::text AS id, ma.name AS middleware, ba.name AS business FROM interface_shared_legs sl
        LEFT JOIN applications ma ON ma.tenant_id = sl.tenant_id AND ma.id = sl.middleware_application_id

@@ -747,7 +747,7 @@ export class AiAggregateExecutor {
     q: string | undefined,
     adaptedFilters: Record<string, any>,
     scope?: AiQueryScope,
-  ): Promise<{ ids: string[]; total: number; scope: ResolvedAiScope | null; distinct_total?: number }> {
+  ): Promise<{ ids: string[]; total: number; scope: ResolvedAiScope | null; distinct_total?: number; half_interface_note?: string }> {
     if (entityType === 'tasks') {
       const accessScope = await resolveAiParticipationAccessScope(context, entityType);
       const scoped = await applyScopeToAiQuery(
@@ -1116,6 +1116,8 @@ export class AiAggregateExecutor {
         ids: result.ids || [],
         total: typeof result.total === 'number' ? result.total : (result.ids || []).length,
         scope: null,
+        // What the half-interface's name found, as query_entities says it.
+        ...(target?.half_interface_note ? { half_interface_note: target.half_interface_note } : {}),
       };
     }
 
@@ -2714,6 +2716,7 @@ export class AiAggregateExecutor {
         function: fn,
         groups: [],
         total: scoped.total,
+        ...(scoped.half_interface_note ? { half_interface_note: scoped.half_interface_note } : {}),
         ...this.distinctRecordTotal(registry, scoped),
         ...(await this.familyFeeds(context, input.entity_type)),
         returned: 0,
@@ -2758,6 +2761,7 @@ export class AiAggregateExecutor {
       function: fn,
       groups,
       total: scoped.total,
+      ...(scoped.half_interface_note ? { half_interface_note: scoped.half_interface_note } : {}),
       ...this.distinctRecordTotal(registry, scoped),
       ...(await this.familyFeeds(context, input.entity_type)),
       returned: groups.length,

@@ -157,6 +157,17 @@ async function testSelection(h: Harness, runner: QueryRunner, w: Awaited<ReturnT
   assert.deepEqual([nowhere.total, nowhere.half_interface_note], [0, 'half_interface "Nowhere" names no half-interface: no interface is kept.']);
   const several = await list({ half_interface: [shared.name, 'Nowhere'] });
   assert.deepEqual([several.status, several.filters_ignored, several.total], ['invalid_filter_value', ['half_interface'], 0]);
+  // A blank name is no value: refused with its repair, never read as "without a half-interface" (null says that).
+  for (const blank of ['', '  ']) {
+    const refusedBlank = await list({ half_interface: [blank] });
+    assert.deepEqual([refusedBlank.status, refusedBlank.filters_ignored, refusedBlank.suggested_repairs.map((r: any) => r.field), refusedBlank.total],
+      ['invalid_filter_value', ['half_interface'], ['half_interface'], 0], JSON.stringify(blank));
+  }
+  // aggregate_entities, through the tool, keeps the same interfaces and says what the name found.
+  const groupedTool = (filters: Record<string, unknown>) => h.tools.execute(c, 'aggregate_entities', { entity_type: 'interfaces', group_by: 'lifecycle', filters });
+  const nowhereGroups: any = await groupedTool({ half_interface: ['Nowhere'] });
+  assert.deepEqual([nowhereGroups.total, nowhereGroups.half_interface_note], [0, nowhere.half_interface_note]);
+  assert.equal(((await groupedTool({ half_interface: [shared.name] })) as any).half_interface_note, undefined, 'one half-interface: nothing to say');
   const halfValues: any = await h.tools.execute(c, 'get_filter_values', { entity_type: 'interfaces', fields: ['half_interface'] });
   assert.deepEqual(halfValues.values.half_interface, [shared.name, null]);
   // A name two half-interfaces carry keeps the interfaces of each, and says so without an id.
@@ -167,6 +178,8 @@ async function testSelection(h: Harness, runner: QueryRunner, w: Awaited<ReturnT
   assert.deepEqual(refs(homonyms), ['INT-31']);
   assert.match(homonyms.half_interface_note, /names 2 half-interfaces \(through .+ for .+; through .+ for .+\): the interfaces of each are kept\./);
   assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}-/.test(homonyms.half_interface_note), 'no id');
+  const homonymGroups: any = await groupedTool({ half_interface: [shared.name] });
+  assert.deepEqual([homonymGroups.total, homonymGroups.half_interface_note], [1, homonyms.half_interface_note]);
   await runner.query('DELETE FROM interface_shared_legs WHERE tenant_id = $1 AND name = $2 AND id <> $3', [w.tenantId, shared.name, shared.id]);
 
   // Without the right on applications: refused, in the list and the groups.

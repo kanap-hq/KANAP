@@ -91,6 +91,8 @@ type World = {
   alpha: string; beta: string; unused: string;
   /** References of the interfaces: two half-interfaces, one, the other (deprecated), none with an instance, none without. */
   refs: { orders: string; invoices: string; archive: string; stock: string; payroll: string };
+  /** The source application, and the QA deployment of the target (Invoices' load alone reaches it). */
+  source: string; targetQa: string;
   member: Person; network: Person; restricted: Person; stranger: Person;
   other: { leg: string };
 };
@@ -199,7 +201,37 @@ async function setup(tenantId: string, otherTenantId: string, volume: string): P
       stock: await flow(runner, tenantId, 'Stock', apps, { extract: null, load: null }, ['prod']),
       payroll: await flow(runner, tenantId, 'Payroll', apps, { extract: null, load: null }, []),
     };
-    return { tenantId, volume, alpha, beta, unused, refs, member, network, restricted, stranger, other: { leg } };
+    // Deployments in Prod and QA, a configuration of each half-interface between Prod deployments, and the usages: the QA
+    // instances of Orders and Invoices go through the Prod configurations, Invoices' private load reaches the QA target.
+    const deployed: Record<string, string> = {};
+    for (const [app, name] of [[apps.source, 'source'], [apps.target, 'target'], [apps.hub, 'hub']]) {
+      for (const environment of ['prod', 'qa']) {
+        deployed[`${name}.${environment}`] = (await one(runner, 'INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, $3) RETURNING id',
+          [tenantId, app, environment])).id;
+      }
+    }
+    const configuration = async (leg: string, source: string, target: string) => (await one(runner, `INSERT INTO interface_shared_configs (tenant_id, shared_leg_id,
+      source_instance_id, target_instance_id, status) VALUES ($1, $2, $3, $4, 'active') RETURNING id`, [tenantId, leg, deployed[source], deployed[target]])).id as string;
+    const configs = { alpha: await configuration(alpha, 'source.prod', 'hub.prod'), beta: await configuration(beta, 'hub.prod', 'target.prod') };
+    const bind = async (ref: string, environment: string, legType: string, source: string, target: string, config: string | null) => runner.query(
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id, source_instance_id, target_instance_id,
+         shared_config_id, shared_leg_id, status)
+       SELECT $1, p.interface_id, p.id, $3, l.id, $5, $6, $7, l.shared_leg_id, CASE WHEN $7::uuid IS NULL THEN 'active' END
+         FROM interface_instances p JOIN interface_legs l ON l.tenant_id = p.tenant_id AND l.interface_id = p.interface_id AND l.leg_type = $4
+        WHERE p.tenant_id = $1 AND p.environment = $3 AND p.interface_id = (SELECT id FROM interfaces WHERE tenant_id = $1 AND interface_reference = $2)`,
+      [tenantId, ref, environment, legType, deployed[source], deployed[target], config]);
+    for (const environment of ['prod', 'qa']) {
+      await bind(refs.orders, environment, 'extract', 'source.prod', 'hub.prod', configs.alpha);
+      await bind(refs.orders, environment, 'load', 'hub.prod', 'target.prod', configs.beta);
+    }
+    await bind(refs.invoices, 'qa', 'extract', 'source.prod', 'hub.prod', configs.alpha);
+    await bind(refs.invoices, 'qa', 'load', 'hub.qa', 'target.qa', null);
+    await bind(refs.archive, 'prod', 'extract', 'source.prod', 'hub.prod', null);
+    await bind(refs.archive, 'prod', 'load', 'hub.prod', 'target.prod', configs.beta);
+    await bind(refs.stock, 'prod', 'extract', 'source.prod', 'hub.prod', null);
+    await bind(refs.stock, 'prod', 'load', 'hub.prod', 'target.prod', null);
+    return { tenantId, volume, alpha, beta, unused, refs, source: apps.source, targetQa: deployed['target.qa'], member, network, restricted, stranger,
+      other: { leg } };
   });
 }
 
@@ -251,6 +283,17 @@ async function shapes() {
   assert.deepEqual((await invariants(join('environment=prod', LIFECYCLE_ACTIVE))).out,
     { 'Alpha extract': [refs.orders], 'beta load': [refs.orders], '(none)': [refs.stock] });
   assert.deepEqual((await invariants('q=orders')).out, { 'Alpha extract': [refs.orders], 'beta load': [refs.orders], '(none)': [] });
+  // The environments the instances use, those they leave out, a deployment, an application, companies, and sorts on counters.
+  const everyone = { 'Alpha extract': sorted([refs.orders, refs.invoices]), 'beta load': sorted([refs.orders, refs.archive]), '(none)': [refs.stock] };
+  assert.deepEqual((await invariants('used_environment=prod')).out, everyone);
+  assert.deepEqual((await invariants('used_environment=prod&exclude_environment=prod')).out,
+    { 'Alpha extract': sorted([refs.orders, refs.invoices]), 'beta load': [refs.orders], '(none)': [] });
+  assert.deepEqual((await invariants(`app_instance_id=${w.targetQa}`)).out, { 'Alpha extract': [refs.invoices], '(none)': [] });
+  assert.deepEqual((await invariants(`application_id=${w.source}&application_role=source`)).out, everyone);
+  assert.deepEqual((await invariants(`companies=${randomUUID()}`)).out, { '(none)': [] }, 'a company no instance runs for');
+  for (const sort of ['shared_leg_count:DESC', 'usage_count:ASC', 'interface_instance_count:DESC']) {
+    assert.deepEqual((await invariants(join(`sort=${sort}`, 'used_environment=prod'))).out, everyone, sort);
+  }
   // A half-interface whose interfaces are all left out has no group.
   const stock = await invariants('q=stock');
   assert.deepEqual([stock.groups.items, stock.groups.total, stock.out], [[], 0, { '(none)': [refs.stock] }]);
@@ -265,13 +308,17 @@ async function shapes() {
   assert.deepEqual((await get('/interfaces/half-interfaces?offset=2')).items, []);
 
   // The file of a half-interface's interfaces, and of those without one.
+  // The file of a half-interface's interfaces, and of those without one: their rows, and the definitions their legs use only
+  // (a definition carries its id in `ref`; the one nobody uses is not written).
   const file = async (sharedLeg: string) => {
     const res = await call(`/interface-files/export?format=csv&language=en&shared_leg_id=${sharedLeg}`, w.member);
     assert.equal(res.status, 200, res.text.slice(0, 300));
-    return sorted([...new Set(res.text.match(/INT-\d+/g) ?? [])]);
+    return { refs: sorted([...new Set(res.text.match(/INT-\d+/g) ?? [])]),
+      definitions: [w.alpha, w.beta, w.unused].filter((id) => res.text.includes(id)) };
   };
-  assert.deepEqual(await file(w.alpha), sorted([refs.orders, refs.invoices]));
-  assert.deepEqual(await file('none'), sorted([refs.stock, refs.payroll]));
+  assert.deepEqual(await file(w.alpha), { refs: sorted([refs.orders, refs.invoices]), definitions: [w.alpha, w.beta] }, 'Orders loads through beta');
+  assert.deepEqual(await file(w.beta), { refs: sorted([refs.orders, refs.archive]), definitions: [w.alpha, w.beta] });
+  assert.deepEqual(await file('none'), { refs: sorted([refs.stock, refs.payroll]), definitions: [] });
 
   // Well formed, but no half-interface of the workspace: nothing kept, as a filter without match.
   for (const id of [randomUUID(), w.unused, w.other.leg]) {
@@ -294,6 +341,11 @@ async function malformed() {
     }
   }
   await refused(`/interfaces?view=usages&shared_leg_id=${w.alpha}&shared_leg_id=${w.beta}`, w.member, 400, 'INTERFACE_QUERY_INVALID', 'shared_leg_id');
+  // Blank, of spaces or not, is absent.
+  for (const blank of ['', '%20%20']) {
+    assert.equal((await get(`/interfaces?view=usages&shared_leg_id=${blank}`)).total, 5);
+    assert.equal((await get(`/interfaces/half-interfaces?shared_leg_id=${blank}`)).interface_count, 5);
+  }
   for (const [param, field] of [['limit=0', 'limit'], ['limit=501', 'limit'], ['offset=-1', 'offset'], ['environment=nowhere', 'environment']]) {
     await refused(`/interfaces/half-interfaces?${param}`, w.member, 400, 'INTERFACE_QUERY_INVALID', field);
   }
@@ -310,9 +362,12 @@ async function rights() {
   assert.equal((await get(`/interfaces?view=usages&shared_leg_id=${w.alpha}`, w.stranger)).total, 0);
 }
 
+/**
+ * Closed: no groups, and the list and its ids answer with the parameter as without it, even malformed (the same bytes in
+ * this tree; it does not compare with the code before the parameter).
+ */
 async function closed() {
   await refused('/interfaces/half-interfaces', w.member, 403, 'FEATURE_DISABLED');
-  // The parameter is ignored, as `view`: today's bytes, even malformed.
   const today = (await call('/interfaces', w.member)).text;
   const todayIds = (await call('/interfaces/ids', w.member)).text;
   for (const value of [w.alpha, 'none', 'abc']) {
@@ -444,7 +499,7 @@ async function run() {
     await app.listen(0, '127.0.0.1');
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
     const scenarios: Array<[string, () => Promise<void>]> = [
-      ['closed: no groups, the parameter ignored by the list and its ids', () => withTargetModel(false, closed)],
+      ['closed: no groups; the list and its ids answer the same bytes with the parameter as without it', () => withTargetModel(false, closed)],
       ['open without view: the parameter ignored', () => withTargetModel(true, withoutView)],
       ['open: groups and filtered lists agree under search, column filters and instance selection; pages; the file', () => withTargetModel(true, shapes)],
       ['open: malformed parameters refused with their field', () => withTargetModel(true, malformed)],
