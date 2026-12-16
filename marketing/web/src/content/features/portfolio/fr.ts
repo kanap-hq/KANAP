@@ -4,7 +4,7 @@ const content: FeatureContent = {
   meta: {
     title: 'Gestion de portefeuille',
     description:
-      'Scoring des demandes, génération automatique de feuille de route, planification selon la capacité, suivi du cycle de vie projet. Open source.',
+      'Scoring des demandes, génération automatique de feuille de route (roadmap), planification selon la capacité, suivi du cycle de vie projet. Open source.',
   },
   header: {
     eyebrow: 'Gestion de portefeuille',
@@ -49,17 +49,16 @@ const content: FeatureContent = {
       shotAlt: 'Fiche d\'un projet avec ses dates de référence et ses dates réelles',
     },
     {
-      title: 'Planification automatique de la feuille de route',
-      body: "Générez des scénarios de livraison à partir de l'effort restant, des dépendances et de la capacité des contributeurs. Goulots et occupation visibles avant application aux projets. Ces données de scoring et de feuille de route font partie de ce sur quoi un agent raisonne lorsqu'il prend en charge un travail associé.",
+      title: "Le générateur de roadmap",
+      body: "Kadratis calcule une roadmap réaliste à partir de la priorité des projets, de la charge restante, des dépendances entre les projets et bien sûr, de la capacité des contributeurs. Vous voyez les projets à risque et pourquoi, jouez avec les critères, simulez l'introduction de nouvelles demandes, puis actualisez votre feuille de route en un clic. Vous pouvez également mener ces réflexions avec Kad.",
       bullets: [
-        'Planification hebdomadaire tenant compte de la capacité réelle',
-        'Périmètre : file d\'attente, planifiés, en cours, en test',
-        'Recalcul optionnel des projets planifiés ou simulation plan figé',
-        'Analyse de sensibilité par contributeur',
-        'Vues d\'occupation mensuelles par contributeur et équipe',
-        'Application sélective et transactionnelle des dates générées',
+        "Projets en retard, ressources critiques, analyse des causes",
+        "Gestion des échéances imposées, des dépendances et d'un démarrage « au plus tôt le… »",
+        "Pour chaque projet, décider si l'équipe projet travaille en même temps ou si les contributeurs peuvent avancer seuls",
+        "Simulation : changer les priorités, retirer des projets, intégrer de nouvelles demandes, et voir leur impact en temps réel",
+        "Charge par personne et par équipe",
       ],
-      shotAlt: 'Feuille de route générée avec heatmap de capacité',
+      shotAlt: "Feuille de route du portefeuille avec le panneau « Pourquoi cette date »",
     },
   ],
   more: {

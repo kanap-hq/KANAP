@@ -1045,6 +1045,13 @@
       "viewInConnectionMap": "In der Verbindungskarte anzeigen",
       "openConnection": "Verbindung öffnen",
       "openInterface": "Schnittstelle öffnen",
+      "buildingAll": "Schnittstellenkarte für alle Umgebungen wird erstellt…",
+      "technicalAttachmentOnly": "Die technische Ansicht berücksichtigt nur die Umgebung der Instanz.",
+      "technicalOneEnvironment": "Die technische Ansicht zeigt jeweils eine Umgebung der Instanz.",
+      "instances": {
+        "attachment": "Umgebung der Instanz: {{env}}",
+        "used": "Nutzt: {{envs}}"
+      },
       "clusterEndpoint": "{{name}} (Cluster)"
     },
     "settings": {
@@ -3963,6 +3970,17 @@
       "counted": "Gezählt über die Instanzen, die das Menü Instanzen behält",
       "invalid": "Diese Auswahl von Instanzen kann nicht gelesen werden.",
       "linksWithheld": "Die Datei enthält keine Netzwerkverbindung: Ihr Zugriff umfasst die Infrastruktur nicht."
+    },
+    "interfaceFileImport": {
+      "title": "Schnittstellendatei importieren",
+      "checking": "Die Datei wird geprüft",
+      "changed": "Die Schnittstellen haben sich seit der Prüfung geändert. Lesen Sie diesen neuen Bericht und laden Sie dann erneut.",
+      "failed": "Die Datei konnte nicht importiert werden.",
+      "unknown": "Das Laden hat keine Antwort erhalten und wurde möglicherweise geschrieben. Prüfen Sie die Liste, bevor Sie die Datei erneut importieren.",
+      "gaps": "Zu bestätigen",
+      "load": "Laden",
+      "loadConfirm": "Bestätigen und laden",
+      "pair": "{{source}} → {{target}}"
     }
   },
   "enums": {

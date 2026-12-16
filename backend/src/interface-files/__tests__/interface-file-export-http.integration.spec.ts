@@ -289,9 +289,10 @@ async function exportEntries(query: Record<string, string>, wanted = 0): Promise
 /** The fingerprint of the last answer; the answer carries `FINGERPRINT` in its place. */
 let fingerprint = '';
 const FINGERPRINT = '<fingerprint>';
-async function upload(path: string, person: Person | null, content: Buffer | string, filename = 'interfaces.csv', fields: Record<string, string> = {}): Promise<{ status: number; body: any }> {
+/** `content` null sends the form without a file. */
+async function upload(path: string, person: Person | null, content: Buffer | string | null, filename = 'interfaces.csv', fields: Record<string, string> = {}): Promise<{ status: number; body: any }> {
   const form = new FormData();
-  form.append('file', new Blob([typeof content === 'string' ? content : new Uint8Array(content)]), filename);
+  if (content !== null) form.append('file', new Blob([typeof content === 'string' ? content : new Uint8Array(content)]), filename);
   for (const [name, value] of Object.entries(fields)) form.append(name, value);
   const headers: Record<string, string> = { 'x-probe-tenant': person?.tenant_id ?? w.tenantId };
   if (person) headers.authorization = `Bearer ${jwt.sign(buildAccessTokenPayload(person), process.env.JWT_SECRET as string, { expiresIn: '10m' })}`;
@@ -753,6 +754,12 @@ async function loadRefusals() {
   // Over 10 MB: 413 in plain words.
   const heavy = await upload(IMPORT, w.member, `${INTERFACE_FILE_HEADERS.join(',')}\n${'x'.repeat(10 * 1024 * 1024 + 1)}`);
   assert.deepEqual([heavy.status, heavy.body.code], [413, 'INTERFACE_FILE_TOO_HEAVY']);
+  // No file, and past the reader's 20,000 rows: each refusal has its code, nothing is written.
+  const none = await upload(IMPORT, w.member, null, undefined, { fingerprint: 'x' });
+  assert.deepEqual([none.status, none.body.code], [400, 'INTERFACE_FILE_MISSING']);
+  const long = await upload(IMPORT, w.member, csv(Array.from({ length: 20_001 }, (_, index) => line('interface', { name: `Row ${index}` }))));
+  assert.deepEqual([long.status, long.body.code, long.body.params], [400, 'INTERFACE_FILE_TOO_MANY_ROWS', { max: 20_000 }]);
+  assert.deepEqual(await stored(w.tenantId), before);
 }
 
 /** A usage outside its attachment and a change of a stored definition for all: 409 without the fingerprint, written with it. */

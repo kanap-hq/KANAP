@@ -663,19 +663,26 @@ export default function InterfaceWorkspacePage() {
     navigate(listPath);
   }, [confirmDiscard, createDirty, creation.writing, creationReturn, isCreate, listPath, navigate]);
 
+  // `instance` opens one instance of the Environments tab of this interface: it does not follow to another tab or interface.
+  const queryWithoutInstance = React.useCallback(() => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('instance');
+    return next.toString();
+  }, [searchParams]);
+
   const handleTabChange = React.useCallback((nextTab: string) => {
     if (nextTab === routeTab) return;
-    const qs = searchParams.toString();
+    const qs = queryWithoutInstance();
     // A new interface's draft is one place: its tabs replace each other in the history, and the
     // written interface then replaces them all (`useDraftCreation`).
     navigate(`/it/interfaces/${workspaceRouteId}/${nextTab}${qs ? `?${qs}` : ''}`, { replace: isCreate });
-  }, [isCreate, navigate, routeTab, searchParams, workspaceRouteId]);
+  }, [isCreate, navigate, queryWithoutInstance, routeTab, workspaceRouteId]);
 
   const navigateToInterface = React.useCallback((targetId: string | null) => {
     if (!targetId) return;
-    const qs = searchParams.toString();
+    const qs = queryWithoutInstance();
     navigate(`/it/interfaces/${targetId}/${routeTab}${qs ? `?${qs}` : ''}`);
-  }, [navigate, routeTab, searchParams]);
+  }, [navigate, queryWithoutInstance, routeTab]);
 
   const [titleFocusRequest, setTitleFocusRequest] = React.useState(0);
   const [fieldDrawerRequest, setFieldDrawerRequest] = React.useState(0);
@@ -960,7 +967,7 @@ export default function InterfaceWorkspacePage() {
 
         {routeTab === 'environments' && (
           !isCreate && current?.source_application_id && current?.target_application_id ? instanceModel ? (
-            <InterfaceInstancesTab interfaceId={current.id} canManage={canManage} />
+            <InterfaceInstancesTab interfaceId={current.id} canManage={canManage} openInstanceId={searchParams.get('instance')} />
           ) : (
             <InterfaceBindingsMatrix
               interfaceId={current.id}
