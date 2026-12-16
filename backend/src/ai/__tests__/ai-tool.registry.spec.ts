@@ -1210,6 +1210,44 @@ async function testVulnerabilityStateToolFollowsTheRightAndTheFeed() {
   }
 }
 
+/** The interface instance tool (IF08f) needs applications member and the interface model switch, as the Environments tab; never on the MCP server. */
+async function testInterfaceInstanceToolFollowsTheRightAndTheSwitch() {
+  const operation = {
+    toolName: 'change_interface_instances',
+    description: 'Create a preview to add an instance to an interface.',
+    inputSchema: { safeParse: (value: any) => ({ success: true, data: value }) },
+    inputSummary: { action: 'create_instance.' },
+    businessResource: 'applications',
+    writePreview: { entity_type: 'interfaces', fields: ['interface_instance'], reversible: false, prompt_hint: 'For an interface instance.' },
+  };
+  const mutationOperations = {
+    listOperations: () => [operation],
+    getOperationOrNull: (toolName: string) => (toolName === operation.toolName ? operation : null),
+    isSupportedToolName: (toolName: string) => toolName === operation.toolName,
+  };
+  const registry = (level: 'member' | 'reader') => createRegistry({
+    policy: {
+      assertWriteAccess: async (_context: any, resource: string, _manager: any, options: { level: string }) => {
+        if (resource !== 'applications' || (level === 'reader' && options.level !== 'reader')) throw new Error('missing right');
+      },
+    },
+    mutationOperations,
+  });
+  const offered = async (level: 'member' | 'reader', context: any = createChatContext()) => (await registry(level).listAvailableTools(context))
+    .some((tool) => tool.name === 'change_interface_instances');
+  const before = Features.INTERFACE_TARGET_MODEL;
+  try {
+    Features.INTERFACE_TARGET_MODEL = true;
+    assert.equal(await offered('member'), true, 'an applications member is offered the tool');
+    assert.equal(await offered('reader'), false, 'an applications reader is not');
+    assert.equal(await offered('member', createContext()), false, 'the MCP server writes nothing');
+    Features.INTERFACE_TARGET_MODEL = false;
+    assert.equal(await offered('member'), false, 'nobody is offered it while the switch is off');
+  } finally {
+    Features.INTERFACE_TARGET_MODEL = before;
+  }
+}
+
 async function testUndoPreviewStaysHiddenWhenOnlyNonReversibleWritesExist() {
   const registry = createRegistry({
     policy: {
@@ -2541,6 +2579,7 @@ async function run() {
   await testWritePreviewToolsStayHiddenWithoutWriteAccess();
   await testDeleteRecordIsOfferedOnChatOnly();
   await testVulnerabilityStateToolFollowsTheRightAndTheFeed();
+  await testInterfaceInstanceToolFollowsTheRightAndTheSwitch();
   await testImportToolsAreOfferedToAWriterWithoutTheImportRight();
   await testUpdateTaskAssigneesCreatesOnePreviewPerTaskAndReturnsPartialErrors();
   await testPrepareMutationPlanDelegatesToPreviewService();

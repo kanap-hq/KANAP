@@ -1,0 +1,327 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ThemeProvider } from '@mui/material/styles';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '../../../../i18n';
+import { createAppTheme } from '../../../../config/ThemeContext';
+import LegInventoryTab from './LegInventoryTab';
+import type { InventoryDeployment, LegInventoryPage, LegLine } from './types';
+
+const get = vi.hoisted(() => vi.fn());
+const exportFile = vi.hoisted(() => vi.fn());
+vi.mock('../../../../api', () => ({ default: { get: (...args: unknown[]) => get(...args) } }));
+vi.mock('../../../../components/csv/serverExport', () => ({ downloadServerExport: (...args: unknown[]) => exportFile(...args) }));
+
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const EAI = '4f8a2c1e-6b3d-4e9f-a7c5-1d2e3f4a5b6c';
+const DPI = '5a9b3d2f-7c4e-4f0a-b8d6-2e3f4a5b6c7d';
+const LAB = '6b0c4e3a-8d5f-4a1b-9c7e-3f4a5b6c7d8e';
+const deployment = (id: string, applicationId: string, name: string, reference: string, environment: string): InventoryDeployment => ({
+  id, application_id: applicationId, environment, name: null, companies: [], shared: true, alone: true,
+  application_name: name, application_reference: reference,
+});
+const DPI_PROD = deployment('7c1d5f4b-9e6a-4b2c-8d8f-4a5b6c7d8e9f', DPI, 'DPI', 'APP-1', 'prod');
+const EAI_PROD = deployment('8d2e6a5c-0f7b-4c3d-9e9a-5b6c7d8e9f0a', EAI, 'EAI', 'APP-3', 'prod');
+const LAB_PROD = deployment('9e3f7b6d-1a8c-4d4e-8f0b-6c7d8e9f0a1b', LAB, 'Laboratoire', 'APP-2', 'prod');
+const LAB_QA = deployment('0f4a8c7e-2b9d-4e5f-9a1c-7d8e9f0a1b2c', LAB, 'Laboratoire', 'APP-2', 'qa');
+const INT31 = { id: '1a5b9d8f-3c0e-4f6a-8b2d-8e9f0a1b2c3d', interface_reference: 'INT-31', name: 'Movements' };
+const INT32 = { id: '2b6c0e9a-4d1f-4a7b-9c3e-9f0a1b2c3d4e', interface_reference: 'INT-32', name: 'Stock' };
+const INT34 = { id: '3c7d1f0b-5e2a-4b8c-8d4f-0a1b2c3d4e5f', interface_reference: 'INT-34', name: 'Results' };
+const usage = (bindingId: string, item: typeof INT31, instanceId: string, instanceName: string | null, environment: string) => ({
+  interface_binding_id: bindingId, interface: item, interface_instance_id: instanceId, interface_instance_name: instanceName, environment,
+});
+const counts = (usage_count: number, interface_count: number, interface_instance_count: number) => ({ usage_count, interface_count, interface_instance_count });
+const line = (over: Partial<LegLine>): LegLine => ({
+  kind: 'definition', shared_leg_id: null, shared_leg_name: null, interface_leg_id: null, interface: null, side: 'source',
+  business_application: { id: DPI, name: 'DPI' }, flow_count: 0, configurations: [], private_cells: [], unbound_interfaces: [],
+  ...counts(0, 0, 0), ...over,
+});
+
+// The common extraction of INT-31 and INT-32 (Prod and QA instances on one Prod pair), a definition with an unused
+// configuration and an interface attached without binding, a definition without flow, and INT-31's private load
+// whose QA instance runs through the production middleware.
+const LINES: LegLine[] = [
+  line({
+    shared_leg_id: '4d8e2a1c-6f3b-4c9d-9e5a-1b2c3d4e5f6a', shared_leg_name: 'DPI movements', flow_count: 2, ...counts(3, 2, 3),
+    configurations: [{
+      id: '5e9f3b2d-7a4c-4d0e-8f6b-2c3d4e5f6a7b', scope: 'shared', status: 'active', source_deployment: DPI_PROD, target_deployment: EAI_PROD,
+      usages: [
+        usage('6f0a4c3e-8b5d-4e1f-9a7c-3d4e5f6a7b8c', INT31, 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', 'North', 'prod'),
+        usage('7a1b5d4f-9c6e-4f2a-8b8d-4e5f6a7b8c9d', INT31, 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e', null, 'qa'),
+        usage('8b2c6e5a-0d7f-4a3b-9c9e-5f6a7b8c9d0e', INT32, 'c3d4e5f6-a7b8-4c9d-8e1f-2a3b4c5d6e7f', null, 'prod'),
+      ],
+      ...counts(3, 2, 3),
+    }],
+  }),
+  line({
+    shared_leg_id: '9c3d7f6b-1e8a-4b4c-8d0f-6a7b8c9d0e1f', shared_leg_name: 'Lab results', side: 'target', flow_count: 1,
+    business_application: { id: LAB, name: 'Laboratoire' },
+    configurations: [{ id: '0d4e8a7c-2f9b-4c5d-9e1a-7b8c9d0e1f2a', scope: 'shared', status: 'active', source_deployment: EAI_PROD,
+      target_deployment: LAB_PROD, usages: [], ...counts(0, 0, 0) }],
+    unbound_interfaces: [INT34],
+  }),
+  line({ shared_leg_id: '1e5f9b8d-3a0c-4d6e-8f2b-8c9d0e1f2a3b', shared_leg_name: 'Orders' }),
+  line({
+    kind: 'private_leg', interface_leg_id: '2f6a0c9e-4b1d-4e7f-9a3c-9d0e1f2a3b4c', interface: INT31, side: 'target', flow_count: 1,
+    business_application: { id: LAB, name: 'Laboratoire' }, ...counts(2, 1, 2),
+    private_cells: [
+      { ...usage('3a7b1d0f-5c2e-4f8a-8b4d-0e1f2a3b4c5d', INT31, 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', null, 'prod'),
+        scope: 'private', status: 'active', source_deployment: EAI_PROD, target_deployment: LAB_PROD },
+      { ...usage('4b8c2e1a-6d3f-4a9b-9c5e-1f2a3b4c5d6e', INT31, 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e', 'Acceptance', 'qa'),
+        scope: 'private', status: 'active', source_deployment: EAI_PROD, target_deployment: LAB_QA },
+    ],
+  }),
+];
+const page = (over: Partial<LegInventoryPage> = {}): { data: LegInventoryPage } => ({ data: { items: LINES, total: LINES.length, limit: 50, offset: 0, ...over } });
+const refusal = (status: number) => Object.assign(new Error(`status ${status}`), { response: { status, data: {} } });
+// A refused download: the server's JSON error arrives as a blob.
+const blobRefusal = (status: number, body: Record<string, unknown>) => Object.assign(new Error(`status ${status}`), {
+  response: { status, data: new Blob([JSON.stringify(body)], { type: 'application/json' }) },
+});
+
+function Location() {
+  return <div data-testid="location">{useLocation().search}</div>;
+}
+
+function renderTab(search = '') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ThemeProvider theme={createAppTheme('light')}>
+        <MemoryRouter initialEntries={[`/it/applications/APP-3/legs${search}`]}>
+          <Routes>
+            <Route path="/it/applications/:id/:tab" element={<>
+              <LegInventoryTab applicationId={EAI} interfaceHref={(id) => `/it/interfaces/${id}/environments`} />
+              <Location />
+            </>} />
+          </Routes>
+        </MemoryRouter>
+      </ThemeProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const params = () => get.mock.calls.map(([url, options]) => [url, (options as { params: unknown }).params]);
+const lineRow = (name: string) => screen.getByText(name).closest('tr') as HTMLElement;
+const cells = (row: HTMLElement) => within(row).getAllByRole('cell').slice(1).map((cell) => cell.textContent);
+
+describe('LegInventoryTab', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('en');
+    get.mockReset();
+    exportFile.mockReset();
+  });
+  afterEach(() => cleanup());
+
+  it('lists a line per half-interface or private leg, with its kind, direction, business application and distinct counts', async () => {
+    get.mockResolvedValue(page());
+    renderTab();
+    expect(await screen.findByText('DPI movements')).toBeInTheDocument();
+    expect(cells(lineRow('DPI movements'))).toEqual(['DPI movements', 'Half-interface', 'To the middleware', 'DPI', '2', '3']);
+    expect(cells(lineRow('Lab results'))).toEqual(['Lab results', 'Half-interface', 'From the middleware', 'Laboratoire', '0', '0']);
+    // A half-interface without interface or configuration stays.
+    expect(cells(lineRow('Orders'))).toEqual(['Orders', 'Half-interface', 'To the middleware', 'DPI', '0', '0']);
+    const privateLeg = screen.getByRole('link', { name: /Movements/ });
+    expect(privateLeg.getAttribute('href')).toBe('/it/interfaces/INT-31/environments');
+    expect(cells(privateLeg.closest('tr') as HTMLElement)).toEqual(['INT-31Movements', 'Private leg', 'From the middleware', 'Laboratoire', '1', '2']);
+    expect(screen.getByText('4 legs')).toBeInTheDocument();
+    expect(params()).toEqual([['/interface-shared-legs/inventory', { middleware_application_id: EAI, limit: 50, offset: 0 }]]);
+  });
+
+  it('unfolds a line on the data already read: used and unused configurations, private bindings, interfaces without binding', async () => {
+    get.mockResolvedValue(page());
+    renderTab();
+    await screen.findByText('DPI movements');
+    for (const name of ['DPI movements', 'Lab results', 'Orders']) fireEvent.click(lineRow(name));
+    fireEvent.click(screen.getByRole('button', { name: 'Details of Movements' }));
+    expect(screen.getAllByRole('heading', { name: 'Shared configurations' })).toHaveLength(2);
+    expect(screen.getByText('3 usages')).toBeInTheDocument();
+    expect(screen.getByText('Unused')).toBeInTheDocument();
+    expect(screen.getAllByText((_, node) => node?.tagName === 'TD' && node.textContent === 'DPI · Prod → EAI · Prod')).toHaveLength(1);
+    // The interface attached without binding is not an unused configuration.
+    expect(screen.getByRole('heading', { name: 'Interfaces attached without binding' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Results/ }).getAttribute('href')).toBe('/it/interfaces/INT-34/environments');
+    expect(screen.getByText('No shared configuration and no binding.')).toBeInTheDocument();
+    // The private bindings: the instance by its name, else its attachment, and the QA one using production marked.
+    expect(screen.getByRole('heading', { name: 'Private bindings' })).toBeInTheDocument();
+    expect(screen.getByText('Acceptance')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Environment QA, uses a Prod deployment' })).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: /uses a/ })).toHaveLength(1);
+    const unfolded = screen.getAllByRole('button', { expanded: true });
+    expect(unfolded).toHaveLength(4);
+    for (const button of unfolded) expect(document.getElementById(button.getAttribute('aria-controls') ?? '')).not.toBeNull();
+    // Unfolding reads nothing more, and no identifier shows.
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).not.toMatch(UUID);
+    fireEvent.click(screen.getByRole('button', { name: 'Details of Orders' }));
+    expect(screen.queryByText('No shared configuration and no binding.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Details of Orders' }).getAttribute('aria-controls')).toBeNull();
+  });
+
+  it('says a private leg without usage has no binding', async () => {
+    const INT36 = { id: '5d9e3a2c-7f4b-4c0d-8e6a-2b3c4d5e6f7a', interface_reference: 'INT-36', name: 'Samples' };
+    get.mockResolvedValue(page({ items: [line({ kind: 'private_leg', interface_leg_id: '6e0f4b3d-8a5c-4d1e-9f7b-3c4d5e6f7a8b', interface: INT36, flow_count: 1 })], total: 1 }));
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'Details of Samples' }));
+    expect(screen.getByText('No binding.')).toBeInTheDocument();
+    expect(screen.queryByText('No shared configuration and no binding.')).toBeNull();
+  });
+
+  it('brings a page beyond the last back to the last one, and an empty list back to the first', async () => {
+    get.mockImplementation(async (_url: string, options: { params: { offset: number } }) => (options.params.offset >= 100
+      ? page({ items: [], total: 60, offset: options.params.offset }) : page({ total: 60, offset: options.params.offset })));
+    renderTab('?legs_page=5&q=billing');
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('?legs_page=2&q=billing'));
+    expect(await screen.findByText('51 to 54 of 60')).toBeInTheDocument();
+    expect(screen.queryByText(/No leg/)).toBeNull();
+    cleanup();
+    get.mockReset();
+    get.mockResolvedValue(page({ items: [], total: 0 }));
+    renderTab('?legs_page=3');
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(''));
+    expect(await screen.findByText('No leg yet.')).toBeInTheDocument();
+    expect(params()[params().length - 1]).toEqual(['/interface-shared-legs/inventory', { middleware_application_id: EAI, limit: 50, offset: 0 }]);
+  });
+
+  it('sends the search and the direction to the server, keeps them in the address and reads nothing in the browser', async () => {
+    get.mockResolvedValue(page());
+    renderTab();
+    await screen.findByText('DPI movements');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search the legs' }), { target: { value: 'mouv' } });
+    await waitFor(() => expect(params()).toContainEqual(['/interface-shared-legs/inventory', { middleware_application_id: EAI, limit: 50, offset: 0, q: 'mouv' }]));
+    expect(screen.getByTestId('location').textContent).toBe('?legs_q=mouv');
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Direction' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'From the middleware' }));
+    await waitFor(() => expect(params()).toContainEqual(['/interface-shared-legs/inventory', { middleware_application_id: EAI, limit: 50, offset: 0, q: 'mouv', side: 'target' }]));
+    expect(new URLSearchParams(screen.getByTestId('location').textContent ?? '').get('legs_side')).toBe('target');
+    // The server's answer is shown as is.
+    expect(await screen.findByText('Orders')).toBeInTheDocument();
+  });
+
+  it('pages on the server, with its total, from the page in the address', async () => {
+    get.mockResolvedValue(page({ total: 120, offset: 50 }));
+    renderTab('?legs_page=2&q=billing');
+    await screen.findByText('DPI movements');
+    expect(params()).toEqual([['/interface-shared-legs/inventory', { middleware_application_id: EAI, limit: 50, offset: 50 }]]);
+    expect(screen.getByText('51 to 54 of 120')).toBeInTheDocument();
+    expect(screen.getByText('120 legs')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await waitFor(() => expect(params()).toContainEqual(['/interface-shared-legs/inventory', { middleware_application_id: EAI, limit: 50, offset: 100 }]));
+    expect(screen.getByTestId('location').textContent).toBe('?legs_page=3&q=billing');
+    fireEvent.click(await screen.findByRole('button', { name: 'Previous page' }));
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('?legs_page=2&q=billing'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Previous page' }));
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('?q=billing'));
+  });
+
+  it('exports the register of the middleware alone, without the search or the direction', async () => {
+    get.mockResolvedValue(page());
+    exportFile.mockResolvedValue(undefined);
+    renderTab('?legs_q=mouv&legs_side=source');
+    await screen.findByText('DPI movements');
+    const button = screen.getByRole('button', { name: 'Export the register' });
+    const hint = 'The file holds every interface of this middleware, whatever the search and the direction.';
+    // The tooltip is the button's own, and gives way to the menu of formats.
+    expect(button.getAttribute('aria-description')).toBe(hint);
+    fireEvent.mouseOver(button);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(hint);
+    fireEvent.click(button);
+    const csv = await screen.findByRole('menuitem', { name: 'CSV' });
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+    fireEvent.mouseOver(csv);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.click(csv);
+    await waitFor(() => expect(exportFile).toHaveBeenCalledTimes(1));
+    expect(exportFile.mock.calls[0][0]).toEqual({
+      url: '/interface-files/export', format: 'csv', language: 'en', params: { middleware_application_id: EAI }, fileBase: 'interfaces',
+    });
+    exportFile.mockRejectedValueOnce(refusal(500));
+    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
+    expect(await screen.findByText('The register could not be exported.')).toBeInTheDocument();
+  });
+
+  it('says why the server refuses the register, in the screen language, without its code or its English', async () => {
+    get.mockResolvedValue(page());
+    renderTab();
+    await screen.findByText('DPI movements');
+    const refusals: Array<[Error, string]> = [
+      [blobRefusal(400, { code: 'INTERFACE_FILE_TOO_LARGE', message: 'The file would hold more than 10000 rows. Export fewer interfaces.', params: { max: '10000' } }),
+        'The register holds too many rows for one file.'],
+      [blobRefusal(404, { statusCode: 404, message: 'Application not found' }), 'This middleware no longer exists.'],
+      [blobRefusal(403, { code: 'MODULE_RIGHT_REQUIRED', message: 'Applications reader required' }), 'Your access does not allow exporting this register.'],
+      [blobRefusal(400, { code: 'SOMETHING_ELSE', message: 'Other' }), 'The register could not be exported.'],
+    ];
+    for (const [error, sentence] of refusals) {
+      exportFile.mockRejectedValueOnce(error);
+      fireEvent.click(screen.getByRole('button', { name: 'Export the register' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(screen.queryByText(/INTERFACE_FILE_TOO_LARGE|MODULE_RIGHT_REQUIRED|not found|rows\. Export/)).toBeNull();
+    }
+    await i18n.changeLanguage('fr');
+    exportFile.mockRejectedValueOnce(refusals[0][0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter le registre' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
+    expect(await screen.findByText('Le registre compte trop de lignes pour un seul fichier.')).toBeInTheDocument();
+  });
+
+  it('says an application gone, without offering to try again', async () => {
+    get.mockRejectedValue(refusal(404));
+    renderTab();
+    expect(await screen.findByText('This application no longer exists.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByText(/No leg/)).toBeNull();
+  });
+
+  it('says a read in progress, offers to retry a failed one, and never reads either as no leg', async () => {
+    get.mockReturnValueOnce(new Promise(() => undefined));
+    renderTab();
+    expect(await screen.findByRole('progressbar')).toBeInTheDocument();
+    expect(screen.queryByText('No leg yet.')).toBeNull();
+    cleanup();
+    get.mockReset();
+    get.mockRejectedValueOnce(refusal(500)).mockResolvedValueOnce(page({ items: [], total: 0 }));
+    renderTab();
+    expect(await screen.findByText('The legs could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByText('No leg yet.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('No leg yet.')).toBeInTheDocument();
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it('names a refusal of access, and clears the filters the server refuses', async () => {
+    get.mockRejectedValue(refusal(403));
+    renderTab();
+    expect(await screen.findByText('Legs not readable with your access.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Export the register' })).toBeNull();
+    cleanup();
+    get.mockReset();
+    get.mockImplementation(async (_url: string, options: { params: Record<string, unknown> }) => {
+      if (options.params.side === 'left') throw refusal(400);
+      return page({ items: [], total: 0 });
+    });
+    renderTab('?legs_side=left&legs_q=x&q=billing');
+    expect(await screen.findByText('These filters cannot be read.')).toBeInTheDocument();
+    expect(screen.queryByText(/No leg/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(await screen.findByText('No leg yet.')).toBeInTheDocument();
+    expect(screen.getByTestId('location').textContent).toBe('?q=billing');
+    expect(params()[params().length - 1]).toEqual(['/interface-shared-legs/inventory', { middleware_application_id: EAI, limit: 50, offset: 0 }]);
+  });
+
+  it('speaks French', async () => {
+    await i18n.changeLanguage('fr');
+    get.mockResolvedValue(page());
+    renderTab();
+    await screen.findByText('DPI movements');
+    expect(cells(lineRow('DPI movements'))).toEqual(['DPI movements', 'Demi-interface', 'Vers le middleware', 'DPI', '2', '3']);
+    expect(screen.getByRole('columnheader', { name: 'Type' })).toBeInTheDocument();
+    expect(screen.getByText('Tronçon privé')).toBeInTheDocument();
+    fireEvent.click(lineRow('Lab results'));
+    expect(screen.getByText('Inutilisée')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Interfaces rattachées sans liaison' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Exporter le registre' })).toBeInTheDocument();
+  });
+});
