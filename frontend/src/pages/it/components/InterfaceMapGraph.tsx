@@ -18,6 +18,10 @@ export type MapGraphNode = {
   totalInterfaces: number;
   inDegree: number;
   outDegree: number;
+  /** A deployment's node: what designates the deployment, written under the application in place of the count. */
+  detail?: string | null;
+  /** A deployment's node: its application, for its summary and its page. */
+  applicationId?: string;
   x?: number;
   y?: number;
   fx?: number | null;
@@ -41,6 +45,10 @@ export type MapGraphLink = {
   hasMiddleware: boolean;
   integrationRouteType: string;
   bindingsCount: number;
+  /** A label that does not follow the label choice (a shared configuration and its number of usages). */
+  fixedLabel?: string | null;
+  /** Written after the label: the leg, the environments crossed, a usage outside its instance's environment. */
+  labelDetail?: string | null;
   // Layout properties
   parallelIndex?: number;
   parallelTotal?: number;
@@ -61,11 +69,9 @@ export type LinkLabelMode = 'code' | 'reference' | 'name';
  */
 export function resolveLinkLabel(link: MapGraphLink, mode: LinkLabelMode): string {
   const chosen = mode === 'code' ? link.interfaceCode : mode === 'reference' ? link.interfaceReference : link.interfaceName;
-  for (const value of [chosen, link.interfaceReference, link.interfaceCode, link.interfaceName]) {
-    const text = typeof value === 'string' ? value.trim() : '';
-    if (text) return text;
-  }
-  return '';
+  const label = [link.fixedLabel, chosen, link.interfaceReference, link.interfaceCode, link.interfaceName]
+    .map((value) => (typeof value === 'string' ? value.trim() : '')).find(Boolean) ?? '';
+  return [label, link.labelDetail?.trim()].filter(Boolean).join(' · ');
 }
 
 /** The colors the map paints with, resolved from the theme: one code serves light and dark. */
@@ -594,10 +600,19 @@ export default function InterfaceMapGraph({
     node.filter((d: any) => !d.isMiddleware)
       .append('text')
       .attr('class', 'node-count')
-      .text((d: any) => t('it:pages.maps.interfaceCount', { count: d.totalInterfaces }))
+      .text((d: any) => d.detail ?? t('it:pages.maps.interfaceCount', { count: d.totalInterfaces }))
       .attr('text-anchor', 'middle')
       .attr('dy', '1.2em')
       .attr('font-size', '12px');
+
+    // A middleware deployment says which one under its shape.
+    node.filter((d: any) => d.isMiddleware && !!d.detail)
+      .append('text')
+      .attr('class', 'node-count')
+      .text((d: any) => d.detail)
+      .attr('text-anchor', 'middle')
+      .attr('y', (d: any) => (d.mwSize || MW_SIZE) * 0.71 + 12)
+      .attr('font-size', '10px');
 
     // --- Paint ---
     // Every color of the map comes from here, one place for the first paint, a rebuild and a
