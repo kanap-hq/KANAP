@@ -69,7 +69,7 @@ async function sameAsScreen(h: Harness, c: any, id: string, result: any) {
     u.target_application_name, u.target_environment, u.shared_leg_name, !!u.shared_config_id])));
 }
 
-/** A QA instance on Prod deployments, a shared configuration with two network links, the rights, the cap. */
+/** A QA instance on Prod deployments, a shared configuration with its network links, the rights, a broken path, the counters. */
 async function testMixed(h: Harness, runner: QueryRunner) {
   const w = await seedMixedEnvironments(runner);
   await setCurrentTenant(runner, w.tenantId);
@@ -78,13 +78,14 @@ async function testMixed(h: Harness, runner: QueryRunner) {
   const [backup, primary] = await runner.query(`SELECT connection_reference || ' ' || name AS label FROM connections
     WHERE tenant_id = $1 ORDER BY name`, [w.tenantId]).then((rows: any[]) => rows.map((row) => row.label));
   const { interface_instances: instances, interface_instance_bindings: bindings } = result.data;
-  assert.deepEqual(instances.map((i: any) => [i.label, i.environment, i.environment_name, i.used_environments, i.binding_count]),
-    [['prod', 'prod', 'Prod', 'prod', 2], ['qa', 'qa', 'QA', 'prod, qa', 2]], 'one instance each, alone in its attachment');
+  assert.deepEqual(instances.map((i: any) => [i.label, i.environment, i.environment_name, i.used_environments, i.binding_count,
+    i.discontinuous_path, i.covered_legs, i.total_legs]),
+  [['Prod', 'prod', 'Prod', 'prod', 2, false, 2, 3], ['QA', 'qa', 'QA', 'prod, qa', 2, false, 2, 3]], 'one instance each, alone in its attachment');
   assert.deepEqual(bindings.map(binding), [
-    ['prod', 'extract', 'prod', 'prod', false, false, 'Movements', true, 'active', [backup, primary]],
-    ['prod', 'load', 'prod', 'prod', false, false, null, false, 'active', []],
-    ['qa', 'extract', 'prod', 'prod', true, false, 'Movements', true, 'active', [backup, primary]],
-    ['qa', 'load', 'prod', 'qa', true, true, null, false, 'active', []],
+    ['Prod', 'extract', 'Prod', 'Prod', false, false, 'Movements', true, 'active', [backup, primary]],
+    ['Prod', 'load', 'Prod', 'Prod', false, false, null, false, 'active', []],
+    ['QA', 'extract', 'Prod', 'Prod', true, false, 'Movements', true, 'active', [backup, primary]],
+    ['QA', 'load', 'Prod', 'QA', true, true, null, false, 'active', []],
   ], 'the QA instance runs on Prod deployments, then crosses to QA; the extraction uses the shared configuration');
   assert.deepEqual([bindings[3].leg_type_name, bindings[3].source_environment_name, bindings[3].target_environment_name], ['Load', 'Prod', 'QA']);
   assert.equal(typeof bindings[0].status_name, 'string');
@@ -93,7 +94,28 @@ async function testMixed(h: Harness, runner: QueryRunner) {
   assert.ok(!/endpoint|monitoring/.test(JSON.stringify([instances, bindings])), 'no technical address');
   assert.equal(result.fields_withheld, undefined, 'a reader of everything');
   assert.match(result.data.interface_instances_note, /Environments tab/);
-  await sameAsScreen(h, full, (await runner.query(`SELECT id FROM interfaces WHERE tenant_id = $1 AND interface_reference = 'INT-31'`, [w.tenantId]))[0].id, result);
+  assert.match(result.data.interface_instances_note, /bindings_without_instance/);
+  // The keys of before that the instances contradict give way to the list's counters, read with the reader.
+  assert.ok(!('environment_coverage' in result.data), 'no coverage by attachment');
+  const metadata = result.entity.metadata;
+  for (const key of ['bindings_count', 'environment_coverage', 'binding_environments']) assert.ok(!(key in metadata), key);
+  assert.deepEqual([metadata.interface_instance_count, metadata.environment_count, metadata.interface_instance_environments,
+    metadata.usage_count, metadata.shared_leg_count], [2, 2, 'prod, qa', 4, 1]);
+  assert.deepEqual(Object.keys(result.data.legs[0]).sort(), ['created_at', 'data_format', 'data_format_name', 'from_role', 'id', 'integration_pattern',
+    'interface_id', 'job_name', 'leg_type', 'order_index', 'to_role', 'trigger_type', 'updated_at'], 'today\'s legs');
+  const id = (await runner.query(`SELECT id FROM interfaces WHERE tenant_id = $1 AND interface_reference = 'INT-31'`, [w.tenantId]))[0].id;
+  await sameAsScreen(h, full, id, result);
+
+  // A broken path (the loading leaves from a deployment that is no relay) and six links on the shared configuration: five given.
+  await runner.query('SAVEPOINT broken');
+  await runner.query('UPDATE interface_bindings SET source_instance_id = $2 WHERE tenant_id = $1 AND id = $3', [w.tenantId, w.sourceQa, w.labQa.load]);
+  await runner.query(`WITH c AS (INSERT INTO connections (tenant_id, name, topology, risk_mode)
+      SELECT $1, 'Spare ' || g, 'server_to_server', 'derived' FROM generate_series(1, 4) g RETURNING id)
+    INSERT INTO interface_connection_links (tenant_id, connection_id, shared_config_id) SELECT $1, c.id, $2 FROM c`, [w.tenantId, w.common]);
+  const broken = await detail(h, full, 'INT-31');
+  assert.deepEqual(broken.data.interface_instances.map((i: any) => i.discontinuous_path), [false, true]);
+  assert.deepEqual([broken.data.interface_instance_bindings[0].network_links.length, broken.data.interface_instance_bindings[0].network_links_not_shown], [5, 1]);
+  await runner.query('ROLLBACK TO SAVEPOINT broken');
 
   // Without infrastructure: the network links are withheld, never "none".
   const landscape = ctx(runner, w.tenantId, await person(runner, w.tenantId, 'Landscape', ['applications', 'companies']));
@@ -102,28 +124,60 @@ async function testMixed(h: Harness, runner: QueryRunner) {
   assert.deepEqual(withheldFields(noNetwork), ['interface_instance_bindings.network_links']);
   assert.match(noNetwork.fields_withheld[0].reason, /never say the interface has no network link/);
 
-  // Refused: without the right on applications, a restricted Business Contributor, another tenant's interface.
+  // Refused: without the right on applications, a restricted Business Contributor.
   const forbidden = (error: any) => error?.getStatus?.() === 403;
   const budget = ctx(runner, w.tenantId, await person(runner, w.tenantId, 'Budget', ['budget']));
   const contributor = ctx(runner, w.tenantId, await person(runner, w.tenantId, 'Business Contributor', ['applications']));
   await assert.rejects(() => detail(h, budget, 'INT-31'), forbidden);
   await assert.rejects(() => detail(h, contributor, 'INT-31'), forbidden);
-
-  // The cap: 31 instances of INT-33 (30 more in Prod, unnamed), 25 given, the rest counted, under the MCP's 64,000 characters.
-  await withMultipleProductions(runner, async () => {
-    const [{ id, leg, source, target }] = await runner.query(`SELECT b.interface_id AS id, b.interface_leg_id AS leg,
-        b.source_instance_id AS source, b.target_instance_id AS target FROM interface_bindings b WHERE b.tenant_id = $1 AND b.id = $2`, [w.tenantId, w.inventory]);
-    await runner.query(`WITH p AS (INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle)
-        SELECT $1, $2, 'prod', 'active' FROM generate_series(1, 30) RETURNING id)
-      INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id, source_instance_id, target_instance_id, status)
-      SELECT $1, $2, p.id, 'prod', $3, $4, $5, 'active' FROM p`, [w.tenantId, id, leg, source, target]);
-    const capped = await detail(h, full, 'INT-33');
-    assert.deepEqual([capped.data.interface_instances.length, capped.data.interface_instances_not_shown,
-      capped.data.interface_instance_bindings.length, capped.data.interface_instance_bindings_not_shown], [25, 6, 25, 6]);
-    assert.deepEqual(capped.data.interface_instances.slice(0, 2).map((i: any) => i.label), ['prod · No name 1', 'prod · No name 2'], 'the tab\'s titles');
-    assert.ok(JSON.stringify(capped).length < 64000, `${JSON.stringify(capped).length} characters`);
-  });
+  await testWorstCase(h, runner, w, full);
   return { tenantId: w.tenantId, full };
+}
+
+/**
+ * The worst case of the MCP server: 30 more instances of INT-32 with names of 80 characters, three bindings each with
+ * three network links, applications and connections named in 80 characters; and three unnamed ones of INT-33, in French.
+ */
+async function testWorstCase(h: Harness, runner: QueryRunner, w: Awaited<ReturnType<typeof seedMixedEnvironments>>, full: any) {
+  await withMultipleProductions(runner, async () => {
+    const long = (expression: string) => `left(${expression} || ' ' || repeat('x', 80), 80)`;
+    await runner.query(`UPDATE applications SET name = ${long('name')} WHERE tenant_id = $1`, [w.tenantId]);
+    const [{ relay, target }] = await runner.query(`SELECT source_instance_id AS relay, target_instance_id AS target
+      FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.pharmacyQa.load]);
+    await runner.query(`WITH c AS (INSERT INTO connections (tenant_id, name, topology, risk_mode)
+        SELECT $1, ${long("'Link ' || g")}, 'server_to_server', 'derived' FROM generate_series(1, 3) g RETURNING id),
+      p AS (INSERT INTO interface_instances (tenant_id, interface_id, environment, name, lifecycle)
+        SELECT $1, $2, 'prod', ${long("'Instance ' || g")}, 'active' FROM generate_series(1, 30) g RETURNING id),
+      b AS (INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id,
+          source_instance_id, target_instance_id, status)
+        SELECT $1, $2, p.id, 'prod', l.id, CASE l.leg_type WHEN 'extract' THEN $3::uuid ELSE $4::uuid END,
+          CASE l.leg_type WHEN 'load' THEN $5::uuid ELSE $4::uuid END, 'active'
+          FROM p CROSS JOIN interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = $2 RETURNING id)
+      INSERT INTO interface_connection_links (tenant_id, connection_id, interface_binding_id) SELECT $1, c.id, b.id FROM b CROSS JOIN c`,
+    [w.tenantId, w.pharmacyRoute.id, w.sourceQa, relay, target]);
+    const worst = await detail(h, full, 'INT-32');
+    const size = JSON.stringify(worst).length;
+    console.log(`  worst case: ${size} characters, ${worst.data.interface_instances.length} instances and `
+      + `${worst.data.interface_instance_bindings.length} bindings given`);
+    assert.ok(size < 48000, `${size} characters`);
+    assert.equal(worst.data.interface_instances.length + worst.data.interface_instances_not_shown, 31);
+    assert.equal(worst.data.interface_instance_bindings.length + worst.data.interface_instance_bindings_not_shown, 92);
+    assert.ok(worst.data.interface_instance_bindings.length >= 15, 'the budget still gives bindings');
+    assert.ok(worst.data.interface_instance_bindings.every((b: any) => b.network_links.length === 3));
+
+    // In French: the environments by their names, "Sans nom n", never a code.
+    const [{ id, leg, source, target: warehouse }] = await runner.query(`SELECT interface_id AS id, interface_leg_id AS leg,
+        source_instance_id AS source, target_instance_id AS target FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.inventory]);
+    await runner.query(`WITH p AS (INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle)
+        SELECT $1, $2, 'pre_prod', 'active' FROM generate_series(1, 3) RETURNING id)
+      INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id, source_instance_id, target_instance_id, status)
+      SELECT $1, $2, p.id, 'pre_prod', $3, $4, $5, 'active' FROM p`, [w.tenantId, id, leg, source, warehouse]);
+    await runner.query(`UPDATE users SET locale = 'fr' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, full.userId]);
+    const french = await detail(h, full, 'INT-33');
+    assert.deepEqual(french.data.interface_instances.map((i: any) => i.label), ['Pré-prod · Sans nom 1', 'Pré-prod · Sans nom 2', 'Pré-prod · Sans nom 3', 'Dev']);
+    const composed = french.data.interface_instance_bindings.flatMap((b: any) => [b.instance, b.source_deployment, b.target_deployment]);
+    assert.ok(composed.every((text: string) => text.split(' · ').every((part) => !['prod', 'pre_prod', 'qa', 'dev'].includes(part))), composed.join(' | '));
+  });
 }
 
 /** Two Prod instances restricted to North and South and a QA one for the group: the companies, with and without the right. */
@@ -135,20 +189,22 @@ async function testTwoSites(h: Harness, runner: QueryRunner, mixed: { tenantId: 
   await withMultipleProductions(runner, async () => {
     await w.addSouth();
     const result = await detail(h, sites, 'INT-12');
-    assert.deepEqual(result.data.interface_instances.map((i: any) => [i.label, i.companies, i.restricted_to_companies]), [
-      ['prod · North', ['North'], true], ['prod · South', ['South'], true], ['qa · Group', ['North', 'South'], false]]);
+    const companies = (i: any) => [i.label, i.companies, i.restricted_to, i.companies_provisional, i.companies_out_of_rule];
+    assert.deepEqual(result.data.interface_instances.map(companies), [
+      ['Prod · North', ['North'], ['North'], false, false], ['Prod · South', ['South'], ['South'], false, false],
+      ['QA · Group', ['North', 'South'], [], false, false]]);
     assert.deepEqual(result.data.interface_instance_bindings.map((b: any) => [b.instance, b.source_deployment, b.target_deployment]), [
-      ['prod · North', 'prod · North', 'prod'], ['prod · North', 'prod', 'prod · North'],
-      ['prod · South', 'prod · South', 'prod'], ['prod · South', 'prod', 'prod · South'],
-      ['qa · Group', 'qa', 'qa'], ['qa · Group', 'qa', 'qa']]);
+      ['Prod · North', 'Prod · North', 'Prod'], ['Prod · North', 'Prod', 'Prod · North'],
+      ['Prod · South', 'Prod · South', 'Prod'], ['Prod · South', 'Prod', 'Prod · South'],
+      ['QA · Group', 'QA', 'QA'], ['QA · Group', 'QA', 'QA']]);
     await sameAsScreen(h, sites, w.labRoute.id, result);
 
     // Without the right on companies: the companies of the instances and of the deployments are withheld.
     const withheld = await detail(h, blind, 'INT-12');
-    assert.deepEqual(withheld.data.interface_instances.map((i: any) => [i.label, i.companies, i.restricted_to_companies]), [
-      ['prod · North', null, null], ['prod · South', null, null], ['qa · Group', null, null]]);
+    assert.deepEqual(withheld.data.interface_instances.map(companies), [
+      ['Prod · North', null, null, null, null], ['Prod · South', null, null, null, null], ['QA · Group', null, null, null, null]]);
     assert.deepEqual(withheld.data.interface_instance_bindings.slice(0, 2).map((b: any) => [b.source_deployment, b.target_deployment]),
-      [['prod', 'prod'], ['prod', 'prod']], 'the deployments without their companies');
+      [['Prod', 'Prod'], ['Prod', 'Prod']], 'the deployments without their companies');
     assert.deepEqual(withheldFields(withheld), ['companies', 'companies_out_of_rule', 'deployments.companies', 'interface_instances.companies',
       'restricted_companies']);
 
@@ -179,6 +235,7 @@ async function testModelOff(h: Harness, mixed: { tenantId: string; full: any }) 
   for (const key of NEW_KEYS) assert.ok(!(key in result.data), key);
   assert.equal(result.fields_withheld, undefined);
   assert.ok(Array.isArray(result.data.legs) && result.data.environment_coverage, 'today\'s legs and coverage');
+  assert.deepEqual(['bindings_count' in result.entity.metadata, 'interface_instance_count' in result.entity.metadata], [true, false]);
 }
 
 async function run() {

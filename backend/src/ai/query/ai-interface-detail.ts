@@ -2,30 +2,43 @@ import { Features } from '../../config/features';
 import type { DeploymentOption } from '../../interface-bindings/binding-rule';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
 import type { InterfacesService } from '../../interfaces/services';
+import { publicLeg, type InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
 import type { AiExecutionContextWithManager } from '../ai.types';
-import { AI_DEPLOYMENT_COMPANIES_WITHHELD, aiDeploymentLabel } from '../ai-deployment-read';
+import { ENVIRONMENT_LABELS } from '../ai-code-names';
+import { AI_DEPLOYMENT_COMPANIES_WITHHELD, aiDeploymentCardLabel } from '../ai-deployment-read';
 import type { AiPolicyService } from '../ai-policy.service';
+import { readAiScreenLanguage } from '../ai-unread-families';
 import { unnamedInstanceText } from '../ai-write-texts';
 import { readInterfaceInstanceTitles } from '../mutation/ai-interface-instance-titles';
 import type { AiWithheldField } from './ai-filter.types';
 
-/** The instances and bindings an interface's detail gives at most: the rest is counted (`*_not_shown`). */
+/** What an interface's detail gives at most: instances, bindings and network links of a binding by number, all by size. */
 export const AI_INTERFACE_DETAIL_INSTANCES = 25;
-export const AI_INTERFACE_DETAIL_BINDINGS = 75;
+export const AI_INTERFACE_DETAIL_BINDINGS = 35;
+export const AI_INTERFACE_DETAIL_LINKS = 5;
+/**
+ * The characters of the instances and bindings, their code names counted (`ROW_NAMES`): with the rest of the detail,
+ * the answer stays well under the MCP server's 64,000 (`ai-mcp.controller.ts`), which would cut it and lose the counts.
+ */
+export const AI_INTERFACE_DETAIL_CHARS = 32_000;
+const ROW_NAMES = 100;
 
-export const AI_INTERFACE_DETAIL_NOTE = 'interface_instances lists the instances of the interface as its Environments tab orders them '
-  + `(attachment, then name; "No name n" for an unnamed one), at most ${AI_INTERFACE_DETAIL_INSTANCES}; interface_instance_bindings their bindings, `
-  + `one per leg, at most ${AI_INTERFACE_DETAIL_BINDINGS}, each with the label of its instance. A binding's environments are those of its deployments: `
-  + 'outside_interface_instance_environment is true when a deployment is not in the instance\'s attachment, cross_environment when the binding '
-  + 'goes from one environment to another (null: unknown). half_interface names the half-interface (shared leg) its leg uses; '
-  + 'shared_configuration is true when it uses that half-interface\'s shared configuration. interface_instances_not_shown and '
-  + 'interface_instance_bindings_not_shown count what the limits leave out: say the answer is partial, and point to the Environments tab of the '
-  + 'interface page, which shows them all.';
+export const AI_INTERFACE_DETAIL_NOTE = 'interface_instances lists the instances of the interface as its Environments tab orders and titles them, '
+  + 'interface_instance_bindings their bindings, one per leg, each with the title of its instance; the deployments are named as on the tab. '
+  + 'A binding\'s environments are those of its deployments: outside_interface_instance_environment is true when a deployment is not in the '
+  + 'instance\'s attachment, cross_environment when the binding goes from one environment to another (null: unknown). half_interface names '
+  + 'the half-interface its leg uses; shared_configuration is true when it uses that half-interface\'s shared configuration. '
+  + 'discontinuous_path is true when the instance\'s bindings do not chain from source to target; covered_legs of total_legs have a binding. '
+  + 'restricted_to lists the companies an instance is restricted to (empty: it runs for every company of the interface); '
+  + 'companies_provisional means its companies are not settled, and companies_out_of_rule that its bindings break the company rules. '
+  + 'bindings_without_instance counts older bindings attached to no instance, which the tab does not show. The *_not_shown counts are '
+  + 'what the limits leave out: say the answer is partial, and point to the Environments tab of the interface page, which shows them all.';
 
 export const AI_INTERFACE_INSTANCE_COMPANIES_WITHHELD: AiWithheldField = {
   field: 'interface_instances.companies',
-  reason: 'The companies an interface instance runs for are read with the right on companies (Master data, reader level), and this person does not have it. '
-    + 'Tell them the companies of the instances are not available to them, and never report an instance as running for no company.',
+  reason: 'The companies an interface instance runs for, its restriction and whether they are settled or out of rule are read with the right on '
+    + 'companies (Master data, reader level), and this person does not have it. Tell them the companies of the instances are not available to them, '
+    + 'and never report an instance as running for no company or as unrestricted.',
 };
 
 export const AI_INTERFACE_NETWORK_LINKS_WITHHELD: AiWithheldField = {
@@ -35,62 +48,95 @@ export const AI_INTERFACE_NETWORK_LINKS_WITHHELD: AiWithheldField = {
 };
 
 /**
- * The instances of an interface and their bindings as Kad and the MCP server read them, with the target model on
- * (null off): read by the service with the person's rights (a restricted Business Contributor is refused), by name
- * and business words only, never an id, an endpoint or a monitoring address. The companies of an instance and of a
- * deployment are named to a reader of companies (`readsCompanies`, as the interface's own), the network links to a
- * reader of infrastructure; otherwise null, with the reason in `fields_withheld`.
+ * The reader with which an interface's detail reads its instances: the person's rights as the service checks them
+ * (a restricted Business Contributor is refused). Null with the target model off: the detail is today's.
+ */
+export async function aiInterfaceDetailReader(
+  context: AiExecutionContextWithManager, policy: AiPolicyService | undefined,
+): Promise<InterfaceUsageReader | null> {
+  if (!Features.INTERFACE_TARGET_MODEL) return null;
+  if (!policy) throw new Error('AiPolicyService is needed to read the interface instances.');
+  return { tenantId: context.tenantId, userId: context.userId, ...(await policy.effectiveAccess(context, context.manager)) };
+}
+
+/** Keep the first items whose sizes fit in `budget`; the sizes are those of the compact JSON. */
+function fitting<T>(items: T[], budget: number, extra: number): T[] {
+  let used = 0;
+  const kept: T[] = [];
+  for (const item of items) {
+    used += JSON.stringify(item).length + 1 + extra;
+    if (used > budget) break;
+    kept.push(item);
+  }
+  return kept;
+}
+
+/**
+ * An interface's detail read with `usageReader` (`include=instances`), as Kad and the MCP server read it: today's
+ * legs, the counters of the list instead of the coverage by attachment, and its instances and bindings by name and
+ * business words, never an id, an endpoint or a monitoring address, titled in the person's language. The companies are
+ * named to a reader of companies (`readsCompanies`, as the interface's own), the network links to a reader of
+ * infrastructure; otherwise null, with the reason in `fields_withheld`. `interfaceCompanies`: the interface's effective
+ * companies, which name a restriction as the tab does.
  */
 export async function aiInterfaceInstancesDetail(
   context: AiExecutionContextWithManager,
-  policy: AiPolicyService | undefined,
   interfaces: InterfacesService,
-  interfaceId: string,
+  usageReader: InterfaceUsageReader,
+  row: any,
+  interfaceCompanies: Array<{ id: string; name: string }>,
   readsCompanies: boolean,
-): Promise<{ data: Record<string, unknown>; fields_withheld: AiWithheldField[] } | null> {
-  if (!Features.INTERFACE_TARGET_MODEL) return null;
-  if (!policy) throw new Error('AiPolicyService is needed to read the interface instances.');
-  const usageReader = { tenantId: context.tenantId, userId: context.userId, ...(await policy.effectiveAccess(context, context.manager)) };
-  const options = { manager: context.manager, usageReader };
-  const detail: any = await interfaces.get(interfaceId, { include: 'instances' }, options);
-  const links = await interfaces.listConnectionLinksForInterface(interfaceId, context.tenantId, {}, options);
-  const titles = await readInterfaceInstanceTitles(context.manager, context.tenantId, [interfaceId]);
+): Promise<{ detail: Record<string, unknown>; environments: string[]; fields_withheld: AiWithheldField[] }> {
+  const links = await interfaces.listConnectionLinksForInterface(row.id, context.tenantId, {}, { manager: context.manager, usageReader });
+  const titles = await readInterfaceInstanceTitles(context.manager, context.tenantId, [row.id]);
+  const language = (await readAiScreenLanguage(context.manager, context.tenantId, context.userId)) ?? 'en';
 
-  const linksOf = new Map<string, Set<string>>();
+  const linksOf = new Map<string, string[]>();
   for (const link of links.items) {
     const name = [link.connection.connection_reference, link.connection.name].filter(Boolean).join(' ');
     for (const usage of link.usages) {
-      const names = linksOf.get(usage.interface_binding_id) ?? linksOf.set(usage.interface_binding_id, new Set()).get(usage.interface_binding_id)!;
-      names.add(name);
+      const names = linksOf.get(usage.interface_binding_id) ?? linksOf.set(usage.interface_binding_id, []).get(usage.interface_binding_id)!;
+      if (!names.includes(name)) names.push(name);
     }
   }
-  const label = (instance: { id: string; environment: string; name: string | null }) => {
-    const title = titles.get(instance.id);
-    const unnamed = title?.unnamed === undefined ? null : unnamedInstanceText('en', title.unnamed);
-    return [instance.environment, instance.name?.trim() || unnamed].filter(Boolean).join(' · ');
+  const environmentName = (code: string) => ENVIRONMENT_LABELS[language][code] ?? code;
+  const title = (instance: { id: string; environment: string; name: string | null }) => {
+    const unnamed = titles.get(instance.id)?.unnamed;
+    return [environmentName(instance.environment), instance.name?.trim() || (unnamed === undefined ? null : unnamedInstanceText(language, unnamed))]
+      .filter(Boolean).join(' · ');
   };
-  const deployment = (option: DeploymentOption | null) => (option ? aiDeploymentLabel(option, readsCompanies) : null);
+  const deployment = (option: DeploymentOption | null) => (option ? aiDeploymentCardLabel({
+    ...option, companies: readsCompanies ? option.companies.map((company) => company.name) : null,
+  }, environmentName(option.environment), language) : null);
+  const companyNames = new Map([...interfaceCompanies, ...(row.instances ?? []).flatMap((instance: any) => instance.effective_companies)]
+    .map((company: { id: string; name: string }) => [company.id, company.name]));
+  const byName = (a: string, b: string) => a.localeCompare(b);
 
-  const all: any[] = detail.instances ?? [];
-  const shown = all.slice(0, AI_INTERFACE_DETAIL_INSTANCES);
-  const usages = shown.flatMap((instance) => instance.usages.map((usage: any) => ({ instance: label(instance), usage })))
-    .slice(0, AI_INTERFACE_DETAIL_BINDINGS);
-  const bindingsNotShown = all.reduce((sum, instance) => sum + instance.usages.length, 0) - usages.length;
-  const unassigned = (detail.unassigned_bindings ?? []).length;
-  const data: Record<string, unknown> = {
-    interface_instances: shown.map((instance) => ({
-      label: label(instance),
+  const all: any[] = row.instances ?? [];
+  const instances = all.slice(0, AI_INTERFACE_DETAIL_INSTANCES).map((instance) => {
+    const restricted = (instance.restriction as string[]).filter((id) => companyNames.has(id));
+    return {
+      label: title(instance),
       environment: instance.environment,
       name: instance.name?.trim() || null,
       lifecycle: instance.lifecycle,
-      companies: readsCompanies
-        ? instance.effective_companies.map((company: { name: string }) => company.name).sort((a: string, b: string) => a.localeCompare(b)) : null,
-      restricted_to_companies: readsCompanies ? instance.restriction.length > 0 : null,
+      companies: readsCompanies ? instance.effective_companies.map((company: { name: string }) => company.name).sort(byName) : null,
+      restricted_to: readsCompanies ? restricted.map((id) => companyNames.get(id)!).sort(byName) : null,
+      ...(readsCompanies && instance.restriction.length > restricted.length
+        ? { restricted_to_outside_interface: instance.restriction.length - restricted.length } : {}),
+      companies_provisional: readsCompanies ? instance.provisional : null,
+      companies_out_of_rule: readsCompanies ? instance.out_of_rule : null,
       used_environments: instance.used_environments.join(', ') || null,
+      discontinuous_path: instance.continuity === 'discontinuous',
+      covered_legs: instance.covered_legs,
+      total_legs: instance.total_legs,
       binding_count: instance.usages.length,
-    })),
-    interface_instance_bindings: usages.map(({ instance, usage }) => ({
-      instance,
+    };
+  });
+  const bindings = all.slice(0, instances.length).flatMap((instance) => instance.usages.map((usage: any) => {
+    const named = linksOf.get(usage.id) ?? [];
+    return {
+      instance: title(instance),
       leg_type: usage.leg_type,
       source_application: usage.source_application_name,
       source_environment: usage.source_environment,
@@ -103,15 +149,32 @@ export async function aiInterfaceInstancesDetail(
       half_interface: usage.shared_leg_name ?? null,
       shared_configuration: !!usage.shared_config_id,
       status: usage.status == null ? null : normalizeBindingLifecycle(usage.status),
-      network_links: links.withheld ? null : [...(linksOf.get(usage.id) ?? [])],
-    })),
-    ...(all.length > shown.length ? { interface_instances_not_shown: all.length - shown.length } : {}),
-    ...(bindingsNotShown > 0 ? { interface_instance_bindings_not_shown: bindingsNotShown } : {}),
+      network_links: links.withheld ? null : named.slice(0, AI_INTERFACE_DETAIL_LINKS),
+      ...(!links.withheld && named.length > AI_INTERFACE_DETAIL_LINKS ? { network_links_not_shown: named.length - AI_INTERFACE_DETAIL_LINKS } : {}),
+    };
+  })).slice(0, AI_INTERFACE_DETAIL_BINDINGS);
+  // Within the budget: bindings from the end first, then instances from the end; their counts stay exact.
+  const keptInstances = fitting(instances, AI_INTERFACE_DETAIL_CHARS / 4, ROW_NAMES);
+  // The bindings come in their instances' order: those of the kept instances are the first ones.
+  const reachable = all.slice(0, keptInstances.length).reduce((sum, instance) => sum + instance.usages.length, 0);
+  const keptBindings = fitting(bindings.slice(0, reachable),
+    AI_INTERFACE_DETAIL_CHARS - keptInstances.reduce((sum, instance) => sum + JSON.stringify(instance).length + 1 + ROW_NAMES, 0), ROW_NAMES);
+  const bindingTotal = all.reduce((sum, instance) => sum + instance.usages.length, 0);
+  const unassigned = (row.unassigned_bindings ?? []).length;
+
+  const { instances: _instances, unassigned_bindings: _unassigned, environment_coverage: _coverage, ...rest } = row;
+  const detail: Record<string, unknown> = {
+    ...rest,
+    ...(Array.isArray(row.legs) ? { legs: row.legs.map(publicLeg) } : {}),
+    interface_instances: keptInstances,
+    interface_instance_bindings: keptBindings,
+    ...(all.length > keptInstances.length ? { interface_instances_not_shown: all.length - keptInstances.length } : {}),
+    ...(bindingTotal > keptBindings.length ? { interface_instance_bindings_not_shown: bindingTotal - keptBindings.length } : {}),
     ...(unassigned ? { bindings_without_instance: unassigned } : {}),
     interface_instances_note: AI_INTERFACE_DETAIL_NOTE,
   };
   const withheld: AiWithheldField[] = [];
   if (!readsCompanies && all.length) withheld.push(AI_INTERFACE_INSTANCE_COMPANIES_WITHHELD, AI_DEPLOYMENT_COMPANIES_WITHHELD);
   if (links.withheld) withheld.push(AI_INTERFACE_NETWORK_LINKS_WITHHELD);
-  return { data, fields_withheld: withheld };
+  return { detail, environments: [...new Set(all.map((instance) => instance.environment as string))], fields_withheld: withheld };
 }
