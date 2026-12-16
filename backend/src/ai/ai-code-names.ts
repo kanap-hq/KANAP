@@ -199,7 +199,7 @@ export const ROUTE_TYPE_LABELS = codeLabels({
   via_middleware: ['Via middleware', 'Via middleware', 'Über Middleware', 'Vía middleware'],
 });
 
-/** The type of an interface's leg. */
+/** The type of an interface leg, as the screens name it (`it:enums.legType`). */
 export const LEG_TYPE_LABELS = codeLabels({
   extract: ['Extract', 'Extraction', 'Extraktion', 'Extracción'],
   transform: ['Transform', 'Transformation', 'Transformation', 'Transformación'],
@@ -401,6 +401,7 @@ export const AI_CODE_LISTS = {
   technologyFamily: catalog('technologyFamilies'),
   interfacePattern: catalog('interfacePatterns'),
   interfaceFormat: catalog('interfaceFormats'),
+  interfaceTrigger: catalog('interfaceTriggerTypes'),
   interfaceDataCategory: catalog('interfaceDataCategories'),
   environment: fixed('it:enums.environment', ENVIRONMENT_LABELS, { keys: camelKeys(ENVIRONMENT_LABELS) }),
   hostingModel: fixed('it:enums.hostingModel', HOSTING_MODEL_LABELS, { keys: camelKeys(HOSTING_MODEL_LABELS) }),
@@ -720,6 +721,12 @@ export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, Ai
     status: one(L.rateSource),
     source: one(L.rateSource),
   },
+  interface_shared_legs: {
+    leg_type: one(L.legType),
+    trigger_type: one(L.interfaceTrigger),
+    integration_pattern: one(L.interfacePattern),
+    data_format: one(L.interfaceFormat),
+  },
 };
 
 /**
@@ -744,6 +751,12 @@ export const AI_NAMED_CHILD_FIELDS: Readonly<Record<string, Readonly<Record<stri
     interface_instance_bindings: {
       leg_type: one(L.legType), source_environment: one(L.environment), target_environment: one(L.environment), status: one(L.lifecycle),
     },
+  },
+  interface_shared_legs: {
+    configurations: {
+      source_environment: one(L.environment), target_environment: one(L.environment), status: one(L.lifecycle), environments: many(L.environment),
+    },
+    usages: { environment: one(L.environment), status: one(L.lifecycle) },
   },
   technologies: {
     versions: { support_status: one(L.supportStatus) },

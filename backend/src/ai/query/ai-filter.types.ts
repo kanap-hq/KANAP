@@ -40,7 +40,8 @@ export type AiQueryEntityType =
   | 'cost_centers'
   | 'working_day_calendars'
   | 'contributors'
-  | 'analytics_axes';
+  | 'analytics_axes'
+  | 'interface_shared_legs';
 
 export type AiSetFilterValue = Array<string | null>;
 /** Every value of a set field but these (exclude mode): a value created later is kept. */
@@ -310,6 +311,8 @@ export type AiQueryResult = {
   calendar_note?: string;
   /** `contributors`: what the availability and the logged days of a row mean. */
   contributor_note?: string;
+  /** `interface_shared_legs`: what a half-interface's counts and detail hold. */
+  shared_leg_note?: string;
   /** `analytics_axes`: where the values of a dimension and a line's value on it are read. */
   values_note?: string;
   /** `interfaces` with the target model: what the counters of the kept instances count. */
@@ -377,6 +380,8 @@ export type AiAggregateResult = {
   calendar_note?: string;
   /** `contributors`: what the availability and the logged days of a row mean. */
   contributor_note?: string;
+  /** `interface_shared_legs`: what a half-interface's counts and detail hold. */
+  shared_leg_note?: string;
   /** `analytics_axes`: where the values of a dimension and a line's value on it are read. */
   values_note?: string;
   /** `interfaces` with the target model: what the counters of the kept instances count. */

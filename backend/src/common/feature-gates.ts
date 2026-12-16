@@ -29,11 +29,12 @@ const FEATURE_DISABLED_MESSAGES: Readonly<Record<string, string>> = {
   interfaceTargetModel: 'These changes to interfaces are not available yet.',
 };
 
-export function throwFeatureDisabled(feature: string): never {
+/** `message`: the sentence of one use of the feature, when the feature's own does not fit it (a read, not a change). */
+export function throwFeatureDisabled(feature: string, message?: string): never {
   throw new ForbiddenException({
     code: 'FEATURE_DISABLED',
     feature,
-    message: FEATURE_DISABLED_MESSAGES[feature] ?? `${feature} is not available in this deployment.`,
+    message: message ?? FEATURE_DISABLED_MESSAGES[feature] ?? `${feature} is not available in this deployment.`,
   });
 }
 

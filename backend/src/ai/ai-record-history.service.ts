@@ -10,6 +10,7 @@ import {
 } from '../audit/record-history.service';
 import { resolveBudgetLine, resolveToUuid } from '../common/resolve-item-id';
 import { BUDGET_LINE_TABLE } from '../spend/budget-nature';
+import { Features } from '../config/features';
 import { PRODUCT_NAME } from '../config/product';
 import { Features } from '../config/features';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
@@ -17,6 +18,7 @@ import { AnalyticsDimensionAmbiguity } from './ai-analytics-dimensions-context';
 import { entityNotFound, isUuid } from './ai-entity-reference.util';
 import { AiPolicyService, missingRightMessage } from './ai-policy.service';
 import { AiQueryExecutor } from './query/ai-query.executor';
+import { SharedLegNameAmbiguity } from './query/ai-interface-shared-legs.query';
 import { AI_PERSON_WITHOUT_NAME } from './query/ai-support.query';
 import { AI_CODE_LISTS as L, AiCodeNamer, aiNamesLanguage, type AiCodeList, type AiNamesLanguage } from './ai-code-names';
 import { aiResourceLabel } from './ai-role-labels';
@@ -71,10 +73,14 @@ function familyWords(entityType: string): string {
 /** The families in plain words: "budget lines", "business processes". */
 export const AI_RECORD_HISTORY_FAMILY_WORDS = AI_RECORD_HISTORY_ENTITY_TYPES.map(familyWords).join(', ');
 
-/** The refusal of a family whose records have no History tab, with the families that have one. */
+/**
+ * The refusal of a family whose records have no History tab, with the families that have one: the half-interfaces
+ * only with the interface target model on (`entityTypeFeature`), the families of today otherwise.
+ */
 export function noRecordHistoryMessage(entityType: string): string {
+  const families = AI_RECORD_HISTORY_ENTITY_TYPES.filter((family) => family !== 'interface_shared_legs' || Features.INTERFACE_TARGET_MODEL);
   return `This record has no history in ${PRODUCT_NAME}: ${familyWords(String(entityType))} have no History tab. `
-    + `The records with a history are: ${AI_RECORD_HISTORY_FAMILY_WORDS}.`;
+    + `The records with a history are: ${families.map(familyWords).join(', ')}.`;
 }
 
 /** What the entries are, said with every page. */
@@ -374,7 +380,7 @@ export class AiRecordHistoryService {
       }
       return await this.queryExecutor.resolveDetailEntityId(context, entityType as AiQueryEntityType, value);
     } catch (error) {
-      if (error instanceof AnalyticsDimensionAmbiguity) throw error;
+      if (error instanceof AnalyticsDimensionAmbiguity || error instanceof SharedLegNameAmbiguity) throw error;
       // A malformed or unknown reference reads as every other read's "not found".
       if (error instanceof NotFoundException || error instanceof BadRequestException) throw entityNotFound(entityType, value);
       throw error;
