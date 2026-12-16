@@ -130,7 +130,8 @@ async function testList(h: Harness, runner: QueryRunner, w: World) {
   const named: any = await h.tools.execute(c, 'query_entities', { entity_type: FAMILY, filters: { leg_type: ['Extract'] } });
   assert.deepEqual(named.items.map((item: any) => [item.label, item.metadata.leg_type_name]), [['Movements', 'Extract']]);
   const grouped: any = await h.tools.execute(c, 'aggregate_entities', { entity_type: FAMILY, group_by: 'business_application' });
-  assert.deepEqual(grouped.groups.map((g: any) => [g.key, g.count]), [['Pharmacy', 2], ['Patient records', 1]]);
+  assert.deepEqual(grouped.groups.map((g: any) => [g.key, g.reference, g.count]),
+    [['Pharmacy', w.refs[w.pharmacy], 2], ['Patient records', w.refs[w.records], 1]]);
   const values: any = await h.tools.execute(c, 'get_filter_values', { entity_type: FAMILY, fields: ['leg_type'] });
   assert.deepEqual(values.values.leg_type, ['extract', 'load']);
   const described: any = await h.tools.execute(c, 'describe_entity_filters', { entity_type: FAMILY });
@@ -144,14 +145,24 @@ async function testDetail(h: Harness, runner: QueryRunner, w: World) {
   const data = detail.data;
   assert.deepEqual([data.name, data.leg_type_name, data.interface_count, data.usage_count, data.configuration_count], ['Movements', 'Extract', 2, 3, 2]);
   assert.equal(detail.fields_withheld, undefined);
-  const byPath = Object.fromEntries(data.configurations.map((row: any) => [row.path, [row.unused, row.usage_count, row.source_companies,
+  assert.deepEqual([detail.truncated, detail.complete], [false, true]);
+  // Each end once: its application with its APP-n and the deployment's label; each configuration its mark.
+  const [records, hub] = [`Patient records (${w.refs[w.records]})`, `Hub (${w.refs[w.hub]})`];
+  const bySource = Object.fromEntries(data.configurations.map((row: any) => [row.source, [row.target, row.unused, row.usage_count,
     row.source_environment_name, row.environments]]));
-  assert.deepEqual(byPath, {
-    'Patient records (prod · North) → Hub (prod)': [false, 2, 'North', 'Prod', 'prod'],
-    'Patient records (prod · South) → Hub (prod)': [true, 0, 'South', 'Prod', null],
+  assert.deepEqual(bySource, {
+    [`${records} · prod · North`]: [`${hub} · prod`, false, 2, 'Prod', 'prod'],
+    [`${records} · prod · South`]: [`${hub} · prod`, true, 0, 'Prod', null],
   });
-  const usages = data.usages.map((row: any) => [row.interface_reference, row.interface_instance, row.environment_name, row.shared_configuration]).sort();
-  assert.deepEqual(usages, [['INT-12', 'Group', 'QA', false], ['INT-12', 'North', 'Prod', true], ['INT-13', 'North', 'Prod', true]]);
+  const north = data.configurations.find((row: any) => row.source.endsWith('North')).configuration;
+  assert.deepEqual(data.configurations.map((row: any) => row.configuration).sort(), ['C1', 'C2']);
+  const usages = data.usages.map((row: any) => [row.interface_reference, row.interface_instance, row.environment_name, row.configuration,
+    row.path ?? null]).sort();
+  assert.deepEqual(usages, [
+    ['INT-12', 'Group', 'QA', null, `${records} · qa → ${hub} · qa`],
+    ['INT-12', 'North', 'Prod', north, null],
+    ['INT-13', 'North', 'Prod', north, null],
+  ], 'a usage names its configuration by its mark, its own path when it has no shared one');
   assert.deepEqual(data.unbound_interfaces, [{ interface_reference: 'INT-14', interface: 'Archive movements' }]);
   assert.match(data.shared_leg_note, /never say a configuration has none/);
   assert.deepEqual(uuidsBesideOwnId(detail), []);
@@ -163,11 +174,12 @@ async function testDetail(h: Harness, runner: QueryRunner, w: World) {
   const service = await readSharedLegUsages(runner.manager, reader, w.extract);
   assert.deepEqual([service.items.length, service.unbound_interfaces.length], [data.usages.length, data.unbound_interfaces.length]);
 
-  // Without the right on companies: the companies withheld with the reason, never "shared" nor empty.
+  // Without the right on companies: withheld with the reason, never "shared" nor empty; the two configurations stay apart by their mark.
   const landscape: any = await h.tools.execute(ctx(runner, w.tenantId, w.landscape.id), 'get_entity_detail', { entity_type: FAMILY, entity_id: w.extract });
-  assert.deepEqual(landscape.fields_withheld.map((entry: any) => entry.field), ['configurations.source_companies', 'configurations.target_companies']);
+  assert.deepEqual(landscape.fields_withheld.map((entry: any) => entry.field), ['deployments.companies']);
   assert.match(landscape.fields_withheld[0].reason, /right on companies/);
-  assert.ok(landscape.data.configurations.every((row: any) => row.source_companies === null && !row.path.includes('North')));
+  assert.deepEqual(landscape.data.configurations.map((row: any) => [row.configuration, row.source]).sort(),
+    [['C1', `${records} · prod`], ['C2', `${records} · prod`]]);
   // A half-interface without interface, unknown names and ids.
   const lone: any = await h.executor.executeDetail(c, { entity_type: FAMILY, entity_id: w.unused });
   assert.deepEqual([lone.data.configurations, lone.data.usages, lone.data.unbound_interfaces], [[], [], []]);
@@ -281,8 +293,140 @@ async function testStale(h: Harness, runner: QueryRunner, w: World) {
   assert.ok(list.ms < 2000, `${list.ms} ms`);
 }
 
+/** Inside a savepoint: what `run` writes is undone. */
+async function undone(runner: QueryRunner, run: () => Promise<void>) {
+  await runner.query('SAVEPOINT shared_legs_case');
+  try { await run(); } finally { await runner.query('ROLLBACK TO SAVEPOINT shared_legs_case'); }
+}
+
+/**
+ * Two half-interfaces of one name are refused with their middlewares, the list tells them apart; two applications of
+ * one name group apart; an APP-n is compared exactly in q; an unknown APP-n in a filter is said.
+ */
+async function testHomonyms(h: Harness, runner: QueryRunner, w: World) {
+  const c = ctx(runner, w.tenantId, w.reader.id);
+  await undone(runner, async () => {
+    const app = async (name: string) => (await runner.query('INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id, sequential_id',
+      [w.tenantId, name]))[0] as { id: string; sequential_id: string };
+    const definition = async (name: string, business: string, middleware: string) => (await runner.query(`INSERT INTO interface_shared_legs
+      (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type, integration_pattern, data_format)
+      VALUES ($1, $2, 'load', $3, $4, 'schedule', 'batch', 'csv') RETURNING id`, [w.tenantId, name, business, middleware]))[0].id as string;
+    const relay = await app('Relay');
+    const second = await definition('Movements', w.lab, relay.id);
+    for (const [tool, input] of [['get_entity_detail', { entity_type: FAMILY, entity_id: 'movements' }],
+      ['get_record_history', { entity_type: FAMILY, entity_id: 'Movements' }]] as const) {
+      await assert.rejects(() => h.tools.execute(c, tool, input), (error: any) => /names 2 half-interfaces: through Hub \(APP-\d+\), extract of Patient records; through Relay/.test(error?.message)
+        && error.message.includes(`through Relay (${relay.sequential_id})`) && /filtered on name and middleware/.test(error.message), tool);
+    }
+    const meant = await h.executor.execute(c, { entity_type: FAMILY, filters: { name: 'Movements', middleware: 'Relay' } });
+    assert.deepEqual(meant.items.map((item: any) => item.id), [second]);
+    assert.equal((await h.executor.executeDetail(c, { entity_type: FAMILY, entity_id: meant.items[0].id })).entity.id, second);
+
+    // A second application named Pharmacy: its group stays apart, by its APP-n.
+    const pharmacy = await app('Pharmacy');
+    await definition('Other orders', pharmacy.id, w.hub);
+    const grouped: any = await h.tools.execute(c, 'aggregate_entities', { entity_type: FAMILY, group_by: 'business_application' });
+    assert.deepEqual(grouped.groups.filter((g: any) => g.key === 'Pharmacy').map((g: any) => [g.reference, g.count]),
+      [[w.refs[w.pharmacy], 2], [pharmacy.sequential_id, 1]]);
+
+    // APP-n exact in q: an application whose reference starts with another's is not found by the shorter one.
+    let longer = pharmacy;
+    while (!longer.sequential_id.toUpperCase().startsWith(`${w.refs[w.records]}`.toUpperCase())
+      || longer.sequential_id.length === w.refs[w.records].length) longer = await app('Numbered');
+    await definition('Numbered feed', longer.id, w.hub);
+    assert.deepEqual(names(await h.executor.execute(c, { entity_type: FAMILY, q: w.refs[w.records] })), ['Movements']);
+    assert.deepEqual(names(await h.executor.execute(c, { entity_type: FAMILY, q: longer.sequential_id })), ['Numbered feed']);
+
+    // An APP-n naming no application is said, never a silent empty list; one naming an application without half-interface is not.
+    const unknown = await h.executor.execute(c, { entity_type: FAMILY, filters: { business_application: 'APP-99999' } });
+    assert.deepEqual([unknown.total, unknown.unmatched_note], [0,
+      'No application has the reference given in business_application (APP-99999): the filter keeps no half-interface.']);
+    const none = await h.executor.execute(c, { entity_type: FAMILY, filters: { middleware: relay.sequential_id, leg_type: ['extract'] } });
+    assert.deepEqual([none.total, none.unmatched_note], [0, undefined]);
+  });
+}
+
+/**
+ * The worst detail: 60 configurations, 60 usages, 60 interfaces attached without usage, names of 115 characters and three
+ * companies of 55 per deployment. Serialized as the MCP server writes it, it stays under 48,000 characters, with its totals.
+ */
+async function testWorstCase(h: Harness, runner: QueryRunner, w: World) {
+  const c = ctx(runner, w.tenantId, w.reader.id);
+  await undone(runner, async () => {
+    const one = async (sql: string, params: unknown[]) => (await runner.query(sql, params))[0].id as string;
+    const long = (prefix: string) => `${prefix} ${'x'.repeat(115)}`.slice(0, 115);
+    const [business, middleware, target] = [await one('INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [w.tenantId, long('Business')]),
+      await one('INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [w.tenantId, long('Middleware')]),
+      await one('INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [w.tenantId, long('Target')])];
+    const companies: string[] = [];
+    for (let n = 0; n < 3; n++) {
+      const company = await one(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Lyon') RETURNING id`,
+        [w.tenantId, `${'Company'.padEnd(52, 'y')} ${n}`.slice(0, 55)]);
+      companies.push(company);
+      await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)', [w.tenantId, business, company]);
+    }
+    const hub = await one("INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id", [w.tenantId, middleware]);
+    const definition = await one(`INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id,
+      trigger_type, integration_pattern, data_format) VALUES ($1, $2, 'extract', $3, $4, 'schedule', 'batch', 'csv') RETURNING id`,
+    [w.tenantId, long('Worst'), business, middleware]);
+    const flow = async (n: number) => one(`INSERT INTO interfaces (tenant_id, interface_reference, name, business_purpose, source_application_id,
+      target_application_id, data_category, integration_route_type, lifecycle) VALUES ($1, $2, $3, 'Worst', $4, $5, 'operational', 'via_middleware', 'active')
+      RETURNING id`, [w.tenantId, `INT-${7000 + n}`, long(`Flow ${n}`), business, target]);
+    for (let n = 0; n < 60; n++) {
+      const site = await one("INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'prod', $3) RETURNING id",
+        [w.tenantId, business, long(`Site ${n}`).slice(0, 60)]);
+      for (const company of companies) {
+        await runner.query('INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)',
+          [w.tenantId, business, site, company]);
+      }
+      const config = await one(`INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, status)
+        VALUES ($1, $2, $3, $4, 'active') RETURNING id`, [w.tenantId, definition, site, hub]);
+      for (const bound of [true, false]) {
+        const intf = await flow(bound ? n : 100 + n);
+        const leg = await one(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, order_index, shared_leg_id)
+          VALUES ($1, $2, 'extract', 'source', 'middleware', 0, $3) RETURNING id`, [w.tenantId, intf, definition]);
+        if (!bound) continue;
+        const path = await one(`INSERT INTO interface_instances (tenant_id, interface_id, environment, name, lifecycle) VALUES ($1, $2, 'prod', $3, 'active')
+          RETURNING id`, [w.tenantId, intf, long(`Instance ${n}`).slice(0, 60)]);
+        await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id,
+          source_instance_id, target_instance_id, shared_config_id, shared_leg_id, status) VALUES ($1, $2, $3, 'prod', $4, $5, $6, $7, $8, NULL)`,
+        [w.tenantId, intf, path, leg, site, hub, config, definition]);
+      }
+    }
+    const detail: any = await h.tools.execute(c, 'get_entity_detail', { entity_type: FAMILY, entity_id: definition });
+    const text = JSON.stringify(detail);
+    console.log(`  characters of the worst detail, as the MCP server writes it: ${text.length}`);
+    assert.ok(text.length < 48_000, String(text.length));
+    assert.deepEqual([detail.data.configurations_total, detail.data.usages_total, detail.data.unbound_interfaces_total, detail.truncated, detail.complete],
+      [60, 60, 60, true, false]);
+    assert.ok(detail.data.configurations[0].source.includes('Company'), 'the companies are in the label');
+    assert.match(detail.data.usages_note, new RegExp(`^The first ${detail.data.usages.length} of 60`));
+  });
+}
+
+/**
+ * A person whose data access is limited to North, under the limited role, as a request: the detail shows the companies of
+ * the deployments that the configurations route shows the same person.
+ */
+async function testLimitedAccess(h: Harness, runner: QueryRunner, w: World) {
+  const limited = await seedPerson(runner, w.tenantId, { first: 'Lim', last: 'Ited' }, { applications: 'reader', companies: 'reader' },
+    { mode: 'limited', nodeCompanyId: w.north });
+  await undone(runner, async () => {
+    const { applyDataAccess } = require('../../data-access/data-access');
+    assert.equal(await applyDataAccess(runner.manager, limited.id), 'limited');
+    const reader = { tenantId: w.tenantId, userId: limited.id, isAdmin: false, permissions: { applications: 'reader', companies: 'reader' } } as any;
+    const route = await readSharedLegConfigurations(runner.manager, reader, w.extract);
+    const shown = route.items.map((row: any) => row.source_deployment?.companies.map((company: any) => company.name).join(', ')).sort();
+    const detail: any = await h.executor.executeDetail(ctx(runner, w.tenantId, limited.id), { entity_type: FAMILY, entity_id: w.extract });
+    const read = detail.data.configurations.map((row: any) => row.source.split(' · ').slice(2).join(' · ')).sort();
+    console.log(`  limited to North: the route shows ${JSON.stringify(shown)}, the family ${JSON.stringify(read)}`);
+    assert.deepEqual(read, shown);
+  });
+}
+
 /** With the model off: every tool that takes a family refuses it; no family list holds it. */
 async function testModelOff(h: Harness, runner: QueryRunner, w: World) {
+  const { Features } = require('../../config/features');
   const c = ctx(runner, w.tenantId, w.reader.id);
   const disabled = (error: any) => error?.getStatus?.() === 403 && error.getResponse?.().code === 'FEATURE_DISABLED';
   for (const [tool, input] of [
@@ -295,6 +439,25 @@ async function testModelOff(h: Harness, runner: QueryRunner, w: World) {
   ] as const) await assert.rejects(() => h.tools.execute(c, tool, input), disabled, tool);
   await assert.rejects(() => h.tools.execute(c, 'search_all', { query: 'Movements', entity_types: [FAMILY] }), /search_all/);
   await assert.rejects(() => h.executor.execute(c, { entity_type: FAMILY }), disabled, 'the executor too');
+  // The feature first, as the route: a person without the right on applications reads the same refusal, in words of a read.
+  for (const person of [w.reader, w.budget]) {
+    await assert.rejects(() => h.tools.execute(ctx(runner, w.tenantId, person.id), 'query_entities', { entity_type: FAMILY }),
+      (error: any) => disabled(error) && error.getResponse().message === 'The half-interfaces of the middlewares are not available yet in this deployment.');
+  }
+  // The vulnerabilities keep today's order: the right first.
+  const feed = Features.VULNERABILITY_FEED_ENABLED;
+  Features.VULNERABILITY_FEED_ENABLED = false;
+  try {
+    await assert.rejects(() => h.tools.execute(ctx(runner, w.tenantId, w.budget.id), 'query_entities', { entity_type: 'vulnerabilities' }),
+      (error: any) => error?.getStatus?.() === 403 && error.getResponse?.().code !== 'FEATURE_DISABLED');
+  } finally { Features.VULNERABILITY_FEED_ENABLED = feed; }
+  // The refusal of a family without history names the families of today.
+  const accounts = await seedPerson(runner, w.tenantId, { first: 'Acc', last: 'Ounts' }, { accounts: 'reader', applications: 'reader' });
+  const noHistory = () => h.tools.execute(ctx(runner, w.tenantId, accounts.id), 'get_record_history', { entity_type: 'chart_of_accounts', entity_id: w.extract });
+  await assert.rejects(noHistory, (error: any) => /The records with a history are: /.test(error?.message) && !error.message.includes('interface shared legs'));
+  Features.INTERFACE_TARGET_MODEL = true;
+  await assert.rejects(noHistory, (error: any) => error?.message?.includes('interface shared legs'));
+  Features.INTERFACE_TARGET_MODEL = false;
   const { readable } = await h.policy.listReadableFamilies(c, [FAMILY, 'interfaces'], runner.manager, []);
   assert.deepEqual(readable, ['interfaces']);
   assert.equal(await h.policy.canReadEntityType(c, FAMILY, runner.manager), false);
@@ -317,6 +480,8 @@ async function run() {
       ['the detail: configurations used and unused, usages, attached interfaces, companies withheld', testDetail],
       ['the rights of the routes', testRights],
       ['another tenant', testOtherTenant],
+      ['two half-interfaces of one name, two applications of one name, APP-n exact and unknown', testHomonyms],
+      ['the worst detail within the MCP limit', testWorstCase],
       ['as many queries for 1 and 30 more', testVolume],
       ['4,000 more usages under the statistics of the small set', testStale],
     ] as const) {
@@ -326,6 +491,9 @@ async function run() {
     Features.INTERFACE_TARGET_MODEL = false;
     await testModelOff(h, runner, w);
     console.log('ok - off: the family refused by every tool, in no list');
+    Features.INTERFACE_TARGET_MODEL = true;
+    await testLimitedAccess(h, runner, w);
+    console.log('ok - limited data access: the companies the route shows');
   } finally {
     Features.INTERFACE_TARGET_MODEL = targetModel;
     await runner.rollbackTransaction();

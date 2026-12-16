@@ -2286,6 +2286,7 @@ export class AiAggregateExecutor {
       const groups = aggregateSharedLegRows(result.items, input.group_by as 'leg_type' | 'middleware' | 'business_application');
       return {
         shared_leg_note: AI_SHARED_LEG_NOTE,
+        ...(result.unmatched_note ? { unmatched_note: result.unmatched_note } : {}),
         group_by: input.group_by,
         metric: null,
         function: 'count',

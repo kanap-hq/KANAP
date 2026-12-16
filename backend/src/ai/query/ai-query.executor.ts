@@ -171,7 +171,9 @@ import {
   type AiContributorOpts,
   type AiContributorRow,
 } from './ai-contributors.query';
-import { AI_SHARED_LEG_NOTE, aiSharedLegDetail, aiSharedLegOpts, listAiSharedLegs, type AiSharedLegRow } from './ai-interface-shared-legs.query';
+import {
+  AI_SHARED_LEG_NOTE, aiSharedLegDetail, aiSharedLegIdByName, aiSharedLegOpts, listAiSharedLegs, type AiSharedLegRow,
+} from './ai-interface-shared-legs.query';
 import {
   AI_AXIS_VALUES_NOTE,
   aiAxisLinks,
@@ -3096,6 +3098,7 @@ export class AiQueryExecutor {
       const truncated = result.total > ((result.page - 1) * result.limit + returned);
       return {
         shared_leg_note: AI_SHARED_LEG_NOTE,
+        ...(result.unmatched_note ? { unmatched_note: result.unmatched_note } : {}),
         items: result.items.map((row) => this.mapSharedLeg(row)),
         total: result.total,
         page: result.page,
@@ -3292,6 +3295,8 @@ export class AiQueryExecutor {
     }
     const resolved = await resolveAiEntityReference(context.manager, context.tenantId, entityType, value);
     if (resolved) return resolved;
+    // Two half-interfaces may share a name: refused with their middlewares rather than one picked.
+    if (entityType === 'interface_shared_legs') return aiSharedLegIdByName(await aiSharedLegOpts(context, this.policy), value);
 
     // A dimension's code can be another one's name, and a value name is unique only
     // within a dimension. Check every exact match before the paged quick search.
@@ -4647,8 +4652,8 @@ export class AiQueryExecutor {
   /** A half-interface as its routes read it: the definition, its configurations, its usages; the companies with their right. */
   private async sharedLegDetail(context: AiExecutionContextWithManager, id: string): Promise<AiEntityDetailDto> {
     const opts = await aiSharedLegOpts(context, this.policy);
-    const { row, data, withheld } = await aiSharedLegDetail(opts, id, await this.readProbe(context)('companies'));
-    return { ...this.toDetailResult(this.mapSharedLeg(row), data), ...(withheld.length ? { fields_withheld: withheld } : {}) };
+    const { row, data, withheld, cut } = await aiSharedLegDetail(opts, id, await this.readProbe(context)('companies'));
+    return { ...this.toDetailResult(this.mapSharedLeg(row), data, !cut), truncated: cut, ...(withheld.length ? { fields_withheld: withheld } : {}) };
   }
 
   private mapSharedLeg(row: AiSharedLegRow): AiEntitySummaryDto {
