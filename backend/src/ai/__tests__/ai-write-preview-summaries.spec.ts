@@ -779,6 +779,21 @@ function testInterfaceSharingCards() {
     current_values: { ...attach.current_values, interface_change_refusal: { kind: 'shared_config_gone' } } });
   assert.equal(summary(operation, failed, 'de'),
     'Die Schnittstelle lässt diese Änderung nicht mehr zu, daher wurde nichts geändert. Die gemeinsame Konfiguration existiert nicht mehr: Bereiten Sie die Karte erneut vor.');
+  // Making a leg independent: its values kept, its bindings that leave their configuration, the links copied, what stays shared.
+  const detach = preview({ tool_name: 'change_interface_sharing', target_entity_type: 'interfaces', current_values: { card: { ...base, action: 'detach_leg',
+    facts: { legs: 1, leg_shared: 's', confirm: false, definition: { name: 'Feed', middleware: 'Hub' }, others: { names: [], total: 0 },
+      kept: [{ field: 'data_format', value: { label: 'JSON' } }],
+      leaving: [{ instance: { environment: 'prod', name: 'Main' }, source: end('APP-1 - ERP', 'prod'), target: end('APP-2 - Hub', 'prod'), links: { count: 1, names: null } }],
+      copied: { count: 1, names: null }, sharing: { configs_kept: [], configs_unused: [{ name: 'Feed', environment: 'prod' }], legs_unused: ['Feed'] } } } } });
+  assert.equal(summary(operation, detach, 'fr'), 'Indépendance du tronçon Extraction de INT-4.');
+  assert.equal(operation.presentPreview(detach, 'fr').changes.interface_sharing.to, 'Tronçon : Extraction.\nDemi-interface : « Feed » (via Hub).'
+    + '\n\nLe tronçon quitte la demi-interface et garde ses valeurs actuelles comme les siennes :\n- Format de données : JSON'
+    + '\n\nLiaisons de ce tronçon qui quittent leur configuration partagée et en gardent les valeurs :\n- Prod « Main » : APP-1 - ERP · Prod → APP-2 - Hub · Prod (1 lien réseau recopié)'
+    + '\n\nLiens réseau recopiés sur ces liaisons comme les leurs, notes comprises : 1'
+    + '\n\n- Configurations partagées qui restent sans usage (conservées) : Feed (Prod)\n- Demi-interfaces qui restent sans interface (conservées) : Feed'
+    + '\n\nKad ne peut pas annuler cette modification.');
+  assert.match(String(operation.presentPreview(detach, 'de').changes.interface_sharing.to), /^Abschnitt: Extraktion\.\nHalbschnittstelle: „Feed“ \(über Hub\)\./);
+  assert.match(String(operation.presentPreview(detach, 'es').changes.interface_sharing.to), /\n\nKad no puede deshacer este cambio\.$/);
 }
 
 function testVulnerabilityStateCards() {
