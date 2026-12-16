@@ -23,7 +23,7 @@ const LOOKUP_ROWS = 32;
 export type Statement = [sql: string, params: unknown[] | undefined];
 type Node = { label: string; table: string | null; loops: number; rows: number };
 
-function nodes(plan: any, out: Node[] = []): Node[] {
+function nodes(plan: any, tables: readonly string[] = MODEL_TABLES, out: Node[] = []): Node[] {
   const relation: string | undefined = plan['Relation Name'];
   const loops = Number(plan['Actual Loops'] ?? 0);
   // Rows and removed rows are averages over the loops.
@@ -32,10 +32,10 @@ function nodes(plan: any, out: Node[] = []): Node[] {
   // A bitmap index scan counts the index entries of dead rows too; its heap scan counts the rows visited.
   if (plan['Node Type'] !== 'Bitmap Index Scan') out.push({
     label: [plan['Node Type'], relation ?? plan['CTE Name'] ?? plan['Subplan Name'] ?? plan.Plans?.[0]?.['Relation Name']].filter(Boolean).join(' on '),
-    table: relation && (MODEL_TABLES as readonly string[]).includes(relation) ? relation : null,
+    table: relation && tables.includes(relation) ? relation : null,
     loops, rows: Math.round(loops * perLoop),
   });
-  for (const child of plan.Plans ?? []) nodes(child, out);
+  for (const child of plan.Plans ?? []) nodes(child, tables, out);
   return out;
 }
 
@@ -57,38 +57,40 @@ async function within<T>(tenantId: string, runner: QueryRunner | undefined, time
 }
 
 /** The rows one sequential reading of each table visits in the tenant's context (all the tenants' rows, RLS filtering). */
-async function wholeTables(tenantId: string, on: QueryRunner | undefined, timeout: number): Promise<Map<string, number>> {
+async function wholeTables(tenantId: string, on: QueryRunner | undefined, timeout: number, tables: readonly string[]): Promise<Map<string, number>> {
   return within(tenantId, on, timeout, async (runner) => {
     for (const setting of ['enable_indexscan', 'enable_bitmapscan', 'enable_indexonlyscan']) await runner.query(`SET LOCAL ${setting} = off`);
     const out = new Map<string, number>();
-    for (const table of MODEL_TABLES) {
-      out.set(table, nodes(await plan(runner, `SELECT 1 FROM ${table}`)).reduce((sum, node) => sum + (node.table ? node.rows : 0), 0));
+    for (const table of tables) {
+      out.set(table, nodes(await plan(runner, `SELECT 1 FROM ${table}`), tables).reduce((sum, node) => sum + (node.table ? node.rows : 0), 0));
     }
     return out;
   });
 }
 
 /**
- * Replays the reads among `statements` (those that select from a table of the model) and fails when a node handles a
+ * Replays the reads among `statements` (those that select from a table of the model, or of `tables` when a read needs
+ * more of them) and fails when a node handles a
  * table, or all of them, more than `factor` times. Returns the largest ratio found, for the log. With `runner`, the replay
  * runs in its transaction (rows it has not committed), in a savepoint undone after. A replay that runs past `timeout` ms
  * (no speed bound: a sound replay takes milliseconds) fails, saying the plan does not finish.
  */
 export async function assertNoScanPerRow(tenantId: string, statements: Statement[], label: string,
-  { factor = 2, runner, timeout = 120_000 }: { factor?: number; runner?: QueryRunner; timeout?: number } = {}): Promise<string> {
-  const reads = statements.filter(([sql]) => /^\s*(SELECT|WITH)\b/i.test(sql) && MODEL_TABLES.some((table) => sql.includes(table)));
+  { factor = 2, runner, timeout = 120_000, tables = MODEL_TABLES }:
+  { factor?: number; runner?: QueryRunner; timeout?: number; tables?: readonly string[] } = {}): Promise<string> {
+  const reads = statements.filter(([sql]) => /^\s*(SELECT|WITH)\b/i.test(sql) && tables.some((table) => sql.includes(table)));
   assert.ok(reads.length, `${label}: no read of the model captured`);
   const unfinished = (error: any) => {
     if ((error?.code ?? error?.driverError?.code) === '57014') assert.fail(`${label}: the plan does not finish within ${timeout / 1000} s`);
     throw error;
   };
-  const whole = await wholeTables(tenantId, runner, timeout).catch(unfinished);
+  const whole = await wholeTables(tenantId, runner, timeout, tables).catch(unfinished);
   const all = [...whole.values()].reduce((sum, rows) => sum + rows, 0);
   let worst = { ratio: 0, at: '' };
   const failures: string[] = [];
   await within(tenantId, runner, timeout, async (runner) => {
     for (const [sql, params] of reads) {
-      for (const node of nodes(await plan(runner, sql, params ?? []))) {
+      for (const node of nodes(await plan(runner, sql, params ?? []), tables)) {
         const reference = node.table ? whole.get(node.table) ?? 0 : all;
         const ratio = Math.max(0, node.rows - LOOKUP_ROWS * node.loops) / Math.max(reference, 1);
         const at = `${node.label}: ${node.rows} rows over ${node.loops} loops, ${node.table ? 'the table' : 'the tables'} ${reference}`;

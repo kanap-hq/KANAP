@@ -967,6 +967,7 @@
       "cross_target_environment": "Crossing to",
       "app_instance_role": "Role of the deployment",
       "application_role": "Role of the application",
+      "shared_leg_id": "Half-interface",
       "applicationCategories": "Application categories",
       "applies_to_leg_id": "Applies to leg",
       "areas_of_expertise": "Areas of expertise",

@@ -779,6 +779,44 @@ function testInterfaceSharingCards() {
     current_values: { ...attach.current_values, interface_change_refusal: { kind: 'shared_config_gone' } } });
   assert.equal(summary(operation, failed, 'de'),
     'Die Schnittstelle lässt diese Änderung nicht mehr zu, daher wurde nichts geändert. Die gemeinsame Konfiguration existiert nicht mehr: Bereiten Sie die Karte erneut vor.');
+  // Making a leg independent: its values kept, its bindings that leave their configuration, the links copied, what stays shared.
+  const detach = preview({ tool_name: 'change_interface_sharing', target_entity_type: 'interfaces', current_values: { card: { ...base, action: 'detach_leg',
+    facts: { legs: 1, leg_shared: 's', confirm: false, definition: { name: 'Feed', middleware: 'Hub' }, others: { names: [], total: 0 },
+      kept: [{ field: 'data_format', value: { label: 'JSON' } }],
+      leaving: [{ instance: { environment: 'prod', name: 'Main' }, source: end('APP-1 - ERP', 'prod'), target: end('APP-2 - Hub', 'prod'), status: { label: 'Live' }, links: { count: 1, names: null } }],
+      copied: { count: 1, names: null }, sharing: { configs_kept: [], configs_unused: [{ name: 'Feed', environment: 'prod' }], legs_unused: ['Feed'] } } } } });
+  assert.equal(summary(operation, detach, 'fr'), 'Indépendance du tronçon Extraction de INT-4.');
+  assert.equal(operation.presentPreview(detach, 'fr').changes.interface_sharing.to, 'Tronçon : Extraction.\nDemi-interface : « Feed » (via Hub).'
+    + '\n\nLe tronçon quitte la demi-interface et garde ses valeurs actuelles comme les siennes :\n- Format de données : JSON'
+    + '\n\nLiaisons de ce tronçon qui quittent leur configuration partagée et en gardent les valeurs :\n- Prod « Main » : APP-1 - ERP · Prod → APP-2 - Hub · Prod (Statut : Live; 1 lien réseau recopié)'
+    + '\n\nLiens réseau recopiés sur ces liaisons comme les leurs, notes comprises : 1'
+    + '\n\n- Configurations partagées qui restent sans usage (conservées) : Feed (Prod)\n- Demi-interfaces qui restent sans interface (conservées) : Feed'
+    + '\n\nKad ne peut pas annuler cette modification.');
+  assert.match(String(operation.presentPreview(detach, 'de').changes.interface_sharing.to), /^Abschnitt: Extraktion\.\nHalbschnittstelle: „Feed“ \(über Hub\)\./);
+  assert.match(String(operation.presentPreview(detach, 'es').changes.interface_sharing.to), /\n\nKad no puede deshacer este cambio\.$/);
+  // A leg without a binding on a configuration: said so.
+  const card = (detach.current_values as { card: { facts: Record<string, unknown> } }).card;
+  const alone = preview({ ...detach, current_values: { card: { ...card, facts: { ...card.facts, leaving: [], copied: { count: 0, names: null },
+    sharing: { configs_kept: [], configs_unused: [], legs_unused: [] } } } } });
+  assert.match(String(operation.presentPreview(alone, 'fr').changes.interface_sharing.to),
+    /\n\nAucune liaison de ce tronçon n'emploie de configuration partagée\.\n\nKad ne peut pas annuler cette modification\.$/);
+  // Making a binding independent of a configuration without a network link, in each language.
+  const binding = preview({ tool_name: 'change_interface_sharing', target_entity_type: 'interfaces', current_values: { card: { ...base, action: 'detach_binding', instance_id: 'p', binding_id: 'b',
+    facts: { legs: 1, leg_shared: 's', confirm: false, instance: { environment: 'prod', name: 'Main' }, others: { names: ['INT-5 - Orders'], total: 1 },
+      config: { name: 'Feed', source: end('APP-1 - ERP', 'prod'), target: end('APP-2 - Hub', 'prod'), status: null },
+      kept: [{ field: 'source_endpoint', value: { label: 'sftp://k' } }], leaving: [], copied: { count: 0, names: null },
+      sharing: { configs_kept: [{ name: 'Feed', environment: 'prod', usages: 1 }], configs_unused: [], legs_unused: [] } } } } });
+  assert.equal(summary(operation, binding, 'fr'), "Indépendance de la liaison Extraction de l'instance Prod « Main » de INT-4.");
+  assert.equal(operation.presentPreview(binding, 'fr').changes.interface_sharing.to, 'Instance : Prod « Main » · Tronçon Extraction.'
+    + '\nConfiguration partagée de « Feed » : APP-1 - ERP · Prod → APP-2 - Hub · Prod.'
+    + '\n\nLa liaison quitte la configuration partagée et garde ses valeurs comme les siennes :\n- Point de terminaison source : sftp://k'
+    + "\n\nLa configuration n'a aucun lien réseau : la liaison n'en a pas non plus."
+    + '\n\n- Configurations partagées qui perdent un usage (conservées) : Feed (Prod, 1 usage restant)'
+    + '\n\nToujours employée par : INT-5 - Orders\n\nKad ne peut pas annuler cette modification.');
+  assert.match(String(operation.presentPreview(binding, 'de').changes.interface_sharing.to),
+    /^Instanz: Prod „Main“ · Abschnitt Extraktion\.\n.+\n\nDie Bindung verlässt die gemeinsame Konfiguration .+\n- Quellendpunkt: sftp:\/\/k\n\nDie Konfiguration hat keine Netzwerkverknüpfung: die Bindung auch nicht\.\n\n.+\n\nWeiter genutzt von: INT-5 - Orders\n\n/);
+  assert.match(String(operation.presentPreview(binding, 'es').changes.interface_sharing.to),
+    /\n\nLa configuración no tiene vínculos de red: el enlace tampoco\.\n\n- Configuraciones compartidas que pierden un uso \(se conservan\): Feed \(Prod, 1 uso restante\)\n\nUsada todavía por: INT-5 - Orders\n\nKad no puede deshacer este cambio\.$/);
 }
 
 function testVulnerabilityStateCards() {

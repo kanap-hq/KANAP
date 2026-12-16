@@ -1790,7 +1790,7 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
 export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'application' | 'taken' | 'companies' | 'shared' | 'moved'
   | 'leg_shared' | 'leg_private' | 'leg_type' | 'sharing_application' | 'sharing_middleware' | 'middleware_unknown' | 'cell_middleware'
   | 'cell_application' | 'binding_shared' | 'other_definition' | 'configuration_application' | 'leg_gone' | 'shared_leg_gone' | 'shared_config_gone'
-  | 'binding_gone';
+  | 'binding_gone' | 'binding_private';
 const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLanguage, string>> = {
   // The refusals of the sharing commands, by their code (`ai-interface-change.ts`).
   leg_shared: {
@@ -1798,10 +1798,12 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     de: 'Dieser Abschnitt nutzt bereits eine Halbschnittstelle.', es: 'Este tramo ya usa una media interfaz.',
   },
   leg_private: {
-    en: 'This leg does not use a half-interface: share it or attach it to one first.',
-    fr: "Ce tronçon n'emploie pas de demi-interface : partagez-le ou rattachez-le d'abord à l'une d'elles.",
-    de: 'Dieser Abschnitt nutzt keine Halbschnittstelle: Teilen Sie ihn zuerst oder ordnen Sie ihn einer zu.',
-    es: 'Este tramo no usa ninguna media interfaz: compártalo o vincúlelo antes a una.',
+    en: 'This leg does not use a half-interface.', fr: "Ce tronçon n'emploie pas de demi-interface.",
+    de: 'Dieser Abschnitt nutzt keine Halbschnittstelle.', es: 'Este tramo no usa ninguna media interfaz.',
+  },
+  binding_private: {
+    en: 'This binding does not use a shared configuration.', fr: "Cette liaison n'emploie pas de configuration partagée.",
+    de: 'Diese Bindung nutzt keine gemeinsame Konfiguration.', es: 'Este enlace no usa ninguna configuración compartida.',
   },
   leg_type: {
     en: 'Only an extract or a load of the same type can use this half-interface.',
@@ -2112,7 +2114,7 @@ export function orphanInstancesText(language: AiWriteLanguage, titles: string[])
 }
 
 /** The sharing gestures of the Environments tab that Kad makes. */
-export type InterfaceSharingAction = 'promote_leg' | 'attach_leg' | 'attach_binding';
+export type InterfaceSharingAction = 'promote_leg' | 'attach_leg' | 'attach_binding' | 'detach_binding' | 'detach_leg';
 
 const SHARING_ACTION_WORDS: Record<InterfaceSharingAction, { en: [pending: string, done: string] } & Record<AiTranslatedWriteLanguage, string>> = {
   promote_leg: { en: ['share the {l} leg of {r} as a half-interface', '{l} leg of {r} shared as a half-interface'],
@@ -2126,6 +2128,11 @@ const SHARING_ACTION_WORDS: Record<InterfaceSharingAction, { en: [pending: strin
   fr: "rattachement de la liaison {l} de l'instance {i} de {r} à une configuration partagée",
   de: 'Bindung {l} der Instanz {i} von {r} einer gemeinsamen Konfiguration zuordnen',
   es: 'vinculación del enlace {l} de la instancia {i} de {r} a una configuración compartida' },
+  detach_binding: { en: ['make the {l} binding of the instance {i} of {r} independent', '{l} binding of the instance {i} of {r} made independent'],
+    fr: "indépendance de la liaison {l} de l'instance {i} de {r}", de: 'Bindung {l} der Instanz {i} von {r} unabhängig machen',
+    es: 'independización del enlace {l} de la instancia {i} de {r}' },
+  detach_leg: { en: ['make the {l} leg of {r} independent', '{l} leg of {r} made independent'],
+    fr: 'indépendance du tronçon {l} de {r}', de: 'Abschnitt {l} von {r} unabhängig machen', es: 'independización del tramo {l} de {r}' },
 };
 
 /** The summary's action of a sharing card; in English, `done` gives the sentence of an executed card. */
@@ -2200,6 +2207,41 @@ const SHARING_CARD_WORDS: Record<AiWriteLanguage, {
     gaps: 'Diferencias de entorno', confirm: 'La aprobación confirma los cambios de arriba.', undo: 'Kad no puede deshacer este cambio.', none: 'ninguno' },
 };
 
+/** What a card says of making a binding or a leg independent. */
+const DETACH_WORDS: Record<AiWriteLanguage, {
+  binding: string; leg: string; leaving: string; noLeaving: string; copiedBinding: string; copiedLeg: string;
+  noLinks: string; still: string; each: (count: number) => string;
+}> = {
+  en: { binding: 'The binding leaves the shared configuration and keeps its values as its own',
+    leg: 'The leg leaves the half-interface and keeps its current values as its own',
+    leaving: 'Bindings of this leg that leave their shared configuration and keep its values', noLeaving: 'No binding of this leg uses a shared configuration.',
+    copiedBinding: 'Network links of the configuration copied to the binding as its own, notes included',
+    copiedLeg: 'Network links copied to these bindings as their own, notes included',
+    noLinks: 'The configuration has no network link: the binding has none either.', still: 'Still used by',
+    each: (count) => `${count} network link${count === 1 ? '' : 's'} copied` },
+  fr: { binding: 'La liaison quitte la configuration partagée et garde ses valeurs comme les siennes',
+    leg: 'Le tronçon quitte la demi-interface et garde ses valeurs actuelles comme les siennes',
+    leaving: 'Liaisons de ce tronçon qui quittent leur configuration partagée et en gardent les valeurs', noLeaving: "Aucune liaison de ce tronçon n'emploie de configuration partagée.",
+    copiedBinding: 'Liens réseau de la configuration recopiés sur la liaison comme les siens, notes comprises',
+    copiedLeg: 'Liens réseau recopiés sur ces liaisons comme les leurs, notes comprises',
+    noLinks: "La configuration n'a aucun lien réseau : la liaison n'en a pas non plus.", still: 'Toujours employée par',
+    each: (count) => `${count} lien${count === 1 ? '' : 's'} réseau recopié${count === 1 ? '' : 's'}` },
+  de: { binding: 'Die Bindung verlässt die gemeinsame Konfiguration und behält deren Werte als eigene',
+    leg: 'Der Abschnitt verlässt die Halbschnittstelle und behält seine aktuellen Werte als eigene',
+    leaving: 'Bindungen dieses Abschnitts, die ihre gemeinsame Konfiguration verlassen und deren Werte behalten', noLeaving: 'Keine Bindung dieses Abschnitts nutzt eine gemeinsame Konfiguration.',
+    copiedBinding: 'Netzwerkverknüpfungen der Konfiguration, als eigene in die Bindung kopiert, mit Notizen',
+    copiedLeg: 'Netzwerkverknüpfungen, als eigene in diese Bindungen kopiert, mit Notizen',
+    noLinks: 'Die Konfiguration hat keine Netzwerkverknüpfung: die Bindung auch nicht.', still: 'Weiter genutzt von',
+    each: (count) => `${count} Netzwerkverknüpfung${count === 1 ? '' : 'en'} kopiert` },
+  es: { binding: 'El enlace deja la configuración compartida y conserva sus valores como propios',
+    leg: 'El tramo deja la media interfaz y conserva sus valores actuales como propios',
+    leaving: 'Enlaces de este tramo que dejan su configuración compartida y conservan sus valores', noLeaving: 'Ningún enlace de este tramo usa una configuración compartida.',
+    copiedBinding: 'Vínculos de red de la configuración copiados al enlace como propios, con sus notas',
+    copiedLeg: 'Vínculos de red copiados a estos enlaces como propios, con sus notas',
+    noLinks: 'La configuración no tiene vínculos de red: el enlace tampoco.', still: 'Usada todavía por',
+    each: (count) => `${count} vínculo${count === 1 ? '' : 's'} de red copiado${count === 1 ? '' : 's'}` },
+};
+
 type SharingLinks = { count: number; names: string[] | null };
 /** The card of a sharing gesture; every name already in the person's language (leg, instance, deployments, values). */
 export type InterfaceSharingCardText = {
@@ -2210,6 +2252,8 @@ export type InterfaceSharingCardText = {
   /** `removed`: every own link of the binding; among them `kept` (connections the configuration serves) and `lost`; `notes`: some had notes. */
   links?: { removed: SharingLinks; kept: SharingLinks; lost: SharingLinks; notes: boolean; serve: SharingLinks }; manual?: number; gaps?: { cross: boolean; outside: boolean };
   instances?: string[]; others?: { names: string[]; total: number }; confirm: boolean;
+  /** detach: the values kept as own; for a leg, its bindings that leave their configuration; the links copied; the shared resources left (`deleteSharingLines`). */
+  kept?: Array<{ field: string; value: string }>; leaving?: Array<{ instance: string; ends: string; status: string | null; links: SharingLinks }>; copied?: SharingLinks; sharing?: string[];
 };
 
 export function interfaceSharingCardText(language: AiWriteLanguage, card: InterfaceSharingCardText): string {
@@ -2219,26 +2263,40 @@ export function interfaceSharingCardText(language: AiWriteLanguage, card: Interf
   const colon = listColon(language);
   const text = escapeMarkdownLabel;
   const links = (label: string, row: SharingLinks) => (row.count ? `${label}${colon} ${row.count}${row.names ? ` (${row.names.map(text).join(', ')})` : ''}` : null);
-  const head = card.action === 'attach_binding'
+  const detach = DETACH_WORDS[language];
+  const head = card.action === 'attach_binding' || card.action === 'detach_binding'
     ? [labelled(language, words.instance, `${text(card.instance ?? '')} · ${words.leg} ${text(card.leg)}`),
       labelled(language, `${words.config} ${quoted(language, text(card.name))}`, `${text(card.ends!.source)} → ${text(card.ends!.target)}`)]
     : [labelled(language, words.leg, text(card.leg)), labelled(language, card.action === 'promote_leg' ? words.newDefinition : words.definition,
       `${quoted(language, text(card.name))}${card.middleware ? ` (${words.through} ${text(card.middleware)})` : ''}`)];
   const rows = (card.differences ?? []).map((row) => `- ${text(row.field)}${colon} ${text(row.before ?? words.none)} → ${text(row.after ?? words.none)}`);
-  const values = card.action === 'promote_leg' ? `${words.stayPrivate} ${words.nothingShown}`
+  const kept = (card.kept ?? []).map((row) => `- ${text(row.field)}${colon} ${text(row.value)}`);
+  const leaving = (card.leaving ?? []).map((row) => {
+    const details = [row.status ? `${change.status}${colon} ${text(row.status)}` : null,
+      row.links.count ? `${detach.each(row.links.count)}${row.links.names ? `${colon} ${row.links.names.map(text).join(', ')}` : ''}` : null].filter(Boolean);
+    return `- ${text(row.instance)}${colon} ${text(row.ends)}${details.length ? ` (${details.join('; ')})` : ''}`;
+  });
+  // The values a configuration or a half-interface holds are never all empty (a status, the leg's properties).
+  const values = card.action === 'detach_binding' ? `${detach.binding}${colon}\n${kept.join('\n')}`
+    : card.action === 'detach_leg' ? [`${detach.leg}${colon}\n${kept.join('\n')}`,
+      leaving.length ? `${detach.leaving}${colon}\n${leaving.join('\n')}` : detach.noLeaving].join('\n\n')
+    : card.action === 'promote_leg' ? `${words.stayPrivate} ${words.nothingShown}`
     : card.action === 'attach_leg' ? (rows.length ? `${words.replaced}${colon}\n${rows.join('\n')}` : words.legSame)
       : card.created ? [words.created, card.created.status ? labelled(language, change.status, text(card.created.status)) : null].filter(Boolean).join(' ')
         : (rows.length ? `${words.compared}${colon}\n${rows.join('\n')}` : words.bindingSame);
   const gaps = card.gaps && (card.gaps.cross || card.gaps.outside)
     ? `${words.gaps}${colon} ${[card.gaps.cross ? instance.cross : null, card.gaps.outside ? instance.outside : null].filter(Boolean).join(', ')}` : null;
   const others = card.others?.total
-    ? `${words.others}${colon} ${[...card.others.names.map(text), ...(card.others.total > card.others.names.length ? [words.more(card.others.total - card.others.names.length)] : [])].join(', ')}`
+    ? `${card.action.startsWith('detach') ? detach.still : words.others}${colon} ${[...card.others.names.map(text), ...(card.others.total > card.others.names.length ? [words.more(card.others.total - card.others.names.length)] : [])].join(', ')}`
     : null;
   return [head.join('\n'), values,
     card.lost?.length ? labelled(language, words.lost, card.lost.map(text).join(', ')) : null,
     card.links ? links(words.linksLost, card.links.removed) : null, card.links ? links(words.linksKept, card.links.kept) : null,
     card.links ? links(words.linksDropped, card.links.lost) : null, card.links?.notes ? words.linksNotes : null,
     card.links ? links(words.linksServe, card.links.serve) : null,
+    card.copied ? links(card.action === 'detach_leg' ? detach.copiedLeg : detach.copiedBinding, card.copied)
+      ?? (card.action === 'detach_binding' ? detach.noLinks : null) : null,
+    card.sharing?.length ? card.sharing.join('\n') : null,
     card.manual ? `${change.manual}${colon} ${card.manual}` : null, gaps,
     card.instances ? (card.instances.length ? `${words.instances}${colon} ${card.instances.map(text).join(', ')}` : words.noInstance) : null,
     others, card.action === 'attach_leg' ? words.stayPrivate : null, card.confirm ? words.confirm : null, words.undo].filter(Boolean).join('\n\n');

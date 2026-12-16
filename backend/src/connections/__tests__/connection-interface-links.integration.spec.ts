@@ -301,6 +301,43 @@ async function historicalShape(runner: QueryRunner) {
     JSON.stringify({ items: [{ binding_id: spare.bindingId, ...head(spare, 'Spare'), ...ends }] }));
 }
 
+/**
+ * A link on a shared configuration names its half-interface and the configuration's own ends, an unused configuration
+ * too; withheld with the link without Applications; one more statement whatever the number of configurations.
+ */
+async function sharedConfigurations(runner: QueryRunner) {
+  const w = await seedMixedEnvironments(runner);
+  const [primary] = w.links;
+  const counted = counting(runner.manager);
+  const { list } = services(counted.mg);
+  const target = { manager: counted.mg, usageReader: reader(w.tenantId) };
+  const ends = (link: any) => [link.shared_leg_name, link.shared_leg_type, link.source_deployment?.application_name, link.source_deployment?.environment,
+    link.target_deployment?.application_name, link.target_deployment?.environment];
+  const first = await list.listInterfaceLinks(primary.connection, w.tenantId, target);
+  assert.ok(first.withheld === null);
+  assert.deepEqual(first.items.map(ends), [['Movements', 'extract', 'Patient records', 'prod', 'Hub', 'prod']]);
+  const single = counted.queries;
+
+  // Twenty configurations nobody uses, each linked: their ends are known all the same; a private link has none of its own.
+  await runner.query(`WITH c AS (INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, status)
+      SELECT $1, $2, $3, $4, 'active' FROM generate_series(1, 20) RETURNING id)
+    INSERT INTO interface_connection_links (tenant_id, connection_id, shared_config_id) SELECT $1, $5, id FROM c`,
+  [w.tenantId, w.extract, w.sourceQa, w.hubProd, primary.connection]);
+  await runner.query('INSERT INTO interface_connection_links (tenant_id, connection_id, interface_binding_id) VALUES ($1, $2, $3)',
+    [w.tenantId, primary.connection, w.labProd.load]);
+  counted.queries = 0;
+  const many = await list.listInterfaceLinks(primary.connection, w.tenantId, target);
+  assert.equal(counted.queries, single, 'as many statements for 1 and 21 configurations');
+  assert.ok(many.withheld === null);
+  const unused = many.items.filter((link) => link.owner === 'shared_config' && link.usage_count === 0);
+  assert.equal(unused.length, 20);
+  assert.ok(unused.every((link) => JSON.stringify(ends(link)) === JSON.stringify(['Movements', 'extract', 'Patient records', 'qa', 'Hub', 'prod'])));
+  const own = many.items.find((link) => link.owner === 'binding')!;
+  assert.deepEqual([own.shared_leg_name, own.shared_leg_type, own.source_deployment, own.target_deployment], [null, null, null, null]);
+  assert.deepEqual(await list.listInterfaceLinks(primary.connection, w.tenantId, { manager: runner.manager, usageReader: infraOnly(w.tenantId) }),
+    { items: [], withheld: 'applications' }, 'withheld with the link');
+}
+
 /** As many queries for 1 and 200 links, in both projections. */
 async function plan(runner: QueryRunner) {
   const seen: number[][] = [];
@@ -334,6 +371,7 @@ async function plan(runner: QueryRunner) {
 
 void runSpecs('connection-interface-links', [
   ['§ 2.4 common configuration from each connection', () => inRolledBackTransaction(commonConfiguration)],
+  ['shared configurations named, used or not', () => inRolledBackTransaction(sharedConfigurations)],
   ['link options', () => inRolledBackTransaction(linkOptions)],
   ['derived risk and its counts', () => inRolledBackTransaction(risk)],
   ['cross rights', () => inRolledBackTransaction(crossRights)],

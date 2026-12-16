@@ -71,13 +71,13 @@ const LABELS: Record<AiDeleteEntityType, string> = {
 export const ENVIRONMENT_ARROW = ' → ';
 
 /**
- * The shared configurations the bindings of an interface, or of one of its instances (`scope`), use:
+ * The shared configurations the bindings of an interface, one of its instances, one of its legs or one binding (`scope`) use:
  * kept with the usages left outside it, or left without any. By name, then environment in the screen's
  * order (the source's, then the target's); two that would read the same are told apart by the
  * applications of their deployments. Environments stay codes, worded at the presentation.
  */
 export async function readSharedConfigUsages(
-  context: AiExecutionContextWithManager, scope: 'interface_id' | 'interface_instance_id', id: string,
+  context: AiExecutionContextWithManager, scope: 'interface_id' | 'interface_instance_id' | 'interface_leg_id' | 'id', id: string,
 ): Promise<Pick<AiInterfaceDeleteSharing, 'configs_kept' | 'configs_unused'>> {
   const rows: Array<{ name: string; source: string; target: string; usages: number; source_app: string; target_app: string }> = await context.manager.query(
     `SELECT s.name, src.environment AS source, dst.environment AS target, sa.name AS source_app, ta.name AS target_app,

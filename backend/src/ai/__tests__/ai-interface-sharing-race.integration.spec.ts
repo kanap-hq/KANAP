@@ -10,7 +10,8 @@ import { assert, assertSucceeded, describe, pgCode, progress, runRaceSpecs, sett
 // then reads the card again and applies. The first pauses holding its locks; the second waits on a lock
 // of the first; once both are let go, neither ends in a deadlock (40P01): the first writes, the second
 // writes or is refused in the card's sentence (after the command's `retry`, at its next approval). Both orders.
-// And the relay of a leg moved on one connection between a promote card and its approval on another: refused.
+// And the relay of a leg moved on one connection between a promote card and its approval on another: refused;
+// a configuration changed for all while one of its bindings is made independent, in both orders.
 
 process.env.AI_CHAT_ENABLED = 'true';
 process.env.AI_SETTINGS_ENABLED = 'true';
@@ -85,7 +86,7 @@ async function world(race: Race) {
     [tenantId, m.id, flow, ends.erp, ends.hub]);
     const prepared = await operation.prepareCreatePreview(context(tenantId, userId, runner.manager), { action: 'promote_leg', interface: m.ref, leg: 'extract', name: 'Shared feed' });
     const promote = { id: randomUUID(), target_entity_id: prepared.targetEntityId, mutation_input: prepared.mutationInput, current_values: prepared.currentValues, error_message: null };
-    return { userId, definition, a: { ...a, card: await card(a.ref) }, b: { ...b, card: await card(b.ref) }, m: { ...m, binding, hub2: ends.hub2, card: promote } };
+    return { userId, definition, ends, c, a: { ...a, card: await card(a.ref) }, b: { ...b, card: await card(b.ref) }, m: { ...m, binding, hub2: ends.hub2, card: promote } };
   });
 }
 
@@ -143,6 +144,64 @@ async function movedRelay() {
   });
 }
 
+/** A screen command on its own connection, as the person: its preview, then its application with the fingerprint. */
+async function screen(manager: EntityManager, tenantId: string, userId: string, command: Record<string, unknown>) {
+  const { interfaceChangeReader } = require('../mutation/ai-interface-change');
+  const reader = await interfaceChangeReader(policy, context(tenantId, userId, manager));
+  const preview = await changes.preview({ command }, reader, { manager });
+  return changes.apply({ command, fingerprint: preview.fingerprint }, reader, { manager });
+}
+
+/**
+ * A card that makes C's Prod binding independent of its configuration K, and the configuration changed for all on the
+ * Environments tab at the same time, on two connections, in both orders. The screen first: the approval waits, then is
+ * refused (the values it would keep changed), nothing written. The approval first: the screen waits, then both write,
+ * and the binding keeps the values the card showed. Never a deadlock.
+ */
+async function detachWindow(order: 'screen' | 'approval') {
+  await withRace(`if08g-detach-${order}`, async (race) => {
+    const w = await world(race);
+    const d = await race.seedWith(async (runner) => {
+      const config = await one(runner, `INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, source_endpoint, status)
+        VALUES ($1, $2, $3, $4, 'sftp://old', 'active') RETURNING id`, [race.tenantId, w.definition, w.ends.erp, w.ends.hub]);
+      const flow = await one(runner, `INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) VALUES ($1, $2, 'prod', 'active') RETURNING id`, [race.tenantId, w.c.id]);
+      const binding = await one(runner, `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id,
+        target_instance_id, shared_leg_id, shared_config_id, status) SELECT $1, $2, $3, l.id, 'prod', $4, $5, $6, $7, NULL FROM interface_legs l
+        WHERE l.tenant_id = $1 AND l.interface_id = $2 AND l.leg_type = 'extract' RETURNING id`, [race.tenantId, w.c.id, flow, w.ends.erp, w.ends.hub, w.definition, config]);
+      const prepared = await operation.prepareCreatePreview(context(race.tenantId, w.userId, runner.manager), { action: 'detach_binding', interface: w.c.ref, leg: 'extract', environment: 'prod' });
+      return { config, binding, card: { id: randomUUID(), target_entity_id: prepared.targetEntityId, mutation_input: prepared.mutationInput, current_values: prepared.currentValues, error_message: null } };
+    });
+    const tab = await race.open('the Environments tab');
+    const approval = await race.open('the approval');
+    const change = (manager: EntityManager) => screen(manager, race.tenantId, w.userId, { operation: 'update_shared_config', shared_config_id: d.config, source_endpoint: 'sftp://new' });
+    const approve = (manager: EntityManager) => operation.executePreview(context(race.tenantId, w.userId, manager), d.card);
+    const [first, second] = order === 'screen' ? [tab, approval] : [approval, tab];
+    const held = race.gate(first, order === 'screen'
+      ? { label: 'change the configuration', when: 'after', match: (text) => /UPDATE interface_shared_configs/.test(text) }
+      : { label: 'lock the interfaces', when: 'after', match: sql.lockOn('interfaces') });
+    const work1 = race.start(first, order === 'screen' ? change : approve);
+    const paused = await progress(work1, { party: first, gate: held });
+    assert.equal(paused, 'gated', `harness: the first party must pause holding its locks${paused === 'settled' ? ` (${describe(await settle(work1))})` : ''}`);
+    const work2 = race.start(second, order === 'screen' ? approve : change);
+    assert.equal(await progress(work2, { party: second }), 'blocked', 'the second waits on a lock of the first');
+    held.release();
+    const [done1, done2] = await Promise.all([settle(work1), settle(work2)]) as [Outcome, Outcome];
+    for (const done of [done1, done2]) assert.notEqual(pgCode((done as any).error), '40P01', `a deadlock: ${describe(done)}`);
+    assertSucceeded(done1, 'the first party');
+    const [row] = await race.read('SELECT shared_config_id, source_endpoint FROM interface_bindings WHERE id = $1', [d.binding]);
+    if (order === 'approval') {
+      assertSucceeded(done2, 'the screen, after the approval');
+      assert.deepEqual([row.shared_config_id, row.source_endpoint], [null, 'sftp://old'], 'the binding keeps the values the card showed');
+      return;
+    }
+    let last: Outcome = done2;
+    if (!done2.ok && done2.error instanceof retry) last = await settle(race.start(approval, approve));
+    assert.ok(!last.ok && last.error instanceof refusal, `the approval is refused in the card's sentence: ${describe(last)}`);
+    assert.deepEqual([row.shared_config_id, row.source_endpoint], [d.config, null], 'nothing written by the approval');
+    assert.deepEqual(await race.read(`SELECT id FROM audit_log WHERE source = 'ai_chat'`), [], 'nor audited');
+  });
+}
+
 void (async () => {
   const { AppModule } = require('../../app.module');
   const { Features } = require('../../config/features');
@@ -158,6 +217,8 @@ void (async () => {
       ['two approvals on two interfaces taking one half-interface, A first: no deadlock', () => crossed('a')],
       ['the same, B first: no deadlock', () => crossed('b')],
       ['the relay of a leg moved on another connection between a promote card and its approval: refused', movedRelay],
+      ['a configuration changed for all while its binding is made independent, the screen first: refused', () => detachWindow('screen')],
+      ['the same, the approval first: both write, no deadlock', () => detachWindow('approval')],
     ]);
   } finally {
     await app.close();

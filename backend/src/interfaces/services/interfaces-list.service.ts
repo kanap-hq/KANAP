@@ -33,6 +33,7 @@ import {
   type KeptInterfaceInstance,
 } from '../interface-instance-selection';
 import { readApplicationInterfaces } from '../interface-application-read';
+import type { SharedLegFilter } from '../interface-read-query';
 import { readInterfaceMap, type InterfaceMap } from '../interface-map-read';
 import {
   assertInterfaceUsageReader,
@@ -47,6 +48,8 @@ import {
 /** Server-side only: the target projection of the list, and the interface instances it keeps. */
 export type InterfaceListOptions = InterfaceDetailOptions & {
   interfaceInstanceSelection?: InterfaceInstanceSelection;
+  /** Target projection only: the half-interfaces the interfaces kept use (`sharedLegFilter`). */
+  sharedLeg?: SharedLegFilter;
   /** `listIds` only: these interfaces at most, before the filters, the total and the limit. */
   interfaceIds?: string[];
 };
@@ -276,10 +279,11 @@ export class InterfacesListService extends InterfacesBaseService {
   /**
    * The interfaces of the current tenant matching the quick search and the grid's filter model.
    * `list` and `listIds` both start from it, so the rows and the prev/next ids always agree.
-   * `keptInterfaceIds` (target projection with an instance filter, `targetRows`) keeps only these interfaces, by id.
+   * `keptInterfaceIds` (target projection with an instance or a half-interface filter, `targetRows`) keeps only these
+   * interfaces, by id, and `leftOutIds` (the half-interface filter `none`) leaves these out.
    */
   private buildFilteredQuery(
-    repo: Repository<InterfaceEntity>, q: string | undefined, filters: any, keptInterfaceIds?: string[],
+    repo: Repository<InterfaceEntity>, q: string | undefined, filters: any, keptInterfaceIds?: string[], leftOutIds?: string[],
     flowIds: Partial<Record<FlowField, string[]>> = {},
   ): SelectQueryBuilder<InterfaceEntity> {
     const qb = repo.createQueryBuilder('i');
@@ -288,6 +292,7 @@ export class InterfacesListService extends InterfacesBaseService {
     qb.leftJoin('business_processes', 'bp', 'bp.id = i.business_process_id AND bp.tenant_id = i.tenant_id');
     qb.where('i.tenant_id = app_current_tenant()');
     if (keptInterfaceIds) qb.andWhere('i.id = ANY(CAST(:keptInterfaceIds AS uuid[]))', { keptInterfaceIds });
+    if (leftOutIds?.length) qb.andWhere('NOT (i.id = ANY(CAST(:leftOutIds AS uuid[])))', { leftOutIds });
 
     if (q) {
       // The typed value is read as it is: `\`, `%` and `_` are characters of it.
@@ -385,7 +390,7 @@ export class InterfacesListService extends InterfacesBaseService {
   /** The target projection's instance selection, once its reader is checked; null for the historical projection. */
   private async targetSelection(mg: EntityManager, opts?: InterfaceListOptions): Promise<InterfaceInstanceSelection | null> {
     if (!opts?.usageReader) {
-      if (opts?.interfaceInstanceSelection) throw new Error('An interface instance selection needs its usage reader.');
+      if (opts?.interfaceInstanceSelection || opts?.sharedLeg) throw new Error('An interface instance selection needs its usage reader.');
       return null;
     }
     await assertInterfaceUsageReader(mg, opts.usageReader);
@@ -394,13 +399,70 @@ export class InterfacesListService extends InterfacesBaseService {
 
   /**
    * What the target projection reads of its selection before the list: the kept instances, once, when an instance
-   * filter or a sort on a counter needs them all, and the interfaces an instance filter keeps (`interfaceIds`).
+   * filter or a sort on a counter needs them all, and the interfaces an instance filter and a half-interface keep
+   * (`interfaceIds`, both read by ids then crossed), or those `none` leaves out (`leftOutIds`).
    */
-  private async targetRows(mg: EntityManager, tenantId: string, selection: InterfaceInstanceSelection, sortField: string) {
+  private async targetRows(mg: EntityManager, tenantId: string, selection: InterfaceInstanceSelection, sortField: string, sharedLeg?: SharedLegFilter) {
     const filtered = hasInterfaceInstanceFilter(selection);
     const counterSort = isTargetCount(sortField) ? sortField : null;
     const kept = filtered || counterSort ? await readKeptInterfaceInstances(mg, tenantId, selection) : null;
-    return { kept, counterSort, interfaceIds: filtered ? [...new Set(kept!.map((row) => row.interface_id))] : undefined };
+    let interfaceIds = filtered ? [...new Set(kept!.map((row) => row.interface_id))] : undefined;
+    // The interfaces a leg of which uses the half-interfaces asked, or any of them for `none`: one read of the legs' index.
+    const legged = sharedLeg ? new Set<string>((await mg.query(sharedLeg === 'none'
+      ? 'SELECT DISTINCT l.interface_id FROM interface_legs l WHERE l.tenant_id = $1 AND l.shared_leg_id IS NOT NULL'
+      : 'SELECT DISTINCT l.interface_id FROM interface_legs l WHERE l.tenant_id = $1 AND l.shared_leg_id = ANY($2::uuid[])',
+    sharedLeg === 'none' ? [tenantId] : [tenantId, sharedLeg])).map((row: { interface_id: string }) => row.interface_id)) : null;
+    if (legged && sharedLeg !== 'none') interfaceIds = interfaceIds ? interfaceIds.filter((id) => legged.has(id)) : [...legged];
+    return { kept, counterSort, interfaceIds, leftOutIds: legged && sharedLeg === 'none' ? [...legged] : undefined };
+  }
+
+  /**
+   * The ids of every interface the list keeps under `query` and `opts` (target projection), unordered and without the
+   * 10,000 of `listIds`: the groups by half-interface count them all and name none.
+   */
+  private async keptIds(query: any, opts: TargetListOptions): Promise<string[]> {
+    const repo = this.getRepo(opts.manager);
+    const mg = opts.manager ?? repo.manager;
+    const selection = (await this.targetSelection(mg, opts))!;
+    const { q, filters } = parsePagination(query);
+    const target = await this.targetRows(mg, opts.usageReader.tenantId, selection, '', opts.sharedLeg);
+    if (target.interfaceIds?.length === 0) return [];
+    const rows = await this.buildFilteredQuery(repo, q, filters, target.interfaceIds, target.leftOutIds, await this.flowFilterIds(mg, filters)).select('i.id', 'id').getRawMany<{ id: string }>();
+    return rows.map((row) => row.id);
+  }
+
+  /**
+   * The half-interfaces the interfaces of the list use (`keptIds`), by name then id, a page at a time, each with the number
+   * of those interfaces whose legs use it: one interface counts in each of its half-interfaces. Also the number of
+   * interfaces none of whose legs uses one, and of all of them. A half-interface no kept interface uses has no row.
+   * Read one table at a time by ids: the legs, the definitions, the applications of the page.
+   */
+  async halfInterfaces(query: any, opts: TargetListOptions & { limit: number; offset: number }) {
+    const mg = opts.manager ?? this.repo.manager;
+    const { tenantId } = opts.usageReader;
+    const ids = await this.keptIds(query, opts);
+    const legs: Array<{ interface_id: string; shared_leg_id: string }> = ids.length ? await mg.query(
+      `SELECT l.interface_id, l.shared_leg_id FROM interface_legs l
+        WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[]) AND l.shared_leg_id IS NOT NULL`, [tenantId, ids]) : [];
+    const users = new Map<string, Set<string>>();
+    for (const leg of legs) (users.get(leg.shared_leg_id) ?? users.set(leg.shared_leg_id, new Set()).get(leg.shared_leg_id)!).add(leg.interface_id);
+    const definitions: Array<{ id: string; name: string; leg_type: string; business_application_id: string; middleware_application_id: string }> =
+      users.size ? await mg.query(`SELECT sl.id, sl.name, sl.leg_type, sl.business_application_id, sl.middleware_application_id
+        FROM interface_shared_legs sl WHERE sl.tenant_id = $1 AND sl.id = ANY($2::uuid[]) ORDER BY lower(sl.name), sl.id`, [tenantId, [...users.keys()]]) : [];
+    const page = definitions.slice(opts.offset, opts.offset + opts.limit);
+    const applications = new Map<string, { id: string; reference: string | null; name: string }>((page.length ? await mg.query(
+      'SELECT a.id::text AS id, a.sequential_id AS reference, a.name FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])',
+      [tenantId, [...new Set(page.flatMap((row) => [row.business_application_id, row.middleware_application_id]))]]) : [])
+      .map((row: { id: string; reference: string | null; name: string }) => [row.id, row]));
+    const items = page.map((row) => ({
+      id: row.id, name: row.name, leg_type: row.leg_type,
+      business_application: applications.get(row.business_application_id) ?? null,
+      middleware_application: applications.get(row.middleware_application_id) ?? null,
+      interface_count: users.get(row.id)!.size,
+    }));
+    const shared = new Set(legs.map((leg) => leg.interface_id));
+    return { items, total: definitions.length, without_half_interface_count: ids.length - shared.size, interface_count: ids.length,
+      limit: opts.limit, offset: opts.offset };
   }
 
   /**
@@ -436,9 +498,9 @@ export class InterfacesListService extends InterfacesBaseService {
     const { page, limit, skip, sort, q, filters } = parsePagination(query);
     const mg = opts?.manager ?? repo.manager;
     const tenantId = opts?.usageReader?.tenantId ?? '';
-    const target = selection ? await this.targetRows(mg, tenantId, selection, sort.field) : null;
+    const target = selection ? await this.targetRows(mg, tenantId, selection, sort.field, opts?.sharedLeg) : null;
     if (target?.interfaceIds?.length === 0) return { items: [], total: 0, page, limit };
-    const qb = this.buildFilteredQuery(repo, q, filters, target?.interfaceIds, await this.flowFilterIds(mg, filters));
+    const qb = this.buildFilteredQuery(repo, q, filters, target?.interfaceIds, target?.leftOutIds, await this.flowFilterIds(mg, filters));
     qb.addSelect('sa.name', 'source_name');
     qb.addSelect('ta.name', 'target_name');
     qb.addSelect('bp.name', 'business_process_name');
@@ -568,9 +630,9 @@ export class InterfacesListService extends InterfacesBaseService {
     const mg = opts?.manager ?? repo.manager;
     const tenantId = opts?.usageReader?.tenantId ?? '';
     // The kept instances only for an instance filter or a sort on a counter (no column filter reads them).
-    const target = selection ? await this.targetRows(mg, tenantId, selection, sort.field) : null;
+    const target = selection ? await this.targetRows(mg, tenantId, selection, sort.field, opts?.sharedLeg) : null;
     if (target?.interfaceIds?.length === 0) return { ids: [], refs: [], total: 0 };
-    const qb = this.buildFilteredQuery(repo, q, filters, target?.interfaceIds, await this.flowFilterIds(mg, filters))
+    const qb = this.buildFilteredQuery(repo, q, filters, target?.interfaceIds, target?.leftOutIds, await this.flowFilterIds(mg, filters))
       .select('i.id', 'id').addSelect('i.interface_reference', 'ref');
     if (opts?.interfaceIds) qb.andWhere('i.id = ANY(CAST(:restrictedIds AS uuid[]))', { restrictedIds: opts.interfaceIds });
     const total = await qb.clone().getCount();

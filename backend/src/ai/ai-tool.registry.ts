@@ -52,7 +52,7 @@ import {
   AiCodeNamer,
   aiFamilyNamesBudgetColumns,
   aiFiltersOnNamedFields,
-  aiNamesLanguage,
+  aiCodeNamerFor,
   withCodeNames,
   withFilterCodes,
   type AiCodeNamedTool,
@@ -1355,12 +1355,8 @@ export class AiToolRegistry {
    * the workspace's: Kad and the MCP server read the same, and write filters with the same names.
    */
   private async codeNamer(context: AiExecutionContextWithManager, input: unknown): Promise<AiCodeNamer> {
-    const language = await aiNamesLanguage(context.manager, context.tenantId, context.userId, context.screenLanguage);
-    const catalogs = this.itOpsSettings
-      ? await this.itOpsSettings.getCatalogLabels(context.tenantId, { manager: context.manager })
-      : null;
     const family = input && typeof input === 'object' ? (input as { entity_type?: unknown }).entity_type : undefined;
     const budgetColumns = aiFamilyNamesBudgetColumns(family) ? await readBudgetColumns(context.manager, context.tenantId) : null;
-    return new AiCodeNamer(language, catalogs, budgetColumns);
+    return aiCodeNamerFor(context, this.itOpsSettings, budgetColumns);
   }
 }

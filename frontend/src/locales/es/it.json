@@ -1046,11 +1046,21 @@
       "openConnection": "Abrir conexión",
       "openInterface": "Abrir interfaz",
       "buildingAll": "Creando el mapa de interfaces para todos los entornos…",
-      "technicalAttachmentOnly": "La vista técnica solo tiene en cuenta el entorno de la instancia.",
-      "technicalOneEnvironment": "La vista técnica muestra un entorno de la instancia a la vez.",
       "instances": {
         "attachment": "Entorno de la instancia: {{env}}",
         "used": "Usa: {{envs}}"
+      },
+      "technical": {
+        "usages_one": "{{count}} uso",
+        "usages_other": "{{count}} usos",
+        "outside": "fuera del entorno de la instancia",
+        "moreUsages_one": "Y {{count}} uso más",
+        "moreUsages_other": "Y {{count}} usos más",
+        "roles": "Roles: {{value}}",
+        "internal": "Transformaciones internas",
+        "connectionsWithheld": "No legible sin acceso a Infraestructura.",
+        "noConnections": "Ninguna conexión de infraestructura vinculada.",
+        "serversWithheld": "Servidores no legibles sin acceso a Infraestructura."
       },
       "clusterEndpoint": "{{name}} (clúster)"
     },
@@ -3969,7 +3979,8 @@
       "crossing": "Paso entre entornos",
       "counted": "Contado sobre las instancias que retiene el menú Instancias",
       "invalid": "Esta selección de instancias no se puede leer.",
-      "linksWithheld": "El archivo no contiene enlaces de red: su acceso no incluye Infraestructura."
+      "linksWithheld": "El archivo no contiene enlaces de red: su acceso no incluye Infraestructura.",
+      "halfInterfaceInvalid": "Este filtro por media interfaz no se puede leer."
     },
     "interfaceFileImport": {
       "title": "Importar el archivo de interfaces",

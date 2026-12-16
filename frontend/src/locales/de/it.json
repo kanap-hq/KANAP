@@ -1046,11 +1046,21 @@
       "openConnection": "Verbindung öffnen",
       "openInterface": "Schnittstelle öffnen",
       "buildingAll": "Schnittstellenkarte für alle Umgebungen wird erstellt…",
-      "technicalAttachmentOnly": "Die technische Ansicht berücksichtigt nur die Umgebung der Instanz.",
-      "technicalOneEnvironment": "Die technische Ansicht zeigt jeweils eine Umgebung der Instanz.",
       "instances": {
         "attachment": "Umgebung der Instanz: {{env}}",
         "used": "Nutzt: {{envs}}"
+      },
+      "technical": {
+        "usages_one": "{{count}} Nutzung",
+        "usages_other": "{{count}} Nutzungen",
+        "outside": "außerhalb der Umgebung der Instanz",
+        "moreUsages_one": "Und {{count}} weitere Nutzung",
+        "moreUsages_other": "Und {{count}} weitere Nutzungen",
+        "roles": "Rollen: {{value}}",
+        "internal": "Interne Transformationen",
+        "connectionsWithheld": "Ohne Zugriff auf Infrastruktur nicht lesbar.",
+        "noConnections": "Keine Infrastrukturverbindung verknüpft.",
+        "serversWithheld": "Server ohne Zugriff auf Infrastruktur nicht lesbar."
       },
       "clusterEndpoint": "{{name}} (Cluster)"
     },
@@ -3969,7 +3979,8 @@
       "crossing": "Wechsel zwischen Umgebungen",
       "counted": "Gezählt über die Instanzen, die das Menü Instanzen behält",
       "invalid": "Diese Auswahl von Instanzen kann nicht gelesen werden.",
-      "linksWithheld": "Die Datei enthält keine Netzwerkverbindung: Ihr Zugriff umfasst die Infrastruktur nicht."
+      "linksWithheld": "Die Datei enthält keine Netzwerkverbindung: Ihr Zugriff umfasst die Infrastruktur nicht.",
+      "halfInterfaceInvalid": "Dieser Filter nach Halbschnittstelle kann nicht gelesen werden."
     },
     "interfaceFileImport": {
       "title": "Schnittstellendatei importieren",

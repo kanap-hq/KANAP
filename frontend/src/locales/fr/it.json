@@ -1046,11 +1046,21 @@
       "openConnection": "Ouvrir la connexion",
       "openInterface": "Ouvrir l'interface",
       "buildingAll": "Construction de la carte des interfaces pour tous les environnements…",
-      "technicalAttachmentOnly": "La vue technique ne retient que le rattachement.",
-      "technicalOneEnvironment": "La vue technique montre un seul rattachement à la fois.",
       "instances": {
         "attachment": "Rattachement : {{env}}",
         "used": "Utilise : {{envs}}"
+      },
+      "technical": {
+        "usages_one": "{{count}} usage",
+        "usages_other": "{{count}} usages",
+        "outside": "hors rattachement",
+        "moreUsages_one": "Et {{count}} autre usage",
+        "moreUsages_other": "Et {{count}} autres usages",
+        "roles": "Rôles : {{value}}",
+        "internal": "Transformations internes",
+        "connectionsWithheld": "Non lisible sans accès à l'infrastructure.",
+        "noConnections": "Aucune connexion d'infrastructure liée.",
+        "serversWithheld": "Serveurs non lisibles sans accès à l'infrastructure."
       },
       "clusterEndpoint": "{{name}} (cluster)"
     },
@@ -3969,7 +3979,8 @@
       "crossing": "Passage entre environnements",
       "counted": "Compté sur les instances que retient le menu Instances",
       "invalid": "Cette sélection d'instances ne peut pas être lue.",
-      "linksWithheld": "Le fichier ne contient aucun lien réseau, faute d'accès à l'Infrastructure."
+      "linksWithheld": "Le fichier ne contient aucun lien réseau, faute d'accès à l'Infrastructure.",
+      "halfInterfaceInvalid": "Ce filtre par demi-interface ne peut pas être lu."
     },
     "interfaceFileImport": {
       "title": "Importer le fichier des interfaces",

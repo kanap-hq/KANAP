@@ -59,7 +59,7 @@ const SHARING_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_SHARING_LEG_SHARED: 'leg_shared', INTERFACE_SHARING_LEG_PRIVATE: 'leg_private', INTERFACE_SHARING_LEG_TYPE: 'leg_type',
   INTERFACE_SHARING_WRONG_APPLICATION: 'sharing_application', INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED: 'sharing_middleware',
   INTERFACE_SHARING_MIDDLEWARE_UNKNOWN: 'middleware_unknown', INTERFACE_SHARING_CELL_MIDDLEWARE: 'cell_middleware',
-  INTERFACE_SHARING_CELL_APPLICATION: 'cell_application', INTERFACE_SHARING_BINDING_SHARED: 'binding_shared',
+  INTERFACE_SHARING_CELL_APPLICATION: 'cell_application', INTERFACE_SHARING_BINDING_SHARED: 'binding_shared', INTERFACE_SHARING_BINDING_PRIVATE: 'binding_private',
   INTERFACE_SHARING_OTHER_DEFINITION: 'other_definition', INTERFACE_SHARING_CONFIGURATION_APPLICATION: 'configuration_application',
   INTERFACE_LEG_NOT_FOUND: 'leg_gone', INTERFACE_SHARED_LEG_NOT_FOUND: 'shared_leg_gone', INTERFACE_SHARED_CONFIG_NOT_FOUND: 'shared_config_gone',
 };
@@ -252,8 +252,15 @@ export function pickAttachmentInstance(rows: AttachmentInstance[], name: string 
   const matches = name === undefined ? rows : rows.filter((row) => instanceNameKey(row.name) === said || titled(row));
   if (matches.length === 1) return matches[0];
   if (!matches.length) throw new NotFoundException(`${where} has no instance${name === undefined ? '' : ` named "${name}"`}.`);
+  // Names that differ only by case or spaces: the exact name, spaces aside, tells them apart.
+  const exact = name === undefined ? [] : matches.filter((row) => row.name?.trim() === name.trim());
+  if (exact.length === 1) return exact[0];
+  const named = matches.filter((row) => row.name);
+  if (name !== undefined && named.length > 1 && new Set(named.map((row) => row.name!.trim())).size === 1) {
+    throw new BadRequestException(`${where} has ${named.length} instances named "${named[0].name!.trim()}": rename one on the Environments tab of the interface; nothing was prepared.`);
+  }
   const names = matches.map((row) => (row.name ? `"${row.name}"` : row.unnamed !== undefined ? `"${unnamedInstanceText('en', row.unnamed)}"` : 'one without a name')).join(', ');
-  throw new BadRequestException(`${where} has ${matches.length} instances (${names}): say which one by its name${matches.some((row) => row.unnamed !== undefined) ? ' or title' : ''}.`);
+  throw new BadRequestException(`${where} has ${matches.length} instances (${names}): say which one by its ${name === undefined ? '' : 'exact '}name${matches.some((row) => row.unnamed !== undefined) ? ' or title' : ''}.`);
 }
 
 /** The refusal of a company named by a person who does not read the companies, as the deployments of the Relations tab (whether it exists or not). */
