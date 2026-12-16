@@ -53,6 +53,11 @@ import {
 import { adaptFilters } from './ai-filter.adapter';
 import { AI_INTERFACE_LIST_NOTE, aiInterfaceSelectionRefusal, aiInterfaceTargetRead, readKeptInstanceEnvironments } from './ai-interface-instances';
 import { aiInterfaceDetailReader, aiInterfaceInstancesDetail } from './ai-interface-detail';
+import { aiCodeNamerFor, withCodeNames } from '../ai-code-names';
+import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import {
+  AI_CONNECTION_COUNTS_WITHHELD, aiApplicationInterfaces, aiConnectionCounts, aiConnectionInterfaceLinks,
+} from './ai-application-connection-interfaces';
 import { invalidFilterResult } from './ai-filter-description.util';
 import { aiTaskReadOptions, normalizeTaskPersonFilters } from './ai-task-read';
 import {
@@ -758,6 +763,8 @@ export class AiQueryExecutor {
     @Optional() private readonly portfolioClassification?: PortfolioClassificationService,
     /** The `cost` block of a project's and a request's detail, as their Costs tab gives it. */
     @Optional() private readonly recordCosts?: AiRecordCostsService,
+    /** The catalogs the tools name codes with, so that a detail measures its answer as they render it. */
+    @Optional() private readonly itOpsSettings?: ItOpsSettingsService,
   ) {
     // Absent, the technology figures close (no application count, no detail): say so once, at start.
     const logger = new Logger(AiQueryExecutor.name);
@@ -765,6 +772,12 @@ export class AiQueryExecutor {
     if (!technologies) logger.warn('TechnologiesService is not injected: the technology detail is unavailable.');
     if (!endOfSupport) logger.warn('EndOfSupportService is not injected: the end-of-support report families are unavailable.');
     if (!recordCosts) logger.warn('AiRecordCostsService is not injected: the project and request details carry no cost block.');
+  }
+
+  /** The size of a detail's answer as the tools render it, the names of its codes included (`withCodeNames`). */
+  private async detailMeasure(context: AiExecutionContextWithManager, entityType: AiQueryEntityType): Promise<(answer: unknown) => number> {
+    const namer = await aiCodeNamerFor(context, this.itOpsSettings);
+    return (answer) => JSON.stringify(withCodeNames('get_entity_detail', { entity_type: entityType }, answer, namer)).length;
   }
 
   private async buildBaseQuery(
@@ -2113,6 +2126,8 @@ export class AiQueryExecutor {
         contains_pii: row.effective_contains_pii == null ? null : Boolean(row.effective_contains_pii),
         risk_mode: scalar(row.risk_mode),
         derived_interface_count: numericScalar(row.derived_interface_count),
+        // The target model: the four counts of the connection page, read with the person's reader (null when withheld).
+        ...aiConnectionCounts(row),
       },
     });
   }
@@ -3256,7 +3271,11 @@ export class AiQueryExecutor {
     }
 
     if (input.entity_type === 'connections') {
-      const result = await this.connections.list(context.tenantId, scoped.query, { manager: context.manager });
+      const usageReader = await aiInterfaceDetailReader(context, this.policy);
+      const result: { items?: any[]; total?: number; page?: number; limit?: number } = usageReader
+        ? await this.connections.list(context.tenantId, scoped.query, { manager: context.manager, usageReader })
+        : await this.connections.list(context.tenantId, scoped.query, { manager: context.manager });
+      const countsWithheld = (result.items ?? []).some((row) => row.derived_counts_withheld === true);
       const resultPage = result.page ?? page;
       const resultLimit = result.limit ?? limit;
       const returned = Array.isArray(result.items) ? result.items.length : 0;
@@ -3272,6 +3291,7 @@ export class AiQueryExecutor {
         filters_applied: filtersApplied,
         filters_ignored: filtersIgnored,
         scope: null,
+        ...(countsWithheld ? { fields_withheld: [AI_CONNECTION_COUNTS_WITHHELD] } : {}),
       };
     }
 
@@ -4213,7 +4233,18 @@ export class AiQueryExecutor {
       // The deprecated column defaults to prod on every application. The deployments keep their own environment.
       delete row.environment;
       const audience = await this.applicationAudienceRead(context, row);
-      return { ...this.toDetailResult(this.mapApplication(row), row), ...audience };
+      // The target model: its interfaces by real deployment, as its Interfaces tab reads them with the person's reader.
+      const usageReader = await aiInterfaceDetailReader(context, this.policy);
+      if (!usageReader) return { ...this.toDetailResult(this.mapApplication(row), row), ...audience };
+      const interfaces = await aiApplicationInterfaces(context.manager, usageReader, row.id, {
+        restricted: !!accessScope,
+        // The companies read as its deployments' (`applicationAudienceRead`), not probed again.
+        readsCompanies: !audience.fields_withheld?.some((entry) => entry.field === 'companies'),
+        language: (await readAiScreenLanguage(context.manager, context.tenantId, context.userId)) ?? 'en',
+      }, ((rendered) => (data) => rendered({ ...this.toDetailResult(this.mapApplication(row), { ...row, ...data }), ...audience }))(
+        await this.detailMeasure(context, 'applications')));
+      const withheld = mergeFieldNotes(audience.fields_withheld, interfaces.withheld);
+      return { ...this.toDetailResult(this.mapApplication(row), { ...row, ...interfaces.data }), ...(withheld ? { fields_withheld: withheld } : {}) };
     }
 
     if (entityType === 'assets') {
@@ -4390,7 +4421,8 @@ export class AiQueryExecutor {
       // `companies` is null for a person who does not read them.
       const environments = new Map([[row.id, [...new Set<string>((row.instances ?? []).map((instance: any) => instance.environment))]]]);
       // The answer around the instances, as rendered, which their lists may not push past the MCP server's limit.
-      const measure = (data: Record<string, unknown>) => JSON.stringify({ ...this.toDetailResult(this.mapInterface(row, undefined, environments), data), ...companies }).length;
+      const rendered = await this.detailMeasure(context, 'interfaces');
+      const measure = (data: Record<string, unknown>) => rendered({ ...this.toDetailResult(this.mapInterface(row, undefined, environments), data), ...companies });
       const target = await aiInterfaceInstancesDetail(context, this.interfaces, usageReader, detail, interfaceCompanies, row.companies !== null, measure);
       const withheld = mergeFieldNotes(companies.fields_withheld, target.fields_withheld);
       return {
@@ -4400,8 +4432,21 @@ export class AiQueryExecutor {
     }
 
     if (entityType === 'connections') {
-      const row = await this.connections.get(entityId, context.tenantId, { manager: context.manager, includeLegs: true });
-      return this.toDetailResult(this.mapConnection(row), row);
+      const usageReader = await aiInterfaceDetailReader(context, this.policy);
+      if (!usageReader) {
+        const row = await this.connections.get(entityId, context.tenantId, { manager: context.manager, includeLegs: true });
+        return this.toDetailResult(this.mapConnection(row), row);
+      }
+      // The target model: the four counts and the interface links by usage, as the connection page reads them.
+      const row = await this.connections.get(entityId, context.tenantId, { manager: context.manager, includeLegs: true, usageReader });
+      const counts = row.derived_counts_withheld ? [AI_CONNECTION_COUNTS_WITHHELD] : [];
+      const links = await aiConnectionInterfaceLinks(this.connections, context.manager, usageReader, row.id, {
+        readsCompanies: await this.readProbe(context)('companies'),
+        language: (await readAiScreenLanguage(context.manager, context.tenantId, context.userId)) ?? 'en',
+      }, ((rendered) => (data) => rendered({ ...this.toDetailResult(this.mapConnection(row), { ...row, ...data }), fields_withheld: counts }))(
+        await this.detailMeasure(context, 'connections')));
+      const withheld = [...links.withheld, ...counts];
+      return { ...this.toDetailResult(this.mapConnection(row), { ...row, ...links.data }), ...(withheld.length ? { fields_withheld: withheld } : {}) };
     }
 
     if (entityType === 'users') {

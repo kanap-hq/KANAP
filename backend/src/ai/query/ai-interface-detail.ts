@@ -19,11 +19,12 @@ export const AI_INTERFACE_DETAIL_LINKS = 5;
 /**
  * The characters of the whole answer: the instances and bindings get what the rest of the detail leaves, as rendered,
  * under the MCP server's 64,000 (`ai-mcp.controller.ts`), which would cut it and lose the counts. Each row counts its
- * code names (`ROW_NAMES`), the rest of the detail its own and the instances' withheld fields (`REST_NAMES`).
+ * code names (`ROW_NAMES`); `measure` gives the rest of the detail named as the tools render it, and `REST_NAMES` the
+ * instances' withheld fields, added after.
  */
 export const AI_INTERFACE_DETAIL_CHARS = 58_000;
 const ROW_NAMES = 100;
-const REST_NAMES = 4_000;
+const REST_NAMES = 1_500;
 
 export const AI_INTERFACE_DETAIL_NOTE = 'interface_instances lists the instances of the interface as its Environments tab orders and titles them, '
   + 'interface_instance_bindings their bindings, one per leg, each with the title of its instance; the deployments are named as on the tab. '
@@ -64,7 +65,7 @@ export async function aiInterfaceDetailReader(
 }
 
 /** Keep the first items whose sizes fit in `budget`; the sizes are those of the compact JSON. */
-function fitting<T>(items: T[], budget: number, extra: number): T[] {
+export function fitting<T>(items: T[], budget: number, extra: number): T[] {
   let used = 0;
   const kept: T[] = [];
   for (const item of items) {

@@ -199,6 +199,13 @@ export const ROUTE_TYPE_LABELS = codeLabels({
   via_middleware: ['Via middleware', 'Via middleware', 'Über Middleware', 'Vía middleware'],
 });
 
+/** The role of an application on the usages of an interface, as its Interfaces tab names it. */
+export const INTERFACE_ROLE_LABELS = codeLabels({
+  source: ['Source', 'Source', 'Quelle', 'Origen'],
+  middleware: ['Middleware', 'Middleware', 'Middleware', 'Middleware'],
+  target: ['Target', 'Cible', 'Ziel', 'Destino'],
+});
+
 /** The type of an interface leg, as the screens name it (`it:enums.legType`). */
 export const LEG_TYPE_LABELS = codeLabels({
   extract: ['Extract', 'Extraction', 'Extraktion', 'Extracción'],
@@ -450,6 +457,7 @@ export const AI_CODE_LISTS = {
   assetProvider: { kind: 'firstOf', lists: [catalog('serverProviders'), catalog('hostingTypes')] },
   chartScope: fixed('master-data:coa.createDialog', CHART_SCOPE_LABELS, { keys: { COUNTRY: 'scopeCountry', GLOBAL: 'scopeGlobal' } }),
   topology: fixed('it:enums.topology', TOPOLOGY_LABELS, { keys: camelKeys(TOPOLOGY_LABELS) }),
+  interfaceRole: fixed('it:workspace.application.interfaces.instances.roles', INTERFACE_ROLE_LABELS),
   riskMode: fixed('it:enums.riskMode', RISK_MODE_LABELS),
   routeType: fixed('it:enums.routeType', ROUTE_TYPE_LABELS, { keys: camelKeys(ROUTE_TYPE_LABELS) }),
   legType: fixed('it:enums.legType', LEG_TYPE_LABELS),
@@ -751,6 +759,14 @@ export const AI_NAMED_CHILD_FIELDS: Readonly<Record<string, Readonly<Record<stri
     data_residency: { country_iso: one(L.country) },
     suites: { lifecycle: one(L.lifecycle), criticality: one(L.businessCriticality) },
     linked_budget_lines: { nature: one(L.budgetNature) },
+    // The target model's interfaces by deployment (`ai-application-connection-interfaces.ts`): absent with it off.
+    interface_deployments: { deployment_environment: one(L.environment), instance_environment: one(L.environment), roles: many(L.interfaceRole) },
+  },
+  // The target model's interface links of a connection (`ai-application-connection-interfaces.ts`): absent with it off.
+  connections: {
+    interface_links: { environment: one(L.environment), leg_type: one(L.legType), status: one(L.lifecycle) },
+    shared_configuration_links: { leg_type: one(L.legType) },
+    shared_configuration_usages: { environment: one(L.environment), leg_type: one(L.legType), status: one(L.lifecycle) },
   },
   interfaces: {
     legs: { integration_pattern: one(L.interfacePattern), data_format: one(L.interfaceFormat) },
@@ -1012,6 +1028,21 @@ export function withFilterCodes(
 
 /** The sentence the query tools add about names in filters. */
 export const AI_FILTER_NAMES_SENTENCE = 'A set filter on a field read with its name (`<field>_name`) also takes that name, in the person\'s language or another of the four: the server reads it as the stored value. A value that names nothing is listed in `filter_values_unknown`, with the accepted values and their names when they are few: nothing matched it, which does not mean "none".';
+
+/**
+ * The namer the tools name a result with (`AiToolRegistry`): the person's language, the workspace's catalogs (none
+ * without their service) and the budget columns already read for a family that names them. A read that measures its
+ * answer as the tools render it names it with the same.
+ */
+export async function aiCodeNamerFor(
+  context: { manager: EntityManager; tenantId: string; userId: string; screenLanguage?: string | null },
+  catalogs: { getCatalogLabels(tenantId: string, opts: { manager: EntityManager }): Promise<ItOpsCatalogLabels> } | undefined,
+  budgetColumns: BudgetColumnsSettings | null = null,
+): Promise<AiCodeNamer> {
+  const language = await aiNamesLanguage(context.manager, context.tenantId, context.userId, context.screenLanguage);
+  const labels = catalogs ? await catalogs.getCatalogLabels(context.tenantId, { manager: context.manager }) : null;
+  return new AiCodeNamer(language, labels, budgetColumns);
+}
 
 /**
  * The language codes are named in: the person's language when their profile sets one, else the
