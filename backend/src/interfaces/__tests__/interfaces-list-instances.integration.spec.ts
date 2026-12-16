@@ -73,6 +73,19 @@ async function mixedEnvironments() {
     assert.deepEqual(await l.counts({ outside_interface_instance_environment: true }),
       { [lab]: [1, 1, 2], [pharmacy]: [1, 1, 2], [inventory]: [1, 1, 1] });
 
+    // The attachments of the instances kept, as the row's environments: all of them without a selection, the QA
+    // instance alone when only it uses another environment; as many as `environment_count`, none for an empty interface.
+    const attachments = async (input: InterfaceInstanceSelectionInput) => {
+      const { items } = await l.listed({ sort: 'name:ASC', limit: 100 }, l.target(input));
+      for (const item of items as any[]) assert.equal(item.interface_instance_environments.length, item.environment_count, item.name);
+      return Object.fromEntries(items.map((item: any) => [item.name, item.interface_instance_environments]));
+    };
+    const all = await attachments({});
+    assert.deepEqual([all[lab], all[pharmacy], all.Unused], [['prod', 'qa'], ['qa'], []]);
+    const outside = await attachments({ outside_interface_instance_environment: true });
+    assert.deepEqual([outside[lab], outside[pharmacy]], [['qa'], ['qa']]);
+    assert.deepEqual(await attachments({ environment: 'prod' }), { [lab]: ['prod'] });
+
     // The homogeneous QA witness counts under QA, never under QA using production.
     const [direct] = await runner.query(`SELECT i.source_application_id AS erp, i.target_application_id AS warehouse, l.id AS leg
       FROM interfaces i JOIN interface_legs l ON l.tenant_id = i.tenant_id AND l.interface_id = i.id

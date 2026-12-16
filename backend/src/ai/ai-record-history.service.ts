@@ -219,6 +219,12 @@ export const RECORD_HISTORY_LISTS: {
 };
 
 /**
+ * With the target model on, an interface's bindings and network links name their environment, and a binding its
+ * status (a lifecycle). Off, their entries stay as today.
+ */
+const TARGET_INTERFACE_CHILD_LISTS: Readonly<Record<string, AiCodeList>> = { environment: L.environment, status: L.lifecycle };
+
+/**
  * A change of a list field with the History tab's words for its values (`before_label`,
  * `after_label`), in the namer's language; a bare language names the fixed lists only. A person's
  * and a role's lines also name the codes they carry beside their values (`peopleAndRoleWords`).
@@ -235,7 +241,8 @@ export function withStateLabels(
   const list = RECORD_HISTORY_LISTS.children[field]
     ?? (subject.kind === 'record'
       ? RECORD_HISTORY_LISTS.records[table]?.[field]
-      : RECORD_HISTORY_LISTS.recordChildren[table]?.[field]);
+      : RECORD_HISTORY_LISTS.recordChildren[table]?.[field]
+        ?? (table === 'interfaces' && Features.INTERFACE_TARGET_MODEL ? TARGET_INTERFACE_CHILD_LISTS[field] : undefined));
   const namer = typeof names === 'string' ? new AiCodeNamer(names) : names;
   const words = peopleAndRoleWords(change as Record<string, unknown>, table, subject, namer);
   if (!list) return words ? { ...entry, ...words } : change;

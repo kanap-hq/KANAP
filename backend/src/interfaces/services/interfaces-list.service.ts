@@ -36,6 +36,7 @@ import { readApplicationInterfaces } from '../interface-application-read';
 import { readInterfaceMap, type InterfaceMap } from '../interface-map-read';
 import {
   assertInterfaceUsageReader,
+  ENVIRONMENTS,
   InterfacesBaseService,
   ServiceOpts,
   RouteType,
@@ -58,11 +59,16 @@ export type HistoricalApplicationInterfaces = ReturnType<InterfacesListService['
 /** The target projection's counters, in the order of a row; the list sorts on them too. */
 const INTERFACE_TARGET_COUNTS = ['environment_count', 'interface_instance_count', 'usage_count', 'shared_leg_count'] as const;
 type TargetCount = (typeof INTERFACE_TARGET_COUNTS)[number];
-type TargetCounts = Record<TargetCount, number>;
+/** The counters, and the attachments of the kept instances in the order of the known environments. */
+type TargetCounts = Record<TargetCount, number> & { interface_instance_environments: string[] };
+const environmentRank = (code: string) => {
+  const rank = (ENVIRONMENTS as readonly string[]).indexOf(code);
+  return rank < 0 ? ENVIRONMENTS.length : rank;
+};
 const isTargetCount = (field: string): field is TargetCount => (INTERFACE_TARGET_COUNTS as readonly string[]).includes(field);
 
 /**
- * The counters of `interfaceIds` over the kept instances `kept`: their attachments, their number and their usages
+ * The counters of `interfaceIds` over the kept instances `kept`: their attachments (counted and listed), their number and their usages
  * (bindings of an instance in its attachment), and the distinct definitions (half-interfaces) their legs use, even
  * when their cells are private. Each read is of one table by ids: no aggregate joined to the list, whose cost would
  * depend on the order a planner with stale statistics joins it in.
@@ -94,7 +100,8 @@ async function readTargetCounts(
   }
   for (const row of legs) if (definitions.has(row.shared_leg_id)) of(row.interface_id).definitions.add(row.shared_leg_id);
   return new Map([...tally].map(([id, t]) => [id, { environment_count: t.environments.size, interface_instance_count: t.instances,
-    usage_count: t.usages, shared_leg_count: t.definitions.size }]));
+    usage_count: t.usages, shared_leg_count: t.definitions.size,
+    interface_instance_environments: [...t.environments].sort((a, b) => environmentRank(a) - environmentRank(b) || a.localeCompare(b)) }]));
 }
 
 /** `ids` by a counter in `direction` (0 for an interface without one), then by id, as the list's SQL order breaks ties. */
@@ -484,6 +491,7 @@ export class InterfacesListService extends InterfacesBaseService {
       base.companies_out_of_rule = (read?.restriction ?? []).some((link: { out_of_rule: boolean }) => link.out_of_rule);
       if (selection) {
         for (const field of INTERFACE_TARGET_COUNTS) base[field] = counts.get(entity.id)?.[field] ?? 0;
+        base.interface_instance_environments = counts.get(entity.id)?.interface_instance_environments ?? [];
       }
       return base;
     });
