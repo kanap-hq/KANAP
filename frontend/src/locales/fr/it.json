@@ -3963,6 +3963,16 @@
       "counted": "Compté sur les instances que retient le menu Instances",
       "invalid": "Cette sélection d'instances ne peut pas être lue.",
       "linksWithheld": "Le fichier ne contient aucun lien réseau, faute d'accès à l'Infrastructure."
+    },
+    "interfaceFileImport": {
+      "title": "Importer le fichier des interfaces",
+      "checking": "Vérification du fichier",
+      "changed": "Les interfaces ont changé depuis la vérification. Relisez ce nouveau compte rendu, puis chargez de nouveau.",
+      "failed": "Le fichier n'a pas pu être importé.",
+      "gaps": "À confirmer",
+      "load": "Charger",
+      "loadConfirm": "Confirmer et charger",
+      "pair": "{{source}} → {{target}}"
     }
   },
   "enums": {

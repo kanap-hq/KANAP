@@ -3963,6 +3963,16 @@
       "counted": "Contado sobre las instancias que retiene el menú Instancias",
       "invalid": "Esta selección de instancias no se puede leer.",
       "linksWithheld": "El archivo no contiene enlaces de red: su acceso no incluye Infraestructura."
+    },
+    "interfaceFileImport": {
+      "title": "Importar el archivo de interfaces",
+      "checking": "Comprobando el archivo",
+      "changed": "Las interfaces han cambiado desde la comprobación. Lea este nuevo informe y vuelva a cargar.",
+      "failed": "No se pudo importar el archivo.",
+      "gaps": "Por confirmar",
+      "load": "Cargar",
+      "loadConfirm": "Confirmar y cargar",
+      "pair": "{{source}} → {{target}}"
     }
   },
   "enums": {

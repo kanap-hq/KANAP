@@ -1,0 +1,52 @@
+import { api } from '../client';
+import type { CsvReportMessage } from '../../components/csv/csvMessage';
+import type { CsvImportResult } from '../../components/csv/csv.types';
+import { INTERFACE_CHANGE_CONFIRMATION_REQUIRED, INTERFACE_CHANGE_PREVIEW_CHANGED } from './interfaceChanges';
+
+/** An effect of the load the person confirms, on the row whose command has it. */
+export type InterfaceFileGap = {
+  row: number;
+  operation: string;
+  code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT' | 'INTERFACE_FILE_SHARED_CHANGE';
+  /** Outside the attachment: the environments of each binding it places. */
+  environments?: Array<{ source_environment: string | null; target_environment: string | null;
+    cross_environment: boolean | null; outside_interface_instance_environment: boolean | null }>;
+  /** A shared change: what it reaches. */
+  scope?: { interface_count: number; interface_instance_count: number; environment_count: number };
+};
+
+/** The check or the load of an interface file (`POST /interface-files/import`). */
+export type InterfaceFileReport = Omit<CsvImportResult, 'skipped'> & {
+  skipped?: number;
+  unchanged: number;
+  errors: CsvReportMessage[];
+  warnings: CsvReportMessage[];
+  notices?: { firstSheetOnly?: string };
+  gaps: InterfaceFileGap[];
+  requires_confirmation: boolean;
+  /** The state the check was composed on, sent back by the load; null when the file could not be read. */
+  fingerprint: string | null;
+};
+
+/** Checks (`dryRun`) or loads a file; a load sends the fingerprint of the check shown. */
+export function importInterfaceFile(file: File, options: { dryRun: boolean; fingerprint?: string | null; language: string }): Promise<InterfaceFileReport> {
+  const form = new FormData();
+  form.append('file', file);
+  if (!options.dryRun && options.fingerprint) form.append('fingerprint', options.fingerprint);
+  return api.post<InterfaceFileReport>('/interface-files/import', form, { params: { dryRun: options.dryRun, language: options.language } });
+}
+
+/**
+ * What a refused check or load answers: `changed` for a state that moved since the check (with the new
+ * check as `preview` when the server composed one), `report` for a file refused with its rows.
+ */
+export function readInterfaceFileRefusal(error: unknown): { changed: boolean; preview?: InterfaceFileReport; report?: InterfaceFileReport } {
+  const response = (error as { response?: { status?: number; data?: { code?: unknown; preview?: InterfaceFileReport; errors?: unknown } } } | null)?.response;
+  const data = response?.data;
+  if (response?.status === 409) {
+    const changed = [INTERFACE_CHANGE_PREVIEW_CHANGED, INTERFACE_CHANGE_CONFIRMATION_REQUIRED, 'retry'].includes(String(data?.code));
+    return { changed, ...(changed && data?.preview ? { preview: data.preview } : {}) };
+  }
+  if (response?.status === 400 && Array.isArray(data?.errors)) return { changed: false, report: data as InterfaceFileReport };
+  return { changed: false };
+}
