@@ -1548,7 +1548,7 @@ function usagesLeftText(language: AiWriteLanguage, total: number): string {
 }
 
 /** The named lines of an interface's delete: up to `DELETE_SHARING_NAMED` names each, then the rest counted. */
-function deleteSharingLines(language: AiWriteLanguage, sharing: AiInterfaceDeleteSharing, colon: string): string[] {
+export function deleteSharingLines(language: AiWriteLanguage, sharing: AiInterfaceDeleteSharing, colon: string): string[] {
   const capped = (names: string[]) => names.length > DELETE_SHARING_NAMED
     ? [...names.slice(0, DELETE_SHARING_NAMED), `+${names.length - DELETE_SHARING_NAMED}`]
     : names;
@@ -1780,8 +1780,18 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
 };
 
 /** Why the interface commands refused an approval, by kind of their coded refusals (`ai-interface-change.ts`). */
-export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'application' | 'taken' | 'companies';
+export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'application' | 'taken' | 'companies' | 'shared' | 'moved';
 const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLanguage, string>> = {
+  moved: {
+    en: 'The instance is no longer in this environment.', fr: "L'instance n'est plus dans ce rattachement.",
+    de: 'Die Instanz ist nicht mehr in dieser Umgebung.', es: 'La instancia ya no está en este entorno.',
+  },
+  shared: {
+    en: "This binding now uses a shared configuration or a shared leg: change it on the Environments tab of the interface.",
+    fr: "Cette liaison emploie désormais une configuration partagée ou un tronçon partagé : modifiez-la dans l'onglet Environnements de l'interface.",
+    de: 'Diese Bindung nutzt jetzt eine gemeinsame Konfiguration oder einen gemeinsamen Abschnitt: Ändern Sie sie im Tab Umgebungen der Schnittstelle.',
+    es: 'Este enlace usa ahora una configuración compartida o un tramo compartido: modifíquelo en la pestaña Entornos de la interfaz.',
+  },
   gone: {
     en: 'The interface or its instance no longer exists.', fr: "L'interface ou son instance n'existe plus.",
     de: 'Die Schnittstelle oder ihre Instanz existiert nicht mehr.', es: 'La interfaz o su instancia ya no existe.',
@@ -1915,6 +1925,86 @@ export function interfaceChangeRefusalText(language: AiWriteLanguage, refusal: I
   const words = INSTANCE_CARD_WORDS[language];
   const lines = (refusal.differences ?? []).map((row) => `- ${row.step}${listColon(language)} ${row.after}${row.before ? ` (${words.was} ${row.before})` : ''}`);
   return lines.length ? `${head}\n\n${words.now}\n${lines.join('\n')}` : head;
+}
+
+/** The changes of an existing instance (IF08f2): its update, its delete, and one of its bindings added, changed or removed. */
+export type InterfaceChangeAction = 'update_instance' | 'delete_instance' | 'create_binding' | 'update_binding' | 'delete_binding';
+
+/** An instance as its tab titles it, in one language: "Prod", "Prod "North"", "Prod (No name 2)". */
+export function interfaceInstanceTitleText(language: AiWriteLanguage, environment: string, title: { name: string | null; unnamed?: number }): string {
+  if (title.name) return `${environment} ${quoted(language, title.name)}`;
+  return title.unnamed === undefined ? environment : `${environment} (${unnamedInstanceText(language, title.unnamed)})`;
+}
+
+const CHANGE_ACTION_WORDS: Record<InterfaceChangeAction, { en: [pending: string, done: string] } & Record<AiTranslatedWriteLanguage, string>> = {
+  update_instance: { en: ['change the instance {i} of {r}', 'Instance {i} of {r} changed'], fr: "modification de l'instance {i} de {r}",
+    de: 'Instanz {i} von {r} ändern', es: 'modificación de la instancia {i} de {r}' },
+  delete_instance: { en: ['delete the instance {i} of {r}', 'Instance {i} of {r} deleted'], fr: "suppression de l'instance {i} de {r}",
+    de: 'Instanz {i} von {r} löschen', es: 'eliminación de la instancia {i} de {r}' },
+  create_binding: { en: ['add a binding to the instance {i} of {r}', 'Binding added to the instance {i} of {r}'], fr: "ajout d'une liaison à l'instance {i} de {r}",
+    de: 'Bindung zur Instanz {i} von {r} hinzufügen', es: 'adición de un enlace a la instancia {i} de {r}' },
+  update_binding: { en: ['change a binding of the instance {i} of {r}', 'Binding of the instance {i} of {r} changed'], fr: "modification d'une liaison de l'instance {i} de {r}",
+    de: 'Bindung der Instanz {i} von {r} ändern', es: 'modificación de un enlace de la instancia {i} de {r}' },
+  delete_binding: { en: ['remove a binding of the instance {i} of {r}', 'Binding of the instance {i} of {r} removed'], fr: "retrait d'une liaison de l'instance {i} de {r}",
+    de: 'Bindung der Instanz {i} von {r} entfernen', es: 'retirada de un enlace de la instancia {i} de {r}' },
+};
+
+/** The summary's action; in English, `done` gives the sentence of an executed card. */
+export function interfaceChangeActionText(language: AiWriteLanguage, action: InterfaceChangeAction, instance: string, ref: string, done = false): string {
+  const words = CHANGE_ACTION_WORDS[action];
+  return (language === 'en' ? words.en[done ? 1 : 0] : words[language]).replace('{i}', () => instance).replace('{r}', () => ref);
+}
+
+const CHANGE_CARD_WORDS: Record<AiWriteLanguage, {
+  instance: string; name: string; none: string; allCompanies: string; deleted: string; removedBindings: string; added: string; changed: string;
+  removed: string; becomes: string; status: string; links: string; last: string;
+}> = {
+  en: { instance: 'Instance', name: 'Name', none: 'none', allCompanies: 'all companies of the interface', deleted: 'The instance is deleted with its bindings.',
+    removedBindings: 'Bindings removed', added: 'New binding', changed: 'Binding changed', removed: 'Binding removed', becomes: 'becomes', status: 'Status',
+    links: 'Network links removed', last: 'This is the last binding of the instance: the instance is deleted with it.' },
+  fr: { instance: 'Instance', name: 'Nom', none: 'aucun', allCompanies: "toutes les sociétés de l'interface", deleted: "L'instance est supprimée avec ses liaisons.",
+    removedBindings: 'Liaisons retirées', added: 'Nouvelle liaison', changed: 'Liaison modifiée', removed: 'Liaison retirée', becomes: 'devient', status: 'Statut',
+    links: 'Liens réseau retirés', last: "C'est la dernière liaison de l'instance : l'instance est supprimée avec elle." },
+  de: { instance: 'Instanz', name: 'Name', none: 'keiner', allCompanies: 'alle Unternehmen der Schnittstelle', deleted: 'Die Instanz wird mit ihren Bindungen gelöscht.',
+    removedBindings: 'Entfernte Bindungen', added: 'Neue Bindung', changed: 'Geänderte Bindung', removed: 'Entfernte Bindung', becomes: 'wird zu', status: 'Status',
+    links: 'Entfernte Netzwerkverknüpfungen', last: 'Dies ist die letzte Bindung der Instanz: Die Instanz wird mit ihr gelöscht.' },
+  es: { instance: 'Instancia', name: 'Nombre', none: 'ninguno', allCompanies: 'todas las empresas de la interfaz', deleted: 'La instancia se elimina con sus enlaces.',
+    removedBindings: 'Enlaces retirados', added: 'Nuevo enlace', changed: 'Enlace modificado', removed: 'Enlace retirado', becomes: 'pasa a ser', status: 'Estado',
+    links: 'Vínculos de red retirados', last: 'Es el último enlace de la instancia: la instancia se elimina con él.' },
+};
+
+type ChangeEnds = { source: string; target: string };
+/** The card of a change of an existing instance; every name already in the person's language. Lines of `from → to` only for what changes. */
+export type InterfaceChangeCardText = {
+  action: InterfaceChangeAction; instance: string;
+  name?: { from: string | null; to: string | null }; lifecycle?: { from: string | null; to: string | null }; companies?: { from: string[]; to: string[] };
+  bindings: Array<{ step: string; before: ChangeEnds | null; after: ChangeEnds | null; cross: boolean; outside: boolean }>;
+  status: string | null; links: { count: number; names: string[] | null }; configs: string[]; last: boolean; sameName: boolean; confirm: boolean;
+};
+
+export function interfaceChangeCardText(language: AiWriteLanguage, card: InterfaceChangeCardText): string {
+  const words = CHANGE_CARD_WORDS[language];
+  const instance = INSTANCE_CARD_WORDS[language];
+  const colon = listColon(language);
+  const change = (label: string, from: string, to: string) => labelled(language, label, `${escapeMarkdownLabel(from)} → ${escapeMarkdownLabel(to)}`);
+  const companies = (names: string[]) => (names.length ? names.join(', ') : words.allCompanies);
+  const ends = (row: ChangeEnds) => `${escapeMarkdownLabel(row.source)} → ${escapeMarkdownLabel(row.target)}`;
+  const head = [`${words.instance} ${escapeMarkdownLabel(card.instance)}`,
+    card.name ? change(words.name, card.name.from ?? words.none, card.name.to ?? words.none) : null,
+    card.lifecycle ? change(instance.lifecycle, card.lifecycle.from ?? words.none, card.lifecycle.to ?? words.none) : null,
+    card.companies ? change(instance.restricted, companies(card.companies.from), companies(card.companies.to)) : null].filter(Boolean).join('\n');
+  const title = { create_binding: words.added, update_binding: words.changed, delete_binding: words.removed, delete_instance: words.removedBindings }[card.action as string];
+  const bindings = card.bindings.map((row) => {
+    const gaps = [row.cross ? instance.cross : null, row.outside ? instance.outside : null].filter(Boolean).join(', ');
+    const shown = row.after && row.before ? `${ends(row.before)}\n  ${words.becomes}${colon} ${ends(row.after)}` : ends((row.after ?? row.before)!);
+    return `- ${row.step}${colon} ${shown}${gaps ? ` (${gaps})` : ''}`;
+  });
+  const links = card.links.count ? `${words.links}${colon} ${card.links.count}${card.links.names ? ` (${card.links.names.map(escapeMarkdownLabel).join(', ')})` : ''}` : null;
+  const notes = [card.action === 'delete_instance' ? words.deleted : null, card.last ? words.last : null,
+    card.sameName ? instance.sameName : null, card.confirm ? instance.confirm : null].filter(Boolean);
+  return [head, title && bindings.length ? `${title}${colon}\n${bindings.join('\n')}` : null,
+    card.status ? labelled(language, words.status, escapeMarkdownLabel(card.status)) : null, links,
+    card.configs.length ? card.configs.join('\n') : null, ...notes].filter(Boolean).join('\n\n');
 }
 
 // ---------------------------------------------------------------------------------------------
