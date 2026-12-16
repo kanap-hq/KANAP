@@ -2341,7 +2341,16 @@
         "exportFailed": "Das Register konnte nicht exportiert werden.",
         "exportTooLarge": "Das Register hat zu viele Zeilen für eine Datei.",
         "exportGone": "Diese Middleware existiert nicht mehr.",
-        "exportForbidden": "Ihre Rechte erlauben den Export dieses Registers nicht."
+        "exportForbidden": "Ihre Rechte erlauben den Export dieses Registers nicht.",
+        "deleteConfiguration": {
+          "title": "Gemeinsame Konfiguration löschen",
+          "deletes": "Die gemeinsame Konfiguration wird gelöscht.",
+          "links_one": "{{count}} Netzwerkverknüpfung wird mit ihr gelöscht.",
+          "links_other": "{{count}} Netzwerkverknüpfungen werden mit ihr gelöscht.",
+          "manualRisk": "Eine Verbindung ohne verbleibende Verknüpfung kehrt zum manuellen Risiko zurück.",
+          "inUse": "Diese gemeinsame Konfiguration wird inzwischen verwendet. Machen Sie ihre Verwendungen zuerst unabhängig.",
+          "gone": "Diese gemeinsame Konfiguration existiert nicht mehr."
+        }
       }
     },
     "asset": {

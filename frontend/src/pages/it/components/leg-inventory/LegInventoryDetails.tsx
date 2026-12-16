@@ -7,8 +7,9 @@ import { Link as RouterLink } from 'react-router-dom';
 import TextTooltip from '../../../../components/workspace/TextTooltip';
 import { MONO_FONT_FAMILY } from '../../../../config/ThemeContext';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
+import DeleteIconButton from '../../../../components/workspace/DeleteIconButton';
 import DeploymentLabel from '../DeploymentLabel';
-import type { InventoryCell, InventoryDeployment, InventoryInterface, LegLine } from './types';
+import type { InventoryCell, InventoryConfiguration, InventoryDeployment, InventoryInterface, LegLine } from './types';
 
 const base = 'workspace.application.legs';
 
@@ -80,9 +81,13 @@ function InstanceCell({ cell }: { cell: InventoryCell }) {
 /**
  * The unfolded line of the inventory, from the data of the page already read: the shared configurations with their
  * two deployments and their usages ("unused" without), the private bindings with their instance, and the interfaces
- * attached to the half-interface without any binding yet.
+ * attached to the half-interface without any binding yet. `onDelete`, for an administrator: an unused configuration's deletion.
  */
-export default function LegInventoryDetails({ line, interfaceHref }: { line: LegLine; interfaceHref: (id: string) => string }) {
+export default function LegInventoryDetails({ line, interfaceHref, onDelete }: {
+  line: LegLine;
+  interfaceHref: (id: string) => string;
+  onDelete?: (configuration: InventoryConfiguration) => void;
+}) {
   const { t } = useTranslation(['it']);
   const empty = !line.configurations.length && !line.private_cells.length && !line.unbound_interfaces.length;
   return (
@@ -100,7 +105,14 @@ export default function LegInventoryDetails({ line, interfaceHref }: { line: Leg
               {line.configurations.map((configuration) => (
                 <TableRow key={configuration.id}>
                   <TableCell><Pair source={configuration.source_deployment} target={configuration.target_deployment} /></TableCell>
-                  <TableCell>{configuration.usage_count ? t(`${base}.usages`, { count: configuration.usage_count }) : t(`${base}.unused`)}</TableCell>
+                  <TableCell>
+                    {configuration.usage_count ? t(`${base}.usages`, { count: configuration.usage_count }) : (
+                      <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                        <span>{t(`${base}.unused`)}</span>
+                        {onDelete && <DeleteIconButton onClick={() => onDelete(configuration)} />}
+                      </Stack>
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

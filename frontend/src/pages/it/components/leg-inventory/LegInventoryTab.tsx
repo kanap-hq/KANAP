@@ -6,19 +6,22 @@ import {
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import api from '../../../../api';
+import { useAuth } from '../../../../auth/AuthContext';
 import ExportFormatButton from '../../../../components/csv/ExportFormatButton';
 import type { ExportFormat } from '../../../../components/csv/exportFormat';
 import { downloadServerExport } from '../../../../components/csv/serverExport';
 import { useNotify } from '../../../../components/notify/NotifyProvider';
+import SharedLegDialog from '../interface-sharing/SharedLegDialog';
 import InstanceSelectionButton from '../interface-selection/InstanceSelectionButton';
 import {
   INSTANCE_SELECTION_PARAMS, instanceSelectionCount, interfaceExportWarningKeys, readInstanceSelection, writeInstanceSelection,
   type InstanceSelection,
 } from '../interface-selection/instanceSelection';
+import { LEG_INVENTORY_KEY, useConfigurationDeletion } from './ConfigurationDeletion';
 import LegInventoryDetails, { InterfaceLink } from './LegInventoryDetails';
 import { exportRefusalKey } from './exportRefusal';
 import type { LegInventoryPage, LegLine } from './types';
@@ -43,12 +46,19 @@ export function withoutLegParams(params: URLSearchParams): URLSearchParams {
 const SIDES = ['source', 'target'] as const;
 
 const lineKey = (line: LegLine) => `${line.kind}:${line.shared_leg_id ?? line.interface_leg_id}`;
+/** A half-interface's name: it opens its card. */
+const nameSx = {
+  p: 0, border: 0, bgcolor: 'transparent', font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer',
+  '&:hover': { textDecoration: 'underline' },
+  '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2, borderRadius: '2px' },
+} as const;
 const statusOf = (error: unknown) => (error as { response?: { status?: number } } | null)?.response?.status;
 
 /**
  * The "Legs" tab of a middleware application: one line per half-interface of the middleware or private leg running
  * through it, read a page at a time on the server with its filters (search, direction), each line unfolding on the
- * data already read. The state lives in the page address. The register export writes the whole interfaces of the
+ * data already read. A half-interface's name opens its card, where an administrator deletes it once unused; an
+ * administrator deletes an unused shared configuration from its line. The state lives in the page address. The register export writes the whole interfaces of the
  * middleware, a file that imports again as is.
  */
 export default function LegInventoryTab({ applicationId, interfaceHref }: {
@@ -68,6 +78,10 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
   const [open, setOpen] = React.useState<Set<string>>(() => new Set());
   const [exportError, setExportError] = React.useState<string | null>(null);
   const detailsId = React.useId();
+  const queryClient = useQueryClient();
+  const canDelete = useAuth().hasLevel('applications', 'admin');
+  const [definitionId, setDefinitionId] = React.useState<string | null>(null);
+  const deletion = useConfigurationDeletion();
 
   const update = React.useCallback((changes: Partial<Record<keyof typeof LEG_PARAMS, string>>) => {
     setSearchParams((previous) => {
@@ -97,7 +111,7 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
   }, [draft, q, update]);
 
   const query = useQuery({
-    queryKey: ['interface-leg-inventory', applicationId, q.trim(), side, offset, selection],
+    queryKey: [LEG_INVENTORY_KEY, applicationId, q.trim(), side, offset, selection],
     queryFn: async () => (await api.get<LegInventoryPage>('/interface-shared-legs/inventory', {
       params: {
         middleware_application_id: applicationId, limit: LEG_PAGE_SIZE, offset,
@@ -200,7 +214,13 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
                     </IconButton>
                   </TableCell>
                   <TableCell>
-                    {line.kind === 'private_leg' && line.interface ? <InterfaceLink item={line.interface} href={interfaceHref} /> : name}
+                    {line.kind === 'private_leg' && line.interface ? <InterfaceLink item={line.interface} href={interfaceHref} />
+                      : line.shared_leg_id ? (
+                        <Box component="button" type="button" sx={nameSx}
+                          onClick={(event: React.MouseEvent) => { event.stopPropagation(); setDefinitionId(line.shared_leg_id); }}>
+                          {name}
+                        </Box>
+                      ) : name}
                   </TableCell>
                   <TableCell>{t(`${base}.kind.${line.kind === 'definition' ? 'definition' : 'private'}`)}</TableCell>
                   <TableCell>{t(`${base}.side.${line.side}`)}</TableCell>
@@ -211,7 +231,7 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
                 {expanded && (
                   <TableRow id={`${detailsId}-${key}`}>
                     <TableCell colSpan={7} sx={{ p: 0 }}>
-                      <LegInventoryDetails line={line} interfaceHref={interfaceHref} />
+                      <LegInventoryDetails line={line} interfaceHref={interfaceHref} onDelete={canDelete ? deletion.start : undefined} />
                     </TableCell>
                   </TableRow>
                 )}
@@ -259,6 +279,11 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
           </IconButton>
         </Stack>
       )}
+      {definitionId && (
+        <SharedLegDialog id={definitionId} onClose={() => setDefinitionId(null)}
+          onDeleted={() => { void queryClient.invalidateQueries({ queryKey: [LEG_INVENTORY_KEY] }); }} />
+      )}
+      {deletion.dialog}
     </Stack>
   );
 }

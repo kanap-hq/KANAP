@@ -2341,7 +2341,16 @@
         "exportFailed": "Le registre n'a pas pu être exporté.",
         "exportTooLarge": "Le registre compte trop de lignes pour un seul fichier.",
         "exportGone": "Ce middleware n'existe plus.",
-        "exportForbidden": "Vos droits ne permettent pas d'exporter ce registre."
+        "exportForbidden": "Vos droits ne permettent pas d'exporter ce registre.",
+        "deleteConfiguration": {
+          "title": "Supprimer la configuration partagée",
+          "deletes": "La configuration partagée est supprimée.",
+          "links_one": "{{count}} lien réseau est supprimé avec elle.",
+          "links_other": "{{count}} liens réseau sont supprimés avec elle.",
+          "manualRisk": "Une connexion qui n'a plus aucun lien repasse en risque manuel.",
+          "inUse": "Cette configuration partagée est désormais employée. Rendez d'abord ses usages indépendants.",
+          "gone": "Cette configuration partagée n'existe plus."
+        }
       }
     },
     "asset": {

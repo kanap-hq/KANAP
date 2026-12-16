@@ -18,7 +18,7 @@ function edge(from: string, to: string, instance: string, legType: string, extra
     cross_environment: false, outside_interface_instance_environment: false, usage_count: 1,
     usages: [{ id: usageId, interface_id: id(900), interface_instance_id: instance, interface_instance_name: null, interface_leg_id: id(800),
       leg_type: legType, environment: 'prod', source_environment: 'prod', target_environment: 'prod', cross_environment: false,
-      outside_interface_instance_environment: false, ...extra }],
+      outside_interface_instance_environment: false, source_endpoint: null, target_endpoint: null, env_job_name: null, ...extra }],
   };
 }
 const graph = (edges: TargetMapEdge[]) => ({

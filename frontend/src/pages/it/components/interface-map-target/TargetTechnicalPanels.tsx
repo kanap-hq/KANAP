@@ -31,6 +31,11 @@ function UsageCard({ usage, intf }: { usage: TargetMapUsage; intf?: TargetMapInt
       <Typography sx={lineSx}>{name || environmentLabel(t, usage.environment)}</Typography>
       {name && <Typography sx={lineSx}>{t('pages.interfaceMap.instances.attachment', { env: environmentLabel(t, usage.environment) })}</Typography>}
       {usage.leg_type && <Typography sx={lineSx}>{legTypeLabel(t, usage.leg_type)}</Typography>}
+      {/* One line per value set, nothing for an empty one. */}
+      {([['pages.interfaceMap.job', usage.env_job_name], ['pages.maps.sourceEndpoint', usage.source_endpoint],
+        ['pages.maps.targetEndpoint', usage.target_endpoint]] as const).filter(([, value]) => value?.trim()).map(([key, value]) => (
+        <Typography key={key} sx={{ ...lineSx, overflowWrap: 'anywhere' }}>{t(key, { value })}</Typography>
+      ))}
       {gapKeys(usage, usage.environment).map((key) => (
         <Typography key={key} sx={markSx}>
           <WarningAmberRoundedIcon aria-hidden sx={{ fontSize: 14, color: 'kanap.orange' }} />

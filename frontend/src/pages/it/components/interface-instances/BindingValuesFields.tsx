@@ -20,7 +20,7 @@ const TEXTS: Array<{ field: Field; label: string; placeholder?: string; multilin
  * The technical values of a private binding, the fields of the environments matrix: status,
  * authentication mode, endpoints, trigger details, job name, monitoring address and notes.
  * `held` is the binding's stored values; `value(field)` what is shown. The integration tool is asked
- * only among several middleware applications, as the environments matrix does, and is never chosen for the person.
+ * only among several middleware applications, and is then never chosen for the person.
  */
 export default function BindingValuesFields({ held, value, onChange, jobName, tools, readOnly = false }: {
   held: InterfaceBindingValues;

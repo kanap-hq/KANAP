@@ -2341,7 +2341,16 @@
         "exportFailed": "The register could not be exported.",
         "exportTooLarge": "The register holds too many rows for one file.",
         "exportGone": "This middleware no longer exists.",
-        "exportForbidden": "Your access does not allow exporting this register."
+        "exportForbidden": "Your access does not allow exporting this register.",
+        "deleteConfiguration": {
+          "title": "Delete the shared configuration",
+          "deletes": "The shared configuration is deleted.",
+          "links_one": "{{count}} network link is deleted with it.",
+          "links_other": "{{count}} network links are deleted with it.",
+          "manualRisk": "A connection left without any link goes back to a manual risk.",
+          "inUse": "This shared configuration is now in use. Make its usages independent first.",
+          "gone": "This shared configuration no longer exists."
+        }
       }
     },
     "asset": {
