@@ -3257,6 +3257,7 @@ export class AiQueryExecutor {
         : undefined;
       return {
         ...(target ? { interface_instance_note: AI_INTERFACE_LIST_NOTE } : {}),
+        ...(target?.half_interface_note ? { half_interface_note: target.half_interface_note } : {}),
         items: (result.items || []).map((row: any) => this.mapInterface(row, registry, environments)),
         total: result.total ?? 0,
         page: resultPage,
