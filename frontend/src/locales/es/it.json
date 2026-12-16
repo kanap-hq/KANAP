@@ -2341,7 +2341,16 @@
         "exportFailed": "No se pudo exportar el registro.",
         "exportTooLarge": "El registro tiene demasiadas filas para un solo archivo.",
         "exportGone": "Este middleware ya no existe.",
-        "exportForbidden": "Sus permisos no permiten exportar este registro."
+        "exportForbidden": "Sus permisos no permiten exportar este registro.",
+        "deleteConfiguration": {
+          "title": "Eliminar la configuración compartida",
+          "deletes": "La configuración compartida se elimina.",
+          "links_one": "{{count}} vínculo de red se elimina con ella.",
+          "links_other": "{{count}} vínculos de red se eliminan con ella.",
+          "deleteNamed": "Eliminar la configuración compartida {{path}}",
+          "inUse": "Esta configuración compartida ya está en uso. Primero haga independientes sus usos.",
+          "gone": "Esta configuración compartida ya no existe."
+        }
       }
     },
     "asset": {
@@ -3915,6 +3924,7 @@
       "application": "Aplicación",
       "usages": "Usada por",
       "noUsage": "Ninguna interfaz usa esta media interfaz.",
+      "gone": "Esta media interfaz ya no existe.",
       "interfaceCount_one": "{{count}} interfaz",
       "interfaceCount_other": "{{count}} interfaces",
       "instanceCount_one": "{{count}} instancia",

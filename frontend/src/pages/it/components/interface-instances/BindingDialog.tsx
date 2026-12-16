@@ -82,8 +82,10 @@ export default function BindingDialog({ interfaceId, instance, leg, legs, usage,
 
   const save = () => {
     if (!usage) {
+      // The only middleware the cell may use is its integration tool; among several, the person chooses.
+      const tool = tools.size === 1 ? { integration_tool_application_id: [...tools.keys()][0] } : {};
       onSave({ operation: 'create_binding', interface_instance_id: instance.id, interface_leg_id: leg.id,
-        source_instance_id: ends.source!.id, target_instance_id: ends.target!.id, ...values, ...(held.status ? { status: value('status') } : {}) }, ends);
+        source_instance_id: ends.source!.id, target_instance_id: ends.target!.id, ...tool, ...values, ...(held.status ? { status: value('status') } : {}) }, ends);
       return;
     }
     onSave({ operation: 'update_binding', interface_binding_id: usage.id, ...values,
