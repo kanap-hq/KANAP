@@ -1788,6 +1788,7 @@
         "instances": "Instancias",
         "servers": "Servidores",
         "interfaces": "Interfaces",
+        "legs": "Tramos",
         "technical": "Técnico y soporte",
         "relations": "Relaciones",
         "knowledge": "Conocimiento",
@@ -2248,6 +2249,50 @@
         "blockedInstanceEmptied": "La restricción de empresas de una instancia de interfaz quedaría vacía. Quite primero la restricción o la instancia.",
         "blockedInstanceScope": "Quitar la empresa cambia las empresas de instancias de interfaz, algo que su acceso no permite.",
         "blockedOther": "Algo impide esta retirada."
+      },
+      "legs": {
+        "search": "Buscar en los tramos",
+        "count_one": "{{count}} tramo",
+        "count_other": "{{count}} tramos",
+        "side": {
+          "label": "Sentido",
+          "all": "Todos los sentidos",
+          "source": "Hacia el middleware",
+          "target": "Desde el middleware"
+        },
+        "columns": {
+          "name": "Nombre",
+          "kind": "Tipo",
+          "application": "Aplicación de negocio",
+          "interfaces": "Interfaces",
+          "instances": "Instancias"
+        },
+        "kind": {
+          "definition": "Media interfaz",
+          "private": "Tramo privado"
+        },
+        "details": "Detalle de {{name}}",
+        "configurations": "Configuraciones compartidas",
+        "use": "Uso",
+        "usages_one": "{{count}} uso",
+        "usages_other": "{{count}} usos",
+        "unused": "Sin usar",
+        "bindings": "Enlaces privados",
+        "interface": "Interfaz",
+        "attachedWithoutBinding": "Interfaces asociadas sin enlace",
+        "nothing": "Ninguna configuración compartida ni enlace.",
+        "outside": "Entorno {{environment}}, usa un despliegue de {{used}}",
+        "empty": "Todavía no hay tramos.",
+        "noMatch": "Ningún tramo coincide con estos filtros.",
+        "withheld": "Tramos no legibles con sus permisos.",
+        "loadFailed": "No se pudieron cargar los tramos.",
+        "invalid": "Estos filtros no se pueden leer.",
+        "range": "{{from}} a {{to}} de {{total}}",
+        "previousPage": "Página anterior",
+        "nextPage": "Página siguiente",
+        "export": "Exportar el registro",
+        "exportHint": "El archivo contiene las interfaces completas de este middleware y se puede volver a importar tal cual.",
+        "exportFailed": "No se pudo exportar el registro."
       }
     },
     "asset": {

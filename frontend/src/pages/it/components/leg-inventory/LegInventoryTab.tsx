@@ -1,0 +1,224 @@
+import React from 'react';
+import {
+  Alert, Box, Button, CircularProgress, IconButton, MenuItem, Select, Stack, Table, TableBody, TableCell, TableHead,
+  TableRow, TextField, Typography,
+} from '@mui/material';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
+import api from '../../../../api';
+import ExportFormatButton from '../../../../components/csv/ExportFormatButton';
+import type { ExportFormat } from '../../../../components/csv/exportFormat';
+import { downloadServerExport } from '../../../../components/csv/serverExport';
+import TextTooltip from '../../../../components/workspace/TextTooltip';
+import LegInventoryDetails, { InterfaceLink } from './LegInventoryDetails';
+import type { LegInventoryPage, LegLine } from './types';
+
+const base = 'workspace.application.legs';
+export const LEG_PAGE_SIZE = 50;
+/** The tab's state in the page address, apart from the list context the page carries (`q`, `sort`, `filters`). */
+export const LEG_PARAMS = { q: 'legs_q', side: 'legs_side', page: 'legs_page' } as const;
+const SIDES = ['source', 'target'] as const;
+
+const lineKey = (line: LegLine) => `${line.kind}:${line.shared_leg_id ?? line.interface_leg_id}`;
+const statusOf = (error: unknown) => (error as { response?: { status?: number } } | null)?.response?.status;
+
+/**
+ * The "Legs" tab of a middleware application: one line per half-interface of the middleware or private leg running
+ * through it, read a page at a time on the server with its filters (search, direction), each line unfolding on the
+ * data already read. The state lives in the page address. The register export writes the whole interfaces of the
+ * middleware, a file that imports again as is.
+ */
+export default function LegInventoryTab({ applicationId, interfaceHref }: {
+  applicationId: string;
+  interfaceHref: (id: string) => string;
+}) {
+  const { t, i18n } = useTranslation(['it', 'common']);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const q = searchParams.get(LEG_PARAMS.q) ?? '';
+  const side = searchParams.get(LEG_PARAMS.side) ?? '';
+  const rawPage = Number(searchParams.get(LEG_PARAMS.page));
+  const page = Number.isSafeInteger(rawPage) && rawPage > 1 ? rawPage : 1;
+  const offset = (page - 1) * LEG_PAGE_SIZE;
+  const [draft, setDraft] = React.useState(q);
+  const [open, setOpen] = React.useState<Set<string>>(() => new Set());
+  const [exportError, setExportError] = React.useState(false);
+
+  const update = React.useCallback((changes: Partial<Record<keyof typeof LEG_PARAMS, string>>) => {
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      for (const [key, value] of Object.entries(changes)) {
+        const name = LEG_PARAMS[key as keyof typeof LEG_PARAMS];
+        if (value) next.set(name, value); else next.delete(name);
+      }
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
+
+  // The search is written to the address once typing pauses; a change of the address (filters cleared) shows in the field.
+  React.useEffect(() => { setDraft((current) => (current === q ? current : q)); }, [q]);
+  React.useEffect(() => {
+    if (draft === q) return undefined;
+    const timer = window.setTimeout(() => update({ q: draft, page: '' }), 300);
+    return () => window.clearTimeout(timer);
+  }, [draft, q, update]);
+
+  const query = useQuery({
+    queryKey: ['interface-leg-inventory', applicationId, q.trim(), side, offset],
+    queryFn: async () => (await api.get<LegInventoryPage>('/interface-shared-legs/inventory', {
+      params: {
+        middleware_application_id: applicationId, limit: LEG_PAGE_SIZE, offset,
+        ...(q.trim() ? { q: q.trim() } : {}), ...(side ? { side } : {}),
+      },
+    })).data,
+  });
+
+  const exportRegister = async (format: ExportFormat) => {
+    setExportError(false);
+    try {
+      await downloadServerExport({
+        url: '/interface-files/export', format, language: i18n.resolvedLanguage,
+        params: { middleware_application_id: applicationId }, fileBase: 'interfaces',
+      });
+    } catch {
+      setExportError(true);
+    }
+  };
+
+  const status = statusOf(query.error);
+  const filtered = !!q.trim() || !!side;
+  const muted = { fontSize: 13, color: 'kanap.text.tertiary' } as const;
+  const toggle = (key: string) => setOpen((current) => {
+    const next = new Set(current);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    return next;
+  });
+
+  if (status === 403) return <Typography sx={muted}>{t(`${base}.withheld`)}</Typography>;
+
+  const data = query.data;
+  const total = data?.total ?? 0;
+  let body: React.ReactNode;
+  if (query.isPending) {
+    body = <Box sx={{ display: 'flex', py: 2 }}><CircularProgress size={20} aria-label={t('common:selects.loadingEllipsis')} /></Box>;
+  } else if (status === 400) {
+    body = (
+      <Alert severity="warning" action={(
+        <Button color="inherit" size="small" onClick={() => { setDraft(''); update({ q: '', side: '', page: '' }); }}>
+          {t('common:buttons.resetFilters')}
+        </Button>
+      )}>
+        {t(`${base}.invalid`)}
+      </Alert>
+    );
+  } else if (query.isError || !data) {
+    body = (
+      <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => { void query.refetch(); }}>{t('common:buttons.retry')}</Button>}>
+        {t(`${base}.loadFailed`)}
+      </Alert>
+    );
+  } else if (!data.items.length) {
+    body = <Typography sx={muted}>{t(filtered || offset ? `${base}.noMatch` : `${base}.empty`)}</Typography>;
+  } else {
+    body = (
+      <Table
+        size="small"
+        sx={(theme) => ({
+          '& th': { fontSize: 11, fontWeight: 500, color: theme.palette.kanap.text.tertiary, borderBottom: `1px solid ${theme.palette.kanap.border.default}`, py: '5px' },
+          '& td': { fontSize: 13, color: theme.palette.kanap.text.primary, borderBottom: `1px solid ${theme.palette.kanap.border.soft}`, py: '6px' },
+          '& tbody tr.leg-line': { cursor: 'pointer' },
+          '& tbody tr.leg-line:hover': { bgcolor: theme.palette.kanap.bg.hover },
+        })}
+      >
+        <TableHead>
+          <TableRow>
+            <TableCell sx={{ width: 36 }} />
+            <TableCell>{t(`${base}.columns.name`)}</TableCell>
+            <TableCell sx={{ width: 130 }}>{t(`${base}.columns.kind`)}</TableCell>
+            <TableCell sx={{ width: 170 }}>{t(`${base}.side.label`)}</TableCell>
+            <TableCell sx={{ width: 200 }}>{t(`${base}.columns.application`)}</TableCell>
+            <TableCell align="right" sx={{ width: 90 }}>{t(`${base}.columns.interfaces`)}</TableCell>
+            <TableCell align="right" sx={{ width: 90 }}>{t(`${base}.columns.instances`)}</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {data.items.map((line) => {
+            const key = lineKey(line);
+            const expanded = open.has(key);
+            const name = line.kind === 'definition' ? line.shared_leg_name ?? '' : line.interface?.name ?? '';
+            return (
+              <React.Fragment key={key}>
+                <TableRow className="leg-line" onClick={() => toggle(key)}>
+                  <TableCell sx={{ px: 0.5 }}>
+                    <IconButton size="small" aria-expanded={expanded} aria-label={t(`${base}.details`, { name })}
+                      onClick={(event) => { event.stopPropagation(); toggle(key); }}>
+                      <ExpandMoreIcon sx={{ fontSize: 18, transform: expanded ? 'none' : 'rotate(-90deg)', transition: 'transform 150ms' }} />
+                    </IconButton>
+                  </TableCell>
+                  <TableCell>
+                    {line.kind === 'private_leg' && line.interface ? <InterfaceLink item={line.interface} href={interfaceHref} /> : name}
+                  </TableCell>
+                  <TableCell>{t(`${base}.kind.${line.kind === 'definition' ? 'definition' : 'private'}`)}</TableCell>
+                  <TableCell>{t(`${base}.side.${line.side}`)}</TableCell>
+                  <TableCell>{line.business_application?.name || '—'}</TableCell>
+                  <TableCell align="right">{line.interface_count}</TableCell>
+                  <TableCell align="right">{line.interface_instance_count}</TableCell>
+                </TableRow>
+                {expanded && (
+                  <TableRow>
+                    <TableCell colSpan={7} sx={{ p: 0 }}>
+                      <LegInventoryDetails line={line} interfaceHref={interfaceHref} />
+                    </TableCell>
+                  </TableRow>
+                )}
+              </React.Fragment>
+            );
+          })}
+        </TableBody>
+      </Table>
+    );
+  }
+
+  const pages = Math.max(1, Math.ceil(total / LEG_PAGE_SIZE));
+  return (
+    <Stack spacing={2}>
+      <Stack direction="row" spacing={2} alignItems="center">
+        <TextField variant="standard" size="small" value={draft} onChange={(event) => setDraft(event.target.value)}
+          placeholder={t('common:filters.search')} inputProps={{ 'aria-label': t(`${base}.search`) }} sx={{ width: 260 }} />
+        <Select variant="standard" size="small" displayEmpty value={SIDES.includes(side as typeof SIDES[number]) ? side : ''}
+          onChange={(event) => update({ side: String(event.target.value), page: '' })}
+          inputProps={{ 'aria-label': t(`${base}.side.label`) }} sx={{ width: 200 }}>
+          <MenuItem value="">{t(`${base}.side.all`)}</MenuItem>
+          {SIDES.map((value) => <MenuItem key={value} value={value}>{t(`${base}.side.${value}`)}</MenuItem>)}
+        </Select>
+        <Box sx={{ flex: 1 }} />
+        {data && <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${base}.count`, { count: total })}</Typography>}
+        <TextTooltip title={t(`${base}.exportHint`)}>
+          <ExportFormatButton label={t(`${base}.export`)} onExport={exportRegister} />
+        </TextTooltip>
+      </Stack>
+      {exportError && <Alert severity="error" onClose={() => setExportError(false)}>{t(`${base}.exportFailed`)}</Alert>}
+      {body}
+      {data && (total > LEG_PAGE_SIZE || page > 1) && (
+        <Stack direction="row" spacing={1} alignItems="center" justifyContent="flex-end">
+          {data.items.length > 0 && (
+            <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
+              {t(`${base}.range`, { from: offset + 1, to: offset + data.items.length, total })}
+            </Typography>
+          )}
+          <IconButton size="small" disabled={page <= 1} aria-label={t(`${base}.previousPage`)}
+            onClick={() => update({ page: page > 2 ? String(page - 1) : '' })}>
+            <ChevronLeftIcon fontSize="small" />
+          </IconButton>
+          <IconButton size="small" disabled={page >= pages || !data.items.length} aria-label={t(`${base}.nextPage`)}
+            onClick={() => update({ page: String(page + 1) })}>
+            <ChevronRightIcon fontSize="small" />
+          </IconButton>
+        </Stack>
+      )}
+    </Stack>
+  );
+}

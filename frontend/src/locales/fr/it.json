@@ -1788,6 +1788,7 @@
         "instances": "Instances",
         "servers": "Serveurs",
         "interfaces": "Interfaces",
+        "legs": "Tronçons",
         "technical": "Technique et support",
         "relations": "Relations",
         "knowledge": "Connaissances",
@@ -2248,6 +2249,50 @@
         "blockedInstanceEmptied": "La restriction de sociétés d'une instance d'interface serait vidée. Retirez d'abord la restriction ou l'instance.",
         "blockedInstanceScope": "Retirer la société change les sociétés d'instances d'interface, ce que votre accès ne permet pas.",
         "blockedOther": "Un élément empêche ce retrait."
+      },
+      "legs": {
+        "search": "Rechercher dans les tronçons",
+        "count_one": "{{count}} tronçon",
+        "count_other": "{{count}} tronçons",
+        "side": {
+          "label": "Sens",
+          "all": "Tous les sens",
+          "source": "Vers le middleware",
+          "target": "Depuis le middleware"
+        },
+        "columns": {
+          "name": "Nom",
+          "kind": "Genre",
+          "application": "Application métier",
+          "interfaces": "Interfaces",
+          "instances": "Instances"
+        },
+        "kind": {
+          "definition": "Demi-interface",
+          "private": "Tronçon privé"
+        },
+        "details": "Détail de {{name}}",
+        "configurations": "Configurations partagées",
+        "use": "Usage",
+        "usages_one": "{{count}} usage",
+        "usages_other": "{{count}} usages",
+        "unused": "Inutilisée",
+        "bindings": "Liaisons privées",
+        "interface": "Interface",
+        "attachedWithoutBinding": "Interfaces rattachées sans liaison",
+        "nothing": "Aucune configuration partagée ni liaison.",
+        "outside": "Rattachement {{environment}}, utilise un déploiement {{used}}",
+        "empty": "Aucun tronçon pour le moment.",
+        "noMatch": "Aucun tronçon ne correspond à ces filtres.",
+        "withheld": "Tronçons non lisibles avec vos droits.",
+        "loadFailed": "Les tronçons n'ont pas pu être chargés.",
+        "invalid": "Ces filtres ne peuvent pas être lus.",
+        "range": "{{from}} à {{to}} sur {{total}}",
+        "previousPage": "Page précédente",
+        "nextPage": "Page suivante",
+        "export": "Exporter le registre",
+        "exportHint": "Le fichier contient les interfaces entières de ce middleware et se réimporte tel quel.",
+        "exportFailed": "Le registre n'a pas pu être exporté."
       }
     },
     "asset": {

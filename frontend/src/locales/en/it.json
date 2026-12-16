@@ -1788,6 +1788,7 @@
         "instances": "Instances",
         "servers": "Servers",
         "interfaces": "Interfaces",
+        "legs": "Legs",
         "technical": "Technical & support",
         "relations": "Relations",
         "knowledge": "Knowledge",
@@ -2248,6 +2249,50 @@
         "blockedInstanceEmptied": "The company restriction of an interface instance would be left empty. Remove the restriction or the instance first.",
         "blockedInstanceScope": "Removing the company changes the companies of interface instances, which your access does not allow.",
         "blockedOther": "Something prevents this removal."
+      },
+      "legs": {
+        "search": "Search the legs",
+        "count_one": "{{count}} leg",
+        "count_other": "{{count}} legs",
+        "side": {
+          "label": "Direction",
+          "all": "All directions",
+          "source": "To the middleware",
+          "target": "From the middleware"
+        },
+        "columns": {
+          "name": "Name",
+          "kind": "Kind",
+          "application": "Business application",
+          "interfaces": "Interfaces",
+          "instances": "Instances"
+        },
+        "kind": {
+          "definition": "Half-interface",
+          "private": "Private leg"
+        },
+        "details": "Details of {{name}}",
+        "configurations": "Shared configurations",
+        "use": "Use",
+        "usages_one": "{{count}} usage",
+        "usages_other": "{{count}} usages",
+        "unused": "Unused",
+        "bindings": "Private bindings",
+        "interface": "Interface",
+        "attachedWithoutBinding": "Interfaces attached without binding",
+        "nothing": "No shared configuration and no binding.",
+        "outside": "Environment {{environment}}, uses a {{used}} deployment",
+        "empty": "No leg yet.",
+        "noMatch": "No leg matches these filters.",
+        "withheld": "Legs not readable with your access.",
+        "loadFailed": "The legs could not be loaded.",
+        "invalid": "These filters cannot be read.",
+        "range": "{{from}} to {{to}} of {{total}}",
+        "previousPage": "Previous page",
+        "nextPage": "Next page",
+        "export": "Export the register",
+        "exportHint": "The file holds the whole interfaces of this middleware and can be imported again as is.",
+        "exportFailed": "The register could not be exported."
       }
     },
     "asset": {
