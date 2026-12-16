@@ -70,6 +70,43 @@ const LABELS: Record<AiDeleteEntityType, string> = {
 /** Between the two environments of a shared configuration that crosses them. */
 export const ENVIRONMENT_ARROW = ' → ';
 
+/**
+ * The shared configurations the bindings of an interface, or of one of its instances (`scope`), use:
+ * kept with the usages left outside it, or left without any. By name, then environment in the screen's
+ * order (the source's, then the target's); two that would read the same are told apart by the
+ * applications of their deployments. Environments stay codes, worded at the presentation.
+ */
+export async function readSharedConfigUsages(
+  context: AiExecutionContextWithManager, scope: 'interface_id' | 'interface_instance_id', id: string,
+): Promise<Pick<AiInterfaceDeleteSharing, 'configs_kept' | 'configs_unused'>> {
+  const rows: Array<{ name: string; source: string; target: string; usages: number; source_app: string; target_app: string }> = await context.manager.query(
+    `SELECT s.name, src.environment AS source, dst.environment AS target, sa.name AS source_app, ta.name AS target_app,
+            (SELECT count(*)::int FROM interface_bindings o
+              WHERE o.tenant_id = c.tenant_id AND o.shared_config_id = c.id AND o.${scope} IS DISTINCT FROM $2) AS usages
+       FROM interface_shared_configs c
+       JOIN interface_shared_legs s ON s.tenant_id = c.tenant_id AND s.id = c.shared_leg_id
+       JOIN app_instances src ON src.tenant_id = c.tenant_id AND src.id = c.source_instance_id
+       JOIN app_instances dst ON dst.tenant_id = c.tenant_id AND dst.id = c.target_instance_id
+       JOIN applications sa ON sa.tenant_id = src.tenant_id AND sa.id = src.application_id
+       JOIN applications ta ON ta.tenant_id = dst.tenant_id AND ta.id = dst.application_id
+      WHERE c.tenant_id = $1 AND c.id IN (SELECT b.shared_config_id FROM interface_bindings b
+                                           WHERE b.tenant_id = $1 AND b.${scope} = $2 AND b.shared_config_id IS NOT NULL)
+      ORDER BY lower(s.name), lower(sa.name), lower(ta.name), c.id`, [context.tenantId, id]);
+  const configs = rows.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+    || environmentRank(a.source) - environmentRank(b.source) || environmentRank(a.target) - environmentRank(b.target));
+  const label = (config: (typeof configs)[number]) => `${config.name}|${config.source}|${config.target}`;
+  const out: Pick<AiInterfaceDeleteSharing, 'configs_kept' | 'configs_unused'> = { configs_kept: [], configs_unused: [] };
+  for (const config of configs) {
+    // A configuration across environments names both (`ENVIRONMENT_ARROW`), each worded at the presentation.
+    const environment = config.source === config.target ? config.source : `${config.source}${ENVIRONMENT_ARROW}${config.target}`;
+    const twin = configs.filter((other) => label(other) === label(config)).length > 1;
+    const entry = { name: config.name, environment, ...(twin ? { applications: `${config.source_app}${ENVIRONMENT_ARROW}${config.target_app}` } : {}) };
+    if (config.usages > 0) out.configs_kept.push({ ...entry, usages: Number(config.usages) });
+    else out.configs_unused.push(entry);
+  }
+  return out;
+}
+
 /** The object type a task of a line of either nature carries (`spend/item-delete-cleanup.ts`). */
 const TASK_OBJECT_TYPE = 'spend_item';
 
@@ -736,19 +773,6 @@ export class AiDeleteMutationSupportService {
     if (!Features.INTERFACE_TARGET_MODEL) return null;
     const [row] = await context.manager.query(
       `SELECT
-         ARRAY(SELECT json_build_array(s.name, src.environment, dst.environment,
-                        (SELECT count(*)::int FROM interface_bindings o
-                          WHERE o.tenant_id = c.tenant_id AND o.shared_config_id = c.id AND o.interface_id <> $2),
-                        sa.name, ta.name)
-                 FROM interface_shared_configs c
-                 JOIN interface_shared_legs s ON s.tenant_id = c.tenant_id AND s.id = c.shared_leg_id
-                 JOIN app_instances src ON src.tenant_id = c.tenant_id AND src.id = c.source_instance_id
-                 JOIN app_instances dst ON dst.tenant_id = c.tenant_id AND dst.id = c.target_instance_id
-                 JOIN applications sa ON sa.tenant_id = src.tenant_id AND sa.id = src.application_id
-                 JOIN applications ta ON ta.tenant_id = dst.tenant_id AND ta.id = dst.application_id
-                WHERE c.tenant_id = $1 AND c.id IN (SELECT b.shared_config_id FROM interface_bindings b
-                                                     WHERE b.tenant_id = $1 AND b.interface_id = $2 AND b.shared_config_id IS NOT NULL)
-                ORDER BY lower(s.name), lower(sa.name), lower(ta.name), c.id) AS configs,
          ARRAY(SELECT s.name FROM interface_shared_legs s
                 WHERE s.tenant_id = $1
                   AND s.id IN (SELECT l.shared_leg_id FROM interface_legs l
@@ -761,24 +785,9 @@ export class AiDeleteMutationSupportService {
     const titles = await readInterfaceInstanceTitles(context.manager, context.tenantId, [interfaceId]);
     const sharing: AiInterfaceDeleteSharing = {
       instances: [...titles.values()].map(({ environment, name, unnamed }) => ({ environment, name, ...(unnamed === undefined ? {} : { unnamed }) })),
-      configs_kept: [],
-      configs_unused: [],
+      ...await readSharedConfigUsages(context, 'interface_id', interfaceId),
       legs_unused: (row?.legs ?? []).map(String),
     };
-    // By name, then environment in the screen's order (the source's, then the target's).
-    const configs = ((row?.configs ?? []) as Array<[string, string, string, number, string, string]>)
-      .map(([name, source, target, usages, sourceApp, targetApp]) => ({ name, source, target, usages: Number(usages), applications: `${sourceApp}${ENVIRONMENT_ARROW}${targetApp}` }))
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
-        || environmentRank(a.source) - environmentRank(b.source) || environmentRank(a.target) - environmentRank(b.target));
-    const label = (config: (typeof configs)[number]) => `${config.name}|${config.source}|${config.target}`;
-    for (const config of configs) {
-      // A configuration across environments names both (`ENVIRONMENT_ARROW`), each worded at the presentation.
-      const environment = config.source === config.target ? config.source : `${config.source}${ENVIRONMENT_ARROW}${config.target}`;
-      const twin = configs.filter((other) => label(other) === label(config)).length > 1;
-      const entry = { name: config.name, environment, ...(twin ? { applications: config.applications } : {}) };
-      if (config.usages > 0) sharing.configs_kept.push({ ...entry, usages: config.usages });
-      else sharing.configs_unused.push(entry);
-    }
     const empty = !sharing.instances.length && !sharing.configs_kept.length && !sharing.configs_unused.length && !sharing.legs_unused.length;
     return empty ? null : sharing;
   }

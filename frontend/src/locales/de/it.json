@@ -346,7 +346,8 @@
       },
       "serverCount_one": "{{count}} Server",
       "serverCount_other": "{{count}} Server",
-      "empty": "Noch keine Verbindungen."
+      "empty": "Noch keine Verbindungen.",
+      "notReadable": "Nicht lesbar"
     },
     "endOfSupport": {
       "title": "Supportende",
@@ -786,7 +787,9 @@
         "dataCategory": "Datenkategorie",
         "containsPii": "Enthält PII",
         "envCoverage": "Umgebungsabdeckung",
-        "bindings": "Bindungen"
+        "bindings": "Bindungen",
+        "instances": "Instanzen",
+        "halfInterfaces": "Halbschnittstellen"
       },
       "duplicated": "Schnittstelle dupliziert als „{{name}}“",
       "thisInterface": "diese Schnittstelle",
@@ -807,7 +810,13 @@
       "duplicateInstancesChanged": "Die Instanzen dieser Schnittstelle haben sich inzwischen geändert. Schließen Sie dieses Fenster und öffnen Sie es erneut.",
       "duplicateNotSelected": "Nicht kopiert (nicht ausgewählt)",
       "duplicateUnassigned_one": "{{count}} Bindung ohne Instanz in {{environment}}",
-      "duplicateUnassigned_other": "{{count}} Bindungen ohne Instanz in {{environment}}"
+      "duplicateUnassigned_other": "{{count}} Bindungen ohne Instanz in {{environment}}",
+      "exportErrors": {
+        "exportTooLarge": "Diese Schnittstellen haben zu viele Zeilen für eine Datei.",
+        "exportForbidden": "Ihr Zugriff erlaubt den Export dieser Schnittstellen nicht.",
+        "exportFailed": "Die Schnittstellen konnten nicht exportiert werden.",
+        "invalid": "Diese Auswahl von Instanzen kann nicht gelesen werden."
+      }
     },
     "locations": {
       "title": "Standorte",
@@ -868,7 +877,8 @@
         "server": "Server"
       },
       "hiddenMembers_one": "{{count}} weiteres Mitglied",
-      "hiddenMembers_other": "{{count}} weitere Mitglieder"
+      "hiddenMembers_other": "{{count}} weitere Mitglieder",
+      "interfaceUsage": "Abschnitt: {{leg}} · Instanz: {{instance}}"
     },
     "administrationView": {
       "tabs": {
@@ -2293,7 +2303,7 @@
         "previousPage": "Vorherige Seite",
         "nextPage": "Nächste Seite",
         "export": "Register exportieren",
-        "exportHint": "Die Datei enthält alle Schnittstellen dieser Middleware, unabhängig von Suche und Richtung.",
+        "exportHint": "Die Datei enthält die Schnittstellen dieser Middleware, die die Auswahl der Instanzen behält, unabhängig von Suche und Richtung.",
         "exportFailed": "Das Register konnte nicht exportiert werden.",
         "exportTooLarge": "Das Register hat zu viele Zeilen für eine Datei.",
         "exportGone": "Diese Middleware existiert nicht mehr.",
@@ -2937,7 +2947,14 @@
         "hops_other": "ihren {{count}} Hops",
         "messageWithHops": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}.",
         "messageWithBindingsAndHops_one": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}, und von {{count}} Schnittstellen-Bindung getrennt. Die Schnittstellen selbst werden nicht gelöscht.",
-        "messageWithBindingsAndHops_other": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}, und von {{count}} Schnittstellen-Bindungen getrennt. Die Schnittstellen selbst werden nicht gelöscht."
+        "messageWithBindingsAndHops_other": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}, und von {{count}} Schnittstellen-Bindungen getrennt. Die Schnittstellen selbst werden nicht gelöscht.",
+        "messageWithUsages_one": "Diese Verbindung wird dauerhaft gelöscht und von {{count}} Schnittstellennutzung getrennt ({{interfaces}}). Die Schnittstellen selbst werden nicht gelöscht.",
+        "messageWithUsages_other": "Diese Verbindung wird dauerhaft gelöscht und von {{count}} Schnittstellennutzungen getrennt ({{interfaces}}). Die Schnittstellen selbst werden nicht gelöscht.",
+        "messageWithUsagesAndHops_one": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}, und von {{count}} Schnittstellennutzung getrennt ({{interfaces}}). Die Schnittstellen selbst werden nicht gelöscht.",
+        "messageWithUsagesAndHops_other": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}, und von {{count}} Schnittstellennutzungen getrennt ({{interfaces}}). Die Schnittstellen selbst werden nicht gelöscht.",
+        "interfaces_one": "{{count}} Schnittstelle",
+        "interfaces_other": "{{count}} Schnittstellen",
+        "withheldLinks": "Schnittstellen mit Ihren Rechten nicht lesbar: etwaige Verknüpfungen zu ihnen werden ebenfalls entfernt."
       },
       "discardDialog": {
         "title": "Verbindungsentwurf verwerfen",
@@ -2990,6 +3007,12 @@
         "selected_one": "{{count}} Bindung ausgewählt",
         "selected_other": "{{count}} Bindungen ausgewählt",
         "selectHint": "Wählen Sie eine oder mehrere Schnittstellen-Bindungen aus, die mit dieser Verbindung verknüpft werden sollen."
+      },
+      "interfaceLinks": {
+        "sharedConfiguration_one": "Gemeinsame Konfiguration · {{count}} Nutzung",
+        "sharedConfiguration_other": "Gemeinsame Konfiguration · {{count}} Nutzungen",
+        "sharedConfigurationUnused": "Gemeinsame Konfiguration · ungenutzt",
+        "changeInEnvironments": "Im Tab Umgebungen der Schnittstelle ändern"
       },
       "path": {
         "title_one": "Netzwerkpfad ({{count}} Hop)",
@@ -3926,6 +3949,20 @@
       },
       "actionsHeader": "Aktionen",
       "menuLabel": "Aktionen für den Abschnitt {{leg}}"
+    },
+    "interfaceSelection": {
+      "button": "Instanzen",
+      "buttonCount": "Instanzen ({{count}})",
+      "clear": "Auswahl der Instanzen löschen",
+      "environment": "Umgebung der Instanz",
+      "allEnvironments": "Alle",
+      "usedEnvironment": "Nutzt eine Bereitstellung in",
+      "anyEnvironment": "Beliebig",
+      "outside": "Nutzt eine andere Umgebung als die eigene",
+      "crossing": "Wechsel zwischen Umgebungen",
+      "counted": "Gezählt über die Instanzen, die das Menü Instanzen behält",
+      "invalid": "Diese Auswahl von Instanzen kann nicht gelesen werden.",
+      "linksWithheld": "Die Datei enthält keine Netzwerkverbindung: Ihr Zugriff umfasst die Infrastruktur nicht."
     }
   },
   "enums": {

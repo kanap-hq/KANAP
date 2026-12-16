@@ -755,6 +755,11 @@ export const AI_NAMED_CHILD_FIELDS: Readonly<Record<string, Readonly<Record<stri
   interfaces: {
     legs: { integration_pattern: one(L.interfacePattern), data_format: one(L.interfaceFormat) },
     data_residency: { country_iso: one(L.country) },
+    // The target model's detail (`ai-interface-detail.ts`): absent with it off, so nothing is named.
+    interface_instances: { environment: one(L.environment), lifecycle: one(L.lifecycle), used_environments: many(L.environment) },
+    interface_instance_bindings: {
+      leg_type: one(L.legType), source_environment: one(L.environment), target_environment: one(L.environment), status: one(L.lifecycle),
+    },
   },
   interface_shared_legs: {
     configurations: {
