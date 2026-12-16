@@ -10,6 +10,8 @@ import { assert, assertSucceeded, describe, pgCode, progress, runRaceSpecs, sett
 // command's preview first, which takes the command's locks in its own order; the first party pauses holding them, the
 // second waits; once let go, neither ends in a deadlock (40P01). The screen first: the approval is refused in the card's
 // sentence and writes nothing. The approval first: it writes, then the screen writes on top or is refused cleanly.
+// The same for a shared configuration: changed for all by the screen while a card changing it is approved; a network
+// link added to it by the screen while a card deleting it is approved.
 
 process.env.AI_CHAT_ENABLED = 'true';
 process.env.AI_SETTINGS_ENABLED = 'true';
@@ -62,6 +64,14 @@ async function world(race: Race) {
     const definition = (name: string) => one(runner, `INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id,
       trigger_type, integration_pattern, data_format) VALUES ($1, $2, 'extract', $3, $4, 'scheduled', 'etl_batch', 'json') RETURNING id`, [tenantId, name, apps[0], apps[1]]);
     const [feed, spare] = [await definition('ERP feed'), await definition('Spare')];
+    const deployment = (app: string, environment: string) => one(runner, 'INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, $3) RETURNING id',
+      [tenantId, app, environment]);
+    const config = async (environment: string) => one(runner, `INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, status)
+      VALUES ($1, $2, $3, $4, 'active') RETURNING id`, [tenantId, spare, await deployment(apps[0], environment), await deployment(apps[1], environment)]);
+    const [spareProd, spareQa] = [await config('prod'), await config('qa')];
+    const bus = await one(runner, `INSERT INTO connections (tenant_id, connection_reference, name, topology, risk_mode) VALUES ($1, 'CON-1', 'Bus', 'server_to_server', 'manual') RETURNING id`,
+      [tenantId]);
+    const ends = (environment: string) => ({ source: { application: `ERP ${tag}`, environment }, target: { application: `Hub ${tag}`, environment } });
     const legA = await intf('Movements');
     const legB = await intf('Orders');
     await runner.query(`UPDATE interface_legs SET shared_leg_id = $2, trigger_type = NULL, integration_pattern = NULL, data_format = NULL WHERE tenant_id = $1 AND id = $3`,
@@ -72,7 +82,9 @@ async function world(race: Race) {
       return { id: randomUUID(), target_entity_id: prepared.targetEntityId, mutation_input: prepared.mutationInput, current_values: prepared.currentValues, error_message: null };
     };
     return {
-      userId, feed, spare, legB,
+      userId, feed, spare, legB, spareProd, spareQa, bus,
+      configUpdate: await card({ action: 'update_shared_config', middleware: `Hub ${tag}`, half_interface: 'Spare', ...ends('prod'), env_job_name: 'nightly' }),
+      configDelete: await card({ action: 'delete_shared_config', middleware: `Hub ${tag}`, half_interface: 'Spare', ...ends('qa') }),
       update: await card({ action: 'update_shared_leg', middleware: `Hub ${tag}`, half_interface: 'ERP feed', name: 'ERP stream' }),
       delete: await card({ action: 'delete_shared_leg', middleware: `Hub ${tag}`, half_interface: 'Spare' }),
     };
@@ -87,14 +99,15 @@ async function screen(manager: EntityManager, tenantId: string, userId: string, 
   return changes.apply({ command, fingerprint: preview.fingerprint }, reader, { manager });
 }
 
-/** The screen and the approval on two connections, the first pausing once it holds the half-interface's lock. */
-async function window(race: Race, w: Awaited<ReturnType<typeof world>>, order: 'screen' | 'approval', card: unknown, command: Record<string, unknown>) {
+/** The screen and the approval on two connections, the first pausing once it holds the lock of the shared resource (`table`). */
+async function window(race: Race, w: Awaited<ReturnType<typeof world>>, order: 'screen' | 'approval', card: unknown, command: Record<string, unknown>,
+  table = 'interface_shared_legs') {
   const tab = await race.open('the Legs tab');
   const approval = await race.open('the approval');
   const write = (manager: EntityManager) => screen(manager, race.tenantId, w.userId, command);
   const approve = (manager: EntityManager) => operation.executePreview(context(race.tenantId, w.userId, manager), card);
   const [first, second] = order === 'screen' ? [tab, approval] : [approval, tab];
-  const held = race.gate(first, { label: 'lock the half-interface', when: 'after', match: sql.lockOn('interface_shared_legs') });
+  const held = race.gate(first, { label: `lock ${table}`, when: 'after', match: sql.lockOn(table) });
   const work1 = race.start(first, order === 'screen' ? write : approve);
   const paused = await progress(work1, { party: first, gate: held });
   assert.equal(paused, 'gated', `harness: the first party must pause holding its locks${paused === 'settled' ? ` (${describe(await settle(work1))})` : ''}`);
@@ -145,6 +158,37 @@ async function attachedWhileDeleted(order: 'screen' | 'approval') {
   });
 }
 
+/** A card changing the job name of "Spare"'s Prod configuration, and the screen changing its notes for all (a value the card does not show). */
+async function configChangedForAll(order: 'screen' | 'approval') {
+  await withRace(`shared-config-update-${order}`, async (race) => {
+    const w = await world(race);
+    const done2 = await window(race, w, order, w.configUpdate, { operation: 'update_shared_config', shared_config_id: w.spareProd, env_notes: 'checked' });
+    const [row] = await race.read('SELECT env_job_name, env_notes FROM interface_shared_configs WHERE id = $1', [w.spareProd]);
+    if (order === 'approval') {
+      assertSucceeded(done2, 'the screen, after the approval');
+      assert.deepEqual([row.env_job_name, row.env_notes], ['nightly', 'checked'], 'both wrote, the card what it showed');
+    } else {
+      assert.deepEqual([row.env_job_name, row.env_notes], [null, 'checked'], 'only the screen wrote');
+    }
+  });
+}
+
+/** A card deleting "Spare"'s QA configuration, and the screen adding a network link to it. */
+async function linkedWhileDeleted(order: 'screen' | 'approval') {
+  await withRace(`shared-config-delete-${order}`, async (race) => {
+    const w = await world(race);
+    const done2 = await window(race, w, order, w.configDelete, { operation: 'create_shared_link', shared_config_id: w.spareQa, connection_id: w.bus }, 'interface_shared_configs');
+    const configs = await race.read('SELECT id FROM interface_shared_configs WHERE id = $1', [w.spareQa]);
+    const links = await race.read('SELECT id FROM interface_connection_links WHERE shared_config_id = $1', [w.spareQa]);
+    if (order === 'approval') {
+      assert.ok(!done2.ok, `the screen finds the configuration gone: ${describe(done2)}`);
+      assert.deepEqual([configs.length, links.length], [0, 0], 'deleted, nothing linked');
+    } else {
+      assert.deepEqual([configs.length, links.length], [1, 1], 'linked, nothing deleted');
+    }
+  });
+}
+
 void (async () => {
   const { AppModule } = require('../../app.module');
   const { Features } = require('../../config/features');
@@ -160,6 +204,10 @@ void (async () => {
       ['the same, the approval first: both write, no deadlock', () => changedForAll('approval')],
       ['an interface attached to a half-interface while a card deleting it is approved, the screen first: refused', () => attachedWhileDeleted('screen')],
       ['the same, the approval first: deleted, the screen refused, no deadlock', () => attachedWhileDeleted('approval')],
+      ['a shared configuration changed for all by the screen while a card changing it is approved, the screen first: refused', () => configChangedForAll('screen')],
+      ['the same, the approval first: both write, no deadlock', () => configChangedForAll('approval')],
+      ['a link added to a shared configuration while a card deleting it is approved, the screen first: refused', () => linkedWhileDeleted('screen')],
+      ['the same, the approval first: deleted, the screen refused, no deadlock', () => linkedWhileDeleted('approval')],
     ]);
   } finally {
     await app.close();
