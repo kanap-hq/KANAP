@@ -49,6 +49,8 @@ export const interfaceSharedLegsRegistry: AiEntityFilterRegistry = {
       description: 'A middleware by its APP-n or its exact name: lists its inventory, as the Legs tab of its page, its half-interfaces and the private '
         + 'legs of interfaces that run through it (`kind`), paged with its total. Only leg_type, business_application (one application, by APP-n '
         + 'or exact name) and q narrow it, in the order of the tab; aggregate_entities does not group it.',
+      acceptedValueKind: 'application_reference_or_exact_name',
+      examples: ['APP-4', 'SAP PI'],
       sortable: false,
       groupable: false,
     },

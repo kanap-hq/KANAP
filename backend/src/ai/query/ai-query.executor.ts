@@ -172,9 +172,9 @@ import {
   type AiContributorRow,
 } from './ai-contributors.query';
 import {
-  AI_SHARED_LEG_NOTE, aiSharedLegDetail, aiSharedLegIdByName, aiSharedLegOpts, listAiSharedLegs, readAiSharedLegs, type AiSharedLegRow,
+  AI_SHARED_LEG_NOTE, aiSharedLegDetail, aiSharedLegIdByName, aiSharedLegOpts, listAiSharedLegs, searchAiSharedLegs, type AiSharedLegRow,
 } from './ai-interface-shared-legs.query';
-import { AI_LEG_INVENTORY_NOTE, listAiMiddlewareLegInventory } from './ai-middleware-leg-inventory.query';
+import { listAiMiddlewareLegInventory } from './ai-middleware-leg-inventory.query';
 import {
   AI_AXIS_VALUES_NOTE,
   aiAxisLinks,
@@ -1835,8 +1835,8 @@ export class AiQueryExecutor {
       const found = await listAiWorkingDayCalendars(services, {}, opts, true);
       rows = found.items.map((row) => ({ code: row.code, name: row.name, item: this.mapWorkingDayCalendar(row) }));
     } else if (entityType === 'interface_shared_legs') {
-      // A half-interface by its name, with the target model on only (`AiEntityService.searchAll`).
-      rows = (await readAiSharedLegs(await aiSharedLegOpts(context, this.policy))).map((row) => ({ code: '', name: row.name, item: this.mapSharedLeg(row) }));
+      // A half-interface by its name, with the target model on only (`AiEntityService.searchAll`): one bounded statement, no count.
+      return { ...await searchAiSharedLegs(await aiSharedLegOpts(context, this.policy), words, rest, limit), named };
     } else if (entityType === 'contributors') {
       const { services, opts } = await this.contributorServices(context, checked);
       const found = await readContributors(services, opts);
@@ -3105,7 +3105,6 @@ export class AiQueryExecutor {
       const truncated = rest.total > ((at - 1) * size + items.length);
       return {
         ...rest,
-        ...(items.length ? { inventory_note: AI_LEG_INVENTORY_NOTE } : {}),
         items,
         page: at,
         limit: size,

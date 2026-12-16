@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { readMiddlewareLegInventory, type MiddlewareLegLine } from '../../interfaces/interface-application-read';
 import type { AiEntitySummaryDto } from '../ai.types';
-import type { AiSharedLegOpts } from './ai-interface-shared-legs.query';
+import { AI_TEXT_CUT, cutText, type AiSharedLegOpts } from './ai-interface-shared-legs.query';
 
 /**
  * The inventory of a middleware for Kad and the MCP server: the list of `interface_shared_legs` given `inventory_of`
@@ -44,15 +44,29 @@ async function oneApplication(opts: AiSharedLegOpts, field: string, value: strin
 
 const text = (filter: any) => String(filter?.filter ?? '').trim();
 
-/** A row of the inventory as a list item: the definition by its id, a private leg by its interface. */
+/**
+ * The designation of a private leg: its interface, and the middleware on the side the leg reaches it from, with no code
+ * (`INT-12 → middleware` for an extract, `middleware → INT-12` for a load).
+ */
+export function privateLegDesignation(reference: string, side: 'source' | 'target'): string {
+  return side === 'source' ? `${reference} → middleware` : `middleware → ${reference}`;
+}
+
+/**
+ * A row of the inventory as a list item: the definition by its id, a private leg by its interface. The names are cut
+ * to a fixed length, said in the row (`names_cut`): a row never outgrows a page.
+ */
 function inventoryItem(line: MiddlewareLegLine, references: Map<string, string | null>): AiEntitySummaryDto {
   const legType = line.side === 'source' ? 'extract' : 'load';
   const reference = line.interface?.interface_reference ?? null;
+  const label = cutText(line.kind === 'definition' ? line.shared_leg_name ?? '' : line.interface?.name ?? '');
+  const business = cutText(line.business_application?.name ?? null);
+  const cut = [...(label.cut ? ['label'] : []), ...(business.cut ? ['business_application'] : [])];
   return {
     type: 'interface_shared_legs',
-    id: line.shared_leg_id ?? `${reference ?? line.interface?.name ?? ''} ${legType}`,
+    id: line.shared_leg_id ?? privateLegDesignation(reference ?? label.text ?? '', line.side),
     ref: line.kind === 'private_leg' ? reference : null,
-    label: line.kind === 'definition' ? line.shared_leg_name ?? '' : line.interface?.name ?? '',
+    label: label.text ?? '',
     status: null,
     summary: null,
     created_at: null,
@@ -61,13 +75,14 @@ function inventoryItem(line: MiddlewareLegLine, references: Map<string, string |
       kind: line.kind,
       leg_type: legType,
       ...(line.kind === 'private_leg' ? { interface_reference: reference } : {}),
-      business_application: line.business_application?.name ?? null,
+      business_application: business.text,
       business_application_reference: line.business_application ? references.get(line.business_application.id) ?? null : null,
       interface_count: line.interface_count,
       interface_instance_count: line.interface_instance_count,
       usage_count: line.usage_count,
       flow_count: line.flow_count,
       ...(line.kind === 'definition' ? { configuration_count: line.configurations.length } : {}),
+      ...(cut.length ? { names_cut: `${cut.join(' and ')} cut to their first ${AI_TEXT_CUT} characters: the full name is on the screen.` } : {}),
     },
   };
 }
@@ -96,7 +111,7 @@ export async function listAiMiddlewareLegInventory(opts: AiSharedLegOpts, query:
     return { items: [], total: 0, page, limit, unmatched_note: `No application has the reference or the exact name given in ${unknown.join(' and ')}: `
       + 'nothing was listed. search_all finds an application by a part of its name.' };
   }
-  const legTypes: string[] = filters.leg_type?.values ?? [];
+  const legTypes = [...new Set<string>(filters.leg_type?.values ?? [])];
   const side = legTypes.length === 1 ? (legTypes[0] === 'extract' ? 'source' : 'target') : null;
   const offset = (page - 1) * limit;
   const { items: lines, total } = await readMiddlewareLegInventory(opts.manager, opts.reader.tenantId, opts.reader, middleware.id,
@@ -114,8 +129,13 @@ export async function listAiMiddlewareLegInventory(opts: AiSharedLegOpts, query:
   let kept = Math.max(fit, 1);
   while (kept < items.length && offset % kept) kept -= 1;
   const cut = kept < items.length;
+  const narrowed = !!side || !!business || !!q;
   return {
-    inventory: { middleware: middleware.name, middleware_reference: middleware.reference },
+    inventory: { middleware: cutText(middleware.name).text, middleware_reference: middleware.reference },
+    inventory_note: AI_LEG_INVENTORY_NOTE,
+    ...(total === 0 ? { empty_note: narrowed
+      ? `No row of the inventory of ${middleware.reference ?? 'this application'} matches these filters.`
+      : `No leg runs through ${middleware.reference ?? 'this application'} as a middleware: no half-interface of it, no private leg through it.` } : {}),
     items: items.slice(0, kept),
     total,
     page: cut ? offset / kept + 1 : page,

@@ -7,6 +7,7 @@ import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 import { seedFork, seedTwoSites } from '../../interfaces/__tests__/interface-usage-reference';
 import { readMiddlewareLegInventory, type MiddlewareLegFilters } from '../../interfaces/interface-application-read';
+import { cutText } from '../query/ai-interface-shared-legs.query';
 
 // Kad and the MCP server read the inventory of a middleware (IF08c-2): `interface_shared_legs` given `inventory_of` lists
 // the Legs tab of the application, its half-interfaces and the private legs through it, through `readMiddlewareLegInventory`:
@@ -111,7 +112,7 @@ const serviceReader = (w: World, userId: string) => ({ tenantId: w.tenantId, use
 /** The rows of the service for the same person and filters, as the family names them. */
 async function service(runner: QueryRunner, w: World, page: { limit: number; offset: number }, filters: MiddlewareLegFilters = {}) {
   const { items, total } = await readMiddlewareLegInventory(runner.manager, w.tenantId, serviceReader(w, w.reader.id), w.hub, page, filters);
-  return { total, rows: items.map((line) => [line.kind, line.kind === 'definition' ? line.shared_leg_name : line.interface?.name,
+  return { total, rows: items.map((line) => [line.kind, cutText(line.kind === 'definition' ? line.shared_leg_name : line.interface?.name ?? null).text,
     line.usage_count, line.interface_count, line.interface_instance_count, line.flow_count]) };
 }
 const rows = (result: any) => result.items.map((item: any) => [item.metadata.kind, item.label, item.metadata.usage_count,
@@ -134,8 +135,17 @@ async function testInventory(h: Harness, runner: QueryRunner, w: World) {
     { field: 'business_application', direction: 'asc' }]);
   const archive = all.items[1];
   assert.deepEqual([archive.ref, archive.metadata.interface_reference, archive.metadata.business_application_reference, archive.id],
-    ['INT-15', 'INT-15', w.refs[w.records], 'INT-15 extract']);
+    ['INT-15', 'INT-15', w.refs[w.records], 'INT-15 → middleware']);
+  assert.equal(all.items[0].id, 'middleware → INT-12', 'a load reaches its interface from the middleware');
   assert.match(all.inventory_note, /Legs tab/);
+  // A private leg has no detail of its own: its interface's detail is named, never "search for it".
+  for (const id of [archive.id, 'INT-15']) {
+    await assert.rejects(() => h.tools.execute(c, 'get_entity_detail', { entity_type: FAMILY, entity_id: id }),
+      (error: any) => /^INT-15 is an interface, not a half-interface: .* get_entity_detail on interfaces with INT-15/.test(error?.message), id);
+  }
+  const described: any = await h.tools.execute(c, 'describe_entity_filters', { entity_type: FAMILY });
+  const field = described.fields.find((entry: any) => entry.field === 'inventory_of');
+  assert.deepEqual([field.examples, field.accepted_value_kind], [['APP-4', 'SAP PI'], 'application_reference_or_exact_name']);
   assert.deepEqual(JSON.stringify(all.items.filter((item: any) => item.metadata.kind === 'private_leg')).match(new RegExp(UUID.source, 'gi')), null,
     'a private leg carries no id');
   // Movements: INT-12 and INT-13, three usages; the private load of INT-12 its prod and QA usages.
@@ -148,6 +158,7 @@ async function testInventory(h: Harness, runner: QueryRunner, w: World) {
     [{ leg_type: ['extract'] }, {}, { side: 'source' }],
     [{ leg_type: ['Load'] }, {}, { side: 'target' }],
     [{ leg_type: ['extract', 'load'] }, {}, {}],
+    [{ leg_type: ['extract', 'extract'] }, {}, { side: 'source' }],
     [{ business_application: pharmacy }, {}, { businessApplicationId: w.pharmacy }],
     [{ business_application: 'patient RECORDS' }, {}, { businessApplicationId: w.records }],
     [{}, { q: 'archive' }, { q: 'archive' }],
@@ -169,6 +180,12 @@ async function testInventory(h: Harness, runner: QueryRunner, w: World) {
   assert.deepEqual([unknown.total, unknown.items, unknown.inventory], [0, [], undefined]);
   assert.match(unknown.unmatched_note, /^No application has the reference or the exact name given in inventory_of \(APP-99999\)/);
   assert.match((await list({ business_application: 'Pharm' })).unmatched_note, /business_application \(Pharm\)/);
+  // An application no leg runs through, or filters that keep no row: said in words, the inventory's note kept.
+  const lab: any = await list({ inventory_of: 'Laboratory' });
+  assert.deepEqual([lab.total, lab.empty_note, /Legs tab/.test(lab.inventory_note)],
+    [0, `No leg runs through ${w.refs[w.lab]} as a middleware: no half-interface of it, no private leg through it.`, true]);
+  assert.equal((await list({}, { q: 'nothing like it' })).empty_note, `No row of the inventory of ${hub} matches these filters.`);
+  assert.equal(all.empty_note, undefined);
   const fork = await seedFork(runner, 'load');
   const [{ sequential_id: remote }] = await runner.query(`INSERT INTO applications (tenant_id, name) VALUES ($1, 'Remote hub') RETURNING sequential_id`,
     [fork.tenantId]);
@@ -237,7 +254,10 @@ async function testRights(h: Harness, runner: QueryRunner, w: World) {
   assert.deepEqual(rows(landscape), (await service(runner, w, { limit: 25, offset: 0 })).rows);
 }
 
-/** As many queries for the inventory and the detail with 1 and 30 more private legs and network links. */
+/**
+ * As many queries for the inventory, the detail and the search with 1 and 30 more private legs, shared configurations (each with
+ * a network link) and half-interfaces: no read per row nor per configuration.
+ */
 async function testVolume(h: Harness, runner: QueryRunner, w: World) {
   const c = ctx(runner, w.tenantId, w.reader.id);
   await undone(runner, async () => {
@@ -245,18 +265,31 @@ async function testVolume(h: Harness, runner: QueryRunner, w: World) {
     const add = async (count: number) => {
       for (let i = 0; i < count; i++, n++) {
         await privateExtract(runner, w, w.recordsEnd, `INT-${3000 + n}`, `Volume ${n}`);
-        await w.link(w.northExtract, await w.connection(100 + n));
+        const site = await one(runner, "INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id",
+          [w.tenantId, w.records]);
+        const config = await one(runner, `INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, status)
+          VALUES ($1, $2, $3, $4, 'active') RETURNING id`, [w.tenantId, w.extract, site, w.central]);
+        await w.link(config, await w.connection(100 + n));
+        await runner.query(`INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id,
+          trigger_type, integration_pattern, data_format) VALUES ($1, $2, 'load', $3, $4, 'schedule', 'batch', 'csv')`,
+        [w.tenantId, `Volume feed ${n}`, w.pharmacy, w.hub]);
       }
     };
     const measure = async () => [
       await counted(runner, () => h.executor.execute(c, { entity_type: FAMILY, filters: { inventory_of: 'Hub' }, limit: 50 })),
       await counted(runner, () => h.executor.executeDetail(c, { entity_type: FAMILY, entity_id: w.extract })),
+      await counted(runner, () => h.executor.searchReferenceData(c, FAMILY, 'volume feed', 5)),
     ];
     await add(1);
     const single = await measure();
     await add(29);
-    assert.deepEqual(await measure(), single, 'queries for 1 and 30 more private legs and links');
-    console.log(`  queries (inventory, detail): ${JSON.stringify(single)}`);
+    assert.deepEqual(await measure(), single, 'queries for 1 and 30 more private legs, configurations, links and half-interfaces');
+    console.log(`  queries (inventory, detail, search): ${JSON.stringify(single)}`);
+    const found = await h.executor.searchReferenceData(c, FAMILY, 'volume feed', 5);
+    assert.deepEqual([found.items.length, found.total], [5, 30], 'the search returns its limit and counts every match');
+    const detail = await h.executor.executeDetail(c, { entity_type: FAMILY, entity_id: w.extract });
+    const listed = detail.data.configurations;
+    assert.ok(listed.length > 2 && listed.every((row: any) => typeof row.network_link_count === 'number'), 'the links of every configuration shown');
   });
 }
 
@@ -282,6 +315,7 @@ async function testWorstCase(h: Harness, runner: QueryRunner, w: World) {
         assert.deepEqual([first.returned, first.page_cut_note], [50, undefined]);
         return;
       }
+      assert.ok(first.items.every((item: any) => item.label.length <= 200 && /cut to their first 200/.test(item.metadata.names_cut)));
       assert.ok(first.returned < 50 && first.limit === first.returned && first.truncated, JSON.stringify([first.returned, first.limit]));
       assert.equal(first.page_cut_note, `The page holds its first ${first.limit} rows only, to fit the answer: page 2 with limit ${first.limit} follows.`);
       const next: any = await page({ limit: first.limit, page: 2 });
@@ -293,6 +327,42 @@ async function testWorstCase(h: Harness, runner: QueryRunner, w: World) {
       assert.deepEqual(rows(later), (await service(runner, w, { limit: later.limit, offset: 30 })).rows);
     });
   }
+}
+
+/**
+ * Names nothing bounds: a private leg of 70,000 characters stays within the page; a half-interface whose name and job are
+ * of 20,000 characters, with five links of 1,500 characters on each of 50 configurations, stays within the MCP limit.
+ */
+async function testHugeNames(h: Harness, runner: QueryRunner, w: World) {
+  const c = ctx(runner, w.tenantId, w.reader.id);
+  await undone(runner, async () => {
+    await privateExtract(runner, w, w.recordsEnd, 'INT-9000', `Huge ${'y'.repeat(70_000)}`);
+    const page: any = await h.tools.execute(c, 'query_entities', { entity_type: FAMILY, filters: { inventory_of: 'Hub' } });
+    const huge = page.items.find((item: any) => item.ref === 'INT-9000');
+    assert.deepEqual([huge.label.length, /^label cut to their first 200/.test(huge.metadata.names_cut)], [200, true]);
+    console.log(`  a private leg of 70,000 characters: page of ${JSON.stringify(page).length} characters`);
+    assert.ok(JSON.stringify(page).length < 48_000);
+
+    await runner.query('UPDATE interface_shared_legs SET name = $3, job_name = $4 WHERE tenant_id = $1 AND id = $2',
+      [w.tenantId, w.extract, `Movements ${'n'.repeat(20_000)}`, 'j'.repeat(20_000)]);
+    for (let n = 0; n < 50; n++) {
+      const site = await one(runner, "INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id",
+        [w.tenantId, w.records]);
+      const config = await one(runner, `INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, status)
+        VALUES ($1, $2, $3, $4, 'active') RETURNING id`, [w.tenantId, w.extract, site, w.central]);
+      for (let k = 0; k < 5; k++) await w.link(config, await w.connection(500 + n * 5 + k, `${'c'.repeat(1_500)} ${n}-${k}`));
+    }
+    const detail: any = await h.tools.execute(c, 'get_entity_detail', { entity_type: FAMILY, entity_id: w.extract });
+    const text = JSON.stringify(detail);
+    console.log(`  a detail with a name and a job of 20,000 characters, 52 configurations of five links of 1,500: ${text.length} characters, `
+      + `${detail.data.configurations.length} configurations listed`);
+    assert.ok(text.length < 48_000, String(text.length));
+    assert.deepEqual([detail.entity.label.length, detail.data.name.length, detail.data.job_name.length], [200, 200, 200]);
+    assert.match(detail.data.names_cut, /^name, job_name cut to their first 200 characters/);
+    const linked = detail.data.configurations.find((row: any) => row.network_link_count === 5);
+    assert.ok(linked.network_links.every((link: any) => link.connection.length <= 80));
+    assert.ok(detail.data.configurations.length >= 10, 'the links leave room for the configurations');
+  });
 }
 
 /** With the model off, the inventory is refused as the family, and search_all names no half-interface. */
@@ -320,6 +390,7 @@ async function run() {
       ['the rights of the routes', testRights],
       ['as many queries for 1 and 30 more', testVolume],
       ['the worst pages within the MCP limit', testWorstCase],
+      ['names nothing bounds, cut and said', testHugeNames],
     ] as const) {
       await scenario(h, runner, w);
       console.log(`ok - ${name}`);
