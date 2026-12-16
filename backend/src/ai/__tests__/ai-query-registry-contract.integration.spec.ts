@@ -58,7 +58,7 @@ process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
  */
 const IN_MEMORY_FAMILIES = new Set([
   'support_gaps', 'support_deadlines', 'roles', 'role_permissions', 'data_access', 'chargeback', 'chargeback_lines',
-  'cost_centers', 'working_day_calendars', 'analytics_axes', 'exchange_rates', 'contributors',
+  'cost_centers', 'working_day_calendars', 'analytics_axes', 'exchange_rates', 'contributors', 'interface_shared_legs',
 ]);
 
 /**
@@ -243,6 +243,12 @@ async function seedTenant(runner: QueryRunner): Promise<Seed> {
                              integration_route_type, interface_reference, created_at, updated_at)
      VALUES ($1, $2, 'Contract', $3, $4, 'master_data', 'direct', $5, $6, $6)`,
     [tenantId, `Interface ${n}`, rows.applications.older, rows.applications.newer, `INT-${n}`, at]));
+  // Two half-interfaces of the first application through the second, created a year apart.
+  await pair('interface_shared_legs', (n, at) => insertId(runner,
+    `INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type,
+                                        integration_pattern, data_format, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, 'schedule', 'batch', 'csv', $6, $6)`,
+    [tenantId, `Half-interface ${n}`, n === 1 ? 'extract' : 'load', rows.applications.older, rows.applications.newer, at]));
   await pair('connections', (n, at) => insertId(runner,
     `INSERT INTO connections (tenant_id, name, topology, connection_reference, created_at, updated_at) VALUES ($1, $2, 'server_to_server', $3, $4, $4)`,
     [tenantId, `Connection ${n}`, `CONN-${n}`, at]));
