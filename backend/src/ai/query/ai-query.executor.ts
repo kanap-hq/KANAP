@@ -52,6 +52,7 @@ import {
 } from '../ai.types';
 import { adaptFilters } from './ai-filter.adapter';
 import { AI_INTERFACE_LIST_NOTE, aiInterfaceSelectionRefusal, aiInterfaceTargetRead, readKeptInstanceEnvironments } from './ai-interface-instances';
+import { aiInterfaceInstancesDetail } from './ai-interface-detail';
 import { invalidFilterResult } from './ai-filter-description.util';
 import { aiTaskReadOptions, normalizeTaskPersonFilters } from './ai-task-read';
 import {
@@ -4330,7 +4331,11 @@ export class AiQueryExecutor {
       const companies = await this.interfaceCompaniesRead(context, row);
       // A direct route can retain old associations for editing. Report only the active route.
       const detail = row.integration_route_type === 'direct' ? { ...row, middleware_application_ids: [] } : row;
-      return { ...this.toDetailResult(this.mapInterface(row), detail), ...companies };
+      // With the target model on, its instances and bindings; `companies` is null for a person who does not read them.
+      const instances = await aiInterfaceInstancesDetail(context, this.policy, this.interfaces, row.id, row.companies !== null);
+      if (!instances) return { ...this.toDetailResult(this.mapInterface(row), detail), ...companies };
+      const withheld = mergeFieldNotes(companies.fields_withheld, instances.fields_withheld);
+      return { ...this.toDetailResult(this.mapInterface(row), { ...detail, ...instances.data }), ...(withheld ? { fields_withheld: withheld } : {}) };
     }
 
     if (entityType === 'connections') {

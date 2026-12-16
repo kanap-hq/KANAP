@@ -199,6 +199,14 @@ export const ROUTE_TYPE_LABELS = codeLabels({
   via_middleware: ['Via middleware', 'Via middleware', 'Über Middleware', 'Vía middleware'],
 });
 
+/** The type of an interface's leg. */
+export const LEG_TYPE_LABELS = codeLabels({
+  extract: ['Extract', 'Extraction', 'Extraktion', 'Extracción'],
+  transform: ['Transform', 'Transformation', 'Transformation', 'Transformación'],
+  load: ['Load', 'Chargement', 'Laden', 'Carga'],
+  direct: ['Direct', 'Direct', 'Direkt', 'Directo'],
+});
+
 /** A data access node's type, as the Type column of the data access dialog names it. */
 export const DATA_ACCESS_NODE_TYPE_LABELS = codeLabels({
   all: ['Everything', 'Tout', 'Alles', 'Todo'],
@@ -437,6 +445,7 @@ export const AI_CODE_LISTS = {
   topology: fixed('it:enums.topology', TOPOLOGY_LABELS, { keys: camelKeys(TOPOLOGY_LABELS) }),
   riskMode: fixed('it:enums.riskMode', RISK_MODE_LABELS),
   routeType: fixed('it:enums.routeType', ROUTE_TYPE_LABELS, { keys: camelKeys(ROUTE_TYPE_LABELS) }),
+  legType: fixed('it:enums.legType', LEG_TYPE_LABELS),
   dataAccessNodeType: fixed('admin:dataAccess.types', DATA_ACCESS_NODE_TYPE_LABELS, {
     keys: { all: 'everything', company: 'company', cost_center: 'costCenter' },
   }),
@@ -730,6 +739,11 @@ export const AI_NAMED_CHILD_FIELDS: Readonly<Record<string, Readonly<Record<stri
   interfaces: {
     legs: { integration_pattern: one(L.interfacePattern), data_format: one(L.interfaceFormat) },
     data_residency: { country_iso: one(L.country) },
+    // The target model's detail (`ai-interface-detail.ts`): absent with it off, so nothing is named.
+    interface_instances: { environment: one(L.environment), lifecycle: one(L.lifecycle), used_environments: many(L.environment) },
+    interface_instance_bindings: {
+      leg_type: one(L.legType), source_environment: one(L.environment), target_environment: one(L.environment), status: one(L.lifecycle),
+    },
   },
   technologies: {
     versions: { support_status: one(L.supportStatus) },
