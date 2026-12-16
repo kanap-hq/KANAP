@@ -53,6 +53,44 @@ export function connectionLinkUsagesSql(tenantSql: string): string {
    WHERE x.tenant_id = ${tenantSql} AND x.shared_config_id IS NOT NULL`;
 }
 
+/** A physical link as stored. */
+export type StoredConnectionLink = {
+  id: string; connection_id: string; notes: string | null; interface_binding_id: string | null; shared_config_id: string | null;
+};
+
+/**
+ * The rows of `connectionLinkUsagesSql` for `links`, put together in code from `bindings` read by ids: a private link
+ * with its binding when it is among them, a link on a shared configuration with each of them using it, or alone (null
+ * binding) when none does. Read joined to the usages of the workspace, a planner with stale statistics reads a whole
+ * table for each link or usage.
+ */
+export function linkUsagesOf<B extends { id: string; shared_config_id: string | null }>(links: StoredConnectionLink[], bindings: B[]) {
+  const byId = new Map(bindings.map((binding) => [binding.id, binding]));
+  const byConfig = new Map<string, B[]>();
+  for (const binding of byId.values()) {
+    if (binding.shared_config_id) byConfig.set(binding.shared_config_id, [...(byConfig.get(binding.shared_config_id) ?? []), binding]);
+  }
+  return links.flatMap((link) => [
+    ...(link.interface_binding_id && byId.has(link.interface_binding_id)
+      ? [{ link, owner: 'binding' as const, shared_config_id: null, binding: byId.get(link.interface_binding_id)! as B | null }] : []),
+    ...(link.shared_config_id ? (byConfig.get(link.shared_config_id) ?? [null])
+      .map((binding) => ({ link, owner: 'shared_config' as const, shared_config_id: link.shared_config_id, binding })) : []),
+  ]);
+}
+
+/**
+ * The positions of rows put together in code, in the order the database sorts `columns` (one value per row, cast to its
+ * type, ascending, nulls last, text by its collation), as the ORDER BY of a joined read sorted them.
+ */
+export async function databaseOrder(mg: EntityManager, columns: Array<[type: 'text' | 'int' | 'uuid', values: unknown[]]>): Promise<number[]> {
+  if (!columns[0][1].length) return [];
+  const keys = columns.map((_, i) => `k${i}`);
+  const rows: Array<{ position: string }> = await mg.query(
+    `SELECT r.position FROM unnest(${columns.map(([type], i) => `$${i + 1}::${type}[]`).join(', ')}) WITH ORDINALITY AS r(${keys.join(', ')}, position)
+      ORDER BY ${keys.join(', ')}`, columns.map(([, values]) => values));
+  return rows.map((row) => Number(row.position) - 1);
+}
+
 const boundColumns = {
   connectionIds: 'connection_id',
   interfaceIds: 'interface_id',

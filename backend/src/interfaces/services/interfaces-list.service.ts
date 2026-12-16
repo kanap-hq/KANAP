@@ -33,7 +33,7 @@ import {
   type KeptInterfaceInstance,
 } from '../interface-instance-selection';
 import { readApplicationInterfaces } from '../interface-application-read';
-import type { SharedLegFilter } from '../interface-read-query';
+import { interfaceQueryInvalid, type SharedLegFilter } from '../interface-read-query';
 import { readInterfaceMap, type InterfaceMap } from '../interface-map-read';
 import {
   assertInterfaceUsageReader,
@@ -107,6 +107,44 @@ async function readTargetCounts(
     interface_instance_environments: [...t.environments].sort((a, b) => environmentRank(a) - environmentRank(b) || a.localeCompare(b)) }]));
 }
 
+/**
+ * The map's bindings of `environment` whose interface has one of `lifecycles` and, when `companyIds` are given, one of
+ * them among its effective companies: each with its leg, the applications of its deployments and its interface, ordered
+ * by creation then id. A binding whose leg or a deployment is missing is left out. One table at a time by ids, put
+ * together here: joined, a planner with stale statistics reads the legs and the interfaces of the workspace for each binding.
+ */
+export async function readHistoricalMapRows(
+  mg: EntityManager, tenantId: string, environment: string, lifecycles: string[], companyIds: string[],
+): Promise<Array<Record<string, any>>> {
+  const bindings: Array<Record<string, any>> = await mg.query(
+    `SELECT b.id AS binding_id, b.interface_id, b.interface_leg_id, b.environment, b.source_instance_id, b.target_instance_id,
+            b.integration_tool_application_id, b.status AS binding_status, b.source_endpoint, b.target_endpoint, b.trigger_details,
+            b.env_job_name, b.authentication_mode, b.monitoring_url, b.env_notes
+       FROM interface_bindings b WHERE b.tenant_id = $1 AND b.environment = $2 ORDER BY b.created_at, b.id`, [tenantId, environment]);
+  const byId = async (sql: string, ids: unknown[], ...params: unknown[]) => {
+    const wanted = [...new Set(ids.filter(Boolean))];
+    return new Map<string, Record<string, any>>((wanted.length ? await mg.query(sql, [tenantId, wanted, ...params]) : [])
+      .map((row: Record<string, any>) => [row.id, row]));
+  };
+  const interfaces = await byId(`SELECT i.id, i.interface_id AS interface_code, i.interface_reference, i.name AS interface_name,
+      i.lifecycle AS interface_lifecycle, i.criticality AS interface_criticality, i.classification_incomplete, i.data_category, i.contains_pii,
+      i.integration_route_type, i.source_application_id AS logical_source_application_id, i.target_application_id AS logical_target_application_id
+     FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) AND i.lifecycle = ANY($3::text[])${companyIds.length
+  ? ` AND ${effectiveCompanyIdsSql('i')} && $4::uuid[]` : ''}`, bindings.map((b) => b.interface_id), lifecycles, ...(companyIds.length ? [companyIds] : []));
+  const legs = await byId('SELECT l.id, l.leg_type, l.from_role, l.to_role FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
+    bindings.map((b) => b.interface_leg_id));
+  const deployments = await byId('SELECT d.id, d.application_id FROM app_instances d WHERE d.tenant_id = $1 AND d.id = ANY($2::uuid[])',
+    bindings.flatMap((b) => [b.source_instance_id, b.target_instance_id]));
+  return bindings.flatMap(({ binding_id, interface_id, interface_leg_id, environment: env, source_instance_id, target_instance_id, ...technical }) => {
+    const [found, l, s, t] = [interfaces.get(interface_id), legs.get(interface_leg_id), deployments.get(source_instance_id), deployments.get(target_instance_id)];
+    if (!found || !l || !s || !t) return [];
+    const { id: _id, ...intf } = found;
+    return [{ binding_id, interface_id, interface_leg_id, leg_type: l.leg_type, from_role: l.from_role, to_role: l.to_role, environment: env,
+      source_instance_id, target_instance_id, binding_source_application_id: s.application_id, binding_target_application_id: t.application_id,
+      ...technical, ...intf }];
+  });
+}
+
 /** `ids` by a counter in `direction` (0 for an interface without one), then by id, as the list's SQL order breaks ties. */
 function byCounter(ids: string[], counts: Map<string, TargetCounts>, field: TargetCount, direction: string): string[] {
   const sign = direction === 'ASC' ? 1 : -1;
@@ -145,6 +183,10 @@ const INTERFACE_FILTER_TARGETS: Record<string, FilterTargetConfig> = {
   restricted_companies: { expression: 'i.id', textExpression: companyNamesSql(RESTRICTED_COMPANY_IDS), dataType: 'string' },
   companies_out_of_rule: { expression: `(${hasOutOfRuleSql('i')})`, numericExpression: `(${hasOutOfRuleSql('i')})`, dataType: 'boolean' },
 };
+
+/** The columns whose set filter may exclude values (the others take the values to keep). */
+const SUPPORTS_EXCLUDE = (field: string) => !['middleware', 'integration_pattern', 'data_format'].includes(field)
+  && !ENVIRONMENT_FILTER_FIELDS.has(field) && !(field in COMPANY_SET_FIELDS);
 
 /** Columns filtering on the environments of the interface's bindings. */
 const ENVIRONMENT_FILTER_FIELDS = new Set(['environment', 'binding_environments']);
@@ -237,11 +279,13 @@ export class InterfacesListService extends InterfacesBaseService {
   /**
    * The interfaces of the current tenant matching the quick search and the grid's filter model.
    * `list` and `listIds` both start from it, so the rows and the prev/next ids always agree.
+   * `flowIds` are the interfaces the flow column filters keep (`flowFilterIds`, always read: a flow filter has no SQL here).
    * `keptInterfaceIds` (target projection with an instance or a half-interface filter, `targetRows`) keeps only these
    * interfaces, by id, and `leftOutIds` (the half-interface filter `none`) leaves these out.
    */
   private buildFilteredQuery(
-    repo: Repository<InterfaceEntity>, q: string | undefined, filters: any, keptInterfaceIds?: string[], leftOutIds?: string[],
+    repo: Repository<InterfaceEntity>, q: string | undefined, filters: any, flowIds: Partial<Record<FlowField, string[]>>,
+    keptInterfaceIds?: string[], leftOutIds?: string[],
   ): SelectQueryBuilder<InterfaceEntity> {
     const qb = repo.createQueryBuilder('i');
     qb.leftJoin('applications', 'sa', 'sa.id = i.source_application_id AND sa.tenant_id = i.tenant_id');
@@ -263,21 +307,14 @@ export class InterfacesListService extends InterfacesBaseService {
     }
 
     if (!filters || typeof filters !== 'object') return qb;
-    assertSetFilterModes(filters, (field) => !['middleware', 'integration_pattern', 'data_format'].includes(field)
-      && !ENVIRONMENT_FILTER_FIELDS.has(field) && !(field in COMPANY_SET_FIELDS));
+    assertSetFilterModes(filters, SUPPORTS_EXCLUDE);
     const nextParam = createParamNameGenerator('ifl');
     for (const [field, model] of Object.entries(filters)) {
       if (field === 'integration_pattern' || field === 'data_format') {
-        // Each column matches independently, even when the matching legs differ.
-        const group = flowGroup(field);
-        const condition = compileAgFilterCondition(model, { expression: group.expression }, nextParam);
-        if (condition) {
-          qb.andWhere(
-            `i.id IN (SELECT i.id FROM interfaces i ${group.joins[0]}
-                       WHERE i.tenant_id = app_current_tenant() AND (${condition.sql}))`,
-            condition.params,
-          );
-        }
+        // Each column matches independently, even when the matching legs differ: the interfaces it keeps (`flowFilterIds`).
+        const kept = flowIds[field];
+        const param = nextParam();
+        if (kept) qb.andWhere(`i.id = ANY(CAST(:${param} AS uuid[]))`, { [param]: kept });
         continue;
       }
       if (field === 'middleware') {
@@ -325,6 +362,39 @@ export class InterfacesListService extends InterfacesBaseService {
     return qb;
   }
 
+  /**
+   * The interfaces each flow column filter keeps: those one of whose codes (`flowGroup`), or the blank value for a route
+   * without any, meets its condition. The condition runs on the codes of the workspace's interfaces read by ids
+   * (`readFlowCodes`): joined for each interface, a planner with stale statistics reads the legs of the workspace each time.
+   */
+  private async flowFilterIds(mg: EntityManager, filters: any): Promise<Partial<Record<FlowField, string[]>>> {
+    const out: Partial<Record<FlowField, string[]>> = {};
+    const fields = (['integration_pattern', 'data_format'] as const).filter((field) => filters && typeof filters === 'object' && field in filters);
+    if (!fields.length) return out;
+    assertSetFilterModes(filters, SUPPORTS_EXCLUDE);
+    // A code is text: a date or number model would convert every code of the workspace.
+    for (const field of fields) {
+      const models = [filters[field], ...(Array.isArray(filters[field]?.conditions) ? filters[field].conditions : [])];
+      if (models.some((model) => ['date', 'number'].includes(model?.filterType))) {
+        throw interfaceQueryInvalid(field, `The ${field} column takes a text or set filter.`);
+      }
+    }
+    const [{ tenant_id: tenantId }] = await mg.query('SELECT app_current_tenant() AS tenant_id');
+    const ids: string[] = (await mg.query('SELECT i.id::text AS id FROM interfaces i WHERE i.tenant_id = $1', [tenantId])).map((row: { id: string }) => row.id);
+    const codes = await readFlowCodes(mg, tenantId ?? '', ids);
+    for (const field of fields) {
+      const { alias, expression } = flowGroup(field);
+      const condition = compileAgFilterCondition(filters[field], { expression }, createParamNameGenerator('flw'));
+      if (!condition) continue;
+      const pairs = ids.flatMap((id) => (codes.get(id)![field].length ? codes.get(id)![field].map((code) => [id, code]) : [[id, null]]));
+      const [sql, params] = mg.connection.driver.escapeQueryWithParameters(
+        `SELECT DISTINCT ${alias}.interface_id::text AS id FROM unnest(CAST(:flowInterfaceIds AS uuid[]), CAST(:flowCodes AS text[])) AS ${alias}(interface_id, code)
+          WHERE (${condition.sql})`, { ...condition.params, flowInterfaceIds: pairs.map(([id]) => id), flowCodes: pairs.map(([, code]) => code) }, {});
+      out[field] = (await mg.query(sql, params)).map((row: { id: string }) => row.id);
+    }
+    return out;
+  }
+
   /** The target projection's instance selection, once its reader is checked; null for the historical projection. */
   private async targetSelection(mg: EntityManager, opts?: InterfaceListOptions): Promise<InterfaceInstanceSelection | null> {
     if (!opts?.usageReader) {
@@ -365,7 +435,7 @@ export class InterfacesListService extends InterfacesBaseService {
     const { q, filters } = parsePagination(query);
     const target = await this.targetRows(mg, opts.usageReader.tenantId, selection, '', opts.sharedLeg);
     if (target.interfaceIds?.length === 0) return [];
-    const rows = await this.buildFilteredQuery(repo, q, filters, target.interfaceIds, target.leftOutIds).select('i.id', 'id').getRawMany<{ id: string }>();
+    const rows = await this.buildFilteredQuery(repo, q, filters, await this.flowFilterIds(mg, filters), target.interfaceIds, target.leftOutIds).select('i.id', 'id').getRawMany<{ id: string }>();
     return rows.map((row) => row.id);
   }
 
@@ -438,7 +508,7 @@ export class InterfacesListService extends InterfacesBaseService {
     const tenantId = opts?.usageReader?.tenantId ?? '';
     const target = selection ? await this.targetRows(mg, tenantId, selection, sort.field, opts?.sharedLeg) : null;
     if (target?.interfaceIds?.length === 0) return { items: [], total: 0, page, limit };
-    const qb = this.buildFilteredQuery(repo, q, filters, target?.interfaceIds, target?.leftOutIds);
+    const qb = this.buildFilteredQuery(repo, q, filters, await this.flowFilterIds(mg, filters), target?.interfaceIds, target?.leftOutIds);
     qb.addSelect('sa.name', 'source_name');
     qb.addSelect('ta.name', 'target_name');
     qb.addSelect('bp.name', 'business_process_name');
@@ -570,7 +640,7 @@ export class InterfacesListService extends InterfacesBaseService {
     // The kept instances only for an instance filter or a sort on a counter (no column filter reads them).
     const target = selection ? await this.targetRows(mg, tenantId, selection, sort.field, opts?.sharedLeg) : null;
     if (target?.interfaceIds?.length === 0) return { ids: [], refs: [], total: 0 };
-    const qb = this.buildFilteredQuery(repo, q, filters, target?.interfaceIds, target?.leftOutIds)
+    const qb = this.buildFilteredQuery(repo, q, filters, await this.flowFilterIds(mg, filters), target?.interfaceIds, target?.leftOutIds)
       .select('i.id', 'id').addSelect('i.interface_reference', 'ref');
     if (opts?.interfaceIds) qb.andWhere('i.id = ANY(CAST(:restrictedIds AS uuid[]))', { restrictedIds: opts.interfaceIds });
     const total = await qb.clone().getCount();
@@ -678,95 +748,88 @@ export class InterfacesListService extends InterfacesBaseService {
 
     // Ensure the application exists (re-uses existing helper)
     await this.ensureApplication(appId, mg);
-    const declaring: string[] = (await mg.query('SELECT m.interface_id::text AS id FROM interface_middleware_applications m WHERE m.tenant_id = $1 AND m.application_id = $2',
-      [tenantId, appId])).map((row: { id: string }) => row.id);
-    const declaringSet = new Set(declaring);
+    // One table at a time by ids, the rows chosen here: joined, a planner with stale statistics reads the legs and the
+    // usages of the workspace for each interface. The ids are compared in SQL (`= $n`), as the joined read did.
+    const idsOf = async (sql: string, params: unknown[]) => (await mg.query(sql, params)).map((row: { id: string }) => row.id) as string[];
+    const declaring = new Set(await idsOf('SELECT m.interface_id::text AS id FROM interface_middleware_applications m WHERE m.tenant_id = $1 AND m.application_id = $2',
+      [tenantId, appId]));
+    const tooled = new Set(await idsOf('SELECT DISTINCT b.interface_id::text AS id FROM interface_bindings b WHERE b.tenant_id = $1 AND b.integration_tool_application_id = $2',
+      [tenantId, appId]));
+    const ends = await idsOf('SELECT i.id::text AS id FROM interfaces i WHERE i.tenant_id = $1 AND (i.source_application_id = $2 OR i.target_application_id = $2)',
+      [tenantId, appId]);
+    const candidates = [...new Set([...ends, ...declaring, ...tooled])];
+    if (!candidates.length) return { items: [] };
+    const interfaces: Array<{ id: string; interface_reference: string; interface_code: string; name: string; integration_route_type: string;
+      source_application_id: string | null; target_application_id: string | null; at_end: boolean }> = await mg.query(
+      `SELECT i.id, i.interface_reference, i.interface_id AS interface_code, i.name, i.integration_route_type, i.source_application_id,
+              i.target_application_id, (i.source_application_id = $3 OR i.target_application_id = $3) IS TRUE AS at_end
+         FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) ORDER BY i.id`, [tenantId, candidates, appId]);
+    // Ordered by environment (the database's collation), then creation, then id.
+    const bindings: Array<{ interface_id: string; environment: string; interface_leg_id: string | null; source_instance_id: string;
+      target_instance_id: string; by_tool: boolean }> = await mg.query(
+      `SELECT b.interface_id, b.environment, b.interface_leg_id, b.source_instance_id, b.target_instance_id,
+              (b.integration_tool_application_id = $3) IS TRUE AS by_tool
+         FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])
+        ORDER BY b.environment, b.created_at, b.id`, [tenantId, candidates, appId]);
+    const legs = new Set(await idsOf('SELECT l.id FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
+      [tenantId, [...new Set(bindings.map((b) => b.interface_leg_id).filter(Boolean))]]));
+    const deployments = new Map<string, boolean>((await mg.query(
+      'SELECT d.id, (d.application_id = $3) IS TRUE AS ours FROM app_instances d WHERE d.tenant_id = $1 AND d.id = ANY($2::uuid[])',
+      [tenantId, [...new Set(bindings.flatMap((b) => [b.source_instance_id, b.target_instance_id]))], appId]))
+      .map((row: { id: string; ours: boolean }) => [row.id, row.ours]));
+    const applications = new Map<string, { id: string; name: string; sequential_id: string }>((await mg.query(
+      'SELECT a.id, a.name, a.sequential_id FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])',
+      [tenantId, [...new Set(interfaces.flatMap((i) => [i.source_application_id, i.target_application_id]).filter(Boolean))]]))
+      .map((row: { id: string; name: string; sequential_id: string }) => [row.id, row]));
 
-    const rows: Array<{
-      interface_id: string;
-      interface_reference: string;
-      interface_code: string;
-      interface_name: string;
-      environment: string | null;
-      integration_route_type: string;
-      source_application_id: string | null;
-      source_application_name: string | null;
-      source_application_reference: string | null;
-      target_application_id: string | null;
-      target_application_name: string | null;
-      target_application_reference: string | null;
-      via_middleware: boolean;
-      deployment_id: string | null;
-    }> = await mg.query(
-      `SELECT DISTINCT ON (i.id, b.environment)
-         i.id AS interface_id,
-         i.interface_reference,
-         i.interface_id AS interface_code,
-         i.name AS interface_name,
-         b.environment,
-         i.integration_route_type,
-         sa.id AS source_application_id,
-         sa.name AS source_application_name,
-         sa.sequential_id AS source_application_reference,
-         ta.id AS target_application_id,
-         ta.name AS target_application_name,
-         ta.sequential_id AS target_application_reference,
-         (i.integration_route_type = 'via_middleware') AS via_middleware,
-         (CASE WHEN si.application_id = $2 THEN si.id WHEN ti.application_id = $2 THEN ti.id END)::text AS deployment_id
-       FROM interfaces i
-       LEFT JOIN (
-         interface_bindings b
-         JOIN interface_legs l ON l.id = b.interface_leg_id AND l.tenant_id = b.tenant_id
-         JOIN app_instances si ON si.id = b.source_instance_id AND si.tenant_id = b.tenant_id
-         JOIN app_instances ti ON ti.id = b.target_instance_id AND ti.tenant_id = b.tenant_id
-       ) ON b.interface_id = i.id AND b.tenant_id = i.tenant_id
-       LEFT JOIN applications sa ON sa.id = i.source_application_id AND sa.tenant_id = i.tenant_id
-       LEFT JOIN applications ta ON ta.id = i.target_application_id AND ta.tenant_id = i.tenant_id
-       WHERE i.tenant_id = $1
-         AND (
-           b.id IS NOT NULL
-           -- An interface without any binding: listed for its source and target applications.
-           OR (i.source_application_id = $2 OR i.target_application_id = $2)
-         )
-         AND (
-           i.source_application_id = $2
-           OR i.target_application_id = $2
-           OR i.id = ANY($3::uuid[])
-           OR b.integration_tool_application_id = $2
-         )
-       -- In each environment, a binding that names a deployment of the application first: through a
-       -- middleware, the step that does not reach it must not hide the one that does.
-       ORDER BY i.id, b.environment NULLS LAST,
-                (CASE WHEN si.application_id = $2 OR ti.application_id = $2 THEN 0 ELSE 1 END), b.created_at ASC`,
-      [tenantId, appId, declaring],
-    );
-    // The declared middlewares and the tool flag, read by ids for the rows: tested for each row, a planner with stale
-    // statistics scans the links and usages of the workspace each time.
-    const rowIds = [...new Set(rows.map((row) => row.interface_id))];
-    const middleware = await readDeclaredMiddleware(mg, tenantId, rowIds, 'a.name');
-    const tooled = new Set((rowIds.length ? await mg.query(`SELECT DISTINCT b.interface_id FROM interface_bindings b
-      WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[]) AND b.integration_tool_application_id = $3`, [tenantId, rowIds, appId]) : [])
-      .map((row: { interface_id: string }) => row.interface_id));
+    // A usage counts when its leg and both deployments exist. In each environment of an interface, the first usage that
+    // names a deployment of the application, else the first one: through a middleware, the step that does not reach it
+    // must not hide the one that does. An interface without any usage: listed for its source and target applications.
+    const interfaceOf = new Map(interfaces.map((row) => [row.id, row]));
+    const environments = new Map<string, number>();
+    const bound = new Set<string>();
+    const chosen = new Map<string, Map<string, { deployment: string | null; reaches: boolean }>>();
+    for (const b of bindings) {
+      if (!environments.has(b.environment)) environments.set(b.environment, environments.size);
+      const [source, target] = [deployments.get(b.source_instance_id), deployments.get(b.target_instance_id)];
+      if (!b.interface_leg_id || !legs.has(b.interface_leg_id) || source == null || target == null) continue;
+      bound.add(b.interface_id);
+      if (!interfaceOf.get(b.interface_id)?.at_end && !declaring.has(b.interface_id) && !b.by_tool) continue;
+      const reaches = source || target;
+      const held = chosen.get(b.interface_id) ?? chosen.set(b.interface_id, new Map()).get(b.interface_id)!;
+      if (held.has(b.environment) && (held.get(b.environment)!.reaches || !reaches)) continue;
+      held.set(b.environment, { reaches, deployment: source ? b.source_instance_id : target ? b.target_instance_id : null });
+    }
+    const rows = interfaces.flatMap((row) => (bound.has(row.id)
+      ? [...(chosen.get(row.id) ?? [])].sort(([a], [b]) => environments.get(a)! - environments.get(b)!)
+        .map(([environment, { deployment }]) => ({ row, environment: environment as string | null, deployment }))
+      : row.at_end ? [{ row, environment: null, deployment: null }] : []));
 
-    const designations = await readDeploymentDesignations(mg, tenantId, rows.map((row) => row.deployment_id));
-    const items = rows.map((row) => ({
-      id: row.interface_id,
-      interface_reference: row.interface_reference,
-      interface_id: row.interface_code,
-      name: row.interface_name,
-      environment: row.environment,
-      source_application_id: row.source_application_id,
-      source_application_name: row.source_application_name,
-      source_application_reference: row.source_application_reference,
-      target_application_id: row.target_application_id,
-      target_application_name: row.target_application_name,
-      target_application_reference: row.target_application_reference,
-      middleware_application_ids: (middleware.get(row.interface_id) ?? []).map((application) => application.id),
-      middleware_application_names: (middleware.get(row.interface_id) ?? []).map((application) => application.name),
-      via_middleware: !!(row.via_middleware || declaringSet.has(row.interface_id) || tooled.has(row.interface_id)),
-      // The application's deployment this row's binding names: an environment may hold several.
-      deployment: row.deployment_id ? designations.get(row.deployment_id.toLowerCase()) ?? null : null,
-    }));
+    // The declared middlewares by name, the id breaking ties.
+    const rowIds = [...new Set(rows.map(({ row }) => row.id))];
+    const middleware = await readDeclaredMiddleware(mg, tenantId, rowIds, 'a.name, a.id');
+    const designations = await readDeploymentDesignations(mg, tenantId, rows.map(({ deployment }) => deployment));
+    const items = rows.map(({ row, environment, deployment }) => {
+      const [source, target] = [applications.get(row.source_application_id!), applications.get(row.target_application_id!)];
+      return {
+        id: row.id,
+        interface_reference: row.interface_reference,
+        interface_id: row.interface_code,
+        name: row.name,
+        environment,
+        source_application_id: source?.id ?? null,
+        source_application_name: source?.name ?? null,
+        source_application_reference: source?.sequential_id ?? null,
+        target_application_id: target?.id ?? null,
+        target_application_name: target?.name ?? null,
+        target_application_reference: target?.sequential_id ?? null,
+        middleware_application_ids: (middleware.get(row.id) ?? []).map((application) => application.id),
+        middleware_application_names: (middleware.get(row.id) ?? []).map((application) => application.name),
+        via_middleware: row.integration_route_type === 'via_middleware' || declaring.has(row.id) || tooled.has(row.id),
+        // The application's deployment this row's usage names: an environment may hold several.
+        deployment: deployment ? designations.get(deployment.toLowerCase()) ?? null : null,
+      };
+    });
 
     return { items };
   }
@@ -803,52 +866,7 @@ export class InterfacesListService extends InterfacesBaseService {
     const includeBindings = String(query?.includeBindings ?? 'true').toLowerCase() !== 'false';
     // The companies chosen: the interfaces one of whose effective companies is chosen, and their applications.
     const companyIds = mapCompanyIds(query?.companies);
-    const companyParams = companyIds.length > 0 ? [companyIds] : [];
-
-    const bindingRows: Array<any> = await manager.query(
-      `SELECT
-         b.id AS binding_id,
-         b.interface_id,
-         b.interface_leg_id,
-         l.leg_type,
-         l.from_role,
-         l.to_role,
-         b.environment,
-         b.source_instance_id,
-         b.target_instance_id,
-         si.application_id AS binding_source_application_id,
-         ti.application_id AS binding_target_application_id,
-         b.integration_tool_application_id,
-         b.status AS binding_status,
-         b.source_endpoint,
-         b.target_endpoint,
-         b.trigger_details,
-         b.env_job_name,
-         b.authentication_mode,
-         b.monitoring_url,
-         b.env_notes,
-         i.interface_id AS interface_code,
-         i.interface_reference,
-         i.name AS interface_name,
-         i.lifecycle AS interface_lifecycle,
-         i.criticality AS interface_criticality,
-         i.classification_incomplete,
-         i.data_category,
-         i.contains_pii,
-         i.integration_route_type,
-         i.source_application_id AS logical_source_application_id,
-         i.target_application_id AS logical_target_application_id
-       FROM interface_bindings b
-       JOIN interfaces i ON i.id = b.interface_id
-       JOIN interface_legs l ON l.id = b.interface_leg_id
-       JOIN app_instances si ON si.id = b.source_instance_id
-       JOIN app_instances ti ON ti.id = b.target_instance_id
-       WHERE i.tenant_id = $1
-         AND b.environment = $2
-         AND i.lifecycle = ANY($3::text[])${companyIds.length > 0 ? `
-         AND ${effectiveCompanyIdsSql('i')} && $4::uuid[]` : ''}`,
-      [tenantId, environment, lifecycleFilters, ...companyParams],
-    );
+    const bindingRows = await readHistoricalMapRows(manager, tenantId, environment, lifecycleFilters, companyIds);
 
     if (bindingRows.length === 0) {
       return {

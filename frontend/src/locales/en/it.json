@@ -816,6 +816,24 @@
         "exportForbidden": "Your access does not allow exporting these interfaces.",
         "exportFailed": "The interfaces could not be exported.",
         "invalid": "This instance selection cannot be read."
+      },
+      "byHalfInterface": {
+        "byInterface": "By interface",
+        "byHalfInterface": "By half-interface",
+        "without": "Without half-interface",
+        "filter": "Half-interface: {{name}}",
+        "filterUnread": "name not read",
+        "details": "Interfaces of {{name}}",
+        "seeInList": "See the {{count}} in the list",
+        "count_one": "{{count}} interface",
+        "count_other": "{{count}} interfaces",
+        "applied": "Search and filters of the list applied",
+        "noMatch": "No interface matches the search and filters.",
+        "noInterface": "No interface.",
+        "withheld": "Interfaces not readable with your access.",
+        "loadFailed": "The interfaces could not be loaded.",
+        "invalid": "The search or filters of the list cannot be read.",
+        "clearFilter": "Clear the half-interface filter"
       }
     },
     "locations": {
