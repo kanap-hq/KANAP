@@ -103,7 +103,7 @@ const REFERENCE_RE = /^(?:APP|AST|TEC)-\d+$/i;
  * compares exactly with the record's reference, so `APP-1` never keeps `APP-12`; any other value
  * contains, on the name.
  */
-function subjectMatch(reference: string | null, name: string | null, model: any): boolean {
+export function subjectMatch(reference: string | null, name: string | null, model: any): boolean {
   if (!model) return true;
   const needle = String(model.filter ?? '').trim();
   if (!needle) return true;
