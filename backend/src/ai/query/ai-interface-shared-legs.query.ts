@@ -6,10 +6,11 @@ import {
   readMiddlewareLegInventory, type InventoryDeployment, type InventoryUsage,
 } from '../../interfaces/interface-application-read';
 import { ENVIRONMENTS, type InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
+import { readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
 import { AI_DEPLOYMENT_COMPANIES_WITHHELD, aiDeploymentLabel } from '../ai-deployment-read';
 import { entityNotFound } from '../ai-entity-reference.util';
 import type { AiPolicyService } from '../ai-policy.service';
-import type { AiExecutionContextWithManager } from '../ai.types';
+import type { AiEntitySummaryDto, AiExecutionContextWithManager } from '../ai.types';
 import type { AiWithheldField } from './ai-filter.types';
 import { compareText, dateMatch, numberMatch, paged, setMatch, subjectMatch, textMatch } from './ai-support.query';
 
@@ -28,7 +29,8 @@ export const AI_SHARED_LEG_NOTE = 'A half-interface is a leg (extract or load) t
   + 'of its detail, not in the counts. The detail lists its shared configurations (`configuration` C1, C2...: a source and a target '
   + 'deployment each, `unused` when nobody uses it) and its usages by interface and instance, each with the `configuration` it runs '
   + 'through, or null and its own `path` when the interface runs its own configuration. '
-  + 'The network links of its configurations are not read by this family for now: never say a configuration has none. '
+  + 'Each configuration names its network links by their connection (`network_links`, the first five; `network_link_count`, all of them); '
+  + 'without the right on infrastructure they are withheld (`fields_withheld`): never say a configuration has none. '
   + 'No modification date is shown (`updated_at` null): get_record_history reads its changes.';
 
 /** The rows of a detail's list past which it is cut, said in the answer. */
@@ -39,6 +41,25 @@ export const DETAIL_ROWS = 50;
  */
 const DETAIL_BUDGET = { configurations: 15_000, usages: 15_000, unbound_interfaces: 6_000 } as const;
 const NAMES_PER_ROW = 120;
+/** The network links listed per configuration; `network_link_count` counts them all. */
+const LINKS_PER_CONFIGURATION = 5;
+/** The characters a name keeps where nothing else bounds it (a name, a job, an application, a connection). */
+export const AI_TEXT_CUT = 200;
+/** The characters a connection's name keeps in a link: five links leave room for the configurations. */
+const LINK_NAME_CUT = 80;
+
+/** A text cut to `max` characters, and whether it was. */
+export function cutText(value: string | null, max = AI_TEXT_CUT): { text: string | null; cut: boolean } {
+  if (value == null || value.length <= max) return { text: value, cut: false };
+  return { text: `${value.slice(0, max - 1)}…`, cut: true };
+}
+
+/** The network links of the configurations, withheld without the right on infrastructure, as on the screen. */
+export const AI_SHARED_LEG_LINKS_WITHHELD: AiWithheldField = {
+  field: 'configurations.network_links',
+  reason: 'The network links of the shared configurations are read with the right on infrastructure (Infrastructure, reader level), as on '
+    + 'the screen, and this person does not have it. Tell them the network links are not available to them, and never say a configuration has none.',
+};
 
 export type AiSharedLegRow = {
   id: string;
@@ -184,6 +205,8 @@ export function aggregateSharedLegRows(rows: AiSharedLegRow[], groupBy: 'leg_typ
 
 /** Two half-interfaces of the name given: refused with their middlewares, as `AnalyticsDimensionAmbiguity`. */
 export class SharedLegNameAmbiguity extends BadRequestException {}
+/** A private leg's designation, or an INT-n, given as a half-interface: its interface is named, kept by every read. */
+export class PrivateLegReference extends NotFoundException {}
 
 /**
  * The id of the half-interface a name designates, compared without case, else the one name that holds it. Two of the same
@@ -201,7 +224,43 @@ export async function aiSharedLegIdByName(opts: AiSharedLegOpts, name: string): 
     throw new SharedLegNameAmbiguity(`"${name}" names ${exact.length} half-interfaces: ${which.join('; ')}. Ask the person which one, then `
       + 'query_entities on interface_shared_legs filtered on name and middleware gives its id, which get_entity_detail and get_record_history take.');
   }
+  // A private leg of an inventory is designated by its interface (`INT-12 → middleware`): its interface reads it.
+  const reference = /\bINT-\d+\b/i.exec(name)?.[0].toUpperCase();
+  if (reference) {
+    throw new PrivateLegReference(`${reference} is an interface, not a half-interface: a private leg of an inventory has no record of its own. `
+      + `get_entity_detail on interfaces with ${reference} reads it, its legs included, and get_record_history on interfaces its history.`);
+  }
   throw entityNotFound('interface_shared_legs', name);
+}
+
+/**
+ * The half-interfaces whose name holds every word of a search (`search_all`, `referenceSearchWords`): one statement on
+ * their table and their two applications, an exact name first, at most `limit`, with the count of every match. No count.
+ */
+export async function searchAiSharedLegs(opts: AiSharedLegOpts, words: string[], rest: string, limit: number) {
+  if (!words.length) return { items: [], total: 0 };
+  const params: unknown[] = [opts.reader.tenantId, rest, limit];
+  // The name and the words normalized alike (`cœur` finds `Cœur feed`, as `coeur` does).
+  const holds = words.map((word) => `strpos(lower(public.unaccent(sl.name)), lower(public.unaccent($${params.push(word)}))) > 0`).join(' AND ');
+  const rows: Array<{ id: string; name: string; leg_type: string; middleware: string; middleware_reference: string | null;
+    business_application: string; business_application_reference: string | null; exact: boolean; total: number }> = await opts.manager.query(
+    `SELECT sl.id::text AS id, sl.name, sl.leg_type, ma.name AS middleware, ma.sequential_id AS middleware_reference,
+            ba.name AS business_application, ba.sequential_id AS business_application_reference,
+            lower(public.unaccent(sl.name)) = lower(public.unaccent($2)) AS exact, count(*) OVER ()::int AS total
+       FROM interface_shared_legs sl
+       JOIN applications ma ON ma.tenant_id = sl.tenant_id AND ma.id = sl.middleware_application_id
+       JOIN applications ba ON ba.tenant_id = sl.tenant_id AND ba.id = sl.business_application_id
+      WHERE sl.tenant_id = $1 AND ${holds}
+      ORDER BY exact DESC, lower(sl.name), sl.id LIMIT $3`,
+    params,
+  );
+  const items = rows.map((row): { item: AiEntitySummaryDto; exact: boolean } => ({
+    exact: row.exact,
+    item: { type: 'interface_shared_legs', id: row.id, ref: null, label: cutText(row.name).text ?? '', status: null, summary: null, updated_at: null,
+      metadata: { leg_type: row.leg_type, middleware: cutText(row.middleware).text, middleware_reference: row.middleware_reference,
+        business_application: cutText(row.business_application).text, business_application_reference: row.business_application_reference } },
+  }));
+  return { items, total: rows[0]?.total ?? 0 };
 }
 
 /** The rows of a list within `DETAIL_ROWS` and its character budget, with the total and a sentence when some are left out. */
@@ -220,7 +279,9 @@ function bounded<T>(key: keyof typeof DETAIL_BUDGET, rows: T[]): { cut: boolean;
 
 /**
  * One definition by its id, with its configurations, its usages and the interfaces attached without usage, as the
- * configurations and usages routes read them. Another tenant's id is not found, as an unknown one.
+ * configurations and usages routes read them, and the network links of its configurations with the rule of the screen's
+ * read (`readConnectionLinksByOwner`: withheld without Infrastructure, `readCrossReadAccess`), their connections by
+ * reference and name only. The names nothing bounds are cut (`names_cut`). Another tenant's id is not found, as an unknown one.
  */
 export async function aiSharedLegDetail(opts: AiSharedLegOpts, id: string, readsCompanies: boolean) {
   const notFound = () => entityNotFound('interface_shared_legs', id);
@@ -230,7 +291,10 @@ export async function aiSharedLegDetail(opts: AiSharedLegOpts, id: string, reads
   const [line] = (await readMiddlewareLegInventory(opts.manager, opts.reader.tenantId, opts.reader, definition.middleware_application.id,
     { limit: 1, offset: 0 }, { definitionId: definition.id })).items;
   if (!line) throw notFound();
-  const [row] = await toRows(opts, [definition]);
+  const [whole] = await toRows(opts, [definition]);
+  const names = (['name', 'job_name', 'middleware', 'business_application'] as const).map((key) => [key, cutText(whole[key])] as const);
+  const row: AiSharedLegRow = { ...whole, ...Object.fromEntries(names.map(([key, value]) => [key, value.text])) };
+  const namesCut = names.filter(([, value]) => value.cut).map(([key]) => key);
 
   // Each end written once: its application, its APP-n and the deployment's label (the companies with their right).
   const end = (deployment: InventoryDeployment | null) => (deployment
@@ -240,6 +304,24 @@ export async function aiSharedLegDetail(opts: AiSharedLegOpts, id: string, reads
   const rank = (environment: string) => (ENVIRONMENTS as readonly string[]).indexOf(environment) >>> 0;
   // A configuration is designated by its position (C1, C2...), stable in the service's order, which its usages repeat.
   const marks = new Map(line.configurations.map((configuration, index) => [configuration.id, `C${index + 1}`]));
+  // The network links of the configurations a detail can show, in one read whatever their number (at most DETAIL_ROWS).
+  const shown = line.configurations.slice(0, DETAIL_ROWS).map((configuration) => configuration.id);
+  const withheldLinks = shown.length > 0 && !(await readCrossReadAccess(opts.manager, opts.reader)).infrastructure;
+  const links: Array<{ shared_config_id: string; connection_reference: string; connection: string }> = shown.length && !withheldLinks
+    ? await opts.manager.query(
+      `SELECT x.shared_config_id::text AS shared_config_id, c.connection_reference, c.name AS connection
+         FROM interface_connection_links x
+         JOIN connections c ON c.tenant_id = x.tenant_id AND c.id = x.connection_id
+        WHERE x.tenant_id = $1 AND x.shared_config_id = ANY($2::uuid[])
+        ORDER BY c.name, c.connection_reference, x.id`,
+      [opts.reader.tenantId, shown])
+    : [];
+  const linksOf = (id: string) => {
+    if (withheldLinks || !shown.includes(id)) return {};
+    const own = links.filter((link) => link.shared_config_id === id)
+      .map((link) => ({ connection_reference: link.connection_reference, connection: cutText(link.connection, LINK_NAME_CUT).text }));
+    return { network_link_count: own.length, network_links: own.slice(0, LINKS_PER_CONFIGURATION) };
+  };
   const configurations = line.configurations.map((configuration) => ({
     configuration: marks.get(configuration.id),
     source: end(configuration.source_deployment),
@@ -252,6 +334,7 @@ export async function aiSharedLegDetail(opts: AiSharedLegOpts, id: string, reads
     interface_count: configuration.interface_count,
     interface_instance_count: configuration.interface_instance_count,
     environments: [...new Set(configuration.usages.map((entry) => entry.environment))].sort((a, b) => rank(a) - rank(b)).join(', ') || null,
+    ...linksOf(configuration.id),
   }));
   const usage = (entry: InventoryUsage, status: string | null, configuration: string | null, path: string | null) => ({
     interface_reference: entry.interface.interface_reference,
@@ -273,12 +356,15 @@ export async function aiSharedLegDetail(opts: AiSharedLegOpts, id: string, reads
     bounded('unbound_interfaces', line.unbound_interfaces.map((entry) => ({ interface_reference: entry.interface_reference, interface: entry.name }))),
   ];
   const { id: _id, ...fields } = row;
-  const withheld: AiWithheldField[] = !readsCompanies && line.configurations.length + line.private_cells.length > 0
-    ? [AI_DEPLOYMENT_COMPANIES_WITHHELD] : [];
+  const withheld: AiWithheldField[] = [
+    ...(!readsCompanies && line.configurations.length + line.private_cells.length > 0 ? [AI_DEPLOYMENT_COMPANIES_WITHHELD] : []),
+    ...(withheldLinks ? [AI_SHARED_LEG_LINKS_WITHHELD] : []),
+  ];
   return {
     row,
     withheld,
     cut: lists.some((list) => list.cut),
-    data: { ...fields, ...Object.assign({}, ...lists.map((list) => list.fields)), shared_leg_note: AI_SHARED_LEG_NOTE },
+    data: { ...fields, ...Object.assign({}, ...lists.map((list) => list.fields)), shared_leg_note: AI_SHARED_LEG_NOTE,
+      ...(namesCut.length ? { names_cut: `${namesCut.join(', ')} cut to their first ${AI_TEXT_CUT} characters: the full text is on the screen.` } : {}) },
   };
 }

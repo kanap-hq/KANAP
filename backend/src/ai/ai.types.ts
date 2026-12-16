@@ -29,6 +29,7 @@ export type AiMutationWriteToolName =
   | 'set_technology_vulnerability_alerts'
   | 'change_vulnerability_state'
   | 'change_interface_instances'
+  | 'change_interface_sharing'
   | 'bulk_update_budget_lines'
   | 'align_budget_lines_linked_values'
   | 'bulk_update_applications'
@@ -116,7 +117,8 @@ export const AI_SEARCH_ENTITY_TYPES = [
  * Contributors, `query/ai-contributors.query.ts`) has no search index either: `search_all` searches
  * them by `MEM-n` and by name through their read; each has a detail. `interface_shared_legs` (the
  * half-interfaces of a middleware, `query/ai-interface-shared-legs.query.ts`) is read with the
- * interface target model on only (`entityTypeFeature`); it is not searched and each has a detail.
+ * interface target model on only (`entityTypeFeature`); `search_all` searches them by name through
+ * their read when no family is named (`entity_types` cannot name them), and each has a detail.
  */
 export const AI_QUERY_ENTITY_TYPES = [
   ...AI_SEARCH_ENTITY_TYPES, 'vulnerabilities', 'technology_versions', 'support_gaps', 'support_deadlines', 'roles', 'role_permissions',
