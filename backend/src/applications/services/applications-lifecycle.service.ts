@@ -25,7 +25,7 @@ import { InterfaceKeyIdentifier } from '../../interfaces/interface-key-identifie
 import { InterfaceLink } from '../../interfaces/interface-link.entity';
 import { InterfaceDataResidency } from '../../interfaces/interface-data-residency.entity';
 import { lockInterfaceWriteScope, restrictionKeptFor } from '../../interfaces/interface-companies';
-import { flowOfBinding, insertCopiedFlows, readCopyFlows, type CopyFlow } from '../../interfaces/interface-copy-for-company';
+import { insertCopiedFlows, readCopyFlows, type CopyFlow } from '../../interfaces/interface-copy-for-company';
 import { readEffectiveBindings, readEffectiveLegs } from '../../interfaces/interface-usage-read';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { AuditService } from '../../audit/audit.service';
@@ -530,7 +530,6 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     const usagesOf = byInterface(copyBindings ? await readEffectiveBindings(mg, tenantId, ids) : []);
     const sourceFlows = copyBindings ? await readCopyFlows(mg, tenantId, ids) : [];
     const flowById = new Map(sourceFlows.map((flow) => [flow.id, flow]));
-    const flowOf = flowOfBinding(sourceFlows);
 
     for (const ifaceId of interfaceIds) {
       const original = await repo.findOne({ where: { tenant_id: tenantId, id: ifaceId } });
@@ -700,10 +699,8 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
 
           if (!newSourceInstanceId || !newTargetInstanceId) continue;
 
-          // One copied flow per flow of the source, in its attachment: two flows never merge. A binding
-          // still without a flow goes where the copies place it (`flowOfBinding`), or into one flow
-          // created for its attachment.
-          const origin = flowById.get(flowOf(binding) ?? '');
+          // One copied flow per flow of the source, in its attachment: two flows never merge.
+          const origin = flowById.get(binding.interface_instance_id);
           const key = `${savedCopy.id}:${origin ? origin.id : `environment:${binding.environment}`}`;
           let flow = copiedFlows.get(key);
           if (!flow) {

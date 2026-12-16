@@ -23,7 +23,7 @@ import { InterfacesListService } from '../services/interfaces-list.service';
 import { InterfacesService } from '../services/interfaces.service';
 import { seedTenant, setCurrentTenant } from './interface-seed-helpers';
 import {
-  seedFork, seedMixedEnvironments, seedParallelRelays, seedTwoSites, withMultipleProductions,
+  seedFork, seedMixedEnvironments, seedParallelRelays, seedTwoSites,
 } from './interface-usage-reference';
 
 const reader = (tenantId: string): InterfaceUsageReader => ({ tenantId, userId: randomUUID(), permissions: { applications: 'reader' } });
@@ -158,7 +158,7 @@ async function parallelRelays(runner: QueryRunner) {
 /** § 2.1: deployments distinguish the nodes, the business view groups by interface; companies and lifecycle. */
 async function twoSites(runner: QueryRunner) {
   const w = await seedTwoSites(runner);
-  await withMultipleProductions(runner, async () => {
+  {
     await w.addSouth();
     const m = await map(runner, w.tenantId, { environment: 'prod' });
     assert.equal(m.technical!.nodes.filter((n) => n.application_id === w.records).length, 2);
@@ -176,7 +176,7 @@ async function twoSites(runner: QueryRunner) {
     await runner.query(`UPDATE interfaces SET lifecycle = 'retired' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.pharmacyRoute.id]);
     assert.deepEqual(instances(await map(runner, w.tenantId, north)), [[w.labRoute.id, [w.labNorth.id, w.labQa.id].sort()]]);
     assert.deepEqual(instances(await map(runner, w.tenantId, north, ['retired'])), [[w.pharmacyRoute.id, [w.pharmacyNorth.id]]]);
-  });
+  }
 }
 
 /** § 2.3: the Y both ways, three configurations, the shared side once. */

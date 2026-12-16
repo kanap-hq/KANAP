@@ -40,7 +40,7 @@ export type InterfaceFileState = {
   definitions: Array<LegValues & { id: string; name: string; leg_type: string; business_application_id: string; middleware_application_id: string }>;
   configurations: Array<Technical & Ends & { id: string; shared_leg_id: string }>;
   instances: Array<{ id: string; interface_id: string; environment: string; name: string | null; lifecycle: string | null; company_ids: string[] }>;
-  usages: Array<Technical & Ends & { id: string; interface_instance_id: string | null; interface_leg_id: string; shared_config_id: string | null }>;
+  usages: Array<Technical & Ends & { id: string; interface_instance_id: string; interface_leg_id: string; shared_config_id: string | null }>;
   links: Array<{ id: string; connection_id: string; interface_binding_id: string | null; shared_config_id: string | null; notes: string | null }>;
   /** False without the Infrastructure read right: connections and links are then neither read nor named. */
   linksReadable: boolean;

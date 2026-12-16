@@ -8,7 +8,7 @@ import { RecordHistoryService } from '../../audit/record-history.service';
 import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { lockInterfaceInstances } from '../interface-instance-write';
 import { seedRoute, services } from './interface-instance.fixtures';
-import { seedTenant, setCurrentTenant } from './interface-seed-helpers';
+import { interfaceInstanceOf, seedTenant, setCurrentTenant } from './interface-seed-helpers';
 
 function groups(mg: EntityManager, tenantId: string, id: string) {
   return mg.query(
@@ -83,16 +83,15 @@ async function historicalRows() {
     const { bindings } = services(manager);
     const { interface_leg_id, source_instance_id, target_instance_id } = route.extract;
     const [legacy] = await runner.query(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-       VALUES ($1, $2, $3, 'prod', $4, $5) RETURNING id`,
-      [tenantId, route.id, interface_leg_id, source_instance_id, target_instance_id],
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id)
+       VALUES ($1, $2, $3, $4, 'prod', $5, $6) RETURNING id`,
+      [tenantId, route.id, await interfaceInstanceOf(runner, tenantId, route.id, 'prod'), interface_leg_id, source_instance_id, target_instance_id],
     );
     const load = await bindings.create(route.id, route.load, tenantId, null, { manager });
     const [prod] = await groups(manager, tenantId, route.id);
-    assert.equal(prod.n, 2, 'the existing binding joins the same parent');
-    await runner.query('UPDATE interface_bindings SET interface_instance_id = NULL WHERE tenant_id = $1 AND id = $2', [tenantId, legacy.id]);
+    assert.equal(prod.n, 2, 'an older command joins the single instance of its attachment');
     await bindings.delete(load.id, null, { manager });
-    assert.deepEqual(await groups(manager, tenantId, route.id), [{ ...prod, n: 1 }], 'a legacy survivor keeps its parent');
+    assert.deepEqual(await groups(manager, tenantId, route.id), [{ ...prod, n: 1 }], 'the remaining binding keeps its instance');
 
     const other = await seedTenant(runner, 'foreign');
     await assert.rejects(() => bindings.delete(legacy.id, null, { manager }), (error: any) => error.getStatus() === 404);

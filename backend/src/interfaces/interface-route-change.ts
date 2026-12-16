@@ -244,7 +244,7 @@ export class InterfaceRouteChangeService {
       }
     }
     const deployments = await this.deployments(mg, tenantId, bindings);
-    if (!routeChanged) blockers.push(...this.usageBlockers(current, next, legs, instances, bindings, deployments));
+    if (!routeChanged) blockers.push(...this.usageBlockers(current, next, legs, bindings, deployments));
     if (!routeChanged && appsChanged) blockers.push(...companyBlockers(await readRuleWorld(mg, tenantId, [id], [next.source_application_id, next.target_application_id]
       .filter((app): app is string => !!app)), next));
 
@@ -315,7 +315,7 @@ export class InterfaceRouteChangeService {
    * (`checkInterfacePath`) and each shared leg (`checkLegDefinition`). A refusal already there stays.
    */
   private usageBlockers(
-    current: PathInterface, next: PathInterface, legs: EffectiveLeg[], instances: InstanceRow[], bindings: BindingRow[], deployments: Map<string, PathDeployment>,
+    current: PathInterface, next: PathInterface, legs: EffectiveLeg[], bindings: BindingRow[], deployments: Map<string, PathDeployment>,
   ): InterfaceChangeBlocker[] {
     const deployment = (ref: string): PathDeployment => deployments.get(ref) ?? { id: ref, application_id: null, environment: null };
     const pathOf = (row: BindingRow): PathBinding => ({
@@ -324,9 +324,9 @@ export class InterfaceRouteChangeService {
     const blockers: InterfaceChangeBlocker[] = [];
     const flows = new Map<string, { environment: string; bindings: PathBinding[] }>();
     for (const row of bindings) {
-      const key = row.interface_instance_id ?? `legacy:${row.environment}`;
-      const environment = instances.find((instance) => instance.id === row.interface_instance_id)?.environment ?? row.environment;
-      flows.set(key, { environment, bindings: [...flows.get(key)?.bindings ?? [], pathOf(row)] });
+      // A binding's environment is its instance's (the key to the instance carries both).
+      const key = row.interface_instance_id;
+      flows.set(key, { environment: row.environment, bindings: [...flows.get(key)?.bindings ?? [], pathOf(row)] });
     }
     for (const flow of flows.values()) {
       const key = refusalKeys(flow);

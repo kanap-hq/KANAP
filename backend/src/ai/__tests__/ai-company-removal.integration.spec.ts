@@ -16,6 +16,7 @@ import { InterfaceEntity } from '../../interfaces/interface.entity';
 import { InterfaceLeg } from '../../interfaces/interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../../interfaces/interface-middleware-application.entity';
 import { InterfacesCrudService } from '../../interfaces/services/interfaces-crud.service';
+import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 import { InterfaceBindingsManagementService } from '../../interfaces/services/interface-bindings.service';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { AiRelationMutationSupportService } from '../mutation/ai-relation-mutation-support.service';
@@ -213,7 +214,8 @@ async function linkAfterApprovalCheck() {
     const leg = await one(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type,
       integration_pattern, data_format, order_index) VALUES ($1,$2,'direct','source','target','schedule','batch','json',0)`, feed);
     const binding = await one(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id,
-      target_instance_id) VALUES ($1,$2,$3,'prod',$4,$5)`, feed, leg, await deployment(source), await deployment(target));
+      target_instance_id, interface_instance_id) VALUES ($1,$2,$3,'prod',$4,$5,$6)`, feed, leg, await deployment(source), await deployment(target),
+    await interfaceInstanceOf(manager, tenantId, feed, 'prod'));
     const connection = await one("INSERT INTO connections (tenant_id, name, topology) VALUES ($1,'Network','server_to_server')");
     const context = { manager, tenantId, userId: await env.user('Administrator', null) } as any;
     const prepared = await kad.prepareUpdatePreview(context, { entity_type: 'applications', ref: source, relation: 'companies', remove: [company] });

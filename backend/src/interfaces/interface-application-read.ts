@@ -132,7 +132,7 @@ export async function readApplicationEnds(
   mg: EntityManager, tenantId: string, appId: string, interfaceIds: string[], kept: Set<string> | null,
 ): Promise<ApplicationEnd[]> {
   const { rows } = lookup(mg, tenantId);
-  const usages = await rows<{ interface_id: string; interface_instance_id: string | null; environment: string; interface_leg_id: string;
+  const usages = await rows<{ interface_id: string; interface_instance_id: string; environment: string; interface_leg_id: string;
     source_instance_id: string | null; target_instance_id: string | null; shared_config_id: string | null; integration_tool_application_id: string | null }>(
     `SELECT b.interface_id, b.interface_instance_id, b.environment, b.interface_leg_id, b.source_instance_id, b.target_instance_id,
             b.shared_config_id, b.integration_tool_application_id
@@ -155,8 +155,8 @@ export async function readApplicationEnds(
   const tools = new Map((await rows<{ id: string; name: string }>('SELECT a.id, a.name FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])',
     mine.map(toolOf))).map((a) => [a.id, a]));
   return mine.flatMap((b) => {
-    const path = paths.get(b.interface_instance_id ?? '');
-    if (!path || path.interface_id !== b.interface_id || path.environment !== b.environment || (kept && !kept.has(path.id))) return [];
+    const path = paths.get(b.interface_instance_id);
+    if (!path || (kept && !kept.has(path.id))) return [];
     const found = legs.get(b.interface_leg_id);
     const leg = found?.interface_id === b.interface_id ? found : undefined;
     const tool = tools.get(toolOf(b) ?? '');
@@ -235,8 +235,7 @@ export type InventoryDeployment = DeploymentDesignation & { application_name: st
 export type InventoryUsage = {
   interface_binding_id: string;
   interface: InventoryInterface;
-  /** Null for a historical usage still missing its parent. */
-  interface_instance_id: string | null;
+  interface_instance_id: string;
   interface_instance_name: string | null;
   /** The attachment of the usage. */
   environment: string;
@@ -293,7 +292,7 @@ function counted(usages: InventoryUsage[]): Counts {
   return {
     usage_count: new Set(usages.map((usage) => usage.interface_binding_id)).size,
     interface_count: new Set(usages.map((usage) => usage.interface.id)).size,
-    interface_instance_count: new Set(usages.flatMap((usage) => usage.interface_instance_id ?? [])).size,
+    interface_instance_count: new Set(usages.map((usage) => usage.interface_instance_id)).size,
   };
 }
 
@@ -470,7 +469,7 @@ export async function readMiddlewareLegInventory(
       WHERE l.tenant_id = $1 AND (l.shared_leg_id = ANY($2::uuid[]) OR (l.shared_leg_id IS NULL AND l.id = ANY($3::uuid[])))`,
     [tenantId, definitionIds, privateLegIds]);
   const legOf = new Map(legs.map((row) => [row.id, row]));
-  const bindings: Array<{ id: string; interface_id: string; interface_leg_id: string; interface_instance_id: string | null; environment: string;
+  const bindings: Array<{ id: string; interface_id: string; interface_leg_id: string; interface_instance_id: string; environment: string;
     shared_config_id: string | null; source_instance_id: string; target_instance_id: string; status: string | null;
     environment_rank: string; position: string }> = (legs.length ? await mg.query(
     `SELECT b.id, b.interface_id, b.interface_leg_id, b.interface_instance_id, b.environment, b.shared_config_id, b.source_instance_id,
@@ -504,7 +503,7 @@ export async function readMiddlewareLegInventory(
     'SELECT i.id, i.interface_reference, i.name FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) ORDER BY lower(i.name), i.id',
     [tenantId, interfaceIds]) : [];
   const interfaceAt = new Map(interfaces.map((row, at) => [row.id, { ...row, at }]));
-  const instanceIds = [...new Set(own.flatMap((row) => row.interface_instance_id ?? []))];
+  const instanceIds = [...new Set(own.map((row) => row.interface_instance_id))];
   type Path = { id: string; interface_id: string; environment: string; name: string | null; name_rank: string };
   const instanceOf = new Map<string, Path>((instanceIds.length ? await mg.query(
     `SELECT p.id, p.interface_id, p.environment, p.name, dense_rank() OVER (ORDER BY lower(p.name)) AS name_rank
@@ -521,11 +520,10 @@ export async function readMiddlewareLegInventory(
     }));
   const usages = ordered(own.filter((row) => interfaceAt.has(row.interface_id)).map((row) => {
     const intf = interfaceAt.get(row.interface_id)!;
-    const found = row.interface_instance_id ? instanceOf.get(row.interface_instance_id) : undefined;
-    const path = found && found.interface_id === row.interface_id && found.environment === row.environment ? found : null;
+    const path = instanceOf.get(row.interface_instance_id);
     return { row: { id: row.id, shared_config_id: row.shared_config_id, leg_shared_leg_id: legOf.get(row.interface_leg_id)!.shared_leg_id,
       interface_leg_id: row.interface_leg_id, interface_id: intf.id, interface_reference: intf.interface_reference, interface_name: intf.name,
-      interface_instance_id: path?.id ?? null, interface_instance_name: path?.name ?? null, environment: row.environment,
+      interface_instance_id: row.interface_instance_id, interface_instance_name: path?.name ?? null, environment: row.environment,
       source_instance_id: row.source_instance_id, target_instance_id: row.target_instance_id,
       status: row.shared_config_id ? statusOf.get(row.shared_config_id) ?? null : row.status },
     keys: [intf.at, Number(row.environment_rank), path?.name != null ? Number(path.name_rank) : 0, Number(row.position)] };

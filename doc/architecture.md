@@ -472,20 +472,26 @@ binding's checked `is_private` flag. This also serializes concurrent sharing and
 creation. The tenant export carries both flags, so a transfer can verify them with
 triggers disabled.
 
-During the compatibility period the original leg and environment unique key remains
-in place alongside the new cell key. The migration attaches unassigned bindings in
-place to a single path per interface and environment. It copies lifecycle once and
-leaves private settings, dates, links and mapping scopes intact. The log gives
-per-tenant counts of anomalies. Unresolvable historical references remain under
-`NOT VALID` composite keys until a clean replay can validate them.
+Migration `1856600000000` attached unassigned bindings in place to a single path per
+interface and environment, under the original leg and environment unique key. It
+copies lifecycle once and leaves private settings, dates, links and mapping scopes
+intact. The log gives per-tenant counts of anomalies. Unresolvable historical
+references remain under `NOT VALID` composite keys until a clean replay can validate
+them.
 
-An older server may change the environment of a private binding while its old parent
-remains in place. The temporary trigger `interface_bindings_legacy_environment`
-then clears the stale pointer. A cascade from the parent keeps the pointer. Before
-requiring `interface_instance_id` at cutover, drain older writers, reconcile again
-under the original unique key, remove empty parents, verify the counts and drop that
-trigger and `detach_legacy_interface_binding()`. A downgrade that removes the
-new data requires restoring the pre-upgrade backup.
+Migration `1856610000000` completes the cutover. It replays that reconciliation, then
+repairs what remains. A binding of a missing tenant, or whose interface is not in its
+tenant, cannot have a path: it is deleted with its private network links. Any other
+unassigned binding joins the oldest path of its interface and environment
+(`created_at, id`) whose cell is free, else a path created for it. A path without
+bindings is removed unless it has a name or a company restriction. The migration then
+requires `interface_instance_id`, drops the trigger
+`interface_bindings_legacy_environment` and `detach_legacy_interface_binding()`, and
+retires the leg and environment key: the cell key `(tenant_id, interface_instance_id,
+interface_leg_id)` remains. It validates the `NOT VALID` keys that are clean and logs
+the orphans of the others, per tenant, with counts only. Every write that changes a
+binding's environment also writes its path. Neither migration can be undone: a
+downgrade requires restoring the pre-upgrade backup.
 
 ### Business References
 A record's reference (`T-12`, `BL-4`, `SUP-3`) is a number per tenant, allocated in `item_sequences` (one row per tenant and type, `INSERT … ON CONFLICT … DO UPDATE … RETURNING`); the check `item_sequences_entity_type_check` lists the types, and a migration that adds one copies the list from the database. The prefix is never stored: the screens, the API and the search index (`ref_prefix`, `ref_number`, and the reference at weight A of the vector) add it.

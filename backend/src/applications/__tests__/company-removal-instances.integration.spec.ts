@@ -6,7 +6,6 @@ import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
-import { withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
 import { InterfaceEntity } from '../../interfaces/interface.entity';
 import { InterfaceLeg } from '../../interfaces/interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../../interfaces/interface-middleware-application.entity';
@@ -159,7 +158,7 @@ async function testFiveRowsWithAnInstanceRestriction() {
     const vB = await w.deployment(V, [w.B]);
     const I1 = await w.intf('Both at A and B', X, Y);
     const I2 = await w.intf('Source A, target B', Z, V);
-    await withMultipleProductions(w.runner, async () => {
+    {
       const toB = await w.flow(I1, [w.A, w.B], xA, yB, 'To B');
       const toGroup = await w.flow(I1, [w.A, w.B], xA, yShared, 'To group');
       const crossing = await w.flow(I2, [w.A, w.B], zA, vB);
@@ -195,7 +194,7 @@ async function testFiveRowsWithAnInstanceRestriction() {
       assert.ok(audit.every((row) => row.source === 'company_removal'), 'under the removal');
       const first = audit.filter((row) => [I1.id, toB.id, toB.binding, toGroup.id].includes(row.record_id));
       assert.deepEqual([first.length, new Set(first.map((row) => row.source_ref)).size], [4, 1], 'one reference for the first removal');
-    });
+    }
   });
 }
 
@@ -233,7 +232,7 @@ async function testOnlyTheEmptiedInstanceGoes() {
     const xB = await w.deployment(X, [w.B]);
     const yShared = await w.deployment(Y, []);
     const I = await w.intf('Feed', X, Y);
-    await withMultipleProductions(w.runner, async () => {
+    {
       const north = await w.flow(I, [w.A], xA, yShared, 'North');
       const south = await w.flow(I, [], xB, yShared, 'South');
       const shared = await w.connection('CON-1', 'derived', [north.binding, south.binding]);
@@ -258,7 +257,7 @@ async function testOnlyTheEmptiedInstanceGoes() {
       ], 'the instance removed once, each link and the connection changed recorded');
       assert.equal(audit.find((row) => row.table_name === 'interface_instances')?.record_id, south.id);
       assert.ok(audit.every((row) => row.source === 'company_removal' && row.source_ref === audit[0].source_ref), 'one operation');
-    });
+    }
   });
 }
 
@@ -298,7 +297,7 @@ async function testStepsNamedByTheirInstance() {
     const yLab = await w.deployment(Y, [], 'Lab');
     const I = await w.intf('Feed', X, Y);
     const J = await w.intf('Return', X, Y);
-    await withMultipleProductions(w.runner, async () => {
+    {
       const north = await w.flow(I, [], xB, yShared, 'North');
       const south = await w.flow(I, [], xB, yShared, 'South');
       const unnamed = await w.flow(I, [], xB, yLab);
@@ -322,7 +321,7 @@ async function testStepsNamedByTheirInstance() {
       const { removal } = fromApplication.result;
       await w.owners.replaceCompaniesAndDepartments(X, { ...body, removal_fingerprint: removal.fingerprint }, w.admin, m(w));
       assert.deepEqual(await bindingsOf(w, I.id), [], 'the thread ran with its fingerprint');
-    });
+    }
   });
 }
 
@@ -348,7 +347,7 @@ async function testUnnamedInstancesByTheirRoute() {
     const xS = await w.deployment(X, []);
     const [yS, yLab] = [await w.deployment(Y, []), await w.deployment(Y, [], 'Lab')];
     const I = await w.intf('Feed', X, Y);
-    await withMultipleProductions(w.runner, async () => {
+    {
       const toGroup = await w.flow(I, [w.A, w.B], xS, yS);
       const toLab = await w.flow(I, [w.A, w.B], xS, yLab);
       const { removal } = await w.restrictions.previewCompanies(I.id, [w.A], w.admin, m(w));
@@ -357,7 +356,7 @@ async function testUnnamedInstancesByTheirRoute() {
         item.interface_instance?.path?.target.name,
       ]]));
       assert.deepEqual(routes, { [toGroup.id]: [null, `${xS} > ${yS}`, null], [toLab.id]: [null, `${xS} > ${yLab}`, 'Lab'] });
-    });
+    }
   });
 }
 
@@ -580,7 +579,7 @@ async function testStatementsPerInstances() {
       const Y = await w.app('Yole', [w.A, w.B]);
       const [xS, yS] = [await w.deployment(X, []), await w.deployment(Y, [])];
       const I = await w.intf('Feed', X, Y);
-      await withMultipleProductions(w.runner, async () => {
+      {
         const flows = [];
         for (let i = 0; i < instances; i += 1) flows.push(await w.flow(I, [w.A, w.B], xS, yS, `Site ${i}`));
         const runner = w.runner as any;
@@ -595,7 +594,7 @@ async function testStatementsPerInstances() {
         const left = await w.runner.query(`SELECT count(*)::int AS n FROM interface_instance_companies WHERE tenant_id = $1 AND company_id = $2`, [w.tenantId, w.B]);
         assert.equal(left[0].n, 0, 'every restriction narrowed');
         assert.equal((await auditOf(w)).filter((row) => row.table_name === 'interface_instances').length, instances);
-      });
+      }
     });
     return statements;
   };

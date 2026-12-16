@@ -9,8 +9,8 @@ type Parent = Group & { id: string };
 const keyOf = (group: Group) => group.interface_id.toLowerCase() + ':' + group.environment;
 
 /**
- * Maintain the identity implicit in a legacy binding write. The caller has locked the
- * applications and deployments and keeps this manager's transaction through cleanup.
+ * Maintain the identity implicit in an older binding command, written by interface and environment.
+ * The caller has locked the applications and deployments and keeps this manager's transaction through cleanup.
  * The interface serializes even two first bindings, when there is no parent to lock yet.
  */
 export async function lockInterfaceInstances(
@@ -31,10 +31,9 @@ export async function lockInterfaceInstances(
   // The shared resources rank between the instances and the bindings (see `lockInterfaceSharing`).
   const sharing = opts?.sharing ? await lockInterfaceSharing(mg, tenantId, opts.sharing) : null;
   if (sharing?.interfaceIds.some((id) => !allowed.has(id))) throw retry();
-  // A separate statement sees what a writer we waited on committed. In particular, keep
-  // track of rows from an older writer that did not yet supply an interface instance.
-  const bindings: { id: string; interface_instance_id: string | null }[] = locked.length ? await mg.query(
-    `SELECT id, interface_instance_id FROM interface_bindings
+  // A separate statement sees what a writer we waited on committed.
+  const bindings: { id: string }[] = locked.length ? await mg.query(
+    `SELECT id FROM interface_bindings
       WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`,
     [tenantId, ids],
   ) : [];
@@ -55,7 +54,6 @@ export async function lockInterfaceInstances(
       [tenantId, bindingIds],
     );
   }
-  const legacy = bindings.filter((row) => !row.interface_instance_id).map((row) => row.id);
   const byGroup = new Map<string, string | null>();
   for (const parent of parents) {
     const key = keyOf(parent);
@@ -92,26 +90,6 @@ export async function lockInterfaceInstances(
   }
 
   async function cleanup(userId: string | null | undefined, cause: string, auditSource?: AuditSourceOptions): Promise<void> {
-    // Reconcile only the survivors. A cascade can remove every legacy row in a group,
-    // in which case there is no reason to create a parent just to delete it again.
-    if (legacy.length) {
-      const remaining: Group[] = await mg.query(
-        `SELECT DISTINCT interface_id, environment FROM interface_bindings
-          WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND interface_instance_id IS NULL`,
-        [tenantId, legacy],
-      );
-      if (remaining.length) {
-        const parentIds = await resolve(remaining);
-        await mg.query(
-          `UPDATE interface_bindings b SET interface_instance_id = p.id
-             FROM interface_instances p
-            WHERE b.tenant_id = $1 AND b.interface_instance_id IS NULL
-              AND p.tenant_id = b.tenant_id AND p.id = ANY($2::uuid[])
-              AND p.interface_id = b.interface_id AND p.environment = b.environment`,
-          [tenantId, parentIds],
-        );
-      }
-    }
     if (!parents.length) return;
     const removed: Parent[] = await mg.query(
       `WITH removed AS (

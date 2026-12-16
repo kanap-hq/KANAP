@@ -185,7 +185,7 @@ type InstanceRow = Record<string, unknown> & {
   id: string; environment: string; name: string | null; lifecycle: string; company_ids: string[]; updated_at: Date;
 };
 export type BindingRow = Record<string, unknown> & {
-  id: string; interface_instance_id: string | null; interface_leg_id: string; environment: string;
+  id: string; interface_instance_id: string; interface_leg_id: string; environment: string;
   source_instance_id: string; target_instance_id: string; shared_config_id: string | null; updated_at: Date;
 };
 type State = {
@@ -272,10 +272,8 @@ export const bindingValues = (input: InterfaceBindingValues, settings: ItOpsSett
 function planCommand(command: InterfaceInstanceCommand, interfaceId: string, state: State, settings: ItOpsSettings): Plan {
   const lifecycleOf = (value: string, held?: string) => resolveOfferedCatalogCode(value, settings.lifecycleStates || [], { held, what: 'lifecycle', list: 'lifecycleStates' });
   const stepsOf = (instanceId: string) => state.bindings.filter((row) => row.interface_instance_id === instanceId);
-  const instanceOf = (id: string | null, environment?: string) => {
-    const instance = id ? state.instances.get(id) : undefined;
-    // An older writer's row not yet given its parent: its write is still under way.
-    if (!id) throw new ConflictException({ code: 'retry', message: 'The interface changed meanwhile. Reload the page.' });
+  const instanceOf = (id: string, environment?: string) => {
+    const instance = state.instances.get(id);
     if (!instance) throw instanceNotFound();
     if (environment && environment !== instance.environment) {
       throw interfaceBadRequest('INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS', 'The environment does not match the flow.', { environment });
@@ -461,21 +459,6 @@ function sharedBlockers(plan: Plan, state: State): InterfaceChangeBlocker[] {
   });
 }
 
-/** A binding new to the attachment (created, or of an instance moved there) on a leg another instance of it holds, while the older unique key is still there. */
-async function legacyTaken(mg: EntityManager, plan: Plan, state: State): Promise<InterfaceChangeBlocker[]> {
-  const arriving = plan.instance && plan.environment !== plan.instance.environment ? plan.after : plan.created;
-  const taken = arriving.filter((step) => state.bindings.some((row) => row.interface_leg_id === step.interface_leg_id
-    && row.environment === plan.environment && (!plan.instance || row.interface_instance_id !== plan.instance.id)));
-  if (!taken.length) return [];
-  const present = await mg.query(
-    `SELECT 1 FROM pg_constraint WHERE conrelid = 'interface_bindings'::regclass AND conname = 'uq_interface_binding_env_leg'`,
-  );
-  return present.length ? taken.map((step) => ({
-    code: 'INTERFACE_BINDING_TAKEN', message: 'Binding already exists for this leg and environment',
-    params: { binding: step.key, environment: plan.environment },
-  })) : [];
-}
-
 type Run = { tenantId: string; command: InterfaceInstanceCommand; plan: Plan; preview: InterfaceInstanceChangePreview;
   parents: Awaited<ReturnType<typeof lockInterfaceInstances>> };
 
@@ -576,7 +559,7 @@ export class InterfaceInstanceCommandsService {
     const writtenPrivate = after.bindings.filter((binding) => plan.written.has(binding.id)
       && !plan.created.some((step) => step.key === binding.id && step.values.shared_config_id));
     blockers.push(...sharedBlockers(plan, state), ...definitionCellBlockers(state.intf, state.legs, writtenPrivate),
-      ...await legacyTaken(mg, plan, state), ...await ruleBlockers(mg, tenantId, plan, state.legs));
+      ...await ruleBlockers(mg, tenantId, plan, state.legs));
 
     const gaps = environmentGaps(before, after);
     // A new attachment: the mapping rules it makes applicable or not, and the instances already there (kept apart, no merge).

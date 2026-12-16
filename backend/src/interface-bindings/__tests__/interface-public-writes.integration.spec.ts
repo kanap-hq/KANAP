@@ -21,7 +21,7 @@ import { ConnectionsCrudService } from '../../connections/services/connections-c
 import { ConnectionsListService } from '../../connections/services/connections-list.service';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { seedApps, seedConnection, seedConnectionLink, seedInterface, seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
-import { seedMixedEnvironments, withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
+import { seedMixedEnvironments } from '../../interfaces/__tests__/interface-usage-reference';
 import { resolveBusinessContributorScope } from '../../auth/business-contributor-scope';
 import { cancelCreation, readCreationChanges } from '../../common/creation/creation-routes';
 import { issueCreationToken } from '../../common/creation/creation-token';
@@ -101,10 +101,13 @@ async function linkRoutes(runner: QueryRunner) {
   const relinked = await bindings.createConnectionLink(feed.bindingId, { connection_id: first }, tenantId, null, opts);
   const keptFeed = await seedConnectionLink(runner, tenantId, kept, { interface_binding_id: feed.bindingId });
   await fresh();
+  const [{ id: flow }] = await runner.query('SELECT interface_instance_id AS id FROM interface_bindings WHERE tenant_id = $1 AND id = $2',
+    [tenantId, feed.bindingId]);
   assert.deepEqual(await bindings.delete(feed.bindingId, null, opts), { deleted: true });
   const links = [relinked.id, two.id, keptFeed].sort();
   assert.deepEqual(await fresh(), [['connections', 'update', first, null, 'manual'], ['interface_bindings', 'delete', feed.bindingId, feed.id, null],
-    ...links.map((id) => ['interface_connection_links', 'delete', id, feed.id, null])]);
+    ...links.map((id) => ['interface_connection_links', 'delete', id, feed.id, null]), ['interface_instances', 'delete', flow, feed.id, null]],
+  'the instance left empty goes too');
   assert.deepEqual(await modes(runner, tenantId, [first, chosen, kept]), ['manual', 'manual', 'derived'], 'connections kept');
   assert.deepEqual(await linksOf(runner, tenantId, [feed.bindingId]), [], 'no orphan link');
   assert.deepEqual((await linksOf(runner, tenantId, [spare.bindingId])).length, 2);
@@ -280,7 +283,7 @@ async function instanceChoice(runner: QueryRunner) {
   const route = await seedRoute(runner, tenantId);
   const { bindings } = services(runner.manager);
   const opts = { manager: runner.manager };
-  await withMultipleProductions(runner, async () => {
+  {
     const instances: string[] = [];
     for (const name of ['North', 'South']) {
       const [{ id }] = await runner.query(
@@ -300,7 +303,7 @@ async function instanceChoice(runner: QueryRunner) {
     const [{ n }] = await runner.query('SELECT count(*)::int AS n FROM interface_bindings WHERE tenant_id = $1 AND interface_leg_id = $2',
       [tenantId, route.load.interface_leg_id]);
     assert.deepEqual([n, await fresh()], [0, []], 'nothing written');
-  });
+  }
 }
 
 /** Another tenant's binding, link and connection: its removals and its PATCH find nothing and write nothing. */

@@ -16,7 +16,6 @@ import { InterfaceRouteChangeService } from '../interface-route-change';
 import type { InterfaceUsageReader } from '../services/interfaces-base.service';
 import { services } from './interface-instance.fixtures';
 import { seedConnection, seedConnectionLink, seedTenant, setCurrentTenant } from './interface-seed-helpers';
-import { withMultipleProductions } from './interface-usage-reference';
 
 type Leg = 'direct' | 'extract' | 'transform' | 'load';
 
@@ -113,7 +112,7 @@ async function routeChange() {
        VALUES ($1, $2, $3, $4, $4, 1, 'direct', 'active', $5) RETURNING id`, [s.tenantId, f.id, set, key, leg]))[0].id);
     const targeted = await rule('amount', f.legs.extract), general = await rule('currency', null);
     const cable = await seedConnection(runner, s.tenantId, 'Cable');
-    await withMultipleProductions(runner, async () => {
+    {
       const a = await s.flow(f.id, 'prod', [[f.legs.extract, north, relay], [f.legs.load, relay, store]]);
       const b = await s.flow(f.id, 'prod', [[f.legs.extract, south, relay]]);
       const link = await seedConnectionLink(runner, s.tenantId, cable, { interface_binding_id: a.bindings[0] });
@@ -155,7 +154,7 @@ async function routeChange() {
         entry('interface_instances:delete', 2), entry('interface_mapping_rules:delete', 1), entry('interfaces:update', 1, false)]);
       assert.equal((await runner.query('SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1', [s.tenantId]))[0].n - kept.audit_log, 9,
         'one entry per object, all under one operation');
-    });
+    }
   });
 }
 
@@ -339,14 +338,14 @@ async function publicWrites() {
     const fields: object[] = [{ integration_route_type: 'direct' }, { source_application_id: hub }, { target_application_id: hub }, { middleware_application_ids: [] }];
     for (const [i, [name, make]] of shapes.entries()) {
       await branch(runner, async () => {
-        await withMultipleProductions(runner, async () => {
+        {
           await make();
           for (const body of [fields[i], ...fields.filter((_, j) => j !== i)]) {
             await refused(runner, s.tenantId, () => s.crud.update(f.id, body, s.tenantId, null, opts), 'INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED');
           }
           const renamed = await s.crud.update(f.id, { name: `Stock ${name}`, integration_route_type: 'via_middleware', source_application_id: erp }, s.tenantId, null, opts);
           assert.equal(renamed.name, `Stock ${name}`, `${name}: a write of other fields and unchanged ones is accepted`);
-        });
+        }
       });
     }
     // A binding across environments alone: the field write runs as for any INT.
@@ -433,7 +432,7 @@ async function staleAndStatements() {
       }
     };
     const source = await s.deploy(erp), store = await s.deploy(warehouse);
-    await withMultipleProductions(runner, async () => {
+    {
       for (const n of [1, 30]) {
         const g = await s.intf('direct', erp, warehouse);
         const ids: string[] = (await runner.query(
@@ -446,7 +445,7 @@ async function staleAndStatements() {
         await count(`apply ${n}`, () => s.change(moved, preview.fingerprint));
         assert.deepEqual(await legTypes(runner, s.tenantId, g.id), ['extract', 'transform', 'load']);
       }
-    });
+    }
     assert.equal(counted['preview 30'], counted['preview 1'], JSON.stringify(counted));
     assert.equal(counted['apply 30'], counted['apply 1'], JSON.stringify(counted));
   });

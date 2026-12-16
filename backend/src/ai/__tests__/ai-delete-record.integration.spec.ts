@@ -5,6 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 import { writeAuditLog } from '../../audit/audit.service';
 import { Features } from '../../config/features';
+import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 // Lot L3: Plaid deletes one task, contact, location, budget line, connection or interface under
 // preview.
@@ -395,9 +396,10 @@ async function seed(runner: QueryRunner): Promise<Seed> {
      VALUES ($1, $2, 'source', 'source', 'target', 'schedule', 'batch', 'json', $3)`,
     [tenantId, interfaceId, order]);
   const binding = async (interfaceId: string, legId: string, environment: string) => insertId(runner,
-    `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [tenantId, interfaceId, legId, environment, sourceInstance, targetInstance]);
+    `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id,
+       interface_instance_id) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [tenantId, interfaceId, legId, environment, sourceInstance, targetInstance,
+      await interfaceInstanceOf(runner, tenantId, interfaceId, environment)]);
 
   // The interface the connection test unlinks but keeps.
   const connectionInterface = await iface('INT-1', 'DB orders');
@@ -1201,7 +1203,7 @@ async function testInterfaceInstanceTitles(h: Harness, runner: QueryRunner, s: S
   for (const environment of ['prod', 'qa', 'dev']) ends[environment] = [await deployment(s.application, environment), await deployment(s.secondApplication, environment)];
   const flow = await id(`INSERT INTO interfaces (tenant_id, interface_reference, name, source_application_id, target_application_id,
     business_purpose, data_category, integration_route_type) VALUES ($1, 'INT-9', 'Titled flow', $2, $3, 'Flow', 'orders', 'direct')`, [s.application, s.secondApplication]);
-  // One leg per binding: two instances of an environment never bind the same leg yet (`uq_interface_binding_env_leg`).
+  // A step of its own for each binding.
   let order = 0;
   const newStep = () => id(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
     VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', $3)`, [flow, ++order]);

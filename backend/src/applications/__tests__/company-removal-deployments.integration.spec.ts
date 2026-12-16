@@ -17,6 +17,7 @@ import { Tenant } from '../../tenants/tenant.entity';
 import { Application } from '../application.entity';
 import type { DeploymentDeletionContents } from '../application-company-removal';
 import { ApplicationsOwnersService } from '../services/applications-owners.service';
+import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 /**
  * The deployment and binding branches of the guided removal of a company
@@ -108,9 +109,10 @@ async function inWorld(fn: (ctx: Ctx) => Promise<void>) {
       }
       return { id, legs };
     };
-    const bind = (intfId: string, leg: string, environment: string, source: string, target: string) => one(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, [tenantId, intfId, leg, environment, source, target]);
+    const bind = async (intfId: string, leg: string, environment: string, source: string, target: string) => one(
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [tenantId, intfId, leg, environment, source, target, await interfaceInstanceOf(runner, tenantId, intfId, environment)]);
     const I1 = await intf('I1', X, Y);
     const I4 = await intf('I4', X, Y);
     const J = await intf('J', Y, M, X);
@@ -184,7 +186,8 @@ async function testFromAnApplication() {
     assert.deepEqual(audit.map((row) => `${row.table_name}:${row.action}`), [
       'app_asset_assignments:delete', 'app_instance_companies:update', 'app_instances:delete', 'application_companies:update',
       'interface_bindings:delete', 'interface_bindings:delete', 'interface_bindings:delete', 'interface_connection_links:delete',
-    ], 'each change audited, the flow link of a binding deleted included');
+      'interface_instances:delete', 'interface_instances:delete', 'interface_instances:delete',
+    ], 'each change audited, the flow link of a binding deleted and the instances left empty included');
     assert.ok(audit.every((row) => row.source === 'company_removal' && row.source_ref === audit[0].source_ref), 'one common cause');
   });
 }
@@ -250,7 +253,8 @@ async function testFromARestriction() {
     await ctx.restrictions.bulkReplaceCompanies(ctx.I1, [ctx.B], ctx.admin, { ...m(ctx), removalFingerprint: removal.fingerprint });
     assert.deepEqual(await bindings(ctx), [ctx.i1Qa, ctx.i4Prod, ctx.jProd].sort());
     const audit: Array<{ table_name: string; source: string }> = await ctx.runner.query(`SELECT table_name, source FROM audit_log WHERE tenant_id = $1 ORDER BY table_name`, [ctx.tenantId]);
-    assert.deepEqual(audit.map((row) => [row.table_name, row.source]), [['interface_bindings', 'company_removal'], ['interface_companies', 'company_removal']]);
+    assert.deepEqual(audit.map((row) => [row.table_name, row.source]), [['interface_bindings', 'company_removal'], ['interface_companies', 'company_removal'],
+      ['interface_instances', 'company_removal']], 'the instance left empty goes with the same cause');
   });
 }
 

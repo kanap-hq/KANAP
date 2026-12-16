@@ -11,7 +11,7 @@ import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__
 import { InterfacesController } from '../interfaces.controller';
 import { InterfacesService } from '../services/interfaces.service';
 import { services } from './interface-instance.fixtures';
-import { seedFork, seedMixedEnvironments, seedParallelRelays, seedSelectiveRoutes, seedTwoSites, withMultipleProductions } from './interface-usage-reference';
+import { seedFork, seedMixedEnvironments, seedParallelRelays, seedSelectiveRoutes, seedTwoSites } from './interface-usage-reference';
 
 const query = { include: 'instances,legs,environment_coverage,relations' };
 const ids = (rows: { id: string }[]) => rows.map((row) => row.id).sort();
@@ -87,7 +87,7 @@ async function twoSites() {
   await inRolledBackTransaction(async (runner) => {
     const w = await seedTwoSites(runner);
     const { opts, detail, bindings } = readers(runner, w.tenantId);
-    await withMultipleProductions(runner, async () => {
+    {
       await w.addSouth();
       const lab = await detail(w.labRoute.id);
       const pharmacy = await detail(w.pharmacyRoute.id);
@@ -118,7 +118,7 @@ async function twoSites() {
       assert.deepEqual(partial.environment_coverage.instances, partial.instances.map((p: typeof north) => ({
         interface_instance_id: p.id, environment: p.environment, covered_legs: p.covered_legs, total_legs: p.total_legs,
         continuity: p.continuity })));
-    });
+    }
   });
 }
 
@@ -289,15 +289,12 @@ async function historicalOrphans() {
       await runner.query('ROLLBACK TO SAVEPOINT missing_application');
       await runner.query('RELEASE SAVEPOINT missing_application');
     }
-    await runner.query('UPDATE interface_bindings SET interface_instance_id = NULL WHERE tenant_id = $1 AND id = $2',
-      [w.tenantId, w.first]);
     const full = await interfaces.get(w.via, query, admin);
-    assert.deepEqual(ids(full.unassigned_bindings), [w.first]);
-    assert.deepEqual(ids(full.instances[0].usages), [w.last]);
+    assert.deepEqual(full.unassigned_bindings, [], 'every binding has an instance');
+    assert.deepEqual(ids(full.instances[0].usages).sort(), [w.first, w.last].sort());
     const listed = await bindings.list(w.via, { manager: runner.manager });
     assert.equal(listed.items[0].id, w.first);
     assert.equal(listed.items[0].status, 'old_status');
-    assert.deepEqual(ids((await interfaces.get(w.via, query, admin)).unassigned_bindings), [w.first]);
   });
 }
 

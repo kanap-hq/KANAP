@@ -15,6 +15,7 @@ import {
   findItem,
   readPage,
 } from './record-history-family-c.fixtures';
+import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 // The history of an interface (lot 2, family C): its own creation and modification in words (the
 // long free-text blocks and the neighbour names stay out, a middleware id list reads as added or
@@ -94,10 +95,11 @@ async function seedInterfaceAudits(runner: QueryRunner, data: HistorySeed): Prom
   const binding = await one(
     runner,
     `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id,
-                                     target_instance_id, source_endpoint, target_endpoint, status)
-     VALUES ($1, $2, $3, 'PROD', $4, $5, 'https://source.example.invalid', 'https://target.example.invalid', 'active')
+                                     target_instance_id, source_endpoint, target_endpoint, status, interface_instance_id)
+     VALUES ($1, $2, $3, 'PROD', $4, $5, 'https://source.example.invalid', 'https://target.example.invalid', 'active', $6)
      RETURNING id`,
-    [data.tenantId, data.interfaceRecord, firstLeg.id, instanceOne, instanceTwo],
+    [data.tenantId, data.interfaceRecord, firstLeg.id, instanceOne, instanceTwo,
+      await interfaceInstanceOf(runner, data.tenantId, data.interfaceRecord, 'PROD')],
   );
   const mappingSet = await one(
     runner,

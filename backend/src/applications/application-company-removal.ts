@@ -137,7 +137,7 @@ export type CompanyRemovalEffects = {
    */
   unbound_steps: Array<{
     interface_id: string; reference: string | null; name: string; environment: string; leg_type: string; order_index: number;
-    interface_instance_id: string | null;
+    interface_instance_id: string;
     /** The instance's name (null when it has none), only when its interface has several instances in the attachment. */
     interface_instance_name?: string | null;
     /** An instance without a name among several of its attachment: the deployments at the ends of its route. */
@@ -349,10 +349,10 @@ async function completeThread(
   const covered = new Set(kept.map((b) => `${b.interface_id}|${b.environment}|${b.interface_leg_id}`));
   const addStep = (row: StepRow) => {
     if (deletedInterfaces.has(row.interface_id)) return;
-    const instanceId = row.interface_instance_id ?? null;
+    const instanceId = row.interface_instance_id;
     // An instance gone whole leaves no gap where another instance of its attachment still binds the step.
-    if (instanceId && !livingInstances.has(instanceId) && covered.has(`${row.interface_id}|${row.environment}|${row.interface_leg_id}`)) return;
-    const key = `${row.interface_id}|${instanceId ?? ''}|${row.order_index}|${row.environment}`;
+    if (!livingInstances.has(instanceId) && covered.has(`${row.interface_id}|${row.environment}|${row.interface_leg_id}`)) return;
+    const key = `${row.interface_id}|${instanceId}|${row.order_index}|${row.environment}`;
     if (!steps.has(key)) {
       steps.set(key, {
         interface_id: row.interface_id, reference: row.reference, name: row.name, environment: row.environment, leg_type: row.leg_type, order_index: row.order_index,
@@ -373,9 +373,8 @@ async function completeThread(
     const key = `${instance.interface_id}|${instance.environment}`;
     perAttachment.set(key, (perAttachment.get(key) ?? 0) + 1);
   }
-  const namedSteps = [...steps.values()].filter((step) => step.interface_instance_id
-    && (perAttachment.get(`${step.interface_id}|${step.environment}`) ?? 0) > 1);
-  const toName = Array.from(new Set([...instanceItems.map((entry) => entry.id), ...namedSteps.map((step) => step.interface_instance_id!)]));
+  const namedSteps = [...steps.values()].filter((step) => (perAttachment.get(`${step.interface_id}|${step.environment}`) ?? 0) > 1);
+  const toName = Array.from(new Set([...instanceItems.map((entry) => entry.id), ...namedSteps.map((step) => step.interface_instance_id)]));
   const instanceNames: Array<{ id: string; name: string | null }> = toName.length === 0 ? [] : await mg.query(
     `SELECT id::text AS id, name FROM interface_instances WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
     [tenantId, toName],
@@ -391,8 +390,8 @@ async function completeThread(
     return source && target ? { source: deploymentOption(world, source), target: deploymentOption(world, target) } : undefined;
   };
   for (const step of namedSteps) {
-    step.interface_instance_name = nameOf.get(step.interface_instance_id!) ?? null;
-    const path = pathOf(step.interface_instance_id!, true);
+    step.interface_instance_name = nameOf.get(step.interface_instance_id) ?? null;
+    const path = pathOf(step.interface_instance_id, true);
     if (path) step.interface_instance_path = path;
   }
   for (const entry of instanceItems) {
@@ -424,7 +423,7 @@ async function completeThread(
   const effects: CompanyRemovalEffects = {
     // Two instances of an attachment on the same step: by the instance's name, then its id (the preview and its re-reading agree).
     unbound_steps: [...steps.values()].sort((a, b) => a.name.localeCompare(b.name) || a.environment.localeCompare(b.environment) || a.order_index - b.order_index
-      || (a.interface_instance_name ?? '').localeCompare(b.interface_instance_name ?? '') || (a.interface_instance_id ?? '').localeCompare(b.interface_instance_id ?? '')),
+      || (a.interface_instance_name ?? '').localeCompare(b.interface_instance_name ?? '') || a.interface_instance_id.localeCompare(b.interface_instance_id)),
     unlinked_connections: unlinked,
   };
 
@@ -459,7 +458,7 @@ async function completeThread(
 
 type StepRow = {
   interface_id: string; reference: string | null; name: string; environment: string; leg_type: string; order_index: number;
-  interface_leg_id: string; interface_instance_id: string | null;
+  interface_leg_id: string; interface_instance_id: string;
 };
 
 /** Companies by name (the names `world` read), as the thread lists them. */
@@ -719,7 +718,6 @@ function fingerprintOf(
 /**
  * A sibling added or removed since the preview changes whether the group disappears.
  * Include only the affected groups, not unrelated environments of the same interface.
- * The legacy group key remains stable when another write fills a previously null parent.
  */
 export async function bindingUsageFingerprint(
   mg: EntityManager, tenantId: string,
@@ -737,14 +735,14 @@ export async function bindingUsageFingerprint(
             b.source_endpoint, b.target_endpoint, b.trigger_details, b.env_job_name, b.authentication_mode,
             b.monitoring_url, b.env_notes, b.status, b.integration_tool_application_id,
             b.source_instance_id, s.environment AS source_environment, b.target_instance_id, t.environment AS target_environment,
-            p.name, coalesce(p.lifecycle, i.lifecycle) AS lifecycle,
+            p.name, p.lifecycle,
             ARRAY(SELECT r.company_id FROM interface_instance_companies r
                    WHERE r.tenant_id = b.tenant_id AND r.interface_instance_id = p.id ORDER BY r.company_id) AS companies,
             ARRAY(SELECT json_build_array(l.id, l.connection_id, l.notes) FROM interface_connection_links l
                    WHERE l.tenant_id = b.tenant_id AND l.interface_binding_id = b.id ORDER BY l.id) AS connections
        FROM groups g JOIN interface_bindings b ON b.interface_id = g.interface_id AND b.environment = g.environment
        JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
-       LEFT JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
+       JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
        LEFT JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
        LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
       WHERE b.tenant_id = $1 ORDER BY b.id`,

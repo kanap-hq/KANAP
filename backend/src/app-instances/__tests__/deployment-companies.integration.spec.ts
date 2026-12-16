@@ -15,6 +15,7 @@ import { Location } from '../../locations/location.entity';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { Tenant } from '../../tenants/tenant.entity';
 import { AppInstancesService, companySetKey, DEPLOYMENT_NAME_MAX, type DeploymentRead } from '../app-instances.service';
+import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 // The companies and the name of a deployment, through `AppInstancesService` and the writers around
 // it: one deployment per environment, set of companies and name; companies among the application's;
@@ -170,9 +171,9 @@ async function testEnvironmentChangeMovesBindings() {
       [w.tenantId, intf],
     );
     const binding = await one(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-       VALUES ($1, $2, $3, 'prod', $4, $5) RETURNING id`,
-      [w.tenantId, intf, leg, prod.id, target.id],
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+       VALUES ($1, $2, $3, 'prod', $4, $5, $6) RETURNING id`,
+      [w.tenantId, intf, leg, prod.id, target.id, await interfaceInstanceOf(runner, w.tenantId, intf, 'prod')],
     );
     // qa already holds the same set: the move is refused before anything moves.
     await refused(runner, () => w.svc.instances.update(prod.id, { environment: 'qa' }, null, w.opts), 409, 'deployment_environment_taken');
@@ -205,9 +206,10 @@ async function testEnvironmentChangeMovesBindings() {
     const hubProd = await w.svc.instances.create(w.other, { environment: 'prod', name: 'Hub' }, null, w.opts);
     const hubDev = await w.svc.instances.create(w.other, { environment: 'dev', name: 'Second' }, null, w.opts);
     await runner.query(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-       VALUES ($1, $2, $3, 'prod', $4, $4), ($1, $2, $3, 'dev', $5, $5)`,
-      [w.tenantId, relay, step, hubProd.id, hubDev.id],
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+       VALUES ($1, $2, $3, 'prod', $4, $4, $6), ($1, $2, $3, 'dev', $5, $5, $7)`,
+      [w.tenantId, relay, step, hubProd.id, hubDev.id,
+        await interfaceInstanceOf(runner, w.tenantId, relay, 'prod'), await interfaceInstanceOf(runner, w.tenantId, relay, 'dev')],
     );
     await refused(runner, () => w.svc.instances.update(hubProd.id, { environment: 'dev' }, null, w.opts), 409, 'deployment_binding_environment_taken');
   });

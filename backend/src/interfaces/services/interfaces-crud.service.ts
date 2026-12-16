@@ -44,7 +44,7 @@ import type { BulkDeleteResult } from '../../common/delete.types';
 import { touchUpdatedAt } from '../../common/updated-at-trigger';
 import { assertRestrictionFollowsApplications, interfaceBadRequest, lockInterfaceWriteScope, readInterfaceCompanies, restrictionKeptFor } from '../interface-companies';
 import {
-  checkCopyCompany, flowOfBinding, insertCopiedFlows, planCopyForCompany, readCopyFlows, type CopyFlow, type CopyForCompanyPlan,
+  checkCopyCompany, insertCopiedFlows, planCopyForCompany, readCopyFlows, type CopyFlow, type CopyForCompanyPlan,
 } from '../interface-copy-for-company';
 
 /**
@@ -196,7 +196,8 @@ export class InterfacesCrudService extends InterfacesBaseService {
           ...path, usages: path.usages.map(usageResponse),
           effective_companies: path.effective_company_ids.filter((id) => names.has(id)).map((id) => ({ id, name: names.get(id)! })),
         }));
-        data.unassigned_bindings = bindings.filter((row) => row.anomalies.includes('missing_interface_instance')).map(usageResponse);
+        // Every binding has an instance: the screens still read this list.
+        data.unassigned_bindings = [];
       }
       if (include.has('environment_coverage')) {
         data.environment_coverage = {
@@ -977,8 +978,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
    * Each flow of the source with a copied binding gets its own copied flow (name, attachment and, with
    * `keepRestriction`, the companies of its own that the copy keeps; lifecycle of the copied interface),
    * so two flows of one attachment stay two; a flow that would keep none of its companies is not copied,
-   * nor its bindings (`insertCopiedFlows`). A row an earlier writer left without a flow goes where the
-   * plan places it (`flowOfBinding`), or into one flow created for its attachment. No network link is copied.
+   * nor its bindings (`insertCopiedFlows`). No network link is copied.
    */
   private async copyFlows(
     mg: EntityManager, tenantId: string, sourceId: string, copyId: string,
@@ -987,14 +987,13 @@ export class InterfacesCrudService extends InterfacesBaseService {
     const usages = await readEffectiveBindings(mg, tenantId, [sourceId]);
     const flows = await readCopyFlows(mg, tenantId, [sourceId]);
     const byId = new Map(flows.map((flow) => [flow.id, flow]));
-    const flowOf = flowOfBinding(flows);
     const planned = plan && new Map(plan.bindings.map((entry) => [entry.binding_id, entry]));
     const copies = new Map<string, CopyFlow>();
     const rows = usages.flatMap((usage) => {
       const legId = legMapping.get(usage.interface_leg_id);
       const entry = planned?.get(usage.id);
       if (!legId || (planned && (!entry?.copied || !entry.source || !entry.target))) return [];
-      const from = byId.get(flowOf(usage) ?? '');
+      const from = byId.get(usage.interface_instance_id);
       const key = from?.id ?? `environment:${usage.environment}`;
       let copy = copies.get(key);
       if (!copy) {
