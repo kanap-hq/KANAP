@@ -37,7 +37,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
     })).data,
     refetchOnMount: 'always',
   });
-  const gestures = useInstanceGestures(read.data, () => { void read.refetch(); });
+  const gestures = useInstanceGestures(read.data, () => { void read.refetch(); }, canManage);
   const [chosenView, setChosenView] = React.useState<'columns' | 'rows' | null>(null);
   const [filters, setFilters] = React.useState<InstanceRowFilters>({ environments: [], companies: [] });
 
@@ -76,9 +76,9 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
           </Stack>
           {view === 'columns'
             ? <InterfaceInstancesMatrix data={data} renderInstanceActions={actions}
-              renderCellAction={canManage ? gestures.renderCellAction : undefined} renderGroupAction={canManage ? gestures.renderGroupAction : undefined} openedInstanceId={opened} />
+              renderCellAction={gestures.renderCellAction} renderGroupAction={canManage ? gestures.renderGroupAction : undefined} openedInstanceId={opened} />
             : <InterfaceInstancesRows data={data} filters={filters} onFiltersChange={setFilters} renderInstanceActions={actions}
-              renderRowAction={canManage ? gestures.renderRowAction : undefined} openedInstanceId={opened} />}
+              renderRowAction={gestures.renderRowAction} openedInstanceId={opened} />}
           {outOfRoute > 0 && <Typography sx={{ ...textSx, color: 'kanap.text.secondary' }}>{t(`${base}.outOfRoute`, { count: outOfRoute })}</Typography>}
         </>
       )}
@@ -90,7 +90,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
           </Box>
         </Box>
       )}
-      {canManage && gestures.dialogs}
+      {gestures.dialogs}
     </Box>
   );
 }

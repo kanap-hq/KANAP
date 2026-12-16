@@ -3,8 +3,9 @@ import { Box, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typograph
 import { useTranslation } from 'react-i18next';
 import { compareEnvironments, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
-import { getRoleLabel } from '../InterfaceBindingsMatrix';
+import { getRoleLabel } from '../../../../utils/interfaceBindingLabels';
 import InstanceSummary, { openedCellProps, openedCellSx, StatusText } from './InstanceSummary';
+import { OutOfRuleMark } from './OutOfRule';
 import UsageSummary from './UsageSummary';
 import type { InstanceUsage, InterfaceInstanceRow, InterfaceInstancesRead } from './types';
 
@@ -82,7 +83,7 @@ export default function InterfaceInstancesMatrix({ data, renderInstanceActions, 
                   <TableCell key={instance.id} sx={{ verticalAlign: 'top' }}>
                     <Stack direction="row" spacing={0.5} alignItems="flex-start" justifyContent="space-between">
                       {usage
-                        ? <StatusText code={usage.status} />
+                        ? <Stack direction="row" spacing={0.5} alignItems="center" sx={{ minWidth: 0 }}><StatusText code={usage.status} /><OutOfRuleMark usage={usage} /></Stack>
                         : <Typography sx={{ ...smallSx, color: 'kanap.text.tertiary' }}>{t('workspace.interface.instances.missingBinding')}</Typography>}
                       {renderCellAction?.(instance, leg, usage)}
                     </Stack>

@@ -10,7 +10,7 @@ import { useInterfaceChange } from '../../../../components/interface-changes/use
 import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { APPLICATION_ENVIRONMENTS, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
-import { getRoleLabel } from '../InterfaceBindingsMatrix';
+import { getRoleLabel } from '../../../../utils/interfaceBindingLabels';
 import AddInstanceDialog from './AddInstanceDialog';
 import BindingDialog from './BindingDialog';
 import CompanyInstanceDialog from './CompanyInstanceDialog';
@@ -46,7 +46,7 @@ type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: Insta
  * Each goes through one change of the interface model, one write at a time; the window names what its
  * preview gives by ids, from the interface's read. A window closes on its write; `onApplied` reads again.
  */
-export function useInstanceGestures(data: InterfaceInstancesRead | undefined, onApplied: () => void) {
+export function useInstanceGestures(data: InterfaceInstancesRead | undefined, onApplied: () => void, canManage = true) {
   const { t } = useTranslation(['it', 'common']);
   const base = 'workspace.interface.instances';
   const { labelFor } = useItOpsEnumOptions();
@@ -204,7 +204,7 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
       onClick={(event) => { setCellAnchor(event.currentTarget); setMenuCell({ instance: row, leg, usage }); }}>
       <MoreHorizIcon sx={{ fontSize: 16 }} />
     </IconButton>
-  ) : (
+  ) : canManage && (
     <IconButton size="small" sx={iconSx} aria-label={t(`${base}.path.addBinding`, { name: cellName(row, leg) })}
       onClick={() => setCell({ instance: row, leg, usage: null })}>
       <AddIcon sx={{ fontSize: 16 }} />
@@ -233,7 +233,29 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
     return t(`${base}.${operation === 'delete_instance' ? 'deleteTitle' : operation === 'reclassify_instance' ? 'moveTitle' : 'editTitle'}`, { name });
   };
 
-  const dialogs = (
+  // The view of a cell: all a reader is offered.
+  const cellMenu = (
+    <Menu anchorEl={cellAnchor} open={!!cellAnchor} onClose={() => setCellAnchor(null)}
+      anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
+      <MenuItem onClick={() => { setCell(menuCell); setCellAnchor(null); }}>
+        {t(shownCell?.shared_config_id || !canManage ? 'common:buttons.view' : 'common:buttons.edit')}
+      </MenuItem>
+      {canManage && shownCell && !shownCell.shared_config_id && (
+        <MenuItem onClick={() => { setCellAnchor(null); preview({ operation: 'delete_binding', interface_binding_id: shownCell.id }); }}>
+          {t('common:buttons.remove')}
+        </MenuItem>
+      )}
+      {canManage && menuCell && sharing.menuItems(menuCell, () => setCellAnchor(null))}
+    </Menu>
+  );
+  const cellDialog = cell && data && (
+    <BindingDialog interfaceId={data.id} instance={cell.instance} leg={cell.leg} legs={ordered} usage={cell.usage}
+      title={cellName(cell.instance, cell.leg)} roleLabel={roleLabel} saving={change.applying}
+      onSave={save} onRemove={preview} onClose={() => setCell(null)} onGone={readAgain} readOnly={!canManage}
+      {...(canManage ? sharing.bindingExtras(cell, change.applying) : {})} />
+  );
+
+  const dialogs = !canManage ? <>{cellMenu}{cellDialog}</> : (
     <>
       <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
@@ -256,18 +278,7 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
         <Divider />
         <MenuItem onClick={() => menuInstance && preview({ operation: 'delete_instance', interface_instance_id: menuInstance.id })}>{t('common:buttons.delete')}</MenuItem>
       </Menu>
-      <Menu anchorEl={cellAnchor} open={!!cellAnchor} onClose={() => setCellAnchor(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
-        <MenuItem onClick={() => { setCell(menuCell); setCellAnchor(null); }}>
-          {t(shownCell?.shared_config_id ? 'common:buttons.view' : 'common:buttons.edit')}
-        </MenuItem>
-        {shownCell && !shownCell.shared_config_id && (
-          <MenuItem onClick={() => { setCellAnchor(null); preview({ operation: 'delete_binding', interface_binding_id: shownCell.id }); }}>
-            {t('common:buttons.remove')}
-          </MenuItem>
-        )}
-        {menuCell && sharing.menuItems(menuCell, () => setCellAnchor(null))}
-      </Menu>
+      {cellMenu}
       {adding && data && (
         <AddInstanceDialog data={data} legs={ordered} environment={adding.environment} roleLabel={roleLabel}
           saving={change.applying} onSave={save} onClose={() => setAdding(null)} />
@@ -278,11 +289,7 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
           title={t(`${base}.forCompany.title`, { name: instanceLabel(t, forCompany, instances) })}
           onContinue={(next) => { setSentEnds(null); preview(next); }} onClose={() => setForCompany(null)} />
       )}
-      {cell && data && (
-        <BindingDialog interfaceId={data.id} instance={cell.instance} leg={cell.leg} legs={ordered} usage={cell.usage}
-          title={cellName(cell.instance, cell.leg)} roleLabel={roleLabel} saving={change.applying}
-          onSave={save} onRemove={preview} onClose={() => setCell(null)} {...sharing.bindingExtras(cell, change.applying)} />
-      )}
+      {cellDialog}
       {editing && (
         <InstanceEditDialog instance={editing} title={t(`${base}.editTitle`, { name: instanceLabel(t, editing, instances) })}
           companies={companies} saving={change.applying} onSave={save} onClose={() => setEditing(null)} />

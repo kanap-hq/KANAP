@@ -5,6 +5,7 @@ import MultiChoiceField from '../../../../components/fields/MultiChoiceField';
 import { compareEnvironments, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import InstanceSummary, { openedCellProps, openedCellSx, StatusText } from './InstanceSummary';
+import { OutOfRuleMark } from './OutOfRule';
 import UsageSummary from './UsageSummary';
 import type { InstanceUsage, InterfaceInstanceRow, InterfaceInstancesRead } from './types';
 
@@ -87,7 +88,7 @@ export default function InterfaceInstancesRows({ data, filters, onFiltersChange,
               <TableCell sx={topSx}><UsageSummary usage={usage} attachment={instance.environment} /></TableCell>
               <TableCell sx={topSx}>
                 <Stack direction="row" spacing={0.5} alignItems="flex-start" justifyContent="space-between">
-                  <StatusText code={usage.status} />
+                  <Stack direction="row" spacing={0.5} alignItems="center" sx={{ minWidth: 0 }}><StatusText code={usage.status} /><OutOfRuleMark usage={usage} /></Stack>
                   {renderRowAction?.(instance, usage)}
                 </Stack>
               </TableCell>

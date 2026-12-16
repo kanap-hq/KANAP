@@ -529,14 +529,13 @@ export default function InterfaceWorkspacePage() {
           job_name: leg.job_name,
         })),
       });
-      // The answer holds the stored columns: a shared leg would lose its definition. Read it again.
-      if (instanceModel) await load();
-      else applyLocalPatch({ legs: response.data.items || nextLegs });
+      // The answer gives the effective values; the definition a leg uses, which it does not name, stays as sent.
+      applyLocalPatch({ legs: (response.data.items || nextLegs).map((leg) => ({ ...nextLegs.find((sent) => sent.id === leg.id), ...leg })) });
     } catch (saveError) {
       replaceCurrent(previous);
       throw saveError;
     }
-  }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, instanceModel, isCreate, load, replaceCurrent, t]);
+  }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, isCreate, replaceCurrent, t]);
 
   const persistAdditionalState = React.useCallback(async (interfaceId: string, current: Partial<InterfaceDetail>) => {
     const companies = Array.from(new Set(

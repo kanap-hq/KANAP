@@ -210,10 +210,13 @@ describe('InterfaceInstancesTab', () => {
     expect(screen.getByRole('columnheader', { name: 'Instance' })).toBeInTheDocument();
   });
 
-  it('offers no gesture to a reader', async () => {
+  it('offers a reader no gesture but the view of a cell', async () => {
     renderTab(READ, false);
     expect(await screen.findByText('3 instances')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Actions on/ })).toBeNull();
+    // A reader only opens a cell that has a binding: no gesture on an instance, nothing to add.
+    expect(screen.getAllByRole('button', { name: /^Actions on/ }).map((button) => button.getAttribute('aria-label'))
+      .every((name) => /^Actions on (Extract|Transform|Load) · /.test(name ?? ''))).toBe(true);
+    expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
   });
 
   it('renames an instance without touching a restriction that holds a company outside the interface', async () => {
