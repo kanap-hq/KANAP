@@ -28,8 +28,13 @@ vi.mock('../../api', () => ({
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ profile: auth.profile, hasLevel: (_resource: string, level: string) => (level === 'admin' ? auth.admin : level !== 'member' || auth.member) }),
 }));
+// What prev/next is asked for, render after render.
+const navCalls = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 vi.mock('../../hooks/useModuleItemNav', () => ({
-  useInterfaceItemNav: () => ({ total: 0, index: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null }),
+  useInterfaceItemNav: (params: Record<string, unknown>) => {
+    navCalls.push(params);
+    return { total: 0, index: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null };
+  },
 }));
 const recent = vi.hoisted(() => ({ addToRecent: vi.fn() }));
 vi.mock('../workspace/hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () => recent }));
@@ -504,6 +509,31 @@ describe('InterfaceWorkspacePage delete', () => {
 
     await waitFor(() => expect(del).toHaveBeenCalledWith('/interfaces/int-1', { data: { deleteRelatedBindings: true } }));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces?q=orders'));
+  });
+
+  it('walks prev/next and returns to the list under the instance selection, with the interface model only', async () => {
+    const path = '/it/interfaces/int-1/overview?q=orders&environment=qa&cross_environment=true&legs_environment=prod';
+    post.mockResolvedValue({ data: { refused: [] } });
+    navCalls.length = 0;
+    const off = renderRecord(path);
+    await screen.findByRole('heading', { name: 'Orders sync' });
+    // Off: the call of today, whatever the address holds.
+    expect(navCalls.every((call) => call.extraParams === undefined)).toBe(true);
+    off.unmount();
+
+    model.on = true;
+    try {
+      navCalls.length = 0;
+      renderRecord(path);
+      fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      expect(navCalls[navCalls.length - 1].extraParams).toEqual({ view: 'usages', environment: 'qa', cross_environment: 'true' });
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+      // Back on the list with its search and its selection, not the state of another screen.
+      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces?q=orders&environment=qa&cross_environment=true'));
+      expect(screen.getByTestId('where')).not.toHaveTextContent('legs_');
+    } finally {
+      model.on = false;
+    }
   });
 
   it('deletes an interface with no bindings and returns to the list', async () => {

@@ -786,7 +786,9 @@
         "dataCategory": "Datenkategorie",
         "containsPii": "Enthält PII",
         "envCoverage": "Umgebungsabdeckung",
-        "bindings": "Bindungen"
+        "bindings": "Bindungen",
+        "instances": "Instanzen",
+        "halfInterfaces": "Halbschnittstellen"
       },
       "duplicated": "Schnittstelle dupliziert als „{{name}}“",
       "thisInterface": "diese Schnittstelle",
@@ -807,7 +809,13 @@
       "duplicateInstancesChanged": "Die Instanzen dieser Schnittstelle haben sich inzwischen geändert. Schließen Sie dieses Fenster und öffnen Sie es erneut.",
       "duplicateNotSelected": "Nicht kopiert (nicht ausgewählt)",
       "duplicateUnassigned_one": "{{count}} Bindung ohne Instanz in {{environment}}",
-      "duplicateUnassigned_other": "{{count}} Bindungen ohne Instanz in {{environment}}"
+      "duplicateUnassigned_other": "{{count}} Bindungen ohne Instanz in {{environment}}",
+      "exportErrors": {
+        "exportTooLarge": "Diese Schnittstellen haben zu viele Zeilen für eine Datei.",
+        "exportForbidden": "Ihr Zugriff erlaubt den Export dieser Schnittstellen nicht.",
+        "exportFailed": "Die Schnittstellen konnten nicht exportiert werden.",
+        "invalid": "Diese Auswahl von Instanzen kann nicht gelesen werden."
+      }
     },
     "locations": {
       "title": "Standorte",
@@ -2293,7 +2301,7 @@
         "previousPage": "Vorherige Seite",
         "nextPage": "Nächste Seite",
         "export": "Register exportieren",
-        "exportHint": "Die Datei enthält alle Schnittstellen dieser Middleware, unabhängig von Suche und Richtung.",
+        "exportHint": "Die Datei enthält die Schnittstellen dieser Middleware, die die Auswahl der Instanzen behält, unabhängig von Suche und Richtung.",
         "exportFailed": "Das Register konnte nicht exportiert werden.",
         "exportTooLarge": "Das Register hat zu viele Zeilen für eine Datei.",
         "exportGone": "Diese Middleware existiert nicht mehr.",
@@ -3926,6 +3934,20 @@
       },
       "actionsHeader": "Aktionen",
       "menuLabel": "Aktionen für den Abschnitt {{leg}}"
+    },
+    "interfaceSelection": {
+      "button": "Instanzen",
+      "buttonCount": "Instanzen ({{count}})",
+      "clear": "Auswahl der Instanzen löschen",
+      "environment": "Umgebung der Instanz",
+      "allEnvironments": "Alle",
+      "usedEnvironment": "Nutzt eine Bereitstellung in",
+      "anyEnvironment": "Beliebig",
+      "outside": "Nutzt eine andere Umgebung als die eigene",
+      "crossing": "Wechsel zwischen Umgebungen",
+      "counted": "Gezählt über die Instanzen, die das Menü Instanzen behält",
+      "invalid": "Diese Auswahl von Instanzen kann nicht gelesen werden.",
+      "linksWithheld": "Die Datei enthält keine Netzwerkverbindung: Ihr Zugriff umfasst die Infrastruktur nicht."
     }
   },
   "enums": {

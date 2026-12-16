@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../../i18n';
 import { createAppTheme } from '../../../../config/ThemeContext';
+import { NotifyProvider } from '../../../../components/notify/NotifyProvider';
 import LegInventoryTab from './LegInventoryTab';
 import type { InventoryDeployment, LegInventoryPage, LegLine } from './types';
 
@@ -88,7 +89,7 @@ function renderTab(search = '') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <ThemeProvider theme={createAppTheme('light')}>
+      <ThemeProvider theme={createAppTheme('light')}><NotifyProvider>
         <MemoryRouter initialEntries={[`/it/applications/APP-3/legs${search}`]}>
           <Routes>
             <Route path="/it/applications/:id/:tab" element={<>
@@ -97,7 +98,7 @@ function renderTab(search = '') {
             </>} />
           </Routes>
         </MemoryRouter>
-      </ThemeProvider>
+      </NotifyProvider></ThemeProvider>
     </QueryClientProvider>,
   );
 }
@@ -221,7 +222,7 @@ describe('LegInventoryTab', () => {
     renderTab('?legs_q=mouv&legs_side=source');
     await screen.findByText('DPI movements');
     const button = screen.getByRole('button', { name: 'Export the register' });
-    const hint = 'The file holds every interface of this middleware, whatever the search and the direction.';
+    const hint = 'The file holds the interfaces of this middleware that the instance selection keeps, whatever the search and the direction.';
     // The tooltip is the button's own, and gives way to the menu of formats.
     expect(button.getAttribute('aria-description')).toBe(hint);
     fireEvent.mouseOver(button);
@@ -302,7 +303,7 @@ describe('LegInventoryTab', () => {
       if (options.params.side === 'left') throw refusal(400);
       return page({ items: [], total: 0 });
     });
-    renderTab('?legs_side=left&legs_q=x&q=billing');
+    renderTab('?legs_side=left&legs_q=x&legs_environment=qa&q=billing');
     expect(await screen.findByText('These filters cannot be read.')).toBeInTheDocument();
     expect(screen.queryByText(/No leg/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
@@ -310,6 +311,38 @@ describe('LegInventoryTab', () => {
     expect(screen.getByTestId('location').textContent).toBe('?q=billing');
     expect(params()[params().length - 1]).toEqual(['/interface-shared-legs/inventory', { middleware_application_id: EAI, limit: 50, offset: 0 }]);
   });
+
+  it('sends the instance selection of its address to the inventory and the export, says the warnings of the file, and clears it', async () => {
+    get.mockResolvedValue(page());
+    exportFile.mockResolvedValue({ warnings: ['INTERFACE_FILE_LINKS_WITHHELD'] });
+    renderTab('?legs_environment=qa&legs_used_environment=prod&legs_page=2&environment=prod');
+    await screen.findByText('DPI movements');
+    expect(params()[0]).toEqual(['/interface-shared-legs/inventory', {
+      middleware_application_id: EAI, limit: 50, offset: 50, environment: 'qa', used_environment: 'prod',
+    }]);
+    expect(screen.getByRole('button', { name: 'Instances (2)' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Export the register' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
+    await waitFor(() => expect(exportFile).toHaveBeenCalledTimes(1));
+    expect(exportFile.mock.calls[0][0].params).toEqual({ middleware_application_id: EAI, environment: 'qa', used_environment: 'prod' });
+    expect(await screen.findByText('The file holds no network link: your access does not include Infrastructure.')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/INTERFACE_FILE_LINKS_WITHHELD/);
+
+    // A setting of the menu goes to the address under the tab's names and back to the first page.
+    fireEvent.click(screen.getByRole('button', { name: 'Instances (2)' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Crosses environments' }));
+    const address = () => Object.fromEntries(new URLSearchParams(screen.getByTestId('location').textContent ?? ''));
+    await waitFor(() => expect(address()).toEqual({
+      environment: 'prod', legs_environment: 'qa', legs_used_environment: 'prod', legs_cross_environment: 'true',
+    }));
+    await waitFor(() => expect(params()[params().length - 1][1]).toEqual({
+      middleware_application_id: EAI, limit: 50, offset: 0, environment: 'qa', used_environment: 'prod', cross_environment: 'true',
+    }));
+    fireEvent.keyDown(screen.getByRole('group', { name: 'Instances' }), { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the instance selection' }));
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('?environment=prod'));
+    expect(screen.getByRole('button', { name: 'Instances' })).toBeInTheDocument();
+  }, 20_000);
 
   it('speaks French', async () => {
     await i18n.changeLanguage('fr');

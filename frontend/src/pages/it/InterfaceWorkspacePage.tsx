@@ -48,6 +48,7 @@ import InterfaceRelationsTab from './workspace/InterfaceRelationsTab';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useInterfaceItemNav } from '../../hooks/useModuleItemNav';
+import { readInstanceSelection, writeInstanceSelection } from './components/interface-selection/instanceSelection';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { carryListFilters } from '../../lib/listContext';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
@@ -252,11 +253,14 @@ export default function InterfaceWorkspacePage() {
   const navSort = searchParams.get('sort') || null;
   const navQ = searchParams.get('q') || null;
   const navFilters = searchParams.get('filters') || null;
+  // With the interface model, prev/next walks the list's usage projection under its instance selection.
+  const navSelection = instanceModel ? readInstanceSelection(searchParams) : null;
   const nav = useInterfaceItemNav({
     id: interfaceApiId,
     sort: navSort,
     q: navQ,
     filters: navFilters,
+    extraParams: navSelection ? { view: 'usages', ...navSelection } : undefined,
   });
   const routeMatchesLoadedInterface = React.useMemo(() => {
     if (isCreate || !data) return false;
@@ -597,8 +601,8 @@ export default function InterfaceWorkspacePage() {
     if (sort) sp.set('sort', sort);
     if (q) sp.set('q', q);
     carryListFilters(sp, searchParams);
-    return sp;
-  }, [searchParams]);
+    return instanceModel ? writeInstanceSelection(sp, readInstanceSelection(searchParams)) : sp;
+  }, [instanceModel, searchParams]);
 
   const listPath = `/it/interfaces${listContextParams.toString() ? `?${listContextParams.toString()}` : ''}`;
   // Where the creation started: a new interface created, cancelled or left goes back there.

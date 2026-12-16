@@ -33,6 +33,7 @@ const t = ((key: string) => key) as any;
 function Grid(props: {
   onGridApiReady?: (api: any) => void; withScope?: boolean; emptyState?: React.ReactNode; defaultFilterModel?: Record<string, unknown>;
   extraNarrows?: boolean; onResetFilters?: () => void; resetSortOnReset?: boolean;
+  renderLoadError?: (error: Error) => React.ReactNode | null;
 }) {
   return (
     <MemoryRouter>
@@ -53,6 +54,7 @@ function Grid(props: {
         extraNarrows={props.extraNarrows}
         onResetFilters={props.onResetFilters}
         resetSortOnReset={props.resetSortOnReset}
+        renderLoadError={props.renderLoadError}
       />
     </MemoryRouter>
   );
@@ -154,6 +156,22 @@ describe('ServerDataGrid', () => {
       expect(await screen.findByText('common:messages.loadFailed')).toBeInTheDocument();
       expect(screen.queryByText('common:filters.noResults')).not.toBeInTheDocument();
       view.unmount();
+    }, 20_000);
+
+    it('lets the page word a failed read itself, and keeps the general line when it declines', async () => {
+      const refused = Object.assign(new Error('Request failed with status code 400'), { response: { status: 400, data: { code: 'REFUSED', message: 'Invalid thing' } } });
+      get.mockRejectedValue(refused);
+      const seen: Error[] = [];
+      const own = render(<Grid renderLoadError={(error) => { seen.push(error); return <div>The page's own sentence</div>; }} />);
+      expect(await screen.findByText("The page's own sentence")).toBeInTheDocument();
+      expect(seen[seen.length - 1]).toBe(refused);
+      expect(screen.queryByText('Invalid thing')).not.toBeInTheDocument();
+      own.unmount();
+
+      get.mockRejectedValue(new Error('boom'));
+      const declined = render(<Grid renderLoadError={() => null} />);
+      expect(await screen.findByText('common:messages.loadFailed')).toBeInTheDocument();
+      declined.unmount();
     }, 20_000);
 
     it('says a filter hides every row and clears the search and the filters in one click', async () => {
