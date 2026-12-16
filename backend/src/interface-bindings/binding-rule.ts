@@ -4,7 +4,6 @@ import { deploymentLabel, deploymentOfCompany, type DeploymentCompany, type Depl
 import { interfaceBadRequest, lockInterfaceWriteScope } from '../interfaces/interface-companies';
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
 import { deploymentLabelText } from '../app-instances/deployment-designation';
-import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
 
 export { interfaceInstanceCompaniesSql, readInterfaceInstanceCompanies, type InterfaceInstanceCompanies } from './interface-instance-companies';
 
@@ -89,22 +88,39 @@ export type RuleWorld = {
   companyNames: Map<string, string>;
 };
 
-/** Reads the `RuleWorld` of the interfaces `interfaceIds` (plus the deployments of the applications `extraApplicationIds`), in six statements. */
+/** Reads the `RuleWorld` of the interfaces `interfaceIds` (plus the deployments of the applications `extraApplicationIds`), in nine statements. */
 export async function readRuleWorld(mg: EntityManager, tenantId: string, interfaceIds: string[], extraApplicationIds: string[] = []): Promise<RuleWorld> {
   const ids = Array.from(new Set(interfaceIds));
-  const interfaces: Array<RuleInterface & { paths: RuleInterfaceInstance[] }> = ids.length === 0 ? [] : await mg.query(
-    `SELECT i.id::text AS id, i.interface_reference AS reference, i.name,
-            i.source_application_id::text AS source_application_id, i.target_application_id::text AS target_application_id,
-            COALESCE((SELECT array_agg(r.company_id::text ORDER BY r.company_id) FROM interface_companies r
-                       WHERE r.tenant_id = i.tenant_id AND r.interface_id = i.id), '{}'::text[]) AS restriction,
-            COALESCE((SELECT jsonb_agg(jsonb_build_object(
-                       'id', p.id, 'interface_id', p.interface_id, 'environment', p.environment,
-                       'restriction', ${interfaceInstanceRestrictionSql('p')}))
-                        FROM interface_instances p
-                       WHERE p.tenant_id = i.tenant_id AND p.interface_id = i.id), '[]'::jsonb) AS paths
-       FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`,
-    [tenantId, ids],
-  );
+  // The interfaces, their restriction, their instances and theirs, one table at a time: read for each row, a planner with
+  // stale statistics scans the restrictions of every workspace for each interface.
+  const read = async (sql: string, list: string[]) => (list.length ? mg.query(sql, [tenantId, list]) : []);
+  const ofOwner = (rows: Array<{ owner: string; company_id: string }>) => {
+    const out = new Map<string, string[]>();
+    for (const row of rows) {
+      if (!out.has(row.owner)) out.set(row.owner, []);
+      out.get(row.owner)!.push(row.company_id);
+    }
+    return out;
+  };
+  const found: Array<Omit<RuleInterface, 'restriction'>> = await read(`SELECT i.id::text AS id, i.interface_reference AS reference, i.name,
+      i.source_application_id::text AS source_application_id, i.target_application_id::text AS target_application_id
+    FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, ids);
+  const restrictionOf = ofOwner(await read(`SELECT r.interface_id::text AS owner, r.company_id::text AS company_id FROM interface_companies r
+    WHERE r.tenant_id = $1 AND r.interface_id = ANY($2::uuid[]) ORDER BY r.company_id`, found.map((row) => row.id)));
+  const pathRows: Array<{ id: string; interface_id: string; environment: string }> = await read(`SELECT p.id::text AS id,
+      p.interface_id::text AS interface_id, p.environment FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = ANY($2::uuid[])`,
+  found.map((row) => row.id));
+  const pathRestrictionOf = ofOwner(await read(`SELECT r.interface_instance_id::text AS owner, r.company_id::text AS company_id
+    FROM interface_instance_companies r WHERE r.tenant_id = $1 AND r.interface_instance_id = ANY($2::uuid[]) ORDER BY r.company_id`,
+  pathRows.map((row) => row.id)));
+  const pathsOf = new Map<string, RuleInterfaceInstance[]>();
+  for (const path of pathRows) {
+    if (!pathsOf.has(path.interface_id)) pathsOf.set(path.interface_id, []);
+    pathsOf.get(path.interface_id)!.push({ id: path.id, environment: path.environment, restriction: pathRestrictionOf.get(path.id) ?? [],
+      interface_id: path.interface_id } as RuleInterfaceInstance);
+  }
+  const interfaces: Array<RuleInterface & { paths: RuleInterfaceInstance[] }> = found.map((row) => ({
+    ...row, restriction: restrictionOf.get(row.id) ?? [], paths: pathsOf.get(row.id) ?? [] }));
   // The bindings, then their legs: joined, a planner with stale statistics scans the legs for each binding.
   const usages: Array<Omit<RuleBinding, 'leg_type' | 'order_index' | 'from_role' | 'to_role'> & { attachment_rank: string }> = ids.length === 0
     ? [] : await mg.query(

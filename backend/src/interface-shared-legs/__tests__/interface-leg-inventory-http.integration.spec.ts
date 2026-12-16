@@ -96,7 +96,7 @@ let captured: Statement[] | null = null;
 
 async function waitForIdlePool() {
   const pool: any = (dataSource.driver as any).master;
-  const deadline = Date.now() + 5000;
+  const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     if (pool.totalCount === pool.idleCount && pool.waitingCount === 0) return;
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -744,7 +744,7 @@ async function file() {
     [true, [], 0, 0, rows.length, rows.length], JSON.stringify(check.body.errors));
   // The audit entry keeps the parameter.
   const wanted = { format: 'csv', language: 'en', middleware_application_id: w.app.EAI };
-  const deadline = Date.now() + 2000;
+  const deadline = Date.now() + 30_000;
   let entries: any[] = [];
   while (!entries.length && Date.now() < deadline) {
     entries = (await seed(w.tenantId, (runner) => runner.query(

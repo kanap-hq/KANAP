@@ -285,17 +285,21 @@ async function testStale(h: Harness, runner: QueryRunner, w: World) {
     integration_pattern, data_format) SELECT $1, 'Bulk leg ' || g, 'load', $2, $3, 'schedule', 'batch', 'csv' FROM generate_series(1, 1000) g`,
   [w.tenantId, w.pharmacy, w.hub]);
   const timed = async (run: () => Promise<any>) => { const t0 = Date.now(); const value = await run(); return { value, ms: Date.now() - t0 }; };
-  const statements: Statement[] = [];
-  const query = runner.query.bind(runner);
-  (runner as any).query = (...args: any[]) => { if (typeof args[0] === 'string') statements.push([args[0], args[1]]); return (query as any)(...args); };
-  const list = await timed(() => h.executor.execute(c, { entity_type: FAMILY, filters: { usage_count: { op: 'gt', value: 100 } } }))
-    .finally(() => { (runner as any).query = query; });
-  const detail = await timed(() => h.executor.executeDetail(c, { entity_type: FAMILY, entity_id: w.extract }));
+  // The statements `run` sends, for the proof of their plan.
+  const captured = async (run: () => Promise<any>) => {
+    const statements: Statement[] = [];
+    const query = runner.query.bind(runner);
+    (runner as any).query = (...args: any[]) => { if (typeof args[0] === 'string') statements.push([args[0], args[1]]); return (query as any)(...args); };
+    try { return { ...await timed(run), statements }; } finally { (runner as any).query = query; }
+  };
+  const list = await captured(() => h.executor.execute(c, { entity_type: FAMILY, filters: { usage_count: { op: 'gt', value: 100 } } }));
+  const detail = await captured(() => h.executor.executeDetail(c, { entity_type: FAMILY, entity_id: w.extract }));
   assert.deepEqual([names(list.value), detail.value.data.usages_total], [['Movements'], detail.value.data.usage_count]);
   assert.ok(detail.value.data.usage_count > 4000);
   console.log(`  ms with 4,000 more usages and 1,000 more half-interfaces, statistics of the small set: list ${list.ms}, detail ${detail.ms}`);
-  // The list's counts are read one table at a time by ids: no scan per row whatever the statistics.
-  console.log(`  list plan: ${await assertNoScanPerRow(w.tenantId, statements, 'list', { runner })}`);
+  // The list's counts and the detail's usages are read one table at a time by ids: no scan per row whatever the statistics.
+  console.log(`  list plan: ${await assertNoScanPerRow(w.tenantId, list.statements, 'list', { runner })}`);
+  console.log(`  detail plan: ${await assertNoScanPerRow(w.tenantId, detail.statements, 'detail', { runner })}`);
 }
 
 /** Inside a savepoint: what `run` writes is undone. */

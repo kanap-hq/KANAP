@@ -9,6 +9,8 @@ import { seed } from '../../spend/__tests__/race-harness';
  * handles the table's rows times the outer rows. A read passes when no scan of a table of the model handles more than
  * `factor` times what one reading of the whole table visits, and no other node more than `factor` times all of them
  * together, a few rows per loop aside (a lookup by index). Counted in rows, not in milliseconds.
+ * It does not see a table of fewer than `LOOKUP_ROWS` rows read for each row, nor what a SQL function reads inside: give a
+ * per-row read a table of a few hundred rows (another workspace's will do), and read no table through a function.
  */
 
 /** The tables that grow with the interfaces of a workspace. */
@@ -39,16 +41,23 @@ function nodes(plan: any, out: Node[] = []): Node[] {
 const plan = async (runner: { query: (sql: string, params?: unknown[]) => Promise<any> }, sql: string, params: unknown[] = []) =>
   (await runner.query(`EXPLAIN (ANALYZE, FORMAT JSON) ${sql}`, params))[0]['QUERY PLAN'][0].Plan;
 
-/** `run` in the tenant's context: a transaction of its own, or a savepoint of `runner` undone after (its settings with it). */
-async function within<T>(tenantId: string, runner: QueryRunner | undefined, run: (runner: QueryRunner) => Promise<T>): Promise<T> {
-  if (!runner) return seed(tenantId, run);
+/**
+ * `run` in the tenant's context, each statement under `timeout` ms: a transaction of its own, or a savepoint of `runner`
+ * undone after, its settings with it (the caller's `statement_timeout` back).
+ */
+async function within<T>(tenantId: string, runner: QueryRunner | undefined, timeout: number, run: (runner: QueryRunner) => Promise<T>): Promise<T> {
+  const limited = async (on: QueryRunner) => {
+    await on.query(`SET LOCAL statement_timeout = ${Math.max(1, Math.floor(timeout))}`);
+    return run(on);
+  };
+  if (!runner) return seed(tenantId, limited);
   await runner.query('SAVEPOINT plan_scans');
-  try { return await run(runner); } finally { await runner.query('ROLLBACK TO SAVEPOINT plan_scans'); }
+  try { return await limited(runner); } finally { await runner.query('ROLLBACK TO SAVEPOINT plan_scans'); }
 }
 
 /** The rows one sequential reading of each table visits in the tenant's context (all the tenants' rows, RLS filtering). */
-async function wholeTables(tenantId: string, on?: QueryRunner): Promise<Map<string, number>> {
-  return within(tenantId, on, async (runner) => {
+async function wholeTables(tenantId: string, on: QueryRunner | undefined, timeout: number): Promise<Map<string, number>> {
+  return within(tenantId, on, timeout, async (runner) => {
     for (const setting of ['enable_indexscan', 'enable_bitmapscan', 'enable_indexonlyscan']) await runner.query(`SET LOCAL ${setting} = off`);
     const out = new Map<string, number>();
     for (const table of MODEL_TABLES) {
@@ -61,17 +70,22 @@ async function wholeTables(tenantId: string, on?: QueryRunner): Promise<Map<stri
 /**
  * Replays the reads among `statements` (those that select from a table of the model) and fails when a node handles a
  * table, or all of them, more than `factor` times. Returns the largest ratio found, for the log. With `runner`, the replay
- * runs in its transaction (rows it has not committed), in a savepoint undone after.
+ * runs in its transaction (rows it has not committed), in a savepoint undone after. A replay that runs past `timeout` ms
+ * (no speed bound: a sound replay takes milliseconds) fails, saying the plan does not finish.
  */
 export async function assertNoScanPerRow(tenantId: string, statements: Statement[], label: string,
-  { factor = 2, runner }: { factor?: number; runner?: QueryRunner } = {}): Promise<string> {
+  { factor = 2, runner, timeout = 120_000 }: { factor?: number; runner?: QueryRunner; timeout?: number } = {}): Promise<string> {
   const reads = statements.filter(([sql]) => /^\s*(SELECT|WITH)\b/i.test(sql) && MODEL_TABLES.some((table) => sql.includes(table)));
   assert.ok(reads.length, `${label}: no read of the model captured`);
-  const whole = await wholeTables(tenantId, runner);
+  const unfinished = (error: any) => {
+    if ((error?.code ?? error?.driverError?.code) === '57014') assert.fail(`${label}: the plan does not finish within ${timeout / 1000} s`);
+    throw error;
+  };
+  const whole = await wholeTables(tenantId, runner, timeout).catch(unfinished);
   const all = [...whole.values()].reduce((sum, rows) => sum + rows, 0);
   let worst = { ratio: 0, at: '' };
   const failures: string[] = [];
-  await within(tenantId, runner, async (runner) => {
+  await within(tenantId, runner, timeout, async (runner) => {
     for (const [sql, params] of reads) {
       for (const node of nodes(await plan(runner, sql, params ?? []))) {
         const reference = node.table ? whole.get(node.table) ?? 0 : all;
@@ -81,7 +95,7 @@ export async function assertNoScanPerRow(tenantId: string, statements: Statement
         if (ratio > factor) failures.push(`${at}, in ${sql.replace(/\s+/g, ' ').slice(0, 160)}`);
       }
     }
-  });
+  }).catch(unfinished);
   assert.deepEqual(failures, [], `${label}: a scan per row`);
   return `${reads.length} reads, at most ${worst.ratio.toFixed(2)} times (${worst.at})`;
 }

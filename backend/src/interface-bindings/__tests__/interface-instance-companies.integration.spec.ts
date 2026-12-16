@@ -90,6 +90,7 @@ async function testParity() {
     const sql = new Map((await runner.query(`SELECT interface_instance_id, restriction, effective_company_ids, provisional, out_of_rule
       FROM (${interfaceInstanceCompaniesSql('$1', '$2')}) scope`, [tenantId, ids])).map(({ interface_instance_id, ...scope }: any) => [interface_instance_id, scope]));
     assert.deepEqual(read, sql);
+    for (const [id, scope] of read) assert.deepEqual(Object.keys(scope), Object.keys(sql.get(id) as object), 'the keys in the same order');
     const world = await readRuleWorld(runner.manager, tenantId, ids);
     const byInterface = new Map(world.bindings.map((row) => [row.interface_id, row]));
     assert.equal(sql.size, cases.length);
