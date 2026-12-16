@@ -4,7 +4,7 @@ import en from '../../locales/en/it.json';
 import fr from '../../locales/fr/it.json';
 import de from '../../locales/de/it.json';
 import es from '../../locales/es/it.json';
-import { connectionDeleteMessage } from './connectionDeleteMessage';
+import { connectionDeleteMessage, connectionDeleteUsageMessage } from './connectionDeleteMessage';
 
 const RESOURCES = { en, fr, de, es } as const;
 
@@ -69,5 +69,37 @@ describe('connectionDeleteMessage', () => {
     expect(connectionDeleteMessage(t, 2, 1)).toBe(expected.both);
     expect(connectionDeleteMessage(t, 0, 2)).toBe(expected.bindings);
     for (const text of Object.values(expected)) expect(text).not.toMatch(/\{\{/);
+  });
+});
+
+describe('connectionDeleteUsageMessage (interface model)', () => {
+  it.each([
+    ['en', {
+      one: 'This will permanently delete this connection and unlink it from 1 interface usage (1 interface). The interfaces themselves are not deleted.',
+      both: 'This will permanently delete this connection and its 2 hops, and unlink it from 3 interface usages (2 interfaces). The interfaces themselves are not deleted.',
+      withheld: 'This will permanently delete this connection. Interfaces not readable with your access: any links to them are removed too.',
+    }],
+    ['fr', {
+      one: "Cette connexion sera définitivement supprimée et détachée de 1 usage d'interface (1 interface). Les interfaces elles-mêmes ne sont pas supprimées.",
+      both: "Cette connexion sera définitivement supprimée, ainsi que ses 2 sauts, et détachée de 3 usages d'interface (2 interfaces). Les interfaces elles-mêmes ne sont pas supprimées.",
+      withheld: 'Cette connexion sera définitivement supprimée. Interfaces non lisibles avec vos droits : leurs liens éventuels sont supprimés aussi.',
+    }],
+    ['de', {
+      one: 'Diese Verbindung wird dauerhaft gelöscht und von 1 Schnittstellennutzung getrennt (1 Schnittstelle). Die Schnittstellen selbst werden nicht gelöscht.',
+      both: 'Diese Verbindung wird dauerhaft gelöscht, zusammen mit ihren 2 Hops, und von 3 Schnittstellennutzungen getrennt (2 Schnittstellen). Die Schnittstellen selbst werden nicht gelöscht.',
+      withheld: 'Diese Verbindung wird dauerhaft gelöscht. Schnittstellen mit Ihren Rechten nicht lesbar: etwaige Verknüpfungen zu ihnen werden ebenfalls entfernt.',
+    }],
+    ['es', {
+      one: 'Esta conexión se eliminará de forma permanente y se desvinculará de 1 uso de interfaz (1 interfaz). Las interfaces en sí no se eliminan.',
+      both: 'Esta conexión se eliminará de forma permanente, junto con sus 2 saltos, y se desvinculará de 3 usos de interfaz (2 interfaces). Las interfaces en sí no se eliminan.',
+      withheld: 'Esta conexión se eliminará de forma permanente. Interfaces no legibles con sus permisos: sus posibles vínculos también se eliminan.',
+    }],
+  ] as const)('counts usages and interfaces in %s, and never counts a withheld or pending reading', async (lng, expected) => {
+    const t = await translator(lng);
+    expect(connectionDeleteUsageMessage(t, 0, { usages: 1, interfaces: 1 })).toBe(expected.one);
+    expect(connectionDeleteUsageMessage(t, 2, { usages: 3, interfaces: 2 })).toBe(expected.both);
+    expect(connectionDeleteUsageMessage(t, 0, 'withheld')).toBe(expected.withheld);
+    expect(connectionDeleteUsageMessage(t, 0, undefined)).toBe(connectionDeleteMessage(t, 0, 0));
+    expect(connectionDeleteUsageMessage(t, 0, { usages: 0, interfaces: 0 })).toBe(connectionDeleteMessage(t, 0, 0));
   });
 });

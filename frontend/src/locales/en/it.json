@@ -346,7 +346,8 @@
       },
       "serverCount_one": "{{count}} server",
       "serverCount_other": "{{count}} servers",
-      "empty": "No connections yet."
+      "empty": "No connections yet.",
+      "notReadable": "Not readable"
     },
     "endOfSupport": {
       "title": "End of support",
@@ -876,7 +877,8 @@
         "server": "Servers"
       },
       "hiddenMembers_one": "{{count}} more member",
-      "hiddenMembers_other": "{{count}} more members"
+      "hiddenMembers_other": "{{count}} more members",
+      "interfaceUsage": "Leg: {{leg}} · Instance: {{instance}}"
     },
     "administrationView": {
       "tabs": {
@@ -2952,7 +2954,14 @@
         "hops_other": "its {{count}} hops",
         "messageWithHops": "This will permanently delete this connection and {{hops}}.",
         "messageWithBindingsAndHops_one": "This will permanently delete this connection and {{hops}}, and unlink it from {{count}} interface binding. The interfaces themselves are not deleted.",
-        "messageWithBindingsAndHops_other": "This will permanently delete this connection and {{hops}}, and unlink it from {{count}} interface bindings. The interfaces themselves are not deleted."
+        "messageWithBindingsAndHops_other": "This will permanently delete this connection and {{hops}}, and unlink it from {{count}} interface bindings. The interfaces themselves are not deleted.",
+        "messageWithUsages_one": "This will permanently delete this connection and unlink it from {{count}} interface usage ({{interfaces}}). The interfaces themselves are not deleted.",
+        "messageWithUsages_other": "This will permanently delete this connection and unlink it from {{count}} interface usages ({{interfaces}}). The interfaces themselves are not deleted.",
+        "messageWithUsagesAndHops_one": "This will permanently delete this connection and {{hops}}, and unlink it from {{count}} interface usage ({{interfaces}}). The interfaces themselves are not deleted.",
+        "messageWithUsagesAndHops_other": "This will permanently delete this connection and {{hops}}, and unlink it from {{count}} interface usages ({{interfaces}}). The interfaces themselves are not deleted.",
+        "interfaces_one": "{{count}} interface",
+        "interfaces_other": "{{count}} interfaces",
+        "withheldLinks": "Interfaces not readable with your access: any links to them are removed too."
       },
       "discardDialog": {
         "title": "Discard connection draft",
@@ -3005,6 +3014,12 @@
         "selected_one": "{{count}} binding selected",
         "selected_other": "{{count}} bindings selected",
         "selectHint": "Select one or more interface bindings to link to this connection."
+      },
+      "interfaceLinks": {
+        "sharedConfiguration_one": "Shared configuration · {{count}} usage",
+        "sharedConfiguration_other": "Shared configuration · {{count}} usages",
+        "sharedConfigurationUnused": "Shared configuration · unused",
+        "changeInEnvironments": "Change in the interface's Environments tab"
       },
       "path": {
         "title_one": "Network path ({{count}} hop)",

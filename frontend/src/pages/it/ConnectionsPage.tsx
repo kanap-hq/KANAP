@@ -20,6 +20,10 @@ import { formatShortDateTime } from '../../lib/dateFormat';
 import { classificationText } from '../../utils/applicationClassification';
 import { setListFiltersParam } from '../../lib/listContext';
 import { countValueFormatter } from '../../components/grid/countValueFormatter';
+import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
+
+/** On the interface model the list reads its interface counts by usage; a reader without Applications gets them withheld. */
+const USAGE_VIEW = { view: 'usages' };
 
 type ConnectionRow = {
   id: string;
@@ -35,8 +39,9 @@ type ConnectionRow = {
   effective_data_class?: string;
   effective_contains_pii?: boolean;
   classification_incomplete?: boolean;
-  derived_interface_count?: number;
-  linked_interface_count?: number;
+  derived_interface_count?: number | null;
+  linked_interface_count?: number | null;
+  derived_counts_withheld?: boolean;
   source_label?: string | null;
   destination_label?: string | null;
   source_entity_code?: string | null;
@@ -93,6 +98,7 @@ export default function ConnectionsPage() {
   const gridApiRef = useRef<any>(null);
   const [selectedRows, setSelectedRows] = useState<ConnectionRow[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
+  const interfaceModel = useInterfaceTargetModel();
 
   const lastQueryRef = useRef<{ sort: string; q: string; filters: any } | null>(null);
   const buildWorkspaceSearch = useCallback(() => {
@@ -312,7 +318,9 @@ export default function ConnectionsPage() {
       sortable: false,
       filter: false,
       cellStyle: { ...TABULAR_STYLE, textAlign: 'right' as const },
-      valueFormatter: (p) => countValueFormatter({ value: p.value ?? 0 }),
+      valueFormatter: (p) => ((p.data as ConnectionRow | undefined)?.derived_counts_withheld
+        ? t('pages.connections.notReadable')
+        : countValueFormatter({ value: p.value ?? 0 })),
       cellRenderer: ClickToWorkspace,
     },
     {
@@ -371,6 +379,7 @@ export default function ConnectionsPage() {
         )}
         columns={columns}
         endpoint="/connections"
+        extraParams={interfaceModel ? USAGE_VIEW : undefined}
         showRowCount
         queryKey="connections"
         enableSearch

@@ -211,7 +211,7 @@ describe('Connection born complete', () => {
       expect(inPreview(active)).toBe(false);
     }
     for (const preview of previews) expect(preview).toHaveAttribute('inert');
-    expect(inPreview(screen.getByTestId('description-editor'))).toBe(true);
+    expect(inPreview(await screen.findByTestId('description-editor'))).toBe(true);
     await settle();
     expect(mocked.get.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith('/connections'))).toEqual([]);
     expect(mocked.post).not.toHaveBeenCalled();
