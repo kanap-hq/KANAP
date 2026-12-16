@@ -1790,7 +1790,7 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
 export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'application' | 'taken' | 'companies' | 'shared' | 'moved'
   | 'leg_shared' | 'leg_private' | 'leg_type' | 'sharing_application' | 'sharing_middleware' | 'middleware_unknown' | 'cell_middleware'
   | 'cell_application' | 'binding_shared' | 'other_definition' | 'configuration_application' | 'leg_gone' | 'shared_leg_gone' | 'shared_config_gone'
-  | 'binding_gone' | 'binding_private' | 'shared_leg_in_use' | 'application_gone' | 'catalog_value' | 'shared_leg_taken';
+  | 'binding_gone' | 'binding_private' | 'shared_leg_in_use' | 'application_gone' | 'catalog_value_retired' | 'shared_leg_taken';
 const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLanguage, string>> = {
   shared_leg_in_use: {
     en: 'Interfaces now use this half-interface: make their legs independent first.',
@@ -1808,7 +1808,7 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     de: 'Eine andere Halbschnittstelle mit diesem Namen, Typ und dieser Middleware existiert jetzt: Ändern Sie diese, oder wählen Sie einen anderen Namen.',
     es: 'Ahora existe otra media interfaz con este nombre, tipo y middleware: modifíquela, o elija otro nombre.',
   },
-  catalog_value: {
+  catalog_value_retired: {
     en: 'A value of the card is no longer offered by its list in the settings.', fr: "Une valeur de la carte n'est plus proposée par sa liste dans les paramètres.",
     de: 'Ein Wert der Karte wird von seiner Liste in den Einstellungen nicht mehr angeboten.', es: 'Un valor de la tarjeta ya no lo ofrece su lista en la configuración.',
   },

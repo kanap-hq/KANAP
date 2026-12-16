@@ -67,7 +67,7 @@ const SHARING_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
 };
 /** Refusals said at the approval only: a value the card resolved is no longer offered (at a card, it is the person's value that is refused). */
 const APPROVAL_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
-  catalog_value_unknown: 'catalog_value', catalog_value_retired: 'catalog_value', catalog_value_ambiguous: 'catalog_value',
+  catalog_value_unknown: 'catalog_value_retired', catalog_value_retired: 'catalog_value_retired', catalog_value_ambiguous: 'catalog_value_retired',
 };
 
 /** Interfaces in the order of the number of their reference (INT-2 before INT-10), then by reference, name and id. */
