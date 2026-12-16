@@ -214,6 +214,12 @@ export const LEG_TYPE_LABELS = codeLabels({
   direct: ['Direct', 'Direct', 'Direkt', 'Directo'],
 });
 
+/** A row of a middleware's inventory, as the Kind column of the Legs tab names it (`it:workspace.application.legs.kind`). */
+export const LEG_LINE_KIND_LABELS = codeLabels({
+  definition: ['Half-interface', 'Demi-interface', 'Halbschnittstelle', 'Media interfaz'],
+  private_leg: ['Private leg', 'Tronçon privé', 'Privater Abschnitt', 'Tramo privado'],
+});
+
 /** A data access node's type, as the Type column of the data access dialog names it. */
 export const DATA_ACCESS_NODE_TYPE_LABELS = codeLabels({
   all: ['Everything', 'Tout', 'Alles', 'Todo'],
@@ -455,6 +461,7 @@ export const AI_CODE_LISTS = {
   riskMode: fixed('it:enums.riskMode', RISK_MODE_LABELS),
   routeType: fixed('it:enums.routeType', ROUTE_TYPE_LABELS, { keys: camelKeys(ROUTE_TYPE_LABELS) }),
   legType: fixed('it:enums.legType', LEG_TYPE_LABELS),
+  legLineKind: fixed('it:workspace.application.legs.kind', LEG_LINE_KIND_LABELS, { keys: { definition: 'definition', private_leg: 'private' } }),
   dataAccessNodeType: fixed('admin:dataAccess.types', DATA_ACCESS_NODE_TYPE_LABELS, {
     keys: { all: 'everything', company: 'company', cost_center: 'costCenter' },
   }),
@@ -731,6 +738,8 @@ export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, Ai
   },
   interface_shared_legs: {
     leg_type: one(L.legType),
+    // A row of a middleware's inventory (`inventory_of`).
+    kind: one(L.legLineKind),
     trigger_type: one(L.interfaceTrigger),
     integration_pattern: one(L.interfacePattern),
     data_format: one(L.interfaceFormat),

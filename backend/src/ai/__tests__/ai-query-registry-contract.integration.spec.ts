@@ -634,7 +634,10 @@ async function testEveryFilterShapeIsAccepted(harness: Harness, runner: QueryRun
         if (!groupBy) continue;
         const error = await runAggregate(runner, harness.aggregates, ctx, { entity_type: entityType, group_by: groupBy, filters: { [name]: value } });
         // A shape the adapter does not send for this column (an exclude set where the list has no exclude mode) is reported, not sent.
-        if (error && !(shape === 'set to exclude' && /invalid filter/.test(error))) failures.push(`${label}: the aggregate fails: ${error}`);
+        // A middleware's inventory is listed, never grouped: refused in words.
+        const refused = (shape === 'set to exclude' && /invalid filter/.test(error ?? ''))
+          || (entityType === 'interface_shared_legs' && name === 'inventory_of' && /is not grouped: query_entities lists it/.test(error ?? ''));
+        if (error && !refused) failures.push(`${label}: the aggregate fails: ${error}`);
       }
     }
   }
