@@ -3979,7 +3979,8 @@
       "crossing": "Paso entre entornos",
       "counted": "Contado sobre las instancias que retiene el menú Instancias",
       "invalid": "Esta selección de instancias no se puede leer.",
-      "linksWithheld": "El archivo no contiene enlaces de red: su acceso no incluye Infraestructura."
+      "linksWithheld": "El archivo no contiene enlaces de red: su acceso no incluye Infraestructura.",
+      "halfInterfaceInvalid": "Este filtro por media interfaz no se puede leer."
     },
     "interfaceFileImport": {
       "title": "Importar el archivo de interfaces",

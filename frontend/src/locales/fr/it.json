@@ -3979,7 +3979,8 @@
       "crossing": "Passage entre environnements",
       "counted": "Compté sur les instances que retient le menu Instances",
       "invalid": "Cette sélection d'instances ne peut pas être lue.",
-      "linksWithheld": "Le fichier ne contient aucun lien réseau, faute d'accès à l'Infrastructure."
+      "linksWithheld": "Le fichier ne contient aucun lien réseau, faute d'accès à l'Infrastructure.",
+      "halfInterfaceInvalid": "Ce filtre par demi-interface ne peut pas être lu."
     },
     "interfaceFileImport": {
       "title": "Importer le fichier des interfaces",

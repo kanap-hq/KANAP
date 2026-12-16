@@ -967,6 +967,7 @@
       "cross_target_environment": "Paso hacia",
       "app_instance_role": "Rol del despliegue",
       "application_role": "Rol de la aplicación",
+      "shared_leg_id": "Media interfaz",
       "applicationCategories": "Categorías de aplicación",
       "applies_to_leg_id": "Se aplica al tramo",
       "areas_of_expertise": "Áreas de especialización",
