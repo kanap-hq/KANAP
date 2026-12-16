@@ -1,6 +1,7 @@
 import type { EntityManager } from 'typeorm';
 import { moduleRightRequired } from '../auth/module-right-required';
 import { readKeptInterfaceInstances, type InterfaceEndRole, type InterfaceInstanceSelection } from './interface-instance-selection';
+import { readDeclaredMiddleware } from './interface-middleware';
 import { interfaceLegRoles, readInterfaceUsage, type EffectiveBinding, type InterfacePath } from './interface-usage-read';
 import {
   assertInterfaceUsageReader, usageResponse, type EnvironmentValue, type InterfaceUsageReader, type RouteType,
@@ -193,15 +194,13 @@ export async function readInterfaceMap(
     `SELECT i.id, i.interface_id, i.interface_reference, i.name,
             i.source_application_id, i.target_application_id, i.lifecycle, i.criticality,
             COALESCE(i.classification_incomplete, false) AS classification_incomplete, i.data_category,
-            COALESCE(i.contains_pii, false) AS contains_pii, i.integration_route_type,
-            ARRAY(SELECT m.application_id::text FROM interface_middleware_applications m
-                    JOIN applications ma ON ma.tenant_id = m.tenant_id AND ma.id = m.application_id
-                   WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id
-                   ORDER BY lower(ma.name), ma.id) AS middleware_application_ids
+            COALESCE(i.contains_pii, false) AS contains_pii, i.integration_route_type
        FROM interfaces i
       WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) AND i.lifecycle = ANY($3::text[])`,
     [tenantId, [...new Set(selected.map((row) => row.interface_id))], lifecycles],
   );
+  const declared = await readDeclaredMiddleware(mg, tenantId, interfaceRows.map((row) => row.id), 'lower(a.name), a.id');
+  for (const row of interfaceRows) row.middleware_application_ids = (declared.get(row.id) ?? []).map((application) => application.id);
   const interfaceOf = new Map(interfaceRows.map((row) => [row.id, row]));
   const rows: InterfaceRow[] = selected.flatMap((instance) => {
     const row = interfaceOf.get(instance.interface_id);

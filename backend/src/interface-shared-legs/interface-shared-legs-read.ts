@@ -49,38 +49,57 @@ async function readDefinitions(mg: EntityManager, tenantId: string, filters: Fil
   const where = `sl.tenant_id = $1 AND ($2::uuid IS NULL OR sl.id = $2) AND ($3::uuid IS NULL OR sl.middleware_application_id = $3)
     AND ($4::text IS NULL OR sl.leg_type = $4) AND ($5::uuid IS NULL OR sl.business_application_id = $5)`;
   const [{ total }] = await mg.query(`SELECT count(*)::int AS total FROM interface_shared_legs sl WHERE ${where}`, params);
-  const rows: Array<Omit<SharedLegDefinition, 'side' | 'business_application' | 'middleware_application'> & {
-    business_application_id: string; business_application_name: string;
-    middleware_application_id: string; middleware_application_name: string }> = total ? await mg.query(
+  const rows: Array<{ id: string; name: string; leg_type: 'extract' | 'load'; business_application_id: string; business_application_name: string;
+    middleware_application_id: string; middleware_application_name: string; trigger_type: string; integration_pattern: string;
+    data_format: string; job_name: string | null; created_at: Date; updated_at: Date }> = total ? await mg.query(
     `SELECT sl.id, sl.name, sl.leg_type, sl.business_application_id, ba.name AS business_application_name,
             sl.middleware_application_id, ma.name AS middleware_application_name,
-            sl.trigger_type, sl.integration_pattern, sl.data_format, sl.job_name,
-            (SELECT count(*)::int FROM interface_legs l WHERE l.tenant_id = sl.tenant_id AND l.shared_leg_id = sl.id) AS leg_count,
-            (SELECT count(*)::int FROM interface_shared_configs c WHERE c.tenant_id = sl.tenant_id AND c.shared_leg_id = sl.id) AS configuration_count,
-            u.usage_count, u.interface_count, u.interface_instance_count, sl.created_at, sl.updated_at
+            sl.trigger_type, sl.integration_pattern, sl.data_format, sl.job_name, sl.created_at, sl.updated_at
        FROM interface_shared_legs sl
        JOIN applications ba ON ba.tenant_id = sl.tenant_id AND ba.id = sl.business_application_id
        JOIN applications ma ON ma.tenant_id = sl.tenant_id AND ma.id = sl.middleware_application_id
-       CROSS JOIN LATERAL (
-         -- Counted as the inventory of /usages counts: an instance only when it is the binding's own, in its attachment.
-         SELECT count(DISTINCT b.id)::int AS usage_count, count(DISTINCT b.interface_id)::int AS interface_count,
-                count(DISTINCT p.id)::int AS interface_instance_count
-           FROM interface_legs l
-           JOIN interface_bindings b ON b.tenant_id = l.tenant_id AND b.interface_leg_id = l.id AND b.interface_id = l.interface_id
-           LEFT JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
-                 AND p.interface_id = b.interface_id AND p.environment = b.environment
-          WHERE l.tenant_id = sl.tenant_id AND l.shared_leg_id = sl.id) u
       WHERE ${where}
       ORDER BY lower(sl.name), sl.id LIMIT $6 OFFSET $7`,
     [...params, page.limit, page.skip],
   ) : [];
-  const items = rows.map(({ business_application_id, business_application_name, middleware_application_id,
-    middleware_application_name, ...row }): SharedLegDefinition => ({
-    ...row,
-    side: row.leg_type === 'extract' ? 'source' : 'target',
-    business_application: { id: business_application_id, name: business_application_name },
-    middleware_application: { id: middleware_application_id, name: middleware_application_name },
-  }));
+  // The counts of the page, one table at a time by ids: joined, a planner with stale statistics reads every usage of the
+  // workspace for each definition. Counted as the inventory of /usages counts: an instance only when it is the
+  // usage's own, in its attachment.
+  const ids = rows.map((row) => row.id);
+  const legs: Array<{ id: string; interface_id: string; shared_leg_id: string }> = ids.length ? await mg.query(
+    'SELECT l.id, l.interface_id, l.shared_leg_id FROM interface_legs l WHERE l.tenant_id = $1 AND l.shared_leg_id = ANY($2::uuid[])', [tenantId, ids]) : [];
+  const configurations = new Map<string, number>((ids.length ? await mg.query(`SELECT c.shared_leg_id, count(*)::int AS n FROM interface_shared_configs c
+    WHERE c.tenant_id = $1 AND c.shared_leg_id = ANY($2::uuid[]) GROUP BY c.shared_leg_id`, [tenantId, ids]) : [])
+    .map((row: { shared_leg_id: string; n: number }) => [row.shared_leg_id, row.n]));
+  const legOf = new Map(legs.map((leg) => [leg.id, leg]));
+  const bindings: Array<{ id: string; interface_id: string; interface_leg_id: string; interface_instance_id: string | null; environment: string }> =
+    (legs.length ? await mg.query(`SELECT b.id, b.interface_id, b.interface_leg_id, b.interface_instance_id, b.environment FROM interface_bindings b
+      WHERE b.tenant_id = $1 AND b.interface_leg_id = ANY($2::uuid[])`, [tenantId, [...legOf.keys()]]) : [])
+      .filter((row: { interface_leg_id: string; interface_id: string }) => legOf.get(row.interface_leg_id)!.interface_id === row.interface_id);
+  const wanted = [...new Set(bindings.flatMap((row) => row.interface_instance_id ?? []))];
+  const instances = new Map<string, { interface_id: string; environment: string }>((wanted.length ? await mg.query(
+    'SELECT p.id, p.interface_id, p.environment FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[])', [tenantId, wanted],
+  ) : []).map((row: { id: string; interface_id: string; environment: string }) => [row.id, row]));
+  const items = rows.map(({ business_application_id, business_application_name, middleware_application_id, middleware_application_name,
+    created_at, updated_at, ...row }): SharedLegDefinition => {
+    const used = bindings.filter((b) => legOf.get(b.interface_leg_id)!.shared_leg_id === row.id);
+    const own = used.flatMap((b) => {
+      const p = b.interface_instance_id ? instances.get(b.interface_instance_id) : undefined;
+      return p && p.interface_id === b.interface_id && p.environment === b.environment ? [b.interface_instance_id!] : [];
+    });
+    return {
+      ...row,
+      leg_count: legs.filter((leg) => leg.shared_leg_id === row.id).length,
+      configuration_count: configurations.get(row.id) ?? 0,
+      usage_count: new Set(used.map((b) => b.id)).size,
+      interface_count: new Set(used.map((b) => b.interface_id)).size,
+      interface_instance_count: new Set(own).size,
+      created_at, updated_at,
+      side: row.leg_type === 'extract' ? 'source' : 'target',
+      business_application: { id: business_application_id, name: business_application_name },
+      middleware_application: { id: middleware_application_id, name: middleware_application_name },
+    };
+  });
   return { items, total: total as number };
 }
 

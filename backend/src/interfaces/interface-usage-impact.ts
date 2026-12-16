@@ -29,23 +29,8 @@ export type InterfaceImpactAccess = Pick<TenantRequest, 'tenantId' | 'userId' | 
 
 // Direct references only. In particular, keep an empty local leg or an unused configuration
 // without picking up the other cells of its path or another configuration of its definition.
-const impactQuery: Record<InterfaceUsageSubject['kind'], string> = {
-  definition: `
-    SELECT b.id, b.interface_instance_id, l.interface_id, l.id, b.shared_config_id, NULL::uuid
-      FROM interface_legs l
-      LEFT JOIN interface_bindings b ON b.tenant_id = l.tenant_id AND b.interface_leg_id = l.id
-                                    AND b.interface_id = l.interface_id
-     WHERE l.tenant_id = $1 AND l.shared_leg_id = $2
-    UNION ALL
-    SELECT NULL, p.id, l.interface_id, l.id, NULL, NULL
-      FROM interface_legs l
-      JOIN interface_instances p ON p.tenant_id = l.tenant_id AND p.interface_id = l.interface_id
-     WHERE l.tenant_id = $1 AND l.shared_leg_id = $2
-       AND EXISTS (SELECT 1 FROM interface_bindings b
-                    WHERE b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id)
-    UNION ALL
-    SELECT NULL, NULL, NULL, NULL, c.id, NULL
-      FROM interface_shared_configs c WHERE c.tenant_id = $1 AND c.shared_leg_id = $2`,
+// A definition is read by `readDefinitionImpact`.
+const impactQuery: Record<Exclude<InterfaceUsageSubject['kind'], 'definition'>, string> = {
   configuration: `
     SELECT b.id, b.interface_instance_id, b.interface_id, b.interface_leg_id, c.id, NULL::uuid
       FROM interface_shared_configs c
@@ -89,6 +74,45 @@ function unused(key: 'interface_leg' | 'shared_config') {
                 EXCEPT SELECT ${key} FROM refs WHERE binding IS NOT NULL ORDER BY 1) AS unused_${key}_ids`;
 }
 
+const sorted = (ids: Array<string | null>) => [...new Set(ids.filter((id): id is string => !!id))].sort();
+
+/**
+ * The references of a definition: its legs and their usages, the instances with a usage of the interfaces of those legs,
+ * its configurations; unused, a leg without usage and a configuration none of them uses. One table at a time by ids:
+ * joined, a planner with stale statistics scans a whole table for each leg.
+ */
+async function readDefinitionImpact(mg: EntityManager, tenantId: string, id: string): Promise<InterfaceUsageImpact> {
+  const legs: Array<{ id: string; interface_id: string }> = await mg.query(
+    'SELECT l.id, l.interface_id FROM interface_legs l WHERE l.tenant_id = $1 AND l.shared_leg_id = $2', [tenantId, id]);
+  const interfaceOf = new Map(legs.map((leg) => [leg.id, leg.interface_id]));
+  const bindings: Array<{ id: string; interface_instance_id: string | null; interface_leg_id: string; interface_id: string;
+    shared_config_id: string | null }> = legs.length ? (await mg.query(
+    `SELECT b.id, b.interface_instance_id, b.interface_leg_id, b.interface_id, b.shared_config_id
+       FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_leg_id = ANY($2::uuid[])`, [tenantId, [...interfaceOf.keys()]],
+  )).filter((row: { interface_leg_id: string; interface_id: string }) => interfaceOf.get(row.interface_leg_id) === row.interface_id) : [];
+  const interfaceIds = sorted(legs.map((leg) => leg.interface_id));
+  const instances: string[] = interfaceIds.length ? (await mg.query(
+    'SELECT p.id FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = ANY($2::uuid[])', [tenantId, interfaceIds],
+  )).map((row: { id: string }) => row.id) : [];
+  const used: string[] = instances.length ? (await mg.query(
+    'SELECT DISTINCT b.interface_instance_id AS id FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_instance_id = ANY($2::uuid[])',
+    [tenantId, instances])).map((row: { id: string }) => row.id) : [];
+  const configs: string[] = (await mg.query('SELECT c.id FROM interface_shared_configs c WHERE c.tenant_id = $1 AND c.shared_leg_id = $2',
+    [tenantId, id])).map((row: { id: string }) => row.id);
+  const bound = new Set(bindings.map((row) => row.interface_leg_id));
+  const usedConfigs = new Set(bindings.map((row) => row.shared_config_id));
+  return {
+    binding_ids: sorted(bindings.map((row) => row.id)),
+    interface_instance_ids: sorted([...bindings.map((row) => row.interface_instance_id), ...used]),
+    interface_ids: interfaceIds,
+    interface_leg_ids: sorted(legs.map((leg) => leg.id)),
+    shared_config_ids: sorted([...bindings.map((row) => row.shared_config_id), ...configs]),
+    connection_link_ids: [],
+    unused_interface_leg_ids: sorted(legs.filter((leg) => !bound.has(leg.id)).map((leg) => leg.id)),
+    unused_shared_config_ids: sorted(configs.filter((config) => !usedConfigs.has(config))),
+  };
+}
+
 /** The same unfiltered scope can be read again under the writer's locks. */
 export async function readInterfaceUsageImpact(
   mg: EntityManager, tenantId: string, subject: InterfaceUsageSubject, access: InterfaceImpactAccess,
@@ -107,7 +131,7 @@ export async function readInterfaceUsageImpact(
   }
   const [found] = await mg.query(`SELECT 1 FROM ${subjectTable[subject.kind]} WHERE tenant_id = $1 AND id = $2`, [tenantId, subject.id]);
   if (!found) throw new NotFoundException('Interface usage subject not found');
-  const [impact]: InterfaceUsageImpact[] = await mg.query(
+  const [impact]: InterfaceUsageImpact[] = subject.kind === 'definition' ? [await readDefinitionImpact(mg, tenantId, subject.id)] : await mg.query(
     `WITH refs(${referenceKinds.join(', ')}) AS (
        ${impactQuery[subject.kind]}
      )

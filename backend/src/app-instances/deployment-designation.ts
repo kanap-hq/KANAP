@@ -23,6 +23,7 @@ export async function readDeploymentDesignations(
   const wanted = Array.from(new Set(Array.from(ids).filter((id): id is string => !!id).map((id) => id.toLowerCase())));
   const out = new Map<string, DeploymentDesignation>();
   if (wanted.length === 0) return out;
+  // Its companies subquery runs once per deployment of the applications named (a few each), not per interface or usage.
   const rows: Array<{ id: string; application_id: string; environment: string; name: string | null; companies: DeploymentCompany[] | null }> = await manager.query(
     `SELECT s.id::text AS id, s.application_id::text AS application_id, s.environment, s.name,
             (SELECT jsonb_agg(jsonb_build_object('id', c.id::text, 'name', c.name) ORDER BY lower(c.name), c.id)
