@@ -563,6 +563,56 @@ async function testReadRightAndMinors(harness: Harness) {
   });
 }
 
+/** Last pass 1: no update of an instance without a binding (the cleanup removes it); one left without a binding after its card refuses. */
+async function testBindinglessInstance(harness: Harness) {
+  await withSeed(harness, async (runner, seed) => {
+    await seedInstance(runner, seed, 'qa', 'Empty', []);
+    const { bindings } = await seedInstance(runner, seed, 'prod', 'Main', [fullPath[0]]);
+    const ctx = context(seed, runner);
+    await ensureConversation(ctx);
+    await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'update_instance', interface: seed.ref, environment: 'qa', name: 'Full' }),
+      'This instance has no binding: it is removed at the next write of the interface. Give it a binding first, or delete it; nothing was prepared.');
+    const rename = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', name: 'North' });
+    await runner.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = $2', [seed.tenantId, bindings.extract]);
+    const before = await state(runner, seed);
+    const failed = await harness.previews.executePreview(ctx, rename.preview_id) as any;
+    assert.deepEqual([failed.status, failed.error_message], ['failed', STALE]);
+    assert.deepEqual(await state(runner, seed), before);
+  });
+}
+
+/** Last pass 2: a binding of the interface without its instance refuses every action, at the card and under the locks at the approval. */
+async function testUnparentedBinding(harness: Harness) {
+  await withSeed(harness, async (runner, seed) => {
+    await seedInstance(runner, seed, 'prod', 'Main', fullPath);
+    const ctx = context(seed, runner);
+    const base = { interface: seed.ref, environment: 'prod' };
+    const cards = [
+      await card(harness, ctx, { action: 'delete_binding', ...base, leg: 'load' }),
+      await card(harness, ctx, { action: 'create_instance', interface: seed.ref, environment: 'qa', bindings: [{ leg: 'extract',
+        source: { application: seed.apps.erp }, target: { application: seed.apps.hub } }] }),
+    ];
+    await runner.query(
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id, status)
+       SELECT $1, $2, NULL, l.id, 'qa', $3, $3, 'active' FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = $2 AND l.leg_type = 'transform'`,
+      [seed.tenantId, seed.interfaceId, seed.deployments['hub:qa']]);
+    const before = await state(runner, seed);
+    for (const preview of cards) {
+      const failed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
+      assert.deepEqual([failed.status, failed.error_message], ['failed', STALE]);
+    }
+    assert.deepEqual(await state(runner, seed), before, 'nothing written nor audited');
+    const hub = { application: seed.apps.hub };
+    for (const input of [
+      { action: 'create_instance', interface: seed.ref, environment: 'test', bindings: [{ leg: 'extract', source: { application: seed.apps.erp }, target: hub }] },
+      { action: 'update_instance', ...base, name: 'North' }, { action: 'delete_instance', ...base },
+      { action: 'create_binding', ...base, leg: 'transform', source: hub, target: hub },
+      { action: 'update_binding', ...base, leg: 'load', target: { application: seed.apps.warehouse, environment: 'qa' } },
+      { action: 'delete_binding', ...base, leg: 'load' },
+    ]) await rejects(() => harness.tools.execute(ctx, TOOL, input), 'The interface changed meanwhile: prepare the card again.');
+  });
+}
+
 async function run() {
   const harness = await createHarness();
   const before = harness.features.INTERFACE_TARGET_MODEL;
@@ -580,6 +630,8 @@ async function run() {
     await testOrphanInstances(harness);
     await testUpdateWithoutChange(harness);
     await testReadRightAndMinors(harness);
+    await testBindinglessInstance(harness);
+    await testUnparentedBinding(harness);
   } finally {
     harness.features.INTERFACE_TARGET_MODEL = before;
     await harness.app.close();

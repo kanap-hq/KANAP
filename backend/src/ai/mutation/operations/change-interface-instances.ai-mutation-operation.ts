@@ -19,7 +19,7 @@ import {
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mutation-support.service';
 import {
-  applyInterfaceChange, assertInterfaceTargetModel, instanceNameKey, interfaceChangeReader, pickAttachmentInstance, previewInterfaceChange,
+  applyInterfaceChange, assertInterfaceTargetModel, assertNoUnparentedBinding, instanceNameKey, interfaceChangeReader, pickAttachmentInstance, previewInterfaceChange,
   readAttachmentInstances, readAttachmentTitles, readDeploymentPieces, readInstanceFacts, readOrphanInstances, readRightInterfaceCard,
   readRiskModeReturns, resolveInterfaceDeployments, sharedInterfaceCard, staleInterfaceCard, storedInterfaceUsages,
   type InstanceFacts, type InstanceFactsBinding, type InstanceReadRights, type ResolvedDeployment,
@@ -164,6 +164,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     if (input.companies?.length) await this.policy.assertEntityTypeReadAccess(context, 'companies', context.manager);
     const readsCompanies = await this.policy.canReadEntityType(context, 'companies', context.manager);
     const intf = await this.records.resolveRecordReference(context, 'interfaces', input.interface);
+    await assertNoUnparentedBinding(context, intf.id, true);
     const legs = await readEffectiveLegs(context.manager, context.tenantId, [intf.id]);
     const legIds = bindings.map(({ leg }) => {
       const found = legs.filter((row) => row.leg_type === leg);
@@ -242,10 +243,15 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
       connections: await this.policy.canReadEntityType(context, 'connections', context.manager),
     };
     const intf = await this.records.resolveRecordReference(context, 'interfaces', input.interface);
+    await assertNoUnparentedBinding(context, intf.id, true);
     const titles = await readAttachmentTitles(context, intf.id, input.environment);
     const instance = pickAttachmentInstance(titles, input.instance, `${intf.label} in ${input.environment}`);
     const facts = await readInstanceFacts(context, intf.id, instance.id, rights, action === 'delete_instance');
     if (!facts) throw interfaceNotFound();
+    if (action === 'update_instance' && !facts.bindings.length) {
+      throw new BadRequestException('This instance has no binding: it is removed at the next write of the interface. Give it a binding first, '
+        + 'or delete it; nothing was prepared.');
+    }
     const settings = await this.settings.getSettingsForWrite(context.tenantId, context.manager);
     const lifecycles = (settings.lifecycleStates || []) as CatalogLabel[];
     const catalog = (code: string) => lifecycles.find((row) => row.code === code) ?? { code, label: code };
@@ -446,6 +452,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     await this.settings.lockSettingsForWrite(tenantId, manager);
     const deploymentIds = ['source_instance_id', 'target_instance_id'].flatMap((field) => (typeof command[field] === 'string' ? [command[field] as string] : []));
     if (!await lockInterfaceWriteScope(manager, tenantId, [interfaceId], { deploymentIds })) throw interfaceNotFound();
+    await assertNoUnparentedBinding(context, interfaceId, false);
     // The command stored is the card's (its ids), whatever wrote it.
     const own = card.bindings[0];
     const expected: Record<string, unknown> = { interface_instance_id: card.instance_id, interface_binding_id: own?.key, interface_leg_id: card.leg_id,
@@ -494,6 +501,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     await this.settings.lockSettingsForWrite(tenantId, manager);
     const deploymentIds = command.bindings.flatMap((row) => [row.source_instance_id, row.target_instance_id]);
     if (!await lockInterfaceWriteScope(manager, tenantId, [command.interface_id], { deploymentIds })) throw interfaceNotFound();
+    await assertNoUnparentedBinding(context, command.interface_id, false);
     const peers = await readAttachmentInstances(context, command.interface_id, command.environment);
     const [intf] = await manager.query('SELECT lifecycle FROM interfaces WHERE tenant_id = $1 AND id = $2', [tenantId, command.interface_id]);
     if (peers.length !== card.peers || sameName(peers, card.name) !== card.same_name

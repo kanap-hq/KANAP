@@ -125,6 +125,19 @@ const REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
 export const staleInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_STALE_MESSAGE, { interface_change_refusal: { kind: 'stale' } });
 /** The leg of the card's binding became shared since the card: it is changed on the Environments tab. */
 export const sharedInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_REFUSED_MESSAGE, { interface_change_refusal: { kind: 'shared' } });
+/**
+ * A binding of the interface without its instance: an older writer's row the commands' cleanup would
+ * give an instance, created or chosen, that no card says. Refused at the card (`card`) and, under the
+ * locks, at the approval: the data changed. One statement.
+ */
+export async function assertNoUnparentedBinding(context: AiExecutionContextWithManager, interfaceId: string, card: boolean): Promise<void> {
+  const [row] = await context.manager.query(
+    'SELECT 1 FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND interface_instance_id IS NULL LIMIT 1', [context.tenantId, interfaceId]);
+  if (!row) return;
+  if (card) throw new ConflictException('The interface changed meanwhile: prepare the card again.');
+  throw staleInterfaceCard();
+}
+
 /** The right to read the companies or connections the card writes or names, lost since the card. */
 export const readRightInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_READ_RIGHT_MESSAGE, { interface_change_refusal: { kind: 'read_right' } });
 
