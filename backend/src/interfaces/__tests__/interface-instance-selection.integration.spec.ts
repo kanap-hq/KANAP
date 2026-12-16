@@ -31,12 +31,22 @@ async function pagedInterfaces(mg: EntityManager, tenantId: string, selection: I
   return rows.map((row) => row.id);
 }
 
-/** Both entry points give the same instances and interfaces. */
+/** The instances the SQL of the rule keeps: the writing the joined readers use, next to the one applied in code. */
+async function sqlInstances(mg: EntityManager, tenantId: string, selection: InterfaceInstanceSelection): Promise<string[]> {
+  const params: unknown[] = [tenantId];
+  const bind = (value: unknown) => `$${params.push(value)}`;
+  const rows: Array<{ interface_instance_id: string }> = await mg.query(
+    `SELECT sel.interface_instance_id FROM (${interfaceInstanceSelectionSql('$1', selection, bind)}) sel`, params);
+  return rows.map((row) => row.interface_instance_id);
+}
+
+/** Both writings of the rule, in code and in SQL, give the same instances and interfaces. */
 function checker(runner: QueryRunner, tenantId: string) {
   return async (input: InterfaceInstanceSelectionInput, paths: string[], interfaces?: string[]) => {
     const selection = parseInterfaceInstanceSelection(input);
     const rows = await readInterfaceInstanceSelection(runner.manager, tenantId, selection);
     sameIds(rows.map((row) => row.interface_instance_id), paths);
+    sameIds(await sqlInstances(runner.manager, tenantId, selection), paths);
     sameIds(await pagedInterfaces(runner.manager, tenantId, selection),
       interfaces ?? [...new Set(rows.map((row) => row.interface_id))]);
     return rows;
