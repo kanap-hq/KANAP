@@ -190,8 +190,9 @@ async function tenantIsolation(runner: QueryRunner) {
   }
 }
 
-/** One query for the selection, whatever the number of instances. */
+/** As many queries for the selection, one table each, whatever the number of instances. */
 async function plan(runner: QueryRunner) {
+  const counts: number[] = [];
   for (const n of [1, 200]) {
     const tenantId = await seedTenant(runner, `plan-${n}`);
     const [{ id: company }] = await runner.query(
@@ -228,8 +229,10 @@ async function plan(runner: QueryRunner) {
     }) as EntityManager['query'];
     const rows: SelectedInterfaceInstance[] = await readInterfaceInstanceSelection(counted, tenantId, selection);
     assert.equal(rows.length, n);
-    assert.equal(queries, 1, `${n} instances`);
+    counts.push(queries);
   }
+  // Instances, their usages, the deployments and legs these name, and the companies of the instances left.
+  assert.deepEqual(counts, [5, 5], 'queries for 1 and 200 instances');
 }
 
 void runSpecs('interface-instance-selection', [

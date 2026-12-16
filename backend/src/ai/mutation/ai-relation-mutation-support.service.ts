@@ -47,7 +47,7 @@ import { assertRestrictionAdds } from '../../interfaces/interface-companies';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager, AiMutationPreviewChangeDto, AiPreviewRelationItem } from '../ai.types';
 import { AiMutationAuditOptions, buildAiMutationAudit } from './ai-mutation-audit.util';
-import { companyRemovalCardChanges, companyRemovalRefusal, DEPLOYMENTS_DELETED_DIRECT_LABEL, DEPLOYMENTS_DELETED_LABEL } from './ai-company-removal-card';
+import { companyRemovalCardChanges, companyRemovalRefusal, DEPLOYMENTS_DELETED_DIRECT_LABEL, DEPLOYMENTS_DELETED_LABEL, removalTitlesKey, storedCompanyRemoval, storedUnboundSteps, type UnboundStep } from './ai-company-removal-card';
 import { firstReturnedRow } from '../../analytics/analytics-context';
 import {
   afterExecutionRollback,
@@ -502,7 +502,7 @@ type DetachedAsset = { id: string; name: string | null };
 type AudienceEffects = {
   companies_added: DetachedAsset[];
   departments_removed: DetachedAsset[];
-  removal?: { fingerprint: string; items: CompanyRemovalItem[] } | null;
+  removal?: { fingerprint: string; items: CompanyRemovalItem[]; unbound_steps?: UnboundStep[] } | null;
 };
 
 /**
@@ -510,7 +510,7 @@ type AudienceEffects = {
  * the bindings a deployment's companies or an interface's restriction would leave out of rule I3 (and
  * a deployment emptied), shown on the card, run whole by the approval with its fingerprint.
  */
-type ThreadRemoval = { fingerprint: string; items: CompanyRemovalItem[] };
+type ThreadRemoval = { fingerprint: string; items: CompanyRemovalItem[]; unbound_steps?: UnboundStep[] };
 
 /** The label of the deployment a card changes, before and after, by its pieces (`aiDeploymentCardLabel`). */
 /** `emptied`: a deletion by the removal of its last company (`companies: []`), not asked directly. */
@@ -522,7 +522,7 @@ const DETACHED_ASSETS_NAMED = 10;
 /** The host/asset pairs of a placement list, in a stable form for the execution comparison. */
 function audienceSignature(effects: AudienceEffects | null): string {
   const ids = (rows: DetachedAsset[] | undefined) => (rows ?? []).map((row) => row.id).sort().join(',');
-  return `${ids(effects?.companies_added)}|${ids(effects?.departments_removed)}|${effects?.removal?.fingerprint ?? ''}`;
+  return `${ids(effects?.companies_added)}|${ids(effects?.departments_removed)}|${effects?.removal?.fingerprint ?? ''}|${removalTitlesKey(effects?.removal)}`;
 }
 
 function replacedHostLinkSignature(links: ReplacedHostLink[]): string {
@@ -943,7 +943,8 @@ export class AiRelationMutationSupportService {
     }
     // The thread of the companies removed: the interfaces that lose them, those deleted with what goes
     // with them, the deployments and the bindings (an interface's restriction: its bindings).
-    Object.assign(changes, companyRemovalCardChanges([...(audience.removal?.items ?? []), ...(thread?.items ?? [])], language));
+    Object.assign(changes, companyRemovalCardChanges([...(audience.removal?.items ?? []), ...(thread?.items ?? [])], language, false,
+      [...(audience.removal?.unbound_steps ?? []), ...(thread?.unbound_steps ?? [])]));
     return {
       target: {
         entity_type: config.sourceEntity,
@@ -1064,8 +1065,10 @@ export class AiRelationMutationSupportService {
     // still those: computed again under the locks, the same fingerprint or none on both sides. The
     // writer computes it once more and runs it only with that fingerprint.
     const threadNow = await this.threadRemoval(context, config, preview.target_entity_id, expectedItems, nextItems, false);
-    const threadFingerprint = this.coerceThreadRemoval(preview.mutation_input?.thread_removal)?.fingerprint ?? null;
-    if ((threadNow?.fingerprint ?? null) !== threadFingerprint) {
+    const threadStored = this.coerceThreadRemoval(preview.mutation_input?.thread_removal);
+    const threadFingerprint = threadStored?.fingerprint ?? null;
+    // The instances the card titled, too (a rename does not move the fingerprint).
+    if ((threadNow?.fingerprint ?? null) !== threadFingerprint || removalTitlesKey(threadNow) !== removalTitlesKey(threadStored)) {
       throw new ConflictException(`The ${config.label} relation changed after the preview was created: what removing the company takes with it changed.`);
     }
     await this.assertAddedTargetsReadable(context, config, expectedItems, nextItems);
@@ -1353,7 +1356,7 @@ export class AiRelationMutationSupportService {
       const added = [...after].filter((id) => !before.has(id));
       const thread = await this.applicationsOwners?.previewCompanyRemoval(sourceId, removed, added, context.userId, { manager: context.manager, tenantId: context.tenantId });
       if (thread?.blockers.length) throw companyRemovalRefusal(thread, `Removing ${thread.companies.map((company) => `"${company.name}"`).join(', ')}`);
-      const removal = thread?.fingerprint ? { fingerprint: thread.fingerprint, items: thread.items } : null;
+      const removal = thread ? await storedCompanyRemoval(context.manager, context.tenantId, thread) : null;
       return rows.length > 0 || removal ? { companies_added: [], departments_removed: rows, removal } : null;
     }
     const added = [...after].filter((id) => !before.has(id));
@@ -1377,7 +1380,7 @@ export class AiRelationMutationSupportService {
       companies_added: list(objectValue(value).companies_added),
       departments_removed: list(objectValue(value).departments_removed),
       removal: typeof removal.fingerprint === 'string' && Array.isArray(removal.items)
-        ? { fingerprint: removal.fingerprint, items: removal.items as CompanyRemovalItem[] }
+        ? { fingerprint: removal.fingerprint, items: removal.items as CompanyRemovalItem[], unbound_steps: storedUnboundSteps(removal) }
         : null,
     };
   }
@@ -2007,7 +2010,7 @@ export class AiRelationMutationSupportService {
     if (refuseBlocked && removal.blockers.length > 0) {
       throw companyRemovalRefusal(removal, gesture ?? `Removing ${removal.companies.map((company) => `"${company.name}"`).join(', ') || 'the company'}`);
     }
-    return { fingerprint: removal.fingerprint, items: removal.items };
+    return storedCompanyRemoval(context.manager, context.tenantId, removal);
   }
 
   /**
@@ -2127,7 +2130,7 @@ export class AiRelationMutationSupportService {
   private coerceThreadRemoval(value: unknown): ThreadRemoval | null {
     const record = objectValue(value);
     if (typeof record.fingerprint !== 'string' || !Array.isArray(record.items) || record.items.length === 0) return null;
-    return { fingerprint: record.fingerprint, items: record.items as CompanyRemovalItem[] };
+    return { fingerprint: record.fingerprint, items: record.items as CompanyRemovalItem[], unbound_steps: storedUnboundSteps(record) };
   }
 
   /**
@@ -2273,13 +2276,15 @@ export class AiRelationMutationSupportService {
       ? aiDeploymentCardLabel(named, ENVIRONMENT_LABELS[language][named.environment] ?? named.environment, language)
       : ENVIRONMENT_LABELS[language][code] ?? code;
     const changes: Record<string, AiMutationPreviewChangeDto> = {};
-    const threadItems = this.coerceThreadRemoval(preview.mutation_input?.thread_removal)?.items ?? [];
+    const storedThread = this.coerceThreadRemoval(preview.mutation_input?.thread_removal);
+    const threadItems = storedThread?.items ?? [];
+    const threadSteps = storedThread?.unbound_steps ?? [];
     if (action === 'delete') {
       // The deletion and what goes with it: the deployment by its label, its contents counted. Its
       // last company removed says so; a deletion asked directly does not.
       const direct = card.emptied !== true;
       const key = direct ? 'deployments_deleted_direct' : 'deployments_deleted';
-      Object.assign(changes, companyRemovalCardChanges(threadItems, language, direct));
+      Object.assign(changes, companyRemovalCardChanges(threadItems, language, direct, threadSteps));
       if (!changes[key]) {
         changes[key] = {
           label: direct ? DEPLOYMENTS_DELETED_DIRECT_LABEL : DEPLOYMENTS_DELETED_LABEL,
@@ -2304,7 +2309,7 @@ export class AiRelationMutationSupportService {
       const companiesFrom = card.before ? aiDeploymentCardCompanies(card.before, language) : null;
       const companiesTo = card.after ? aiDeploymentCardCompanies(card.after, language) : null;
       if (companiesFrom !== companiesTo) changes.companies = { label: 'Companies', from: companiesFrom, to: companiesTo, format: 'text' };
-      Object.assign(changes, companyRemovalCardChanges(threadItems, language));
+      Object.assign(changes, companyRemovalCardChanges(threadItems, language, false, threadSteps));
     }
     const english = { create: ['Create', 'Created'], update: ['Change', 'Changed'], delete: ['Delete', 'Deleted'] }[action];
     let summary = `Preview ${preview.id} ${preview.status}.`;

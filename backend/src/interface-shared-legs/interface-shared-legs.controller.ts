@@ -5,7 +5,9 @@ import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { InterfaceTargetModelGuard } from '../common/feature-gates';
-import { listSharedLegs, readSharedLeg, readSharedLegConfigurations, readSharedLegUsages } from './interface-shared-legs-read';
+import {
+  listSharedLegs, readLegInventory, readSharedLeg, readSharedLegConfigurations, readSharedLegUsages,
+} from './interface-shared-legs-read';
 
 function manager(ctx: TenantRequest) {
   if (!ctx.manager) throw requestContextMissing('The request has no transaction.');
@@ -25,6 +27,14 @@ export class InterfaceSharedLegsController {
   @Get()
   list(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
     return listSharedLegs(manager(ctx), ctx, query);
+  }
+
+  /** The "Legs" inventory of a middleware application; declared before `:id`. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'reader')
+  @Get('inventory')
+  inventory(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    return readLegInventory(manager(ctx), ctx, query);
   }
 
   @UseGuards(PermissionGuard)

@@ -4,7 +4,7 @@ import { validate as isUuid } from 'uuid';
 import { readDeploymentDesignations, type DeploymentDesignation } from '../app-instances/deployment-designation';
 import { moduleRightRequired } from '../auth/module-right-required';
 import {
-  hasInterfaceInstanceFilter, interfaceInstanceSelectionSql, type InterfaceEndRole, type InterfaceInstanceSelection,
+  hasInterfaceInstanceFilter, interfaceInstanceSelectionSql, readKeptInterfaceInstances, type InterfaceEndRole, type InterfaceInstanceSelection,
 } from './interface-instance-selection';
 import { effectiveBindingValue, sharedConfigJoin } from './interface-usage-read';
 import { assertInterfaceUsageReader, ENVIRONMENTS, type InterfaceUsageReader } from './services/interfaces-base.service';
@@ -169,6 +169,8 @@ export async function readApplicationInterfaces(
 }
 
 export type InventoryInterface = { id: string; interface_reference: string | null; name: string };
+/** A deployment of the inventory, with the name and the `APP-n` of its application. */
+export type InventoryDeployment = DeploymentDesignation & { application_name: string; application_reference: string | null };
 export type InventoryUsage = {
   interface_binding_id: string;
   interface: InventoryInterface;
@@ -181,16 +183,16 @@ export type InventoryUsage = {
 type Counts = { usage_count: number; interface_count: number; interface_instance_count: number };
 export type InventoryCell = InventoryUsage & {
   scope: 'private';
-  source_deployment: DeploymentDesignation | null;
-  target_deployment: DeploymentDesignation | null;
+  source_deployment: InventoryDeployment | null;
+  target_deployment: InventoryDeployment | null;
   status: string | null;
 };
 export type InventoryConfiguration = Counts & {
   id: string;
   scope: 'shared';
   status: string;
-  source_deployment: DeploymentDesignation | null;
-  target_deployment: DeploymentDesignation | null;
+  source_deployment: InventoryDeployment | null;
+  target_deployment: InventoryDeployment | null;
   /** Empty for a configuration nobody uses: its ends are known, it has no attachment. */
   usages: InventoryUsage[];
 };
@@ -213,6 +215,18 @@ export type MiddlewareLegLine = Counts & {
   unbound_interfaces: InventoryInterface[];
 };
 export type MiddlewareLegPage = { limit: number; offset: number };
+/**
+ * What the inventory keeps. An instance filter of `selection` keeps the usages of its instances, and only the lines,
+ * configurations and cells with one of them (no interface without usage). `side`, the line's business application
+ * and `q` (the definition's name, the reference and name of an interface, the business application's name) keep lines.
+ */
+export type MiddlewareLegFilters = {
+  definitionId?: string;
+  selection?: InterfaceInstanceSelection;
+  side?: 'source' | 'target' | null;
+  businessApplicationId?: string | null;
+  q?: string | null;
+};
 
 function counted(usages: InventoryUsage[]): Counts {
   return {
@@ -223,14 +237,60 @@ function counted(usages: InventoryUsage[]): Counts {
 }
 
 /**
+ * The usages an instance selection keeps for a middleware's inventory (`bindingIds`: those of the kept instances, in
+ * their attachment) and the lines they reach (`lineIds`: a definition, or a private extract or load leg whose
+ * middleware end is a deployment of `appId`). Each read is of one table by ids, in a constant number of queries: joined,
+ * a planner with stale statistics (a new workspace, a bulk import before the autoanalyze) scans a whole table per row.
+ */
+async function readKeptUsages(mg: EntityManager, tenantId: string, appId: string, selection: InterfaceInstanceSelection) {
+  const instances = await readKeptInterfaceInstances(mg, tenantId, selection);
+  if (!instances.length) return { bindingIds: [] as string[], lineIds: [] as string[] };
+  const instanceOf = new Map(instances.map((row) => [row.id, row]));
+  type Binding = { id: string; interface_id: string; interface_instance_id: string; environment: string;
+    interface_leg_id: string; source_instance_id: string; target_instance_id: string };
+  const bindings = (await mg.query(
+    `SELECT b.id, b.interface_id, b.interface_instance_id, b.environment, b.interface_leg_id, b.source_instance_id, b.target_instance_id
+       FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_instance_id = ANY($2::uuid[])`,
+    [tenantId, [...instanceOf.keys()]]) as Binding[]).filter((row) => {
+    const instance = instanceOf.get(row.interface_instance_id);
+    return instance?.interface_id === row.interface_id && instance.environment === row.environment;
+  });
+  type Leg = { id: string; interface_id: string; shared_leg_id: string | null; leg_type: string };
+  const legs: Leg[] = bindings.length ? await mg.query(
+    'SELECT l.id, l.interface_id, l.shared_leg_id, l.leg_type FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
+    [tenantId, [...new Set(bindings.map((row) => row.interface_leg_id))]]) : [];
+  const legOf = new Map(legs.map((row) => [row.id, row]));
+  const privateLeg = (leg: Leg | undefined) => !!leg && !leg.shared_leg_id && (leg.leg_type === 'extract' || leg.leg_type === 'load');
+  const middlewareEnd = (row: Binding, leg: Leg) => (leg.leg_type === 'extract' ? row.target_instance_id : row.source_instance_id);
+  const ends = bindings.flatMap((row) => {
+    const leg = legOf.get(row.interface_leg_id);
+    return leg && privateLeg(leg) ? [middlewareEnd(row, leg)] : [];
+  });
+  const deployments: Array<{ id: string; application_id: string }> = ends.length ? await mg.query(
+    'SELECT s.id, s.application_id FROM app_instances s WHERE s.tenant_id = $1 AND s.id = ANY($2::uuid[])', [tenantId, [...new Set(ends)]]) : [];
+  const applicationOf = new Map(deployments.map((row) => [row.id, row.application_id]));
+  const lineIds = new Set<string>();
+  const bindingIds: string[] = [];
+  for (const row of bindings) {
+    const leg = legOf.get(row.interface_leg_id);
+    if (!leg || leg.interface_id !== row.interface_id) continue;
+    bindingIds.push(row.id);
+    if (leg.shared_leg_id) lineIds.add(leg.shared_leg_id);
+    else if (privateLeg(leg) && applicationOf.get(middlewareEnd(row, leg)) === appId) lineIds.add(leg.id);
+  }
+  return { bindingIds, lineIds: [...lineIds] };
+}
+
+/**
  * The "Legs" inventory of a middleware application: one line per definition of this middleware, with or without
  * flow or configuration, and one line per private extract or load leg that a usage runs through a deployment of this
  * middleware (or, without any usage, whose interface declares this middleware alone). Lines are paged, in a stable
  * order, before their configurations and cells are read. With `definitionId`, only the line of that definition.
+ * `filters` narrow it (`MiddlewareLegFilters`); the deployments carry their application's name and reference.
  */
 export async function readMiddlewareLegInventory(
   mg: EntityManager, tenantId: string, reader: InterfaceUsageReader, applicationId: string, page: MiddlewareLegPage,
-  definitionId?: string,
+  filters: MiddlewareLegFilters = {},
 ): Promise<{ items: MiddlewareLegLine[]; total: number }> {
   const appId = await openApplication(mg, tenantId, reader, applicationId);
   const { limit, offset } = page ?? {};
@@ -241,6 +301,13 @@ export async function readMiddlewareLegInventory(
   const legBinding = 'b.tenant_id = l.tenant_id AND b.interface_id = l.interface_id AND b.interface_leg_id = l.id';
   const declared = (condition: string) => `EXISTS (SELECT 1 FROM interface_middleware_applications mw
     WHERE mw.tenant_id = l.tenant_id AND mw.interface_id = l.interface_id AND ${condition})`;
+  const filtered = filters.selection != null && hasInterfaceInstanceFilter(filters.selection);
+  const kept = filtered ? await readKeptUsages(mg, tenantId, appId, filters.selection!) : null;
+  if (kept && !kept.lineIds.length) return { items: [], total: 0 };
+  const params: unknown[] = [tenantId, appId, limit, offset, filters.definitionId ?? null,
+    filters.side ? (filters.side === 'source' ? 'extract' : 'load') : null, filters.businessApplicationId ?? null,
+    filters.q?.trim().toLowerCase() || null, kept?.lineIds ?? null];
+  const found = (text: string) => `strpos(lower(${text}), $8) > 0`;
   const [{ total, lines }]: Array<{ total: number; lines: Array<{
     kind: MiddlewareLegLine['kind']; shared_leg_id: string | null; shared_leg_name: string | null;
     interface_leg_id: string | null; leg_type: 'extract' | 'load'; interface_id: string | null;
@@ -270,11 +337,17 @@ export async function readMiddlewareLegInventory(
          FROM line
          LEFT JOIN applications a ON a.tenant_id = $1 AND a.id = line.business_id
          LEFT JOIN interfaces i ON i.tenant_id = $1 AND i.id = line.interface_id
+        WHERE ($6::text IS NULL OR line.leg_type = $6) AND ($7::uuid IS NULL OR line.business_id = $7)
+          AND ($8::text IS NULL OR ${found("concat_ws(' ', line.label, i.interface_reference, i.name, a.name)")}
+            OR EXISTS (SELECT 1 FROM interface_legs ql JOIN interfaces qi ON qi.tenant_id = ql.tenant_id AND qi.id = ql.interface_id
+                        WHERE ql.tenant_id = $1 AND ql.shared_leg_id = line.shared_leg_id
+                          AND ${found("concat_ws(' ', qi.interface_reference, qi.name)")}))
+          AND ($9::uuid[] IS NULL OR COALESCE(line.shared_leg_id, line.interface_leg_id) = ANY($9::uuid[]))
      )
      SELECT (SELECT count(*)::int FROM ordered) AS total,
             COALESCE((SELECT json_agg(o ORDER BY o.position) FROM (
               SELECT * FROM ordered ORDER BY position LIMIT $3 OFFSET $4) o), '[]'::json) AS lines`,
-    [tenantId, appId, limit, offset, definitionId ?? null],
+    params,
   );
   if (!lines.length) return { items: [], total };
 
@@ -298,10 +371,12 @@ export async function readMiddlewareLegInventory(
       ORDER BY lower(i.name), i.id, l.id`,
     [tenantId, definitionIds],
   ) : [];
+  const usageParams: unknown[] = [tenantId, definitionIds, privateLegIds, appId, [...ENVIRONMENTS], kept?.bindingIds ?? null];
   const usages: Array<{ id: string; shared_config_id: string | null; leg_shared_leg_id: string | null;
     interface_leg_id: string; interface_id: string; interface_reference: string | null; interface_name: string;
     interface_instance_id: string | null; interface_instance_name: string | null; environment: string;
     source_instance_id: string; target_instance_id: string; status: string | null }> = await mg.query(
+    // Under an instance filter, only the kept usages (none without instance).
     `SELECT b.id, b.shared_config_id, l.shared_leg_id AS leg_shared_leg_id, l.id AS interface_leg_id,
             i.id AS interface_id, i.interface_reference, i.name AS interface_name,
             p.id AS interface_instance_id, p.name AS interface_instance_name, b.environment,
@@ -314,14 +389,24 @@ export async function readMiddlewareLegInventory(
        ${sharedConfigJoin}
        LEFT JOIN app_instances m ON m.tenant_id = b.tenant_id AND m.id = ${middlewareEnd}
       WHERE b.tenant_id = $1 AND (l.shared_leg_id = ANY($2::uuid[])
-        OR (l.shared_leg_id IS NULL AND l.id = ANY($3::uuid[]) AND m.application_id = $4))
+        OR (l.shared_leg_id IS NULL AND l.id = ANY($3::uuid[]) AND m.application_id = $4)) AND ($6::uuid[] IS NULL OR b.id = ANY($6::uuid[]))
       ORDER BY lower(i.name), i.id, array_position($5::text[], b.environment::text) NULLS LAST, b.environment,
                lower(p.name) NULLS FIRST, b.created_at, b.id`,
-    [tenantId, definitionIds, privateLegIds, appId, [...ENVIRONMENTS]],
+    usageParams,
   );
   const designations = await readDeploymentDesignations(mg, tenantId,
     [...configs, ...usages].flatMap((row) => [row.source_instance_id, row.target_instance_id]));
-  const deployment = (id: string) => designations.get(id.toLowerCase()) ?? null;
+  const applications: Array<{ id: string; name: string; reference: string | null }> = designations.size ? await mg.query(
+    'SELECT a.id::text AS id, a.name, a.sequential_id AS reference FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])',
+    [tenantId, [...new Set([...designations.values()].map((row) => row.application_id))]],
+  ) : [];
+  const applicationOf = new Map(applications.map((row) => [row.id.toLowerCase(), row]));
+  const deployment = (id: string): InventoryDeployment | null => {
+    const designation = designations.get(id.toLowerCase());
+    if (!designation) return null;
+    const application = applicationOf.get(designation.application_id.toLowerCase());
+    return { ...designation, application_name: application?.name ?? '', application_reference: application?.reference ?? null };
+  };
 
   const usage = (row: (typeof usages)[number]): InventoryUsage => ({
     interface_binding_id: row.id,
@@ -342,12 +427,12 @@ export async function readMiddlewareLegInventory(
       return { id: config.id, scope: 'shared' as const, status: config.status,
         source_deployment: deployment(config.source_instance_id), target_deployment: deployment(config.target_instance_id),
         usages: served, ...counted(served) };
-    });
+    }).filter((config) => !filtered || config.usages.length > 0);
     const privateRows = own.filter((row) => !row.shared_config_id);
     const legFlows = shared ? flows.filter((flow) => flow.shared_leg_id === shared) : [];
     const unbound = new Map<string, InventoryInterface>();
     for (const flow of legFlows) {
-      if (!flow.bound) unbound.set(flow.interface_id, { id: flow.interface_id, interface_reference: flow.interface_reference, name: flow.interface_name });
+      if (!flow.bound && !filtered) unbound.set(flow.interface_id, { id: flow.interface_id, interface_reference: flow.interface_reference, name: flow.interface_name });
     }
     return {
       kind: line.kind,
@@ -359,7 +444,8 @@ export async function readMiddlewareLegInventory(
       side: line.leg_type === 'extract' ? 'source' : 'target',
       business_application: line.business_application_id
         ? { id: line.business_application_id, name: line.business_application_name ?? '' } : null,
-      flow_count: shared ? legFlows.length : 1,
+      // Under an instance filter, the local legs with a kept usage, as the other counts.
+      flow_count: !shared ? 1 : filtered ? new Set(own.map((row) => row.interface_leg_id)).size : legFlows.length,
       configurations,
       private_cells: privateRows.map(cell),
       unbound_interfaces: [...unbound.values()],

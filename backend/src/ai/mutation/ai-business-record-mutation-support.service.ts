@@ -57,7 +57,7 @@ import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager, AiMutationPreviewChangeDto, AiPreviewClassificationCatalog } from '../ai.types';
 import { previewFieldOrder } from './ai-preview-field-order';
 import { buildAiMutationAudit } from './ai-mutation-audit.util';
-import { companyRemovalCardChanges, companyRemovalRefusal } from './ai-company-removal-card';
+import { companyRemovalCardChanges, companyRemovalRefusal, removalTitlesKey, storedCompanyRemoval, storedUnboundSteps, type UnboundStep } from './ai-company-removal-card';
 import type { CompanyRemovalItem } from '../../applications/application-company-removal';
 import { aiParticipationScopeSql } from '../query/ai-query-scope.util';
 import {
@@ -247,7 +247,7 @@ type NamedRow = { id: string; name: string | null };
 type WholeGroupClearance = {
   companies: NamedRow[];
   departments: NamedRow[];
-  removal: { fingerprint: string; items: CompanyRemovalItem[] } | null;
+  removal: { fingerprint: string; items: CompanyRemovalItem[]; unbound_steps?: UnboundStep[] } | null;
 };
 
 /** The body that empties an application's audience: no whole group, no company, no department. */
@@ -265,7 +265,7 @@ function coerceWholeGroupClearance(value: unknown): WholeGroupClearance | null {
     companies: rows(raw.companies),
     departments: rows(raw.departments),
     removal: removal && typeof removal.fingerprint === 'string' && Array.isArray(removal.items)
-      ? { fingerprint: removal.fingerprint, items: removal.items as CompanyRemovalItem[] }
+      ? { fingerprint: removal.fingerprint, items: removal.items as CompanyRemovalItem[], unbound_steps: storedUnboundSteps(removal) }
       : null,
   };
 }
@@ -2393,7 +2393,7 @@ export class AiBusinessRecordMutationSupportService {
     return {
       companies,
       departments,
-      removal: removal.fingerprint ? { fingerprint: removal.fingerprint, items: removal.items } : null,
+      removal: await storedCompanyRemoval(context.manager, context.tenantId, removal),
     };
   }
 
@@ -2555,7 +2555,7 @@ export class AiBusinessRecordMutationSupportService {
         const items = rows.map((row) => ({ name: row.name ?? '', role: null }));
         changes[key] = { label, from: items.map((item) => item.name).join(', '), to: null, format: 'text', relation_items: { from: items, to: [] } };
       }
-      Object.assign(changes, companyRemovalCardChanges(cleared.removal?.items ?? [], language));
+      Object.assign(changes, companyRemovalCardChanges(cleared.removal?.items ?? [], language, false, cleared.removal?.unbound_steps ?? []));
     }
     const warnings = mutation.warnings && typeof mutation.warnings === 'object'
       ? mutation.warnings as Record<string, unknown>
@@ -2730,7 +2730,8 @@ export class AiBusinessRecordMutationSupportService {
     if (cleared) {
       const now = await this.wholeGroupClearance(context, preview.target_entity_id);
       const ids = (rows: NamedRow[]) => rows.map((row) => row.id).sort().join(',');
-      if (ids(now.companies) !== ids(cleared.companies) || ids(now.departments) !== ids(cleared.departments)) {
+      if (ids(now.companies) !== ids(cleared.companies) || ids(now.departments) !== ids(cleared.departments)
+        || removalTitlesKey(now.removal) !== removalTitlesKey(cleared.removal)) {
         throw new ConflictException('Companies and departments changed after the preview was created.');
       }
     }

@@ -27,9 +27,10 @@ import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bi
 import { deploymentRefs, readDeploymentDesignations } from '../../app-instances/deployment-designation';
 import {
   hasInterfaceInstanceFilter,
-  interfaceInstanceSelectionSql,
   parseInterfaceInstanceSelection,
+  readKeptInterfaceInstances,
   type InterfaceInstanceSelection,
+  type KeptInterfaceInstance,
 } from '../interface-instance-selection';
 import { readApplicationInterfaces } from '../interface-application-read';
 import { readInterfaceMap, type InterfaceMap } from '../interface-map-read';
@@ -43,40 +44,65 @@ import {
 } from './interfaces-base.service';
 
 /** Server-side only: the target projection of the list, and the interface instances it keeps. */
-export type InterfaceListOptions = InterfaceDetailOptions & { interfaceInstanceSelection?: InterfaceInstanceSelection };
+export type InterfaceListOptions = InterfaceDetailOptions & {
+  interfaceInstanceSelection?: InterfaceInstanceSelection;
+  /** `listIds` only: these interfaces at most, before the filters, the total and the limit. */
+  interfaceIds?: string[];
+};
 /** Options that ask for the target projection, and those that cannot. */
 export type TargetListOptions = InterfaceListOptions & { usageReader: InterfaceUsageReader };
 export type HistoricalListOptions = ServiceOpts & { usageReader?: undefined; interfaceInstanceSelection?: undefined };
 export type HistoricalInterfaceMap = ReturnType<InterfacesListService['historicalMap']>;
 export type HistoricalApplicationInterfaces = ReturnType<InterfacesListService['historicalByApplication']>;
 
+/** The target projection's counters, in the order of a row; the list sorts on them too. */
+const INTERFACE_TARGET_COUNTS = ['environment_count', 'interface_instance_count', 'usage_count', 'shared_leg_count'] as const;
+type TargetCount = (typeof INTERFACE_TARGET_COUNTS)[number];
+type TargetCounts = Record<TargetCount, number>;
+const isTargetCount = (field: string): field is TargetCount => (INTERFACE_TARGET_COUNTS as readonly string[]).includes(field);
+
 /**
- * Per interface, its kept instances (the relation `kept`, the selection's rows): their attachments, their number
- * and their usages, counted before sorting and paging, so the list keeps one row per interface.
+ * The counters of `interfaceIds` over the kept instances `kept`: their attachments, their number and their usages
+ * (bindings of an instance in its attachment), and the distinct definitions (half-interfaces) their legs use, even
+ * when their cells are private. Each read is of one table by ids: no aggregate joined to the list, whose cost would
+ * depend on the order a planner with stale statistics joins it in.
  */
-function keptInterfaceInstancesSql(kept: string): string {
-  return `SELECT p.tenant_id, p.interface_id, count(DISTINCT p.environment)::int AS environment_count,
-      count(DISTINCT p.id)::int AS interface_instance_count, count(b.id)::int AS usage_count
-    FROM ${kept} kept
-    JOIN interface_instances p ON p.tenant_id = app_current_tenant() AND p.id = kept.interface_instance_id
-    LEFT JOIN interface_bindings b ON b.tenant_id = p.tenant_id AND b.interface_id = p.interface_id
-     AND b.interface_instance_id = p.id AND b.environment = p.environment
-   GROUP BY p.tenant_id, p.interface_id`;
+async function readTargetCounts(
+  mg: EntityManager, tenantId: string, kept: KeptInterfaceInstance[], interfaceIds: string[],
+): Promise<Map<string, TargetCounts>> {
+  const wanted = new Set(interfaceIds);
+  const instances = new Map(kept.filter((row) => wanted.has(row.interface_id)).map((row) => [row.id, row]));
+  const usages: Array<{ interface_instance_id: string; interface_id: string; environment: string }> = instances.size ? await mg.query(
+    `SELECT b.interface_instance_id, b.interface_id, b.environment FROM interface_bindings b
+      WHERE b.tenant_id = $1 AND b.interface_instance_id = ANY($2::uuid[])`, [tenantId, [...instances.keys()]]) : [];
+  const legs: Array<{ interface_id: string; shared_leg_id: string }> = wanted.size ? await mg.query(
+    `SELECT l.interface_id, l.shared_leg_id FROM interface_legs l
+      WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[]) AND l.shared_leg_id IS NOT NULL`, [tenantId, [...wanted]]) : [];
+  const definitions = new Set<string>(legs.length ? (await mg.query(
+    'SELECT sl.id FROM interface_shared_legs sl WHERE sl.tenant_id = $1 AND sl.id = ANY($2::uuid[])',
+    [tenantId, [...new Set(legs.map((row) => row.shared_leg_id))]])).map((row: { id: string }) => row.id) : []);
+  const tally = new Map<string, { environments: Set<string>; instances: number; usages: number; definitions: Set<string> }>();
+  const of = (id: string) => tally.get(id)
+    ?? tally.set(id, { environments: new Set(), instances: 0, usages: 0, definitions: new Set() }).get(id)!;
+  for (const row of instances.values()) {
+    of(row.interface_id).environments.add(row.environment);
+    of(row.interface_id).instances += 1;
+  }
+  for (const row of usages) {
+    const instance = instances.get(row.interface_instance_id);
+    if (instance?.interface_id === row.interface_id && instance.environment === row.environment) of(row.interface_id).usages += 1;
+  }
+  for (const row of legs) if (definitions.has(row.shared_leg_id)) of(row.interface_id).definitions.add(row.shared_leg_id);
+  return new Map([...tally].map(([id, t]) => [id, { environment_count: t.environments.size, interface_instance_count: t.instances,
+    usage_count: t.usages, shared_leg_count: t.definitions.size }]));
 }
 
-/** Per interface, the distinct definitions (half-interfaces) its local legs use, even when their cells are private. */
-const SHARED_LEG_COUNTS = `SELECT l.tenant_id, l.interface_id, count(DISTINCT sl.id)::int AS shared_leg_count
-    FROM interface_legs l JOIN interface_shared_legs sl ON sl.tenant_id = l.tenant_id AND sl.id = l.shared_leg_id
-   WHERE l.tenant_id = app_current_tenant()
-   GROUP BY l.tenant_id, l.interface_id`;
-
-/** The target projection's counters (`ii` and `hl`, joined by buildFilteredQuery), which it sorts on too. */
-const INTERFACE_TARGET_COUNTS: Record<string, string> = {
-  environment_count: 'COALESCE(ii.environment_count, 0)',
-  interface_instance_count: 'COALESCE(ii.interface_instance_count, 0)',
-  usage_count: 'COALESCE(ii.usage_count, 0)',
-  shared_leg_count: 'COALESCE(hl.shared_leg_count, 0)',
-};
+/** `ids` by a counter in `direction` (0 for an interface without one), then by id, as the list's SQL order breaks ties. */
+function byCounter(ids: string[], counts: Map<string, TargetCounts>, field: TargetCount, direction: string): string[] {
+  const sign = direction === 'ASC' ? 1 : -1;
+  const value = (id: string) => counts.get(id)?.[field] ?? 0;
+  return [...ids].sort((a, b) => sign * (value(a) - value(b)) || (a < b ? -1 : a > b ? 1 : 0));
+}
 
 /** The effective companies of the row `i` (`interface-companies.ts`), and its restriction, as uuid[]. */
 const EFFECTIVE_COMPANY_IDS = effectiveCompanyIdsSql('i');
@@ -201,36 +227,17 @@ export class InterfacesListService extends InterfacesBaseService {
   /**
    * The interfaces of the current tenant matching the quick search and the grid's filter model.
    * `list` and `listIds` both start from it, so the rows and the prev/next ids always agree.
-   * With a `selection` (target projection), it joins the counters of the kept instances, one row per
-   * interface; an instance filter keeps only the interfaces with a kept instance.
+   * `keptInterfaceIds` (target projection with an instance filter, `targetRows`) keeps only these interfaces, by id.
    */
   private buildFilteredQuery(
-    repo: Repository<InterfaceEntity>, q: string | undefined, filters: any, selection: InterfaceInstanceSelection | null,
+    repo: Repository<InterfaceEntity>, q: string | undefined, filters: any, keptInterfaceIds?: string[],
   ): SelectQueryBuilder<InterfaceEntity> {
     const qb = repo.createQueryBuilder('i');
     qb.leftJoin('applications', 'sa', 'sa.id = i.source_application_id AND sa.tenant_id = i.tenant_id');
     qb.leftJoin('applications', 'ta', 'ta.id = i.target_application_id AND ta.tenant_id = i.tenant_id');
     qb.leftJoin('business_processes', 'bp', 'bp.id = i.business_process_id AND bp.tenant_id = i.tenant_id');
     qb.where('i.tenant_id = app_current_tenant()');
-
-    if (selection) {
-      const nextSelectionParam = createParamNameGenerator('ifs');
-      const bind = (value: unknown) => {
-        const name = nextSelectionParam();
-        qb.setParameter(name, value);
-        return `:${name}`;
-      };
-      // MATERIALIZED common table expressions: each runs once per statement. Inlined, the planner could put the
-      // selection on the inner side of a nested loop and re-run it for every instance and every interface when the
-      // tenant's statistics are stale (a new tenant, a bulk import before autoanalyze): 72 s for 300 interfaces.
-      qb.addCommonTableExpression(interfaceInstanceSelectionSql('app_current_tenant()', selection, bind), 'ii_kept', { materialized: true });
-      qb.addCommonTableExpression(keptInterfaceInstancesSql('ii_kept'), 'ii', { materialized: true });
-      qb.addCommonTableExpression(SHARED_LEG_COUNTS, 'hl', { materialized: true });
-      qb.leftJoin('ii', 'ii', 'ii.tenant_id = i.tenant_id AND ii.interface_id = i.id');
-      qb.leftJoin('hl', 'hl', 'hl.tenant_id = i.tenant_id AND hl.interface_id = i.id');
-      // Without an instance filter, an interface without instance stays.
-      if (hasInterfaceInstanceFilter(selection)) qb.andWhere('ii.interface_id IS NOT NULL');
-    }
+    if (keptInterfaceIds) qb.andWhere('i.id = ANY(CAST(:keptInterfaceIds AS uuid[]))', { keptInterfaceIds });
 
     if (q) {
       // The typed value is read as it is: `\`, `%` and `_` are characters of it.
@@ -317,13 +324,24 @@ export class InterfacesListService extends InterfacesBaseService {
   }
 
   /**
-   * Orders a query built by buildFilteredQuery; the id breaks ties so pages never overlap. The target
-   * projection (`target`) also sorts on its counters.
+   * What the target projection reads of its selection before the list: the kept instances, once, when an instance
+   * filter or a sort on a counter needs them all, and the interfaces an instance filter keeps (`interfaceIds`).
+   */
+  private async targetRows(mg: EntityManager, tenantId: string, selection: InterfaceInstanceSelection, sortField: string) {
+    const filtered = hasInterfaceInstanceFilter(selection);
+    const counterSort = isTargetCount(sortField) ? sortField : null;
+    const kept = filtered || counterSort ? await readKeptInterfaceInstances(mg, tenantId, selection) : null;
+    return { kept, counterSort, interfaceIds: filtered ? [...new Set(kept!.map((row) => row.interface_id))] : undefined };
+  }
+
+  /**
+   * Orders a query built by buildFilteredQuery; the id breaks ties so pages never overlap. A sort on a counter of the
+   * target projection is made in `list` and `listIds`, on the counters read by id.
    */
   private async applySort(
-    qb: SelectQueryBuilder<InterfaceEntity>, sort: { field: string; direction: string }, mg: EntityManager, target: boolean,
+    qb: SelectQueryBuilder<InterfaceEntity>, sort: { field: string; direction: string }, mg: EntityManager,
   ): Promise<void> {
-    const expressions = target ? { ...INTERFACE_SORT_EXPRESSIONS, ...INTERFACE_TARGET_COUNTS } : INTERFACE_SORT_EXPRESSIONS;
+    const expressions = INTERFACE_SORT_EXPRESSIONS;
     const field = expressions[sort.field] ? sort.field : 'interface_reference';
     const direction = sort.direction === 'ASC' ? 'ASC' : 'DESC';
     if (field === 'criticality') {
@@ -347,25 +365,44 @@ export class InterfacesListService extends InterfacesBaseService {
     const repo = this.getRepo(opts?.manager);
     const selection = await this.targetSelection(opts?.manager ?? repo.manager, opts);
     const { page, limit, skip, sort, q, filters } = parsePagination(query);
-    const qb = this.buildFilteredQuery(repo, q, filters, selection);
+    const mg = opts?.manager ?? repo.manager;
+    const tenantId = opts?.usageReader?.tenantId ?? '';
+    const target = selection ? await this.targetRows(mg, tenantId, selection, sort.field) : null;
+    if (target?.interfaceIds?.length === 0) return { items: [], total: 0, page, limit };
+    const qb = this.buildFilteredQuery(repo, q, filters, target?.interfaceIds);
     qb.addSelect('sa.name', 'source_name');
     qb.addSelect('ta.name', 'target_name');
     qb.addSelect('bp.name', 'business_process_name');
     qb.addSelect(flowCodes('integration_pattern'), 'integration_pattern');
     qb.addSelect(flowCodes('data_format'), 'data_format');
-    if (selection) {
-      for (const [field, expression] of Object.entries(INTERFACE_TARGET_COUNTS)) qb.addSelect(expression, field);
+
+    let total: number;
+    let counts = new Map<string, TargetCounts>();
+    let order: string[] | null = null;
+    if (target?.counterSort) {
+      // A sort on a counter: the counters of every interface kept, then the page in that order.
+      const ids = (await qb.clone().select('i.id', 'id').getRawMany<{ id: string }>()).map((row) => row.id);
+      counts = await readTargetCounts(mg, tenantId, target.kept!, ids);
+      order = byCounter(ids, counts, target.counterSort, sort.direction).slice(skip, skip + limit);
+      total = ids.length;
+      qb.andWhere('i.id = ANY(CAST(:pageIds AS uuid[]))', { pageIds: order });
+    } else {
+      total = await qb.clone().getCount();
+      await this.applySort(qb, sort, mg);
+      qb.skip(skip).take(limit);
     }
 
-    const total = await qb.clone().getCount();
-    await this.applySort(qb, sort, opts?.manager ?? repo.manager, selection != null);
-    // The target projection keeps one row per interface (its joins are one row each at most), so offset and limit page
-    // exactly: no separate query of the page's ids, which would run the instance selection a third time.
-    if (selection) qb.offset(skip).limit(limit);
-    else qb.skip(skip).take(limit);
-
-    const { raw, entities } = await qb.getRawAndEntities();
+    const read = order?.length === 0 ? { raw: [], entities: [] } : await qb.getRawAndEntities();
+    const rank = new Map((order ?? []).map((id, i) => [id, i]));
+    const rows = read.entities.map((entity, idx) => ({ entity, raw: read.raw[idx] }))
+      .sort((a, b) => (order ? rank.get(a.entity.id)! - rank.get(b.entity.id)! : 0));
+    const entities = rows.map((row) => row.entity);
+    const raw = rows.map((row) => row.raw);
     const pageIds = entities.map((e) => e.id);
+    if (target && !target.counterSort) {
+      // The counters of the page's interfaces only, over all the kept instances an instance filter already read.
+      counts = await readTargetCounts(mg, tenantId, target.kept ?? await readKeptInterfaceInstances(mg, tenantId, selection!, pageIds), pageIds);
+    }
     let bindingsAgg: Record<string, { total: number; environments: number; envs: string[] }> = {};
     let deploymentIdsByInterface = new Map<string, string[]>();
     if (pageIds.length > 0) {
@@ -441,7 +478,7 @@ export class InterfacesListService extends InterfacesBaseService {
       base.restricted_companies = (read?.restriction ?? []).map((link: { name: string }) => link.name);
       base.companies_out_of_rule = (read?.restriction ?? []).some((link: { out_of_rule: boolean }) => link.out_of_rule);
       if (selection) {
-        for (const field of Object.keys(INTERFACE_TARGET_COUNTS)) base[field] = Number(r[field] ?? 0);
+        for (const field of INTERFACE_TARGET_COUNTS) base[field] = counts.get(entity.id)?.[field] ?? 0;
       }
       return base;
     });
@@ -453,14 +490,29 @@ export class InterfacesListService extends InterfacesBaseService {
     const repo = this.getRepo(opts?.manager);
     const selection = await this.targetSelection(opts?.manager ?? repo.manager, opts);
     const { sort, q, filters } = parsePagination(query);
-    const qb = this.buildFilteredQuery(repo, q, filters, selection).select('i.id', 'id').addSelect('i.interface_reference', 'ref');
+    if (opts?.interfaceIds && !opts.interfaceIds.length) return { ids: [], refs: [], total: 0 };
+    const mg = opts?.manager ?? repo.manager;
+    const tenantId = opts?.usageReader?.tenantId ?? '';
+    // The kept instances only for an instance filter or a sort on a counter (no column filter reads them).
+    const target = selection ? await this.targetRows(mg, tenantId, selection, sort.field) : null;
+    if (target?.interfaceIds?.length === 0) return { ids: [], refs: [], total: 0 };
+    const qb = this.buildFilteredQuery(repo, q, filters, target?.interfaceIds)
+      .select('i.id', 'id').addSelect('i.interface_reference', 'ref');
+    if (opts?.interfaceIds) qb.andWhere('i.id = ANY(CAST(:restrictedIds AS uuid[]))', { restrictedIds: opts.interfaceIds });
     const total = await qb.clone().getCount();
     const limit = Math.min(Math.max(Number(query?.limit) || 10000, 1), 10000);
-    await this.applySort(qb, sort, opts?.manager ?? repo.manager, selection != null);
-    const rows = await qb
+    let rows: Array<{ id: string; ref: string | null }>;
+    if (target?.counterSort) {
+      const all = await qb.getRawMany<{ id: string; ref: string | null }>();
+      const counts = await readTargetCounts(mg, tenantId, target.kept!, all.map((row) => row.id));
+      const refOf = new Map(all.map((row) => [row.id, row.ref]));
+      rows = byCounter([...refOf.keys()], counts, target.counterSort, sort.direction).slice(0, limit)
+        .map((id) => ({ id, ref: refOf.get(id) ?? null }));
+    } else {
+      await this.applySort(qb, sort, mg);
       // limit, not take: with joins TypeORM only applies take through its entity paging.
-      .limit(limit)
-      .getRawMany<{ id: string; ref: string | null }>();
+      rows = await qb.limit(limit).getRawMany<{ id: string; ref: string | null }>();
+    }
     const navRows = rows.filter((row) => Boolean(row.id));
     const ids = navRows.map((row) => row.id);
     const refs = navRows.map((row) => row.ref || row.id);

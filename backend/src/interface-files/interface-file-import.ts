@@ -1,22 +1,36 @@
+import { CallHandler, ExecutionContext, Injectable, NestInterceptor, PayloadTooLargeException } from '@nestjs/common';
 import type { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
+import { Observable, throwError } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import type { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
-import { listedUpdates, readMasterDataFile, type ImportReportError, type ImportUpdate, type MasterDataFileRead } from '../common/csv-sheet/master-data';
-import type { CsvDataRow, CsvLanguage } from '../common/csv-sheet/types';
+import { listedUpdates, type ImportReportError, type ImportUpdate, type MasterDataFileRead } from '../common/csv-sheet/master-data';
+import type { CsvDataRow } from '../common/csv-sheet/types';
 import { parseReferenceNumber } from '../common/parse-item-number';
-import { csvImportMulterOptions, multipartLimits, uploadedBytes } from '../common/upload';
+import { csvImportMulterOptions, multipartLimits } from '../common/upload';
+import type { PathBindingEnvironments } from '../interface-bindings/interface-path-rule';
+import type { InterfaceSharingScope } from '../interface-bindings/interface-sharing-commands.service';
 import { readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
 import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
-import { classifyInterfaceFile, INTERFACE_FILE_TECHNICAL, nameKey, type InterfaceFileState } from './interface-file-classify';
-import { INTERFACE_FILE_HEADERS, type InterfaceFileColumn, type InterfaceFileRowType } from './interface-file-columns';
+import { INTERFACE_FILE_TECHNICAL, nameKey, type InterfaceFileRowResult, type InterfaceFileState } from './interface-file-classify';
+import type { InterfaceFileColumn, InterfaceFileRowType } from './interface-file-columns';
 import { readDeploymentDesignation, readDesignation, readDesignationList, type InterfaceFileDesignation } from './interface-file-designations';
 
 /** 20,000 rows of the interface file stay well under this. */
 export const INTERFACE_FILE_MAX_BYTES = 10 * 1024 * 1024;
 export const interfaceFileMulterOptions: MulterOptions = { ...csvImportMulterOptions, limits: multipartLimits(INTERFACE_FILE_MAX_BYTES) };
 
-export type InterfaceFileSimulation = {
-  ok: boolean; dryRun: true; total: number; inserted: number; updated: number; unchanged: number;
+/** An effect of the load the person confirms, on the row whose command has it. */
+export type InterfaceFileGap = {
+  row: number; operation: string;
+  /** `OUTSIDE_ATTACHMENT`: usages outside their instance's attachment or across environments; `SHARED_CHANGE`: a shared definition or configuration changed for every user. */
+  code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT' | 'INTERFACE_FILE_SHARED_CHANGE';
+  environments?: Array<Pick<PathBindingEnvironments, 'source_environment' | 'target_environment' | 'cross_environment' | 'outside_interface_instance_environment'>>;
+  scope?: Pick<InterfaceSharingScope, 'interface_count' | 'interface_instance_count' | 'environment_count'>;
+};
+
+export type InterfaceFileReport = {
+  ok: boolean; dryRun: boolean; total: number; inserted: number; updated: number; unchanged: number;
   errors: ImportReportError[]; warnings: ImportReportError[];
   /** The records found without being named by their id: by their natural key, or the instance a usage without instance takes. */
   matched: Array<{ row: number; type: InterfaceFileRowType | null; ref: string | null }>;
@@ -24,25 +38,24 @@ export type InterfaceFileSimulation = {
   updates?: Array<ImportUpdate & { fields: string[] }>;
   updatesTotal?: number;
   notices: MasterDataFileRead['notices'];
+  gaps: InterfaceFileGap[];
+  requires_confirmation: boolean;
+  /** The state the report was composed on; null when the file could not be read. */
+  fingerprint: string | null;
 };
 
-/**
- * The check of an interface file: every row classified against the workspace, nothing written. An instance a
- * usage without instance creates counts as inserted, with its warning.
- */
-export async function simulateInterfaceFile(mg: EntityManager, reader: InterfaceUsageReader, file: Express.Multer.File | undefined, language: CsvLanguage): Promise<InterfaceFileSimulation> {
-  const read = await readMasterDataFile({ file: uploadedBytes(file), fields: INTERFACE_FILE_HEADERS, keys: [['row_type']], language });
-  const results = read.headerError ? [] : classifyInterfaceFile(read.rows, await readInterfaceFileState(mg, reader, read.rows));
+/** The answer for `results` (a refusal of a command already put on its row): an instance a usage without instance creates counts as inserted, with its warning. */
+export function interfaceFileReport(read: MasterDataFileRead, results: InterfaceFileRowResult[], dryRun: boolean, gaps: InterfaceFileGap[], fingerprint: string | null): InterfaceFileReport {
   const errors = read.headerError ? [read.headerError] : results.flatMap((result) => (result.error ? [result.error] : []));
   const warnings = results.flatMap((result) => (result.warning ? [result.warning] : []));
   const count = (outcome: string) => results.filter((result) => result.outcome === outcome).length;
   const updates = results.filter((result) => result.outcome === 'update').map(({ row, ref, name, fields }) => ({ row, ref, name: name ?? '', fields }));
   return {
-    ok: errors.length === 0, dryRun: true, total: read.rows.length, inserted: count('create') + warnings.length, updated: count('update'),
+    ok: errors.length === 0, dryRun, total: read.rows.length, inserted: count('create') + warnings.length, updated: count('update'),
     unchanged: count('unchanged'), errors, warnings,
     matched: results.flatMap(({ row, type, ref, matched, takes }) => [...(matched ? [{ row, type, ref }] : []), ...(takes ? [{ row, type: 'instance' as const, ref: takes }] : [])]),
     ...(listedUpdates(updates) as { updates?: Array<ImportUpdate & { fields: string[] }>; updatesTotal?: number }),
-    notices: read.notices,
+    notices: read.notices, gaps: [...gaps].sort((a, b) => a.row - b.row), requires_confirmation: gaps.length > 0, fingerprint,
   };
 }
 
@@ -65,7 +78,9 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
   const deployments = cells('source_deployment', 'target_deployment').map(readDeploymentDesignation).filter((read) => read !== null);
   const companies = [...cells('companies').flatMap((text) => readDesignationList('company', text)), ...deployments.flatMap((read) => read.companies)];
   const uuids = [...new Set(cells('ref', 'definition', 'configuration', 'instance').filter((text) => isUuid(text)).map((text) => text.toLowerCase()))];
-  const names = [...new Set(cells('name').map(nameKey))];
+  // A name is a natural key on its own row type only: an interface row's name never reads a definition.
+  const names = (type: InterfaceFileRowType) => [...new Set(rows.filter((row) => row.cells.row_type?.trim().toLowerCase() === type)
+    .map((row) => nameKey(row.cells.name)).filter(Boolean))];
   const q = <T>(sql: string, params: unknown[]): Promise<T[]> => mg.query(sql, [tenantId, ...params]);
 
   const applications = await q<InterfaceFileState['applications'][number]>(
@@ -81,10 +96,10 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
     [references('CONN', cells('connection').map((text) => readDesignation('connection', text)))]);
   const interfaceTexts = cells('ref', 'interface', 'business_code');
   const interfaces = await q<InterfaceFileState['interfaces'][number]>(
-    `SELECT i.id, i.interface_reference AS reference, i.interface_id AS business_code, i.name, i.business_purpose, i.source_application_id,
+    `SELECT i.id, i.interface_reference AS reference, i.interface_id AS business_code, i.name, i.business_purpose, i.data_category, i.source_application_id,
             i.target_application_id, i.integration_route_type AS route, i.lifecycle,
             ARRAY(SELECT m.application_id::text FROM interface_middleware_applications m
-                   WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id AND i.integration_route_type = 'via_middleware') AS middleware
+                   WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id AND i.integration_route_type = 'via_middleware' ORDER BY 1) AS middleware
        FROM interfaces i
       WHERE i.tenant_id = $1 AND (i.interface_reference = ANY($2::text[]) OR i.interface_id = ANY($2::text[]) OR lower(btrim(i.name)) = ANY($3::text[])
             OR i.id IN (SELECT p.interface_id FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = ANY($4::uuid[]))
@@ -92,11 +107,11 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
     [[...interfaceTexts, ...references('INT', interfaceTexts.map((text) => {
       const number = parseReferenceNumber(text, 'INT', { prefixRequired: true });
       return number === null ? null : { number };
-    }))], names, uuids]);
+    }))], names('interface'), uuids]);
   const interfaceIds = interfaces.map((row) => row.id);
   const instances = await q<InterfaceFileState['instances'][number]>(
     `SELECT p.id, p.interface_id, p.environment, p.name, p.lifecycle,
-            ARRAY(SELECT x.company_id::text FROM interface_instance_companies x WHERE x.tenant_id = p.tenant_id AND x.interface_instance_id = p.id) AS company_ids
+            ARRAY(SELECT x.company_id::text FROM interface_instance_companies x WHERE x.tenant_id = p.tenant_id AND x.interface_instance_id = p.id ORDER BY 1) AS company_ids
        FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = ANY($2::uuid[])`, [interfaceIds]);
   const legs = await q<InterfaceFileState['legs'][number]>(
     `SELECT l.id, l.interface_id, l.leg_type, l.shared_leg_id, l.trigger_type, l.integration_pattern, l.data_format, l.job_name
@@ -108,14 +123,14 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
     `SELECT sl.id, sl.name, sl.leg_type, sl.business_application_id, sl.middleware_application_id, sl.trigger_type, sl.integration_pattern,
             sl.data_format, sl.job_name
        FROM interface_shared_legs sl WHERE sl.tenant_id = $1 AND (sl.id = ANY($2::uuid[]) OR lower(btrim(sl.name)) = ANY($3::text[]))`,
-    [[...uuids, ...legs.flatMap((leg) => (leg.shared_leg_id ? [leg.shared_leg_id] : []))], names]);
+    [[...uuids, ...legs.flatMap((leg) => (leg.shared_leg_id ? [leg.shared_leg_id] : []))], names('definition')]);
   const configurations = await q<InterfaceFileState['configurations'][number]>(
     `SELECT c.id, c.shared_leg_id, c.source_instance_id, c.target_instance_id, ${technical('c')}
        FROM interface_shared_configs c WHERE c.tenant_id = $1 AND (c.id = ANY($2::uuid[]) OR c.shared_leg_id = ANY($3::uuid[]))`,
     [[...uuids, ...usages.flatMap((usage) => (usage.shared_config_id ? [usage.shared_config_id] : []))], definitions.map((row) => row.id)]);
   const deploymentRows = await q<InterfaceFileState['deployments'][number]>(
     `SELECT d.id, d.application_id, d.environment, d.name,
-            ARRAY(SELECT x.company_id::text FROM app_instance_companies x WHERE x.tenant_id = d.tenant_id AND x.app_instance_id = d.id) AS company_ids
+            ARRAY(SELECT x.company_id::text FROM app_instance_companies x WHERE x.tenant_id = d.tenant_id AND x.app_instance_id = d.id ORDER BY 1) AS company_ids
        FROM app_instances d WHERE d.tenant_id = $1 AND (d.application_id = ANY($2::uuid[]) OR d.id = ANY($3::uuid[]))`,
     [applications.map((row) => row.id), [...configurations, ...usages].flatMap((row) => [row.source_instance_id, row.target_instance_id])]);
   const links = !linksReadable ? [] : await q<InterfaceFileState['links'][number]>(
@@ -123,4 +138,17 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
       WHERE x.tenant_id = $1 AND (x.interface_binding_id = ANY($2::uuid[]) OR x.shared_config_id = ANY($3::uuid[]))`,
     [usages.map((row) => row.id), configurations.map((row) => row.id)]);
   return { applications, companies: companyRows, connections, deployments: deploymentRows, interfaces, legs, definitions, configurations, instances, usages, links, linksReadable };
+}
+
+/**
+ * Multer refuses a file over `INTERFACE_FILE_MAX_BYTES` before the controller runs; this interceptor, registered before
+ * `FileInterceptor`, says it in plain words.
+ */
+@Injectable()
+export class InterfaceFileSizeInterceptor implements NestInterceptor {
+  intercept(_context: ExecutionContext, next: CallHandler): Observable<unknown> {
+    return next.handle().pipe(catchError((error: unknown) => throwError(() => (error instanceof PayloadTooLargeException
+      ? new PayloadTooLargeException({ code: 'INTERFACE_FILE_TOO_HEAVY', message: 'This file is larger than 10 MB. Split it into several files.', params: { max_mb: 10 } })
+      : error))));
+  }
 }

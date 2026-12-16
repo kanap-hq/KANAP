@@ -42,6 +42,9 @@ import { ConnectionsCrudService } from '../../connections/services/connections-c
 import { ConnectionsListService } from '../../connections/services/connections-list.service';
 import { InterfaceChangesController } from '../../interface-changes/interface-changes.controller';
 import { InterfaceChangesService } from '../../interface-changes/interface-changes.service';
+import { InterfaceFileExportService } from '../../interface-files/interface-file-export';
+import { InterfaceFileLoadService } from '../../interface-files/interface-file-load';
+import { InterfaceFilesController } from '../../interface-files/interface-files.controller';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { InterfaceBindingsController } from '../../interface-bindings/interface-bindings.controller';
 import { InterfaceBindingsService } from '../../interface-bindings/interface-bindings.service';
@@ -60,6 +63,7 @@ import { Tenant } from '../../tenants/tenant.entity';
 import { User } from '../../users/user.entity';
 import { UsersService } from '../../users/users.service';
 import { InterfaceEntity } from '../interface.entity';
+import { hasInterfaceInstanceFilter, interfaceInstanceSelectionSql, parseInterfaceInstanceSelection } from '../interface-instance-selection';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
 import { InterfaceRouteChangeService } from '../interface-route-change';
@@ -95,8 +99,14 @@ const none = {} as any;
 
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 10_000 }])],
-  controllers: [InterfacesController, InterfaceBindingsController, InterfaceChangesController, ConnectionsController, ApplicationsController],
+  controllers: [InterfacesController, InterfaceBindingsController, InterfaceChangesController, ConnectionsController, ApplicationsController,
+    InterfaceFilesController],
   providers: [
+    InterfaceFileExportService,
+    InterfaceFileLoadService,
+    { provide: InterfaceInstanceCommandsService, useValue: new InterfaceInstanceCommandsService(settings) },
+    { provide: InterfaceSharingCommandsService, useValue: new InterfaceSharingCommandsService(settings) },
+    { provide: ItOpsSettingsService, useValue: settings },
     { provide: InterfacesService, useValue: new InterfacesService(new InterfacesListService(...repos, settings), fixtures.crud, fixtures.management, none) },
     { provide: InterfaceBindingsService, useValue: fixtures.bindings },
     {
@@ -145,8 +155,10 @@ type World = {
 let base = '';
 let w: World;
 let queries = 0;
+/** The statements run while it is an array. */
+let captured: string[] | null = null;
 /** Interfaces of the volume workspace at the end of the volume scenario. */
-const VOLUME = 300;
+const VOLUME = 4000;
 
 async function waitForIdlePool() {
   const pool: any = (dataSource.driver as any).master;
@@ -692,12 +704,12 @@ async function volume() {
     await get(path, person);
     return queries - before;
   };
-  await analyzed();
   const { hub, hubInstance, connection } = await addVolume(1);
   const paths = ['/interfaces?view=usages', '/interfaces/ids?view=usages', '/interfaces?view=usages&environment=prod&used_environment=prod',
     '/connections?view=usages', '/connections/ids?view=usages', '/connections/map?view=usages', `/connections/${connection}?view=usages`,
     `/connections/${connection}/interface-links?view=usages`, `/connections/${connection}/interface-link-options?view=usages`,
-    `/applications/${hub}/map-summary?view=usages&app_instance_id=${hubInstance}`];
+    `/applications/${hub}/map-summary?view=usages&app_instance_id=${hubInstance}`, '/interfaces/map?view=usages&used_environment=prod',
+    '/interfaces?view=usages&sort=usage_count:DESC', '/interfaces/ids?view=usages&environment=prod&sort=shared_leg_count:ASC'];
   const single: number[] = [];
   for (const path of paths) single.push(await counted(path));
   await addVolume(29);
@@ -708,19 +720,152 @@ async function volume() {
   assert.equal((await get('/interfaces/ids?view=usages', person)).total, 30);
   console.log(`  queries per read, 1 and 30 interfaces: ${paths.map((path, i) => `${path.split('?')[0]} ${single[i]}`).join('; ')}`);
 
-  // Three hundred interfaces on statistics taken before them: the filtered list and its ids within 2 seconds.
-  await addVolume(VOLUME - 30);
-  const timings: string[] = [];
-  for (const path of ['/interfaces?view=usages&environment=prod&used_environment=prod', '/interfaces/ids?view=usages&environment=prod&used_environment=prod',
-    '/interfaces?view=usages&environment=prod&used_environment=prod&sort=usage_count:DESC&page=3&limit=50']) {
-    const started = Date.now();
-    const body = await get(path, person);
-    const ms = Date.now() - started;
-    assert.equal(body.total, VOLUME, path);
-    assert.ok(ms < 2000, `${path}: ${ms} ms on stale statistics`);
-    timings.push(`${ms} ms`);
+  // 4,000 interfaces on statistics taken before the sets (run()): the filtered list, a page sorted by a counter and the
+  // ids within 2 seconds, then within 1 second once analyzed, none running the selection's SQL nor a joined aggregate.
+  // The map and the file are timed on fresh statistics: their own reads (instance companies, effective bindings), outside
+  // the selection, still join several tables and exceed a call's delay on stale ones.
+  await bulkVolume(VOLUME - 30, 'a');
+  const filter = 'environment=prod&used_environment=prod';
+  const reads: Array<[string, string]> = [
+    ['list', `/interfaces?view=usages&${filter}`], ['list by usages, page 3', `/interfaces?view=usages&${filter}&sort=usage_count:DESC&page=3&limit=50`],
+    ['ids', `/interfaces/ids?view=usages&${filter}`], ['map', '/interfaces/map?view=usages&used_environment=prod'],
+    ['file', `/interface-files/export?format=csv&language=en&${filter}`],
+  ];
+  const timed = async (stage: string, names: string[], ceiling: number | null) => {
+    const out: Record<string, string> = {};
+    for (const [name, path] of reads.filter(([read]) => names.includes(read))) {
+      captured = [];
+      const started = Date.now();
+      const res = await call('GET', path, person);
+      const ms = Date.now() - started;
+      const texts = captured;
+      captured = null;
+      const file = name === 'file' && res.status === 400 && res.body?.code === 'INTERFACE_FILE_TOO_LARGE';
+      assert.ok(res.status === 200 || file, `${stage} ${name}: ${res.status} ${res.text.slice(0, 200)}`);
+      if (name.startsWith('list') || name === 'ids') assert.equal(res.body.total, VOLUME, `${stage} ${name}`);
+      // No aggregate joined to the list, and the selection's SQL never run: read by id (`readKeptInterfaceInstances`).
+      assert.ok(!texts.some((sql) => /GROUP BY p\.tenant_id, p\.interface_id|count\(DISTINCT sl\.id\)|MATERIALIZED \(SELECT p\./.test(sql)), `${stage} ${name}`);
+      assert.ok(!texts.some((sql) => sql.includes(SELECTION_SQL)), `${stage} ${name}: the selection's SQL`);
+      if (ceiling != null) assert.ok(ms < ceiling, `${stage} ${name}: ${ms} ms`);
+      out[name] = `${ms} ms${file ? ' (file too large)' : ''}`;
+    }
+    console.log(`  ${stage}: ${JSON.stringify(out)}`);
+  };
+  const listReads = ['list', 'list by usages, page 3', 'ids'];
+  await timed(`${VOLUME} interfaces, statistics taken before them`, listReads, 2000);
+  await analyzed();
+  await timed(`${VOLUME} interfaces, fresh statistics`, listReads, 1000);
+  await timed(`${VOLUME} interfaces, fresh statistics`, ['map', 'file'], null);
+  await sameAsBefore(w.volume, person, ['', filter, 'environment=qa', `app_instance_id=${hubInstance}`],
+    ['usage_count:DESC', 'shared_leg_count:ASC', 'name:ASC']);
+  await bulkVolume(10_000 - VOLUME, 'b');
+  captured = [];
+  const started = Date.now();
+  const file = await call('GET', `/interface-files/export?format=csv&language=en&${filter}`, person);
+  const ms = Date.now() - started;
+  captured = null;
+  assert.ok(file.status === 200 || file.body?.code === 'INTERFACE_FILE_TOO_LARGE', `${file.status} ${file.text.slice(0, 200)}`);
+  assert.ok(ms < 15_000, `file of 10,000 interfaces: ${ms} ms`);
+  console.log(`  file of 10,000 interfaces, statistics of 4,000: ${ms} ms, ${file.status === 200 ? 'written' : 'too large'}`);
+}
+
+/** The text every statement of the instance selection carries (`interfaceInstanceSelectionSql`). */
+const SELECTION_SQL = 'SELECT p.interface_id, p.id AS interface_instance_id FROM interface_instances p';
+
+/** n more production interfaces of the volume workspace, as `addVolume` writes them, in a few statements. */
+async function bulkVolume(n: number, tag: string) {
+  await seed(w.volume, async (runner) => {
+    const { source, hub, target, leg, config, source_instance, hub_instance, target_instance } = await one(runner,
+      `SELECT sl.business_application_id AS source, sl.middleware_application_id AS hub, sl.id AS leg, c.id AS config,
+              c.source_instance_id AS source_instance, c.target_instance_id AS hub_instance, t.application_id AS target, t.id AS target_instance
+         FROM interface_shared_legs sl JOIN interface_shared_configs c ON c.tenant_id = sl.tenant_id AND c.shared_leg_id = sl.id
+         JOIN app_instances t ON t.tenant_id = sl.tenant_id AND t.application_id NOT IN (sl.business_application_id, sl.middleware_application_id)
+        WHERE sl.tenant_id = $1`, [w.volume]);
+    const ids = "(SELECT id FROM interfaces WHERE tenant_id = $1 AND name LIKE 'Bulk ' || $2 || '-%')";
+    await runner.query(`INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category,
+      integration_route_type, lifecycle) SELECT $1, 'Bulk ' || $2 || '-' || g, 'Volume', $3, $4, 'operational', 'via_middleware', 'active'
+      FROM generate_series(1, $5::int) g`, [w.volume, tag, source, target, n]);
+    await runner.query(`INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) SELECT $1, id, $3 FROM ${ids} x`,
+      [w.volume, tag, hub]);
+    await runner.query(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, order_index, shared_leg_id)
+      SELECT $1, id, 'extract', 'source', 'middleware', 1, $3 FROM ${ids} x`, [w.volume, tag, leg]);
+    await runner.query(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format,
+      order_index) SELECT $1, id, 'load', 'middleware', 'target', 'schedule', 'batch', 'json', 2 FROM ${ids} x`, [w.volume, tag]);
+    await runner.query(`INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) SELECT $1, id, 'prod', 'active' FROM ${ids} x`,
+      [w.volume, tag]);
+    const bind = (type: string) => `FROM interface_instances p JOIN interface_legs l ON l.tenant_id = p.tenant_id AND l.interface_id = p.interface_id
+      AND l.leg_type = '${type}' WHERE p.tenant_id = $1 AND p.interface_id IN ${ids}`;
+    await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id, source_instance_id,
+      target_instance_id, shared_config_id, shared_leg_id, status) SELECT $1, p.interface_id, p.id, 'prod', l.id, $3, $4, $5, $6, NULL ${bind('extract')}`,
+    [w.volume, tag, source_instance, hub_instance, config, leg]);
+    await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id, source_instance_id,
+      target_instance_id, status) SELECT $1, p.interface_id, p.id, 'prod', l.id, $3, $4, 'active' ${bind('load')}`, [w.volume, tag, hub_instance, target_instance]);
+  });
+}
+
+/**
+ * The list's rows and counters as its SQL read them before IF07a read the selection by id (main 9a3c02746): the kept
+ * instances and the definitions joined as aggregates, ordered by a counter then by id, or by id alone.
+ */
+async function before(tenantId: string, selectionQuery: string, counter: string | null, direction: string) {
+  const selection = parseInterfaceInstanceSelection(Object.fromEntries(new URLSearchParams(selectionQuery)));
+  return seed(tenantId, async (runner) => {
+    const params: unknown[] = [];
+    const selected = interfaceInstanceSelectionSql('app_current_tenant()', selection, (value) => `$${params.push(value)}`);
+    const order = counter ? `COALESCE(${counter === 'shared_leg_count' ? 'hl' : 'ii'}.${counter}, 0) ${direction} NULLS LAST, i.id ASC` : 'i.id ASC';
+    const rows: Array<{ id: string } & Record<string, number>> = await runner.query(
+      `SELECT i.id, COALESCE(ii.environment_count, 0) AS environment_count, COALESCE(ii.interface_instance_count, 0) AS interface_instance_count,
+              COALESCE(ii.usage_count, 0) AS usage_count, COALESCE(hl.shared_leg_count, 0) AS shared_leg_count
+         FROM interfaces i
+         LEFT JOIN (SELECT p.tenant_id, p.interface_id, count(DISTINCT p.environment)::int AS environment_count,
+                           count(DISTINCT p.id)::int AS interface_instance_count, count(b.id)::int AS usage_count
+                      FROM (${selected}) kept
+                      JOIN interface_instances p ON p.tenant_id = app_current_tenant() AND p.id = kept.interface_instance_id
+                      LEFT JOIN interface_bindings b ON b.tenant_id = p.tenant_id AND b.interface_id = p.interface_id
+                       AND b.interface_instance_id = p.id AND b.environment = p.environment
+                     GROUP BY p.tenant_id, p.interface_id) ii ON ii.tenant_id = i.tenant_id AND ii.interface_id = i.id
+         LEFT JOIN (SELECT l.tenant_id, l.interface_id, count(DISTINCT sl.id)::int AS shared_leg_count
+                      FROM interface_legs l JOIN interface_shared_legs sl ON sl.tenant_id = l.tenant_id AND sl.id = l.shared_leg_id
+                     WHERE l.tenant_id = app_current_tenant() GROUP BY l.tenant_id, l.interface_id) hl
+           ON hl.tenant_id = i.tenant_id AND hl.interface_id = i.id
+        WHERE i.tenant_id = app_current_tenant() ${hasInterfaceInstanceFilter(selection) ? 'AND ii.interface_id IS NOT NULL' : ''}
+        ORDER BY ${order}`, params);
+    return rows;
+  });
+}
+
+const COUNTERS = ['environment_count', 'interface_instance_count', 'usage_count', 'shared_leg_count'];
+
+/**
+ * The list, its pages and its ids against the SQL of before, for each selection and sort: the same rows, the same
+ * total, the same counters, and on a counter the same order (the other sorts are the SQL's own, unchanged).
+ */
+async function sameAsBefore(tenantId: string, person: Person, selections: string[], sorts: string[]) {
+  for (const selection of selections) {
+    for (const sort of ['', ...sorts]) {
+      const [field, direction = 'DESC'] = sort.split(':');
+      const counter = COUNTERS.includes(field) ? field : null;
+      const old = await before(tenantId, selection, counter, direction.toUpperCase() === 'ASC' ? 'ASC' : 'DESC');
+      const query = [selection, sort && `sort=${sort}`].filter(Boolean).join('&');
+      const at = `${query || 'no parameter'} in ${tenantId === w.tenantId ? 'the main workspace' : 'the volume'}`;
+      const ids = await get(`/interfaces/ids?view=usages${query ? `&${query}` : ''}`, person);
+      assert.equal(ids.total, old.length, `${at}: ids total`);
+      const oldIds = old.map((row) => row.id);
+      if (counter) assert.deepEqual(ids.ids, oldIds, `${at}: ids order`);
+      else assert.deepEqual([...ids.ids].sort(), [...oldIds].sort(), `${at}: ids`);
+      const oldOf = new Map(old.map((row) => [row.id, row]));
+      for (const page of new Set([1, 2, Math.max(1, Math.ceil(old.length / 50))])) {
+        const body = await get(`/interfaces?view=usages&limit=50&page=${page}${query ? `&${query}` : ''}`, person);
+        assert.equal(body.total, old.length, `${at}: total`);
+        // The page is the slice of the ids (prev/next), in their order.
+        assert.deepEqual(body.items.map((row: any) => row.id), ids.ids.slice((page - 1) * 50, page * 50), `${at}: page ${page}`);
+        if (counter) assert.deepEqual(body.items.map((row: any) => row.id), oldIds.slice((page - 1) * 50, page * 50), `${at}: page ${page} order`);
+        for (const row of body.items) {
+          assert.deepEqual(COUNTERS.map((key) => row[key]), COUNTERS.map((key) => oldOf.get(row.id)![key]), `${at}: ${row.id}`);
+        }
+      }
+    }
   }
-  console.log(`  ${VOLUME} interfaces on stale statistics: list ${timings[0]}, ids ${timings[1]}, page 3 by usages ${timings[2]}`);
 }
 
 async function run() {
@@ -728,13 +873,16 @@ async function run() {
   const original = PostgresQueryRunner.prototype.query;
   PostgresQueryRunner.prototype.query = function (this: PostgresQueryRunner, ...args: any[]) {
     queries += 1;
+    if (captured && typeof args[0] === 'string') captured.push(args[0]);
     return (original as any).apply(this, args);
   } as any;
   let app: INestApplication | undefined;
   const tenants = [await createRaceTenant('interface-wired'), await createRaceTenant('interface-wired-other'), await createRaceTenant('interface-wired-volume')];
   try {
+    // Statistics taken before the sets are written, as for a new workspace before the autoanalyze.
+    await analyzed();
     w = await setup(tenants[0], tenants[1], tenants[2]);
-    app = await NestFactory.create(WiredReadsProbeModule, { logger: false, bodyParser: false });
+    app = await NestFactory.create(WiredReadsProbeModule, { logger: false, bodyParser: false, abortOnError: false });
     app.use(...createBodyParsers());
     app.use((req: any, _res: any, next: () => void) => {
       const header = req.headers['x-probe-tenant'];
@@ -749,9 +897,14 @@ async function run() {
       ['open: malformed views, selections and deployment bounds', () => withTargetModel(true, malformed)],
       ['open: the usage projection on two instances of one attachment, a shared leg, a restricted instance', () => withTargetModel(true, shapes)],
       ['closed again on the new shapes: the same bytes as today, open without view too', sameAsToday],
+      ['open: the list, its pages and its ids as the SQL of before, for each selection and sort', () => withTargetModel(true, () => sameAsBefore(w.tenantId,
+        w.member, ['', 'environment=prod', 'environment=qa', 'environment=all', 'environment=qa&used_environment=prod',
+          'used_environment=prod&exclude_environment=prod', `companies=${w.company}`, `companies=${w.otherCompany}`, 'cross_environment=true',
+          'outside_interface_instance_environment=true', `app_instance_id=${w.hubProd}`, `application_id=${w.source}&application_role=source`],
+        ['usage_count:DESC', 'interface_instance_count:ASC', 'environment_count:DESC', 'shared_leg_count:DESC', 'name:ASC']))],
       ['open: the rights of each profile, another workspace', () => withTargetModel(true, rights)],
       ['open: another workspace\'s ids read as unknown ones', () => withTargetModel(true, isolation)],
-      ['open: as many queries for 1 and 30 interfaces, 300 on stale statistics within 2 seconds', () => withTargetModel(true, volume)],
+      ['open: as many queries for 1 and 30 interfaces; 4,000 within 2 s on stale statistics, 1 s on fresh ones; the file of 10,000', () => withTargetModel(true, volume)],
     ];
     for (const [name, scenario] of scenarios) {
       await scenario();

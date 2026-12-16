@@ -33,6 +33,8 @@ export type SharedLegConfiguration = { id: string; source_deployment: Configurat
 export type SharingLeg = InterfaceLeg & { shared_leg_id?: string | null; shared_leg_name?: string | null };
 export type CandidateFilters = { side: 'source' | 'target'; application_id: string; middleware_application_id: string };
 
+/** A refusal of the screen itself: the reads that name a preview's scope are missing, its confirmation stays closed. */
+export const SCOPE_UNREAD = 'SCOPE_UNREAD';
 /** Every read of this module starts with this key: a write invalidates them all. */
 export const SHARED_LEGS_KEY = 'interface-shared-legs';
 const read = async <T>(url: string, params?: Record<string, unknown>) => (await api.get<T>(url, { params })).data;
@@ -40,8 +42,9 @@ const read = async <T>(url: string, params?: Record<string, unknown>) => (await 
 export const useSharedLeg = (id: string | null) => useQuery({
   queryKey: [SHARED_LEGS_KEY, id], enabled: !!id, queryFn: () => read<SharedLeg>(`/interface-shared-legs/${id}`),
 });
+/** Never served stale: a preview's scope is named from it. */
 export const useSharedLegUsages = (id: string | null) => useQuery({
-  queryKey: [SHARED_LEGS_KEY, id, 'usages'], enabled: !!id, queryFn: () => read<SharedLegUsages>(`/interface-shared-legs/${id}/usages`),
+  queryKey: [SHARED_LEGS_KEY, id, 'usages'], enabled: !!id, staleTime: 0, queryFn: () => read<SharedLegUsages>(`/interface-shared-legs/${id}/usages`),
 });
 export const useSharedLegConfigurations = (id: string | null) => useQuery({
   queryKey: [SHARED_LEGS_KEY, id, 'configurations'], enabled: !!id,
@@ -53,8 +56,9 @@ export const useSharedLegCandidates = (filters: CandidateFilters) => useQuery({
   queryFn: async () => (await read<{ items: SharedLeg[] }>('/interface-shared-legs', { ...filters, limit: 100 })).items,
 });
 /** The instances of an interface, to name them in a preview. */
-export const useInterfaceInstances = (interfaceId: string) => useQuery({
+export const useInterfaceInstances = (interfaceId: string, enabled = true) => useQuery({
   queryKey: [SHARED_LEGS_KEY, 'instances', interfaceId],
+  enabled: enabled && !!interfaceId,
   queryFn: async () => (await read<{ instances?: Array<{ id: string; name: string | null; environment: string }> }>(
     `/interfaces/${interfaceId}`, { include: 'instances' })).instances ?? [],
 });
@@ -91,8 +95,8 @@ export function useSharingWords() {
         const catalog = property(field)?.catalog;
         return catalog ? labelFor(catalog, value) || value : value;
       },
-      blocker: (blocker: InterfaceChangeBlocker) => (blockerCodes.has(blocker.code)
-        ? t(`${base}.blockers.${blocker.code}`, blocker.code === 'INTERFACE_SHARED_LEG_IN_USE' ? { count: Number(blocker.params.interfaces) || 0 } : undefined)
+      blocker: (blocker: InterfaceChangeBlocker) => (blocker.code === SCOPE_UNREAD ? t('it:workspace.interface.instances.scopeUnread')
+        : blockerCodes.has(blocker.code) ? t(`${base}.blockers.${blocker.code}`, blocker.code === 'INTERFACE_SHARED_LEG_IN_USE' ? { count: Number(blocker.params.interfaces) || 0 } : undefined)
         : null),
     };
   }, [labelFor, t]);
