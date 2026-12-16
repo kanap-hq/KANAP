@@ -52,6 +52,7 @@ import {
 } from '../ai.types';
 import { adaptFilters } from './ai-filter.adapter';
 import { AI_INTERFACE_LIST_NOTE, aiInterfaceSelectionRefusal, aiInterfaceTargetRead, readKeptInstanceEnvironments } from './ai-interface-instances';
+import { aiInterfaceDetailReader, aiInterfaceInstancesDetail } from './ai-interface-detail';
 import { invalidFilterResult } from './ai-filter-description.util';
 import { aiTaskReadOptions, normalizeTaskPersonFilters } from './ai-task-read';
 import {
@@ -171,6 +172,9 @@ import {
   type AiContributorOpts,
   type AiContributorRow,
 } from './ai-contributors.query';
+import {
+  AI_SHARED_LEG_NOTE, aiSharedLegDetail, aiSharedLegIdByName, aiSharedLegOpts, listAiSharedLegs, type AiSharedLegRow,
+} from './ai-interface-shared-legs.query';
 import {
   AI_AXIS_VALUES_NOTE,
   aiAxisLinks,
@@ -3089,6 +3093,26 @@ export class AiQueryExecutor {
       };
     }
 
+    if (input.entity_type === 'interface_shared_legs') {
+      const result = await listAiSharedLegs(await aiSharedLegOpts(context, this.policy), scoped.query);
+      const returned = result.items.length;
+      const truncated = result.total > ((result.page - 1) * result.limit + returned);
+      return {
+        shared_leg_note: AI_SHARED_LEG_NOTE,
+        ...(result.unmatched_note ? { unmatched_note: result.unmatched_note } : {}),
+        items: result.items.map((row) => this.mapSharedLeg(row)),
+        total: result.total,
+        page: result.page,
+        limit: result.limit,
+        returned,
+        truncated,
+        complete: isCompleteQueryResult(result.page, truncated),
+        filters_applied: filtersApplied,
+        filters_ignored: filtersIgnored,
+        scope: null,
+      };
+    }
+
     if (input.entity_type === 'contributors') {
       const { services, opts, withheld } = await this.contributorServices(context);
       const result = await listAiContributors(services, scoped.query, opts);
@@ -3272,6 +3296,8 @@ export class AiQueryExecutor {
     }
     const resolved = await resolveAiEntityReference(context.manager, context.tenantId, entityType, value);
     if (resolved) return resolved;
+    // Two half-interfaces may share a name: refused with their middlewares rather than one picked.
+    if (entityType === 'interface_shared_legs') return aiSharedLegIdByName(await aiSharedLegOpts(context, this.policy), value);
 
     // A dimension's code can be another one's name, and a value name is unique only
     // within a dimension. Check every exact match before the paged quick search.
@@ -4038,6 +4064,7 @@ export class AiQueryExecutor {
     if (entityType === 'working_day_calendars') return this.workingDayCalendarDetail(context, entityId, input.year);
     if (entityType === 'analytics_axes') return this.analyticsAxisDetail(context, entityId);
     if (entityType === 'contributors') return this.contributorDetail(context, entityId);
+    if (entityType === 'interface_shared_legs') return this.sharedLegDetail(context, entityId);
     const accessScope = await resolveAiParticipationAccessScope(context, entityType);
 
     if (entityType === 'tasks') {
@@ -4322,15 +4349,28 @@ export class AiQueryExecutor {
     }
 
     if (entityType === 'interfaces') {
+      // With the target model on, the instances read with the person's rights replace the coverage by attachment.
+      const usageReader = await aiInterfaceDetailReader(context, this.policy);
       const row = await this.interfaces.get(
         entityId,
-        { include: 'relations,legs,attachments,middleware_applications,environment_coverage' },
-        { manager: context.manager },
+        { include: `relations,legs,attachments,middleware_applications,${usageReader ? 'instances' : 'environment_coverage'}` },
+        { manager: context.manager, ...(usageReader ? { usageReader } : {}) },
       );
+      const interfaceCompanies = row.effective_companies ?? [];
       const companies = await this.interfaceCompaniesRead(context, row);
       // A direct route can retain old associations for editing. Report only the active route.
       const detail = row.integration_route_type === 'direct' ? { ...row, middleware_application_ids: [] } : row;
-      return { ...this.toDetailResult(this.mapInterface(row), detail), ...companies };
+      if (!usageReader) return { ...this.toDetailResult(this.mapInterface(row), detail), ...companies };
+      // `companies` is null for a person who does not read them.
+      const environments = new Map([[row.id, [...new Set<string>((row.instances ?? []).map((instance: any) => instance.environment))]]]);
+      // The answer around the instances, as rendered, which their lists may not push past the MCP server's limit.
+      const measure = (data: Record<string, unknown>) => JSON.stringify({ ...this.toDetailResult(this.mapInterface(row, undefined, environments), data), ...companies }).length;
+      const target = await aiInterfaceInstancesDetail(context, this.interfaces, usageReader, detail, interfaceCompanies, row.companies !== null, measure);
+      const withheld = mergeFieldNotes(companies.fields_withheld, target.fields_withheld);
+      return {
+        ...this.toDetailResult(this.mapInterface(row, undefined, environments), target.detail),
+        ...(withheld ? { fields_withheld: withheld } : {}),
+      };
     }
 
     if (entityType === 'connections') {
@@ -4621,6 +4661,35 @@ export class AiQueryExecutor {
       ...this.toDetailResult(this.mapContributor(row), { ...await contributorDetail(services, opts, row), contributor_note: AI_CONTRIBUTOR_NOTE }),
       ...(withheld.length ? { fields_withheld: withheld } : {}),
     };
+  }
+
+  /** A half-interface as its routes read it: the definition, its configurations, its usages; the companies with their right. */
+  private async sharedLegDetail(context: AiExecutionContextWithManager, id: string): Promise<AiEntityDetailDto> {
+    const opts = await aiSharedLegOpts(context, this.policy);
+    const { row, data, withheld, cut } = await aiSharedLegDetail(opts, id, await this.readProbe(context)('companies'));
+    return { ...this.toDetailResult(this.mapSharedLeg(row), data, !cut), truncated: cut, ...(withheld.length ? { fields_withheld: withheld } : {}) };
+  }
+
+  private mapSharedLeg(row: AiSharedLegRow): AiEntitySummaryDto {
+    return toEntitySummary('interface_shared_legs', {
+      id: row.id,
+      label: row.name,
+      status: null,
+      created_at: row.created_at,
+      metadata: {
+        leg_type: row.leg_type,
+        middleware: row.middleware,
+        middleware_reference: row.middleware_reference,
+        business_application: row.business_application,
+        business_application_reference: row.business_application_reference,
+        integration_pattern: row.integration_pattern,
+        data_format: row.data_format,
+        interface_count: row.interface_count,
+        interface_instance_count: row.interface_instance_count,
+        usage_count: row.usage_count,
+        configuration_count: row.configuration_count,
+      },
+    });
   }
 
   /**
