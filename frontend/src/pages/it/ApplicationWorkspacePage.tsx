@@ -80,8 +80,9 @@ import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTa
 import { catalogOptionLabel, isHeldUnknown, offeredCatalogOptions } from '../../utils/catalogOffered';
 import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
 import ApplicationInterfacesTab, { viaMiddlewareLabel, type ApplicationInterfaceEntry } from './components/application-interfaces/ApplicationInterfacesTab';
+import LegInventoryTab, { withoutLegParams } from './components/leg-inventory/LegInventoryTab';
 
-type TabKey = 'overview' | 'deployments' | 'interfaces' | 'operations' | 'compliance' | 'relations' | typeof RECORD_HISTORY_TAB_KEY;
+type TabKey = 'overview' | 'deployments' | 'interfaces' | 'legs' | 'operations' | 'compliance' | 'relations' | typeof RECORD_HISTORY_TAB_KEY;
 const historyTab = retryableLazy(() => import('../../components/history/RecordHistoryTab'));
 const HistoryTab = historyTab.Component;
 
@@ -219,7 +220,7 @@ const NO_CONNECTIONS: ConnectionsResult = { type: 'none' };
 const ignoreDraftPatch = async () => undefined;
 const ignoreDraftUpdate = () => undefined;
 
-const VALID_TABS = new Set<TabKey>(['overview', 'deployments', 'interfaces', 'operations', 'compliance', 'relations', RECORD_HISTORY_TAB_KEY]);
+const VALID_TABS = new Set<TabKey>(['overview', 'deployments', 'interfaces', 'legs', 'operations', 'compliance', 'relations', RECORD_HISTORY_TAB_KEY]);
 
 function slugify(value: string) {
   return String(value || '')
@@ -1255,14 +1256,17 @@ export default function ApplicationWorkspacePage() {
 
   const routeId = String(params.id || '');
   const isCreate = routeId === 'new';
+  // The Legs tab exists on the interface model only: closed, its address opens the overview as any unknown tab.
+  const interfaceModel = useInterfaceTargetModel();
   const routeTab = React.useMemo<TabKey>(() => {
     const rawTab = params.tab as string | undefined;
+    if (rawTab === 'legs' && !interfaceModel) return 'overview';
     if (VALID_TABS.has(rawTab as TabKey)) return rawTab as TabKey;
     if (rawTab === 'instances' || rawTab === 'servers') return 'deployments';
     if (rawTab === 'technical') return 'operations';
     if (rawTab === 'business' || rawTab === 'knowledge') return 'relations';
     return 'overview';
-  }, [params.tab]);
+  }, [interfaceModel, params.tab]);
   const canManage = hasLevel('applications', 'member');
   const canDelete = hasLevel('applications', 'admin');
   const canConvert = canDelete && hasLevel('infrastructure', 'member');
@@ -1275,7 +1279,8 @@ export default function ApplicationWorkspacePage() {
   const [error, setError] = React.useState<string | null>(null);
   const feedbackRef = React.useRef<ReturnType<typeof useApplicationFeedback>>({ error: () => undefined, undo: () => undefined, info: () => undefined });
 
-  const listContextParams = React.useMemo(() => new URLSearchParams(searchParams), [searchParams]);
+  // The state of the Legs tab stays on it: no other tab, application or list address carries it.
+  const listContextParams = React.useMemo(() => withoutLegParams(searchParams), [searchParams]);
   const sort = searchParams.get('sort') || 'name:ASC';
   const q = searchParams.get('q') || '';
   const filters = searchParams.get('filters') || '';
@@ -1304,7 +1309,6 @@ export default function ApplicationWorkspacePage() {
   });
 
   // On the interface model, one row per interface instance and deployment (`view=usages`), under its own key.
-  const interfaceModel = useInterfaceTargetModel();
   const interfacesQuery = useQuery({
     queryKey: interfaceModel ? ['application-workspace-interfaces', app?.id, 'usages'] : ['application-workspace-interfaces', app?.id],
     queryFn: async () => {
@@ -1379,6 +1383,16 @@ export default function ApplicationWorkspacePage() {
     const canonical = app?.sequential_id ? `${app.sequential_id}-${slugify(app.name)}` : routeId;
     navigate(canonicalPathFor(canonical, nextTab as TabKey));
   }, [app?.name, app?.sequential_id, canonicalPathFor, navigate, routeId]);
+
+  // A middleware has a Legs tab: declared ETL, named as middleware by one of its interfaces, or a middleware end of a
+  // usage (rows already read). When that read fails, its address keeps the tab: the inventory answers for itself.
+  const legsTab = interfaceModel && !!app && (app.etl_enabled
+    || (interfacesQuery.data ?? []).some((row) => (row.middleware_application_ids ?? []).includes(app.id) || !!row.roles?.includes('middleware'))
+    || (routeTab === 'legs' && interfacesQuery.isError));
+  React.useEffect(() => {
+    if (routeTab !== 'legs' || !app || !interfacesQuery.isSuccess || legsTab) return;
+    navigate(canonicalPathFor(app.sequential_id ? `${app.sequential_id}-${slugify(app.name)}` : routeId, 'overview'), { replace: true });
+  }, [app, canonicalPathFor, interfacesQuery.isSuccess, legsTab, navigate, routeId, routeTab]);
 
   const updateApplicationCache = React.useCallback((updater: (prev: ApplicationDetail) => ApplicationDetail) => {
     const keys = new Set<string>([routeId]);
@@ -1540,6 +1554,7 @@ export default function ApplicationWorkspacePage() {
     { key: 'overview', label: t('workspace.application.tabs.overview') },
     { key: 'deployments', label: t('workspace.application.tabs.deployments'), badge: deploymentCount, disabled: isCreate },
     { key: 'interfaces', label: t('workspace.application.tabs.interfaces'), badge: interfaceCount, disabled: isCreate },
+    ...(legsTab && !isCreate ? [{ key: 'legs', label: t('workspace.application.tabs.legs') }] : []),
     { key: 'operations', label: t('workspace.application.tabs.operations'), disabled: isCreate },
     { key: 'compliance', label: t('workspace.application.tabs.compliance'), disabled: isCreate },
     { key: 'relations', label: t('workspace.application.tabs.relations'), badge: relationCount, disabled: isCreate },
@@ -1762,6 +1777,10 @@ export default function ApplicationWorkspacePage() {
             interfaceHref={(id) => `/it/interfaces/${id}/overview`}
             applicationHref={(id) => canonicalPathFor(id, 'overview')}
           />
+        )}
+
+        {!isCreate && app && routeTab === 'legs' && legsTab && (
+          <LegInventoryTab key={app.id} applicationId={app.id} interfaceHref={(id) => `/it/interfaces/${id}/environments`} />
         )}
 
         {!isCreate && app && routeTab === 'operations' && (
