@@ -14,20 +14,19 @@ import type { AiWithheldField } from './ai-filter.types';
  * read them with the target model on: through the services of the Interfaces tab (`readApplicationInterfaces`) and of
  * the connection's interface links (`listInterfaceLinks`), with the person's reader, never a query of their own.
  * Names and business references only. Each text is cut at `AI_TEXT_MAX` characters as serialized; the rows get what
- * the rest of the answer leaves under `AI_INTERFACE_DETAIL_CHARS` (`ai-interface-detail.ts`), with a cap in rows, and
- * what does not fit is counted with the way to read it.
+ * the rest of the answer, measured as the tools render it, leaves under `AI_INTERFACE_DETAIL_CHARS` (`ai-interface-detail.ts`),
+ * with a cap in rows, and what does not fit is counted with the way to read it.
  */
 export const AI_TEXT_MAX = 100;
 export const AI_APPLICATION_INTERFACE_ROWS = 30;
 export const AI_CONNECTION_LINKS = 20;
 export const AI_CONNECTION_USAGE_ROWS = 25;
 export const AI_SHARED_LINK_USAGES = 5;
-/** Per row, the names the tools add to its codes; for the rest of the detail, its own names and withheld fields. */
+/** Per row, an estimate of the names the tools add to its codes; the answer itself is measured named. */
 const ROW_NAMES = 150;
-const REST_NAMES = 4_000;
 
 type Language = 'en' | 'fr' | 'de' | 'es';
-/** The answer's size around a section's data, as the tools render it. */
+/** The answer's size around a section's data, as the tools render it, the names of its codes included. */
 export type AiSectionMeasure = (data: Record<string, unknown>) => number;
 
 /** `value` cut so that its serialized form (escapes counted) holds `AI_TEXT_MAX` characters at most, never inside a pair. */
@@ -58,7 +57,13 @@ function texts() {
   } };
   return state;
 }
-const budgetOf = (measure: AiSectionMeasure, data: Record<string, unknown>) => Math.max(0, AI_INTERFACE_DETAIL_CHARS - measure(data) - REST_NAMES);
+const budgetOf = (measure: AiSectionMeasure, data: Record<string, unknown>) => Math.max(0, AI_INTERFACE_DETAIL_CHARS - measure(data));
+/** The rows kept: the estimate, then fewer while the answer as rendered passes the bound. */
+function keptCount(estimate: number, fits: (count: number) => boolean) {
+  let count = estimate;
+  while (count > 0 && !fits(count)) count -= 1;
+  return count;
+}
 const sizeOf = (rows: unknown[]) => rows.reduce<number>((sum, row) => sum + JSON.stringify(row).length + 1 + ROW_NAMES, 0);
 
 const deploymentLabel = (deployment: DeploymentDesignation, readsCompanies: boolean, language: Language) => aiDeploymentCardLabel({
@@ -144,8 +149,9 @@ export async function aiApplicationInterfaces(
     interface_deployments_note: AI_APPLICATION_INTERFACES_NOTE,
   });
   // The rest of the answer, with the counts and sentence of a cut list, leaves the rows their budget.
-  const kept = fitting(rows.map((entry) => entry.row), budgetOf(measure, { ...data([]), texts_cut: rows.length }), ROW_NAMES);
-  return { data: data(rows.slice(0, kept.length)), withheld: [] };
+  const estimate = fitting(rows.map((entry) => entry.row), budgetOf(measure, { ...data([]), texts_cut: rows.length }), ROW_NAMES).length;
+  const count = keptCount(estimate, (n) => measure(data(rows.slice(0, n))) <= AI_INTERFACE_DETAIL_CHARS);
+  return { data: data(rows.slice(0, count)), withheld: [] };
 }
 
 export const AI_CONNECTION_INTERFACES_NOTE = 'interface_links lists the private links of the connection, one usage each: the interface, its instance '
@@ -243,8 +249,9 @@ export async function aiConnectionInterfaceLinks(
     rows += count;
     budget -= size;
   }
+  const kept = keptCount(shown.length, (n) => measure(data(shown.slice(0, n))) <= AI_INTERFACE_DETAIL_CHARS);
   return {
-    data: data(shown),
+    data: data(shown.slice(0, kept)),
     withheld: !options.readsCompanies && entries.length ? [AI_DEPLOYMENT_COMPANIES_WITHHELD] : [],
   };
 }

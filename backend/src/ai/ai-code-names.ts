@@ -1030,6 +1030,21 @@ export function withFilterCodes(
 export const AI_FILTER_NAMES_SENTENCE = 'A set filter on a field read with its name (`<field>_name`) also takes that name, in the person\'s language or another of the four: the server reads it as the stored value. A value that names nothing is listed in `filter_values_unknown`, with the accepted values and their names when they are few: nothing matched it, which does not mean "none".';
 
 /**
+ * The namer the tools name a result with (`AiToolRegistry`): the person's language, the workspace's catalogs (none
+ * without their service) and the budget columns already read for a family that names them. A read that measures its
+ * answer as the tools render it names it with the same.
+ */
+export async function aiCodeNamerFor(
+  context: { manager: EntityManager; tenantId: string; userId: string; screenLanguage?: string | null },
+  catalogs: { getCatalogLabels(tenantId: string, opts: { manager: EntityManager }): Promise<ItOpsCatalogLabels> } | undefined,
+  budgetColumns: BudgetColumnsSettings | null = null,
+): Promise<AiCodeNamer> {
+  const language = await aiNamesLanguage(context.manager, context.tenantId, context.userId, context.screenLanguage);
+  const labels = catalogs ? await catalogs.getCatalogLabels(context.tenantId, { manager: context.manager }) : null;
+  return new AiCodeNamer(language, labels, budgetColumns);
+}
+
+/**
  * The language codes are named in: the person's language when their profile sets one, else the
  * screen they ask from (the chat), else the workspace's language. The MCP server has no screen:
  * the person behind the key, else the workspace.

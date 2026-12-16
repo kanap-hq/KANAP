@@ -185,8 +185,8 @@ async function testConnection(h: Harness, runner: QueryRunner, w: Mixed, people:
 /**
  * Volume, then the worst case of the review: sixty more interfaces through Hub (63 rows), their extraction on the
  * shared configuration of Primary and their loading linked privately to it (64 links); names of 200 characters made of
- * characters JSON escapes and a pair of surrogates, twelve companies of 80 characters on Hub's Prod deployments, a
- * description of 20,000 characters. As many queries before and after; the whole answer under 64,000; texts cut on
+ * characters JSON escapes and a pair of surrogates, twelve companies of 80 characters on Hub's Prod deployments, 252
+ * countries of data residency named in its detail, a connection description of 20,000 characters. As many queries before and after; the whole answer under 64,000; texts cut on
  * their serialized size; the rest counted with the way to read it.
  */
 async function testVolume(h: Harness, runner: QueryRunner, w: Mixed, people: Record<string, any>, primary: string) {
@@ -227,8 +227,21 @@ async function testVolume(h: Harness, runner: QueryRunner, w: Mixed, people: Rec
   for (const table of ['applications', 'interfaces', 'interface_instances', 'connections', 'interface_shared_legs']) {
     await runner.query(`UPDATE ${table} SET name = left(name || $2, 200) WHERE tenant_id = $1`, [w.tenantId, heavy]);
   }
-  await runner.query(`UPDATE applications SET description = $3 WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.hub, 'd'.repeat(20000)]);
   await runner.query(`UPDATE connections SET description = $3 WHERE tenant_id = $1 AND id = $2`, [w.tenantId, primary, 'd'.repeat(20000)]);
+  // A rest heavy in names the tools add (the review's case): 252 countries of data residency of Hub, each named in the answer.
+  const regions = new Intl.DisplayNames(['en'], { type: 'region' });
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  const countries = letters.flatMap((a) => letters.map((b) => a + b)).filter((code) => { try { return regions.of(code) !== code; } catch { return false; } }).slice(0, 252);
+  await runner.query(`INSERT INTO application_data_residency (tenant_id, application_id, country_iso) SELECT $1, $2, c FROM unnest($3::text[]) c`,
+    [w.tenantId, w.hub, countries]);
+  const residency = await detail(h, people.full.c, 'applications', w.hub);
+  const residencySize = JSON.stringify(residency).length;
+  const named = residency.data.data_residency.filter((row: any) => typeof row.country_iso_name === 'string').length;
+  console.log(`  rest heavy in names: application ${residencySize} characters (${residency.data.interface_deployments.length} rows, ${named} countries named)`);
+  assert.ok(named >= 240, `${named} countries named in the rest`);
+  assert.ok(residencySize < 64000, `${residencySize} characters with a rest heavy in names, under 64,000`);
+  assert.equal(residency.data.interface_deployments.length + residency.data.interface_deployments_not_shown, 63);
+  await runner.query('DELETE FROM application_data_residency WHERE tenant_id = $1 AND application_id = $2', [w.tenantId, w.hub]);
   const companies = await runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city)
     SELECT $1, left('Company ' || g || ' ' || $2, 80), 'FR', 'Lille' FROM generate_series(1, 12) g RETURNING id`, [w.tenantId, heavy]);
   for (const { id } of companies) {
@@ -252,8 +265,9 @@ async function testVolume(h: Harness, runner: QueryRunner, w: Mixed, people: Rec
   assert.ok(!/\ball\b/.test(app.data.interface_deployments_next.replace('lists every row', '')), 'the filters are not said to find all');
   const appTexts = section.flatMap((r: any) => [r.deployment, r.interface_name, r.instance]);
   assert.ok(appTexts.every((text: string | null) => serialized(text) <= 100 && whole(text)), 'cut on the serialized size, never in a pair');
-  assert.equal(app.data.texts_cut, appTexts.filter((text: string | null) => text?.endsWith('…')).length);
+  assert.equal(app.data.texts_cut ?? 0, appTexts.filter((text: string | null) => text?.endsWith('…')).length);
   const appSize = JSON.stringify(app).length;
+  assert.ok(section.length > 0, 'the rows still get what the rest leaves');
 
   const connection = await detail(h, people.full.c, 'connections', primary);
   const shown = connection.data.interface_links.length + connection.data.shared_configuration_links.length;

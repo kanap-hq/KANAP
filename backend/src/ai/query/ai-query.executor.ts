@@ -53,6 +53,8 @@ import {
 import { adaptFilters } from './ai-filter.adapter';
 import { AI_INTERFACE_LIST_NOTE, aiInterfaceSelectionRefusal, aiInterfaceTargetRead, readKeptInstanceEnvironments } from './ai-interface-instances';
 import { aiInterfaceDetailReader, aiInterfaceInstancesDetail } from './ai-interface-detail';
+import { aiCodeNamerFor, withCodeNames } from '../ai-code-names';
+import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import {
   AI_CONNECTION_COUNTS_WITHHELD, aiApplicationInterfaces, aiConnectionCounts, aiConnectionInterfaceLinks,
 } from './ai-application-connection-interfaces';
@@ -761,6 +763,8 @@ export class AiQueryExecutor {
     @Optional() private readonly portfolioClassification?: PortfolioClassificationService,
     /** The `cost` block of a project's and a request's detail, as their Costs tab gives it. */
     @Optional() private readonly recordCosts?: AiRecordCostsService,
+    /** The catalogs the tools name codes with, so that a detail measures its answer as they render it. */
+    @Optional() private readonly itOpsSettings?: ItOpsSettingsService,
   ) {
     // Absent, the technology figures close (no application count, no detail): say so once, at start.
     const logger = new Logger(AiQueryExecutor.name);
@@ -768,6 +772,12 @@ export class AiQueryExecutor {
     if (!technologies) logger.warn('TechnologiesService is not injected: the technology detail is unavailable.');
     if (!endOfSupport) logger.warn('EndOfSupportService is not injected: the end-of-support report families are unavailable.');
     if (!recordCosts) logger.warn('AiRecordCostsService is not injected: the project and request details carry no cost block.');
+  }
+
+  /** The size of a detail's answer as the tools render it, the names of its codes included (`withCodeNames`). */
+  private async detailMeasure(context: AiExecutionContextWithManager, entityType: AiQueryEntityType): Promise<(answer: unknown) => number> {
+    const namer = await aiCodeNamerFor(context, this.itOpsSettings);
+    return (answer) => JSON.stringify(withCodeNames('get_entity_detail', { entity_type: entityType }, answer, namer)).length;
   }
 
   private async buildBaseQuery(
@@ -4231,7 +4241,8 @@ export class AiQueryExecutor {
         // The companies read as its deployments' (`applicationAudienceRead`), not probed again.
         readsCompanies: !audience.fields_withheld?.some((entry) => entry.field === 'companies'),
         language: (await readAiScreenLanguage(context.manager, context.tenantId, context.userId)) ?? 'en',
-      }, (data) => JSON.stringify({ ...this.toDetailResult(this.mapApplication(row), { ...row, ...data }), ...audience }).length);
+      }, ((rendered) => (data) => rendered({ ...this.toDetailResult(this.mapApplication(row), { ...row, ...data }), ...audience }))(
+        await this.detailMeasure(context, 'applications')));
       const withheld = mergeFieldNotes(audience.fields_withheld, interfaces.withheld);
       return { ...this.toDetailResult(this.mapApplication(row), { ...row, ...interfaces.data }), ...(withheld ? { fields_withheld: withheld } : {}) };
     }
@@ -4410,7 +4421,8 @@ export class AiQueryExecutor {
       // `companies` is null for a person who does not read them.
       const environments = new Map([[row.id, [...new Set<string>((row.instances ?? []).map((instance: any) => instance.environment))]]]);
       // The answer around the instances, as rendered, which their lists may not push past the MCP server's limit.
-      const measure = (data: Record<string, unknown>) => JSON.stringify({ ...this.toDetailResult(this.mapInterface(row, undefined, environments), data), ...companies }).length;
+      const rendered = await this.detailMeasure(context, 'interfaces');
+      const measure = (data: Record<string, unknown>) => rendered({ ...this.toDetailResult(this.mapInterface(row, undefined, environments), data), ...companies });
       const target = await aiInterfaceInstancesDetail(context, this.interfaces, usageReader, detail, interfaceCompanies, row.companies !== null, measure);
       const withheld = mergeFieldNotes(companies.fields_withheld, target.fields_withheld);
       return {
@@ -4431,7 +4443,8 @@ export class AiQueryExecutor {
       const links = await aiConnectionInterfaceLinks(this.connections, context.manager, usageReader, row.id, {
         readsCompanies: await this.readProbe(context)('companies'),
         language: (await readAiScreenLanguage(context.manager, context.tenantId, context.userId)) ?? 'en',
-      }, (data) => JSON.stringify({ ...this.toDetailResult(this.mapConnection(row), { ...row, ...data }), fields_withheld: counts }).length);
+      }, ((rendered) => (data) => rendered({ ...this.toDetailResult(this.mapConnection(row), { ...row, ...data }), fields_withheld: counts }))(
+        await this.detailMeasure(context, 'connections')));
       const withheld = [...links.withheld, ...counts];
       return { ...this.toDetailResult(this.mapConnection(row), { ...row, ...links.data }), ...(withheld.length ? { fields_withheld: withheld } : {}) };
     }
