@@ -48,7 +48,7 @@ import InterfaceRelationsTab from './workspace/InterfaceRelationsTab';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useInterfaceItemNav } from '../../hooks/useModuleItemNav';
-import { readInstanceSelection, writeInstanceSelection } from './components/interface-selection/instanceSelection';
+import { interfaceTargetSort, readInstanceSelection, writeInstanceSelection } from './components/interface-selection/instanceSelection';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { carryListFilters } from '../../lib/listContext';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
@@ -257,7 +257,7 @@ export default function InterfaceWorkspacePage() {
   const navSelection = instanceModel ? readInstanceSelection(searchParams) : null;
   const nav = useInterfaceItemNav({
     id: interfaceApiId,
-    sort: navSort,
+    sort: navSort && navSelection ? interfaceTargetSort(navSort) : navSort,
     q: navQ,
     filters: navFilters,
     extraParams: navSelection ? { view: 'usages', ...navSelection } : undefined,

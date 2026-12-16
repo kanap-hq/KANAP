@@ -362,12 +362,38 @@ describe('InterfacesPage, interface model', () => {
     }
   });
 
-  it('shows the selected attachment as the environment of the instances kept', () => {
+  it('shows the attachments of the instances kept, as the server lists them, with and without a selection', () => {
+    const shown = (data: Record<string, unknown>) => {
+      const Cell = lastProps().columns.find((c) => c.field === 'binding_environments')!.cellRenderer!;
+      const { container, unmount } = render(<MemoryRouter><Cell data={{ id: INT_7, interface_reference: 'INT-7', ...data }} /></MemoryRouter>);
+      const text = container.textContent;
+      unmount();
+      return text;
+    };
+    const row = { binding_environments: ['prod', 'qa'], environment_count: 1, interface_instance_environments: ['qa'] };
+    renderList();
+    expect(shown(row)).toBe('enums.environment.prodenums.environment.qa');
+    cleanup();
     model.on = true;
-    renderList('?environment=qa');
-    const Cell = lastProps().columns.find((c) => c.field === 'binding_environments')!.cellRenderer!;
-    const { container } = render(<MemoryRouter><Cell data={{ id: INT_7, interface_reference: 'INT-7', binding_environments: ['prod', 'qa'] }} /></MemoryRouter>);
-    expect(container.textContent).toBe('enums.environment.qa');
+    renderList('?used_environment=prod');
+    // A row kept by its QA instance alone: QA only, as the Environments count says 1.
+    expect(shown(row)).toBe('enums.environment.qa');
+    expect(shown({ ...row, interface_instance_environments: ['prod', 'qa'], environment_count: 2 })).toBe('enums.environment.prodenums.environment.qa');
+    expect(shown({ ...row, interface_instance_environments: [] })).toBe('');
+  });
+
+  it('sorts the four count columns on the server field, the two of today only with the model', () => {
+    const sortable = () => ['environment_coverage', 'bindings_count'].map((field) => (lastProps().columns.find((c) => c.field === field) as any).sortable);
+    renderList();
+    expect(sortable()).toEqual([false, false]);
+    expect((lastProps() as any).serverSort).toBeUndefined();
+    cleanup();
+    model.on = true;
+    renderList();
+    expect(sortable()).toEqual([true, true]);
+    const { serverSort } = lastProps() as any;
+    expect(['environment_coverage:DESC', 'bindings_count:ASC', 'interface_instance_count:ASC', 'shared_leg_count:DESC'].map(serverSort))
+      .toEqual(['environment_count:DESC', 'usage_count:ASC', 'interface_instance_count:ASC', 'shared_leg_count:DESC']);
   });
 
   it('words a selection the server refuses and offers to clear it, never the English of the server', async () => {

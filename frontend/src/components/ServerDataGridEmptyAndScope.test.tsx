@@ -33,7 +33,7 @@ const t = ((key: string) => key) as any;
 function Grid(props: {
   onGridApiReady?: (api: any) => void; withScope?: boolean; emptyState?: React.ReactNode; defaultFilterModel?: Record<string, unknown>;
   extraNarrows?: boolean; onResetFilters?: () => void; resetSortOnReset?: boolean;
-  renderLoadError?: (error: Error) => React.ReactNode | null;
+  renderLoadError?: (error: Error) => React.ReactNode | null; serverSort?: (sort: string) => string;
 }) {
   return (
     <MemoryRouter>
@@ -55,6 +55,7 @@ function Grid(props: {
         onResetFilters={props.onResetFilters}
         resetSortOnReset={props.resetSortOnReset}
         renderLoadError={props.renderLoadError}
+        serverSort={props.serverSort}
       />
     </MemoryRouter>
   );
@@ -166,12 +167,24 @@ describe('ServerDataGrid', () => {
       expect(await screen.findByText("The page's own sentence")).toBeInTheDocument();
       expect(seen[seen.length - 1]).toBe(refused);
       expect(screen.queryByText('Invalid thing')).not.toBeInTheDocument();
+      // No row under the page's sentence: AG Grid's failed block would be an empty row with its dash.
+      expect(document.querySelectorAll('.ag-center-cols-container .ag-row')).toHaveLength(0);
       own.unmount();
 
       get.mockRejectedValue(new Error('boom'));
       const declined = render(<Grid renderLoadError={() => null} />);
       expect(await screen.findByText('common:messages.loadFailed')).toBeInTheDocument();
+      // Declined: the failed block as before, other callers unchanged.
+      await waitFor(() => expect(document.querySelectorAll('.ag-center-cols-container .ag-row').length).toBeGreaterThan(0));
       declined.unmount();
+    }, 20_000);
+
+    it('asks the server for the field a column sorts on, through the page', async () => {
+      get.mockResolvedValue(page(['Alpha']));
+      const view = render(<Grid serverSort={(sort) => sort.replace(/^name:/, 'label:')} />);
+      expect(await screen.findByText('Alpha')).toBeInTheDocument();
+      expect((get.mock.calls[0][1] as Config).params.sort).toBe('label:ASC');
+      view.unmount();
     }, 20_000);
 
     it('says a filter hides every row and clears the search and the filters in one click', async () => {

@@ -33,7 +33,7 @@ import { useLocale } from '../../i18n/useLocale';
 import { formatShortDateTime } from '../../lib/dateFormat';
 import { classificationText } from '../../utils/applicationClassification';
 import { environmentLabel } from '../../utils/applicationEnvironments';
-import { setListFiltersParam } from '../../lib/listContext';
+import { setListFiltersParam, withListContext } from '../../lib/listContext';
 import { countValueFormatter } from '../../components/grid/countValueFormatter';
 import ExportFormatButton from '../../components/csv/ExportFormatButton';
 import type { ExportFormat } from '../../components/csv/exportFormat';
@@ -41,7 +41,8 @@ import { downloadServerExport } from '../../components/csv/serverExport';
 import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
 import InstanceSelectionButton from './components/interface-selection/InstanceSelectionButton';
 import {
-  instanceSelectionCount, interfaceExportWarningKeys, isInterfaceQueryRefusal, readInstanceSelection, writeInstanceSelection,
+  instanceSelectionCount, interfaceExportWarningKeys, interfaceTargetSort, isInterfaceQueryRefusal, readInstanceSelection,
+  writeInstanceSelection,
   type InstanceSelection,
 } from './components/interface-selection/instanceSelection';
 import { exportRefusalKey, type ExportRefusalKey } from './components/leg-inventory/exportRefusal';
@@ -76,6 +77,8 @@ type InterfaceRow = {
   interface_instance_count?: number;
   usage_count?: number;
   shared_leg_count?: number;
+  /** The attachments of the instances kept, in the order of the environments. */
+  interface_instance_environments?: string[];
   created_at: string;
 };
 
@@ -174,9 +177,8 @@ export default function InterfacesPage() {
   const EnvPills = useMemo(() => {
     const mode = theme.palette.mode;
     const Cell: React.FC<ICellRendererParams<InterfaceRow, any>> = (params) => {
-      // A selected attachment is the attachment of every instance kept; otherwise those of the bindings.
-      const kept = selectionRef.current.environment?.toLowerCase();
-      const envs = (kept && params.data ? [kept] : params.data?.binding_environments || []) as string[];
+      // With the interface model, the attachments of the instances the selection keeps, as the Environments count.
+      const envs = ((targetModel ? params.data?.interface_instance_environments : params.data?.binding_environments) || []) as string[];
       if (!envs || envs.length === 0) return null;
       return (
         <Link
@@ -216,7 +218,7 @@ export default function InterfacesPage() {
       );
     };
     return Cell;
-  }, [getInterfaceHref, handleInternalNavigate, t, theme.palette.mode]);
+  }, [getInterfaceHref, handleInternalNavigate, t, targetModel, theme.palette.mode]);
 
   // Business processes the interfaces use, read through the interfaces permission.
   const getBusinessProcessValues = useCallback(async (): Promise<CheckboxSetFilterOption[]> => {
@@ -443,7 +445,7 @@ export default function InterfacesPage() {
       headerName: t('pages.interfaces.columns.envCoverage'),
       field: 'environment_coverage',
       width: 140,
-      sortable: false,
+      sortable: targetModel,
       filter: false,
       valueFormatter: (p) => countValueFormatter({ value: p.data?.environment_count ?? p.value ?? 0 }),
       cellRenderer: ClickToWorkspace,
@@ -454,7 +456,7 @@ export default function InterfacesPage() {
       headerName: t('pages.interfaces.columns.bindings'),
       field: 'bindings_count',
       width: 120,
-      sortable: false,
+      sortable: targetModel,
       filter: false,
       valueFormatter: (p) => countValueFormatter({ value: p.data?.usage_count ?? p.value ?? 0 }),
       cellRenderer: ClickToWorkspace,
@@ -477,9 +479,12 @@ export default function InterfacesPage() {
     setExportError(null);
     const state = lastQueryRef.current;
     try {
+      // Filters too long for an address go as the list's saved context, as the list requests send them.
+      const params = await withListContext('/interfaces', {
+        q: state?.q, filters: state?.filters && Object.keys(state.filters).length ? JSON.stringify(state.filters) : undefined, ...selection,
+      }) as Record<string, string | undefined>;
       const { warnings } = await downloadServerExport({
-        url: '/interface-files/export', format, language: i18n.resolvedLanguage, fileBase: 'interfaces',
-        params: { q: state?.q, filters: state?.filters && Object.keys(state.filters).length ? JSON.stringify(state.filters) : undefined, ...selection },
+        url: '/interface-files/export', format, language: i18n.resolvedLanguage, fileBase: 'interfaces', params,
       });
       const keys = interfaceExportWarningKeys(warnings);
       if (keys.length) notify({ message: keys.map((key) => t(key)).join(' '), tone: 'info' });
@@ -557,6 +562,7 @@ export default function InterfacesPage() {
         {...(targetModel ? {
           toolbarExtras: <InstanceSelectionButton value={selection} onChange={setSelection} />,
           extraNarrows: instanceSelectionCount(selection) > 0,
+          serverSort: interfaceTargetSort,
           onResetFilters: () => setSelection({}),
           renderLoadError: (error: Error) => (isInterfaceQueryRefusal(error) ? (
             <Alert

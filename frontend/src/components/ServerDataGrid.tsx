@@ -206,6 +206,11 @@ export type ServerDataGridProps<T> = {
    * words itself, with its own way out). Null keeps the general line.
    */
   renderLoadError?: (error: Error) => React.ReactNode | null;
+  /**
+   * The `sort` the server gets for the grid's sort (`colId:DIR`), when a column sorts on another field
+   * than its id. The address, the saved views and `onQueryStateChange` keep the column id.
+   */
+  serverSort?: (sort: string) => string;
 };
 
 function parseSortParam(sortModel: SortModelItem[] | undefined, fallback: { field: string; direction: 'ASC' | 'DESC' }) {
@@ -604,6 +609,7 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
   emptyState,
   footer,
   renderLoadError,
+  serverSort,
   getRowClass,
   extraNarrows = false,
   onResetFilters,
@@ -802,6 +808,10 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
   }, [statusScope]);
   const scopeNarrowsRef = useRef<() => boolean>(() => false);
   scopeNarrowsRef.current = () => (!!statusScopeConfig && statusScopeRef.current !== defaultStatusScope) || extraNarrows;
+  const renderLoadErrorRef = useRef(renderLoadError);
+  renderLoadErrorRef.current = renderLoadError;
+  const serverSortRef = useRef(serverSort);
+  serverSortRef.current = serverSort;
   const onResetFiltersRef = useRef(onResetFilters);
   onResetFiltersRef.current = onResetFilters;
 
@@ -1190,7 +1200,7 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
           page,
           limit,
           // use AG's live sort model for accuracy
-          sort: parseSortParam((params as any).sortModel, defaultSortRef.current),
+          sort: (serverSortRef.current ?? String)(parseSortParam((params as any).sortModel, defaultSortRef.current)),
           ...extraParamsRef.current,
           ...columnParams,
         };
@@ -1266,8 +1276,15 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
           releaseSupersededBlock(params);
           return;
         }
-        setLoadError(e instanceof Error ? e : new Error('Failed to load data'));
-        params.failCallback();
+        const error = e instanceof Error ? e : new Error('Failed to load data');
+        setLoadError(error);
+        // A failure the page words itself shows no row: AG Grid draws a failed block as an empty row.
+        if (renderLoadErrorRef.current?.(error) != null) {
+          setTotalRowCount(null);
+          params.successCallback([], 0);
+        } else {
+          params.failCallback();
+        }
       } finally {
         inFlightRef.current.delete(controller);
       }

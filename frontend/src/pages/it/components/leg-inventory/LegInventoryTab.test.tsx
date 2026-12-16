@@ -338,7 +338,7 @@ describe('LegInventoryTab', () => {
     await waitFor(() => expect(params()[params().length - 1][1]).toEqual({
       middleware_application_id: EAI, limit: 50, offset: 0, environment: 'qa', used_environment: 'prod', cross_environment: 'true',
     }));
-    fireEvent.keyDown(screen.getByRole('group', { name: 'Instances' }), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Instances' }), { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: 'Clear the instance selection' }));
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('?environment=prod'));
     expect(screen.getByRole('button', { name: 'Instances' })).toBeInTheDocument();

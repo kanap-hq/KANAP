@@ -512,13 +512,13 @@ describe('InterfaceWorkspacePage delete', () => {
   });
 
   it('walks prev/next and returns to the list under the instance selection, with the interface model only', async () => {
-    const path = '/it/interfaces/int-1/overview?q=orders&environment=qa&cross_environment=true&legs_environment=prod';
+    const path = '/it/interfaces/int-1/overview?q=orders&sort=bindings_count%3ADESC&environment=qa&cross_environment=true&legs_environment=prod';
     post.mockResolvedValue({ data: { refused: [] } });
     navCalls.length = 0;
     const off = renderRecord(path);
     await screen.findByRole('heading', { name: 'Orders sync' });
     // Off: the call of today, whatever the address holds.
-    expect(navCalls.every((call) => call.extraParams === undefined)).toBe(true);
+    expect(navCalls.every((call) => call.extraParams === undefined && call.sort === 'bindings_count:DESC')).toBe(true);
     off.unmount();
 
     model.on = true;
@@ -527,9 +527,11 @@ describe('InterfaceWorkspacePage delete', () => {
       renderRecord(path);
       fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
       expect(navCalls[navCalls.length - 1].extraParams).toEqual({ view: 'usages', environment: 'qa', cross_environment: 'true' });
+      // The column of today sorts on the counter the server sorts the list by.
+      expect(navCalls[navCalls.length - 1].sort).toBe('usage_count:DESC');
       fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
       // Back on the list with its search and its selection, not the state of another screen.
-      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces?q=orders&environment=qa&cross_environment=true'));
+      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces?sort=bindings_count%3ADESC&q=orders&environment=qa&cross_environment=true'));
       expect(screen.getByTestId('where')).not.toHaveTextContent('legs_');
     } finally {
       model.on = false;

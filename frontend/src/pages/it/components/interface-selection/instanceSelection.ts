@@ -15,15 +15,16 @@ export type InstanceSelection = Partial<Record<InstanceSelectionParam, string>>;
 const FLAGS: readonly InstanceSelectionParam[] = ['outside_interface_instance_environment', 'cross_environment'];
 
 /**
- * The selection a page address holds (`prefix` keeps a tab's own names apart from the page's). Values are kept as
- * written, so a value the server refuses comes back as its refusal; "all" and a flag set to false say no condition.
+ * The selection a page address holds (`prefix` keeps a tab's own names apart from the page's), in lower case as the
+ * server reads it. Any other value is kept, so a value the server refuses comes back as its refusal; "all" and a
+ * flag set to false say no condition.
  */
 export function readInstanceSelection(params: URLSearchParams, prefix = ''): InstanceSelection {
   const selection: InstanceSelection = {};
   for (const name of INSTANCE_SELECTION_PARAMS) {
-    const value = params.get(`${prefix}${name}`)?.trim();
-    if (!value || (name === 'environment' && value.toLowerCase() === 'all')) continue;
-    if (FLAGS.includes(name) && ['false', '0'].includes(value.toLowerCase())) continue;
+    const value = params.get(`${prefix}${name}`)?.trim().toLowerCase();
+    if (!value || (name === 'environment' && value === 'all')) continue;
+    if (FLAGS.includes(name) && ['false', '0'].includes(value)) continue;
     selection[name] = value;
   }
   return selection;
@@ -57,4 +58,14 @@ const EXPORT_WARNING_KEYS: Record<string, string> = {
 
 export function interfaceExportWarningKeys(codes: readonly string[]): string[] {
   return [...new Set(codes.map((code) => EXPORT_WARNING_KEYS[code]).filter((key): key is string => !!key))];
+}
+
+/** With the interface model, the two count columns of today sort on the counter they show. */
+const TARGET_SORT_FIELDS: Record<string, string> = { environment_coverage: 'environment_count', bindings_count: 'usage_count' };
+
+/** The `sort` of the list and of `/interfaces/ids` for a sort on a column id (`environment_coverage:DESC`). */
+export function interfaceTargetSort(sort: string): string {
+  const [field, ...rest] = sort.split(':');
+  const mapped = TARGET_SORT_FIELDS[field];
+  return mapped ? [mapped, ...rest].join(':') : sort;
 }

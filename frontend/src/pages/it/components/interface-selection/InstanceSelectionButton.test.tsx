@@ -6,7 +6,8 @@ import i18n from '../../../../i18n';
 import { createAppTheme } from '../../../../config/ThemeContext';
 import InstanceSelectionButton from './InstanceSelectionButton';
 import {
-  instanceSelectionCount, interfaceExportWarningKeys, isInterfaceQueryRefusal, readInstanceSelection, writeInstanceSelection,
+  instanceSelectionCount, interfaceExportWarningKeys, interfaceTargetSort, isInterfaceQueryRefusal, readInstanceSelection,
+  writeInstanceSelection,
   type InstanceSelection,
 } from './instanceSelection';
 
@@ -61,6 +62,15 @@ describe('InstanceSelectionButton', () => {
     expect(screen.queryByRole('button', { name: 'Clear the instance selection' })).toBeNull();
   });
 
+  it('shows an environment written in capitals as chosen, and announces its menu as a dialog', () => {
+    render(<Harness initial={readInstanceSelection(new URLSearchParams('environment=QA'))} changes={[]} />);
+    const button = screen.getByRole('button', { name: 'Instances (1)' });
+    expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.click(button);
+    expect(screen.getByRole('dialog', { name: 'Instances' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Instance environment' })).toHaveTextContent('QA');
+  });
+
   it('shows a value written by hand that is no environment as "All", still counted', () => {
     render(<Harness initial={{ environment: 'nowhere' }} changes={[]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Instances (1)' }));
@@ -81,10 +91,11 @@ describe('InstanceSelectionButton', () => {
 });
 
 describe('instance selection in an address', () => {
-  it('reads the four parameters, as written, and leaves out "all" and a flag set to false', () => {
+  it('reads the four parameters in lower case, as the server does, and leaves out "all" and a flag set to false', () => {
     const params = new URLSearchParams('environment=QA&used_environment=prod&outside_interface_instance_environment=false&cross_environment=true&companies=x&sort=name:ASC');
-    expect(readInstanceSelection(params)).toEqual({ environment: 'QA', used_environment: 'prod', cross_environment: 'true' });
-    expect(readInstanceSelection(new URLSearchParams('environment=all'))).toEqual({});
+    expect(readInstanceSelection(params)).toEqual({ environment: 'qa', used_environment: 'prod', cross_environment: 'true' });
+    expect(readInstanceSelection(new URLSearchParams('environment=ALL&outside_interface_instance_environment=FALSE'))).toEqual({});
+    expect(readInstanceSelection(new URLSearchParams('environment=Nowhere'))).toEqual({ environment: 'nowhere' });
     expect(readInstanceSelection(new URLSearchParams('legs_environment=qa&environment=prod'), 'legs_')).toEqual({ environment: 'qa' });
   });
 
@@ -93,6 +104,12 @@ describe('instance selection in an address', () => {
     expect(writeInstanceSelection(before, { used_environment: 'prod' }).toString()).toBe('sort=name%3AASC&used_environment=prod');
     expect(writeInstanceSelection(before, {}, 'legs_').toString()).toBe(before.toString());
     expect(instanceSelectionCount({ environment: 'qa', used_environment: 'prod' })).toBe(2);
+  });
+
+  it('sorts the two count columns of today on the counter they show, the others on their own id', () => {
+    expect(interfaceTargetSort('environment_coverage:DESC')).toBe('environment_count:DESC');
+    expect(interfaceTargetSort('bindings_count:ASC')).toBe('usage_count:ASC');
+    for (const sort of ['interface_instance_count:ASC', 'shared_leg_count:DESC', 'name:ASC']) expect(interfaceTargetSort(sort)).toBe(sort);
   });
 
   it('knows the refusal of a parameter and words only the warnings it knows', () => {

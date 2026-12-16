@@ -67,7 +67,7 @@ export default function InstanceSelectionButton({ value, onChange }: {
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
         transformOrigin={{ vertical: 'top', horizontal: 'left' }}
       >
-        <Stack role="group" aria-label={t(`${base}.button`)} sx={{ p: 2, width: 320 }}>
+        <Stack role="dialog" aria-label={t(`${base}.button`)} sx={{ p: 2, width: 320 }}>
           {environmentSelect('environment', t(`${base}.environment`), t(`${base}.allEnvironments`))}
           {environmentSelect('used_environment', t(`${base}.usedEnvironment`), t(`${base}.anyEnvironment`))}
           {flag('outside_interface_instance_environment', t(`${base}.outside`))}
