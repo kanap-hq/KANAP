@@ -2282,6 +2282,9 @@ export class AiAggregateExecutor {
     }
     if (input.entity_type === 'interface_shared_legs') {
       if (input.scope) throw new BadRequestException(`scope "${input.scope}" is not supported for interface_shared_legs.`);
+      if (adapted.filters?.inventory_of) {
+        throw new BadRequestException('A middleware\'s inventory (inventory_of) is not grouped: query_entities lists it with its total.');
+      }
       const result = await listAiSharedLegs(await aiSharedLegOpts(context, this.policy), { q: input.q?.trim(), filters: adapted.filters }, true);
       const groups = aggregateSharedLegRows(result.items, input.group_by as 'leg_type' | 'middleware' | 'business_application');
       return {

@@ -17,7 +17,7 @@ import { AnalyticsDimensionAmbiguity } from './ai-analytics-dimensions-context';
 import { entityNotFound, isUuid } from './ai-entity-reference.util';
 import { AiPolicyService, missingRightMessage } from './ai-policy.service';
 import { AiQueryExecutor } from './query/ai-query.executor';
-import { SharedLegNameAmbiguity } from './query/ai-interface-shared-legs.query';
+import { PrivateLegReference, SharedLegNameAmbiguity } from './query/ai-interface-shared-legs.query';
 import { AI_PERSON_WITHOUT_NAME } from './query/ai-support.query';
 import { AI_CODE_LISTS as L, AiCodeNamer, aiNamesLanguage, type AiCodeList, type AiNamesLanguage } from './ai-code-names';
 import { aiResourceLabel } from './ai-role-labels';
@@ -379,7 +379,7 @@ export class AiRecordHistoryService {
       }
       return await this.queryExecutor.resolveDetailEntityId(context, entityType as AiQueryEntityType, value);
     } catch (error) {
-      if (error instanceof AnalyticsDimensionAmbiguity || error instanceof SharedLegNameAmbiguity) throw error;
+      if (error instanceof AnalyticsDimensionAmbiguity || error instanceof SharedLegNameAmbiguity || error instanceof PrivateLegReference) throw error;
       // A malformed or unknown reference reads as every other read's "not found".
       if (error instanceof NotFoundException || error instanceof BadRequestException) throw entityNotFound(entityType, value);
       throw error;
