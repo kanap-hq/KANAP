@@ -3969,6 +3969,7 @@
       "checking": "Checking the file",
       "changed": "The interfaces changed since the check. Read this new report, then load again.",
       "failed": "The file could not be imported.",
+      "unknown": "The load got no answer and may have been written. Check the list before importing the file again.",
       "gaps": "To confirm",
       "load": "Load",
       "loadConfirm": "Confirm and load",

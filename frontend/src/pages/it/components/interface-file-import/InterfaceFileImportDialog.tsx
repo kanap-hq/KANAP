@@ -1,17 +1,22 @@
 import React, { useRef, useState } from 'react';
 import { Alert, Box, CircularProgress, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
 import KanapDialog from '../../../../components/design/KanapDialog';
 import { CsvValidationResults } from '../../../../components/csv/CsvValidationResults';
 import { csvRequestErrorMessage } from '../../../../components/csv/csvRequestError';
 import { useImportFiles } from '../../../../components/csv/importFiles';
 import { screenLanguage } from '../../../../components/csv/readings';
-import { importInterfaceFile, readInterfaceFileRefusal, type InterfaceFileReport } from '../../../../api/endpoints/interfaceFiles';
+import { INTERFACE_FILE_MAX_MB, importInterfaceFile, readInterfaceFileRefusal, type InterfaceFileReport } from '../../../../api/endpoints/interfaceFiles';
+import { LEG_CHOICES_KEY } from '../interface-instances/DeploymentPairFields';
+import { SHARED_LEGS_KEY } from '../interface-sharing/sharedLegs';
 import { gapSentence, readableReport } from './interfaceFileTexts';
 
 type InterfaceFileImportDialogProps = { open: boolean; onClose: () => void; onImported: () => void };
 
 const BASE = 'components.interfaceFileImport';
+/** What a load changes and the interface pages read: the list reloads by itself. */
+const LOADED_KEYS = [[SHARED_LEGS_KEY], ['interface-instances'], [LEG_CHOICES_KEY], ['interface-map'], ['interface-map-focus']];
 
 /**
  * The import of the interface file: the file is checked as soon as it is chosen, the report says what the
@@ -24,6 +29,7 @@ export default function InterfaceFileImportDialog({ open, onClose, onImported }:
   const { t, i18n } = useTranslation(['it', 'errors', 'common']);
   const language = screenLanguage(i18n.resolvedLanguage || i18n.language);
   const { accept, workbook } = useImportFiles();
+  const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   // The call whose answer the dialog takes: a new file or a close drops the answers of the others.
   const call = useRef(0);
@@ -33,13 +39,25 @@ export default function InterfaceFileImportDialog({ open, onClose, onImported }:
   const [error, setError] = useState<string | null>(null);
   const [changed, setChanged] = useState(false);
   const [hover, setHover] = useState(false);
+  const loadingRef = useRef(false);
 
-  /** A refused request in the screen's words; one without a sentence of its own gets the dialog's, never the server's English. */
-  const refusalText = async (failure: unknown) => {
+  const heavy = () => t('errors:INTERFACE_FILE_TOO_HEAVY', { max_mb: INTERFACE_FILE_MAX_MB });
+  /**
+   * A refused request in the screen's words. A load without an answer (the network, a 5xx) may have been written:
+   * its sentence says so. A refusal without a code of the server (a proxy's 413 or 502 page) gets the dialog's
+   * sentence, never the English of the server or of axios.
+   */
+  const refusalText = async (failure: unknown, loading: boolean) => {
     const fallback = t(`${BASE}.failed`);
+    const response = (failure as { response?: { status?: number; data?: unknown } } | null)?.response;
+    const data = response?.data as { code?: unknown; message?: unknown } | undefined;
+    const coded = !!data && typeof data === 'object' && typeof data.code === 'string' && data.code !== '';
+    const status = response?.status ?? 0;
+    if (loading && (!response || status >= 500)) return t(`${BASE}.unknown`);
+    if (status === 413 && !coded) return heavy();
+    if (!coded && (!response || status >= 500 || (status !== 403 && status !== 429))) return fallback;
     const text = await csvRequestErrorMessage(failure, t, fallback);
-    const english = (failure as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message;
-    return text === english ? fallback : text;
+    return text === data?.message || text === (failure as Error).message ? fallback : text;
   };
 
   const check = async (chosen: File, again = false) => {
@@ -59,20 +77,26 @@ export default function InterfaceFileImportDialog({ open, onClose, onImported }:
         return;
       }
       if (refusal.report) setReport(refusal.report);
-      else setError(await refusalText(failure));
+      else {
+        const text = await refusalText(failure, false);
+        if (id === call.current) setError(text);
+      }
     } finally {
       if (id === call.current) setBusy(null);
     }
   };
 
   const load = async () => {
-    if (!file || !report?.fingerprint) return;
+    // A second click before the button turns off sends nothing.
+    if (!file || !report?.fingerprint || loadingRef.current) return;
+    loadingRef.current = true;
     const id = ++call.current;
     setBusy('loading');
     setError(null);
     setChanged(false);
     try {
       setReport(await importInterfaceFile(file, { dryRun: false, fingerprint: report.fingerprint, language }));
+      for (const queryKey of LOADED_KEYS) void queryClient.invalidateQueries({ queryKey });
       onImported();
     } catch (failure) {
       const refusal = readInterfaceFileRefusal(failure);
@@ -85,8 +109,12 @@ export default function InterfaceFileImportDialog({ open, onClose, onImported }:
           return;
         }
       } else if (refusal.report) setReport(refusal.report);
-      else setError(await refusalText(failure));
+      else {
+        const text = await refusalText(failure, true);
+        if (id === call.current) setError(text);
+      }
     } finally {
+      loadingRef.current = false;
       if (id === call.current) setBusy(null);
     }
   };
@@ -95,16 +123,19 @@ export default function InterfaceFileImportDialog({ open, onClose, onImported }:
     if (!next || busy === 'loading') return;
     setFile(next);
     setChanged(false);
-    void check(next);
-  };
-
-  const close = () => {
-    if (busy === 'loading') return;
+    if (next.size <= INTERFACE_FILE_MAX_MB * 1024 * 1024) {
+      void check(next);
+      return;
+    }
+    // Heavier than the server reads: refused here, nothing sent.
     call.current += 1;
-    onClose();
+    setBusy(null);
+    setReport(null);
+    setError(heavy());
   };
 
   const reset = () => {
+    call.current += 1;
     setFile(null);
     setReport(null);
     setBusy(null);
@@ -112,9 +143,20 @@ export default function InterfaceFileImportDialog({ open, onClose, onImported }:
     setChanged(false);
   };
 
+  const close = () => {
+    if (busy === 'loading') return;
+    reset();
+    onClose();
+  };
+
+  const pickFile = () => {
+    if (busy !== 'loading') inputRef.current?.click();
+  };
+
   const done = !!report && !report.dryRun && report.ok;
   const gaps = report?.dryRun ? report.gaps ?? [] : [];
-  const shown = report ? readableReport(report, t) : null;
+  // A load's report says what was written: the check's warnings (an instance "will be created") are not its words.
+  const shown = report ? readableReport(report.dryRun ? report : { ...report, warnings: [] }, t) : null;
   const sheet = report?.notices?.firstSheetOnly;
 
   return (
@@ -124,6 +166,7 @@ export default function InterfaceFileImportDialog({ open, onClose, onImported }:
       onClose={close}
       onExited={reset}
       disableEscapeKeyDown={busy === 'loading'}
+      closeDisabled={busy === 'loading'}
       onSave={load}
       saveLabel={t(gaps.length > 0 ? `${BASE}.loadConfirm` : `${BASE}.load`)}
       saveDisabled={!report?.dryRun || !report.ok || !report.fingerprint || busy !== null}
@@ -135,13 +178,24 @@ export default function InterfaceFileImportDialog({ open, onClose, onImported }:
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {!done && (
           <Box
-            onClick={() => inputRef.current?.click()}
+            role="button"
+            tabIndex={0}
+            aria-disabled={busy === 'loading' || undefined}
+            onClick={pickFile}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
+              // The dialog's form takes Enter: the key opens the file picker only.
+              event.preventDefault();
+              event.stopPropagation();
+              pickFile();
+            }}
             onDragOver={(event) => { event.preventDefault(); setHover(true); }}
             onDragLeave={() => setHover(false)}
             onDrop={(event) => { event.preventDefault(); setHover(false); choose(event.dataTransfer.files?.[0]); }}
             sx={{
               border: '2px dashed', borderColor: hover ? 'primary.main' : 'divider', borderRadius: 1, p: 3, textAlign: 'center',
               cursor: busy === 'loading' ? 'default' : 'pointer', transition: 'border-color 0.2s',
+              '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
             }}
           >
             <Typography sx={{ overflowWrap: 'anywhere' }}>{file ? file.name : t(workbook ? 'common:csv.dragDropFileOrClick' : 'common:csv.dragDropOrClick')}</Typography>

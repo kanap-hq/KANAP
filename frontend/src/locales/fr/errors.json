@@ -824,6 +824,8 @@
   "INTERFACE_FILE_AMBIGUOUS_code": "« {{value}} » est un nouveau code métier, et {{candidates}} a ce nom et ces applications sans code : écrivez sa référence dans la colonne ref pour la mettre à jour.",
   "INTERFACE_FILE_REF_MISMATCH": "La colonne {{column}} ne change pas par le fichier : faites ce changement sur la fiche de l'interface.",
   "INTERFACE_FILE_REF_MISMATCH_leg": "Ce tronçon appartient à une autre interface ou a un autre type : vérifiez la colonne ref.",
+  "INTERFACE_FILE_REF_MISMATCH_instanceInterface": "L'instance que nomme cette ligne appartient à une autre interface : corrigez la colonne interface ou l'instance nommée.",
+  "INTERFACE_FILE_REF_MISMATCH_instanceEnvironment": "L'instance que nomme cette ligne a un autre rattachement : corrigez la colonne environment ou l'instance nommée.",
   "INTERFACE_FILE_REF_REFUSED": "{{value}} désigne une ligne refusée : corrigez d'abord cette ligne.",
   "INTERFACE_FILE_REF_REFUSED_bare": "Cette ligne désigne un enregistrement que le chargement n'écrit pas : corrigez la ligne qui le crée.",
   "INTERFACE_FILE_LABEL_DUPLICATE": "L'étiquette {{value}} est donnée à plusieurs lignes (autres : {{lines}}) : donnez à chaque ligne la sienne.",

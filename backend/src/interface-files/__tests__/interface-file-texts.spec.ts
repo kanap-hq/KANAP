@@ -2,6 +2,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { backendPath } from '../../common/__tests__/backend-root';
+import { INTERFACE_FILE_MAX_BYTES } from '../interface-file-import';
 
 /**
  * The sentences of the interface file. Every code the interface file answers with (a row of its
@@ -69,5 +70,14 @@ function everyCodeHasItsSentence() {
   console.log(`  ${codes.size} codes of the interface file, each with its sentence in the four languages: OK`);
 }
 
+/** The import dialog refuses a file heavier than the server reads before sending it: the same limit on both sides. */
+function theScreenKnowsTheServersLimit() {
+  const source = fs.readFileSync(backendPath('..', 'frontend', 'src', 'api', 'endpoints', 'interfaceFiles.ts'), 'utf8');
+  const screen = Number(/INTERFACE_FILE_MAX_MB = (\d+);/.exec(source)?.[1]);
+  assert.equal(screen * 1024 * 1024, INTERFACE_FILE_MAX_BYTES, 'INTERFACE_FILE_MAX_MB of the screen is the server limit');
+  console.log('  the screen refuses the files the server would refuse for their size: OK');
+}
+
 everyCodeHasItsSentence();
+theScreenKnowsTheServersLimit();
 console.log('interface-file-texts.spec: ok');

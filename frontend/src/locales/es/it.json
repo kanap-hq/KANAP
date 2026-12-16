@@ -3969,6 +3969,7 @@
       "checking": "Comprobando el archivo",
       "changed": "Las interfaces han cambiado desde la comprobación. Lea este nuevo informe y vuelva a cargar.",
       "failed": "No se pudo importar el archivo.",
+      "unknown": "La carga no recibió respuesta y puede que se haya escrito. Revise la lista antes de volver a importar el archivo.",
       "gaps": "Por confirmar",
       "load": "Cargar",
       "loadConfirm": "Confirmar y cargar",

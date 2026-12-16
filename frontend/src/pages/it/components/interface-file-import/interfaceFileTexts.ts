@@ -13,6 +13,8 @@ const VALUE_CONTEXTS: Record<string, string> = {
 };
 /** The sentence of a value that names several records, by its column. */
 const AMBIGUOUS_CONTEXTS: Record<string, string> = { leg_type: 'leg', instance: 'instance', business_code: 'code' };
+/** The sentence of a value that disagrees with the record the row names, by its column. */
+const REF_MISMATCH_CONTEXTS: Record<string, string> = { ref: 'leg', interface: 'instanceInterface', environment: 'instanceEnvironment' };
 /** The sentences without the value, for a value the screen does not show (an id) or the server did not give. */
 const WITHOUT_VALUE = new Set(['INTERFACE_FILE_VALUE_INVALID', 'INTERFACE_FILE_NOT_FOUND', 'INTERFACE_FILE_AMBIGUOUS', 'INTERFACE_FILE_REF_REFUSED']);
 
@@ -35,8 +37,9 @@ function readableMessage(item: CsvReportMessage, t: TFunction): CsvReportMessage
     params.context = AMBIGUOUS_CONTEXTS[column] ?? (params.candidates === undefined ? 'bare' : '');
     if (column === 'instance') params.value = env(params.value);
   }
-  // A leg named by an id of another interface or type: its own sentence.
-  if (code === 'INTERFACE_FILE_REF_MISMATCH' && column === 'ref') params.context = 'leg';
+  // A leg named by an id of another interface or type, an instance named on a row that gives another interface or
+  // environment: their own sentences (the other columns are values of a stored record that the file cannot change).
+  if (code === 'INTERFACE_FILE_REF_MISMATCH') params.context = REF_MISMATCH_CONTEXTS[column] ?? '';
   if (WITHOUT_VALUE.has(code) && params.value === undefined && params.context !== 'leg') params.context = 'bare';
   // A sentence, or its plural forms only.
   const has = (key: string) => !!t(`errors:${key}`, { defaultValue: '' }) || !!t(`errors:${key}_other`, { defaultValue: '' });
@@ -62,7 +65,9 @@ export function gapSentence(gap: InterfaceFileGap, t: TFunction): string {
       environments: t('errors:interfaceFileScope.environments', { count: scope.environment_count }),
     });
   }
-  const environments = (gap.environments ?? [])
-    .map((pair) => t('it:components.interfaceFileImport.pair', { source: env(pair.source_environment), target: env(pair.target_environment) }));
+  // Each pair once; an end without an environment leaves the other alone.
+  const environments = [...new Set((gap.environments ?? []).map(({ source_environment: source, target_environment: target }) => (source && target
+    ? t('it:components.interfaceFileImport.pair', { source: env(source), target: env(target) })
+    : env(source ?? target))).filter(Boolean))];
   return t('errors:INTERFACE_FILE_OUTSIDE_ATTACHMENT', { context: environments.length ? '' : 'bare', environments: environments.join(', ') });
 }

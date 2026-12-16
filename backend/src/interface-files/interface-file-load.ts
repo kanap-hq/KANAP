@@ -4,6 +4,7 @@ import type { EntityManager } from 'typeorm';
 import type { AuditSourceOptions } from '../audit/audit.service';
 import { readMasterDataFile, type ImportReportError } from '../common/csv-sheet/master-data';
 import { CSV_ROW_CAP, type CsvLanguage } from '../common/csv-sheet/types';
+import { rowCapMessage } from '../common/csv-sheet/read';
 import { uploadedBytes } from '../common/upload';
 import { InterfaceBindingsService } from '../interface-bindings/interface-bindings.service';
 import {
@@ -53,13 +54,12 @@ const isNew = (handle: string) => handle.startsWith('new:') || handle.startsWith
 /** The rows the load writes. */
 const written = (results: InterfaceFileRowResult[]) => results.filter((r) => !r.error && (r.outcome === 'create' || r.outcome === 'update'));
 /** The shared reader refuses a file past its row cap in words only: the interface file gives that refusal its code. */
-const ROW_CAP_MESSAGE = `This file has more than ${CSV_ROW_CAP.toLocaleString('en-US')} rows.`;
 function withRowCapCode(error: unknown): unknown {
   if (!(error instanceof BadRequestException)) return error;
   const answer = error.getResponse();
   const message = typeof answer === 'string' ? answer : (answer as { message?: unknown }).message;
-  return message === ROW_CAP_MESSAGE
-    ? interfaceBadRequest('INTERFACE_FILE_TOO_MANY_ROWS', `${ROW_CAP_MESSAGE} Split it into several files.`, { max: CSV_ROW_CAP })
+  return message === rowCapMessage()
+    ? interfaceBadRequest('INTERFACE_FILE_TOO_MANY_ROWS', `${rowCapMessage()} Split it into several files.`, { max: CSV_ROW_CAP })
     : error;
 }
 const body = (values: Record<string, unknown> = {}) => Object.fromEntries(Object.entries(values)

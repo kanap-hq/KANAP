@@ -824,6 +824,8 @@
   "INTERFACE_FILE_AMBIGUOUS_code": "\"{{value}}\" is a new business code, and {{candidates}} has this name and these applications without a code: write its reference in the ref column to update it.",
   "INTERFACE_FILE_REF_MISMATCH": "The {{column}} column cannot change through the file: make this change on the interface's page.",
   "INTERFACE_FILE_REF_MISMATCH_leg": "This leg belongs to another interface or has another type: check the ref column.",
+  "INTERFACE_FILE_REF_MISMATCH_instanceInterface": "The instance this row names belongs to another interface: correct the interface column or the instance named.",
+  "INTERFACE_FILE_REF_MISMATCH_instanceEnvironment": "The instance this row names is in another environment: correct the environment column or the instance named.",
   "INTERFACE_FILE_REF_REFUSED": "{{value}} names a refused row: correct that row first.",
   "INTERFACE_FILE_REF_REFUSED_bare": "This row names a record the load does not write: correct the row that creates it.",
   "INTERFACE_FILE_LABEL_DUPLICATE": "The label {{value}} is given to several rows (others: {{lines}}): give each row its own.",

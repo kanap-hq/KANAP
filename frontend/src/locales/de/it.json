@@ -3969,6 +3969,7 @@
       "checking": "Die Datei wird geprüft",
       "changed": "Die Schnittstellen haben sich seit der Prüfung geändert. Lesen Sie diesen neuen Bericht und laden Sie dann erneut.",
       "failed": "Die Datei konnte nicht importiert werden.",
+      "unknown": "Das Laden hat keine Antwort erhalten und wurde möglicherweise geschrieben. Prüfen Sie die Liste, bevor Sie die Datei erneut importieren.",
       "gaps": "Zu bestätigen",
       "load": "Laden",
       "loadConfirm": "Bestätigen und laden",

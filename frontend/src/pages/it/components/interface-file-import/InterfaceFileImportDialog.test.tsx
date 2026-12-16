@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18next from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../../config/ThemeContext';
@@ -17,6 +18,7 @@ void instance.init({
   interpolation: { escapeValue: false },
 });
 vi.mock('react-i18next', () => ({
+  initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: (ns?: string | string[]) => ({
     t: instance.getFixedT('fr', Array.isArray(ns) ? ns[0] : ns),
     i18n: { language: 'fr', resolvedLanguage: 'fr' },
@@ -35,7 +37,7 @@ const report = (over: Record<string, unknown> = {}) => ({
   ok: true, dryRun: true, total: 3, inserted: 1, updated: 1, unchanged: 1, errors: [], warnings: [], matched: [],
   notices: { dates: null, amounts: null }, gaps: [], requires_confirmation: false, fingerprint: FINGERPRINT, ...over,
 });
-const refusal = (status: number, data: Record<string, unknown>) => Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } });
+const refusal = (status: number, data: unknown) => Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } });
 const gaps = [
   { row: 2, code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT', operation: 'create_instance',
     environments: [{ source_environment: 'prod', target_environment: 'prod', cross_environment: false, outside_interface_instance_environment: true }] },
@@ -44,16 +46,22 @@ const gaps = [
 
 const onClose = vi.fn();
 const onImported = vi.fn();
-function open() {
-  return render(
+let queryClient = new QueryClient();
+const dialog = (shown = true) => (
+  <QueryClientProvider client={queryClient}>
     <ThemeProvider theme={createAppTheme('light')}>
-      <InterfaceFileImportDialog open onClose={onClose} onImported={onImported} />
-    </ThemeProvider>,
-  );
+      <InterfaceFileImportDialog open={shown} onClose={onClose} onImported={onImported} />
+    </ThemeProvider>
+  </QueryClientProvider>
+);
+function open() {
+  return render(dialog());
 }
-function pick(name = 'interfaces.csv') {
+function pick(name = 'interfaces.csv', size?: number) {
   const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-  fireEvent.change(input, { target: { files: [new File(['row_type,ref\n'], name, { type: 'text/csv' })] } });
+  const file = new File(['row_type,ref\n'], name, { type: 'text/csv' });
+  if (size !== undefined) Object.defineProperty(file, 'size', { value: size });
+  fireEvent.change(input, { target: { files: [file] } });
 }
 const sent = (call: number) => {
   const [url, form, config] = post.mock.calls[call] as [string, FormData, { params: Record<string, unknown> }];
@@ -76,6 +84,7 @@ const noIdNorCode = () => {
 describe('InterfaceFileImportDialog', () => {
   beforeEach(() => {
     post.mockReset();
+    queryClient = new QueryClient();
     onClose.mockReset();
     onImported.mockReset();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -213,27 +222,38 @@ describe('InterfaceFileImportDialog', () => {
       [refusal(400, { code: 'CSV_FILE_EMPTY', message: 'The file is empty.' }), 'Le fichier est vide.'],
       [refusal(400, { statusCode: 400, message: 'The separator could not be read from the header.', error: 'Bad Request' }), 'Le fichier n\'a pas pu être importé.'],
       [refusal(403, { code: 'MODULE_RIGHT_REQUIRED', message: 'Applications member required', params: { resource: 'applications', level: 'member' } }), 'Il vous manque le droit'],
+      // The proxy's pages and a lost answer have no code: the dialog's sentences, never axios's English.
+      [refusal(413, '<html><body>413 Request Entity Too Large</body></html>'), 'Ce fichier dépasse 10 Mo : répartissez-le en plusieurs fichiers.'],
+      [refusal(502, '<html><body>502 Bad Gateway</body></html>'), 'Le fichier n\'a pas pu être importé.'],
+      [Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }), 'Le fichier n\'a pas pu être importé.'],
     ];
     open();
     for (const [error, sentence] of cases) {
       post.mockRejectedValueOnce(error);
       pick();
       expect(await screen.findByText((text) => text.replace(/\s/g, ' ').startsWith(sentence.replace(/\s/g, ' ')))).toBeInTheDocument();
-      expect(screen.queryByText(/Split it|Choose a file|is empty|separator|required/)).toBeNull();
+      expect(screen.queryByText(/Split it|Choose a file|is empty|separator|required|Request failed|Network Error|Entity|Gateway/)).toBeNull();
       expect(loadButton()).toBeDisabled();
     }
   });
 
-  it('says what the load wrote and reloads the list', async () => {
-    post.mockResolvedValueOnce(report());
+  it('says what the load wrote, without the warnings of the check, and reloads the list and the interface pages', async () => {
+    const created = { row: 3, column: 'instance', code: 'INTERFACE_FILE_INSTANCE_CREATED', message: 'An instance of INT-4 in qa will be created for this usage.',
+      params: { interface: 'INT-4', environment: 'qa' } };
+    post.mockResolvedValueOnce(report({ warnings: [created] }));
     open();
     pick();
-    await screen.findByText(/Validation réussie/);
-    post.mockResolvedValueOnce(report({ dryRun: false, inserted: 2, updated: 1, unchanged: 0 }));
+    expect(await screen.findByText(/sera créée pour cette liaison/)).toBeInTheDocument();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    post.mockResolvedValueOnce(report({ dryRun: false, inserted: 2, updated: 1, unchanged: 0, warnings: [created] }));
     fireEvent.click(loadButton());
     expect(await screen.findByText('Importation terminée avec succès.')).toBeInTheDocument();
     expect(screen.getByText('2 créées')).toBeInTheDocument();
+    expect(screen.queryByText(/sera créée/)).toBeNull();
     expect(onImported).toHaveBeenCalledTimes(1);
+    expect(invalidate.mock.calls.map(([filters]) => (filters as { queryKey: unknown[] }).queryKey)).toEqual([
+      ['interface-shared-legs'], ['interface-instances'], ['interface-binding-deployments'], ['interface-map'], ['interface-map-focus'],
+    ]);
     expect(screen.queryByRole('button', { name: /^(Charger|Confirmer et charger)$/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -249,6 +269,8 @@ describe('InterfaceFileImportDialog', () => {
     fireEvent.click(loadButton());
     const dialog = screen.getByRole('dialog');
     fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Annuler' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Fermer la boîte de dialogue' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
     fireEvent.click(screen.getByRole('button', { name: 'Fermer la boîte de dialogue' }));
     expect(onClose).not.toHaveBeenCalled();
@@ -257,12 +279,97 @@ describe('InterfaceFileImportDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('closes on Escape while the file is being checked', () => {
-    post.mockReturnValueOnce(deferred().promise);
-    open();
+  it('closes on Escape while the file is being checked, and opens again on an empty dialog', async () => {
+    const check = deferred();
+    post.mockReturnValueOnce(check.promise);
+    const view = open();
     pick();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
+    view.rerender(dialog(false));
+    view.rerender(dialog(true));
+    await act(async () => { check.resolve(report()); });
+    expect(screen.queryByText('Vérification du fichier')).toBeNull();
+    expect(screen.queryByText(/Validation réussie/)).toBeNull();
+    expect(screen.queryByText('interfaces.csv')).toBeNull();
+  });
+
+  it('refuses a file heavier than the server reads before sending it', () => {
+    open();
+    pick('big.csv', 10 * 1024 * 1024 + 1);
+    expect(post).not.toHaveBeenCalled();
+    expect(screen.getByText('Ce fichier dépasse 10 Mo : répartissez-le en plusieurs fichiers.')).toBeInTheDocument();
+    expect(loadButton()).toBeDisabled();
+  });
+
+  it('says a load without an answer may have been written', async () => {
+    for (const lost of [Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }), refusal(504, '<html>504 Gateway Time-out</html>'),
+      refusal(500, { statusCode: 500, message: 'Internal server error' })]) {
+      post.mockResolvedValueOnce(report());
+      const view = open();
+      pick();
+      await screen.findByText(/Validation réussie/);
+      post.mockRejectedValueOnce(lost);
+      fireEvent.click(loadButton());
+      expect(await screen.findByText('Le chargement n\'a pas reçu de réponse et a pu être écrit. Vérifiez la liste avant d\'importer de nouveau le fichier.')).toBeInTheDocument();
+      expect(screen.queryByText(/Network|Gateway|Internal/)).toBeNull();
+      expect(onImported).not.toHaveBeenCalled();
+      view.unmount();
+    }
+  });
+
+  it('opens the file picker from the keyboard, without submitting the dialog', () => {
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
+    open();
+    const zone = screen.getByRole('button', { name: /Glissez-déposez un CSV ici/ });
+    expect(zone).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(zone, { key: 'Enter' });
+    fireEvent.keyDown(zone, { key: ' ' });
+    expect(click).toHaveBeenCalledTimes(2);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('keeps the check of the last file chosen, whatever the earlier one answers', async () => {
+    const first = deferred();
+    post.mockReturnValueOnce(first.promise).mockResolvedValueOnce(report({ total: 7 }));
+    open();
+    pick('first.csv');
+    pick('second.csv');
+    expect(await screen.findByText('Validation réussie. Prêt à importer 7 lignes.')).toBeInTheDocument();
+    await act(async () => { first.reject(refusal(400, { code: 'CSV_FILE_EMPTY', message: 'The file is empty.' })); });
+    expect(screen.queryByText('Le fichier est vide.')).toBeNull();
+    expect(screen.getByText('Validation réussie. Prêt à importer 7 lignes.')).toBeInTheDocument();
+    expect(loadButton()).toBeEnabled();
+  });
+
+  it('sends one load for a double click', async () => {
+    post.mockResolvedValueOnce(report());
+    open();
+    pick();
+    await screen.findByText(/Validation réussie/);
+    const load = deferred();
+    post.mockReturnValueOnce(load.promise);
+    const button = loadButton();
+    act(() => { button.click(); button.click(); });
+    await act(async () => { load.resolve(report({ dryRun: false })); });
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+
+  it('words an instance that disagrees with its row, and each environment pair once', async () => {
+    post.mockResolvedValueOnce(report({ ok: false, requires_confirmation: true, errors: [
+      { row: 2, column: 'interface', code: 'INTERFACE_FILE_REF_MISMATCH', message: 'interface cannot change through the file: use the interface screen.', params: { column: 'interface', value: 'INT-9' } },
+      { row: 3, column: 'environment', code: 'INTERFACE_FILE_REF_MISMATCH', message: 'environment cannot change through the file: use the interface screen.', params: { column: 'environment', value: 'qa' } },
+    ], gaps: [{ row: 4, code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT', operation: 'create_instance', environments: [
+      { source_environment: 'prod', target_environment: 'qa', cross_environment: true, outside_interface_instance_environment: true },
+      { source_environment: 'prod', target_environment: 'qa', cross_environment: true, outside_interface_instance_environment: true },
+      { source_environment: null, target_environment: 'prod', cross_environment: null, outside_interface_instance_environment: true },
+    ] }] }));
+    open();
+    pick();
+    expect(await screen.findByText(/L'instance que nomme cette ligne appartient à une autre interface : corrigez la colonne interface/)).toBeInTheDocument();
+    expect(screen.getByText(/L'instance que nomme cette ligne a un autre rattachement : corrigez la colonne environment/)).toBeInTheDocument();
+    expect(screen.getByText(/sort du rattachement de son instance : Prod → QA, Prod\.$/)).toBeInTheDocument();
+    expect(screen.queryByText(/→ Prod/)).toBeNull();
   });
 
   it('words a refusal without a sentence of its own generically, and the rules of the interfaces as file rows, without id nor code', async () => {

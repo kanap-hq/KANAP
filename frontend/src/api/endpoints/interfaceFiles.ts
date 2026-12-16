@@ -3,6 +3,12 @@ import type { CsvReportMessage } from '../../components/csv/csvMessage';
 import type { CsvImportResult } from '../../components/csv/csv.types';
 import { INTERFACE_CHANGE_CONFIRMATION_REQUIRED, INTERFACE_CHANGE_PREVIEW_CHANGED } from './interfaceChanges';
 
+/**
+ * The heaviest file the server reads (`INTERFACE_FILE_MAX_BYTES`, backend `interface-files/interface-file-import.ts`,
+ * kept equal by `interface-file-texts.spec.ts`): a heavier one is refused before it is sent.
+ */
+export const INTERFACE_FILE_MAX_MB = 10;
+
 /** An effect of the load the person confirms, on the row whose command has it. */
 export type InterfaceFileGap = {
   row: number;
