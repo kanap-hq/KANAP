@@ -314,19 +314,20 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
     if (!input.source || !input.target) throw new BadRequestException(`${input.action} names the two deployments of the shared configuration (source and target).`);
     const [source, target] = await resolveInterfaceDeployments(context, this.records, companies, [input.source, input.target], input.source.environment);
     const configs = await readConfigs(context, base.definition_id!, source.id, target.id);
-    const pair = `${endLabel(source, 'en')} → ${endLabel(target, 'en')}`;
+    const pairOf = (from: ResolvedDeployment, to: ResolvedDeployment) => `${endLabel(from, 'en')} → ${endLabel(to, 'en')}`;
+    const pair = pairOf(source, target);
+    // A configuration on the same deployments as another of the half-interface: the tool could no longer tell them apart.
+    const taken = (on: string) => new BadRequestException(`The half-interface "${name}" already has a shared configuration ${on}: change that one `
+      + '(update_shared_config), or choose other deployments; nothing was prepared.');
     if (input.action === 'create_shared_config') {
-      if (configs.length) {
-        throw new BadRequestException(`The half-interface "${name}" already has a shared configuration ${pair}: change that one (update_shared_config), `
-          + 'or choose other deployments; nothing was prepared.');
-      }
+      if (configs.length) throw taken(pair);
       Object.assign(base, { source_id: source.id, target_id: target.id });
       return {};
     }
     if (!configs.length) throw new NotFoundException(`The half-interface "${name}" has no shared configuration ${pair}.`);
     if (configs.length > 1) {
-      throw new BadRequestException(`${configs.length} shared configurations of the half-interface "${name}" use ${pair}, told apart only by their values: `
-        + 'change them on the Environments tab of an interface that uses them; nothing was prepared.');
+      throw new BadRequestException(`${configs.length} shared configurations of the half-interface "${name}" use ${pair}, told apart only by their values, `
+        + 'which the tool cannot designate: one of them must first be changed or deleted elsewhere; nothing was prepared.');
     }
     const [config] = configs;
     base.config_id = config.id!;
@@ -334,6 +335,10 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
     const moves = ENDS.flatMap((end, i) => { const said = [input.new_source, input.new_target][i]; return said ? [{ end, said }] : []; });
     const moved = moves.length ? await resolveInterfaceDeployments(context, this.records, companies, moves.map((move) => move.said), '') : [];
     moves.forEach((move, i) => { base.values[move.end] = moved[i].id; });
+    if (moves.length) {
+      const [from, to] = ENDS.map((end, i) => moved[moves.findIndex((move) => move.end === end)] ?? [source, target][i]);
+      if ((await readConfigs(context, base.definition_id!, from.id, to.id)).some((other) => other.id !== config.id)) throw taken(pairOf(from, to));
+    }
     if (input.action.endsWith('_link')) {
       if (!input.connection) throw new BadRequestException(`${input.action} names the connection (connection).`);
       const connection = await this.records.resolveRecordReference(context, 'connections', input.connection);
@@ -407,6 +412,10 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
       if (base.action === 'create_shared_config') facts.homonyms = (await readConfigs(context, base.definition_id!, base.source_id!, base.target_id!)).length;
       if (base.action === 'update_shared_config') {
         facts.differences = changed([...CONFIGURATION_VALUES, ...ENDS], was, next);
+        if (ENDS.some((end) => end in base.values)) {
+          facts.homonyms = (await readConfigs(context, base.definition_id!, String(next.source_instance_id), String(next.target_instance_id)))
+            .filter((other) => other.id !== base.config_id).length;
+        }
         facts.gaps = await this.gaps(context, preview);
         facts.check = preview.links_to_check.length;
       }
@@ -449,11 +458,12 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
       `SELECT id::text AS id, concat_ws(' - ', interface_reference, name) AS label FROM interfaces WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY ${interfaceReferenceOrder()}`,
       [context.tenantId, [...new Set(instances.map((item) => item.interface_id))]]);
     const titles = [...await readInterfaceInstanceTitles(context.manager, context.tenantId, interfaces.map((item) => item.id))];
+    // The gaps the path keeps or gains after the gesture; a gap it loses (`removed`, or changed to none) is not one.
     const rows = interfaces.flatMap((intf) => titles.filter(([id, title]) => title.interface_id === intf.id && instances.some((item) => item.id === id)).map(([id, title]) => {
       const after = (preview.gaps.find((gap) => gap.interface_instance_id === id)?.gaps ?? []).flatMap((gap) => (gap.after ? [gap.after] : []));
       return { interface: intf.label, title: { environment: title.environment, name: title.name, ...(title.unnamed === undefined ? {} : { unnamed: title.unnamed }) },
         cross: after.some((gap) => gap.cross_environment !== false), outside: after.some((gap) => gap.outside_interface_instance_environment !== false) };
-    }));
+    })).filter((row) => row.cross || row.outside);
     return { total: rows.length, rows: rows.slice(0, NAMED) };
   }
 
@@ -478,10 +488,11 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
     const errorMessage = preview.status === 'failed' && refusal ? interfaceChangeRefusalText(language, refusal.kind === 'stale' ? { kind: 'stale' } : { kind: refusal.kind }) : undefined;
     const words = { name: facts.definition.name, middleware: card.middleware_ref };
     const action = interfaceSharedDefinitionActionText(language, card.action, words);
+    const what = card.action.endsWith('_leg') ? 'Half-interface preview' : 'Change of the shared configuration';
     const summary = errorMessage ?? (language !== 'en' ? previewSummaryText(language, preview.status, action, { errorMessage: preview.error_message })
       : preview.status === 'pending' ? `${action.charAt(0).toUpperCase()}${action.slice(1)}.`
         : preview.status === 'executed' ? `${interfaceSharedDefinitionActionText(language, card.action, words, true)}.`
-          : preview.status === 'failed' ? preview.error_message || 'Half-interface preview failed.' : `Half-interface preview ${preview.status}.`);
+          : preview.status === 'failed' ? preview.error_message || `${what} failed.` : `${what} ${preview.status}.`);
     return {
       target: { entity_type: 'applications', entity_id: preview.target_entity_id, ref: card.middleware_ref, title: card.middleware_title },
       changes: { interface_shared_definition: { label: card.action.endsWith('_leg') ? 'Half-interface' : 'Shared configuration', from: null, to: text, format: 'markdown' } },

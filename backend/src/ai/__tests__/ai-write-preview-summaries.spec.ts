@@ -918,11 +918,18 @@ function testInterfaceSharedConfigCards() {
   const link = card('create_shared_link', { link: { name: 'CON-2 - Edge', notes: 'Daily' }, risk: ['manual', 'derived'] });
   assert.equal(summary(operation, link, 'fr'), "Ajout d'un lien réseau à une configuration partagée de la demi-interface « Feed » via APP-2.");
   assert.equal(text(link, 'fr'), `${used}${head}\n\nLien réseau ajouté pour toutes les liaisons qui l'emploient : CON-2 - Edge.\n\nNotes : Daily.`
-    + `\n\nMode de risque de la connexion : Manuel → Dérivé${tail}`);
-  assert.match(text(link, 'es'), /\n\nVínculo de red añadido para todos los enlaces que la usan: CON-2 - Edge\.\n\nNotas: Daily\.\n\nModo de riesgo de la conexión: Manual → Derivado\n\n/);
+    + `\n\nMode de risque de la connexion : Manuel → Dérivé.${tail}`);
+  assert.match(text(link, 'es'), /\n\nVínculo de red añadido para todos los enlaces que la usan: CON-2 - Edge\.\n\nNotas: Daily\.\n\nModo de riesgo de la conexión: Manual → Derivado\.\n\n/);
   const unlink = card('delete_shared_link', { link: { name: 'CON-2 - Edge', notes: 'Daily' }, risk: ['derived', 'manual'] });
-  assert.match(text(unlink, 'de'), /\n\nNetzwerkverknüpfung, entfernt für alle Bindungen, die sie nutzen: CON-2 - Edge\.\n\nIhre Notizen werden nicht übernommen\.\n\nRisikomodus der Verbindung: Abgeleitet → Manuell\n\n/);
-  assert.match(text(unlink, 'fr'), /\n\nLien réseau retiré pour toutes les liaisons qui l'emploient : CON-2 - Edge\.\n\nSes notes ne sont pas reprises\.\n\nMode de risque de la connexion : Dérivé → Manuel\n\n/);
+  assert.match(text(unlink, 'de'), /\n\nNetzwerkverknüpfung, entfernt für alle Bindungen, die sie nutzen: CON-2 - Edge\.\n\nIhre Notizen werden nicht übernommen\.\n\nRisikomodus der Verbindung: Abgeleitet → Manuell\.\n\n/);
+  assert.match(text(unlink, 'fr'), /\n\nLien réseau retiré pour toutes les liaisons qui l'emploient : CON-2 - Edge\.\n\nSes notes ne sont pas reprises\.\n\nMode de risque de la connexion : Dérivé → Manuel\.\n\n/);
+  // A configuration no binding uses: the link serves none yet.
+  const alone = card('delete_shared_link', { scope: unused, confirm: false, link: { name: 'CON-2 - Edge', notes: null }, risk: null });
+  assert.match(text(alone, 'fr'), /\n\nLien réseau retiré : CON-2 - Edge\.\n\nKad ne peut pas annuler cette modification\.$/);
+  assert.match(text(alone, 'es'), /\n\nVínculo de red retirado: CON-2 - Edge\.\n\n/);
+  assert.match(text(alone, 'de'), /\n\nNetzwerkverknüpfung entfernt: CON-2 - Edge\.\n\n/);
+  assert.equal(summary(operation, preview({ ...create, status: 'rejected' }), 'en'), 'Change of the shared configuration rejected.');
+  assert.equal(summary(operation, preview({ ...create, status: 'failed', error_message: null }), 'en'), 'Change of the shared configuration failed.');
   const failed = preview({ ...create, status: 'failed', error_message: 'The interface no longer allows this change, so nothing was changed.',
     current_values: { ...create.current_values, interface_change_refusal: { kind: 'shared_config_taken' } } });
   assert.equal(summary(operation, failed, 'es'), 'La interfaz ya no permite este cambio, así que no se ha modificado nada. '

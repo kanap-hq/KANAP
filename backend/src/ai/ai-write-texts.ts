@@ -2430,28 +2430,31 @@ const DEFINITION_CARD_WORDS: Record<AiWriteLanguage, {
 
 /** What the card of a shared configuration or of its network links says besides the words of a half-interface. */
 const CONFIG_CARD_WORDS: Record<AiWriteLanguage, {
-  created: string; config: string; deleted: string; attaches: string; links: string; added: string; removed: string; notes: string; notesLost: string;
+  created: string; config: string; deleted: string; attaches: string; links: string; added: string; removed: string; addedAlone: string; removedAlone: string;
+  notes: string; notesLost: string;
   gaps: string; check: string; risk: string; modes: Record<string, string>; bindings: (count: number) => string;
 }> = {
   en: { created: 'New shared configuration', config: 'Shared configuration', deleted: 'Shared configuration deleted',
     attaches: 'Creating it attaches nothing: a binding uses it once attached to it ("Use a shared configuration" on the Environments tab of the interface).',
-    links: 'Network links deleted with it', added: 'Network link added for every binding that uses it', removed: 'Network link removed for every binding that uses it',
+    links: 'Network links deleted with it', added: 'Network link added for every binding that uses it', removed: 'Network link removed for every binding that uses it', addedAlone: 'Network link added', removedAlone: 'Network link removed',
     notes: 'Notes', notesLost: 'Its notes are not kept.', gaps: 'Environment gaps of the instances that use it', check: 'Network links that stay on the configuration, to check',
     risk: 'Risk mode of the connection', modes: { manual: 'Manual', derived: 'Derived' }, bindings: (n) => `${n} binding${n === 1 ? '' : 's'}` },
   fr: { created: 'Nouvelle configuration partagée', config: 'Configuration partagée', deleted: 'Configuration partagée supprimée',
     attaches: "La créer ne rattache rien : une liaison l'emploie une fois rattachée à elle (« Utiliser une configuration partagée » dans l'onglet Environnements de l'interface).",
     links: 'Liens réseau supprimés avec elle', added: "Lien réseau ajouté pour toutes les liaisons qui l'emploient", removed: "Lien réseau retiré pour toutes les liaisons qui l'emploient",
+    addedAlone: 'Lien réseau ajouté', removedAlone: 'Lien réseau retiré',
     notes: 'Notes', notesLost: 'Ses notes ne sont pas reprises.', gaps: "Écarts d'environnement des instances qui l'emploient", check: 'Liens réseau qui restent sur la configuration, à vérifier',
     risk: 'Mode de risque de la connexion', modes: { manual: 'Manuel', derived: 'Dérivé' }, bindings: (n) => `${n} liaison${n > 1 ? 's' : ''}` },
   de: { created: 'Neue gemeinsame Konfiguration', config: 'Gemeinsame Konfiguration', deleted: 'Gelöschte gemeinsame Konfiguration',
     attaches: 'Das Anlegen ordnet nichts zu: Eine Bindung nutzt sie erst, wenn sie ihr zugeordnet ist („Gemeinsame Konfiguration verwenden“ im Tab Umgebungen der Schnittstelle).',
     links: 'Mit ihr gelöschte Netzwerkverknüpfungen', added: 'Netzwerkverknüpfung, hinzugefügt für alle Bindungen, die sie nutzen',
-    removed: 'Netzwerkverknüpfung, entfernt für alle Bindungen, die sie nutzen', notes: 'Notizen', notesLost: 'Ihre Notizen werden nicht übernommen.',
+    removed: 'Netzwerkverknüpfung, entfernt für alle Bindungen, die sie nutzen', addedAlone: 'Netzwerkverknüpfung hinzugefügt', removedAlone: 'Netzwerkverknüpfung entfernt', notes: 'Notizen', notesLost: 'Ihre Notizen werden nicht übernommen.',
     gaps: 'Umgebungsabweichungen der Instanzen, die sie nutzen', check: 'Netzwerkverknüpfungen, die an der Konfiguration bleiben, zu prüfen',
     risk: 'Risikomodus der Verbindung', modes: { manual: 'Manuell', derived: 'Abgeleitet' }, bindings: (n) => `${n} ${n === 1 ? 'Bindung' : 'Bindungen'}` },
   es: { created: 'Nueva configuración compartida', config: 'Configuración compartida', deleted: 'Configuración compartida eliminada',
     attaches: 'Crearla no vincula nada: un enlace la usa una vez vinculado a ella («Usar una configuración compartida» en la pestaña Entornos de la interfaz).',
     links: 'Vínculos de red eliminados con ella', added: 'Vínculo de red añadido para todos los enlaces que la usan', removed: 'Vínculo de red retirado para todos los enlaces que la usan',
+    addedAlone: 'Vínculo de red añadido', removedAlone: 'Vínculo de red retirado',
     notes: 'Notas', notesLost: 'Sus notas no se conservan.', gaps: 'Diferencias de entorno de las instancias que la usan', check: 'Vínculos de red que se quedan en la configuración, por revisar',
     risk: 'Modo de riesgo de la conexión', modes: { manual: 'Manual', derived: 'Derivado' }, bindings: (n) => `${n} enlace${n === 1 ? '' : 's'}` },
 };
@@ -2492,9 +2495,11 @@ export function interfaceSharedDefinitionCardText(language: AiWriteLanguage, car
   const capped = (title: string, list: { total: number; rows: string[] } | undefined) => (list?.total ? `${title}${colon} ${list.total}\n${lines(list.rows.map(text))}${list.total > list.rows.length
     ? `\n- ${sharing.more(list.total - list.rows.length)}` : ''}` : null);
   const links = (title: string) => (card.links?.count ? `${title}${colon} ${card.links.count}${card.links.names ? ` (${card.links.names.map(text).join(', ')})` : ''}` : null);
-  const link = card.link ? [labelled(language, card.action === 'create_shared_link' ? config.added : config.removed, text(card.link.name)),
+  // A link of a configuration no binding uses serves none yet.
+  const linkLabel = card.action === 'create_shared_link' ? (card.scope.interfaces ? config.added : config.addedAlone) : (card.scope.interfaces ? config.removed : config.removedAlone);
+  const link = card.link ? [labelled(language, linkLabel, text(card.link.name)),
     card.link.notes ? (card.action === 'create_shared_link' ? labelled(language, config.notes, text(card.link.notes)) : config.notesLost) : null,
-    card.risk ? `${config.risk}${colon} ${config.modes[card.risk[0]]} → ${config.modes[card.risk[1]]}` : null] : [];
+    card.risk ? labelled(language, config.risk, `${config.modes[card.risk[0]]} → ${config.modes[card.risk[1]]}`) : null] : [];
   const body = {
     create_shared_leg: [values, words.attaches], update_shared_leg: [changes], delete_shared_leg: [capped(words.configs, card.configs) ?? words.noConfig, links(words.links)],
     create_shared_config: [values, config.attaches], update_shared_config: [changes, capped(config.gaps, card.gaps && { total: card.gaps.total, rows: card.gaps.rows.map((row) => `${row.instance}${colon} ${
