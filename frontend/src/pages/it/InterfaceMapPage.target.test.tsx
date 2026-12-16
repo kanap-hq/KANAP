@@ -42,7 +42,7 @@ vi.mock('./components/InterfaceMapGraph', async () => {
   };
 });
 
-// The shapes of `GET /interfaces/map?view=usages` (`interface-map-read.ts`), on the § 2.4 and § 2.5 cases of its spec.
+// The shapes of `GET /interfaces/map?view=usages` (`interface-map-read.ts`), on the cases of its spec.
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const RECORDS = id(1), LAB = id(2), PHARMACY = id(3), HUB_A = id(4), HUB_B = id(5), BILLING = id(6);
 const app = (appId: string, name: string, isBusiness: boolean, isMiddleware: boolean) => ({
@@ -54,12 +54,12 @@ const instance = (n: number, environment: string, extra: Record<string, unknown>
   cross_environment: false, outside_interface_instance_environment: false, usage_count: 2, continuity: 'continuous', anomalies: [], ...extra,
 });
 const route = (n: number, name: string, source: string, target: string, middlewares: string[], instances: unknown[]) => ({
-  id: id(100 + n), interface_id: null, interface_reference: `INT-${n}`, name, source_application_id: source, target_application_id: target,
+  id: id(100 + n), interface_id: `MOV-${n}`, interface_reference: `INT-${n}`, name, source_application_id: source, target_application_id: target,
   lifecycle: 'active', criticality: 'high', classification_incomplete: false, data_category: 'operational', contains_pii: false,
   integration_route_type: middlewares.length ? 'via_middleware' : 'direct', bindings_count: 2, has_middleware: middlewares.length > 0,
   middleware_application_ids: middlewares, instances,
 });
-// The QA instance of Movements uses the extraction of Prod (§ 2.4).
+// The QA instance of Movements uses the extraction of Prod.
 const QA_ON_PROD = instance(12, 'qa', {
   name: 'Lab QA', used_environments: ['prod', 'qa'], cross_environment: true, outside_interface_instance_environment: true, continuity: 'discontinuous',
 });
@@ -79,7 +79,7 @@ const LEGACY_LINKED = {
   ...LEGACY,
   nodes: [RECORDS, LAB].map((appId, n) => ({ id: appId, name: n ? 'Lab' : 'Records', lifecycle: 'active', criticality: 'high',
     external_facing: false, is_middleware: false, in_degree: n, out_degree: 1 - n, total_interfaces: 1 })),
-  interfaces: [{ id: MOVEMENTS.id, interface_id: null, interface_reference: 'INT-1', name: 'Movements', source_application_id: RECORDS,
+  interfaces: [{ id: MOVEMENTS.id, interface_id: 'MOV-1', interface_reference: 'INT-1', name: 'Movements', source_application_id: RECORDS,
     target_application_id: LAB, lifecycle: 'active', criticality: 'high', data_category: 'operational', contains_pii: false,
     integration_route_type: 'direct', bindings_count: 1, has_middleware: false, middleware_application_ids: [] }],
 };
@@ -264,8 +264,8 @@ const edge = (edgeId: string, from: string, to: string, usages: ReturnType<typeo
   target_environment: usages[0].target_environment, cross_environment: usages.some((u) => u.cross_environment),
   outside_interface_instance_environment: usages.some((u) => u.outside_interface_instance_environment), usage_count: usages.length, usages,
 });
-// § 2.4: one extraction Records Prod → Hub A Prod serves three instances of Movements (two Prod sites and the QA one);
-// § 2.1: Lab has two Prod deployments; § 2.5: Prescriptions passes through the same Hub A deployment.
+// One extraction Records Prod → Hub A Prod serves three instances of Movements (two Prod sites and the QA one);
+// Lab has two Prod deployments; Prescriptions passes through the same Hub A deployment.
 const SITES = { ...MOVEMENTS, instances: [instance(11, 'prod'), QA_ON_PROD, instance(13, 'prod', { name: 'South' })] };
 const EXTRACT = edge(`shared:${SHARED}`, D_REC, D_HUB, [usage(1, SITES.id, 11, 'extract', 'prod', ['prod', 'prod']),
   usage(2, SITES.id, 12, 'extract', 'qa', ['prod', 'prod'], { interface_instance_name: 'Lab QA' }),
@@ -317,15 +317,18 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
     expect(pairs()).toEqual([`${D_HUB}>${D_NORTH}`, `${D_HUB}>${D_PHARMA}`, `${D_HUB}>${D_QA}`, `${D_HUB}>${D_SOUTH}`, `${D_REC}>${D_HUB}`, `${D_REC}>${D_HUB}`].sort());
     const extract = screen.getAllByRole('button', { name: `${D_REC}>${D_HUB}` }).map((link) => link.getAttribute('data-label'));
     expect(extract).toContain('Movements · pages.interfaceMap.technical.usages {"count":3} · pages.interfaceMap.technical.outside');
-    expect(label(D_HUB, D_NORTH)).toBe('INT-1 · it:enums.legType.load {"defaultValue":"load"}');
-    expect(label(D_HUB, D_QA)).toBe('INT-1 · it:enums.legType.load {"defaultValue":"load"} · enums.environment.prod → enums.environment.qa · pages.interfaceMap.technical.outside');
+    expect(label(D_HUB, D_NORTH)).toBe('MOV-1 · it:enums.legType.load {"defaultValue":"load"}');
+    expect(label(D_HUB, D_QA)).toBe('MOV-1 · it:enums.legType.load {"defaultValue":"load"} · enums.environment.prod → enums.environment.qa · pages.interfaceMap.technical.outside');
     // The transformation inside Hub A is not drawn.
     expect(pairs()).not.toContain(`${D_HUB}>${D_HUB}`);
   });
 
   it('lists the usages of a shared link, opens one, and reads its connections once', async () => {
     const links = { items: [
-      { id: id(601), owner: 'shared_config', shared_config_id: SHARED, connection: { id: id(611), connection_reference: 'CONN-4', name: 'DPI to hub' }, usages: [] },
+      { id: id(601), owner: 'shared_config', shared_config_id: SHARED, connection: { id: id(611), connection_reference: 'CONN-4', name: 'DPI to hub',
+        protocol_codes: ['sftp'], source_server_name: 'DPI-01', destination_server_name: 'HUB-01' },
+      usages: [{ interface_binding_id: id(401), interface_instance_name: null, environment: 'prod', leg_type: 'extract' },
+        { interface_binding_id: id(403), interface_instance_name: 'South', environment: 'prod', leg_type: 'extract' }] },
       { id: id(602), owner: 'binding', shared_config_id: null, connection: { id: id(612), connection_reference: 'CONN-5', name: 'Other' },
         usages: [{ interface_binding_id: id(404) }] },
     ], withheld: null };
@@ -335,8 +338,14 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
       .find((link) => link.getAttribute('data-label')?.startsWith('Movements'))!;
     fireEvent.click(shared);
     expect(await screen.findByText('pages.interfaceMap.technical.usages {"count":3}')).toBeVisible();
-    expect(await screen.findByText('CONN-4 · DPI to hub')).toBeVisible();
-    expect(screen.queryByText('CONN-5 · Other')).toBeNull();
+    // The card of the list of today, one line per usage the link carries, each readable alone.
+    expect(await screen.findByText('CONN-4')).toBeVisible();
+    expect(screen.queryByText('CONN-5')).toBeNull();
+    expect(screen.getByText('pages.interfaceMap.protocolsValue {"value":"sftp"}')).toBeVisible();
+    expect(screen.getByText('pages.interfaceMap.sourceValue {"value":"DPI-01"}')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'pages.interfaceMap.viewInConnectionMap' })).toBeVisible();
+    expect(screen.getByText('pages.interfaceMap.bindingValue {"env":"enums.environment.prod","leg":"it:enums.legType.extract {\\"defaultValue\\":\\"extract\\"}"}')).toBeVisible();
+    expect(screen.getByText('pages.interfaceMap.bindingValue {"env":"South · enums.environment.prod","leg":"it:enums.legType.extract {\\"defaultValue\\":\\"extract\\"}"}')).toBeVisible();
     expect(linkCalls()).toEqual([[`/interfaces/${SITES.id}/connection-links`, expect.objectContaining({ params: { view: 'usages', environment: 'prod' } })]]);
     expect(screen.getAllByRole('button', { name: 'INT-1 · Movements' })).toHaveLength(3);
     fireEvent.click(screen.getAllByRole('button', { name: 'INT-1 · Movements' })[1]);
@@ -389,9 +398,11 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'pages.maps.applications' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Lab · it:enums.environment.prod · North' }));
     await waitFor(() => expect(screen.queryAllByTestId('node').map((node) => node.textContent).sort()).toEqual(['Hub A', 'Lab', 'Records']));
-    expect(pairs()).not.toContain(`${D_HUB}>${D_PHARMA}`);
-    expect(pairs()).not.toContain(`${D_HUB}>${D_SOUTH}`);
-    expect(pairs()).toContain(`${D_HUB}>${D_NORTH}`);
+    // Exactly the path of the North instance: the shared extraction and its load; Prescriptions stops at the hub.
+    expect(screen.queryAllByTestId('link').map((link) => link.getAttribute('data-label')).sort()).toEqual([
+      'MOV-1 · it:enums.legType.load {"defaultValue":"load"}',
+      'Movements · pages.interfaceMap.technical.usages {"count":3} · pages.interfaceMap.technical.outside',
+    ]);
   });
 
   it('says a refused selection, with no map under it', async () => {

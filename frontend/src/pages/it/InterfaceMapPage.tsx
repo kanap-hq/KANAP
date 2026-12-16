@@ -50,6 +50,7 @@ import {
   buildTargetBusinessGraph, buildTargetTechnicalGraph, technicalWithinDepth, type TargetMapResponse,
 } from './components/interface-map-target/targetMap';
 import TargetLinkConnections from './components/interface-map-target/TargetLinkConnections';
+import InterfaceMapConnectionCard from './components/InterfaceMapConnectionCard';
 import { TargetDeploymentDetails, TargetEdgePanel } from './components/interface-map-target/TargetTechnicalPanels';
 
 type ApiMapNode = {
@@ -278,11 +279,7 @@ export default function InterfaceMapPage() {
   const [autoCenterEnabled, setAutoCenterEnabled] = React.useState<boolean>(true);
   const zoomApiRef = React.useRef<{ zoomIn: () => void; zoomOut: () => void } | null>(null);
   const graphControlsRef = React.useRef<GraphControlsApi | null>(null);
-  const { byField, labelFor, settings, entityName } = useItOpsEnumOptions();
-  const protocolLabelMap = React.useMemo(
-    () => new Map((settings?.connectionTypes || []).map((ct: any) => [String(ct.code || ''), ct.label || ct.code])),
-    [settings?.connectionTypes],
-  );
+  const { byField, labelFor } = useItOpsEnumOptions();
   const [linkedConnections, setLinkedConnections] = React.useState<InterfaceConnectionLinkSummary[]>([]);
   const [linkedConnectionsLoading, setLinkedConnectionsLoading] = React.useState<boolean>(false);
   const [linkedConnectionsError, setLinkedConnectionsError] = React.useState<string | null>(null);
@@ -1211,95 +1208,8 @@ export default function InterfaceMapPage() {
                     {!linkedConnectionsLoading && linkedConnections.length > 0 && (
                       <Stack spacing={0.75}>
                         {linkedConnections.map((link) => (
-                          <Box
-                            key={link.id}
-                            sx={{
-                              borderRadius: 1,
-                              border: (theme) => `1px solid ${theme.palette.divider}`,
-                              p: 0.75,
-                            }}
-                          >
-                              <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
-                              {(() => {
-                                const protocolLabels = (link.connection.protocol_codes || []).map((code) => protocolLabelMap.get(code) || code);
-                                const formatEndpoint = (
-                                  serverName?: string | null,
-                                  entityLabel?: string | null,
-                                  serverId?: string | null,
-                                  entityCode?: string | null,
-                                  isCluster?: boolean | null,
-                                ) => {
-                                  const label = serverName || (entityCode ? entityName(entityCode, entityLabel) : entityLabel) || serverId;
-                                  if (!label) return '-';
-                                  return isCluster ? t('pages.interfaceMap.clusterEndpoint', { name: label }) : label;
-                                };
-                                const source = formatEndpoint(
-                                  link.connection.source_server_name,
-                                  link.connection.source_entity_label,
-                                  link.connection.source_server_id,
-                                  link.connection.source_entity_code,
-                                  link.connection.source_is_cluster,
-                                );
-                                const destination = formatEndpoint(
-                                  link.connection.destination_server_name,
-                                  link.connection.destination_entity_label,
-                                  link.connection.destination_server_id,
-                                  link.connection.destination_entity_code,
-                                  link.connection.destination_is_cluster,
-                                );
-                                return (
-                                  <Stack spacing={0.35}>
-                                    <Typography variant="body2" fontWeight={600}>
-                                      <Typography component="span" sx={{ fontFamily: "'JetBrains Mono Variable', monospace", fontSize: '0.75rem', color: 'text.secondary', mr: 0.5 }}>
-                                        {link.connection.connection_reference}
-                                      </Typography>
-                                      · {link.connection.name}
-                                    </Typography>
-                                    <Typography variant="body2">{t('pages.interfaceMap.sourceValue', { value: source })}</Typography>
-                                    <Typography variant="body2">{t('pages.interfaceMap.destinationValue', { value: destination })}</Typography>
-                                    <Typography variant="body2">
-                                      {t('pages.interfaceMap.protocolsValue', { value: protocolLabels.length > 0 ? protocolLabels.join(', ') : '—' })}
-                                    </Typography>
-                                    <Typography variant="caption" color="text.secondary">
-                                      {t('pages.interfaceMap.bindingValue', { env: environmentLabel(t, link.environment), leg: legTypeLabel(t, link.leg_type) })}
-                                    </Typography>
-                                  </Stack>
-                                );
-                              })()}
-                              <Stack spacing={0.5}>
-                                <Button
-                                  size="small"
-                                  variant="text"
-                                  onClick={() => {
-                                    navigate(`/it/connections/${link.connection.connection_reference || link.connection.id}/overview`);
-                                  }}
-                                >
-                                  {t('pages.interfaceMap.openConnection')}
-                                </Button>
-                                <Button
-                                  size="small"
-                                  variant="outlined"
-                                  onClick={() => {
-                                    const serverIds = new Set<string>();
-                                    (link.connection.server_ids || []).forEach((sid) => sid && serverIds.add(sid));
-                                    if (link.connection.source_server_id) serverIds.add(link.connection.source_server_id);
-                                    if (link.connection.destination_server_id) serverIds.add(link.connection.destination_server_id);
-                                    const params = new URLSearchParams({
-                                      lifecycles: link.connection.lifecycle || 'active',
-                                      focusConnectionId: link.connection.id,
-                                      depth: '1',
-                                    });
-                                    if (serverIds.size > 0) {
-                                      params.set('rootIds', Array.from(serverIds).join(','));
-                                    }
-                                    navigate(`/it/connection-map?${params.toString()}`);
-                                  }}
-                                >
-                                  {t('pages.interfaceMap.viewInConnectionMap')}
-                                </Button>
-                              </Stack>
-                            </Stack>
-                          </Box>
+                          <InterfaceMapConnectionCard key={link.id} connection={link.connection}
+                            captions={[t('pages.interfaceMap.bindingValue', { env: environmentLabel(t, link.environment), leg: legTypeLabel(t, link.leg_type) })]} />
                         ))}
                       </Stack>
                     )}

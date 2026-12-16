@@ -205,10 +205,17 @@ export function buildTargetTechnicalGraph(t: TFunction, data: TargetMapResponse)
     };
   });
   const env = (code: string | null) => environmentLabel(t, code);
+  // One usage of the same interface and leg between the same two deployments, more than once (two instances): each
+  // link says its instance.
+  const single = (edge: TargetMapEdge) => (edge.usage_count === 1 && edge.usages[0]
+    ? `${edge.source_deployment_id}|${edge.target_deployment_id}|${edge.usages[0].interface_id}|${edge.usages[0].leg_type}` : null);
+  const twins = new Map<string, number>();
+  for (const edge of edges) { const key = single(edge); if (key) twins.set(key, (twins.get(key) ?? 0) + 1); }
   const links: MapGraphLink[] = edges.map((edge) => {
     const first = edge.usages[0];
     const intf = first ? interfaces.get(first.interface_id) : undefined;
     const several = edge.usage_count > 1;
+    const twin = (twins.get(single(edge) ?? '') ?? 0) > 1;
     return {
       id: edge.id,
       interfaceDbId: first?.interface_id ?? edge.id,
@@ -225,6 +232,7 @@ export function buildTargetTechnicalGraph(t: TFunction, data: TargetMapResponse)
       bindingsCount: edge.usage_count,
       fixedLabel: several ? [edge.shared_leg_name?.trim(), t(`${tech}.usages`, { count: edge.usage_count })].filter(Boolean).join(' · ') : null,
       labelDetail: [
+        twin && first ? first.interface_instance_name?.trim() || env(first.environment) : null,
         !several && first ? legTypeLabel(t, first.leg_type) : null,
         edge.cross_environment ? `${env(edge.source_environment)} → ${env(edge.target_environment)}` : null,
         edge.outside_interface_instance_environment ? t(`${tech}.outside`) : null,
@@ -234,52 +242,61 @@ export function buildTargetTechnicalGraph(t: TFunction, data: TargetMapResponse)
   return { nodes, links };
 }
 
+/** The roles of the two ends of a leg, as the server reads them (`interfaceLegRoles`). */
+const LEG_ROLES: Record<string, [string, string]> = {
+  direct: ['source', 'target'], extract: ['source', 'middleware'], transform: ['middleware', 'middleware'], load: ['middleware', 'target'],
+};
+
 /**
- * The part of the technical view within `limit` business steps of `roots`, along declared paths: from a node, the
- * deployments of the interface instances that use it; a relay reached this way leads nowhere else, so two interfaces
- * through the same relay deployment are not neighbours. A step to a relay costs nothing, as on today's map.
+ * The part of the technical view within `limit` business steps of `roots`, along declared paths. A root opens every
+ * interface instance that uses it; any other deployment only the instances where it is a source or a target, so a
+ * relay leads nowhere else and two interfaces through the same relay deployment are not neighbours. A step to a
+ * source or a target costs one, a step to a relay nothing. A link stays when the whole path of one of its instances
+ * is within reach.
  */
 export function technicalWithinDepth(
   graph: { nodes: MapGraphNode[]; links: MapGraphLink[] }, edges: TargetMapEdge[], roots: string[], limit: number,
 ) {
-  const nodeOf = new Map(graph.nodes.map((node) => [node.id, node]));
+  const known = new Set(graph.nodes.map((node) => node.id));
   const pathOf = new Map<string, Set<string>>();
+  const endsOf = new Map<string, Set<string>>();
   const instancesAt = new Map<string, Set<string>>();
   const add = <K, V>(map: Map<K, Set<V>>, key: K, value: V) => map.set(key, (map.get(key) ?? new Set<V>()).add(value));
   for (const edge of edges) {
     for (const usage of edge.usages) {
-      if (!usage.interface_instance_id) continue;
-      for (const end of [edge.source_deployment_id, edge.target_deployment_id]) {
-        add(pathOf, usage.interface_instance_id, end);
-        add(instancesAt, end, usage.interface_instance_id);
-      }
+      const instance = usage.interface_instance_id;
+      if (!instance) continue;
+      const roles = LEG_ROLES[usage.leg_type ?? ''] ?? [];
+      [edge.source_deployment_id, edge.target_deployment_id].forEach((end, side) => {
+        add(pathOf, instance, end);
+        add(instancesAt, end, instance);
+        if (roles[side] === 'source' || roles[side] === 'target') add(endsOf, instance, end);
+      });
     }
   }
-  const depth = new Map<string, number>();
-  const followed = new Set<string>();
-  const queue = roots.filter((id) => nodeOf.has(id));
-  queue.forEach((id) => depth.set(id, 0));
+  const rootIds = new Set(roots.filter((id) => known.has(id)));
+  const depth = new Map<string, number>([...rootIds].map((id) => [id, 0]));
+  const queue = [...rootIds];
   while (queue.length > 0) {
     const id = queue.shift()!;
     for (const instance of instancesAt.get(id) ?? []) {
-      followed.add(instance);
+      const ends = endsOf.get(instance) ?? new Set<string>();
+      if (!rootIds.has(id) && !ends.has(id)) continue;
       for (const other of pathOf.get(instance) ?? []) {
-        const node = nodeOf.get(other);
-        if (!node || other === id) continue;
-        const next = depth.get(id)! + (node.isMiddleware ? 0 : 1);
+        if (!known.has(other) || other === id) continue;
+        const next = depth.get(id)! + (ends.has(other) ? 1 : 0);
         if (next > limit || (depth.has(other) && depth.get(other)! <= next)) continue;
         depth.set(other, next);
-        if (!node.isMiddleware) queue.push(other);
+        if (ends.has(other)) queue.push(other);
       }
     }
   }
+  const whole = new Set([...pathOf].filter(([, path]) => [...path].every((id) => depth.has(id))).map(([instance]) => instance));
+  const shown = new Set([...rootIds, ...[...whole].flatMap((instance) => [...pathOf.get(instance)!])]);
   const edgeOf = new Map(edges.map((edge) => [edge.id, edge]));
   return {
-    nodes: graph.nodes.filter((node) => depth.has(node.id)),
-    links: graph.links.filter((link) => {
-      const edge = edgeOf.get(link.id);
-      return !!edge && depth.has(edge.source_deployment_id) && depth.has(edge.target_deployment_id)
-        && edge.usages.some((usage) => !!usage.interface_instance_id && followed.has(usage.interface_instance_id));
-    }),
+    nodes: graph.nodes.filter((node) => shown.has(node.id)),
+    links: graph.links.filter((link) => edgeOf.get(link.id)?.usages
+      .some((usage) => !!usage.interface_instance_id && whole.has(usage.interface_instance_id))),
   };
 }

@@ -1,30 +1,22 @@
-import { Box, Button, Stack, Typography } from '@mui/material';
+import { Stack, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
 import api from '../../../../api';
+import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
+import { legTypeLabel } from '../../../../utils/interfaceLegType';
+import InterfaceMapConnectionCard, { type MapLinkConnection } from '../InterfaceMapConnectionCard';
 
 /** One physical link of `GET /interfaces/:id/connection-links?view=usages`, the fields the panel reads. */
 type TargetConnectionLink = {
   id: string;
   owner: 'binding' | 'shared_config';
   shared_config_id: string | null;
-  connection: {
-    id: string;
-    connection_reference: string;
-    name: string;
-    source_server_name?: string | null;
-    destination_server_name?: string | null;
-    source_entity_label?: string | null;
-    destination_entity_label?: string | null;
-  };
-  usages: Array<{ interface_binding_id: string }>;
+  connection: MapLinkConnection;
+  usages: Array<{ interface_binding_id: string; interface_instance_name: string | null; environment: string; leg_type: string }>;
 };
 
 type TargetConnectionLinks = { items: TargetConnectionLink[]; withheld: 'infrastructure' | null };
-
-const lineSx = { fontSize: 12, lineHeight: 1.35 } as const;
 
 /**
  * The network connections of a link of the map, read once by panel with the instance selection: those of the
@@ -39,7 +31,6 @@ export default function TargetLinkConnections({ interfaceId, params, keep, headi
   heading: string;
 }) {
   const { t } = useTranslation(['it', 'common']);
-  const navigate = useNavigate();
   const read = useQuery({
     queryKey: ['interface-map-connections', interfaceId, params],
     queryFn: async ({ signal }) => (await api.get<TargetConnectionLinks>(`/interfaces/${interfaceId}/connection-links`, { params, signal })).data,
@@ -47,7 +38,12 @@ export default function TargetLinkConnections({ interfaceId, params, keep, headi
   });
   const links = (read.data?.items ?? []).filter((link) => !keep || keep(link));
   const quiet = (text: string, color = 'text.secondary') => <Typography variant="body2" color={color}>{text}</Typography>;
-  const end = (server?: string | null, entity?: string | null) => server || entity || '-';
+  // Each usage the link carries reads alone: its instance (title, environment) and its leg.
+  const captions = (link: TargetConnectionLink) => link.usages.map((usage) => {
+    const environment = environmentLabel(t, usage.environment);
+    const name = usage.interface_instance_name?.trim();
+    return t('pages.interfaceMap.bindingValue', { env: name ? `${name} · ${environment}` : environment, leg: legTypeLabel(t, usage.leg_type) });
+  });
 
   return (
     <Stack spacing={0.5} sx={{ mt: 1 }}>
@@ -56,18 +52,11 @@ export default function TargetLinkConnections({ interfaceId, params, keep, headi
       {read.isError && quiet(getApiErrorMessage(read.error, t, t('messages.loadConnectionsFailed')), 'error')}
       {read.data?.withheld && quiet(t('pages.interfaceMap.technical.connectionsWithheld'))}
       {read.data && !read.data.withheld && links.length === 0 && quiet(t('pages.interfaceMap.technical.noConnections'))}
-      {links.map((link) => (
-        <Box key={link.id} sx={{ borderRadius: 1, border: (theme) => `1px solid ${theme.palette.divider}`, p: 0.75 }}>
-          <Typography variant="body2" fontWeight={500}>{`${link.connection.connection_reference} · ${link.connection.name}`}</Typography>
-          <Typography sx={lineSx}>
-            {`${end(link.connection.source_server_name, link.connection.source_entity_label)} → ${end(link.connection.destination_server_name, link.connection.destination_entity_label)}`}
-          </Typography>
-          <Button size="small" variant="text" sx={{ px: 0, minWidth: 0 }}
-            onClick={() => navigate(`/it/connections/${link.connection.connection_reference || link.connection.id}/overview`)}>
-            {t('pages.interfaceMap.openConnection')}
-          </Button>
-        </Box>
-      ))}
+      {links.length > 0 && (
+        <Stack spacing={0.75}>
+          {links.map((link) => <InterfaceMapConnectionCard key={link.id} connection={link.connection} captions={captions(link)} />)}
+        </Stack>
+      )}
     </Stack>
   );
 }
