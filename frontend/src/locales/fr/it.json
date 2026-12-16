@@ -816,6 +816,24 @@
         "exportForbidden": "Votre accès ne permet pas d'exporter ces interfaces.",
         "exportFailed": "Les interfaces n'ont pas pu être exportées.",
         "invalid": "Cette sélection d'instances ne peut pas être lue."
+      },
+      "byHalfInterface": {
+        "byInterface": "Par interface",
+        "byHalfInterface": "Par demi-interface",
+        "without": "Sans demi-interface",
+        "filter": "Demi-interface : {{name}}",
+        "filterUnread": "nom non lu",
+        "details": "Interfaces de {{name}}",
+        "seeInList": "Voir les {{count}} dans la liste",
+        "count_one": "{{count}} interface",
+        "count_other": "{{count}} interfaces",
+        "applied": "Recherche et filtres de la liste appliqués",
+        "noMatch": "Aucune interface ne correspond à la recherche et aux filtres.",
+        "noInterface": "Aucune interface.",
+        "withheld": "Interfaces non lisibles avec vos droits.",
+        "loadFailed": "Les interfaces n'ont pas pu être chargées.",
+        "invalid": "La recherche ou les filtres de la liste ne peuvent pas être lus.",
+        "clearFilter": "Effacer le filtre par demi-interface"
       }
     },
     "locations": {
