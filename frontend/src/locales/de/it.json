@@ -816,6 +816,23 @@
         "exportForbidden": "Ihr Zugriff erlaubt den Export dieser Schnittstellen nicht.",
         "exportFailed": "Die Schnittstellen konnten nicht exportiert werden.",
         "invalid": "Diese Auswahl von Instanzen kann nicht gelesen werden."
+      },
+      "byHalfInterface": {
+        "byInterface": "Nach Schnittstelle",
+        "byHalfInterface": "Nach Halbschnittstelle",
+        "without": "Ohne Halbschnittstelle",
+        "filter": "Halbschnittstelle: {{name}}",
+        "filterUnread": "Name nicht gelesen",
+        "details": "Schnittstellen von {{name}}",
+        "seeInList": "Alle {{count}} in der Liste anzeigen",
+        "count_one": "{{count}} Schnittstelle",
+        "count_other": "{{count}} Schnittstellen",
+        "applied": "Suche und Filter der Liste angewendet",
+        "noMatch": "Keine Schnittstelle entspricht der Suche und den Filtern.",
+        "noInterface": "Keine Schnittstelle.",
+        "withheld": "Schnittstellen mit Ihren Rechten nicht lesbar.",
+        "loadFailed": "Die Schnittstellen konnten nicht geladen werden.",
+        "invalid": "Die Suche oder die Filter der Liste können nicht gelesen werden."
       }
     },
     "locations": {

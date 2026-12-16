@@ -49,6 +49,7 @@ import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useInterfaceItemNav } from '../../hooks/useModuleItemNav';
 import { interfaceTargetSort, readInstanceSelection, writeInstanceSelection } from './components/interface-selection/instanceSelection';
+import { SHARED_LEG_PARAM, carryHalfInterfaceView } from './components/interface-groups/halfInterfaceView';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { carryListFilters } from '../../lib/listContext';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
@@ -255,12 +256,13 @@ export default function InterfaceWorkspacePage() {
   const navFilters = searchParams.get('filters') || null;
   // With the interface model, prev/next walks the list's usage projection under its instance selection.
   const navSelection = instanceModel ? readInstanceSelection(searchParams) : null;
+  const navSharedLeg = searchParams.get(SHARED_LEG_PARAM)?.trim();
   const nav = useInterfaceItemNav({
     id: interfaceApiId,
     sort: navSort && navSelection ? interfaceTargetSort(navSort) : navSort,
     q: navQ,
     filters: navFilters,
-    extraParams: navSelection ? { view: 'usages', ...navSelection } : undefined,
+    extraParams: navSelection ? { view: 'usages', ...navSelection, ...(navSharedLeg ? { [SHARED_LEG_PARAM]: navSharedLeg } : {}) } : undefined,
   });
   const routeMatchesLoadedInterface = React.useMemo(() => {
     if (isCreate || !data) return false;
@@ -601,7 +603,7 @@ export default function InterfaceWorkspacePage() {
     if (sort) sp.set('sort', sort);
     if (q) sp.set('q', q);
     carryListFilters(sp, searchParams);
-    return instanceModel ? writeInstanceSelection(sp, readInstanceSelection(searchParams)) : sp;
+    return instanceModel ? carryHalfInterfaceView(writeInstanceSelection(sp, readInstanceSelection(searchParams)), searchParams) : sp;
   }, [instanceModel, searchParams]);
 
   const listPath = `/it/interfaces${listContextParams.toString() ? `?${listContextParams.toString()}` : ''}`;

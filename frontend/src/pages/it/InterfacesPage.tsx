@@ -7,6 +7,8 @@ import {
   Stack,
   Typography,
   Link,
+  ToggleButton,
+  ToggleButtonGroup,
   useTheme,
 } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -48,6 +50,10 @@ import {
 import { exportRefusalKey, type ExportRefusalKey } from './components/leg-inventory/exportRefusal';
 import InterfaceFileImportDialog from './components/interface-file-import/InterfaceFileImportDialog';
 import { isBusinessContributorProfile } from '../../hooks/useBusinessContributorApplicationVisibility';
+import HalfInterfaceGroupsView, { HalfInterfaceFilterChip } from './components/interface-groups/HalfInterfaceGroupsView';
+import {
+  GROUP_BY_HALF_INTERFACE, GROUP_PARAM, SHARED_LEG_PARAM, listQueryOf,
+} from './components/interface-groups/halfInterfaceView';
 type InterfaceRow = {
   id: string;
   interface_reference: string;
@@ -111,11 +117,41 @@ export default function InterfacesPage() {
   const selectionKey = JSON.stringify(selection);
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
+  // The view by half-interface (`group`), and the list's half-interface filter in the view by interface.
+  const address = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const grouped = targetModel && address.get(GROUP_PARAM) === GROUP_BY_HALF_INTERFACE;
+  const sharedLegId = targetModel && !grouped ? address.get(SHARED_LEG_PARAM)?.trim() ?? '' : '';
+  const sharedLegRef = useRef(sharedLegId);
+  sharedLegRef.current = sharedLegId;
+  const listQueryKey = JSON.stringify(listQueryOf(address));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const extraParams = useMemo(() => (targetModel ? { view: 'usages', ...selection } : undefined), [targetModel, selectionKey]);
-  const setSelection = useCallback((next: InstanceSelection) => {
-    navigate({ search: writeInstanceSelection(new URLSearchParams(location.search), next).toString() }, { replace: true });
+  const listQuery = useMemo(() => JSON.parse(listQueryKey) as Record<string, string>, [listQueryKey]);
+  // The name of the half-interface the person came from, so the filter shows it without a read.
+  const [legName, setLegName] = useState<{ id: string; name: string } | null>(null);
+  const [legRefused, setLegRefused] = useState(false);
+  const extraParams = useMemo(
+    () => (targetModel ? { view: 'usages', ...selection, ...(sharedLegId ? { [SHARED_LEG_PARAM]: sharedLegId } : {}) } : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [targetModel, selectionKey, sharedLegId],
+  );
+  const writeAddress = useCallback((change: (next: URLSearchParams) => URLSearchParams | void, push = false) => {
+    const next = new URLSearchParams(location.search);
+    navigate({ search: (change(next) ?? next).toString() }, { replace: !push });
   }, [location.search, navigate]);
+  const setSelection = useCallback((next: InstanceSelection) => writeAddress((params) => writeInstanceSelection(params, next)), [writeAddress]);
+  const clearSharedLeg = () => writeAddress((params) => { params.delete(SHARED_LEG_PARAM); });
+  const clearNarrowing = () => writeAddress((params) => { params.delete(SHARED_LEG_PARAM); return writeInstanceSelection(params, {}); });
+  const clearListQuery = (params: URLSearchParams) => { for (const name of ['q', 'filters', 'ctx']) params.delete(name); };
+  // A change of view is a step of the history: the way back returns to the other view.
+  const setGrouped = (on: boolean) => writeAddress((params) => {
+    params.delete(SHARED_LEG_PARAM);
+    if (on) params.set(GROUP_PARAM, GROUP_BY_HALF_INTERFACE); else params.delete(GROUP_PARAM);
+  }, true);
+  const seeInList = (id: string, name: string) => {
+    setLegName({ id, name });
+    setLegRefused(false);
+    writeAddress((params) => { params.delete(GROUP_PARAM); params.set(SHARED_LEG_PARAM, id); }, true);
+  };
   const [exportError, setExportError] = useState<ExportRefusalKey | null>(null);
   // The interface file loads for an Applications member, a restricted Business Contributor aside (as the server).
   const canImportFile = targetModel && hasLevel('applications', 'member') && !isBusinessContributorProfile(profile);
@@ -141,6 +177,7 @@ export default function InterfacesPage() {
     if (state?.q) sp.set('q', state.q);
     setListFiltersParam(sp, '/interfaces', state?.filters);
     for (const [name, value] of Object.entries(selectionRef.current)) if (value) sp.set(name, value);
+    if (sharedLegRef.current) sp.set(SHARED_LEG_PARAM, sharedLegRef.current);
     const qs = sp.toString();
     return `/it/interfaces/${row.interface_reference || row.id}/overview${qs ? `?${qs}` : ''}`;
   }, []);
@@ -480,13 +517,24 @@ export default function InterfacesPage() {
     })) : []),
   ];
 
+  // An interface of a group, under the list's settings and that group, so prev/next walks the group.
+  const groupInterfaceHref = (reference: string, legId: string) => {
+    const sp = writeInstanceSelection(new URLSearchParams(listQuery), selection);
+    const sort = address.get('sort');
+    if (sort) sp.set('sort', sort);
+    sp.set(SHARED_LEG_PARAM, legId);
+    sp.set(GROUP_PARAM, GROUP_BY_HALF_INTERFACE);
+    return `/it/interfaces/${reference}/overview?${sp.toString()}`;
+  };
+
   const exportList = async (format: ExportFormat) => {
     setExportError(null);
     const state = lastQueryRef.current;
     try {
       // Filters too long for an address go as the list's saved context, as the list requests send them.
-      const params = await withListContext('/interfaces', {
+      const params = await withListContext('/interfaces', grouped ? { ...listQuery, ...selection } : {
         q: state?.q, filters: state?.filters && Object.keys(state.filters).length ? JSON.stringify(state.filters) : undefined, ...selection,
+        ...(sharedLegId ? { [SHARED_LEG_PARAM]: sharedLegId } : {}),
       }) as Record<string, string | undefined>;
       const { warnings } = await downloadServerExport({
         url: '/interface-files/export', format, language: i18n.resolvedLanguage, fileBase: 'interfaces', params,
@@ -506,7 +554,7 @@ export default function InterfacesPage() {
           {t('pages.interfaces.addInterface')}
         </Button>
       )}
-      {canCreate && (
+      {canCreate && !grouped && (
         <Button
           variant="action"
           startIcon={<ContentCopyIcon sx={{ fontSize: '14px !important' }} />}
@@ -516,7 +564,7 @@ export default function InterfacesPage() {
           {t('pages.interfaces.duplicateInterface')}
         </Button>
       )}
-      {canAdmin && (
+      {canAdmin && !grouped && (
         <DeleteSelectedButton
           selectedRows={selectedRows}
           endpoint="/interfaces/bulk"
@@ -551,6 +599,29 @@ export default function InterfacesPage() {
       {exportError && (
         <Alert severity="error" onClose={() => setExportError(null)} sx={{ mb: 1 }}>{t(`pages.interfaces.exportErrors.${exportError}`)}</Alert>
       )}
+      {legRefused && (
+        <Alert severity="warning" onClose={() => setLegRefused(false)} sx={{ mb: 1 }}>{t('components.interfaceSelection.halfInterfaceInvalid')}</Alert>
+      )}
+      {targetModel && (
+        <ToggleButtonGroup size="small" exclusive value={grouped ? 'group' : 'list'} sx={{ mb: 1.5 }}
+          onChange={(_, value: string | null) => { if (value) setGrouped(value === 'group'); }}>
+          <ToggleButton value="list">{t('pages.interfaces.byHalfInterface.byInterface')}</ToggleButton>
+          <ToggleButton value="group">{t('pages.interfaces.byHalfInterface.byHalfInterface')}</ToggleButton>
+        </ToggleButtonGroup>
+      )}
+      {grouped ? (
+        <HalfInterfaceGroupsView
+          listQuery={listQuery}
+          selection={selection}
+          sort={interfaceTargetSort(address.get('sort') || 'interface_reference:ASC')}
+          onSelection={setSelection}
+          onClearListQuery={() => writeAddress(clearListQuery)}
+          onReset={() => writeAddress((params) => { clearListQuery(params); return writeInstanceSelection(params, {}); })}
+          onSeeInList={seeInList}
+          interfaceHref={groupInterfaceHref}
+          lifecycleLabel={(code) => labelFor('lifecycleStatus', code) || code}
+        />
+      ) : (
       <ServerDataGrid<InterfaceRow>
         emptyState={(
           <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="center" data-testid="interfaces-empty">
@@ -566,16 +637,29 @@ export default function InterfacesPage() {
         endpoint="/interfaces"
         extraParams={extraParams}
         {...(targetModel ? {
-          toolbarExtras: <InstanceSelectionButton value={selection} onChange={setSelection} />,
-          extraNarrows: instanceSelectionCount(selection) > 0,
+          toolbarExtras: (
+            <Stack direction="row" spacing={1} alignItems="center">
+              <InstanceSelectionButton value={selection} onChange={setSelection} />
+              {sharedLegId && (
+                <HalfInterfaceFilterChip
+                  id={sharedLegId}
+                  name={legName?.id === sharedLegId ? legName.name : undefined}
+                  onClear={clearSharedLeg}
+                  onRefused={() => { setLegRefused(true); clearSharedLeg(); }}
+                />
+              )}
+            </Stack>
+          ),
+          extraNarrows: instanceSelectionCount(selection) > 0 || !!sharedLegId,
           serverSort: interfaceTargetSort,
-          onResetFilters: () => setSelection({}),
+          onResetFilters: clearNarrowing,
           renderLoadError: (error: Error) => (isInterfaceQueryRefusal(error) ? (
             <Alert
               severity="warning"
-              action={<Button color="inherit" size="small" onClick={() => setSelection({})}>{t('components.interfaceSelection.clear')}</Button>}
+              action={<Button color="inherit" size="small" onClick={clearNarrowing}>{t('components.interfaceSelection.clear')}</Button>}
             >
-              {t('components.interfaceSelection.invalid')}
+              {t((error as { response?: { data?: { params?: { field?: string } } } }).response?.data?.params?.field === SHARED_LEG_PARAM
+                ? 'components.interfaceSelection.halfInterfaceInvalid' : 'components.interfaceSelection.invalid')}
             </Alert>
           ) : null),
         } : {})}
@@ -595,6 +679,7 @@ export default function InterfacesPage() {
           lastQueryRef.current = { sort: state.sort, q: state.q || '', filters: state.filterModel || {} };
         }}
       />
+      )}
 
       <InterfaceDuplicateDialog
         open={duplicateDialogOpen}
