@@ -1,6 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import { moduleRightRequired } from '../auth/module-right-required';
-import { interfaceInstanceSelectionSql, type InterfaceEndRole, type InterfaceInstanceSelection } from './interface-instance-selection';
+import { readKeptInterfaceInstances, type InterfaceEndRole, type InterfaceInstanceSelection } from './interface-instance-selection';
 import { interfaceLegRoles, readInterfaceUsage, type EffectiveBinding, type InterfacePath } from './interface-usage-read';
 import {
   assertInterfaceUsageReader, usageResponse, type EnvironmentValue, type InterfaceUsageReader, type RouteType,
@@ -187,11 +187,10 @@ export async function readInterfaceMap(
   if (reader.tenantId !== tenantId) throw moduleRightRequired('applications', 'reader');
   await assertInterfaceUsageReader(mg, reader);
   const { selection, lifecycles, includeBindings } = options;
-  const params: unknown[] = [tenantId];
-  const bind = (value: unknown) => `$${params.push(value)}`;
-  const selected = interfaceInstanceSelectionSql('$1', selection, bind);
-  const rows: InterfaceRow[] = await mg.query(
-    `SELECT sel.interface_instance_id, i.id, i.interface_id, i.interface_reference, i.name,
+  // The kept instances read once by id (`readKeptInterfaceInstances`), then their interfaces by id.
+  const selected = await readKeptInterfaceInstances(mg, tenantId, selection);
+  const interfaceRows: Array<Omit<InterfaceRow, 'interface_instance_id'>> = !selected.length ? [] : await mg.query(
+    `SELECT i.id, i.interface_id, i.interface_reference, i.name,
             i.source_application_id, i.target_application_id, i.lifecycle, i.criticality,
             COALESCE(i.classification_incomplete, false) AS classification_incomplete, i.data_category,
             COALESCE(i.contains_pii, false) AS contains_pii, i.integration_route_type,
@@ -199,11 +198,15 @@ export async function readInterfaceMap(
                     JOIN applications ma ON ma.tenant_id = m.tenant_id AND ma.id = m.application_id
                    WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id
                    ORDER BY lower(ma.name), ma.id) AS middleware_application_ids
-       FROM (${selected}) sel
-       JOIN interfaces i ON i.tenant_id = $1 AND i.id = sel.interface_id
-      WHERE i.lifecycle = ANY(${bind(lifecycles)}::text[])`,
-    params,
+       FROM interfaces i
+      WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) AND i.lifecycle = ANY($3::text[])`,
+    [tenantId, [...new Set(selected.map((row) => row.interface_id))], lifecycles],
   );
+  const interfaceOf = new Map(interfaceRows.map((row) => [row.id, row]));
+  const rows: InterfaceRow[] = selected.flatMap((instance) => {
+    const row = interfaceOf.get(instance.interface_id);
+    return row ? [{ interface_instance_id: instance.id, ...row }] : [];
+  });
   const visible = new Set(rows.map((row) => row.interface_instance_id));
   const { paths: all } = await readInterfaceUsage(mg, tenantId, [...new Set(rows.map((row) => row.id))]);
   // A relation is present through the usages of a visible instance.

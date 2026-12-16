@@ -4,7 +4,7 @@ import { validate as isUuid } from 'uuid';
 import { readDeploymentDesignations, type DeploymentDesignation } from '../app-instances/deployment-designation';
 import { moduleRightRequired } from '../auth/module-right-required';
 import {
-  hasInterfaceInstanceFilter, interfaceInstanceSelectionSql, type InterfaceEndRole, type InterfaceInstanceSelection,
+  hasInterfaceInstanceFilter, interfaceInstanceSelectionSql, readKeptInterfaceInstances, type InterfaceEndRole, type InterfaceInstanceSelection,
 } from './interface-instance-selection';
 import { effectiveBindingValue, sharedConfigJoin } from './interface-usage-read';
 import { assertInterfaceUsageReader, ENVIRONMENTS, type InterfaceUsageReader } from './services/interfaces-base.service';
@@ -243,12 +243,7 @@ function counted(usages: InventoryUsage[]): Counts {
  * a planner with stale statistics (a new workspace, a bulk import before the autoanalyze) scans a whole table per row.
  */
 async function readKeptUsages(mg: EntityManager, tenantId: string, appId: string, selection: InterfaceInstanceSelection) {
-  const params: unknown[] = [tenantId];
-  const selected = interfaceInstanceSelectionSql('$1', selection, (value) => `$${params.push(value)}`);
-  // ARRAY(...) is computed once, before the instances are read by id.
-  const instances: Array<{ id: string; interface_id: string; environment: string }> = await mg.query(
-    `SELECT p.id, p.interface_id, p.environment FROM interface_instances p
-      WHERE p.tenant_id = $1 AND p.id = ANY(ARRAY(SELECT k.interface_instance_id FROM (${selected}) k))`, params);
+  const instances = await readKeptInterfaceInstances(mg, tenantId, selection);
   if (!instances.length) return { bindingIds: [] as string[], lineIds: [] as string[] };
   const instanceOf = new Map(instances.map((row) => [row.id, row]));
   type Binding = { id: string; interface_id: string; interface_instance_id: string; environment: string;

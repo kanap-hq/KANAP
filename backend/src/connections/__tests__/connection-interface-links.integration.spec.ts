@@ -248,7 +248,11 @@ async function crossRights(runner: QueryRunner) {
   const [{ id: role }] = await runner.query("INSERT INTO roles (tenant_id, role_name) VALUES ($1, 'Business Contributor') RETURNING id", [w.tenantId]);
   const [{ id: userId }] = await runner.query(`INSERT INTO users (tenant_id, role_id, email, first_name, last_name)
     VALUES ($1, $2, 'links-contributor@example.invalid', 'Alex', 'Dupont') RETURNING id`, [w.tenantId, role]);
-  await refused({ tenantId: w.tenantId, userId, permissions: { applications: 'reader', infrastructure: 'reader' } } as InterfaceUsageReader);
+  // A Business Contributor reads the connection as without the projection; the interface side is withheld from him.
+  const contributor = { tenantId: w.tenantId, userId, permissions: { applications: 'reader', infrastructure: 'reader' } } as InterfaceUsageReader;
+  assert.deepEqual(await facade.listInterfaceLinks(primary, w.tenantId, as(contributor)), { items: [], withheld: 'applications' });
+  const seen = await facade.get(primary, w.tenantId, as(contributor));
+  assert.deepEqual([countsOf(seen), seen.effective_criticality], [none, 'alpha_top']);
 }
 
 /** The public routes answer the historical projection, whatever the request carries. */

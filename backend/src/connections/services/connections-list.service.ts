@@ -71,8 +71,25 @@ type Targeted<M> = M extends { connections: Array<infer C> } ? Omit<M, 'connecti
 export type TargetConnectionMap = Targeted<HistoricalConnectionMap>;
 export type TargetEffectiveRisk = WithDerivedCounts<EffectiveRisk>;
 
+/** A deployment of a usage, with its application's name and APP-n: a screen names it "EAI · Prod". */
+type NamedDeployment = DeploymentDesignation & { application_name: string | null; application_reference: string | null };
+
+/** The designations with their applications' names and references, read in one statement of the tenant. */
+async function withApplicationNames(mg: EntityManager, tenantId: string, designations: Map<string, DeploymentDesignation>) {
+  const applicationIds = [...new Set([...designations.values()].map((d) => d.application_id))];
+  const rows: Array<{ id: string; name: string; reference: string | null }> = applicationIds.length ? await mg.query(
+    'SELECT id::text AS id, name, sequential_id AS reference FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[])',
+    [tenantId, applicationIds],
+  ) : [];
+  const applications = new Map(rows.map((row) => [row.id, row]));
+  return new Map([...designations].map(([id, d]): [string, NamedDeployment] => {
+    const application = applications.get(d.application_id);
+    return [id, { ...d, application_name: application?.name ?? null, application_reference: application?.reference ?? null }];
+  }));
+}
+
 /** A usage of a physical link (target projection): the interface's historical fields and the usage's effective values. */
-function usageItem(r: LinkRow, bindingId: string, designations: Map<string, DeploymentDesignation>) {
+function usageItem(r: LinkRow, bindingId: string, designations: Map<string, NamedDeployment>) {
   const { interface_id, interface_reference, interface_code, interface_name, interface_lifecycle, interface_criticality,
     interface_data_class, interface_contains_pii, source_application_id, target_application_id } = r;
   return {
@@ -633,12 +650,13 @@ export class ConnectionsListService extends ConnectionsBaseService {
     // Each binding names its deployments, with the pieces of their labels: one environment may hold several.
     const designations = await readDeploymentDesignations(mg, tenant, rows.flatMap((r) => [r.source_instance_id, r.target_instance_id]));
     if (applications === null) return this.historicalInterfaceLinks(rows, designations);
+    const named = await withApplicationNames(mg, tenant, designations);
     const links = new Map<string, ConnectionPhysicalLink>();
     for (const r of rows) {
       const link = links.get(r.link_id) ?? { id: r.link_id, owner: r.owner, shared_config_id: r.shared_config_id, notes: r.notes,
         usages: [], usage_count: 0 };
       links.set(r.link_id, link);
-      if (r.binding_id) link.usages.push(usageItem(r, r.binding_id, designations));
+      if (r.binding_id) link.usages.push(usageItem(r, r.binding_id, named));
       link.usage_count = link.usages.length;
     }
     const items = [...links.values()];

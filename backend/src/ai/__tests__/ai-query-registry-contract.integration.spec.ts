@@ -61,6 +61,15 @@ const IN_MEMORY_FAMILIES = new Set([
   'cost_centers', 'working_day_calendars', 'analytics_axes', 'exchange_rates', 'contributors',
 ]);
 
+/**
+ * Sorts a service applies in code on rows it has read: the counters of an interface's flows (target model on),
+ * computed for the kept flows and ordered there, the page then read by ids. The statements cannot tell, the applied
+ * order can; the order itself is asserted against the joined sort by the list's own spec.
+ */
+const IN_MEMORY_SORTS = new Set([
+  'interfaces.interface_instance_count', 'interfaces.environment_count', 'interfaces.usage_count', 'interfaces.shared_leg_count',
+]);
+
 /** The year of the seeded chargeback: outside the window of the budget line fields (y-2 to y+2). */
 const CHARGEBACK_YEAR = 2031;
 
@@ -400,7 +409,7 @@ async function testEveryAdvertisedSortAndFilterApplies(harness: Harness, runner:
       const label = `${entityType} sort ${field} (${grid})`;
       if (asc.error || desc.error) failures.push(`${label}: fails: ${asc.error ?? desc.error}`);
       else if (asc.result.sort_ignored.length || desc.result.sort_ignored.length) failures.push(`${label}: reported as ignored`);
-      else if (inMemory) {
+      else if (inMemory || IN_MEMORY_SORTS.has(`${entityType}.${field}`)) {
         // The rows are ordered in memory: the statements cannot tell, the applied order can.
         const applied = (run: Run) => run.result.sort?.field;
         if (applied(asc) !== field || applied(desc) !== field) failures.push(`${label}: the result names another order`);
