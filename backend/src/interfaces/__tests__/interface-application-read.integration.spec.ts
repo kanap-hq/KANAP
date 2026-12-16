@@ -12,6 +12,7 @@ import type { InterfaceUsageReader } from '../services/interfaces-base.service';
 import { InterfacesListService } from '../services/interfaces-list.service';
 import { InterfacesService } from '../services/interfaces.service';
 import { InterfacesController } from '../interfaces.controller';
+import { applicationAsBefore } from './application-read-before';
 import { seedTenant, setCurrentTenant } from './interface-seed-helpers';
 import { seedMixedEnvironments, seedParallelRelays, seedTwoSites, withMultipleProductions } from './interface-usage-reference';
 
@@ -24,6 +25,7 @@ async function sheet(runner: QueryRunner, tenantId: string, applicationId: strin
   mg: EntityManager = runner.manager) {
   await setCurrentTenant(runner, tenantId);
   const selection = input ? parseInterfaceInstanceSelection(input) : undefined;
+  if (mg === runner.manager) await applicationAsBefore(mg, tenantId, applicationId, selection);
   return (await readApplicationInterfaces(mg, tenantId, readerOf(tenantId), applicationId, selection)).items;
 }
 
