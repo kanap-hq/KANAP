@@ -41,6 +41,8 @@ export type KanapDialogProps = {
   /** Defaults to the localized "Cancel"; pass one only for a non-standard label. */
   cancelLabel?: string;
   showCancel?: boolean;
+  /** Cancel and the cross are off (a write the dialog cannot stop is running). */
+  closeDisabled?: boolean;
   /** False for a dialog that only shows (a record the person may only read): no main action. */
   showSave?: boolean;
   /** Escape does not close the dialog (while it means something inside it, such as cancelling a drag). */
@@ -92,6 +94,7 @@ export default function KanapDialog({
   initialFocusRef,
   cancelLabel,
   showCancel = true,
+  closeDisabled = false,
   showSave = true,
   disableEscapeKeyDown = false,
   showFooter = true,
@@ -211,7 +214,7 @@ export default function KanapDialog({
               </Typography>
             ) : null}
           </Box>
-          <IconButton aria-label={t('labels.closeDialog')} onClick={onClose} size="small">
+          <IconButton aria-label={t('labels.closeDialog')} onClick={onClose} size="small" disabled={closeDisabled}>
             <CloseIcon sx={{ fontSize: 18 }} />
           </IconButton>
         </Box>
@@ -238,7 +241,7 @@ export default function KanapDialog({
               {footerLeft}
             </Box>
             {showCancel ? (
-              <Button variant="action" onClick={onClose}>
+              <Button variant="action" onClick={onClose} disabled={closeDisabled}>
                 {resolvedCancelLabel}
               </Button>
             ) : null}

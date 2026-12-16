@@ -3963,6 +3963,17 @@
       "counted": "Counted on the instances the Instances menu keeps",
       "invalid": "This instance selection cannot be read.",
       "linksWithheld": "The file holds no network link: your access does not include Infrastructure."
+    },
+    "interfaceFileImport": {
+      "title": "Import the interface file",
+      "checking": "Checking the file",
+      "changed": "The interfaces changed since the check. Read this new report, then load again.",
+      "failed": "The file could not be imported.",
+      "unknown": "The load got no answer and may have been written. Check the list before importing the file again.",
+      "gaps": "To confirm",
+      "load": "Load",
+      "loadConfirm": "Confirm and load",
+      "pair": "{{source}} → {{target}}"
     }
   },
   "enums": {
