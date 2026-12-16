@@ -1043,6 +1043,11 @@
       "viewInConnectionMap": "View in connection map",
       "openConnection": "Open connection",
       "openInterface": "Open interface",
+      "technicalOneEnvironment": "The technical view shows one instance environment at a time.",
+      "instances": {
+        "attachment": "Instance environment: {{env}}",
+        "used": "Uses: {{envs}}"
+      },
       "clusterEndpoint": "{{name}} (cluster)"
     },
     "settings": {

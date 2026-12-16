@@ -1043,6 +1043,11 @@
       "viewInConnectionMap": "Voir dans la carte des connexions",
       "openConnection": "Ouvrir la connexion",
       "openInterface": "Ouvrir l'interface",
+      "technicalOneEnvironment": "La vue technique montre un seul rattachement à la fois.",
+      "instances": {
+        "attachment": "Rattachement : {{env}}",
+        "used": "Utilise : {{envs}}"
+      },
       "clusterEndpoint": "{{name}} (cluster)"
     },
     "settings": {

@@ -11,6 +11,15 @@ import type { InterfaceInstanceRow } from './types';
 
 const smallSx = { fontSize: 12, lineHeight: 1.35 } as const;
 
+// Stable, so the cell scrolls into view once, when it appears.
+const scrollToCell = (cell: HTMLElement | null) => cell?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+
+/** The props of the cell of the instance an address opens on (`?instance=`): marked and scrolled into view. */
+export function openedCellProps(opened: boolean) {
+  return opened ? { 'aria-current': true as const, ref: scrollToCell } : {};
+}
+export const openedCellSx = { '&[aria-current="true"]': { bgcolor: 'kanap.bg.hover' } } as const;
+
 /** A status or a lifecycle: its dot and its label, never the colour alone; a binding without status reads "Configured". */
 export function StatusText({ code }: { code: string | null }) {
   const { t } = useTranslation(['it', 'common']);

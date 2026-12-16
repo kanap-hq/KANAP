@@ -960,7 +960,7 @@ export default function InterfaceWorkspacePage() {
 
         {routeTab === 'environments' && (
           !isCreate && current?.source_application_id && current?.target_application_id ? instanceModel ? (
-            <InterfaceInstancesTab interfaceId={current.id} canManage={canManage} />
+            <InterfaceInstancesTab interfaceId={current.id} canManage={canManage} openInstanceId={searchParams.get('instance')} />
           ) : (
             <InterfaceBindingsMatrix
               interfaceId={current.id}

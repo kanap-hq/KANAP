@@ -1043,6 +1043,11 @@
       "viewInConnectionMap": "Ver en el mapa de conexiones",
       "openConnection": "Abrir conexión",
       "openInterface": "Abrir interfaz",
+      "technicalOneEnvironment": "La vista técnica muestra un entorno de la instancia a la vez.",
+      "instances": {
+        "attachment": "Entorno de la instancia: {{env}}",
+        "used": "Usa: {{envs}}"
+      },
       "clusterEndpoint": "{{name}} (clúster)"
     },
     "settings": {
