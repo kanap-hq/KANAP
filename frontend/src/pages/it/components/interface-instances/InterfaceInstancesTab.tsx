@@ -18,6 +18,8 @@ const textSx = { fontSize: 13 } as const;
 export type InterfaceInstancesTabProps = {
   interfaceId: string;
   canManage: boolean;
+  /** The instance to open on (`?instance=` of the address); an id it does not hold opens the tab as usual. */
+  openInstanceId?: string | null;
 };
 
 /**
@@ -25,7 +27,7 @@ export type InterfaceInstancesTabProps = {
  * the bindings still to attach to an instance or outside the route, and, for an Applications member,
  * the gestures on an instance and on its cells. The interface is read again each time the tab opens.
  */
-export default function InterfaceInstancesTab({ interfaceId, canManage }: InterfaceInstancesTabProps) {
+export default function InterfaceInstancesTab({ interfaceId, canManage, openInstanceId }: InterfaceInstancesTabProps) {
   const { t } = useTranslation(['it', 'common']);
   const base = 'workspace.interface.instances';
   const read = useQuery({
@@ -48,6 +50,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage }: Interf
   const actions = canManage ? gestures.renderActions : undefined;
   const tabAction = canManage ? gestures.tabAction : null;
   const legIds = new Set((data.legs ?? []).map((leg) => leg.id));
+  const opened = data.instances.some((row) => row.id === openInstanceId) ? openInstanceId : null;
   const outOfRoute = data.instances.flatMap((row) => row.usages).filter((usage) => !legIds.has(usage.interface_leg_id ?? '')).length;
 
   return (
@@ -73,9 +76,9 @@ export default function InterfaceInstancesTab({ interfaceId, canManage }: Interf
           </Stack>
           {view === 'columns'
             ? <InterfaceInstancesMatrix data={data} renderInstanceActions={actions}
-              renderCellAction={canManage ? gestures.renderCellAction : undefined} renderGroupAction={canManage ? gestures.renderGroupAction : undefined} />
+              renderCellAction={canManage ? gestures.renderCellAction : undefined} renderGroupAction={canManage ? gestures.renderGroupAction : undefined} openedInstanceId={opened} />
             : <InterfaceInstancesRows data={data} filters={filters} onFiltersChange={setFilters} renderInstanceActions={actions}
-              renderRowAction={canManage ? gestures.renderRowAction : undefined} />}
+              renderRowAction={canManage ? gestures.renderRowAction : undefined} openedInstanceId={opened} />}
           {outOfRoute > 0 && <Typography sx={{ ...textSx, color: 'kanap.text.secondary' }}>{t(`${base}.outOfRoute`, { count: outOfRoute })}</Typography>}
         </>
       )}

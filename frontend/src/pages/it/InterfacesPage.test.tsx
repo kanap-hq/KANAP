@@ -10,7 +10,9 @@ vi.mock('react-i18next', () => {
 });
 vi.mock('../../i18n', () => ({ default: { t: (key: string) => key, language: 'en' }, resolveSupportedLocale: () => 'en' }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
-vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
+// Every right by default; a test takes the Applications member level or gives a Business Contributor profile.
+const auth = vi.hoisted(() => ({ member: true, profile: undefined as { role?: string } | undefined }));
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: (_module: string, level: string) => level !== 'member' || auth.member, profile: auth.profile }) }));
 vi.mock('../../components/PageHeader', () => ({ default: ({ actions }: { actions?: React.ReactNode }) => <>{actions}</> }));
 vi.mock('../../components/DeleteSelectedButton', () => ({ default: () => null }));
 vi.mock('../../api', () => ({ default: { get: vi.fn(async () => ({ data: [] })), post: vi.fn() } }));
@@ -35,6 +37,9 @@ vi.mock('../../components/csv/serverExport', () => ({ downloadServerExport: (...
 const notify = vi.hoisted(() => vi.fn());
 vi.mock('../../components/notify/NotifyProvider', () => ({ useNotify: () => notify }));
 const grid = vi.fn();
+vi.mock('./components/interface-file-import/InterfaceFileImportDialog', () => ({
+  default: ({ open, onImported }: { open: boolean; onImported: () => void }) => (open ? <button type="button" onClick={onImported}>import dialog</button> : null),
+}));
 vi.mock('../../components/ServerDataGrid', () => ({
   default: (props: unknown) => {
     grid(props);
@@ -298,7 +303,7 @@ const blobRefusal = (status: number, body: Record<string, unknown>) => Object.as
 });
 
 describe('InterfacesPage, interface model', () => {
-  afterEach(() => { model.on = false; exportFile.mockReset(); notify.mockReset(); });
+  afterEach(() => { model.on = false; auth.member = true; auth.profile = undefined; exportFile.mockReset(); notify.mockReset(); });
 
   it('is the page of today with the switch off: call, columns, toolbar and links, whatever the address holds', () => {
     renderList(SELECTED);
@@ -312,6 +317,7 @@ describe('InterfacesPage, interface model', () => {
     const coverage = lastProps().columns.find((c) => c.field === 'environment_coverage') as any;
     expect(coverage.valueFormatter({ value: 2, data: { environment_coverage: 2 } })).toBe('2');
     expect(screen.queryByRole('button', { name: 'common:buttons.export' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'common:buttons.import' })).toBeNull();
     expect(new URLSearchParams(hrefOf().split('?')[1]).get('environment')).toBeNull();
   });
 
@@ -409,6 +415,23 @@ describe('InterfacesPage, interface model', () => {
     expect(alert.queryByText(/Invalid environment/)).toBeNull();
     fireEvent.click(alert.getByRole('button', { name: 'components.interfaceSelection.clear' }));
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?q=pay'));
+  });
+
+  it('offers the import of the file to an Applications member, opens it and reloads the list after a load', async () => {
+    model.on = true;
+    renderList();
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.import' }));
+    fireEvent.click(screen.getByRole('button', { name: 'import dialog' }));
+    await waitFor(() => expect((lastProps() as any).refreshKey).toBe(1));
+    cleanup();
+    auth.member = false;
+    renderList();
+    expect(screen.queryByRole('button', { name: 'common:buttons.import' })).toBeNull();
+    cleanup();
+    auth.member = true;
+    auth.profile = { role: 'Business Contributor' };
+    renderList();
+    expect(screen.queryByRole('button', { name: 'common:buttons.import' })).toBeNull();
   });
 
   it('exports the interfaces of its search, filters and selection, and says the warnings of the file', async () => {

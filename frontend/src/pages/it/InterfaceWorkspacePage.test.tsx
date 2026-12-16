@@ -42,7 +42,9 @@ vi.mock('./components/InterfaceBindingsMatrix', () => ({ default: () => <div dat
 // The instance model's switch, and its tab: off by default, as the server answers until the model opens.
 const model = vi.hoisted(() => ({ on: false }));
 vi.mock('../../config/useInterfaceTargetModel', () => ({ useInterfaceTargetModel: () => model.on }));
-vi.mock('./components/interface-instances/InterfaceInstancesTab', () => ({ default: () => <div data-testid="instances-tab" /> }));
+vi.mock('./components/interface-instances/InterfaceInstancesTab', () => ({
+  default: ({ openInstanceId }: { openInstanceId?: string | null }) => <div data-testid="instances-tab" data-open={openInstanceId ?? ''} />,
+}));
 // The route change window, as the page opens it: the command it hands it, and its two ends.
 vi.mock('./components/interface-changes-route/RouteChangeDialog', () => ({
   default: ({ command, onClose, onApplied }: { command: unknown; onClose: () => void; onApplied: () => void }) => (command ? (
@@ -813,6 +815,16 @@ describe('InterfaceWorkspacePage environments tab', () => {
     renderRecord('/it/interfaces/int-1/environments');
     expect(await screen.findByTestId('instances-tab')).toBeInTheDocument();
     expect(screen.queryByTestId('environments-matrix')).toBeNull();
+  });
+
+  it('opens the instance of the address, and leaves it behind on another tab', async () => {
+    model.on = true;
+    const instance = '00000000-0000-4000-8000-000000000012';
+    renderRecord(`/it/interfaces/int-1/environments?q=orders&instance=${instance}`);
+    expect(await screen.findByTestId('instances-tab')).toHaveAttribute('data-open', instance);
+    fireEvent.click(screen.getByRole('button', { name: 'go to flow tab' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/flow?q=orders'));
+    expect(screen.getByTestId('where')).not.toHaveTextContent('instance=');
   });
 
   it('offers a series only once the model is on, to an Applications member', async () => {

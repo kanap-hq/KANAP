@@ -40,6 +40,13 @@ import { legTypeLabel, routeTypeLabel } from '../../utils/interfaceLegType';
 import { deploymentLabelFull, deploymentLabelNamesMore, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
 import { catalogOptionLabel } from '../../utils/catalogOffered';
 import { STEP_LINE_HEIGHT } from '../../components/onboarding/stepLineHeight';
+import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
+import InstanceSelectionButton from './components/interface-selection/InstanceSelectionButton';
+import {
+  isInterfaceQueryRefusal, readInstanceSelection, writeInstanceSelection, type InstanceSelection,
+} from './components/interface-selection/instanceSelection';
+import TargetInterfaceInstances from './components/interface-map-target/TargetInterfaceInstances';
+import { buildTargetBusinessGraph, type TargetMapResponse } from './components/interface-map-target/targetMap';
 
 type ApiMapNode = {
   id: string;
@@ -295,26 +302,55 @@ export default function InterfaceMapPage() {
     }));
   }, [byField.lifecycleStatus, t]);
 
-  const { data, isLoading, isError, error, refetch, isFetching } = useQuery<InterfaceMapResponse>({
-    queryKey: ['interface-map', environment, lifecycles.slice().sort().join(','), companyIds.slice().sort().join(',')],
+  // With the interface model, the business view reads the map by instance with the instance selection of the address,
+  // whose attachment (Prod by default, `all` for every one) replaces the environment picker. The technical view keeps
+  // the map of before, for one attachment.
+  const targetModel = useInterfaceTargetModel();
+  const usages = targetModel && viewMode === 'business';
+  const attachment = targetModel ? (searchParams.get('environment')?.trim().toLowerCase() || 'prod') : environment;
+  const { environment: _attachment, ...selectionSettings } = React.useMemo<InstanceSelection>(
+    () => (targetModel ? readInstanceSelection(searchParams) : {}), [targetModel, searchParams]);
+  const selection: InstanceSelection = { ...selectionSettings, environment: attachment === 'all' ? undefined : attachment };
+  const setSelection = (next: InstanceSelection) => {
+    const params = writeInstanceSelection(searchParams, next);
+    params.set('environment', next.environment || 'all');
+    setSearchParams(params, { replace: true });
+    setSelectedNodeId(null);
+  };
+  const technicalNeedsOne = targetModel && !usages && attachment === 'all';
+  // The technical view keeps the attachment alone: it says so when another setting of the selection is in use.
+  const technicalIgnores = targetModel && !usages && !technicalNeedsOne && Object.values(selectionSettings).some(Boolean);
+  const environmentText = attachment === 'all' ? t('components.interfaceSelection.allEnvironments') : environmentLabel(t, attachment);
+
+  const { data, isLoading, isError, error, refetch, isFetching } = useQuery<InterfaceMapResponse | TargetMapResponse>({
+    queryKey: usages
+      ? ['interface-map', 'usages', attachment, lifecycles.slice().sort().join(','), companyIds.slice().sort().join(','), JSON.stringify(selectionSettings)]
+      : ['interface-map', attachment, lifecycles.slice().sort().join(','), companyIds.slice().sort().join(',')],
     queryFn: async () => {
-      const response = await api.get<InterfaceMapResponse>('/interfaces/map', {
+      const response = await api.get<InterfaceMapResponse | TargetMapResponse>('/interfaces/map', {
         params: {
-          environment,
+          ...(usages ? { view: 'usages', ...selectionSettings } : {}),
+          environment: attachment,
           lifecycles: lifecycles.join(','),
-          includeBindings: true,
+          includeBindings: !usages,
           ...(companyIds.length > 0 ? { companies: companyIds.join(',') } : {}),
         },
       });
       return response.data;
     },
-    placeholderData: (previousData) => previousData,
+    // A map of the other shape never stands in while the next one loads.
+    placeholderData: (previousData, previousQuery) => ((previousQuery?.queryKey[1] === 'usages') === usages ? previousData : undefined),
+    enabled: !technicalNeedsOne,
   });
+  const legacyData = usages ? undefined : data as InterfaceMapResponse | undefined;
+  const targetData = usages ? data as TargetMapResponse | undefined : undefined;
+  const refused = usages && isError && isInterfaceQueryRefusal(error);
 
   const graphData = React.useMemo<GraphData>(() => {
-    if (!data) return EMPTY_GRAPH;
-    return viewMode === 'business' ? buildBusinessGraph(data) : buildTechnicalGraph(data);
-  }, [data, viewMode]);
+    if (targetData) return buildTargetBusinessGraph(targetData);
+    if (!legacyData) return EMPTY_GRAPH;
+    return viewMode === 'business' ? buildBusinessGraph(legacyData) : buildTechnicalGraph(legacyData);
+  }, [legacyData, targetData, viewMode]);
 
   const nodeOptions = React.useMemo(() => {
     const applicationsLabel = t('pages.maps.applications');
@@ -503,9 +539,20 @@ export default function InterfaceMapPage() {
   });
 
   const selectedLinkBindings = React.useMemo(() => {
-    if (!data?.bindings || !selectedLink) return [];
-    return data.bindings.filter((b) => b.interface_id === selectedLink.interfaceDbId);
-  }, [data?.bindings, selectedLink]);
+    if (!legacyData?.bindings || !selectedLink) return [];
+    return legacyData.bindings.filter((b) => b.interface_id === selectedLink.interfaceDbId);
+  }, [legacyData?.bindings, selectedLink]);
+  const selectedTargetInterface = selectedLink ? targetData?.interfaces.find((intf) => intf.id === selectedLink.interfaceDbId) : undefined;
+
+  // With the interface model, the address names the interface in view, so a reload or a shared link opens it again.
+  React.useEffect(() => {
+    if (!targetModel || focusInterfaceId) return;
+    const shown = selectedLink ? (selectedLink.interfaceReference || selectedLink.interfaceDbId) : null;
+    if (searchParams.get('focusInterfaceId') === shown) return;
+    const next = new URLSearchParams(searchParams);
+    if (shown) next.set('focusInterfaceId', shown); else next.delete('focusInterfaceId');
+    setSearchParams(next, { replace: true });
+  }, [targetModel, focusInterfaceId, selectedLink, searchParams, setSearchParams]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -524,7 +571,8 @@ export default function InterfaceMapPage() {
         const res = await api.get<{ items: InterfaceConnectionLinkSummary[] }>(
           `/interfaces/${selectedLink.interfaceDbId}/connection-links`,
           {
-            params: { environment },
+            // Every attachment: the links of all its bindings.
+            params: targetModel && attachment === 'all' ? {} : { environment: attachment },
           },
         );
         if (!cancelled) {
@@ -547,13 +595,13 @@ export default function InterfaceMapPage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedLink, environment]);
+  }, [selectedLink, attachment]);
 
   const lifecycleSelectValue = lifecycles.length > 0 ? lifecycles : ['active'];
 
   const headerActions = (
     <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 2, '& > *': { maxWidth: '100%' } }}>
-      <TextField
+      {targetModel ? <InstanceSelectionButton value={selection} onChange={setSelection} /> : <TextField
         select
         size="small"
         label={t('common.environment')}
@@ -574,7 +622,7 @@ export default function InterfaceMapPage() {
             {environmentLabel(t, option.value)}
           </MenuItem>
         ))}
-      </TextField>
+      </TextField>}
       <MultiChoiceField
         size="small"
         fullWidth={false}
@@ -590,7 +638,7 @@ export default function InterfaceMapPage() {
           const normalized = chosen.length > 0 ? chosen.map((option) => option.value) : ['active'];
           setLifecycles(normalized);
           const next = new URLSearchParams(searchParams);
-          next.set('environment', environment);
+          next.set('environment', attachment);
           next.set('lifecycles', normalized.join(','));
           setSearchParams(next, { replace: true });
         }}
@@ -696,12 +744,27 @@ export default function InterfaceMapPage() {
           <Stack spacing={2} alignItems="center">
             <CircularProgress size={32} />
             <Typography variant="body2" color="text.secondary">
-              {t('pages.interfaceMap.building', { env: environmentLabel(t, environment) })}
+              {attachment === 'all' ? t('pages.interfaceMap.buildingAll') : t('pages.interfaceMap.building', { env: environmentText })}
             </Typography>
           </Stack>
         </Box>
       )}
-      {!isLoading && isError && (
+      {technicalNeedsOne && (
+        <Alert severity="info" sx={{ mb: 2 }}>{t('pages.interfaceMap.technicalOneEnvironment')}</Alert>
+      )}
+      {technicalIgnores && (
+        <Alert severity="info" sx={{ mb: 2 }}>{t('pages.interfaceMap.technicalAttachmentOnly')}</Alert>
+      )}
+      {refused && (
+        <Alert
+          severity="warning"
+          action={<Button color="inherit" size="small" onClick={() => setSelection({})}>{t('components.interfaceSelection.clear')}</Button>}
+          sx={{ mb: 2 }}
+        >
+          {t('components.interfaceSelection.invalid')}
+        </Alert>
+      )}
+      {!isLoading && isError && !refused && (
         <Alert
           severity="error"
           action={<Button color="inherit" size="small" onClick={() => refetch()}>{t('common:buttons.retry')}</Button>}
@@ -723,7 +786,7 @@ export default function InterfaceMapPage() {
               : t('pages.interfaceMap.filtered', { ref: focus.data.interface_reference })}
         </Alert>
       )}
-      {!focusInterfaceId && !isLoading && !isError && filteredGraph.nodes.length === 0 && (
+      {!focusInterfaceId && !isLoading && !isError && (!targetModel || !!data) && filteredGraph.nodes.length === 0 && (
         <Alert severity="info" sx={{ mb: 2 }}>
           {t('pages.interfaceMap.empty')}
         </Alert>
@@ -828,6 +891,8 @@ export default function InterfaceMapPage() {
               onSelectLink={(id) => {
                 setSelectedLinkId(id);
                 setSelectedNodeId(null);
+                // A clicked link replaces the interface the address asked for, found or not.
+                if (targetModel) setFocusInterfaceId(null);
               }}
 	              onClearSelection={() => {
 	                setSelectedNodeId(null);
@@ -853,6 +918,8 @@ export default function InterfaceMapPage() {
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 1.5,
+                // With the interface model the panel scrolls: its instances push the connections below the fold.
+                ...(targetModel ? { minHeight: 0, overflowY: 'auto' } : {}),
               }}
             >
               <Stack direction="row" justifyContent="space-between" alignItems="center">
@@ -1054,10 +1121,11 @@ export default function InterfaceMapPage() {
                     <Typography variant="body2">{t('pages.interfaceMap.bindings', { count: selectedLink.bindingsCount })}</Typography>
                     <Typography variant="body2">{t('pages.interfaceMap.viaMiddleware', { value: selectedLink.hasMiddleware ? t('enums.yesNo.yes') : t('enums.yesNo.no') })}</Typography>
                   </Stack>
+                  {selectedTargetInterface && <TargetInterfaceInstances intf={selectedTargetInterface} />}
                   {selectedLinkBindings.length > 0 && (
                     <Stack spacing={0.5} sx={{ mt: 1 }}>
                       <Typography variant="subtitle2">
-	                        {t('pages.interfaceMap.endpointsEnv', { env: environmentLabel(t, environment) })}
+	                        {t('pages.interfaceMap.endpointsEnv', { env: environmentText })}
 	                      </Typography>
                       {selectedLinkBindings.map((binding) => {
                         const sourceApp = nodeById.get(binding.source_application_id)?.name || binding.source_application_id;
@@ -1095,7 +1163,7 @@ export default function InterfaceMapPage() {
 	                  )}
                   <Stack spacing={0.5} sx={{ mt: 1 }}>
                     <Typography variant="subtitle2">
-                      {t('pages.interfaceMap.infraConnections', { env: environmentLabel(t, environment) })}
+                      {t('pages.interfaceMap.infraConnections', { env: environmentText })}
                     </Typography>
                     {linkedConnectionsLoading && (
                       <Typography variant="body2" color="text.secondary">
@@ -1109,7 +1177,7 @@ export default function InterfaceMapPage() {
                     )}
                     {!linkedConnectionsLoading && !linkedConnectionsError && linkedConnections.length === 0 && (
                       <Typography variant="body2" color="text.secondary">
-                        {t('pages.interfaceMap.noInfra', { env: environmentLabel(t, environment) })}
+                        {t('pages.interfaceMap.noInfra', { env: environmentText })}
                       </Typography>
                     )}
                     {!linkedConnectionsLoading && linkedConnections.length > 0 && (

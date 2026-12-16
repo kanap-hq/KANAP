@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { compareEnvironments, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import { getRoleLabel } from '../InterfaceBindingsMatrix';
-import InstanceSummary, { StatusText } from './InstanceSummary';
+import InstanceSummary, { openedCellProps, openedCellSx, StatusText } from './InstanceSummary';
 import UsageSummary from './UsageSummary';
 import type { InstanceUsage, InterfaceInstanceRow, InterfaceInstancesRead } from './types';
 
@@ -20,6 +20,8 @@ export type InterfaceInstancesMatrixProps = {
   renderInstanceActions?: (instance: InterfaceInstanceRow) => React.ReactNode;
   renderCellAction?: RenderCellAction;
   renderGroupAction?: RenderGroupAction;
+  /** The instance the address opens on, marked and scrolled into view. */
+  openedInstanceId?: string | null;
 };
 
 const COLUMN = 220;
@@ -29,7 +31,7 @@ const smallSx = { fontSize: 12, lineHeight: 1.35 } as const;
 const stickySx = { position: 'sticky', left: 0, zIndex: 1, bgcolor: 'kanap.bg.primary', width: LEGS, minWidth: LEGS } as const;
 
 /** One column per interface instance, grouped by environment in the catalog's order; one row per leg, in the route's order. */
-export default function InterfaceInstancesMatrix({ data, renderInstanceActions, renderCellAction, renderGroupAction }: InterfaceInstancesMatrixProps) {
+export default function InterfaceInstancesMatrix({ data, renderInstanceActions, renderCellAction, renderGroupAction, openedInstanceId }: InterfaceInstancesMatrixProps) {
   const { t } = useTranslation(['it', 'common']);
   const legs = [...(data.legs ?? [])].sort((a, b) => a.order_index - b.order_index);
   const environments = [...new Set(data.instances.map((instance) => instance.environment))].sort(compareEnvironments);
@@ -54,7 +56,8 @@ export default function InterfaceInstancesMatrix({ data, renderInstanceActions, 
           </TableRow>
           <TableRow>
             {columns.map((instance) => (
-              <TableCell key={instance.id} sx={{ width: COLUMN, minWidth: COLUMN, verticalAlign: 'top' }}>
+              <TableCell key={instance.id} {...openedCellProps(instance.id === openedInstanceId)}
+                sx={{ width: COLUMN, minWidth: COLUMN, verticalAlign: 'top', ...openedCellSx }}>
                 <InstanceSummary instance={instance} all={data.instances} companies={data.effective_companies ?? []} actions={renderInstanceActions?.(instance)} />
               </TableCell>
             ))}
