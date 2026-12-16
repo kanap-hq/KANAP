@@ -64,6 +64,9 @@ const SHARING_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_LEG_NOT_FOUND: 'leg_gone', INTERFACE_SHARED_LEG_NOT_FOUND: 'shared_leg_gone', INTERFACE_SHARED_CONFIG_NOT_FOUND: 'shared_config_gone',
   // A half-interface created, changed or deleted for all (`change_interface_shared_definition`).
   INTERFACE_SHARED_LEG_IN_USE: 'shared_leg_in_use', INTERFACE_APPLICATION_NOT_FOUND: 'application_gone',
+  // A shared configuration and its network links, created, changed or deleted for all.
+  INTERFACE_SHARED_CONFIG_IN_USE: 'shared_config_in_use', INTERFACE_SHARED_LINK_TAKEN: 'shared_link_taken', INTERFACE_SHARING_LINK_PRIVATE: 'link_private',
+  INTERFACE_CONNECTION_NOT_FOUND: 'connection_gone', INTERFACE_CONNECTION_LINK_NOT_FOUND: 'link_gone', INTERFACE_INTEGRATION_TOOL_NOT_FOUND: 'application_gone',
 };
 /** Refusals said at the approval only: a value the card resolved is no longer offered (at a card, it is the person's value that is refused). */
 const APPROVAL_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {

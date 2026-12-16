@@ -116,7 +116,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
       + '`attach_binding` makes the binding of an instance on a shared leg (or its empty cell) use a shared configuration of that half-interface, named by its '
       + 'two deployments as in `change_interface_instances`. `detach_binding` (the instance by its environment) and `detach_leg` make a binding or a leg '
       + 'independent again: they keep their values and get copies of the network links; the shared ones stay for the others. Never ask the person for an id. '
-      + 'Changing a half-interface or a shared configuration for all stays on the Environments tab. The preview cannot be undone.',
+      + 'Changing a half-interface or a shared configuration for all is `change_interface_shared_definition`. The preview cannot be undone.',
   };
 
   constructor(

@@ -874,6 +874,61 @@ function testInterfaceSharedDefinitionCards() {
     'La interfaz ya no permite este cambio, así que no se ha modificado nada. Ahora hay interfaces que usan esta media interfaz: independice primero sus tramos.');
 }
 
+/** The cards of a shared configuration created, changed for all, deleted, and of one of its network links added or removed, in each language. */
+function testInterfaceSharedConfigCards() {
+  const operation = make(ChangeInterfaceSharedDefinitionAiMutationOperation);
+  const end = (application: string, environment: string) => ({ id: 'd', application, environment, name: null, companies: null, shared: false, alone: true });
+  const definition = { name: 'Feed', leg: 'extract', application: 'APP-1 - ERP', middleware: 'APP-2 - Hub', values: [] };
+  const base = { middleware_id: 'm', middleware_ref: 'APP-2', middleware_title: 'APP-2 - Hub', rights: { companies: false, connections: true }, values: {} };
+  const unused = { interfaces: 0, instances: 0, environments: 0, names: [] };
+  const scope = { interfaces: 2, instances: 3, environments: 1, names: ['INT-4 - Orders', 'INT-5 - Stock'], bindings: [1, 2] };
+  const card = (action: string, facts: Record<string, unknown>) => preview({ tool_name: 'change_interface_shared_definition', target_entity_type: 'applications',
+    current_values: { card: { ...base, action, facts: { definition, scope, confirm: true, config: { source: end('APP-1 - ERP', 'prod'), target: end('APP-2 - Hub', 'prod') }, ...facts } } } });
+  const text = (card: ReturnType<typeof preview>, language: 'fr' | 'de' | 'es') => String(operation.presentPreview(card, language).changes.interface_shared_definition.to);
+  const head = '\nConfiguration partagée : APP-1 - ERP · Prod → APP-2 - Hub · Prod.\nDemi-interface : « Feed » (Extraction, APP-1 - ERP via APP-2 - Hub).';
+  const tail = "\n\nL'approbation confirme les changements ci-dessus.\n\nKad ne peut pas annuler cette modification.";
+  const used = 'Employée par 2 interfaces, 3 instances dans 1 environnement : INT-4 - Orders (1 liaison), INT-5 - Stock (2 liaisons).';
+
+  const create = card('create_shared_config', { scope: unused, confirm: false, definition: { ...definition, values: [{ field: 'source_endpoint', value: { label: 'sftp://erp' } }] } });
+  assert.equal(summary(operation, create, 'fr'), "Création d'une configuration partagée de la demi-interface « Feed » via APP-2.");
+  assert.equal(text(create, 'fr'), `Employée par aucune interface.${head.replace('Configuration partagée', 'Nouvelle configuration partagée')}\n\nSes valeurs :\n`
+    + "- Point de terminaison source : sftp://erp\n\nLa créer ne rattache rien : une liaison l'emploie une fois rattachée à elle (« Utiliser une configuration partagée » "
+    + "dans l'onglet Environnements de l'interface).\n\nKad ne peut pas annuler cette modification.");
+  assert.match(text(create, 'de'), /^Von keiner Schnittstelle genutzt\.\nNeue gemeinsame Konfiguration: .+\n.+\n\nIhre Werte:\n- Quellendpunkt: sftp:\/\/erp\n\nDas Anlegen ordnet nichts zu: /);
+  assert.match(text(create, 'es'), /^No la usa ninguna interfaz\.\nNueva configuración compartida: .+\n.+\n\nSus valores:\n- Punto de conexión de origen: sftp:\/\/erp\n\nCrearla no vincula nada: /);
+
+  // A replacement: each interface with its bindings, the deployment before and after, the instances with a gap, the links to check.
+  const update = card('update_shared_config', { check: 1,
+    differences: [{ field: 'source_instance_id', before: { end: end('APP-1 - ERP', 'prod') }, after: { end: end('APP-1 - ERP', 'qa') } }],
+    gaps: { total: 1, rows: [{ interface: 'INT-4 - Orders', title: { environment: 'prod', name: null }, cross: true, outside: true }] } });
+  assert.equal(text(update, 'fr'), `${used}${head}\n\nModifications pour toutes les interfaces qui l'emploient :\n- Déploiement source : APP-1 - ERP · Prod → APP-1 - ERP · QA`
+    + "\n\nÉcarts d'environnement des instances qui l'emploient : 1\n- INT-4 - Orders · Prod : entre environnements, hors du rattachement de l'instance"
+    + `\n\nLiens réseau qui restent sur la configuration, à vérifier : 1${tail}`);
+  assert.equal(summary(operation, update, 'de'), 'Gemeinsame Konfiguration der Halbschnittstelle „Feed“ über APP-2 für alle Schnittstellen ändern, die sie nutzen.');
+  assert.match(text(update, 'de'), new RegExp('^Genutzt von 2 Schnittstellen, 3 Instanzen in 1 Umgebung: INT-4 - Orders \\(1 Bindung\\), INT-5 - Stock \\(2 Bindungen\\)\\.\\nGemeinsame Konfiguration: .+\\n.+\\n\\n'
+      + 'Änderungen für alle Schnittstellen, die sie nutzen:\\n- Quellbereitstellung: .+\\n\\nUmgebungsabweichungen der Instanzen, die sie nutzen: 1\\n'
+      + '- INT-4 - Orders · Prod: zwischen Umgebungen, außerhalb der Umgebung der Instanz\\n\\nNetzwerkverknüpfungen, die an der Konfiguration bleiben, zu prüfen: 1\\n\\n'));
+  assert.match(text(update, 'es'), /^Usada por 2 interfaces, 3 instancias en 1 entorno: INT-4 - Orders \(1 enlace\), INT-5 - Stock \(2 enlaces\)\.\n.+\n.+\n\nCambios para todas las interfaces que la usan:\n- Despliegue de origen: .+\n\nDiferencias de entorno de las instancias que la usan: 1\n/);
+
+  const remove = card('delete_shared_config', { scope: unused, links: { count: 1, names: ['CON-1 - Bus'] }, manual: 1 });
+  assert.equal(text(remove, 'fr'), `Employée par aucune interface.${head.replace('Configuration partagée', 'Configuration partagée supprimée')}\n\nLiens réseau supprimés avec elle : 1 (CON-1 - Bus)`
+    + `\n\nConnexions qui ne sont plus liées à une interface, de nouveau en risque manuel : 1${tail}`);
+  assert.match(text(remove, 'de'), /\nGelöschte gemeinsame Konfiguration: .+\n.+\n\nMit ihr gelöschte Netzwerkverknüpfungen: 1 \(CON-1 - Bus\)\n\n/);
+
+  const link = card('create_shared_link', { link: { name: 'CON-2 - Edge', notes: 'Daily' }, risk: ['manual', 'derived'] });
+  assert.equal(summary(operation, link, 'fr'), "Ajout d'un lien réseau à une configuration partagée de la demi-interface « Feed » via APP-2.");
+  assert.equal(text(link, 'fr'), `${used}${head}\n\nLien réseau ajouté pour toutes les liaisons qui l'emploient : CON-2 - Edge.\n\nNotes : Daily.`
+    + `\n\nMode de risque de la connexion : Manuel → Dérivé${tail}`);
+  assert.match(text(link, 'es'), /\n\nVínculo de red añadido para todos los enlaces que la usan: CON-2 - Edge\.\n\nNotas: Daily\.\n\nModo de riesgo de la conexión: Manual → Derivado\n\n/);
+  const unlink = card('delete_shared_link', { link: { name: 'CON-2 - Edge', notes: 'Daily' }, risk: ['derived', 'manual'] });
+  assert.match(text(unlink, 'de'), /\n\nNetzwerkverknüpfung, entfernt für alle Bindungen, die sie nutzen: CON-2 - Edge\.\n\nIhre Notizen werden nicht übernommen\.\n\nRisikomodus der Verbindung: Abgeleitet → Manuell\n\n/);
+  assert.match(text(unlink, 'fr'), /\n\nLien réseau retiré pour toutes les liaisons qui l'emploient : CON-2 - Edge\.\n\nSes notes ne sont pas reprises\.\n\nMode de risque de la connexion : Dérivé → Manuel\n\n/);
+  const failed = preview({ ...create, status: 'failed', error_message: 'The interface no longer allows this change, so nothing was changed.',
+    current_values: { ...create.current_values, interface_change_refusal: { kind: 'shared_config_taken' } } });
+  assert.equal(summary(operation, failed, 'es'), 'La interfaz ya no permite este cambio, así que no se ha modificado nada. '
+    + 'Otra configuración compartida de esta media interfaz usa ahora estos dos despliegues: modifíquela, o elija otros despliegues.');
+}
+
 function testVulnerabilityStateCards() {
   const operation = make(ChangeVulnerabilityStateAiMutationOperation);
   const example = (cve: string, version: string | null) => ({ cve_id: cve, technology: 'TEC-3', technology_name: 'PostgreSQL', version });
@@ -1961,6 +2016,7 @@ async function main() {
   testInterfaceInstanceCards();
   testInterfaceSharingCards();
   testInterfaceSharedDefinitionCards();
+  testInterfaceSharedConfigCards();
   testBudgetLineBulkEditCards();
   testApplicationBulkEditCards();
   testIncidentStateAndConfidentialityCards();

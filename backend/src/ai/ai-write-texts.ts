@@ -1790,8 +1790,38 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
 export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'application' | 'taken' | 'companies' | 'shared' | 'moved'
   | 'leg_shared' | 'leg_private' | 'leg_type' | 'sharing_application' | 'sharing_middleware' | 'middleware_unknown' | 'cell_middleware'
   | 'cell_application' | 'binding_shared' | 'other_definition' | 'configuration_application' | 'leg_gone' | 'shared_leg_gone' | 'shared_config_gone'
-  | 'binding_gone' | 'binding_private' | 'shared_leg_in_use' | 'application_gone' | 'catalog_value_retired' | 'shared_leg_taken';
+  | 'binding_gone' | 'binding_private' | 'shared_leg_in_use' | 'application_gone' | 'catalog_value_retired' | 'shared_leg_taken'
+  | 'shared_config_in_use' | 'shared_config_taken' | 'shared_link_taken' | 'link_private' | 'connection_gone' | 'link_gone';
 const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLanguage, string>> = {
+  shared_config_in_use: {
+    en: 'Interfaces now use this shared configuration: make their bindings independent first.',
+    fr: "Des interfaces emploient désormais cette configuration partagée : rendez d'abord leurs liaisons indépendantes.",
+    de: 'Schnittstellen nutzen jetzt diese gemeinsame Konfiguration: Machen Sie zuerst ihre Bindungen unabhängig.',
+    es: 'Ahora hay interfaces que usan esta configuración compartida: independice primero sus enlaces.',
+  },
+  shared_config_taken: {
+    en: 'Another shared configuration of this half-interface now uses these two deployments: change that one, or choose other deployments.',
+    fr: "Une autre configuration partagée de cette demi-interface emploie désormais ces deux déploiements : modifiez-la, ou choisissez d'autres déploiements.",
+    de: 'Eine andere gemeinsame Konfiguration dieser Halbschnittstelle nutzt jetzt diese beiden Bereitstellungen: Ändern Sie diese, oder wählen Sie andere Bereitstellungen.',
+    es: 'Otra configuración compartida de esta media interfaz usa ahora estos dos despliegues: modifíquela, o elija otros despliegues.',
+  },
+  shared_link_taken: {
+    en: 'The shared configuration is now linked to this connection.', fr: 'La configuration partagée est désormais liée à cette connexion.',
+    de: 'Die gemeinsame Konfiguration ist jetzt mit dieser Verbindung verknüpft.', es: 'La configuración compartida ya está vinculada a esta conexión.',
+  },
+  link_private: {
+    en: 'This network link belongs to one binding: remove it from that binding on the Environments tab of the interface.',
+    fr: "Ce lien réseau appartient à une seule liaison : retirez-le de cette liaison dans l'onglet Environnements de l'interface.",
+    de: 'Diese Netzwerkverknüpfung gehört zu einer einzigen Bindung: Entfernen Sie sie dort im Tab Umgebungen der Schnittstelle.',
+    es: 'Este vínculo de red pertenece a un solo enlace: retírelo de ese enlace en la pestaña Entornos de la interfaz.',
+  },
+  connection_gone: {
+    en: 'The connection no longer exists.', fr: "La connexion n'existe plus.", de: 'Die Verbindung existiert nicht mehr.', es: 'La conexión ya no existe.',
+  },
+  link_gone: {
+    en: 'The network link no longer exists: prepare the card again.', fr: "Le lien réseau n'existe plus : préparez de nouveau la carte.",
+    de: 'Die Netzwerkverknüpfung existiert nicht mehr: Bereiten Sie die Karte erneut vor.', es: 'El vínculo de red ya no existe: prepare de nuevo la tarjeta.',
+  },
   shared_leg_in_use: {
     en: 'Interfaces now use this half-interface: make their legs independent first.',
     fr: "Des interfaces emploient désormais cette demi-interface : rendez d'abord leurs tronçons indépendants.",
@@ -2323,8 +2353,9 @@ export function interfaceSharingCardText(language: AiWriteLanguage, card: Interf
     others, card.action === 'attach_leg' ? words.stayPrivate : null, card.confirm ? words.confirm : null, words.undo].filter(Boolean).join('\n\n');
 }
 
-/** The gestures on a half-interface itself, for every interface that uses it. */
-export type InterfaceSharedDefinitionAction = 'create_shared_leg' | 'update_shared_leg' | 'delete_shared_leg';
+/** The gestures on a half-interface itself, on a shared configuration and on its network links, for every interface that uses them. */
+export type InterfaceSharedDefinitionAction = 'create_shared_leg' | 'update_shared_leg' | 'delete_shared_leg'
+  | 'create_shared_config' | 'update_shared_config' | 'delete_shared_config' | 'create_shared_link' | 'delete_shared_link';
 
 const DEFINITION_ACTION_WORDS: Record<InterfaceSharedDefinitionAction, { en: [pending: string, done: string] } & Record<AiTranslatedWriteLanguage, string>> = {
   create_shared_leg: { en: ['create the half-interface {n} through {m}', 'Half-interface {n} through {m} created'],
@@ -2336,6 +2367,27 @@ const DEFINITION_ACTION_WORDS: Record<InterfaceSharedDefinitionAction, { en: [pe
   es: 'modificación de la media interfaz {n} mediante {m} para todas las interfaces que la usan' },
   delete_shared_leg: { en: ['delete the half-interface {n} through {m}', 'Half-interface {n} through {m} deleted'],
     fr: 'suppression de la demi-interface {n} via {m}', de: 'Halbschnittstelle {n} über {m} löschen', es: 'eliminación de la media interfaz {n} mediante {m}' },
+  create_shared_config: { en: ['create a shared configuration of the half-interface {n} through {m}', 'Shared configuration of the half-interface {n} through {m} created'],
+    fr: "création d'une configuration partagée de la demi-interface {n} via {m}", de: 'Gemeinsame Konfiguration der Halbschnittstelle {n} über {m} anlegen',
+    es: 'creación de una configuración compartida de la media interfaz {n} mediante {m}' },
+  update_shared_config: { en: ['change a shared configuration of the half-interface {n} through {m} for every interface that uses it',
+    'Shared configuration of the half-interface {n} through {m} changed for every interface that uses it'],
+  fr: "modification d'une configuration partagée de la demi-interface {n} via {m} pour toutes les interfaces qui l'emploient",
+  de: 'Gemeinsame Konfiguration der Halbschnittstelle {n} über {m} für alle Schnittstellen ändern, die sie nutzen',
+  es: 'modificación de una configuración compartida de la media interfaz {n} mediante {m} para todas las interfaces que la usan' },
+  delete_shared_config: { en: ['delete a shared configuration of the half-interface {n} through {m}', 'Shared configuration of the half-interface {n} through {m} deleted'],
+    fr: "suppression d'une configuration partagée de la demi-interface {n} via {m}", de: 'Gemeinsame Konfiguration der Halbschnittstelle {n} über {m} löschen',
+    es: 'eliminación de una configuración compartida de la media interfaz {n} mediante {m}' },
+  create_shared_link: { en: ['add a network link to a shared configuration of the half-interface {n} through {m}',
+    'Network link added to a shared configuration of the half-interface {n} through {m}'],
+  fr: "ajout d'un lien réseau à une configuration partagée de la demi-interface {n} via {m}",
+  de: 'Netzwerkverknüpfung zu einer gemeinsamen Konfiguration der Halbschnittstelle {n} über {m} hinzufügen',
+  es: 'adición de un vínculo de red a una configuración compartida de la media interfaz {n} mediante {m}' },
+  delete_shared_link: { en: ['remove a network link from a shared configuration of the half-interface {n} through {m}',
+    'Network link removed from a shared configuration of the half-interface {n} through {m}'],
+  fr: "retrait d'un lien réseau d'une configuration partagée de la demi-interface {n} via {m}",
+  de: 'Netzwerkverknüpfung aus einer gemeinsamen Konfiguration der Halbschnittstelle {n} über {m} entfernen',
+  es: 'retirada de un vínculo de red de una configuración compartida de la media interfaz {n} mediante {m}' },
 };
 
 /** The summary's action of a half-interface card; in English, `done` gives the sentence of an executed card. */
@@ -2376,38 +2428,81 @@ const DEFINITION_CARD_WORDS: Record<AiWriteLanguage, {
   },
 };
 
+/** What the card of a shared configuration or of its network links says besides the words of a half-interface. */
+const CONFIG_CARD_WORDS: Record<AiWriteLanguage, {
+  created: string; config: string; deleted: string; attaches: string; links: string; added: string; removed: string; notes: string; notesLost: string;
+  gaps: string; check: string; risk: string; modes: Record<string, string>; bindings: (count: number) => string;
+}> = {
+  en: { created: 'New shared configuration', config: 'Shared configuration', deleted: 'Shared configuration deleted',
+    attaches: 'Creating it attaches nothing: a binding uses it once attached to it ("Use a shared configuration" on the Environments tab of the interface).',
+    links: 'Network links deleted with it', added: 'Network link added for every binding that uses it', removed: 'Network link removed for every binding that uses it',
+    notes: 'Notes', notesLost: 'Its notes are not kept.', gaps: 'Environment gaps of the instances that use it', check: 'Network links that stay on the configuration, to check',
+    risk: 'Risk mode of the connection', modes: { manual: 'Manual', derived: 'Derived' }, bindings: (n) => `${n} binding${n === 1 ? '' : 's'}` },
+  fr: { created: 'Nouvelle configuration partagée', config: 'Configuration partagée', deleted: 'Configuration partagée supprimée',
+    attaches: "La créer ne rattache rien : une liaison l'emploie une fois rattachée à elle (« Utiliser une configuration partagée » dans l'onglet Environnements de l'interface).",
+    links: 'Liens réseau supprimés avec elle', added: "Lien réseau ajouté pour toutes les liaisons qui l'emploient", removed: "Lien réseau retiré pour toutes les liaisons qui l'emploient",
+    notes: 'Notes', notesLost: 'Ses notes ne sont pas reprises.', gaps: "Écarts d'environnement des instances qui l'emploient", check: 'Liens réseau qui restent sur la configuration, à vérifier',
+    risk: 'Mode de risque de la connexion', modes: { manual: 'Manuel', derived: 'Dérivé' }, bindings: (n) => `${n} liaison${n > 1 ? 's' : ''}` },
+  de: { created: 'Neue gemeinsame Konfiguration', config: 'Gemeinsame Konfiguration', deleted: 'Gelöschte gemeinsame Konfiguration',
+    attaches: 'Das Anlegen ordnet nichts zu: Eine Bindung nutzt sie erst, wenn sie ihr zugeordnet ist („Gemeinsame Konfiguration verwenden“ im Tab Umgebungen der Schnittstelle).',
+    links: 'Mit ihr gelöschte Netzwerkverknüpfungen', added: 'Netzwerkverknüpfung, hinzugefügt für alle Bindungen, die sie nutzen',
+    removed: 'Netzwerkverknüpfung, entfernt für alle Bindungen, die sie nutzen', notes: 'Notizen', notesLost: 'Ihre Notizen werden nicht übernommen.',
+    gaps: 'Umgebungsabweichungen der Instanzen, die sie nutzen', check: 'Netzwerkverknüpfungen, die an der Konfiguration bleiben, zu prüfen',
+    risk: 'Risikomodus der Verbindung', modes: { manual: 'Manuell', derived: 'Abgeleitet' }, bindings: (n) => `${n} ${n === 1 ? 'Bindung' : 'Bindungen'}` },
+  es: { created: 'Nueva configuración compartida', config: 'Configuración compartida', deleted: 'Configuración compartida eliminada',
+    attaches: 'Crearla no vincula nada: un enlace la usa una vez vinculado a ella («Usar una configuración compartida» en la pestaña Entornos de la interfaz).',
+    links: 'Vínculos de red eliminados con ella', added: 'Vínculo de red añadido para todos los enlaces que la usan', removed: 'Vínculo de red retirado para todos los enlaces que la usan',
+    notes: 'Notas', notesLost: 'Sus notas no se conservan.', gaps: 'Diferencias de entorno de las instancias que la usan', check: 'Vínculos de red que se quedan en la configuración, por revisar',
+    risk: 'Modo de riesgo de la conexión', modes: { manual: 'Manual', derived: 'Derivado' }, bindings: (n) => `${n} enlace${n === 1 ? '' : 's'}` },
+};
+
 /**
- * The card of a gesture on a half-interface; every name already in the person's language. It starts with its scope (the
- * interfaces named, the rest counted), then the half-interface, then what the gesture writes.
+ * The card of a gesture on a half-interface, a shared configuration or one of its network links; every name already in the
+ * person's language. It starts with its scope (the interfaces named, the rest counted), then the resource, then what the gesture writes.
  */
 export type InterfaceSharedDefinitionCardText = {
   action: InterfaceSharedDefinitionAction; name: string; leg: string; application: string; middleware: string;
-  scope: { interfaces: number; instances: number; environments: number; names: string[] };
+  /** `bindings`: for a configuration, the bindings of each interface named that use it. */
+  scope: { interfaces: number; instances: number; environments: number; names: string[]; bindings?: number[] };
   /** create: its values; update: each value changed, before and after; delete: its configurations (named up to a cap) and their links. */
   values?: Array<{ field: string; value: string | null }>; differences?: Array<{ field: string; before: string | null; after: string | null }>;
   configs?: { total: number; rows: string[] }; links?: SharingLinks; manual?: number; confirm: boolean;
+  /** A configuration: its deployments; the instances whose path gains an environment gap; its links kept on a replacement; a link added or removed and its connection's risk mode. */
+  config?: { source: string; target: string }; gaps?: { total: number; rows: Array<{ instance: string; cross: boolean; outside: boolean }> }; check?: number;
+  link?: { name: string; notes: string | null }; risk?: string[] | null;
 };
 
 export function interfaceSharedDefinitionCardText(language: AiWriteLanguage, card: InterfaceSharedDefinitionCardText): string {
   const words = DEFINITION_CARD_WORDS[language];
+  const config = CONFIG_CARD_WORDS[language];
   const sharing = SHARING_CARD_WORDS[language];
   const colon = listColon(language);
   const text = escapeMarkdownLabel;
-  const named = (names: string[], total: number) => [...names.map(text), ...(total > names.length ? [sharing.more(total - names.length)] : [])].join(', ');
+  const named = (names: string[], total: number) => [...names, ...(total > names.length ? [sharing.more(total - names.length)] : [])].join(', ');
+  const users = card.scope.names.map((name, i) => `${text(name)}${card.scope.bindings?.[i] ? ` (${config.bindings(card.scope.bindings[i])})` : ''}`);
   const scope = card.scope.interfaces
-    ? labelled(language, words.scope(card.scope.interfaces, card.scope.instances, card.scope.environments), named(card.scope.names, card.scope.interfaces)) : words.unused;
-  const label = { create_shared_leg: sharing.newDefinition, update_shared_leg: sharing.definition, delete_shared_leg: words.deleted }[card.action];
-  const head = labelled(language, label, `${quoted(language, text(card.name))} (${text(card.leg)}, ${text(card.application)} ${sharing.through} ${text(card.middleware)})`);
+    ? labelled(language, words.scope(card.scope.interfaces, card.scope.instances, card.scope.environments), named(users, card.scope.interfaces)) : words.unused;
+  const label = { create_shared_leg: sharing.newDefinition, delete_shared_leg: words.deleted }[card.action as string] ?? sharing.definition;
+  const definition = labelled(language, label, `${quoted(language, text(card.name))} (${text(card.leg)}, ${text(card.application)} ${sharing.through} ${text(card.middleware)})`);
+  const head = card.config ? `${labelled(language, { create_shared_config: config.created, delete_shared_config: config.deleted }[card.action as string] ?? config.config,
+    `${text(card.config.source)} → ${text(card.config.target)}`)}\n${definition}` : definition;
   const lines = (rows: string[]) => rows.map((row) => `- ${row}`).join('\n');
-  const body = card.action === 'create_shared_leg'
-    ? `${words.values}${colon}\n${lines((card.values ?? []).map((row) => `${text(row.field)}${colon} ${text(row.value ?? sharing.none)}`))}`
-    : card.action === 'update_shared_leg'
-      ? `${words.forAll}${colon}\n${lines((card.differences ?? []).map((row) => `${text(row.field)}${colon} ${text(row.before ?? sharing.none)} → ${text(row.after ?? sharing.none)}`))}`
-      : card.configs?.total ? `${words.configs}${colon} ${card.configs.total}\n${lines(card.configs.rows.map(text))}${card.configs.total > card.configs.rows.length
-        ? `\n- ${sharing.more(card.configs.total - card.configs.rows.length)}` : ''}` : words.noConfig;
-  const links = card.links?.count ? `${words.links}${colon} ${card.links.count}${card.links.names ? ` (${card.links.names.map(text).join(', ')})` : ''}` : null;
-  return [`${scope}\n${head}`, body, card.action === 'create_shared_leg' ? words.attaches : null, links,
-    card.manual ? `${CHANGE_CARD_WORDS[language].manual}${colon} ${card.manual}` : null, card.confirm ? sharing.confirm : null, sharing.undo].filter(Boolean).join('\n\n');
+  const values = `${words.values}${colon}\n${lines((card.values ?? []).map((row) => `${text(row.field)}${colon} ${text(row.value ?? sharing.none)}`))}`;
+  const changes = `${words.forAll}${colon}\n${lines((card.differences ?? []).map((row) => `${text(row.field)}${colon} ${text(row.before ?? sharing.none)} → ${text(row.after ?? sharing.none)}`))}`;
+  const capped = (title: string, list: { total: number; rows: string[] } | undefined) => (list?.total ? `${title}${colon} ${list.total}\n${lines(list.rows.map(text))}${list.total > list.rows.length
+    ? `\n- ${sharing.more(list.total - list.rows.length)}` : ''}` : null);
+  const links = (title: string) => (card.links?.count ? `${title}${colon} ${card.links.count}${card.links.names ? ` (${card.links.names.map(text).join(', ')})` : ''}` : null);
+  const link = card.link ? [labelled(language, card.action === 'create_shared_link' ? config.added : config.removed, text(card.link.name)),
+    card.link.notes ? (card.action === 'create_shared_link' ? labelled(language, config.notes, text(card.link.notes)) : config.notesLost) : null,
+    card.risk ? `${config.risk}${colon} ${config.modes[card.risk[0]]} → ${config.modes[card.risk[1]]}` : null] : [];
+  const body = {
+    create_shared_leg: [values, words.attaches], update_shared_leg: [changes], delete_shared_leg: [capped(words.configs, card.configs) ?? words.noConfig, links(words.links)],
+    create_shared_config: [values, config.attaches], update_shared_config: [changes, capped(config.gaps, card.gaps && { total: card.gaps.total, rows: card.gaps.rows.map((row) => `${row.instance}${colon} ${
+      [row.cross ? INSTANCE_CARD_WORDS[language].cross : null, row.outside ? INSTANCE_CARD_WORDS[language].outside : null].filter(Boolean).join(', ')}`) }), card.check ? `${config.check}${colon} ${card.check}` : null],
+    delete_shared_config: [links(config.links)], create_shared_link: link, delete_shared_link: link,
+  }[card.action];
+  return [`${scope}\n${head}`, ...body, card.manual ? `${CHANGE_CARD_WORDS[language].manual}${colon} ${card.manual}` : null,
+    card.confirm ? sharing.confirm : null, sharing.undo].filter(Boolean).join('\n\n');
 }
 
 // ---------------------------------------------------------------------------------------------
