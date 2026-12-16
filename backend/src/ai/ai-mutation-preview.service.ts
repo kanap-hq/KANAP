@@ -23,10 +23,11 @@ import { AiMutationPreview } from './ai-mutation-preview.entity';
 import { AiPolicyService, isRightRefusalMessage } from './ai-policy.service';
 import { LEGACY_GLPI_TICKETING_PROVIDER_KEY } from './control-plane/providers/provider-constants';
 import { AiMutationOperationRegistry } from './mutation/ai-mutation-operation.registry';
-import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview, AiPreviewExecutionRefusal, runAfterExecutionRollback } from './mutation/ai-mutation-operation.types';
+import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview, AiPreviewExecutionRefusal, AiPreviewExecutionRetry, runAfterExecutionRollback } from './mutation/ai-mutation-operation.types';
 import { dataAccessRefusalMessage, mapDatabaseError } from '../common/filters/database-error.mapping';
 import { isBudgetOperationRunning } from '../spend/budget-locks';
 import { isDocumentRevisionConflict } from '../knowledge/document-revision-conflict';
+import { interfacePreviewRequiredMessage } from './mutation/ai-interface-change';
 import { assertUnscopedDataAccess } from '../data-access/reserved-operations';
 import { assertLinesEditable } from '../data-access/line-write-checks';
 import { isReservedAiMutation } from './mutation/ai-mutation-reserved';
@@ -1385,7 +1386,7 @@ export class AiMutationPreviewService {
         // preview stays pending and can be approved again, with a plain message instead of
         // the database's. Its plan does not move.
         const transient = mapDatabaseError(error);
-        if (transient && (transient.code === 'busy' || transient.code === 'retry')) {
+        if ((transient && (transient.code === 'busy' || transient.code === 'retry')) || error instanceof AiPreviewExecutionRetry) {
           preview.error_message = PREVIEW_DATA_BUSY_MESSAGE;
           return this.toPreviewDto(await repo.save(preview), await this.languageOf(context));
         }
@@ -1400,10 +1401,11 @@ export class AiMutationPreviewService {
       if (error instanceof AiPreviewExecutionRefusal) preview.current_values = { ...(preview.current_values ?? {}), ...error.kept };
       preview.status = 'failed';
       preview.approved_at = new Date();
-      // A document written by someone else meanwhile: said in the person's words, never the API's.
+      // A document written by someone else meanwhile: said in the person's words, never the API's; so is
+      // a route change of an interface only the screen's preview makes (IF08f).
       preview.error_message = isDocumentRevisionConflict(error)
         ? PREVIEW_DOCUMENT_CHANGED_MESSAGE
-        : dataAccessRefusalMessage(error) ?? (error?.message || 'Preview execution failed.');
+        : interfacePreviewRequiredMessage(error) ?? dataAccessRefusalMessage(error) ?? (error?.message || 'Preview execution failed.');
       const saved = await repo.save(preview);
       const dto = this.toPreviewDto(saved, await this.languageOf(context));
       const followUps = await this.advanceMutationPlanAfterPreview(context, saved);
