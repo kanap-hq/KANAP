@@ -33,7 +33,7 @@ import {
   type KeptInterfaceInstance,
 } from '../interface-instance-selection';
 import { readApplicationInterfaces } from '../interface-application-read';
-import type { SharedLegFilter } from '../interface-read-query';
+import { interfaceQueryInvalid, type SharedLegFilter } from '../interface-read-query';
 import { readInterfaceMap, type InterfaceMap } from '../interface-map-read';
 import {
   assertInterfaceUsageReader,
@@ -279,12 +279,13 @@ export class InterfacesListService extends InterfacesBaseService {
   /**
    * The interfaces of the current tenant matching the quick search and the grid's filter model.
    * `list` and `listIds` both start from it, so the rows and the prev/next ids always agree.
+   * `flowIds` are the interfaces the flow column filters keep (`flowFilterIds`, always read: a flow filter has no SQL here).
    * `keptInterfaceIds` (target projection with an instance or a half-interface filter, `targetRows`) keeps only these
    * interfaces, by id, and `leftOutIds` (the half-interface filter `none`) leaves these out.
    */
   private buildFilteredQuery(
-    repo: Repository<InterfaceEntity>, q: string | undefined, filters: any, keptInterfaceIds?: string[], leftOutIds?: string[],
-    flowIds: Partial<Record<FlowField, string[]>> = {},
+    repo: Repository<InterfaceEntity>, q: string | undefined, filters: any, flowIds: Partial<Record<FlowField, string[]>>,
+    keptInterfaceIds?: string[], leftOutIds?: string[],
   ): SelectQueryBuilder<InterfaceEntity> {
     const qb = repo.createQueryBuilder('i');
     qb.leftJoin('applications', 'sa', 'sa.id = i.source_application_id AND sa.tenant_id = i.tenant_id');
@@ -371,6 +372,13 @@ export class InterfacesListService extends InterfacesBaseService {
     const fields = (['integration_pattern', 'data_format'] as const).filter((field) => filters && typeof filters === 'object' && field in filters);
     if (!fields.length) return out;
     assertSetFilterModes(filters, SUPPORTS_EXCLUDE);
+    // A code is text: a date or number model would convert every code of the workspace.
+    for (const field of fields) {
+      const models = [filters[field], ...(Array.isArray(filters[field]?.conditions) ? filters[field].conditions : [])];
+      if (models.some((model) => ['date', 'number'].includes(model?.filterType))) {
+        throw interfaceQueryInvalid(field, `The ${field} column takes a text or set filter.`);
+      }
+    }
     const [{ tenant_id: tenantId }] = await mg.query('SELECT app_current_tenant() AS tenant_id');
     const ids: string[] = (await mg.query('SELECT i.id::text AS id FROM interfaces i WHERE i.tenant_id = $1', [tenantId])).map((row: { id: string }) => row.id);
     const codes = await readFlowCodes(mg, tenantId ?? '', ids);
@@ -427,7 +435,7 @@ export class InterfacesListService extends InterfacesBaseService {
     const { q, filters } = parsePagination(query);
     const target = await this.targetRows(mg, opts.usageReader.tenantId, selection, '', opts.sharedLeg);
     if (target.interfaceIds?.length === 0) return [];
-    const rows = await this.buildFilteredQuery(repo, q, filters, target.interfaceIds, target.leftOutIds, await this.flowFilterIds(mg, filters)).select('i.id', 'id').getRawMany<{ id: string }>();
+    const rows = await this.buildFilteredQuery(repo, q, filters, await this.flowFilterIds(mg, filters), target.interfaceIds, target.leftOutIds).select('i.id', 'id').getRawMany<{ id: string }>();
     return rows.map((row) => row.id);
   }
 
@@ -500,7 +508,7 @@ export class InterfacesListService extends InterfacesBaseService {
     const tenantId = opts?.usageReader?.tenantId ?? '';
     const target = selection ? await this.targetRows(mg, tenantId, selection, sort.field, opts?.sharedLeg) : null;
     if (target?.interfaceIds?.length === 0) return { items: [], total: 0, page, limit };
-    const qb = this.buildFilteredQuery(repo, q, filters, target?.interfaceIds, target?.leftOutIds, await this.flowFilterIds(mg, filters));
+    const qb = this.buildFilteredQuery(repo, q, filters, await this.flowFilterIds(mg, filters), target?.interfaceIds, target?.leftOutIds);
     qb.addSelect('sa.name', 'source_name');
     qb.addSelect('ta.name', 'target_name');
     qb.addSelect('bp.name', 'business_process_name');
@@ -632,7 +640,7 @@ export class InterfacesListService extends InterfacesBaseService {
     // The kept instances only for an instance filter or a sort on a counter (no column filter reads them).
     const target = selection ? await this.targetRows(mg, tenantId, selection, sort.field, opts?.sharedLeg) : null;
     if (target?.interfaceIds?.length === 0) return { ids: [], refs: [], total: 0 };
-    const qb = this.buildFilteredQuery(repo, q, filters, target?.interfaceIds, target?.leftOutIds, await this.flowFilterIds(mg, filters))
+    const qb = this.buildFilteredQuery(repo, q, filters, await this.flowFilterIds(mg, filters), target?.interfaceIds, target?.leftOutIds)
       .select('i.id', 'id').addSelect('i.interface_reference', 'ref');
     if (opts?.interfaceIds) qb.andWhere('i.id = ANY(CAST(:restrictedIds AS uuid[]))', { restrictedIds: opts.interfaceIds });
     const total = await qb.clone().getCount();

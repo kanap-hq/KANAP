@@ -162,6 +162,14 @@ async function run() {
     assert.deepEqual(flowPage.items[0].integration_pattern, ['soap_webservice', 'rest_api_sync']);
     assert.deepEqual(flowPage.items[0].data_format, ['xml', 'csv']);
     await assert.rejects(() => names({ data_format: { ...set('json'), mode: 'exclude' } }), /cannot exclude/);
+    // A code is text: a date or number model, alone or in a combined one, is a refused query.
+    for (const [field, model] of [['data_format', { filterType: 'date', type: 'equals', dateFrom: '2026-01-01' }],
+      ['integration_pattern', { filterType: 'number', type: 'greaterThan', filter: 3 }],
+      ['data_format', { filterType: 'text', operator: 'OR', conditions: [{ filterType: 'text', type: 'contains', filter: 'x' },
+        { filterType: 'number', type: 'blank' }] }]] as const) {
+      await assert.rejects(() => svc.list(query({ [field]: model }), opts),
+        (err: any) => err?.getStatus?.() === 400 && err.getResponse()?.code === 'INTERFACE_QUERY_INVALID' && err.getResponse()?.params?.field === field);
+    }
     await assert.rejects(() => names({ middleware: { ...set(bridge.ref), mode: 'exclude' } }), /cannot exclude/);
 
     // Two values return both.

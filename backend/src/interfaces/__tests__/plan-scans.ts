@@ -104,8 +104,8 @@ export async function assertNoScanPerRow(tenantId: string, statements: Statement
 }
 
 /**
- * Keeps the planner's statistics of `tables` as they are until the release it returns, which tells how many analyses
- * ran meanwhile (0 expected). Autovacuum skips an ANALYZE whose lock it cannot take at once; this lock (share update
+ * Keeps the planner's statistics of `tables` as they are until the release it returns (call it in a `finally`; once
+ * is enough), which tells how many analyses ran meanwhile (0 expected). Autovacuum skips an ANALYZE whose lock it cannot take at once; this lock (share update
  * exclusive, on a connection of its own outside the pool) blocks no read or write, and an ANALYZE run by hand waits for
  * the release. Without it, autovacuum may refresh the statistics after a bulk write, even between a read and its
  * replay, which then proves the plan of fresh statistics.
@@ -114,6 +114,8 @@ export async function holdStatistics(tables: readonly string[]): Promise<() => P
   // The driver's own library, outside its pool: a connection of the pool held here would keep it busy.
   const { Client } = (dataSource.driver as any).postgres;
   const client = new Client({ connectionString: process.env.DATABASE_URL });
+  // A connection lost while held (the server restarted, or ended it) must not end the process as an unhandled error.
+  client.on('error', (error: Error) => console.error(`statistics hold: ${error.message}`));
   await client.connect();
   const analyses = async () => {
     await client.query('SELECT pg_stat_clear_snapshot()');
@@ -124,10 +126,15 @@ export async function holdStatistics(tables: readonly string[]): Promise<() => P
   await client.query("SET LOCAL lock_timeout = '60s'");
   await client.query(`LOCK TABLE ${tables.join(', ')} IN SHARE UPDATE EXCLUSIVE MODE`);
   const before = await analyses();
-  return async () => {
-    const after = await analyses();
-    await client.query('COMMIT');
-    await client.end();
-    return after - before;
-  };
+  let released: Promise<number> | null = null;
+  // Once only: a `finally` may call it again after the count was read.
+  return () => (released ??= (async () => {
+    try {
+      const after = await analyses();
+      await client.query('COMMIT');
+      return after - before;
+    } finally {
+      await client.end();
+    }
+  })());
 }

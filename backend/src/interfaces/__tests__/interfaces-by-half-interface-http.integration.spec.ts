@@ -297,6 +297,13 @@ async function shapes() {
   // A half-interface whose interfaces are all left out has no group.
   const stock = await invariants('q=stock');
   assert.deepEqual([stock.groups.items, stock.groups.total, stock.out], [[], 0, { '(none)': [refs.stock] }]);
+  // A filter on a flow code keeps the same interfaces in the groups as in the list: csv through a half-interface, json
+  // through a private leg.
+  const format = (code: string) => `filters=${encodeURIComponent(JSON.stringify({ data_format: { filterType: 'set', values: [code] } }))}`;
+  assert.deepEqual((await invariants(format('csv'))).out,
+    { 'Alpha extract': sorted([refs.orders, refs.invoices]), 'beta load': sorted([refs.orders, refs.archive]), '(none)': [] });
+  assert.deepEqual((await invariants(format('json'))).out,
+    { 'Alpha extract': [refs.invoices], 'beta load': [refs.archive], '(none)': sorted([refs.stock, refs.payroll]) });
   // The groups take the half-interface filter too: the other half-interfaces of its interfaces.
   const ofBeta = await get(`/interfaces/half-interfaces?environment=qa&shared_leg_id=${w.beta}`);
   assert.deepEqual([ofBeta.items.map((g: any) => [g.name, g.interface_count]), ofBeta.without_half_interface_count, ofBeta.interface_count],

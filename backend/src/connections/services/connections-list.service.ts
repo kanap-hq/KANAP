@@ -179,11 +179,9 @@ export async function readLinkRows(mg: EntityManager, tenantId: string, connecti
   const links: StoredConnectionLink[] = await mg.query(`SELECT x.id, x.connection_id, x.notes, x.interface_binding_id, x.shared_config_id
     FROM interface_connection_links x WHERE x.tenant_id = $1 AND x.connection_id = $2`, [tenantId, connectionId]);
   const ids = (values: unknown[]) => [...new Set(values.filter(Boolean))];
-  const byId = async (sql: string, values: unknown[]) => {
-    const wanted = ids(values);
-    return new Map<string, Record<string, any>>((wanted.length ? await mg.query(sql, [tenantId, wanted]) : [])
-      .map((row: Record<string, any>) => [row.id, row]));
-  };
+  // Each read runs even for no id: as many statements whatever the links of the connection are made of.
+  const byId = async (sql: string, values: unknown[]) => new Map<string, Record<string, any>>(
+    (await mg.query(sql, [tenantId, ids(values)])).map((row: Record<string, any>) => [row.id, row]));
   const bindingsBy = (where: string, values: unknown[]) => byId(`SELECT b.id, b.interface_id, b.interface_instance_id, b.environment,
       b.interface_leg_id, b.shared_config_id, b.status, b.source_endpoint, b.target_endpoint,
       b.source_instance_id::text AS source_instance_id, b.target_instance_id::text AS target_instance_id

@@ -80,7 +80,7 @@ import { InterfacesService } from '../services';
 import { InterfacesListService, readHistoricalMapRows } from '../services/interfaces-list.service';
 import { seedRoute, services } from './interface-instance.fixtures';
 import { applicationAsBefore, historicalAsBefore } from './application-read-before';
-import { assertNoScanPerRow, holdStatistics, type Statement } from './plan-scans';
+import { assertNoScanPerRow, holdStatistics, MODEL_TABLES, type Statement } from './plan-scans';
 import { readLinkRows } from '../../connections/services/connections-list.service';
 import { connectionLinkUsagesSql } from '../../interface-connection-links/connection-link-usages';
 import { InterfaceBindingsManagementService } from '../services/interface-bindings.service';
@@ -741,110 +741,120 @@ async function volume() {
   // selection's SQL nor a joined aggregate. The times are printed, not bounded.
   // Held until the stale reads are proven: autovacuum would analyze the bulk write within a minute.
   const release = await holdStatistics(STATISTICS_TABLES);
-  await bulkVolume(VOLUME - 30, 'a');
-  // 300 restrictions of another workspace written after the statistics: a read of the companies for each interface or
-  // instance would scan them each time.
-  await seed(w.tenantId, async (runner) => {
-    await runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city) SELECT $1, 'Restriction ' || g, 'FR', 'Brest'
-      FROM generate_series(1, 300) g`, [w.tenantId]);
-    await runner.query(`INSERT INTO interface_companies (tenant_id, interface_id, company_id)
-      SELECT $1, $2, id FROM companies WHERE tenant_id = $1 AND name LIKE 'Restriction %'`, [w.tenantId, w.route.id]);
-  });
-  // 1,000 half-interfaces nobody uses, written after the statistics: a read of the definitions for each leg would scan
-  // them each time.
-  await seed(w.volume, (runner) => runner.query(`INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id,
-      middleware_application_id, trigger_type, integration_pattern, data_format)
-    SELECT $1, 'Unused ' || g, sl.leg_type, sl.business_application_id, sl.middleware_application_id, sl.trigger_type, sl.integration_pattern,
-           sl.data_format FROM interface_shared_legs sl CROSS JOIN generate_series(1, 1000) g WHERE sl.tenant_id = $1 AND sl.id = $2`, [w.volume, leg]));
-  const volumeIds: string[] = (await seed(w.volume, (runner) => runner.query('SELECT id FROM interfaces WHERE tenant_id = $1', [w.volume])))
-    .map((row: { id: string }) => row.id);
-  const filter = 'environment=prod&used_environment=prod';
-  const reads: Array<[string, string]> = [
-    ['list', `/interfaces?view=usages&${filter}`], ['list by usages, page 3', `/interfaces?view=usages&${filter}&sort=usage_count:DESC&page=3&limit=50`],
-    ['ids', `/interfaces/ids?view=usages&${filter}`], ['map', '/interfaces/map?view=usages&used_environment=prod'],
-    ['file', `/interface-files/export?format=csv&language=en&${filter}`],
-    ['half-interface configurations', `/interface-shared-legs/${leg}/configurations`], ['half-interface usages', `/interface-shared-legs/${leg}/usages`],
-    ['by company', `/interfaces?view=usages&companies=${randomUUID()}`], ['by application', `/interfaces/by-application/${hub}?view=usages&${filter}`],
-    ['by application without view', `/interfaces/by-application/${hub}`], ['map without view', '/interfaces/map?environment=prod'],
-    ['links of the connection', `/connections/${connection}/interface-links`], ['links of the connection with view', `/connections/${connection}/interface-links?view=usages`],
-    ['connection links of an interface', `/interfaces/${volumeIds[0]}/connection-links`],
-    ['list by a flow code', `/interfaces?filters=${encodeURIComponent(JSON.stringify({ integration_pattern: { filterType: 'set', values: ['batch'] } }))}`],
-    ['list by a flow code with view', `/interfaces?view=usages&filters=${encodeURIComponent(JSON.stringify({ data_format: { filterType: 'text', type: 'contains', filter: 's' } }))}`],
-  ];
-  // Measured and printed, not held to the proof: the assistant's reads still run the selection's SQL.
-  const measured: Array<[string, string | ((mg: EntityManager) => Promise<unknown>)]> = [
-    ['assistant: attachments of a page', (mg) => readKeptInstanceEnvironments(mg, w.volume, parseInterfaceInstanceSelection({ environment: 'prod' }),
-      volumeIds.slice(0, 50))],
-    ['assistant: interfaces by used environment', (mg) => aggregateInterfaceInstances(mg, w.volume,
-      parseInterfaceInstanceSelection({ environment: 'prod' }), volumeIds, 'used_environment')],
-    // Today's form (without view) of the detail of an interface; the connection links of an interface with view.
-    ['detail without view', `/interfaces/${volumeIds[0]}`], ['connection links of an interface with view', `/interfaces/${volumeIds[0]}/connection-links?view=usages`],
-    // The map without view filtered on a company: `interface_effective_company_ids` for each interface, unseen by the proof.
-    ['map without view, a company', `/interfaces/map?environment=prod&companies=${randomUUID()}`],
-  ];
-  const report = async (stage: string) => {
-    const out: Record<string, string> = {};
-    for (const [name, read] of measured) {
-      captured = [];
-      const started = Date.now();
-      const status = typeof read === 'string'
-        ? await call('GET', read, person, undefined, 120_000).then((res) => String(res.status), (error) => `no answer (${error?.name})`)
-        : await seed(w.volume, (runner) => read(runner.manager)).then(() => 'read');
-      const ms = Date.now() - started;
-      const statements = captured;
-      captured = null;
-      const plan = await assertNoScanPerRow(w.volume, statements, name).catch(() => 'a scan per row');
-      out[name] = `${ms} ms, ${status}; ${plan}`;
-    }
-    console.log(`  ${stage}, measured: ${JSON.stringify(out, null, 1)}`);
-  };
-  const probed = async (stage: string, names = reads.map(([name]) => name)) => {
-    const out: Record<string, string> = {};
-    const failures: string[] = [];
-    for (const [name, path] of reads.filter(([read]) => names.includes(read))) {
-      captured = [];
-      const started = Date.now();
-      const res = await call('GET', path, person);
-      const ms = Date.now() - started;
-      const statements = captured;
-      captured = null;
-      const file = name === 'file' && res.status === 400 && res.body?.code === 'INTERFACE_FILE_TOO_LARGE';
-      assert.ok(res.status === 200 || file, `${stage} ${name}: ${res.status} ${res.text.slice(0, 200)}`);
-      if (name.startsWith('list') || name === 'ids') assert.equal(res.body.total, VOLUME, `${stage} ${name}`);
-      if (name === 'half-interface usages') assert.equal(res.body.usage_count, VOLUME, `${stage} ${name}`);
-      if (name === 'by company') assert.equal(res.body.total, 0, `${stage} ${name}`);
-      if (name.startsWith('by application')) assert.equal(res.body.items.length, VOLUME, `${stage} ${name}`);
-      if (name === 'map without view') assert.equal(res.body.interfaces.length, VOLUME, `${stage} ${name}`);
-      if (name === 'links of the connection') assert.equal(res.body.items.length, VOLUME, `${stage} ${name}`);
-      if (name === 'links of the connection with view') assert.equal(res.body.usage_count, VOLUME, `${stage} ${name}`);
-      if (name === 'connection links of an interface') assert.equal(res.body.items.length, 1, `${stage} ${name}`);
-      // No aggregate joined to the list, and the selection's SQL never run: read by id (`readKeptInterfaceInstances`).
-      const texts = statements.map(([sql]) => sql);
-      assert.ok(!texts.some((sql) => /GROUP BY p\.tenant_id, p\.interface_id|count\(DISTINCT sl\.id\)|MATERIALIZED \(SELECT p\./.test(sql)), `${stage} ${name}`);
-      assert.ok(!texts.some((sql) => sql.includes(SELECTION_SQL)), `${stage} ${name}: the selection's SQL`);
-      let plan: string;
-      try {
-        plan = await assertNoScanPerRow(w.volume, statements, `${stage} ${name}`);
-      } catch (error) {
-        failures.push((error as Error).message);
-        plan = 'a scan per row';
+  try {
+    await bulkVolume(VOLUME - 30, 'a');
+    // 300 restrictions of another workspace written after the statistics: a read of the companies for each interface or
+    // instance would scan them each time.
+    await seed(w.tenantId, async (runner) => {
+      await runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city) SELECT $1, 'Restriction ' || g, 'FR', 'Brest'
+        FROM generate_series(1, 300) g`, [w.tenantId]);
+      await runner.query(`INSERT INTO interface_companies (tenant_id, interface_id, company_id)
+        SELECT $1, $2, id FROM companies WHERE tenant_id = $1 AND name LIKE 'Restriction %'`, [w.tenantId, w.route.id]);
+    });
+    // 1,000 half-interfaces nobody uses, written after the statistics: a read of the definitions for each leg would scan
+    // them each time.
+    await seed(w.volume, (runner) => runner.query(`INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id,
+        middleware_application_id, trigger_type, integration_pattern, data_format)
+      SELECT $1, 'Unused ' || g, sl.leg_type, sl.business_application_id, sl.middleware_application_id, sl.trigger_type, sl.integration_pattern,
+             sl.data_format FROM interface_shared_legs sl CROSS JOIN generate_series(1, 1000) g WHERE sl.tenant_id = $1 AND sl.id = $2`, [w.volume, leg]));
+    const volumeIds: string[] = (await seed(w.volume, (runner) => runner.query('SELECT id FROM interfaces WHERE tenant_id = $1', [w.volume])))
+      .map((row: { id: string }) => row.id);
+    const filter = 'environment=prod&used_environment=prod';
+    const reads: Array<[string, string]> = [
+      ['list', `/interfaces?view=usages&${filter}`], ['list by usages, page 3', `/interfaces?view=usages&${filter}&sort=usage_count:DESC&page=3&limit=50`],
+      ['ids', `/interfaces/ids?view=usages&${filter}`], ['map', '/interfaces/map?view=usages&used_environment=prod'],
+      ['file', `/interface-files/export?format=csv&language=en&${filter}`],
+      ['file of a half-interface', `/interface-files/export?format=csv&language=en&shared_leg_id=${leg}`],
+      ['file without half-interface', '/interface-files/export?format=csv&language=en&shared_leg_id=none'],
+      ['file of a search', '/interface-files/export?format=csv&language=en&q=Bulk'],
+      ['half-interface configurations', `/interface-shared-legs/${leg}/configurations`], ['half-interface usages', `/interface-shared-legs/${leg}/usages`],
+      ['by company', `/interfaces?view=usages&companies=${randomUUID()}`], ['by application', `/interfaces/by-application/${hub}?view=usages&${filter}`],
+      ['by application without view', `/interfaces/by-application/${hub}`], ['map without view', '/interfaces/map?environment=prod'],
+      ['links of the connection', `/connections/${connection}/interface-links`], ['links of the connection with view', `/connections/${connection}/interface-links?view=usages`],
+      ['connection links of an interface', `/interfaces/${volumeIds[0]}/connection-links`],
+      ['list by a flow code', `/interfaces?filters=${encodeURIComponent(JSON.stringify({ integration_pattern: { filterType: 'set', values: ['batch'] } }))}`],
+      ['list by a flow code with view', `/interfaces?view=usages&filters=${encodeURIComponent(JSON.stringify({ data_format: { filterType: 'text', type: 'contains', filter: 's' } }))}`],
+    ];
+    // Measured and printed, not held to the proof: the assistant's reads still run the selection's SQL.
+    const measured: Array<[string, string | ((mg: EntityManager) => Promise<unknown>)]> = [
+      ['assistant: attachments of a page', (mg) => readKeptInstanceEnvironments(mg, w.volume, parseInterfaceInstanceSelection({ environment: 'prod' }),
+        volumeIds.slice(0, 50))],
+      ['assistant: interfaces by used environment', (mg) => aggregateInterfaceInstances(mg, w.volume,
+        parseInterfaceInstanceSelection({ environment: 'prod' }), volumeIds, 'used_environment')],
+      // Today's form (without view) of the detail of an interface; the connection links of an interface with view.
+      ['detail without view', `/interfaces/${volumeIds[0]}`], ['connection links of an interface with view', `/interfaces/${volumeIds[0]}/connection-links?view=usages`],
+      // The map without view filtered on a company: `interface_effective_company_ids` for each interface, unseen by the proof.
+      ['map without view, a company', `/interfaces/map?environment=prod&companies=${randomUUID()}`],
+    ];
+    const report = async (stage: string) => {
+      const out: Record<string, string> = {};
+      for (const [name, read] of measured) {
+        captured = [];
+        const started = Date.now();
+        const status = typeof read === 'string'
+          ? await call('GET', read, person, undefined, 120_000).then((res) => String(res.status), (error) => `no answer (${error?.name})`)
+          : await seed(w.volume, (runner) => read(runner.manager)).then(() => 'read');
+        const ms = Date.now() - started;
+        const statements = captured;
+        captured = null;
+        const plan = await assertNoScanPerRow(w.volume, statements, name).catch(() => 'a scan per row');
+        out[name] = `${ms} ms, ${status}; ${plan}`;
       }
-      out[name] = `${ms} ms${file ? ' (file too large)' : ''}; ${plan}`;
-    }
-    console.log(`  ${stage}: ${JSON.stringify(out, null, 1)}`);
-    assert.deepEqual(failures, [], stage);
-  };
-  await probed(`${VOLUME} interfaces, statistics taken before them`);
-  await report(`${VOLUME} interfaces, statistics taken before them`);
-  assert.equal(await release(), 0, 'statistics refreshed during the stale reads');
-  await analyzed();
-  await probed(`${VOLUME} interfaces, fresh statistics`);
-  await report(`${VOLUME} interfaces, fresh statistics`);
-  await rewrittenAsBefore(w.volume, person);
-  await sameAsBefore(w.volume, person, ['', filter, 'environment=qa', `app_instance_id=${hubInstance}`],
-    ['usage_count:DESC', 'shared_leg_count:ASC', 'name:ASC']);
-  await bulkVolume(10_000 - VOLUME, 'b');
-  await probed('10,000 interfaces, statistics of 4,000', ['file']);
+      console.log(`  ${stage}, measured: ${JSON.stringify(out, null, 1)}`);
+    };
+    const probed = async (stage: string, names = reads.map(([name]) => name)) => {
+      const out: Record<string, string> = {};
+      const failures: string[] = [];
+      for (const [name, path] of reads.filter(([read]) => names.includes(read))) {
+        captured = [];
+        const started = Date.now();
+        // A read that does not answer is named.
+        const res = await call('GET', path, person).catch((error) => assert.fail(`${stage} ${name}: no answer (${error?.name}: ${error?.message})`));
+        const ms = Date.now() - started;
+        const statements = captured;
+        captured = null;
+        const file = name.startsWith('file') && res.status === 400 && res.body?.code === 'INTERFACE_FILE_TOO_LARGE';
+        assert.ok(res.status === 200 || file, `${stage} ${name}: ${res.status} ${res.text.slice(0, 200)}`);
+        if (name.startsWith('list') || name === 'ids') assert.equal(res.body.total, VOLUME, `${stage} ${name}`);
+        if (name === 'half-interface usages') assert.equal(res.body.usage_count, VOLUME, `${stage} ${name}`);
+        if (name === 'by company') assert.equal(res.body.total, 0, `${stage} ${name}`);
+        if (name.startsWith('by application')) assert.equal(res.body.items.length, VOLUME, `${stage} ${name}`);
+        if (name === 'map without view') assert.equal(res.body.interfaces.length, VOLUME, `${stage} ${name}`);
+        if (name === 'links of the connection') assert.equal(res.body.items.length, VOLUME, `${stage} ${name}`);
+        if (name === 'links of the connection with view') assert.equal(res.body.usage_count, VOLUME, `${stage} ${name}`);
+        if (name === 'connection links of an interface') assert.equal(res.body.items.length, 1, `${stage} ${name}`);
+        // No aggregate joined to the list, and the selection's SQL never run: read by id (`readKeptInterfaceInstances`).
+        const texts = statements.map(([sql]) => sql);
+        assert.ok(!texts.some((sql) => /GROUP BY p\.tenant_id, p\.interface_id|count\(DISTINCT sl\.id\)|MATERIALIZED \(SELECT p\./.test(sql)), `${stage} ${name}`);
+        assert.ok(!texts.some((sql) => sql.includes(SELECTION_SQL)), `${stage} ${name}: the selection's SQL`);
+        let plan: string;
+        try {
+          // The file reads the half-interfaces of its legs and configurations: a scan of them per row counts too.
+          plan = await assertNoScanPerRow(w.volume, statements, `${stage} ${name}`,
+            name.startsWith('file') ? { tables: [...MODEL_TABLES, 'interface_shared_legs'] } : {});
+        } catch (error) {
+          failures.push((error as Error).message);
+          plan = 'a scan per row';
+        }
+        out[name] = `${ms} ms${file ? ' (file too large)' : ''}; ${plan}`;
+      }
+      console.log(`  ${stage}: ${JSON.stringify(out, null, 1)}`);
+      assert.deepEqual(failures, [], stage);
+    };
+    await probed(`${VOLUME} interfaces, statistics taken before them`);
+    await report(`${VOLUME} interfaces, statistics taken before them`);
+    assert.equal(await release(), 0, 'statistics refreshed during the stale reads');
+    await analyzed();
+    await probed(`${VOLUME} interfaces, fresh statistics`);
+    await report(`${VOLUME} interfaces, fresh statistics`);
+    await rewrittenAsBefore(w.volume, person);
+    await sameAsBefore(w.volume, person, ['', filter, 'environment=qa', `app_instance_id=${hubInstance}`],
+      ['usage_count:DESC', 'shared_leg_count:ASC', 'name:ASC']);
+    await bulkVolume(10_000 - VOLUME, 'b');
+    await probed('10,000 interfaces, statistics of 4,000', ['file']);
+  } finally {
+    await release();
+  }
 }
 
 const TECHNICAL = ['status', 'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name', 'authentication_mode', 'monitoring_url',
