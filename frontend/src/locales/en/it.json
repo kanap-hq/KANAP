@@ -1156,7 +1156,7 @@
         },
         "lifecycleStates": {
           "title": "Lifecycle statuses",
-          "description": "Shared lifecycle options for applications, deployments, interfaces, interface instances, interface bindings, and servers.",
+          "description": "Shared lifecycle options for applications, deployments, interfaces, interface bindings, and servers.",
           "usage": "Apps, interfaces & servers / Status"
         },
         "interfaceProtocols": {
@@ -2905,13 +2905,11 @@
       },
       "layers": {
         "title": "Layers",
-        "description": "Document up to three ordered legs. Each leg needs one source and one destination (server or entity).",
         "resetLayers": "Reset layers",
         "addLayer": "Add layer",
         "saveLayers": "Save layers",
         "saving": "Saving…",
         "saveFirst": "Save the connection first to add layers.",
-        "noLayers": "No layers yet. Add reverse proxies, firewalls, or hops as legs (max 3).",
         "layer": "Layer {{index}}",
         "remove": "Remove",
         "order": "Order",

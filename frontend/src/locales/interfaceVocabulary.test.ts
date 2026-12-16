@@ -18,11 +18,12 @@ function valuesOf(language: Language): Array<[string, string]> {
     .flatMap(([file, bundle]) => strings(bundle).map(([key, text]): [string, string] => [`${file.slice(5, -5)}:${key}`, text]));
 }
 
+// Compound and prepositional forms ("instance of the application", "Instanz der Anwendung").
 const APPLICATION_INSTANCE: Record<Language, RegExp> = {
-  en: /\b(application|app) instances?\b/i,
-  fr: /\binstances? d['’]applications?\b/i,
-  de: /anwendungsinstanz/i,
-  es: /\binstancias? de (la )?aplicaci[oó]n\b/i,
+  en: /\b(application|app) instances?\b|\binstances? of (the |an? |this |its )?(applications?|apps?)\b/i,
+  fr: /\binstances? (d['’]|de l['’]|des |d['’]une |de cette )applications?\b/i,
+  de: /anwendungsinstanz|\binstanz(en)? (der|einer|dieser|ihrer) anwendung/i,
+  es: /\binstancias? de (la |las |una |esta )?aplicaci[oó]n(es)?\b/i,
 };
 
 // Any segment: an interface has legs. German compounds included ("Schnittstellensegment").
@@ -33,12 +34,10 @@ const SEGMENT: Record<Language, RegExp> = {
   es: /\bsegmentos?\b/i,
 };
 
-// Segments that are not part of an interface: a network segment, and the hops of a connection.
+// Segments that are not part of an interface: a network segment.
 const SEGMENT_EXCEPTIONS = [
   'admin:auditLogs.fields.networkSegments',
   'it:pages.connectionMap.networkSegment',
-  'it:workspace.connection.layers.description',
-  'it:workspace.connection.layers.noLayers',
 ];
 
 describe('interface model vocabulary', () => {

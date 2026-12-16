@@ -1156,7 +1156,7 @@
         },
         "lifecycleStates": {
           "title": "Estados del ciclo de vida",
-          "description": "Opciones de ciclo de vida compartidas por aplicaciones, despliegues, interfaces, instancias de interfaz, enlaces de interfaz y servidores.",
+          "description": "Opciones de ciclo de vida compartidas por aplicaciones, despliegues, interfaces, enlaces de interfaz y servidores.",
           "usage": "Aplicaciones, interfaces y servidores / Estado"
         },
         "interfaceProtocols": {
@@ -2905,13 +2905,11 @@
       },
       "layers": {
         "title": "Capas",
-        "description": "Documente hasta tres segmentos ordenados. Cada segmento necesita un origen y un destino (servidor o entidad).",
         "resetLayers": "Restablecer capas",
         "addLayer": "Añadir capa",
         "saveLayers": "Guardar capas",
         "saving": "Guardando…",
         "saveFirst": "Guarde primero la conexión para añadir capas.",
-        "noLayers": "Aún no hay capas. Añada reverse proxies, firewalls o saltos como segmentos (máx. 3).",
         "layer": "Capa {{index}}",
         "remove": "Eliminar",
         "order": "Orden",

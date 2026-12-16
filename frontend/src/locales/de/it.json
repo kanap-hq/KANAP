@@ -1156,7 +1156,7 @@
         },
         "lifecycleStates": {
           "title": "Lebenszyklus-Status",
-          "description": "Gemeinsame Lebenszyklus-Optionen für Anwendungen, Bereitstellungen, Schnittstellen, Schnittstelleninstanzen, Schnittstellen-Bindungen und Server.",
+          "description": "Gemeinsame Lebenszyklus-Optionen für Anwendungen, Bereitstellungen, Schnittstellen, Schnittstellen-Bindungen und Server.",
           "usage": "Anwendungen, Schnittstellen und Server / Status"
         },
         "interfaceProtocols": {
@@ -2905,13 +2905,11 @@
       },
       "layers": {
         "title": "Schichten",
-        "description": "Dokumentieren Sie bis zu drei geordnete Abschnitte. Jeder Abschnitt benötigt eine Quelle und ein Ziel (Server oder Entität).",
         "resetLayers": "Schichten zurücksetzen",
         "addLayer": "Schicht hinzufügen",
         "saveLayers": "Schichten speichern",
         "saving": "Wird gespeichert…",
         "saveFirst": "Speichern Sie zuerst die Verbindung, um Schichten hinzuzufügen.",
-        "noLayers": "Noch keine Schichten. Fügen Sie Reverse Proxys, Firewalls oder Hops als Abschnitte hinzu (max. 3).",
         "layer": "Schicht {{index}}",
         "remove": "Entfernen",
         "order": "Reihenfolge",

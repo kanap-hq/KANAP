@@ -1156,7 +1156,7 @@
         },
         "lifecycleStates": {
           "title": "Statuts du cycle de vie",
-          "description": "Options de cycle de vie partagées par les applications, les déploiements, les interfaces, les instances d'interface, les liaisons d'interface et les serveurs.",
+          "description": "Options de cycle de vie partagées par les applications, les déploiements, les interfaces, les liaisons d'interface et les serveurs.",
           "usage": "Applications, interfaces et serveurs / Statut"
         },
         "interfaceProtocols": {
@@ -2905,13 +2905,11 @@
       },
       "layers": {
         "title": "Couches",
-        "description": "Documentez jusqu'à trois segments ordonnés. Chaque segment nécessite une source et une destination (serveur ou entité).",
         "resetLayers": "Réinitialiser les couches",
         "addLayer": "Ajouter une couche",
         "saveLayers": "Enregistrer les couches",
         "saving": "Enregistrement…",
         "saveFirst": "Enregistrez d'abord la connexion pour ajouter des couches.",
-        "noLayers": "Aucune couche pour le moment. Ajoutez des reverse proxies, des pare-feu ou des sauts en tant que segments (max. 3).",
         "layer": "Couche {{index}}",
         "remove": "Supprimer",
         "order": "Ordre",
