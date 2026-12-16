@@ -3,7 +3,7 @@ import type { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
 import { parsePagination } from '../common/pagination';
 import { readMiddlewareLegInventory, type MiddlewareLegLine } from '../interfaces/interface-application-read';
-import { instanceSelection, interfaceQueryInvalid } from '../interfaces/interface-read-query';
+import { instanceSelection, interfaceQueryInvalid, wholeNumber } from '../interfaces/interface-read-query';
 import { readInterfaceUsageImpact } from '../interfaces/interface-usage-impact';
 import { assertInterfaceUsageReader, ENVIRONMENTS, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 
@@ -122,17 +122,6 @@ export async function listSharedLegs(mg: EntityManager, reader: InterfaceUsageRe
 }
 
 const INVENTORY_LIMIT = 50;
-
-/** A whole number of `field` from `min` (`fallback` when absent). */
-function wholeNumber(query: Query, field: string, fallback: number, min: number, max = Number.MAX_SAFE_INTEGER): number {
-  const raw = query?.[field];
-  if (raw === undefined || raw === '') return fallback;
-  const value = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : NaN;
-  if (!Number.isSafeInteger(value) || value < min || value > max) {
-    throw interfaceQueryInvalid(field, `${field} takes a whole number from ${min}${max < Number.MAX_SAFE_INTEGER ? ` to ${max}` : ''}.`);
-  }
-  return value;
-}
 
 /**
  * The "Legs" inventory of a middleware application (`middleware_application_id`, required), a page at a time

@@ -967,6 +967,7 @@
       "cross_target_environment": "Passage vers",
       "app_instance_role": "Rôle du déploiement",
       "application_role": "Rôle de l'application",
+      "shared_leg_id": "Demi-interface",
       "applicationCategories": "Catégories d'application",
       "applies_to_leg_id": "S'applique au segment",
       "areas_of_expertise": "Domaines d'expertise",

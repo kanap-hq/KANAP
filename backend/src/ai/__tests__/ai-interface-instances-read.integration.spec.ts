@@ -147,6 +147,28 @@ async function testSelection(h: Harness, runner: QueryRunner, w: Awaited<ReturnT
   const values: any = await h.tools.execute(c, 'get_filter_values', { entity_type: 'interfaces', fields: ['used_environment'] });
   assert.deepEqual(values.values.used_environment, ['prod', 'pre_prod', 'qa', 'test', 'dev', 'sandbox']);
 
+  // The half-interface its legs use, by exact name whatever its case, [null] for none, with the instance selection; its values.
+  const [shared] = await runner.query('SELECT id, name FROM interface_shared_legs WHERE tenant_id = $1', [w.tenantId]);
+  assert.deepEqual(refs(await list({ half_interface: [shared.name.toUpperCase()] })), ['INT-31']);
+  assert.deepEqual(refs(await list({ half_interface: [null] })), ['INT-32', 'INT-33', 'INT-34']);
+  assert.deepEqual(refs(await list({ half_interface: [null], environment: ['qa'] })), ['INT-32']);
+  assert.equal((await aggregate('lifecycle', { half_interface: [null] })).total, 3, 'the groups keep the same interfaces');
+  const nowhere = await list({ half_interface: ['Nowhere'] });
+  assert.deepEqual([nowhere.total, nowhere.half_interface_note], [0, 'half_interface "Nowhere" names no half-interface: no interface is kept.']);
+  const several = await list({ half_interface: [shared.name, 'Nowhere'] });
+  assert.deepEqual([several.status, several.filters_ignored, several.total], ['invalid_filter_value', ['half_interface'], 0]);
+  const halfValues: any = await h.tools.execute(c, 'get_filter_values', { entity_type: 'interfaces', fields: ['half_interface'] });
+  assert.deepEqual(halfValues.values.half_interface, [shared.name, null]);
+  // A name two half-interfaces carry keeps the interfaces of each, and says so without an id.
+  await runner.query(`INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type,
+    integration_pattern, data_format) SELECT tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type,
+    integration_pattern, data_format FROM interface_shared_legs WHERE tenant_id = $1 AND id = $2`, [w.tenantId, shared.id]);
+  const homonyms = await list({ half_interface: [shared.name] });
+  assert.deepEqual(refs(homonyms), ['INT-31']);
+  assert.match(homonyms.half_interface_note, /names 2 half-interfaces \(through .+ for .+; through .+ for .+\): the interfaces of each are kept\./);
+  assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}-/.test(homonyms.half_interface_note), 'no id');
+  await runner.query('DELETE FROM interface_shared_legs WHERE tenant_id = $1 AND name = $2 AND id <> $3', [w.tenantId, shared.name, shared.id]);
+
   // Without the right on applications: refused, in the list and the groups.
   const without = ctx(runner, w.tenantId, await person(runner, w.tenantId, 'Budget', ['budget']));
   const forbidden = (error: any) => error?.getStatus?.() === 403;

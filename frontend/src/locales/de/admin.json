@@ -967,6 +967,7 @@
       "cross_target_environment": "Übergang nach",
       "app_instance_role": "Rolle der Bereitstellung",
       "application_role": "Rolle der Anwendung",
+      "shared_leg_id": "Halbschnittstelle",
       "applicationCategories": "Anwendungskategorien",
       "applies_to_leg_id": "Gilt für Abschnitt",
       "areas_of_expertise": "Fachgebiete",

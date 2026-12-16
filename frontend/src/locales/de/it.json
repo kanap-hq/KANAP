@@ -3969,7 +3969,8 @@
       "crossing": "Wechsel zwischen Umgebungen",
       "counted": "Gezählt über die Instanzen, die das Menü Instanzen behält",
       "invalid": "Diese Auswahl von Instanzen kann nicht gelesen werden.",
-      "linksWithheld": "Die Datei enthält keine Netzwerkverbindung: Ihr Zugriff umfasst die Infrastruktur nicht."
+      "linksWithheld": "Die Datei enthält keine Netzwerkverbindung: Ihr Zugriff umfasst die Infrastruktur nicht.",
+      "halfInterfaceInvalid": "Dieser Filter nach Halbschnittstelle kann nicht gelesen werden."
     },
     "interfaceFileImport": {
       "title": "Schnittstellendatei importieren",

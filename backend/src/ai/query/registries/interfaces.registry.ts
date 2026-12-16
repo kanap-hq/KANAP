@@ -311,6 +311,25 @@ const INTERFACE_INSTANCE_FIELDS: Record<string, AiFilterFieldDef> = {
   },
 };
 
+/**
+ * The half-interface filter of the list (`sharedLegFilter`), by name: the executors pass it to the list as its
+ * `sharedLeg`, never as a column. Its values are the names its group reads, null for an interface without one.
+ */
+export const HALF_INTERFACE_FIELD = 'half_interface';
+const HALF_INTERFACE: AiFilterFieldDef = {
+  ai: HALF_INTERFACE_FIELD,
+  grid: HALF_INTERFACE_FIELD,
+  type: 'set',
+  description: 'A half-interface (a leg shared through a middleware) one of the interface\'s legs uses, by its exact name (values from get_filter_values). '
+    + 'A name several half-interfaces carry keeps the interfaces of each, and the answer says so. [null] keeps the interfaces none of whose legs '
+    + 'uses one. One value.',
+  dynamic: true,
+  discoverable: true,
+  sortable: false,
+  groupable: false,
+  aliases: ['half_interfaces', 'shared_leg'],
+};
+
 /** The filters that select interface instances (`interfaceInstanceSelection`), by the server's names. */
 export const INTERFACE_INSTANCE_SELECTION_FIELDS = Object.keys(INTERFACE_INSTANCE_FIELDS);
 
@@ -331,11 +350,21 @@ export const interfacesTargetRegistry: AiEntityFilterRegistry = {
         + 'for the companies one of its instances runs for, use interface_instance_companies.',
     },
     ...INTERFACE_INSTANCE_FIELDS,
+    [HALF_INTERFACE_FIELD]: HALF_INTERFACE,
   },
-  // The values of the instance companies are the companies of the interfaces (get_filter_values); no group.
+  // The values of the instance companies are the companies of the interfaces (get_filter_values), those of the
+  // half-interface the names of the definitions the legs use; no group (two half-interfaces may share a name).
   aggregate: {
     ...interfacesRegistry.aggregate,
-    groupFields: { ...interfacesRegistry.aggregate.groupFields, interface_instance_companies: interfacesRegistry.aggregate.groupFields.companies },
+    groupFields: {
+      ...interfacesRegistry.aggregate.groupFields,
+      interface_instance_companies: interfacesRegistry.aggregate.groupFields.companies,
+      [HALF_INTERFACE_FIELD]: {
+        expression: 'sl_g.name',
+        joins: ['LEFT JOIN interface_legs l_g ON l_g.tenant_id = i.tenant_id AND l_g.interface_id = i.id AND l_g.shared_leg_id IS NOT NULL',
+          'LEFT JOIN interface_shared_legs sl_g ON sl_g.tenant_id = l_g.tenant_id AND sl_g.id = l_g.shared_leg_id'],
+      },
+    },
   },
   sortFields: {
     ...interfacesRegistry.sortFields,
