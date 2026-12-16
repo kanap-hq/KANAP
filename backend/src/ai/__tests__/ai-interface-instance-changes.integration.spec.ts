@@ -36,10 +36,11 @@ const OFF = 'Interface instances are not turned on in this workspace, so nothing
 const STALE = 'The interface changed since this card was prepared, so nothing was changed. Ask Kad for a new card.';
 const REFUSED = 'The interface no longer allows this change, so nothing was changed.';
 const BUSY = 'The data this change writes was busy with another operation, so nothing was changed. Approve it again in a moment.';
+const READ_RIGHT = 'You no longer have the right to read the companies or the connections this card names, so nothing was changed.';
 const SHARED = 'The extract binding of this instance uses a shared configuration or a shared leg: it is changed on the Environments tab of the interface; nothing was prepared.';
 
 type Role = 'member' | 'reader' | 'full' | 'contributor';
-type Harness = { app: any; dataSource: DataSource; tools: any; previews: any; operation: any; changes: any; features: { INTERFACE_TARGET_MODEL: boolean } };
+type Harness = { app: any; dataSource: DataSource; tools: any; previews: any; operation: any; changes: any; policy: any; features: { INTERFACE_TARGET_MODEL: boolean } };
 type Seed = {
   tenantId: string; otherRef: string; ref: string; interfaceId: string; users: Record<Role, string>; roles: Record<Role, string>;
   apps: Record<'erp' | 'hub' | 'warehouse', string>; appIds: string[]; deployments: Record<string, string>;
@@ -154,7 +155,7 @@ async function createHarness(): Promise<Harness> {
   return {
     app, dataSource: app.get(DataSource), tools: app.get(AiToolRegistry), previews: app.get(AiMutationPreviewService),
     operation: app.get(ChangeInterfaceInstancesAiMutationOperation, { strict: false }), features: Features,
-    changes: app.get(InterfaceChangesService, { strict: false }),
+    changes: app.get(InterfaceChangesService, { strict: false }), policy: app.get(require('../ai-policy.service').AiPolicyService, { strict: false }),
   };
 }
 
@@ -457,6 +458,111 @@ async function testSwitchOff(harness: Harness) {
   });
 }
 
+/** A write of the screen through the commands, as the person: its preview, then its application with the fingerprint. */
+async function screenWrite(harness: Harness, ctx: any, command: Record<string, unknown>) {
+  const { interfaceChangeReader } = require('../mutation/ai-interface-change');
+  const reader = await interfaceChangeReader(harness.policy, ctx);
+  const preview = await harness.changes.preview({ command }, reader, { manager: ctx.manager });
+  assert.deepEqual(preview.blockers ?? [], [], 'the screen write is allowed');
+  await harness.changes.apply({ command, fingerprint: preview.fingerprint }, reader, { manager: ctx.manager });
+}
+
+/** Review 1: the leg a card writes is promoted to a shared leg (`promote_leg`) before its approval: refused in a sentence, nothing written nor audited. */
+async function testLegSharedAfterCard(harness: Harness) {
+  for (const action of ['create_binding', 'update_binding']) {
+    await withSeed(harness, async (runner, seed) => {
+      await seedInstance(runner, seed, 'prod', 'Main', action === 'create_binding' ? [fullPath[0]] : fullPath);
+      const ctx = context(seed, runner);
+      const preview = await card(harness, ctx, action === 'create_binding'
+        ? { action, interface: seed.ref, environment: 'prod', leg: 'load', source: { application: seed.apps.hub }, target: { application: seed.apps.warehouse } }
+        : { action, interface: seed.ref, environment: 'prod', leg: 'load', target: { application: seed.apps.warehouse, environment: 'qa' } });
+      const [leg] = await runner.query(`SELECT id FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 AND leg_type = 'load'`, [seed.tenantId, seed.interfaceId]);
+      await screenWrite(harness, ctx, { operation: 'promote_leg', interface_leg_id: leg.id });
+      const before = await state(runner, seed);
+      const failed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
+      assert.deepEqual([failed.status, failed.error_message], ['failed',
+        `${REFUSED} This binding now uses a shared configuration or a shared leg: change it on the Environments tab of the interface.`], action);
+      assert.deepEqual(await state(runner, seed), before, `${action}: nothing written nor audited`);
+    });
+  }
+}
+
+/** Review 2: an instance left without a binding goes with any write (the commands' cleanup): the card says it, it is read again, and the creation says it too. */
+async function testOrphanInstances(harness: Harness) {
+  await withSeed(harness, async (runner, seed) => {
+    await seedInstance(runner, seed, 'prod', 'Main', [fullPath[0]]);
+    await seedInstance(runner, seed, 'qa', null, []);
+    const ctx = context(seed, runner);
+    const rename = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', name: 'North' });
+    assert.match(textOf(rename), /\n\nInstances without a binding, removed with this change: QA$/);
+    const done = await harness.previews.executePreview(ctx, rename.preview_id) as any;
+    assert.equal(done.status, 'executed', done.error_message);
+    assert.deepEqual((await audited(runner, seed, rename.preview_id)).map((row: any) => [row.table_name, row.action]),
+      [['interface_instances', 'delete'], ['interface_instances', 'update']]);
+
+    const created = await card(harness, ctx, { action: 'create_instance', interface: seed.ref, environment: 'qa', bindings: [{ leg: 'extract',
+      source: { application: seed.apps.erp }, target: { application: seed.apps.hub } }] });
+    assert.ok(!/without a binding/.test(textOf(created)));
+    // A neighbour without a binding appears after both cards: each refuses.
+    const other = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', lifecycle: 'retired' });
+    await seedInstance(runner, seed, 'test', 'Empty', []);
+    const before = await state(runner, seed);
+    for (const preview of [created, other]) {
+      const failed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
+      assert.deepEqual([failed.status, failed.error_message], ['failed', STALE]);
+    }
+    assert.deepEqual(await state(runner, seed), before);
+    const said = await card(harness, ctx, { action: 'create_instance', interface: seed.ref, environment: 'qa', bindings: [{ leg: 'extract',
+      source: { application: seed.apps.erp }, target: { application: seed.apps.hub } }] });
+    assert.match(textOf(said), /\n\nInstances without a binding, removed with this change: Test "Empty"$/);
+  });
+}
+
+/** Review 3: an update that changes nothing is refused; only what changes is said. */
+async function testUpdateWithoutChange(harness: Harness) {
+  await withSeed(harness, async (runner, seed) => {
+    await seedInstance(runner, seed, 'prod', 'Main', [fullPath[0]]);
+    const ctx = context(seed, runner);
+    await ensureConversation(ctx);
+    await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'update_instance', interface: seed.ref, environment: 'prod', name: 'Main', lifecycle: 'active' }),
+      'The instance already has this name, lifecycle and companies: nothing to change.');
+    const partial = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', name: 'Main', lifecycle: 'retired' });
+    assert.equal(textOf(partial), 'Instance Prod "Main"\nLifecycle: Active → Retired.');
+    assert.ok(!('name' in (await storedPreview(runner, partial.preview_id)).mutation_input.command));
+  });
+}
+
+/** Review 4: the right on companies lost between a restriction card and its approval: refused, nothing written. Minors: risk mode said, ids of the command checked. */
+async function testReadRightAndMinors(harness: Harness) {
+  await withSeed(harness, async (runner, seed) => {
+    const { bindings } = await seedInstance(runner, seed, 'prod', 'Main', fullPath);
+    const company = await one(runner, `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Acme', 'FR', 'Paris') RETURNING id`, [seed.tenantId]);
+    await runner.query('INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)', [seed.tenantId, seed.interfaceId, company]);
+    for (const app of seed.appIds) await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)', [seed.tenantId, app, company]);
+    const ctx = context(seed, runner, seed.users.full);
+    const restrict = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', companies: ['Acme'] });
+    await runner.query(`DELETE FROM role_permissions WHERE tenant_id = $1 AND role_id = $2 AND resource = 'companies'`, [seed.tenantId, seed.roles.full]);
+    const before = await state(runner, seed);
+    const failed = await harness.previews.executePreview(ctx, restrict.preview_id) as any;
+    assert.deepEqual([failed.status, failed.error_message], ['failed', READ_RIGHT]);
+    assert.deepEqual(await state(runner, seed), before);
+    assert.equal((await runner.query('SELECT count(*)::int AS n FROM interface_instance_companies WHERE tenant_id = $1', [seed.tenantId]))[0].n, 0);
+
+    const connection = await one(runner, `INSERT INTO connections (tenant_id, connection_reference, name, topology, risk_mode) VALUES ($1, 'CON-7', 'Bus', 'server_to_server', 'derived') RETURNING id`, [seed.tenantId]);
+    await runner.query('INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) VALUES ($1, $2, $3)', [seed.tenantId, bindings.load, connection]);
+    const removal = await card(harness, ctx, { action: 'delete_binding', interface: seed.ref, environment: 'prod', leg: 'load' });
+    assert.match(textOf(removal), /\n\nConnections left without a link to an interface, back to manual risk: 1$/);
+    // A stored command that is no longer the card's (its binding id changed): refused.
+    await runner.query(`UPDATE ai_mutation_previews SET mutation_input = jsonb_set(mutation_input, '{command,interface_binding_id}', to_jsonb($2::text)) WHERE id = $1`,
+      [removal.preview_id, bindings.extract]);
+    const tampered = await harness.previews.executePreview(ctx, removal.preview_id) as any;
+    assert.deepEqual([tampered.status, tampered.error_message], ['failed', STALE]);
+    const again = await card(harness, ctx, { action: 'delete_binding', interface: seed.ref, environment: 'prod', leg: 'load' });
+    assert.equal((await harness.previews.executePreview(ctx, again.preview_id)).status, 'executed');
+    assert.equal((await runner.query('SELECT risk_mode FROM connections WHERE tenant_id = $1 AND id = $2', [seed.tenantId, connection]))[0].risk_mode, 'manual');
+  });
+}
+
 async function run() {
   const harness = await createHarness();
   const before = harness.features.INTERFACE_TARGET_MODEL;
@@ -470,6 +576,10 @@ async function run() {
     await testRights(harness);
     await testBoundedRetry(harness);
     await testSwitchOff(harness);
+    await testLegSharedAfterCard(harness);
+    await testOrphanInstances(harness);
+    await testUpdateWithoutChange(harness);
+    await testReadRightAndMinors(harness);
   } finally {
     harness.features.INTERFACE_TARGET_MODEL = before;
     await harness.app.close();

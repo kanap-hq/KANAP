@@ -14,13 +14,14 @@ import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiPolicyService } from '../../ai-policy.service';
 import {
   AiWriteLanguage, deleteSharingLines, INTERFACE_LEG_TYPE_LABELS, interfaceChangeActionText, interfaceChangeCardText, interfaceChangeRefusalText,
-  interfaceInstanceActionText, interfaceInstanceCardText, interfaceInstanceTitleText, previewSummaryText, type InterfaceChangeAction, type InterfaceRefusalKind,
+  interfaceInstanceActionText, interfaceInstanceCardText, interfaceInstanceTitleText, orphanInstancesText, previewSummaryText, type InterfaceChangeAction, type InterfaceRefusalKind,
 } from '../../ai-write-texts';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mutation-support.service';
 import {
   applyInterfaceChange, assertInterfaceTargetModel, instanceNameKey, interfaceChangeReader, pickAttachmentInstance, previewInterfaceChange,
-  readAttachmentInstances, readAttachmentTitles, readInstanceFacts, resolveInterfaceDeployments, staleInterfaceCard, storedInterfaceUsages,
+  readAttachmentInstances, readAttachmentTitles, readDeploymentPieces, readInstanceFacts, readOrphanInstances, readRightInterfaceCard,
+  readRiskModeReturns, resolveInterfaceDeployments, sharedInterfaceCard, staleInterfaceCard, storedInterfaceUsages,
   type InstanceFacts, type InstanceFactsBinding, type InstanceReadRights, type ResolvedDeployment,
 } from '../ai-interface-change';
 import type { InterfaceUsageReader } from '../../../interfaces/services/interfaces-base.service';
@@ -82,7 +83,10 @@ type CardBinding = { key: string; leg: string; source: ResolvedDeployment; targe
 type Card = {
   interface_ref: string; interface_title: string; environment: string; name: string | null;
   lifecycle: CatalogLabel | null; lifecycle_code: string; companies: string[]; bindings: CardBinding[]; peers: number; same_name: boolean; confirm: boolean;
+  /** The instances without a binding the write removes with it (the commands' cleanup); absent on a card made before they were said. */
+  orphans?: Orphan[];
 };
+type Orphan = { id: string; environment: string; name: string | null; unnamed?: number };
 type Pair = { source: ResolvedDeployment; target: ResolvedDeployment };
 /** The card of a change of an existing instance; `titles` and `facts` are read again under the command's locks at the approval. */
 type ChangeCard = {
@@ -91,6 +95,8 @@ type ChangeCard = {
   facts: InstanceFacts; name?: { from: string | null; to: string | null }; lifecycle?: { from: CatalogLabel; to: CatalogLabel };
   companies?: { from: string[]; to: string[] }; same_name: boolean; status: CatalogLabel | null;
   bindings: Array<{ key: string; leg: string; before: Pair | null; after: Pair | null; cross: boolean; outside: boolean }>; last: boolean; confirm: boolean;
+  /** create_binding: the leg written, read again (still private, still the only one of its type). */
+  leg_id?: string; orphans: Orphan[]; manual: number;
 };
 type StoredRefusal = { kind: 'stale' | 'right' | InterfaceRefusalKind | 'other'; differences?: Array<{ key: string; before: Array<string | null> | null; after: Array<string | null> }> };
 type CreateCommand = { interface_id: string; environment: string; name?: string; lifecycle?: string; bindings: Array<{ source_instance_id: string; target_instance_id: string }> };
@@ -186,7 +192,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
       bindings: legIds.map((legId, i) => ({ interface_leg_id: legId, source_instance_id: ends[2 * i].id, target_instance_id: ends[2 * i + 1].id })),
     };
     // A blocker names the leg and the deployments as this person reads them (companies with the right only).
-    const label = (end: ResolvedDeployment) => `${end.application} · ${aiDeploymentCardLabel(end, end.environment, 'en')}`;
+    const label = (end: ResolvedDeployment) => `${end.application} · ${aiDeploymentCardLabel(end, ENVIRONMENT_LABELS.en[end.environment] ?? end.environment, 'en')}`;
     const endOf = (key: string) => {
       const i = Number(key.split(':')[1]);
       return bindings[i] ? { step: `${bindings[i].leg} leg`, source: label(ends[2 * i]), target: label(ends[2 * i + 1]) } : null;
@@ -207,6 +213,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
       peers: peers.length,
       same_name: sameName(peers, input.name ?? null),
       confirm: preview.requires_confirmation,
+      orphans: await readOrphanInstances(context, intf.id, null),
     };
     return {
       targetEntityType: 'interfaces',
@@ -237,7 +244,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     const intf = await this.records.resolveRecordReference(context, 'interfaces', input.interface);
     const titles = await readAttachmentTitles(context, intf.id, input.environment);
     const instance = pickAttachmentInstance(titles, input.instance, `${intf.label} in ${input.environment}`);
-    const facts = await readInstanceFacts(context, intf.id, instance.id, rights);
+    const facts = await readInstanceFacts(context, intf.id, instance.id, rights, action === 'delete_instance');
     if (!facts) throw interfaceNotFound();
     const settings = await this.settings.getSettingsForWrite(context.tenantId, context.manager);
     const lifecycles = (settings.lifecycleStates || []) as CatalogLabel[];
@@ -245,7 +252,8 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     const card: ChangeCard = {
       action, interface_ref: intf.ref ?? intf.label, interface_title: intf.label, environment: input.environment, instance_id: instance.id,
       title: { name: instance.name, ...(instance.unnamed === undefined ? {} : { unnamed: instance.unnamed }) }, rights, titles, facts,
-      same_name: false, status: null, bindings: [], last: false, confirm: false,
+      same_name: false, status: null, bindings: [], last: false, confirm: false, manual: 0,
+      orphans: await readOrphanInstances(context, intf.id, action === 'update_instance' ? null : instance.id),
     };
     let command: Record<string, unknown> = { operation: action, interface_instance_id: instance.id, environment: input.environment };
     let binding: InstanceFactsBinding | undefined;
@@ -255,14 +263,19 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
         : resolveOfferedCatalogCode(input.lifecycle, lifecycles, { held: facts.lifecycle, what: 'lifecycle', list: 'lifecycleStates' });
       const companies = [];
       for (const ref of new Set(input.companies ?? [])) companies.push(await this.records.resolveRecordReference(context, 'companies', ref));
-      command = { ...command, ...(input.name !== undefined ? { name: input.name } : {}), ...(lifecycle ? { lifecycle } : {}),
-        ...(input.companies ? { company_ids: companies.map((row) => row.id) } : {}) };
-      if (input.name !== undefined) card.name = { from: instance.name, to: input.name };
-      if (lifecycle) card.lifecycle = { from: catalog(facts.lifecycle), to: catalog(lifecycle) };
-      if (input.companies) {
+      // Only what changes is written and said; a request that changes nothing is refused.
+      const name = input.name !== undefined && (input.name ?? null) !== instance.name;
+      const changed = lifecycle !== undefined && lifecycle !== facts.lifecycle;
+      const restricted = !!input.companies && stable(companies.map((row) => row.id.toLowerCase()).sort()) !== stable([...facts.company_ids].sort());
+      if (!name && !changed && !restricted) throw new BadRequestException('The instance already has this name, lifecycle and companies: nothing to change.');
+      command = { ...command, ...(name ? { name: input.name } : {}), ...(changed ? { lifecycle } : {}),
+        ...(restricted ? { company_ids: companies.map((row) => row.id) } : {}) };
+      if (name) card.name = { from: instance.name, to: input.name ?? null };
+      if (changed) card.lifecycle = { from: catalog(facts.lifecycle), to: catalog(lifecycle!) };
+      if (restricted) {
         card.companies = { from: facts.companies ?? [], to: companies.map((row) => String(row.row.name ?? row.label)).sort((a, b) => a.localeCompare(b)) };
       }
-      card.same_name = !!input.name && titles.some((row) => row.id !== instance.id && instanceNameKey(row.name) === instanceNameKey(input.name));
+      card.same_name = name && !!input.name && titles.some((row) => row.id !== instance.id && instanceNameKey(row.name) === instanceNameKey(input.name));
     } else if (action === 'delete_instance') {
       command = { operation: action, interface_instance_id: instance.id };
     } else if (action === 'create_binding') {
@@ -275,6 +288,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
       if (legs[0].shared_leg_id) throw new BadRequestException(SHARED(input.leg!));
       ends = await resolveInterfaceDeployments(context, this.records, rights.companies, [input.source, input.target], input.environment);
       command = { ...command, interface_leg_id: legs[0].id, source_instance_id: ends[0].id, target_instance_id: ends[1].id };
+      card.leg_id = legs[0].id;
       // The status the command gives a new binding (`normalizeBindingStatus`), said on the card and read again at its approval.
       card.status = catalog(normalizeBindingStatus(undefined, settings));
     } else {
@@ -297,7 +311,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
       }
     }
     const key = action === 'create_binding' ? 'new:0' : binding?.id ?? '';
-    const label = (end: ResolvedDeployment) => `${end.application} · ${aiDeploymentCardLabel(end, end.environment, 'en')}`;
+    const label = (end: ResolvedDeployment) => `${end.application} · ${aiDeploymentCardLabel(end, ENVIRONMENT_LABELS.en[end.environment] ?? end.environment, 'en')}`;
     const endOf = (at: string) => {
       const stored = facts.bindings.find((row) => row.id === at);
       const pair = at === key && ends.length ? ends : stored ? [stored.source, stored.target] : null;
@@ -314,6 +328,8 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
         ...(action === 'delete_binding' ? { cross: false, outside: false } : gaps) }];
     }
     card.last = action === 'delete_binding' && facts.bindings.length === 1;
+    card.manual = action === 'delete_instance' || action === 'delete_binding'
+      ? await readRiskModeReturns(context, action === 'delete_instance' ? facts.bindings.map((row) => row.id) : [binding!.id]) : 0;
     card.confirm = preview.requires_confirmation;
     return {
       targetEntityType: 'interfaces',
@@ -362,7 +378,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
         cross: row.cross, outside: row.outside,
       })),
       peers: card.peers, sameName: card.same_name, confirm: card.confirm,
-    });
+    }) + (card.orphans?.length ? `\n\n${orphanInstancesText(language, card.orphans.map((row) => interfaceInstanceTitleText(language, env(row.environment), row)))}` : '');
     return {
       target: { entity_type: 'interfaces', entity_id: preview.target_entity_id, ref: card.interface_ref, title: card.interface_title },
       changes: { interface_instance: { label: 'Interface instance', from: null, to: text, format: 'markdown' } },
@@ -391,6 +407,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
       configs: card.action === 'delete_instance' ? deleteSharingLines(language, { instances: [], legs_unused: [],
         configs_kept: card.facts.configs_kept.map((row) => ({ ...row, environment: named(row.environment) })),
         configs_unused: card.facts.configs_unused.map((row) => ({ ...row, environment: named(row.environment) })) }, language === 'fr' ? ' : ' : ': ') : [],
+      manual: card.manual ?? 0, orphans: (card.orphans ?? []).map((row) => interfaceInstanceTitleText(language, env(row.environment), row)),
       last: card.last, sameName: card.same_name, confirm: card.confirm,
     });
     const action = interfaceChangeActionText(language, card.action, instance, card.interface_ref);
@@ -429,10 +446,38 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     await this.settings.lockSettingsForWrite(tenantId, manager);
     const deploymentIds = ['source_instance_id', 'target_instance_id'].flatMap((field) => (typeof command[field] === 'string' ? [command[field] as string] : []));
     if (!await lockInterfaceWriteScope(manager, tenantId, [interfaceId], { deploymentIds })) throw interfaceNotFound();
+    // The command stored is the card's (its ids), whatever wrote it.
+    const own = card.bindings[0];
+    const expected: Record<string, unknown> = { interface_instance_id: card.instance_id, interface_binding_id: own?.key, interface_leg_id: card.leg_id,
+      source_instance_id: own?.after?.source.id, target_instance_id: own?.after?.target.id };
+    if (Object.entries(expected).some(([field, value]) => field in command && command[field] !== value)) throw staleInterfaceCard();
+    // The rights the card's names needed: companies it writes or names, connections it names.
+    const ends = card.bindings.flatMap((row) => [row.before, row.after]).flatMap((row) => (row ? [row.source, row.target] : []));
+    const companies = !!card.companies || ends.some((end) => !end.alone && !!end.companies?.length);
+    const removed = card.action === 'delete_instance' ? card.facts.bindings : card.action === 'delete_binding' ? card.facts.bindings.filter((row) => row.id === own?.key) : [];
+    const connections = card.rights.connections && removed.some((row) => !!row.connections?.length);
+    if ((companies && !await this.policy.canReadEntityType(context, 'companies', manager))
+        || (connections && !await this.policy.canReadEntityType(context, 'connections', manager))) throw readRightInterfaceCard();
+    // The leg written: still private (else the Environments tab), still the only one of its type for a new binding.
+    const legId = card.leg_id ?? (card.action === 'update_binding' ? card.facts.bindings.find((row) => row.id === own?.key)?.leg_id : undefined);
+    if (legId) {
+      const legs = await readEffectiveLegs(manager, tenantId, [interfaceId]);
+      if (legs.find((row) => row.id === legId)?.shared_leg_id) throw sharedInterfaceCard();
+      if (card.leg_id && legs.filter((row) => row.leg_type === own?.leg).length !== 1) throw staleInterfaceCard();
+    }
     const titles = await readAttachmentTitles(context, interfaceId, card.environment);
-    const facts = await readInstanceFacts(context, interfaceId, card.instance_id, card.rights);
+    const facts = await readInstanceFacts(context, interfaceId, card.instance_id, card.rights, card.action === 'delete_instance');
     const status = card.status ? normalizeBindingStatus(undefined, await this.settings.getSettingsForWrite(tenantId, manager)) : null;
-    if (stable([titles, facts]) !== stable([card.titles, card.facts]) || status !== (card.status?.code ?? null)) throw staleInterfaceCard();
+    const after = own?.after ? [own.after.source, own.after.target] : [];
+    const pieces = after.length ? await readDeploymentPieces(context, after.map((end) => end.id), card.rights.companies) : [];
+    const names: Array<{ name: string }> = card.companies ? await manager.query('SELECT name FROM companies WHERE tenant_id = $1 AND id = ANY($2::uuid[])',
+      [tenantId, command.company_ids ?? []]) : [];
+    const orphans = await readOrphanInstances(context, interfaceId, card.action === 'update_instance' ? null : card.instance_id);
+    const manual = removed.length ? await readRiskModeReturns(context, removed.map((row) => row.id)) : 0;
+    if (stable([titles, facts, orphans, manual]) !== stable([card.titles, card.facts, card.orphans ?? [], card.manual ?? 0])
+        || status !== (card.status?.code ?? null)
+        || stable(pieces) !== stable(after.map(({ application: _application, ...rest }) => rest))
+        || (card.companies && stable(names.map((row) => row.name).sort((a, b) => a.localeCompare(b))) !== stable(card.companies.to))) throw staleInterfaceCard();
   }
 
   /**
@@ -453,6 +498,9 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     const [intf] = await manager.query('SELECT lifecycle FROM interfaces WHERE tenant_id = $1 AND id = $2', [tenantId, command.interface_id]);
     if (peers.length !== card.peers || sameName(peers, card.name) !== card.same_name
         || (command.lifecycle === undefined && intf?.lifecycle !== card.lifecycle_code)) throw staleInterfaceCard();
+    const named = card.companies.length > 0 || card.bindings.some((row) => [row.source, row.target].some((end) => !end.alone && !!end.companies?.length));
+    if (named && !await this.policy.canReadEntityType(context, 'companies', manager)) throw readRightInterfaceCard();
+    if (card.orphans && stable(await readOrphanInstances(context, command.interface_id, null)) !== stable(card.orphans)) throw staleInterfaceCard();
   }
 }
 

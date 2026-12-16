@@ -13,7 +13,7 @@ import { aiDeploymentLabel, type AiDeploymentCardPieces } from '../ai-deployment
 import type { AiMutationPreview } from '../ai-mutation-preview.entity';
 import type { AiPolicyService } from '../ai-policy.service';
 import {
-  DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE, INTERFACE_CHANGE_OFF_MESSAGE, INTERFACE_CHANGE_REFUSED_MESSAGE, INTERFACE_CHANGE_RIGHT_MESSAGE,
+  DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE, INTERFACE_CHANGE_OFF_MESSAGE, INTERFACE_CHANGE_READ_RIGHT_MESSAGE, INTERFACE_CHANGE_REFUSED_MESSAGE, INTERFACE_CHANGE_RIGHT_MESSAGE,
   INTERFACE_CHANGE_STALE_MESSAGE, INTERFACE_ROUTE_SCREEN_MESSAGE, interfaceRefusalReasonText, PREVIEW_DATA_BUSY_MESSAGE, unnamedInstanceText,
   type AiInterfaceDeleteSharing, type InterfaceRefusalKind,
 } from '../ai-write-texts';
@@ -123,6 +123,10 @@ const REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
 
 /** The card no longer holds (`assertCardHolds` of an operation): nothing is written, the card says the data changed. */
 export const staleInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_STALE_MESSAGE, { interface_change_refusal: { kind: 'stale' } });
+/** The leg of the card's binding became shared since the card: it is changed on the Environments tab. */
+export const sharedInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_REFUSED_MESSAGE, { interface_change_refusal: { kind: 'shared' } });
+/** The right to read the companies or connections the card writes or names, lost since the card. */
+export const readRightInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_READ_RIGHT_MESSAGE, { interface_change_refusal: { kind: 'read_right' } });
 
 /**
  * Applies the card's command with its fingerprint, the assistant as the source of the history and the
@@ -295,21 +299,22 @@ const cardDeployment = (row: DeploymentDesignation, application: string, readsCo
 /** What a card names of an instance, with the person's rights on companies and on connections (Infrastructure). */
 export type InstanceReadRights = { companies: boolean; connections: boolean };
 export type InstanceFactsBinding = {
-  id: string; leg: string; shared: boolean; source: ResolvedDeployment; target: ResolvedDeployment; links: number; connections: string[] | null;
+  id: string; leg: string; leg_id: string; shared: boolean; source: ResolvedDeployment; target: ResolvedDeployment; links: number; connections: string[] | null;
 };
 /**
  * An instance and its bindings as a card says them and its approval reads them again: lifecycle, the
  * companies of its restriction (null without the right), each binding with its leg, its deployments,
  * whether it is shared (a shared configuration or leg) and its private network links (connections
- * named with the right on Infrastructure only), and the shared configurations its bindings use. Null
- * when the instance is gone. One statement per kind of row, never one per binding.
+ * named with the right on Infrastructure only), and, for a delete (`deletes`), the shared configurations
+ * its bindings use. Null when the instance is gone. One statement per kind of row, never one per binding.
  */
 export async function readInstanceFacts(
-  context: AiExecutionContextWithManager, interfaceId: string, instanceId: string, rights: InstanceReadRights,
+  context: AiExecutionContextWithManager, interfaceId: string, instanceId: string, rights: InstanceReadRights, deletes = false,
 ) {
   const { manager, tenantId } = context;
   const [row] = await manager.query(
-    `SELECT p.lifecycle,
+    `SELECT p.lifecycle, ARRAY(SELECT r.company_id::text FROM interface_instance_companies r
+                                WHERE r.tenant_id = p.tenant_id AND r.interface_instance_id = p.id ORDER BY 1) AS company_ids,
             ARRAY(SELECT c.name FROM interface_instance_companies r JOIN companies c ON c.tenant_id = r.tenant_id AND c.id = r.company_id
                    WHERE r.tenant_id = p.tenant_id AND r.interface_instance_id = p.id ORDER BY lower(c.name), c.id) AS companies,
             COALESCE((SELECT json_agg(json_build_object('id', b.id, 'leg', b.interface_leg_id, 'source', b.source_instance_id,
@@ -334,15 +339,53 @@ export async function readInstanceFacts(
     return designation ? cardDeployment(designation, labels.get(designation.application_id) ?? '?', rights.companies)
       : { id, application: '?', environment: '?', name: null, companies: null, shared: false, alone: true };
   };
-  const sharing: Pick<AiInterfaceDeleteSharing, 'configs_kept' | 'configs_unused'> = await readSharedConfigUsages(context, 'interface_instance_id', instanceId);
+  const sharing: Pick<AiInterfaceDeleteSharing, 'configs_kept' | 'configs_unused'> = deletes
+    ? await readSharedConfigUsages(context, 'interface_instance_id', instanceId) : { configs_kept: [], configs_unused: [] };
   return {
-    lifecycle: String(row.lifecycle), companies: rights.companies ? (row.companies as string[]) : null, ...sharing,
+    lifecycle: String(row.lifecycle), company_ids: row.company_ids as string[], companies: rights.companies ? (row.companies as string[]) : null, ...sharing,
     // In the order of the route, as the tab shows them.
     bindings: bindings.sort((a, b) => Number(legs.get(a.leg)?.order_index ?? 0) - Number(legs.get(b.leg)?.order_index ?? 0)).map((binding): InstanceFactsBinding => {
       const leg = legs.get(binding.leg);
-      return { id: binding.id, leg: leg?.leg_type ?? '?', shared: binding.shared || !!leg?.shared_leg_id, source: end(binding.source), target: end(binding.target),
+      return { id: binding.id, leg: leg?.leg_type ?? '?', leg_id: binding.leg, shared: binding.shared || !!leg?.shared_leg_id, source: end(binding.source), target: end(binding.target),
         links: binding.connections.length, connections: rights.connections ? binding.connections.map((id) => labels.get(id) ?? '?') : null };
     }),
   };
 }
 export type InstanceFacts = NonNullable<Awaited<ReturnType<typeof readInstanceFacts>>>;
+
+/**
+ * The instances of the interface without a binding, which the commands' cleanup (`lockInterfaceInstances`)
+ * removes with any write, as the tab titles them; `except`: the one the write gives a binding or removes itself.
+ */
+export async function readOrphanInstances(context: AiExecutionContextWithManager, interfaceId: string, except: string | null) {
+  const rows: Array<{ id: string }> = await context.manager.query(
+    `SELECT p.id::text AS id FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = $2
+        AND NOT EXISTS (SELECT 1 FROM interface_bindings b WHERE b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id)`,
+    [context.tenantId, interfaceId]);
+  const titles = await readInterfaceInstanceTitles(context.manager, context.tenantId, [interfaceId]);
+  const ids = new Set(rows.map((row) => row.id).filter((id) => id !== except));
+  return [...titles].filter(([id]) => ids.has(id))
+    .map(([id, row]) => ({ id, environment: row.environment, name: row.name, ...(row.unnamed === undefined ? {} : { unnamed: row.unnamed }) }));
+}
+
+/** How many connections go back to manual risk once these bindings and their links are removed (`followConnectionRiskModes`). */
+export async function readRiskModeReturns(context: AiExecutionContextWithManager, bindingIds: string[]): Promise<number> {
+  if (!bindingIds.length) return 0;
+  const [row] = await context.manager.query(
+    `SELECT count(*)::int AS n FROM connections c WHERE c.tenant_id = $1 AND c.risk_mode = 'derived'
+        AND EXISTS (SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = $1 AND l.connection_id = c.id AND l.interface_binding_id = ANY($2::uuid[]))
+        AND NOT EXISTS (SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = $1 AND l.connection_id = c.id
+                         AND (l.interface_binding_id IS NULL OR l.interface_binding_id <> ALL($2::uuid[])))`, [context.tenantId, bindingIds]);
+  return Number(row?.n ?? 0);
+}
+
+/** The deployments of a card as their labels read them now (companies with the card's right): any difference refuses. */
+export async function readDeploymentPieces(context: AiExecutionContextWithManager, ids: string[], readsCompanies: boolean) {
+  const designations = await readDeploymentDesignations(context.manager, context.tenantId, ids);
+  return ids.map((id) => {
+    const designation = designations.get(id.toLowerCase());
+    if (!designation) return null;
+    const { application: _application, ...pieces } = cardDeployment(designation, '', readsCompanies);
+    return pieces;
+  });
+}

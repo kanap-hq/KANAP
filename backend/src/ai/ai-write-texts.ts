@@ -1745,6 +1745,8 @@ export const DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE = 'The environment of a deployme
   + 'Create a deployment in the other environment, then attach the bindings of the interfaces to it.';
 /** The right to change interfaces lost between the card and its approval. */
 export const INTERFACE_CHANGE_RIGHT_MESSAGE = 'You no longer have the right to change interfaces, so nothing was changed.';
+/** The right to read the companies or the connections a card writes or names, lost between the card and its approval. */
+export const INTERFACE_CHANGE_READ_RIGHT_MESSAGE = 'You no longer have the right to read the companies or the connections this card names, so nothing was changed.';
 
 const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
   [INTERFACE_CHANGE_OFF_MESSAGE]: {
@@ -1771,6 +1773,11 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
     fr: "L'environnement d'un déploiement utilisé par des interfaces ne se change pas : rien n'a été préparé. Créez un déploiement dans l'autre environnement, puis rattachez-y les liaisons des interfaces.",
     de: 'Die Umgebung einer Bereitstellung, die von Schnittstellen genutzt wird, wird nicht geändert, daher wurde nichts vorbereitet. Legen Sie eine Bereitstellung in der anderen Umgebung an und ordnen Sie ihr dann die Bindungen der Schnittstellen zu.',
     es: 'El entorno de un despliegue que usan interfaces no se cambia, así que no se ha preparado nada. Cree un despliegue en el otro entorno y asígnele después los enlaces de las interfaces.',
+  },
+  [INTERFACE_CHANGE_READ_RIGHT_MESSAGE]: {
+    fr: "Vous n'avez plus le droit de lire les sociétés ou les connexions que nomme cette carte : rien n'a été modifié.",
+    de: 'Sie haben nicht mehr das Recht, die Unternehmen oder Verbindungen zu lesen, die diese Karte nennt, daher wurde nichts geändert.',
+    es: 'Ya no tiene derecho a leer las empresas o las conexiones que nombra esta tarjeta, así que no se ha modificado nada.',
   },
   [INTERFACE_CHANGE_RIGHT_MESSAGE]: {
     fr: "Vous n'avez plus le droit de modifier les interfaces : rien n'a été modifié.",
@@ -1912,10 +1919,11 @@ export function interfaceInstanceActionText(language: AiTranslatedWriteLanguage,
 /** A refused approval in the person's language: what refused it, and for a changed state what differs (environments by leg). */
 export type InterfaceChangeRefusalText =
   | { kind: 'stale'; differences?: Array<{ step: string; before: string | null; after: string }> }
-  | { kind: InterfaceRefusalKind | 'right' | 'other' };
+  | { kind: InterfaceRefusalKind | 'right' | 'read_right' | 'other' };
 
 export function interfaceChangeRefusalText(language: AiWriteLanguage, refusal: InterfaceChangeRefusalText): string {
   if (refusal.kind === 'right') return previewErrorText(language, INTERFACE_CHANGE_RIGHT_MESSAGE)!;
+  if (refusal.kind === 'read_right') return previewErrorText(language, INTERFACE_CHANGE_READ_RIGHT_MESSAGE)!;
   if (refusal.kind !== 'stale') {
     const head = previewErrorText(language, INTERFACE_CHANGE_REFUSED_MESSAGE)!;
     const reason = refusal.kind === 'other' ? null : INTERFACE_REFUSAL_REASONS[refusal.kind][language];
@@ -1957,20 +1965,24 @@ export function interfaceChangeActionText(language: AiWriteLanguage, action: Int
 
 const CHANGE_CARD_WORDS: Record<AiWriteLanguage, {
   instance: string; name: string; none: string; allCompanies: string; deleted: string; removedBindings: string; added: string; changed: string;
-  removed: string; becomes: string; status: string; links: string; last: string;
+  removed: string; becomes: string; status: string; links: string; last: string; manual: string;
 }> = {
   en: { instance: 'Instance', name: 'Name', none: 'none', allCompanies: 'all companies of the interface', deleted: 'The instance is deleted with its bindings.',
     removedBindings: 'Bindings removed', added: 'New binding', changed: 'Binding changed', removed: 'Binding removed', becomes: 'becomes', status: 'Status',
-    links: 'Network links removed', last: 'This is the last binding of the instance: the instance is deleted with it.' },
+    links: 'Network links removed', last: 'This is the last binding of the instance: the instance is deleted with it.',
+    manual: 'Connections left without a link to an interface, back to manual risk' },
   fr: { instance: 'Instance', name: 'Nom', none: 'aucun', allCompanies: "toutes les sociétés de l'interface", deleted: "L'instance est supprimée avec ses liaisons.",
     removedBindings: 'Liaisons retirées', added: 'Nouvelle liaison', changed: 'Liaison modifiée', removed: 'Liaison retirée', becomes: 'devient', status: 'Statut',
-    links: 'Liens réseau retirés', last: "C'est la dernière liaison de l'instance : l'instance est supprimée avec elle." },
+    links: 'Liens réseau retirés', last: "C'est la dernière liaison de l'instance : l'instance est supprimée avec elle.",
+    manual: 'Connexions qui ne sont plus liées à une interface, de nouveau en risque manuel' },
   de: { instance: 'Instanz', name: 'Name', none: 'keiner', allCompanies: 'alle Unternehmen der Schnittstelle', deleted: 'Die Instanz wird mit ihren Bindungen gelöscht.',
     removedBindings: 'Entfernte Bindungen', added: 'Neue Bindung', changed: 'Geänderte Bindung', removed: 'Entfernte Bindung', becomes: 'wird zu', status: 'Status',
-    links: 'Entfernte Netzwerkverknüpfungen', last: 'Dies ist die letzte Bindung der Instanz: Die Instanz wird mit ihr gelöscht.' },
+    links: 'Entfernte Netzwerkverknüpfungen', last: 'Dies ist die letzte Bindung der Instanz: Die Instanz wird mit ihr gelöscht.',
+    manual: 'Verbindungen ohne Verknüpfung zu einer Schnittstelle, wieder mit manuellem Risiko' },
   es: { instance: 'Instancia', name: 'Nombre', none: 'ninguno', allCompanies: 'todas las empresas de la interfaz', deleted: 'La instancia se elimina con sus enlaces.',
     removedBindings: 'Enlaces retirados', added: 'Nuevo enlace', changed: 'Enlace modificado', removed: 'Enlace retirado', becomes: 'pasa a ser', status: 'Estado',
-    links: 'Vínculos de red retirados', last: 'Es el último enlace de la instancia: la instancia se elimina con él.' },
+    links: 'Vínculos de red retirados', last: 'Es el último enlace de la instancia: la instancia se elimina con él.',
+    manual: 'Conexiones que ya no están vinculadas a una interfaz, de nuevo con riesgo manual' },
 };
 
 type ChangeEnds = { source: string; target: string };
@@ -1979,7 +1991,8 @@ export type InterfaceChangeCardText = {
   action: InterfaceChangeAction; instance: string;
   name?: { from: string | null; to: string | null }; lifecycle?: { from: string | null; to: string | null }; companies?: { from: string[]; to: string[] };
   bindings: Array<{ step: string; before: ChangeEnds | null; after: ChangeEnds | null; cross: boolean; outside: boolean }>;
-  status: string | null; links: { count: number; names: string[] | null }; configs: string[]; last: boolean; sameName: boolean; confirm: boolean;
+  status: string | null; links: { count: number; names: string[] | null }; manual: number; configs: string[]; orphans: string[];
+  last: boolean; sameName: boolean; confirm: boolean;
 };
 
 export function interfaceChangeCardText(language: AiWriteLanguage, card: InterfaceChangeCardText): string {
@@ -2004,7 +2017,16 @@ export function interfaceChangeCardText(language: AiWriteLanguage, card: Interfa
     card.sameName ? instance.sameName : null, card.confirm ? instance.confirm : null].filter(Boolean);
   return [head, title && bindings.length ? `${title}${colon}\n${bindings.join('\n')}` : null,
     card.status ? labelled(language, words.status, escapeMarkdownLabel(card.status)) : null, links,
-    card.configs.length ? card.configs.join('\n') : null, ...notes].filter(Boolean).join('\n\n');
+    card.manual ? `${words.manual}${colon} ${card.manual}` : null, card.configs.length ? card.configs.join('\n') : null,
+    orphanInstancesText(language, card.orphans), ...notes].filter(Boolean).join('\n\n');
+}
+
+/** The instances left without a binding that the write removes with the change (the commands' cleanup), by title. */
+export function orphanInstancesText(language: AiWriteLanguage, titles: string[]): string | null {
+  if (!titles.length) return null;
+  const label = { en: 'Instances without a binding, removed with this change', fr: 'Instances sans liaison, retirées avec cette modification',
+    de: 'Instanzen ohne Bindung, die mit dieser Änderung entfernt werden', es: 'Instancias sin enlace, retiradas con este cambio' }[language];
+  return `${label}${listColon(language)} ${titles.map(escapeMarkdownLabel).join(', ')}`;
 }
 
 // ---------------------------------------------------------------------------------------------
