@@ -71,7 +71,9 @@ export type InterfacePath = Pick<InterfaceInstance, 'id' | 'interface_id' | 'nam
 
 // Choose the owner first. Even a null job or endpoint belongs to that owner.
 export const sharedLegJoin = 'LEFT JOIN interface_shared_legs sl ON sl.tenant_id = l.tenant_id AND sl.id = l.shared_leg_id';
-export function effectiveLegValue(field: 'trigger_type' | 'integration_pattern' | 'data_format' | 'job_name') {
+/** The properties a leg takes from its definition when it has one. */
+const EFFECTIVE_LEG_FIELDS = ['trigger_type', 'integration_pattern', 'data_format', 'job_name'] as const;
+export function effectiveLegValue(field: (typeof EFFECTIVE_LEG_FIELDS)[number]) {
   return `CASE WHEN l.shared_leg_id IS NULL THEN l.${field} ELSE sl.${field} END`;
 }
 
@@ -79,20 +81,32 @@ export async function readEffectiveLegs(
   mg: EntityManager, tenantId: string, interfaceIds: string[],
 ): Promise<EffectiveLeg[]> {
   if (!interfaceIds.length) return [];
-  return mg.query(
+  // The legs, then their definitions by ids, put together here: joined, a planner with stale statistics reads the
+  // workspace's half-interfaces for each leg. Ordered by interface, leg order, creation, then id.
+  const legs: Array<Record<string, any>> = await mg.query(
     `SELECT l.id, l.tenant_id, l.interface_id, l.shared_leg_id, l.leg_type, l.from_role, l.to_role,
-            l.order_index, l.created_at, l.updated_at, sl.name AS shared_leg_name,
-            sl.business_application_id, sl.middleware_application_id,
-            CASE WHEN l.shared_leg_id IS NULL THEN 'private' ELSE 'shared' END AS provenance,
-            ${effectiveLegValue('trigger_type')} AS trigger_type,
-            ${effectiveLegValue('integration_pattern')} AS integration_pattern,
-            ${effectiveLegValue('data_format')} AS data_format,
-            ${effectiveLegValue('job_name')} AS job_name
-       FROM interface_legs l ${sharedLegJoin}
+            l.order_index, l.created_at, l.updated_at, ${EFFECTIVE_LEG_FIELDS.map((field) => `l.${field}`).join(', ')}
+       FROM interface_legs l
       WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[])
       ORDER BY l.interface_id, l.order_index, l.created_at, l.id`,
     [tenantId, interfaceIds],
   );
+  const wanted = [...new Set(legs.map((leg) => leg.shared_leg_id).filter(Boolean))];
+  const definitions = new Map<string, Record<string, any>>((wanted.length ? await mg.query(
+    `SELECT sl.id, sl.name, sl.business_application_id, sl.middleware_application_id, ${EFFECTIVE_LEG_FIELDS.map((field) => `sl.${field}`).join(', ')}
+       FROM interface_shared_legs sl WHERE sl.tenant_id = $1 AND sl.id = ANY($2::uuid[])`, [tenantId, wanted]) : [])
+    .map((row: Record<string, any>) => [row.id, row]));
+  return legs.map(({ trigger_type, integration_pattern, data_format, job_name, ...leg }) => {
+    const own: Record<string, unknown> = { trigger_type, integration_pattern, data_format, job_name };
+    // Choose the owner first. Even a null job belongs to that owner.
+    const sl = leg.shared_leg_id == null ? undefined : definitions.get(leg.shared_leg_id);
+    return {
+      ...leg, shared_leg_name: sl?.name ?? null,
+      business_application_id: sl?.business_application_id ?? null, middleware_application_id: sl?.middleware_application_id ?? null,
+      provenance: leg.shared_leg_id == null ? 'private' : 'shared',
+      ...Object.fromEntries(EFFECTIVE_LEG_FIELDS.map((field) => [field, leg.shared_leg_id == null ? own[field] : sl?.[field] ?? null])),
+    } as EffectiveLeg;
+  });
 }
 
 const technicalFields = [

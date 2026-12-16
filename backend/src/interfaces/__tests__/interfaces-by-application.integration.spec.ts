@@ -5,6 +5,7 @@ import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { InterfacesListService } from '../services/interfaces-list.service';
 import { InterfacesController } from '../interfaces.controller';
+import { historicalAsBefore } from './application-read-before';
 
 // The Interfaces tab of an application (recette C1b, decision D8): one row per interface and
 // environment it is bound in, plus one row without environment for an interface the application is
@@ -91,6 +92,41 @@ async function run() {
       'the integration tool lists the interface in the environment it carries');
     assert.ok(forTool[0].via_middleware);
     console.log('  ok listByApplication');
+
+    // Ties: two middlewares of one name come by id; two usages of one environment written at one instant (one transaction)
+    // name two deployments of the middleware, and the first usage by id gives the row its deployment.
+    const bus = await app('Bus');
+    const twin = await app('Bus');
+    const relay = await one(runner, `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id,
+        data_category, integration_route_type, interface_reference)
+      VALUES ($1, 'Relay', 'Sync', $2, $3, 'master_data', 'via_middleware', 'INT-9103') RETURNING id`, [t, crm, erp]);
+    for (const middleware of [bus, twin]) {
+      await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [t, relay, middleware]);
+    }
+    const busOne = await one(runner, "INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'prod', 'One') RETURNING id", [t, bus]);
+    const busTwo = await one(runner, "INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'prod', 'Two') RETURNING id", [t, bus]);
+    const step = (type: string, from: string, to: string, order: number) => one(runner,
+      `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+       VALUES ($1, $2, $3, $4, $5, 'event', 'api', 'json', $6) RETURNING id`, [t, relay, type, from, to, order]);
+    const usages: Array<[string, string, string]> = [[await step('extract', 'source', 'middleware', 0), crmProd, busOne],
+      [await step('load', 'middleware', 'target', 1), busTwo, erpProd]];
+    for (const [stepLeg, from, to] of usages) {
+      await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
+        VALUES ($1, $2, $3, 'prod', $4, $5)`, [t, relay, stepLeg, from, to]);
+    }
+    const [first] = await runner.query(`SELECT b.interface_leg_id FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = $2
+      ORDER BY b.id LIMIT 1`, [t, relay]);
+    const [tied] = (await svc.listByApplication(bus, t, { manager: runner.manager })).items;
+    assert.equal(tied.deployment?.id, first.interface_leg_id === usages[0][0] ? busOne : busTwo, 'the first usage by id');
+    assert.deepEqual(tied.middleware_application_ids, [bus, twin].sort(), 'middlewares of one name by id');
+    console.log('  ok ties');
+    let rowsBefore = 0;
+    let open = 0;
+    for (const application of [crm, erp, esb, broker, ipaas, bus, twin]) {
+      const found = await historicalAsBefore(runner.manager, t, application, (await svc.listByApplication(application, t, { manager: runner.manager })).items);
+      [rowsBefore, open] = [rowsBefore + found.rows, open + found.ties];
+    }
+    console.log(`  ok ${rowsBefore} rows as the SQL of before, ${open} on a tie it left open`);
 
     // A Business Contributor (here no participant of CRM) gets nothing from the route.
     const role = await one(runner, `INSERT INTO roles (tenant_id, role_name, role_description, is_system, is_built_in, created_at, updated_at)
