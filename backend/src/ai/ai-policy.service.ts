@@ -63,6 +63,8 @@ const ENTITY_RESOURCE: Record<AiQueryEntityType | AiContextEntityType, string> =
   departments: 'departments',
   incidents: 'incidents',
   interfaces: 'applications',
+  // The half-interfaces of the middlewares, as their routes (Applications, reader level).
+  interface_shared_legs: 'applications',
   locations: 'locations',
   projects: 'portfolio_projects',
   requests: 'portfolio_requests',
@@ -260,6 +262,9 @@ export function isRightRefusalMessage(message: string | null | undefined): boole
     || / outside your data access\.$/.test(text);
 }
 
+/** The families of the interface screens, closed to a Business Contributor whose applications access is limited. */
+const INTERFACE_FAMILIES: ReadonlySet<string> = new Set(['interfaces', 'interface_shared_legs']);
+
 /** The entity types the policy knows; any other requested value is never readable. */
 const KNOWN_ENTITY_TYPES: ReadonlySet<string> = new Set<string>([
   ...AI_QUERY_ENTITY_TYPES,
@@ -269,10 +274,12 @@ const KNOWN_ENTITY_TYPES: ReadonlySet<string> = new Set<string>([
 /**
  * A family whose records exist only with a feature on. Off, the family is never readable: left
  * out of the readable families, and refused with the feature's name, as its HTTP routes
- * (`VulnerabilityFeedGuard`). `vulnerabilities` needs the vulnerability feed.
+ * (`VulnerabilityFeedGuard`). `vulnerabilities` needs the vulnerability feed, `interface_shared_legs` the
+ * interface target model (`InterfaceTargetModelGuard`).
  */
 function entityTypeFeature(entityType: string): string | null {
   if (entityType === 'vulnerabilities' && !Features.VULNERABILITY_FEED_ENABLED) return 'vulnerabilityFeed';
+  if (entityType === 'interface_shared_legs' && !Features.INTERFACE_TARGET_MODEL) return 'interfaceTargetModel';
   return null;
 }
 
@@ -431,7 +438,7 @@ export class AiPolicyService {
     level?: PermissionLevel,
   ): Promise<void> {
     const { userId } = context;
-    if (entityType === 'interfaces' && await this.interfacesRestricted(context, manager)) {
+    if (INTERFACE_FAMILIES.has(entityType) && await this.interfacesRestricted(context, manager)) {
       throw businessContributorNoAccess('interfaces', 'Business Contributor cannot access interfaces');
     }
     const resource = ENTITY_RESOURCE[entityType];
@@ -913,7 +920,7 @@ export class AiPolicyService {
       KNOWN_ENTITY_TYPES.has(entityType) && !entityTypeFeature(entityType)
       && (this.hasPermission(state, ENTITY_RESOURCE[entityType], entityReadLevel(entityType, level))
         || (secondRight && this.holdsSecondRight(state, entityType)))
-      && (entityType !== 'interfaces' || !(interfacesRestricted ??= await this.interfacesRestricted(context, manager)))
+      && (!INTERFACE_FAMILIES.has(entityType) || !(interfacesRestricted ??= await this.interfacesRestricted(context, manager)))
       && (!unscopedOnly || !(await isLimited()));
 
     const readable: Array<AiQueryEntityType | AiContextEntityType> = [];

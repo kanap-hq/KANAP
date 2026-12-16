@@ -50,7 +50,8 @@ export type ScopedAiEntityType =
   | 'cost_centers'
   | 'working_day_calendars'
   | 'contributors'
-  | 'analytics_axes';
+  | 'analytics_axes'
+  | 'interface_shared_legs';
 
 export type ResolvedAiScope = {
   requested: AiQueryScope;

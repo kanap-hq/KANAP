@@ -56,6 +56,7 @@ import {
   listAiContributors,
   readsCompanyLookup,
 } from './ai-contributors.query';
+import { AI_SHARED_LEG_NOTE, aggregateSharedLegRows, aiSharedLegOpts, listAiSharedLegs } from './ai-interface-shared-legs.query';
 import { aiBudgetListAccess } from './ai-budget-list-access.util';
 import { normalizeAgFilterModel, assertSetFilterModes, escapeLikePattern } from '../../common/ag-grid-filtering';
 import { applicationParticipantCondition, projectParticipantCondition } from '../../auth/business-contributor-scope';
@@ -2277,6 +2278,25 @@ export class AiAggregateExecutor {
         // A dimension required for both natures counts in each group of required_for.
         total: result.items.length,
         returned: groups.length,
+      };
+    }
+    if (input.entity_type === 'interface_shared_legs') {
+      if (input.scope) throw new BadRequestException(`scope "${input.scope}" is not supported for interface_shared_legs.`);
+      const result = await listAiSharedLegs(await aiSharedLegOpts(context, this.policy), { q: input.q?.trim(), filters: adapted.filters }, true);
+      const groups = aggregateSharedLegRows(result.items, input.group_by as 'leg_type' | 'middleware' | 'business_application');
+      return {
+        shared_leg_note: AI_SHARED_LEG_NOTE,
+        group_by: input.group_by,
+        metric: null,
+        function: 'count',
+        groups,
+        total: result.items.length,
+        returned: groups.length,
+        truncated: false,
+        complete: true,
+        filters_applied: adapted.applied,
+        filters_ignored: adapted.ignored,
+        scope: null,
       };
     }
     if (input.entity_type === 'contributors') {
