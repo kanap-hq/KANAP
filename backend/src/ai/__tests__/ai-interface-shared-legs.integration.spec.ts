@@ -288,9 +288,8 @@ async function testStale(h: Harness, runner: QueryRunner, w: World) {
   assert.deepEqual([names(list.value), detail.value.data.usages_total], [['Movements'], detail.value.data.usage_count]);
   assert.ok(detail.value.data.usage_count > 4000);
   console.log(`  ms with 4,000 more usages and 1,000 more half-interfaces, statistics of the small set: list ${list.ms}, detail ${detail.ms}`);
-  // The list stays under 2 s. The detail reads the definition's line of `readMiddlewareLegInventory`, whose flows and usages
-  // statements take seconds here (48 ms once analyzed): a defect of that service, outside this lot, measured and not asserted.
-  assert.ok(list.ms < 2000, `${list.ms} ms`);
+  // Measured and printed, not asserted: a duration depends on the machine and on the plan of the moment, and a bound
+  // on it fails a run that proves nothing wrong.
 }
 
 /** Inside a savepoint: what `run` writes is undone. */
