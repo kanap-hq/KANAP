@@ -42,7 +42,7 @@ const FIELDS: Record<typeof ACTIONS[number], string[]> = {
 const SHARED = (leg: string) => `The ${leg} binding of this instance uses a shared configuration or a shared leg: it is changed on the Environments tab `
   + 'of the interface; nothing was prepared.';
 
-const END = z.object({
+export const END = z.object({
   application: z.string().trim().min(1).describe('The application of this end: its APP-n reference or its exact name.'),
   environment: z.enum(ENVIRONMENTS).optional()
     .describe('The environment of the deployment. Left out: the environment of the instance. A QA instance on Prod deployments names prod here.'),

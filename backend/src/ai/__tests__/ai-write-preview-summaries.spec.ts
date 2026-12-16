@@ -23,6 +23,7 @@ import { BulkUpdateBudgetLinesAiMutationOperation } from '../mutation/operations
 import { BulkUpdateApplicationsAiMutationOperation } from '../mutation/operations/bulk-update-applications.ai-mutation-operation';
 import { ChangeVulnerabilityStateAiMutationOperation } from '../mutation/operations/change-vulnerability-state.ai-mutation-operation';
 import { ChangeInterfaceInstancesAiMutationOperation } from '../mutation/operations/change-interface-instances.ai-mutation-operation';
+import { ChangeInterfaceSharingAiMutationOperation } from '../mutation/operations/change-interface-sharing.ai-mutation-operation';
 import { SetTechnologyVulnerabilityAlertsAiMutationOperation } from '../mutation/operations/set-technology-vulnerability-alerts.ai-mutation-operation';
 import { UpdateTechnologyVersionsAiMutationOperation } from '../mutation/operations/update-technology-versions.ai-mutation-operation';
 import { UpdateTaskAssigneeAiMutationOperation } from '../mutation/operations/update-task-assignee.ai-mutation-operation';
@@ -752,6 +753,32 @@ function testInterfaceInstanceCards() {
   const gone = failed({ kind: 'gone' }, 'The interface no longer allows this change, so nothing was changed.');
   assert.equal(summary(operation, gone, 'de'),
     'Die Schnittstelle lässt diese Änderung nicht mehr zu, daher wurde nichts geändert. Die Schnittstelle oder ihre Instanz existiert nicht mehr.');
+}
+
+/** The cards of the sharing gestures and a refusal at their approval, in each language. */
+function testInterfaceSharingCards() {
+  const operation = make(ChangeInterfaceSharingAiMutationOperation);
+  const end = (application: string, environment: string) => ({ id: 'd', application, environment, name: null, companies: null, shared: false, alone: true });
+  const base = { interface_id: 'i', leg_id: 'l', leg: 'extract', interface_ref: 'INT-4', interface_title: 'INT-4 - Stock', rights: { companies: false, connections: false } };
+  const promote = preview({ tool_name: 'change_interface_sharing', target_entity_type: 'interfaces', current_values: { card: { ...base, action: 'promote_leg', name: 'ERP → Hub · Stock',
+    facts: { legs: 1, leg_shared: null, confirm: false } } } });
+  assert.equal(summary(operation, promote, 'en'), 'Share the Extract leg of INT-4 as a half-interface.');
+  assert.equal(summary(operation, promote, 'de'), 'Abschnitt Extraktion von INT-4 als Halbschnittstelle teilen.');
+  assert.equal(operation.presentPreview(promote, 'fr').changes.interface_sharing.to, 'Tronçon : Extraction.\nNouvelle demi-interface : « ERP → Hub · Stock ».'
+    + "\n\nSes liaisons restent privées, avec leurs propres valeurs. Aucune valeur affichée ne change.\n\nKad ne peut pas annuler cette modification.");
+  const attach = preview({ tool_name: 'change_interface_sharing', target_entity_type: 'interfaces', current_values: { card: { ...base, action: 'attach_binding', instance_id: 'p',
+    binding_id: null, config_id: 'c', facts: { legs: 1, leg_shared: 's', confirm: true, binding: false, cells: 0, instance: { environment: 'qa', name: null },
+      config: { name: 'Feed', source: end('APP-1 - ERP', 'prod'), target: end('APP-2 - Hub', 'prod'), status: { list: 'lifecycleStates', code: 'active', label: 'Active' } },
+      differences: [], lost: [], links: { lost: { count: 0, names: null }, serve: { count: 2, names: null } }, manual: 0, gaps: { cross: false, outside: true },
+      others: { names: ['INT-5 - Orders'], total: 12 } } } } });
+  assert.equal(operation.presentPreview(attach, 'es').changes.interface_sharing.to, 'Instancia: QA · Tramo Extracción.\nConfiguración compartida de «Feed»: APP-1 - ERP · Prod → APP-2 - Hub · Prod.'
+    + '\n\nSe crea un enlace en este tramo, con los valores de esta configuración. Estado: Activo.\n\nVínculos de red de la configuración que ahora le sirven: 2'
+    + '\n\nDiferencias de entorno: fuera del entorno de la instancia\n\nUsada también por: INT-5 - Orders, y 11 más\n\nLa aprobación confirma los cambios de arriba.'
+    + '\n\nKad no puede deshacer este cambio.');
+  const failed = preview({ tool_name: 'change_interface_sharing', status: 'failed', error_message: 'The interface no longer allows this change, so nothing was changed.',
+    current_values: { ...attach.current_values, interface_change_refusal: { kind: 'shared_config_gone' } } });
+  assert.equal(summary(operation, failed, 'de'),
+    'Die Schnittstelle lässt diese Änderung nicht mehr zu, daher wurde nichts geändert. Die gemeinsame Konfiguration existiert nicht mehr: Bereiten Sie die Karte erneut vor.');
 }
 
 function testVulnerabilityStateCards() {
@@ -1839,6 +1866,7 @@ async function main() {
   testTechnologyPeopleLinksAndAlertsCards();
   testVulnerabilityStateCards();
   testInterfaceInstanceCards();
+  testInterfaceSharingCards();
   testBudgetLineBulkEditCards();
   testApplicationBulkEditCards();
   testIncidentStateAndConfidentialityCards();

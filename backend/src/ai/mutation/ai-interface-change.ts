@@ -51,12 +51,27 @@ export type StoredInterfaceUsage = { key: string; source_environment: string | n
 export type InterfaceBlockerEnd = { step: string; source: string; target: string };
 
 /**
+ * The codes of the sharing commands (`InterfaceSharingCommandsService`, `interface-sharing-rule.ts`) the
+ * gestures of `change_interface_sharing` can meet, as a blocker of the preview or a refusal: each has its
+ * reason in the four languages (`ai-write-texts`), in English for the model at the card.
+ */
+const SHARING_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
+  INTERFACE_SHARING_LEG_SHARED: 'leg_shared', INTERFACE_SHARING_LEG_PRIVATE: 'leg_private', INTERFACE_SHARING_LEG_TYPE: 'leg_type',
+  INTERFACE_SHARING_WRONG_APPLICATION: 'sharing_application', INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED: 'sharing_middleware',
+  INTERFACE_SHARING_MIDDLEWARE_UNKNOWN: 'middleware_unknown', INTERFACE_SHARING_CELL_MIDDLEWARE: 'cell_middleware',
+  INTERFACE_SHARING_CELL_APPLICATION: 'cell_application', INTERFACE_SHARING_BINDING_SHARED: 'binding_shared',
+  INTERFACE_SHARING_OTHER_DEFINITION: 'other_definition', INTERFACE_SHARING_CONFIGURATION_APPLICATION: 'configuration_application',
+  INTERFACE_LEG_NOT_FOUND: 'leg_gone', INTERFACE_SHARED_LEG_NOT_FOUND: 'shared_leg_gone', INTERFACE_SHARED_CONFIG_NOT_FOUND: 'shared_config_gone',
+};
+
+/**
  * The blockers `create_instance` can meet (`InterfaceInstanceCommandsService.run`): the path rule
  * (`PATH_MESSAGES`), the cell rule of a shared leg (`definitionCellBlockers`), the older unique key
  * (`legacyTaken`) and rules I2 and I3 (`ruleBlockers`). Worded here from the code, never from the
  * server's message, which names deployments and companies without the reader's rights.
  */
 const BLOCKER_SENTENCES: Record<string, (deployment: string) => string> = {
+  ...Object.fromEntries(Object.entries(SHARING_REFUSAL_KINDS).map(([code, kind]) => [code, () => interfaceRefusalReasonText('en', kind)])),
   INTERFACE_PATH_FOREIGN_LEG: () => 'this leg is not a leg of the interface.',
   INTERFACE_PATH_LEG_OUT_OF_ROUTE: () => 'this leg does not fit the route of the interface.',
   INTERFACE_PATH_WRONG_APPLICATION: (deployment) => `${deployment} is not a deployment of the application of its end.`,
@@ -119,6 +134,7 @@ const REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_PATH_DUPLICATE_CELL: 'taken', INTERFACE_BINDING_TAKEN: 'taken',
   INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE: 'companies', INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE: 'companies',
   INTERFACE_BINDING_SHARED: 'shared', INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS: 'moved',
+  ...SHARING_REFUSAL_KINDS,
 };
 
 /** The card no longer holds (`assertCardHolds` of an operation): nothing is written, the card says the data changed. */
@@ -301,6 +317,15 @@ export async function resolveInterfaceDeployments(
     }
     return cardDeployment(found[0], application.label, readsCompanies);
   });
+}
+
+/** Deployments as a card keeps them, by id, with their application's label (APP-n - name); one statement per kind. */
+export async function readCardDeployments(context: AiExecutionContextWithManager, ids: string[], readsCompanies: boolean): Promise<Map<string, ResolvedDeployment>> {
+  const designations = await readDeploymentDesignations(context.manager, context.tenantId, ids);
+  const labels = new Map<string, string>((await context.manager.query(
+    `SELECT id::text AS id, concat_ws(' - ', sequential_id, name) AS label FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+    [context.tenantId, [...new Set([...designations.values()].map((row) => row.application_id))]])).map((row: { id: string; label: string }) => [row.id, row.label]));
+  return new Map([...designations].map(([id, row]) => [id, cardDeployment(row, labels.get(row.application_id) ?? '?', readsCompanies)]));
 }
 
 /** A deployment as a card keeps it: its companies (and whether it is shared) for a person who reads them only. */

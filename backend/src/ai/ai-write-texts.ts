@@ -1787,8 +1787,85 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
 };
 
 /** Why the interface commands refused an approval, by kind of their coded refusals (`ai-interface-change.ts`). */
-export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'application' | 'taken' | 'companies' | 'shared' | 'moved';
+export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'application' | 'taken' | 'companies' | 'shared' | 'moved'
+  | 'leg_shared' | 'leg_private' | 'leg_type' | 'sharing_application' | 'sharing_middleware' | 'middleware_unknown' | 'cell_middleware'
+  | 'cell_application' | 'binding_shared' | 'other_definition' | 'configuration_application' | 'leg_gone' | 'shared_leg_gone' | 'shared_config_gone';
 const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLanguage, string>> = {
+  // The refusals of the sharing commands, by their code (`ai-interface-change.ts`).
+  leg_shared: {
+    en: 'This leg already uses a half-interface.', fr: 'Ce tronçon emploie déjà une demi-interface.',
+    de: 'Dieser Abschnitt nutzt bereits eine Halbschnittstelle.', es: 'Este tramo ya usa una media interfaz.',
+  },
+  leg_private: {
+    en: 'This leg does not use a half-interface: share it or attach it to one first.',
+    fr: "Ce tronçon n'emploie pas de demi-interface : partagez-le ou rattachez-le d'abord à l'une d'elles.",
+    de: 'Dieser Abschnitt nutzt keine Halbschnittstelle: Teilen Sie ihn zuerst oder ordnen Sie ihn einer zu.',
+    es: 'Este tramo no usa ninguna media interfaz: compártalo o vincúlelo antes a una.',
+  },
+  leg_type: {
+    en: 'Only an extract or a load of the same type can use this half-interface.',
+    fr: "Seul un tronçon d'extraction ou de chargement du même type peut employer cette demi-interface.",
+    de: 'Nur eine Extraktion oder ein Laden desselben Typs kann diese Halbschnittstelle nutzen.',
+    es: 'Solo una extracción o una carga del mismo tipo puede usar esta media interfaz.',
+  },
+  sharing_application: {
+    en: 'The application of the half-interface is not the application at this end of the interface.',
+    fr: "L'application de la demi-interface n'est pas l'application de cette extrémité de l'interface.",
+    de: 'Die Anwendung der Halbschnittstelle ist nicht die Anwendung an diesem Ende der Schnittstelle.',
+    es: 'La aplicación de la media interfaz no es la aplicación de este extremo de la interfaz.',
+  },
+  sharing_middleware: {
+    en: 'The middleware of the half-interface is not declared on this interface.',
+    fr: "Le middleware de la demi-interface n'est pas déclaré sur cette interface.",
+    de: 'Die Middleware der Halbschnittstelle ist für diese Schnittstelle nicht angegeben.',
+    es: 'El middleware de la media interfaz no está declarado en esta interfaz.',
+  },
+  middleware_unknown: {
+    en: 'The middleware of this leg is not known: declare one on the interface, or, when several are declared, add a binding of this leg first.',
+    fr: "Le middleware de ce tronçon n'est pas connu : déclarez-en un sur l'interface ou, s'il y en a plusieurs, ajoutez d'abord une liaison de ce tronçon.",
+    de: 'Die Middleware dieses Abschnitts ist nicht bekannt: Geben Sie eine an der Schnittstelle an oder fügen Sie, wenn mehrere angegeben sind, zuerst eine Bindung dieses Abschnitts hinzu.',
+    es: 'No se conoce el middleware de este tramo: declare uno en la interfaz o, si hay varios, añada antes un enlace de este tramo.',
+  },
+  cell_middleware: {
+    en: 'A binding of this leg uses another middleware than the half-interface.',
+    fr: "Une liaison de ce tronçon emploie un autre middleware que la demi-interface.",
+    de: 'Eine Bindung dieses Abschnitts nutzt eine andere Middleware als die Halbschnittstelle.',
+    es: 'Un enlace de este tramo usa otro middleware que la media interfaz.',
+  },
+  cell_application: {
+    en: 'A binding of this leg uses another application than the half-interface.',
+    fr: "Une liaison de ce tronçon emploie une autre application que la demi-interface.",
+    de: 'Eine Bindung dieses Abschnitts nutzt eine andere Anwendung als die Halbschnittstelle.',
+    es: 'Un enlace de este tramo usa otra aplicación que la media interfaz.',
+  },
+  binding_shared: {
+    en: 'This binding already uses a shared configuration.', fr: 'Cette liaison emploie déjà une configuration partagée.',
+    de: 'Diese Bindung nutzt bereits eine gemeinsame Konfiguration.', es: 'Este enlace ya usa una configuración compartida.',
+  },
+  other_definition: {
+    en: 'This configuration belongs to another half-interface than the one of this leg.',
+    fr: "Cette configuration appartient à une autre demi-interface que celle de ce tronçon.",
+    de: 'Diese Konfiguration gehört zu einer anderen Halbschnittstelle als der dieses Abschnitts.',
+    es: 'Esta configuración pertenece a otra media interfaz que la de este tramo.',
+  },
+  configuration_application: {
+    en: 'A deployment of this configuration is not of the application its half-interface requires.',
+    fr: "Un déploiement de cette configuration n'est pas de l'application que demande sa demi-interface.",
+    de: 'Eine Bereitstellung dieser Konfiguration gehört nicht zu der Anwendung, die ihre Halbschnittstelle verlangt.',
+    es: 'Un despliegue de esta configuración no es de la aplicación que exige su media interfaz.',
+  },
+  leg_gone: {
+    en: 'The leg no longer exists: prepare the card again.', fr: "Le tronçon n'existe plus : préparez de nouveau la carte.",
+    de: 'Der Abschnitt existiert nicht mehr: Bereiten Sie die Karte erneut vor.', es: 'El tramo ya no existe: prepare de nuevo la tarjeta.',
+  },
+  shared_leg_gone: {
+    en: 'The half-interface no longer exists: prepare the card again.', fr: "La demi-interface n'existe plus : préparez de nouveau la carte.",
+    de: 'Die Halbschnittstelle existiert nicht mehr: Bereiten Sie die Karte erneut vor.', es: 'La media interfaz ya no existe: prepare de nuevo la tarjeta.',
+  },
+  shared_config_gone: {
+    en: 'The shared configuration no longer exists: prepare the card again.', fr: "La configuration partagée n'existe plus : préparez de nouveau la carte.",
+    de: 'Die gemeinsame Konfiguration existiert nicht mehr: Bereiten Sie die Karte erneut vor.', es: 'La configuración compartida ya no existe: prepare de nuevo la tarjeta.',
+  },
   moved: {
     en: 'The instance is no longer in this environment.', fr: "L'instance n'est plus dans ce rattachement.",
     de: 'Die Instanz ist nicht mehr in dieser Umgebung.', es: 'La instancia ya no está en este entorno.',
@@ -2027,6 +2104,132 @@ export function orphanInstancesText(language: AiWriteLanguage, titles: string[])
   const label = { en: 'Instances without a binding, removed with this change', fr: 'Instances sans liaison, retirées avec cette modification',
     de: 'Instanzen ohne Bindung, die mit dieser Änderung entfernt werden', es: 'Instancias sin enlace, retiradas con este cambio' }[language];
   return `${label}${listColon(language)} ${titles.map(escapeMarkdownLabel).join(', ')}`;
+}
+
+/** The sharing gestures of the Environments tab that Kad makes. */
+export type InterfaceSharingAction = 'promote_leg' | 'attach_leg' | 'attach_binding';
+
+const SHARING_ACTION_WORDS: Record<InterfaceSharingAction, { en: [pending: string, done: string] } & Record<AiTranslatedWriteLanguage, string>> = {
+  promote_leg: { en: ['share the {l} leg of {r} as a half-interface', '{l} leg of {r} shared as a half-interface'],
+    fr: 'partage du tronçon {l} de {r} en demi-interface', de: 'Abschnitt {l} von {r} als Halbschnittstelle teilen',
+    es: 'compartición del tramo {l} de {r} como media interfaz' },
+  attach_leg: { en: ['attach the {l} leg of {r} to a half-interface', '{l} leg of {r} attached to a half-interface'],
+    fr: 'rattachement du tronçon {l} de {r} à une demi-interface', de: 'Abschnitt {l} von {r} einer Halbschnittstelle zuordnen',
+    es: 'vinculación del tramo {l} de {r} a una media interfaz' },
+  attach_binding: { en: ['attach the {l} binding of the instance {i} of {r} to a shared configuration',
+    '{l} binding of the instance {i} of {r} attached to a shared configuration'],
+  fr: "rattachement de la liaison {l} de l'instance {i} de {r} à une configuration partagée",
+  de: 'Bindung {l} der Instanz {i} von {r} einer gemeinsamen Konfiguration zuordnen',
+  es: 'vinculación del enlace {l} de la instancia {i} de {r} a una configuración compartida' },
+};
+
+/** The summary's action of a sharing card; in English, `done` gives the sentence of an executed card. */
+export function interfaceSharingActionText(language: AiWriteLanguage, action: InterfaceSharingAction, p: { leg: string; instance: string; ref: string }, done = false): string {
+  const words = SHARING_ACTION_WORDS[action];
+  return (language === 'en' ? words.en[done ? 1 : 0] : words[language]).replace('{l}', () => p.leg).replace('{i}', () => p.instance).replace('{r}', () => p.ref);
+}
+
+/** The values a sharing card compares, as the Environments tab labels them. */
+const SHARING_FIELDS: Record<string, Record<AiWriteLanguage, string>> = {
+  trigger_type: { en: 'Trigger type', fr: 'Type de déclenchement', de: 'Auslösertyp', es: 'Tipo de disparador' },
+  integration_pattern: { en: 'Integration pattern', fr: "Modèle d'intégration", de: 'Integrationsmuster', es: 'Patrón de integración' },
+  data_format: { en: 'Data format', fr: 'Format de données', de: 'Datenformat', es: 'Formato de datos' },
+  job_name: { en: 'Job name', fr: 'Nom du job', de: 'Jobname', es: 'Nombre del job' },
+  source_endpoint: { en: 'Source endpoint', fr: 'Point de terminaison source', de: 'Quellendpunkt', es: 'Punto de conexión de origen' },
+  target_endpoint: { en: 'Target endpoint', fr: 'Point de terminaison cible', de: 'Zielendpunkt', es: 'Punto de conexión de destino' },
+  authentication_mode: { en: 'Authentication mode', fr: "Mode d'authentification", de: 'Authentifizierungsmodus', es: 'Modo de autenticación' },
+  trigger_details: { en: 'Trigger details', fr: 'Détails du déclenchement', de: 'Auslöserdetails', es: 'Detalles del disparador' },
+  env_job_name: { en: 'Job name override', fr: 'Nom du job propre', de: 'Eigener Jobname', es: 'Nombre del job propio' },
+  monitoring_url: { en: 'Monitoring URL', fr: 'URL de supervision', de: 'Überwachungs-URL', es: 'URL de supervisión' },
+  env_notes: { en: 'Notes', fr: 'Notes', de: 'Notizen', es: 'Notas' },
+  status: { en: 'Status', fr: 'Statut', de: 'Status', es: 'Estado' },
+  integration_tool_application_id: { en: 'Integration tool', fr: "Outil d'intégration", de: 'Integrationswerkzeug', es: 'Herramienta de integración' },
+  source_instance_id: { en: 'Source deployment', fr: 'Déploiement source', de: 'Quellbereitstellung', es: 'Despliegue de origen' },
+  target_instance_id: { en: 'Target deployment', fr: 'Déploiement cible', de: 'Zielbereitstellung', es: 'Despliegue de destino' },
+};
+
+export function interfaceSharingFieldText(language: AiWriteLanguage, field: string): string {
+  return SHARING_FIELDS[field]?.[language] ?? field;
+}
+
+const SHARING_CARD_WORDS: Record<AiWriteLanguage, {
+  leg: string; instance: string; newDefinition: string; definition: string; through: string; config: string; stayPrivate: string; nothingShown: string;
+  replaced: string; legSame: string; instances: string; noInstance: string; others: string; more: (count: number) => string; created: string;
+  compared: string; bindingSame: string; lost: string; linksLost: string; linksServe: string; gaps: string; confirm: string; undo: string; none: string;
+}> = {
+  en: { leg: 'Leg', instance: 'Instance', newDefinition: 'New half-interface', definition: 'Half-interface', through: 'through', config: 'Shared configuration of',
+    stayPrivate: 'Its bindings stay private, with their own values.', nothingShown: 'No value shown changes.',
+    replaced: 'Values of the leg replaced by those of the half-interface (the leg\'s are not kept)', legSame: 'The leg already has the values of the half-interface.',
+    instances: 'Instances of this interface touched', noInstance: 'This interface has no instance yet.', others: 'Also used by', more: (count) => `and ${count} more`,
+    created: 'A binding is created on this leg, with the values of this configuration.', compared: 'Values of the binding → values of the configuration',
+    bindingSame: 'The binding already holds the values of this configuration.', lost: 'Values lost with this replacement',
+    linksLost: 'Network links of the binding removed', linksServe: 'Network links of the configuration that now serve it',
+    gaps: 'Environment gaps', confirm: 'Approving confirms the changes above.', undo: 'Kad cannot undo this change.', none: 'none' },
+  fr: { leg: 'Tronçon', instance: 'Instance', newDefinition: 'Nouvelle demi-interface', definition: 'Demi-interface', through: 'via', config: 'Configuration partagée de',
+    stayPrivate: 'Ses liaisons restent privées, avec leurs propres valeurs.', nothingShown: "Aucune valeur affichée ne change.",
+    replaced: 'Valeurs du tronçon remplacées par celles de la demi-interface (celles du tronçon ne sont pas gardées)', legSame: 'Le tronçon a déjà les valeurs de la demi-interface.',
+    instances: 'Instances de cette interface touchées', noInstance: "Cette interface n'a pas encore d'instance.", others: 'Employée aussi par', more: (count) => `et ${count} autre${count === 1 ? '' : 's'}`,
+    created: 'Une liaison est créée sur ce tronçon, avec les valeurs de cette configuration.', compared: 'Valeurs de la liaison → valeurs de la configuration',
+    bindingSame: 'La liaison a déjà les valeurs de cette configuration.', lost: 'Valeurs perdues avec ce remplacement',
+    linksLost: 'Liens réseau de la liaison retirés', linksServe: 'Liens réseau de la configuration qui la servent désormais',
+    gaps: "Écarts d'environnement", confirm: "L'approbation confirme les changements ci-dessus.", undo: 'Kad ne peut pas annuler cette modification.', none: 'aucun' },
+  de: { leg: 'Abschnitt', instance: 'Instanz', newDefinition: 'Neue Halbschnittstelle', definition: 'Halbschnittstelle', through: 'über', config: 'Gemeinsame Konfiguration von',
+    stayPrivate: 'Seine Bindungen bleiben privat, mit ihren eigenen Werten.', nothingShown: 'Kein angezeigter Wert ändert sich.',
+    replaced: 'Werte des Abschnitts, ersetzt durch die der Halbschnittstelle (die des Abschnitts werden nicht behalten)', legSame: 'Der Abschnitt hat bereits die Werte der Halbschnittstelle.',
+    instances: 'Betroffene Instanzen dieser Schnittstelle', noInstance: 'Diese Schnittstelle hat noch keine Instanz.', others: 'Auch genutzt von', more: (count) => `und ${count} weitere`,
+    created: 'Eine Bindung wird auf diesem Abschnitt angelegt, mit den Werten dieser Konfiguration.', compared: 'Werte der Bindung → Werte der Konfiguration',
+    bindingSame: 'Die Bindung hat bereits die Werte dieser Konfiguration.', lost: 'Mit dieser Ersetzung verlorene Werte',
+    linksLost: 'Entfernte Netzwerkverknüpfungen der Bindung', linksServe: 'Netzwerkverknüpfungen der Konfiguration, die sie jetzt bedienen',
+    gaps: 'Umgebungsabweichungen', confirm: 'Mit der Genehmigung bestätigen Sie die obigen Änderungen.', undo: 'Kad kann diese Änderung nicht rückgängig machen.', none: 'keiner' },
+  es: { leg: 'Tramo', instance: 'Instancia', newDefinition: 'Nueva media interfaz', definition: 'Media interfaz', through: 'mediante', config: 'Configuración compartida de',
+    stayPrivate: 'Sus enlaces siguen siendo privados, con sus propios valores.', nothingShown: 'Ningún valor mostrado cambia.',
+    replaced: 'Valores del tramo sustituidos por los de la media interfaz (los del tramo no se conservan)', legSame: 'El tramo ya tiene los valores de la media interfaz.',
+    instances: 'Instancias de esta interfaz afectadas', noInstance: 'Esta interfaz aún no tiene instancias.', others: 'Usada también por', more: (count) => `y ${count} más`,
+    created: 'Se crea un enlace en este tramo, con los valores de esta configuración.', compared: 'Valores del enlace → valores de la configuración',
+    bindingSame: 'El enlace ya tiene los valores de esta configuración.', lost: 'Valores perdidos con esta sustitución',
+    linksLost: 'Vínculos de red del enlace retirados', linksServe: 'Vínculos de red de la configuración que ahora le sirven',
+    gaps: 'Diferencias de entorno', confirm: 'La aprobación confirma los cambios de arriba.', undo: 'Kad no puede deshacer este cambio.', none: 'ninguno' },
+};
+
+type SharingLinks = { count: number; names: string[] | null };
+/** The card of a sharing gesture; every name already in the person's language (leg, instance, deployments, values). */
+export type InterfaceSharingCardText = {
+  action: InterfaceSharingAction; leg: string; name: string; instance?: string; middleware?: string; ends?: { source: string; target: string };
+  /** attach_binding on an empty cell: the status the new binding takes. */
+  created?: { status: string | null };
+  differences?: Array<{ field: string; before: string | null; after: string | null }>; lost?: string[];
+  links?: { lost: SharingLinks; serve: SharingLinks }; manual?: number; gaps?: { cross: boolean; outside: boolean };
+  instances?: string[]; others?: { names: string[]; total: number }; confirm: boolean;
+};
+
+export function interfaceSharingCardText(language: AiWriteLanguage, card: InterfaceSharingCardText): string {
+  const words = SHARING_CARD_WORDS[language];
+  const change = CHANGE_CARD_WORDS[language];
+  const instance = INSTANCE_CARD_WORDS[language];
+  const colon = listColon(language);
+  const text = escapeMarkdownLabel;
+  const links = (label: string, row: SharingLinks) => (row.count ? `${label}${colon} ${row.count}${row.names ? ` (${row.names.map(text).join(', ')})` : ''}` : null);
+  const head = card.action === 'attach_binding'
+    ? [labelled(language, words.instance, `${text(card.instance ?? '')} · ${words.leg} ${text(card.leg)}`),
+      labelled(language, `${words.config} ${quoted(language, text(card.name))}`, `${text(card.ends!.source)} → ${text(card.ends!.target)}`)]
+    : [labelled(language, words.leg, text(card.leg)), labelled(language, card.action === 'promote_leg' ? words.newDefinition : words.definition,
+      `${quoted(language, text(card.name))}${card.middleware ? ` (${words.through} ${text(card.middleware)})` : ''}`)];
+  const rows = (card.differences ?? []).map((row) => `- ${text(row.field)}${colon} ${text(row.before ?? words.none)} → ${text(row.after ?? words.none)}`);
+  const values = card.action === 'promote_leg' ? `${words.stayPrivate} ${words.nothingShown}`
+    : card.action === 'attach_leg' ? (rows.length ? `${words.replaced}${colon}\n${rows.join('\n')}` : words.legSame)
+      : card.created ? [words.created, card.created.status ? labelled(language, change.status, text(card.created.status)) : null].filter(Boolean).join(' ')
+        : (rows.length ? `${words.compared}${colon}\n${rows.join('\n')}` : words.bindingSame);
+  const gaps = card.gaps && (card.gaps.cross || card.gaps.outside)
+    ? `${words.gaps}${colon} ${[card.gaps.cross ? instance.cross : null, card.gaps.outside ? instance.outside : null].filter(Boolean).join(', ')}` : null;
+  const others = card.others?.total
+    ? `${words.others}${colon} ${[...card.others.names.map(text), ...(card.others.total > card.others.names.length ? [words.more(card.others.total - card.others.names.length)] : [])].join(', ')}`
+    : null;
+  return [head.join('\n'), values,
+    card.lost?.length ? labelled(language, words.lost, card.lost.map(text).join(', ')) : null,
+    card.links ? links(words.linksLost, card.links.lost) : null, card.links ? links(words.linksServe, card.links.serve) : null,
+    card.manual ? `${change.manual}${colon} ${card.manual}` : null, gaps,
+    card.instances ? (card.instances.length ? `${words.instances}${colon} ${card.instances.map(text).join(', ')}` : words.noInstance) : null,
+    others, card.action === 'attach_leg' ? words.stayPrivate : null, card.confirm ? words.confirm : null, words.undo].filter(Boolean).join('\n\n');
 }
 
 // ---------------------------------------------------------------------------------------------
