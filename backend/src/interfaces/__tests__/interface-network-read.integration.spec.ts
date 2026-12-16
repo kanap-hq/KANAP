@@ -219,14 +219,16 @@ async function mapSummary(runner: QueryRunner) {
     { ...historical, assigned_servers: [], assigned_servers_withheld: true });
   await assert.rejects(applications.mapSummary(app, { manager, appInstanceIds: [deployments[0]] } as any), /usage reader/);
 
-  // The entry record is the application: Infrastructure alone, or a restricted business contributor, is refused.
+  // The entry record is the application: Infrastructure alone is refused. A business contributor reads the application
+  // as without the projection (the route bounds it to his scope) and its servers are withheld.
   const [{ id: role }] = await runner.query("INSERT INTO roles (tenant_id, role_name) VALUES ($1, 'Business Contributor') RETURNING id", [tenantId]);
   const [{ id: userId }] = await runner.query(`INSERT INTO users (tenant_id, role_id, email, first_name, last_name)
     VALUES ($1, $2, 'map-summary@example.invalid', 'Alex', 'Dupont') RETURNING id`, [tenantId, role]);
   const contributor = reader(tenantId, { userId, permissions: { applications: 'reader', infrastructure: 'reader' } } as any);
-  for (const usageReader of [reader(tenantId, { permissions: { infrastructure: 'reader' } } as any), contributor]) {
-    await assert.rejects(applications.mapSummary(app, { manager, usageReader }), ForbiddenException);
-  }
+  await assert.rejects(applications.mapSummary(app, { manager, usageReader: reader(tenantId, { permissions: { infrastructure: 'reader' } } as any) }),
+    ForbiddenException);
+  assert.deepEqual(await applications.mapSummary(app, { manager, usageReader: contributor }),
+    { ...historical, assigned_servers: [], assigned_servers_withheld: true });
 }
 
 /** Without a shared configuration, the binding's historical panel keeps its fields and key order. */
