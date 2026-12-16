@@ -3,7 +3,8 @@ import { BadRequestException, ConflictException, HttpException, Injectable } fro
 import type { EntityManager } from 'typeorm';
 import type { AuditSourceOptions } from '../audit/audit.service';
 import { readMasterDataFile, type ImportReportError } from '../common/csv-sheet/master-data';
-import type { CsvLanguage } from '../common/csv-sheet/types';
+import { CSV_ROW_CAP, type CsvLanguage } from '../common/csv-sheet/types';
+import { rowCapMessage } from '../common/csv-sheet/read';
 import { uploadedBytes } from '../common/upload';
 import { InterfaceBindingsService } from '../interface-bindings/interface-bindings.service';
 import {
@@ -52,6 +53,15 @@ const uniq = (ids: Array<string | null | undefined>) => [...new Set(ids.filter((
 const isNew = (handle: string) => handle.startsWith('new:') || handle.startsWith('auto:');
 /** The rows the load writes. */
 const written = (results: InterfaceFileRowResult[]) => results.filter((r) => !r.error && (r.outcome === 'create' || r.outcome === 'update'));
+/** The shared reader refuses a file past its row cap in words only: the interface file gives that refusal its code. */
+function withRowCapCode(error: unknown): unknown {
+  if (!(error instanceof BadRequestException)) return error;
+  const answer = error.getResponse();
+  const message = typeof answer === 'string' ? answer : (answer as { message?: unknown }).message;
+  return message === rowCapMessage()
+    ? interfaceBadRequest('INTERFACE_FILE_TOO_MANY_ROWS', `${rowCapMessage()} Split it into several files.`, { max: CSV_ROW_CAP })
+    : error;
+}
 const body = (values: Record<string, unknown> = {}) => Object.fromEntries(Object.entries(values)
   .map(([column, value]) => [KEYS[column] ?? column, column === 'companies' && value === null ? [] : value]));
 
@@ -76,7 +86,9 @@ export class InterfaceFileLoadService {
     opts: InterfaceFileLoadOptions): Promise<InterfaceFileReport> {
     await assertInterfaceWriter(mg, actor);
     const { tenantId, userId } = actor;
-    const read = await readMasterDataFile({ file: uploadedBytes(file), fields: INTERFACE_FILE_HEADERS, keys: [['row_type']], language });
+    if (!file) throw interfaceBadRequest('INTERFACE_FILE_MISSING', 'Choose a file to import.');
+    const read = await readMasterDataFile({ file: uploadedBytes(file), fields: INTERFACE_FILE_HEADERS, keys: [['row_type']], language })
+      .catch((error: unknown) => { throw withRowCapCode(error); });
     if (read.headerError) {
       const report = interfaceFileReport(read, [], opts.dryRun, [], null);
       if (opts.dryRun) return report;

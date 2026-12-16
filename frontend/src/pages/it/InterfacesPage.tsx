@@ -46,6 +46,8 @@ import {
   type InstanceSelection,
 } from './components/interface-selection/instanceSelection';
 import { exportRefusalKey, type ExportRefusalKey } from './components/leg-inventory/exportRefusal';
+import InterfaceFileImportDialog from './components/interface-file-import/InterfaceFileImportDialog';
+import { isBusinessContributorProfile } from '../../hooks/useBusinessContributorApplicationVisibility';
 type InterfaceRow = {
   id: string;
   interface_reference: string;
@@ -89,7 +91,7 @@ export default function InterfacesPage() {
   const locale = useLocale();
   const theme = useTheme();
   const navigate = useNavigate();
-  const { hasLevel } = useAuth();
+  const { hasLevel, profile } = useAuth();
   const { labelFor, byField } = useItOpsEnumOptions();
   const gridApiRef = useRef<any>(null);
   const [selectedRows, setSelectedRows] = useState<InterfaceRow[]>([]);
@@ -115,6 +117,9 @@ export default function InterfacesPage() {
     navigate({ search: writeInstanceSelection(new URLSearchParams(location.search), next).toString() }, { replace: true });
   }, [location.search, navigate]);
   const [exportError, setExportError] = useState<ExportRefusalKey | null>(null);
+  // The interface file loads for an Applications member, a restricted Business Contributor aside (as the server).
+  const canImportFile = targetModel && hasLevel('applications', 'member') && !isBusinessContributorProfile(profile);
+  const [importOpen, setImportOpen] = useState(false);
 
   const isPlainLeftClick = useCallback((event: React.MouseEvent) => {
     return (
@@ -535,6 +540,7 @@ export default function InterfacesPage() {
           }}
         />
       )}
+      {canImportFile && <Button variant="action" onClick={() => setImportOpen(true)}>{t('common:buttons.import')}</Button>}
       {targetModel && <ExportFormatButton label={t('common:buttons.export')} onExport={exportList} />}
     </Stack>
   );
@@ -597,6 +603,7 @@ export default function InterfacesPage() {
         onClose={() => setDuplicateDialogOpen(false)}
         onDuplicated={handleDuplicated}
       />
+      {canImportFile && <InterfaceFileImportDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={() => setRefreshKey((k) => k + 1)} />}
     </>
   );
 }

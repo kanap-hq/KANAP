@@ -64,7 +64,8 @@ const SEPARATORS: readonly CsvSeparator[] = [',', ';', '\t'];
 /** The refusal of a file with no header, translated by the interface as `CSV_FILE_EMPTY`. */
 export const CSV_FILE_EMPTY_MESSAGE = 'The file is empty.';
 
-const rowCapMessage = (): string => `This file has more than ${CSV_ROW_CAP.toLocaleString('en-US')} rows.`;
+/** The refusal of a file past the row cap, in words only: a caller that codes it recognises it by this text. */
+export const rowCapMessage = (): string => `This file has more than ${CSV_ROW_CAP.toLocaleString('en-US')} rows.`;
 
 /**
  * Rows the .xlsx reader counts and this layer then skips as blank (a row of cells holding only spaces),
