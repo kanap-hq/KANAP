@@ -529,13 +529,14 @@ export default function InterfaceWorkspacePage() {
           job_name: leg.job_name,
         })),
       });
-      // The answer gives the effective values; the definition a leg uses, which it does not name, stays as sent.
-      applyLocalPatch({ legs: (response.data.items || nextLegs).map((leg) => ({ ...nextLegs.find((sent) => sent.id === leg.id), ...leg })) });
+      // The answer gives the effective values but never names the definition a leg uses: only the read says which legs are shared.
+      if (instanceModel) await load();
+      else applyLocalPatch({ legs: response.data.items || nextLegs });
     } catch (saveError) {
       replaceCurrent(previous);
       throw saveError;
     }
-  }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, isCreate, replaceCurrent, t]);
+  }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, instanceModel, isCreate, load, replaceCurrent, t]);
 
   const persistAdditionalState = React.useCallback(async (interfaceId: string, current: Partial<InterfaceDetail>) => {
     const companies = Array.from(new Set(

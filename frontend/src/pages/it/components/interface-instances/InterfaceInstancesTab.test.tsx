@@ -80,6 +80,9 @@ function renderTab(read: object = READ, canManage = true, client = newClient()) 
   );
 }
 const noUuid = () => expect(document.body.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
+/** The reads of the interface itself; the tab also reads its network links once. */
+const interfaceReads = () => get.mock.calls.filter(([url]) => url === `/interfaces/${id(99)}`).length;
+const linkReads = () => get.mock.calls.filter(([url]) => url === `/interfaces/${id(99)}/connection-links`).length;
 const openMenu = async (name: string) => fireEvent.click(await screen.findByRole('button', { name: `Actions on ${name}` }));
 /** Shows what the change window would show: a preview, a refusal or a new preview. */
 const showChange = (state: Record<string, unknown>) => () => { change.state = { ...IDLE, open: true, ...state }; return Promise.resolve(undefined); };
@@ -156,7 +159,7 @@ describe('InterfaceInstancesTab', () => {
     expect(await screen.findByText('3 instances')).toBeInTheDocument();
     first.unmount();
     renderTab(READ, true, client);
-    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(interfaceReads()).toBe(2));
     get.mockRejectedValue(new Error('offline'));
     change.onApplied?.(null);
     expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load interface');
@@ -226,7 +229,9 @@ describe('InterfaceInstancesTab', () => {
     expect(change.apply).toHaveBeenCalledWith({ operation: 'update_instance', interface_instance_id: id(3), name: 'Labo', lifecycle: 'active' });
     get.mockClear();
     change.onApplied?.(null);
-    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(interfaceReads()).toBe(1));
+    // The instance's links may have changed with it: the cells' summaries are read again.
+    await waitFor(() => expect(linkReads()).toBeGreaterThan(0));
   });
 
   it('empties the name and the restriction of an instance', async () => {
@@ -279,7 +284,7 @@ describe('InterfaceInstancesTab', () => {
     expect(change.confirm).toHaveBeenCalledTimes(1);
     get.mockClear();
     change.onApplied?.(null);
-    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(interfaceReads()).toBe(1));
     noUuid();
   });
 

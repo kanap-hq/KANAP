@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { EnvironmentGap, InterfaceChangeBlocker, InterfaceInstanceChangePreview, InterfaceInstanceCommand } from '../../../../api/endpoints/interfaceChanges';
 import InterfaceChangeDialog from '../../../../components/interface-changes/InterfaceChangeDialog';
 import { useInterfaceChange } from '../../../../components/interface-changes/useInterfaceChange';
+import { useNotify } from '../../../../components/notify/NotifyProvider';
 import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { APPLICATION_ENVIRONMENTS, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
@@ -17,6 +18,7 @@ import CompanyInstanceDialog from './CompanyInstanceDialog';
 import { LEG_CHOICES_KEY } from './DeploymentPairFields';
 import InstanceEditDialog from './InstanceEditDialog';
 import { useSharedConfigGestures } from './SharedConfigGestures';
+import { INTERFACE_LINKS_KEY } from './UsageLinks';
 import type { InterfaceLegRow } from './InterfaceInstancesMatrix';
 import { deploymentText, gapKeys, instanceLabel, restrictionText, usageText } from './labels';
 import type { BindingEnds, InstanceUsage, InterfaceInstanceRow, InterfaceInstancesRead } from './types';
@@ -69,11 +71,23 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
   const readAgain = React.useCallback(() => {
     // The deployments a cell may name follow from its instance's other bindings: read them again too.
     void queryClient.invalidateQueries({ queryKey: [LEG_CHOICES_KEY, interfaceId] });
+    // A binding or an instance removed takes its links: the cells' summaries are read again.
+    void queryClient.invalidateQueries({ queryKey: INTERFACE_LINKS_KEY });
     reread.current();
   }, [queryClient, interfaceId]);
   const change = useInterfaceChange<InterfaceInstanceCommand>(() => { setEditing(null); setCell(null); setAdding(null); setForCompany(null); readAgain(); });
   const gone = !!change.errorCode && GONE.includes(change.errorCode);
   React.useEffect(() => { if (gone) readAgain(); }, [gone, readAgain]);
+  // The cell's binding gone, or no longer private or shared as shown, once read again: its window closes and says so.
+  const notify = useNotify();
+  const cellUsage = cell?.usage;
+  const current = cellUsage && data ? data.instances.flatMap((row) => row.usages).find((row) => row.id === cellUsage.id) : undefined;
+  const stale = !!cellUsage && !!data && (!current || !!current.shared_config_id !== !!cellUsage.shared_config_id);
+  React.useEffect(() => {
+    if (!stale) return;
+    setCell(null);
+    notify({ message: t(`${base}.changedMeanwhile`), tone: 'info' });
+  }, [stale, notify, t]);
   // The shared configuration of a cell: its own change, the cell's view closed once the cell changed.
   const sharing = useSharedConfigGestures(data, PATH_BLOCKERS, (closeCell) => { if (closeCell) setCell(null); readAgain(); });
   // A new instance on legs another instance of its environment holds: one refusal names them all.

@@ -391,7 +391,8 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
       .every((name) => /^Actions on (Extract|Transform|Load) · /.test(name ?? ''))).toBe(true);
     expect(screen.queryByRole('button', { name: /^Add a binding/ })).toBeNull();
     expect(calls('/binding-deployments')).toEqual([]);
-    expect(calls('/connection-links')).toEqual([]);
+    // The tab reads the links of the interface once for its cells; no binding's own links are read.
+    expect(calls('/connection-links').map(([url]) => url)).toEqual([`/interfaces/${id(99)}/connection-links`]);
   });
 
   it('shows the new preview the server sends on a confirmation, and asks for it again', async () => {

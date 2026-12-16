@@ -105,7 +105,7 @@ export default function BindingDialog({ interfaceId, instance, leg, legs, usage,
     >
       {readOnly && usage ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-          <OutOfRuleLine usage={usage} />
+          <OutOfRuleLine usage={usage} roleLabel={roleLabel} />
           <UsageSummary usage={usage} attachment={instance.environment} />
           <BindingValuesFields readOnly held={usage} value={value} jobName={leg.job_name}
             tools={[...tools].map(([id, name]) => ({ id, name }))} onChange={() => undefined} />
@@ -114,13 +114,13 @@ export default function BindingDialog({ interfaceId, instance, leg, legs, usage,
       ) : shared ? (
         <Box>
           <StatusText code={usage!.status} />
-          <OutOfRuleLine usage={usage!} />
+          <OutOfRuleLine usage={usage!} roleLabel={roleLabel} />
           <UsageSummary usage={usage!} attachment={instance.environment} />
           {extraContent}
         </Box>
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-          {usage && <OutOfRuleLine usage={usage} />}
+          {usage && <OutOfRuleLine usage={usage} roleLabel={roleLabel} />}
           <DeploymentPairFields choices={choices} leg={leg} environment={instance.environment} value={ends} onChange={setEnds} roleLabel={roleLabel} />
           <InterfacePath {...path} />
           <BindingValuesFields held={held} value={value} jobName={leg.job_name}

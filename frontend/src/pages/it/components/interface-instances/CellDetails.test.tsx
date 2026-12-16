@@ -4,7 +4,9 @@ import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../../i18n';
 import { createAppTheme } from '../../../../config/ThemeContext';
+import { NotifyProvider } from '../../../../components/notify/NotifyProvider';
 import InterfaceInstancesTab from './InterfaceInstancesTab';
+import { outOfRuleText } from './OutOfRule';
 
 const get = vi.fn();
 const post = vi.fn();
@@ -54,12 +56,24 @@ const link = (n: number, connection: number, name: string, owner: 'binding' | 's
 });
 const OUT_OF_RULE = "The deployment of Lab serves none of the interface's companies.";
 
-type Links = 'ok' | 'withheld' | 'refused' | 'failed';
+type Links = 'ok' | 'withheld' | 'refused' | 'disabled' | 'failed';
 let links: Links = 'ok';
+/** What the interface's read gives: a test changes it to show a binding gone or shared meanwhile. */
+let read: object = READ;
+/** The links of the whole interface, as its usages read them: one physical link and the bindings it serves. */
+const usageLink = (n: number, name: string, bindings: number[], owner: 'binding' | 'shared_config' = 'binding') => ({
+  ...link(n, n + 100, name, owner), usages: bindings.map((binding) => ({ interface_binding_id: id(binding) })),
+});
+let interfaceLinks: 'failed' | 'withheld' | object[] = [];
 function renderTab(canManage = true) {
   get.mockImplementation((url: string) => {
+    if (url === `/interfaces/${id(99)}/connection-links`) {
+      if (interfaceLinks === 'failed') return Promise.reject(new Error('down'));
+      return Promise.resolve({ data: interfaceLinks === 'withheld' ? { items: [], withheld: 'infrastructure' } : { items: interfaceLinks, withheld: null } });
+    }
     if (url.endsWith('/connection-links')) {
       if (links === 'refused') return Promise.reject({ response: { status: 403, data: { message: 'Forbidden resource' } } });
+      if (links === 'disabled') return Promise.reject({ response: { status: 403, data: { code: 'FEATURE_DISABLED', message: 'This feature is disabled.' } } });
       if (links === 'failed') return Promise.reject(new Error('down'));
       if (links === 'withheld') return Promise.resolve({ data: { items: [], withheld: 'infrastructure' } });
       const items = url.includes(id(24)) ? [link(63, 65, 'MPLS Sud', 'shared_config'), link(66, 67, 'Old private', 'binding')]
@@ -72,13 +86,15 @@ function renderTab(canManage = true) {
     if (url === '/connections') {
       return Promise.resolve({ data: { items: [link(62, 61, 'VPN Nord', 'binding').connection, { id: id(64), name: 'Fibre Ouest', connection_reference: 'CON-2' }], total: 2 } });
     }
-    return Promise.resolve({ data: READ });
+    return Promise.resolve({ data: read });
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
   return render(
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <InterfaceInstancesTab interfaceId={id(99)} canManage={canManage} />
+        <NotifyProvider>
+          <InterfaceInstancesTab interfaceId={id(99)} canManage={canManage} />
+        </NotifyProvider>
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -95,6 +111,8 @@ describe('the window of an instance cell', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en');
     links = 'ok';
+    read = READ;
+    interfaceLinks = [usageLink(62, 'VPN Nord', [22]), usageLink(63, 'MPLS Sud', [24], 'shared_config')];
     get.mockReset();
     post.mockReset();
     remove.mockReset();
@@ -143,8 +161,10 @@ describe('the window of an instance cell', () => {
     expect(post).toHaveBeenCalledWith(`/interface-bindings/${id(22)}/connection-links`, { connection_id: id(64) });
     await waitFor(() => expect(calls('/connection-links').length).toBeGreaterThan(read));
     remove.mockResolvedValue({ data: { deleted: true } });
+    const before = calls('/connection-links').length;
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove VPN Nord' }));
     expect(remove).toHaveBeenCalledWith(`/interface-bindings/${id(22)}/connection-links/${id(62)}`);
+    await waitFor(() => expect(calls('/connection-links').length).toBeGreaterThan(before));
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Add' })).toBeEnabled());
   });
 
@@ -241,5 +261,135 @@ describe('the window of an instance cell', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
     const dialog = await screen.findByRole('dialog', { name: 'Load · Prod · Nord' });
     expect(await within(dialog).findByText('Reading the network connections requires access to Infrastructure.')).toBeInTheDocument();
+  });
+
+  it('names the side outside the rule by the interface when the usage has no application name: source, target, both', () => {
+    const t = i18n.t.bind(i18n);
+    const roleLabel = (role: string) => ({ source: 'DPI', target: 'Lab' } as Record<string, string>)[role] ?? role;
+    const unnamed = (sides: Array<'source' | 'target'>) => ({ ...usage(40, 1, 1), source_application_name: null, target_application_name: null,
+      out_of_rule: true, out_of_rule_sides: sides }) as never;
+    expect(outOfRuleText(t, unnamed(['source']), roleLabel)).toBe("The deployment of DPI serves none of the interface's companies.");
+    expect(outOfRuleText(t, unnamed(['target']), roleLabel)).toBe("The deployment of Lab serves none of the interface's companies.");
+    expect(outOfRuleText(t, unnamed(['source', 'target']), roleLabel)).toBe("The deployment of DPI, Lab serves none of the interface's companies.");
+  });
+
+  it('closes the window of a binding gone or made shared meanwhile, and says so', async () => {
+    renderTab();
+    let dialog = await openCell('Load · Prod · Nord');
+    await within(dialog).findByText('VPN Nord');
+    read = { ...READ, instances: [{ ...READ.instances[0], usages: [READ.instances[0].usages[0]] }, READ.instances[1]] };
+    post.mockRejectedValueOnce({ response: { status: 404, data: { message: 'Binding not found' } } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+    let add = await screen.findByRole('dialog', { name: 'Add a network connection' });
+    fireEvent.click(await within(add).findByText('Fibre Ouest · CON-2'));
+    fireEvent.click(within(add).getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Load · Prod · Nord' })).toBeNull());
+    expect(await screen.findByText('This changed meanwhile. The interface now shows its current state.')).toBeInTheDocument();
+    cleanup();
+    read = READ;
+    renderTab();
+    dialog = await openCell('Load · Prod · Nord');
+    await within(dialog).findByText('VPN Nord');
+    const shared = { ...READ.instances[0].usages[1], shared_config_id: id(81), shared_leg_name: 'Movements' };
+    read = { ...READ, instances: [{ ...READ.instances[0], usages: [READ.instances[0].usages[0], shared] }, READ.instances[1]] };
+    post.mockRejectedValueOnce({ response: { status: 400, data: { code: 'INTERFACE_BINDING_SHARED', message: 'This binding uses a shared configuration.' } } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+    add = await screen.findByRole('dialog', { name: 'Add a network connection' });
+    fireEvent.click(await within(add).findByText('Fibre Ouest · CON-2'));
+    fireEvent.click(within(add).getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Load · Prod · Nord' })).toBeNull());
+    expect(document.body.textContent).not.toMatch(/shared configuration\.$|Binding not found/);
+  });
+
+  it('says a connection deleted meanwhile on a 409, and a read refused by a turned-off feature as a failure', async () => {
+    renderTab();
+    const dialog = await openCell('Load · Prod · Nord');
+    await within(dialog).findByText('VPN Nord');
+    post.mockRejectedValueOnce({ response: { status: 409, data: { code: 'parent_gone', message: 'The connection was deleted meanwhile. Reload the page.' } } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+    const add = await screen.findByRole('dialog', { name: 'Add a network connection' });
+    fireEvent.click(await within(add).findByText('Fibre Ouest · CON-2'));
+    fireEvent.click(within(add).getByRole('button', { name: 'Continue' }));
+    expect(await within(dialog).findByText('This connection no longer exists. Choose another one.')).toBeInTheDocument();
+    expect(screen.queryByText(/Reload the page/)).toBeNull();
+    cleanup();
+    links = 'disabled';
+    renderTab();
+    const failed = await openCell('Load · Prod · Nord');
+    expect(await within(failed).findByText('The network connections could not be read.')).toBeInTheDocument();
+    expect(within(failed).queryByText('Your access does not include the network connections of this binding.')).toBeNull();
+    expect(within(failed).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+
+  it('offers a reader only the view of a cell in the rows too', async () => {
+    renderTab(false);
+    await screen.findByText('2 instances');
+    fireEvent.click(screen.getByRole('button', { name: 'Rows' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions on Load · Prod · Nord' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['View']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Load · Prod · Nord' });
+    expect(await within(dialog).findByText('VPN Nord')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /^(Add|Save|Remove)/ })).toBeNull();
+  });
+
+  it('sums up the links of each cell, its own or its configuration\'s, in columns and rows', async () => {
+    interfaceLinks = [usageLink(62, 'VPN Nord', [22]), usageLink(63, 'MPLS Sud', [24], 'shared_config'), usageLink(64, 'Fibre Ouest', [22]), usageLink(65, 'Radio', [22])];
+    renderTab();
+    expect(await screen.findByText('CON-62 · VPN Nord +2')).toBeInTheDocument();
+    expect(screen.getByText('CON-63 · MPLS Sud')).toBeInTheDocument();
+    expect(get).toHaveBeenCalledWith(`/interfaces/${id(99)}/connection-links`, expect.objectContaining({ params: { view: 'usages' } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rows' }));
+    expect(await screen.findByText('CON-62 · VPN Nord +2')).toBeInTheDocument();
+    expect(screen.getByText('CON-63 · MPLS Sud')).toBeInTheDocument();
+  });
+
+  it('marks an active binding without any link, never an inactive one', async () => {
+    renderTab();
+    expect(await screen.findByText('CON-62 · VPN Nord')).toBeInTheDocument();
+    // The extraction of Nord is active and has no link; the others have one.
+    expect(screen.getAllByRole('img', { name: 'Missing connection' })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Rows' }));
+    expect(await screen.findAllByRole('img', { name: 'Missing connection' })).toHaveLength(1);
+    cleanup();
+    const proposed = { ...READ.instances[0].usages[0], status: 'proposed' };
+    read = { ...READ, instances: [{ ...READ.instances[0], usages: [proposed, READ.instances[0].usages[1]] }, READ.instances[1]] };
+    renderTab();
+    expect(await screen.findByText('CON-62 · VPN Nord')).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Missing connection' })).toBeNull();
+  });
+
+  it('says the links withheld in each cell without a count or a mark, and says nothing when their read failed', async () => {
+    interfaceLinks = 'withheld';
+    renderTab();
+    expect(await screen.findAllByText('Not readable without Infrastructure access.')).toHaveLength(3);
+    expect(screen.queryByRole('img', { name: 'Missing connection' })).toBeNull();
+    expect(screen.queryByText(/CON-|\+\d/)).toBeNull();
+    cleanup();
+    interfaceLinks = 'failed';
+    renderTab();
+    await screen.findByText('2 instances');
+    await waitFor(() => expect(get).toHaveBeenCalledWith(`/interfaces/${id(99)}/connection-links`, expect.anything()));
+    expect(screen.queryByText(/CON-|Not readable/)).toBeNull();
+    expect(screen.queryByRole('img', { name: 'Missing connection' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    // The tab stays usable, and the window keeps its own read.
+    const dialog = await openCell('Load · Prod · Nord');
+    expect(await within(dialog).findByText('VPN Nord')).toBeInTheDocument();
+  });
+
+  it('reads the summaries again after a link added in a cell window', async () => {
+    renderTab();
+    const dialog = await openCell('Load · Prod · Nord');
+    await within(dialog).findByText('VPN Nord');
+    post.mockImplementation(async () => {
+      interfaceLinks = [usageLink(62, 'VPN Nord', [22]), usageLink(64, 'Fibre Ouest', [22]), usageLink(63, 'MPLS Sud', [24], 'shared_config')];
+      return { data: {} };
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+    const add = await screen.findByRole('dialog', { name: 'Add a network connection' });
+    fireEvent.click(await within(add).findByText('Fibre Ouest · CON-2'));
+    fireEvent.click(within(add).getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('CON-62 · VPN Nord +1')).toBeInTheDocument();
   });
 });

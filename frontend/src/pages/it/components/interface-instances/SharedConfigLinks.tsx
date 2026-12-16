@@ -7,6 +7,7 @@ import api from '../../../../api';
 import { KanapDialog, PropertyRow } from '../../../../components/design';
 import { getApiErrorCode } from '../../../../utils/apiErrorMessage';
 import { SHARED_LEGS_KEY } from '../interface-sharing/sharedLegs';
+import { INTERFACE_LINKS_KEY } from './UsageLinks';
 
 /** One network link a binding reaches, its own or its shared configuration's (`view=usages`). */
 export type ConfigLink = {
@@ -80,7 +81,12 @@ function AddLinkDialog({ linked, onClose, onChoose }: { linked: Set<string>; onC
   );
 }
 
-const isRefused = (error: unknown) => (error as { response?: { status?: number } } | null)?.response?.status === 403;
+/** The refusals of a 403 that are a matter of rights; another one (a feature turned off, a frozen subscription) is a failure. */
+const RIGHTS = ['', 'Forbidden', 'MODULE_RIGHT_REQUIRED', 'BUSINESS_CONTRIBUTOR_NO_ACCESS', 'BUSINESS_CONTRIBUTOR_SCOPE', 'DATA_ACCESS_LIMITED', 'NO_ACCESS'];
+const isRefused = (error: unknown) => {
+  const response = (error as { response?: { status?: number } } | null)?.response;
+  return response?.status === 403 && RIGHTS.includes(getApiErrorCode({ response } as Parameters<typeof getApiErrorCode>[0]));
+};
 
 /**
  * The network connections of a binding, of one owner: those of its shared configuration (the default),
@@ -142,7 +148,8 @@ export default function SharedConfigLinks({ bindingId, owner = 'shared_config', 
 
 /**
  * The network connections of a private binding, added and removed at once (`/interface-bindings/:id/connection-links`).
- * A refusal is said in the screen's words; a binding or link gone meanwhile reads the interface again (`onGone`).
+ * A refusal is said in the screen's words; a binding or link gone meanwhile reads the interface again (`onGone`):
+ * the cell's window closes once the read no longer holds its binding as it was.
  */
 export function BindingLinks({ bindingId, onGone }: { bindingId: string; onGone: () => void }) {
   const { t } = useTranslation(['it', 'common']);
@@ -159,12 +166,13 @@ export function BindingLinks({ bindingId, onGone }: { bindingId: string; onGone:
       const code = getApiErrorCode(failure as Parameters<typeof getApiErrorCode>[0]);
       const gone = status === 404 || code === 'INTERFACE_BINDING_SHARED';
       // A 400 or 409 to an addition: the connection chosen was deleted meanwhile.
-      setError(t(status === 403 ? `${base}.writeRefused` : gone ? 'workspace.interface.instances.changedMeanwhile'
+      setError(t(isRefused(failure) ? `${base}.writeRefused` : gone ? 'workspace.interface.instances.changedMeanwhile'
         : status === 400 || status === 409 ? `${base}.connectionGone` : 'components.interfaceChanges.failed'));
       if (gone) onGone();
     } finally {
       setBusy(false);
       void queryClient.invalidateQueries({ queryKey: [SHARED_LEGS_KEY, 'links', bindingId] });
+      void queryClient.invalidateQueries({ queryKey: INTERFACE_LINKS_KEY });
     }
   };
   return (

@@ -60,7 +60,7 @@ export default function BindingValuesFields({ held, value, onChange, jobName, to
         <PropertyRow key={field} label={t(`${base}.${label}`)}>
           <TextField variant="standard" fullWidth disabled={readOnly} multiline={multiline} minRows={multiline ? 3 : undefined}
             value={value(field)} onChange={(event) => onChange(field, event.target.value)}
-            placeholder={field === 'env_job_name'
+            placeholder={readOnly ? undefined : field === 'env_job_name'
               ? (jobName ? t(`${base}.usesJobName`, { name: jobName }) : t(`${base}.usesFlowJobName`))
               : placeholder && t(`${base}.${placeholder}`)} />
         </PropertyRow>
