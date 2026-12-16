@@ -69,14 +69,72 @@ export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql
     FROM coverage c`;
 }
 
+/**
+ * `interfaceInstanceCompaniesSql` for the instances of `interfaceIds`, read one table at a time by ids and computed here:
+ * joined, a planner with stale statistics (a bulk import read at once) scans a whole table for each instance (IF-I50).
+ * The selection's SQL keeps the joined form; a spec holds both to the same result.
+ */
 export async function readInterfaceInstanceCompanies(
   mg: EntityManager, tenantId: string, interfaceIds: string[],
 ): Promise<Map<string, InterfaceInstanceCompanies>> {
   if (!interfaceIds.length) return new Map();
-  const rows: Array<InterfaceInstanceCompanies & { interface_instance_id: string }> = await mg.query(
-    `SELECT interface_instance_id, restriction, effective_company_ids, provisional, out_of_rule
-       FROM (${interfaceInstanceCompaniesSql('$1', '$2')}) scope`,
-    [tenantId, interfaceIds],
-  );
-  return new Map(rows.map(({ interface_instance_id, ...companies }) => [interface_instance_id, companies]));
+  const byId = async <T extends { id: string }>(sql: string, ids: Array<string | null>): Promise<Map<string, T>> => {
+    const wanted = [...new Set(ids.filter((id): id is string => !!id))];
+    return new Map((wanted.length ? await mg.query(sql, [tenantId, wanted]) : []).map((row: T) => [row.id, row]));
+  };
+  const parents = await byId<{ id: string; source_application_id: string | null; target_application_id: string | null; effective: string[];
+    broken: boolean }>(`SELECT i.id, i.source_application_id, i.target_application_id,
+           ARRAY(SELECT c.id FROM unnest(${effectiveCompanyIdsSql('i')}) e(company_id)
+                   JOIN companies c ON c.tenant_id = i.tenant_id AND c.id = e.company_id ORDER BY c.id) AS effective,
+           ${hasOutOfRuleSql('i')} AS broken
+      FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, interfaceIds);
+  const paths: Array<{ id: string; interface_id: string; restriction: string[] }> = parents.size ? await mg.query(
+    `SELECT p.id, p.interface_id, ${interfaceInstanceRestrictionSql('p')} AS restriction
+       FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = ANY($2::uuid[])`, [tenantId, [...parents.keys()]]) : [];
+  const bindings: Array<{ interface_id: string; interface_instance_id: string; interface_leg_id: string; source_instance_id: string;
+    target_instance_id: string }> = paths.length ? await mg.query(
+    `SELECT b.interface_id, b.interface_instance_id, b.interface_leg_id, b.source_instance_id, b.target_instance_id
+       FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_instance_id = ANY($2::uuid[])`, [tenantId, paths.map((p) => p.id)]) : [];
+  const legs = await byId<{ id: string; interface_id: string; from_role: string; to_role: string }>(
+    'SELECT l.id, l.interface_id, l.from_role, l.to_role FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
+    bindings.map((b) => b.interface_leg_id));
+  const deployments = await byId<{ id: string; application_id: string; served: string[] }>(`SELECT d.id, d.application_id,
+      ARRAY(SELECT dc.company_id FROM app_instance_companies dc WHERE dc.tenant_id = d.tenant_id AND dc.app_instance_id = d.id) AS served
+      FROM app_instances d WHERE d.tenant_id = $1 AND d.id = ANY($2::uuid[])`, bindings.flatMap((b) => [b.source_instance_id, b.target_instance_id]));
+  const held = new Map<string, string[]>();
+  const applicationIds = [...new Set([...deployments.values()].map((d) => d.application_id))];
+  for (const row of applicationIds.length ? await mg.query('SELECT application_id, company_id FROM application_companies WHERE tenant_id = $1 AND application_id = ANY($2::uuid[])',
+    [tenantId, applicationIds]) : []) held.set(row.application_id, [...(held.get(row.application_id) ?? []), row.company_id]);
+  const sorted = (ids: Iterable<string>) => [...new Set(ids)].sort();
+  const out = new Map<string, InterfaceInstanceCompanies>();
+  for (const path of paths) {
+    const parent = parents.get(path.interface_id)!;
+    const own = bindings.filter((b) => b.interface_instance_id === path.id && b.interface_id === path.interface_id);
+    if (!own.length) continue;
+    const requested = path.restriction.length ? path.restriction : parent.effective;
+    const broken = parent.broken || !path.restriction.every((id) => parent.effective.includes(id));
+    const roles = new Set<string>();
+    const kept: Record<string, string[]> = { source: [], target: [] };
+    let outOfRule = broken;
+    for (const b of own) {
+      const found = legs.get(b.interface_leg_id);
+      const leg = found?.interface_id === b.interface_id ? found : undefined;
+      for (const [role, id] of [[leg?.from_role, b.source_instance_id], [leg?.to_role, b.target_instance_id]] as const) {
+        const d = id ? deployments.get(id) : undefined;
+        const application = role === 'source' ? parent.source_application_id : role === 'target' ? parent.target_application_id : null;
+        if (!d || !application || d.application_id !== application) continue;
+        roles.add(role!);
+        const relevant = (held.get(d.application_id) ?? []).filter((company) => requested.includes(company));
+        if (relevant.length && d.served.length && !relevant.some((company) => d.served.includes(company))) outOfRule = true;
+        kept[role!].push(...relevant.filter((company) => !d.served.length || d.served.includes(company)));
+      }
+    }
+    const provisional = roles.size < 2;
+    const common = kept.source.filter((id) => kept.target.includes(id));
+    out.set(path.id, {
+      restriction: path.restriction, provisional, out_of_rule: outOfRule,
+      effective_company_ids: provisional ? requested : sorted(common.length ? common : [...kept.source, ...kept.target]),
+    });
+  }
+  return out;
 }

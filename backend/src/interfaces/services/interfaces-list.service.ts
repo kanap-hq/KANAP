@@ -406,26 +406,31 @@ export class InterfacesListService extends InterfacesBaseService {
     let bindingsAgg: Record<string, { total: number; environments: number; envs: string[] }> = {};
     let deploymentIdsByInterface = new Map<string, string[]>();
     if (pageIds.length > 0) {
-      const rows: Array<{ interface_id: string; total: string; environments: string; envs: string | null; deployments: string[] | null }> =
-        await (opts?.manager ?? repo.manager).query(
-          `SELECT b.interface_id,
-                  COUNT(*)::text as total,
-                  COUNT(DISTINCT b.environment)::text as environments,
-                  STRING_AGG(DISTINCT b.environment, ',') as envs,
-                  -- The deployments of the source and the target its bindings name (the middleware's aside).
-                  ARRAY(SELECT DISTINCT d.id::text
-                          FROM interface_bindings b2
-                          JOIN interfaces i2 ON i2.tenant_id = b2.tenant_id AND i2.id = b2.interface_id
-                          JOIN app_instances d ON d.tenant_id = b2.tenant_id AND d.id IN (b2.source_instance_id, b2.target_instance_id)
-                         WHERE b2.tenant_id = app_current_tenant() AND b2.interface_id = b.interface_id
-                           AND d.application_id IN (i2.source_application_id, i2.target_application_id)) AS deployments
-           FROM interface_bindings b
-           WHERE b.tenant_id = app_current_tenant()
-             AND b.interface_id = ANY($1)
-           GROUP BY b.interface_id`,
-          [pageIds],
-        );
-      deploymentIdsByInterface = new Map(rows.map((r) => [r.interface_id, r.deployments ?? []]));
+      const manager = opts?.manager ?? repo.manager;
+      const rows: Array<{ interface_id: string; total: string; environments: string; envs: string | null }> = await manager.query(
+        `SELECT b.interface_id,
+                COUNT(*)::text as total,
+                COUNT(DISTINCT b.environment)::text as environments,
+                STRING_AGG(DISTINCT b.environment, ',') as envs
+         FROM interface_bindings b
+         WHERE b.tenant_id = app_current_tenant()
+           AND b.interface_id = ANY($1)
+         GROUP BY b.interface_id`,
+        [pageIds],
+      );
+      // The deployments of the source and the target its bindings name (the middleware's aside), one table at a time by ids:
+      // joined, a planner with stale statistics reads the workspace's bindings for each interface (IF-I50).
+      const named: Array<{ interface_id: string; source_instance_id: string | null; target_instance_id: string | null }> = await manager.query(
+        `SELECT b.interface_id, b.source_instance_id, b.target_instance_id FROM interface_bindings b
+          WHERE b.tenant_id = app_current_tenant() AND b.interface_id = ANY($1)`, [pageIds]);
+      const endIds = [...new Set(named.flatMap((b) => [b.source_instance_id, b.target_instance_id]).filter((id): id is string => !!id))];
+      const applicationOf = new Map<string, string>((endIds.length ? await manager.query(
+        'SELECT d.id::text AS id, d.application_id FROM app_instances d WHERE d.tenant_id = app_current_tenant() AND d.id = ANY($1::uuid[])', [endIds],
+      ) : []).map((d: { id: string; application_id: string }) => [d.id, d.application_id]));
+      const business = new Map(entities.map((e) => [e.id, [e.source_application_id, e.target_application_id]]));
+      deploymentIdsByInterface = new Map(rows.map((r) => [r.interface_id, [...new Set(named.filter((b) => b.interface_id === r.interface_id)
+        .flatMap((b) => [b.source_instance_id, b.target_instance_id])
+        .filter((id): id is string => !!id && !!applicationOf.get(id) && !!business.get(r.interface_id)?.includes(applicationOf.get(id)!)))].sort()]));
       bindingsAgg = Object.fromEntries(
         rows.map((r) => {
           const envList =

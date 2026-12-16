@@ -4,7 +4,7 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import {
-  bindingBreaks, effectiveCompanyIds, readInterfaceInstanceCompanies, readRuleWorld, relevantCompanyIds, servesInterface,
+  bindingBreaks, effectiveCompanyIds, interfaceInstanceCompaniesSql, readInterfaceInstanceCompanies, readRuleWorld, relevantCompanyIds, servesInterface,
 } from '../binding-rule';
 
 function subsets(ids: string[]) {
@@ -85,7 +85,11 @@ async function testParity() {
        WHERE i.tenant_id = $1`, [tenantId]);
 
     const ids = cases.map((entry) => entry.id);
-    const sql = await readInterfaceInstanceCompanies(runner.manager, tenantId, ids);
+    const read = await readInterfaceInstanceCompanies(runner.manager, tenantId, ids);
+    // The joined SQL the selection keeps (`interfaceInstanceCompaniesSql`) reads the same on every combination.
+    const sql = new Map((await runner.query(`SELECT interface_instance_id, restriction, effective_company_ids, provisional, out_of_rule
+      FROM (${interfaceInstanceCompaniesSql('$1', '$2')}) scope`, [tenantId, ids])).map(({ interface_instance_id, ...scope }: any) => [interface_instance_id, scope]));
+    assert.deepEqual(read, sql);
     const world = await readRuleWorld(runner.manager, tenantId, ids);
     const byInterface = new Map(world.bindings.map((row) => [row.interface_id, row]));
     assert.equal(sql.size, cases.length);
@@ -100,5 +104,5 @@ async function testParity() {
 }
 
 void runSpecs('interface-instance-companies', [
-  ['SQL, I3 in memory and reversed ends agree on 4,913 company combinations', testParity],
+  ['SQL, the read by ids, I3 in memory and reversed ends agree on 4,913 company combinations', testParity],
 ]);

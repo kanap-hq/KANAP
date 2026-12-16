@@ -241,8 +241,9 @@ async function plan(runner: QueryRunner) {
     assert.equal(rows.length, n);
     counts.push(queries);
   }
-  // Instances, their usages, the deployments and legs these name, and the companies of the instances left.
-  assert.deepEqual(counts, [5, 5], 'queries for 1 and 200 instances');
+  // Instances, their usages, the deployments and legs these name, and the companies of the instances left, read one table
+  // at a time (`readInterfaceInstanceCompanies`: interfaces, instances, usages, legs, deployments, application companies).
+  assert.deepEqual(counts, [10, 10], 'queries for 1 and 200 instances');
 }
 
 void runSpecs('interface-instance-selection', [

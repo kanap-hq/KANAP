@@ -89,7 +89,7 @@ export type RuleWorld = {
   companyNames: Map<string, string>;
 };
 
-/** Reads the `RuleWorld` of the interfaces `interfaceIds` (plus the deployments of the applications `extraApplicationIds`), in five statements. */
+/** Reads the `RuleWorld` of the interfaces `interfaceIds` (plus the deployments of the applications `extraApplicationIds`), in six statements. */
 export async function readRuleWorld(mg: EntityManager, tenantId: string, interfaceIds: string[], extraApplicationIds: string[] = []): Promise<RuleWorld> {
   const ids = Array.from(new Set(interfaceIds));
   const interfaces: Array<RuleInterface & { paths: RuleInterfaceInstance[] }> = ids.length === 0 ? [] : await mg.query(
@@ -105,16 +105,25 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
        FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`,
     [tenantId, ids],
   );
-  const bindings: RuleBinding[] = ids.length === 0 ? [] : await mg.query(
-    `SELECT b.id::text AS id, b.interface_id::text AS interface_id, b.interface_leg_id::text AS interface_leg_id,
-            b.interface_instance_id, l.leg_type, l.order_index, b.environment, l.from_role, l.to_role,
-            b.source_instance_id::text AS source_instance_id, b.target_instance_id::text AS target_instance_id
-       FROM interface_bindings b
-       JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id AND l.interface_id = b.interface_id
-      WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])
-      ORDER BY b.interface_id, b.environment, l.order_index, b.id`,
-    [tenantId, ids],
-  );
+  // The bindings, then their legs: joined, a planner with stale statistics scans the legs for each binding (IF-I50).
+  const usages: Array<Omit<RuleBinding, 'leg_type' | 'order_index' | 'from_role' | 'to_role'> & { attachment_rank: string }> = ids.length === 0
+    ? [] : await mg.query(
+      `SELECT b.id::text AS id, b.interface_id::text AS interface_id, b.interface_leg_id::text AS interface_leg_id, b.interface_instance_id,
+              b.environment, b.source_instance_id::text AS source_instance_id, b.target_instance_id::text AS target_instance_id,
+              dense_rank() OVER (ORDER BY b.interface_id, b.environment) AS attachment_rank
+         FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])`,
+      [tenantId, ids]);
+  const legs = new Map<string, { interface_id: string; leg_type: string; order_index: number; from_role: string; to_role: string }>(
+    (usages.length ? await mg.query(`SELECT l.id::text AS id, l.interface_id::text AS interface_id, l.leg_type, l.order_index, l.from_role, l.to_role
+       FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])`, [tenantId, [...new Set(usages.map((b) => b.interface_leg_id))]]) : [])
+      .map(({ id, ...leg }: any) => [id, leg]));
+  const bindings: RuleBinding[] = usages.flatMap((b) => {
+    const leg = legs.get(b.interface_leg_id);
+    return leg?.interface_id === b.interface_id ? [{ row: { id: b.id, interface_id: b.interface_id, interface_leg_id: b.interface_leg_id,
+      interface_instance_id: b.interface_instance_id, leg_type: leg.leg_type, order_index: leg.order_index, environment: b.environment,
+      from_role: leg.from_role, to_role: leg.to_role, source_instance_id: b.source_instance_id, target_instance_id: b.target_instance_id },
+    keys: [Number(b.attachment_rank), leg.order_index ?? Number.MAX_SAFE_INTEGER, b.id] as const }] : [];
+  }).sort((x, y) => x.keys[0] - y.keys[0] || x.keys[1] - y.keys[1] || (x.keys[2] < y.keys[2] ? -1 : 1)).map(({ row }) => row);
   const appIds = Array.from(new Set([
     ...interfaces.flatMap((intf) => [intf.source_application_id, intf.target_application_id]),
     ...extraApplicationIds,

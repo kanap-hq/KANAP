@@ -15,17 +15,25 @@ type MiddlewareApplication = { name: string; reference: string };
 export async function readMiddleware(manager: EntityManager, tenantId: string, ids: string[]) {
   const result = new Map<string, MiddlewareApplication[]>();
   if (!ids.length) return result;
-  const rows: Array<MiddlewareApplication & { id: string }> = await manager.query(
-    `SELECT i.id, ma.name, ma.sequential_id AS reference
-       FROM interfaces i ${middlewareJoins('i').join(' ')}
-      WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) AND ma.id IS NOT NULL
-      ORDER BY i.id, ma.name, ma.sequential_id`,
-    [tenantId, ids],
-  );
-  for (const { id, name, reference } of rows) {
-    const group = result.get(id) ?? [];
+  // One table at a time by ids: joined, a planner with stale statistics reads the workspace's links for each interface (IF-I50).
+  const routed: string[] = (await manager.query(
+    "SELECT i.id FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) AND i.integration_route_type = 'via_middleware'",
+    [tenantId, ids])).map((row: { id: string }) => row.id);
+  const links: Array<{ interface_id: string; application_id: string }> = routed.length ? await manager.query(
+    'SELECT im.interface_id, im.application_id FROM interface_middleware_applications im WHERE im.tenant_id = $1 AND im.interface_id = ANY($2::uuid[])',
+    [tenantId, routed]) : [];
+  const applications: Array<MiddlewareApplication & { id: string }> = links.length ? await manager.query(
+    `SELECT ma.id, ma.name, ma.sequential_id AS reference FROM applications ma
+      WHERE ma.tenant_id = $1 AND ma.id = ANY($2::uuid[]) ORDER BY ma.name, ma.sequential_id`,
+    [tenantId, [...new Set(links.map((link) => link.application_id))]]) : [];
+  const at = new Map(applications.map((application, i) => [application.id, i]));
+  const ordered = links.filter((link) => at.has(link.application_id)).sort((a, b) =>
+    (a.interface_id === b.interface_id ? at.get(a.application_id)! - at.get(b.application_id)! : a.interface_id < b.interface_id ? -1 : 1));
+  for (const link of ordered) {
+    const { name, reference } = applications[at.get(link.application_id)!];
+    const group = result.get(link.interface_id) ?? [];
     group.push({ name, reference });
-    result.set(id, group);
+    result.set(link.interface_id, group);
   }
   return result;
 }
