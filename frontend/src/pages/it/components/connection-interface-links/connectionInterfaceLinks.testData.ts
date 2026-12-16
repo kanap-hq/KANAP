@@ -41,6 +41,7 @@ export const LINKS: TargetInterfaceLinks = {
     },
     {
       id: SHARED_LINK_ID, owner: 'shared_config', shared_config_id: SHARED_CONFIG_ID, notes: null, usage_count: 3,
+      shared_leg_name: 'Orders extract', shared_leg_type: 'extract',
       usages: [
         usage({ interface_binding_id: 'b0a1c2d3-e4f5-4a6b-8c7d-9e0f1a2b3c02', interface_instance_id: '9c8d7e6f-5a4b-4c3d-8e2f-1a0b9c8d7e02',
           environment: 'qa', source_deployment: EAI_PROD }),
@@ -63,10 +64,16 @@ export const LINKS_WITH_UNUSED: TargetInterfaceLinks = LINKS.withheld === null ?
   ...LINKS,
   items: [...LINKS.items, {
     id: 'e1d2c3b4-a596-4877-8695-a4b3c2d1e003', owner: 'shared_config', shared_config_id: 'f0e1d2c3-b4a5-4697-8879-6a5b4c3d2e02',
-    notes: null, usages: [], usage_count: 0,
+    notes: null, usages: [], usage_count: 0, shared_leg_name: 'Stock load', shared_leg_type: 'load',
   }],
   link_count: 3,
 } : LINKS;
+
+/** The same as an older server answers it: no half-interface on a shared configuration's link. */
+export const LINKS_WITHOUT_HALF_INTERFACE: TargetInterfaceLinks = LINKS_WITH_UNUSED.withheld === null ? {
+  ...LINKS_WITH_UNUSED,
+  items: LINKS_WITH_UNUSED.items.map(({ shared_leg_name: _name, shared_leg_type: _type, ...link }) => link),
+} : LINKS_WITH_UNUSED;
 
 export const WITHHELD: TargetInterfaceLinks = { items: [], withheld: 'applications' };
 

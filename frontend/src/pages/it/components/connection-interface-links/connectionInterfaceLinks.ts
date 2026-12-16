@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import api from '../../../../api';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { deploymentLabelFull, type DeploymentLabelPieces } from '../../../../utils/deploymentLabel';
+import { legTypeLabel } from '../../../../utils/interfaceLegType';
 
 /** A deployment of a usage, with its application's name and APP-n (`GET /connections/:id/interface-links?view=usages`). */
 export type NamedDeployment = DeploymentLabelPieces & {
@@ -42,6 +43,9 @@ export type ConnectionPhysicalLink = {
   notes: string | null;
   usages: ConnectionLinkUsage[];
   usage_count: number;
+  /** A shared configuration's link: its half-interface and leg type; absent from an older server. */
+  shared_leg_name?: string | null;
+  shared_leg_type?: string | null;
 };
 
 /** The links of a connection on the interface model; a reader without Applications gets them withheld. */
@@ -91,3 +95,12 @@ export function namedDeploymentLabel(t: TFunction, deployment: NamedDeployment |
 /** The deployment runs outside the instance's attachment (an instance of QA on a Prod deployment). */
 export const outsideAttachment = (deployment: NamedDeployment | null, attachment: string | null) =>
   !!deployment && !!attachment && deployment.environment.toLowerCase() !== attachment.toLowerCase();
+
+/** The heading of a shared configuration's link: its half-interface and leg type when the read gives them. */
+export function sharedConfigurationText(t: TFunction, link: ConnectionPhysicalLink): string {
+  const name = link.shared_leg_name?.trim();
+  const values = name && link.shared_leg_type ? { name, type: legTypeLabel(t, link.shared_leg_type) } : { context: 'bare' };
+  return link.usages.length > 0
+    ? t('it:workspace.connection.interfaceLinks.sharedConfiguration', { ...values, count: link.usage_count })
+    : t('it:workspace.connection.interfaceLinks.sharedConfigurationUnused', values);
+}

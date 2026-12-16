@@ -19,6 +19,8 @@ export type InterfaceFileGap = {
     cross_environment: boolean | null; outside_interface_instance_environment: boolean | null }>;
   /** A shared change: what it reaches. */
   scope?: { interface_count: number; interface_instance_count: number; environment_count: number };
+  /** Outside the attachment: the instance the row writes; absent from an older server. */
+  instance?: { name: string | null; environment: string };
 };
 
 /** The check or the load of an interface file (`POST /interface-files/import`). */

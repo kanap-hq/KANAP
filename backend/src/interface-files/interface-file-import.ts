@@ -27,6 +27,8 @@ export type InterfaceFileGap = {
   code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT' | 'INTERFACE_FILE_SHARED_CHANGE';
   environments?: Array<Pick<PathBindingEnvironments, 'source_environment' | 'target_environment' | 'cross_environment' | 'outside_interface_instance_environment'>>;
   scope?: Pick<InterfaceSharingScope, 'interface_count' | 'interface_instance_count' | 'environment_count'>;
+  /** `OUTSIDE_ATTACHMENT`: the instance the command writes, by its name and attachment, once applied. */
+  instance?: { name: string | null; environment: string };
 };
 
 export type InterfaceFileReport = {

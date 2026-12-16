@@ -8,7 +8,7 @@ import TextTooltip from '../../../../components/workspace/TextTooltip';
 import { MONO_FONT_FAMILY } from '../../../../config/ThemeContext';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
-import { instanceLabel, type ConnectionLinkUsage, type InterfaceLinksReading } from './connectionInterfaceLinks';
+import { instanceLabel, sharedConfigurationText, type ConnectionLinkUsage, type InterfaceLinksReading } from './connectionInterfaceLinks';
 import UsageDeployments from './UsageDeployments';
 
 type Props = InterfaceLinksReading & {
@@ -66,7 +66,7 @@ export default function ConnectionInterfaceLinksTable({ data, loading, failed, c
               {shared && link.usages.length > 0 && (
                 <TableRow>
                   <TableCell colSpan={6} sx={{ fontSize: 12, color: 'kanap.text.tertiary', pt: 1.25 }}>
-                    {t('workspace.connection.interfaceLinks.sharedConfiguration', { count: link.usage_count })}
+                    {sharedConfigurationText(t, link)}
                   </TableCell>
                 </TableRow>
               )}
@@ -74,7 +74,7 @@ export default function ConnectionInterfaceLinksTable({ data, loading, failed, c
               {shared && link.usages.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={6} sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
-                    {t('workspace.connection.interfaceLinks.sharedConfigurationUnused')}
+                    {sharedConfigurationText(t, link)}
                   </TableCell>
                 </TableRow>
               )}
