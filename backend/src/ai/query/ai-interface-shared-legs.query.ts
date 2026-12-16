@@ -6,6 +6,8 @@ import {
   readMiddlewareLegInventory, type InventoryDeployment, type InventoryUsage,
 } from '../../interfaces/interface-application-read';
 import { ENVIRONMENTS, type InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
+import { readConnectionLinksByOwner } from '../../interface-connection-links/connection-links-by-owner';
+import { readClassificationCatalog } from '../ai-classification-catalog.util';
 import { AI_DEPLOYMENT_COMPANIES_WITHHELD, aiDeploymentLabel } from '../ai-deployment-read';
 import { entityNotFound } from '../ai-entity-reference.util';
 import type { AiPolicyService } from '../ai-policy.service';
@@ -28,7 +30,8 @@ export const AI_SHARED_LEG_NOTE = 'A half-interface is a leg (extract or load) t
   + 'of its detail, not in the counts. The detail lists its shared configurations (`configuration` C1, C2...: a source and a target '
   + 'deployment each, `unused` when nobody uses it) and its usages by interface and instance, each with the `configuration` it runs '
   + 'through, or null and its own `path` when the interface runs its own configuration. '
-  + 'The network links of its configurations are not read by this family for now: never say a configuration has none. '
+  + 'Each configuration names its network links by their connection (`network_links`, the first five; `network_link_count`, all of them); '
+  + 'without the right on infrastructure they are withheld (`fields_withheld`): never say a configuration has none. '
   + 'No modification date is shown (`updated_at` null): get_record_history reads its changes.';
 
 /** The rows of a detail's list past which it is cut, said in the answer. */
@@ -39,6 +42,15 @@ export const DETAIL_ROWS = 50;
  */
 const DETAIL_BUDGET = { configurations: 15_000, usages: 15_000, unbound_interfaces: 6_000 } as const;
 const NAMES_PER_ROW = 120;
+/** The network links listed per configuration; `network_link_count` counts them all. */
+const LINKS_PER_CONFIGURATION = 5;
+
+/** The network links of the configurations, withheld without the right on infrastructure, as on the screen. */
+export const AI_SHARED_LEG_LINKS_WITHHELD: AiWithheldField = {
+  field: 'configurations.network_links',
+  reason: 'The network links of the shared configurations are read with the right on infrastructure (Infrastructure, reader level), as on '
+    + 'the screen, and this person does not have it. Tell them the network links are not available to them, and never say a configuration has none.',
+};
 
 export type AiSharedLegRow = {
   id: string;
@@ -220,7 +232,8 @@ function bounded<T>(key: keyof typeof DETAIL_BUDGET, rows: T[]): { cut: boolean;
 
 /**
  * One definition by its id, with its configurations, its usages and the interfaces attached without usage, as the
- * configurations and usages routes read them. Another tenant's id is not found, as an unknown one.
+ * configurations and usages routes read them, and the network links of its configurations as the screen reads them
+ * (`readConnectionLinksByOwner`, withheld without Infrastructure). Another tenant's id is not found, as an unknown one.
  */
 export async function aiSharedLegDetail(opts: AiSharedLegOpts, id: string, readsCompanies: boolean) {
   const notFound = () => entityNotFound('interface_shared_legs', id);
@@ -240,6 +253,16 @@ export async function aiSharedLegDetail(opts: AiSharedLegOpts, id: string, reads
   const rank = (environment: string) => (ENVIRONMENTS as readonly string[]).indexOf(environment) >>> 0;
   // A configuration is designated by its position (C1, C2...), stable in the service's order, which its usages repeat.
   const marks = new Map(line.configurations.map((configuration, index) => [configuration.id, `C${index + 1}`]));
+  // The network links of the configurations a detail can show, in one read (at most 50 ids, the read's limit being 100).
+  const shown = line.configurations.slice(0, DETAIL_ROWS).map((configuration) => configuration.id);
+  const links = shown.length ? await readConnectionLinksByOwner(opts.manager, opts.reader, { shared_config_ids: shown },
+    () => readClassificationCatalog({ manager: opts.manager, tenantId: opts.reader.tenantId })) : null;
+  const linksOf = (id: string) => {
+    if (!links || links.withheld || !shown.includes(id)) return {};
+    const own = links.items.filter((link) => link.shared_config_id === id)
+      .map((link) => ({ connection_reference: link.connection.connection_reference, connection: link.connection.name }));
+    return { network_link_count: own.length, network_links: own.slice(0, LINKS_PER_CONFIGURATION) };
+  };
   const configurations = line.configurations.map((configuration) => ({
     configuration: marks.get(configuration.id),
     source: end(configuration.source_deployment),
@@ -252,6 +275,7 @@ export async function aiSharedLegDetail(opts: AiSharedLegOpts, id: string, reads
     interface_count: configuration.interface_count,
     interface_instance_count: configuration.interface_instance_count,
     environments: [...new Set(configuration.usages.map((entry) => entry.environment))].sort((a, b) => rank(a) - rank(b)).join(', ') || null,
+    ...linksOf(configuration.id),
   }));
   const usage = (entry: InventoryUsage, status: string | null, configuration: string | null, path: string | null) => ({
     interface_reference: entry.interface.interface_reference,
@@ -273,8 +297,10 @@ export async function aiSharedLegDetail(opts: AiSharedLegOpts, id: string, reads
     bounded('unbound_interfaces', line.unbound_interfaces.map((entry) => ({ interface_reference: entry.interface_reference, interface: entry.name }))),
   ];
   const { id: _id, ...fields } = row;
-  const withheld: AiWithheldField[] = !readsCompanies && line.configurations.length + line.private_cells.length > 0
-    ? [AI_DEPLOYMENT_COMPANIES_WITHHELD] : [];
+  const withheld: AiWithheldField[] = [
+    ...(!readsCompanies && line.configurations.length + line.private_cells.length > 0 ? [AI_DEPLOYMENT_COMPANIES_WITHHELD] : []),
+    ...(links?.withheld ? [AI_SHARED_LEG_LINKS_WITHHELD] : []),
+  ];
   return {
     row,
     withheld,

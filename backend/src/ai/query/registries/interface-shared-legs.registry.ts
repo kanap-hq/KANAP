@@ -8,7 +8,8 @@ const count = (key: string, description: string): AiFilterFieldDef => ({ ai: key
  * (`query/ai-interface-shared-legs.query.ts`) with the interface target model on only: one row per
  * definition, those no interface uses included. Listed, filtered, grouped, sorted and paged in memory;
  * the `aggregate` block is descriptive and never reads its base table. Read with the right on
- * applications, as the routes.
+ * applications, as the routes. `inventory_of` lists a middleware's inventory instead
+ * (`query/ai-middleware-leg-inventory.query.ts`).
  */
 export const interfaceSharedLegsRegistry: AiEntityFilterRegistry = {
   entityType: 'interface_shared_legs',
@@ -41,6 +42,16 @@ export const interfaceSharedLegsRegistry: AiEntityFilterRegistry = {
     usage_count: count('usage_count', 'Usages (links of an interface instance) that run through it.'),
     configuration_count: count('configuration_count', 'Its shared configurations (a pair of deployments each), those nobody uses included.'),
     created_at: { ai: 'created_at', grid: 'created_at', type: 'date', description: 'When the half-interface was created.', sortable: true, groupable: false },
+    inventory_of: {
+      ai: 'inventory_of',
+      grid: 'inventory_of',
+      type: 'text',
+      description: 'A middleware by its APP-n or its exact name: lists its inventory, as the Legs tab of its page, its half-interfaces and the private '
+        + 'legs of interfaces that run through it (`kind`), paged with its total. Only leg_type, business_application (one application, by APP-n '
+        + 'or exact name) and q narrow it, in the order of the tab; aggregate_entities does not group it.',
+      sortable: false,
+      groupable: false,
+    },
   },
   sortFields: {
     name: 'name',

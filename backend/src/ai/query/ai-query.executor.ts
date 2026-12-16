@@ -172,8 +172,9 @@ import {
   type AiContributorRow,
 } from './ai-contributors.query';
 import {
-  AI_SHARED_LEG_NOTE, aiSharedLegDetail, aiSharedLegIdByName, aiSharedLegOpts, listAiSharedLegs, type AiSharedLegRow,
+  AI_SHARED_LEG_NOTE, aiSharedLegDetail, aiSharedLegIdByName, aiSharedLegOpts, listAiSharedLegs, readAiSharedLegs, type AiSharedLegRow,
 } from './ai-interface-shared-legs.query';
+import { AI_LEG_INVENTORY_NOTE, listAiMiddlewareLegInventory } from './ai-middleware-leg-inventory.query';
 import {
   AI_AXIS_VALUES_NOTE,
   aiAxisLinks,
@@ -1800,7 +1801,7 @@ export class AiQueryExecutor {
   }
 
   /**
-   * The cost centers, working-day calendars or analytics dimensions that match a search, for
+   * The cost centers, working-day calendars, analytics dimensions or half-interfaces (by name) that match a search, for
    * `search_all`: the family's own read, every row, the right of its page checked as for
    * query_entities. The words that name the family are taken out of the search ("centre de coûts
    * Group IT" searches `group` and `it`), then a row matches when its code or its name holds every
@@ -1812,7 +1813,7 @@ export class AiQueryExecutor {
    */
   async searchReferenceData(
     context: AiExecutionContextWithManager,
-    entityType: AiSearchReferenceEntityType,
+    entityType: AiSearchReferenceEntityType | 'interface_shared_legs',
     query: string,
     limit = 5,
     checked?: ReferenceSearchChecked,
@@ -1833,6 +1834,9 @@ export class AiQueryExecutor {
       const { services, opts } = await this.workingDayCalendarServices(context, null, checked);
       const found = await listAiWorkingDayCalendars(services, {}, opts, true);
       rows = found.items.map((row) => ({ code: row.code, name: row.name, item: this.mapWorkingDayCalendar(row) }));
+    } else if (entityType === 'interface_shared_legs') {
+      // A half-interface by its name, with the target model on only (`AiEntityService.searchAll`).
+      rows = (await readAiSharedLegs(await aiSharedLegOpts(context, this.policy))).map((row) => ({ code: '', name: row.name, item: this.mapSharedLeg(row) }));
     } else if (entityType === 'contributors') {
       const { services, opts } = await this.contributorServices(context, checked);
       const found = await readContributors(services, opts);
@@ -2239,7 +2243,8 @@ export class AiQueryExecutor {
       ...(mergeFieldNotes(result.fields_withheld, linked.fields_withheld) ? { fields_withheld: mergeFieldNotes(result.fields_withheld, linked.fields_withheld) } : {}),
       ...(linked.fields_partial ? { fields_partial: linked.fields_partial } : {}),
     };
-    if (!sort.ignored.length) return { ...result, ...linkedNotes, sort: sort.applied, sort_ignored: [], ...limitCapped, ...amounts, ...dataAccess };
+    // A family read in its screen's order says that order (`sort`).
+    if (!sort.ignored.length) return { ...result, ...linkedNotes, sort: result.sort ?? sort.applied, sort_ignored: [], ...limitCapped, ...amounts, ...dataAccess };
     // The items come in the default order, said so; a field withheld for lack of a right says why.
     const withheld = mergeFieldNotes((registry.withheldFields ?? []).filter((entry) => sort.ignored.includes(entry.field)), linkedNotes.fields_withheld);
     return {
@@ -2438,6 +2443,7 @@ export class AiQueryExecutor {
       page?: number;
       limit?: number;
       scope?: AiQueryScope;
+      sort?: { field: string; direction: 'asc' | 'desc' };
     },
     registry: AiEntityFilterRegistry,
     sort: AiResolvedSort,
@@ -3088,6 +3094,27 @@ export class AiQueryExecutor {
         complete: isCompleteQueryResult(result.page, truncated),
         filters_applied: filtersApplied,
         filters_ignored: filtersIgnored,
+        scope: null,
+      };
+    }
+
+    if (input.entity_type === 'interface_shared_legs' && scoped.query.filters?.inventory_of) {
+      // A middleware's inventory, as the Legs tab of its page: in the tab's order, its business application first.
+      const { items, page: at, limit: size, ...rest } = await listAiMiddlewareLegInventory(
+        await aiSharedLegOpts(context, this.policy), scoped.query, !!input.sort?.field);
+      const truncated = rest.total > ((at - 1) * size + items.length);
+      return {
+        ...rest,
+        ...(items.length ? { inventory_note: AI_LEG_INVENTORY_NOTE } : {}),
+        items,
+        page: at,
+        limit: size,
+        returned: items.length,
+        truncated,
+        complete: isCompleteQueryResult(at, truncated),
+        filters_applied: filtersApplied,
+        filters_ignored: filtersIgnored,
+        sort: { field: 'business_application', direction: 'asc' },
         scope: null,
       };
     }
