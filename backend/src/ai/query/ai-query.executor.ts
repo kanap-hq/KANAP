@@ -52,6 +52,7 @@ import {
 } from '../ai.types';
 import { adaptFilters } from './ai-filter.adapter';
 import { AI_INTERFACE_LIST_NOTE, aiInterfaceSelectionRefusal, aiInterfaceTargetRead, readKeptInstanceEnvironments } from './ai-interface-instances';
+import { aiInterfaceDetailReader, aiInterfaceInstancesDetail } from './ai-interface-detail';
 import { invalidFilterResult } from './ai-filter-description.util';
 import { aiTaskReadOptions, normalizeTaskPersonFilters } from './ai-task-read';
 import {
@@ -4348,15 +4349,28 @@ export class AiQueryExecutor {
     }
 
     if (entityType === 'interfaces') {
+      // With the target model on, the instances read with the person's rights replace the coverage by attachment.
+      const usageReader = await aiInterfaceDetailReader(context, this.policy);
       const row = await this.interfaces.get(
         entityId,
-        { include: 'relations,legs,attachments,middleware_applications,environment_coverage' },
-        { manager: context.manager },
+        { include: `relations,legs,attachments,middleware_applications,${usageReader ? 'instances' : 'environment_coverage'}` },
+        { manager: context.manager, ...(usageReader ? { usageReader } : {}) },
       );
+      const interfaceCompanies = row.effective_companies ?? [];
       const companies = await this.interfaceCompaniesRead(context, row);
       // A direct route can retain old associations for editing. Report only the active route.
       const detail = row.integration_route_type === 'direct' ? { ...row, middleware_application_ids: [] } : row;
-      return { ...this.toDetailResult(this.mapInterface(row), detail), ...companies };
+      if (!usageReader) return { ...this.toDetailResult(this.mapInterface(row), detail), ...companies };
+      // `companies` is null for a person who does not read them.
+      const environments = new Map([[row.id, [...new Set<string>((row.instances ?? []).map((instance: any) => instance.environment))]]]);
+      // The answer around the instances, as rendered, which their lists may not push past the MCP server's limit.
+      const measure = (data: Record<string, unknown>) => JSON.stringify({ ...this.toDetailResult(this.mapInterface(row, undefined, environments), data), ...companies }).length;
+      const target = await aiInterfaceInstancesDetail(context, this.interfaces, usageReader, detail, interfaceCompanies, row.companies !== null, measure);
+      const withheld = mergeFieldNotes(companies.fields_withheld, target.fields_withheld);
+      return {
+        ...this.toDetailResult(this.mapInterface(row, undefined, environments), target.detail),
+        ...(withheld ? { fields_withheld: withheld } : {}),
+      };
     }
 
     if (entityType === 'connections') {
