@@ -1043,6 +1043,8 @@
       "viewInConnectionMap": "Voir dans la carte des connexions",
       "openConnection": "Ouvrir la connexion",
       "openInterface": "Ouvrir l'interface",
+      "buildingAll": "Construction de la carte des interfaces pour tous les environnements…",
+      "technicalAttachmentOnly": "La vue technique ne retient que le rattachement.",
       "technicalOneEnvironment": "La vue technique montre un seul rattachement à la fois.",
       "instances": {
         "attachment": "Rattachement : {{env}}",

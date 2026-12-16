@@ -71,6 +71,15 @@ const target = (interfaces: unknown[], nodes: unknown[] = NODES, environment = '
 const THREE = target([MOVEMENTS, PRESCRIPTIONS, REPORT]);
 const FOUR = target([MOVEMENTS, PRESCRIPTIONS, REPORT, INVOICES], [...NODES, app(BILLING, 'Billing', true, false)]);
 const LEGACY = { environment: 'prod', lifecycles: ['active'], nodes: [], interfaces: [], bindings: [] };
+// The map of before (`historicalMap`): no `is_business`, no instances.
+const LEGACY_LINKED = {
+  ...LEGACY,
+  nodes: [RECORDS, LAB].map((appId, n) => ({ id: appId, name: n ? 'Lab' : 'Records', lifecycle: 'active', criticality: 'high',
+    external_facing: false, is_middleware: false, in_degree: n, out_degree: 1 - n, total_interfaces: 1 })),
+  interfaces: [{ id: MOVEMENTS.id, interface_id: null, interface_reference: 'INT-1', name: 'Movements', source_application_id: RECORDS,
+    target_application_id: LAB, lifecycle: 'active', criticality: 'high', data_category: 'operational', contains_pii: false,
+    integration_route_type: 'direct', bindings_count: 1, has_middleware: false, middleware_application_ids: [] }],
+};
 
 function Where() {
   const location = useLocation();
@@ -78,13 +87,14 @@ function Where() {
 }
 
 function renderPage(entry: string, answer: (params: Record<string, unknown>) => Promise<unknown> | unknown) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   get.mockImplementation(async (url: string, config?: { params?: Record<string, unknown> }) => {
     if (url === '/interfaces/map') return { data: await answer(config?.params ?? {}) };
     return { data: { items: [] } };
   });
   render(
     <ThemeProvider theme={createAppTheme('light')}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[entry]}>
           <Routes>
             <Route path="/it/interface-map" element={<><InterfaceMapPage /><Where /></>} />
@@ -94,6 +104,7 @@ function renderPage(entry: string, answer: (params: Record<string, unknown>) => 
       </QueryClientProvider>
     </ThemeProvider>,
   );
+  return client;
 }
 
 const mapCalls = () => get.mock.calls.filter(([url]) => url === '/interfaces/map').map(([, config]) => config.params);
@@ -150,6 +161,8 @@ describe('InterfaceMapPage, business view of the interface model', () => {
     // The Prod instance has no name and no gap; the QA one is marked once.
     const prodCard = screen.getByRole('button', { name: 'enums.environment.prod' }).parentElement!;
     expect(within(prodCard).queryByText(/components\.interfacePath\.gaps/)).toBeNull();
+    // Without a name, the title already says the attachment: no second line for it.
+    expect(within(prodCard).queryByText(/pages\.interfaceMap\.instances\.attachment/)).toBeNull();
     expect(screen.getAllByText('components.interfacePath.gaps.outsideInstance')).toHaveLength(1);
     // The address names the interface in view.
     await waitFor(() => expect(where()).toContain('focusInterfaceId=INT-1'));
@@ -212,6 +225,28 @@ describe('InterfaceMapPage, business view of the interface model', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'pages.interfaceMap.showMiddleware' }));
     await waitFor(() => expect(lastCall()).toEqual({ environment: 'qa', lifecycles: 'active', includeBindings: true }));
     expect(screen.queryAllByTestId('link')).toHaveLength(0);
+    expect(screen.queryByText('pages.interfaceMap.technicalAttachmentOnly')).toBeNull();
+  });
+
+  it('says the technical view keeps the attachment only when another setting is in use', async () => {
+    renderPage('/it/interface-map?environment=qa&used_environment=prod', (params) => (params.view ? THREE : LEGACY));
+    await waitFor(() => expect(pairs()).toHaveLength(3));
+    expect(screen.queryByText('pages.interfaceMap.technicalAttachmentOnly')).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'pages.interfaceMap.showMiddleware' }));
+    expect(await screen.findByText('pages.interfaceMap.technicalAttachmentOnly')).toBeVisible();
+  });
+
+  it('replaces an interface of the address the map does not show with the link clicked', async () => {
+    renderPage('/it/interface-map?focusInterfaceId=INT-9', () => THREE);
+    expect(await screen.findByText('pages.interfaceMap.unavailable')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: `${RECORDS}>${PHARMACY}` }));
+    await waitFor(() => expect(where()).toContain('focusInterfaceId=INT-2'));
+    expect(screen.queryByText('pages.interfaceMap.unavailable')).toBeNull();
+  });
+
+  it('says it builds the map of every environment', async () => {
+    renderPage('/it/interface-map?environment=all', () => new Promise(() => undefined));
+    expect(await screen.findByText('pages.interfaceMap.buildingAll')).toBeVisible();
   });
 
   it('asks the technical view for one attachment instead of all', async () => {
@@ -236,5 +271,17 @@ describe('InterfaceMapPage, switch off', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     // The same key for both views: no second call.
     expect(mapCalls()).toHaveLength(1);
+  });
+
+  it('keeps the cache key, the graph and the connection call of before, whatever the address holds', async () => {
+    const client = renderPage('/it/interface-map?environment=all&used_environment=prod', () => LEGACY_LINKED);
+    await waitFor(() => expect(pairs()).toEqual([`${RECORDS}>${LAB}`]));
+    expect(client.getQueryCache().findAll({ queryKey: ['interface-map'] }).map((query) => query.queryKey))
+      .toEqual([['interface-map', 'all', 'active', '']]);
+    expect(mapCalls()).toEqual([{ environment: 'all', lifecycles: 'active', includeBindings: true }]);
+    fireEvent.click(screen.getByRole('button', { name: `${RECORDS}>${LAB}` }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith(`/interfaces/${MOVEMENTS.id}/connection-links`, { params: { environment: 'all' } }));
+    expect(screen.queryByText(/workspace\.interface\.instances\.count/)).toBeNull();
+    expect(where()).not.toContain('focusInterfaceId');
   });
 });

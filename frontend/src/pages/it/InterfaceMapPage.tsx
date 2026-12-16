@@ -318,6 +318,8 @@ export default function InterfaceMapPage() {
     setSelectedNodeId(null);
   };
   const technicalNeedsOne = targetModel && !usages && attachment === 'all';
+  // The technical view keeps the attachment alone: it says so when another setting of the selection is in use.
+  const technicalIgnores = targetModel && !usages && !technicalNeedsOne && Object.values(selectionSettings).some(Boolean);
   const environmentText = attachment === 'all' ? t('components.interfaceSelection.allEnvironments') : environmentLabel(t, attachment);
 
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery<InterfaceMapResponse | TargetMapResponse>({
@@ -339,7 +341,6 @@ export default function InterfaceMapPage() {
     // A map of the other shape never stands in while the next one loads.
     placeholderData: (previousData, previousQuery) => ((previousQuery?.queryKey[1] === 'usages') === usages ? previousData : undefined),
     enabled: !technicalNeedsOne,
-    ...(usages ? { retry: (count: number, failure: Error) => !isInterfaceQueryRefusal(failure) && count < 2 } : {}),
   });
   const legacyData = usages ? undefined : data as InterfaceMapResponse | undefined;
   const targetData = usages ? data as TargetMapResponse | undefined : undefined;
@@ -571,7 +572,7 @@ export default function InterfaceMapPage() {
           `/interfaces/${selectedLink.interfaceDbId}/connection-links`,
           {
             // Every attachment: the links of all its bindings.
-            params: attachment === 'all' ? {} : { environment: attachment },
+            params: targetModel && attachment === 'all' ? {} : { environment: attachment },
           },
         );
         if (!cancelled) {
@@ -743,13 +744,16 @@ export default function InterfaceMapPage() {
           <Stack spacing={2} alignItems="center">
             <CircularProgress size={32} />
             <Typography variant="body2" color="text.secondary">
-              {t('pages.interfaceMap.building', { env: environmentText })}
+              {attachment === 'all' ? t('pages.interfaceMap.buildingAll') : t('pages.interfaceMap.building', { env: environmentText })}
             </Typography>
           </Stack>
         </Box>
       )}
       {technicalNeedsOne && (
         <Alert severity="info" sx={{ mb: 2 }}>{t('pages.interfaceMap.technicalOneEnvironment')}</Alert>
+      )}
+      {technicalIgnores && (
+        <Alert severity="info" sx={{ mb: 2 }}>{t('pages.interfaceMap.technicalAttachmentOnly')}</Alert>
       )}
       {refused && (
         <Alert
@@ -782,7 +786,7 @@ export default function InterfaceMapPage() {
               : t('pages.interfaceMap.filtered', { ref: focus.data.interface_reference })}
         </Alert>
       )}
-      {!focusInterfaceId && !isLoading && !isError && !!data && filteredGraph.nodes.length === 0 && (
+      {!focusInterfaceId && !isLoading && !isError && (!targetModel || !!data) && filteredGraph.nodes.length === 0 && (
         <Alert severity="info" sx={{ mb: 2 }}>
           {t('pages.interfaceMap.empty')}
         </Alert>
@@ -887,6 +891,8 @@ export default function InterfaceMapPage() {
               onSelectLink={(id) => {
                 setSelectedLinkId(id);
                 setSelectedNodeId(null);
+                // A clicked link replaces the interface the address asked for, found or not.
+                if (targetModel) setFocusInterfaceId(null);
               }}
 	              onClearSelection={() => {
 	                setSelectedNodeId(null);
@@ -912,6 +918,8 @@ export default function InterfaceMapPage() {
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 1.5,
+                // With the interface model the panel scrolls: its instances push the connections below the fold.
+                ...(targetModel ? { minHeight: 0, overflowY: 'auto' } : {}),
               }}
             >
               <Stack direction="row" justifyContent="space-between" alignItems="center">

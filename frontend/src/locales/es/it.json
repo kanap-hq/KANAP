@@ -1043,6 +1043,8 @@
       "viewInConnectionMap": "Ver en el mapa de conexiones",
       "openConnection": "Abrir conexión",
       "openInterface": "Abrir interfaz",
+      "buildingAll": "Creando el mapa de interfaces para todos los entornos…",
+      "technicalAttachmentOnly": "La vista técnica solo tiene en cuenta el entorno de la instancia.",
       "technicalOneEnvironment": "La vista técnica muestra un entorno de la instancia a la vez.",
       "instances": {
         "attachment": "Entorno de la instancia: {{env}}",

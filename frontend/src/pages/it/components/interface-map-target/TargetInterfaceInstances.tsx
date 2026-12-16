@@ -31,7 +31,10 @@ export default function TargetInterfaceInstances({ intf }: { intf: TargetMapInte
           >
             {instance.name?.trim() || environmentLabel(t, instance.environment)}
           </Button>
-          <Typography sx={lineSx}>{t(`${base}.attachment`, { env: environmentLabel(t, instance.environment) })}</Typography>
+          {/* Without a name, the title already says the attachment. */}
+          {instance.name?.trim() && (
+            <Typography sx={lineSx}>{t(`${base}.attachment`, { env: environmentLabel(t, instance.environment) })}</Typography>
+          )}
           <StatusText code={instance.lifecycle} />
           {instance.used_environments.length > 0 && (
             <Typography sx={lineSx}>
