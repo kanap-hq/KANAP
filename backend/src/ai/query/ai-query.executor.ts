@@ -53,6 +53,9 @@ import {
 import { adaptFilters } from './ai-filter.adapter';
 import { AI_INTERFACE_LIST_NOTE, aiInterfaceSelectionRefusal, aiInterfaceTargetRead, readKeptInstanceEnvironments } from './ai-interface-instances';
 import { aiInterfaceDetailReader, aiInterfaceInstancesDetail } from './ai-interface-detail';
+import {
+  AI_CONNECTION_COUNTS_WITHHELD, aiApplicationInterfaces, aiConnectionCounts, aiConnectionInterfaceLinks,
+} from './ai-application-connection-interfaces';
 import { invalidFilterResult } from './ai-filter-description.util';
 import { aiTaskReadOptions, normalizeTaskPersonFilters } from './ai-task-read';
 import {
@@ -2109,6 +2112,8 @@ export class AiQueryExecutor {
         contains_pii: row.effective_contains_pii == null ? null : Boolean(row.effective_contains_pii),
         risk_mode: scalar(row.risk_mode),
         derived_interface_count: numericScalar(row.derived_interface_count),
+        // The target model: the four counts of the connection page, read with the person's reader (null when withheld).
+        ...aiConnectionCounts(row),
       },
     });
   }
@@ -3230,7 +3235,11 @@ export class AiQueryExecutor {
     }
 
     if (input.entity_type === 'connections') {
-      const result = await this.connections.list(context.tenantId, scoped.query, { manager: context.manager });
+      const usageReader = await aiInterfaceDetailReader(context, this.policy);
+      const result: { items?: any[]; total?: number; page?: number; limit?: number } = usageReader
+        ? await this.connections.list(context.tenantId, scoped.query, { manager: context.manager, usageReader })
+        : await this.connections.list(context.tenantId, scoped.query, { manager: context.manager });
+      const countsWithheld = (result.items ?? []).some((row) => row.derived_counts_withheld === true);
       const resultPage = result.page ?? page;
       const resultLimit = result.limit ?? limit;
       const returned = Array.isArray(result.items) ? result.items.length : 0;
@@ -3246,6 +3255,7 @@ export class AiQueryExecutor {
         filters_applied: filtersApplied,
         filters_ignored: filtersIgnored,
         scope: null,
+        ...(countsWithheld ? { fields_withheld: [AI_CONNECTION_COUNTS_WITHHELD] } : {}),
       };
     }
 
@@ -4187,7 +4197,16 @@ export class AiQueryExecutor {
       // The deprecated column defaults to prod on every application. The deployments keep their own environment.
       delete row.environment;
       const audience = await this.applicationAudienceRead(context, row);
-      return { ...this.toDetailResult(this.mapApplication(row), row), ...audience };
+      // The target model: its interfaces by real deployment, as its Interfaces tab reads them with the person's reader.
+      const usageReader = await aiInterfaceDetailReader(context, this.policy);
+      if (!usageReader) return { ...this.toDetailResult(this.mapApplication(row), row), ...audience };
+      const interfaces = await aiApplicationInterfaces(context.manager, usageReader, row.id, {
+        restricted: !!accessScope,
+        readsCompanies: await this.readProbe(context)('companies'),
+        language: (await readAiScreenLanguage(context.manager, context.tenantId, context.userId)) ?? 'en',
+      });
+      const withheld = mergeFieldNotes(audience.fields_withheld, interfaces.withheld);
+      return { ...this.toDetailResult(this.mapApplication(row), { ...row, ...interfaces.data }), ...(withheld ? { fields_withheld: withheld } : {}) };
     }
 
     if (entityType === 'assets') {
@@ -4374,8 +4393,19 @@ export class AiQueryExecutor {
     }
 
     if (entityType === 'connections') {
-      const row = await this.connections.get(entityId, context.tenantId, { manager: context.manager, includeLegs: true });
-      return this.toDetailResult(this.mapConnection(row), row);
+      const usageReader = await aiInterfaceDetailReader(context, this.policy);
+      if (!usageReader) {
+        const row = await this.connections.get(entityId, context.tenantId, { manager: context.manager, includeLegs: true });
+        return this.toDetailResult(this.mapConnection(row), row);
+      }
+      // The target model: the four counts and the interface links by usage, as the connection page reads them.
+      const row = await this.connections.get(entityId, context.tenantId, { manager: context.manager, includeLegs: true, usageReader });
+      const links = await aiConnectionInterfaceLinks(this.connections, context.manager, usageReader, row.id, {
+        readsCompanies: await this.readProbe(context)('companies'),
+        language: (await readAiScreenLanguage(context.manager, context.tenantId, context.userId)) ?? 'en',
+      });
+      const withheld = [...links.withheld, ...(row.derived_counts_withheld ? [AI_CONNECTION_COUNTS_WITHHELD] : [])];
+      return { ...this.toDetailResult(this.mapConnection(row), { ...row, ...links.data }), ...(withheld.length ? { fields_withheld: withheld } : {}) };
     }
 
     if (entityType === 'users') {

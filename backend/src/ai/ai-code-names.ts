@@ -199,6 +199,13 @@ export const ROUTE_TYPE_LABELS = codeLabels({
   via_middleware: ['Via middleware', 'Via middleware', 'Über Middleware', 'Vía middleware'],
 });
 
+/** The role of an application on the usages of an interface, as its Interfaces tab names it. */
+export const INTERFACE_ROLE_LABELS = codeLabels({
+  source: ['Source', 'Source', 'Quelle', 'Origen'],
+  middleware: ['Middleware', 'Middleware', 'Middleware', 'Middleware'],
+  target: ['Target', 'Cible', 'Ziel', 'Destino'],
+});
+
 /** The type of an interface leg, as the screens name it (`it:enums.legType`). */
 export const LEG_TYPE_LABELS = codeLabels({
   extract: ['Extract', 'Extraction', 'Extraktion', 'Extracción'],
@@ -444,6 +451,7 @@ export const AI_CODE_LISTS = {
   assetProvider: { kind: 'firstOf', lists: [catalog('serverProviders'), catalog('hostingTypes')] },
   chartScope: fixed('master-data:coa.createDialog', CHART_SCOPE_LABELS, { keys: { COUNTRY: 'scopeCountry', GLOBAL: 'scopeGlobal' } }),
   topology: fixed('it:enums.topology', TOPOLOGY_LABELS, { keys: camelKeys(TOPOLOGY_LABELS) }),
+  interfaceRole: fixed('it:workspace.application.interfaces.instances.roles', INTERFACE_ROLE_LABELS),
   riskMode: fixed('it:enums.riskMode', RISK_MODE_LABELS),
   routeType: fixed('it:enums.routeType', ROUTE_TYPE_LABELS, { keys: camelKeys(ROUTE_TYPE_LABELS) }),
   legType: fixed('it:enums.legType', LEG_TYPE_LABELS),
@@ -742,6 +750,14 @@ export const AI_NAMED_CHILD_FIELDS: Readonly<Record<string, Readonly<Record<stri
     data_residency: { country_iso: one(L.country) },
     suites: { lifecycle: one(L.lifecycle), criticality: one(L.businessCriticality) },
     linked_budget_lines: { nature: one(L.budgetNature) },
+    // The target model's interfaces by deployment (`ai-application-connection-interfaces.ts`): absent with it off.
+    interface_deployments: { deployment_environment: one(L.environment), instance_environment: one(L.environment), roles: many(L.interfaceRole) },
+  },
+  // The target model's interface links of a connection (`ai-application-connection-interfaces.ts`): absent with it off.
+  connections: {
+    interface_links: { environment: one(L.environment), leg_type: one(L.legType), status: one(L.lifecycle) },
+    shared_configuration_links: { leg_type: one(L.legType) },
+    shared_configuration_usages: { environment: one(L.environment), leg_type: one(L.legType), status: one(L.lifecycle) },
   },
   interfaces: {
     legs: { integration_pattern: one(L.interfacePattern), data_format: one(L.interfaceFormat) },
