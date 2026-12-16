@@ -1734,8 +1734,14 @@ export const INTERFACE_CHANGE_OFF_MESSAGE = 'Interface instances are not turned 
 export const INTERFACE_CHANGE_STALE_MESSAGE = 'The interface changed since this card was prepared, so nothing was changed. Ask Kad for a new card.';
 /** A coded refusal of the interface commands at the approval; its reason follows (`interfaceChangeRefusalText`). */
 export const INTERFACE_CHANGE_REFUSED_MESSAGE = 'The interface no longer allows this change, so nothing was changed.';
-/** A route change another write meets that only the screen's preview makes (IF-I21). */
-export const INTERFACE_ROUTE_SCREEN_MESSAGE = "This change of route reaches shared or several instances of the interface, so nothing was changed. Make it on the interface's page, where its preview shows what it changes.";
+/** A route change another write meets that only the route change and its preview make: Kad's route card does it. */
+export const INTERFACE_ROUTE_SCREEN_MESSAGE = 'This change of route reaches shared or several instances of the interface, so nothing was changed. Ask Kad to change the route of the interface: its card shows what the change removes.';
+/** To the model: with the interface model on, `update_business_record` leaves an interface's route to `change_interface_route`. */
+export const INTERFACE_ROUTE_FIELDS_MESSAGE = 'The route type, source, target and middleware applications of an interface are changed with change_interface_route, '
+  + 'whose card shows what the change removes; nothing was prepared. Change the other fields of the interface without them.';
+/** An `update_business_record` card on an interface's route, prepared while the interface model was off and approved on. */
+export const INTERFACE_ROUTE_FIELDS_APPROVAL_MESSAGE = 'The route of an interface now has its own card, so nothing was changed. '
+  + 'Ask Kad to change the route of the interface: its card shows what the change removes.';
 /**
  * A deployment card that would move the environment of a deployment its interface instances use
  * (IF-D06): neither Kad nor a screen changes it (the Deployments tab disables the environment of an
@@ -1765,9 +1771,14 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
     es: 'La interfaz ya no permite este cambio, así que no se ha modificado nada.',
   },
   [INTERFACE_ROUTE_SCREEN_MESSAGE]: {
-    fr: "Ce changement de route touche des instances partagées ou plusieurs instances de l'interface : rien n'a été modifié. Faites-le sur la page de l'interface, dont l'aperçu montre ce qu'il change.",
-    de: 'Diese Routenänderung betrifft gemeinsame oder mehrere Instanzen der Schnittstelle, daher wurde nichts geändert. Nehmen Sie sie auf der Seite der Schnittstelle vor, deren Vorschau zeigt, was sie ändert.',
-    es: 'Este cambio de ruta afecta a instancias compartidas o a varias instancias de la interfaz, así que no se ha modificado nada. Hágalo en la página de la interfaz, cuya vista previa muestra lo que cambia.',
+    fr: "Ce changement de route touche des instances partagées ou plusieurs instances de l'interface : rien n'a été modifié. Demandez à Kad de changer la route de l'interface : sa carte montre ce que le changement supprime.",
+    de: 'Diese Routenänderung betrifft gemeinsame oder mehrere Instanzen der Schnittstelle, daher wurde nichts geändert. Bitten Sie Kad, die Route der Schnittstelle zu ändern: Seine Karte zeigt, was die Änderung entfernt.',
+    es: 'Este cambio de ruta afecta a instancias compartidas o a varias instancias de la interfaz, así que no se ha modificado nada. Pida a Kad que cambie la ruta de la interfaz: su tarjeta muestra lo que elimina el cambio.',
+  },
+  [INTERFACE_ROUTE_FIELDS_APPROVAL_MESSAGE]: {
+    fr: "La route d'une interface a désormais sa propre carte : rien n'a été modifié. Demandez à Kad de changer la route de l'interface : sa carte montre ce que le changement supprime.",
+    de: 'Für die Route einer Schnittstelle gibt es jetzt eine eigene Karte, daher wurde nichts geändert. Bitten Sie Kad, die Route der Schnittstelle zu ändern: Seine Karte zeigt, was die Änderung entfernt.',
+    es: 'La ruta de una interfaz tiene ahora su propia tarjeta, así que no se ha modificado nada. Pida a Kad que cambie la ruta de la interfaz: su tarjeta muestra lo que elimina el cambio.',
   },
   [DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE]: {
     fr: "L'environnement d'un déploiement utilisé par des interfaces ne se change pas : rien n'a été préparé. Créez un déploiement dans l'autre environnement, puis rattachez-y les liaisons des interfaces.",
@@ -1791,8 +1802,24 @@ export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'applicatio
   | 'leg_shared' | 'leg_private' | 'leg_type' | 'sharing_application' | 'sharing_middleware' | 'middleware_unknown' | 'cell_middleware'
   | 'cell_application' | 'binding_shared' | 'other_definition' | 'configuration_application' | 'leg_gone' | 'shared_leg_gone' | 'shared_config_gone'
   | 'binding_gone' | 'binding_private' | 'shared_leg_in_use' | 'application_gone' | 'catalog_value_retired' | 'shared_leg_taken'
-  | 'shared_config_in_use' | 'shared_config_taken' | 'shared_link_taken' | 'link_private' | 'connection_gone' | 'link_gone';
+  | 'shared_config_in_use' | 'shared_config_taken' | 'shared_link_taken' | 'link_private' | 'connection_gone' | 'link_gone'
+  | 'company_outside' | 'route_leg_absent' | 'mapping_rule_gone';
 const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLanguage, string>> = {
+  // The refusals of a route change (`InterfaceRouteChangeService`).
+  company_outside: {
+    en: 'A company the interface is limited to is a company of neither its new source nor its new target: remove it from the companies of the interface first.',
+    fr: "Une société à laquelle l'interface est limitée n'est une société ni de sa nouvelle source ni de sa nouvelle cible : retirez-la d'abord des sociétés de l'interface.",
+    de: 'Ein Unternehmen, auf das die Schnittstelle beschränkt ist, gehört weder zur neuen Quelle noch zum neuen Ziel: Entfernen Sie es zuerst aus den Unternehmen der Schnittstelle.',
+    es: 'Una empresa a la que se limita la interfaz no es una empresa ni de su nuevo origen ni de su nuevo destino: retírela primero de las empresas de la interfaz.',
+  },
+  route_leg_absent: {
+    en: 'The new route has no leg of the type chosen for a mapping rule.', fr: "La nouvelle route n'a pas de tronçon du type choisi pour une règle de mappage.",
+    de: 'Die neue Route hat keinen Abschnitt des Typs, der für eine Zuordnungsregel gewählt wurde.', es: 'La nueva ruta no tiene ningún tramo del tipo elegido para una regla de mapeo.',
+  },
+  mapping_rule_gone: {
+    en: 'A mapping rule of this change no longer exists: prepare the card again.', fr: "Une règle de mappage de ce changement n'existe plus : préparez de nouveau la carte.",
+    de: 'Eine Zuordnungsregel dieser Änderung existiert nicht mehr: Bereiten Sie die Karte erneut vor.', es: 'Una regla de mapeo de este cambio ya no existe: prepare de nuevo la tarjeta.',
+  },
   shared_config_in_use: {
     en: 'Interfaces now use this shared configuration: make their bindings independent first.',
     fr: "Des interfaces emploient désormais cette configuration partagée : rendez d'abord leurs liaisons indépendantes.",
@@ -2507,6 +2534,82 @@ export function interfaceSharedDefinitionCardText(language: AiWriteLanguage, car
     delete_shared_config: [links(config.links)], create_shared_link: link, delete_shared_link: link,
   }[card.action];
   return [`${scope}\n${head}`, ...body, card.manual ? `${CHANGE_CARD_WORDS[language].manual}${colon} ${card.manual}` : null,
+    card.confirm ? sharing.confirm : null, sharing.undo].filter(Boolean).join('\n\n');
+}
+
+/** The fields of an interface's route, as its Overview names them. */
+export type InterfaceRouteField = 'route' | 'source' | 'target' | 'middleware';
+
+const ROUTE_CARD_WORDS: Record<AiWriteLanguage, {
+  fields: Record<InterfaceRouteField, string>; action: string; nothing: string; instances: string; bindings: string;
+  links: string; unlinked: string; kept: string; definition: string; config: string; legs: string; moved: string; removed: string; untitled: string;
+}> = {
+  en: { fields: { route: 'Route type', source: 'Source application', target: 'Target application', middleware: 'Middleware applications' },
+    action: 'change the route of {r}', nothing: 'Nothing is removed: the instances and their bindings stay.',
+    instances: 'Instances removed', bindings: 'Bindings removed', links: 'Private network links of these bindings removed',
+    unlinked: 'Network connections left without any interface link', kept: 'Shared items kept', definition: 'half-interface',
+    config: 'shared configuration of', legs: 'The current legs, with their trigger type, pattern, format and job name, are replaced by the legs of the new route',
+    moved: 'Mapping rules moved to a leg of the new route', removed: 'Mapping rules removed', untitled: 'mapping rule without a title' },
+  fr: { fields: { route: 'Type de route', source: 'Application source', target: 'Application cible', middleware: 'Applications middleware' },
+    action: 'changement de la route de {r}', nothing: "Rien n'est supprimé : les instances et leurs liaisons restent.",
+    instances: 'Instances supprimées', bindings: 'Liaisons supprimées', links: 'Liens réseau privés de ces liaisons supprimés',
+    unlinked: "Connexions réseau qui n'ont plus aucun lien d'interface", kept: 'Éléments partagés conservés', definition: 'demi-interface',
+    config: 'configuration partagée de', legs: 'Les tronçons actuels, avec leur type de déclencheur, leur modèle, leur format et leur nom de job, sont remplacés par les tronçons de la nouvelle route',
+    moved: 'Règles de mappage déplacées vers un tronçon de la nouvelle route', removed: 'Règles de mappage supprimées', untitled: 'règle de mappage sans titre' },
+  de: { fields: { route: 'Routentyp', source: 'Quellanwendung', target: 'Zielanwendung', middleware: 'Middleware-Anwendungen' },
+    action: 'Route von {r} ändern', nothing: 'Nichts wird entfernt: Die Instanzen und ihre Bindungen bleiben erhalten.',
+    instances: 'Entfernte Instanzen', bindings: 'Entfernte Bindungen', links: 'Entfernte private Netzwerkverknüpfungen dieser Bindungen',
+    unlinked: 'Netzwerkverbindungen ohne Verknüpfung mit einer Schnittstelle', kept: 'Gemeinsame Elemente bleiben erhalten', definition: 'Halbschnittstelle',
+    config: 'gemeinsame Konfiguration von', legs: 'Die aktuellen Abschnitte werden mit Auslösertyp, Muster, Format und Jobname durch die Abschnitte der neuen Route ersetzt',
+    moved: 'Zuordnungsregeln, verschoben auf einen Abschnitt der neuen Route', removed: 'Entfernte Zuordnungsregeln', untitled: 'Zuordnungsregel ohne Titel' },
+  es: { fields: { route: 'Tipo de ruta', source: 'Aplicación de origen', target: 'Aplicación de destino', middleware: 'Aplicaciones middleware' },
+    action: 'cambio de la ruta de {r}', nothing: 'No se elimina nada: las instancias y sus enlaces se conservan.',
+    instances: 'Instancias eliminadas', bindings: 'Enlaces eliminados', links: 'Vínculos de red privados de estos enlaces eliminados',
+    unlinked: 'Conexiones de red que quedan sin ningún vínculo de interfaz', kept: 'Elementos compartidos conservados', definition: 'media interfaz',
+    config: 'configuración compartida de', legs: 'Los tramos actuales, con su tipo de disparador, patrón, formato y nombre del trabajo, se sustituyen por los tramos de la nueva ruta',
+    moved: 'Reglas de mapeo movidas a un tramo de la nueva ruta', removed: 'Reglas de mapeo eliminadas', untitled: 'regla de mapeo sin título' },
+};
+
+/** The summary's action of a route card; in English, `done` gives the sentence of an executed card. */
+export function interfaceRouteActionText(language: AiWriteLanguage, ref: string, done = false): string {
+  return (language === 'en' && done ? 'Route of {r} changed' : ROUTE_CARD_WORDS[language].action).replace('{r}', () => ref);
+}
+
+/** A mapping rule of a route card: its title quoted, or the words of a rule without one. */
+export function interfaceRouteRuleText(language: AiWriteLanguage, title: string): string {
+  return title ? quoted(language, title) : ROUTE_CARD_WORDS[language].untitled;
+}
+
+/**
+ * The card of a change of an interface's route; every name already in the person's language. The fields before and after,
+ * then, for a new route type, what goes (instances, bindings, private links, connections left unlinked), what stays for the
+ * other interfaces, the legs created and the mapping rules moved or removed; capped lists say how many more.
+ */
+export type InterfaceRouteCardText = {
+  fields: Array<{ field: InterfaceRouteField; before: string; after: string }>; changed: boolean;
+  instances: { total: number; rows: string[] }; bindings: { total: number; rows: string[] }; links: number;
+  unlinked: { count: number; names: string[] | null }; manual: number; kept: { definitions: string[]; configs: string[] }; legs: string[];
+  moved: { total: number; rows: string[] }; removed: { total: number; rows: string[] }; confirm: boolean;
+};
+
+export function interfaceRouteCardText(language: AiWriteLanguage, card: InterfaceRouteCardText): string {
+  const words = ROUTE_CARD_WORDS[language];
+  const sharing = SHARING_CARD_WORDS[language];
+  const colon = listColon(language);
+  const text = escapeMarkdownLabel;
+  const fields = card.fields.map((row) => labelled(language, words.fields[row.field], `${text(row.before)} → ${text(row.after)}`)).join('\n');
+  if (!card.changed) return [fields, words.nothing, card.confirm ? sharing.confirm : null, sharing.undo].filter(Boolean).join('\n\n');
+  const list = (title: string, rows: { total: number; rows: string[] }) => (rows.total ? `${title}${colon} ${rows.total}\n${rows.rows.map((row) => `- ${text(row)}`).join('\n')}${
+    rows.total > rows.rows.length ? `\n- ${sharing.more(rows.total - rows.rows.length)}` : ''}` : null);
+  const kept = [...card.kept.definitions.map((name) => `${words.definition} ${quoted(language, name)}`),
+    ...card.kept.configs.map((name) => `${words.config} ${quoted(language, name)}`)].map(text);
+  return [fields, list(words.instances, card.instances), list(words.bindings, card.bindings),
+    card.links ? labelled(language, words.links, card.links) : null,
+    card.unlinked.count ? labelled(language, words.unlinked, `${card.unlinked.count}${card.unlinked.names?.length ? ` (${[...card.unlinked.names.map(text),
+      ...(card.unlinked.count > card.unlinked.names.length ? [sharing.more(card.unlinked.count - card.unlinked.names.length)] : [])].join(', ')})` : ''}`) : null,
+    card.manual ? labelled(language, CHANGE_CARD_WORDS[language].manual, card.manual) : null,
+    kept.length ? labelled(language, words.kept, kept.join(', ')) : null, labelled(language, words.legs, card.legs.join(', ')),
+    list(words.moved, card.moved), list(words.removed, card.removed),
     card.confirm ? sharing.confirm : null, sharing.undo].filter(Boolean).join('\n\n');
 }
 

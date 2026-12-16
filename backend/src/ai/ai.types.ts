@@ -31,6 +31,7 @@ export type AiMutationWriteToolName =
   | 'change_interface_instances'
   | 'change_interface_sharing'
   | 'change_interface_shared_definition'
+  | 'change_interface_route'
   | 'bulk_update_budget_lines'
   | 'align_budget_lines_linked_values'
   | 'bulk_update_applications'
