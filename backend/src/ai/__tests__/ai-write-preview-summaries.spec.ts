@@ -24,6 +24,7 @@ import { BulkUpdateApplicationsAiMutationOperation } from '../mutation/operation
 import { ChangeVulnerabilityStateAiMutationOperation } from '../mutation/operations/change-vulnerability-state.ai-mutation-operation';
 import { ChangeInterfaceInstancesAiMutationOperation } from '../mutation/operations/change-interface-instances.ai-mutation-operation';
 import { ChangeInterfaceSharingAiMutationOperation } from '../mutation/operations/change-interface-sharing.ai-mutation-operation';
+import { ChangeInterfaceSharedDefinitionAiMutationOperation } from '../mutation/operations/change-interface-shared-definition.ai-mutation-operation';
 import { SetTechnologyVulnerabilityAlertsAiMutationOperation } from '../mutation/operations/set-technology-vulnerability-alerts.ai-mutation-operation';
 import { UpdateTechnologyVersionsAiMutationOperation } from '../mutation/operations/update-technology-versions.ai-mutation-operation';
 import { UpdateTaskAssigneeAiMutationOperation } from '../mutation/operations/update-task-assignee.ai-mutation-operation';
@@ -817,6 +818,60 @@ function testInterfaceSharingCards() {
     /^Instanz: Prod „Main“ · Abschnitt Extraktion\.\n.+\n\nDie Bindung verlässt die gemeinsame Konfiguration .+\n- Quellendpunkt: sftp:\/\/k\n\nDie Konfiguration hat keine Netzwerkverknüpfung: die Bindung auch nicht\.\n\n.+\n\nWeiter genutzt von: INT-5 - Orders\n\n/);
   assert.match(String(operation.presentPreview(binding, 'es').changes.interface_sharing.to),
     /\n\nLa configuración no tiene vínculos de red: el enlace tampoco\.\n\n- Configuraciones compartidas que pierden un uso \(se conservan\): Feed \(Prod, 1 uso restante\)\n\nUsada todavía por: INT-5 - Orders\n\nKad no puede deshacer este cambio\.$/);
+}
+
+/** The cards of a half-interface created, changed for all or deleted, and a refusal at their approval, in each language. */
+function testInterfaceSharedDefinitionCards() {
+  const operation = make(ChangeInterfaceSharedDefinitionAiMutationOperation);
+  const end = (application: string, environment: string) => ({ id: 'd', application, environment, name: null, companies: null, shared: false, alone: true });
+  const definition = { name: 'Feed', leg: 'extract', application: 'APP-1 - ERP', middleware: 'APP-2 - Hub', values: [] };
+  const base = { middleware_id: 'm', middleware_ref: 'APP-2', middleware_title: 'APP-2 - Hub', rights: { companies: false, connections: true }, values: {} };
+  const unused = { interfaces: 0, instances: 0, environments: 0, names: [] };
+  const format = (code: string, label: string) => ({ list: 'interfaceFormats', code, label });
+  const create = preview({ tool_name: 'change_interface_shared_definition', target_entity_type: 'applications', current_values: { card: { ...base, action: 'create_shared_leg',
+    facts: { definition: { ...definition, values: [{ field: 'data_format', value: format('json', 'JSON') }, { field: 'job_name', value: { label: 'nightly' } }] },
+      scope: unused, confirm: false } } } });
+  assert.equal(summary(operation, create, 'en'), 'Create the half-interface "Feed" through APP-2.');
+  assert.equal(summary(operation, create, 'fr'), 'Création de la demi-interface « Feed » via APP-2.');
+  assert.equal(operation.presentPreview(create, 'fr').changes.interface_shared_definition.to,
+    'Employée par aucune interface.\nNouvelle demi-interface : « Feed » (Extraction, APP-1 - ERP via APP-2 - Hub).'
+    + '\n\nSes valeurs :\n- Format de données : JSON\n- Nom du job : nightly'
+    + "\n\nLa créer ne rattache rien : un tronçon d'interface l'emploie une fois rattaché à elle (« Réutiliser une demi-interface » dans l'onglet Environnements de l'interface)."
+    + '\n\nKad ne peut pas annuler cette modification.');
+  assert.match(String(operation.presentPreview(create, 'de').changes.interface_shared_definition.to),
+    /^Von keiner Schnittstelle genutzt\.\nNeue Halbschnittstelle: „Feed“ \(Extraktion, APP-1 - ERP über APP-2 - Hub\)\.\n\nIhre Werte:\n- Datenformat: JSON\n/);
+  assert.match(String(operation.presentPreview(create, 'es').changes.interface_shared_definition.to),
+    /^No la usa ninguna interfaz\.\nNueva media interfaz: «Feed» \(Extracción, APP-1 - ERP mediante APP-2 - Hub\)\.\n\nSus valores:\n- Formato de datos: JSON\n- Nombre del job: nightly\n\nCrearla no vincula nada: /);
+  // Changed for all: the scope first (ten interfaces named, the rest counted), then each value before and after.
+  const names = Array.from({ length: 10 }, (_, i) => `INT-${i + 1} - Flow ${i + 1}`);
+  const update = preview({ tool_name: 'change_interface_shared_definition', target_entity_type: 'applications', current_values: { card: { ...base, action: 'update_shared_leg',
+    facts: { definition, scope: { interfaces: 12, instances: 1, environments: 1, names }, confirm: true,
+      differences: [{ field: 'name', before: { label: 'Feed' }, after: { label: 'Stream' } }, { field: 'data_format', before: format('json', 'JSON'), after: format('xml', 'XML') }] } } } });
+  assert.equal(operation.presentPreview(update, 'fr').changes.interface_shared_definition.to,
+    `Employée par 12 interfaces, 1 instance dans 1 environnement : ${names.join(', ')}, et 2 autres.\nDemi-interface : « Feed » (Extraction, APP-1 - ERP via APP-2 - Hub).`
+    + "\n\nModifications pour toutes les interfaces qui l'emploient :\n- Nom : Feed → Stream\n- Format de données : JSON → XML"
+    + "\n\nL'approbation confirme les changements ci-dessus.\n\nKad ne peut pas annuler cette modification.");
+  assert.equal(summary(operation, update, 'de'), 'Halbschnittstelle „Feed“ über APP-2 für alle Schnittstellen ändern, die sie nutzen.');
+  assert.match(String(operation.presentPreview(update, 'de').changes.interface_shared_definition.to),
+    /^Genutzt von 12 Schnittstellen, 1 Instanz in 1 Umgebung: INT-1 - Flow 1, .+, INT-10 - Flow 10, und 2 weitere\.\n.+\n\nÄnderungen für alle Schnittstellen, die sie nutzen:\n- Name: Feed → Stream\n- Datenformat: JSON → XML\n\n/);
+  assert.match(String(operation.presentPreview(update, 'es').changes.interface_shared_definition.to),
+    /^Usada por 12 interfaces, 1 instancia en 1 entorno: .+, y 2 más\.\n.+\n\nCambios para todas las interfaces que la usan:\n- Nombre: Feed → Stream\n/);
+  // Deleted: its configurations, their links (named for an Infrastructure reader) and the connections back to manual risk.
+  const remove = preview({ tool_name: 'change_interface_shared_definition', target_entity_type: 'applications', current_values: { card: { ...base, action: 'delete_shared_leg',
+    facts: { definition, scope: unused, confirm: true, configs: { total: 1, rows: [{ source: end('APP-1 - ERP', 'prod'), target: end('APP-2 - Hub', 'prod') }] },
+      links: { count: 1, names: ['CON-1 - Bus'] }, manual: 1 } } } });
+  assert.equal(operation.presentPreview(remove, 'fr').changes.interface_shared_definition.to,
+    'Employée par aucune interface.\nDemi-interface supprimée : « Feed » (Extraction, APP-1 - ERP via APP-2 - Hub).'
+    + '\n\nConfigurations partagées sans usage supprimées avec elle : 1\n- APP-1 - ERP · Prod → APP-2 - Hub · Prod'
+    + '\n\nLiens réseau de ces configurations supprimés : 1 (CON-1 - Bus)\n\nConnexions qui ne sont plus liées à une interface, de nouveau en risque manuel : 1'
+    + "\n\nL'approbation confirme les changements ci-dessus.\n\nKad ne peut pas annuler cette modification.");
+  assert.equal(summary(operation, remove, 'es'), 'Eliminación de la media interfaz «Feed» mediante APP-2.');
+  assert.match(String(operation.presentPreview(remove, 'de').changes.interface_shared_definition.to),
+    /\n\nUngenutzte gemeinsame Konfigurationen, die mit ihr gelöscht werden: 1\n- .+\n\nGelöschte Netzwerkverknüpfungen dieser Konfigurationen: 1 \(CON-1 - Bus\)\n\n/);
+  const failed = preview({ ...remove, status: 'failed', error_message: 'The interface no longer allows this change, so nothing was changed.',
+    current_values: { ...remove.current_values, interface_change_refusal: { kind: 'shared_leg_in_use' } } });
+  assert.equal(summary(operation, failed, 'es'),
+    'La interfaz ya no permite este cambio, así que no se ha modificado nada. Ahora hay interfaces que usan esta media interfaz: independice primero sus tramos.');
 }
 
 function testVulnerabilityStateCards() {
@@ -1905,6 +1960,7 @@ async function main() {
   testVulnerabilityStateCards();
   testInterfaceInstanceCards();
   testInterfaceSharingCards();
+  testInterfaceSharedDefinitionCards();
   testBudgetLineBulkEditCards();
   testApplicationBulkEditCards();
   testIncidentStateAndConfidentialityCards();

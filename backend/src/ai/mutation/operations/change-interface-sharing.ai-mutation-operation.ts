@@ -19,7 +19,7 @@ import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mutation-support.service';
 import { readSharedConfigUsages } from '../ai-delete-mutation-support.service';
 import {
-  applyInterfaceChange, assertInterfaceTargetModel, assertNoUnparentedBinding, interfaceChangeReader, pickAttachmentInstance, previewInterfaceChange,
+  applyInterfaceChange, assertInterfaceTargetModel, assertNoUnparentedBinding, interfaceChangeReader, interfaceReferenceOrder, pickAttachmentInstance, previewInterfaceChange,
   readAttachmentTitles, readCardDeployments, readRightInterfaceCard, readRiskModeReturns, resolveInterfaceDeployments, staleInterfaceCard,
   type ResolvedDeployment,
 } from '../ai-interface-change';
@@ -255,7 +255,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
       ({ environment, name, ...(unnamed === undefined ? {} : { unnamed }) });
     const otherIds = preview.scope.interface_ids.filter((id) => id !== base.interface_id);
     const others: string[] = (await manager.query(
-      `SELECT concat_ws(' - ', interface_reference, name) AS label FROM interfaces WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY 1 LIMIT $3`,
+      `SELECT concat_ws(' - ', interface_reference, name) AS label FROM interfaces WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY ${interfaceReferenceOrder()} LIMIT $3`,
       [tenantId, otherIds, NAMED_OTHERS])).map((row: { label: string }) => row.label);
     const rows = preview.differences.filter((row) => (base.action === 'attach_leg' ? row.table === 'interface_legs' : row.table === 'interface_bindings'))
       .filter((row, index, all) => all.findIndex((other) => other.field === row.field) === index);

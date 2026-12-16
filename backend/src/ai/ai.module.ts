@@ -190,6 +190,7 @@ import { SetTechnologyVulnerabilityAlertsAiMutationOperation } from './mutation/
 import { ChangeVulnerabilityStateAiMutationOperation } from './mutation/operations/change-vulnerability-state.ai-mutation-operation';
 import { ChangeInterfaceInstancesAiMutationOperation } from './mutation/operations/change-interface-instances.ai-mutation-operation';
 import { ChangeInterfaceSharingAiMutationOperation } from './mutation/operations/change-interface-sharing.ai-mutation-operation';
+import { ChangeInterfaceSharedDefinitionAiMutationOperation } from './mutation/operations/change-interface-shared-definition.ai-mutation-operation';
 import { InterfaceChangesModule } from '../interface-changes/interface-changes.module';
 import { BulkUpdateBudgetLinesAiMutationOperation } from './mutation/operations/bulk-update-budget-lines.ai-mutation-operation';
 import { AlignBudgetLinesLinkedValuesAiMutationOperation } from './mutation/operations/align-budget-lines-linked-values.ai-mutation-operation';
@@ -368,6 +369,7 @@ import { AiHelpManualService } from './ai-help-manual.service';
     ChangeVulnerabilityStateAiMutationOperation,
     ChangeInterfaceInstancesAiMutationOperation,
     ChangeInterfaceSharingAiMutationOperation,
+    ChangeInterfaceSharedDefinitionAiMutationOperation,
     BulkUpdateBudgetLinesAiMutationOperation,
     AlignBudgetLinesLinkedValuesAiMutationOperation,
     BulkUpdateApplicationsAiMutationOperation,
