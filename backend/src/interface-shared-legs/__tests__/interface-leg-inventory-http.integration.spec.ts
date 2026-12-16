@@ -592,7 +592,8 @@ async function bulk(n: number, tag: string) {
 
 /** The bound of 10,000 interfaces applies to a middleware's interfaces, not to the workspace's. */
 async function bound() {
-  // The counters of the kept instances (`interface_instance_count`) and of the shared legs: joined only when read.
+  // The kept instances read by the list (`readKeptInterfaceInstances`, beside the file's own read of its interfaces'
+  // instances) and its counters of the shared legs: read only when a filter or a sort needs them.
   const counters = async (path: string) => {
     captured = [];
     const t0 = Date.now();
@@ -600,8 +601,8 @@ async function bound() {
     const ms = Date.now() - t0;
     const texts = captured;
     captured = null;
-    return { answer, ms, instances: texts.some((sql) => sql.includes('interface_instance_count')),
-      sharedLegs: texts.some((sql) => sql.includes('shared_leg_count')) };
+    const kept = texts.filter((sql) => sql.includes('($2::uuid[] IS NULL OR p.interface_id = ANY($2::uuid[]))')).length;
+    return { answer, ms, instances: kept > 1, sharedLegs: texts.some((sql) => sql.includes('l.shared_leg_id IS NOT NULL')) };
   };
   const path = `/interface-files/export?format=csv&language=en&middleware_application_id=${w.app.EAI}`;
   const small = (await call(path, w.member)).text;

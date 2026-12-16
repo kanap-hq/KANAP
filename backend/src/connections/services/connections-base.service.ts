@@ -10,6 +10,7 @@ import { resolveOfferedCatalogCode, resolveOfferedCatalogCodes } from '../../it-
 import { classificationRankSql, resolveClassificationOption, type ClassificationCatalog } from '../../it-ops-settings/classification-catalog';
 import { connectionLinkUsagesSql, readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
 import { moduleRightRequired } from '../../auth/module-right-required';
+import { hasLevel } from '../../common/relations/relations-access';
 import type { InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
 
 /**
@@ -563,14 +564,16 @@ export abstract class ConnectionsBaseService {
   }
 
   /**
-   * The target projection's access, null for the historical one. A connection read needs Infrastructure
-   * (refused otherwise, as in another tenant than the reader's); `false` withholds its interface data, which needs Applications.
+   * The target projection's access, null for the historical one. A connection read needs the Infrastructure
+   * level its routes ask (refused otherwise, as in another tenant than the reader's); a business contributor
+   * reads the same connections as without the projection. `false` withholds the interface data, which needs
+   * an unrestricted Applications reader.
    */
   protected async interfaceReadAccess(mg: EntityManager, tenantId: string, opts?: ConnectionReadOptions): Promise<boolean | null> {
     if (!opts?.usageReader) return null;
     if (tenantId !== opts.usageReader.tenantId) throw moduleRightRequired('infrastructure', 'reader');
     const access = await readCrossReadAccess(mg, opts.usageReader);
-    if (!access.infrastructure) throw moduleRightRequired('infrastructure', 'reader');
+    if (!hasLevel(opts.usageReader, 'infrastructure', 'reader')) throw moduleRightRequired('infrastructure', 'reader');
     return access.applications;
   }
 }

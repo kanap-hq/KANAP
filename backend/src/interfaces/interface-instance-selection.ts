@@ -179,15 +179,93 @@ export function interfaceInstanceSelectionSql(
   return `SELECT p.interface_id, p.id AS interface_instance_id FROM interface_instances p WHERE ${where.join('\n    AND ')}`;
 }
 
-/** The selected instances among `interfaceIds` (every interface of the tenant when omitted), in one query. */
+/** A kept instance: its id, its interface and its attachment. */
+export type KeptInterfaceInstance = { id: string; interface_id: string; environment: string };
+
+type UsageRow = { interface_instance_id: string; interface_id: string; environment: string; interface_leg_id: string;
+  source_instance_id: string | null; target_instance_id: string | null };
+type End = { id: string; environment: string; application_id: string };
+
+/**
+ * The instances a selection keeps among `interfaceIds` (every interface of the tenant when omitted), by interface then
+ * id: the rule of `interfaceInstanceSelectionSql`, read one table at a time by ids (instances, their usages, the
+ * deployments and legs these name) and applied here, each usage condition on one usage of the instance. Every read that
+ * shares the selection (the list and its ids, the map, the file, a middleware's inventory) starts from it and goes on by
+ * ids: joined, even within the selection's own EXISTS, a planner with stale statistics (a new workspace, a bulk import
+ * before the autoanalyze) scans a whole table for every row, more than 15 s for 4,000 interfaces.
+ */
+export async function readKeptInterfaceInstances(
+  mg: EntityManager, tenantId: string, selection: InterfaceInstanceSelection, interfaceIds?: string[],
+): Promise<KeptInterfaceInstance[]> {
+  if (interfaceIds && !interfaceIds.length) return [];
+  const { environment, excludeEnvironment, usedEnvironment, crossEnvironment, deployment, application } = selection;
+  const outside = selection.outsideInterfaceInstanceEnvironment;
+  const known = (value: string | null | undefined): value is string => value != null && (ENVIRONMENTS as readonly string[]).includes(value);
+  let instances: KeptInterfaceInstance[] = (await mg.query(
+    `SELECT p.id, p.interface_id, p.environment FROM interface_instances p
+      WHERE p.tenant_id = $1 AND ($2::uuid[] IS NULL OR p.interface_id = ANY($2::uuid[]))
+        AND ($3::text IS NULL OR p.environment = $3) AND ($4::text IS NULL OR p.environment <> $4)
+      ORDER BY p.interface_id, p.id`, [tenantId, interfaceIds ?? null, environment, excludeEnvironment],
+  ) as KeptInterfaceInstance[]).filter((row) => !outside || known(row.environment));
+
+  const conditions: Array<(usage: UsageRow, s: End | undefined, t: End | undefined, leg: { from_role: string; to_role: string } | undefined,
+    instance: KeptInterfaceInstance) => boolean> = [];
+  const endIs = (role: InterfaceEndRole | null, value: string, of: (end: End | undefined) => string | undefined) =>
+    (u: UsageRow, s: End | undefined, t: End | undefined, leg: { from_role: string; to_role: string } | undefined) => (role == null
+      ? of(s) === value || of(t) === value
+      : (leg?.from_role === role && of(s) === value) || (leg?.to_role === role && of(t) === value));
+  if (usedEnvironment) conditions.push((_u, s, t) => s?.environment === usedEnvironment || t?.environment === usedEnvironment);
+  if (outside) {
+    conditions.push((_u, s, t, _l, p) => (known(s?.environment) && s!.environment !== p.environment)
+      || (known(t?.environment) && t!.environment !== p.environment));
+  }
+  if (crossEnvironment) {
+    conditions.push((_u, s, t) => known(s?.environment) && known(t?.environment) && s!.environment !== t!.environment
+      && (!crossEnvironment.sourceEnvironment || s!.environment === crossEnvironment.sourceEnvironment)
+      && (!crossEnvironment.targetEnvironment || t!.environment === crossEnvironment.targetEnvironment));
+  }
+  if (deployment) conditions.push(endIs(deployment.role, deployment.appInstanceId, (end) => end?.id));
+  if (application) conditions.push(endIs(application.role, application.applicationId, (end) => end?.application_id));
+
+  if (conditions.length && instances.length) {
+    const usages: UsageRow[] = await mg.query(
+      `SELECT b.interface_instance_id, b.interface_id, b.environment, b.interface_leg_id, b.source_instance_id, b.target_instance_id
+         FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_instance_id = ANY($2::uuid[])`, [tenantId, instances.map((row) => row.id)]);
+    const endIds = [...new Set(usages.flatMap((row) => [row.source_instance_id, row.target_instance_id]).filter((id): id is string => !!id))];
+    const ends = new Map<string, End>((endIds.length ? await mg.query(
+      'SELECT s.id, s.environment, s.application_id FROM app_instances s WHERE s.tenant_id = $1 AND s.id = ANY($2::uuid[])', [tenantId, endIds]) : [])
+      .map((row: End) => [row.id, row]));
+    const roles = deployment?.role || application?.role;
+    const legs = new Map<string, { interface_id: string; from_role: string; to_role: string }>((roles && usages.length ? await mg.query(
+      'SELECT l.id, l.interface_id, l.from_role, l.to_role FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
+      [tenantId, [...new Set(usages.map((row) => row.interface_leg_id))]]) : []).map((row: any) => [row.id, row]));
+    const byInstance = new Map<string, UsageRow[]>();
+    for (const row of usages) byInstance.set(row.interface_instance_id, [...(byInstance.get(row.interface_instance_id) ?? []), row]);
+    instances = instances.filter((p) => {
+      // The usages of the instance in its attachment; a deployment or a leg that does not resolve leaves its end unknown.
+      const own = (byInstance.get(p.id) ?? []).filter((u) => u.interface_id === p.interface_id && u.environment === p.environment);
+      return conditions.every((condition) => own.some((u) => {
+        const leg = legs.get(u.interface_leg_id);
+        return condition(u, u.source_instance_id ? ends.get(u.source_instance_id) : undefined,
+          u.target_instance_id ? ends.get(u.target_instance_id) : undefined, leg?.interface_id === u.interface_id ? leg : undefined, p);
+      }));
+    });
+  }
+  if (selection.companyIds.length && instances.length) {
+    // The companies of the instances left, computed once for their interfaces.
+    const served = new Set((await mg.query(
+      `SELECT c.interface_instance_id FROM (${interfaceInstanceCompaniesSql('$1', '$2')}) c WHERE c.effective_company_ids && $3::uuid[]`,
+      [tenantId, [...new Set(instances.map((row) => row.interface_id))], selection.companyIds],
+    )).map((row: { interface_instance_id: string }) => row.interface_instance_id));
+    instances = instances.filter((row) => served.has(row.id));
+  }
+  return instances;
+}
+
+/** The selected instances among `interfaceIds` (every interface of the tenant when omitted), as interface and instance. */
 export async function readInterfaceInstanceSelection(
   mg: EntityManager, tenantId: string, selection: InterfaceInstanceSelection, interfaceIds?: string[],
 ): Promise<SelectedInterfaceInstance[]> {
-  if (interfaceIds && !interfaceIds.length) return [];
-  const params: unknown[] = [tenantId];
-  const bind = (value: unknown) => `$${params.push(value)}`;
-  const idsSql = interfaceIds ? bind(interfaceIds) : undefined;
-  return mg.query(
-    `${interfaceInstanceSelectionSql('$1', selection, bind, idsSql)} ORDER BY p.interface_id, p.id`, params,
-  );
+  return (await readKeptInterfaceInstances(mg, tenantId, selection, interfaceIds))
+    .map((row) => ({ interface_id: row.interface_id, interface_instance_id: row.id }));
 }

@@ -78,6 +78,10 @@ export class InterfacesController {
     @Tenant() ctx: TenantRequest,
   ) {
     await this.assertUnrestrictedApplicationReader(ctx);
+    const usageReader = usageView(query, ctx);
+    if (usageReader) {
+      return this.svc.list(query, { manager: ctx.manager, usageReader, interfaceInstanceSelection: instanceSelection(query) });
+    }
     return this.svc.list(query, { manager: ctx.manager });
   }
 
@@ -89,6 +93,11 @@ export class InterfacesController {
     @Tenant() ctx: TenantRequest,
   ) {
     await this.assertUnrestrictedApplicationReader(ctx);
+    // The same selection as the list, so prev/next walks the rows it shows.
+    const usageReader = usageView(query, ctx);
+    if (usageReader) {
+      return this.svc.listIds(query, { manager: ctx.manager, usageReader, interfaceInstanceSelection: instanceSelection(query) });
+    }
     return this.svc.listIds(query, { manager: ctx.manager });
   }
 

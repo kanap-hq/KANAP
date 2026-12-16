@@ -247,6 +247,8 @@ export interface ApplicationMapSummaryResponse {
     inherited: boolean;
     via_clusters: Array<{ id: string; name: string; reference: string | null }>;
   }>;
+  /** `view=usages` only: true when the reader cannot read Infrastructure, `assigned_servers` then empty. */
+  assigned_servers_withheld?: boolean;
   business_owners: Array<{
     owner_type: string;
     user_id: string;
