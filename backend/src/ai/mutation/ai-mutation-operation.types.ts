@@ -24,6 +24,12 @@ export class AiPreviewExecutionRefusal extends Error {
   }
 }
 
+/**
+ * An approval that met a concurrent change of what it locks (a 409 `retry` of the interface commands):
+ * like a lock wait of the database, nothing was written and the card stays to approve again.
+ */
+export class AiPreviewExecutionRetry extends Error {}
+
 const AFTER_ROLLBACK = Symbol('aiExecutionAfterRollback');
 
 type AfterRollback = (manager: EntityManager) => Promise<void>;
