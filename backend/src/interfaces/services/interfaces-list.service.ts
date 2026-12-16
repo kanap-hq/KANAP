@@ -616,95 +616,88 @@ export class InterfacesListService extends InterfacesBaseService {
 
     // Ensure the application exists (re-uses existing helper)
     await this.ensureApplication(appId, mg);
-    const declaring: string[] = (await mg.query('SELECT m.interface_id::text AS id FROM interface_middleware_applications m WHERE m.tenant_id = $1 AND m.application_id = $2',
-      [tenantId, appId])).map((row: { id: string }) => row.id);
-    const declaringSet = new Set(declaring);
+    // One table at a time by ids, the rows chosen here: joined, a planner with stale statistics reads the legs and the
+    // usages of the workspace for each interface. The ids are compared in SQL (`= $n`), as the joined read did.
+    const idsOf = async (sql: string, params: unknown[]) => (await mg.query(sql, params)).map((row: { id: string }) => row.id) as string[];
+    const declaring = new Set(await idsOf('SELECT m.interface_id::text AS id FROM interface_middleware_applications m WHERE m.tenant_id = $1 AND m.application_id = $2',
+      [tenantId, appId]));
+    const tooled = new Set(await idsOf('SELECT DISTINCT b.interface_id::text AS id FROM interface_bindings b WHERE b.tenant_id = $1 AND b.integration_tool_application_id = $2',
+      [tenantId, appId]));
+    const ends = await idsOf('SELECT i.id::text AS id FROM interfaces i WHERE i.tenant_id = $1 AND (i.source_application_id = $2 OR i.target_application_id = $2)',
+      [tenantId, appId]);
+    const candidates = [...new Set([...ends, ...declaring, ...tooled])];
+    if (!candidates.length) return { items: [] };
+    const interfaces: Array<{ id: string; interface_reference: string; interface_code: string; name: string; integration_route_type: string;
+      source_application_id: string | null; target_application_id: string | null; at_end: boolean }> = await mg.query(
+      `SELECT i.id, i.interface_reference, i.interface_id AS interface_code, i.name, i.integration_route_type, i.source_application_id,
+              i.target_application_id, (i.source_application_id = $3 OR i.target_application_id = $3) IS TRUE AS at_end
+         FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) ORDER BY i.id`, [tenantId, candidates, appId]);
+    // Ordered by environment (the database's collation), then creation, then id.
+    const bindings: Array<{ interface_id: string; environment: string; interface_leg_id: string | null; source_instance_id: string;
+      target_instance_id: string; by_tool: boolean }> = await mg.query(
+      `SELECT b.interface_id, b.environment, b.interface_leg_id, b.source_instance_id, b.target_instance_id,
+              (b.integration_tool_application_id = $3) IS TRUE AS by_tool
+         FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])
+        ORDER BY b.environment, b.created_at, b.id`, [tenantId, candidates, appId]);
+    const legs = new Set(await idsOf('SELECT l.id FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
+      [tenantId, [...new Set(bindings.map((b) => b.interface_leg_id).filter(Boolean))]]));
+    const deployments = new Map<string, boolean>((await mg.query(
+      'SELECT d.id, (d.application_id = $3) IS TRUE AS ours FROM app_instances d WHERE d.tenant_id = $1 AND d.id = ANY($2::uuid[])',
+      [tenantId, [...new Set(bindings.flatMap((b) => [b.source_instance_id, b.target_instance_id]))], appId]))
+      .map((row: { id: string; ours: boolean }) => [row.id, row.ours]));
+    const applications = new Map<string, { id: string; name: string; sequential_id: string }>((await mg.query(
+      'SELECT a.id, a.name, a.sequential_id FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])',
+      [tenantId, [...new Set(interfaces.flatMap((i) => [i.source_application_id, i.target_application_id]).filter(Boolean))]]))
+      .map((row: { id: string; name: string; sequential_id: string }) => [row.id, row]));
 
-    const rows: Array<{
-      interface_id: string;
-      interface_reference: string;
-      interface_code: string;
-      interface_name: string;
-      environment: string | null;
-      integration_route_type: string;
-      source_application_id: string | null;
-      source_application_name: string | null;
-      source_application_reference: string | null;
-      target_application_id: string | null;
-      target_application_name: string | null;
-      target_application_reference: string | null;
-      via_middleware: boolean;
-      deployment_id: string | null;
-    }> = await mg.query(
-      `SELECT DISTINCT ON (i.id, b.environment)
-         i.id AS interface_id,
-         i.interface_reference,
-         i.interface_id AS interface_code,
-         i.name AS interface_name,
-         b.environment,
-         i.integration_route_type,
-         sa.id AS source_application_id,
-         sa.name AS source_application_name,
-         sa.sequential_id AS source_application_reference,
-         ta.id AS target_application_id,
-         ta.name AS target_application_name,
-         ta.sequential_id AS target_application_reference,
-         (i.integration_route_type = 'via_middleware') AS via_middleware,
-         (CASE WHEN si.application_id = $2 THEN si.id WHEN ti.application_id = $2 THEN ti.id END)::text AS deployment_id
-       FROM interfaces i
-       LEFT JOIN (
-         interface_bindings b
-         JOIN interface_legs l ON l.id = b.interface_leg_id AND l.tenant_id = b.tenant_id
-         JOIN app_instances si ON si.id = b.source_instance_id AND si.tenant_id = b.tenant_id
-         JOIN app_instances ti ON ti.id = b.target_instance_id AND ti.tenant_id = b.tenant_id
-       ) ON b.interface_id = i.id AND b.tenant_id = i.tenant_id
-       LEFT JOIN applications sa ON sa.id = i.source_application_id AND sa.tenant_id = i.tenant_id
-       LEFT JOIN applications ta ON ta.id = i.target_application_id AND ta.tenant_id = i.tenant_id
-       WHERE i.tenant_id = $1
-         AND (
-           b.id IS NOT NULL
-           -- An interface without any binding: listed for its source and target applications.
-           OR (i.source_application_id = $2 OR i.target_application_id = $2)
-         )
-         AND (
-           i.source_application_id = $2
-           OR i.target_application_id = $2
-           OR i.id = ANY($3::uuid[])
-           OR b.integration_tool_application_id = $2
-         )
-       -- In each environment, a binding that names a deployment of the application first: through a
-       -- middleware, the step that does not reach it must not hide the one that does.
-       ORDER BY i.id, b.environment NULLS LAST,
-                (CASE WHEN si.application_id = $2 OR ti.application_id = $2 THEN 0 ELSE 1 END), b.created_at ASC`,
-      [tenantId, appId, declaring],
-    );
-    // The declared middlewares and the tool flag, read by ids for the rows: tested for each row, a planner with stale
-    // statistics scans the links and usages of the workspace each time.
-    const rowIds = [...new Set(rows.map((row) => row.interface_id))];
-    const middleware = await readDeclaredMiddleware(mg, tenantId, rowIds, 'a.name');
-    const tooled = new Set((rowIds.length ? await mg.query(`SELECT DISTINCT b.interface_id FROM interface_bindings b
-      WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[]) AND b.integration_tool_application_id = $3`, [tenantId, rowIds, appId]) : [])
-      .map((row: { interface_id: string }) => row.interface_id));
+    // A usage counts when its leg and both deployments exist. In each environment of an interface, the first usage that
+    // names a deployment of the application, else the first one: through a middleware, the step that does not reach it
+    // must not hide the one that does. An interface without any usage: listed for its source and target applications.
+    const interfaceOf = new Map(interfaces.map((row) => [row.id, row]));
+    const environments = new Map<string, number>();
+    const bound = new Set<string>();
+    const chosen = new Map<string, Map<string, { deployment: string | null; reaches: boolean }>>();
+    for (const b of bindings) {
+      if (!environments.has(b.environment)) environments.set(b.environment, environments.size);
+      const [source, target] = [deployments.get(b.source_instance_id), deployments.get(b.target_instance_id)];
+      if (!b.interface_leg_id || !legs.has(b.interface_leg_id) || source == null || target == null) continue;
+      bound.add(b.interface_id);
+      if (!interfaceOf.get(b.interface_id)?.at_end && !declaring.has(b.interface_id) && !b.by_tool) continue;
+      const reaches = source || target;
+      const held = chosen.get(b.interface_id) ?? chosen.set(b.interface_id, new Map()).get(b.interface_id)!;
+      if (held.has(b.environment) && (held.get(b.environment)!.reaches || !reaches)) continue;
+      held.set(b.environment, { reaches, deployment: source ? b.source_instance_id : target ? b.target_instance_id : null });
+    }
+    const rows = interfaces.flatMap((row) => (bound.has(row.id)
+      ? [...(chosen.get(row.id) ?? [])].sort(([a], [b]) => environments.get(a)! - environments.get(b)!)
+        .map(([environment, { deployment }]) => ({ row, environment: environment as string | null, deployment }))
+      : row.at_end ? [{ row, environment: null, deployment: null }] : []));
 
-    const designations = await readDeploymentDesignations(mg, tenantId, rows.map((row) => row.deployment_id));
-    const items = rows.map((row) => ({
-      id: row.interface_id,
-      interface_reference: row.interface_reference,
-      interface_id: row.interface_code,
-      name: row.interface_name,
-      environment: row.environment,
-      source_application_id: row.source_application_id,
-      source_application_name: row.source_application_name,
-      source_application_reference: row.source_application_reference,
-      target_application_id: row.target_application_id,
-      target_application_name: row.target_application_name,
-      target_application_reference: row.target_application_reference,
-      middleware_application_ids: (middleware.get(row.interface_id) ?? []).map((application) => application.id),
-      middleware_application_names: (middleware.get(row.interface_id) ?? []).map((application) => application.name),
-      via_middleware: !!(row.via_middleware || declaringSet.has(row.interface_id) || tooled.has(row.interface_id)),
-      // The application's deployment this row's binding names: an environment may hold several.
-      deployment: row.deployment_id ? designations.get(row.deployment_id.toLowerCase()) ?? null : null,
-    }));
+    // The declared middlewares by name, the id breaking ties.
+    const rowIds = [...new Set(rows.map(({ row }) => row.id))];
+    const middleware = await readDeclaredMiddleware(mg, tenantId, rowIds, 'a.name, a.id');
+    const designations = await readDeploymentDesignations(mg, tenantId, rows.map(({ deployment }) => deployment));
+    const items = rows.map(({ row, environment, deployment }) => {
+      const [source, target] = [applications.get(row.source_application_id!), applications.get(row.target_application_id!)];
+      return {
+        id: row.id,
+        interface_reference: row.interface_reference,
+        interface_id: row.interface_code,
+        name: row.name,
+        environment,
+        source_application_id: source?.id ?? null,
+        source_application_name: source?.name ?? null,
+        source_application_reference: source?.sequential_id ?? null,
+        target_application_id: target?.id ?? null,
+        target_application_name: target?.name ?? null,
+        target_application_reference: target?.sequential_id ?? null,
+        middleware_application_ids: (middleware.get(row.id) ?? []).map((application) => application.id),
+        middleware_application_names: (middleware.get(row.id) ?? []).map((application) => application.name),
+        via_middleware: row.integration_route_type === 'via_middleware' || declaring.has(row.id) || tooled.has(row.id),
+        // The application's deployment this row's usage names: an environment may hold several.
+        deployment: deployment ? designations.get(deployment.toLowerCase()) ?? null : null,
+      };
+    });
 
     return { items };
   }
