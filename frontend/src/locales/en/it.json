@@ -1046,11 +1046,21 @@
       "openConnection": "Open connection",
       "openInterface": "Open interface",
       "buildingAll": "Building interface map for all environments…",
-      "technicalAttachmentOnly": "The technical view keeps the instance environment only.",
-      "technicalOneEnvironment": "The technical view shows one instance environment at a time.",
       "instances": {
         "attachment": "Instance environment: {{env}}",
         "used": "Uses: {{envs}}"
+      },
+      "technical": {
+        "usages_one": "{{count}} usage",
+        "usages_other": "{{count}} usages",
+        "outside": "outside its instance environment",
+        "moreUsages_one": "And {{count}} more usage",
+        "moreUsages_other": "And {{count}} more usages",
+        "roles": "Roles: {{value}}",
+        "internal": "Internal transformations",
+        "connectionsWithheld": "Not readable without Infrastructure access.",
+        "noConnections": "No infra connection linked.",
+        "serversWithheld": "Servers not readable without Infrastructure access."
       },
       "clusterEndpoint": "{{name}} (cluster)"
     },
