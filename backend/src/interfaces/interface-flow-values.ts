@@ -17,6 +17,7 @@ export function flowCodes(field: FlowField): string {
 export function flowGroup(field: FlowField) {
   const alias = `flow_${field}`;
   return {
+    alias,
     expression: `${alias}.code`,
     joins: [`LEFT JOIN LATERAL unnest(${flowCodes(field)}) AS ${alias}(code) ON true`],
   };

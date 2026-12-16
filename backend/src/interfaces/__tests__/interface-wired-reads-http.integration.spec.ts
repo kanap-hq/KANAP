@@ -68,17 +68,22 @@ import { UsersService } from '../../users/users.service';
 import { InterfaceEntity } from '../interface.entity';
 import { hasInterfaceInstanceFilter, interfaceInstanceSelectionSql, parseInterfaceInstanceSelection } from '../interface-instance-selection';
 import { InterfaceLeg } from '../interface-leg.entity';
-import { flowCodes, readFlowCodes } from '../interface-flow-values';
+import { flowCodes, flowGroup, readFlowCodes } from '../interface-flow-values';
+import { effectiveCompanyIdsSql } from '../interface-companies';
+import { compileAgFilterCondition, createParamNameGenerator } from '../../common/ag-grid-filtering';
 import { middlewareJoins, readDeclaredMiddleware, readMiddleware } from '../interface-middleware';
 import { effectiveBindingValue, effectiveLegValue, readBindingRows, readEffectiveLegs, sharedConfigJoin, sharedLegJoin } from '../interface-usage-read';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
 import { InterfaceRouteChangeService } from '../interface-route-change';
 import { InterfacesController } from '../interfaces.controller';
 import { InterfacesService } from '../services';
-import { InterfacesListService } from '../services/interfaces-list.service';
+import { InterfacesListService, readHistoricalMapRows } from '../services/interfaces-list.service';
 import { seedRoute, services } from './interface-instance.fixtures';
 import { applicationAsBefore, historicalAsBefore } from './application-read-before';
-import { assertNoScanPerRow, type Statement } from './plan-scans';
+import { assertNoScanPerRow, holdStatistics, type Statement } from './plan-scans';
+import { readLinkRows } from '../../connections/services/connections-list.service';
+import { connectionLinkUsagesSql } from '../../interface-connection-links/connection-link-usages';
+import { InterfaceBindingsManagementService } from '../services/interface-bindings.service';
 import { seedConnection, seedConnectionLink } from './interface-seed-helpers';
 
 // The eight reads IF07a wires to the usage projection, over HTTP with the real guards and pipeline:
@@ -702,8 +707,9 @@ async function addVolume(n: number) {
 }
 
 /** Statistics taken now, before the volume is written: they are stale for every row added after. */
-const analyzed = () => dataSource.query(`ANALYZE interfaces, interface_legs, interface_instances, interface_bindings, interface_shared_configs,
-  interface_shared_legs, interface_companies, interface_middleware_applications, app_instances, applications`);
+const STATISTICS_TABLES = ['interfaces', 'interface_legs', 'interface_instances', 'interface_bindings', 'interface_shared_configs',
+  'interface_shared_legs', 'interface_companies', 'interface_middleware_applications', 'app_instances', 'applications', 'interface_connection_links'];
+const analyzed = () => dataSource.query(`ANALYZE ${STATISTICS_TABLES.join(', ')}`);
 
 async function volume() {
   const person = await seed(w.volume, (runner) => seedPerson(runner, w.volume, { first: 'Vic', last: 'Volume' }, { applications: 'reader', infrastructure: 'reader' }));
@@ -733,6 +739,8 @@ async function volume() {
   // of the hub with and without view, in a workspace of 1,000 more half-interfaces. The proof is
   // the plan's, counted in rows whatever the load: no read scans a table of the model per row; none runs the
   // selection's SQL nor a joined aggregate. The times are printed, not bounded.
+  // Held until the stale reads are proven: autovacuum would analyze the bulk write within a minute.
+  const release = await holdStatistics(STATISTICS_TABLES);
   await bulkVolume(VOLUME - 30, 'a');
   // 300 restrictions of another workspace written after the statistics: a read of the companies for each interface or
   // instance would scan them each time.
@@ -748,6 +756,8 @@ async function volume() {
       middleware_application_id, trigger_type, integration_pattern, data_format)
     SELECT $1, 'Unused ' || g, sl.leg_type, sl.business_application_id, sl.middleware_application_id, sl.trigger_type, sl.integration_pattern,
            sl.data_format FROM interface_shared_legs sl CROSS JOIN generate_series(1, 1000) g WHERE sl.tenant_id = $1 AND sl.id = $2`, [w.volume, leg]));
+  const volumeIds: string[] = (await seed(w.volume, (runner) => runner.query('SELECT id FROM interfaces WHERE tenant_id = $1', [w.volume])))
+    .map((row: { id: string }) => row.id);
   const filter = 'environment=prod&used_environment=prod';
   const reads: Array<[string, string]> = [
     ['list', `/interfaces?view=usages&${filter}`], ['list by usages, page 3', `/interfaces?view=usages&${filter}&sort=usage_count:DESC&page=3&limit=50`],
@@ -755,7 +765,11 @@ async function volume() {
     ['file', `/interface-files/export?format=csv&language=en&${filter}`],
     ['half-interface configurations', `/interface-shared-legs/${leg}/configurations`], ['half-interface usages', `/interface-shared-legs/${leg}/usages`],
     ['by company', `/interfaces?view=usages&companies=${randomUUID()}`], ['by application', `/interfaces/by-application/${hub}?view=usages&${filter}`],
-    ['by application without view', `/interfaces/by-application/${hub}`],
+    ['by application without view', `/interfaces/by-application/${hub}`], ['map without view', '/interfaces/map?environment=prod'],
+    ['links of the connection', `/connections/${connection}/interface-links`], ['links of the connection with view', `/connections/${connection}/interface-links?view=usages`],
+    ['connection links of an interface', `/interfaces/${volumeIds[0]}/connection-links`],
+    ['list by a flow code', `/interfaces?filters=${encodeURIComponent(JSON.stringify({ integration_pattern: { filterType: 'set', values: ['batch'] } }))}`],
+    ['list by a flow code with view', `/interfaces?view=usages&filters=${encodeURIComponent(JSON.stringify({ data_format: { filterType: 'text', type: 'contains', filter: 's' } }))}`],
   ];
   // Measured and printed, not held to the proof: the assistant's reads still run the selection's SQL.
   const measured: Array<[string, string | ((mg: EntityManager) => Promise<unknown>)]> = [
@@ -763,16 +777,18 @@ async function volume() {
       volumeIds.slice(0, 50))],
     ['assistant: interfaces by used environment', (mg) => aggregateInterfaceInstances(mg, w.volume,
       parseInterfaceInstanceSelection({ environment: 'prod' }), volumeIds, 'used_environment')],
+    // Today's form (without view) of the detail of an interface; the connection links of an interface with view.
+    ['detail without view', `/interfaces/${volumeIds[0]}`], ['connection links of an interface with view', `/interfaces/${volumeIds[0]}/connection-links?view=usages`],
+    // The map without view filtered on a company: `interface_effective_company_ids` for each interface, unseen by the proof.
+    ['map without view, a company', `/interfaces/map?environment=prod&companies=${randomUUID()}`],
   ];
-  const volumeIds: string[] = (await seed(w.volume, (runner) => runner.query('SELECT id FROM interfaces WHERE tenant_id = $1', [w.volume])))
-    .map((row: { id: string }) => row.id);
   const report = async (stage: string) => {
     const out: Record<string, string> = {};
     for (const [name, read] of measured) {
       captured = [];
       const started = Date.now();
       const status = typeof read === 'string'
-        ? String((await call('GET', read, person, undefined, 120_000)).status)
+        ? await call('GET', read, person, undefined, 120_000).then((res) => String(res.status), (error) => `no answer (${error?.name})`)
         : await seed(w.volume, (runner) => read(runner.manager)).then(() => 'read');
       const ms = Date.now() - started;
       const statements = captured;
@@ -798,6 +814,10 @@ async function volume() {
       if (name === 'half-interface usages') assert.equal(res.body.usage_count, VOLUME, `${stage} ${name}`);
       if (name === 'by company') assert.equal(res.body.total, 0, `${stage} ${name}`);
       if (name.startsWith('by application')) assert.equal(res.body.items.length, VOLUME, `${stage} ${name}`);
+      if (name === 'map without view') assert.equal(res.body.interfaces.length, VOLUME, `${stage} ${name}`);
+      if (name === 'links of the connection') assert.equal(res.body.items.length, VOLUME, `${stage} ${name}`);
+      if (name === 'links of the connection with view') assert.equal(res.body.usage_count, VOLUME, `${stage} ${name}`);
+      if (name === 'connection links of an interface') assert.equal(res.body.items.length, 1, `${stage} ${name}`);
       // No aggregate joined to the list, and the selection's SQL never run: read by id (`readKeptInterfaceInstances`).
       const texts = statements.map(([sql]) => sql);
       assert.ok(!texts.some((sql) => /GROUP BY p\.tenant_id, p\.interface_id|count\(DISTINCT sl\.id\)|MATERIALIZED \(SELECT p\./.test(sql)), `${stage} ${name}`);
@@ -816,6 +836,7 @@ async function volume() {
   };
   await probed(`${VOLUME} interfaces, statistics taken before them`);
   await report(`${VOLUME} interfaces, statistics taken before them`);
+  assert.equal(await release(), 0, 'statistics refreshed during the stale reads');
   await analyzed();
   await probed(`${VOLUME} interfaces, fresh statistics`);
   await report(`${VOLUME} interfaces, fresh statistics`);
@@ -906,6 +927,197 @@ const BEFORE = {
       WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[])
       ORDER BY l.interface_id, l.order_index, l.created_at, l.id`,
 };
+
+/** The link rows of a connection and of an interface, as their SQL read them joined before (main fc6656afc). */
+const LINKS_BEFORE = {
+  connection: `SELECT u.link_id, u.owner, u.shared_config_id, u.notes, u.interface_binding_id AS binding_id,
+            u.interface_instance_id, p.name AS interface_instance_name, b.environment,
+            ${effectiveBindingValue('status')} AS binding_status,
+            ${effectiveBindingValue('source_endpoint')} AS source_endpoint,
+            ${effectiveBindingValue('target_endpoint')} AS target_endpoint,
+            l.leg_type, ${effectiveLegValue('integration_pattern')} AS integration_pattern, l.order_index,
+            i.id AS interface_id, i.interface_reference, i.interface_id AS interface_code, i.name AS interface_name,
+            i.lifecycle AS interface_lifecycle, i.criticality AS interface_criticality,
+            i.data_class AS interface_data_class, i.contains_pii AS interface_contains_pii,
+            i.source_application_id, i.target_application_id,
+            b.source_instance_id::text AS source_instance_id, b.target_instance_id::text AS target_instance_id
+       FROM (${connectionLinkUsagesSql('$2')}) u
+       LEFT JOIN interface_bindings b ON b.tenant_id = u.tenant_id AND b.id = u.interface_binding_id
+       ${sharedConfigJoin}
+       LEFT JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
+       ${sharedLegJoin}
+       LEFT JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
+       LEFT JOIN interface_instances p ON p.tenant_id = u.tenant_id AND p.id = u.interface_instance_id
+      WHERE u.connection_id = $1
+      ORDER BY i.name ASC, b.environment ASC, l.order_index ASC, u.link_id ASC, u.interface_binding_id ASC`,
+  interface: (where: string) => `SELECT u.link_id, u.interface_binding_id AS binding_id, u.owner, u.shared_config_id, u.notes,
+              p.id AS interface_instance_id, p.name AS interface_instance_name, u.environment,
+              s.environment AS source_environment, t.environment AS target_environment,
+              ${effectiveBindingValue('status')} AS binding_status, leg.leg_type,
+              c.id AS connection_id, c.connection_reference, c.name AS connection_name, c.topology, c.lifecycle,
+              c.criticality, c.data_class, c.contains_pii, c.risk_mode,
+              c.source_asset_id, c.destination_asset_id, c.source_entity_code, c.destination_entity_code,
+              src.name AS source_server_name, src.is_cluster AS source_is_cluster,
+              dst.name AS destination_server_name, dst.is_cluster AS destination_is_cluster,
+              ARRAY(SELECT DISTINCT cp.connection_type_code FROM connection_protocols cp
+                     WHERE cp.tenant_id = c.tenant_id AND cp.connection_id = c.id AND cp.connection_type_code IS NOT NULL
+                     ORDER BY 1) AS protocol_codes
+         FROM (${connectionLinkUsagesSql('$1')}) u
+         JOIN interface_bindings b ON b.tenant_id = u.tenant_id AND b.id = u.interface_binding_id
+         ${sharedConfigJoin}
+         JOIN interface_legs leg ON leg.tenant_id = b.tenant_id AND leg.id = b.interface_leg_id
+         JOIN connections c ON c.tenant_id = u.tenant_id AND c.id = u.connection_id
+         LEFT JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
+         LEFT JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
+         LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
+         LEFT JOIN assets src ON src.tenant_id = c.tenant_id AND src.id = c.source_asset_id
+         LEFT JOIN assets dst ON dst.tenant_id = c.tenant_id AND dst.id = c.destination_asset_id
+        WHERE ${where}
+        ORDER BY c.name ASC, c.connection_reference ASC, u.environment ASC, leg.order_index ASC, u.link_id, u.interface_binding_id`,
+};
+
+/**
+ * The link rows of each connection, and of the interfaces `interfaceIds` by attachment and by selection, against their
+ * SQL of before: the same rows in the same order (the order index the new read sorts on aside).
+ */
+async function linksAsBefore(mg: EntityManager, tenantId: string, interfaceIds: string[]) {
+  let rows = 0;
+  for (const { id } of await mg.query('SELECT id FROM connections WHERE tenant_id = $1', [tenantId])) {
+    const found = await readLinkRows(mg, tenantId, id);
+    assert.deepEqual(found, await mg.query(LINKS_BEFORE.connection, [id, tenantId]), `links of the connection ${id}`);
+    rows += found.length;
+  }
+  const read = (InterfaceBindingsManagementService.prototype as any).readInterfaceLinkRows;
+  for (const interfaceId of interfaceIds) {
+    for (const by of [{}, { environment: 'prod' }, { environment: 'qa' }, { selection: parseInterfaceInstanceSelection({ environment: 'prod' }) },
+      { selection: parseInterfaceInstanceSelection({ environment: 'all', used_environment: 'prod' }) }]) {
+      const params: unknown[] = [tenantId, interfaceId];
+      const bind = (value: unknown) => `$${params.push(value)}`;
+      const where = ['u.interface_id = $2'];
+      if ('environment' in by) where.push(`u.environment = ${bind(by.environment)}`);
+      if ('selection' in by) where.push(`u.interface_instance_id IN (SELECT kept.interface_instance_id FROM (${
+        interfaceInstanceSelectionSql('$1', by.selection!, bind, 'ARRAY[$2::uuid]')}) kept)`);
+      const found = (await read.call(null, mg, tenantId, interfaceId, by)).map(({ order_index: _order, ...row }: any) => row);
+      assert.deepEqual(found, await mg.query(LINKS_BEFORE.interface(where.join(' AND ')), params), `connection links of ${interfaceId} ${JSON.stringify(by)}`);
+      rows += found.length;
+    }
+  }
+  assert.ok(rows > 0, 'link rows');
+  return rows;
+}
+
+/** The bindings of the map without view, as its SQL read them joined before (main fc6656afc), without order or `ordered`. */
+const mapBefore = (companies: boolean, ordered: boolean) => `SELECT b.id AS binding_id, b.interface_id, b.interface_leg_id, l.leg_type, l.from_role,
+         l.to_role, b.environment, b.source_instance_id, b.target_instance_id, si.application_id AS binding_source_application_id,
+         ti.application_id AS binding_target_application_id, b.integration_tool_application_id, b.status AS binding_status, b.source_endpoint,
+         b.target_endpoint, b.trigger_details, b.env_job_name, b.authentication_mode, b.monitoring_url, b.env_notes,
+         i.interface_id AS interface_code, i.interface_reference, i.name AS interface_name, i.lifecycle AS interface_lifecycle,
+         i.criticality AS interface_criticality, i.classification_incomplete, i.data_category, i.contains_pii, i.integration_route_type,
+         i.source_application_id AS logical_source_application_id, i.target_application_id AS logical_target_application_id
+       FROM interface_bindings b
+       JOIN interfaces i ON i.id = b.interface_id
+       JOIN interface_legs l ON l.id = b.interface_leg_id
+       JOIN app_instances si ON si.id = b.source_instance_id
+       JOIN app_instances ti ON ti.id = b.target_instance_id
+       WHERE i.tenant_id = $1 AND b.environment = $2 AND i.lifecycle = ANY($3::text[])${companies ? ` AND ${effectiveCompanyIdsSql('i')} && $4::uuid[]` : ''}
+       ${ordered ? 'ORDER BY b.created_at, b.id' : ''}`;
+
+/**
+ * The map without view, for each environment, lifecycles and companies, against its SQL of before ordered by creation then
+ * id: the same rows, keys and order (the SQL of before had no order: as it was, the same rows in any order).
+ */
+async function mapAsBefore(mg: EntityManager, tenantId: string, companies: string[]) {
+  const lifecycles: string[] = (await mg.query('SELECT DISTINCT lifecycle FROM interfaces WHERE tenant_id = $1', [tenantId])).map((row: any) => row.lifecycle);
+  let rows = 0;
+  for (const environment of ['prod', 'qa', 'test', 'dev']) {
+    for (const kept of [lifecycles, lifecycles.slice(0, 1)]) {
+      for (const chosen of [[], ...companies.map((company) => [company])]) {
+        const params = [tenantId, environment, kept, ...(chosen.length ? [chosen] : [])];
+        const found = await readHistoricalMapRows(mg, tenantId, environment, kept, chosen);
+        const ordered: object[] = await mg.query(mapBefore(chosen.length > 0, true), params);
+        const at = `map of ${environment}, ${kept.join('+')}, ${chosen.join('+') || 'all companies'}`;
+        assert.deepEqual(found, ordered, at);
+        assert.deepEqual(found.map((row) => Object.keys(row)), ordered.map((row) => Object.keys(row)), `${at}: the keys in their order`);
+        const sorted = (list: object[]) => list.map((row) => JSON.stringify(row)).sort();
+        assert.deepEqual(sorted(found), sorted(await mg.query(mapBefore(chosen.length > 0, false), params)), `${at}: as it was`);
+        rows += found.length;
+      }
+    }
+  }
+  assert.ok(rows > 0, 'map rows');
+  return rows;
+}
+
+const FLOW_MODELS: unknown[] = [
+  { filterType: 'set', values: ['batch'] }, { filterType: 'set', values: [null] }, { filterType: 'set', values: ['api', null] },
+  { filterType: 'set', values: [] }, { filterType: 'text', type: 'contains', filter: 'a' }, { filterType: 'text', type: 'notContains', filter: 'json' },
+  { filterType: 'text', type: 'equals', filter: 'csv' }, { filterType: 'text', type: 'blank' }, { filterType: 'text', type: 'notBlank' },
+  { filterType: 'text', operator: 'OR', conditions: [{ filterType: 'text', type: 'startsWith', filter: 'j' }, { filterType: 'text', type: 'blank' }] },
+];
+
+/**
+ * The list filtered on a flow code (pattern or format), with and without view, against the subquery of before (main
+ * fc6656afc): the same interfaces, total and pages, in the order of the unfiltered list.
+ */
+async function flowFiltersAsBefore(tenantId: string, person: Person) {
+  const sizes: number[] = [];
+  for (const view of ['', 'view=usages&']) {
+    const all: string[] = (await get(`/interfaces/ids?${view}sort=name:ASC`, person)).ids;
+    for (const field of ['integration_pattern', 'data_format'] as const) {
+      for (const model of FLOW_MODELS) {
+        const group = flowGroup(field);
+        const condition = compileAgFilterCondition(model, { expression: group.expression }, createParamNameGenerator('old'))!;
+        const [sql, params] = dataSource.driver.escapeQueryWithParameters(`SELECT i.id::text AS id FROM interfaces i ${group.joins[0]}
+          WHERE i.tenant_id = :tenantId AND (${condition.sql})`, { ...condition.params, tenantId }, {});
+        const kept = new Set((await seed(tenantId, (runner) => runner.query(sql, params))).map((row: any) => row.id));
+        const expected = all.filter((id) => kept.has(id));
+        const filters = encodeURIComponent(JSON.stringify({ [field]: model }));
+        const at = `${field} ${JSON.stringify(model)} ${view || 'without view'}`;
+        const ids = await get(`/interfaces/ids?${view}sort=name:ASC&filters=${filters}`, person);
+        assert.deepEqual([ids.ids, ids.total], [expected, expected.length], `${at}: ids`);
+        for (const page of [1, 2]) {
+          const body = await get(`/interfaces?${view}sort=name:ASC&limit=3&page=${page}&filters=${filters}`, person);
+          assert.deepEqual([body.items.map((row: any) => row.id), body.total], [expected.slice((page - 1) * 3, page * 3), expected.length], `${at}: page ${page}`);
+        }
+        sizes.push(expected.length);
+      }
+    }
+  }
+  return sizes;
+}
+
+/**
+ * A workspace of routes with varied codes (none, one, several, mixed case, blank or spaces, through a definition whose
+ * format is blank): the list filtered on a flow code there as the subquery of before.
+ */
+async function flowVariety(tenantId: string) {
+  const person = await seed(tenantId, async (runner) => {
+    const reader = await seedPerson(runner, tenantId, { first: 'Flo', last: 'Flow' }, { applications: 'reader' });
+    const [a, b, hub] = (await runner.query("INSERT INTO applications (tenant_id, name) VALUES ($1, 'A'), ($1, 'B'), ($1, 'Hub') RETURNING id", [tenantId]))
+      .map((row: any) => row.id);
+    const { id: definition } = await one(runner, `INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id,
+      middleware_application_id, trigger_type, integration_pattern, data_format) VALUES ($1, 'Def', 'extract', $2, $3, 'schedule', 'file', ' ') RETURNING id`,
+    [tenantId, a, hub]);
+    const routes: Array<Array<[string, string]>> = [[], [['api', 'json']], [['batch', ''], ['api', '']], [['shared', 'shared'], ['batch', 'csv']],
+      [[' ', ' ']], [['Api', 'JSON'], ['api', 'xml']], [['batch', 'csv'], ['batch', 'json']]];
+    for (const [n, legs] of routes.entries()) {
+      const { id } = await one(runner, `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id,
+        data_category, integration_route_type) VALUES ($1, $2, 'Flows', $3, $4, 'operational', $5) RETURNING id`,
+      [tenantId, `Flow ${n}`, a, b, legs.length === 1 ? 'direct' : 'via_middleware']);
+      for (const [k, [pattern, format]] of legs.entries()) {
+        const [type, from, to] = legs.length === 1 ? ['direct', 'source', 'target'] : k === 0 ? ['extract', 'source', 'middleware'] : ['load', 'middleware', 'target'];
+        const shared = pattern === 'shared';
+        await runner.query(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format,
+          order_index, shared_leg_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [tenantId, id, type, from, to, shared ? null : 'event', shared ? null : pattern, shared ? null : format, k, shared ? definition : null]);
+      }
+    }
+    return reader;
+  });
+  const sizes = await flowFiltersAsBefore(tenantId, person);
+  assert.ok(sizes.some((size) => size > 0) && sizes.some((size) => size > 0 && size < 7), 'varied filters');
+  console.log(`  list by a flow code, varied routes: ${sizes.length} filters as the SQL of before, kept ${sizes.join(' ')}`);
+}
 
 /**
  * The interfaces of each application without view, for an administrator and a reader, against their SQL of before
@@ -1010,6 +1222,12 @@ async function rewrittenAsBefore(tenantId: string, person: Person) {
     }
   }
   await byApplicationAsBefore(tenantId);
+  const companies = tenantId === w.tenantId ? [w.company, w.otherCompany] : [randomUUID()];
+  const mapRows = await seed(tenantId, (runner) => mapAsBefore(runner.manager, tenantId, companies));
+  const linkRows = await seed(tenantId, (runner) => linksAsBefore(runner.manager, tenantId, ids.slice(0, 60)));
+  console.log(`  link rows of the connections and of ${Math.min(60, ids.length)} interfaces: ${linkRows} as the SQL of before`);
+  const sizes = await flowFiltersAsBefore(tenantId, person);
+  console.log(`  map without view: ${mapRows} rows as the SQL of before; list by a flow code: ${sizes.length} filters as the SQL of before, kept ${sizes.join(' ')}`);
 }
 
 /** The text every statement of the instance selection carries (`interfaceInstanceSelectionSql`). */
@@ -1120,7 +1338,8 @@ async function run() {
     return (original as any).apply(this, args);
   } as any;
   let app: INestApplication | undefined;
-  const tenants = [await createRaceTenant('interface-wired'), await createRaceTenant('interface-wired-other'), await createRaceTenant('interface-wired-volume')];
+  const tenants = [await createRaceTenant('interface-wired'), await createRaceTenant('interface-wired-other'), await createRaceTenant('interface-wired-volume'),
+    await createRaceTenant('interface-wired-flows')];
   try {
     // Statistics taken before the sets are written, as for a new workspace before the autoanalyze.
     await analyzed();
@@ -1146,6 +1365,7 @@ async function run() {
           'outside_interface_instance_environment=true', `app_instance_id=${w.hubProd}`, `application_id=${w.source}&application_role=source`],
         ['usage_count:DESC', 'interface_instance_count:ASC', 'environment_count:DESC', 'shared_leg_count:DESC', 'name:ASC']))],
       ['open: the reads rewritten one table at a time as their SQL of before', () => withTargetModel(true, () => rewrittenAsBefore(w.tenantId, w.member))],
+      ['open: the list filtered on a flow code as the SQL of before, on varied routes', () => withTargetModel(true, () => flowVariety(tenants[3]))],
       ['open: the rights of each profile, another workspace', () => withTargetModel(true, rights)],
       ['open: another workspace\'s ids read as unknown ones', () => withTargetModel(true, isolation)],
       ['open: as many queries for 1 and 30 interfaces; at 4,000 on stale then fresh statistics and for the file of 10,000, no scan per row', () => withTargetModel(true, volume)],
