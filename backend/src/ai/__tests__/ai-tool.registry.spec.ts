@@ -1215,7 +1215,7 @@ async function testVulnerabilityStateToolFollowsTheRightAndTheFeed() {
  * the Environments and Legs tabs; never on the MCP server.
  */
 async function testInterfaceInstanceToolFollowsTheRightAndTheSwitch() {
-  for (const toolName of ['change_interface_instances', 'change_interface_shared_definition', 'change_interface_route']) await interfaceToolFollowsTheRightAndTheSwitch(toolName);
+  for (const toolName of ['change_interface_instances', 'change_interface_shared_definition', 'change_interface_route', 'create_interface_series']) await interfaceToolFollowsTheRightAndTheSwitch(toolName);
 }
 
 async function interfaceToolFollowsTheRightAndTheSwitch(toolName: string) {

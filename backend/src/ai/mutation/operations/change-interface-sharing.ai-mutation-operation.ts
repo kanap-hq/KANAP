@@ -14,6 +14,7 @@ import { AiPolicyService } from '../../ai-policy.service';
 import {
   AiWriteLanguage, deleteSharingLines, INTERFACE_LEG_TYPE_LABELS, interfaceChangeRefusalText, interfaceInstanceTitleText, interfaceSharingActionText, interfaceSharingCardText,
   interfaceSharingFieldText, previewSummaryText, type AiInterfaceDeleteSharing, type InterfaceRefusalKind, type InterfaceSharingAction,
+  INTERFACE_CARD_LABELS,
 } from '../../ai-write-texts';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mutation-support.service';
@@ -409,7 +410,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
           : preview.status === 'failed' ? preview.error_message || 'Interface sharing preview failed.' : `Interface sharing preview ${preview.status}.`);
     return {
       target: { entity_type: 'interfaces', entity_id: preview.target_entity_id, ref: card.interface_ref, title: card.interface_title },
-      changes: { interface_sharing: { label: 'Interface sharing', from: null, to: text, format: 'markdown' } },
+      changes: { interface_sharing: { label: INTERFACE_CARD_LABELS.sharing[language], from: null, to: text, format: 'markdown' } },
       summary, ...(errorMessage ? { errorMessage } : {}),
     };
   }

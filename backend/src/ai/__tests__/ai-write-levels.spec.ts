@@ -161,6 +161,9 @@ const TABLE: Record<AiMutationWriteToolName, Record<string, Row>> = {
   change_interface_route: {
     interfaces: { resource: 'applications', level: 'member', route: [InterfaceChangesController, 'apply'] },
   },
+  create_interface_series: {
+    interfaces: { resource: 'applications', level: 'member', route: [InterfaceChangesController, 'apply'] },
+  },
   bulk_update_budget_lines: {
     budget_lines: { resource: 'budget', level: 'member', route: [BudgetLinesController, 'bulkUpdate'] },
   },

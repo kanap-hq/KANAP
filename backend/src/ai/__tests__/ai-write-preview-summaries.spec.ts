@@ -889,6 +889,7 @@ function testInterfaceRouteCards() {
   assert.equal(operation.presentPreview(apps, 'en').changes.interface_route.to, 'Target application: APP-3 - Warehouse → APP-7 - Store.\n'
     + 'Middleware applications: APP-2 - Hub → none.\n\nNothing is removed: the instances and their bindings stay.\n\nKad cannot undo this change.');
   assert.equal(summary(operation, apps, 'fr'), 'Changement de la route de INT-4.');
+  assert.equal(operation.presentPreview(apps, 'fr').changes.interface_route.label, 'Route de l’interface');
   assert.equal(operation.presentPreview(apps, 'fr').changes.interface_route.to, 'Application cible : APP-3 - Warehouse → APP-7 - Store.\n'
     + "Applications middleware : APP-2 - Hub → aucune.\n\nRien n'est supprimé : les instances et leurs liaisons restent.\n\nKad ne peut pas annuler cette modification.");
   const route = card({ changed: true, confirm: true, fields: [{ field: 'route', before: ['via_middleware'], after: ['direct'] }],

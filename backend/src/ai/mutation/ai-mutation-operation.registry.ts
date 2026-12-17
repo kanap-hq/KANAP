@@ -26,6 +26,7 @@ import { ChangeInterfaceInstancesAiMutationOperation } from './operations/change
 import { ChangeInterfaceSharingAiMutationOperation } from './operations/change-interface-sharing.ai-mutation-operation';
 import { ChangeInterfaceSharedDefinitionAiMutationOperation } from './operations/change-interface-shared-definition.ai-mutation-operation';
 import { ChangeInterfaceRouteAiMutationOperation } from './operations/change-interface-route.ai-mutation-operation';
+import { CreateInterfaceSeriesAiMutationOperation } from './operations/create-interface-series.ai-mutation-operation';
 import { BulkUpdateBudgetLinesAiMutationOperation } from './operations/bulk-update-budget-lines.ai-mutation-operation';
 import { AlignBudgetLinesLinkedValuesAiMutationOperation } from './operations/align-budget-lines-linked-values.ai-mutation-operation';
 import { BulkUpdateApplicationsAiMutationOperation } from './operations/bulk-update-applications.ai-mutation-operation';
@@ -73,6 +74,7 @@ export class AiMutationOperationRegistry {
     changeInterfaceSharing: ChangeInterfaceSharingAiMutationOperation,
     changeInterfaceSharedDefinition: ChangeInterfaceSharedDefinitionAiMutationOperation,
     changeInterfaceRoute: ChangeInterfaceRouteAiMutationOperation,
+    createInterfaceSeries: CreateInterfaceSeriesAiMutationOperation,
     bulkUpdateBudgetLines: BulkUpdateBudgetLinesAiMutationOperation,
     alignBudgetLinesLinkedValues: AlignBudgetLinesLinkedValuesAiMutationOperation,
     bulkUpdateApplications: BulkUpdateApplicationsAiMutationOperation,
@@ -118,6 +120,7 @@ export class AiMutationOperationRegistry {
       changeInterfaceSharing,
       changeInterfaceSharedDefinition,
       changeInterfaceRoute,
+      createInterfaceSeries,
       bulkUpdateBudgetLines,
       alignBudgetLinesLinkedValues,
       bulkUpdateApplications,
