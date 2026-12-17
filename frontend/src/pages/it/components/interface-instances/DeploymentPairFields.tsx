@@ -62,7 +62,7 @@ export default function DeploymentPairFields({ choices, leg, environment, value,
   const side = (key: 'source' | 'target') => {
     const role = twins ? t(`${base}.${key === 'source' ? 'roleSource' : 'roleTarget'}`, { role: roles[key] }) : roles[key];
     const chosen = value[key];
-    const offered: BindingEnd[] = query.data?.[key] ?? [];
+    const offered: BindingEnd[] = query.data?.[key] ?? (chosen ? [chosen] : []);
     const text = (option: BindingEnd) => deploymentText(t, option.application_name, option);
     // A stored end the server no longer offers stays shown, marked, at its place in the order.
     const stale = !!chosen && !!query.data && !offered.some((option) => option.id === chosen.id);
