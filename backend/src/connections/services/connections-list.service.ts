@@ -673,7 +673,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
   /**
    * Backwards compatibility alias for listByAsset.
    */
-  async listByServer(serverId: string, tenantId: string, opts?: ServiceOpts) {
+  async listByServer(serverId: string, tenantId: string, opts?: ConnectionReadOptions) {
     return this.listByAsset(serverId, tenantId, opts);
   }
 

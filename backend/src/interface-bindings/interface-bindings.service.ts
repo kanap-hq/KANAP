@@ -529,17 +529,19 @@ export class InterfaceBindingsService {
    * and the usages of the physical link (`usage_count`), and nothing without Infrastructure (`withheld`).
    */
   listConnectionLinks(bindingId: string, tenantId: string, opts: TargetBindingLinkOptions): Promise<TargetBindingLinks>;
-  listConnectionLinks(bindingId: string, tenantId: string, opts?: { manager?: EntityManager; usageReader?: undefined }):
+  listConnectionLinks(bindingId: string, tenantId: string, opts?: { manager?: EntityManager; usageReader?: undefined; historicalReader?: undefined }):
     Promise<{ items: BindingLink[] }>;
+  listConnectionLinks(bindingId: string, tenantId: string, opts: { manager?: EntityManager; historicalReader: InterfaceUsageReader }):
+    Promise<{ items: BindingLink[]; withheld?: 'infrastructure' }>;
   async listConnectionLinks(
-    bindingId: string, tenantId: string, opts?: InterfaceDetailOptions,
+    bindingId: string, tenantId: string, opts?: InterfaceDetailOptions & { historicalReader?: InterfaceUsageReader },
   ): Promise<TargetBindingLinks | { items: BindingLink[] }> {
     if (!tenantId) throw new BadRequestException('Tenant context is required');
     const mg = opts?.manager ?? this.repo.manager;
-    const reader = opts?.usageReader;
+    const reader = opts?.usageReader ?? opts?.historicalReader;
     if (reader) {
       await assertInterfaceUsageReader(mg, reader);
-      tenantId = reader.tenantId;
+      if (tenantId !== reader.tenantId) throw new BadRequestException('Invalid tenant context');
     }
 
     const binding = await this.getRepo(mg).findOne({ where: { tenant_id: tenantId, id: bindingId } });
@@ -549,7 +551,7 @@ export class InterfaceBindingsService {
     }
 
     // The usages of each physical link, counted through the same reader (target projection only).
-    const usageCount = reader
+    const usageCount = opts?.usageReader
       ? `, (SELECT count(v.interface_binding_id)::int FROM (${connectionLinkUsagesSql('$1')}) v WHERE v.link_id = u.link_id) AS usage_count`
       : '';
     const rows: Array<{
@@ -593,7 +595,7 @@ export class InterfaceBindingsService {
         contains_pii: r.contains_pii,
       },
     }));
-    if (!reader) return { items };
+    if (!opts?.usageReader) return { items };
     return {
       items: items.map((item, i) => ({
         ...item, owner: rows[i].owner, shared_config_id: rows[i].shared_config_id, usage_count: rows[i].usage_count ?? 0,

@@ -58,6 +58,7 @@ import type { CreationChanges } from '../common/creation/creation-changes';
 import { assertLinkedModuleRead, assertLinkedRecordsReadable } from '../common/relations/linked-reads';
 import { budgetLineIdsByNature, joinLinkedLines, joinReplacements, type LinkedBudgetLine } from '../spend/budget-line-links';
 import type { ApplicationAudience, ApplicationAudienceInput } from './services/applications-owners.service';
+import { readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
 import { deploymentIds, usageView } from '../interfaces/interface-read-query';
 
 @UseGuards(JwtAuthGuard)
@@ -298,7 +299,8 @@ export class ApplicationsController {
   @Get('with-server-assignments')
   async listWithServerAssignments(
     @Tenant() ctx: TenantRequest,
-  ): Promise<{ items: ApplicationWithServerAssignments[] }> {
+  ): Promise<{ items: ApplicationWithServerAssignments[]; withheld?: 'infrastructure' }> {
+    if (!(await readCrossReadAccess(this.requireManager(ctx), ctx)).infrastructure) return { items: [], withheld: 'infrastructure' };
     return this.svc.listWithServerAssignments(await this.readApplicationOpts(ctx));
   }
 
@@ -862,7 +864,7 @@ export class ApplicationsController {
     const opts = await this.readApplicationOpts(ctx);
     const usageReader = usageView(query, ctx);
     if (usageReader) return this.svc.mapSummary(id, { ...opts, usageReader, appInstanceIds: deploymentIds(query) });
-    return this.svc.mapSummary(id, opts);
+    return this.svc.mapSummary(id, { ...opts, historicalReader: ctx });
   }
 
   // Support contacts

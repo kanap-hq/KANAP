@@ -1,3 +1,4 @@
+import { resolveBusinessContributorScopeForUser } from '../../auth/business-contributor-scope';
 import { readDeploymentDesignations, type DeploymentDesignation } from '../../app-instances/deployment-designation';
 import type { TenantRequest } from '../../common/decorators/tenant.decorator';
 import {
@@ -462,6 +463,10 @@ export async function loadPageContext(
     }
   }
   const interfacePage = recordReadable && (entry.table === 'interfaces' || entry.table === 'interface_shared_legs');
+  // The network links of an interface or a shared leg require unrestricted Infrastructure access.
+  if (interfacePage && readable.connection && await resolveBusinessContributorScopeForUser(reader, 'infrastructure')) {
+    readable.connection = false;
+  }
   const operations = interfacePage ? await readInterfaceOperations(reader, tenantId, rows, collected.ids) : new Map<string, InterfaceOperation>();
   const interfaceRows = interfacePage ? await readInterfaceRows(reader, tenantId, collected) : new Map<string, Record<string, unknown>>();
 

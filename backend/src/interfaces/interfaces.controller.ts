@@ -222,7 +222,7 @@ export class InterfacesController {
       });
     }
     return this.svc.listConnectionLinksForInterface(id, ctx.tenantId, query, {
-      manager: ctx.manager,
+      manager: ctx.manager, historicalReader: ctx,
     });
   }
 

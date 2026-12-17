@@ -262,7 +262,10 @@ async function historicalContract(runner: QueryRunner) {
   const opts = { manager: runner.manager };
   const [primary] = w.links.map((l) => l.connection);
   const slipped = { usageReader: reader(w.tenantId), usage_reader: 'admin', withheld: 'applications' };
-  const req = { tenant: { id: w.tenantId }, queryRunner: { manager: runner.manager }, ...slipped };
+  const req = { tenant: { id: w.tenantId }, queryRunner: { manager: runner.manager }, user: { sub: randomUUID() }, isAdmin: true, ...slipped };
+  const network = { ...req, isAdmin: false, permissions: { infrastructure: 'reader' } };
+  assert.deepEqual(await controller.listInterfaceLinkOptions(primary, slipped, network), { items: [], withheld: 'applications' });
+  assert.deepEqual(await controller.listInterfaceLinks(primary, network), { items: [], withheld: 'applications' });
   const pairs: Array<[unknown, unknown]> = [
     [await controller.listInterfaceLinks(primary, req), await facade.listInterfaceLinks(primary, w.tenantId, opts)],
     [await controller.listInterfaceLinkOptions(primary, slipped, req), await facade.listInterfaceLinkOptions(primary, w.tenantId, {}, opts)],

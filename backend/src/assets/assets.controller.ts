@@ -1,3 +1,4 @@
+import { requestReader } from '../interfaces/interface-read-query';
 import { ImportRoute } from '../audit/security-events';
 import { languageOf } from '../common/csv-sheet';
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
@@ -197,7 +198,7 @@ export class AssetsController {
   @RequireLevel('infrastructure', 'reader')
   @Get(':id/map-summary')
   mapSummary(@Param('id') id: string, @Req() req: any) {
-    return this.svc.mapSummary(id, { manager: req?.queryRunner?.manager, tenantId: req?.tenant?.id });
+    return this.svc.mapSummary(id, { manager: req?.queryRunner?.manager, tenantId: req?.tenant?.id, reader: requestReader(req) });
   }
 
   @UseGuards(PermissionGuard)

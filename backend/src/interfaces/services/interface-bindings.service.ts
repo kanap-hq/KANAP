@@ -58,7 +58,9 @@ type InterfaceLinkRow = {
   source_is_cluster: boolean | null; destination_is_cluster: boolean | null; order_index?: number;
 };
 
-export type InterfaceConnectionLinksTarget = ReturnType<InterfaceBindingsManagementService['targetConnectionLinks']>;
+export type InterfaceConnectionLinksTarget = Promise<
+  Awaited<ReturnType<InterfaceBindingsManagementService['targetConnectionLinks']>> | { items: []; withheld: 'infrastructure' }
+>;
 export type InterfaceConnectionLinksHistorical = ReturnType<InterfaceBindingsManagementService['historicalConnectionLinks']>;
 
 /**
@@ -250,17 +252,24 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
   listConnectionLinksForInterface(interfaceId: string, tenantId: string, query: any, opts?: InterfaceListOptions):
     Promise<Awaited<InterfaceConnectionLinksTarget | InterfaceConnectionLinksHistorical>>;
   async listConnectionLinksForInterface(interfaceId: string, tenantId: string, query: any, opts?: InterfaceListOptions) {
+    const mg = this.getManager(opts);
+    if (!tenantId) throw new BadRequestException('Tenant context is required');
+    const reader = opts?.usageReader ?? opts?.historicalReader;
+    if (reader) {
+      await assertInterfaceUsageReader(mg, reader);
+      if (reader.tenantId !== tenantId) throw new BadRequestException('Invalid tenant context');
+    }
+    await this.ensureInterfaceIn(mg, tenantId, interfaceId);
+    if (reader && !(await readCrossReadAccess(mg, reader)).infrastructure) {
+      return { items: [], withheld: 'infrastructure' as const };
+    }
     if (opts?.usageReader) return this.targetConnectionLinks(interfaceId, opts as TargetListOptions);
     if (opts?.interfaceInstanceSelection) throw new Error('An interface instance selection needs its usage reader.');
     return this.historicalConnectionLinks(interfaceId, tenantId, query, opts);
   }
 
   private async historicalConnectionLinks(interfaceId: string, tenantId: string, query: any, opts?: ServiceOpts) {
-    if (!tenantId) {
-      throw new BadRequestException('Tenant context is required');
-    }
     const mg = opts?.manager ?? this.repo.manager;
-    await this.ensureInterfaceIn(mg, tenantId, interfaceId);
     const environment = query?.environment ? this.normalizeEnvironment(query.environment) : null;
     const rows = await this.readInterfaceLinkRows(mg, tenantId, interfaceId, { environment });
     const connections = await this.linkConnections(mg, tenantId, rows);
@@ -278,11 +287,6 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
   private async targetConnectionLinks(interfaceId: string, opts: TargetListOptions) {
     const mg = this.getManager(opts);
     const reader = opts.usageReader;
-    await assertInterfaceUsageReader(mg, reader);
-    await this.ensureInterfaceIn(mg, reader.tenantId, interfaceId);
-    if (!(await readCrossReadAccess(mg, reader)).infrastructure) {
-      return { items: [], withheld: 'infrastructure' as const };
-    }
     const rows = await this.readInterfaceLinkRows(mg, reader.tenantId, interfaceId, { selection: opts.interfaceInstanceSelection });
     const connections = await this.linkConnections(mg, reader.tenantId, rows);
     const catalog = await this.itOpsSettings.getClassificationCatalog(reader.tenantId, { manager: mg });

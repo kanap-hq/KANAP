@@ -5,7 +5,7 @@ import { catalogFromMetadata } from '../../it-ops-settings/classification-catalo
 import { classificationLabels, classificationReadState } from './application-classification';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Repository, SelectQueryBuilder } from 'typeorm';
+import { Brackets, Raw, Repository, SelectQueryBuilder } from 'typeorm';
 import { Application } from '../application.entity';
 import { parsePagination } from '../../common/pagination';
 import {
@@ -40,9 +40,9 @@ import { hasLevel } from '../../common/relations/relations-access';
 import { moduleRightRequired } from '../../auth/module-right-required';
 
 /** Server side only: the map summary's target projection, its servers bounded to these deployments when given. */
-export type MapSummaryOptions = ServiceOpts & { usageReader?: InterfaceUsageReader; appInstanceIds?: string[] };
+export type MapSummaryOptions = ServiceOpts & { usageReader?: InterfaceUsageReader; historicalReader?: InterfaceUsageReader; appInstanceIds?: string[] };
 export type TargetMapSummaryOptions = MapSummaryOptions & { usageReader: InterfaceUsageReader };
-export type HistoricalMapSummaryOptions = ServiceOpts & { usageReader?: undefined; appInstanceIds?: undefined };
+export type HistoricalMapSummaryOptions = ServiceOpts & { usageReader?: undefined; historicalReader?: undefined; appInstanceIds?: undefined };
 export type HistoricalMapSummary = ReturnType<ApplicationsListService['historicalMapSummary']>;
 export type TargetMapSummary = Promise<Awaited<HistoricalMapSummary> & { assigned_servers_withheld: boolean }>;
 
@@ -1618,7 +1618,7 @@ export class ApplicationsListService extends ApplicationsBaseService {
   }
 
   /**
-   * Lightweight projection for map side panels. With a usage reader (server side only), the servers
+   * Lightweight projection for map side panels. In both projections the servers
    * are given only to a reader of Infrastructure (`assigned_servers_withheld` otherwise), and only
    * those of the deployments `appInstanceIds` when given.
    */
@@ -1626,17 +1626,17 @@ export class ApplicationsListService extends ApplicationsBaseService {
   mapSummary(id: string, opts?: HistoricalMapSummaryOptions): HistoricalMapSummary;
   mapSummary(id: string, opts?: MapSummaryOptions): Promise<Awaited<HistoricalMapSummary | TargetMapSummary>>;
   async mapSummary(id: string, opts?: MapSummaryOptions) {
-    if (!opts?.usageReader) {
-      if (opts?.appInstanceIds) throw new Error('Deployment bounds need their usage reader.');
-      return this.historicalMapSummary(id, opts);
-    }
-    const { usageReader, appInstanceIds, ...rest } = opts;
+    if (opts?.appInstanceIds && !opts.usageReader) throw new Error('Deployment bounds need their usage reader.');
+    const reader = opts?.usageReader ?? opts?.historicalReader;
+    if (!reader) return this.historicalMapSummary(id, opts);
     // The application as without the projection (a business contributor reads the ones in his scope), same tenant;
     // its servers only for an unrestricted Infrastructure reader.
-    if (!hasLevel(usageReader, 'applications', 'reader')) throw moduleRightRequired('applications', 'reader');
-    const { infrastructure } = await readCrossReadAccess(this.getManager(opts), usageReader);
-    const summary = await this.historicalMapSummary(id, rest, infrastructure ? { appInstanceIds } : null);
-    return { ...summary, assigned_servers_withheld: !infrastructure };
+    if (!hasLevel(reader, 'applications', 'reader') || (opts?.tenantId && opts.tenantId !== reader.tenantId)) {
+      throw moduleRightRequired('applications', 'reader');
+    }
+    const { infrastructure } = await readCrossReadAccess(this.getManager(opts), reader);
+    const summary = await this.historicalMapSummary(id, opts, infrastructure ? { appInstanceIds: opts?.appInstanceIds } : null);
+    return infrastructure && !opts?.usageReader ? summary : { ...summary, assigned_servers_withheld: !infrastructure };
   }
 
   /** `servers`: null leaves the servers out unread; `appInstanceIds` bounds them to these deployments. */
@@ -1644,7 +1644,7 @@ export class ApplicationsListService extends ApplicationsBaseService {
     const mg = this.getManager(opts);
     const resolvedAppId = await this.resolveApplicationIdentifier(id, mg);
     await this.assertVisible(resolvedAppId, opts?.accessScope, mg);
-    const app = await mg.getRepository(Application).findOne({ where: { id: resolvedAppId } });
+    const app = await mg.getRepository(Application).findOne({ where: { id: resolvedAppId, tenant_id: Raw((column) => `${column} = app_current_tenant()`) } });
     if (!app) throw new NotFoundException('Application not found');
     // The description its page shows: its document's text.
     await withApplicationDescriptions(mg, app.tenant_id, [app]);
@@ -1654,9 +1654,9 @@ export class ApplicationsListService extends ApplicationsBaseService {
         `SELECT ao.owner_type, ao.user_id, u.first_name, u.last_name, u.email
          FROM application_owners ao
          JOIN users u ON u.id = ao.user_id AND u.tenant_id = ao.tenant_id
-         WHERE ao.application_id = $1
+         WHERE ao.application_id = $1 AND ao.tenant_id = $2
          ORDER BY ao.owner_type ASC, u.last_name ASC NULLS LAST, u.first_name ASC NULLS LAST`,
-        [resolvedAppId],
+        [resolvedAppId, app.tenant_id],
       );
 
     const owners = ownerRows.map((row) => ({
@@ -1672,10 +1672,10 @@ export class ApplicationsListService extends ApplicationsBaseService {
     const scRows = await mg.query(
       `SELECT sc.id, sc.contact_id, sc.role, c.first_name, c.last_name, c.email, c.phone, c.mobile
        FROM application_support_contacts sc
-       JOIN contacts c ON c.id = sc.contact_id
-       WHERE sc.application_id = $1
+       JOIN contacts c ON c.id = sc.contact_id AND c.tenant_id = sc.tenant_id
+       WHERE sc.application_id = $1 AND sc.tenant_id = $2
        ORDER BY sc.created_at ASC, sc.id ASC`,
-      [resolvedAppId],
+      [resolvedAppId, app.tenant_id],
     );
     const support_contacts = scRows.map((r: any) => ({
       id: r.id,
@@ -1771,11 +1771,11 @@ export class ApplicationsListService extends ApplicationsBaseService {
         a.lifecycle,
         ai.environment
       FROM applications a
-      INNER JOIN app_instances ai ON ai.application_id = a.id
+      INNER JOIN app_instances ai ON ai.application_id = a.id AND ai.tenant_id = a.tenant_id
       -- The stored rows: a deployment has an effective server exactly when it has a stored row
       -- (a member inherits only what its cluster carries), and this list names no server.
-      INNER JOIN app_asset_assignments asa ON asa.app_instance_id = ai.id
-      WHERE (a.disabled_at IS NULL OR a.disabled_at > NOW())
+      INNER JOIN app_asset_assignments asa ON asa.app_instance_id = ai.id AND asa.tenant_id = ai.tenant_id
+      WHERE a.tenant_id = app_current_tenant() AND (a.disabled_at IS NULL OR a.disabled_at > NOW())
         AND a.lifecycle <> 'retired'
         ${accessScopeSql}
       ORDER BY a.name ASC, ai.environment ASC
