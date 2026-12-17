@@ -1,23 +1,27 @@
 // @database-spec
+// @throwaway-db-spec
 import 'dotenv/config';
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { QueryRunner } from 'typeorm';
+import { assertThrowawayConnection, assertThrowawayDatabase } from '../../common/__tests__/throwaway-database';
 import dataSource from '../../data-source';
 import { InterfaceInstances1856600000000 } from '../1856600000000-interface-instances';
-import { insert, reject, seed, setTenant, type World } from './interface-instances.fixtures';
+import { InterfaceInstancesRequired1856610000000 } from '../1856610000000-interface-instances-required';
+import { insert, PRIVATE_LINK, reject, seed, setTenant, type World } from './interface-instances.fixtures';
 
 const migration = new InterfaceInstances1856600000000();
+const cutover = new InterfaceInstancesRequired1856610000000();
 
-async function replay(runner: QueryRunner) {
+async function replay(runner: QueryRunner, step: { up(runner: QueryRunner): Promise<void> } = migration) {
   await runner.query('SET CONSTRAINTS ALL IMMEDIATE');
   await setTenant(runner, '');
   const lines: string[] = [];
   const log = console.log;
   console.log = (msg: string) => lines.push(msg);
   try {
-    await migration.up(runner);
+    await step.up(runner);
   } finally {
     console.log = log;
   }
@@ -47,13 +51,34 @@ async function identities(runner: QueryRunner, w: World) {
     WHERE p.tenant_id = $1 GROUP BY p.id ORDER BY p.environment`, [w.tenantId]);
 }
 
+async function schema(runner: QueryRunner) {
+  const [row] = await runner.query(`SELECT
+    (SELECT attnotnull FROM pg_attribute WHERE attrelid = 'interface_bindings'::regclass AND attname = 'interface_instance_id') AS required,
+    to_regproc('detach_legacy_interface_binding') IS NOT NULL AS compatibility_function,
+    EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'interface_bindings'::regclass
+      AND tgname = 'interface_bindings_legacy_environment') AS compatibility_trigger,
+    EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'interface_bindings'::regclass
+      AND conname = 'uq_interface_binding_env_leg') AS former_key,
+    EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'interface_bindings'::regclass
+      AND conname = 'uq_interface_binding_cell' AND contype = 'u') AS cell_key`);
+  return row;
+}
+const FINAL = { required: true, compatibility_function: false, compatibility_trigger: false, former_key: false, cell_key: true };
+
+/** The lines the cutover logged for one tenant, without their prefix. */
+const logged = (lines: string[], tenantId: string) => lines
+  .filter((line) => line.startsWith(`[InterfaceInstancesRequired] ${tenantId}: `))
+  .map((line) => line.slice(line.indexOf(': ') + 2));
+
 async function testUpgrade(runner: QueryRunner) {
   // Exercise the first installation of the four tables and the nullable columns. In particular
   // a pre-upgrade single-column key could point to a real deployment in the other tenant.
+  assert.deepEqual(await schema(runner), FINAL);
   await runner.query(`
+    ALTER TABLE interface_bindings ADD CONSTRAINT uq_interface_binding_env_leg UNIQUE (tenant_id, interface_leg_id, environment);
     ALTER TABLE interface_bindings DROP CONSTRAINT fk_interface_bindings_source;
     ALTER TABLE interface_bindings ADD CONSTRAINT old_source FOREIGN KEY (source_instance_id) REFERENCES app_instances(id) ON DELETE CASCADE;
-    DROP TRIGGER interface_bindings_legacy_environment ON interface_bindings;
+    DROP TRIGGER IF EXISTS interface_bindings_legacy_environment ON interface_bindings;
     DROP TRIGGER interface_bindings_private ON interface_bindings;
     ALTER TABLE interface_connection_links DROP COLUMN private_binding, DROP COLUMN shared_config_id,
       ALTER COLUMN interface_binding_id SET NOT NULL;
@@ -62,8 +87,8 @@ async function testUpgrade(runner: QueryRunner) {
     ALTER TABLE interface_legs DROP COLUMN shared_leg_id, ALTER COLUMN trigger_type SET NOT NULL,
       ALTER COLUMN integration_pattern SET NOT NULL, ALTER COLUMN data_format SET NOT NULL;
     DROP TABLE interface_instance_companies, interface_instances, interface_shared_configs, interface_shared_legs`);
-  const a = await seed(runner);
-  const b = await seed(runner);
+  const a = await seed(runner, { legacy: true });
+  const b = await seed(runner, { legacy: true });
   const foreign = await insert(runner, `INSERT INTO app_instances (tenant_id, application_id, environment)
     VALUES ($1,$2,'test')`, [b.tenantId, b.source]);
   await setTenant(runner, a.tenantId);
@@ -159,6 +184,19 @@ async function testUpgrade(runner: QueryRunner) {
   assert.deepEqual(await identities(runner, a), reconciled);
   assert.deepEqual(await identities(runner, b), other);
   await assert.rejects(() => migration.down(), /cannot be removed safely/);
+
+  // Straight from the earlier version: the cutover keeps every identity, then requires the parent.
+  // Replaying either migration afterwards brings back neither the trigger nor the former key.
+  const cutoverLines = await replay(runner, cutover);
+  assert.deepEqual([...logged(cutoverLines, a.tenantId), ...logged(cutoverLines, b.tenantId)], []);
+  for (const step of [null, migration, cutover]) {
+    if (step) await replay(runner, step);
+    assert.deepEqual(await schema(runner), FINAL);
+    assert.deepEqual(await identities(runner, a), reconciled);
+    assert.deepEqual(await identities(runner, b), other);
+    assert.deepEqual(await snapshot(runner, a), transition);
+  }
+  await assert.rejects(() => cutover.down(), /cannot be made optional/);
 }
 
 async function orphanedRestrictionsAndMappings(runner: QueryRunner) {
@@ -217,13 +255,167 @@ async function orphanedRestrictionsAndMappings(runner: QueryRunner) {
   assert.deepEqual(await read(), before);
 }
 
+/**
+ * A database left at the first migration, with rows the cutover must repair: unassigned bindings in an
+ * attachment with two parents, a cell already held in the oldest, empty parents, keys still NOT VALID,
+ * and bindings that can have no parent (a deleted tenant, an interface of another tenant).
+ */
+async function testCutover(runner: QueryRunner) {
+  await runner.query(`ALTER TABLE interface_bindings ALTER COLUMN interface_instance_id DROP NOT NULL,
+    ADD CONSTRAINT uq_interface_binding_env_leg UNIQUE (tenant_id, interface_leg_id, environment)`);
+  await replay(runner);
+  assert.deepEqual(await schema(runner), {
+    required: false, compatibility_function: true, compatibility_trigger: true, former_key: true, cell_key: true,
+  });
+  const b = await seed(runner);
+  const a = await seed(runner, { legacy: true });
+  const gone = await seed(runner, { legacy: true });
+  await runner.query('DELETE FROM tenants WHERE id = $1', [gone.tenantId]);
+
+  await setTenant(runner, a.tenantId);
+  const one = (sql: string, ...args: unknown[]) => insert(runner, sql, [a.tenantId, ...args]);
+  const parent = (interfaceId: string, environment: string, createdAt: string, name: string | null = null) => one(
+    `INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle, name, created_at)
+      VALUES ($1,$2,$3,'active',$5,$4)`, interfaceId, environment, createdAt, name);
+  const oldest = await parent(a.via, 'prod', '2020-01-01');
+  const newer = await parent(a.via, 'prod', '2021-01-01');
+  const technical = await parent(a.via, 'qa', '2020-01-01');
+  const named = await parent(a.via, 'test', '2020-01-01', 'Night run');
+  const restricted = await parent(a.direct, 'dev', '2020-01-01');
+  const company = await one("INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1,'Site','FR','Quimper')");
+  await runner.query('INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id) VALUES ($1,$2,$3)',
+    [a.tenantId, restricted, company]);
+  // Without the former key one attachment can use a leg twice, so the oldest cell can be taken.
+  await runner.query('ALTER TABLE interface_bindings DROP CONSTRAINT uq_interface_binding_env_leg');
+  const extract = (instance: string | null, createdAt: string) => one(`INSERT INTO interface_bindings (tenant_id, interface_id,
+    interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id, created_at)
+    VALUES ($1,$2,$3,'prod',$4,$5,$6,$7)`, a.via, a.extract, a.sourceDeployment, a.hubDeployment, instance, createdAt);
+  const held = await extract(oldest, '2001-01-01');
+  await runner.query("UPDATE interface_bindings SET created_at = '2003-01-01' WHERE tenant_id = $1 AND id = $2", [a.tenantId, a.first]);
+  const third = await extract(null, '2004-01-01');
+  // Keys kept NOT VALID by the first migration: one names an interface of B, one a deployment of B.
+  await runner.query(`ALTER TABLE interface_bindings DROP CONSTRAINT fk_interface_bindings_interface,
+    DROP CONSTRAINT fk_interface_bindings_leg, DROP CONSTRAINT fk_interface_bindings_source`);
+  const foreign = await one(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment,
+    source_instance_id, target_instance_id) VALUES ($1,$2,$3,'prod',$4,$5)`, b.via, b.extract, a.sourceDeployment, a.hubDeployment);
+  await runner.query(PRIVATE_LINK, [a.tenantId, foreign, a.network]);
+  const isolated = await one(`INSERT INTO connections (tenant_id, name, topology, risk_mode)
+    VALUES ($1,'Only orphan','server_to_server','derived')`);
+  await runner.query(PRIVATE_LINK, [a.tenantId, foreign, isolated]);
+  await runner.query("UPDATE connections SET risk_mode = 'derived' WHERE tenant_id = $1 AND id = $2", [a.tenantId, a.network]);
+  // A row inserted by this transaction is checked again on any update: keep the orphan on a placed binding.
+  await runner.query('UPDATE interface_bindings SET source_instance_id = $3 WHERE tenant_id = $1 AND id = $2',
+    [a.tenantId, held, b.sourceDeployment]);
+  await runner.query(`ALTER TABLE interface_bindings
+    ADD CONSTRAINT fk_interface_bindings_interface FOREIGN KEY (tenant_id, interface_id)
+      REFERENCES interfaces (tenant_id, id) ON DELETE CASCADE NOT VALID,
+    ADD CONSTRAINT fk_interface_bindings_leg FOREIGN KEY (tenant_id, interface_leg_id, interface_id)
+      REFERENCES interface_legs (tenant_id, id, interface_id) ON DELETE CASCADE NOT VALID,
+    ADD CONSTRAINT fk_interface_bindings_source FOREIGN KEY (tenant_id, source_instance_id)
+      REFERENCES app_instances (tenant_id, id) ON DELETE CASCADE NOT VALID`);
+
+  const audit = async () => {
+    const counts = [];
+    for (const w of [a, b, gone]) {
+      await setTenant(runner, w.tenantId);
+      counts.push((await runner.query('SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1', [w.tenantId]))[0].n);
+    }
+    return counts;
+  };
+  const before = { audit: await audit(), b: await identities(runner, b), a: await snapshot(runner, a) };
+  const lines = await replay(runner, cutover);
+  assert.deepEqual(logged(lines, gone.tenantId), ['removed {"missing_tenant":3,"missing_interface":0,"network_links":2,"manual_risk":0}']);
+  assert.deepEqual(logged(lines, a.tenantId), [
+    'removed {"missing_tenant":0,"missing_interface":1,"network_links":2,"manual_risk":1}',
+    '{"joined_oldest":1,"joined_later":1,"parents_created":1,"empty_parents_removed":1,"empty_parents_kept":2}',
+    'fk_interface_bindings_source NOT VALID, retained 1 orphan reference(s)',
+  ]);
+  assert.deepEqual(logged(lines, b.tenantId), []);
+  assert.deepEqual(await schema(runner), FINAL);
+  assert.deepEqual(await runner.query(`SELECT conname, convalidated FROM pg_constraint WHERE conrelid = 'interface_bindings'::regclass
+    AND conname = ANY($1) ORDER BY conname`, [['fk_interface_bindings_interface', 'fk_interface_bindings_leg', 'fk_interface_bindings_source']]), [
+    { conname: 'fk_interface_bindings_interface', convalidated: true },
+    { conname: 'fk_interface_bindings_leg', convalidated: true },
+    { conname: 'fk_interface_bindings_source', convalidated: false },
+  ]);
+
+  // The healthy bindings stay as they were, each in its parent. The orphan never joins B's interface.
+  const after = await snapshot(runner, a);
+  assert.deepEqual(await runner.query(`SELECT risk_mode FROM connections
+    WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id = $3`, [a.tenantId, [a.network, isolated], isolated]),
+  [{ risk_mode: 'derived' }, { risk_mode: 'manual' }]);
+  assert.deepEqual(after, { ...before.a, bindings: before.a.bindings.filter((row: { id: string }) => row.id !== foreign),
+    links: before.a.links.filter((row: { interface_binding_id: string }) => row.interface_binding_id !== foreign) });
+  const parentOf = new Map((await runner.query('SELECT id, interface_instance_id FROM interface_bindings WHERE tenant_id = $1',
+    [a.tenantId])).map((row: { id: string; interface_instance_id: string }) => [row.id, row.interface_instance_id]));
+  assert.equal(parentOf.get(a.last), oldest);
+  assert.equal(parentOf.get(held), oldest);
+  assert.equal(parentOf.get(a.first), newer);
+  const created = parentOf.get(third) as string;
+  assert.ok(![oldest, newer].includes(created));
+  assert.deepEqual(await runner.query(`SELECT interface_id, environment, name, lifecycle FROM interface_instances
+    WHERE tenant_id = $1 AND id = $2`, [a.tenantId, created]), [{ interface_id: a.via, environment: 'prod', name: null, lifecycle: 'old_lifecycle' }]);
+  const parents = (await runner.query('SELECT id FROM interface_instances WHERE tenant_id = $1', [a.tenantId])).map((row: { id: string }) => row.id);
+  assert.ok(!parents.includes(technical));
+  assert.ok(parents.includes(named) && parents.includes(restricted));
+  assert.deepEqual(await identities(runner, b), before.b);
+  await setTenant(runner, gone.tenantId);
+  const left = await runner.query(`SELECT (SELECT count(*)::int FROM interface_bindings WHERE tenant_id = $1) AS bindings,
+    (SELECT count(*)::int FROM interface_connection_links WHERE tenant_id = $1) AS links,
+    (SELECT count(*)::int FROM interfaces WHERE tenant_id = $1) AS interfaces`, [gone.tenantId]);
+  assert.deepEqual(left, [{ bindings: 0, links: 0, interfaces: 3 }]);
+  assert.deepEqual(await audit(), before.audit, 'the cutover writes and removes no history');
+
+  const settled = await identities(runner, a);
+  for (const step of [migration, cutover]) {
+    const again = await replay(runner, step);
+    assert.deepEqual(await schema(runner), FINAL);
+    assert.deepEqual(await identities(runner, a), settled);
+    if (step === cutover) assert.deepEqual(logged(again, a.tenantId), ['fk_interface_bindings_source NOT VALID, retained 1 orphan reference(s)']);
+  }
+  await setTenant(runner, a.tenantId);
+  await reject(runner, `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment,
+    source_instance_id, target_instance_id) VALUES ($1,$2,$3,'prod',$4,$5)`,
+  [a.tenantId, a.via, a.transform, a.hubDeployment, a.hubDeployment], '23502');
+}
+
+async function repeatedLegs(runner: QueryRunner) {
+  await runner.query('ALTER TABLE interface_bindings ALTER COLUMN interface_instance_id DROP NOT NULL');
+  const worlds: World[] = [];
+  for (const existing of [0, 1, 2]) {
+    const w = await seed(runner, { legacy: true });
+    worlds.push(w);
+    await runner.query(`INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle)
+      SELECT $1, $2, 'prod', 'active' FROM generate_series(1, $3::int)`, [w.tenantId, w.via, existing]);
+    await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, environment, interface_leg_id,
+        source_instance_id, target_instance_id)
+      SELECT tenant_id, interface_id, environment, interface_leg_id, source_instance_id, target_instance_id
+        FROM interface_bindings CROSS JOIN generate_series(1, 2)
+       WHERE tenant_id = $1 AND interface_id = $2`, [w.tenantId, w.via]);
+  }
+  await replay(runner, cutover);
+  for (const w of worlds) {
+    await setTenant(runner, w.tenantId);
+    const paths = await runner.query(`SELECT count(DISTINCT interface_leg_id)::int AS legs FROM interface_bindings
+      WHERE tenant_id = $1 AND interface_id = $2 GROUP BY interface_instance_id`, [w.tenantId, w.via]);
+    assert.deepEqual(paths, [{ legs: 2 }, { legs: 2 }, { legs: 2 }]);
+  }
+}
+
 async function main() {
+  const spec = 'interface-instances-migration';
+  assertThrowawayDatabase(spec);
   await dataSource.initialize();
+  await assertThrowawayConnection(dataSource, spec);
   const runner = dataSource.createQueryRunner();
   await runner.startTransaction();
   try {
+    // A previous spec may already have populated parallel paths or shared cells.
+    await runner.query('TRUNCATE interface_connection_links, interface_bindings, interface_mapping_rules, interface_legs');
     await testUpgrade(runner);
     await orphanedRestrictionsAndMappings(runner);
+    await testCutover(runner);
+    await repeatedLegs(runner);
   } finally {
     await runner.rollbackTransaction();
     await runner.release();

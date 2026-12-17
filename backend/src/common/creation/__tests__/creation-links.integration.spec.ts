@@ -9,6 +9,7 @@ import dataSource from '../../../data-source';
 import { KnowledgeService } from '../../../knowledge/knowledge.service';
 import { cancelCreation, readCreationChanges, withCreationToken, type CreationContext } from '../creation-routes';
 import { CREATION_CANCEL_LINKS } from '../creation-links';
+import { interfaceInstanceOf } from '../../../interfaces/__tests__/interface-seed-helpers';
 
 // Lot N1b (decision P17): "Cancel" of a record being created is refused (403
 // `CREATION_CANCEL_EXPIRED`) once a child stands that no row of its history records
@@ -497,8 +498,9 @@ async function testInterfaceBindingConnections() {
       );
       const binding = await id(
         runner,
-        `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id) VALUES ($1, $2, $3, 'prod', $4, $5)`,
-        [t, record.id, leg, await instance(row.source), await instance(row.target)],
+        `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+         VALUES ($1, $2, $3, 'prod', $4, $5, $6)`,
+        [t, record.id, leg, await instance(row.source), await instance(row.target), await interfaceInstanceOf(runner, t, record.id, 'prod')],
       );
       return { record, binding };
     };

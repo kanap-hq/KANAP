@@ -578,23 +578,6 @@ async function testSwitchOff(harness: Harness) {
   });
 }
 
-/** A binding of the interface without its instance refuses, at the card and under the locks at the approval. */
-async function testUnparentedBinding(harness: Harness) {
-  await withSeed(harness, async (runner, seed) => {
-    const ctx = context(seed, runner);
-    const preview = await card(harness, ctx, { action: 'promote_leg', interface: seed.a.ref, leg: 'extract' });
-    await runner.query(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id, status)
-       SELECT $1, $2, NULL, l.id, 'qa', $3, $3, 'active' FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = $2 AND l.leg_type = 'transform'`,
-      [seed.tenantId, seed.a.id, seed.deployments['hub:qa']]);
-    const before = await state(runner, seed);
-    const failed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
-    assert.deepEqual([failed.status, failed.error_message], ['failed', STALE]);
-    assert.deepEqual(await state(runner, seed), before);
-    await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'promote_leg', interface: seed.a.ref, leg: 'extract' }), 'The interface changed meanwhile: prepare the card again.');
-  });
-}
-
 /**
  * Making a binding, then a leg, independent: each card says what the command writes (the values kept as own, the network
  * links of the configuration copied with their notes, the configuration or half-interface that stays, used by others or
@@ -758,7 +741,6 @@ async function run() {
     await testRights(harness);
     await testCodedRefusals(harness);
     await testSwitchOff(harness);
-    await testUnparentedBinding(harness);
     await testDetach(harness);
     await testDetachDrift(harness);
     await testInstanceNames(harness);

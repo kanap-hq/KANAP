@@ -13,6 +13,7 @@ import { InterfaceBindingsManagementService } from '../../interfaces/services/in
 import { assert, assertSucceeded, httpStatus, progress, runRaceSpecs, settle, sql, withRace } from '../../spend/__tests__/race-harness';
 import { AppInstance } from '../app-instance.entity';
 import { AppInstancesService } from '../app-instances.service';
+import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 // Two guided removals at once, and a binding written during one (`application-company-removal.ts`,
 // `binding-rule.ts`):
@@ -88,8 +89,9 @@ async function seedWorld(runner: QueryRunner, tenantId: string, suffix = ''): Pr
   await runner.query(`INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)`, [tenantId, I1.id, B]);
   for (const [environment, source, target] of [['prod', xGroup, yB], ['qa', xAB, yQa]]) {
     await runner.query(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id) VALUES ($1, $2, $3, $4, $5, $6)`,
-      [tenantId, I1.id, I1.leg, environment, source, target]);
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [tenantId, I1.id, I1.leg, environment, source, target, await interfaceInstanceOf(runner, tenantId, I1.id, environment)]);
   }
   return { X, Y, A, B, xAB, xGroup, yB, yQa, I1: I1.id, I4: I4.id, i4Leg: I4.leg };
 }

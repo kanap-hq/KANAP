@@ -9,7 +9,6 @@ import { InterfaceInstanceCommandsService } from '../../interface-bindings/inter
 import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
-import { withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
 import { InterfaceEntity } from '../../interfaces/interface.entity';
 import { InterfaceLeg } from '../../interfaces/interface-leg.entity';
 import { InterfaceMappingGroup } from '../../interfaces/interface-mapping-group.entity';
@@ -167,7 +166,7 @@ async function sharedLegAndBinding() {
 /** Two flows of one attachment stay two flows, with their names; another space is left alone. */
 async function twoFlowsOneAttachment() {
   await inRolledBackTransaction(async (runner) => {
-    await withMultipleProductions(runner, async () => {
+    {
       const other = await setup(runner, 'other');
       await other.flow('prod', 'Elsewhere', [other.route.extract]);
       const otherRows = () => other.query(
@@ -190,7 +189,7 @@ async function twoFlowsOneAttachment() {
       ]);
       await setCurrentTenant(runner, other.tenantId);
       assert.deepEqual(await otherRows(), held, 'the other space is untouched');
-    });
+    }
   });
 }
 
@@ -213,7 +212,7 @@ async function betweenEnvironments() {
 /** A flow's own companies follow the companies the copied interface keeps; a flow left with none is not copied. */
 async function flowCompanies() {
   await inRolledBackTransaction(async (runner) => {
-    await withMultipleProductions(runner, async () => {
+    {
       const { route, query, apps, flow, version, flows, cell } = await setup(runner, 'companies');
       const company = async (name: string) => (await query(
         "INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Brest') RETURNING id::text", name))[0].id as string;
@@ -239,7 +238,7 @@ async function flowCompanies() {
       assert.deepEqual((await flows(narrowed.id)).map((row: any) => [row.name, row.companies, row.cells]), [
         ['South', [b], [cell('extract', { ...route.extract, source_instance_id: narrowed.deployment('prod') })]]],
       'Armor is no company of the copy: North would serve Breizh, it is not copied');
-    });
+    }
   });
 }
 
@@ -248,7 +247,7 @@ async function statementsPerFlow() {
   const statements = async (count: number) => {
     let n = 0;
     await inRolledBackTransaction(async (runner) => {
-      await withMultipleProductions(runner, async () => {
+      {
         const { route, apps, flow, version, flows } = await setup(runner, `count-${count}`);
         for (let i = 0; i < count; i++) await flow('prod', `Flow ${i}`, [route.extract]);
         const query = runner.query.bind(runner);
@@ -260,7 +259,7 @@ async function statementsPerFlow() {
         } finally {
           runner.query = query;
         }
-      });
+      }
     });
     return n;
   };
@@ -288,22 +287,6 @@ async function sameInterfaceTwice() {
       assert.equal(copy.ids.length, 2, name);
       for (const id of copy.ids) assert.deepEqual(await flows(id), todayFlows(route, copy, cell, false), name);
     }
-  });
-}
-
-/** Bindings an earlier writer left without a flow: the rows the version wrote before, beside the source's flows or without them. */
-async function bindingsWithoutFlow() {
-  await inRolledBackTransaction(async (runner) => {
-    const { route, query, apps, legacy, version, flows, cell } = await setup(runner, 'no-flow');
-    await legacy(route.extract);
-    await legacy(route.load);
-    await legacy(route.qaLoad);
-    await query('UPDATE interface_bindings SET interface_instance_id = NULL WHERE tenant_id = $1 AND interface_id = $2', route.id);
-    const beside = await version(apps.hub, 'Hub 2');
-    assert.deepEqual(await flows(beside.id), todayFlows(route, beside, cell), 'the single flow of each attachment');
-    await query('DELETE FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2', route.id);
-    const bare = await version(apps.hub, 'Hub 3');
-    assert.deepEqual(await flows(bare.id), todayFlows(route, bare, cell), 'no flow in the source');
   });
 }
 
@@ -367,7 +350,6 @@ void runSpecs('interface copies of an application version', [
   ['a flow keeps the companies the copy keeps', flowCompanies],
   ['statements do not grow with the flows', statementsPerFlow],
   ['an interface named twice is copied twice', sameInterfaceTwice],
-  ['bindings without a flow: the rows of before', bindingsWithoutFlow],
   ['legs, bindings and flows are read once for all the interfaces', readsPerInterface],
   ['another space reads and writes nothing', anotherSpace],
 ]);

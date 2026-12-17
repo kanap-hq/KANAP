@@ -16,6 +16,7 @@ import { ApplicationsCsvService } from '../applications-csv.service';
 import { ApplicationsCrudService } from '../services/applications-crud.service';
 import { ApplicationsListService } from '../services/applications-list.service';
 import { ApplicationsOwnersService } from '../services/applications-owners.service';
+import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 // The Deployments column of the applications file (`application-deployments-csv.ts`). The export
 // writes each deployment `environment[/name][:Company|Company]`; imported back as it is, it changes
@@ -92,8 +93,9 @@ async function inTenant(fn: (ctx: Ctx) => Promise<void>) {
       [tenantId, intf],
     );
     await runner.query(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id) VALUES ($1, $2, $3, 'prod', $4, $5)`,
-      [tenantId, intf, leg, betaProd, gammaProd],
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+       VALUES ($1, $2, $3, 'prod', $4, $5, $6)`,
+      [tenantId, intf, leg, betaProd, gammaProd, await interfaceInstanceOf(runner, tenantId, intf, 'prod')],
     );
     await fn({ runner, tenantId, csv, apps });
   });
@@ -225,8 +227,9 @@ async function testSharedDeploymentGivenCompanies() {
       [ctx.tenantId, intf],
     );
     await ctx.runner.query(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id) VALUES ($1, $2, $3, 'prod', $4, $5)`,
-      [ctx.tenantId, intf, leg, betaProd.id, group.id],
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+       VALUES ($1, $2, $3, 'prod', $4, $5, $6)`,
+      [ctx.tenantId, intf, leg, betaProd.id, group.id, await interfaceInstanceOf(ctx.runner, ctx.tenantId, intf, 'prod')],
     );
     const before = await deploymentsOf(ctx, 'Alpha');
     for (const dryRun of [true, false]) {

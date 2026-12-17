@@ -29,7 +29,6 @@ export function usageResponse(row: EffectiveBinding) {
   return {
     ...row,
     interface_leg_id: row.leg_type ? row.interface_leg_id : null,
-    interface_instance_id: row.interface_instance_lifecycle == null ? null : row.interface_instance_id,
     source_instance_id: source?.id ?? null, target_instance_id: target?.id ?? null,
     source_application_id: source?.application_id ?? null, target_application_id: target?.application_id ?? null,
     source_deployment: source, target_deployment: target,

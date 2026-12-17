@@ -5,7 +5,6 @@ import { AppInstance } from '../../app-instances/app-instance.entity';
 import { Application } from '../../applications/application.entity';
 import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
-import { withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
 import { InterfaceEntity } from '../../interfaces/interface.entity';
 import { InterfaceLeg } from '../../interfaces/interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../../interfaces/interface-middleware-application.entity';
@@ -166,8 +165,8 @@ async function testChoicesAndFlag() {
 
     // A binding stored before the rule: flagged, never changed, and its other fields stay editable.
     const [legacy] = await w.runner.query(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-       VALUES ($1, $2, $3, 'prod', $4, $5) RETURNING id::text AS id`, [w.tenantId, intf.id, intf.legs[0], w.prodA, w.prodM]);
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id)
+       VALUES ($1, $2, $3, $4, 'prod', $5, $6) RETURNING id::text AS id`, [w.tenantId, intf.id, await addPath(w, intf.id), intf.legs[0], w.prodA, w.prodM]);
     const listed = (await w.svc.list(intf.id, { manager: w.runner.manager })).items;
     assert.deepEqual(listed.map((row) => [row.out_of_rule, row.out_of_rule_sides]), [[true, ['source']]]);
     assert.deepEqual([listed[0].source_deployment?.companies.map((c) => c.id), listed[0].source_deployment?.alone], [[w.A], false], 'its deployment named');
@@ -278,7 +277,7 @@ async function testTwoProductionScopes() {
     await w.runner.query(privateCell, cell(a));
     assert.equal((await readInterfaceInstanceCompanies(w.runner.manager, w.tenantId, [intf.id])).has(b), false,
       'an empty parent contributes no scope');
-    await withMultipleProductions(w.runner, async () => {
+    {
       await w.runner.query(privateCell, cell(b));
       const scopes = await readInterfaceInstanceCompanies(w.runner.manager, w.tenantId, [intf.id]);
       assert.deepEqual(scopes.get(a)?.effective_company_ids, [w.A]);
@@ -291,7 +290,7 @@ async function testTwoProductionScopes() {
       assert.deepEqual(choices(b).source.map((d) => d.id).sort(), [w.prodB, w.prodGroup].sort());
       assert.equal(choices(a).suggested_source_deployment_id, w.prodA);
       assert.equal(choices(b).suggested_source_deployment_id, w.prodB);
-    });
+    }
     await reject(w.runner, privateCell, cell(b), '23505');
   });
 }

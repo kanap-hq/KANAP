@@ -17,7 +17,6 @@ import { InterfaceInstanceCommandsService } from '../../interface-bindings/inter
 import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { seedConnection, seedTenant } from '../../interfaces/__tests__/interface-seed-helpers';
-import { withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { Location } from '../../locations/location.entity';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
@@ -86,7 +85,7 @@ async function newModel() {
     const a = await s.intf('Movements', records, lab, hub), b = await s.intf('Orders', records, pharmacy, hub);
     const company = await s.one(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Nord SA', 'FR', 'Brest') RETURNING id`, [s.tenantId]);
     await runner.query('INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)', [s.tenantId, a.id, company]);
-    await withMultipleProductions(runner, async () => {
+    {
       const recordsProd = await s.deploy(records, 'prod', 'Origin'), hubProd = await s.deploy(hub), labProd = await s.deploy(lab), pharmacyProd = await s.deploy(pharmacy);
       const takeover = await s.deploy(records, 'prod', 'Takeover');
       const bindings = (legs: { extract: string; load: string }, source: string, relay: string, target: string) => [
@@ -209,7 +208,7 @@ async function newModel() {
         const text = JSON.stringify(page);
         for (const id of [north.id, south.id, qa.id, northExtract, southExtract, config, a.extract, b.extract, takeover]) assert.ok(!text.includes(id), 'no internal id');
       }
-    });
+    }
   });
 }
 

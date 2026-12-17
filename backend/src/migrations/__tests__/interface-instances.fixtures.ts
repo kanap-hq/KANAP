@@ -22,8 +22,11 @@ export async function reject(runner: QueryRunner, sql: string, params: unknown[]
   }
 }
 
-/** Raw inserts of an earlier writer. Empty, direct and incomplete middleware interfaces. */
-export async function seed(runner: QueryRunner) {
+/**
+ * Empty, direct and incomplete middleware interfaces, one instance per attachment. `legacy`: the raw
+ * inserts of an earlier writer, without instances, for a schema before the final cutover.
+ */
+export async function seed(runner: QueryRunner, opts: { legacy?: boolean } = {}) {
   const tenantId = randomUUID();
   await runner.query(`INSERT INTO tenants (id, name, slug, status, metadata, branding)
     VALUES ($1,'Interface migration',$2,'active','{}','{}')`, [tenantId, `if-test-${tenantId.slice(0, 8)}`]);
@@ -55,13 +58,18 @@ export async function seed(runner: QueryRunner) {
   const extract = await leg(via, 'extract', 'source', 'middleware', 0);
   const transform = await leg(via, 'transform', 'middleware', 'middleware', 1);
   const load = await leg(via, 'load', 'middleware', 'target', 2);
-  const bind = (parent: string, legId: string, env: string, from: string, to: string) => one(
+  const path = async (parent: string, env: string) => opts.legacy ? null : one(
+    "INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) VALUES ($1,$2,$3,'old_lifecycle')", parent, env);
+  const directPath = await path(direct, 'old_env');
+  const viaPath = await path(via, 'prod');
+  const bind = (parent: string, instance: string | null, legId: string, env: string, from: string, to: string) => one(
     `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment,
-      source_instance_id, target_instance_id, status, env_notes, updated_at)
-      VALUES ($1,$2,$3,$4,$5,$6,'old_status','Private','2002-01-01')`, parent, legId, env, from, to);
-  const directBinding = await bind(direct, directLeg, 'old_env', sourceDeployment, targetDeployment);
-  const first = await bind(via, extract, 'prod', sourceDeployment, hubDeployment);
-  const last = await bind(via, load, 'prod', hubDeployment, targetDeployment);
+      source_instance_id, target_instance_id, status, env_notes, updated_at${instance ? ', interface_instance_id' : ''})
+      VALUES ($1,$2,$3,$4,$5,$6,'old_status','Private','2002-01-01'${instance ? ', $7' : ''})`,
+    parent, legId, env, from, to, ...instance ? [instance] : []);
+  const directBinding = await bind(direct, directPath, directLeg, 'old_env', sourceDeployment, targetDeployment);
+  const first = await bind(via, viaPath, extract, 'prod', sourceDeployment, hubDeployment);
+  const last = await bind(via, viaPath, load, 'prod', hubDeployment, targetDeployment);
   const connection = (name: string) => one(
     "INSERT INTO connections (tenant_id, name, topology) VALUES ($1,$2,'server_to_server')", name);
   const network = await connection('Network');
@@ -71,7 +79,7 @@ export async function seed(runner: QueryRunner) {
   const mapping = await one("INSERT INTO interface_mapping_sets (tenant_id, interface_id, name) VALUES ($1,$2,'Mapping')", via);
   await runner.query(`INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, applies_to_leg_id, environment_scope)
     VALUES ($1,$2,$3,'Rule',$4,'{prod}')`, [tenantId, via, mapping, extract]);
-  return { tenantId, source, target, hub, sourceDeployment, targetDeployment, hubDeployment,
+  return { tenantId, source, target, hub, sourceDeployment, targetDeployment, hubDeployment, directPath, viaPath,
     empty, direct, via, directLeg, extract, transform, load, directBinding, first, last, network, backup, mapping };
 }
 
@@ -80,13 +88,10 @@ export type World = Awaited<ReturnType<typeof seed>>;
 export async function prepareSharing(runner: QueryRunner) {
   const w = await seed(runner);
   const one = (sql: string, ...args: unknown[]) => insert(runner, sql, [w.tenantId, ...args]);
-  const path = (parent: string, environment: string) => one(
-    "INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) VALUES ($1,$2,$3,'active')", parent, environment);
-  const prod = await path(w.via, 'prod');
-  const qa = await path(w.via, 'qa');
-  const other = await path(w.direct, 'old_env');
-  await runner.query(`UPDATE interface_bindings SET interface_instance_id = CASE WHEN interface_id = $2 THEN $3::uuid ELSE $4::uuid END
-    WHERE tenant_id = $1`, [w.tenantId, w.via, prod, other]);
+  const prod = w.viaPath!;
+  const other = w.directPath!;
+  await runner.query("UPDATE interface_instances SET lifecycle = 'active' WHERE tenant_id = $1", [w.tenantId]);
+  const qa = await one("INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) VALUES ($1,$2,'qa','active')", w.via);
   const definition = (name: string) => one(`INSERT INTO interface_shared_legs
     (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type, integration_pattern, data_format)
     VALUES ($1,$2,'extract',$3,$4,'scheduled','etl_batch','json')`, name, w.source, w.hub);

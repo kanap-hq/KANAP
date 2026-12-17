@@ -495,7 +495,7 @@ export class InterfaceBindingsService {
           : null;
       }
     }
-    if (!existing.interface_instance_id || existing.environment !== before.environment) {
+    if (existing.environment !== before.environment) {
       existing.interface_instance_id = await resolveSingleInterfaceInstance(parents, existing);
     }
     existing.updated_at = new Date();

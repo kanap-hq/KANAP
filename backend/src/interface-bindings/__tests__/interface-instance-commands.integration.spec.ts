@@ -8,7 +8,6 @@ import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
-import { withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { Location } from '../../locations/location.entity';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
@@ -118,9 +117,7 @@ async function twoProductions() {
     const create = (name: string, environment: string, binding: object) =>
       ({ operation: 'create_instance', interface_id: route.id, environment, name, bindings: [binding] });
     const north = await commands.apply(create('North', 'prod', route.extract), actor, opts);
-    const taken = await refused(runner, tenantId, () => commands.apply(create('South', 'prod', route.extract), actor, opts), 'INTERFACE_BINDING_TAKEN');
-    assert.deepEqual(taken.params, { binding: 'new:0', environment: 'prod' });
-    await withMultipleProductions(runner, async () => {
+    {
       const south = await commands.apply(create('South', 'prod', route.extract), actor, opts);
       await commands.apply(create('Group', 'qa', route.qaExtract), actor, opts);
       await refused(runner, tenantId, () => commands.apply({ operation: 'create_binding', interface_instance_id: north!.id, ...route.extract }, actor, opts),
@@ -136,7 +133,7 @@ async function twoProductions() {
       const columns = await runner.query(
         'SELECT environment, count(*)::int AS n FROM interface_instances WHERE tenant_id = $1 GROUP BY environment ORDER BY environment', [tenantId]);
       assert.deepEqual(columns, [{ environment: 'prod', n: 2 }, { environment: 'qa', n: 1 }]);
-    });
+    }
   });
 }
 
@@ -523,7 +520,7 @@ async function definitionCells() {
       assert.deepEqual(body.params, { binding, side: 'target' });
       return body;
     };
-    await withMultipleProductions(runner, async () => {
+    {
       const create = (target: string) => ({ operation: 'create_instance', interface_id: f.intf, environment: 'prod', bindings: [bind(extract, erp, target)] });
       const refusal = await outside(apply(create(wrong)), 'new:0');
       const path = await commands.apply(create(hub), actor, opts);
@@ -550,7 +547,7 @@ async function definitionCells() {
       await commands.apply({ operation: 'update_binding', interface_binding_id: cell, env_notes: 'Kept' }, actor, opts);
       await bindings.update(cell, { env_notes: 'Public' }, write.tenantId, write.userId, write.opts);
       assert.deepEqual(await runner.query('SELECT target_instance_id, env_notes FROM interface_bindings WHERE id = $1', [cell]), [{ target_instance_id: wrong, env_notes: 'Public' }]);
-    });
+    }
   });
 }
 
@@ -621,16 +618,14 @@ async function reclassification() {
   });
 }
 
-/** Two flows under one attachment after a reclassification, while the older unique key is gone; with it, the cell taken is refused. A shared label is signalled. */
+/** Two flows under one attachment after a reclassification. A shared label is signalled. */
 async function reclassifiedNextToAnother() {
   await inRolledBackTransaction(async (runner) => {
     const { tenantId, commands, actor, opts } = await setup(runner, 'beside');
     const route = await seedRoute(runner, tenantId);
     const prod = await commands.apply({ operation: 'create_instance', interface_id: route.id, environment: 'prod', bindings: [route.extract] }, actor, opts);
     const qa = await commands.apply({ operation: 'create_instance', interface_id: route.id, environment: 'qa', bindings: [route.qaExtract] }, actor, opts);
-    const taken = await refused(runner, tenantId, () => commands.apply(reclassify(qa!.id, 'prod'), actor, opts), 'INTERFACE_BINDING_TAKEN');
-    assert.deepEqual(taken.params, { binding: qa!.usages[0].id, environment: 'prod' });
-    await withMultipleProductions(runner, async () => {
+    {
       const ambiguous = await commands.preview(reclassify(qa!.id, 'prod'), actor, opts);
       assert.deepEqual([ambiguous.blockers, ambiguous.signals.filter((signal) => signal.code === 'INTERFACE_INSTANCE_LABEL_AMBIGUOUS')],
         [[], [{ code: 'INTERFACE_INSTANCE_LABEL_AMBIGUOUS', interface_instance_ids: [prod!.id, qa!.id].sort() }]], 'two flows without a name: a signal, no blocker');
@@ -640,7 +635,7 @@ async function reclassifiedNextToAnother() {
       await commands.apply(reclassify(qa!.id, 'prod'), actor, { ...opts, fingerprint: named.fingerprint });
       const rows = await runner.query('SELECT id, environment FROM interface_instances WHERE tenant_id = $1 ORDER BY id', [tenantId]);
       assert.deepEqual(rows, [prod!.id, qa!.id].sort().map((id) => ({ id, environment: 'prod' })), 'two flows, no merge');
-    });
+    }
   });
 }
 
@@ -778,7 +773,7 @@ void runSpecs('interface-instance-commands', [
   ['a private binding under a shared definition', definitionCells],
   ['statements independent of the bindings', constantStatements],
   ['T22: a flow reclassified from QA to Test', reclassification],
-  ['a flow reclassified next to another: two flows, or the cell taken', reclassifiedNextToAnother],
+  ['a flow reclassified next to another: two flows', reclassifiedNextToAnother],
   ['a reclassification removes or creates a gap; a shared binding follows', reclassifiedGapsAndSharing],
   ['a reclassification: rights, tenants and attachment', reclassificationRights],
   ['a mapping rule changed after the preview of a reclassification', reclassificationRuleChanged],

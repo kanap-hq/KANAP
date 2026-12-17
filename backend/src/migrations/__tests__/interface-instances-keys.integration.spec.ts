@@ -117,14 +117,12 @@ async function testKeys(runner: QueryRunner) {
   const secondProd = await insert(runner, `INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle)
     VALUES ($1,$2,'prod','active')`, [a.tenantId, a.via]);
   const secondCell = [a.tenantId, a.via, secondProd, a.extract, 'prod', ...cell.slice(5)];
-  await reject(runner, CELL, secondCell, '23505');
-  await runner.query('SAVEPOINT cutover');
-  await runner.query(`ALTER TABLE interface_bindings ALTER COLUMN interface_instance_id SET NOT NULL,
-    DROP CONSTRAINT uq_interface_binding_env_leg`);
+  // Two instances of one attachment use the same leg; each cell once, and never without an instance.
+  await runner.query('SAVEPOINT second_instance');
   await runner.query(CELL, secondCell);
   await reject(runner, CELL, secondCell, '23505');
-  await runner.query('ROLLBACK TO SAVEPOINT cutover');
-  await reject(runner, CELL, secondCell, '23505');
+  await runner.query('ROLLBACK TO SAVEPOINT second_instance');
+  await reject(runner, CELL, [a.tenantId, a.via, null, a.transform, 'prod', ...cell.slice(5)], '23502');
 
   const source = await insert(runner, `INSERT INTO app_instances (tenant_id, application_id, environment)
     VALUES ($1,$2,'qa')`, [a.tenantId, a.source]);

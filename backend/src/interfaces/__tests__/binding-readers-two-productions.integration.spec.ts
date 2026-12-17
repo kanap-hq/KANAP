@@ -21,6 +21,7 @@ import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
 import { InterfacesListService } from '../services/interfaces-list.service';
+import { interfaceInstanceOf } from './interface-seed-helpers';
 
 /**
  * The readers of an interface's bindings name each deployment (id and the pieces of its label)
@@ -43,8 +44,9 @@ async function withBinding(fn: (w: World & { intf: string; binding: string; conn
       `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
        VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', 0) RETURNING id`, [w.tenantId, intf.id]);
     const [binding] = await q(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-       VALUES ($1, $2, $3, 'prod', $4, $5) RETURNING id::text AS id`, [w.tenantId, intf.id, leg.id, w.prodB, target.id]);
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+       VALUES ($1, $2, $3, 'prod', $4, $5, $6) RETURNING id::text AS id`,
+      [w.tenantId, intf.id, leg.id, w.prodB, target.id, await interfaceInstanceOf(runner, w.tenantId, intf.id, 'prod')]);
     const [connection] = await q(`INSERT INTO connections (tenant_id, connection_reference, name, topology) VALUES ($1, 'CON-1', 'Flow', 'server_to_server') RETURNING id::text AS id`, [w.tenantId]);
     await q(`INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) VALUES ($1, $2, $3)`, [w.tenantId, binding.id, connection.id]);
     await fn({ ...w, intf: intf.id, binding: binding.id, connection: connection.id, target: target.id });
@@ -110,9 +112,10 @@ async function testThroughAMiddleware() {
        VALUES ($1, $2, $3, $4, $5, 'schedule', 'batch', 'json', $6) RETURNING id`, [w.tenantId, intf, type, from, to, index]);
     const extract = await leg(0, 'extract', 'source', 'middleware');
     const load = await leg(1, 'load', 'middleware', 'target');
-    const bind = (legId: string, source: string, target: string, age: string) => runner.query(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, created_at)
-       VALUES ($1, $2, $3, 'prod', $4, $5, now() - $6::interval)`, [w.tenantId, intf, legId, source, target, age]);
+    const bind = async (legId: string, source: string, target: string, age: string) => runner.query(
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, created_at,
+         interface_instance_id) VALUES ($1, $2, $3, 'prod', $4, $5, now() - $6::interval, $7)`,
+      [w.tenantId, intf, legId, source, target, age, await interfaceInstanceOf(runner, w.tenantId, intf, 'prod')]);
     await bind(load, hubProd, vaultProd, '2 minutes');
     await bind(extract, w.prodB, hubProd, '1 minute');
     const byApp = await services(w).list.listByApplication(w.app, w.tenantId, { manager: w.manager });

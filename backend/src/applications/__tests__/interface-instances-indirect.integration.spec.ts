@@ -113,12 +113,10 @@ async function staleLastBinding() {
     const body = { company_ids: [keep], environment: 'test' };
     const preview = async () => (await deployments.previewUpdate(source, body, null, opts)).removal;
     const run = (removal_fingerprint: string | null) => deployments.update(source, { ...body, removal_fingerprint }, null, opts);
-    await query('UPDATE interface_bindings SET interface_instance_id = NULL WHERE tenant_id = $1 AND id = $2', extract.id);
-    const legacy = await preview();
-    await query('UPDATE interface_bindings SET interface_instance_id = $3 WHERE tenant_id = $1 AND id = $2', extract.id, prod.id);
-    assert.equal((await preview()).fingerprint, legacy.fingerprint, 'filling the reference alone is stable');
+    const initial = await preview();
+    assert.equal((await preview()).fingerprint, initial.fingerprint, 'a second reading is stable');
     await bindings.update(extract.id, { env_notes: 'Changed privately' }, opts.tenantId, null, opts);
-    await assert.rejects(run(legacy.fingerprint), coded('DEPLOYMENT_COMPANY_REMOVAL_CHANGED'));
+    await assert.rejects(run(initial.fingerprint), coded('DEPLOYMENT_COMPANY_REMOVAL_CHANGED'));
     const [{ id: connection_id }] = await query(
       "INSERT INTO connections (tenant_id, name, topology) VALUES ($1, 'Orders', 'server_to_server') RETURNING id");
     const addLink = (notes: string) => bindings.createConnectionLink(extract.id, { connection_id, notes }, opts.tenantId, null, opts);

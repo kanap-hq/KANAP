@@ -6,6 +6,7 @@ import dataSource from '../../data-source';
 import { InterfacesListService } from '../services/interfaces-list.service';
 import { InterfacesController } from '../interfaces.controller';
 import { historicalAsBefore } from './application-read-before';
+import { interfaceInstanceOf } from './interface-seed-helpers';
 
 // The Interfaces tab of an application (recette C1b, decision D8): one row per interface and
 // environment it is bound in, plus one row without environment for an interface the application is
@@ -60,8 +61,8 @@ async function run() {
     for (const [environment, from, to, tool] of [['prod', crmProd, erpProd, ipaas], ['test', crmTest, erpTest, null]]) {
       await runner.query(
         `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id,
-           integration_tool_application_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`, [t, bound, leg, environment, from, to, tool]);
+           integration_tool_application_id, interface_instance_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, [t, bound, leg, environment, from, to, tool, await interfaceInstanceOf(runner, t, bound, environment!)]);
     }
 
     const svc = new InterfacesListService(null as any, null as any, null as any, null as any, null as any, null as any);
@@ -111,8 +112,8 @@ async function run() {
     const usages: Array<[string, string, string]> = [[await step('extract', 'source', 'middleware', 0), crmProd, busOne],
       [await step('load', 'middleware', 'target', 1), busTwo, erpProd]];
     for (const [stepLeg, from, to] of usages) {
-      await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-        VALUES ($1, $2, $3, 'prod', $4, $5)`, [t, relay, stepLeg, from, to]);
+      await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id,
+          interface_instance_id) VALUES ($1, $2, $3, 'prod', $4, $5, $6)`, [t, relay, stepLeg, from, to, await interfaceInstanceOf(runner, t, relay, 'prod')]);
     }
     const [first] = await runner.query(`SELECT b.interface_leg_id FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = $2
       ORDER BY b.id LIMIT 1`, [t, relay]);

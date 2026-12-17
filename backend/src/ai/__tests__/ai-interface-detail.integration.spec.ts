@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 import { setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
-import { seedMixedEnvironments, seedTwoSites, withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
+import { seedMixedEnvironments, seedTwoSites } from '../../interfaces/__tests__/interface-usage-reference';
 
 // Kad and the MCP server read the detail of an interface by instance with the target model on (IF08b): its instances
 // as the Environments tab titles them, their bindings with both deployments, the gaps between environments, the
@@ -139,7 +139,9 @@ async function testMixed(h: Harness, runner: QueryRunner) {
  * three network links, applications and connections named in 80 characters; and three unnamed ones of INT-33, in French.
  */
 async function testWorstCase(h: Harness, runner: QueryRunner, w: Awaited<ReturnType<typeof seedMixedEnvironments>>, full: any) {
-  await withMultipleProductions(runner, async () => {
+  // Rolled back afterwards: the later checks read the mixed tenant as seeded.
+  await runner.query('SAVEPOINT worst_case');
+  {
     const long = (expression: string) => `left(${expression} || ' ' || repeat('x', 80), 80)`;
     await runner.query(`UPDATE applications SET name = ${long('name')} WHERE tenant_id = $1`, [w.tenantId]);
     const [{ relay, target }] = await runner.query(`SELECT source_instance_id AS relay, target_instance_id AS target
@@ -200,7 +202,8 @@ async function testWorstCase(h: Harness, runner: QueryRunner, w: Awaited<ReturnT
     assert.deepEqual(french.data.interface_instances.map((i: any) => i.label), ['Pré-prod · Sans nom 1', 'Pré-prod · Sans nom 2', 'Pré-prod · Sans nom 3', 'Dev']);
     const composed = french.data.interface_instance_bindings.flatMap((b: any) => [b.instance, b.source_deployment, b.target_deployment]);
     assert.ok(composed.every((text: string) => text.split(' · ').every((part) => !['prod', 'pre_prod', 'qa', 'dev'].includes(part))), composed.join(' | '));
-  });
+  }
+  await runner.query('ROLLBACK TO SAVEPOINT worst_case');
 }
 
 /** Two Prod instances restricted to North and South and a QA one for the group: the companies, with and without the right. */
@@ -209,7 +212,7 @@ async function testTwoSites(h: Harness, runner: QueryRunner, mixed: { tenantId: 
   await setCurrentTenant(runner, w.tenantId);
   const sites = ctx(runner, w.tenantId, await person(runner, w.tenantId, 'Sites', ['applications', 'infrastructure', 'companies']));
   const blind = ctx(runner, w.tenantId, await person(runner, w.tenantId, 'Blind', ['applications', 'infrastructure']));
-  await withMultipleProductions(runner, async () => {
+  {
     await w.addSouth();
     const result = await detail(h, sites, 'INT-12');
     const companies = (i: any) => [i.label, i.companies, i.restricted_to, i.companies_provisional, i.companies_out_of_rule];
@@ -233,7 +236,7 @@ async function testTwoSites(h: Harness, runner: QueryRunner, mixed: { tenantId: 
 
     // Each tenant reads its own interfaces.
     await assert.rejects(() => detail(h, sites, 'INT-31'), (error: any) => error?.getStatus?.() === 404);
-  });
+  }
   await setCurrentTenant(runner, mixed.tenantId);
 }
 

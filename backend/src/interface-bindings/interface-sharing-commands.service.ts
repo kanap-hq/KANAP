@@ -471,12 +471,7 @@ export class InterfaceSharingCommandsService {
     });
     const intf = () => state.interfaces.get(start!) ?? (() => { throw interfaceNotFound(); })();
     const legOf = (id: string) => state.legs.find((leg) => leg.id === id && leg.interface_id === start) ?? (() => { throw legNotFound(); })();
-    const bindingOf = (id: string) => {
-      const row = state.bindings.find((binding) => binding.id === id) ?? (() => { throw bindingNotFound(); })();
-      // An older writer's row not yet given its parent: its write is still under way.
-      if (!row.interface_instance_id) throw retry();
-      return row;
-    };
+    const bindingOf = (id: string) => state.bindings.find((binding) => binding.id === id) ?? (() => { throw bindingNotFound(); })();
     const configurationOf = (id: string) => state.configurations.get(id) ?? (() => { throw configurationNotFound(); })();
     const definitionRow = (id: string) => state.definitions.get(id) ?? (() => { throw definitionNotFound(); })();
     const linksOf = (owner: 'interface_binding_id' | 'shared_config_id', id: string) => state.links.filter((link) => link[owner] === id);
@@ -576,7 +571,6 @@ export class InterfaceSharingCommandsService {
         plan.blockers.push(...checkLegDefinition({ intf: owner, leg, definition, cells: cells.map(pathOf) }).refusals.map(sharingBlocker));
         for (const id of command.binding_ids ?? []) {
           const row = cells.find((cell) => cell.id === id) ?? (() => { throw bindingNotFound(); })();
-          if (!row.interface_instance_id) throw retry();
           // The configuration takes the binding's values and status; its links change owner.
           const config: ConfigRow = { ...valuesOf(row as Values), id: fresh(`new:${row.id}`), shared_leg_id: definition.id,
             source_instance_id: row.source_instance_id, target_instance_id: row.target_instance_id };
@@ -629,10 +623,6 @@ export class InterfaceSharingCommandsService {
         const before = { environment: instance.environment, bindings: steps.map(pathOf) };
         const next = { environment: instance.environment, bindings: [...steps.filter((cell) => cell.id !== base.id), after].map(pathOf) };
         plan.blockers.push(...pathBlockers(owner, before, next));
-        if (!row && state.bindings.some((cell) => cell.interface_leg_id === leg.id && cell.environment === instance.environment && cell.interface_instance_id !== instance.id)) {
-          const [present] = await mg.query(`SELECT 1 FROM pg_constraint WHERE conrelid = 'interface_bindings'::regclass AND conname = 'uq_interface_binding_env_leg'`);
-          if (present) plan.blockers.push(blocker('INTERFACE_BINDING_TAKEN', 'Binding already exists for this leg and environment', { binding: 'new', environment: instance.environment }));
-        }
         // Rule I3 with the instance's restriction, as on a binding the flow commands create.
         const key = plan.keys.get(base.id) ?? base.id;
         plan.blockers.push(...await ruleBlockers(mg, tenantId, {
@@ -738,7 +728,6 @@ export class InterfaceSharingCommandsService {
         plan.blockers.push(...checkCellConfiguration({ definition, configuration: sharing(after), cell: null }).refusals.map(sharingBlocker));
         const users = state.bindings.filter((row) => row.shared_config_id === before.id);
         for (const row of users) {
-          if (!row.interface_instance_id) throw retry();
           plan.bindings.push({ before: { ...row, ...valuesOf(before) }, after: { ...row, ...valuesOf(after), source_instance_id: after.source_instance_id, target_instance_id: after.target_instance_id } });
           plan.differences.push(...fields.map((field) => ({ table: 'interface_bindings' as const, id: row.id, field, before: before[field] ?? null, after: after[field] ?? null })));
         }

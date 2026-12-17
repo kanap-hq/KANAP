@@ -22,6 +22,7 @@ import { ConnectionsLegsService } from '../services/connections-legs.service';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { InterfaceBindingsService } from '../../interface-bindings/interface-bindings.service';
 import { KnowledgeService } from '../../knowledge/knowledge.service';
+import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 // A connection is born complete (lot L3c): the screen fills a draft and writes it with one
 // `POST /connections`, which keeps its full rules (a protocol, both ends or two servers) and hands
@@ -155,9 +156,9 @@ async function seedBindings(runner: QueryRunner, tenantId: string, count: number
       [tenantId, interfaceId, order],
     );
     out.push(await id(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-       VALUES ($1, $2, $3, 'prod', $4, $5)`,
-      [tenantId, interfaceId, leg, sourceInstance, targetInstance],
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+       VALUES ($1, $2, $3, 'prod', $4, $5, $6)`,
+      [tenantId, interfaceId, leg, sourceInstance, targetInstance, await interfaceInstanceOf(runner, tenantId, interfaceId, 'prod')],
     ));
   }
   return out;

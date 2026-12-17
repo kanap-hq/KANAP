@@ -5,7 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 import { parseInterfaceInstanceSelection } from '../../interfaces/interface-instance-selection';
 import { setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
-import { seedMixedEnvironments, seedTwoSites, withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
+import { seedMixedEnvironments, seedTwoSites } from '../../interfaces/__tests__/interface-usage-reference';
 
 // Kad and the MCP server read the interfaces by instance with the target model on (IF08a): the instance selection
 // under the server's names (attachment, environment used, crossings, companies an instance runs for), the counters of the kept instances and their
@@ -235,7 +235,7 @@ async function testTwoSites(h: Harness, runner: QueryRunner, mixed: { tenantId: 
   assert.deepEqual([withheld.status, withheld.filters_ignored], ['invalid_filter', ['interface_instance_companies']]);
   assert.match(withheld.suggested_repairs[0].reason, /right on companies/);
 
-  await withMultipleProductions(runner, async () => {
+  {
     await w.addSouth();
     const listed = await list(c, { environment: ['prod'] });
     assert.deepEqual(listed.items.map((item: any) => [item.metadata.interface_reference, item.metadata.interface_instance_count,
@@ -253,7 +253,7 @@ async function testTwoSites(h: Harness, runner: QueryRunner, mixed: { tenantId: 
     await setCurrentTenant(runner, mixed.tenantId);
     assert.deepEqual(refs(await list(mixed.c, {})), ['INT-31', 'INT-32', 'INT-33', 'INT-34']);
     await setCurrentTenant(runner, w.tenantId);
-  });
+  }
 }
 
 /** With the model off: today's registry, rows and groups. */

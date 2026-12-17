@@ -207,7 +207,7 @@ async function addDuringLastRemoval() {
   });
 }
 
-/** 3. Two creations of the same cell: two flows on one leg and attachment, then two bindings of one flow. */
+/** 3. Two flows on one leg and attachment both pass; two creations of the same cell of one flow: the second is refused. */
 async function sameCell() {
   await withRace('if03a-same-cell', async (race) => {
     const actor = await seedActor(race);
@@ -215,17 +215,20 @@ async function sameCell() {
     const create = { operation: 'create_instance', interface_id: route.id, environment: 'prod', bindings: [route.extract] };
     const [north, south] = await race2(race, apply(actor, create), apply(actor, create));
     assertSucceeded(north, 'the first flow');
-    refused(south, 400, 'INTERFACE_BINDING_TAKEN', 'the second flow on the same leg and attachment');
+    assertSucceeded(south, 'the second flow on the same leg and attachment');
     const flow = (north as { value: { id: string } }).value;
-    assert.deepEqual((await groups(race, route.id)).map((group) => [group.id, group.bindings.length]), [[flow.id, 1]]);
+    const other = (south as { value: { id: string } }).value;
+    assert.deepEqual((await groups(race, route.id)).map((group) => [group.id, group.bindings.length]).sort(),
+      [[flow.id, 1], [other.id, 1]].sort());
 
     const load = { operation: 'create_binding', interface_instance_id: flow.id, ...route.load };
     const [one, two] = await race2(race, apply(actor, load), apply(actor, load));
     assertSucceeded(one, 'the first load binding');
     refused(two, 400, 'INTERFACE_PATH_DUPLICATE_CELL', 'the second load binding of the same flow');
-    const legs = await race.read('SELECT interface_leg_id, count(*)::int AS n FROM interface_bindings WHERE tenant_id = $1 GROUP BY 1', [race.tenantId]);
-    assert.deepEqual(legs.map((row) => row.n), [1, 1], 'one binding per cell');
-    assert.deepEqual(await history(race), [{ entry: 'interface_bindings:create', n: 2 }, { entry: 'interface_instances:create', n: 1 }]);
+    const cells = await race.read(`SELECT interface_instance_id, interface_leg_id, count(*)::int AS n FROM interface_bindings
+      WHERE tenant_id = $1 GROUP BY 1, 2`, [race.tenantId]);
+    assert.deepEqual(cells.map((row) => row.n), [1, 1, 1], 'one binding per cell');
+    assert.deepEqual(await history(race), [{ entry: 'interface_bindings:create', n: 3 }, { entry: 'interface_instances:create', n: 2 }]);
     await assertNoOrphans(race);
   });
 }
@@ -400,7 +403,7 @@ async function reclassifyAgainstAddition() {
   });
 }
 
-/** 8. Two reclassifications into the same attachment: on the same cell, the second is refused cleanly; a preview taken before the first is stale. */
+/** 8. Two reclassifications into the same attachment: the second, previewed before the first, is stale; so is a third. */
 async function twoReclassifications() {
   await withRace('if04b-two-reclassifications', async (race) => {
     const actor = await seedActor(race);
@@ -412,7 +415,7 @@ async function twoReclassifications() {
     const seen = await Promise.all([first, second, third].map((command) => preview(race, actor, command)));
     const [one, two] = await race2(race, apply(actor, first, seen[0].fingerprint), apply(actor, second, seen[1].fingerprint), undefined, 'interfaces FOR UPDATE');
     assertSucceeded(one, 'the first reclassification');
-    refused(two, 400, 'INTERFACE_BINDING_TAKEN', 'the second reclassification on the same cell');
+    refused(two, 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'the second reclassification, whose preview came before the first');
     const changed = refused(await settle(committed(race, apply(actor, third, seen[2].fingerprint))), 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'a preview from before the first');
     assert.deepEqual(changed.preview.signals.filter((signal: any) => signal.code === 'INTERFACE_INSTANCE_LABEL_AMBIGUOUS').map((signal: any) => signal.interface_instance_ids),
       [[qa!.id, loads!.id].sort()]);
@@ -427,10 +430,10 @@ async function twoReclassifications() {
 void runRaceSpecs('interface-instance-commands-race', [
   ['1. two sessions remove the two bindings of a flow: the second asks for a confirmation, one removal of the flow', twoRemovals],
   ['2. a binding added during the removal of the last one, in both orders', addDuringLastRemoval],
-  ['3. two creations of the same cell: one passes, the other is refused cleanly', sameCell],
+  ['3. two flows on one leg pass, two creations of the same cell: the second is refused cleanly', sameCell],
   ['4. a deployment moved between the preview and the confirmation of a binding between environments', deploymentMoves],
   ['5. opposite lock entry orders on shared connections and deployments: both finish', oppositeOrders],
   ['6. a flow created against the removal of its INT and of a deployment', creationAgainstRemovals],
   ['7. a reclassification against the addition of a binding to the same flow, in both orders', reclassifyAgainstAddition],
-  ['8. two reclassifications into the same attachment: the cell taken, a stale preview', twoReclassifications],
+  ['8. two reclassifications into the same attachment: the previews taken before the first are stale', twoReclassifications],
 ]);

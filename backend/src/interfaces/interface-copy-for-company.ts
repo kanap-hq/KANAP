@@ -14,16 +14,14 @@ import { assertRestrictionAdds, effectiveCompanyIdsSql, interfaceBadRequest } fr
  * deployment (rule I3 leaves it free), as do the middleware's ends. A side with several such
  * deployments of the same size (`tie`) or none (`no_deployment`) leaves the binding out of the copy.
  * The plan lists every flow of the interface with its outcome: a flow none of whose bindings is
- * copied is not created. A binding an earlier writer left without a flow counts in the single flow of
- * its attachment (`flowOfBinding`), as the copy places it; with no such flow it shows no flow and no
- * flow entry is made up for it. `interface_instance_ids` limits the copy to the flows it names. The preview
+ * copied is not created. `interface_instance_ids` limits the copy to the flows it names. The preview
  * (`…/duplicate/preview`) and the copy read the same plan.
  */
 
 export type CopyForCompanyBinding = {
   binding_id: string;
-  /** Its flow (`flowOfBinding`): null for a row left without one in an attachment with no single flow. */
-  interface_instance_id: string | null;
+  /** Its flow. */
+  interface_instance_id: string;
   environment: string;
   /** Its leg, which a new instance built from the plan names. */
   interface_leg_id: string;
@@ -77,12 +75,9 @@ export async function planCopyForCompany(
   const world = await readRuleWorld(mg, tenantId, [interfaceId]);
   const [company] = await mg.query(`SELECT id::text AS id, name FROM companies WHERE tenant_id = $1 AND id = $2`, [tenantId, companyId]);
   const flows = await readCopyFlows(mg, tenantId, [interfaceId]);
-  const flowOf = flowOfBinding(flows);
   const selected = selectedFlows(selection, flows.map((flow) => flow.id));
-  const bindings = world.bindings.map((binding) => {
-    const flowId = flowOf(binding);
-    return selected && !selected.has(flowId ?? '') ? notSelected(binding, flowId) : planBinding(world, binding, flowId, companyId);
-  });
+  const bindings = world.bindings.map((binding) => (selected && !selected.has(binding.interface_instance_id)
+    ? notSelected(binding) : planBinding(world, binding, companyId)));
   const copied = new Set(bindings.filter((entry) => entry.copied).map((entry) => entry.interface_instance_id));
   return {
     company: { id: company?.id ?? companyId, name: company?.name ?? '' },
@@ -108,21 +103,6 @@ export async function readCopyFlows(mg: EntityManager, tenantId: string, interfa
       ORDER BY p.interface_id, p.environment, lower(p.name) NULLS FIRST, p.id`,
     [tenantId, interfaceIds],
   );
-}
-
-/**
- * The flow of a binding, as the plan and every copy read it: its own, or, for a row an earlier writer
- * left without one, the single flow of its attachment (null when the attachment has none or several:
- * the copy then creates one flow for that attachment).
- */
-export function flowOfBinding(flows: ReadonlyArray<Pick<CopyFlow, 'id' | 'interface_id' | 'environment'>>) {
-  const single = new Map<string, string | null>();
-  for (const flow of flows) {
-    const key = `${flow.interface_id.toLowerCase()}:${flow.environment}`;
-    single.set(key, single.has(key) ? null : flow.id);
-  }
-  return (binding: { interface_id: string; interface_instance_id: string | null; environment: string }): string | null =>
-    binding.interface_instance_id ?? single.get(`${binding.interface_id.toLowerCase()}:${binding.environment}`) ?? null;
 }
 
 /**
@@ -179,21 +159,21 @@ function selectedFlows(value: unknown, ids: string[]): Set<string> | null {
   return new Set(wanted);
 }
 
-function entryOf(binding: RuleBinding, flowId: string | null): CopyForCompanyBinding {
+function entryOf(binding: RuleBinding): CopyForCompanyBinding {
   return {
-    binding_id: binding.id, interface_instance_id: flowId, environment: binding.environment,
+    binding_id: binding.id, interface_instance_id: binding.interface_instance_id, environment: binding.environment,
     interface_leg_id: binding.interface_leg_id, leg_type: binding.leg_type, order_index: binding.order_index,
     copied: true, reason: null, side: null, source: null, target: null, candidates: [],
   };
 }
 
-function notSelected(binding: RuleBinding, flowId: string | null): CopyForCompanyBinding {
-  return { ...entryOf(binding, flowId), copied: false, reason: 'not_selected' };
+function notSelected(binding: RuleBinding): CopyForCompanyBinding {
+  return { ...entryOf(binding), copied: false, reason: 'not_selected' };
 }
 
-function planBinding(world: RuleWorld, binding: RuleBinding, flowId: string | null, companyId: string): CopyForCompanyBinding {
+function planBinding(world: RuleWorld, binding: RuleBinding, companyId: string): CopyForCompanyBinding {
   const intf = world.interfaces.get(binding.interface_id)!;
-  const out = entryOf(binding, flowId);
+  const out = entryOf(binding);
   const ends: Array<['source' | 'target', string, string]> = [['source', binding.from_role, binding.source_instance_id], ['target', binding.to_role, binding.target_instance_id]];
   for (const [end, role, instanceId] of ends) {
     const kept = world.deployments.get(instanceId);

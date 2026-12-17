@@ -18,7 +18,7 @@ import { InterfacesListService, type InterfaceListOptions } from '../services/in
 import { InterfacesService } from '../services/interfaces.service';
 import { services } from './interface-instance.fixtures';
 import { seedTenant, setCurrentTenant } from './interface-seed-helpers';
-import { seedMixedEnvironments, seedParallelRelays, seedTwoSites, withMultipleProductions } from './interface-usage-reference';
+import { seedMixedEnvironments, seedParallelRelays, seedTwoSites } from './interface-usage-reference';
 
 const TARGET_FIELDS = ['environment_count', 'interface_instance_count', 'usage_count', 'shared_leg_count'];
 const set = (...values: Array<string | null>) => ({ filterType: 'set', values });
@@ -129,14 +129,6 @@ async function mixedEnvironments() {
       assert.deepEqual(paged, ids, `pages for ${sort}`);
     }
 
-    // A usage without instance counts neither in the target list nor in the target detail.
-    await runner.query(`UPDATE interface_bindings SET interface_instance_id = NULL WHERE tenant_id = $1 AND id = (
-      SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_instance_id = $2 ORDER BY id LIMIT 1)`, [w.tenantId, w.labQa.id]);
-    const detail = await services(runner.manager).crud.get(w.labRoute.id, { include: 'instances' },
-      { manager: runner.manager, usageReader: l.usageReader });
-    const [environments, , usages] = (await l.counts({}))[lab];
-    assert.deepEqual([environments, usages], [2, 3]);
-    assert.deepEqual([detail.environment_count, detail.usage_count, detail.unassigned_bindings.length], [environments, usages, 1]);
   });
 }
 
@@ -144,7 +136,7 @@ async function mixedEnvironments() {
 async function twoSites() {
   await inRolledBackTransaction(async (runner) => {
     const w = await seedTwoSites(runner);
-    await withMultipleProductions(runner, async () => {
+    {
       await w.addSouth();
       const l = lists(runner, w.tenantId);
       const { items } = await l.listed({ sort: 'interface_reference:ASC' }, l.target());
@@ -175,7 +167,7 @@ async function twoSites() {
         'model and format on two different legs');
       assert.deepEqual(await flows({ data_format: set('csv') }), ['INT-12', 'INT-13']);
       assert.deepEqual(await flows({ integration_pattern: set(null) }), []);
-    });
+    }
   });
 }
 
@@ -208,7 +200,7 @@ async function parallelRelays() {
 async function historicalContract() {
   await inRolledBackTransaction(async (runner) => {
     const w = await seedTwoSites(runner);
-    await withMultipleProductions(runner, async () => {
+    {
       await w.addSouth();
       const l = lists(runner, w.tenantId);
       const opts = { manager: runner.manager };
@@ -241,7 +233,7 @@ async function historicalContract() {
       assert.deepEqual(await l.service.listIds({ sort: 'usage_count:ASC' }, opts), await l.service.listIds({ sort: 'interface_reference:ASC' }, opts));
       await assert.rejects(l.service.list(query, { manager: runner.manager, interfaceInstanceSelection: parseInterfaceInstanceSelection({}) }),
         /needs its usage reader/);
-    });
+    }
   });
 }
 

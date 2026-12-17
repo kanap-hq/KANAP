@@ -46,7 +46,7 @@ export async function deploymentEnvironmentNeedsPreview(mg: EntityManager, tenan
 export type DeploymentEnvironmentUsage = {
   interface_binding_id: string;
   interface_id: string;
-  interface_instance_id: string | null;
+  interface_instance_id: string;
   /** The attachment of the binding's flow: it does not change. */
   environment: string;
   shared_config_id: string | null;
@@ -61,7 +61,7 @@ export type DeploymentEnvironmentConfiguration = {
   environments: { before: Array<string | null>; after: Array<string | null> };
   usage_count: number;
 };
-type BindingRow = { id: string; interface_id: string; interface_instance_id: string | null; environment: string; interface_leg_id: string;
+type BindingRow = { id: string; interface_id: string; interface_instance_id: string; environment: string; interface_leg_id: string;
   shared_config_id: string | null; source_instance_id: string; target_instance_id: string; updated_at: Date };
 export type DeploymentRow = Record<string, unknown> & { id: string; application_id: string; environment: string; name: string | null };
 

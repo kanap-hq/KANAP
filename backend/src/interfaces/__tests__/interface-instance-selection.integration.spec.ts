@@ -11,7 +11,7 @@ import {
 } from '../interface-instance-selection';
 import { readEffectiveBindings } from '../interface-usage-read';
 import { seedTenant, setCurrentTenant } from './interface-seed-helpers';
-import { seedMixedEnvironments, seedParallelRelays, seedTwoSites, withMultipleProductions } from './interface-usage-reference';
+import { seedMixedEnvironments, seedParallelRelays, seedTwoSites } from './interface-usage-reference';
 
 function sameIds(actual: string[], expected: string[]) {
   assert.deepEqual([...actual].sort(), [...expected].sort());
@@ -156,7 +156,7 @@ async function mixedEnvironments(runner: QueryRunner) {
 /** § 2.1: companies, deployments and roles hold on the same instance. */
 async function twoSites(runner: QueryRunner) {
   const w = await seedTwoSites(runner);
-  await withMultipleProductions(runner, async () => {
+  {
     await w.addSouth();
     const check = checker(runner, w.tenantId);
     const [{ source_instance_id: northSource }] = await runner.query(
@@ -173,7 +173,7 @@ async function twoSites(runner: QueryRunner) {
     await check({ application_id: w.lab, application_role: 'target' }, [w.labNorth.id, w.labSouth.id, w.labQa.id]);
     await check({ application_id: w.records, application_role: 'target' }, []);
     await check({ application_id: w.hub }, [...north, ...south, w.labQa.id]);
-  });
+  }
 }
 
 /** § 2.5: a relay finds its only instance. */

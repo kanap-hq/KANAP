@@ -8,7 +8,7 @@ import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
 import { readConnectionLinkUsages } from '../../interface-connection-links/connection-link-usages';
 import { seedConnection, seedConnectionLink, seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
-import { seedMixedEnvironments, withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
+import { seedMixedEnvironments } from '../../interfaces/__tests__/interface-usage-reference';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { Location } from '../../locations/location.entity';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
@@ -172,7 +172,7 @@ async function statusOnAttachment() {
     const records = await s.app('Records'), lab = await s.app('Laboratory'), hub = await s.app('Hub');
     const a = await s.intf('Movements', records, lab, hub);
     const source = await s.deploy(records), relay = await s.deploy(hub);
-    await withMultipleProductions(runner, async () => {
+    {
       const north = await s.flow('prod', [a.extract, source, relay, { status: 'active' }]);
       const south = await s.flow('prod', [a.extract, source, relay, { status: 'proposed', source_endpoint: 'sftp://south' }]);
       await runner.query(`UPDATE interface_instances SET lifecycle = 'proposed' WHERE id = $1`, [south.id]);
@@ -192,7 +192,7 @@ async function statusOnAttachment() {
       assert.deepEqual([after.shared_config_id, after.status, after.source_endpoint], [config, null, null]);
       const lifecycles = await runner.query('SELECT id, lifecycle FROM interface_instances WHERE id = ANY($1::uuid[]) ORDER BY lifecycle', [[north.id, south.id]]);
       assert.deepEqual(lifecycles, [{ id: north.id, lifecycle: 'active' }, { id: south.id, lifecycle: 'proposed' }]);
-    });
+    }
   });
 }
 
@@ -316,11 +316,11 @@ async function deletions() {
     const seen = await s.preview(drop, s.admin);
     assert.equal(seen.requires_confirmation, true, 'a deletion is always confirmed');
     await refused(runner, s.tenantId, () => s.apply(drop, undefined, undefined, s.admin), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
-    await withMultipleProductions(runner, async () => {
+    {
       const south = await s.flow('prod', [a.extract, source, relay]);
       await s.confirmed({ operation: 'attach_binding', interface_binding_id: south.bindings[0], shared_config_id: spare });
       await refused(runner, s.tenantId, () => s.apply(drop, seen.fingerprint, undefined, s.admin), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
-    });
+    }
 
     const other = s.created(await s.apply({ operation: 'create_shared_leg', name: 'Unused', leg_type: 'load', business_application_id: lab,
       middleware_application_id: hub, trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' }), 'interface_shared_legs');
@@ -416,7 +416,7 @@ async function ruleAndDeployments() {
     const config = async (source: string, target: string) => s.created(await s.apply({ operation: 'create_shared_config', shared_leg_id: definition,
       source_instance_id: source, target_instance_id: target, status: 'active' }), 'interface_shared_configs');
     const southConfig = await config(recordsSouth, relay), northConfig = await config(recordsNorth, relay), movedConfig = await config(recordsNorth, otherRelay);
-    await withMultipleProductions(runner, async () => {
+    {
       const restricted = await s.instances.apply({ operation: 'create_instance', interface_id: a.id, environment: 'prod', company_ids: [north],
         bindings: [{ interface_leg_id: a.load, source_instance_id: relay, target_instance_id: labNorth, status: 'active' }] }, s.actor, s.opts);
       const attach = (shared_config_id: string) => ({ operation: 'attach_binding', shared_config_id, interface_instance_id: restricted!.id, interface_leg_id: a.extract });
@@ -436,7 +436,7 @@ async function ruleAndDeployments() {
       const same = await s.flow('prod', [a.extract, recordsNorth, relay]);
       const kept = await s.preview({ operation: 'attach_binding', interface_binding_id: same.bindings[0], shared_config_id: northConfig });
       assert.deepEqual([kept.differences, kept.requires_confirmation], [[], false], 'same deployments, same values');
-    });
+    }
   });
 }
 
@@ -575,9 +575,9 @@ async function constantStatements() {
       await count('detach_leg', () => s.apply({ operation: 'detach_leg', interface_leg_id: a.extract }));
       return { ...counted };
     };
-    await withMultipleProductions(runner, async () => {
+    {
       assert.deepEqual(await statements(1), await statements(30));
-    });
+    }
   });
 }
 

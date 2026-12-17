@@ -6,12 +6,12 @@ import { insert, prepareSharing, seed, SHARE } from '../../migrations/__tests__/
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { readEffectiveBindings, readEffectiveLegs, readInterfacePaths, readInterfaceUsage } from '../interface-usage-read';
 import { ENVIRONMENTS } from '../services/interfaces-base.service';
-import { seedParallelRelays, seedTwoSites, withMultipleProductions } from './interface-usage-reference';
+import { seedParallelRelays, seedTwoSites } from './interface-usage-reference';
 
 async function testSeparateSites() {
   await inRolledBackTransaction(async (runner) => {
     const w = await seedTwoSites(runner);
-    await withMultipleProductions(runner, async () => {
+    {
       await w.addSouth();
       await runner.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[])',
         [w.tenantId, [w.labNorth.load, w.labSouth.extract]]);
@@ -26,7 +26,7 @@ async function testSeparateSites() {
       await runner.query("UPDATE interface_instances SET environment = 'dev' WHERE tenant_id = $1 AND id = $2", [w.tenantId, w.labQa.id]);
       const ordered = await readInterfacePaths(runner.manager, w.tenantId, [w.labRoute.id]);
       assert.deepEqual(ordered.map((p) => p.id), [w.labNorth.id, w.labSouth.id, w.labQa.id], 'catalogue order, then name');
-    });
+    }
   });
 }
 
@@ -94,11 +94,10 @@ async function testHistorical() {
     assert.deepEqual(await readInterfaceUsage(manager, w.tenantId, []), { bindings: [], legs: [], paths: [] });
     assert.deepEqual(await readEffectiveLegs(manager, w.tenantId, [w.empty]), []);
     const { bindings, paths } = await readInterfaceUsage(manager, w.tenantId, [w.direct]);
-    assert.equal(paths.length, 0);
+    assert.deepEqual(paths.map((path) => path.id), [w.directPath]);
     const [binding] = bindings;
-    assert.deepEqual([binding.id, binding.interface_instance_id, binding.environment], [w.directBinding, null, 'old_env']);
+    assert.deepEqual([binding.id, binding.interface_instance_id, binding.environment], [w.directBinding, w.directPath, 'old_env']);
     assert.deepEqual([binding.cross_environment, binding.outside_interface_instance_environment], [false, null]);
-    assert.ok(binding.anomalies.includes('missing_interface_instance'));
     assert.ok(binding.anomalies.includes('unknown_environment'));
     const parent = await insert(runner, `INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle)
       VALUES ($1,$2,'qa','active')`, [w.tenantId, w.via]);
