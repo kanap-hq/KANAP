@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../../i18n';
 import { createAppTheme } from '../../../../config/ThemeContext';
 import InterfaceInstancesTab from './InterfaceInstancesTab';
-import { SUD, READ, choices, id } from './pathTestData';
+import { SUD, READ, choices, deployment, id } from './pathTestData';
 
 const get = vi.fn();
 vi.mock('../../../../api', () => ({ default: { get: (...args: unknown[]) => get(...args) } }));
@@ -205,8 +205,30 @@ describe('InterfaceInstancesTab, composing a path', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(change.apply).toHaveBeenCalledWith({
       operation: 'create_binding', interface_instance_id: id(3), interface_leg_id: id(12), source_instance_id: id(311), target_instance_id: id(312), status: 'proposed',
+      // The only middleware of the cell, sent without a field.
+      integration_tool_application_id: id(361),
     });
+    expect(within(dialog).queryByRole('combobox', { name: 'Integration tool' })).toBeNull();
     noUuid();
+  });
+
+  it('asks for the integration tool of a new binding among several middleware applications, and never chooses it', async () => {
+    renderTab();
+    const esb = { ...deployment('middleware', 'qa'), id: id(371), application_id: id(372), application_name: 'ESB' };
+    get.mockImplementation((url: string, config?: { params?: Record<string, string> }) => {
+      if (!url.endsWith('/binding-deployments')) return Promise.resolve({ data: READ });
+      const listed = choices(config!.params!);
+      return Promise.resolve({ data: { ...listed, target: [...listed.target, esb] } });
+    });
+    const dialog = await openCell('Actions on QA', 'Add a binding: Transform', 'Transform · QA');
+    expect(await within(dialog).findByRole('combobox', { name: 'Integration tool' })).toHaveTextContent('Choose');
+    toggleOthers(dialog);
+    await choose(dialog, 'Middleware · source', 'EAI Prod');
+    await choose(dialog, 'Middleware · target', 'EAI QA');
+    change.apply.mockResolvedValue(undefined);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(change.apply).toHaveBeenCalledTimes(1);
+    expect(change.apply.mock.calls[0][0]).not.toHaveProperty('integration_tool_application_id');
   });
 
   it('sends a field emptied as null and only the end moved, and names the deployment chosen in a refusal', async () => {

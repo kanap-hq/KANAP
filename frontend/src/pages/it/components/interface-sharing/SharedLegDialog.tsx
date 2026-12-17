@@ -1,3 +1,4 @@
+import React from 'react';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import type { InterfaceSharingChangePreview, InterfaceSharingCommand } from '../../../../api/endpoints/interfaceChanges';
@@ -47,7 +48,8 @@ function DeletedConfigurations({ definition, preview }: { definition: SharedLeg;
 /**
  * The card of a half-interface, in a dialog: its side, applications and four properties, the
  * interfaces and instances that use it, its history, and its deletion for an administrator of the
- * module, offered only while no leg uses it. Readable by every reader of the interface.
+ * module, offered only while no leg uses it. Readable by every reader of the interface. `onDeleted` also follows a
+ * half-interface found gone or in use meanwhile: the caller reads again what it shows.
  */
 export default function SharedLegDialog({ id, onClose, onDeleted }: { id: string | null; onClose: () => void; onDeleted: () => void }) {
   const words = useSharingWords();
@@ -58,7 +60,10 @@ export default function SharedLegDialog({ id, onClose, onDeleted }: { id: string
   const definition = read.data;
   const usages = useSharedLegUsages(id);
   // A read still running or refused is said so: it never reads as "none".
-  const pending = (query: { isError: boolean }) => (query.isError
+  const gone = (read.error as { response?: { status?: number } } | null)?.response?.status === 404;
+  const pending = (query: { isError: boolean }) => (gone && query === read
+    ? <Typography role="status" sx={{ ...lineSx, color: 'kanap.text.secondary' }}>{text('gone')}</Typography>
+    : query.isError
     ? <Typography role="alert" sx={{ ...lineSx, color: 'kanap.danger' }}>{t('common:messages.loadFailed')}</Typography>
     : <Typography role="status" sx={{ ...lineSx, color: 'kanap.text.secondary' }}>{t('common:status.loading')}</Typography>);
   const change = useInterfaceChange<InterfaceSharingCommand>(() => {
@@ -66,6 +71,15 @@ export default function SharedLegDialog({ id, onClose, onDeleted }: { id: string
     onDeleted();
     void queryClient.invalidateQueries({ queryKey: [SHARED_LEGS_KEY] });
   });
+  // Gone, or used meanwhile: the card and its caller read again, once each time it is found.
+  const inUse = change.blockers.some((blocker) => blocker.code === 'INTERFACE_SHARED_LEG_IN_USE');
+  const deleted = React.useRef(onDeleted);
+  React.useEffect(() => { deleted.current = onDeleted; });
+  React.useEffect(() => {
+    if (!gone && !inUse) return;
+    if (inUse) void queryClient.invalidateQueries({ queryKey: [SHARED_LEGS_KEY, id] });
+    deleted.current();
+  }, [gone, inUse, id, queryClient]);
 
   return (
     <>

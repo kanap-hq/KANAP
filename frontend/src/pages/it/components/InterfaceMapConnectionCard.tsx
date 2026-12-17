@@ -75,10 +75,10 @@ export default function InterfaceMapConnectionCard({ connection, captions }: { c
           return (
             <Stack spacing={0.35}>
               <Typography variant="body2" fontWeight={600}>
-                <Typography component="span" sx={{ fontFamily: "'JetBrains Mono Variable', monospace", fontSize: '0.75rem', color: 'text.secondary', mr: 0.5 }}>
+                <Typography component="span" sx={{ fontFamily: "'JetBrains Mono Variable', monospace", fontSize: '0.75rem', color: 'text.secondary' }}>
                   {connection.connection_reference}
                 </Typography>
-                · {connection.name}
+                {` · ${connection.name}`}
               </Typography>
               <Typography variant="body2">{t('pages.interfaceMap.sourceValue', { value: source })}</Typography>
               <Typography variant="body2">{t('pages.interfaceMap.destinationValue', { value: destination })}</Typography>
