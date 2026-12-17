@@ -127,6 +127,7 @@ type Props = {
   selectedNodeId?: string | null;
   selectedLinkId?: string | null;
   linkLabelMode?: LinkLabelMode;
+  parallelPaths?: boolean;
   frozen?: boolean;
   autoCenter?: boolean;
   onSelectNode?: (nodeId: string | null) => void;
@@ -140,9 +141,77 @@ type Props = {
 
 const NODE_WIDTH = 160;
 const NODE_HEIGHT = 50;
+const NODE_RADIUS = 8;
 const MW_SIZE = 40;
 const LINK_SPACING = 10; // Space between parallel lines
 const LABEL_OFFSET = 0; // Distance from line to label (0 = embedded in line)
+
+// Leave room for the widest label choice so switching labels never moves the nodes.
+function preferredDistance(link: MapGraphLink) {
+  const width = Math.max(...(['code', 'name', 'reference'] as const).map(mode => resolveLinkLabel(link, mode).length)) * 6;
+  return Math.min(540, Math.max(360, width + 230));
+}
+
+// Measure each full label once. When the path is too short, keep the beginning
+// and the instance/leg suffix at their normal size. The panel shows the full name.
+function measureLabel(this: SVGTextElement, d: any) {
+  d.label = this.textContent ?? '';
+  d.textWidth = this.getComputedTextLength?.() ?? d.label.length * 6;
+  d.shown = d.label.length;
+  const detail = d.label.indexOf(' · ');
+  d.suffix = detail < 0 ? 0 : d.label.length - detail;
+  this.setAttribute('aria-label', d.label);
+}
+
+type PositionedNode = MapGraphNode & { x: number; y: number; mwSize?: number };
+
+// Intersect a ray from the centre with the actual diamond or rectangle.
+function boundary(node: PositionedNode, dx: number, dy: number) {
+  if (node.isMiddleware) {
+    const ratio = (Math.abs(dx) + Math.abs(dy)) * Math.SQRT2 / (node.mwSize || MW_SIZE);
+    return { x: node.x + dx / ratio, y: node.y + dy / ratio };
+  }
+  // The straight part of each side ends before the rounded corners.
+  const w = NODE_WIDTH / 2;
+  const h = NODE_HEIGHT / 2;
+  const x = Math.abs(dx) / w;
+  const y = Math.abs(dy) / h;
+  return x > y
+    ? { x: node.x + dx / x, y: node.y + Math.sign(dy) * Math.min(Math.abs(dy) / x, h - NODE_RADIUS) }
+    : { x: node.x + Math.sign(dx) * Math.min(Math.abs(dx) / y, w - NODE_RADIUS), y: node.y + dy / y };
+}
+
+// Only the middle of a parallel path is offset. Its two ends fan back to the nodes,
+// even for a bundle wider than both nodes. The label stays on the straight section.
+function parallelGeometry(source: PositionedNode, target: PositionedNode, offset: number, distance: number) {
+  const ux = (target.x - source.x) / distance;
+  const uy = (target.y - source.y) / distance;
+  // A manual placement can leave little space. The elbows must stay outside
+  // the projected outline, otherwise the arrow points back into its own path.
+  const extent = (node: PositionedNode) => node.isMiddleware
+    ? Math.max(Math.abs(ux), Math.abs(uy)) * (node.mwSize || MW_SIZE) * Math.SQRT1_2
+    : (Math.abs(ux) * NODE_WIDTH + Math.abs(uy) * NODE_HEIGHT) / 2;
+  const lead = Math.min(100, distance / 4);
+  const left = Math.max(lead, extent(source) + 1);
+  const right = Math.max(lead, extent(target) + 1);
+  const ax = ux * left - uy * offset;
+  const ay = uy * left + ux * offset;
+  const bx = -ux * right - uy * offset;
+  const by = -uy * right + ux * offset;
+  const start = boundary(source, ax, ay);
+  const end = boundary(target, bx, by);
+  const a = { x: source.x + ax, y: source.y + ay };
+  const b = { x: target.x + bx, y: target.y + by };
+  return {
+    pathD: left + right >= distance
+      ? `M${start.x},${start.y} L${end.x},${end.y}`
+      : `M${start.x},${start.y} L${a.x},${a.y} L${b.x},${b.y} L${end.x},${end.y}`,
+    labelX: (a.x + b.x) / 2,
+    labelY: (a.y + b.y) / 2,
+    labelWidth: Math.max(0, distance - left - right - 8),
+    angleDeg: Math.atan2(uy, ux) * 180 / Math.PI + (ux < 0 ? 180 : 0),
+  };
+}
 
 // --- Framing ---
 
@@ -160,6 +229,7 @@ export default function InterfaceMapGraph({
   selectedNodeId,
   selectedLinkId,
   linkLabelMode = 'code',
+  parallelPaths = false,
   frozen = false,
   autoCenter = true,
   onSelectNode,
@@ -168,10 +238,12 @@ export default function InterfaceMapGraph({
   onRegisterZoomControls,
   onRegisterGraphControls,
 }: Props) {
-  const { t } = useTranslation(['it', 'common']);
+  const { t, i18n } = useTranslation(['it', 'common']);
   const svgRef = useRef<SVGSVGElement>(null);
   const theme = useTheme();
   const zoomRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
+  // Only release a zoom applied by automatic centring, never the user's own zoom.
+  const frameRef = useRef<{ fitted: d3.ZoomTransform; focus?: d3.ZoomTransform; fit: () => void } | null>(null);
   const simulationRef = useRef<d3.Simulation<any, any> | null>(null);
   const frozenRef = useRef<boolean>(frozen);
   const alphaRef = useRef<number>(0.3);
@@ -249,7 +321,27 @@ export default function InterfaceMapGraph({
     });
 
     // Assign offset indices per direction within each group
+    const springs: any[] = [];
     linkGroups.forEach((group) => {
+      if (parallelPaths) {
+        // One spring per pair: a busy path should neither pull the nodes closer
+        // nor redo the layout work for each of its usages.
+        let distance = 0;
+        group.forEach((link, index) => {
+          distance = Math.max(distance, preferredDistance(link));
+          // A common normal keeps opposite directions on distinct paths too.
+          const id = typeof link.source === 'object' ? link.source.id : link.source;
+          const direction = id === link.pairSourceId ? 1 : -1;
+          link.parallelOffset = direction * (index - (group.length - 1) / 2) * 16;
+          link.source = nodeById.get(direction === 1 ? link.pairSourceId : link.pairTargetId);
+          link.target = nodeById.get(direction === 1 ? link.pairTargetId : link.pairSourceId);
+        });
+        const { source, target } = group[0];
+        springs.push({ source, target, distance });
+        const margin = Math.min(120, (group.length - 1) * 8);
+        for (const node of [source, target]) node.margin = Math.max(node.margin ?? 0, margin);
+        return;
+      }
       const forward: any[] = [];
       const reverse: any[] = [];
 
@@ -282,14 +374,18 @@ export default function InterfaceMapGraph({
 
     // --- Simulation Setup ---
     const simulation = d3.forceSimulation(nodesData)
-      .force('link', d3.forceLink(linksData).id((d: any) => d.id).distance(200)) // Increased distance for parallel lines
+      .force('link', parallelPaths
+        ? d3.forceLink(springs).distance((d: any) => d.distance)
+        : d3.forceLink(linksData).id((d: any) => d.id).distance(200))
       .force('charge', d3.forceManyBody().strength(-800))
       .force('center', d3.forceCenter(width / 2, height / 2))
       // Disconnected groups repel each other indefinitely. Keep them close enough
       // to read at the fitted scale, favouring the wider axis of the map.
       .force('x', d3.forceX(width / 2).strength(0.055))
       .force('y', d3.forceY(height / 2).strength(0.14))
-      .force('collide', d3.forceCollide().radius((d: any) => (d.isMiddleware ? (d.mwSize || MW_SIZE) : NODE_WIDTH)));
+      .force('collide', d3.forceCollide()
+        .radius((d: any) => (d.isMiddleware ? (d.mwSize || MW_SIZE) : NODE_WIDTH) + (d.margin ?? 0))
+        .iterations(parallelPaths ? 3 : 1));
     simulationRef.current = simulation;
 
     // Settle small maps before measuring them. Bound the work on larger maps by
@@ -344,6 +440,21 @@ export default function InterfaceMapGraph({
       });
     }
 
+    // The exported SVG stands alone, with the current background and a dated drawing.
+    const serialize = (copy: SVGSVGElement, x: number, y: number, w: number, h: number, scale = 1) => {
+      const p = paletteRef.current;
+      const drawing = d3.select(copy);
+      drawing.selectAll('path.hit').remove();
+      drawing.insert('rect', ':first-child')
+        .attr('x', x).attr('y', y).attr('width', w).attr('height', h).attr('fill', p.background);
+      drawing.append('text')
+        .attr('x', x + w - 10 / scale).attr('y', y + h - 10 / scale)
+        .attr('text-anchor', 'end').attr('font-size', 12 / scale).attr('font-family', 'sans-serif')
+        .attr('paint-order', 'stroke').attr('stroke', p.background).attr('stroke-width', 3 / scale)
+        .attr('fill', p.label).text(new Date().toLocaleDateString(i18n.resolvedLanguage));
+      return new XMLSerializer().serializeToString(copy);
+    };
+
     if (onRegisterGraphControls) {
       onRegisterGraphControls({
         zoomIn: () => svg.transition().duration(200).call(zoom.scaleBy as any, 1.2),
@@ -367,20 +478,7 @@ export default function InterfaceMapGraph({
           clonedSvg.setAttribute('width', String(w));
           clonedSvg.setAttribute('height', String(h));
           clonedSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-          clonedSvg.querySelectorAll('path.hit').forEach((el) => el.remove());
-
-          // The export stands alone: it carries the background of the theme it was exported
-          // from, so the drawing reads as it did on the screen, in light and in dark.
-          const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-          bgRect.setAttribute('x', '0');
-          bgRect.setAttribute('y', '0');
-          bgRect.setAttribute('width', String(w));
-          bgRect.setAttribute('height', String(h));
-          bgRect.setAttribute('fill', paletteRef.current.background);
-          clonedSvg.insertBefore(bgRect, clonedSvg.firstChild);
-
-          const serializer = new XMLSerializer();
-          const svgString = serializer.serializeToString(clonedSvg);
+          const svgString = serialize(clonedSvg, 0, 0, w, h);
           const blob = new Blob([svgString], { type: 'image/svg+xml' });
           const url = URL.createObjectURL(blob);
           const link = document.createElement('a');
@@ -410,8 +508,13 @@ export default function InterfaceMapGraph({
           const worldHeight = Math.max(maxY - minY, 1);
 
           const deviceScale = Math.max(1, Math.ceil(window.devicePixelRatio || 1));
-          const exportWidth = Math.max(1, Math.round(worldWidth * t.k));
-          const exportHeight = Math.max(1, Math.round(worldHeight * t.k));
+          // A zoomed-in bundle can be thousands of pixels across. Keep the whole
+          // drawing at a uniform scale within an 8192px side and a 16MP canvas.
+          const scale = parallelPaths ? Math.min(t.k, 8192 / (deviceScale * Math.max(worldWidth, worldHeight)),
+            Math.sqrt(16_000_000 / (worldWidth * worldHeight)) / deviceScale) : t.k;
+          const round = parallelPaths ? Math.floor : Math.round;
+          const exportWidth = Math.max(1, round(worldWidth * scale));
+          const exportHeight = Math.max(1, round(worldHeight * scale));
 
           const clonedSvg = svgEl.cloneNode(true) as SVGSVGElement;
           clonedSvg.setAttribute('width', String(exportWidth));
@@ -420,36 +523,17 @@ export default function InterfaceMapGraph({
           clonedSvg.style.width = `${exportWidth}px`;
           clonedSvg.style.height = `${exportHeight}px`;
 
-          // Remove hit areas
-          clonedSvg.querySelectorAll('path.hit').forEach((el) => el.remove());
           // Remove drop-shadow filters
           clonedSvg.querySelectorAll('[style*="drop-shadow"]').forEach((el) => {
             (el as HTMLElement).style.filter = 'none';
           });
-          // Remove defs and markers
-          clonedSvg.querySelectorAll('path[marker-end]').forEach((el) => {
-            el.removeAttribute('marker-end');
-            el.removeAttribute('marker-start');
-          });
-          clonedSvg.querySelectorAll('defs').forEach((el) => el.remove());
-
           // Reposition content so viewBox starts at (0,0)
           const mainG = clonedSvg.querySelector('g');
           if (mainG) {
             mainG.setAttribute('transform', 'translate(0,0) scale(1)');
           }
 
-          // Add background rect so edges anti-alias against the intended color
-          const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-          bgRect.setAttribute('x', String(minX));
-          bgRect.setAttribute('y', String(minY));
-          bgRect.setAttribute('width', String(worldWidth));
-          bgRect.setAttribute('height', String(worldHeight));
-          bgRect.setAttribute('fill', paletteRef.current.background);
-          clonedSvg.insertBefore(bgRect, clonedSvg.firstChild);
-
-          const serializer = new XMLSerializer();
-          const svgString = serializer.serializeToString(clonedSvg);
+          const svgString = serialize(clonedSvg, minX, minY, worldWidth, worldHeight, scale);
 
           const canvasScale = deviceScale;
           const canvasWidth = exportWidth * canvasScale;
@@ -538,9 +622,8 @@ export default function InterfaceMapGraph({
     linkHit.append('title').text(d => resolveLinkLabel(d, 'name'));
 
     // --- Link Labels ---
-    const linkLabel = g.append('g')
-      .attr('class', 'link-labels')
-      .selectAll('text')
+    const labelLayer = g.append('g').attr('class', 'link-labels');
+    const linkLabel = labelLayer.selectAll('text')
       .data(linksData)
       .enter().append('text')
       .text((d: any) => resolveLinkLabel(d, labelModeRef.current))
@@ -550,6 +633,8 @@ export default function InterfaceMapGraph({
       .attr('paint-order', 'stroke')
       .attr('stroke-width', 3)
       .style('pointer-events', 'none');
+
+    if (parallelPaths) linkLabel.each(measureLabel);
 
     // --- Nodes ---
     const node = g.append('g')
@@ -575,8 +660,8 @@ export default function InterfaceMapGraph({
       .attr('height', NODE_HEIGHT)
       .attr('x', -NODE_WIDTH / 2)
       .attr('y', -NODE_HEIGHT / 2)
-      .attr('rx', 8)
-      .attr('ry', 8)
+      .attr('rx', NODE_RADIUS)
+      .attr('ry', NODE_RADIUS)
       .style('filter', 'drop-shadow(0px 2px 4px rgba(0,0,0,0.1))');
 
     // Middleware Nodes
@@ -614,6 +699,9 @@ export default function InterfaceMapGraph({
       .attr('y', (d: any) => (d.mwSize || MW_SIZE) * 0.71 + 12)
       .attr('font-size', '10px');
 
+    // A crossing node can hide the chosen label. Keep only that label above the nodes.
+    const topLabel = parallelPaths ? g.append('g').attr('class', 'link-labels').node() : null;
+
     // --- Paint ---
     // Every color of the map comes from here, one place for the first paint, a rebuild and a
     // theme change. A rebuild paints the selection it already has: the selection effect does
@@ -634,6 +722,18 @@ export default function InterfaceMapGraph({
         .attr('stroke', (d: any) => (isLinkSelected(d) ? p.linkSelected : p.link))
         .attr('stroke-width', (d: any) => (isLinkSelected(d) ? 2 : 1.5))
         .attr('marker-end', (d: any) => (isLinkSelected(d) ? 'url(#arrow-selected)' : 'url(#arrow-normal)'));
+
+      if (topLabel) {
+        if (topLabel.firstChild) labelLayer.node()!.appendChild(topLabel.firstChild);
+        const selected = linkId && linkLabel.filter((d) => d.id === linkId).node();
+        if (selected) topLabel.appendChild(selected);
+      }
+      if (parallelPaths && linksData.length > 100) {
+        // Emphasise the selected route on screen. The standalone exports keep the other labels.
+        g.classed('focused', !!linkId);
+        linkLabel.classed('selected', isLinkSelected);
+        if (linkId) link.filter(isLinkSelected).raise();
+      }
 
       linkLabel
         .attr('fill', p.label)
@@ -686,6 +786,8 @@ export default function InterfaceMapGraph({
           ny: 0,
         };
       }
+
+      if (parallelPaths) return parallelGeometry(sourceNode, targetNode, d.parallelOffset, dist);
 
       // Normal vector (rotated 90 deg) based on canonical direction
       const nx = -dy / dist;
@@ -749,10 +851,25 @@ export default function InterfaceMapGraph({
       link.attr('d', pathAccessor as any);
       linkHit.attr('d', pathAccessor as any);
 
-      linkLabel.attr('transform', (d: any) => {
+      linkLabel.attr('transform', function (d: any) {
         const geom = (d as any).__geom;
         if (!geom) return null;
         const { labelX, labelY, angleDeg } = geom;
+        if (parallelPaths) {
+          const n = d.textWidth > geom.labelWidth
+            ? Math.max(0, Math.floor(d.label.length * geom.labelWidth / d.textWidth) - 2)
+            : d.label.length;
+          if (d.shown !== n) {
+            const letters = Array.from(d.label as string);
+            // Keep the usage count, environments and warnings together when the name is long.
+            const suffix = Math.min(n, Math.max(d.suffix, Math.floor(n / 2)));
+            if (n < 3) this.textContent = geom.labelWidth >= 10 ? '…' : '';
+            else if (n < letters.length) {
+              this.textContent = letters.slice(0, n - suffix).join('') + '…' + letters.slice(-suffix).join('');
+            } else this.textContent = d.label;
+            d.shown = n;
+          }
+        }
         return `translate(${labelX},${labelY}) rotate(${angleDeg})`;
       });
 
@@ -779,6 +896,7 @@ export default function InterfaceMapGraph({
       zoom.scaleExtent([Math.min(k, ZOOM_MIN), ZOOM_MAX]);
       fitted = d3.zoomIdentity.translate(w / 2, h / 2).scale(k)
         .translate(-box.x - box.width / 2, -box.y - box.height / 2);
+      frameRef.current = { fitted, fit };
       svg.call(zoom.transform, fitted);
     };
     fit();
@@ -890,17 +1008,22 @@ export default function InterfaceMapGraph({
       simulation.stop();
       if (simulationRef.current === simulation) simulationRef.current = null;
     };
-  }, [nodes, links, t]);
+  }, [nodes, links, t, parallelPaths]);
 
   // The label of the links: text only. Changing the choice never rebuilds the simulation,
   // moves the view, thaws the map or clears the selection: the labels are repainted in place.
   useEffect(() => {
+    if (labelModeRef.current === linkLabelMode) return;
     labelModeRef.current = linkLabelMode;
     if (!svgRef.current) return;
-    d3.select(svgRef.current)
-      .selectAll('.link-labels text')
-      .text((d: any) => resolveLinkLabel(d, linkLabelMode));
-  }, [linkLabelMode]);
+    const labels = d3.select(svgRef.current)
+      .selectAll<SVGTextElement, MapGraphLink>('.link-labels text')
+      .text(d => resolveLinkLabel(d, linkLabelMode));
+    if (parallelPaths) {
+      labels.each(measureLabel);
+      updatePositionsRef.current?.();
+    }
+  }, [linkLabelMode, parallelPaths]);
 
   // Painting and centering are independent. Changing the theme preserves manual zoom.
   useEffect(() => {
@@ -944,11 +1067,23 @@ export default function InterfaceMapGraph({
       }
     }
 
-    if (focusX == null || focusY == null) return;
-
-    svg.transition().duration(200).call(zoom.translateTo, focusX, focusY);
-
-  }, [selectedNodeId, selectedLinkId, autoCenter]);
+    const frame = frameRef.current;
+    const current = d3.zoomTransform(svgEl);
+    if (parallelPaths && frame) {
+      // A dense map can fit at a fraction of readable size. Follow the selection
+      // at natural scale, then fit again only if the user left that zoom intact.
+      if (!selectedLinkId && !selectedNodeId && current === frame.focus) {
+        frame.fit();
+        return;
+      }
+      if (focusX != null && focusY != null && frame.fitted.k < 0.5 && (current === frame.fitted || current === frame.focus)) {
+        frame.focus = d3.zoomIdentity.translate(svgEl.width.baseVal.value / 2 - focusX, svgEl.height.baseVal.value / 2 - focusY);
+        svg.interrupt().call(zoom.transform, frame.focus);
+        return;
+      }
+    }
+    if (focusX != null && focusY != null) svg.transition().duration(200).call(zoom.translateTo, focusX, focusY);
+  }, [selectedNodeId, selectedLinkId, autoCenter, parallelPaths, parallelPaths && nodes, parallelPaths && links]);
 
   const handleBgClick = () => {
     if (onClearSelection) {
@@ -968,7 +1103,9 @@ export default function InterfaceMapGraph({
         overflow: 'hidden',
         border: '1px solid',
         borderColor: 'divider',
-        borderRadius: 2
+        borderRadius: 2,
+        '& .focused .link-labels text:not(.selected)': { opacity: 0.1 },
+        '& .focused .links .visual[marker-end="url(#arrow-normal)"]': { opacity: 0.2 },
       }}
       onClick={handleBgClick}
     >

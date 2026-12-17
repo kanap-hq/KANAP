@@ -1025,6 +1025,8 @@
     "interfaceMap": {
       "unavailable": "Cette interface est indisponible.",
       "filtered": "Les filtres actuels masquent {{ref}}.",
+      "bindingFiltered": "Les filtres actuels masquent cette liaison de {{ref}}.",
+      "bindingMissing": "Cette liaison n’est plus disponible sur {{ref}}.",
       "noBindings": "Aucune liaison d’environnement n’est encore enregistrée pour {{ref}}.",
       "title": "Carte des interfaces",
       "company": "Société",

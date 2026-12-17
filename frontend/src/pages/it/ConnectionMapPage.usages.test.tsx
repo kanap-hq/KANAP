@@ -103,8 +103,9 @@ describe('ConnectionMapPage, linked interfaces by usage', () => {
     const params = new URLSearchParams(opened.textContent!.split('?')[1]);
     expect(Object.fromEntries(params)).toEqual({
       environment: 'qa', lifecycles: 'active', focusInterfaceId: 'INT-1', depth: '1',
-      // The interface's applications: every usage of INT-1 carries the same.
-      rootIds: '7b3c4d5e-6f70-4b8c-9d0e-1f2a3b4c5d01,7b3c4d5e-6f70-4b8c-9d0e-1f2a3b4c5d02',
+      focusBindingId: LINKS.items[1].usages[0].interface_binding_id,
+      focusInstanceId: LINKS.items[1].usages[0].interface_instance_id,
+      rootIds: 'd1a2b3c4-d5e6-4f70-8192-a3b4c5d6e703,d1a2b3c4-d5e6-4f70-8192-a3b4c5d6e702',
     });
   });
 

@@ -20,11 +20,13 @@ export default function ConnectionMapInterfaceLinks({ connectionId }: { connecti
   if (data.items.length === 0) return line(t('pages.connectionMap.noLinked'));
 
   const openMap = (usage: ConnectionLinkUsage) => {
-    const roots = [usage.source_application_id, usage.target_application_id].filter(Boolean) as string[];
+    const roots = [usage.source_deployment?.id, usage.target_deployment?.id].filter(Boolean) as string[];
     const params = new URLSearchParams({
       environment: usage.environment ?? '',
       lifecycles: usage.interface_lifecycle || 'active',
       focusInterfaceId: usage.interface_reference || usage.interface_id,
+      focusBindingId: usage.interface_binding_id,
+      ...(usage.interface_instance_id ? { focusInstanceId: usage.interface_instance_id } : {}),
       depth: '1',
     });
     if (roots.length > 0) params.set('rootIds', roots.join(','));

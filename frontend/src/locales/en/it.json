@@ -1025,6 +1025,8 @@
     "interfaceMap": {
       "unavailable": "This interface is unavailable.",
       "filtered": "The current filters hide {{ref}}.",
+      "bindingFiltered": "The current filters hide this binding on {{ref}}.",
+      "bindingMissing": "This binding is no longer available on {{ref}}.",
       "noBindings": "{{ref}} has no environment bindings yet.",
       "title": "Interface map",
       "company": "Company",

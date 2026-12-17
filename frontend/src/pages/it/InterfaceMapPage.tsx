@@ -47,7 +47,7 @@ import {
 } from './components/interface-selection/instanceSelection';
 import TargetInterfaceInstances from './components/interface-map-target/TargetInterfaceInstances';
 import {
-  buildTargetBusinessGraph, buildTargetTechnicalGraph, technicalWithinDepth, type TargetMapResponse,
+  buildTargetBusinessGraph, buildTargetTechnicalGraph, technicalWithinDepth, type TargetMapResponse, type TargetMapUsage,
 } from './components/interface-map-target/targetMap';
 import TargetLinkConnections from './components/interface-map-target/TargetLinkConnections';
 import InterfaceMapConnectionCard from './components/InterfaceMapConnectionCard';
@@ -269,7 +269,10 @@ export default function InterfaceMapPage() {
   const [companyIds, setCompanyIds] = React.useState<string[]>(() => (searchParams.get('companies') || '').split(',').map((v) => v.trim()).filter(Boolean));
   const companyPicker = useLookupPicker<{ id: string; name: string }>({ endpoint: '/companies/lookup', value: companyIds });
   const [focusInterfaceId, setFocusInterfaceId] = React.useState<string | null>(() => searchParams.get('focusInterfaceId'));
-  const [viewMode, setViewMode] = React.useState<'business' | 'technical'>('business');
+  const targetModel = useInterfaceTargetModel();
+  const focusBinding = targetModel ? searchParams.get('focusBindingId') : null;
+  const focusInstance = searchParams.get('focusInstanceId');
+  const [viewMode, setViewMode] = React.useState<'business' | 'technical'>(() => focusBinding ? 'technical' : 'business');
   // What the links of the map are labelled with: the interface code (the default), its business
   // reference or its name. Kept in the page, so a filter or a view change leaves it alone.
   const [linkLabelMode, setLinkLabelMode] = React.useState<LinkLabelMode>('code');
@@ -308,7 +311,6 @@ export default function InterfaceMapPage() {
   // With the interface model, both views read the map by instance with the instance selection of the address, whose
   // attachment (Prod by default, `all` for every one) replaces the environment picker; the technical view asks for
   // its deployments and edges too.
-  const targetModel = useInterfaceTargetModel();
   const usages = targetModel;
   const usageMode = `usages:${viewMode}`;
   const attachment = targetModel ? (searchParams.get('environment')?.trim().toLowerCase() || 'prod') : environment;
@@ -387,13 +389,13 @@ export default function InterfaceMapPage() {
   }, [graphData.nodes, t]);
 
   React.useEffect(() => {
-    if (rootNodeIds.length === 0) return;
+    if (rootNodeIds.length === 0 || !data) return;
     const valid = rootNodeIds.filter((id) => graphData.nodes.some((n) => n.id === id));
     if (valid.length !== rootNodeIds.length) {
       setRootNodeIds(valid);
       if (valid.length === 0) setDepthLimit('all');
     }
-  }, [graphData.nodes, rootNodeIds]);
+  }, [graphData.nodes, rootNodeIds, data]);
 
   React.useEffect(() => {
     if (rootNodeIds.length === 0 && depthLimit !== 'all') {
@@ -530,48 +532,81 @@ export default function InterfaceMapPage() {
     return () => { cancelled = true; };
   }, [selectedNode, targetModel]);
 
-  // Old links carry a UUID. New ones carry the interface reference.
-  const focusMatch = focusInterfaceId && filteredGraph.links.find((link) =>
-    link.interfaceDbId === focusInterfaceId || link.interfaceReference === focusInterfaceId.toUpperCase());
+  // An old link names just the interface. A technical link must match its exact usage,
+  // even when a shared configuration has many interfaces, or its ID changed after detaching.
+  const matchesFocus = (usage: TargetMapUsage) => usage.id === focusBinding
+    && (!focusInstance || usage.interface_instance_id === focusInstance)
+    && (usage.interface_id === focusInterfaceId
+      || targetInterfaces.get(usage.interface_id)?.interface_reference === focusInterfaceId?.toUpperCase());
+  const focusEdge = focusInterfaceId && focusBinding && targetTechnical?.edges.find(edge => edge.usages.some(matchesFocus));
+  const focusMatch = focusInterfaceId && filteredGraph.links.find(link => focusBinding
+    ? link.id === (focusEdge && focusEdge.id)
+    : link.interfaceDbId === focusInterfaceId || link.interfaceReference === focusInterfaceId.toUpperCase());
+  // A transformation within a single deployment is shown on the node itself.
+  const internal = focusInterfaceId && focusBinding && targetTechnical?.nodes.find(node =>
+    node.internal_usages.some(matchesFocus) && filteredGraph.nodes.some(visible => visible.id === node.id));
   React.useEffect(() => {
-    if (!focusMatch || isFetching || isError) return;
-    setSelectedLinkId(focusMatch.id);
-    setSelectedNodeId(null);
+    if (isFetching || isError || (!focusMatch && !internal)) return;
+    setSelectedLinkId(focusMatch ? focusMatch.id : null);
+    setSelectedNodeId(internal ? internal.id : null);
     setFocusInterfaceId(null);
-  }, [focusMatch, isFetching, isError]);
+  }, [focusMatch, internal, isFetching, isError]);
 
   // An empty filtered graph alone cannot distinguish a hidden route from a missing binding.
-  const missingFocus = !!focusInterfaceId && !isFetching && !isError && !focusMatch;
+  const missingFocus = !!focusInterfaceId && !isFetching && !isError && !focusMatch && !internal;
   const focus = useQuery({
-    queryKey: ['interface-map-focus', focusInterfaceId],
+    queryKey: ['interface-map-focus', focusInterfaceId, !!focusBinding],
     enabled: missingFocus && /^(?:INT-\d+|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(focusInterfaceId ?? ''),
     queryFn: async ({ signal }) => {
       const response = await api.get<{
         interface_reference: string; environment_coverage?: { environments: unknown[] };
-      }>(`/interfaces/${focusInterfaceId}`, { params: { include: 'environment_coverage' }, signal });
+        instances?: Array<{ id: string; usages: Array<{ id: string }> }>;
+      }>(`/interfaces/${focusInterfaceId}`, { params: { include: focusBinding ? 'instances' : 'environment_coverage' }, signal });
       return response.data;
     },
     retry: false,
     gcTime: 0,
   });
 
+  const focusMessage = () => {
+    const ref = focus.data?.interface_reference;
+    if (!ref || focus.isError) return t('pages.interfaceMap.unavailable');
+    if (focusBinding) {
+      if (!focus.data?.instances) return t('pages.interfaceMap.unavailable');
+      const exists = focus.data.instances.some(row => (!focusInstance || row.id === focusInstance)
+        && row.usages.some(u => u.id === focusBinding));
+      return exists ? t('pages.interfaceMap.bindingFiltered', { ref }) : t('pages.interfaceMap.bindingMissing', { ref });
+    }
+    const environments = focus.data?.environment_coverage?.environments;
+    if (!environments) return t('pages.interfaceMap.unavailable');
+    return environments.length ? t('pages.interfaceMap.filtered', { ref }) : t('pages.interfaceMap.noBindings', { ref });
+  };
+
   const selectedLinkBindings = React.useMemo(() => {
     if (!legacyData?.bindings || !selectedLink) return [];
     return legacyData.bindings.filter((b) => b.interface_id === selectedLink.interfaceDbId);
   }, [legacyData?.bindings, selectedLink]);
   const selectedTargetInterface = selectedLink && viewMode === 'business' ? targetInterfaces.get(selectedLink.interfaceDbId) : undefined;
-  const selectedEdge = selectedLink ? targetTechnical?.edges.find((edge) => edge.id === selectedLink.id) : undefined;
+  const edge = selectedLink ? targetTechnical?.edges.find((edge) => edge.id === selectedLink.id) : undefined;
   const selectedDeployment = selectedNode ? targetTechnical?.nodes.find((deployment) => deployment.id === selectedNode.id) : undefined;
 
-  // With the interface model, the address names the interface in view, so a reload or a shared link opens it again.
+  // Keep the requested usage within the first ten shown by the panel.
+  const requested = edge?.usages.find(usage => usage.id === focusBinding);
+  const selectedEdge = edge && requested && requested !== edge.usages[0]
+    ? { ...edge, usages: [requested, ...edge.usages.filter(usage => usage !== requested)] } : edge;
+  const shownUsage = selectedEdge?.usages[0] ?? selectedDeployment?.internal_usages.find(usage => usage.id === focusBinding);
+  const shownInterface = shownUsage ? targetInterfaces.get(shownUsage.interface_id)?.interface_reference || shownUsage.interface_id
+    : selectedLink?.interfaceReference || selectedLink?.interfaceDbId;
   React.useEffect(() => {
     if (!targetModel || focusInterfaceId) return;
-    const shown = selectedLink ? (selectedLink.interfaceReference || selectedLink.interfaceDbId) : null;
-    if (searchParams.get('focusInterfaceId') === shown) return;
     const next = new URLSearchParams(searchParams);
-    if (shown) next.set('focusInterfaceId', shown); else next.delete('focusInterfaceId');
-    setSearchParams(next, { replace: true });
-  }, [targetModel, focusInterfaceId, selectedLink, searchParams, setSearchParams]);
+    for (const [key, value] of Object.entries({
+      focusInterfaceId: shownInterface, focusInstanceId: shownUsage?.interface_instance_id, focusBindingId: shownUsage?.id,
+    })) {
+      if (value) next.set(key, value); else next.delete(key);
+    }
+    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
+  }, [targetModel, focusInterfaceId, shownInterface, shownUsage, searchParams, setSearchParams]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -742,6 +777,7 @@ export default function InterfaceMapPage() {
             checked={viewMode === 'technical'}
             onChange={(e) => {
               setViewMode(e.target.checked ? 'technical' : 'business');
+              if (focusBinding) setFocusInterfaceId(null);
               setSelectedNodeId(null);
             }}
           />
@@ -793,10 +829,7 @@ export default function InterfaceMapPage() {
             {t('workspace.interface.tabs.environments')}
           </Button>
         ) : undefined}>
-          {!focus.data?.interface_reference || !focus.data.environment_coverage?.environments || focus.isError ? t('pages.interfaceMap.unavailable')
-            : focus.data.environment_coverage.environments.length === 0
-              ? t('pages.interfaceMap.noBindings', { ref: focus.data.interface_reference })
-              : t('pages.interfaceMap.filtered', { ref: focus.data.interface_reference })}
+          {focusMessage()}
         </Alert>
       )}
       {!focusInterfaceId && !isLoading && !isError && (!targetModel || !!data) && filteredGraph.nodes.length === 0 && (
@@ -831,7 +864,7 @@ export default function InterfaceMapPage() {
 	            }}
 	          >
 	            <Stack spacing={0.5}>
-	              <Tooltip title={isFrozen ? t('pages.maps.unfreeze') : t('pages.maps.freeze')}>
+	              <Tooltip placement="right" title={isFrozen ? t('pages.maps.unfreeze') : t('pages.maps.freeze')}>
 	                <IconButton
 	                  size="small"
 	                  onClick={() => setIsFrozen((prev) => !prev)}
@@ -840,7 +873,7 @@ export default function InterfaceMapPage() {
 	                  {isFrozen ? <PlayCircleOutlineIcon fontSize="small" /> : <PauseCircleOutlineIcon fontSize="small" />}
 	                </IconButton>
 	              </Tooltip>
-	              <Tooltip title={autoCenterEnabled ? t('pages.maps.autoCenterOff') : t('pages.maps.autoCenterOn')}>
+	              <Tooltip placement="right" title={autoCenterEnabled ? t('pages.maps.autoCenterOff') : t('pages.maps.autoCenterOn')}>
 	                <IconButton
 	                  size="small"
 	                  onClick={() => setAutoCenterEnabled((prev) => !prev)}
@@ -849,7 +882,7 @@ export default function InterfaceMapPage() {
 	                  <CenterFocusStrongIcon fontSize="small" />
 	                </IconButton>
 	              </Tooltip>
-	              <Tooltip title={t('pages.maps.zoomIn')}>
+	              <Tooltip placement="right" title={t('pages.maps.zoomIn')}>
 	                <IconButton
 	                  size="small"
 	                  onClick={() => zoomApiRef.current?.zoomIn()}
@@ -857,7 +890,7 @@ export default function InterfaceMapPage() {
 	                  <ZoomInIcon fontSize="small" />
 	                </IconButton>
 	              </Tooltip>
-	              <Tooltip title={t('pages.maps.zoomOut')}>
+	              <Tooltip placement="right" title={t('pages.maps.zoomOut')}>
 	                <IconButton
 	                  size="small"
 	                  onClick={() => zoomApiRef.current?.zoomOut()}
@@ -866,19 +899,19 @@ export default function InterfaceMapPage() {
 	                </IconButton>
 	              </Tooltip>
 	              <Box sx={{ borderTop: '1px solid', borderColor: 'divider', my: 0.5 }} />
-	              <Tooltip title={t('pages.maps.snapToGrid')}>
+	              <Tooltip placement="right" title={t('pages.maps.snapToGrid')}>
 	                <IconButton size="small" onClick={() => graphControlsRef.current?.snapToGrid()}>
 	                  <GridOnIcon fontSize="small" />
 	                </IconButton>
 	              </Tooltip>
-	              <Tooltip title={t('pages.maps.exportSvg')}>
+	              <Tooltip placement="right" title={t('pages.maps.exportSvg')}>
 	                <IconButton size="small" onClick={() => graphControlsRef.current?.exportSvg()}>
 	                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.65rem', height: 20, display: 'flex', alignItems: 'center' }}>
 	                    SVG
 	                  </Typography>
 	                </IconButton>
 	              </Tooltip>
-	              <Tooltip title={t('pages.maps.exportPng')}>
+	              <Tooltip placement="right" title={t('pages.maps.exportPng')}>
 	                <IconButton size="small" onClick={() => graphControlsRef.current?.exportPng()}>
 	                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.65rem', height: 20, display: 'flex', alignItems: 'center' }}>
 	                    PNG
@@ -892,6 +925,7 @@ export default function InterfaceMapPage() {
 	            <InterfaceMapGraph
 	              nodes={filteredGraph.nodes}
 	              links={filteredGraph.links}
+	              parallelPaths={usages}
 	              selectedNodeId={selectedNodeId}
 	              selectedLinkId={selectedLinkId}
 	              linkLabelMode={linkLabelMode}
@@ -899,6 +933,7 @@ export default function InterfaceMapPage() {
 	              autoCenter={autoCenterEnabled}
 	              onSelectNode={(id) => {
 	                setSelectedNodeId(id);
+                if (targetModel) setFocusInterfaceId(null);
 	                setSelectedLinkId(null);
               }}
               onSelectLink={(id) => {
@@ -1137,6 +1172,9 @@ export default function InterfaceMapPage() {
                   {/* The panel names the interface itself, whatever the label choice on the map:
                       its code is unique, while two interfaces can share a name. */}
                   <Typography variant="h6">{resolveLinkLabel(selectedLink, 'code')}</Typography>
+                  {selectedTargetInterface?.name && selectedTargetInterface.name !== resolveLinkLabel(selectedLink, 'code') && (
+                    <Typography variant="body2">{selectedTargetInterface.name}</Typography>
+                  )}
                   <Stack spacing={0.5}>
                     <Typography variant="body2">{t('pages.interfaceMap.criticalityValue', { value: businessLabel(selectedLink.criticality) })}</Typography>
                     <Typography variant="body2">{t('pages.interfaceMap.route', { value: routeTypeLabel(t, selectedLink.integrationRouteType) || '-' })}</Typography>

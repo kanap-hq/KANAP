@@ -401,10 +401,13 @@ describe('LegInventoryTab', () => {
     const confirm = await screen.findByRole('dialog', { name: 'Delete the half-interface' });
     expect(await within(confirm).findByText('The half-interface Orders is deleted.')).toBeInTheDocument();
     expect(mocks.preview).toHaveBeenCalledWith({ operation: 'delete_shared_leg', shared_leg_id: ORDERS }, expect.anything());
+    const cardReads = () => get.mock.calls.filter(([url]) => String(url).startsWith(`/interface-shared-legs/${ORDERS}`));
+    const before = cardReads();
     fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(mocks.apply).toHaveBeenCalledWith({ operation: 'delete_shared_leg', shared_leg_id: ORDERS }, 'fp-1'));
     await waitFor(() => expect(inventoryReads()).toBe(2));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(cardReads()).toEqual(before);
     expect(document.body.textContent).not.toMatch(UUID);
   });
 

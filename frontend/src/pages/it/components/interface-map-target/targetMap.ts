@@ -189,7 +189,9 @@ export function buildTargetTechnicalGraph(t: TFunction, data: TargetMapResponse)
   const routes = new Map<string, Set<string>>();
   for (const edge of edges) {
     for (const end of [edge.source_deployment_id, edge.target_deployment_id]) {
-      routes.set(end, new Set([...(routes.get(end) ?? []), ...edge.usages.map((usage) => usage.interface_id)]));
+      const ids = routes.get(end) ?? new Set<string>();
+      for (const usage of edge.usages) ids.add(usage.interface_id);
+      routes.set(end, ids);
     }
   }
   const nodes: MapGraphNode[] = deployments.map((deployment) => {

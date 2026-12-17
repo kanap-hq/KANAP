@@ -1025,6 +1025,8 @@
     "interfaceMap": {
       "unavailable": "Diese Schnittstelle ist nicht verfügbar.",
       "filtered": "Die aktuellen Filter blenden {{ref}} aus.",
+      "bindingFiltered": "Die aktuellen Filter blenden diese Bindung von {{ref}} aus.",
+      "bindingMissing": "Diese Bindung ist für {{ref}} nicht mehr verfügbar.",
       "noBindings": "Für {{ref}} ist noch keine Umgebungsbindung gespeichert.",
       "title": "Schnittstellenkarte",
       "company": "Unternehmen",
