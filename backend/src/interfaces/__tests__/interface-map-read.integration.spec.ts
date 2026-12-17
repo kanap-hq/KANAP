@@ -81,6 +81,24 @@ async function mixedEnvironments(runner: QueryRunner) {
   const prod = await map(runner, w.tenantId, { environment: 'prod' });
   assert.deepEqual(instances(prod), [[w.labRoute.id, [w.labProd.id]]]);
   assert.deepEqual(prod.interfaces[0].instances[0].used_environments, ['prod']);
+
+  // Each usage carries its effective endpoints and job name: a shared usage its configuration's, a private one its own.
+  await runner.query(`UPDATE interface_shared_configs SET source_endpoint = 'sftp://records/out', target_endpoint = 'mq://hub/in',
+    env_job_name = 'MOVE_01' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.common]);
+  await runner.query(`UPDATE interface_bindings SET target_endpoint = 'https://warehouse/stock' WHERE tenant_id = $1 AND id = $2`,
+    [w.tenantId, w.inventory]);
+  const valued = await map(runner, w.tenantId, { environment: 'all' });
+  const values = (id: string) => {
+    const u = usages(valued).find((row) => row.id === id)!;
+    return [u.source_endpoint, u.target_endpoint, u.env_job_name];
+  };
+  for (const id of [w.labProd.extract, w.labQa.extract]) assert.deepEqual(values(id), ['sftp://records/out', 'mq://hub/in', 'MOVE_01']);
+  assert.deepEqual(values(w.inventory), [null, 'https://warehouse/stock', null]);
+  assert.deepEqual(values(w.labProd.load), [null, null, null]);
+  // Nothing more than these three values of the usage's technical fields.
+  assert.deepEqual(Object.keys(usages(valued)[0]).sort(), ['anomalies', 'cross_environment', 'env_job_name', 'environment', 'id',
+    'interface_id', 'interface_instance_id', 'interface_instance_name', 'interface_leg_id', 'leg_type', 'outside_interface_instance_environment',
+    'source_endpoint', 'source_environment', 'target_endpoint', 'target_environment']);
 }
 
 /** § 2.5: three relays, a passage between two of them only when a usage documents it. */

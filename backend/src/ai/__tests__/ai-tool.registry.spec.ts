@@ -1211,11 +1211,11 @@ async function testVulnerabilityStateToolFollowsTheRightAndTheFeed() {
 }
 
 /**
- * The interface write tools (an instance, a half-interface for all) need applications member and the interface model switch, as
+ * The interface write tools (an instance, a half-interface for all, a route) need applications member and the interface model switch, as
  * the Environments and Legs tabs; never on the MCP server.
  */
 async function testInterfaceInstanceToolFollowsTheRightAndTheSwitch() {
-  for (const toolName of ['change_interface_instances', 'change_interface_shared_definition']) await interfaceToolFollowsTheRightAndTheSwitch(toolName);
+  for (const toolName of ['change_interface_instances', 'change_interface_shared_definition', 'change_interface_route']) await interfaceToolFollowsTheRightAndTheSwitch(toolName);
 }
 
 async function interfaceToolFollowsTheRightAndTheSwitch(toolName: string) {

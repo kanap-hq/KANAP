@@ -203,15 +203,10 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
       toUpdate.push(next);
     }
 
+    // The effective values, as `listLegs` reads them: a leg on a shared definition gives the definition's.
+    const effectiveLegs = async () => ({ items: (await readEffectiveLegs(mg, tenantId, [interfaceId])).map(publicLeg) });
     if (toUpdate.length === 0) {
-      return {
-        items: legs.sort((a, b) => {
-          if (a.order_index === b.order_index) {
-            return a.created_at.getTime() - b.created_at.getTime();
-          }
-          return a.order_index - b.order_index;
-        }).map(publicLeg),
-      };
+      return effectiveLegs();
     }
 
     await legRepo.save(toUpdate);
@@ -240,7 +235,7 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
       },
       { manager: mg },
     );
-    return { items: updatedLegs.map(publicLeg) };
+    return effectiveLegs();
   }
 
   /**

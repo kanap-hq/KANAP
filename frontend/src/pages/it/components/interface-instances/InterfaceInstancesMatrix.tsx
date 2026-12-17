@@ -3,9 +3,11 @@ import { Box, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typograph
 import { useTranslation } from 'react-i18next';
 import { compareEnvironments, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
-import { getRoleLabel } from '../InterfaceBindingsMatrix';
+import { getRoleLabel } from '../../../../utils/interfaceBindingLabels';
 import InstanceSummary, { openedCellProps, openedCellSx, StatusText } from './InstanceSummary';
+import { OutOfRuleMark } from './OutOfRule';
 import UsageSummary from './UsageSummary';
+import { LinksLine, MissingConnectionMark, type CellLinks } from './UsageLinks';
 import type { InstanceUsage, InterfaceInstanceRow, InterfaceInstancesRead } from './types';
 
 export type InterfaceLegRow = InterfaceInstancesRead['legs'][number];
@@ -16,6 +18,8 @@ export type RenderGroupAction = (environment: string) => React.ReactNode;
 
 export type InterfaceInstancesMatrixProps = {
   data: InterfaceInstancesRead;
+  /** The network links of the cells; null while read or when the read failed. */
+  links?: CellLinks | null;
   /** The gestures on one instance, in its column header. */
   renderInstanceActions?: (instance: InterfaceInstanceRow) => React.ReactNode;
   renderCellAction?: RenderCellAction;
@@ -31,7 +35,7 @@ const smallSx = { fontSize: 12, lineHeight: 1.35 } as const;
 const stickySx = { position: 'sticky', left: 0, zIndex: 1, bgcolor: 'kanap.bg.primary', width: LEGS, minWidth: LEGS } as const;
 
 /** One column per interface instance, grouped by environment in the catalog's order; one row per leg, in the route's order. */
-export default function InterfaceInstancesMatrix({ data, renderInstanceActions, renderCellAction, renderGroupAction, openedInstanceId }: InterfaceInstancesMatrixProps) {
+export default function InterfaceInstancesMatrix({ data, links = null, renderInstanceActions, renderCellAction, renderGroupAction, openedInstanceId }: InterfaceInstancesMatrixProps) {
   const { t } = useTranslation(['it', 'common']);
   const legs = [...(data.legs ?? [])].sort((a, b) => a.order_index - b.order_index);
   const environments = [...new Set(data.instances.map((instance) => instance.environment))].sort(compareEnvironments);
@@ -82,11 +86,12 @@ export default function InterfaceInstancesMatrix({ data, renderInstanceActions, 
                   <TableCell key={instance.id} sx={{ verticalAlign: 'top' }}>
                     <Stack direction="row" spacing={0.5} alignItems="flex-start" justifyContent="space-between">
                       {usage
-                        ? <StatusText code={usage.status} />
+                        ? <Stack direction="row" spacing={0.5} alignItems="center" sx={{ minWidth: 0 }}><StatusText code={usage.status} /><OutOfRuleMark usage={usage} roleLabel={role} /><MissingConnectionMark usage={usage} links={links} /></Stack>
                         : <Typography sx={{ ...smallSx, color: 'kanap.text.tertiary' }}>{t('workspace.interface.instances.missingBinding')}</Typography>}
                       {renderCellAction?.(instance, leg, usage)}
                     </Stack>
                     {usage && <UsageSummary usage={usage} attachment={instance.environment} />}
+                    {usage && <LinksLine usage={usage} links={links} />}
                   </TableCell>
                 );
               })}

@@ -2341,7 +2341,16 @@
         "exportFailed": "No se pudo exportar el registro.",
         "exportTooLarge": "El registro tiene demasiadas filas para un solo archivo.",
         "exportGone": "Este middleware ya no existe.",
-        "exportForbidden": "Sus permisos no permiten exportar este registro."
+        "exportForbidden": "Sus permisos no permiten exportar este registro.",
+        "deleteConfiguration": {
+          "title": "Eliminar la configuración compartida",
+          "deletes": "La configuración compartida se elimina.",
+          "links_one": "{{count}} vínculo de red se elimina con ella.",
+          "links_other": "{{count}} vínculos de red se eliminan con ella.",
+          "deleteNamed": "Eliminar la configuración compartida {{path}}",
+          "inUse": "Esta configuración compartida ya está en uso. Primero haga independientes sus usos.",
+          "gone": "Esta configuración compartida ya no existe."
+        }
       }
     },
     "asset": {
@@ -3509,7 +3518,9 @@
             "removes": "El vínculo con {{name}} se quita para cada enlace que usa esta configuración.",
             "connectionGone": "Esta conexión ya no existe. Elija otra.",
             "refine": "Hay más conexiones que coinciden: afine la búsqueda.",
-            "searchFailed": "No se pudieron leer las conexiones."
+            "searchFailed": "No se pudieron leer las conexiones.",
+            "readRefused": "Su acceso no incluye las conexiones de red de este enlace.",
+            "writeRefused": "Su acceso no permite cambiar estas conexiones de red."
           },
           "blockers": {
             "INTERFACE_SHARING_BINDING_SHARED": "Este enlace ya usa una configuración compartida. Hágalo independiente primero.",
@@ -3913,6 +3924,7 @@
       "application": "Aplicación",
       "usages": "Usada por",
       "noUsage": "Ninguna interfaz usa esta media interfaz.",
+      "gone": "Esta media interfaz ya no existe.",
       "interfaceCount_one": "{{count}} interfaz",
       "interfaceCount_other": "{{count}} interfaces",
       "instanceCount_one": "{{count}} instancia",

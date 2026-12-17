@@ -66,6 +66,10 @@ export type TargetMapUsage = {
   target_environment: string | null;
   cross_environment: boolean | null;
   outside_interface_instance_environment: boolean | null;
+  /** Its effective values: a shared configuration's for a shared usage. */
+  source_endpoint: string | null;
+  target_endpoint: string | null;
+  env_job_name: string | null;
 };
 
 /** A real deployment at one end of a visible usage. */

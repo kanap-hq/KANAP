@@ -20,7 +20,9 @@ export type InterfaceMapOptions = {
 export type InterfaceMapUsage = Pick<EffectiveBinding,
   'id' | 'interface_id' | 'interface_instance_id' | 'interface_instance_name' | 'leg_type'
   | 'environment' | 'source_environment' | 'target_environment' | 'cross_environment'
-  | 'outside_interface_instance_environment' | 'anomalies'> & {
+  | 'outside_interface_instance_environment' | 'anomalies'
+  // Its effective technical values (a shared configuration's for a shared usage), as the historical map gave them.
+  | 'source_endpoint' | 'target_endpoint' | 'env_job_name'> & {
   /** Null when its leg no longer resolves. */
   interface_leg_id: string | null;
 };
@@ -122,6 +124,7 @@ function mapUsage(row: EffectiveBinding): InterfaceMapUsage {
     environment: safe.environment, source_environment: safe.source_environment, target_environment: safe.target_environment,
     cross_environment: safe.cross_environment, outside_interface_instance_environment: safe.outside_interface_instance_environment,
     anomalies: safe.anomalies,
+    source_endpoint: safe.source_endpoint, target_endpoint: safe.target_endpoint, env_job_name: safe.env_job_name,
   };
 }
 

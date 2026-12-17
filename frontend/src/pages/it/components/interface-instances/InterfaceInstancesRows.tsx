@@ -3,9 +3,12 @@ import { Box, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typograph
 import { useTranslation } from 'react-i18next';
 import MultiChoiceField from '../../../../components/fields/MultiChoiceField';
 import { compareEnvironments, environmentLabel } from '../../../../utils/applicationEnvironments';
+import { getRoleLabel } from '../../../../utils/interfaceBindingLabels';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import InstanceSummary, { openedCellProps, openedCellSx, StatusText } from './InstanceSummary';
+import { OutOfRuleMark } from './OutOfRule';
 import UsageSummary from './UsageSummary';
+import { LinksLine, MissingConnectionMark, type CellLinks } from './UsageLinks';
 import type { InstanceUsage, InterfaceInstanceRow, InterfaceInstancesRead } from './types';
 
 type Company = { id: string; name: string };
@@ -19,8 +22,10 @@ const filterSx = { width: 220 } as const;
 const topSx = { verticalAlign: 'top' } as const;
 
 /** The same instances as the matrix, one row per binding of the route, filtered by environment and by company. */
-export default function InterfaceInstancesRows({ data, filters, onFiltersChange, renderInstanceActions, renderRowAction, openedInstanceId }: {
+export default function InterfaceInstancesRows({ data, links = null, filters, onFiltersChange, renderInstanceActions, renderRowAction, openedInstanceId }: {
   data: InterfaceInstancesRead;
+  /** The network links of the cells; null while read or when the read failed. */
+  links?: CellLinks | null;
   filters: InstanceRowFilters;
   onFiltersChange: (next: InstanceRowFilters) => void;
   /** The gestures on one instance, in its cell. */
@@ -31,6 +36,7 @@ export default function InterfaceInstancesRows({ data, filters, onFiltersChange,
 }) {
   const { t } = useTranslation(['it', 'common']);
   const base = 'workspace.interface.instances';
+  const role = (code: string) => getRoleLabel(t, code, data.source_application_name, data.target_application_name);
   const environmentOptions = [...new Set(data.instances.map((row) => row.environment))].sort(compareEnvironments);
   const companyOptions = [...new Map(data.instances.flatMap((row) => row.effective_companies).map((company) => [company.id, company])).values()].sort(byName);
   const chosen = new Set(filters.companies.map((company) => company.id));
@@ -84,10 +90,10 @@ export default function InterfaceInstancesRows({ data, filters, onFiltersChange,
                 </>
               )}
               <TableCell sx={topSx}>{legTypeLabel(t, usage.leg_type)}</TableCell>
-              <TableCell sx={topSx}><UsageSummary usage={usage} attachment={instance.environment} /></TableCell>
+              <TableCell sx={topSx}><UsageSummary usage={usage} attachment={instance.environment} /><LinksLine usage={usage} links={links} /></TableCell>
               <TableCell sx={topSx}>
                 <Stack direction="row" spacing={0.5} alignItems="flex-start" justifyContent="space-between">
-                  <StatusText code={usage.status} />
+                  <Stack direction="row" spacing={0.5} alignItems="center" sx={{ minWidth: 0 }}><StatusText code={usage.status} /><OutOfRuleMark usage={usage} roleLabel={role} /><MissingConnectionMark usage={usage} links={links} /></Stack>
                   {renderRowAction?.(instance, usage)}
                 </Stack>
               </TableCell>
