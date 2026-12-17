@@ -18,7 +18,7 @@ import {
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mutation-support.service';
 import {
-  applyInterfaceChange, assertInterfaceTargetModel, interfaceBlockerSentence, interfaceChangeReader, previewInterfaceChange, readCardDeployments,
+  applyInterfaceChange, assertInterfaceTargetModel, canNameInterfaceConnections, interfaceBlockerSentence, interfaceChangeReader, previewInterfaceChange, readCardDeployments,
   readRightInterfaceCard, readRiskModeReturns, staleInterfaceCard, type ResolvedDeployment,
 } from '../ai-interface-change';
 import { readInterfaceInstanceTitles } from '../ai-interface-instance-titles';
@@ -125,7 +125,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
     const { manager, tenantId } = context;
     const rights: Rights = {
       companies: await this.policy.canReadEntityType(context, 'companies', manager),
-      connections: await this.policy.canReadEntityType(context, 'connections', manager),
+      connections: await canNameInterfaceConnections(this.policy, context, reader),
     };
     const intf = await this.records.resolveRecordReference(context, 'interfaces', input.interface);
     const now = await readRoute(context, intf.id);
@@ -307,7 +307,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
           : preview.status === 'failed' ? preview.error_message || 'Route change failed.' : `Route change ${preview.status}.`);
     return {
       target: { entity_type: 'interfaces', entity_id: preview.target_entity_id, ref: card.interface_ref, title: card.interface_title },
-      changes: { interface_route: { label: INTERFACE_CARD_LABELS.route[language], from: null, to: text, format: 'markdown' } },
+      changes: { interface_route: { label: INTERFACE_CARD_LABELS.route[language], from: null, to: errorMessage && refusal?.kind === 'read_right' ? errorMessage : text, format: 'markdown' } },
       summary, ...(errorMessage ? { errorMessage } : {}),
     };
   }
@@ -352,7 +352,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
     }
     const companies = card.facts.bindings.rows.some((row) => [row.source, row.target].some((end) => !end.alone && !!end.companies?.length));
     if ((companies && !await this.policy.canReadEntityType(context, 'companies', context.manager))
-        || (card.facts.unlinked.names?.length && !await this.policy.canReadEntityType(context, 'connections', context.manager))) throw readRightInterfaceCard();
+        || (card.facts.unlinked.names?.length && !await canNameInterfaceConnections(this.policy, context))) throw readRightInterfaceCard();
     if (stable(await this.facts(context, card, fresh)) !== stable(card.facts)) throw staleInterfaceCard();
   }
 }

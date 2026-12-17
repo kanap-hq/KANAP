@@ -202,6 +202,54 @@ async function detachWindow(order: 'screen' | 'approval') {
   });
 }
 
+// The same private cell, at the same time. The first approval writes. The second card or its preparation
+// has to notice the change of attachment or sharing after the wait, even if the selected id is still valid.
+async function moveAndShare(order: 'share' | 'move' | 'prepare') {
+  await withRace(`moving-${order}`, async (race) => {
+    const { tenantId } = race;
+    const w = await world(race);
+    const instances: Operation = app.get(require('../mutation/operations/change-interface-instances.ai-mutation-operation')
+      .ChangeInterfaceInstancesAiMutationOperation, { strict: false });
+    const ctx = (manager: EntityManager) => context(tenantId, w.userId, manager);
+    const move = { action: 'update_instance', interface: w.c.ref, environment: 'prod', new_environment: 'qa' };
+    const share = { action: 'promote_binding', interface: w.c.ref, leg: 'extract', environment: 'prod' };
+    const { binding, moving, sharing } = await race.seedWith(async (runner) => {
+      const flow = await one(runner, `INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle)
+        VALUES ($1, $2, 'prod', 'active') RETURNING id`, [tenantId, w.c.id]);
+      const binding = await one(runner, `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id,
+          environment, source_instance_id, target_instance_id, status)
+        SELECT $1,$2,$3,l.id,'prod',$4,$5,'active' FROM interface_legs l
+          WHERE l.tenant_id = $1 AND l.interface_id = $2 AND l.leg_type = 'extract' RETURNING id`, [tenantId, w.c.id, flow, w.ends.erp, w.ends.hub]);
+      const card = async (target: Operation, input: unknown) => {
+        const prepared = await target.prepareCreatePreview(ctx(runner.manager), input);
+        return { id: randomUUID(), target_entity_id: prepared.targetEntityId, mutation_input: prepared.mutationInput,
+          current_values: prepared.currentValues, error_message: null };
+      };
+      return { binding, moving: await card(instances, move), sharing: await card(operation, share) };
+    });
+    const first = await race.open('first');
+    const second = await race.open('second');
+    const approveMove = (manager: EntityManager) => instances.executePreview(ctx(manager), moving);
+    const approveShare = (manager: EntityManager) => operation.executePreview(ctx(manager), sharing);
+    const prepareMove = (manager: EntityManager) => instances.prepareCreatePreview(ctx(manager), move);
+    const next = order === 'share' ? approveMove : order === 'move' ? approveShare : prepareMove;
+    const gate = race.gate(first, { label: 'interface locked', when: 'after', match: sql.lockOn('interfaces') });
+    const a = race.start(first, order === 'share' ? approveShare : approveMove);
+    assert.equal(await progress(a, { party: first, gate }), 'gated');
+    const b = race.start(second, next);
+    assert.equal(await progress(b, { party: second }), 'blocked');
+    gate.release();
+    const [done, last] = await Promise.all([settle(a), settle(b)]);
+    assertSucceeded(done, 'first');
+    assert.ok(!last.ok && (order === 'prepare'
+      ? last.error instanceof Error && /changed meanwhile/.test(last.error.message) : last.error instanceof refusal), describe(last));
+    assert.deepEqual(await race.read('SELECT environment, shared_config_id IS NOT NULL AS shared FROM interface_bindings WHERE tenant_id = $1 AND id = $2',
+      [tenantId, binding]), [{ environment: order === 'share' ? 'prod' : 'qa', shared: order === 'share' }]);
+    assert.deepEqual(await race.read("SELECT DISTINCT source_ref::text AS id FROM audit_log WHERE tenant_id = $1 AND source = 'ai_chat'",
+      [tenantId]), [{ id: order === 'share' ? sharing.id : moving.id }]);
+  });
+}
+
 void (async () => {
   const { AppModule } = require('../../app.module');
   const { Features } = require('../../config/features');
@@ -214,6 +262,9 @@ void (async () => {
   Features.INTERFACE_TARGET_MODEL = true;
   try {
     await runRaceSpecs('AI interface sharing approval races', [
+      ['a move waiting for a promotion cannot apply', () => moveAndShare('share')],
+      ['a promotion waiting for a move cannot apply', () => moveAndShare('move')],
+      ['a move prepared during a move is refused after the wait', () => moveAndShare('prepare')],
       ['two approvals on two interfaces taking one half-interface, A first: no deadlock', () => crossed('a')],
       ['the same, B first: no deadlock', () => crossed('b')],
       ['the relay of a leg moved on another connection between a promote card and its approval: refused', movedRelay],

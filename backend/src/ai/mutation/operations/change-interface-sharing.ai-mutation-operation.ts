@@ -20,8 +20,8 @@ import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mutation-support.service';
 import { readSharedConfigUsages } from '../ai-delete-mutation-support.service';
 import {
-  applyInterfaceChange, assertInterfaceTargetModel, assertNoUnparentedBinding, interfaceChangeReader, interfaceReferenceOrder, pickAttachmentInstance, previewInterfaceChange,
-  readAttachmentTitles, readCardDeployments, readRightInterfaceCard, readRiskModeReturns, resolveInterfaceDeployments, staleInterfaceCard,
+  applyInterfaceChange, assertInterfaceTargetModel, canNameInterfaceConnections, assertNoUnparentedBinding, interfaceChangeReader, interfaceReferenceOrder, pickAttachmentInstance, previewInterfaceChange,
+  readAttachmentTitles, readCardDeployments, readInstanceFacts, readRightInterfaceCard, readRiskModeReturns, resolveInterfaceDeployments, staleInterfaceCard,
   type ResolvedDeployment,
 } from '../ai-interface-change';
 import { readInterfaceInstanceTitles } from '../ai-interface-instance-titles';
@@ -29,10 +29,10 @@ import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationP
 import { END } from './change-interface-instances.ai-mutation-operation';
 
 const TOOL = 'change_interface_sharing';
-const ACTIONS = ['promote_leg', 'attach_leg', 'attach_binding', 'detach_binding', 'detach_leg'] as const;
+const ACTIONS = ['promote_leg', 'promote_binding', 'attach_leg', 'attach_binding', 'detach_binding', 'detach_leg'] as const;
 /** The fields of each action besides `action`, `interface` and `leg`: any other is refused, so the card is the whole request. */
 const FIELDS: Record<InterfaceSharingAction, string[]> = {
-  promote_leg: ['name'], attach_leg: ['half_interface', 'middleware'], attach_binding: ['environment', 'instance', 'source', 'target'],
+  promote_leg: ['name'], promote_binding: ['environment', 'instance'], attach_leg: ['half_interface', 'middleware'], attach_binding: ['environment', 'instance', 'source', 'target'],
   detach_binding: ['environment', 'instance'], detach_leg: [],
 };
 /** The values a card names from a catalog of the settings; the others are said as stored. */
@@ -46,6 +46,7 @@ const SCREEN = 'on the Environments tab of the interface; nothing was prepared.'
 
 export const ChangeInterfaceSharingInputSchema = z.object({
   action: z.enum(ACTIONS).describe('promote_leg: share a private leg as a new half-interface. attach_leg: make a private leg use an existing half-interface. '
+    + 'promote_binding: share the saved private configuration of one binding on a leg that already uses a half-interface. '
     + 'attach_binding: make a binding of an instance (or its empty cell) use a shared configuration of the half-interface of its leg. '
     + 'detach_binding: make a binding of an instance independent of its shared configuration. detach_leg: make a leg independent of its half-interface, with its bindings.'),
   interface: z.string().trim().min(1).describe('The interface: its INT-n reference or its exact name.'),
@@ -54,9 +55,9 @@ export const ChangeInterfaceSharingInputSchema = z.object({
     .describe('promote_leg: the name of the new half-interface. Left out: "<from> → <to> · <interface>", when the interface declares one middleware.'),
   half_interface: z.string().trim().min(1).optional().describe('attach_leg: the half-interface, by its exact name.'),
   middleware: z.string().trim().min(1).optional().describe('attach_leg: its middleware (APP-n or name), only when several half-interfaces have that name.'),
-  environment: z.enum(ENVIRONMENTS).optional().describe('attach_binding, detach_binding: the environment of the instance (its attachment).'),
+  environment: z.enum(ENVIRONMENTS).optional().describe('promote_binding, attach_binding, detach_binding: the environment of the instance (its attachment).'),
   instance: z.string().trim().min(1).optional()
-    .describe('attach_binding, detach_binding: the instance by its name or title ("No name 2"), only when its environment has several.'),
+    .describe('promote_binding, attach_binding, detach_binding: the instance by its name or title ("No name 2"), only when its environment has several.'),
   source: END.optional().describe('attach_binding: the source deployment of the shared configuration.'),
   target: END.optional().describe('attach_binding: the target deployment of the shared configuration.'),
 }).strict();
@@ -75,6 +76,7 @@ type Facts = {
   instance?: Title | null; config?: { name: string; source: ResolvedDeployment | null; target: ResolvedDeployment | null; status: Value } | null;
   /** detach: the values kept as own, the bindings that leave their configuration, the links copied, the shared resources left behind. */
   kept?: Array<{ field: string; value: Value }>; leaving?: Array<{ instance: Title | null; source: ResolvedDeployment | null; target: ResolvedDeployment | null; status: Value; links: Links }>;
+  moved?: number; titles?: Awaited<ReturnType<typeof readAttachmentTitles>>;
   copied?: Links; sharing?: Pick<AiInterfaceDeleteSharing, 'configs_kept' | 'configs_unused' | 'legs_unused'>;
   binding?: boolean; cells?: number; lost?: string[]; links?: { removed: Links; kept: Links; lost: Links; notes: boolean; serve: Links }; manual?: number; gaps?: { cross: boolean; outside: boolean };
 };
@@ -90,19 +92,19 @@ type StoredRefusal = { kind: 'stale' | 'right' | 'read_right' | InterfaceRefusal
 export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOperation<Input> {
   readonly toolName = TOOL;
   readonly description = 'Create a preview to share a leg of an interface between interfaces, as the Environments tab of the interface does: share a private '
-    + 'extract or load as a new half-interface, attach it to an existing half-interface, make a binding use a shared configuration, or make a binding or a leg '
+    + 'extract or load as a new half-interface, attach it to an existing half-interface, share an existing binding’s configuration, make a binding use a shared configuration, or make a binding or a leg '
     + 'independent again. '
     + 'Requires explicit user approval before execution.';
   readonly inputSchema = ChangeInterfaceSharingInputSchema;
   readonly inputSummary = {
-    action: 'promote_leg, attach_leg, attach_binding, detach_binding or detach_leg.',
+    action: 'promote_leg, promote_binding, attach_leg, attach_binding, detach_binding or detach_leg.',
     interface: 'INT-n reference or exact name.',
     leg: 'extract or load.',
     name: 'promote_leg: the new half-interface\'s name; left out, the screen\'s when the interface declares one middleware.',
     half_interface: 'attach_leg: the half-interface by its exact name.',
     middleware: 'attach_leg: its middleware, only when several half-interfaces have that name.',
-    environment: 'attach_binding, detach_binding: the environment of the instance.',
-    instance: 'attach_binding, detach_binding: the instance by its name or title, only when the environment has several.',
+    environment: 'promote_binding, attach_binding, detach_binding: the environment of the instance.',
+    instance: 'promote_binding, attach_binding, detach_binding: the instance by its name or title, only when the environment has several.',
     source: 'attach_binding: the configuration\'s source deployment (application, optional environment, deployment name or label, or company).',
     target: 'attach_binding: the configuration\'s target deployment, as source.',
   };
@@ -114,6 +116,8 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     prompt_hint: 'Use `change_interface_sharing` to share a leg between interfaces ("partage l\'extraction de INT-4", "rattache le chargement de INT-5 à la '
       + 'demi-interface X", "fais employer à la liaison QA la configuration partagée"): `promote_leg` makes a private extract or load a new half-interface '
       + '(its bindings stay private); `attach_leg` makes it use an existing half-interface, named by its exact name (its middleware only when two have that name); '
+      + '`promote_binding` shares the existing private configuration of a binding on a half-interface, moving its network links with it. '
+      + 'Name the instance by its environment and, if several, its name or title ("No name 2"). '
       + '`attach_binding` makes the binding of an instance on a shared leg (or its empty cell) use a shared configuration of that half-interface, named by its '
       + 'two deployments as in `change_interface_instances`. `detach_binding` (the instance by its environment) and `detach_leg` make a binding or a leg '
       + 'independent again: they keep their values and get copies of the network links; the shared ones stay for the others. Never ask the person for an id. '
@@ -140,7 +144,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     if (extra) throw new BadRequestException(`${input.action} does not take ${extra}.`);
     const rights: Rights = {
       companies: await this.policy.canReadEntityType(context, 'companies', context.manager),
-      connections: await this.policy.canReadEntityType(context, 'connections', context.manager),
+      connections: input.action !== 'promote_binding' && await canNameInterfaceConnections(this.policy, context, reader),
     };
     const { manager, tenantId } = context;
     const intf = await this.records.resolveRecordReference(context, 'interfaces', input.interface);
@@ -149,6 +153,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     if (legs.length !== 1) throw new BadRequestException(legs.length ? `${intf.label} has ${legs.length} ${input.leg} legs: share them ${SCREEN}` : `${intf.label} has no ${input.leg} leg.`);
     const leg = legs[0];
     const base: Base = { action: input.action, interface_id: intf.id, leg_id: leg.id, leg: input.leg };
+    let titles: Facts['titles'];
     let ends: ResolvedDeployment[] = [];
     if (input.action === 'promote_leg') {
       const [names] = await manager.query(
@@ -172,16 +177,16 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
           ? ' and the two deployments of the shared configuration (source and target)' : ''}.`);
       }
       if (!leg.shared_leg_id) {
-        throw new BadRequestException(`The ${input.leg} leg of ${intf.label} does not use a half-interface: ${input.action === 'attach_binding'
+        throw new BadRequestException(`The ${input.leg} leg of ${intf.label} does not use a half-interface: ${input.action !== 'detach_binding'
           ? 'share it or attach it to one first' : 'its bindings are already independent'}.`);
       }
-      const titles = await readAttachmentTitles(context, intf.id, input.environment);
+      titles = await readAttachmentTitles(context, intf.id, input.environment);
       base.instance_id = pickAttachmentInstance(titles, input.instance, `${intf.label} in ${input.environment}`).id;
       const cells: Array<{ id: string }> = await manager.query('SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_instance_id = $2 AND interface_leg_id = $3',
         [tenantId, base.instance_id, leg.id]);
       if (cells.length > 1) throw new BadRequestException(`This instance has ${cells.length} ${input.leg} bindings: change them ${SCREEN}`);
       base.binding_id = cells[0]?.id ?? null;
-      if (input.action === 'detach_binding') {
+      if (input.action !== 'attach_binding') {
         if (!base.binding_id) throw new BadRequestException(`This instance has no ${input.leg} binding.`);
       } else {
         ends = await resolveInterfaceDeployments(context, this.records, rights.companies, [input.source!, input.target!], input.environment);
@@ -200,6 +205,11 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     const preview = await previewInterfaceChange(this.changes, reader, context, commandOf(base), endOf) as unknown as InterfaceSharingChangePreview;
     // A gesture that would change nothing (a leg or a binding already shared) is a blocker of the preview: no card says "changed".
     const facts = await this.facts(context, base, preview, rights);
+    if (input.action === 'promote_binding' && (facts.instance?.environment !== input.environment
+      || facts.legs !== 1 || facts.leg_shared !== leg.shared_leg_id || stable(facts.titles) !== stable(titles)
+      || (await this.records.resolveRecordReference(context, 'interfaces', intf.id)).label !== intf.label)) {
+      throw new BadRequestException('The instance changed meanwhile: prepare the card again.');
+    }
     return {
       targetEntityType: 'interfaces',
       targetEntityId: intf.id,
@@ -254,6 +264,21 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     const titles = await readInterfaceInstanceTitles(manager, tenantId, [base.interface_id]);
     const title = ({ environment, name, unnamed }: { environment: string; name: string | null; unnamed?: number }): Title =>
       ({ environment, name, ...(unnamed === undefined ? {} : { unnamed }) });
+    if (base.action === 'promote_binding') {
+      // Only this saved cell moves. The screen counts the moved links from the command's preview.
+      const owner = titles.get(base.instance_id!);
+      const leg = legs.find((row) => row.id === base.leg_id);
+      const cell = (await readInstanceFacts(context, base.interface_id, base.instance_id!, { ...rights, connections: false }))?.bindings
+        .find((row) => row.id === base.binding_id && row.leg_id === base.leg_id);
+      const affected = preview.scope.interface_instances;
+      if (!cell || !owner || !leg?.shared_leg_id || affected.length !== 1 || affected[0].id !== base.instance_id
+        || affected[0].environment !== owner.environment || preview.blockers.length) throw staleInterfaceCard();
+      const count = preview.updates.filter((item) => item.table === 'interface_connection_links').length;
+      if (count !== cell.links) throw staleInterfaceCard();
+      return { ...facts, instance: title(owner), titles: await readAttachmentTitles(context, base.interface_id, owner.environment),
+        config: { name: leg.shared_leg_name ?? '', source: cell.source, target: cell.target, status: null },
+        moved: count };
+    }
     const otherIds = preview.scope.interface_ids.filter((id) => id !== base.interface_id);
     const others: string[] = (await manager.query(
       `SELECT concat_ws(' - ', interface_reference, name) AS label FROM interfaces WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY ${interfaceReferenceOrder()} LIMIT $3`,
@@ -391,7 +416,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
       differences: (facts.differences ?? []).map((row) => ({ field: interfaceSharingFieldText(language, row.field), before: valueText(row.before), after: valueText(row.after) })),
       lost: (facts.lost ?? []).map((field) => interfaceSharingFieldText(language, field)), links: facts.links, manual: facts.manual, gaps: facts.gaps,
       ...(facts.instances ? { instances: facts.instances.map((row) => interfaceInstanceTitleText(language, env(row.environment), row)) } : {}),
-      others: facts.others, confirm: facts.confirm,
+      others: facts.others, confirm: facts.confirm, moved: facts.moved,
       ...(facts.kept ? { kept: facts.kept.map((row) => ({ field: interfaceSharingFieldText(language, row.field), value: valueText(row.value) ?? '' })) } : {}),
       ...(facts.leaving && card.action === 'detach_leg' ? { leaving: facts.leaving.map((row) => ({
         instance: row.instance ? interfaceInstanceTitleText(language, env(row.instance.environment), row.instance) : '?',
@@ -410,7 +435,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
           : preview.status === 'failed' ? preview.error_message || 'Interface sharing preview failed.' : `Interface sharing preview ${preview.status}.`);
     return {
       target: { entity_type: 'interfaces', entity_id: preview.target_entity_id, ref: card.interface_ref, title: card.interface_title },
-      changes: { interface_sharing: { label: INTERFACE_CARD_LABELS.sharing[language], from: null, to: text, format: 'markdown' } },
+      changes: { interface_sharing: { label: INTERFACE_CARD_LABELS.sharing[language], from: null, to: errorMessage && refusal?.kind === 'read_right' ? errorMessage : text, format: 'markdown' } },
       summary, ...(errorMessage ? { errorMessage } : {}),
     };
   }
@@ -434,13 +459,18 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     if (stable(command) !== stable(commandOf(card))) throw staleInterfaceCard();
     const fresh = await this.changes.preview({ command }, reader, { manager: context.manager }) as InterfaceSharingChangePreview;
     await assertNoUnparentedBinding(context, card.interface_id, false);
+    if (card.action === 'promote_binding') {
+      const current = await this.records.resolveRecordReference(context, 'interfaces', card.interface_id);
+      if (current.label !== card.interface_title || current.id !== preview.target_entity_id) throw staleInterfaceCard();
+    }
     const { facts, rights } = card;
     const ends = [facts.config?.source, facts.config?.target, ...(facts.differences ?? []).flatMap((row) => [row.before, row.after])
       .map((value) => (value && 'end' in value ? value.end : null)), ...(facts.leaving ?? []).flatMap((row) => [row.source, row.target])];
     const companies = ends.some((end) => !!end && !end.alone && !!end.companies?.length);
-    const connections = [facts.links?.removed, facts.links?.serve, facts.copied].some((row) => !!row?.names?.length);
+    const connections = [facts.links?.removed, facts.links?.serve, facts.copied].some((row) => !!row?.names?.length)
+      || facts.leaving?.some((row) => !!row.links.names?.length);
     if ((companies && !await this.policy.canReadEntityType(context, 'companies', context.manager))
-        || (connections && !await this.policy.canReadEntityType(context, 'connections', context.manager))) throw readRightInterfaceCard();
+        || (connections && !await canNameInterfaceConnections(this.policy, context))) throw readRightInterfaceCard();
     if (stable(await this.facts(context, card, fresh, rights)) !== stable(facts)) throw staleInterfaceCard();
   }
 }
@@ -452,6 +482,7 @@ function commandOf(base: Base): Record<string, unknown> {
     case 'attach_leg': return { operation: 'attach_leg', interface_leg_id: base.leg_id, shared_leg_id: base.definition_id };
     case 'attach_binding': return { operation: 'attach_binding', shared_config_id: base.config_id,
       ...(base.binding_id ? { interface_binding_id: base.binding_id } : { interface_instance_id: base.instance_id, interface_leg_id: base.leg_id }) };
+    case 'promote_binding': return { operation: 'promote_binding', interface_binding_id: base.binding_id };
     case 'detach_binding': return { operation: 'detach_binding', interface_binding_id: base.binding_id };
     case 'detach_leg': return { operation: 'detach_leg', interface_leg_id: base.leg_id };
   }

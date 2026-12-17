@@ -22,7 +22,7 @@ import {
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mutation-support.service';
 import {
-  applyInterfaceChange, assertInterfaceTargetModel, interfaceChangeReader, interfaceReferenceOrder, previewInterfaceChange, readCardDeployments, readRightInterfaceCard,
+  applyInterfaceChange, assertInterfaceTargetModel, canNameInterfaceConnections, interfaceChangeReader, interfaceReferenceOrder, previewInterfaceChange, readCardDeployments, readRightInterfaceCard,
   readRiskModeReturns, resolveInterfaceDeployments, staleInterfaceCard, type ResolvedDeployment,
 } from '../ai-interface-change';
 import { readInterfaceInstanceTitles } from '../ai-interface-instance-titles';
@@ -187,7 +187,7 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
     const { manager, tenantId } = context;
     const rights: Rights = {
       companies: await this.policy.canReadEntityType(context, 'companies', manager),
-      connections: await this.policy.canReadEntityType(context, 'connections', manager),
+      connections: await canNameInterfaceConnections(this.policy, context, reader),
     };
     // The screen shows and changes a configuration's network links with the right on Infrastructure only.
     if (input.action.endsWith('_link') && !rights.connections) {
@@ -496,7 +496,7 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
           : preview.status === 'failed' ? preview.error_message || `${what} failed.` : `${what} ${preview.status}.`);
     return {
       target: { entity_type: 'applications', entity_id: preview.target_entity_id, ref: card.middleware_ref, title: card.middleware_title },
-      changes: { interface_shared_definition: { label: INTERFACE_CARD_LABELS[card.action.endsWith('_leg') ? 'leg' : 'config'][language], from: null, to: text, format: 'markdown' } },
+      changes: { interface_shared_definition: { label: INTERFACE_CARD_LABELS[card.action.endsWith('_leg') ? 'leg' : 'config'][language], from: null, to: errorMessage && refusal?.kind === 'read_right' ? errorMessage : text, format: 'markdown' } },
       summary, ...(errorMessage ? { errorMessage } : {}),
     };
   }
@@ -524,7 +524,7 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
       ...(facts.differences ?? []).flatMap((row) => [row.before, row.after]).map((value) => (value && 'end' in value ? value.end : null))];
     const companies = ends.some((end) => !!end && !end.alone && !!end.companies?.length);
     if ((companies && !await this.policy.canReadEntityType(context, 'companies', context.manager))
-        || ((facts.links?.names?.length || facts.link) && !await this.policy.canReadEntityType(context, 'connections', context.manager))) throw readRightInterfaceCard();
+        || ((facts.links?.names?.length || facts.link) && !await canNameInterfaceConnections(this.policy, context))) throw readRightInterfaceCard();
     const now = await this.facts(context, card, fresh, rights);
     // A homonym created since the card: said so, the tool could no longer tell them apart.
     if (now.homonyms) {

@@ -457,7 +457,8 @@ async function testRights(harness: Harness) {
   await withSeed(harness, async (runner, seed) => {
     await sharedWorld(harness, runner, seed);
     const input = { action: 'attach_leg', interface: seed.c.ref, leg: 'extract', half_interface: 'ERP extract' };
-    const detaching = [{ action: 'detach_binding', interface: seed.a.ref, leg: 'extract', environment: 'prod' }, { action: 'detach_leg', interface: seed.a.ref, leg: 'extract' }];
+    const detaching = [{ action: 'promote_binding', interface: seed.b.ref, leg: 'extract', environment: 'prod' },
+      { action: 'detach_binding', interface: seed.a.ref, leg: 'extract', environment: 'prod' }, { action: 'detach_leg', interface: seed.a.ref, leg: 'extract' }];
     // Neither a card nor a name: the reader by the policy, the restricted contributor by the commands' author check, before any name is read.
     for (const [user, refusal] of [[seed.users.reader, /^You need the right to /], [seed.users.contributor, 'You do not have the rights for this action.']] as const) {
       const ctx = context(seed, runner, user);
@@ -505,13 +506,24 @@ async function testRights(harness: Harness) {
     const full = context(seed, runner, seed.users.full);
     const named = await card(harness, full, input);
     assert.match(textOf(named), /removed \(all its own\): 1 \(CON-9 - Secret MQ\)/);
+    const namedLeg = await card(harness, full, detachLeg);
     const namedDetach = await card(harness, full, detachBinding);
     assert.match(textOf(namedDetach), /notes included: 1 \(CON-1 - Shared bus\)/);
     await runner.query(`DELETE FROM role_permissions WHERE tenant_id = $1 AND role_id = $2 AND resource = 'infrastructure'`, [seed.tenantId, seed.roles.full]);
+    // The person still reads Infrastructure, but only through Business Contributor. Cross reads forbid names.
+    await runner.query("INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1, $2, 'infrastructure', 'reader')",
+      [seed.tenantId, seed.roles.contributor]);
+    await runner.query('INSERT INTO user_roles (tenant_id, user_id, role_id, is_primary) VALUES ($1,$2,$3,false)',
+      [seed.tenantId, seed.users.full, seed.roles.contributor]);
+    assert.equal(await harness.policy.canReadEntityType(full, 'connections', runner.manager), true);
+    const limited = await card(harness, context(seed, runner, seed.users.full), input);
+    assert.doesNotMatch(textOf(limited), /Secret MQ|Shared bus/);
+    assert.doesNotMatch(JSON.stringify((await storedPreview(runner, limited.preview_id)).current_values), /Secret MQ|Shared bus/);
     const before = await state(runner, seed);
-    for (const preview of [named, namedDetach]) {
+    for (const preview of [named, namedDetach, namedLeg]) {
       const failed = await harness.previews.executePreview(full, preview.preview_id) as any;
       assert.deepEqual([failed.status, failed.error_message], ['failed', READ_RIGHT]);
+      assert.doesNotMatch(JSON.stringify(failed), /Shared bus|Secret MQ/);
     }
     assert.deepEqual(await state(runner, seed), before);
     // Two Prod deployments of ERP told apart only by a company: the member is refused without its name.
@@ -558,7 +570,9 @@ async function testSwitchOff(harness: Harness) {
   await withSeed(harness, async (runner, seed) => {
     await sharedWorld(harness, runner, seed);
     const ctx = context(seed, runner);
-    const inputs = [{ action: 'promote_leg', interface: seed.c.ref, leg: 'extract' }, { action: 'detach_binding', interface: seed.a.ref, leg: 'extract', environment: 'prod' },
+    await seedInstance(runner, seed, seed.b, 'prod', null, [extract]);
+    const inputs = [{ action: 'promote_binding', interface: seed.b.ref, leg: 'extract', environment: 'prod' },
+      { action: 'promote_leg', interface: seed.c.ref, leg: 'extract' }, { action: 'detach_binding', interface: seed.a.ref, leg: 'extract', environment: 'prod' },
       { action: 'detach_leg', interface: seed.a.ref, leg: 'extract' }];
     const previews = [];
     for (const input of inputs) previews.push(await card(harness, ctx, input));
@@ -719,6 +733,65 @@ async function testDetachDrift(harness: Harness) {
   });
 }
 
+async function testPromoteBinding(harness: Harness) {
+  await withSeed(harness, async (runner, seed) => {
+    const { tenantId } = seed;
+    const { config, definition } = await sharedWorld(harness, runner, seed);
+    const ctx = context(seed, runner);
+    await ensureConversation(ctx);
+    const [tool] = harness.tools.toToolJsonSchemas((await harness.tools.listAvailableTools(ctx)).filter((item: any) => item.name === TOOL));
+    assert.ok(tool.parameters.properties.action.enum.includes('promote_binding'));
+    const input = { action: 'promote_binding', interface: seed.b.ref, leg: 'extract', environment: 'prod' };
+    const north = await seedInstance(runner, seed, seed.b, 'prod', 'North', [extract]);
+    const south = await seedInstance(runner, seed, seed.b, 'prod', 'South', [extract]);
+    await seedInstance(runner, seed, seed.b, 'qa', 'Empty', [['load', 'hub:prod', 'warehouse:prod']]);
+    await rejects(() => harness.tools.execute(ctx, TOOL, input), /North.*South/);
+    await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, environment: 'qa' }), /has no extract binding/);
+    await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, source: { application: seed.apps.erp } }), /does not take source/);
+    await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, interface: seed.a.ref }), /This change cannot be made/);
+    await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, interface: seed.c.ref }), /does not use a half-interface/);
+    const promote = { ...input, instance: 'North' };
+    const secret = await one(runner, `INSERT INTO connections (tenant_id, connection_reference, name, topology)
+      VALUES ($1, 'CON-9', 'Secret MQ', 'server_to_server') RETURNING id`, [tenantId]);
+    const link = await one(runner, `INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id, notes)
+      VALUES ($1,$2,$3,'Quiet night') RETURNING id`, [tenantId, north.bindings.extract, secret]);
+    await runner.query("UPDATE interface_bindings SET source_endpoint = 'sftp://in' WHERE tenant_id = $1 AND id = $2", [tenantId, north.bindings.extract]);
+    const before = await state(runner, seed);
+    const reviewed = await card(harness, ctx, promote);
+    const stored = await storedPreview(runner, reviewed.preview_id);
+    assert.deepEqual(stored.mutation_input.command, { operation: 'promote_binding', interface_binding_id: north.bindings.extract });
+    assert.match(textOf(reviewed), /Network links moved with their notes: 1/);
+    assert.match(textOf(reviewed), /deployments, values and status/);
+    for (const [language, phrase] of [['en', 'new shared configuration'], ['fr', 'nouvelle configuration partagée'],
+      ['de', 'neue gemeinsame Konfiguration'], ['es', 'nueva configuración compartida']]) {
+      const shown = harness.operation.presentPreview(stored, language);
+      assert.ok(textOf(shown).includes(phrase));
+      assert.ok(textOf(shown).includes('ERP extract') && shown.summary.includes(seed.b.ref) && shown.summary.includes('North'));
+      assert.doesNotMatch(JSON.stringify(shown), /Secret MQ|CON-9|Quiet night|South|Shared bus/);
+    }
+    const full = await card(harness, context(seed, runner, seed.users.full), promote);
+    assert.doesNotMatch(JSON.stringify((await storedPreview(runner, full.preview_id)).current_values), /Secret MQ|CON-9|Quiet night/);
+    assert.deepEqual(await state(runner, seed), before);
+    await runner.query("UPDATE interface_connection_links SET notes = 'Another night' WHERE tenant_id = $1 AND id = $2", [tenantId, link]);
+    const stale = await harness.previews.executePreview(ctx, reviewed.preview_id);
+    assert.deepEqual([stale.status, stale.error_message], ['failed', STALE]);
+    assert.deepEqual(await state(runner, seed), before);
+    const next = await card(harness, ctx, promote);
+    const done = await harness.previews.executePreview(ctx, next.preview_id);
+    assert.equal(done.status, 'executed', done.error_message);
+    assert.deepEqual(await audited(runner, seed, next.preview_id), [
+      ['interface_bindings', 'update'], ['interface_connection_links', 'update'], ['interface_shared_configs', 'create']]);
+    const [row] = await runner.query(`SELECT c.id, c.shared_leg_id, c.source_endpoint, c.status, b.interface_instance_id, l.notes
+      FROM interface_bindings b JOIN interface_shared_configs c ON c.tenant_id = b.tenant_id AND c.id = b.shared_config_id
+      JOIN interface_connection_links l ON l.tenant_id = b.tenant_id AND l.shared_config_id = c.id
+      WHERE b.tenant_id = $1 AND b.id = $2 AND l.id = $3 AND l.interface_binding_id IS NULL`, [tenantId, north.bindings.extract, link]);
+    assert.notEqual(row.id, config);
+    assert.deepEqual(row, { id: row.id, shared_leg_id: definition, source_endpoint: 'sftp://in', status: 'active', interface_instance_id: north.instanceId, notes: 'Another night' });
+    assert.deepEqual(await runner.query('SELECT shared_config_id FROM interface_bindings WHERE tenant_id = $1 AND id = $2',
+      [tenantId, south.bindings.extract]), [{ shared_config_id: null }]);
+  });
+}
+
 /** The other interfaces named in the order of their reference's number (INT-2 before INT-10). */
 async function testOthersOrder(harness: Harness) {
   await withSeed(harness, async (runner, seed) => {
@@ -737,6 +810,7 @@ async function run() {
     await testEachGesture(harness);
     await testAmbiguityAndBlockers(harness);
     await testPromoteMiddleware(harness);
+    await testPromoteBinding(harness);
     await testDriftBetweenCardAndApproval(harness);
     await testRights(harness);
     await testCodedRefusals(harness);

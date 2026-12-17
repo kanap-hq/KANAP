@@ -7,6 +7,7 @@ import { Features } from '../../config/features';
 import type { InterfaceChangeBlocker, InterfaceInstanceChangePreview } from '../../interface-bindings/interface-instance-commands.service';
 import type { PathBindingEnvironments } from '../../interface-bindings/interface-path-rule';
 import type { InterfaceChangesService } from '../../interface-changes/interface-changes.service';
+import { readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
 import { readEffectiveLegs } from '../../interfaces/interface-usage-read';
 import type { InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
 import { aiDeploymentLabel, type AiDeploymentCardPieces } from '../ai-deployment-read';
@@ -42,6 +43,13 @@ export function assertInterfaceTargetModel(): void {
 export async function interfaceChangeReader(policy: AiPolicyService, context: AiExecutionContextWithManager): Promise<InterfaceUsageReader> {
   const access = await policy.effectiveAccess(context, context.manager);
   return { tenantId: context.tenantId, userId: context.userId, isAdmin: access.isAdmin, permissions: access.permissions };
+}
+
+/** A contributor may read some connections without being allowed to see them from an interface.
+ * At approval, after the locks, obtain a fresh reader as well as a fresh scope. */
+export async function canNameInterfaceConnections(policy: AiPolicyService, context: AiExecutionContextWithManager, reader?: InterfaceUsageReader) {
+  return await policy.canReadEntityType(context, 'connections', context.manager)
+    && (await readCrossReadAccess(context.manager, reader ?? await interfaceChangeReader(policy, context))).infrastructure;
 }
 
 /** What a card keeps of the server's preview to say, at its approval, what differs: each binding's environments. */
@@ -307,6 +315,8 @@ export function pickAttachmentInstance(rows: AttachmentInstance[], name: string 
   if (!matches.length) throw new NotFoundException(`${where} has no instance${name === undefined ? '' : ` named "${name}"`}.`);
   // Names that differ only by case or spaces: the exact name, spaces aside, tells them apart.
   const exact = name === undefined ? [] : matches.filter((row) => row.name?.trim() === name.trim());
+  // A real name may also be the translated title of an unnamed sibling.
+  if (matches.some(titled) && exact.length) throw new BadRequestException(`${where} has both a name and a title matching "${name}": rename one on the Environments tab of the interface; nothing was prepared.`);
   if (exact.length === 1) return exact[0];
   const named = matches.filter((row) => row.name);
   if (name !== undefined && named.length > 1 && new Set(named.map((row) => row.name!.trim())).size === 1) {

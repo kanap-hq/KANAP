@@ -56,6 +56,7 @@ type UserKey =
   | 'budgetMember'
   | 'limitedBudgetAdmin'
   | 'infraMember'
+  | 'infraOnly'
   | 'appsAdmin'
   | 'appsMember'
   | 'knowledgeAdmin'
@@ -172,6 +173,9 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     budgetMember: await user('BudgetMember', await role('Budget Member', { ai_chat: 'member', budget: 'member' })),
     limitedBudgetAdmin: await user('LimitedBudgetAdmin', await role('Limited Budget Administrator', {
       ai_chat: 'member', budget: 'admin',
+    })),
+    infraOnly: await user('InfraOnly', await role('Infrastructure only', {
+      ai_chat: 'member', infrastructure: 'member',
     })),
     infraMember: await user('InfraMember', await role('Infrastructure Member', {
       ai_chat: 'member', infrastructure: 'member', applications: 'reader', knowledge: 'reader',
@@ -957,6 +961,40 @@ async function testBudgetLineRefusals(h: Harness, runner: QueryRunner, s: Seed) 
 }
 
 async function testConnectionDelete(h: Harness, runner: QueryRunner, s: Seed) {
+  const restricted = ctx(runner, s, 'infraOnly');
+  const ask = { entity_type: 'connections', ref: 'CON-1' };
+  const fullRole = await insertId(runner,
+    "INSERT INTO roles (tenant_id, role_name, role_description) VALUES ($1, 'Full application reader', 'Reader')", [s.tenantId]);
+  await runner.query(
+    `INSERT INTO role_permissions (tenant_id, role_id, resource, level)
+     SELECT tenant_id, role_id, 'applications', 'reader' FROM users WHERE tenant_id = $1 AND id = $2
+     UNION ALL SELECT $1, $3, 'applications', 'reader'`, [s.tenantId, s.users.bc, fullRole]);
+  for (const contributor of [false, true]) {
+    if (contributor) {
+      await runner.query(
+        `INSERT INTO role_permissions (tenant_id, role_id, resource, level)
+         SELECT tenant_id, role_id, 'knowledge', 'reader' FROM users WHERE tenant_id = $1 AND id = $2`, [s.tenantId, restricted.userId]);
+      await runner.query(
+        `INSERT INTO user_roles (tenant_id, user_id, role_id, is_primary)
+         SELECT tenant_id, $3, role_id, false FROM users WHERE tenant_id = $1 AND id = $2`, [s.tenantId, s.users.bc, restricted.userId]);
+    }
+    const card = await h.previews.createPreview(restricted, 'delete_record', ask);
+    const text = String(card.changes.deletion.to);
+    assert.match(text, /Linked interfaces are hidden/);
+    assert.doesNotMatch(text, /Interfaces that will lose|Other links/);
+    assert.match(text, contributor ? /Links to documents: 1/ : /Linked documents are hidden/);
+    await h.previews.rejectPreview(restricted, card.preview_id);
+  }
+  await runner.query('INSERT INTO user_roles (tenant_id, user_id, role_id, is_primary) VALUES ($1,$2,$3,false)',
+    [s.tenantId, restricted.userId, fullRole]);
+  const before = await h.previews.createPreview(restricted, 'delete_record', ask);
+  assert.match(String(before.changes.deletion.to), /Interfaces that will lose this connection: 1/);
+  await runner.query('DELETE FROM user_roles WHERE tenant_id = $1 AND user_id = $2 AND role_id = $3',
+    [s.tenantId, restricted.userId, fullRole]);
+  const changed = await h.previews.executePreview(restricted, before.preview_id);
+  assert.equal(changed.status, 'failed');
+  assert.doesNotMatch(String(changed.changes.deletion.to), /Interfaces that will lose/);
+  console.log('  connection delete respects Applications participation and rechecks it on approval: OK');
   const context = ctx(runner, s, 'infraMember');
   // The bindings flag belongs to interfaces: on another family it is refused, no preview made.
   assert.match(await refusal(() => h.previews.createPreview(context, 'delete_record', {

@@ -671,8 +671,8 @@ export class AiDeleteMutationSupportService {
   /**
    * One statement for what a connection's delete takes, all under its tenant. The interfaces
    * that lose it (by a binding's own link, or by a binding on a shared configuration it links) are
-   * counted only for a reader of the applications, and its linked documents only
-   * for a reader of the knowledge library; anyone else sees them counted among the other links.
+   * counted only for unrestricted Applications readers. Hidden interfaces never contribute to
+   * the count of other links. The fingerprint still protects the approval if that count changes.
    */
   private async connectionImpact(context: AiExecutionContextWithManager, connectionId: string) {
     const [row] = await context.manager.query(
@@ -697,15 +697,15 @@ export class AiDeleteMutationSupportService {
       interfaces: Number(row?.interfaces ?? 0),
       documents: Number(row?.documents ?? 0),
     };
-    const readable = await this.policy.readableResources(context, ['applications', 'knowledge'], context.manager);
-    let hidden = 0;
-    for (const [family, resource] of [['interfaces', 'applications'], ['documents', 'knowledge']] as const) {
-      if (readable.has(resource)) continue;
-      hidden += counts[family];
-      delete counts[family];
+    const readable = await this.policy.readableResources(context, ['knowledge'], context.manager);
+    const hidden = readable.has('knowledge') ? 0 : counts.documents;
+    if (!readable.has('knowledge')) delete counts.documents;
+    const inputs = [context.tenantId, connectionId, row.links];
+    if (!await this.policy.canReadEntityType(context, 'interfaces', context.manager)) {
+      inputs.push(counts.interfaces);
+      delete counts.interfaces;
     }
-    // Keep the card's public counts unchanged when several links belong to one interface.
-    const bindingUsage = createHash('sha256').update(JSON.stringify([context.tenantId, connectionId, row.links])).digest('hex');
+    const bindingUsage = createHash('sha256').update(JSON.stringify(inputs)).digest('hex');
     return { impact: hidden > 0 ? { counts, hidden } : { counts }, bindingUsage };
   }
 

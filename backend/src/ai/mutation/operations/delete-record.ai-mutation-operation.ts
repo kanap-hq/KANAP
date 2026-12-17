@@ -160,6 +160,8 @@ export class DeleteRecordAiMutationOperation implements AiMutationOperation<Dele
     const noun = NOUNS[entityType] ?? 'record';
     const title = displayTitle(current);
     const impact = impactOf(current, language);
+    // The approval can fail because access to linked interfaces changed.
+    if (entityType === 'connections' && preview.status === 'failed') delete impact.counts.interfaces;
     // A document in review or locked for editing still deletes: one line says so, as the screen.
     impact.notices = documentDeleteNoticeText(language, {
       inReview: current.in_review === true,
