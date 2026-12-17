@@ -2685,8 +2685,64 @@ const SERIES_CARD_WORDS: Record<AiWriteLanguage, {
     shared: (leg) => `No se comparte nada: cada nueva interfaz recibe su propia copia del tramo ${leg} del modelo.`, action: ['creación de {n} interfaces a partir de {r}', ''] },
 };
 
+const SERIES_EFFECTS = {
+  en: {
+    complete: 'Interfaces completed', existing: 'Complete', create: 'Create', held: 'Existing instances', local: 'Local values replaced',
+    shared: 'New bindings using a shared configuration', own: 'New private bindings on this leg',
+    promote: 'Shared configurations created with the model bindings’ values', reuse: 'Shared configurations reused',
+    moved: 'Network links moved with their notes', kept: 'Network links kept on these configurations',
+    preserved: 'Existing bindings keep their values and network links. The leg takes the shared values for every instance.',
+    private: 'No new sharing. Existing interfaces keep their local values, bindings and links. New interfaces get a private copy of the leg.',
+    model: 'Model instances affected', bindings: 'Other model bindings stay as they are.',
+  },
+  fr: {
+    complete: 'Interfaces complétées', existing: 'Compléter', create: 'Créer', held: 'Instances existantes', local: 'Valeurs locales remplacées',
+    shared: 'Nouvelles liaisons utilisant une configuration partagée', own: 'Nouvelles liaisons privées sur ce tronçon',
+    promote: 'Configurations partagées créées avec les valeurs des liaisons du modèle', reuse: 'Configurations partagées réutilisées',
+    moved: 'Liens réseau transférés avec leurs notes', kept: 'Liens réseau conservés sur ces configurations',
+    preserved: 'Les liaisons existantes gardent leurs valeurs et leurs liens réseau. Le tronçon prend les valeurs partagées pour toutes les instances.',
+    private: 'Aucun nouveau partage. Les interfaces existantes gardent leurs valeurs locales, liaisons et liens. Les nouvelles reçoivent une copie privée du tronçon.',
+    model: 'Instances du modèle concernées', bindings: 'Les autres liaisons du modèle restent inchangées.',
+  },
+  de: {
+    complete: 'Ergänzte Schnittstellen', existing: 'Ergänzen', create: 'Anlegen', held: 'Vorhandene Instanzen', local: 'Ersetzte lokale Werte',
+    shared: 'Neue Bindungen mit gemeinsamer Konfiguration', own: 'Neue private Bindungen in diesem Abschnitt',
+    promote: 'Gemeinsame Konfigurationen mit den Werten der Modellbindungen angelegt', reuse: 'Weiterverwendete gemeinsame Konfigurationen',
+    moved: 'Mit ihren Notizen verschobene Netzwerkverknüpfungen', kept: 'Bei diesen Konfigurationen verbleibende Netzwerkverknüpfungen',
+    preserved: 'Vorhandene Bindungen behalten ihre Werte und Netzwerkverknüpfungen. Der Abschnitt übernimmt für alle Instanzen die gemeinsamen Werte.',
+    private: 'Keine neue Freigabe. Vorhandene Schnittstellen behalten lokale Werte, Bindungen und Verknüpfungen. Neue erhalten eine private Kopie des Abschnitts.',
+    model: 'Betroffene Modellinstanzen', bindings: 'Die übrigen Modellbindungen bleiben unverändert.',
+  },
+  es: {
+    complete: 'Interfaces completadas', existing: 'Completar', create: 'Crear', held: 'Instancias existentes', local: 'Valores locales sustituidos',
+    shared: 'Nuevos enlaces con configuración compartida', own: 'Nuevos enlaces privados de este tramo',
+    promote: 'Configuraciones compartidas creadas con los valores de los enlaces del modelo', reuse: 'Configuraciones compartidas reutilizadas',
+    moved: 'Vínculos de red trasladados con sus notas', kept: 'Vínculos de red que conservan estas configuraciones',
+    preserved: 'Los enlaces existentes conservan sus valores y vínculos de red. El tramo toma los valores compartidos para todas las instancias.',
+    private: 'No se comparte nada nuevo. Las interfaces existentes conservan sus valores locales, enlaces y vínculos. Las nuevas reciben una copia privada del tramo.',
+    model: 'Instancias del modelo afectadas', bindings: 'Los demás enlaces del modelo no cambian.',
+  },
+};
+
 /** The summary's action of a series card; in English, `done` gives the sentence of an executed card. */
-export function interfaceSeriesActionText(language: AiWriteLanguage, ref: string, count: number, done = false): string {
+export function interfaceSeriesActionText(language: AiWriteLanguage, ref: string, count: number, done = false, completed = 0): string {
+  if (completed) {
+    const created = count - completed;
+    if (!created) {
+      return {
+        en: done ? `${countOf(completed, 'interface', 'interfaces')} completed from ${ref}` : `complete ${countOf(completed, 'interface', 'interfaces')} from ${ref}`,
+        fr: `complément de ${countOf(completed, 'interface', 'interfaces')} depuis ${ref}`,
+        de: `${countOf(completed, 'Schnittstelle', 'Schnittstellen')} aus ${ref} ergänzen`,
+        es: `ampliación de ${countOf(completed, 'interfaz', 'interfaces')} a partir de ${ref}`,
+      }[language];
+    }
+    return {
+      en: done ? `Interfaces from ${ref}: ${created} created, ${completed} completed` : `create ${countOf(created, 'interface', 'interfaces')} and complete ${completed} from ${ref}`,
+      fr: `création de ${countOf(created, 'interface', 'interfaces')} et complément de ${countOf(completed, 'interface', 'interfaces')} depuis ${ref}`,
+      de: `${countOf(created, 'Schnittstelle', 'Schnittstellen')} aus ${ref} anlegen und ${completed} ergänzen`,
+      es: `creación de ${countOf(created, 'interfaz', 'interfaces')} y ampliación de ${completed} a partir de ${ref}`,
+    }[language];
+  }
   if (count === 1) {
     return { en: done ? `1 interface created from ${ref}` : `create 1 interface from ${ref}`, fr: `création d'une interface depuis ${ref}`,
       de: `1 Schnittstelle aus ${ref} anlegen`, es: `creación de 1 interfaz a partir de ${ref}` }[language];
@@ -2696,25 +2752,68 @@ export function interfaceSeriesActionText(language: AiWriteLanguage, ref: string
 
 /** A row of a series card: the interface it creates (name, business code), the application of the other end, what it counts. */
 type InterfaceSeriesCounts = { instances: number; bindings: number; gaps: number; checks: number; left: number };
-export type InterfaceSeriesCardRow = InterfaceSeriesCounts & { name: string; code: string | null; application: string };
-/** The card of a series of new interfaces; capped lists say how many more. Every name already in the person's language. */
-export type InterfaceSeriesCardText = {
-  model: string; side: 'targets' | 'sources'; kept: string; leg: string;
-  rows: { total: number; rows: InterfaceSeriesCardRow[] }; remaining: InterfaceSeriesCounts; unproposed: { total: number; rows: string[] };
+type SeriesValue = Record<AiWriteLanguage, string | null>;
+export type InterfaceSeriesCardRow = InterfaceSeriesCounts & {
+  name: string; code: string | null; application: string; held?: number; shared?: number;
+  sharedTitles?: string[]; privateTitles?: string[]; reachedEnvironments?: string[];
+  differences?: Array<{ field: string; before: SeriesValue; after: SeriesValue }>;
 };
+export type InterfaceSeriesSharing = {
+  promoted: boolean; name: string; middleware: string; affected: number; configs: number; links: number; digest: string;
+  selected: number; reachedTitles?: string[]; configuredTitles?: string[];
+};
+export type InterfaceSeriesCardText = {
+  model: string; side: 'targets' | 'sources'; kept: string; leg: string; completed: number; sharing?: InterfaceSeriesSharing;
+  rows: { total: number; rows: InterfaceSeriesCardRow[] }; remaining: InterfaceSeriesCounts & { held: number; changed: number; shared: number };
+  unproposed: { total: number; rows: string[] };
+};
+
+/** What happens to the model's leg, and to bindings and values already in use. */
+export function interfaceSeriesEffectsText(language: AiWriteLanguage, completed: number, leg: string, shared?: InterfaceSeriesSharing) {
+  const effects = SERIES_EFFECTS[language];
+  const sharing = SHARING_CARD_WORDS[language];
+  if (!shared) return completed ? effects.private : '';
+  const titles = (count: number, rows?: string[]) => rows?.length
+    ? ' (' + [...rows.map(escapeMarkdownLabel), ...(count > rows.length ? [sharing.more(count - rows.length)] : [])].join(', ') + ')' : '';
+  return [labelled(language, shared.promoted ? sharing.newDefinition : sharing.definition,
+    `${escapeMarkdownLabel(shared.name)} (${leg} ${sharing.through} ${escapeMarkdownLabel(shared.middleware)})`),
+    shared.promoted && labelled(language, effects.model, String(shared.affected) + titles(shared.affected, shared.reachedTitles)),
+    labelled(language, shared.promoted ? effects.promote : effects.reuse, String(shared.configs) + titles(shared.selected, shared.configuredTitles)),
+    labelled(language, shared.promoted ? effects.moved : effects.kept, String(shared.links)),
+    effects.bindings, completed && effects.preserved].filter(Boolean).join(' ');
+}
 
 export function interfaceSeriesCardText(language: AiWriteLanguage, card: InterfaceSeriesCardText): string {
   const words = SERIES_CARD_WORDS[language];
   const sharing = SHARING_CARD_WORDS[language];
+  const effects = SERIES_EFFECTS[language];
   const text = escapeMarkdownLabel;
   const more = (shown: number, total: number) => (total > shown ? [sharing.more(total - shown)] : []);
-  const rows = [...card.rows.rows.map((row) => `- ${quoted(language, text(row.name))}${row.code ? ` (${words.code} ${text(row.code)})` : ''} · ${text(row.application)}${
-    listColon(language)} ${words.counts(row).filter(Boolean).join(', ')}`), ...more(card.rows.rows.length, card.rows.total)
-      .map((line) => `- ${line}${listColon(language)} ${words.counts(card.remaining).filter(Boolean).join(', ')}`)];
+  const item = (label: string, count: number) => `${label}${listColon(language)} ${count}`;
+  const names = (titles?: string[], prefix = ' · ') => titles?.length ? prefix + titles.map(text).join(', ') : '';
+  const counts = (row: InterfaceSeriesCounts & { held?: number; shared?: number; changed?: number; sharedTitles?: string[]; privateTitles?: string[] }) => [
+    ...words.counts(row), card.completed && row.held !== undefined && item(effects.held, row.held),
+    row.changed && item(effects.local, row.changed),
+    card.sharing && item(effects.shared, row.shared ?? 0) + names(row.sharedTitles),
+    card.sharing && item(effects.own, row.instances - (row.shared ?? 0)) + names(row.privateTitles),
+    !card.sharing && names(row.privateTitles, ''),
+  ].filter(Boolean).join(', ');
+  const rows = [...card.rows.rows.map((row) => {
+    const verb = card.completed ? (row.held !== undefined ? effects.existing : effects.create) + ' ' : '';
+    const reached = row.reachedEnvironments?.length ? labelled(language, sharing.instances, row.reachedEnvironments.map(text).join(', ')) : '';
+    const value = (one: SeriesValue) => text(one[language] ?? sharing.none);
+    const changes = row.differences?.map((d) => `${interfaceSharingFieldText(language, d.field)}${listColon(language)} ${value(d.before)} → ${value(d.after)}`);
+    return `- ${verb}${quoted(language, text(row.name))}${row.code ? ` (${words.code} ${text(row.code)})` : ''} · ${text(row.application)}${listColon(language)} ${counts(row)}`
+      + (reached ? `\n  ${reached}` : '')
+      + (changes?.length ? `\n  ${labelled(language, sharing.replaced, changes.join(', '))}` : '');
+  }), ...more(card.rows.rows.length, card.rows.total).map((line) => `- ${line}${listColon(language)} ${counts(card.remaining)}`)];
+  const created = card.rows.total - card.completed;
+  const totals = [item(words.created, created), card.completed && item(effects.complete, card.completed)].filter(Boolean).join(' · ');
   return [`${labelled(language, words.model, text(card.model))}\n${labelled(language, words.side[card.side], text(card.kept))}`,
-    `${words.created}${listColon(language)} ${card.rows.total}\n${rows.join('\n')}`, labelled(language, words.lifecycle, words.proposed),
+    `${totals}\n${rows.join('\n')}`, created && labelled(language, words.lifecycle, words.proposed),
     card.unproposed.total ? labelled(language, words.unproposed, [...card.unproposed.rows.map(text), ...more(card.unproposed.rows.length, card.unproposed.total)].join(', ')) : null,
-    labelled(language, words.notCopied, words.items), words.shared(card.leg), sharing.confirm, sharing.undo].filter(Boolean).join('\n\n');
+    created && labelled(language, words.notCopied, words.items), interfaceSeriesEffectsText(language, card.completed, card.leg, card.sharing) || words.shared(card.leg),
+    sharing.confirm, sharing.undo].filter(Boolean).join('\n\n');
 }
 
 // ---------------------------------------------------------------------------------------------

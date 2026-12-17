@@ -205,13 +205,21 @@ export const readRightInterfaceCard = () => new AiPreviewExecutionRefusal(INTERF
  * A series sends its `idempotencyKey`; the command's result is returned.
  */
 export async function applyInterfaceChange(
-  changes: InterfaceChangesService, reader: InterfaceUsageReader, context: AiExecutionContextWithManager, preview: AiMutationPreview,
-  assertCardHolds: () => Promise<void>, idempotencyKey?: string,
+  changes: InterfaceChangesService, policy: AiPolicyService, context: AiExecutionContextWithManager, preview: AiMutationPreview,
+  assertCardHolds: (reader: InterfaceUsageReader) => Promise<void>, { level = 'member', idempotencyKey }: { level?: 'member' | 'admin'; idempotencyKey?: string } = {},
 ): Promise<unknown> {
+  const authorize = async () => {
+    await policy.assertWriteAccess(context, 'applications', context.manager, { level });
+    return interfaceChangeReader(policy, context);
+  };
+  const initial = await authorize();
   const { command, fingerprint } = (preview.mutation_input ?? {}) as { command?: Record<string, unknown>; fingerprint?: string };
   if (!command || typeof fingerprint !== 'string') throw new BadRequestException('Preview is missing its change.');
   try {
-    await assertCardHolds();
+    await assertCardHolds(initial);
+    // An approval may have waited for a writer, or for a replay of the same key. The command consumes
+    // the reader's permissions as supplied, so both the policy and the reader must see committed changes.
+    const reader = await authorize();
     return await changes.apply({ command, fingerprint, ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}) }, reader,
       { manager: context.manager, audit: buildAiMutationAudit(preview) });
   } catch (error) {

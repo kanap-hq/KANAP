@@ -505,9 +505,8 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
     // Read again at the approval: the switch may be off, or the right gone, since the card.
     assertInterfaceTargetModel();
     const card = preview.current_values?.card as Card;
-    await this.policy.assertWriteAccess(context, 'applications', context.manager, { level: ADMIN.has(card.action) ? 'admin' : 'member' });
-    const reader = await interfaceChangeReader(this.policy, context);
-    await applyInterfaceChange(this.changes, reader, context, preview, () => this.assertCardHolds(context, reader, preview));
+    await applyInterfaceChange(this.changes, this.policy, context, preview, (reader) => this.assertCardHolds(context, reader, preview),
+      { level: ADMIN.has(card.action) ? 'admin' : 'member' });
   }
 
   /**

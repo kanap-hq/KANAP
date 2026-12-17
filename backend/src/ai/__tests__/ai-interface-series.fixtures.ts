@@ -159,3 +159,17 @@ export const three = (seed: Seed) => ({
   interfaces: [{ application: seed.apps.crm, name: 'CRM link' }, { application: seed.refs.shop, name: 'Shop link', business_code: `SHOP-${seed.t}` },
     { application: seed.apps.store, name: 'Store link' }],
 });
+
+/** One target already has Prod. The new interface skips it, so only QA can become a shared configuration. */
+export async function mixedSeries(runner: QueryRunner, seed: Seed) {
+  const name = `CRM link ${seed.t}`;
+  const existing = await seedModel(runner, seed.tenantId, name, { ...seed.appIds, wh: seed.appIds.crm },
+    { ...seed.deployments, 'wh:prod': seed.deployments['crm:prod'] }, [['prod', null]]);
+  await runner.query("UPDATE interface_legs SET job_name = 'Prior job', data_format = 'json' WHERE tenant_id = $1 AND interface_id = $2 AND leg_type = 'extract'",
+    [seed.tenantId, existing.id]);
+  const input = {
+    ...three(seed), share_leg: true, interfaces: [{ application: seed.refs.crm, complete_interface: existing.ref },
+      { application: seed.apps.shop, name: 'New shop', instances: [{ environment: 'prod', leave_out: true }] }],
+  };
+  return { name, existing, input };
+}

@@ -36,7 +36,7 @@ const FIELDS: Record<InterfaceSharingAction, string[]> = {
   detach_binding: ['environment', 'instance'], detach_leg: [],
 };
 /** The values a card names from a catalog of the settings; the others are said as stored. */
-const CATALOGS: Record<string, AiCatalogListName> = {
+export const SHARING_CATALOGS: Record<string, AiCatalogListName> = {
   trigger_type: 'interfaceTriggerTypes', integration_pattern: 'interfacePatterns', data_format: 'interfaceFormats',
   authentication_mode: 'interfaceAuthModes', status: 'lifecycleStates',
 };
@@ -283,7 +283,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
       .map((row: { id: string; label: string }) => [row.id, row.label]));
     const value = (field: string, code: string | null): Value => {
       if (code === null || code === '') return null;
-      const list = CATALOGS[field];
+      const list = SHARING_CATALOGS[field];
       if (list) {
         const option = catalogs[list]?.find((row) => row.code === code);
         return { list, code, label: option?.label ?? code, ...(option?.translations ? { translations: option.translations } : {}) };
@@ -418,9 +418,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
   async executePreview(context: AiExecutionContextWithManager, preview: AiMutationPreview): Promise<void> {
     // Read again at the approval: the switch may be off, or the right gone, since the card.
     assertInterfaceTargetModel();
-    await this.policy.assertWriteAccess(context, 'applications', context.manager, { level: 'member' });
-    const reader = await interfaceChangeReader(this.policy, context);
-    await applyInterfaceChange(this.changes, reader, context, preview, () => this.assertCardHolds(context, reader, preview));
+    await applyInterfaceChange(this.changes, this.policy, context, preview, (reader) => this.assertCardHolds(context, reader, preview));
   }
 
   /**
@@ -464,7 +462,7 @@ function commandOf(base: Base): Record<string, unknown> {
  * `promote_leg`): the relay application its bindings reach (the lowest id when several, which the command then refuses),
  * else the only middleware the interface declares; `declared`: how many it declares.
  */
-async function promoteMiddleware(context: AiExecutionContextWithManager, interfaceId: string, legId: string, extract: boolean) {
+export async function promoteMiddleware(context: AiExecutionContextWithManager, interfaceId: string, legId: string, extract: boolean) {
   const [row]: Array<{ relays: string[]; declared: string[] }> = await context.manager.query(
     `SELECT ARRAY(SELECT DISTINCT d.application_id::text FROM interface_bindings b
                    JOIN app_instances d ON d.tenant_id = b.tenant_id AND d.id = CASE WHEN $4 THEN b.target_instance_id ELSE b.source_instance_id END

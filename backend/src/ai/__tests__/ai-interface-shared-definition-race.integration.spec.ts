@@ -82,7 +82,7 @@ async function world(race: Race) {
       return { id: randomUUID(), target_entity_id: prepared.targetEntityId, mutation_input: prepared.mutationInput, current_values: prepared.currentValues, error_message: null };
     };
     return {
-      userId, feed, spare, legB, spareProd, spareQa, bus,
+      userId, role, feed, spare, legB, spareProd, spareQa, bus,
       configUpdate: await card({ action: 'update_shared_config', middleware: `Hub ${tag}`, half_interface: 'Spare', ...ends('prod'), env_job_name: 'nightly' }),
       configDelete: await card({ action: 'delete_shared_config', middleware: `Hub ${tag}`, half_interface: 'Spare', ...ends('qa') }),
       update: await card({ action: 'update_shared_leg', middleware: `Hub ${tag}`, half_interface: 'ERP feed', name: 'ERP stream' }),
@@ -200,6 +200,7 @@ void (async () => {
   Features.INTERFACE_TARGET_MODEL = true;
   try {
     await runRaceSpecs('AI half-interface approval races', [
+      ['administrator downgraded during approval cannot delete the half-interface', lostAdmin],
       ['a half-interface changed for all by the screen while a card changing it is approved, the screen first: refused', () => changedForAll('screen')],
       ['the same, the approval first: both write, no deadlock', () => changedForAll('approval')],
       ['an interface attached to a half-interface while a card deleting it is approved, the screen first: refused', () => attachedWhileDeleted('screen')],
@@ -213,3 +214,26 @@ void (async () => {
     await app.close();
   }
 })();
+
+async function lostAdmin() {
+  await withRace('half-interface-revoked-admin', async (race) => {
+    const w = await world(race);
+    const { tenantId } = race;
+    const admin = await race.open('role change');
+    const approval = await race.open('approval');
+    const held = race.gate(admin, { label: 'lock spare', when: 'after', match: sql.lockOn('interface_shared_legs') });
+    const revoke = race.start(admin, async (manager) => {
+      await manager.query('SELECT id FROM interface_shared_legs WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [tenantId, w.spare]);
+      await manager.query("UPDATE role_permissions SET level = 'member' WHERE tenant_id = $1 AND role_id = $2 AND resource = 'applications'", [tenantId, w.role]);
+    });
+    assert.equal(await progress(revoke, { party: admin, gate: held }), 'gated');
+    const approve = race.start(approval, (manager) => operation.executePreview(context(tenantId, w.userId, manager), w.delete));
+    assert.equal(await progress(approve, { party: approval }), 'blocked');
+    held.release();
+    const [done, last] = await Promise.all([settle(revoke), settle(approve)]);
+    assertSucceeded(done, 'revoke');
+    assert.ok(!last.ok && last.error instanceof refusal && last.error.message === 'You no longer have the right to change interfaces, so nothing was changed.',
+      `lost admin expected, got ${describe(last)}`);
+    assert.deepEqual(await race.read('SELECT id FROM interface_shared_legs WHERE tenant_id = $1 AND id = $2', [tenantId, w.spare]), [{ id: w.spare }]);
+  });
+}
