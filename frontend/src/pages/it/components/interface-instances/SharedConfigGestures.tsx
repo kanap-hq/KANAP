@@ -199,6 +199,13 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
       : choices.query.isError ? { ...scoped, blockers: [...scoped.blockers, { code: 'CONFIGURATIONS_UNREAD', message: '', params: {} }] }
         : choices.query.isFetching || !choices.query.data ? { ...scoped, loading: true } : scoped;
   const attached = target?.gesture === 'attach' && target.cell.usage ? change.preview?.losses[0] : undefined;
+  // A link preview names the chosen connection outside the list that granted the read.
+  const forgetLink = React.useCallback(() => {
+    if (target?.gesture !== 'link') return;
+    setTarget(null);
+    change.close();
+  }, [target, change.close]);
+  React.useLayoutEffect(() => { if (!data) forgetLink(); }, [data, forgetLink]);
   const privateLinks = useBindingLinks(attached?.connection_ids?.length ? target!.cell.usage!.id : null);
   const instances = data?.instances ?? [];
   const current = { id: data?.id ?? '', interface_reference: data?.interface_reference ?? null, name: data?.name ?? '' };
@@ -362,7 +369,7 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
         </Stack>
       ) : undefined,
       extraContent: usage && configId ? (
-        <SharedConfigLinks bindingId={usage.id}
+        <SharedConfigLinks bindingId={usage.id} onAccessLost={forgetLink}
           onAdd={(option) => start('link', cell, { operation: 'create_shared_link', shared_config_id: configId, connection_id: option.id }, { name: option.name })}
           onRemove={(link) => start('link', cell, { operation: 'delete_shared_link', interface_connection_link_id: link.id }, { name: link.connection.name })} />
       ) : undefined,

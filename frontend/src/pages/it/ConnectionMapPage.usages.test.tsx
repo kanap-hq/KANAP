@@ -92,7 +92,7 @@ describe('ConnectionMapPage, linked interfaces by usage', () => {
   it('lists each usage with its instance, and opens the interface map on the instance attachment', async () => {
     renderPage(async () => LINKS);
     expect(await screen.findByText('Shared configuration · half-interface Orders extract (Extract) · 3 usages')).toBeInTheDocument();
-    expect(linkCalls()[0][1]).toEqual({ params: { view: 'usages' } });
+    expect(linkCalls()[0][1]).toEqual({ params: { view: 'usages' }, signal: expect.any(AbortSignal) });
     expect(screen.getByText('Leg: Direct · Instance: North')).toBeInTheDocument();
     expect(screen.getByText('Leg: Extract · Instance: South')).toBeInTheDocument();
     expect(screen.getByText('EAI · Prod → ERP · Prod')).toBeInTheDocument();

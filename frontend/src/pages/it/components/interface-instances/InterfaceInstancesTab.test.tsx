@@ -160,10 +160,21 @@ describe('InterfaceInstancesTab', () => {
     first.unmount();
     renderTab(READ, true, client);
     await waitFor(() => expect(interfaceReads()).toBe(2));
+    expect(await screen.findByText('3 instances')).toBeInTheDocument();
     get.mockRejectedValue(new Error('offline'));
     change.onApplied?.(null);
     expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load interface');
     expect(screen.getByText('3 instances')).toBeInTheDocument();
+  });
+
+  it('hides the instance and its open editor on a refusal after a successful read', async () => {
+    await editQa();
+    expect(document.body).toHaveTextContent('Nord');
+    get.mockRejectedValue({ response: { status: 403, data: { code: 'MODULE_RIGHT_REQUIRED' } } });
+    change.onApplied?.(null);
+    await screen.findByRole('alert');
+    expect(document.body).not.toHaveTextContent('Nord');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('says when the interface cannot be read', async () => {

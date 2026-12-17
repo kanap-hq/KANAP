@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert, Box, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
+import { useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
 import { useTranslation } from 'react-i18next';
 import api from '../../../../api';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
@@ -31,7 +31,7 @@ export type InterfaceInstancesTabProps = {
 export default function InterfaceInstancesTab({ interfaceId, canManage, openInstanceId }: InterfaceInstancesTabProps) {
   const { t } = useTranslation(['it', 'common']);
   const base = 'workspace.interface.instances';
-  const read = useQuery({
+  const read = useInterfaceQuery({
     queryKey: ['interface-instances', interfaceId],
     queryFn: async ({ signal }) => (await api.get<InterfaceInstancesRead>(`/interfaces/${interfaceId}`, {
       params: { include: 'instances,legs' }, signal,
@@ -44,7 +44,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
   const [chosenView, setChosenView] = React.useState<'columns' | 'rows' | null>(null);
   const [filters, setFilters] = React.useState<InstanceRowFilters>({ environments: [], companies: [] });
 
-  // A failed read again keeps what is shown, and the windows open on it.
+  // A temporary failure keeps the windows open. A refusal hides the entire tab.
   const error = read.isError ? <Alert severity="error">{getApiErrorMessage(read.error, t, t('messages.loadInterfaceFailed'))}</Alert> : null;
   if (!read.data) return error;
   const data = read.data;

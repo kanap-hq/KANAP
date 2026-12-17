@@ -338,6 +338,18 @@ describe('InterfaceSeriesDialog', () => {
     expect(await screen.findByRole('combobox', { name: 'Interface DPI → Pharma' })).toBeInTheDocument();
   });
 
+  it('rechecks the model shared with the instances tab before offering the series', async () => {
+    const client = newClient();
+    const key = ['interface-instances', MODEL];
+    client.setQueryData(key, READ);
+    get.mockRejectedValueOnce({ response: { status: 403 } });
+    renderDialog(client);
+    expect(screen.getByRole('radio', { name: 'Feeds several targets' })).toBeDisabled();
+    await screen.findByText(/Your access does not include/);
+    expect(client.getQueryCache().find({ queryKey: key })?.meta?.interfaceAccess).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
+  });
+
   it('offers neither application of the model', async () => {
     renderDialog();
     fireEvent.click(await screen.findByRole('radio', { name: 'Receives from several sources' }));

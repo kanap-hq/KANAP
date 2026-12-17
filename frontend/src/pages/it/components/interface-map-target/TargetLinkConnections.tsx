@@ -1,5 +1,5 @@
 import { Stack, Typography } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
+import { useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
 import { useTranslation } from 'react-i18next';
 import api from '../../../../api';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
@@ -31,7 +31,7 @@ export default function TargetLinkConnections({ interfaceId, params, keep, headi
   heading: string;
 }) {
   const { t } = useTranslation(['it', 'common']);
-  const read = useQuery({
+  const read = useInterfaceQuery({
     queryKey: ['interface-map-connections', interfaceId, params],
     queryFn: async ({ signal }) => (await api.get<TargetConnectionLinks>(`/interfaces/${interfaceId}/connection-links`, { params, signal })).data,
     staleTime: 0,
@@ -48,7 +48,7 @@ export default function TargetLinkConnections({ interfaceId, params, keep, headi
   return (
     <Stack spacing={0.5} sx={{ mt: 1 }}>
       <Typography variant="subtitle2">{heading}</Typography>
-      {read.isPending && quiet(t('pages.interfaceMap.loadingInfra'))}
+      {read.isLoading && quiet(t('pages.interfaceMap.loadingInfra'))}
       {read.isError && quiet(getApiErrorMessage(read.error, t, t('messages.loadConnectionsFailed')), 'error')}
       {read.data?.withheld && quiet(t('pages.interfaceMap.technical.connectionsWithheld'))}
       {read.data && !read.data.withheld && links.length === 0 && quiet(t('pages.interfaceMap.technical.noConnections'))}

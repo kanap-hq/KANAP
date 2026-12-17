@@ -14,7 +14,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
+import { useInterfaceQuery } from '../../auth/useInterfaceQuery';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
 import PauseCircleOutlineIcon from '@mui/icons-material/PauseCircleOutline';
@@ -158,6 +158,7 @@ type ServerMapSummary = {
   location_name: string | null;
   /** A member also lists what its clusters carry: `inherited`, with the clusters in `via_clusters`. */
   /** `reference`: the application's APP-n, its page's address. */
+  assigned_applications_withheld?: boolean;
   assigned_applications: Array<{
     id: string; reference?: string | null; name: string; environment: string; inherited?: boolean; via_clusters?: Array<{ id: string; name: string }>;
     /** Its deployment and the pieces of its label (an environment may hold several). */
@@ -368,7 +369,6 @@ export default function ConnectionMapPage() {
   const [linkedInterfaces, setLinkedInterfaces] = React.useState<LinkedInterfaceBinding[]>([]);
   const [linkedInterfacesLoading, setLinkedInterfacesLoading] = React.useState<boolean>(false);
   const [linkedInterfacesError, setLinkedInterfacesError] = React.useState<string | null>(null);
-  const [serverSummaries, setServerSummaries] = React.useState<Record<string, { data?: ServerMapSummary; loading: boolean; error?: string | null }>>({});
   const [rootNodeIds, setRootNodeIds] = React.useState<string[]>(() => {
     const raw = searchParams.get('rootIds');
     if (!raw) return [];
@@ -402,13 +402,13 @@ export default function ConnectionMapPage() {
   }, [byField.lifecycleStatus, t]);
 
   // Query applications with server assignments
-  const { data: appsWithAssignments, isLoading: appsLoading } = useQuery<AppWithServerAssignments[]>({
+  const { data: appsWithAssignments, isLoading: appsLoading } = useInterfaceQuery<AppWithServerAssignments[]>({
     queryKey: ['applications', 'with-server-assignments'],
-    queryFn: async () => {
-      const res = await api.get<{ items: AppWithServerAssignments[] }>('/applications/with-server-assignments');
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ items: AppWithServerAssignments[] }>('/applications/with-server-assignments', { signal });
       return res.data.items || [];
     },
-  });
+  }, interfaceModel);
 
   // Compute available environments based on selected applications
   const availableAppEnvs = React.useMemo(() => {
@@ -492,18 +492,19 @@ export default function ConnectionMapPage() {
     }
   }, [appDerivedServerIds, depthLimit]);
 
-  const { data, isLoading, isError, error, refetch, isFetching } = useQuery<ConnectionMapResponse>({
+  const { data, isLoading, isError, error, refetch, isFetching } = useInterfaceQuery<ConnectionMapResponse>({
     queryKey: ['connection-map', lifecycles.slice().sort().join(','), showMultiServer],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const response = await api.get<ConnectionMapResponse>('/connections/map', {
+        signal,
         params: {
           lifecycles: lifecycles.join(','),
         },
       });
       return response.data;
     },
-    placeholderData: (previousData) => previousData,
-  });
+    placeholderData: interfaceModel ? undefined : (previousData) => previousData,
+  }, interfaceModel);
 
   const graphData = React.useMemo<GraphData>(() => {
     if (!data) return EMPTY_GRAPH;
@@ -685,16 +686,16 @@ export default function ConnectionMapPage() {
   ), [filteredGraph, clusterMemberships, rootNodeIds, t]);
 
   React.useEffect(() => {
-    if (selectedNodeId && !filteredGraph.nodes.some((n) => n.id === selectedNodeId)) {
+    if (data && selectedNodeId && !filteredGraph.nodes.some((n) => n.id === selectedNodeId)) {
       setSelectedNodeId(null);
     }
-  }, [filteredGraph.nodes, selectedNodeId]);
+  }, [data, filteredGraph.nodes, selectedNodeId]);
 
   React.useEffect(() => {
-    if (selectedLinkId && !filteredGraph.links.some((l) => l.id === selectedLinkId)) {
+    if (data && selectedLinkId && !filteredGraph.links.some((l) => l.id === selectedLinkId)) {
       setSelectedLinkId(null);
     }
-  }, [filteredGraph.links, selectedLinkId]);
+  }, [data, filteredGraph.links, selectedLinkId]);
 
   const selectedNode = React.useMemo(
     () => (selectedNodeId ? filteredGraph.nodes.find((n) => n.id === selectedNodeId) || null : null),
@@ -706,34 +707,14 @@ export default function ConnectionMapPage() {
     [filteredGraph.links, selectedLinkId],
   );
 
-  // Fetch server/cluster summary on selection
-  React.useEffect(() => {
-    if (!selectedNode || (selectedNode.kind !== 'server' && selectedNode.kind !== 'cluster')) return;
-    const nodeId = selectedNode.id;
-    setServerSummaries((prev) => {
-      const existing = prev[nodeId];
-      if (existing && existing.data && !existing.error) return prev;
-      return { ...prev, [nodeId]: { ...existing, loading: true, error: null } };
-    });
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const res = await api.get<ServerMapSummary>(`/assets/${nodeId}/map-summary`);
-        if (!cancelled) {
-          setServerSummaries((prev) => ({ ...prev, [nodeId]: { data: res.data, loading: false, error: null } }));
-        }
-      } catch (e: any) {
-        if (!cancelled) {
-          setServerSummaries((prev) => ({
-            ...prev,
-            [nodeId]: { data: prev[nodeId]?.data, loading: false, error: getApiErrorMessage(e, t, t('messages.loadAssetFailed')) },
-          }));
-        }
-      }
-    };
-    void load();
-    return () => { cancelled = true; };
-  }, [selectedNode]);
+  const assetId = selectedNode?.kind === 'server' || selectedNode?.kind === 'cluster' ? selectedNode.id : null;
+  const summary = useInterfaceQuery({
+    queryKey: ['connection-map-summary', assetId],
+    enabled: !!assetId,
+    retry: false,
+    staleTime: 0,
+    queryFn: async ({ signal }) => (await api.get<ServerMapSummary>(`/assets/${assetId}/map-summary`, { signal })).data,
+  }, interfaceModel);
 
   React.useEffect(() => {
     if (!focusConnectionId) return;
@@ -1111,7 +1092,6 @@ export default function ConnectionMapPage() {
                 <Stack spacing={1.25}>
                   <Typography variant="h6">{selectedNode.name}</Typography>
                   {(() => {
-                    const summary = serverSummaries[selectedNode.id];
                     const kindLabel =
                       labelFor('serverKind', summary?.data?.kind) ||
                       (selectedNode.kind === 'cluster' ? t('pages.connectionMap.cluster') : selectedNode.kind === 'server' ? t('workspace.connection.server') : selectedNode.kind);
@@ -1127,11 +1107,11 @@ export default function ConnectionMapPage() {
                     }
                     return (
                       <Stack spacing={0.75}>
-                        {summary?.loading && (
+                        {summary.isLoading && (
                           <Typography variant="body2" color="text.secondary">{t('pages.maps.loadingDetails')}</Typography>
                         )}
-                        {summary?.error && (
-                          <Typography variant="body2" color="error">{summary.error}</Typography>
+                        {summary.isError && (
+                          <Typography variant="body2" color="error">{getApiErrorMessage(summary.error, t, t('messages.loadAssetFailed'))}</Typography>
                         )}
                         <Typography variant="body2"><strong>{t('pages.connectionMap.serverType')}</strong> {kindLabel || '—'}</Typography>
                         <Typography variant="body2">
@@ -1161,7 +1141,7 @@ export default function ConnectionMapPage() {
                         </Typography>
                         <Box sx={{ mt: 0.75 }}>
                           <Typography variant="body2"><strong>{t('pages.connectionMap.assignedApplications')}</strong></Typography>
-                          {summary?.data?.assigned_applications?.length ? (
+                          {!summary.data ? null : !summary.data.assigned_applications_withheld && summary.data.assigned_applications?.length ? (
                             <Stack spacing={0.6} sx={{ mt: 0.5 }}>
                               {(() => {
                                 const envOrder = ['prod', 'pre_prod', 'qa', 'test', 'dev', 'sandbox'];
@@ -1214,7 +1194,7 @@ export default function ConnectionMapPage() {
                             </Stack>
                           ) : (
                             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                              {t('pages.connectionMap.noApplications')}
+                              {summary.data.assigned_applications_withheld ? t('workspace.technology.applications.noAccess') : t('pages.connectionMap.noApplications')}
                             </Typography>
                           )}
                         </Box>

@@ -347,6 +347,8 @@ export default function ConnectionOverviewTab({
   }, [riskMode, linkedInterfaces, interfaceLinks]);
   const targetLinks = interfaceLinks?.data;
   const targetWithheld = !!targetLinks?.withheld;
+  const canLink = canManage && (!interfaceLinks || (!!targetLinks && !targetWithheld));
+  React.useEffect(() => { if (!canLink) setLinkDialogOpen(false); }, [canLink]);
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -511,7 +513,7 @@ export default function ConnectionOverviewTab({
       {later(<Box>
         <SectionHeader
           action={
-            canManage && !targetWithheld ? (
+            canLink ? (
               <Typography
                 component="button"
                 onClick={() => setLinkDialogOpen(true)}
@@ -655,7 +657,7 @@ export default function ConnectionOverviewTab({
       </Box>)}
 
       <ConnectionLinkInterfacesDialog
-        open={linkDialogOpen}
+        open={canLink && linkDialogOpen}
         connectionId={connectionId}
         onClose={() => setLinkDialogOpen(false)}
         onLinked={() => onLinkedInterfacesChanged()}

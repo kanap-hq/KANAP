@@ -14,6 +14,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import api from '../../../api';
+import { accessRefused } from '../../../auth/useInterfaceQuery';
 import KanapDialog from '../../../components/design/KanapDialog';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { legTypeLabel } from '../../../utils/interfaceLegType';
@@ -60,15 +61,22 @@ export default function ConnectionLinkInterfacesDialog({
   const [withheld, setWithheld] = React.useState(false);
   const [readFailed, setReadFailed] = React.useState(false);
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!open) return;
     setSearch('');
+    setOptions([]);
+    setWithheld(false);
     setSelectedIds(new Set());
     setError(null);
   }, [open, connectionId]);
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!open) return;
+    if (model) {
+      setOptions([]);
+      setLoading(true);
+      setError(null);
+    }
     let cancelled = false;
     const handle = setTimeout(async () => {
       setLoading(true);
@@ -80,12 +88,15 @@ export default function ConnectionLinkInterfacesDialog({
           { params: model ? { ...params, view: 'usages' } : params },
         );
         if (!cancelled) {
-          setOptions(res.data.items || []);
-          setWithheld(model && res.data.withheld === 'applications');
+          const denied = model && res.data.withheld === 'applications';
+          setOptions(denied ? [] : res.data.items || []);
+          setWithheld(denied);
+          if (denied) setSelectedIds(new Set());
         }
       } catch (e: any) {
         if (!cancelled) {
           setOptions([]);
+          if (model && accessRefused(e)) setSelectedIds(new Set());
           setReadFailed(true);
           setError(model ? t('it:workspace.connection.linkInterfaces.loadFailed') : getApiErrorMessage(e, t, t('it:workspace.connection.linkInterfaces.loadFailed')));
         }
@@ -127,6 +138,11 @@ export default function ConnectionLinkInterfacesDialog({
       onLinked(res.data.linked || 0);
       onClose();
     } catch (e: any) {
+      if (model && accessRefused(e)) {
+        setOptions([]);
+        setReadFailed(true);
+        setSelectedIds(new Set());
+      }
       setError(getApiErrorMessage(e, t, t('it:workspace.connection.linkInterfaces.linkFailed')));
     } finally {
       setSubmitting(false);
@@ -140,7 +156,7 @@ export default function ConnectionLinkInterfacesDialog({
       onClose={() => !submitting && onClose()}
       onSave={handleSave}
       saveLabel={selectedIds.size > 0 ? t('it:workspace.connection.linkInterfaces.linkCount', { count: selectedIds.size }) : t('common:buttons.link')}
-      saveDisabled={submitting || selectedIds.size === 0 || (model && (loading || readFailed))}
+      saveDisabled={submitting || selectedIds.size === 0 || (model && (loading || readFailed || withheld))}
       saveLoading={submitting}
       sx={{ maxWidth: 720 }}
     >

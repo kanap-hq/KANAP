@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Tooltip, Typography } from '@mui/material';
 import LinkOffOutlinedIcon from '@mui/icons-material/LinkOffOutlined';
-import { useQuery } from '@tanstack/react-query';
+import { useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
 import { useTranslation } from 'react-i18next';
 import api from '../../../../api';
 import { SHARED_LEGS_KEY } from '../interface-sharing/sharedLegs';
@@ -18,7 +18,7 @@ export type CellLinks = { withheld: boolean; byBinding: Map<string, LinkConnecti
 
 /** Read once per interface; null while it is read or when it failed: the cells then say nothing of their links. */
 export function useInterfaceLinks(interfaceId: string): CellLinks | null {
-  const query = useQuery({
+  const query = useInterfaceQuery({
     queryKey: [...INTERFACE_LINKS_KEY, interfaceId],
     refetchOnMount: 'always',
     queryFn: async ({ signal }) => (await api.get<{ items?: InterfaceLink[]; withheld?: 'infrastructure' | null }>(
