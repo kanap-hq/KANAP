@@ -564,24 +564,24 @@ export abstract class ConnectionsBaseService {
   }
 
   /**
-   * The target projection's access, null for the historical one. A connection read needs the Infrastructure
-   * level its routes ask (refused otherwise, as in another tenant than the reader's); a business contributor
-   * reads the same connections as without the projection. `false` withholds the interface data, which needs
-   * an unrestricted Applications reader.
+   * Connection readers keep their normal access to the connection. Only an unrestricted Applications
+   * reader sees the links and counts. False withholds them in either view, null preserves the full
+   * historical shape and true adds the usage counts.
    */
   protected async interfaceReadAccess(mg: EntityManager, tenantId: string, opts?: ConnectionReadOptions): Promise<boolean | null> {
-    if (!opts?.usageReader) return null;
-    if (tenantId !== opts.usageReader.tenantId) throw moduleRightRequired('infrastructure', 'reader');
-    const access = await readCrossReadAccess(mg, opts.usageReader);
-    if (!hasLevel(opts.usageReader, 'infrastructure', 'reader')) throw moduleRightRequired('infrastructure', 'reader');
-    return access.applications;
+    const reader = opts?.usageReader ?? opts?.historicalReader;
+    if (!reader) return null;
+    if (tenantId !== reader.tenantId || !hasLevel(reader, 'infrastructure', 'reader')) throw moduleRightRequired('infrastructure', 'reader');
+    const access = await readCrossReadAccess(mg, reader);
+    if (!access.applications) return false;
+    return opts?.usageReader ? true : null;
   }
 }
 
-/** Server-side only: a usage reader asks for the target projection. Public routes pass the manager alone. */
-export type ConnectionReadOptions = ServiceOpts & { usageReader?: InterfaceUsageReader };
+/** Public reads pass a reader in both projections. The usage reader also requests the usage counts. */
+export type ConnectionReadOptions = ServiceOpts & { usageReader?: InterfaceUsageReader; historicalReader?: InterfaceUsageReader };
 export type ConnectionTargetOptions = ServiceOpts & { usageReader: InterfaceUsageReader };
-export type ConnectionHistoricalOptions = ServiceOpts & { usageReader?: undefined };
+export type ConnectionHistoricalOptions = ServiceOpts & { usageReader?: undefined; historicalReader?: undefined };
 
 /** The interface counts of the derived risk; null and withheld for a reader without Applications. */
 export type DerivedRiskCounts = {

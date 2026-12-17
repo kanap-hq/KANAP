@@ -42,7 +42,7 @@ export class AssetsService {
     return this.listService.listIds(query, opts);
   }
 
-  mapSummary(id: string, opts?: ServiceOpts) {
+  mapSummary(id: string, opts?: Parameters<AssetsListService['mapSummary']>[1]) {
     return this.listService.mapSummary(id, opts);
   }
 

@@ -1,3 +1,7 @@
+import { moduleRightRequired } from '../../auth/module-right-required';
+import { hasLevel } from '../../common/relations/relations-access';
+import { readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
+import type { InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
 import { servedCompaniesOf, servedCompaniesSetPredicate, servedCompanyIdsSql } from '../../app-asset-assignments/served-companies';
 import { Injectable, Optional } from '@nestjs/common';
 import { textSortKey, type TextSortKey } from '../../common/list-sort';
@@ -749,30 +753,35 @@ export class AssetsListService extends AssetsBaseService {
   /**
    * Lightweight projection for map side panels.
    */
-  async mapSummary(id: string, opts?: ServiceOpts) {
+  async mapSummary(id: string, opts?: ServiceOpts & { reader?: InterfaceUsageReader }) {
     const mg = this.getManager(opts);
     const tenantId = this.ensureTenantId(opts?.tenantId);
+    const reader = opts?.reader;
+    if (reader && (tenantId !== reader.tenantId || !hasLevel(reader, 'infrastructure', 'reader'))) {
+      throw moduleRightRequired('infrastructure', 'reader');
+    }
+    const applications = !reader || (await readCrossReadAccess(mg, reader)).applications;
     const asset = await this.ensureAsset(id, mg, tenantId);
 
     let location_reference: string | null = null;
     let location_name: string | null = null;
     if (asset.location_id) {
       const locRows: Array<{ location_reference: string; name: string }> = await mg.query(
-        `SELECT location_reference, name FROM locations WHERE id = $1 LIMIT 1`,
-        [asset.location_id],
+        `SELECT location_reference, name FROM locations WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
+        [asset.location_id, tenantId],
       );
       location_reference = locRows[0]?.location_reference || null;
       location_name = locRows[0]?.name || null;
     }
 
     // Effective: a member lists what its clusters carry too (`inherited`, `via_clusters`).
-    const assignedRows: Array<{ app_id: string; app_reference: string | null; app_name: string; environment: string; app_instance_id: string; inherited: boolean; via_clusters: ViaCluster[] }> = await mg.query(
+    const assignedRows: Array<{ app_id: string; app_reference: string | null; app_name: string; environment: string; app_instance_id: string; inherited: boolean; via_clusters: ViaCluster[] }> = !applications ? [] : await mg.query(
       `SELECT a.id AS app_id, a.sequential_id AS app_reference, a.name AS app_name, ai.environment, ai.id AS app_instance_id, e.inherited, e.via_clusters
        FROM (${effectiveAssignmentsSql({ tenant: '$2', assets: 'ARRAY[$1::uuid]' })}) e
        JOIN app_instances ai ON ai.id = e.app_instance_id AND ai.tenant_id = e.tenant_id
        JOIN applications a ON a.id = ai.application_id AND a.tenant_id = ai.tenant_id
        ORDER BY array_position(ARRAY['prod','pre_prod','qa','test','dev','sandbox'], ai.environment), a.name ASC, ai.id, e.inherited`,
-      [id, asset.tenant_id],
+      [asset.id, asset.tenant_id],
     );
     const designations = await readDeploymentDesignations(mg, asset.tenant_id, assignedRows.map((row) => row.app_instance_id));
 
@@ -814,6 +823,7 @@ export class AssetsListService extends AssetsBaseService {
       location_reference,
       location_name,
       assigned_applications,
+      ...(!applications && { assigned_applications_withheld: true }),
       is_cluster: !!asset.is_cluster,
     };
   }

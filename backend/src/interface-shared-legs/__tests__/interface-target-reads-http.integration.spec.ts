@@ -381,14 +381,13 @@ async function rights() {
     await refused(path, w.restricted, 403, null);
   }
   await refused('/interface-shared-legs', w.restricted, 403, 'MODULE_RIGHT_REQUIRED');
-  // Without Infrastructure: the network side withheld under the usage view, named as before without it.
-  assert.deepEqual(await get(`/interface-bindings/${w.binding}/connection-links?view=usages`, w.reader), { items: [], withheld: 'infrastructure' });
-  assert.equal((await get(`/interface-bindings/${w.binding}/connection-links`, w.reader)).items.length, 1);
-  assert.deepEqual(await get(`${intf}/connection-links?view=usages`, w.reader), { items: [], withheld: 'infrastructure' });
-  // Without Applications: the interface side of a connection withheld under the usage view.
+  // The other module's links are withheld in both projections.
   const links = `/connections/${w.connection}/interface-links`;
-  assert.deepEqual(await get(`${links}?view=usages`, w.network), { items: [], withheld: 'applications' });
-  assert.equal((await get(links, w.network)).items.length, 1);
+  for (const suffix of ['', '?view=usages']) {
+    assert.deepEqual(await get(`/interface-bindings/${w.binding}/connection-links${suffix}`, w.reader), { items: [], withheld: 'infrastructure' });
+    assert.deepEqual(await get(`${intf}/connection-links${suffix}`, w.reader), { items: [], withheld: 'infrastructure' });
+    assert.deepEqual(await get(`${links}${suffix}`, w.network), { items: [], withheld: 'applications' });
+  }
   assert.equal((await get(`${links}?view=usages`)).items[0].usage_count, 1);
   await refused(links, w.reader, 403, null);
   // Another workspace finds nothing.

@@ -18,14 +18,18 @@ export class ConnectionsController {
     private readonly knowledge: KnowledgeService,
   ) {}
 
+  private readOptions(req: any, query?: Record<string, unknown>) {
+    const reader = requestReader(req);
+    const manager = req?.queryRunner?.manager;
+    return usageView(query, reader) ? { manager, usageReader: reader } : { manager, historicalReader: reader };
+  }
+
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'reader')
   @Get()
   list(@Query() query: any, @Req() req: any) {
     const tenantId: string | undefined = req?.tenant?.id;
-    const usageReader = usageView(query, requestReader(req));
-    if (usageReader) return this.svc.list(tenantId ?? '', query, { manager: req?.queryRunner?.manager, usageReader });
-    return this.svc.list(tenantId ?? '', query, { manager: req?.queryRunner?.manager });
+    return this.svc.list(tenantId ?? '', query, this.readOptions(req, query));
   }
 
   @UseGuards(PermissionGuard)
@@ -43,9 +47,7 @@ export class ConnectionsController {
   @Get('map')
   map(@Req() req: any, @Query() query: any) {
     const tenantId: string | undefined = req?.tenant?.id;
-    const usageReader = usageView(query, requestReader(req));
-    if (usageReader) return this.svc.map(tenantId ?? '', query, { manager: req?.queryRunner?.manager, usageReader });
-    return this.svc.map(tenantId ?? '', query, { manager: req?.queryRunner?.manager });
+    return this.svc.map(tenantId ?? '', query, this.readOptions(req, query));
   }
 
   @UseGuards(PermissionGuard)
@@ -53,7 +55,7 @@ export class ConnectionsController {
   @Get('by-server/:serverId')
   listByServer(@Param('serverId') serverId: string, @Req() req: any) {
     const tenantId: string | undefined = req?.tenant?.id;
-    return this.svc.listByServer(serverId, tenantId ?? '', { manager: req?.queryRunner?.manager });
+    return this.svc.listByServer(serverId, tenantId ?? '', this.readOptions(req));
   }
 
   @UseGuards(PermissionGuard)
@@ -61,9 +63,7 @@ export class ConnectionsController {
   @Get(':id/interface-links')
   listInterfaceLinks(@Param('id') id: string, @Req() req: any, @Query() query?: Record<string, unknown>) {
     const tenantId: string | undefined = req?.tenant?.id;
-    const usageReader = usageView(query, requestReader(req));
-    if (usageReader) return this.svc.listInterfaceLinks(id, tenantId ?? '', { manager: req?.queryRunner?.manager, usageReader });
-    return this.svc.listInterfaceLinks(id, tenantId ?? '', { manager: req?.queryRunner?.manager });
+    return this.svc.listInterfaceLinks(id, tenantId ?? '', this.readOptions(req, query));
   }
 
   @UseGuards(PermissionGuard)
@@ -71,11 +71,7 @@ export class ConnectionsController {
   @Get(':id/interface-link-options')
   listInterfaceLinkOptions(@Param('id') id: string, @Query() query: any, @Req() req: any) {
     const tenantId: string | undefined = req?.tenant?.id;
-    const usageReader = usageView(query, requestReader(req));
-    if (usageReader) return this.svc.listInterfaceLinkOptions(id, tenantId ?? '', query, { manager: req?.queryRunner?.manager, usageReader });
-    return this.svc.listInterfaceLinkOptions(id, tenantId ?? '', query, {
-      manager: req?.queryRunner?.manager,
-    });
+    return this.svc.listInterfaceLinkOptions(id, tenantId ?? '', query, this.readOptions(req, query));
   }
 
   @UseGuards(PermissionGuard)
@@ -199,9 +195,7 @@ export class ConnectionsController {
       .split(',')
       .map((v) => v.trim().toLowerCase())
       .includes('legs');
-    const usageReader = usageView(query, requestReader(req));
-    if (usageReader) return this.svc.get(id, tenantId ?? '', { manager: req?.queryRunner?.manager, includeLegs, usageReader });
-    return this.svc.get(id, tenantId ?? '', { manager: req?.queryRunner?.manager, includeLegs });
+    return this.svc.get(id, tenantId ?? '', { ...this.readOptions(req, query), includeLegs });
   }
 
   /**
@@ -269,7 +263,7 @@ export class ConnectionsController {
   @Patch(':id')
   update(@Param('id') id: string, @Body() body: any, @Req() req: any) {
     const tenantId: string | undefined = req?.tenant?.id;
-    return this.svc.update(id, body, tenantId ?? '', req.user?.sub ?? null, { manager: req?.queryRunner?.manager });
+    return this.svc.update(id, body, tenantId ?? '', req.user?.sub ?? null, this.readOptions(req));
   }
 
   @UseGuards(PermissionGuard)

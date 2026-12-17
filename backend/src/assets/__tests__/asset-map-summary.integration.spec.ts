@@ -53,6 +53,11 @@ async function testMapSummary() {
     const service = new AssetsListService(runner.manager.getRepository(Asset));
     const opts = { manager: runner.manager, tenantId };
     const summary = await service.mapSummary(node, opts);
+    const reader = { userId: randomUUID(), tenantId, permissions: { infrastructure: 'reader' } };
+    assert.deepEqual(await service.mapSummary(node, { ...opts, reader }),
+      { ...summary, assigned_applications: [], assigned_applications_withheld: true });
+    assert.deepEqual(await service.mapSummary(node, { ...opts, reader: { ...reader, isAdmin: true } }), summary);
+    assert.deepEqual([summary.location_name, summary.location_reference], ['Paris', 'LOC-P']);
     assert.equal(summary.asset_reference, 'SRV-8', 'the panel opens the asset by its reference');
     assert.deepEqual(summary.assigned_applications.map((app: any) => [app.id, app.reference]), [[crm, 'APP-4']], 'and its applications by theirs');
     assert.deepEqual(

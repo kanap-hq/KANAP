@@ -47,6 +47,7 @@ import {
 
 /** Server-side only: the target projection of the list, and the interface instances it keeps. */
 export type InterfaceListOptions = InterfaceDetailOptions & {
+  historicalReader?: InterfaceUsageReader;
   interfaceInstanceSelection?: InterfaceInstanceSelection;
   /** Target projection only: the half-interfaces the interfaces kept use (`sharedLegFilter`). */
   sharedLeg?: SharedLegFilter;
@@ -55,7 +56,7 @@ export type InterfaceListOptions = InterfaceDetailOptions & {
 };
 /** Options that ask for the target projection, and those that cannot. */
 export type TargetListOptions = InterfaceListOptions & { usageReader: InterfaceUsageReader };
-export type HistoricalListOptions = ServiceOpts & { usageReader?: undefined; interfaceInstanceSelection?: undefined };
+export type HistoricalListOptions = ServiceOpts & { usageReader?: undefined; historicalReader?: undefined; interfaceInstanceSelection?: undefined };
 export type HistoricalInterfaceMap = ReturnType<InterfacesListService['historicalMap']>;
 export type HistoricalApplicationInterfaces = ReturnType<InterfacesListService['historicalByApplication']>;
 

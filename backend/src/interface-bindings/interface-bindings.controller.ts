@@ -70,9 +70,11 @@ export class InterfaceBindingsController {
   async listConnectionLinks(@Param('bindingId') bindingId: string, @Req() req: any, @Query() query?: Record<string, unknown>) {
     await this.assertUnrestrictedApplicationReader(req);
     const tenantId: string | undefined = req?.tenant?.id;
-    const usageReader = usageView(query, requestReader(req));
-    if (usageReader) return this.svc.listConnectionLinks(bindingId, tenantId ?? '', { manager: req?.queryRunner?.manager, usageReader });
-    return this.svc.listConnectionLinks(bindingId, tenantId ?? '', { manager: req?.queryRunner?.manager });
+    const reader = requestReader(req);
+    const manager = req?.queryRunner?.manager;
+    const usageReader = usageView(query, reader);
+    if (usageReader) return this.svc.listConnectionLinks(bindingId, tenantId ?? '', { manager, usageReader });
+    return this.svc.listConnectionLinks(bindingId, tenantId ?? '', { manager, historicalReader: reader });
   }
 
   @UseGuards(PermissionGuard)
