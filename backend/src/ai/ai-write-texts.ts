@@ -1485,6 +1485,20 @@ function spendDeleteRows(): ReadonlyArray<DeleteImpactRow> {
   ];
 }
 
+const INTERFACE_LINKS_UNAVAILABLE: Texts = {
+  en: 'Linked interfaces are hidden. Deleting the connection removes any links to them.',
+  fr: 'Les interfaces liées sont masquées. La suppression de la connexion retire aussi ses éventuels liens avec elles.',
+  de: 'Verknüpfte Schnittstellen sind ausgeblendet. Beim Löschen der Verbindung werden auch mögliche Verknüpfungen mit ihnen entfernt.',
+  es: 'Las interfaces vinculadas están ocultas. Al eliminar la conexión se eliminan también los posibles vínculos con ellas.',
+};
+
+const DOCUMENT_LINKS_UNAVAILABLE: Texts = {
+  en: 'Linked documents are hidden. Any links to them will also be removed.',
+  fr: 'Les documents liés sont masqués. Les éventuels liens avec eux seront également retirés.',
+  de: 'Verknüpfte Dokumente sind ausgeblendet. Mögliche Verknüpfungen mit ihnen werden ebenfalls entfernt.',
+  es: 'Los documentos vinculados están ocultos. También se eliminarán los posibles vínculos con ellos.',
+};
+
 const DELETE_IMPACT_OTHER: Texts = {
   en: 'Other links', fr: "D'autres rattachements", de: 'Weitere Verknüpfungen', es: 'Otros vínculos',
 };
@@ -1603,7 +1617,11 @@ export function deletionImpactText(language: AiWriteLanguage, entityType: string
   const lines = shownRows.map((row) => `- ${row.labels[language]}${colon}${Number(impact.counts[row.key])}`);
   if (impact.sharing) lines.push(...deleteSharingLines(language, impact.sharing, colon));
   let showsLink = shownRows.some((row) => row.link === true);
-  if (Number(impact.hidden ?? 0) > 0) {
+  // Older cards included hidden interface counts in the total of other links.
+  if (entityType === 'connections' && impact.counts.interfaces === undefined) {
+    lines.push(`- ${INTERFACE_LINKS_UNAVAILABLE[language]}`);
+    if (impact.counts.documents === undefined) lines.push(`- ${DOCUMENT_LINKS_UNAVAILABLE[language]}`);
+  } else if (Number(impact.hidden ?? 0) > 0) {
     lines.push(`- ${DELETE_IMPACT_OTHER[language]}${colon}${Number(impact.hidden)}`);
     // A budget line's hidden count may hold its tasks, which are deleted: the card must not say they stay.
     if (!HIDDEN_INCLUDES_DELETED.has(entityType)) showsLink = true;
@@ -2187,12 +2205,32 @@ const CHANGE_CARD_WORDS: Record<AiWriteLanguage, {
     manual: 'Conexiones que ya no están vinculadas a una interfaz, de nuevo con riesgo manual' },
 };
 
+const MOVE_WORDS = {
+  en: { attachment: 'Instance environment', scope: 'Only this instance moves. Its bindings keep their deployments and network links.',
+    production: 'Production used outside production',
+    applicable: 'Mapping rules that now apply', inapplicable: 'Mapping rules that no longer apply',
+    created: 'new gap', changed: 'changed gap', removed: 'gap resolved', incomplete: 'Some legs have no binding.', relay: 'The path is missing a relay.' },
+  fr: { attachment: 'Rattachement', scope: 'Seule cette instance change de rattachement. Ses liaisons conservent leurs déploiements et leurs liens réseau.',
+    production: 'Production utilisée hors production',
+    applicable: "Règles de mappage qui s'appliquent désormais", inapplicable: "Règles de mappage qui ne s'appliquent plus",
+    created: 'nouvel écart', changed: 'écart modifié', removed: 'écart levé', incomplete: 'Certains tronçons sont sans liaison.', relay: 'Il manque un relais sur le chemin.' },
+  de: { attachment: 'Umgebung der Instanz', scope: 'Nur diese Instanz wechselt die Umgebung. Ihre Bindungen behalten ihre Bereitstellungen und Netzwerkverknüpfungen.',
+    production: 'Produktion außerhalb der Produktion genutzt',
+    applicable: 'Neu geltende Zuordnungsregeln', inapplicable: 'Nicht mehr geltende Zuordnungsregeln',
+    created: 'neue Abweichung', changed: 'geänderte Abweichung', removed: 'Abweichung behoben', incomplete: 'Einige Abschnitte haben keine Bindung.', relay: 'Im Pfad fehlt eine Zwischenstation.' },
+  es: { attachment: 'Entorno de la instancia', scope: 'Solo esta instancia cambia de entorno. Sus enlaces conservan sus despliegues y vínculos de red.',
+    production: 'Producción usada fuera de producción',
+    applicable: 'Reglas de mapeo que ahora se aplican', inapplicable: 'Reglas de mapeo que dejan de aplicarse',
+    created: 'nueva diferencia', changed: 'diferencia modificada', removed: 'diferencia resuelta', incomplete: 'Algunos tramos no tienen enlace.', relay: 'Falta un paso intermedio en la ruta.' },
+};
+
 type ChangeEnds = { source: string; target: string };
 /** The card of a change of an existing instance; every name already in the person's language. Lines of `from → to` only for what changes. */
 export type InterfaceChangeCardText = {
   action: InterfaceChangeAction; instance: string;
+  move?: { from: string; to: string; applicable: string[]; inapplicable: string[]; relay: boolean; incomplete: boolean };
   name?: { from: string | null; to: string | null }; lifecycle?: { from: string | null; to: string | null }; companies?: { from: string[]; to: string[] };
-  bindings: Array<{ step: string; before: ChangeEnds | null; after: ChangeEnds | null; cross: boolean; outside: boolean }>;
+  bindings: Array<{ step: string; before: ChangeEnds | null; after: ChangeEnds | null; cross: boolean; outside: boolean; production?: boolean; gap?: 'created' | 'changed' | 'removed' }>;
   status: string | null; links: { count: number; names: string[] | null }; manual: number; configs: string[]; orphans: string[];
   last: boolean; sameName: boolean; confirm: boolean;
 };
@@ -2204,19 +2242,27 @@ export function interfaceChangeCardText(language: AiWriteLanguage, card: Interfa
   const change = (label: string, from: string, to: string) => labelled(language, label, `${escapeMarkdownLabel(from)} → ${escapeMarkdownLabel(to)}`);
   const companies = (names: string[]) => (names.length ? names.join(', ') : words.allCompanies);
   const ends = (row: ChangeEnds) => `${escapeMarkdownLabel(row.source)} → ${escapeMarkdownLabel(row.target)}`;
+  const move = MOVE_WORDS[language];
   const head = [`${words.instance} ${escapeMarkdownLabel(card.instance)}`,
+    card.move ? change(move.attachment, card.move.from, card.move.to) : null,
     card.name ? change(words.name, card.name.from ?? words.none, card.name.to ?? words.none) : null,
     card.lifecycle ? change(instance.lifecycle, card.lifecycle.from ?? words.none, card.lifecycle.to ?? words.none) : null,
     card.companies ? change(instance.restricted, companies(card.companies.from), companies(card.companies.to)) : null].filter(Boolean).join('\n');
-  const title = { create_binding: words.added, update_binding: words.changed, delete_binding: words.removed, delete_instance: words.removedBindings }[card.action as string];
+  const title = card.move ? `${instance.bindings} (${card.bindings.length})` : { create_binding: words.added, update_binding: words.changed, delete_binding: words.removed, delete_instance: words.removedBindings }[card.action as string];
   const bindings = card.bindings.map((row) => {
-    const gaps = [row.cross ? instance.cross : null, row.outside ? instance.outside : null].filter(Boolean).join(', ');
+    const gaps = [row.gap ? move[row.gap] : null, row.cross ? instance.cross : null, row.outside ? instance.outside : null,
+      row.production ? move.production : null].filter(Boolean).join(', ');
     const shown = row.after && row.before ? `${ends(row.before)}\n  ${words.becomes}${colon} ${ends(row.after)}` : ends((row.after ?? row.before)!);
     return `- ${row.step}${colon} ${shown}${gaps ? ` (${gaps})` : ''}`;
   });
   const links = card.links.count ? `${words.links}${colon} ${card.links.count}${card.links.names ? ` (${card.links.names.map(escapeMarkdownLabel).join(', ')})` : ''}` : null;
-  const notes = [card.action === 'delete_instance' ? words.deleted : null, card.last ? words.last : null,
-    card.sameName ? instance.sameName : null, card.confirm ? instance.confirm : null].filter(Boolean);
+  const shared = SHARING_CARD_WORDS[language];
+  const rules = (label: string, names: string[]) => names.length ? labelled(language, label,
+    [...names.slice(0, 20).map(escapeMarkdownLabel), ...(names.length > 20 ? [shared.more(names.length - 20)] : [])].join(', ')) : null;
+  const notes = card.move ? [move.scope, rules(move.applicable, card.move.applicable), rules(move.inapplicable, card.move.inapplicable),
+    card.move.incomplete ? move.incomplete : null, card.move.relay ? move.relay : null, card.sameName ? instance.sameName : null, shared.confirm, shared.undo]
+    : [card.action === 'delete_instance' ? words.deleted : null, card.last ? words.last : null,
+      card.sameName ? instance.sameName : null, card.confirm ? instance.confirm : null];
   return [head, title && bindings.length ? `${title}${colon}\n${bindings.join('\n')}` : null,
     card.status ? labelled(language, words.status, escapeMarkdownLabel(card.status)) : null, links,
     card.manual ? `${words.manual}${colon} ${card.manual}` : null, card.configs.length ? card.configs.join('\n') : null,
@@ -2232,9 +2278,12 @@ export function orphanInstancesText(language: AiWriteLanguage, titles: string[])
 }
 
 /** The sharing gestures of the Environments tab that Kad makes. */
-export type InterfaceSharingAction = 'promote_leg' | 'attach_leg' | 'attach_binding' | 'detach_binding' | 'detach_leg';
+export type InterfaceSharingAction = 'promote_leg' | 'promote_binding' | 'attach_leg' | 'attach_binding' | 'detach_binding' | 'detach_leg';
 
 const SHARING_ACTION_WORDS: Record<InterfaceSharingAction, { en: [pending: string, done: string] } & Record<AiTranslatedWriteLanguage, string>> = {
+  promote_binding: { en: ['share the {l} configuration of instance {i} of {r}', '{l} configuration of instance {i} of {r} shared'],
+    fr: "partage de la configuration du tronçon {l} de l'instance {i} de {r}", de: 'Konfiguration des Abschnitts {l} der Instanz {i} von {r} teilen',
+    es: 'uso compartido de la configuración del tramo {l} de la instancia {i} de {r}' },
   promote_leg: { en: ['share the {l} leg of {r} as a half-interface', '{l} leg of {r} shared as a half-interface'],
     fr: 'partage du tronçon {l} de {r} en demi-interface', de: 'Abschnitt {l} von {r} als Halbschnittstelle teilen',
     es: 'compartición del tramo {l} de {r} como media interfaz' },
@@ -2361,10 +2410,21 @@ const DETACH_WORDS: Record<AiWriteLanguage, {
     each: (count) => `${count} vínculo${count === 1 ? '' : 's'} de red copiado${count === 1 ? '' : 's'}` },
 };
 
+const PROMOTE_BINDING_WORDS = {
+  en: { keeps: 'The new shared configuration keeps the deployments, values and status of this binding. Other bindings stay as they are.',
+    links: 'Network links moved with their notes' },
+  fr: { keeps: 'La nouvelle configuration partagée conserve les déploiements, les valeurs et le statut de cette liaison. Les autres liaisons restent inchangées.',
+    links: 'Liens réseau transférés avec leurs notes' },
+  de: { keeps: 'Die neue gemeinsame Konfiguration behält die Bereitstellungen, Werte und den Status dieser Bindung. Die übrigen Bindungen bleiben unverändert.',
+    links: 'Mit ihren Notizen übertragene Netzwerkverknüpfungen' },
+  es: { keeps: 'La nueva configuración compartida conserva los despliegues, los valores y el estado de este enlace. Los demás enlaces no cambian.',
+    links: 'Vínculos de red transferidos con sus notas' },
+};
+
 type SharingLinks = { count: number; names: string[] | null };
 /** The card of a sharing gesture; every name already in the person's language (leg, instance, deployments, values). */
 export type InterfaceSharingCardText = {
-  action: InterfaceSharingAction; leg: string; name: string; instance?: string; middleware?: string; ends?: { source: string; target: string };
+  action: InterfaceSharingAction; moved?: number; leg: string; name: string; instance?: string; middleware?: string; ends?: { source: string; target: string };
   /** attach_binding on an empty cell: the status the new binding takes. */
   created?: { status: string | null };
   differences?: Array<{ field: string; before: string | null; after: string | null }>; lost?: string[];
@@ -2383,11 +2443,15 @@ export function interfaceSharingCardText(language: AiWriteLanguage, card: Interf
   const text = escapeMarkdownLabel;
   const links = (label: string, row: SharingLinks) => (row.count ? `${label}${colon} ${row.count}${row.names ? ` (${row.names.map(text).join(', ')})` : ''}` : null);
   const detach = DETACH_WORDS[language];
-  const head = card.action === 'attach_binding' || card.action === 'detach_binding'
+  const head = card.action === 'promote_binding' || card.action === 'attach_binding' || card.action === 'detach_binding'
     ? [labelled(language, words.instance, `${text(card.instance ?? '')} · ${words.leg} ${text(card.leg)}`),
       labelled(language, `${words.config} ${quoted(language, text(card.name))}`, `${text(card.ends!.source)} → ${text(card.ends!.target)}`)]
     : [labelled(language, words.leg, text(card.leg)), labelled(language, card.action === 'promote_leg' ? words.newDefinition : words.definition,
       `${quoted(language, text(card.name))}${card.middleware ? ` (${words.through} ${text(card.middleware)})` : ''}`)];
+  if (card.moved !== undefined) {
+    const promotion = PROMOTE_BINDING_WORDS[language];
+    return [head.join('\n'), promotion.keeps, labelled(language, promotion.links, String(card.moved)), words.confirm, words.undo].join('\n\n');
+  }
   const rows = (card.differences ?? []).map((row) => `- ${text(row.field)}${colon} ${text(row.before ?? words.none)} → ${text(row.after ?? words.none)}`);
   const kept = (card.kept ?? []).map((row) => `- ${text(row.field)}${colon} ${text(row.value)}`);
   const leaving = (card.leaving ?? []).map((row) => {
