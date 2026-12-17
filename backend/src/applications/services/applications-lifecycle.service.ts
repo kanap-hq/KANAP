@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { markLinkedEnds } from '../../common/relations/linked-ends';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import { Features } from '../../config/features';
+import { copyVersionSharing, lockVersionSharing, versionNames, type CopiedUsage } from './application-version-sharing';
 import { copyClassification } from './application-classification';
 import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { applicationConflict, assertApplicationDates, assertApplicationNameFree, lockApplicationNames, normalizeApplicationName } from '../application-rules';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, EntityManager } from 'typeorm';
+import { Repository, EntityManager, In } from 'typeorm';
 import { Application } from '../application.entity';
 import { ApplicationOwner } from '../application-owner.entity';
 import { ApplicationsOwnersService, readApplicationAudience } from './applications-owners.service';
@@ -24,14 +26,15 @@ import { InterfaceCompany } from '../../interfaces/interface-company.entity';
 import { InterfaceKeyIdentifier } from '../../interfaces/interface-key-identifier.entity';
 import { InterfaceLink } from '../../interfaces/interface-link.entity';
 import { InterfaceDataResidency } from '../../interfaces/interface-data-residency.entity';
-import { lockInterfaceWriteScope, restrictionKeptFor } from '../../interfaces/interface-companies';
+import { effectiveCompanyIdsSql, lockInterfaceWriteScope, restrictionKeptFor } from '../../interfaces/interface-companies';
 import { insertCopiedFlows, readCopyFlows, type CopyFlow } from '../../interfaces/interface-copy-for-company';
 import { readEffectiveBindings, readEffectiveLegs } from '../../interfaces/interface-usage-read';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { AuditService } from '../../audit/audit.service';
 import { ApplicationsBaseService, ServiceOpts } from './applications-base.service';
 import { InterfaceMappingsService } from '../../interfaces/services';
-import { applicationParticipantCondition } from '../../auth/business-contributor-scope';
+import { applicationParticipantCondition, resolveBusinessContributorScopeForUser } from '../../auth/business-contributor-scope';
+import { businessContributorNoAccess } from '../../auth/module-right-required';
 import { IntegratedDocumentsService } from '../../knowledge/integrated-documents.service';
 import { applicationDescriptions } from '../application-description';
 
@@ -88,15 +91,24 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     const repo = mg.getRepository(Application);
 
     const tenantId = await this.getCurrentTenantId(mg);
+    // A caller cannot submit interface ids that the migration wizard may not show them.
+    if (body.interfaceIds?.length) {
+      const scope = opts?.accessScope ?? (userId && await resolveBusinessContributorScopeForUser(
+        { manager: mg, tenantId, userId }, 'applications', 'reader',
+      ));
+      if (scope) throw businessContributorNoAccess('interfaces', 'Business Contributor cannot access interfaces');
+    }
     const catalog = await this.itOpsSettings.lockClassificationCatalog(tenantId, mg);
     const source = await repo.findOne({ where: { tenant_id: tenantId, id: sourceId } });
     if (!source) throw new NotFoundException('Application not found');
     const name = normalizeApplicationName(body.name);
     await lockApplicationNames(mg, source.tenant_id);
+    const copyShared = Features.INTERFACE_TARGET_MODEL;
     if (body.interfaceIds?.length) {
       // Protect the selected routes and the deployments they actually reference before
       // taking the predecessor key and before copying any of those deployments.
-      await lockInterfaceWriteScope(mg, tenantId, body.interfaceIds, { copy: true, applicationIds: [sourceId] });
+      await lockInterfaceWriteScope(mg, tenantId, body.interfaceIds, { copy: true, applicationIds: [source.id], copyShared });
+      if (copyShared) await lockVersionSharing(mg, tenantId, body.interfaceIds, source.id);
     }
     await assertApplicationNameFree(mg, source.tenant_id, name);
     assertApplicationDates({ go_live_date: body.go_live_date, end_of_support_date: body.end_of_support_date });
@@ -186,13 +198,14 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     if (body.interfaceIds?.length) {
       await this.migrateInterfacesInternal(
         tenantId,
-        sourceId,
+        source.id,
         saved.id,
         saved.name,
         body.interfaceIds,
         mg,
         instanceMapping,
         copyOpts.copyBindings && copyOpts.copyInstances,
+        copyShared,
         userId,
       );
     }
@@ -268,9 +281,10 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     await this.assertVisible(resolvedId, opts?.accessScope, mg);
     if (opts?.accessScope) return [];
 
-    const app = await mg.getRepository(Application).findOne({ where: { id: resolvedId } });
+    const app = await mg.getRepository(Application).findOne({ where: { id: resolvedId, tenant_id: tenantId } });
     if (!app) throw new NotFoundException('Application not found');
-    const includeMiddleware = !!app.etl_enabled;
+    // An interface can declare its relay even when the application is not marked ETL.
+    const includeMiddleware = Features.INTERFACE_TARGET_MODEL || !!app.etl_enabled;
 
     const directInterfaces = await mg.query(`
       SELECT i.id, i.name, i.interface_reference, i.interface_id, i.lifecycle,
@@ -281,8 +295,8 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
                WHEN i.target_application_id = $2 THEN 'target'
              END as app_role
       FROM interfaces i
-      LEFT JOIN applications sa ON sa.id = i.source_application_id
-      LEFT JOIN applications ta ON ta.id = i.target_application_id
+      LEFT JOIN applications sa ON sa.tenant_id = i.tenant_id AND sa.id = i.source_application_id
+      LEFT JOIN applications ta ON ta.tenant_id = i.tenant_id AND ta.id = i.target_application_id
       WHERE i.tenant_id = $1
         AND (i.source_application_id = $2 OR i.target_application_id = $2)
       ORDER BY i.name
@@ -297,8 +311,8 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
              sa.name as source_app_name, ta.name as target_app_name,
              'via_middleware' as app_role
       FROM interfaces i
-      LEFT JOIN applications sa ON sa.id = i.source_application_id
-      LEFT JOIN applications ta ON ta.id = i.target_application_id
+      LEFT JOIN applications sa ON sa.tenant_id = i.tenant_id AND sa.id = i.source_application_id
+      LEFT JOIN applications ta ON ta.tenant_id = i.tenant_id AND ta.id = i.target_application_id
       WHERE i.tenant_id = $1
         AND i.source_application_id != $2
         AND i.target_application_id != $2
@@ -311,13 +325,14 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
           )
           OR EXISTS (
             SELECT 1 FROM interface_bindings ib
+            LEFT JOIN interface_shared_configs sc ON sc.tenant_id = ib.tenant_id AND sc.id = ib.shared_config_id
             WHERE ib.interface_id = i.id
               AND ib.tenant_id = $1
-              AND ib.integration_tool_application_id = $2
+              AND (ib.integration_tool_application_id = $2 OR ($3::boolean AND sc.integration_tool_application_id = $2))
           )
         )
       ORDER BY i.name
-    `, [tenantId, resolvedId]);
+    `, [tenantId, resolvedId, Features.INTERFACE_TARGET_MODEL]);
 
     const directIds = new Set(directInterfaces.map((i: any) => i.id));
     const combined = [
@@ -501,6 +516,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     mg: EntityManager,
     instanceMapping: Map<string, string> = new Map(),
     copyBindings: boolean = false,
+    copyShared: boolean = false,
     userId: string | null = null,
   ) {
     const repo = mg.getRepository(InterfaceEntity);
@@ -513,7 +529,8 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     const linkRepo = mg.getRepository(InterfaceLink);
     const dataResRepo = mg.getRepository(InterfaceDataResidency);
 
-    const copiedBindings: InterfaceBinding[] = [];
+    const copiedInterfaces: InterfaceEntity[] = [];
+    const copiedBindings: CopiedUsage[] = [];
     // One copied flow per flow of each copy, keyed by the copy: an interface named twice gets two copies.
     const copiedFlows = new Map<string, CopyFlow>();
     // Read once for all the interfaces: their effective legs and, with the bindings, their usages and flows.
@@ -526,13 +543,36 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
       }
       return out;
     };
-    const legsOf = byInterface(await readEffectiveLegs(mg, tenantId, ids));
+    const names = copyShared ? await versionNames(mg, tenantId, targetAppName) : null;
+    const originals = new Map((await repo.find({ where: { tenant_id: tenantId, id: In(ids) } })).map((row) => [row.id, row]));
+    const children = { where: { tenant_id: tenantId, interface_id: In(ids) } };
+    const middlewares = byInterface(await middlewareRepo.find(children));
+    const owners = byInterface(await ownerRepo.find(children));
+    const keyIds = byInterface(await keyIdRepo.find(children));
+    const links = byInterface(await linkRepo.find(children));
+    const residencies = byInterface(await dataResRepo.find(children));
+    const legs = await readEffectiveLegs(mg, tenantId, ids);
+    const legsOf = byInterface(legs);
     const usagesOf = byInterface(copyBindings ? await readEffectiveBindings(mg, tenantId, ids) : []);
     const sourceFlows = copyBindings ? await readCopyFlows(mg, tenantId, ids) : [];
     const flowById = new Map(sourceFlows.map((flow) => [flow.id, flow]));
 
+    // A tool that is neither an endpoint nor a declared relay only follows its copied
+    // bindings. Their two business applications do not change, so the computed companies
+    // stay the same. An explicit restriction instead keeps the companies of the copy below.
+    const toolOnly = new Set(copyShared ? [...originals.values()].filter((row) =>
+      row.source_application_id !== sourceAppId && row.target_application_id !== sourceAppId
+      && !middlewares.get(row.id)?.some((mw) => mw.application_id === sourceAppId)).map((row) => row.id) : []);
+    const restricted = [...new Set(sourceFlows.filter((flow) => toolOnly.has(flow.interface_id) && flow.company_ids.length)
+      .map((flow) => flow.interface_id))];
+    const scopes: { id: string; company_ids: string[] }[] = restricted.length ? await mg.query(
+      `SELECT i.id, ${effectiveCompanyIdsSql('i')} AS company_ids FROM interfaces i
+        WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, [tenantId, restricted],
+    ) : [];
+    const scope = new Map(scopes.map((row) => [row.id, row.company_ids]));
+
     for (const ifaceId of interfaceIds) {
-      const original = await repo.findOne({ where: { tenant_id: tenantId, id: ifaceId } });
+      const original = originals.get(String(ifaceId).toLowerCase());
       if (!original) continue;
 
       const isSource = original.source_application_id === sourceAppId;
@@ -543,6 +583,15 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
       // restriction left with none would widen the copy to its computed companies: not copied.
       const restriction = await restrictionKeptFor(mg, original.tenant_id, ifaceId, copyApps);
       if (restriction.total > 0 && restriction.kept.length === 0) continue;
+      if (toolOnly.has(original.id)) {
+        const kept = new Set(restriction.total ? restriction.kept : scope.get(original.id));
+        const retained = usagesOf.get(original.id)?.some((usage) => {
+          if (!usage.leg_type || usage.integration_tool_application_id !== sourceAppId) return false;
+          const companies = flowById.get(usage.interface_instance_id)?.company_ids;
+          return !companies?.length || companies.some((id) => kept.has(id));
+        });
+        if (!retained) continue;
+      }
 
       let nameSuffix: string;
       if (isViaMiddleware) {
@@ -551,14 +600,16 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         nameSuffix = '(new version)';
       }
 
+      const code = original.interface_id ? `${original.interface_id} ${nameSuffix}` : null;
+      const name = `${original.name} ${nameSuffix}`;
       const copy = repo.create({
         ...original,
         id: undefined,
         // The trigger assigns a new `INT-n`. Keeping the source's would collide with the unique index.
         interface_reference: undefined,
         // A missing business id stays empty. Interpolating it would store "null (new version)".
-        interface_id: original.interface_id ? `${original.interface_id} ${nameSuffix}` : null,
-        name: original.name ? `${original.name} ${nameSuffix}` : undefined,
+        interface_id: names && code ? names.code(code.trim()) : code,
+        name: names ? names.name(name.trim()) : name,
         source_application_id: isSource ? targetAppId : original.source_application_id,
         target_application_id: isTarget ? targetAppId : original.target_application_id,
         lifecycle: 'proposed',
@@ -575,7 +626,9 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         if (row?.interface_reference) savedCopy.interface_reference = row.interface_reference;
       }
 
-      // A copy is private: a leg on a shared definition becomes a private leg with the definition's values.
+      if (copyShared) copiedInterfaces.push(savedCopy);
+
+      // Start with effective values. Only surviving usages can give a copied leg a new definition.
       const legMapping = new Map<string, string>();
       const originalLegs = legsOf.get(original.id) ?? [];
       if (originalLegs.length > 0) {
@@ -598,7 +651,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         }
       }
 
-      const originalMiddlewareApps = await middlewareRepo.find({ where: { tenant_id: tenantId, interface_id: ifaceId } });
+      const originalMiddlewareApps = middlewares.get(original.id) ?? [];
       if (originalMiddlewareApps.length > 0) {
         const copiedMiddlewareApps = originalMiddlewareApps.map(mw => middlewareRepo.create({
           tenant_id: mw.tenant_id,
@@ -608,7 +661,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         await middlewareRepo.save(copiedMiddlewareApps);
       }
 
-      const originalOwners = await ownerRepo.find({ where: { tenant_id: tenantId, interface_id: ifaceId } });
+      const originalOwners = owners.get(original.id) ?? [];
       if (originalOwners.length > 0) {
         const copiedOwners = originalOwners.map(o => ownerRepo.create({
           tenant_id: o.tenant_id,
@@ -627,7 +680,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         })));
       }
 
-      const originalKeyIds = await keyIdRepo.find({ where: { tenant_id: tenantId, interface_id: ifaceId } });
+      const originalKeyIds = keyIds.get(original.id) ?? [];
       if (originalKeyIds.length > 0) {
         const copiedKeyIds = originalKeyIds.map(k => keyIdRepo.create({
           tenant_id: k.tenant_id,
@@ -639,7 +692,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         await keyIdRepo.save(copiedKeyIds);
       }
 
-      const originalLinks = await linkRepo.find({ where: { tenant_id: tenantId, interface_id: ifaceId } });
+      const originalLinks = links.get(original.id) ?? [];
       if (originalLinks.length > 0) {
         const copiedLinks = originalLinks.map(l => linkRepo.create({
           tenant_id: l.tenant_id,
@@ -651,7 +704,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         await linkRepo.save(copiedLinks);
       }
 
-      const originalDataRes = await dataResRepo.find({ where: { tenant_id: tenantId, interface_id: ifaceId } });
+      const originalDataRes = residencies.get(original.id) ?? [];
       if (originalDataRes.length > 0) {
         const copiedDataRes = originalDataRes.map(r => dataResRepo.create({
           tenant_id: r.tenant_id,
@@ -674,30 +727,27 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
       );
 
       if (copyBindings && legMapping.size > 0) {
-        // Effective values: a binding on a shared configuration is copied as a private one, with its tool.
         const originalBindings = usagesOf.get(original.id) ?? [];
 
         for (const binding of originalBindings) {
           const newLegId = legMapping.get(binding.interface_leg_id);
           if (!newLegId) continue;
 
-          let newSourceInstanceId: string | null = null;
-          let newTargetInstanceId: string | null = null;
-
-          if (isViaMiddleware) {
-            newSourceInstanceId = instanceMapping.get(binding.source_instance_id) || binding.source_instance_id;
-            newTargetInstanceId = instanceMapping.get(binding.target_instance_id) || binding.target_instance_id;
-          } else {
-            if (isSource) {
-              newSourceInstanceId = instanceMapping.get(binding.source_instance_id) || null;
-              newTargetInstanceId = binding.target_instance_id;
-            } else if (isTarget) {
-              newSourceInstanceId = binding.source_instance_id;
-              newTargetInstanceId = instanceMapping.get(binding.target_instance_id) || null;
-            }
+          // A business version takes the cells on its end. A middleware version keeps
+          // the whole path. On either route a versioned deployment must have a copy.
+          const sourceChanges = binding.source_application_id === sourceAppId;
+          const targetChanges = binding.target_application_id === sourceAppId;
+          if (copyShared && (!binding.source_application_id || !binding.target_application_id
+            || (isSource && binding.from_role === 'source' && !sourceChanges)
+            || (isTarget && binding.to_role === 'target' && !targetChanges))) {
+            throw applicationConflict('retry', 'A deployment no longer matches the interface. Reload the page.');
           }
-
-          if (!newSourceInstanceId || !newTargetInstanceId) continue;
+          if (!isViaMiddleware && !(isSource && sourceChanges) && !(isTarget && targetChanges)) continue;
+          const newSourceInstanceId = sourceChanges ? instanceMapping.get(binding.source_instance_id) : binding.source_instance_id;
+          const newTargetInstanceId = targetChanges ? instanceMapping.get(binding.target_instance_id) : binding.target_instance_id;
+          if (!newSourceInstanceId || !newTargetInstanceId) {
+            throw applicationConflict('retry', 'A deployment of the versioned application changed. Reload the page.');
+          }
 
           // One copied flow per flow of the source, in its attachment: two flows never merge.
           const origin = flowById.get(binding.interface_instance_id);
@@ -731,7 +781,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
             monitoring_url: null,
             env_notes: null,
           });
-          copiedBindings.push(newBinding);
+          copiedBindings.push({ original: binding, copy: newBinding });
         }
       }
 
@@ -755,8 +805,14 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     // its copied interface keeps, and is not copied when it would keep none (`insertCopiedFlows`).
     if (copiedBindings.length) {
       const written = await insertCopiedFlows(mg, tenantId, [...copiedFlows.values()]);
-      const bindings = copiedBindings.filter((binding) => written.has(binding.interface_instance_id!));
-      if (bindings.length) await bindingRepo.save(bindings, { chunk: 500 });
+      const usages = copiedBindings.filter(({ copy }) => written.has(copy.interface_instance_id));
+      if (copyShared) await copyVersionSharing(mg, tenantId, sourceAppId, targetAppId, targetAppName, legs, usages, userId);
+      if (usages.length) await bindingRepo.save(usages.map(({ copy }) => copy), { chunk: 500 });
+    }
+    if (copiedInterfaces.length) {
+      await this.audit.logMany(copiedInterfaces.map((row) => ({
+        table: 'interfaces', recordId: row.id, action: 'create', before: null, after: row, userId, sourceRef: targetAppId,
+      })), { manager: mg });
     }
   }
 }
