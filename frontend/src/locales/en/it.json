@@ -1158,7 +1158,7 @@
         },
         "lifecycleStates": {
           "title": "Lifecycle statuses",
-          "description": "Shared lifecycle options for applications, deployments, interfaces, interface bindings, and servers.",
+          "description": "Shared lifecycle options for applications, deployments, interfaces, interface instances, interface bindings, and servers.",
           "usage": "Apps, interfaces & servers / Status"
         },
         "interfaceProtocols": {

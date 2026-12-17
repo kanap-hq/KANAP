@@ -119,8 +119,7 @@ export const AI_SEARCH_ENTITY_TYPES = [
  * is listed only: a rate is a cell of a year's set, not a record. `contributors` (Portfolio ›
  * Contributors, `query/ai-contributors.query.ts`) has no search index either: `search_all` searches
  * them by `MEM-n` and by name through their read; each has a detail. `interface_shared_legs` (the
- * half-interfaces of a middleware, `query/ai-interface-shared-legs.query.ts`) is read with the
- * interface target model on only (`entityTypeFeature`); `search_all` searches them by name through
+ * half-interfaces of a middleware, `query/ai-interface-shared-legs.query.ts`) has no search index; `search_all` searches them by name through
  * their read when no family is named (`entity_types` cannot name them), and each has a detail.
  */
 export const AI_QUERY_ENTITY_TYPES = [

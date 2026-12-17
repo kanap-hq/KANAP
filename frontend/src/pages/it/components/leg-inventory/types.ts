@@ -14,7 +14,7 @@ export type InventoryDeployment = DeploymentLabelPieces & {
 export type InventoryUsage = {
   interface_binding_id: string;
   interface: InventoryInterface;
-  interface_instance_id: string | null;
+  interface_instance_id: string;
   interface_instance_name: string | null;
   /** The attachment of the usage's instance. */
   environment: string;

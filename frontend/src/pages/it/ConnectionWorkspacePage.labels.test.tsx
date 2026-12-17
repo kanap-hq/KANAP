@@ -28,24 +28,12 @@ const CONNECTION = {
   legs: [],
 };
 
-const LINKED_INTERFACE = {
-  id: 'l-1',
-  binding_id: 'b-1',
-  interface_id: 'i-1',
-  interface_reference: 'INT-1',
-  interface_name: 'Orders feed',
-  environment: 'prod',
-  leg_type: 'load',
-  source_endpoint: null,
-  target_endpoint: null,
-  pattern: 'rest_api_sync',
-  binding_status: 'active',
-};
+import { LINKS } from './components/connection-interface-links/connectionInterfaceLinks.testData';
 
 vi.mock('../../api', () => ({
   default: {
     get: vi.fn((url: string) => Promise.resolve({
-      data: url === '/connections/c-1' ? CONNECTION : url.includes('interface-links') ? { items: [LINKED_INTERFACE] } : url === '/assets' ? { items: [] } : [],
+      data: url === '/connections/c-1' ? CONNECTION : url.includes('interface-links') ? LINKS : url === '/assets' ? { items: [] } : [],
     })),
     post: vi.fn(),
     patch: vi.fn(),
@@ -166,7 +154,7 @@ describe('ConnectionWorkspacePage endpoint and protocol names', () => {
     }
   });
 
-  it('shows the linked interface step and pattern by name, never their codes', async () => {
+  it('shows the linked interface step and instance by name', async () => {
     await i18n.changeLanguage('fr');
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -181,10 +169,8 @@ describe('ConnectionWorkspacePage endpoint and protocol names', () => {
       </ThemeProvider>
       </QueryClientProvider>,
     );
-    expect(await screen.findByText('Orders feed')).toBeInTheDocument();
-    expect(screen.getByText('Chargement')).toBeInTheDocument();
-    expect(screen.getByText('API REST (synchrone)')).toBeInTheDocument();
-    expect(document.body.textContent).not.toContain('rest_api_sync');
-    expect(document.body.textContent).not.toContain('LOAD');
+    expect(await screen.findByText('North')).toBeInTheDocument();
+    expect(screen.getAllByText('Extraction')[0]).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('EXTRACT');
   });
 });

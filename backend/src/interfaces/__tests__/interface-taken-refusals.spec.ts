@@ -21,7 +21,9 @@ async function testBindingTaken() {
   svc.itOpsSettings = { getSettingsForWrite: async () => ({}) };
   svc.deployments = async () => ({ sourceDeployment: { id: 'src', environment: 'prod' }, targetDeployment: { id: 'tgt', environment: 'prod' } });
   svc.validateInstanceAlignment = async () => undefined;
-  const manager = managerFinding({ one: { id: 'other-binding' } });
+  const manager = managerFinding({});
+  const query = manager.query;
+  manager.query = (sql: string) => sql.includes('interface_instance_id AS id') ? [{ id: 'held' }] : query(sql);
   await expectCodedRefusal({
     status: 400, code: 'INTERFACE_BINDING_TAKEN', message: 'Binding already exists for this leg and environment',
     params: { environment: 'prod' },

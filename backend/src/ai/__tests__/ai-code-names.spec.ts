@@ -16,7 +16,6 @@ import {
 import { AI_CODE_NAMES_PENDING, AI_NOT_CODE_FIELDS } from '../ai-code-names.inventory';
 import { AiToolRegistry } from '../ai-tool.registry';
 import { aiEntityRegistries } from '../query/registries';
-import { interfacesTargetRegistry } from '../query/registries/interfaces.registry';
 import { assertCodeListIsTheScreens } from './code-list-locale';
 
 /**
@@ -392,8 +391,7 @@ function isYesNo(field: { values?: unknown[] }): boolean {
 
 function testEveryCodeFieldIsNamedOrListed() {
   const missing: string[] = [];
-  // The interfaces with the target model on (INTERFACE_TARGET_MODEL) hold their instance fields too.
-  for (const [family, registry] of [...Object.entries(aiEntityRegistries), ['interfaces', interfacesTargetRegistry] as const]) {
+  for (const [family, registry] of Object.entries(aiEntityRegistries)) {
     for (const [key, field] of Object.entries(registry.fields)) {
       if (field.type !== 'set') continue;
       const places = [
@@ -411,7 +409,7 @@ function testEveryCodeFieldIsNamedOrListed() {
   for (const [list, entries] of [['pending', AI_CODE_NAMES_PENDING], ['not a code', AI_NOT_CODE_FIELDS]] as const) {
     for (const [family, fields] of Object.entries(entries)) {
       for (const key of Object.keys(fields)) {
-        const registry = family === 'interfaces' ? interfacesTargetRegistry : aiEntityRegistries[family as keyof typeof aiEntityRegistries];
+        const registry = aiEntityRegistries[family as keyof typeof aiEntityRegistries];
         assert.ok(registry, `${list}: ${family} is a family`);
         assert.ok(key === 'status' || registry.fields[key]?.type === 'set', `${list}: ${family}.${key} is a set field`);
       }

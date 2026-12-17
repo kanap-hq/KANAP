@@ -93,7 +93,7 @@ async function testCodedRefusals() {
     await expectCoded(() => instances.update(prod, null, null, { manager: m, tenantId: t }), 400, 'body_required');
     const qa = (await instances.create(app, { environment: 'qa' }, null, { manager: m, tenantId: t })).id;
     await expectCoded(() => instances.update(qa, { environment: 'prod' }, null, { manager: m, tenantId: t }),
-      409, 'deployment_environment_taken', { environment: 'prod' });
+      409, 'deployment_environment_preview_required', { environment: 'prod' });
 
     const server = await seedAsset(runner, t, 'srv-1');
     await expectCoded(() => assignments.create(prod, null, null, { manager: m, tenantId: t }), 400, 'body_required');

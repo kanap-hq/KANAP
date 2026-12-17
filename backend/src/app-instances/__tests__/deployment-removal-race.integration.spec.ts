@@ -191,7 +191,7 @@ async function companiesAskedTakeTheLocks() {
   });
 }
 
-/** A binding created while the deployment writer waits must survive its delete or move. */
+/** A binding being created must survive a waiting deletion or a PATCH refused before it touches the deployment. */
 async function firstBindingDuringDeploymentWrite(action: 'delete' | 'move') {
   await withRace(`binding-before-deployment-${action}`, async (race) => {
     const w = await race.seedWith(async (runner) => {
@@ -212,12 +212,12 @@ async function firstBindingDuringDeploymentWrite(action: 'delete' | 'move') {
       const opts = { manager, tenantId: race.tenantId };
       return action === 'delete' ? writer.delete(w.yB, null, opts) : writer.update(w.yB, { environment: 'test' }, null, opts);
     });
-    assert.equal(await progress(edit, { party: editing }), 'blocked');
+    assert.equal(await progress(edit, { party: editing }), action === 'delete' ? 'blocked' : 'settled');
     gate.release();
     assertSucceeded(await settle(added), 'binding');
     const outcome = await settle(edit);
     assert.ok(!outcome.ok && httpStatus(outcome.error) === 409);
-    assert.equal((outcome.error as any).getResponse().code, action === 'delete' ? 'DEPLOYMENT_IN_USE' : 'retry');
+    assert.equal((outcome.error as any).getResponse().code, action === 'delete' ? 'DEPLOYMENT_IN_USE' : 'deployment_environment_preview_required');
     assert.deepEqual(await race.read(
       `SELECT p.environment FROM interface_instances p
          JOIN interface_bindings b ON b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id

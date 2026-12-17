@@ -315,7 +315,7 @@ export type AiQueryResult = {
   shared_leg_note?: string;
   /** `analytics_axes`: where the values of a dimension and a line's value on it are read. */
   values_note?: string;
-  /** `interfaces` with the target model: what the counters of the kept instances count. */
+  /** `interfaces`: what the counters of the kept instances count. */
   interface_instance_note?: string;
   /** `exchange_rates`: the currency settings, the pairs in use without a rate, the cross-rate currency and the notes on the rates. */
   exchange_rates?: AiExchangeRatesBlock;
@@ -384,7 +384,7 @@ export type AiAggregateResult = {
   shared_leg_note?: string;
   /** `analytics_axes`: where the values of a dimension and a line's value on it are read. */
   values_note?: string;
-  /** `interfaces` with the target model: what the counters of the kept instances count. */
+  /** `interfaces`: what the counters of the kept instances count. */
   interface_instance_note?: string;
   /** `exchange_rates`: the currency settings, the pairs in use without a rate, the cross-rate currency and the notes on the rates. */
   exchange_rates?: AiExchangeRatesBlock;

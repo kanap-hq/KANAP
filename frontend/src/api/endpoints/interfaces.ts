@@ -110,26 +110,6 @@ export interface CreateInterfaceInput {
  */
 export type UpdateInterfaceInput = Partial<CreateInterfaceInput>;
 
-/**
- * Payload for creating an interface binding
- */
-export interface CreateBindingInput {
-  environment: 'prod' | 'pre_prod' | 'qa' | 'test' | 'dev' | 'sandbox';
-  source_instance_id?: string | null;
-  target_instance_id?: string | null;
-  status?: string;
-  endpoint_url?: string | null;
-  authentication_method?: string | null;
-  job_name?: string | null;
-  schedule?: string | null;
-  notes?: string | null;
-}
-
-/**
- * Payload for updating an interface binding
- */
-export type UpdateBindingInput = Partial<CreateBindingInput>;
-
 export interface InterfaceMappingSet {
   id: string;
   tenant_id: string;
@@ -271,24 +251,6 @@ export const interfacesApi = {
    */
   getBindings: (id: string): Promise<{ items: InterfaceBinding[] }> =>
     api.get<{ items: InterfaceBinding[] }>(`/interfaces/${id}/bindings`),
-
-  /**
-   * Create a binding for an interface
-   */
-  createBinding: (interfaceId: string, data: CreateBindingInput): Promise<InterfaceBinding> =>
-    api.post<InterfaceBinding>(`/interfaces/${interfaceId}/bindings`, data),
-
-  /**
-   * Update a binding
-   */
-  updateBinding: (interfaceId: string, bindingId: string, data: UpdateBindingInput): Promise<InterfaceBinding> =>
-    api.patch<InterfaceBinding>(`/interfaces/${interfaceId}/bindings/${bindingId}`, data),
-
-  /**
-   * Delete a binding
-   */
-  deleteBinding: (interfaceId: string, bindingId: string): Promise<void> =>
-    api.delete(`/interfaces/${interfaceId}/bindings/${bindingId}`),
 
   /**
    * List mapping sets for an interface

@@ -103,22 +103,22 @@ The frontend implements automatic session management with sliding expiration:
     - Technical tab now focuses on DR/external/ETL; hosting/auth toggles live under Instances.
     - Relations/Compliance mirror previous behavior (links/attachments, suites/components, data residency).
 - **Interfaces**
-  - Grid: `frontend/src/pages/it/InterfacesPage.tsx` displays Interface ID, Name, Business Process, Source App, Target App, Lifecycle, Criticality, Data Category, Contains PII, Environments (chips for envs with bindings), Environment Coverage, Bindings count, Created. Filters map directly to backend query params (type, lifecycle, criticality, contains_pii, owner; the optional `environment` filter remains backend-only). Rows open the workspace and primary action is “Add Interface”.
+  - `InterfacesPage.tsx` lists interfaces or groups them by half-interface. The list, file and map use the same flow selection. Members can select a row to copy it. Bulk deletion requires an administrator.
   - Workspace: `frontend/src/pages/it/InterfaceWorkspacePage.tsx` features:
     - Overview, Ownership & Criticality, Functional Definition, Technical Definition, Environments, Compliance.
     - Technical tab: leg template editor backed by `interface_legs` plus technical docs/attachments.
-    - Environments tab powered by `InterfaceBindingsMatrix`, which enforces same-environment bindings, constrains Add Environment to envs with AppInstances for the route, supports environment deletion (including cascading binding removal), and shows readable AppInstance labels for bindings.
+    - `InterfaceInstancesTab` shows flows as rows or columns, one cell per leg. Each cell shows the actual deployments and the effective private or shared values. A preview identifies the impact of a change before confirmation.
 - **Interface Map**
   - Page: `frontend/src/pages/it/InterfaceMapPage.tsx` (`/it/interface-map`)
   - Visualization: `InterfaceMapGraph.tsx` uses D3.js + SVG for a force-directed layout.
   - Features:
     - **Business View**: Filters out middleware to show logical app-to-app connections.
-    - **Technical View**: Shows full routing including middleware nodes.
-    - **Highway Layout**: Parallel edges are rendered as straight, offset lines to prevent overlap and ensure distinct directionality.
-  - See `doc/features/interface-map-visualization.md` for details.
+    - Technical view draws the actual deployments. A shared path lists its usages. Deep links can focus on a single binding.
+    - Each node pair has one spring and a separate path per link, offset in the middle.
+  - See [Interface map](features/components/interface-map-visualization.md).
 - **Connections**
   - Grid: `frontend/src/pages/it/ConnectionsPage.tsx` (`/it/connections`) lists infrastructure-level connections with topology, source/destination (server or entity), protocols, lifecycle, and multi-server counts.
-  - Workspace: `frontend/src/pages/it/ConnectionWorkspacePage.tsx` currently has an Overview tab only:
+  - Workspace: `frontend/src/pages/it/ConnectionWorkspacePage.tsx` includes the connection details and linked interface usages by flow and deployment.
     - Connection ID, Name, Purpose.
     - Connection type (topology) → server-to-server (one side = server or entity, grouped picker with Entities first, Servers second) or multi-server (multi-select servers).
     - Protocols from IT Ops Connection Types; shows Typical ports chips beneath the selector.
@@ -563,7 +563,7 @@ type WorkingDayProfiles = {
   - Supports `size` prop for compact display in sidebars.
 - IT Ops helpers:
   - `ApplicationSelect` and `ServerSelect` provide searchable autocompletes that preload missing selections (fetch-by-id) so dialogs can show persisted values immediately.
-  - `InstancesEditor`, `ServerAssignmentsEditor`, and `InterfaceBindingsMatrix` encapsulate the multi-row editors for the Application workspace (Instances/Servers tabs) and Interface bindings, emitting callbacks when edits complete so parents can refresh.
+  - The interface workspace uses the multi-row editors in `pages/it/components/interface-instances` and the shared preview and confirmation controls in `components/interface-changes`.
 
 ### Settings Components
 

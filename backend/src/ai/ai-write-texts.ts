@@ -1378,7 +1378,7 @@ export type AiDeleteImpact = {
   inReview?: boolean;
   /** The person holding the document's edit lock, when it is not the deleter. */
   lockHolder?: string | null;
-  /** An interface's instances and shared pieces (interface target model only): named lines after the counts. */
+  /** An interface's instances and shared pieces: named lines after the counts. */
   sharing?: AiInterfaceDeleteSharing;
 };
 
@@ -1747,37 +1747,38 @@ export function unassignedText(language: AiWriteLanguage): string {
 // Writes of the interface model (IF08f): the card of an instance and the refusals of an approval
 // ---------------------------------------------------------------------------------------------
 
-export const INTERFACE_CHANGE_OFF_MESSAGE = 'Interface instances are not turned on in this workspace, so nothing was changed.';
 /** A 409 of the interface commands at the approval: the state the card showed is gone. */
 export const INTERFACE_CHANGE_STALE_MESSAGE = 'The interface changed since this card was prepared, so nothing was changed. Ask Kad for a new card.';
 /** A coded refusal of the interface commands at the approval; its reason follows (`interfaceChangeRefusalText`). */
 export const INTERFACE_CHANGE_REFUSED_MESSAGE = 'The interface no longer allows this change, so nothing was changed.';
 /** A route change another write meets that only the route change and its preview make: Kad's route card does it. */
 export const INTERFACE_ROUTE_SCREEN_MESSAGE = 'This change of route reaches shared or several instances of the interface, so nothing was changed. Ask Kad to change the route of the interface: its card shows what the change removes.';
-/** To the model: with the interface model on, `update_business_record` leaves an interface's route to `change_interface_route`. */
+/** To the model: `update_business_record` leaves an interface's route to `change_interface_route`. */
 export const INTERFACE_ROUTE_FIELDS_MESSAGE = 'The route type, source, target and middleware applications of an interface are changed with change_interface_route, '
   + 'whose card shows what the change removes; nothing was prepared. Change the other fields of the interface without them.';
-/** An `update_business_record` card on an interface's route, prepared while the interface model was off and approved on. */
+/** An `update_business_record` card on an interface's route, prepared before the dedicated tool. */
 export const INTERFACE_ROUTE_FIELDS_APPROVAL_MESSAGE = 'The route of an interface now has its own card, so nothing was changed. '
   + 'Ask Kad to change the route of the interface: its card shows what the change removes.';
 /**
- * A deployment card that would move the environment of a deployment its interface instances use
+ * A deployment card that would change the environment of an existing deployment
  * (IF-D06): neither Kad nor a screen changes it (the Deployments tab disables the environment of an
  * existing deployment). Said to the model at the preparation; translated for a card that meets it.
  */
-export const DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE = 'The environment of a deployment that interfaces use is not changed, so nothing was prepared. '
-  + 'Create a deployment in the other environment, then attach the bindings of the interfaces to it.';
+export const DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE = 'Kad cannot change the environment of an existing deployment. '
+  + 'Create a deployment in the other environment and update any interface bindings that need it.';
 /** The right to change interfaces lost between the card and its approval. */
 export const INTERFACE_CHANGE_RIGHT_MESSAGE = 'You no longer have the right to change interfaces, so nothing was changed.';
-/** The right to read the companies or the connections a card writes or names, lost between the card and its approval. */
+/** A saved card that the person can no longer read in full. */
+export const INTERFACE_CARD_WITHHELD: Texts = {
+  en: 'You no longer have access to all the information on this card.',
+  fr: 'Vous n’avez plus accès à toutes les données de cette carte.',
+  de: 'Sie haben nicht mehr auf alle Informationen dieser Karte Zugriff.',
+  es: 'Ya no tiene acceso a todos los datos de esta tarjeta.',
+};
+
 export const INTERFACE_CHANGE_READ_RIGHT_MESSAGE = 'You no longer have the right to read the companies or the connections this card names, so nothing was changed.';
 
 const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
-  [INTERFACE_CHANGE_OFF_MESSAGE]: {
-    fr: "Les instances d'interface ne sont pas activées dans cet espace : rien n'a été modifié.",
-    de: 'Schnittstelleninstanzen sind in diesem Arbeitsbereich nicht aktiviert, daher wurde nichts geändert.',
-    es: 'Las instancias de interfaz no están activadas en este espacio, así que no se ha modificado nada.',
-  },
   [INTERFACE_CHANGE_STALE_MESSAGE]: {
     fr: "L'interface a changé depuis la préparation de cette carte : rien n'a été modifié. Demandez une nouvelle carte à Kad.",
     de: 'Die Schnittstelle hat sich seit der Vorbereitung dieser Karte geändert, daher wurde nichts geändert. Bitten Sie Kad um eine neue Karte.',
@@ -1799,9 +1800,9 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
     es: 'La ruta de una interfaz tiene ahora su propia tarjeta, así que no se ha modificado nada. Pida a Kad que cambie la ruta de la interfaz: su tarjeta muestra lo que elimina el cambio.',
   },
   [DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE]: {
-    fr: "L'environnement d'un déploiement utilisé par des interfaces ne se change pas : rien n'a été préparé. Créez un déploiement dans l'autre environnement, puis rattachez-y les liaisons des interfaces.",
-    de: 'Die Umgebung einer Bereitstellung, die von Schnittstellen genutzt wird, wird nicht geändert, daher wurde nichts vorbereitet. Legen Sie eine Bereitstellung in der anderen Umgebung an und ordnen Sie ihr dann die Bindungen der Schnittstellen zu.',
-    es: 'El entorno de un despliegue que usan interfaces no se cambia, así que no se ha preparado nada. Cree un despliegue en el otro entorno y asígnele después los enlaces de las interfaces.',
+    fr: "Kad ne peut pas changer l'environnement d'un déploiement existant. Créez un déploiement dans l'autre environnement et rattachez-y les liaisons concernées.",
+    de: 'Kad kann die Umgebung einer bestehenden Bereitstellung nicht ändern. Legen Sie eine Bereitstellung in der anderen Umgebung an und ordnen Sie ihr dann die Bindungen der Schnittstellen zu.',
+    es: 'Kad no puede cambiar el entorno de un despliegue existente. Cree un despliegue en el otro entorno y asígnele después los enlaces de las interfaces.',
   },
   [INTERFACE_CHANGE_READ_RIGHT_MESSAGE]: {
     fr: "Vous n'avez plus le droit de lire les sociétés ou les connexions que nomme cette carte : rien n'a été modifié.",

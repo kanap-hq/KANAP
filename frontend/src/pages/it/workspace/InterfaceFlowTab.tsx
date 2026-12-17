@@ -27,7 +27,6 @@ import type {
 } from '../components/interface-workspace/types';
 import { legTypeLabel } from '../../../utils/interfaceLegType';
 import { catalogOptionLabel } from '../../../utils/catalogOffered';
-import { useInterfaceTargetModel } from '../../../config/useInterfaceTargetModel';
 import LegSharingActions, { ReuseSuggestions, candidateFilters } from '../components/interface-sharing/LegSharingActions';
 import SharedLegDialog from '../components/interface-sharing/SharedLegDialog';
 import type { CandidateFilters, SharingLeg } from '../components/interface-sharing/sharedLegs';
@@ -73,11 +72,9 @@ export default function InterfaceFlowTab({
   const { byField } = useItOpsEnumOptions();
   const disabled = !canManage;
   const legs = React.useMemo(() => (data?.legs || []) as SharingLeg[], [data?.legs]);
-  // With the interface model, a leg may be shared: read only here, changed through its gestures.
-  const sharing = useInterfaceTargetModel();
   const [openSharedLeg, setOpenSharedLeg] = React.useState<string | null>(null);
   const [reuse, setReuse] = React.useState<{ legId: string; filters: CandidateFilters } | null>(null);
-  const gestures = sharing && canManage && !!data?.id;
+  const gestures = canManage && !!data?.id;
   const sharedNameSx = { display: 'block', fontSize: 12, fontWeight: 400, textAlign: 'left', color: 'kanap.text.secondary', '&:hover': { color: 'kanap.teal' } } as const;
   const optionLabel = (options: Array<{ label: string; value: string }>, code: string) => options.find((item) => item.value === code)?.label ?? code;
 
@@ -151,7 +148,7 @@ export default function InterfaceFlowTab({
     return role || '';
   };
 
-  const sharingCell = (leg: SharingLeg) => sharing && canManage && (
+  const sharingCell = (leg: SharingLeg) => canManage && (
     <TableCell sx={{ whiteSpace: 'nowrap', width: 0 }}>
       {gestures && data && (
         <LegSharingActions
@@ -263,11 +260,11 @@ export default function InterfaceFlowTab({
                 <TableCell>{t('it:workspace.interface.flow.pattern')}</TableCell>
                 <TableCell>{t('it:workspace.interface.flow.format')}</TableCell>
                 <TableCell>{t('it:workspace.interface.flow.jobName')}</TableCell>
-                {sharing && canManage && <TableCell><Box component="span" sx={visuallyHiddenSx}>{t('it:components.interfaceSharing.actionsHeader')}</Box></TableCell>}
+                {canManage && <TableCell><Box component="span" sx={visuallyHiddenSx}>{t('it:components.interfaceSharing.actionsHeader')}</Box></TableCell>}
               </TableRow>
             </TableHead>
             <TableBody>
-              {legs.map((leg) => sharing && leg.shared_leg_id ? (
+              {legs.map((leg) => leg.shared_leg_id ? (
                 <TableRow key={leg.id}>
                   <TableCell sx={{ fontWeight: 500 }}>
                     {legTypeLabel(t, leg.leg_type)}
@@ -359,7 +356,7 @@ export default function InterfaceFlowTab({
           </Table>
         )}
       </Box>
-      {sharing && <SharedLegDialog id={openSharedLeg} onClose={() => setOpenSharedLeg(null)} onDeleted={() => onReload?.()} />}
+      {openSharedLeg && <SharedLegDialog id={openSharedLeg} onClose={() => setOpenSharedLeg(null)} onDeleted={() => onReload?.()} />}
     </Box>
   );
 }

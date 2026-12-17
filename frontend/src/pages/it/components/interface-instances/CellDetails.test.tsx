@@ -16,7 +16,7 @@ vi.mock('../../../../api', () => ({
 }));
 const LABELS: Record<string, string> = { active: 'Active', scheduled: 'Scheduled', etl_batch: 'ETL batch', json: 'JSON' };
 vi.mock('../../../../hooks/useItOpsEnumOptions', () => ({
-  default: () => ({ byField: { lifecycleStatus: [{ code: 'active', label: 'Active' }] }, labelFor: (_field: string, code?: string | null) => LABELS[code ?? ''] ?? '' }),
+  default: () => ({ byField: { lifecycleStatus: [{ code: 'active', label: 'Active' }, { code: 'legacy', label: 'Legacy', deprecated: true }] }, labelFor: (_field: string, code?: string | null) => LABELS[code ?? ''] ?? '' }),
 }));
 const changes = vi.fn();
 vi.mock('../../../../api/client', () => ({ api: { post: (...args: unknown[]) => changes(...args) } }));
@@ -43,10 +43,13 @@ const instance = (n: number, name: string, usages: ReturnType<typeof usage>[]) =
 const READ = {
   id: id(99), name: 'Orders', source_application_name: 'DPI', target_application_name: 'Lab', legs: LEGS, effective_companies: [],
   instances: [
-    instance(1, 'Nord', [usage(21, 1, 0), usage(22, 1, 1, { out_of_rule: true, out_of_rule_sides: ['target'] })]),
-    instance(2, 'Sud', [usage(24, 2, 0, { shared_config_id: id(81), shared_leg_name: 'Movements' })]),
+    instance(1, 'Nord', [usage(21, 1, 0), usage(22, 1, 1, {
+      out_of_rule: true, out_of_rule_sides: ['target'], source_endpoint: 'from-Nord', target_endpoint: 'to-Nord',
+    })]),
+    instance(2, 'Sud', [usage(24, 2, 0, {
+      shared_config_id: id(81), shared_leg_name: 'Movements', source_endpoint: 'from-Sud', target_endpoint: 'to-Sud',
+    })]),
   ],
-  unassigned_bindings: [],
 };
 const link = (n: number, connection: number, name: string, owner: 'binding' | 'shared_config') => ({
   id: id(n), connection_id: id(connection), owner, shared_config_id: owner === 'shared_config' ? id(81) : null, usage_count: 1,
@@ -389,6 +392,8 @@ describe('the window of an instance cell', () => {
     const dialog = await openCell('Extract · Prod · Sud', 'View');
     expect(await within(dialog).findByText('MPLS Sud')).toBeInTheDocument();
     expect(within(dialog).queryByText('Old private')).toBeNull();
+    for (const endpoint of ['from-Sud', 'to-Sud']) expect(within(dialog).getByDisplayValue(endpoint)).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeEnabled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const read = calls('/connection-links').length;
@@ -399,6 +404,19 @@ describe('the window of an instance cell', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it('offers a retired status only to the binding that holds it', async () => {
+    for (const status of ['active', 'legacy']) {
+      read = { ...READ, instances: [instance(1, 'Nord', [usage(22, 1, 1, { status })])] };
+      renderTab();
+      const cell = await openCell('Load · Prod · Nord');
+      fireEvent.mouseDown(within(cell).getByRole('combobox', { name: 'Status' }));
+      const list = within(await screen.findByRole('listbox'));
+      expect(list.getByRole('option', { name: 'Active' })).toBeVisible();
+      expect(!!list.queryByRole('option', { name: /Legacy/ })).toBe(status === 'legacy');
+      cleanup();
+    }
+  });
+
   it('opens a cell with a binding read-only for a reader: its values, model, rule and links, nothing to write', async () => {
     renderTab(false);
     let dialog = await openCell('Load · Prod · Nord', 'View');
@@ -406,12 +424,14 @@ describe('the window of an instance cell', () => {
     expect(within(dialog).getByText(OUT_OF_RULE)).toBeInTheDocument();
     expect(await within(dialog).findByText('VPN Nord')).toBeInTheDocument();
     expect(within(dialog).getByRole('combobox', { name: 'Status' })).toHaveAttribute('aria-disabled', 'true');
+    for (const endpoint of ['from-Nord', 'to-Nord']) expect(within(dialog).getByDisplayValue(endpoint)).toBeDisabled();
     expect(within(dialog).getAllByRole('textbox').every((field) => (field as HTMLInputElement).disabled)).toBe(true);
     expect(within(dialog).queryByRole('button', { name: /^(Add|Save|Remove)/ })).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     dialog = await openCell('Extract · Prod · Sud', 'View');
     expect(await within(dialog).findByText('MPLS Sud')).toBeInTheDocument();
+    for (const endpoint of ['from-Sud', 'to-Sud']) expect(within(dialog).getByDisplayValue(endpoint)).toBeDisabled();
     expect(within(dialog).queryByText('Old private')).toBeNull();
     expect(within(dialog).queryByRole('button', { name: /^(Add|Save|Remove|Use)/ })).toBeNull();
     expect(calls('/binding-deployments')).toEqual([]);

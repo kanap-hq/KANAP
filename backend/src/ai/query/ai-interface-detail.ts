@@ -1,4 +1,3 @@
-import { Features } from '../../config/features';
 import type { DeploymentOption } from '../../interface-bindings/binding-rule';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
 import type { InterfacesService } from '../../interfaces/services';
@@ -35,7 +34,7 @@ export const AI_INTERFACE_DETAIL_NOTE = 'interface_instances lists the instances
   + 'restricted_to lists the companies an instance is restricted to (empty: it runs for every company of the interface); '
   + 'companies_provisional means its companies are not settled, and companies_out_of_rule that its bindings break the company rules. '
   + 'unknown_environment is true when an environment is outside the known list (the label then shows it as stored). '
-  + 'bindings_without_instance counts older bindings attached to no instance, which the tab does not show. The lists are bounded by the size '
+  + 'The lists are bounded by the size '
   + 'of the answer: interface_instances_not_shown, interface_instance_bindings_not_shown and each instance\'s bindings_not_shown count what '
   + 'they leave out and are the reference. Say the answer is partial, and point to the Environments tab of the interface page, which shows them all.';
 
@@ -54,12 +53,11 @@ export const AI_INTERFACE_NETWORK_LINKS_WITHHELD: AiWithheldField = {
 
 /**
  * The reader with which an interface's detail reads its instances: the person's rights as the service checks them
- * (a restricted Business Contributor is refused). Null with the target model off: the detail is today's.
+ * (a restricted Business Contributor is refused).
  */
 export async function aiInterfaceDetailReader(
   context: AiExecutionContextWithManager, policy: AiPolicyService | undefined,
-): Promise<InterfaceUsageReader | null> {
-  if (!Features.INTERFACE_TARGET_MODEL) return null;
+): Promise<InterfaceUsageReader> {
   if (!policy) throw new Error('AiPolicyService is needed to read the interface instances.');
   return { tenantId: context.tenantId, userId: context.userId, ...(await policy.effectiveAccess(context, context.manager)) };
 }
@@ -164,8 +162,7 @@ export async function aiInterfaceInstancesDetail(
     };
   })).slice(0, AI_INTERFACE_DETAIL_BINDINGS);
   const bindingTotal = all.reduce((sum, instance) => sum + instance.usages.length, 0);
-  const unassigned = (row.unassigned_bindings ?? []).length;
-  const { instances: _instances, unassigned_bindings: _unassigned, environment_coverage: _coverage, configuration_count: _configurations, ...rest } = row;
+  const { instances: _instances, environment_coverage: _coverage, configuration_count: _configurations, ...rest } = row;
   const detail = (shownInstances: unknown[], shownBindings: unknown[]): Record<string, unknown> => ({
     ...rest,
     ...(Array.isArray(row.legs) ? { legs: row.legs.map(publicLeg) } : {}),
@@ -173,7 +170,6 @@ export async function aiInterfaceInstancesDetail(
     interface_instance_bindings: shownBindings,
     ...(all.length > shownInstances.length ? { interface_instances_not_shown: all.length - shownInstances.length } : {}),
     ...(bindingTotal > shownBindings.length ? { interface_instance_bindings_not_shown: bindingTotal - shownBindings.length } : {}),
-    ...(unassigned ? { bindings_without_instance: unassigned } : {}),
     interface_instances_note: AI_INTERFACE_DETAIL_NOTE,
   });
   // What the rest of the answer leaves: a quarter at most for instances, from the start, then the bindings of the kept

@@ -5,7 +5,6 @@ import { requestContextMissing } from '../auth/module-right-required';
 import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
-import { InterfaceTargetModelGuard } from '../common/feature-gates';
 import { InterfaceChangesService, type InterfaceChangeOptions } from './interface-changes.service';
 
 /** The request's transaction, and one history reference for every write of the call. */
@@ -15,12 +14,12 @@ function options(ctx: TenantRequest): InterfaceChangeOptions {
 }
 
 /**
- * The commands of the interface model being built: a preview, then its application with the
- * preview's fingerprint. Closed (403 `FEATURE_DISABLED`, before authentication and rights) until the model
- * opens. Applications member: each service checks the author again. The static `changes/*` paths
+ * Each change requires a preview, followed by confirmation with the
+ * preview's fingerprint.
+ * Applications member: each service checks the author again. The static `changes/*` paths
  * meet no `:id` route of the interfaces controller, which has no two-segment POST on them.
  */
-@UseGuards(InterfaceTargetModelGuard, JwtAuthGuard)
+@UseGuards(JwtAuthGuard)
 @Controller('interfaces')
 export class InterfaceChangesController {
   constructor(private readonly changes: InterfaceChangesService) {}

@@ -139,7 +139,11 @@ async function testRuleI2() {
     assert.deepEqual((await bindings.bulkReplaceCompanies(id, [w.company.B], null, { manager: w.runner.manager })).map((link: any) => link.name), ['Company B'], 'removing it is allowed');
     assert.deepEqual(await bindings.bulkReplaceCompanies(id, [], null, { manager: w.runner.manager }), [], 'emptying the restriction is allowed');
 
-    // A change of source or target that takes a restricted company out of the rule is refused.
+    // A change invalidating the current binding needs a route preview. Without the binding, only the restriction applies.
+    await assert.rejects(() => crud.update(id, { target_application_id: sap }, w.tenantId, null, { manager: w.runner.manager }),
+      (error: any) => codeOf(error) === 'INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED');
+    await w.runner.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2', [w.tenantId, id]);
+    await w.runner.query('DELETE FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2', [w.tenantId, id]);
     await w.restrict(id, ['B']);
     await assert.rejects(() => crud.update(id, { source_application_id: other }, w.tenantId, null, { manager: w.runner.manager }),
       (error: any) => codeOf(error) === 'INTERFACE_COMPANY_OUTSIDE_APPLICATIONS', 'B would be a company of neither application');

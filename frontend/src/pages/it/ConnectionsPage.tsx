@@ -20,9 +20,7 @@ import { formatShortDateTime } from '../../lib/dateFormat';
 import { classificationText } from '../../utils/applicationClassification';
 import { setListFiltersParam } from '../../lib/listContext';
 import { countValueFormatter } from '../../components/grid/countValueFormatter';
-import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
 
-/** On the interface model the list reads its interface counts by usage; a reader without Applications gets them withheld. */
 const USAGE_VIEW = { view: 'usages' };
 
 type ConnectionRow = {
@@ -98,7 +96,6 @@ export default function ConnectionsPage() {
   const gridApiRef = useRef<any>(null);
   const [selectedRows, setSelectedRows] = useState<ConnectionRow[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
-  const interfaceModel = useInterfaceTargetModel();
 
   const lastQueryRef = useRef<{ sort: string; q: string; filters: any } | null>(null);
   const buildWorkspaceSearch = useCallback(() => {
@@ -379,7 +376,7 @@ export default function ConnectionsPage() {
         )}
         columns={columns}
         endpoint="/connections"
-        extraParams={interfaceModel ? USAGE_VIEW : undefined}
+        extraParams={USAGE_VIEW}
         showRowCount
         queryKey="connections"
         enableSearch

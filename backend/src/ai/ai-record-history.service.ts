@@ -10,7 +10,6 @@ import {
 } from '../audit/record-history.service';
 import { resolveBudgetLine, resolveToUuid } from '../common/resolve-item-id';
 import { BUDGET_LINE_TABLE } from '../spend/budget-nature';
-import { Features } from '../config/features';
 import { PRODUCT_NAME } from '../config/product';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { AnalyticsDimensionAmbiguity } from './ai-analytics-dimensions-context';
@@ -72,12 +71,9 @@ function familyWords(entityType: string): string {
 /** The families in plain words: "budget lines", "business processes". */
 export const AI_RECORD_HISTORY_FAMILY_WORDS = AI_RECORD_HISTORY_ENTITY_TYPES.map(familyWords).join(', ');
 
-/**
- * The refusal of a family whose records have no History tab, with the families that have one: the half-interfaces
- * only with the interface target model on (`entityTypeFeature`), the families of today otherwise.
- */
+/** The refusal of a family without a History tab lists the supported families. */
 export function noRecordHistoryMessage(entityType: string): string {
-  const families = AI_RECORD_HISTORY_ENTITY_TYPES.filter((family) => family !== 'interface_shared_legs' || Features.INTERFACE_TARGET_MODEL);
+  const families = AI_RECORD_HISTORY_ENTITY_TYPES;
   return `This record has no history in ${PRODUCT_NAME}: ${familyWords(String(entityType))} have no History tab. `
     + `The records with a history are: ${families.map(familyWords).join(', ')}.`;
 }
@@ -219,10 +215,10 @@ export const RECORD_HISTORY_LISTS: {
 };
 
 /**
- * With the target model on, an interface's bindings and network links name their environment, and a binding its
- * status (a lifecycle). Off, their entries stay as today.
+ * An interface's bindings and network links name their environment, and a binding its
+ * status (a lifecycle).
  */
-const TARGET_INTERFACE_CHILD_LISTS: Readonly<Record<string, AiCodeList>> = { environment: L.environment, status: L.lifecycle };
+const INTERFACE_CHILD_LISTS: Readonly<Record<string, AiCodeList>> = { environment: L.environment, status: L.lifecycle };
 
 /**
  * A change of a list field with the History tab's words for its values (`before_label`,
@@ -242,7 +238,7 @@ export function withStateLabels(
     ?? (subject.kind === 'record'
       ? RECORD_HISTORY_LISTS.records[table]?.[field]
       : RECORD_HISTORY_LISTS.recordChildren[table]?.[field]
-        ?? (table === 'interfaces' && Features.INTERFACE_TARGET_MODEL ? TARGET_INTERFACE_CHILD_LISTS[field] : undefined));
+        ?? (table === 'interfaces' ? INTERFACE_CHILD_LISTS[field] : undefined));
   const namer = typeof names === 'string' ? new AiCodeNamer(names) : names;
   const words = peopleAndRoleWords(change as Record<string, unknown>, table, subject, namer);
   if (!list) return words ? { ...entry, ...words } : change;

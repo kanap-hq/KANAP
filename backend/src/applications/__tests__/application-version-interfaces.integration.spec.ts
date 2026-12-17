@@ -6,7 +6,7 @@ import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { classifyInterfaceFile } from '../../interface-files/interface-file-classify';
 import { readInterfaceFileState } from '../../interface-files/interface-file-import';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
-import { targetModel, versionServices } from './application-version.fixtures';
+import { versionServices } from './application-version.fixtures';
 import { seedConnection, seedConnectionLink, seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 
@@ -121,22 +121,26 @@ async function sharedLegAndBinding() {
     assert.deepEqual(before, { definitions: 1, configurations: 1 });
 
     const copy = await version(apps.hub, 'Hub 2');
-    assert.deepEqual(await shared(), before, 'nothing shared is created');
+    assert.deepEqual(await shared(), { definitions: 2, configurations: 2 });
     const [leg] = await query(
-      `SELECT id, shared_leg_id, trigger_type, integration_pattern, data_format, job_name FROM interface_legs
-        WHERE tenant_id = $1 AND interface_id = $2 AND leg_type = 'extract'`, copy.id);
-    assert.deepEqual({ ...leg, id: undefined }, {
-      id: undefined, shared_leg_id: null, trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'json', job_name: 'Nightly',
+      `SELECT l.id, l.shared_leg_id, d.trigger_type, d.integration_pattern, d.data_format, d.job_name
+         FROM interface_legs l
+         JOIN interface_shared_legs d ON d.tenant_id = l.tenant_id AND d.id = l.shared_leg_id
+        WHERE l.tenant_id = $1 AND l.interface_id = $2 AND l.leg_type = 'extract'`, copy.id);
+    assert.notEqual(leg.shared_leg_id, shared_leg_id);
+    assert.deepEqual(leg, {
+      id: leg.id, shared_leg_id: leg.shared_leg_id, trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'json', job_name: 'Nightly',
     });
     const [binding] = await query(
-      `SELECT shared_config_id, shared_leg_id, is_private, status, env_notes, integration_tool_application_id AS tool
-         FROM interface_bindings WHERE tenant_id = $1 AND interface_leg_id = $2`, leg.id);
-    assert.deepEqual(binding, { shared_config_id: null, shared_leg_id: null, is_private: true, status: 'proposed', env_notes: null, tool: copy.app },
-      'the configuration\'s tool, which is the versioned application');
+      `SELECT c.shared_leg_id, b.is_private, c.status, c.env_notes, c.integration_tool_application_id AS tool
+         FROM interface_bindings b
+         JOIN interface_shared_configs c ON c.tenant_id = b.tenant_id AND c.id = b.shared_config_id
+        WHERE b.tenant_id = $1 AND b.interface_leg_id = $2`, leg.id);
+    assert.deepEqual(binding, { shared_leg_id: leg.shared_leg_id, is_private: false, status: 'proposed', env_notes: null, tool: copy.app });
     const prod = copy.deployment('prod');
     assert.deepEqual((await flows(copy.id)).map((row: any) => row.cells), [
       [cell('extract', { ...route.extract, target_instance_id: prod }), cell('load', { ...route.load, source_instance_id: prod })].sort()]);
-    // The mapping rules follow the copied legs: the private copy of the shared leg.
+    // The mapping rules follow the copied legs.
     assert.deepEqual(await query(
       'SELECT title, applies_to_leg_id FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 ORDER BY order_index', copy.id),
     [{ title: 'Extract only', applies_to_leg_id: leg.id }, { title: 'Every leg', applies_to_leg_id: null }]);
@@ -594,20 +598,20 @@ async function toolOnly() {
 }
 
 void runSpecs('interface copies of an application version', [
-  ['a restricted contributor cannot submit a hidden selection', targetModel(restrictedContributor)],
-  ['a tool-only copy needs a surviving use, a declared middleware does not', targetModel(toolOnly)],
+  ['a restricted contributor cannot submit a hidden selection', restrictedContributor],
+  ['a tool-only copy needs a surviving use, a declared middleware does not', toolOnly],
   ['today: same rows and values as before', todayShape],
-  ['before opening, a shared leg and a shared binding are copied private with their values', targetModel(sharedLegAndBinding, false)],
-  ['share across two copies and two attachments, leave a third user alone', targetModel(sharedSelection)],
-  ['version the receiving application with private and shared cells', targetModel(receivingEnd)],
-  ['no implicit fallback and rollback on failure', targetModel(rollback)],
-  ['reject a stale route, preserve the role of an integration tool', targetModel(staleSelection)],
-  ['the import resolves copies by their natural keys', targetModel(naturalKeys)],
+  ['mapping rules follow the new leg of a shared copy', sharedLegAndBinding],
+  ['share across two copies and two attachments, leave a third user alone', sharedSelection],
+  ['version the receiving application with private and shared cells', receivingEnd],
+  ['no implicit fallback and rollback on failure', rollback],
+  ['reject a stale route, preserve the role of an integration tool', staleSelection],
+  ['the import resolves copies by their natural keys', naturalKeys],
   ['two flows of one attachment stay apart; another space is untouched', twoFlowsOneAttachment],
   ['a flow between environments keeps each side by deployment', betweenEnvironments],
-  ['a flow keeps the companies the copy keeps', targetModel(flowCompanies)],
-  ['statements do not grow with the flows', targetModel(statementsPerFlow)],
+  ['a flow keeps the companies the copy keeps', flowCompanies],
+  ['statements do not grow with the flows', statementsPerFlow],
   ['an interface named twice is copied twice', sameInterfaceTwice],
-  ['legs, bindings and flows are read once for all the interfaces', targetModel(readsPerInterface)],
+  ['legs, bindings and flows are read once for all the interfaces', readsPerInterface],
   ['another space reads and writes nothing', anotherSpace],
 ]);

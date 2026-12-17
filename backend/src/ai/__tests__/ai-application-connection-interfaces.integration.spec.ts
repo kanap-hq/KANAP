@@ -6,11 +6,11 @@ import { DataSource, QueryRunner } from 'typeorm';
 import { setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 import { seedMixedEnvironments, seedTwoSites } from '../../interfaces/__tests__/interface-usage-reference';
 
-// Kad and the MCP server read, with the target model on, the interfaces of an application by real deployment (as its
+// Kad and the MCP server read, the interfaces of an application by real deployment (as its
 // Interfaces tab) and the interface links of a connection by usage (as its page), with the four derived counts in the
 // connection's detail and list. A person reads there what the routes give them: withheld with the reason, never
 // "none" or 0. The lists are capped and the rest counted, texts are cut and said so, the worst case stays under the
-// MCP server's 64,000 characters, and the queries do not grow with the volume. With the model off, today's answers.
+// MCP server's 64,000 characters, and the queries do not grow with the volume.
 
 process.env.STRIPE_SECRET_KEY = '';
 process.env.JWT_SECRET ||= 'test-jwt-secret';
@@ -285,54 +285,12 @@ async function testVolume(h: Harness, runner: QueryRunner, w: Mixed, people: Rec
   assert.ok(appSize < 64000 && connectionSize < 64000, 'the whole answer under the MCP server\'s 64,000');
 }
 
-/** Today's answers with the model off, as `origin/main` gives them (read there with the model off): keys and values. */
-const TODAY_CONNECTION_METADATA = { connection_reference: 'CONN-1', topology: 'server_to_server', source: null, destination: null, protocols: null,
-  criticality: null, data_class: null, contains_pii: false, risk_mode: 'derived', derived_interface_count: 2,
-  topology_name: 'Server to server', risk_mode_name: 'Derived' };
-const TODAY_CONNECTION_KEYS = ['classification_incomplete', 'connection_reference', 'contains_pii', 'created_at', 'criticality', 'data_class',
-  'derived_interface_count', 'description', 'destination_asset_id', 'destination_entity_code', 'destination_server', 'destination_server_id',
-  'effective_contains_pii', 'effective_criticality', 'effective_data_class', 'id', 'legs', 'lifecycle', 'lifecycle_name', 'name', 'protocol_codes',
-  'protocols', 'risk_mode', 'risk_mode_name', 'servers', 'source_asset_id', 'source_entity_code', 'source_server', 'source_server_id', 'topology',
-  'topology_name', 'updated_at'];
-const TODAY_APPLICATION_KEYS = ['access_methods', 'all_companies', 'attachments', 'budget_lines_count', 'business_criticality_label',
-  'business_criticality_rank', 'category', 'category_name', 'classification_justification', 'classification_review', 'classification_review_reason',
-  'classification_review_state', 'classification_review_state_name', 'classification_reviewed_at', 'classification_reviewer_name',
-  'classification_revision', 'companies', 'components', 'contains_pii', 'contracts_count', 'created_at', 'criticality', 'cyber_criticality',
-  'cyber_criticality_label', 'cyber_criticality_rank', 'data_class', 'data_class_label', 'data_class_rank', 'data_residency', 'departments',
-  'deployments', 'derived_total_users', 'description', 'disabled_at', 'editor', 'end_of_support_date', 'etl_enabled', 'external_facing',
-  'go_live_date', 'hosting_model', 'id', 'instances', 'is_suite', 'last_dr_test', 'licensing', 'lifecycle', 'lifecycle_name', 'linked_budget_lines',
-  'linked_contracts', 'links', 'mfa_supported', 'name', 'notes', 'open_vulnerabilities', 'owners', 'predecessor_id', 'projects', 'recovery_wave',
-  'recovery_wave_label', 'recovery_wave_order', 'relation_counts', 'retired_date', 'rpo_minutes', 'rto_minutes', 'sequential_id',
-  'severe_vulnerabilities', 'sso_enabled', 'status', 'status_name', 'suites', 'supplier_id', 'support_contacts', 'support_notes', 'updated_at',
-  'users_mode', 'users_mode_name', 'users_override', 'users_year', 'version'];
-const TODAY_LIST_KEYS = ['complete', 'filters_applied', 'filters_ignored', 'items', 'limit', 'page', 'returned', 'scope', 'sort', 'sort_ignored',
-  'total', 'truncated'];
-
-/** With the model off: today's details and list, keys and values. */
-async function testModelOff(h: Harness, w: Mixed, people: Record<string, any>, primary: string) {
-  const app = await detail(h, people.full.c, 'applications', w.hub);
-  assert.deepEqual(Object.keys(app.data).sort(), TODAY_APPLICATION_KEYS);
-  assert.equal(app.fields_withheld, undefined);
-  for (const who of ['full', 'infrastructure']) {
-    const connection = await detail(h, people[who].c, 'connections', primary);
-    assert.deepEqual(Object.keys(connection.data).sort(), TODAY_CONNECTION_KEYS, who);
-    assert.deepEqual(connection.entity.metadata, TODAY_CONNECTION_METADATA, who);
-    assert.equal(connection.fields_withheld, undefined, who);
-    const listed = await list(h, people[who].c);
-    assert.deepEqual(Object.keys(listed).sort(), TODAY_LIST_KEYS, who);
-    assert.deepEqual(listed.items.find((item: any) => item.id === primary).metadata, TODAY_CONNECTION_METADATA, who);
-  }
-}
-
 async function run() {
   const h = await createHarness();
-  const { Features } = require('../../config/features');
-  const targetModel = Features.INTERFACE_TARGET_MODEL;
   const runner = h.dataSource.createQueryRunner();
   await runner.connect();
   await runner.startTransaction();
   try {
-    Features.INTERFACE_TARGET_MODEL = true;
     const elsewhere = await seedTwoSites(runner);
     const stranger = await person(runner, elsewhere.tenantId, 'Stranger', ['applications', 'infrastructure', 'companies']);
     const w = await seedMixedEnvironments(runner);
@@ -365,10 +323,7 @@ async function run() {
     await runner.query('SAVEPOINT volume');
     await testVolume(h, runner, w, people, primary);
     await runner.query('ROLLBACK TO SAVEPOINT volume');
-    Features.INTERFACE_TARGET_MODEL = false;
-    await testModelOff(h, w, people, primary);
   } finally {
-    Features.INTERFACE_TARGET_MODEL = targetModel;
     await runner.rollbackTransaction();
     await runner.release();
     await h.app.close();

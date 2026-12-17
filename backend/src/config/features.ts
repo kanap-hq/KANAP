@@ -39,7 +39,4 @@ export const Features = {
   // Data imports read an Excel workbook (.xlsx, its first sheet) as well as a CSV file: on by default.
   // IMPORT_XLSX=false brings back the CSV-only imports, a workbook refused with the "save as CSV" sentence.
   IMPORT_XLSX: (process.env.IMPORT_XLSX ?? '').trim() ? parseBoolean(process.env.IMPORT_XLSX) : true,
-  // The interface model being built (several flows per environment, shared legs, flows between
-  // environments): its change routes answer 403 until it opens. Off by default in both modes.
-  INTERFACE_TARGET_MODEL: parseBoolean(process.env.INTERFACE_TARGET_MODEL),
 };

@@ -15,8 +15,6 @@ vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () 
 vi.mock('../../hooks/useItOpsEnumOptions', () => ({
   default: () => ({ byField: { lifecycleStatus: [] }, labelFor: (_field: string, code: string) => code }),
 }));
-const features = vi.hoisted(() => ({ interfaceTargetModel: false }));
-vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features }, isLoading: false }) }));
 const grid = vi.fn();
 vi.mock('../../components/ServerDataGrid', () => ({
   default: (props: unknown) => {
@@ -42,16 +40,7 @@ describe('ConnectionsPage, linked interfaces by usage', () => {
     grid.mockReset();
   });
 
-  it('model closed: no parameter added, the count of today', () => {
-    features.interfaceTargetModel = false;
-    const { props, cell } = shown();
-    expect(props.extraParams).toBeUndefined();
-    expect(cell({ id: ROW_ID, linked_interface_count: 3 })).toBe('3');
-    expect(cell({ id: ROW_ID })).toBe(cell({ id: ROW_ID, linked_interface_count: 0 }));
-  });
-
-  it('model open: the list reads the derived count, and a withheld one is not readable, never 0', () => {
-    features.interfaceTargetModel = true;
+  it('the list reads the derived count, and a withheld one is not readable, never 0', () => {
     const { props, cell } = shown();
     expect(props.extraParams).toEqual({ view: 'usages' });
     expect(cell({ id: ROW_ID, linked_interface_count: 2, derived_interface_count: 2, derived_counts_withheld: false })).toBe('2');

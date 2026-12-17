@@ -27,7 +27,9 @@ import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationP
 import { dataAccessRefusalMessage, mapDatabaseError } from '../common/filters/database-error.mapping';
 import { isBudgetOperationRunning } from '../spend/budget-locks';
 import { isDocumentRevisionConflict } from '../knowledge/document-revision-conflict';
-import { interfacePreviewRequiredMessage } from './mutation/ai-interface-change';
+import { interfaceChangeReader, interfacePreviewRequiredMessage } from './mutation/ai-interface-change';
+import { readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
+import type { InterfaceCardReads } from './mutation/ai-mutation-operation.types';
 import { assertUnscopedDataAccess } from '../data-access/reserved-operations';
 import { assertLinesEditable } from '../data-access/line-write-checks';
 import { isReservedAiMutation } from './mutation/ai-mutation-reserved';
@@ -35,6 +37,8 @@ import { aiRelationTargetRequirement, aiWriteLevel, assertRecordInWriteScope } f
 import { importRightRefusal, isImportModuleRefusal } from './import/ai-import-right-refusal';
 import {
   AiWriteLanguage,
+  INTERFACE_CARD_WITHHELD,
+  INTERFACE_CHANGE_READ_RIGHT_MESSAGE,
   PREVIEW_DATA_BUSY_MESSAGE,
   PREVIEW_DOCUMENT_CHANGED_MESSAGE,
   PREVIEW_BUDGET_OPERATION_RUNNING_MESSAGE,
@@ -221,7 +225,62 @@ export class AiMutationPreviewService {
     return language;
   }
 
-  private toPreviewDto(preview: AiMutationPreview, language: AiWriteLanguage): AiMutationPreviewDto {
+  /** A conversation can outlive a role assignment. Check each required family once for the whole
+   * response, after any waits for approval locks. Never alter the stored preview or the messages. */
+  private async presentCards(context: AiExecutionContextWithManager, previews: AiMutationPreview[]): Promise<AiMutationPreviewDto[]> {
+    if (!previews.length) return [];
+    const language = await this.languageOf(context);
+    const needs = previews.map((preview) => {
+      if (!preview.tool_name.startsWith('change_interface_') && preview.tool_name !== 'create_interface_series'
+          && preview.tool_name !== 'delete_record') return null;
+      try {
+        return this.operations.getOperation(preview.tool_name).interfaceCardReads?.(preview) ?? null;
+      } catch {
+        // An unreadable older shape cannot safely fall back to the stored target title.
+        return false;
+      }
+    });
+    if (needs.every((item) => item === null)) return previews.map((preview) => this.toPreviewDto(preview, language));
+    const needed = (key: keyof InterfaceCardReads) => needs.some((item) => item && item[key]);
+    const reader = await interfaceChangeReader(this.policy, context);
+    const scope = await readCrossReadAccess(context.manager, reader);
+    const applications = needed('applications') && scope.applications && await this.policy.canReadEntityType(context, 'interfaces', context.manager);
+    // A connection's own card needs its direct read. Its names on an interface also require cross-module access.
+    const directConnection = (needed('directConnection') || needed('infrastructure'))
+      && await this.policy.canReadEntityType(context, 'connections', context.manager);
+    const infrastructure = directConnection && scope.infrastructure;
+    const companies = needed('companies') && await this.policy.canReadEntityType(context, 'companies', context.manager);
+    const knowledge = needed('knowledge') && (await this.policy.readableResources(context, ['knowledge'], context.manager)).has('knowledge');
+    return previews.map((preview, index) => {
+      const item = needs[index];
+      const hidden = item === false || !!(item && ((item.applications && !applications) || (item.infrastructure && !infrastructure)
+        || (item.directConnection && !directConnection) || (item.companies && !companies) || (item.knowledge && !knowledge)));
+      return this.toPreviewDto(preview, language, hidden);
+    });
+  }
+
+  private async presentCard(context: AiExecutionContextWithManager, preview: AiMutationPreview) {
+    return (await this.presentCards(context, [preview]))[0];
+  }
+
+  private toPreviewDto(preview: AiMutationPreview, language: AiWriteLanguage, hidden = false): AiMutationPreviewDto {
+    const identity = {
+      preview_id: preview.id,
+      tool_name: preview.tool_name as AiMutationWriteToolName,
+      status: preview.status,
+      conversation_id: preview.conversation_id ?? null,
+      created_at: preview.created_at.toISOString(),
+      expires_at: toIso(preview.expires_at),
+      approved_at: toIso(preview.approved_at),
+      rejected_at: toIso(preview.rejected_at),
+      executed_at: toIso(preview.executed_at),
+    };
+    if (hidden) return {
+      ...identity,
+      target: { entity_type: preview.target_entity_type, entity_id: null, ref: null, title: null },
+      changes: {}, requires_confirmation: false, actions: [], summary: INTERFACE_CARD_WITHHELD[language],
+      error_message: preview.error_message === INTERFACE_CHANGE_READ_RIGHT_MESSAGE ? previewErrorText(language, preview.error_message) : null,
+    };
     // An old budget line or relation preview keeps its card in the conversation: the one family's
     // operation cannot present the stored `spend_items` / `capex_items` type or relation. A card
     // that cannot present at all falls back to the same neutral one instead of failing the list.
@@ -238,9 +297,7 @@ export class AiMutationPreviewService {
     }
 
     return {
-      preview_id: preview.id,
-      tool_name: preview.tool_name as AiMutationWriteToolName,
-      status: preview.status,
+      ...identity,
       target: withTargetPage(presentation.target),
       changes: presentation.changes,
       ...(presentation.importMapping ? { import_mapping: presentation.importMapping } : {}),
@@ -259,15 +316,9 @@ export class AiMutationPreviewService {
         && !!preview.error_message
         && !isFixedPreviewError(preview.error_message)
         && !isRightRefusalMessage(preview.error_message),
-      conversation_id: preview.conversation_id ?? null,
       ...(typeof preview.current_values?.replaces_preview_id === 'string'
         ? { replaces_preview_id: preview.current_values.replaces_preview_id as string }
         : {}),
-      created_at: preview.created_at.toISOString(),
-      expires_at: toIso(preview.expires_at),
-      approved_at: toIso(preview.approved_at),
-      rejected_at: toIso(preview.rejected_at),
-      executed_at: toIso(preview.executed_at),
     };
   }
 
@@ -752,14 +803,14 @@ export class AiMutationPreviewService {
     await this.assertTargetLineEditable(context, prepared);
     const existing = await this.findEquivalentConversationPreview(context, operation.toolName, prepared);
     if (existing) {
-      return this.toPreviewDto(existing, await this.languageOf(context));
+      return this.presentCard(context, existing);
     }
     await this.assertNoOtherPendingDelete(context, operation.toolName, prepared);
 
     const preview = await this.savePendingPreview(context, operation.toolName, prepared);
     await this.expireReplacedPreviews(context, operation, preview);
 
-    return this.toPreviewDto(preview, await this.languageOf(context));
+    return this.presentCard(context, preview);
   }
 
   /** A new pending preview of the person in the conversation, alive for `PREVIEW_TTL_MS`. */
@@ -1350,7 +1401,7 @@ export class AiMutationPreviewService {
     context: AiExecutionContextWithManager,
     preview: AiMutationPreview,
     followUpPreviews?: AiMutationPreviewDto[],
-  ): Promise<AiMutationPreviewDto> {
+  ): Promise<AiMutationPreview> {
     const repo = this.getRepo(context.manager);
     const operation = this.operations.getOperation(preview.tool_name);
     const originalTargetEntityId = preview.target_entity_id;
@@ -1368,12 +1419,11 @@ export class AiMutationPreviewService {
       preview.executed_at = new Date();
       preview.error_message = null;
       const saved = await repo.save(preview);
-      const dto = this.toPreviewDto(saved, await this.languageOf(context));
       const followUps = await this.advanceMutationPlanAfterPreview(context, saved);
       if (followUpPreviews) {
         followUpPreviews.push(...followUps);
       }
-      return dto;
+      return saved;
     } catch (error: any) {
       if (useSavepoint) {
         await queryRunner.query(`ROLLBACK TO SAVEPOINT ${EXECUTION_SAVEPOINT_NAME}`);
@@ -1389,13 +1439,13 @@ export class AiMutationPreviewService {
         const transient = mapDatabaseError(error);
         if ((transient && (transient.code === 'busy' || transient.code === 'retry')) || error instanceof AiPreviewExecutionRetry) {
           preview.error_message = PREVIEW_DATA_BUSY_MESSAGE;
-          return this.toPreviewDto(await repo.save(preview), await this.languageOf(context));
+          return repo.save(preview);
         }
         // Another budget operation of the workspace held its lock (a column copy, an import, a
         // change in bulk on the screen): nothing was written, the card stays to approve.
         if (isBudgetOperationRunning(error)) {
           preview.error_message = PREVIEW_BUDGET_OPERATION_RUNNING_MESSAGE;
-          return this.toPreviewDto(await repo.save(preview), await this.languageOf(context));
+          return repo.save(preview);
         }
       }
       // What the operation refused, kept on the card once its writes are undone.
@@ -1408,12 +1458,11 @@ export class AiMutationPreviewService {
         ? PREVIEW_DOCUMENT_CHANGED_MESSAGE
         : interfacePreviewRequiredMessage(error) ?? dataAccessRefusalMessage(error) ?? (error?.message || 'Preview execution failed.');
       const saved = await repo.save(preview);
-      const dto = this.toPreviewDto(saved, await this.languageOf(context));
       const followUps = await this.advanceMutationPlanAfterPreview(context, saved);
       if (followUpPreviews) {
         followUpPreviews.push(...followUps);
       }
-      return dto;
+      return saved;
     }
   }
 
@@ -1533,6 +1582,13 @@ export class AiMutationPreviewService {
     context: AiExecutionContextWithManager,
     previewId: string,
   ): Promise<AiMutationPreviewDto> {
+    return this.presentCard(context, await this.executeStoredPreview(context, previewId));
+  }
+
+  private async executeStoredPreview(
+    context: AiExecutionContextWithManager,
+    previewId: string,
+  ): Promise<AiMutationPreview> {
     const preview = await this.lockPreviewForUser(context, previewId);
     const operation = this.operations.getOperation(preview.tool_name);
     await this.assertWriteRights(context, operation, { preview });
@@ -1540,20 +1596,18 @@ export class AiMutationPreviewService {
     this.assertConversationScope(preview, context.conversationId ?? null);
 
     if (preview.status !== 'pending') {
-      return this.toPreviewDto(preview, await this.languageOf(context));
+      return preview;
     }
 
     if (preview.expires_at.getTime() < Date.now()) {
       preview.status = 'expired';
       preview.error_message = PREVIEW_EXPIRED_MESSAGE;
-      const saved = await this.getRepo(context.manager).save(preview);
-      return this.toPreviewDto(saved, await this.languageOf(context));
+      return this.getRepo(context.manager).save(preview);
     }
 
     await this.assertPreviewWriteRights(context, operation, preview);
     const refused = await this.refuseApproval(context, operation, preview);
-    if (refused) return refused;
-    return this.executePreviewInternal(context, preview);
+    return refused ?? this.executePreviewInternal(context, preview);
   }
 
   /**
@@ -1565,11 +1619,11 @@ export class AiMutationPreviewService {
     context: AiExecutionContextWithManager,
     operation: AiMutationOperation,
     preview: AiMutationPreview,
-  ): Promise<AiMutationPreviewDto | null> {
+  ): Promise<AiMutationPreview | null> {
     const reason = operation.approvalRefusal?.(preview) ?? null;
     if (!reason) return null;
     preview.error_message = reason;
-    return this.toPreviewDto(await this.getRepo(context.manager).save(preview), await this.languageOf(context));
+    return this.getRepo(context.manager).save(preview);
   }
 
   private normalizePreviewIds(previewIds: string[]): string[] {
@@ -1590,20 +1644,20 @@ export class AiMutationPreviewService {
     context: AiExecutionContextWithManager,
     previewIds: string[],
   ): Promise<AiMutationPreviewDto[]> {
-    const results: AiMutationPreviewDto[] = [];
+    const results: AiMutationPreview[] = [];
     const ids = this.normalizePreviewIds(previewIds);
     await this.lockPreviewsInIdOrder(context, ids);
     for (const previewId of ids) {
-      results.push(await this.executePreview(context, previewId));
+      results.push(await this.executeStoredPreview(context, previewId));
     }
-    return results;
+    return this.presentCards(context, results);
   }
 
   async executePreviewsWithFollowUps(
     context: AiExecutionContextWithManager,
     previewIds: string[],
   ): Promise<{ results: AiMutationPreviewDto[]; followUpPreviews: AiMutationPreviewDto[] }> {
-    const results: AiMutationPreviewDto[] = [];
+    const results: AiMutationPreview[] = [];
     const followUpPreviews: AiMutationPreviewDto[] = [];
     const ids = this.normalizePreviewIds(previewIds);
     await this.lockPreviewsInIdOrder(context, ids);
@@ -1615,7 +1669,7 @@ export class AiMutationPreviewService {
       this.assertConversationScope(preview, context.conversationId ?? null);
 
       if (preview.status !== 'pending') {
-        results.push(this.toPreviewDto(preview, await this.languageOf(context)));
+        results.push(preview);
         continue;
       }
 
@@ -1629,7 +1683,7 @@ export class AiMutationPreviewService {
         preview.status = 'expired';
         preview.error_message = PREVIEW_EXPIRED_MESSAGE;
         const saved = await this.getRepo(context.manager).save(preview);
-        results.push(this.toPreviewDto(saved, await this.languageOf(context)));
+        results.push(saved);
         followUpPreviews.push(...await this.advanceMutationPlanAfterPreview(context, saved));
         continue;
       }
@@ -1642,13 +1696,17 @@ export class AiMutationPreviewService {
       }
       results.push(await this.executePreviewInternal(context, preview, followUpPreviews));
     }
-    return { results, followUpPreviews };
+    return { results: await this.presentCards(context, results), followUpPreviews };
   }
 
-  async rejectPreview(
+  async rejectPreview(context: AiExecutionContextWithManager, previewId: string): Promise<AiMutationPreviewDto> {
+    return this.presentCard(context, await this.rejectStoredPreview(context, previewId));
+  }
+
+  private async rejectStoredPreview(
     context: AiExecutionContextWithManager,
     previewId: string,
-  ): Promise<AiMutationPreviewDto> {
+  ): Promise<AiMutationPreview> {
     const repo = this.getRepo(context.manager);
     const preview = await this.lockPreviewForUser(context, previewId);
     const operation = this.operations.getOperation(preview.tool_name);
@@ -1682,20 +1740,20 @@ export class AiMutationPreviewService {
       }
     }
 
-    return this.toPreviewDto(preview, await this.languageOf(context));
+    return preview;
   }
 
   async rejectPreviews(
     context: AiExecutionContextWithManager,
     previewIds: string[],
   ): Promise<AiMutationPreviewDto[]> {
-    const results: AiMutationPreviewDto[] = [];
+    const results: AiMutationPreview[] = [];
     const ids = this.normalizePreviewIds(previewIds);
     await this.lockPreviewsInIdOrder(context, ids);
     for (const previewId of ids) {
-      results.push(await this.rejectPreview(context, previewId));
+      results.push(await this.rejectStoredPreview(context, previewId));
     }
-    return results;
+    return this.presentCards(context, results);
   }
 
   async createReversePreview(
@@ -1751,7 +1809,7 @@ export class AiMutationPreviewService {
       created_at: now,
     }));
 
-    return this.toPreviewDto(preview, await this.languageOf(context));
+    return this.presentCard(context, preview);
   }
 
   async listConversationPreviews(
@@ -1790,10 +1848,8 @@ export class AiMutationPreviewService {
       ? await this.getRepo(context.manager).find({ where: { tenant_id: context.tenantId, id: In(missing) } })
       : [];
 
-    const language = await this.languageOf(context);
-    return [...chains, ...previews.slice().reverse()]
-      .sort((left, right) => left.created_at.getTime() - right.created_at.getTime())
-      .map((preview) => this.toPreviewDto(preview, language));
+    return this.presentCards(context, [...chains, ...previews.slice().reverse()]
+      .sort((left, right) => left.created_at.getTime() - right.created_at.getTime()));
   }
 
   async hasExecutedUndoablePreviewInConversation(

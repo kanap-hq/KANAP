@@ -65,6 +65,45 @@ export type PathSignal =
 export type InterfacePathCheck = { bindings: PathBindingEnvironments[]; refusals: PathRefusal[]; signals: PathSignal[] };
 
 
+export const PATH_MESSAGES: Record<PathRefusal['code'], string> = {
+  INTERFACE_PATH_FOREIGN_LEG: 'This step is not a step of the interface.',
+  INTERFACE_PATH_LEG_OUT_OF_ROUTE: 'This step does not fit the route of the interface.',
+  INTERFACE_PATH_WRONG_APPLICATION: 'This deployment is not a deployment of the application of this end.',
+  INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED: 'This deployment is not a deployment of a middleware of the interface.',
+  INTERFACE_PATH_DUPLICATE_CELL: 'This step already has a binding in this flow.',
+  INTERFACE_PATH_CONTRADICTS_STEP: 'This step does not meet the transformation on the same deployment.',
+};
+/**
+ * A refusal and the deployments it is about: the end on its side, both ends without a side, and for a
+ * contradiction the transformation's end it meets. A stored refusal is tolerated while these stay put.
+ */
+export const refusalKeys = (path: { bindings: readonly RelayStep[] }) => {
+  const byId = new Map(path.bindings.map((binding) => [binding.id, binding]));
+  return (r: PathRefusal) => {
+    const own = byId.get(r.binding_id)!;
+    const facing = r.with_binding_id ? byId.get(r.with_binding_id)![r.side === 'target' ? 'source' : 'target'].id : '';
+    const ends = r.side ? [own[r.side].id] : [own.source.id, own.target.id];
+    return [r.code, r.binding_id, r.side ?? '', r.with_binding_id ?? '', ...ends, facing].join('|');
+  };
+};
+
+export type RelayStep = { id: string; source: { id: string }; target: { id: string } };
+
+/** A recorded transformation must meet its neighbouring deployments on both sides. */
+export function relayConflicts(steps: ReadonlyMap<string, RelayStep>): PathRefusal[] {
+  const refusals: PathRefusal[] = [];
+  const [extract, transform, load] = ['extract', 'transform', 'load'].map((type) => steps.get(type));
+  if (transform) {
+    if (extract && extract.target.id !== transform.source.id) {
+      refusals.push({ code: 'INTERFACE_PATH_CONTRADICTS_STEP', binding_id: extract.id, side: 'target', with_binding_id: transform.id });
+    }
+    if (load && load.source.id !== transform.target.id) {
+      refusals.push({ code: 'INTERFACE_PATH_CONTRADICTS_STEP', binding_id: load.id, side: 'source', with_binding_id: transform.id });
+    }
+  }
+  return refusals;
+}
+
 /** The environments of a binding and its two flags, read against the instance's attachment `environment`. */
 export function bindingEnvironments(environment: string, binding: PathBinding): PathBindingEnvironments {
   const { source, target } = binding;
@@ -120,15 +159,9 @@ export function checkInterfacePath(input: InterfacePathInput): InterfacePathChec
   for (const cell of cells.values()) {
     if (cell.length > 1) for (const binding of cell) refusals.push({ code: 'INTERFACE_PATH_DUPLICATE_CELL', binding_id: binding.id });
   }
-  const [extract, transform, load] = ['extract', 'transform', 'load'].map((type) => steps.get(type));
-  if (transform) {
-    if (extract && extract.target.id !== transform.source.id) {
-      refusals.push({ code: 'INTERFACE_PATH_CONTRADICTS_STEP', binding_id: extract.id, side: 'target', with_binding_id: transform.id });
-    }
-    if (load && load.source.id !== transform.target.id) {
-      refusals.push({ code: 'INTERFACE_PATH_CONTRADICTS_STEP', binding_id: load.id, side: 'source', with_binding_id: transform.id });
-    }
-  } else if (extract && load && extract.target.id !== load.source.id) {
+  refusals.push(...relayConflicts(steps));
+  const extract = steps.get('extract'), load = steps.get('load');
+  if (!steps.has('transform') && extract && load && extract.target.id !== load.source.id) {
     // Keep the partial entry: no passage between the two relays is assumed.
     signals.push({ code: 'INTERFACE_PATH_MISSING_RELAY', binding_ids: [extract.id, load.id] });
   }

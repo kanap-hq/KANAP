@@ -49,14 +49,6 @@ export type MapGraphLink = {
   fixedLabel?: string | null;
   /** Written after the label: the leg, the environments crossed, a usage outside its instance's environment. */
   labelDetail?: string | null;
-  // Layout properties
-  parallelIndex?: number;
-  parallelTotal?: number;
-  parallelOffsetIndex?: number;
-  parallelDirection?: number;
-  pairSourceId?: string;
-  pairTargetId?: string;
-  labelT?: number;
 };
 
 /** What the labels of the links show: the interface code, its business reference, or its name. */
@@ -127,7 +119,6 @@ type Props = {
   selectedNodeId?: string | null;
   selectedLinkId?: string | null;
   linkLabelMode?: LinkLabelMode;
-  parallelPaths?: boolean;
   frozen?: boolean;
   autoCenter?: boolean;
   onSelectNode?: (nodeId: string | null) => void;
@@ -143,8 +134,6 @@ const NODE_WIDTH = 160;
 const NODE_HEIGHT = 50;
 const NODE_RADIUS = 8;
 const MW_SIZE = 40;
-const LINK_SPACING = 10; // Space between parallel lines
-const LABEL_OFFSET = 0; // Distance from line to label (0 = embedded in line)
 
 // Leave room for the widest label choice so switching labels never moves the nodes.
 function preferredDistance(link: MapGraphLink) {
@@ -229,7 +218,6 @@ export default function InterfaceMapGraph({
   selectedNodeId,
   selectedLinkId,
   linkLabelMode = 'code',
-  parallelPaths = false,
   frozen = false,
   autoCenter = true,
   onSelectNode,
@@ -305,8 +293,7 @@ export default function InterfaceMapGraph({
     });
 
     // --- Parallel Edge Processing ---
-    // Group links by undirected source-target pair, and within each group
-    // split into two "lanes": canonical (min-id -> max-id) and reverse.
+    // Group opposite directions together to separate all paths between a pair of nodes.
     const linkGroups = new Map<string, any[]>();
     linksData.forEach(link => {
       const sourceId = typeof link.source === 'object' ? (link.source as any).id : link.source;
@@ -320,63 +307,29 @@ export default function InterfaceMapGraph({
       linkGroups.get(key)!.push(link);
     });
 
-    // Assign offset indices per direction within each group
     const springs: any[] = [];
     linkGroups.forEach((group) => {
-      if (parallelPaths) {
-        // One spring per pair: a busy path should neither pull the nodes closer
-        // nor redo the layout work for each of its usages.
-        let distance = 0;
-        group.forEach((link, index) => {
-          distance = Math.max(distance, preferredDistance(link));
-          // A common normal keeps opposite directions on distinct paths too.
-          const id = typeof link.source === 'object' ? link.source.id : link.source;
-          const direction = id === link.pairSourceId ? 1 : -1;
-          link.parallelOffset = direction * (index - (group.length - 1) / 2) * 16;
-          link.source = nodeById.get(direction === 1 ? link.pairSourceId : link.pairTargetId);
-          link.target = nodeById.get(direction === 1 ? link.pairTargetId : link.pairSourceId);
-        });
-        const { source, target } = group[0];
-        springs.push({ source, target, distance });
-        const margin = Math.min(120, (group.length - 1) * 8);
-        for (const node of [source, target]) node.margin = Math.max(node.margin ?? 0, margin);
-        return;
-      }
-      const forward: any[] = [];
-      const reverse: any[] = [];
-
-      group.forEach((link) => {
-        const sourceId = typeof link.source === 'object' ? (link.source as any).id : link.source;
-        const isForward = sourceId === (link as any).pairSourceId;
-        if (isForward) {
-          forward.push(link);
-        } else {
-          reverse.push(link);
-        }
+      // One spring per pair: a busy path should neither pull the nodes closer
+      // nor redo the layout work for each of its usages.
+      let distance = 0;
+      group.forEach((link, index) => {
+        distance = Math.max(distance, preferredDistance(link));
+        // A common normal keeps opposite directions on distinct paths too.
+        const id = typeof link.source === 'object' ? link.source.id : link.source;
+        const direction = id === link.pairSourceId ? 1 : -1;
+        link.parallelOffset = direction * (index - (group.length - 1) / 2) * 16;
+        link.source = nodeById.get(direction === 1 ? link.pairSourceId : link.pairTargetId);
+        link.target = nodeById.get(direction === 1 ? link.pairTargetId : link.pairSourceId);
       });
-
-      const forwardCount = forward.length;
-      const reverseCount = reverse.length;
-
-      forward.forEach((link, index) => {
-        (link as any).parallelOffsetIndex = index;
-        (link as any).parallelDirection = 1;
-        // Distribute labels along the lane: 0 < t < 1
-        (link as any).labelT = forwardCount > 0 ? (index + 1) / (forwardCount + 1) : 0.5;
-      });
-
-      reverse.forEach((link, index) => {
-        (link as any).parallelOffsetIndex = index;
-        (link as any).parallelDirection = -1;
-        (link as any).labelT = reverseCount > 0 ? (index + 1) / (reverseCount + 1) : 0.5;
-      });
+      const { source, target } = group[0];
+      springs.push({ source, target, distance });
+      const margin = Math.min(120, (group.length - 1) * 8);
+      for (const node of [source, target]) node.margin = Math.max(node.margin ?? 0, margin);
     });
 
     // --- Simulation Setup ---
     const simulation = d3.forceSimulation(nodesData)
-      .force('link', parallelPaths
-        ? d3.forceLink(springs).distance((d: any) => d.distance)
-        : d3.forceLink(linksData).id((d: any) => d.id).distance(200))
+      .force('link', d3.forceLink(springs).distance((d: any) => d.distance))
       .force('charge', d3.forceManyBody().strength(-800))
       .force('center', d3.forceCenter(width / 2, height / 2))
       // Disconnected groups repel each other indefinitely. Keep them close enough
@@ -385,7 +338,7 @@ export default function InterfaceMapGraph({
       .force('y', d3.forceY(height / 2).strength(0.14))
       .force('collide', d3.forceCollide()
         .radius((d: any) => (d.isMiddleware ? (d.mwSize || MW_SIZE) : NODE_WIDTH) + (d.margin ?? 0))
-        .iterations(parallelPaths ? 3 : 1));
+        .iterations(3));
     simulationRef.current = simulation;
 
     // Settle small maps before measuring them. Bound the work on larger maps by
@@ -510,11 +463,10 @@ export default function InterfaceMapGraph({
           const deviceScale = Math.max(1, Math.ceil(window.devicePixelRatio || 1));
           // A zoomed-in bundle can be thousands of pixels across. Keep the whole
           // drawing at a uniform scale within an 8192px side and a 16MP canvas.
-          const scale = parallelPaths ? Math.min(t.k, 8192 / (deviceScale * Math.max(worldWidth, worldHeight)),
-            Math.sqrt(16_000_000 / (worldWidth * worldHeight)) / deviceScale) : t.k;
-          const round = parallelPaths ? Math.floor : Math.round;
-          const exportWidth = Math.max(1, round(worldWidth * scale));
-          const exportHeight = Math.max(1, round(worldHeight * scale));
+          const scale = Math.min(t.k, 8192 / (deviceScale * Math.max(worldWidth, worldHeight)),
+            Math.sqrt(16_000_000 / (worldWidth * worldHeight)) / deviceScale);
+          const exportWidth = Math.max(1, Math.floor(worldWidth * scale));
+          const exportHeight = Math.max(1, Math.floor(worldHeight * scale));
 
           const clonedSvg = svgEl.cloneNode(true) as SVGSVGElement;
           clonedSvg.setAttribute('width', String(exportWidth));
@@ -634,7 +586,7 @@ export default function InterfaceMapGraph({
       .attr('stroke-width', 3)
       .style('pointer-events', 'none');
 
-    if (parallelPaths) linkLabel.each(measureLabel);
+    linkLabel.each(measureLabel);
 
     // --- Nodes ---
     const node = g.append('g')
@@ -700,7 +652,7 @@ export default function InterfaceMapGraph({
       .attr('font-size', '10px');
 
     // A crossing node can hide the chosen label. Keep only that label above the nodes.
-    const topLabel = parallelPaths ? g.append('g').attr('class', 'link-labels').node() : null;
+    const topLabel = g.append('g').attr('class', 'link-labels').node();
 
     // --- Paint ---
     // Every color of the map comes from here, one place for the first paint, a rebuild and a
@@ -728,7 +680,7 @@ export default function InterfaceMapGraph({
         const selected = linkId && linkLabel.filter((d) => d.id === linkId).node();
         if (selected) topLabel.appendChild(selected);
       }
-      if (parallelPaths && linksData.length > 100) {
+      if (linksData.length > 100) {
         // Emphasise the selected route on screen. The standalone exports keep the other labels.
         g.classed('focused', !!linkId);
         linkLabel.classed('selected', isLinkSelected);
@@ -764,15 +716,7 @@ export default function InterfaceMapGraph({
       const targetX = targetNode.x;
       const targetY = targetNode.y;
 
-      // Canonical pair direction (min-id -> max-id)
-      const pairSourceId = d.pairSourceId || sourceNode.id;
-      const pairTargetId = d.pairTargetId || targetNode.id;
-      const pairSourceNode = nodeById.get(pairSourceId) || sourceNode;
-      const pairTargetNode = nodeById.get(pairTargetId) || targetNode;
-
-      const dx = pairTargetNode.x - pairSourceNode.x;
-      const dy = pairTargetNode.y - pairSourceNode.y;
-      const dist = Math.sqrt(dx * dx + dy * dy);
+      const dist = Math.hypot(targetX - sourceX, targetY - sourceY);
 
       if (dist === 0) {
         return {
@@ -782,62 +726,12 @@ export default function InterfaceMapGraph({
           labelX: sourceX,
           labelY: sourceY,
           angleDeg: 0,
-          nx: 0,
+          labelWidth: 0,
           ny: 0,
         };
       }
 
-      if (parallelPaths) return parallelGeometry(sourceNode, targetNode, d.parallelOffset, dist);
-
-      // Normal vector (rotated 90 deg) based on canonical direction
-      const nx = -dy / dist;
-      const ny = dx / dist;
-
-      // Calculate offset: stack links for each direction on
-      // their own side of the center line.
-      const dir = typeof d.parallelDirection === 'number' && d.parallelDirection !== 0 ? d.parallelDirection : 1;
-      const index = d.parallelOffsetIndex || 0;
-      const offset = dir * ((index + 0.5) * LINK_SPACING);
-
-      // Shifted line segment (infinite line) based on the actual
-      // source/target but using the canonical normal.
-      const startX = sourceX + nx * offset;
-      const startY = sourceY + ny * offset;
-      const endX = targetX + nx * offset;
-      const endY = targetY + ny * offset;
-
-      // Intersect with Source Node
-      const startPt = getBoxIntersection(startX, startY, endX, endY, sourceNode);
-      // Intersect with Target Node
-      const endPt = getBoxIntersection(endX, endY, startX, startY, targetNode);
-
-      const midX = (startPt.x + endPt.x) / 2;
-      const midY = (startPt.y + endPt.y) / 2;
-
-      // Label position along the segment (0..1), lane-aware
-      const t = typeof d.labelT === 'number' && d.labelT > 0 && d.labelT < 1 ? d.labelT : 0.5;
-      const baseLabelX = startPt.x + (endPt.x - startPt.x) * t;
-      const baseLabelY = startPt.y + (endPt.y - startPt.y) * t;
-      const labelX = baseLabelX + nx * LABEL_OFFSET;
-      const labelY = baseLabelY + ny * LABEL_OFFSET;
-
-      // Text angle parallel to the link segment
-      const angleRad = Math.atan2(endPt.y - startPt.y, endPt.x - startPt.x);
-      let angleDeg = (angleRad * 180) / Math.PI;
-      if (angleDeg > 90 || angleDeg < -90) {
-        angleDeg += 180;
-      }
-
-      return {
-        pathD: `M${startPt.x},${startPt.y} L${endPt.x},${endPt.y}`,
-        midX,
-        midY,
-        nx,
-        ny,
-        labelX,
-        labelY,
-        angleDeg,
-      };
+      return parallelGeometry(sourceNode, targetNode, d.parallelOffset, dist);
     };
 
     const updatePositions = () => {
@@ -855,20 +749,18 @@ export default function InterfaceMapGraph({
         const geom = (d as any).__geom;
         if (!geom) return null;
         const { labelX, labelY, angleDeg } = geom;
-        if (parallelPaths) {
-          const n = d.textWidth > geom.labelWidth
-            ? Math.max(0, Math.floor(d.label.length * geom.labelWidth / d.textWidth) - 2)
-            : d.label.length;
-          if (d.shown !== n) {
-            const letters = Array.from(d.label as string);
-            // Keep the usage count, environments and warnings together when the name is long.
-            const suffix = Math.min(n, Math.max(d.suffix, Math.floor(n / 2)));
-            if (n < 3) this.textContent = geom.labelWidth >= 10 ? '…' : '';
-            else if (n < letters.length) {
-              this.textContent = letters.slice(0, n - suffix).join('') + '…' + letters.slice(-suffix).join('');
-            } else this.textContent = d.label;
-            d.shown = n;
-          }
+        const n = d.textWidth > geom.labelWidth
+          ? Math.max(0, Math.floor(d.label.length * geom.labelWidth / d.textWidth) - 2)
+          : d.label.length;
+        if (d.shown !== n) {
+          const letters = Array.from(d.label as string);
+          // Keep the usage count, environments and warnings together when the name is long.
+          const suffix = Math.min(n, Math.max(d.suffix, Math.floor(n / 2)));
+          if (n < 3) this.textContent = geom.labelWidth >= 10 ? '…' : '';
+          else if (n < letters.length) {
+            this.textContent = letters.slice(0, n - suffix).join('') + '…' + letters.slice(-suffix).join('');
+          } else this.textContent = d.label;
+          d.shown = n;
         }
         return `translate(${labelX},${labelY}) rotate(${angleDeg})`;
       });
@@ -914,71 +806,6 @@ export default function InterfaceMapGraph({
     });
     observer.observe(container);
 
-    // --- Helper: Ray-Box Intersection ---
-    function getBoxIntersection(p1x: number, p1y: number, p2x: number, p2y: number, node: any) {
-      const mwSize = node.mwSize || MW_SIZE;
-      const w = node.isMiddleware ? mwSize * 1.414 : NODE_WIDTH;
-      const h = node.isMiddleware ? mwSize * 1.414 : NODE_HEIGHT;
-      const cx = node.x;
-      const cy = node.y;
-
-      const dx = p2x - p1x;
-      const dy = p2y - p1y;
-
-      const halfW = w / 2;
-      const halfH = h / 2;
-
-      // Check X slabs
-      if (Math.abs(dx) < 1e-6) {
-        if (p1x < cx - halfW || p1x > cx + halfW) return { x: p1x, y: p1y };
-      }
-
-      // Check Y slabs
-      if (Math.abs(dy) < 1e-6) {
-        if (p1y < cy - halfH || p1y > cy + halfH) return { x: p1x, y: p1y };
-      }
-
-      const sides = [
-        { x: cx - halfW, type: 'v' }, // Left
-        { x: cx + halfW, type: 'v' }, // Right
-        { y: cy - halfH, type: 'h' }, // Top
-        { y: cy + halfH, type: 'h' }, // Bottom
-      ];
-
-      let bestT = Infinity;
-
-      for (const side of sides) {
-        let t = Infinity;
-        if (side.type === 'v') {
-          if (Math.abs(dx) > 1e-6) {
-            t = (side.x! - p1x) / dx;
-          }
-        } else {
-          if (Math.abs(dy) > 1e-6) {
-            t = (side.y! - p1y) / dy;
-          }
-        }
-
-        if (t > 1e-6 && t < bestT) {
-          const ix = p1x + t * dx;
-          const iy = p1y + t * dy;
-          if (
-            ix >= cx - halfW - 1 && ix <= cx + halfW + 1 &&
-            iy >= cy - halfH - 1 && iy <= cy + halfH + 1
-          ) {
-            bestT = t;
-          }
-        }
-      }
-
-      if (bestT === Infinity) return { x: p1x, y: p1y };
-
-      return {
-        x: p1x + bestT * dx,
-        y: p1y + bestT * dy
-      };
-    }
-
     // --- Drag Handlers ---
     function dragstarted(event: any, d: any) {
       if (!event.active && !frozenRef.current) simulation.alphaTarget(0.15).restart();
@@ -1008,7 +835,7 @@ export default function InterfaceMapGraph({
       simulation.stop();
       if (simulationRef.current === simulation) simulationRef.current = null;
     };
-  }, [nodes, links, t, parallelPaths]);
+  }, [nodes, links, t]);
 
   // The label of the links: text only. Changing the choice never rebuilds the simulation,
   // moves the view, thaws the map or clears the selection: the labels are repainted in place.
@@ -1019,11 +846,9 @@ export default function InterfaceMapGraph({
     const labels = d3.select(svgRef.current)
       .selectAll<SVGTextElement, MapGraphLink>('.link-labels text')
       .text(d => resolveLinkLabel(d, linkLabelMode));
-    if (parallelPaths) {
-      labels.each(measureLabel);
-      updatePositionsRef.current?.();
-    }
-  }, [linkLabelMode, parallelPaths]);
+    labels.each(measureLabel);
+    updatePositionsRef.current?.();
+  }, [linkLabelMode]);
 
   // Painting and centering are independent. Changing the theme preserves manual zoom.
   useEffect(() => {
@@ -1069,7 +894,7 @@ export default function InterfaceMapGraph({
 
     const frame = frameRef.current;
     const current = d3.zoomTransform(svgEl);
-    if (parallelPaths && frame) {
+    if (frame) {
       // A dense map can fit at a fraction of readable size. Follow the selection
       // at natural scale, then fit again only if the user left that zoom intact.
       if (!selectedLinkId && !selectedNodeId && current === frame.focus) {
@@ -1083,7 +908,7 @@ export default function InterfaceMapGraph({
       }
     }
     if (focusX != null && focusY != null) svg.transition().duration(200).call(zoom.translateTo, focusX, focusY);
-  }, [selectedNodeId, selectedLinkId, autoCenter, parallelPaths, parallelPaths && nodes, parallelPaths && links]);
+  }, [selectedNodeId, selectedLinkId, autoCenter, nodes, links]);
 
   const handleBgClick = () => {
     if (onClearSelection) {

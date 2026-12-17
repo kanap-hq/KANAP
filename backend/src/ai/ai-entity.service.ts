@@ -7,7 +7,6 @@ import { bilingualDocumentTsQuerySql } from '../common/document-search-tsquery';
 import { escapeLikePattern } from '../common/ag-grid-filtering';
 import { isPaddedReferenceNumber, parseItemNumber } from '../common/parse-item-number';
 import { toIsoOrNull as toIso } from '../common/to-iso-or-null';
-import { Features } from '../config/features';
 import { contractLabelSql } from '../contracts/contract-reference';
 import { resolveToUuid } from '../common/resolve-item-id';
 import { idsInScope } from '../portfolio/portfolio-linked-reads';
@@ -160,7 +159,7 @@ type ReferenceSearchHits = RankedSearchResult & {
 /** At most this many reference data rows per family in one search. */
 const REFERENCE_SEARCH_LIMIT_PER_FAMILY = 5;
 
-/** The families searched through their reads: the reference data, and the half-interfaces with the target model on. */
+/** The families searched through their reads: the reference data, and the half-interfaces. */
 type SearchedReference = AiSearchReferenceEntityType | 'interface_shared_legs';
 
 const REFERENCE_FAMILY_WORDS: Record<SearchedReference, string> = {
@@ -2193,9 +2192,8 @@ export class AiEntityService {
     const named = input.entity_types && input.entity_types.length > 0 ? input.entity_types : null;
     const isReference = (type: string): type is AiSearchReferenceEntityType =>
       (AI_SEARCH_REFERENCE_ENTITY_TYPES as readonly string[]).includes(type);
-    // The half-interfaces are searched by name with the target model on, when no family is named (`entity_types` cannot name them).
-    const searched: SearchedReference[] = Features.INTERFACE_TARGET_MODEL
-      ? [...AI_SEARCH_REFERENCE_ENTITY_TYPES, 'interface_shared_legs'] : [...AI_SEARCH_REFERENCE_ENTITY_TYPES];
+    // The half-interfaces are searched by name, when no family is named (`entity_types` cannot name them).
+    const searched: SearchedReference[] = [...AI_SEARCH_REFERENCE_ENTITY_TYPES, 'interface_shared_legs'];
     const indexed = named
       ? named.filter((type): type is AiSearchEntityType => !isReference(type))
       : [...AI_SEARCH_ENTITY_TYPES] as AiSearchEntityType[];

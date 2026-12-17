@@ -108,9 +108,10 @@ export async function lockInterfaceInstances(
     })));
   }
 
-  /** The locked instances of one attachment, as `resolve` reads them. */
-  function candidates(group: Group): string[] {
-    return parents.filter((parent) => keyOf(parent) === keyOf(group)).map((parent) => parent.id);
+  /** The locked instances, in id order. Mixed endpoints have no implicit attachment. */
+  function candidates(interfaceId: string, environment: string | null) {
+    return parents.filter((row) => row.interface_id === interfaceId && (!environment || row.environment === environment))
+      .map((row) => ({ id: row.id, environment: row.environment }));
   }
 
   return { resolve, cleanup, candidates, interfaceIds: allowed, sharing };
@@ -156,25 +157,4 @@ export async function lockInterfaceSharing(
      ORDER BY 1`, [tenantId, definitions.map((row) => row.id), configurations.map((row) => row.id)],
   ) : [];
   return { definitions, configurations, interfaceIds: users.map((row) => row.interface_id) };
-}
-
-/**
- * The instance an older binding command writes into (`resolve`). Several instances of its attachment:
- * nothing is guessed, 409 `INTERFACE_INSTANCE_CHOICE_REQUIRED` lists them (id and attachment, by id).
- * No name: the caller reads them through the readers, which check the right to read.
- */
-export async function resolveSingleInterfaceInstance(
-  parents: Awaited<ReturnType<typeof lockInterfaceInstances>>, group: Group,
-): Promise<string> {
-  const ids = parents.candidates(group);
-  if (ids.length > 1) {
-    throw new ConflictException({
-      code: 'INTERFACE_INSTANCE_CHOICE_REQUIRED',
-      message: 'Several flows of this interface use this environment. Choose the flow.',
-      params: { environment: group.environment },
-      interface_instances: [...ids].sort().map((id) => ({ id, environment: group.environment })),
-    });
-  }
-  const [id] = await parents.resolve([group]);
-  return id;
 }

@@ -6,9 +6,7 @@ import { createAppTheme } from '../../../config/ThemeContext';
 import ConnectionLinkInterfacesDialog from './ConnectionLinkInterfacesDialog';
 
 const apiGet = vi.hoisted(() => vi.fn());
-const features = vi.hoisted(() => ({ interfaceTargetModel: true }));
 vi.mock('../../../api', () => ({ default: { get: apiGet, post: vi.fn() } }));
-vi.mock('../../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features }, isLoading: false }) }));
 vi.mock('../../../hooks/useItOpsEnumOptions', () => ({ default: () => ({ labelFor: (_: string, code: string) => code }) }));
 
 const CONNECTION_ID = '3f1c9a52-7d4e-4b8a-9c21-5e6f7a8b9c01';
@@ -36,22 +34,11 @@ const renderDialog = () => render(
 describe('ConnectionLinkInterfacesDialog', () => {
   beforeEach(async () => {
     apiGet.mockReset();
-    features.interfaceTargetModel = true;
     await i18n.changeLanguage('en');
   });
   afterEach(async () => {
     cleanup();
     await i18n.changeLanguage('en');
-  });
-
-  it('model closed: the call and the lines of today', async () => {
-    features.interfaceTargetModel = false;
-    const { interface_instance_id: _a, interface_instance_name: _b, owner: _c, shared_config_id: _d, ...today } =
-      option('b0a1c2d3-e4f5-4a6b-8c7d-9e0f1a2b3c01', '9c8d7e6f-5a4b-4c3d-8e2f-1a0b9c8d7e01', 'North');
-    apiGet.mockResolvedValue({ data: { items: [today] } });
-    renderDialog();
-    expect(await screen.findByText('PROD · Extract')).toBeInTheDocument();
-    expect(apiGet).toHaveBeenCalledWith(`/connections/${CONNECTION_ID}/interface-link-options`, { params: { q: undefined, limit: 100 } });
   });
 
   it('names each instance, and tells two options of one leg apart', async () => {

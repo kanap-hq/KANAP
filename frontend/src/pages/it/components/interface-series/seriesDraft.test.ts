@@ -15,7 +15,7 @@ const usage = (n: number, leg: string, source: typeof DEP.source, target: typeof
 function model(route: 'direct' | 'via_middleware', usages: ReturnType<typeof usage>[], extra: object = {}) {
   return {
     id: id(9), source_application_id: APP.source, target_application_id: APP.target, integration_route_type: route,
-    middleware_application_ids: route === 'direct' ? [] : [APP.eai], legs: [], unassigned_bindings: [],
+    middleware_application_ids: route === 'direct' ? [] : [APP.eai], legs: [],
     instances: [{ id: id(40), name: 'Nord', environment: 'prod', lifecycle: 'active', usages, covered_legs: 0, total_legs: 0, continuity: 'continuous', restriction: [], effective_companies: [] }],
     ...extra,
   } as unknown as InterfaceInstancesRead;

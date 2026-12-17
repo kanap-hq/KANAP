@@ -3,7 +3,7 @@ import 'reflect-metadata';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { assert, progress, runRaceSpecs, sql, withRace } from '../../spend/__tests__/race-harness';
-import { targetModel, versionServices } from './application-version.fixtures';
+import { versionServices } from './application-version.fixtures';
 
 /** Both orders of a shared edit and a version. The original and the copy diverge only after the version. */
 async function sharedEdit(first: 'edit' | 'copy') {
@@ -57,6 +57,6 @@ async function sharedEdit(first: 'edit' | 'copy') {
 }
 
 void runRaceSpecs('version of a shared interface', [
-  ['the version reads the committed edit', targetModel(() => sharedEdit('edit'))],
-  ['a later edit only changes the original', targetModel(() => sharedEdit('copy'))],
+  ['the version reads the committed edit', () => sharedEdit('edit')],
+  ['a later edit only changes the original', () => sharedEdit('copy')],
 ]);

@@ -242,13 +242,17 @@ async function deploymentMoves() {
       return { intf: await seedDirect(r, race.tenantId, erp, warehouse), erpProd: await deploy(erp, 'prod'), whDev: await deploy(warehouse, 'dev') };
     });
     const create = { operation: 'create_instance', interface_id: intf.id, environment: 'prod', bindings: [bind(intf.leg, erpProd, whDev)] };
-    const move = (environment: string) => (mg: Mg) => wiring(mg).deployments.update(whDev, { environment }, actor.userId, { manager: mg });
+    const move = async (environment: string) => {
+      const change = { operation: 'change_deployment_environment', app_instance_id: whDev, environment };
+      const { fingerprint } = await committed(race, (mg) => wiring(mg).deployments.previewEnvironmentChange(change, actor, { manager: mg }));
+      return (mg: Mg) => wiring(mg).deployments.applyEnvironmentChange(change, actor, { manager: mg, fingerprint });
+    };
     const environmentOf = async () => (await race.readOne('SELECT environment FROM app_instances WHERE tenant_id = $1 AND id = $2', [race.tenantId, whDev]))!.environment;
 
     // The move first: the confirmation of the older preview writes nothing.
     const seen = await preview(race, actor, create);
     assert.deepEqual([seen.requires_confirmation, seen.usages[0].target_environment], [true, 'dev']);
-    const [moved, confirmation] = await race2(race, move('qa'), apply(actor, create, seen.fingerprint));
+    const [moved, confirmation] = await race2(race, await move('qa'), apply(actor, create, seen.fingerprint));
     assertSucceeded(moved, 'the move of the deployment');
     const changed = refused(confirmation, 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'the confirmation of the older preview');
     assert.equal(changed.preview.usages[0].target_environment, 'qa', 'the new preview shows the new environment');
@@ -257,9 +261,9 @@ async function deploymentMoves() {
 
     // The confirmation first: the move waits for it, then refuses.
     const fresh = await preview(race, actor, create);
-    const [created, late] = await race2(race, apply(actor, create, fresh.fingerprint), move('dev'));
+    const [created, late] = await race2(race, apply(actor, create, fresh.fingerprint), await move('dev'));
     assertSucceeded(created, 'the confirmation');
-    refused(late, 409, 'retry', 'the later move');
+    refused(late, 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'the later move');
     const [group] = await groups(race, intf.id);
     assert.equal(group.bindings.length, 1);
     assert.equal(await environmentOf(), 'qa', 'the deployment keeps the environment the flow was confirmed on');

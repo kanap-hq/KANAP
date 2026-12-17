@@ -8,7 +8,6 @@ import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import BindingValuesFields from './BindingValuesFields';
 import DeploymentPairFields, { useLegChoices } from './DeploymentPairFields';
-import { StatusText } from './InstanceSummary';
 import { OutOfRuleLine } from './OutOfRule';
 import SharedConfigLinks, { BindingLinks } from './SharedConfigLinks';
 import type { InterfaceLegRow } from './InterfaceInstancesMatrix';
@@ -106,20 +105,13 @@ export default function BindingDialog({ interfaceId, instance, leg, legs, usage,
         </Button>
       ) : undefined}
     >
-      {readOnly && usage ? (
+      {(readOnly || shared) && usage ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           <OutOfRuleLine usage={usage} roleLabel={roleLabel} />
           <UsageSummary usage={usage} attachment={instance.environment} />
           <BindingValuesFields readOnly held={usage} value={value} jobName={leg.job_name}
             tools={[...tools].map(([id, name]) => ({ id, name }))} onChange={() => undefined} />
-          <SharedConfigLinks bindingId={usage.id} owner={shared ? 'shared_config' : 'binding'} />
-        </Box>
-      ) : shared ? (
-        <Box>
-          <StatusText code={usage!.status} />
-          <OutOfRuleLine usage={usage!} roleLabel={roleLabel} />
-          <UsageSummary usage={usage!} attachment={instance.environment} />
-          {extraContent}
+          {readOnly ? <SharedConfigLinks bindingId={usage.id} owner={shared ? 'shared_config' : 'binding'} /> : extraContent}
         </Box>
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>

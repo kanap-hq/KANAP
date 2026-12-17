@@ -34,7 +34,7 @@ export function usageGroups(words: ReturnType<typeof useSharingWords>, usages: S
   const seen = new Set<string>();
   for (const usage of usages?.items ?? []) {
     const group = add(usage.interface);
-    const key = usage.interface_instance_id ?? usage.interface_binding_id;
+    const key = usage.interface_instance_id;
     if (seen.has(key)) continue;
     seen.add(key);
     group.instances.push(words.instanceLabel(usage.interface_instance_name, usage.environment));
@@ -63,7 +63,7 @@ export function useScopeReads(interfaceId: string, sharedLegId: string | null, e
   const own = useInterfaceInstances(interfaceId, enabled);
   const usages = useSharedLegUsages(enabled ? sharedLegId : null);
   const reads = sharedLegId ? [own, usages] : [own];
-  const state: ScopeReads = !enabled ? 'ready' : reads.some((read) => read.isError) ? 'failed' : reads.some((read) => read.isPending) ? 'pending' : 'ready';
+  const state: ScopeReads = !enabled ? 'ready' : reads.some((read) => read.isError) ? 'failed' : reads.some((read) => !read.data) ? 'pending' : 'ready';
   return { own, usages, state };
 }
 
@@ -88,7 +88,7 @@ export default function SharingScope({ scope, current, sharedLegId, onlyCurrent,
   for (const row of own.data ?? []) instances.set(row.id, words.instanceLabel(row.name, row.environment));
   for (const usage of usages.data?.items ?? []) {
     interfaces.set(usage.interface.id, words.interfaceLabel(usage.interface));
-    if (usage.interface_instance_id) instances.set(usage.interface_instance_id, words.instanceLabel(usage.interface_instance_name, usage.environment));
+    instances.set(usage.interface_instance_id, words.instanceLabel(usage.interface_instance_name, usage.environment));
   }
   for (const item of usages.data?.unbound_interfaces ?? []) interfaces.set(item.id, words.interfaceLabel(item));
   const ids = onlyCurrent ? [current.id] : scope.interface_ids;

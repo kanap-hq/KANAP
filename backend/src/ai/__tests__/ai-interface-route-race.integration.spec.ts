@@ -149,13 +149,11 @@ async function bindingAdded(order: 'screen' | 'approval') {
 
 void (async () => {
   const { AppModule } = require('../../app.module');
-  const { Features } = require('../../config/features');
   ({ AiPreviewExecutionRefusal: refusal, AiPreviewExecutionRetry: retry } = require('../mutation/ai-mutation-operation.types'));
   app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   operation = app.get(require('../mutation/operations/change-interface-route.ai-mutation-operation').ChangeInterfaceRouteAiMutationOperation, { strict: false });
   changes = app.get(require('../../interface-changes/interface-changes.service').InterfaceChangesService, { strict: false });
   policy = app.get(require('../ai-policy.service').AiPolicyService, { strict: false });
-  Features.INTERFACE_TARGET_MODEL = true;
   try {
     await runRaceSpecs('AI route change approval races', [
       ['an instance the card removes renamed by the screen while the card is approved, the screen first: refused', () => renamed('screen')],

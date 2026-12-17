@@ -52,7 +52,7 @@ const QA = instance(42, null, 'qa', [usage(53, 42, 0, 'qa', DEP.dpiQa, DEP.eaiQa
 const READ = {
   id: MODEL, interface_reference: 'INT-10', name: 'DPI → Labo', source_application_id: APP.dpi, target_application_id: APP.labo,
   source_application_name: 'DPI', target_application_name: 'Labo', integration_route_type: 'via_middleware', middleware_application_ids: [APP.eai],
-  legs: LEGS, instances: [NORD, QA], unassigned_bindings: [],
+  legs: LEGS, instances: [NORD, QA],
 };
 const APPLICATIONS = [
   { id: APP.dpi, name: 'DPI' }, { id: APP.labo, name: 'Labo' }, { id: APP.pharma, name: 'Pharma' }, { id: APP.radio, name: 'Radio' },

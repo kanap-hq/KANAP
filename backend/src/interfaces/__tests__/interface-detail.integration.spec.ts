@@ -41,8 +41,10 @@ async function historicalContract() {
     const external = { ...query, usageReader: ctx, context: { environment: 'qa', interface_leg_id: w.labRoute.extract } };
     const req = { queryRunner: runner, user: { sub: ctx.userId }, tenant: { id: w.tenantId },
       query: external, body: external, headers: { 'x-usage-reader': 'true' } };
-    const legacy = await controller.get('int-31-lab', external, ctx);
-    assert.deepEqual(legacy, await interfaces.get(id, { include: 'legs,environment_coverage,relations' }, { manager: runner.manager }));
+    const legacy = await interfaces.get(id, { include: 'legs,environment_coverage,relations' }, { manager: runner.manager });
+    const base = await controller.get('int-31-lab', { include: 'relations' }, ctx);
+    assert.deepEqual(base, await interfaces.get(id, { include: 'relations' }, { manager: runner.manager }));
+    assert.ok(!('instances' in base || 'usage_count' in base));
     assert.deepEqual(legacy.environment_coverage, { total_legs: 3, environments: [
       { environment: 'prod', linked_legs: 2 }, { environment: 'qa', linked_legs: 2 },
     ] });
@@ -68,7 +70,9 @@ async function historicalContract() {
     assert.deepEqual(publicChoices.items.map((row) => row.environment), ['prod', 'qa']);
     assert.deepEqual(Object.keys(publicChoices.items[0]).sort(), ['environment', 'middleware', 'source', 'target']);
 
-    const full = await detail('INT-31');
+    const full = await controller.get('int-31-lab', external, ctx);
+    assert.deepEqual(full, await detail('INT-31'));
+    assert.deepEqual(full.environment_coverage.environments, legacy.environment_coverage.environments);
     assert.deepEqual([full.interface_instance_count, full.usage_count, full.configuration_count, full.shared_leg_count], [2, 4, 3, 1]);
     assert.deepEqual((await interfaces.listLegs(id, opts)).items, full.legs);
     const qa = full.instances[1];
@@ -290,7 +294,6 @@ async function historicalOrphans() {
       await runner.query('RELEASE SAVEPOINT missing_application');
     }
     const full = await interfaces.get(w.via, query, admin);
-    assert.deepEqual(full.unassigned_bindings, [], 'every binding has an instance');
     assert.deepEqual(ids(full.instances[0].usages).sort(), [w.first, w.last].sort());
     const listed = await bindings.list(w.via, { manager: runner.manager });
     assert.equal(listed.items[0].id, w.first);

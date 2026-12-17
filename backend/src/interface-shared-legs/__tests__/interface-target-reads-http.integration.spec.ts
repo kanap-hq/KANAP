@@ -26,7 +26,6 @@ import { createBodyParsers } from '../../common/body-parsers';
 import { ListContextsService } from '../../common/list-context/list-contexts.service';
 import { useRequestPipeline } from '../../common/request-pipeline';
 import { StorageService } from '../../common/storage/storage.service';
-import { Features } from '../../config/features';
 import { ConnectionsController } from '../../connections/connections.controller';
 import { Connection } from '../../connections/connection.entity';
 import { ConnectionLeg } from '../../connections/connection-leg.entity';
@@ -65,9 +64,8 @@ import { UsersService } from '../../users/users.service';
 import { InterfaceSharedLegsController } from '../interface-shared-legs.controller';
 
 // The reads of the interface model over HTTP, with the real guards, services and request pipeline.
-// Closed: every public read answers as before whatever its new parameters, and the shared leg routes
-// answer 403 `FEATURE_DISABLED`. Open: without `view=usages` the reads answer as closed (`include` only
-// adds); with it, the usage projection, on the shapes the commands write. Rights of each profile, the
+// The default reads remain available. Include adds to the response and view=usages selects the
+// usage projection on the shapes the commands write. Check the rights of each profile, the
 // other workspace, and a number of queries that does not grow with the instances or the usages.
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || `interface-reads-${randomUUID()}`;
@@ -163,12 +161,6 @@ async function queriesOf(path: string) {
   return queries - before;
 }
 
-async function withTargetModel<T>(enabled: boolean, run: () => Promise<T>): Promise<T> {
-  const before = Features.INTERFACE_TARGET_MODEL;
-  Features.INTERFACE_TARGET_MODEL = enabled;
-  try { return await run(); } finally { Features.INTERFACE_TARGET_MODEL = before; }
-}
-
 async function confirmed(body: Record<string, unknown>): Promise<any> {
   const preview = await call('POST', '/interfaces/changes/preview', w.member, { command: body });
   assert.equal(preview.status, 200, preview.text);
@@ -218,41 +210,25 @@ async function setup(tenantId: string, otherTenantId: string, volume: string): P
   });
 }
 
-/** The reads of today, each with new parameters the closed model ignores. */
-function todayReads() {
-  const extra = `view=usages&used_environment=prod&exclude_environment=prod&interface_leg_id=${w.route.load.interface_leg_id}&company_id=${randomUUID()}`;
-  return [
-    `/interfaces/${w.route.id}`, `/interfaces/${w.route.id}/bindings`, `/interfaces/${w.route.id}/legs`,
-    `/interfaces/${w.route.id}/connection-links`, `/interfaces/${w.route.id}/binding-deployments`, `/interfaces/map`,
-    `/interfaces/by-application/${w.source}`, `/interface-bindings/${w.binding}/connection-links`, `/connections/${w.connection}/interface-links`,
-  ].map((path) => [path, `${path}?${extra}`]);
-}
-
-async function closed() {
-  assert.equal(Features.INTERFACE_TARGET_MODEL, false, 'off by default');
-  for (const [path, withParams] of todayReads()) {
-    const today = await get(path);
-    assert.deepEqual(await get(withParams), today, `${withParams} closed`);
-    assert.deepEqual(await get(`${path}?view=anything`), today, `${path} closed, another view`);
-    assert.deepEqual(await withTargetModel(true, () => get(path)), today, `${path} open without view`);
+async function defaultReads() {
+  for (const path of [
+    `/interfaces/${w.route.id}/bindings`, `/interfaces/${w.route.id}/legs`, `/interfaces/${w.route.id}/connection-links`,
+    '/interfaces/map', `/interfaces/by-application/${w.source}`, `/interface-bindings/${w.binding}/connection-links`,
+    `/connections/${w.connection}/interface-links`,
+  ]) {
+    assert.deepEqual(await get(`${path}?used_environment=prod`), await get(path), path);
   }
-  // `include` adds when open; closed, an unknown value is ignored as before.
-  const detail = await get(`/interfaces/${w.route.id}`);
-  assert.deepEqual(await get(`/interfaces/${w.route.id}?include=instances,colour`), detail);
+  await get(`/interfaces/${w.route.id}/binding-deployments`);
   for (const include of ['relations,legs', 'environment_coverage', 'legs,environment_coverage,companies']) {
-    const before = await get(`/interfaces/${w.route.id}?include=${include}`);
-    adds(await withTargetModel(true, () => get(`/interfaces/${w.route.id}?include=${include}`)), before, include);
-  }
-  const definition = randomUUID();
-  for (const path of ['/interface-shared-legs', `/interface-shared-legs/${definition}`, `/interface-shared-legs/${definition}/configurations`,
-    `/interface-shared-legs/${definition}/usages`]) {
-    for (const person of [w.member, w.reader, w.network, w.restricted]) await refused(path, person, 403, 'FEATURE_DISABLED');
+    const base = include.split(',').filter((value) => ['relations', 'companies'].includes(value)).join(',');
+    const before = await get(`/interfaces/${w.route.id}?include=${base}`);
+    adds(await get(`/interfaces/${w.route.id}?include=${include}`), before, include);
   }
 }
 
 async function malformed() {
   const intf = `/interfaces/${w.route.id}`;
-  // An unknown `include` value stays ignored, open as closed: the usage values beside it are served.
+  // An unknown `include` value stays ignored: the usage values beside it are served.
   assert.deepEqual(await get(`${intf}?include=instances,colour`), await get(`${intf}?include=instances`));
   for (const path of [`${intf}/bindings`, `${intf}/legs`, `${intf}/connection-links`, '/interfaces/map', `/interfaces/by-application/${w.source}`,
     `/interface-bindings/${w.binding}/connection-links`, `/connections/${w.connection}/interface-links`]) {
@@ -490,11 +466,11 @@ async function run() {
     await app.listen(0, '127.0.0.1');
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
     const scenarios: Array<[string, () => Promise<void>]> = [
-      ['closed: the reads of today whatever their new parameters, open without view the same, the shared legs 403', closed],
-      ['open: malformed views, includes and contexts', () => withTargetModel(true, malformed)],
-      ['open: the usage projection on the new shapes', () => withTargetModel(true, shapes)],
-      ['open: the rights of each profile, another workspace', () => withTargetModel(true, rights)],
-      ['open: as many queries for 1 and 30 instances and usages', () => withTargetModel(true, volume)],
+      ['default reads and additive includes', defaultReads],
+      ['malformed views, includes and contexts', malformed],
+      ['the usage projection on the new shapes', shapes],
+      ['the rights of each profile, another workspace', rights],
+      ['as many queries for 1 and 30 instances and usages', volume],
     ];
     for (const [name, scenario] of scenarios) {
       await scenario();

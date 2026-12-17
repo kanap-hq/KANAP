@@ -15,7 +15,7 @@ import { seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interfa
 import { seedMixedEnvironments } from '../../interfaces/__tests__/interface-usage-reference';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { Location } from '../../locations/location.entity';
-import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
+import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { Tenant } from '../../tenants/tenant.entity';
 import { AppInstance } from '../app-instance.entity';
 import { AppInstancesService } from '../app-instances.service';
@@ -153,7 +153,8 @@ async function publicNewForms() {
     const [jCell] = await s.flow(joining.id, 'qa', [joining.extract, jSource, await s.deploy(joining.hub, 'qa')]);
     const cellRow = () => runner.query('SELECT * FROM interface_bindings WHERE tenant_id = $1 AND id = $2', [s.tenantId, jCell]);
     const held = await cellRow();
-    await s.move(jSource, 'qa');
+    await refused(runner, s.tenantId, () => s.move(jSource, 'qa'), 409, code);
+    await s.apply(jSource, 'qa', (await s.preview(jSource, 'qa')).fingerprint);
     assert.deepEqual(await cellRow(), held, 'the binding is not written');
     // The other end in another environment than the attachment and the destination.
     const b = await s.route('Apart');
@@ -180,11 +181,7 @@ async function publicNewForms() {
     {
       const hubTest = await s.deploy(d.hub, 'test'), labTest = await s.deploy(d.lab, 'test');
       await s.flow(d.id, 'test', [d.load, hubTest, labTest]);
-      // With one flow there, the move carries the step into it.
-      await assert.rejects(underSavepoint(runner, async () => {
-        await s.move(dHub, 'test');
-        throw new Error('Cancel');
-      }), /Cancel/);
+      await refused(runner, s.tenantId, () => s.move(dHub, 'test'), 409, code);
       await s.flow(d.id, 'test', [d.load, hubTest, labTest]);
       await refused(runner, s.tenantId, () => s.move(dHub, 'test'), 409, code);
     }

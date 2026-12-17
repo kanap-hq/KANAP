@@ -17,8 +17,8 @@ import { InterfaceAttachment } from '../interface-attachment.entity';
 import { InterfaceDataResidency } from '../interface-data-residency.entity';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { lockInterfaceInstances } from '../interface-instance-write';
-import { routeChangeNeedsPreview } from '../interface-route-change';
-import { followConnectionRiskModes, readConnectionLinks, writeConnectionLinkEffects } from '../../interface-bindings/connection-link-effects';
+import { InterfaceRouteChangeService, normalizeRouteApplications } from '../interface-route-change';
+import { followConnectionRiskModes } from '../../interface-bindings/connection-link-effects';
 import { applicationConflict } from '../../applications/application-rules';
 import { Application } from '../../applications/application.entity';
 import { AuditService, AuditSourceOptions, writeAuditLogs } from '../../audit/audit.service';
@@ -196,8 +196,6 @@ export class InterfacesCrudService extends InterfacesBaseService {
           ...path, usages: path.usages.map(usageResponse),
           effective_companies: path.effective_company_ids.filter((id) => names.has(id)).map((id) => ({ id, name: names.get(id)! })),
         }));
-        // Every binding has an instance: the screens still read this list.
-        data.unassigned_bindings = [];
       }
       if (include.has('environment_coverage')) {
         data.environment_coverage = {
@@ -350,6 +348,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     if (!body.source_application_id) throw new BadRequestException('source_application_id is required');
     if (!body.target_application_id) throw new BadRequestException('target_application_id is required');
 
+    normalizeRouteApplications(body);
     const sourceApp = await this.ensureApplication(body.source_application_id, opts?.manager);
     const targetApp = await this.ensureApplication(body.target_application_id, opts?.manager);
 
@@ -439,18 +438,17 @@ export class InterfacesCrudService extends InterfacesBaseService {
     }
     const routing = ['integration_route_type', 'source_application_id', 'target_application_id', 'middleware_application_ids'].some(has);
     if (routing) {
+      const apps = normalizeRouteApplications(body);
       await lockInterfaceWriteScope(mg, tenantId, [interfaceDbId], {
-        applicationIds: [body.source_application_id, body.target_application_id,
-          ...Array.isArray(body.middleware_application_ids) ? body.middleware_application_ids : []],
+        applicationIds: [apps.source_application_id, apps.target_application_id, ...apps.middleware_application_ids ?? []],
       });
     }
     const existing = await repo.findOne({
       where: { tenant_id: tenantId, id: interfaceDbId }, lock: { mode: 'pessimistic_write' },
     });
     if (!existing) throw new NotFoundException('Interface not found');
-    // A route, source, target or middleware change on shared or several flows goes through its preview.
-    if (routing && await routeChangeNeedsPreview(mg, tenantId, existing, body)) {
-      throw applicationConflict('INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED', 'This change reaches shared or several flows of the interface. Preview it before applying it.');
+    if (routing && await InterfaceRouteChangeService.needsPreview(mg, tenantId, existing, body)) {
+      throw applicationConflict('INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED', 'Preview this route change before applying it.');
     }
     const before = { ...existing };
     if (has('name')) {
@@ -484,18 +482,9 @@ export class InterfacesCrudService extends InterfacesBaseService {
     if (has('integration_route_type')) {
       const nextRoute = this.normalizeRouteType(body.integration_route_type);
       if (nextRoute !== existing.integration_route_type) {
-        // Replacing the legs cascades to the bindings. Keep the environment identities until
-        // the replacement has finished so cleanup can record the actual removals once.
-        const parents = await lockInterfaceInstances(mg, tenantId, [existing.id]);
-        const bindingIds: Array<{ id: string }> = await mg.query(
-          'SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2', [existing.tenant_id, existing.id],
-        );
-        const links = bindingIds.length ? await readConnectionLinks(mg, existing.tenant_id, { bindingIds: bindingIds.map((row) => row.id) }) : [];
+        // The preview guard has locked the old legs and ruled out any dependent flow or targeted rule.
         existing.integration_route_type = nextRoute;
         await this.createDefaultLegs(existing, tenantId, mg);
-        await parents.cleanup(userId, 'route_changed', opts?.audit);
-        // The private network links went with the bindings: their history, and a connection left without links is `manual` again.
-        if (links.length) await writeConnectionLinkEffects(mg, existing.tenant_id, { removed: links }, userId, opts?.audit);
       }
     }
     if (has('lifecycle')) {

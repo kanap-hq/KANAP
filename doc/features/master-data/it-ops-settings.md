@@ -407,9 +407,8 @@ These settings feed into the IT workspace forms and lists.
   - Lifecycle select uses `settings.lifecycleStates`.
 - **Application Instances Editor** (`InstancesEditor.tsx`)
   - Instance lifecycle dropdowns use `settings.lifecycleStates`, showing deprecated values only when already selected to preserve legacy data.
-- **Interface Bindings Matrix** (`InterfaceBindingsMatrix.tsx`)
-  - Uses `settings.lifecycleStates` for per-environment binding statuses (fallback labels preserve legacy values).
-  - Integration Tool selector filters applications to those with Data Integration / ETL enabled.
+- **Interface flows** (`InterfaceInstancesTab.tsx`)
+  - Flows and private or shared binding configurations use `settings.lifecycleStates`. A saved status remains visible after it leaves the catalog.
 
 ## Permissions
 

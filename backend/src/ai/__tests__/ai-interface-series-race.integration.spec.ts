@@ -50,8 +50,6 @@ async function compete(harness: Harness, table: 'applications' | 'interfaces', f
 
 void (async () => {
   const harness = await createHarness();
-  const before = harness.features.INTERFACE_TARGET_MODEL;
-  harness.features.INTERFACE_TARGET_MODEL = true;
   try {
     await runRaceSpecs('AI interface series approval races', [
       ['application member downgraded while waiting for the model', () => revokeDuringWait(harness, 'model')],
@@ -65,7 +63,6 @@ void (async () => {
       ['approval before application rename', () => compete(harness, 'applications', 'approval')],
     ]);
   } finally {
-    harness.features.INTERFACE_TARGET_MODEL = before;
     await harness.app.close();
   }
 })();

@@ -1,5 +1,5 @@
 import React from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
 import { useTranslation } from 'react-i18next';
 import api from '../../../../api';
 import type { InterfaceChangeBlocker } from '../../../../api/endpoints/interfaceChanges';
@@ -7,11 +7,6 @@ import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import type { DeploymentLabelPieces } from '../../../../utils/deploymentLabel';
 import type { InterfaceLeg } from '../interface-workspace/types';
-
-/**
- * The reads of the shared leg definitions ("half-interfaces"). Their routes answer 403 while the
- * interface model is off: call them only behind `useInterfaceTargetModel()`.
- */
 
 type Named = { id: string; name: string };
 export type InterfaceRef = { id: string; interface_reference: string | null; name: string };
@@ -24,12 +19,12 @@ export type SharedLeg = {
   interface_count: number; interface_instance_count: number;
 };
 export type SharedLegUsages = {
-  items: Array<{ interface_binding_id: string; interface: InterfaceRef; interface_instance_id: string | null; interface_instance_name: string | null; environment: string }>;
+  items: Array<{ interface_binding_id: string; interface: InterfaceRef; interface_instance_id: string; interface_instance_name: string | null; environment: string }>;
   unbound_interfaces: InterfaceRef[];
 };
 type ConfigurationEnd = (DeploymentLabelPieces & { id: string }) | null;
 export type SharedLegConfiguration = { id: string; source_deployment: ConfigurationEnd; target_deployment: ConfigurationEnd };
-/** A leg as the interface read gives it while the model is open. */
+/** A leg as the interface read gives it. */
 export type SharingLeg = InterfaceLeg & { shared_leg_id?: string | null; shared_leg_name?: string | null };
 export type CandidateFilters = { side: 'source' | 'target'; application_id: string; middleware_application_id: string };
 
@@ -37,30 +32,30 @@ export type CandidateFilters = { side: 'source' | 'target'; application_id: stri
 export const SCOPE_UNREAD = 'SCOPE_UNREAD';
 /** Every read of this module starts with this key: a write invalidates them all. */
 export const SHARED_LEGS_KEY = 'interface-shared-legs';
-const read = async <T>(url: string, params?: Record<string, unknown>) => (await api.get<T>(url, { params })).data;
+const read = async <T>(url: string, signal: AbortSignal, params?: Record<string, unknown>) => (await api.get<T>(url, { params, signal })).data;
 
-export const useSharedLeg = (id: string | null) => useQuery({
-  queryKey: [SHARED_LEGS_KEY, id], enabled: !!id, queryFn: () => read<SharedLeg>(`/interface-shared-legs/${id}`),
+export const useSharedLeg = (id: string | null) => useInterfaceQuery({
+  queryKey: [SHARED_LEGS_KEY, id], enabled: !!id, queryFn: ({ signal }) => read<SharedLeg>(`/interface-shared-legs/${id}`, signal),
 });
 /** Never served stale: a preview's scope is named from it. */
-export const useSharedLegUsages = (id: string | null) => useQuery({
-  queryKey: [SHARED_LEGS_KEY, id, 'usages'], enabled: !!id, staleTime: 0, queryFn: () => read<SharedLegUsages>(`/interface-shared-legs/${id}/usages`),
+export const useSharedLegUsages = (id: string | null) => useInterfaceQuery({
+  queryKey: [SHARED_LEGS_KEY, id, 'usages'], enabled: !!id, staleTime: 0, queryFn: ({ signal }) => read<SharedLegUsages>(`/interface-shared-legs/${id}/usages`, signal),
 });
-export const useSharedLegConfigurations = (id: string | null) => useQuery({
+export const useSharedLegConfigurations = (id: string | null) => useInterfaceQuery({
   queryKey: [SHARED_LEGS_KEY, id, 'configurations'], enabled: !!id,
-  queryFn: async () => (await read<{ items: SharedLegConfiguration[] }>(`/interface-shared-legs/${id}/configurations`)).items,
+  queryFn: async ({ signal }) => (await read<{ items: SharedLegConfiguration[] }>(`/interface-shared-legs/${id}/configurations`, signal)).items,
 });
 /** The definitions a private leg could use: same side, business application and middleware. */
-export const useSharedLegCandidates = (filters: CandidateFilters) => useQuery({
+export const useSharedLegCandidates = (filters: CandidateFilters) => useInterfaceQuery({
   queryKey: [SHARED_LEGS_KEY, 'candidates', filters],
-  queryFn: async () => (await read<{ items: SharedLeg[] }>('/interface-shared-legs', { ...filters, limit: 100 })).items,
+  queryFn: async ({ signal }) => (await read<{ items: SharedLeg[] }>('/interface-shared-legs', signal, { ...filters, limit: 100 })).items,
 });
 /** The instances of an interface, to name them in a preview. */
-export const useInterfaceInstances = (interfaceId: string, enabled = true) => useQuery({
+export const useInterfaceInstances = (interfaceId: string, enabled = true) => useInterfaceQuery({
   queryKey: [SHARED_LEGS_KEY, 'instances', interfaceId],
   enabled: enabled && !!interfaceId,
-  queryFn: async () => (await read<{ instances?: Array<{ id: string; name: string | null; environment: string }> }>(
-    `/interfaces/${interfaceId}`, { include: 'instances' })).instances ?? [],
+  queryFn: async ({ signal }) => (await read<{ instances?: Array<{ id: string; name: string | null; environment: string }> }>(
+    `/interfaces/${interfaceId}`, signal, { include: 'instances' })).instances ?? [],
 });
 
 export const LEG_PROPERTIES = [

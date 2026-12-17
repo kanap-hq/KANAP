@@ -21,7 +21,6 @@ vi.mock('../../hooks/useModuleItemNav', () => ({
 }));
 vi.mock('../workspace/hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () => ({ addToRecent: () => undefined }) }));
 vi.mock('../../components/workspace/SendLinkButton', () => ({ default: () => null }));
-vi.mock('./components/InterfaceBindingsMatrix', () => ({ default: () => null }));
 vi.mock('./workspace/InterfaceFlowTab', () => ({ default: () => null }));
 vi.mock('./workspace/InterfaceMappingTab', () => ({ default: () => null }));
 vi.mock('./workspace/InterfaceMetadataBar', () => ({ default: () => null }));

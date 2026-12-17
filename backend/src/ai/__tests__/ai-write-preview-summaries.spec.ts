@@ -41,7 +41,6 @@ import { AdjustFundedEffortAiMutationOperation } from '../mutation/operations/ad
 import { SetCostShareAiMutationOperation } from '../mutation/operations/set-cost-share.ai-mutation-operation';
 import { AddCostItemAiMutationOperation } from '../mutation/operations/add-cost-item.ai-mutation-operation';
 import { companyRemovalCardChanges, contentsCountText } from '../mutation/ai-company-removal-card';
-import { Features } from '../../config/features';
 const make = <T>(type: new (...args: any[]) => T): T => new (type as any)();
 
 function preview(overrides: Partial<AiMutationPreview>): AiMutationPreview {
@@ -1899,9 +1898,9 @@ function testDeleteRecordSummaryAndCard() {
   console.log('  delete_record summary and card: OK');
 }
 
-// The interface target model's lines of the delete and removal cards: named, in four languages, a long
-// list capped; with the model off, the removal card is the one of before (no line, nothing stored).
-function testInterfaceTargetModelCards() {
+// The interface card's lines of the delete and removal cards: named, in four languages, a long
+// list capped.
+function testInterfaceCards() {
   const operation = make(DeleteRecordAiMutationOperation);
   const sharing = {
     instances: [{ environment: 'prod', name: null }, { environment: 'qa', name: 'Nightly' }, { environment: 'qa', name: null, unnamed: 0 }],
@@ -1957,24 +1956,16 @@ function testInterfaceTargetModelCards() {
     { interface_id: 'i5', reference: 'INT-5', name: 'Stock', environment: 'prod', leg_type: 'extract', order_index: 0, interface_instance_id: 'p5' },
     { interface_id: 'i5', reference: 'INT-5', name: 'Stock', environment: 'prod', leg_type: 'load', order_index: 1, interface_instance_id: 'p5' },
   ];
-  const before = Features.INTERFACE_TARGET_MODEL;
-  try {
-    Features.INTERFACE_TARGET_MODEL = true;
-    const on = companyRemovalCardChanges(items, 'fr', false, steps);
-    assert.deepEqual(on.interface_instances_restricted?.relation_items?.from.map((item) => item.name),
-      ['INT-4 - Orders, QA · Nightly (Armor)', 'INT-4 - Orders, QA · Sans nom 2 (Armor)'], 'the rule of the tab, never the route');
-    assert.equal(on.interface_instances_restricted?.label, 'Interface instances that lose the company');
-    assert.deepEqual(on.unbound_steps?.relation_items?.from, [{ name: 'INT-5 - Stock, Prod', role: null, contents: { legs: 2 } }]);
-    assert.equal(on.unbound_steps?.from, 'INT-5 - Stock, Prod (2 legs)', 'the English text for the model');
-    const many = companyRemovalCardChanges([], 'en', false, Array.from({ length: 11 }, (_, index) => ({ ...steps[0], interface_id: `i${index}` })));
-    assert.equal(many.unbound_steps?.relation_items?.from.length, 11, 'ten named, then the rest counted');
-    assert.equal(many.unbound_steps?.relation_items?.from[10].name, '+1');
-    Features.INTERFACE_TARGET_MODEL = false;
-    assert.deepEqual(companyRemovalCardChanges(items, 'fr', false, steps), {}, 'the model off: the card of before');
-  } finally {
-    Features.INTERFACE_TARGET_MODEL = before;
-  }
-  console.log('  interface target model lines of the delete and removal cards: OK');
+  const on = companyRemovalCardChanges(items, 'fr', false, steps);
+  assert.deepEqual(on.interface_instances_restricted?.relation_items?.from.map((item) => item.name),
+    ['INT-4 - Orders, QA · Nightly (Armor)', 'INT-4 - Orders, QA · Sans nom 2 (Armor)'], 'the rule of the tab, never the route');
+  assert.equal(on.interface_instances_restricted?.label, 'Interface instances that lose the company');
+  assert.deepEqual(on.unbound_steps?.relation_items?.from, [{ name: 'INT-5 - Stock, Prod', role: null, contents: { legs: 2 } }]);
+  assert.equal(on.unbound_steps?.from, 'INT-5 - Stock, Prod (2 legs)', 'the English text for the model');
+  const many = companyRemovalCardChanges([], 'en', false, Array.from({ length: 11 }, (_, index) => ({ ...steps[0], interface_id: `i${index}` })));
+  assert.equal(many.unbound_steps?.relation_items?.from.length, 11, 'ten named, then the rest counted');
+  assert.equal(many.unbound_steps?.relation_items?.from[10].name, '+1');
+  console.log('  interface lines of the delete and removal cards: OK');
 }
 
 async function testPersonLanguage() {
@@ -2072,7 +2063,7 @@ async function main() {
   testApplicationBulkEditCards();
   testIncidentStateAndConfidentialityCards();
   testDeleteRecordSummaryAndCard();
-  testInterfaceTargetModelCards();
+  testInterfaceCards();
   await testDefaultTaskType();
   await testPersonLanguage();
   console.log('ai-write-preview-summaries.spec: ok');

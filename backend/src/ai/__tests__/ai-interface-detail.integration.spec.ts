@@ -6,12 +6,12 @@ import { DataSource, QueryRunner } from 'typeorm';
 import { setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 import { seedMixedEnvironments, seedTwoSites } from '../../interfaces/__tests__/interface-usage-reference';
 
-// Kad and the MCP server read the detail of an interface by instance with the target model on (IF08b): its instances
+// Kad and the MCP server read the detail of an interface by instance: its instances
 // as the Environments tab titles them, their bindings with both deployments, the gaps between environments, the
 // half-interface and the shared configuration a binding uses, its network links. The companies are named to a
 // reader of companies and the network links to a reader of infrastructure, otherwise withheld with the reason, never
 // "none"; no id is given; the instances and bindings are capped and the rest counted. The history names a binding's
-// environment and status. With the model off, the detail and the history are today's.
+// environment and status.
 
 process.env.STRIPE_SECRET_KEY = '';
 process.env.JWT_SECRET ||= 'test-jwt-secret';
@@ -49,8 +49,6 @@ function ctx(runner: QueryRunner, tenantId: string, userId: string) {
 }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
-const NEW_KEYS = ['interface_instances', 'interface_instance_bindings', 'interface_instances_not_shown',
-  'interface_instance_bindings_not_shown', 'bindings_without_instance', 'interface_instances_note'];
 const detail = (h: Harness, c: any, ref: string) => h.tools.execute(c, 'get_entity_detail', { entity_type: 'interfaces', entity_id: ref });
 const withheldFields = (result: any) => (result.fields_withheld ?? []).map((entry: any) => entry.field).sort();
 const binding = (b: any) => [b.instance, b.leg_type, b.source_deployment, b.target_deployment, b.outside_interface_instance_environment,
@@ -94,7 +92,7 @@ async function testMixed(h: Harness, runner: QueryRunner) {
   assert.ok(!/endpoint|monitoring/.test(JSON.stringify([instances, bindings])), 'no technical address');
   assert.equal(result.fields_withheld, undefined, 'a reader of everything');
   assert.match(result.data.interface_instances_note, /Environments tab/);
-  assert.match(result.data.interface_instances_note, /bindings_without_instance/);
+  assert.match(result.data.interface_instances_note, /interface_instance_bindings_not_shown/);
   // The keys of before that the instances contradict give way to the list's counters, read with the reader.
   assert.ok(!('environment_coverage' in result.data), 'no coverage by attachment');
   const metadata = result.entity.metadata;
@@ -240,46 +238,28 @@ async function testTwoSites(h: Harness, runner: QueryRunner, mixed: { tenantId: 
   await setCurrentTenant(runner, mixed.tenantId);
 }
 
-/** The history names a binding's environment and status with the model on; off, the entries are today's. */
-function testHistory(Features: any) {
+/** The history names a binding's environment and status. */
+function testHistory() {
   const { aiHistoryEntry } = require('../ai-record-history.service');
   const { AiCodeNamer } = require('../ai-code-names');
   const namer = new AiCodeNamer('fr', { lifecycleStates: [{ code: 'active', label: 'Active', translations: { fr: { label: 'Actif' } } }] } as any);
   const entry = () => aiHistoryEntry({ id: 'x', at: '2026-12-16T10:00:00.000Z', action: 'update', actor: { kind: 'user', name: 'Ada' },
     subject: { kind: 'binding', label: 'Extract' }, changes: [{ field: 'environment', before: 'qa', after: 'prod' }, { field: 'status', before: null, after: 'active' }],
   } as any, 'interfaces', namer).changes;
-  Features.INTERFACE_TARGET_MODEL = true;
   assert.deepEqual(entry(), [{ field: 'environment', before: 'qa', after: 'prod', before_label: 'QA', after_label: 'Prod' },
     { field: 'status', before: null, after: 'active', after_label: 'Actif' }]);
-  Features.INTERFACE_TARGET_MODEL = false;
-  assert.deepEqual(entry(), [{ field: 'environment', before: 'qa', after: 'prod' }, { field: 'status', before: null, after: 'active' }]);
-}
-
-/** With the model off: today's detail, without the instances and their notes. */
-async function testModelOff(h: Harness, mixed: { tenantId: string; full: any }) {
-  const result = await detail(h, mixed.full, 'INT-31');
-  for (const key of NEW_KEYS) assert.ok(!(key in result.data), key);
-  assert.equal(result.fields_withheld, undefined);
-  assert.ok(Array.isArray(result.data.legs) && result.data.environment_coverage, 'today\'s legs and coverage');
-  assert.deepEqual(['bindings_count' in result.entity.metadata, 'interface_instance_count' in result.entity.metadata], [true, false]);
 }
 
 async function run() {
   const h = await createHarness();
-  const { Features } = require('../../config/features');
-  const targetModel = Features.INTERFACE_TARGET_MODEL;
   const runner = h.dataSource.createQueryRunner();
   await runner.connect();
   await runner.startTransaction();
   try {
-    Features.INTERFACE_TARGET_MODEL = true;
     const mixed = await testMixed(h, runner);
     await testTwoSites(h, runner, mixed);
-    testHistory(Features);
-    Features.INTERFACE_TARGET_MODEL = false;
-    await testModelOff(h, mixed);
+    testHistory();
   } finally {
-    Features.INTERFACE_TARGET_MODEL = targetModel;
     await runner.rollbackTransaction();
     await runner.release();
     await h.app.close();

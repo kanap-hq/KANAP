@@ -20,7 +20,7 @@ function groups(mg: EntityManager, tenantId: string, id: string) {
   );
 }
 
-async function movingOneLeg() {
+async function localPatches() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'move');
     const route = await seedRoute(runner, tenantId);
@@ -37,14 +37,17 @@ async function movingOneLeg() {
     const load = await bindings.create(route.id, route.load, tenantId, actor.id, opts);
     await assert.rejects(() => bindings.create(route.id, route.load, tenantId, actor.id, opts),
       (error: any) => error.getResponse().code === 'INTERFACE_BINDING_TAKEN');
-    await bindings.update(extract.id, route.qaExtract, tenantId, actor.id, opts);
-    const [left, qa] = await groups(manager, tenantId, route.id);
-    assert.deepEqual(left, prod, 'the other leg stays on the same production parent');
-    assert.equal(qa.n, 1);
-    assert.equal(qa.environment, 'qa');
+    const previewRequired = (error: any) => error.getStatus() === 409 && error.getResponse().code === 'INTERFACE_BINDING_PREVIEW_REQUIRED';
+    await assert.rejects(bindings.update(extract.id, route.qaExtract, tenantId, actor.id, opts), previewRequired);
+    await assert.rejects(bindings.update(load.id, route.qaLoad, tenantId, actor.id, opts), previewRequired);
+    assert.deepEqual(await groups(manager, tenantId, route.id), [{ ...prod, n: 2 }]);
+    const qaExtract = await bindings.create(route.id, route.qaExtract, tenantId, actor.id, opts);
+    const qaLoad = await bindings.create(route.id, route.qaLoad, tenantId, actor.id, opts);
+    const [, qa] = await groups(manager, tenantId, route.id);
     await runner.query("UPDATE interfaces SET updated_at = '2020-01-01' WHERE tenant_id = $1 AND id = $2", [tenantId, route.id]);
-    await bindings.update(load.id, route.qaLoad, tenantId, actor.id, opts);
-    assert.deepEqual(await groups(manager, tenantId, route.id), [{ ...qa, n: 2 }]);
+    await bindings.delete(extract.id, actor.id, opts);
+    await bindings.delete(load.id, actor.id, opts);
+    assert.deepEqual(await groups(manager, tenantId, route.id), [qa]);
     const removed = await runner.query(
       `SELECT a.record_id, a.parent_id, a.before_json, a.user_id, a.source, a.source_ref, i.updated_at = now() AS dated
          FROM audit_log a JOIN interfaces i ON i.tenant_id = a.tenant_id AND i.id = a.parent_id
@@ -57,7 +60,7 @@ async function movingOneLeg() {
       source: 'ai_chat', source_ref: opts.audit.sourceRef, dated: true });
     assert.equal(before.environment, 'prod');
     assert.equal(before.lifecycle, 'deprecated');
-    assert.equal(before.cause, 'binding_moved');
+    assert.equal(before.cause, 'binding_deleted');
     const page = await new RecordHistoryService().list({
       tenantId, manager, userId: actor.id, isAdmin: false, permissions: { applications: 'member' },
     }, 'interfaces', route.id, {});
@@ -66,8 +69,8 @@ async function movingOneLeg() {
     assert.deepEqual([event?.action, event?.subject.environment, event?.changes], ['delete', 'prod', []]);
     assert.ok(!JSON.stringify(page).includes(prod.id));
     await assert.rejects(() => underSavepoint(runner, async () => {
-      await bindings.delete(extract.id, actor.id, opts);
-      await bindings.delete(load.id, actor.id, opts);
+      await bindings.delete(qaExtract.id, actor.id, opts);
+      await bindings.delete(qaLoad.id, actor.id, opts);
       assert.deepEqual(await groups(manager, tenantId, route.id), []);
       throw new Error('cancelled');
     }), /cancelled/);
@@ -160,24 +163,16 @@ async function copiesAndCascades() {
       "SELECT table_name FROM audit_log WHERE tenant_id = $1 AND action = 'delete' ORDER BY table_name", [tenantId],
     ), [{ table_name: 'interface_connection_links' }, { table_name: 'interfaces' }, { table_name: 'interfaces' }], 'the link its route removed above, then the copies');
 
-    await assert.rejects(() => underSavepoint(runner, async () => {
-      await crud.update(route.id, { integration_route_type: 'direct' }, tenantId, null, opts);
-      assert.deepEqual(await groups(manager, tenantId, route.id), []);
-      throw new Error('cancelled');
-    }), /cancelled/);
+    const replace = () => crud.update(route.id, { integration_route_type: 'direct' }, tenantId, null, opts);
+    const needsPreview = (error: any) => error.getStatus() === 409 && error.getResponse().code === 'INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED';
+    await assert.rejects(replace, needsPreview);
     assert.deepEqual(await groups(manager, tenantId, route.id), original);
-    // The targeted mapping is kept on the source until explicitly removed.
     await runner.query('DELETE FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2', [tenantId, route.id]);
-    await crud.update(route.id, { integration_route_type: 'direct' }, tenantId, null, opts);
-    assert.deepEqual(await groups(manager, tenantId, route.id), []);
-    assert.deepEqual((await bindings.list(route.id, opts)).items, []);
+    await assert.rejects(replace, needsPreview);
+    assert.deepEqual(await groups(manager, tenantId, route.id), original);
+    assert.equal((await bindings.list(route.id, opts)).items.length, 3);
+    assert.equal((await bindings.listConnectionLinks(first.id, tenantId, opts)).items.length, 1);
     assert.deepEqual(await runner.query('SELECT id FROM connections WHERE tenant_id = $1', [tenantId]), [connection]);
-    assert.deepEqual(await runner.query('SELECT id FROM interface_connection_links WHERE tenant_id = $1', [tenantId]), []);
-    const history = await runner.query(
-      `SELECT before_json->>'cause' AS cause FROM audit_log
-        WHERE tenant_id = $1 AND parent_id = $2 AND table_name = 'interface_instances'`, [tenantId, route.id],
-    );
-    assert.deepEqual(history, [{ cause: 'route_changed' }, { cause: 'route_changed' }]);
   });
 }
 
@@ -202,7 +197,7 @@ async function groupedResolution() {
 }
 
 void runSpecs('interface-instance-writes', [
-  ['a single-leg move, dates and history', movingOneLeg],
+  ['local patches, dates and history', localPatches],
   ['older writes, isolation and ambiguity', historicalRows],
   ['copies and cascades', copiesAndCascades],
   ['grouped resolution and cleanup', groupedResolution],

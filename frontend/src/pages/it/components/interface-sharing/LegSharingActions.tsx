@@ -68,7 +68,8 @@ export function ReuseSuggestions({ filters, onOpen }: { filters: CandidateFilter
 function ReuseChooser({ filters, onClose, onChoose }: { filters: CandidateFilters; onClose: () => void; onChoose: (definition: SharedLeg) => void }) {
   const words = useSharingWords();
   const { data = [] } = useSharedLegCandidates(filters);
-  const [selected, setSelected] = React.useState<SharedLeg | null>(null);
+  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const selected = data.find((item) => item.id === selectedId);
   return (
     <KanapDialog
       open
@@ -80,7 +81,7 @@ function ReuseChooser({ filters, onClose, onChoose }: { filters: CandidateFilter
     >
       <List dense disablePadding>
         {data.map((item) => (
-          <ListItemButton key={item.id} selected={selected?.id === item.id} onClick={() => setSelected(item)} sx={{ borderRadius: 1 }}>
+          <ListItemButton key={item.id} selected={selected?.id === item.id} onClick={() => setSelectedId(item.id)} sx={{ borderRadius: 1 }}>
             <ListItemText
               primary={item.name}
               secondary={[

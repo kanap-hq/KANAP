@@ -5,7 +5,7 @@ const count = (key: string, description: string): AiFilterFieldDef => ({ ai: key
 
 /**
  * The half-interfaces (shared legs) of the middlewares, read through the services of their routes
- * (`query/ai-interface-shared-legs.query.ts`) with the interface target model on only: one row per
+ * (`query/ai-interface-shared-legs.query.ts`): one row per
  * definition, those no interface uses included. Listed, filtered, grouped, sorted and paged in memory;
  * the `aggregate` block is descriptive and never reads its base table. Read with the right on
  * applications, as the routes. `inventory_of` lists a middleware's inventory instead

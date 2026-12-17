@@ -89,7 +89,6 @@ import {
   technologyAdoptionCardText,
   writeActionText,
 } from '../ai-write-texts';
-import { Features } from '../../config/features';
 import { BUDGET_LINE_BULK_FIELD_LABELS, BUDGET_LINE_VALUE_WORDS } from '../ai-bulk-edit-texts';
 import { analyticsDimensionChoiceText } from '../ai-analytics-dimensions-context';
 import { loadLinkedValuesCatalog } from '../../analytics/linked-values';
@@ -214,7 +213,7 @@ const REQUEST_STATUSES = ['pending_review', 'candidate', 'approved', 'on_hold', 
 const BILLING_FREQUENCIES = ['monthly', 'quarterly', 'annual', 'other'] as const;
 const RUN_BUILD = ['run', 'build'] as const;
 const INTERFACE_ROUTES = ['direct', 'via_middleware'] as const;
-/** The route fields of an interface, left to `change_interface_route` while the interface model is on. */
+/** The route fields of an interface, left to `change_interface_route`. */
 const INTERFACE_ROUTE_FIELDS = new Set(['integration_route_type', 'source_application_id', 'target_application_id', 'middleware_application_ids']);
 const CONNECTION_TOPOLOGIES = ['server_to_server', 'multi_server'] as const;
 
@@ -1200,9 +1199,9 @@ export class AiBusinessRecordMutationSupportService {
         if (scope) writable.push(...writableAnalyticsDimensionKeys(await tenantAxes(), scope));
         throw new BadRequestException(`${rawName} is not writable for ${config.labelPlural}. Writable fields: ${writable.join(', ')}.`);
       }
-      // An interface's route has its own card (`change_interface_route`), which says what the change removes: switch on, the whole
+      // An interface's route has its own card (`change_interface_route`), which says what the change removes: the whole
       // request is refused, as a refused field is.
-      if (Features.INTERFACE_TARGET_MODEL && mode === 'update' && entityType === 'interfaces' && INTERFACE_ROUTE_FIELDS.has(resolved.name)) {
+      if (mode === 'update' && entityType === 'interfaces' && INTERFACE_ROUTE_FIELDS.has(resolved.name)) {
         throw new BadRequestException(INTERFACE_ROUTE_FIELDS_MESSAGE);
       }
       if (Object.prototype.hasOwnProperty.call(fields, resolved.name)) {
@@ -2713,8 +2712,8 @@ export class AiBusinessRecordMutationSupportService {
     }
     if (action !== 'update') throw new BadRequestException('Unsupported business record mutation action.');
     if (!preview.target_entity_id) throw new BadRequestException('Preview is missing the target record.');
-    // Switch on, an interface's route is left to its own card at the approval too: a card prepared while it was off writes nothing.
-    if (Features.INTERFACE_TARGET_MODEL && entityType === 'interfaces' && Object.keys(fields).some((name) => INTERFACE_ROUTE_FIELDS.has(name))) {
+    // An older route card must not bypass the route command at approval.
+    if (entityType === 'interfaces' && Object.keys(fields).some((name) => INTERFACE_ROUTE_FIELDS.has(name))) {
       throw new BadRequestException(INTERFACE_ROUTE_FIELDS_APPROVAL_MESSAGE);
     }
 
