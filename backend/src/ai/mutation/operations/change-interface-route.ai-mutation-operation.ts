@@ -315,9 +315,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
   async executePreview(context: AiExecutionContextWithManager, preview: AiMutationPreview): Promise<void> {
     // Read again at the approval: the switch may be off, or the right gone, since the card.
     assertInterfaceTargetModel();
-    await this.policy.assertWriteAccess(context, 'applications', context.manager, { level: 'member' });
-    const reader = await interfaceChangeReader(this.policy, context);
-    await applyInterfaceChange(this.changes, reader, context, preview, () => this.assertCardHolds(context, reader, preview));
+    await applyInterfaceChange(this.changes, this.policy, context, preview, (reader) => this.assertCardHolds(context, reader, preview));
   }
 
   /**

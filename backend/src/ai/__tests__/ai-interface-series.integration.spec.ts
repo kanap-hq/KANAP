@@ -2,7 +2,8 @@
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import type { QueryRunner } from 'typeorm';
-import { context, createHarness, one, seedGraph, seedModel, STALE, three, TOOL, type Harness, type Seed } from './ai-interface-series.fixtures';
+import { seedConnection, seedConnectionLink } from '../../interfaces/__tests__/interface-seed-helpers';
+import { context, createHarness, mixedSeries, one, seedGraph, seedModel, STALE, three, TOOL, type Harness, type Seed } from './ai-interface-series.fixtures';
 
 // Kad creates new interfaces in series from a model interface (`create_interface_series`), as the "Create in series"
 // window does, under the person's approval.
@@ -198,6 +199,28 @@ async function testUnnamed(harness: Harness) {
       const saved = await storedPreview(runner, seed, shown.preview_id);
       assert.deepEqual(saved.mutation_input.command.rows[0].instances.map((row: any) => row.environment), ['qa']);
     }
+    // Give the second production its own extract. Only the instance kept by the person is promoted.
+    const extra = await one(runner, "INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'prod', 'Second') RETURNING id",
+      [seed.tenantId, seed.appIds.erp]);
+    await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id, status)
+      SELECT tenant_id, interface_id, $3, id, 'prod', $4, $5, 'active' FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 AND leg_type = 'extract'`,
+    [seed.tenantId, seed.model.id, id, extra, seed.deployments['hub:prod']]);
+    const cards = [];
+    for (const keep of [1, 2]) {
+      const shown = await card(harness, member, { ...input(`No name ${3 - keep}`), share_leg: true });
+      const stored = await storedPreview(runner, seed, shown.preview_id);
+      cards.push(textOf(shown));
+      for (const [language, phrase] of [['en', 'No name'], ['fr', 'Sans nom'], ['de', 'Ohne Namen'], ['es', 'Sin nombre']]) {
+        const view = harness.operation.presentPreview(stored, language);
+        const line = textOf(view).split('\n').find((line) => line.startsWith('- '))!;
+        assert.ok(line.includes(`Prod (${phrase} ${keep})`) && !line.includes(`${phrase} ${3 - keep}`), line);
+        assert.ok(view.summary.includes(`Prod (${phrase} ${keep})`), view.summary);
+      }
+      const promoted = shown.summary.split('Shared configurations created with the model bindings’ values: 2')[1].split('Network links')[0];
+      assert.ok(promoted.includes(`Prod (No name ${keep})`) && !promoted.includes(`No name ${3 - keep}`), shown.summary);
+    }
+    assert.notEqual(cards[0], cards[1]);
+
   });
 }
 
@@ -342,6 +365,12 @@ async function testFiftyRows(harness: Harness) {
       assert.ok(textOf(harness.operation.presentPreview(snapshot, language)).includes(phrase), language);
     }
     assert.ok(textOf(fifty).length < 3000, `a card of bounded size: ${textOf(fifty).length}`);
+    const mixed = await mixedSeries(runner, seed);
+    const hidden = await card(harness, ctx, { ...mixed.input, interfaces: [...input(20).interfaces, { ...mixed.input.interfaces[0],
+      instances: [{ environment: 'qa', deployment_environment: 'prod' }] }] });
+    assert.ok(!textOf(hidden).includes(mixed.existing.label));
+    assert.match(textOf(hidden), /Interfaces created: 20 · Interfaces completed: 1/);
+    assert.match(textOf(hidden), /and 1 more: 1 instance, 2 bindings, 1 environment gap, .*Existing instances: 1, Local values replaced: 2, New bindings using a shared configuration: 1/);
     // Even the last target, identified by its reference and beyond the first twenty, must still have its name at approval.
     await runner.query("UPDATE applications SET name = 'Last renamed' WHERE tenant_id = $1 AND id = $2", [seed.tenantId, rowApps[49].id]);
     const before = await counts(runner, seed);
@@ -366,7 +395,7 @@ async function run() {
   const before = harness.features.INTERFACE_TARGET_MODEL;
   harness.features.INTERFACE_TARGET_MODEL = true;
   try {
-    for (const [name, test] of [['series', testSeries], ['deployments', testDeployments], ['unnamed', testUnnamed], ['refusals', testRefusals], ['drift', testDrift],
+    for (const [name, test] of [['mixed sharing', testSharing], ['completion', testCompletion], ['series', testSeries], ['deployments', testDeployments], ['unnamed', testUnnamed], ['refusals', testRefusals], ['drift', testDrift],
       ['rights', testRights], ['fifty rows', testFiftyRows]] as const) {
       await test(harness);
       console.log(`ok - ${name}`);
@@ -382,3 +411,127 @@ run().catch((error) => {
   console.error(error?.stack || error);
   process.exit(1);
 });
+
+async function testSharing(harness: Harness) {
+  await withSeed(harness, async (runner, seed) => {
+    const { tenantId } = seed;
+    const ctx = context(seed, runner, seed.users.bare);
+    const { input, existing } = await mixedSeries(runner, seed);
+    const modelBinding = await one(runner, `SELECT b.id FROM interface_bindings b JOIN interface_legs l ON b.tenant_id = l.tenant_id AND b.interface_leg_id = l.id
+      WHERE b.tenant_id = $1 AND b.interface_id = $2 AND b.environment = 'qa' AND l.leg_type = 'extract'`, [tenantId, seed.model.id]);
+    const connection = await seedConnection(runner, tenantId, 'Restricted connection');
+    const linkId = await seedConnectionLink(runner, tenantId, connection, { interface_binding_id: modelBinding }, 'Restricted notes');
+    const prod = () => runner.query(`SELECT b.*, to_jsonb(p) AS instance FROM interface_bindings b
+      JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
+      WHERE b.tenant_id = $1 AND b.interface_id = $2 AND p.environment = 'prod' ORDER BY b.id`, [tenantId, existing.id]);
+    await runner.query("INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'qa', 'Secondary')", [tenantId, seed.appIds.erp]);
+    const before = await prod();
+    const shown = await card(harness, ctx, input);
+    const stored = await storedPreview(runner, seed, shown.preview_id);
+    assert.deepEqual(stored.mutation_input.command.rows.map((row: any) => row.instances.map((flow: any) => flow.environment)), [['qa'], ['qa']]);
+    assert.deepEqual(stored.mutation_input.command.rows.map((row: any) => row.instances[0].bindings[0].model_binding_id), [modelBinding, modelBinding]);
+    assert.ok(!JSON.stringify(stored.current_values).includes('Restricted'));
+    for (const [language, half, complete] of [['fr', 'Nouvelle demi-interface', 'Interfaces complétées'], ['de', 'Neue Halbschnittstelle', 'Ergänzte Schnittstellen'],
+      ['es', 'Nueva media interfaz', 'Interfaces completadas'], ['en', 'New half-interface', 'Interfaces completed']]) {
+      const view = harness.operation.presentPreview(stored, language);
+      const text = textOf(view);
+      assert.ok(text.includes(half) && text.includes(complete) && view.summary.includes(half), text);
+      assert.ok(text.includes(existing.label) && text.includes(`${seed.apps.erp} → ${seed.apps.hub} · Movements ${seed.t}`), text);
+      assert.match(text, /Prior job → /);
+      assert.doesNotMatch(text + view.summary, /Restricted|job_name|data_format|[0-9a-f]{8}-[0-9a-f]{4}-/);
+    }
+    assert.match(textOf(shown), /Network links moved with their notes: 1/);
+    assert.match(textOf(shown), /Shared configurations created with the model bindings’ values: 1/);
+    assert.match(textOf(shown), /Existing instances: 1/);
+    assert.match(textOf(shown), /Instances of this interface touched: Prod/);
+    assert.match(textOf(shown), /Shared configurations created with the model bindings’ values: 1 \(QA "North"\)/);
+    assert.ok(!textOf(shown).includes('Nothing is shared'));
+    const drift = async (cardId: string, sql: string, id: string) => {
+      await runner.query('SAVEPOINT series_change');
+      await runner.query(sql, [tenantId, id]);
+      const old = await counts(runner, seed);
+      const failed = await harness.previews.executePreview(ctx, cardId);
+      assert.deepEqual([failed.status, failed.error_message], ['failed', STALE], sql);
+      assert.deepEqual(await counts(runner, seed), old);
+      await runner.query('ROLLBACK TO SAVEPOINT series_change');
+    };
+    for (const id of [existing.id, seed.model.id]) {
+      await drift(shown.preview_id, "UPDATE interfaces SET name = 'Renamed' WHERE tenant_id = $1 AND id = $2", id);
+    }
+    await drift(shown.preview_id, `UPDATE interface_bindings SET source_instance_id = (SELECT id FROM app_instances WHERE tenant_id = $1 AND name = 'Secondary')
+       WHERE tenant_id = $1 AND id = $2`, modelBinding);
+    await drift(shown.preview_id, "UPDATE applications SET name = 'New relay' WHERE tenant_id = $1 AND id = $2", seed.appIds.hub);
+    await drift(shown.preview_id, "UPDATE interface_connection_links SET notes = 'Changed' WHERE tenant_id = $1 AND id = $2", linkId);
+    await drift(shown.preview_id, "UPDATE interface_legs SET job_name = 'Changed' WHERE tenant_id = $1 AND interface_id = $2 AND leg_type = 'extract'", existing.id);
+    const result = await harness.previews.executePreview(ctx, shown.preview_id);
+    assert.equal(result.status, 'executed', result.error_message);
+    assert.match(result.summary, /1 created, 1 completed/);
+    assert.ok(result.summary.includes(existing.label) && /INT-\d+ - New shop/.test(result.summary), result.summary);
+    assert.deepEqual(await prod(), before, 'the existing Prod instance keeps both bindings and their values');
+    const rows = await runner.query(`SELECT b.environment, b.shared_config_id, l.shared_leg_id FROM interface_bindings b
+      JOIN interface_legs l ON b.tenant_id = l.tenant_id AND b.interface_leg_id = l.id
+      WHERE b.tenant_id = $1 AND l.leg_type = 'extract' ORDER BY b.environment`, [tenantId]);
+    assert.deepEqual(rows.map((one: any) => one.environment), ['prod', 'prod', 'qa', 'qa', 'qa']);
+    assert.ok(rows.every((one: any) => one.shared_leg_id && one.shared_leg_id === rows[0].shared_leg_id));
+    const config = rows[2].shared_config_id;
+    assert.ok(config);
+    assert.deepEqual(rows.map((one: any) => one.shared_config_id), [null, null, config, config, config]);
+    assert.deepEqual(await runner.query('SELECT interface_binding_id, shared_config_id, notes FROM interface_connection_links WHERE tenant_id = $1 AND id = $2',
+      [tenantId, linkId]), [{ interface_binding_id: null, shared_config_id: config, notes: 'Restricted notes' }]);
+    const after = await counts(runner, seed);
+    await harness.operation.executePreview(ctx, stored);
+    assert.deepEqual(await counts(runner, seed), after);
+    // Reuse the half-interface: QA reuses the configuration, Prod gets its own private binding.
+    const reuse = await card(harness, ctx, { ...input, interfaces: [{ application: seed.apps.store, name: 'Store link' }] });
+    assert.match(textOf(reuse), /Shared configurations reused: 1/);
+    assert.match(textOf(reuse), /Network links kept on these configurations: 1/);
+    assert.match(textOf(reuse), /New private bindings on this leg: 1 · Prod/);
+    assert.match(textOf(reuse), /New bindings using a shared configuration: 1 · QA "North"/);
+    await drift(reuse.preview_id, "UPDATE interface_shared_legs SET name = 'Renamed' WHERE tenant_id = $1 AND id = $2", rows[0].shared_leg_id);
+    assert.equal((await harness.previews.executePreview(ctx, reuse.preview_id)).status, 'executed');
+    const added = await runner.query(`SELECT b.environment, b.shared_config_id FROM interface_bindings b
+      JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
+      JOIN interface_legs l ON b.tenant_id = l.tenant_id AND b.interface_leg_id = l.id
+      WHERE b.tenant_id = $1 AND i.name = 'Store link' AND l.leg_type = 'extract' ORDER BY b.environment`, [tenantId]);
+    assert.deepEqual(added, [{ environment: 'prod', shared_config_id: null }, { environment: 'qa', shared_config_id: config }]);
+  });
+}
+
+async function testCompletion(harness: Harness) {
+  await withSeed(harness, async (runner, seed) => {
+    const { tenantId } = seed;
+    const ctx = context(seed, runner, seed.users.member);
+    await ensureConversation(ctx);
+    const { name, existing, input } = await mixedSeries(runner, seed);
+    const complete = { application: seed.refs.crm, complete_interface: name };
+    const prepare = (row: object) => harness.tools.execute(ctx, TOOL, { ...input, interfaces: [row] });
+    await rejects(() => prepare({ application: seed.apps.crm }), /either a new name/);
+    await rejects(() => prepare({ ...complete, name }), /either a new name/);
+    await rejects(() => prepare({ ...complete, business_code: 'B' }), /either a new name/);
+    await rejects(() => prepare({ ...complete, complete_interface: 'INT-9999999' }), /No interface found/);
+    await rejects(() => prepare({ ...complete, application: seed.refs.shop }), /incompatible/);
+    await rejects(() => prepare({ ...complete, instances: [{ environment: 'prod', deployment_environment: 'qa' }] }), /already exists/);
+    await runner.query('SAVEPOINT incompatible');
+    await runner.query('DELETE FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2', [tenantId, existing.id]);
+    await rejects(() => prepare(complete), /incompatible/);
+    await runner.query('ROLLBACK TO SAVEPOINT incompatible');
+    await runner.query("UPDATE interfaces SET integration_route_type = 'direct' WHERE tenant_id = $1 AND id = $2", [tenantId, seed.model.id]);
+    await rejects(() => prepare(complete), /direct route/);
+    await runner.query('ROLLBACK TO SAVEPOINT incompatible');
+    await seedModel(runner, tenantId, existing.ref, seed.appIds, seed.deployments, []);
+    const message = await rejects(() => prepare({ ...complete, complete_interface: existing.ref }), /Multiple interfaces matched/);
+    assert.ok(message.includes(existing.label));
+    await runner.query('ROLLBACK TO SAVEPOINT incompatible');
+    const shown = await card(harness, ctx, { ...input, share_leg: false, interfaces: [complete] });
+    assert.match(textOf(shown), /No new sharing/);
+    assert.equal((await harness.previews.executePreview(ctx, shown.preview_id)).status, 'executed');
+    assert.deepEqual(await runner.query("SELECT job_name, shared_leg_id FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 AND leg_type = 'extract'",
+      [tenantId, existing.id]), [{ job_name: 'Prior job', shared_leg_id: null }]);
+    // The other direction keeps Load, from Hub toward Warehouse.
+    const reverse = await card(harness, ctx, { ...input, side: 'sources', interfaces: [{ application: seed.apps.store, name: 'Reverse' }] });
+    assert.ok(textOf(reverse).includes(`${seed.apps.hub} → ${seed.apps.wh} ·`), textOf(reverse));
+    assert.equal((await harness.previews.executePreview(ctx, reverse.preview_id)).status, 'executed');
+    assert.deepEqual(await runner.query(`SELECT leg_type, count(*)::int AS n FROM interface_legs WHERE tenant_id = $1 AND shared_leg_id IS NOT NULL GROUP BY 1`,
+      [tenantId]), [{ leg_type: 'load', n: 2 }]);
+  });
+}

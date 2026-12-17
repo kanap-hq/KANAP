@@ -4,6 +4,7 @@ import { assertInterfaceWriter, interfaceNotFound, stable } from '../../../inter
 import { normalizeBindingStatus } from '../../../interface-bindings/interface-bindings.service';
 import { InterfaceChangesService } from '../../../interface-changes/interface-changes.service';
 import { lockInterfaceWriteScope } from '../../../interfaces/interface-companies';
+import { lockInterfaceInstances } from '../../../interfaces/interface-instance-write';
 import { readEffectiveLegs } from '../../../interfaces/interface-usage-read';
 import { ENVIRONMENTS } from '../../../interfaces/services/interfaces-base.service';
 import { resolveOfferedCatalogCode } from '../../../it-ops-settings/catalog-resolve';
@@ -432,16 +433,14 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
   async executePreview(context: AiExecutionContextWithManager, preview: AiMutationPreview): Promise<void> {
     // Read again at the approval: the switch may be off, or the right gone, since the card.
     assertInterfaceTargetModel();
-    await this.policy.assertWriteAccess(context, 'applications', context.manager, { level: 'member' });
-    const reader = await interfaceChangeReader(this.policy, context);
     const change = (preview.current_values?.card as { action?: string } | undefined)?.action;
-    await applyInterfaceChange(this.changes, reader, context, preview, () => (change && change !== 'create_instance'
+    await applyInterfaceChange(this.changes, this.policy, context, preview, () => (change && change !== 'create_instance'
       ? this.assertChangeHolds(context, preview) : this.assertCardHolds(context, preview)));
   }
 
   /**
    * The card of a change, read again under the command's own locks in its order (the tenant's
-   * settings, then the applications, deployments and interface of `lockInterfaceWriteScope`): the
+   * settings, then applications, deployments, interface, instances, bindings and links): the
    * instances of the attachment as titled, the instance and its bindings as the card says them, and a
    * new binding's status. Any difference refuses before the command writes anything.
    */
@@ -453,6 +452,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     await this.settings.lockSettingsForWrite(tenantId, manager);
     const deploymentIds = ['source_instance_id', 'target_instance_id'].flatMap((field) => (typeof command[field] === 'string' ? [command[field] as string] : []));
     if (!await lockInterfaceWriteScope(manager, tenantId, [interfaceId], { deploymentIds })) throw interfaceNotFound();
+    await lockInterfaceInstances(manager, tenantId, [interfaceId]);
     await assertNoUnparentedBinding(context, interfaceId, false);
     // The command stored is the card's (its ids), whatever wrote it.
     const own = card.bindings[0];
@@ -491,8 +491,8 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
   /**
    * What the card shows that the server's fingerprint does not cover: the instances already in the
    * environment, a same name, and the interface's lifecycle when the command leaves it out. Read under
-   * the command's own locks, in its order (the tenant's settings, then the applications, deployments
-   * and interface of `lockInterfaceWriteScope`), so they hold until the commit; the command takes them
+   * the command's own locks, in its order (the tenant's settings, then applications, deployments,
+   * interface, instances, bindings and links), so they hold until the commit; the command takes them
    * again in the same transaction.
    */
   private async assertCardHolds(context: AiExecutionContextWithManager, preview: AiMutationPreview): Promise<void> {
@@ -502,6 +502,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     await this.settings.lockSettingsForWrite(tenantId, manager);
     const deploymentIds = command.bindings.flatMap((row) => [row.source_instance_id, row.target_instance_id]);
     if (!await lockInterfaceWriteScope(manager, tenantId, [command.interface_id], { deploymentIds })) throw interfaceNotFound();
+    await lockInterfaceInstances(manager, tenantId, [command.interface_id]);
     await assertNoUnparentedBinding(context, command.interface_id, false);
     const peers = await readAttachmentInstances(context, command.interface_id, command.environment);
     const [intf] = await manager.query('SELECT lifecycle FROM interfaces WHERE tenant_id = $1 AND id = $2', [tenantId, command.interface_id]);
