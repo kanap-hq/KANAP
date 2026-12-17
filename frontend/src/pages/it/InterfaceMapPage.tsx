@@ -864,7 +864,7 @@ export default function InterfaceMapPage() {
 	            }}
 	          >
 	            <Stack spacing={0.5}>
-	              <Tooltip title={isFrozen ? t('pages.maps.unfreeze') : t('pages.maps.freeze')}>
+	              <Tooltip placement="right" title={isFrozen ? t('pages.maps.unfreeze') : t('pages.maps.freeze')}>
 	                <IconButton
 	                  size="small"
 	                  onClick={() => setIsFrozen((prev) => !prev)}
@@ -873,7 +873,7 @@ export default function InterfaceMapPage() {
 	                  {isFrozen ? <PlayCircleOutlineIcon fontSize="small" /> : <PauseCircleOutlineIcon fontSize="small" />}
 	                </IconButton>
 	              </Tooltip>
-	              <Tooltip title={autoCenterEnabled ? t('pages.maps.autoCenterOff') : t('pages.maps.autoCenterOn')}>
+	              <Tooltip placement="right" title={autoCenterEnabled ? t('pages.maps.autoCenterOff') : t('pages.maps.autoCenterOn')}>
 	                <IconButton
 	                  size="small"
 	                  onClick={() => setAutoCenterEnabled((prev) => !prev)}
@@ -882,7 +882,7 @@ export default function InterfaceMapPage() {
 	                  <CenterFocusStrongIcon fontSize="small" />
 	                </IconButton>
 	              </Tooltip>
-	              <Tooltip title={t('pages.maps.zoomIn')}>
+	              <Tooltip placement="right" title={t('pages.maps.zoomIn')}>
 	                <IconButton
 	                  size="small"
 	                  onClick={() => zoomApiRef.current?.zoomIn()}
@@ -890,7 +890,7 @@ export default function InterfaceMapPage() {
 	                  <ZoomInIcon fontSize="small" />
 	                </IconButton>
 	              </Tooltip>
-	              <Tooltip title={t('pages.maps.zoomOut')}>
+	              <Tooltip placement="right" title={t('pages.maps.zoomOut')}>
 	                <IconButton
 	                  size="small"
 	                  onClick={() => zoomApiRef.current?.zoomOut()}
@@ -899,19 +899,19 @@ export default function InterfaceMapPage() {
 	                </IconButton>
 	              </Tooltip>
 	              <Box sx={{ borderTop: '1px solid', borderColor: 'divider', my: 0.5 }} />
-	              <Tooltip title={t('pages.maps.snapToGrid')}>
+	              <Tooltip placement="right" title={t('pages.maps.snapToGrid')}>
 	                <IconButton size="small" onClick={() => graphControlsRef.current?.snapToGrid()}>
 	                  <GridOnIcon fontSize="small" />
 	                </IconButton>
 	              </Tooltip>
-	              <Tooltip title={t('pages.maps.exportSvg')}>
+	              <Tooltip placement="right" title={t('pages.maps.exportSvg')}>
 	                <IconButton size="small" onClick={() => graphControlsRef.current?.exportSvg()}>
 	                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.65rem', height: 20, display: 'flex', alignItems: 'center' }}>
 	                    SVG
 	                  </Typography>
 	                </IconButton>
 	              </Tooltip>
-	              <Tooltip title={t('pages.maps.exportPng')}>
+	              <Tooltip placement="right" title={t('pages.maps.exportPng')}>
 	                <IconButton size="small" onClick={() => graphControlsRef.current?.exportPng()}>
 	                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.65rem', height: 20, display: 'flex', alignItems: 'center' }}>
 	                    PNG
