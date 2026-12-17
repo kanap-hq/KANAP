@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
@@ -89,10 +89,10 @@ function InterfaceTab() {
   return <p>{`interface ${id} ${tab}`}</p>;
 }
 
-function renderPage() {
+function renderPage(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <ThemeProvider theme={createAppTheme('light')}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider client={client}>
         <KanapDialogProvider>
           <MemoryRouter initialEntries={[`/it/connections/${CONNECTION_ID}/overview`]}>
             <Routes>
@@ -163,7 +163,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     renderPage();
     expect(await screen.findByText('Shared configuration · half-interface Orders extract (Extract) · 3 usages')).toBeInTheDocument();
     expect(callsTo(`/connections/${CONNECTION_ID}`)[0][1]).toEqual({ params: { include: 'legs', view: 'usages' } });
-    expect(callsTo(`/connections/${CONNECTION_ID}/interface-links`)[0][1]).toEqual({ params: { view: 'usages' } });
+    expect(callsTo(`/connections/${CONNECTION_ID}/interface-links`)[0][1]).toEqual({ params: { view: 'usages' }, signal: expect.any(AbortSignal) });
     expect(screen.getByText('Linked interfaces (2)')).toBeInTheDocument();
     // One instance named, the others by their attachment; the QA instance on the EAI's Prod deployment is marked.
     expect(screen.getByText('North')).toBeInTheDocument();
@@ -185,6 +185,23 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
       'This will permanently delete this connection and unlink it from 4 interface usages (2 interfaces). The interfaces themselves are not deleted.',
     )).toBeInTheDocument();
     await waitFor(() => expect(confirmButton(dialog)).toBeEnabled());
+  });
+
+  it('withdraws the risk sources and their count on a refused read even when the connection still holds a count', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    answer(CONNECTION, async () => LINKS);
+    renderPage(client);
+    await screen.findByText('Risk derivation (2 interfaces)');
+    expect(screen.getByTestId('drawer')).toHaveTextContent('count:2 available:true');
+    fireEvent.click(screen.getByText('Link existing'));
+    await screen.findByText('linked in the dialog');
+    answer(CONNECTION, async () => { throw { response: { status: 403, data: { code: 'MODULE_RIGHT_REQUIRED' } } }; });
+    await act(async () => { await client.invalidateQueries({ queryKey: ['connection-interface-links'] }); });
+    await waitFor(() => expect(screen.getByTestId('drawer')).toHaveTextContent('count:null available:false'));
+    expect(document.body).not.toHaveTextContent('Orders');
+    expect(document.body).not.toHaveTextContent('Risk derivation');
+    expect(screen.queryByText('linked in the dialog')).toBeNull();
+    expect(document.querySelectorAll('table')).toHaveLength(0);
   });
 
   it('unlinks a private link by its binding and opens a shared usage on its interface Environments tab', async () => {

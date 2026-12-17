@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../i18n';
@@ -82,6 +82,23 @@ describe('ConnectionLinkInterfacesDialog', () => {
     renderDialog();
     expect(await screen.findByText('Interfaces not readable with your access.')).toBeInTheDocument();
     expect(screen.queryByText(/already linked/)).toBeNull();
+  });
+
+  it.each(['withheld', '403'])('clears options and selections when the next search is refused (%s)', async (mode) => {
+    const row = option('binding', 'instance', 'North');
+    apiGet.mockResolvedValueOnce({ data: { items: [row] } });
+    renderDialog();
+    fireEvent.click(await screen.findByText('North · Prod · Extract'));
+    expect(screen.getByRole('checkbox')).toBeChecked();
+    if (mode === '403') apiGet.mockRejectedValueOnce({ response: { status: 403 } });
+    else apiGet.mockResolvedValueOnce({ data: { items: [], withheld: 'applications' } });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'o' } });
+    expect(document.body).not.toHaveTextContent('North');
+    await screen.findByText(mode === '403' ? 'Failed to load interface bindings' : 'Interfaces not readable with your access.');
+    expect(screen.getByText('Link').closest('button')).toBeDisabled();
+    apiGet.mockResolvedValueOnce({ data: { items: [row] } });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+    expect(await screen.findByRole('checkbox')).not.toBeChecked();
   });
 
   it('a failed reading says so in its own words and keeps the link closed', async () => {

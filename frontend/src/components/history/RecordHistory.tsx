@@ -3,6 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
+import { interfaceAccessMeta } from '../../auth/useInterfaceQuery';
 import { formatShortDateTime } from '../../lib/dateFormat';
 import { useLocale } from '../../i18n/useLocale';
 import { historyCatalogs, useCatalogLabel } from './useCatalogLabel';
@@ -134,12 +135,15 @@ export default function RecordHistory(props: RecordHistoryProps) {
     ? props.url
     : `/records/${encodeURIComponent(table)}/${encodeURIComponent(props.recordId)}/history`;
 
+  const crossModule = ['interfaces', 'interface_shared_legs', 'connections'].includes(table);
   const history = useInfiniteQuery({
+    meta: crossModule ? interfaceAccessMeta : undefined,
     queryKey: props.settingsPage !== undefined ? [QUERY_ROOT, 'settings-page', props.settingsPage] : recordHistoryQueryKey(table, props.recordId),
-    queryFn: async ({ pageParam }) => {
+    queryFn: async (context) => {
+      const { pageParam } = context;
       const res = await api.get<RecordHistoryPage | SettingsHistoryPage>(
         url,
-        { params: { limit: PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}) } },
+        { ...(crossModule ? { signal: context.signal } : {}), params: { limit: PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}) } },
       );
       return res.data;
     },
@@ -167,7 +171,7 @@ export default function RecordHistory(props: RecordHistoryProps) {
     void history.fetchNextPage();
   }, [history.data, history.isLoading, history.isError, history.isFetchNextPageError, history.isFetchingNextPage, history.hasNextPage, history.fetchNextPage, items.length]);
 
-  if (history.isLoading) {
+  if (history.isLoading || (crossModule && (history.isPaused || (history.isFetching && !history.isFetchingNextPage)))) {
     return (
       <Box sx={{ py: 2, display: 'flex', justifyContent: 'center' }}>
         <CircularProgress size={20} />

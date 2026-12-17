@@ -352,9 +352,10 @@ export default function ConnectionWorkspacePage() {
   const linksForDelete = !interfaceLinks || interfaceLinks.loading || interfaceLinks.failed ? undefined
     : interfaceLinks.data?.withheld ? 'withheld' as const
       : interfaceLinks.data ? { usages: interfaceLinks.data.usage_count, interfaces: interfaceLinks.data.interface_count } : undefined;
-  // Without Applications the counts are withheld: said as such, never as 0.
-  const shownDerivedCount = (connection: ConnectionDetail) =>
-    (connection.derived_counts_withheld ? null : connection.derived_interface_count || 0);
+  // The connection's own count can predate a change to Applications access.
+  const shownDerivedCount = (connection: ConnectionDetail) => interfaceLinks
+    ? interfaceLinks.data?.withheld === null ? interfaceLinks.data.interface_count : null
+    : connection.derived_counts_withheld ? null : connection.derived_interface_count || 0;
 
   const handleLinkedInterfacesChanged = React.useCallback(async () => {
     await reloadLinkedInterfaces();
@@ -890,7 +891,7 @@ export default function ConnectionWorkspacePage() {
       linkedInterfacesLoading={linkedInterfacesLoading}
       linkedInterfacesError={linkedInterfacesError}
       interfaceLinks={interfaceLinks}
-      derivedInterfaceCount={connection.derived_interface_count || 0}
+      derivedInterfaceCount={shownDerivedCount(connection) ?? 0}
       missingFields={creation.marked}
       refusals={refusal && refusal.id === (isCreate ? null : connection.id) ? { [refusal.field]: refusal.message } : undefined}
       descriptionFlushRef={connection.id ? descriptionFlushRef : undefined}

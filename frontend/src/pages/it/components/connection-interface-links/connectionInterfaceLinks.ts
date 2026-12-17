@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
 import type { TFunction } from 'i18next';
 import api from '../../../../api';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
@@ -67,12 +67,12 @@ export const connectionInterfaceLinksKey = (connectionId: string) => ['connectio
 
 /** The links of a connection read by their usages; never served stale, as a deletion's count depends on it. */
 export function useConnectionInterfaceLinks(connectionId: string | null) {
-  return useQuery({
+  return useInterfaceQuery({
     queryKey: connectionInterfaceLinksKey(connectionId ?? ''),
     enabled: !!connectionId,
     staleTime: 0,
-    queryFn: async () => {
-      const res = await api.get<TargetInterfaceLinks>(`/connections/${connectionId}/interface-links`, { params: { view: 'usages' } });
+    queryFn: async ({ signal }) => {
+      const res = await api.get<TargetInterfaceLinks>(`/connections/${connectionId}/interface-links`, { params: { view: 'usages' }, signal });
       return res.data;
     },
   });

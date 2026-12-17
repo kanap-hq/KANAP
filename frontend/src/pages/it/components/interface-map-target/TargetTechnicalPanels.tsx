@@ -85,7 +85,7 @@ export function TargetEdgePanel({ edge, interfaces, params, heading }: {
         <Typography sx={{ ...lineSx, color: 'kanap.text.secondary' }}>{t(`${tech}.moreUsages`, { count: edge.usages.length - SHOWN_USAGES })}</Typography>
       )}
       {first && (
-        <TargetLinkConnections interfaceId={first.interface_id} params={params} heading={heading}
+        <TargetLinkConnections key={edge.id} interfaceId={first.interface_id} params={params} heading={heading}
           // The links of a shared configuration are the same for all its usages; a private link is its usage's.
           keep={(link) => (edge.shared_config_id
             ? link.shared_config_id === edge.shared_config_id

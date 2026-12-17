@@ -15,7 +15,7 @@ import {
   Typography,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { useQuery } from '@tanstack/react-query';
+import { useInterfaceQuery } from '../../auth/useInterfaceQuery';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
 import PauseCircleOutlineIcon from '@mui/icons-material/PauseCircleOutline';
@@ -286,7 +286,6 @@ export default function InterfaceMapPage() {
   const [linkedConnections, setLinkedConnections] = React.useState<InterfaceConnectionLinkSummary[]>([]);
   const [linkedConnectionsLoading, setLinkedConnectionsLoading] = React.useState<boolean>(false);
   const [linkedConnectionsError, setLinkedConnectionsError] = React.useState<string | null>(null);
-  const [appSummaries, setAppSummaries] = React.useState<Record<string, { data?: ApplicationMapSummary; loading: boolean; error?: string | null }>>({});
   const [rootNodeIds, setRootNodeIds] = React.useState<string[]>(() => {
     const raw = searchParams.get('rootIds');
     if (!raw) return [];
@@ -312,7 +311,6 @@ export default function InterfaceMapPage() {
   // attachment (Prod by default, `all` for every one) replaces the environment picker; the technical view asks for
   // its deployments and edges too.
   const usages = targetModel;
-  const usageMode = `usages:${viewMode}`;
   const attachment = targetModel ? (searchParams.get('environment')?.trim().toLowerCase() || 'prod') : environment;
   const { environment: _attachment, ...selectionSettings } = React.useMemo<InstanceSelection>(
     () => (targetModel ? readInstanceSelection(searchParams) : {}), [targetModel, searchParams]);
@@ -330,12 +328,13 @@ export default function InterfaceMapPage() {
   }), [attachment, selectionSettings, companyIds]);
   const environmentText = attachment === 'all' ? t('components.interfaceSelection.allEnvironments') : environmentLabel(t, attachment);
 
-  const { data, isLoading, isError, error, refetch, isFetching } = useQuery<InterfaceMapResponse | TargetMapResponse>({
+  const { data, isLoading, isError, error, refetch, isFetching } = useInterfaceQuery<InterfaceMapResponse | TargetMapResponse>({
     queryKey: usages
       ? ['interface-map', 'usages', viewMode, attachment, lifecycles.slice().sort().join(','), companyIds.slice().sort().join(','), JSON.stringify(selectionSettings)]
       : ['interface-map', attachment, lifecycles.slice().sort().join(','), companyIds.slice().sort().join(',')],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const response = await api.get<InterfaceMapResponse | TargetMapResponse>('/interfaces/map', {
+        signal,
         params: {
           ...(usages ? { view: 'usages', ...selectionSettings } : {}),
           environment: attachment,
@@ -346,12 +345,9 @@ export default function InterfaceMapPage() {
       });
       return response.data;
     },
-    // A map of the other shape never stands in while the next one loads.
-    placeholderData: (previousData, previousQuery) => {
-      const key = previousQuery?.queryKey ?? [];
-      return (key[1] === 'usages' ? `usages:${String(key[2])}` : 'legacy') === (usages ? usageMode : 'legacy') ? previousData : undefined;
-    },
-  });
+    placeholderData: usages ? undefined : (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] !== 'usages' ? previousData : undefined,
+  }, usages);
   const legacyData = usages ? undefined : data as InterfaceMapResponse | undefined;
   const targetData = usages ? data as TargetMapResponse | undefined : undefined;
   const refused = usages && isError && isInterfaceQueryRefusal(error);
@@ -476,18 +472,18 @@ export default function InterfaceMapPage() {
   }, [data?.nodes, graphData.nodes]);
 
   React.useEffect(() => {
-    if (!selectedNodeId) return;
+    if (!selectedNodeId || !data) return;
     if (!filteredGraph.nodes.some((node) => node.id === selectedNodeId)) {
       setSelectedNodeId(null);
     }
-  }, [filteredGraph.nodes, selectedNodeId]);
+  }, [data, filteredGraph.nodes, selectedNodeId]);
 
   React.useEffect(() => {
-    if (!selectedLinkId) return;
+    if (!selectedLinkId || !data) return;
     if (!filteredGraph.links.some((link) => link.id === selectedLinkId)) {
       setSelectedLinkId(null);
     }
-  }, [filteredGraph.links, selectedLinkId]);
+  }, [data, filteredGraph.links, selectedLinkId]);
 
   const selectedNode = React.useMemo(
     () => (selectedNodeId ? filteredGraph.nodes.find((n) => n.id === selectedNodeId) || null : null),
@@ -499,38 +495,21 @@ export default function InterfaceMapPage() {
     [filteredGraph.links, selectedLinkId],
   );
 
-  // Fetch application summary on selection (applications & middleware nodes share type)
-  React.useEffect(() => {
-    if (!selectedNode) return;
-    const nodeId = selectedNode.id;
-    // A deployment's node: its application, and its servers on this deployment only.
-    const deploymentOnly = targetModel && !!selectedNode.applicationId;
-    setAppSummaries((prev) => {
-      const existing = prev[nodeId];
-      if (existing && existing.data && !existing.error) return prev;
-      return { ...prev, [nodeId]: { ...existing, loading: true, error: null } };
-    });
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const res = deploymentOnly
-          ? await api.get<ApplicationMapSummary>(`/applications/${selectedNode.applicationId}/map-summary`, { params: { view: 'usages', app_instance_id: nodeId } })
-          : await api.get<ApplicationMapSummary>(`/applications/${nodeId}/map-summary`);
-        if (!cancelled) {
-          setAppSummaries((prev) => ({ ...prev, [nodeId]: { data: res.data, loading: false, error: null } }));
-        }
-      } catch (e: any) {
-        if (!cancelled) {
-          setAppSummaries((prev) => ({
-            ...prev,
-            [nodeId]: { data: prev[nodeId]?.data, loading: false, error: getApiErrorMessage(e, t, t('messages.loadApplicationFailed')) },
-          }));
-        }
-      }
-    };
-    void load();
-    return () => { cancelled = true; };
-  }, [selectedNode, targetModel]);
+  // The business node asks for all deployments. Only a technical node limits the
+  // protected server read to one deployment of the application.
+  const applicationId = (targetModel && selectedNode?.applicationId) || selectedNode?.id;
+  const deploymentId = targetModel && selectedNode?.applicationId ? selectedNode.id : undefined;
+  const summary = useInterfaceQuery({
+    queryKey: ['interface-map-summary', targetModel, applicationId, deploymentId],
+    enabled: !!applicationId,
+    retry: false,
+    staleTime: 0,
+    queryFn: async ({ signal }) => {
+      const url = `/applications/${applicationId}/map-summary`;
+      const params = deploymentId ? { view: 'usages', app_instance_id: deploymentId } : { view: 'usages' };
+      return (targetModel ? await api.get<ApplicationMapSummary>(url, { params, signal }) : await api.get<ApplicationMapSummary>(url)).data;
+    },
+  }, targetModel);
 
   // An old link names just the interface. A technical link must match its exact usage,
   // even when a shared configuration has many interfaces, or its ID changed after detaching.
@@ -554,7 +533,7 @@ export default function InterfaceMapPage() {
 
   // An empty filtered graph alone cannot distinguish a hidden route from a missing binding.
   const missingFocus = !!focusInterfaceId && !isFetching && !isError && !focusMatch && !internal;
-  const focus = useQuery({
+  const focus = useInterfaceQuery({
     queryKey: ['interface-map-focus', focusInterfaceId, !!focusBinding],
     enabled: missingFocus && /^(?:INT-\d+|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(focusInterfaceId ?? ''),
     queryFn: async ({ signal }) => {
@@ -566,7 +545,7 @@ export default function InterfaceMapPage() {
     },
     retry: false,
     gcTime: 0,
-  });
+  }, targetModel);
 
   const focusMessage = () => {
     const ref = focus.data?.interface_reference;
@@ -990,15 +969,14 @@ export default function InterfaceMapPage() {
                   <Typography variant="h6">{selectedNode.name}</Typography>
                   {selectedDeployment && <TargetDeploymentDetails deployment={selectedDeployment} interfaces={targetInterfaces} />}
                   {(() => {
-                    const summary = appSummaries[selectedNode.id];
                     const criticalityLabel = businessLabel(summary?.data?.criticality ?? selectedNode.criticality);
                     return (
                       <Stack spacing={0.75}>
-                        {summary?.loading && (
+                        {summary.isLoading && (
                           <Typography variant="body2" color="text.secondary">{t('pages.maps.loadingDetails')}</Typography>
                         )}
-                        {summary?.error && (
-                          <Typography variant="body2" color="error">{summary.error}</Typography>
+                        {summary.isError && (
+                          <Typography variant="body2" color="error">{getApiErrorMessage(summary.error, t, t('messages.loadApplicationFailed'))}</Typography>
                         )}
                         <Typography variant="body2"><strong>{t('pages.interfaceMap.description')}</strong> {summary?.data?.description || '—'}</Typography>
                         <Typography variant="body2"><strong>{t('pages.interfaceMap.publisher')}</strong> {summary?.data?.editor || '—'}</Typography>
@@ -1006,7 +984,7 @@ export default function InterfaceMapPage() {
 
                         <Box sx={{ mt: 0.75 }}>
                           <Typography variant="body2"><strong>{t('pages.interfaceMap.servers')}</strong></Typography>
-                          {summary?.data?.assigned_servers?.length ? (
+                          {!summary.data ? null : !summary.data.assigned_servers_withheld && summary.data.assigned_servers?.length ? (
                             <Stack spacing={0.35} sx={{ mt: 0.5 }}>
                               {(() => {
                                 const envOrder = ['prod', 'pre_prod', 'qa', 'test', 'dev', 'sandbox'];
@@ -1144,7 +1122,7 @@ export default function InterfaceMapPage() {
                           )}
                         </Box>
 
-                        <Box sx={{ mt: 1 }}>
+                        {!summary.isLoading && <Box sx={{ mt: 1 }}>
                           <Button
                             variant="contained"
                             size="small"
@@ -1152,7 +1130,7 @@ export default function InterfaceMapPage() {
                           >
                             {t('pages.interfaceMap.openApplication')}
                           </Button>
-                        </Box>
+                        </Box>}
                       </Stack>
                     );
                   })()}

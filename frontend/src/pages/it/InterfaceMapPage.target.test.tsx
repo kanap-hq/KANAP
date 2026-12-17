@@ -120,6 +120,24 @@ const refusal = { response: { status: 400, data: { code: 'INTERFACE_QUERY_INVALI
 describe('InterfaceMapPage, business view of the interface model', () => {
   beforeEach(() => { get.mockReset(); flag.on = true; });
 
+  it('checks access to servers for all deployments of a business node each time its panel opens', async () => {
+    let allowed = true;
+    renderPage('/it/interface-map', () => THREE, async () => {
+      if (!allowed) throw { response: { status: 403, data: { code: 'MODULE_RIGHT_REQUIRED' } } };
+      return { id: HUB_A, name: 'Hub A', assigned_servers: [{ id: LAB, name: 'Restricted server', environment: 'prod' }] };
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Hub A' }));
+    await screen.findByText('Restricted server');
+    expect(get).toHaveBeenCalledWith(`/applications/${HUB_A}/map-summary`, { params: { view: 'usages' }, signal: expect.any(AbortSignal) });
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.close' }));
+    allowed = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Hub A' }));
+    expect(document.body).not.toHaveTextContent('Restricted server');
+    await waitFor(() => expect(get.mock.calls.filter(([url]) => url.endsWith('/map-summary'))).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByText('pages.maps.loadingDetails')).toBeNull());
+    expect(document.body).not.toHaveTextContent('Restricted server');
+  });
+
   it('asks for the instances of Prod by default, with the usage view and without the technical part', async () => {
     renderPage('/it/interface-map', () => THREE);
     await waitFor(() => expect(pairs()).toHaveLength(3));
@@ -395,6 +413,15 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
     expect(screen.getAllByRole('button', { name: 'INT-1 · Movements' })).toHaveLength(10);
   });
 
+  it('checks access again when two successive technical links belong to the same interface', async () => {
+    renderPage('/it/interface-map', answer, () => ({ items: [], withheld: 'infrastructure' }));
+    await showTechnical();
+    fireEvent.click(screen.getByRole('button', { name: `${D_HUB}>${D_NORTH}` }));
+    await screen.findByText('pages.interfaceMap.technical.connectionsWithheld');
+    fireEvent.click(screen.getByRole('button', { name: `${D_HUB}>${D_SOUTH}` }));
+    await waitFor(() => expect(linkCalls()).toHaveLength(2));
+  });
+
   it('says connections withheld or failed, never none', async () => {
     renderPage('/it/interface-map', answer, () => ({ items: [], withheld: 'infrastructure' }));
     await showTechnical();
@@ -419,7 +446,7 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
     await showTechnical();
     fireEvent.click(screen.getByRole('button', { name: 'Hub A' }));
     expect(await screen.findByText('pages.interfaceMap.technical.serversWithheld')).toBeVisible();
-    expect(get).toHaveBeenCalledWith(`/applications/${HUB_A}/map-summary`, { params: { view: 'usages', app_instance_id: D_HUB } });
+    expect(get).toHaveBeenCalledWith(`/applications/${HUB_A}/map-summary`, { params: { view: 'usages', app_instance_id: D_HUB }, signal: expect.any(AbortSignal) });
     expect(screen.getByText('pages.interfaceMap.technical.roles {"value":"it:workspace.interface.flow.middleware"}')).toBeVisible();
     expect(screen.getByText('pages.interfaceMap.technical.internal')).toBeVisible();
     expect(screen.getByText('it:enums.legType.transform {"defaultValue":"transform"}')).toBeVisible();

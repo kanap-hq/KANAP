@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n';
 import { AuthProvider, useAuth } from './AuthContext';
+import { useInterfaceQuery } from './useInterfaceQuery';
 import { getAccessToken, setAccessToken } from './accessTokenStore';
 import { bumpSessionGeneration } from '../api';
 import ProtectedRoute from '../components/ProtectedRoute';
@@ -220,6 +221,43 @@ describe('AuthProvider and ProtectedRoute', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('discards active interface reads on a role change, preserving unrelated data and drafts on ordinary refreshes', async () => {
+    storeSession();
+    http.refreshPost.mockResolvedValueOnce(freshTokens);
+    const claims = { isGlobalAdmin: false, isBillingAdmin: false, permissions: { infrastructure: 'reader', applications: 'member' } };
+    const profile = { ...me.data.profile, roles: [{ id: 'ops', name: 'Operations' }] };
+    http.instance.get.mockResolvedValue({ data: { ...me.data, profile, claims } });
+    const read = vi.fn().mockResolvedValueOnce('Private network').mockImplementation(() => new Promise(() => {}));
+    function AccessPanel() {
+      const { hasLevel } = useAuth();
+      const links = useInterfaceQuery<string>({ queryKey: ['links'], queryFn: read, enabled: hasLevel('applications', 'reader') });
+      return <><input aria-label="Draft" /><span>{links.data}</span></>;
+    }
+    const client = new QueryClient();
+    client.setQueryData(['other'], 'Unrelated');
+    render(<QueryClientProvider client={client}><AuthProvider><AccessPanel /></AuthProvider></QueryClientProvider>);
+    await advance();
+    await advance(50);
+    expect(screen.getByText('Private network')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Draft'), { target: { value: 'Unsaved' } });
+    http.instance.get.mockResolvedValue({ data: { ...me.data, profile: { ...profile, roles: [{ id: 'ops', name: 'New name' }] },
+      claims: { ...claims, permissions: { applications: 'member', infrastructure: 'reader' } } } });
+    act(() => setAccessToken('refresh-1', Date.now() + 900_000));
+    await advance();
+    await advance(50);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Private network')).toBeInTheDocument();
+    expect(screen.getByLabelText('Draft')).toHaveValue('Unsaved');
+    http.instance.get.mockResolvedValue({ data: { ...me.data, claims: { ...claims, permissions: { applications: 'member' } } } });
+    act(() => setAccessToken('refresh-2', Date.now() + 900_000));
+    await advance();
+    await advance(50);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(client.getQueryData(['links'])).toBeUndefined();
+    expect(screen.queryByText('Private network')).toBeNull();
+    expect(client.getQueryData(['other'])).toBe('Unrelated');
   });
 
   describe('server unreachable at load', () => {

@@ -47,6 +47,19 @@ type Profile = {
   has_password?: boolean;
 };
 
+// A Business Contributor's scope can change on reassignment even at the same module level.
+function interfaceAccess(profile?: Profile, claims?: Claims) {
+  if (claims?.isGlobalAdmin || claims?.isPlatformAdmin) return 'admin';
+  const roles = profile?.roles ?? [];
+  const contributor = [profile?.role, ...roles.map(({ name }) => name)]
+    .some((name) => name?.trim().toLowerCase() === 'business contributor');
+  // Another role can lift the participation restriction. A display-name change cannot.
+  return JSON.stringify([
+    claims?.permissions?.applications, claims?.permissions?.infrastructure,
+    contributor ? roles.map(({ id }) => id).sort() : null,
+  ]);
+}
+
 type Subscription = {
   plan_name?: string | null;
   seat_limit?: number | null;
@@ -182,6 +195,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [dataAccess, setDataAccess] = useState<DataAccessProfile | null>(null);
   // The user whose state this tab holds: another user behind a new token drops it.
   const stateUserIdRef = useRef<string | null>(null);
+  const interfaceAccessRef = useRef<string | null>(null);
 
   const clearRateLimited = useCallback(() => {
     rateLimitedInARowRef.current = 0;
@@ -190,6 +204,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const clearUserState = useCallback(() => {
     stateUserIdRef.current = null;
+    interfaceAccessRef.current = null;
     clearUserClientState(queryClient);
   }, [queryClient]);
 
@@ -239,7 +254,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const userId: string | null = res.data?.profile?.id ?? null;
       // Signed in as someone else meanwhile (another tab shares the session cookie).
       if (userId && stateUserIdRef.current && stateUserIdRef.current !== userId) clearUserState();
-      if (userId) stateUserIdRef.current = userId;
+      if (userId) {
+        const access = interfaceAccess(res.data.profile, res.data.claims);
+        if (stateUserIdRef.current === userId && interfaceAccessRef.current !== access) {
+          void queryClient.resetQueries({ predicate: (query) => query.meta?.interfaceAccess === true });
+        }
+        interfaceAccessRef.current = access;
+        stateUserIdRef.current = userId;
+      }
       setProfile(res.data?.profile ?? null);
       setClaims(res.data?.claims ?? null);
       setSubscription(res.data?.subscription ?? null);
@@ -250,7 +272,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // unreachable server keeps it.
       if (e?.response?.status === 401 && !getAccessToken()) logout();
     }
-  }, [token, logout, clearUserState]);
+  }, [token, logout, clearUserState, queryClient]);
 
   const refreshAccessTokenInternal = useCallback(async (legacyRefreshToken?: string): Promise<RefreshStatus> => {
     if (isIdleExpired()) {

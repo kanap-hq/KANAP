@@ -108,7 +108,7 @@ function renderTab(canManage = true, mode: Mode = {}) {
   );
   const result = render(tree());
   /** Draws again what the change hook now shows (a mocked confirmation sets no state of the screen). */
-  return { ...result, again: () => result.rerender(tree()) };
+  return { ...result, client, again: () => result.rerender(tree()) };
 }
 
 const noUuid = () => expect(document.body.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
@@ -295,8 +295,9 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
     noUuid();
   });
 
-  it('adds an existing connection chosen by the person, those already linked left out', async () => {
-    renderTab();
+  it('adds an existing connection and clears the named preview if access is withdrawn', async () => {
+    const mode: Mode = {};
+    const { client } = renderTab(true, mode);
     await openMenu('Actions on Extract · Prod · Nord', 'View');
     const view = await screen.findByRole('dialog', { name: 'Extract · Prod · Nord' });
     await within(view).findByText('MPLS Sud');
@@ -312,6 +313,10 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
     expect(change.requestPreview).toHaveBeenCalledWith(sent);
     const window = await topDialog('Add a network connection');
     expect(within(window).getByText('The link to Fibre Ouest is added for every binding that uses this configuration.')).toBeInTheDocument();
+    mode.links = 'withheld';
+    await act(async () => { await client.invalidateQueries({ predicate: (query) => query.queryKey[1] === 'links' }); });
+    await waitFor(() => expect(document.body).not.toHaveTextContent('Fibre Ouest'));
+    expect(document.body).not.toHaveTextContent('MPLS Sud');
   });
 
   it('says why the connections are not listed: withheld without Infrastructure, or still read, never none', async () => {
