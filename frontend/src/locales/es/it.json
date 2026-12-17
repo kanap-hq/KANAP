@@ -3485,6 +3485,14 @@
           "otherDeployment": "otro despliegue",
           "otherApplication": "otra aplicación",
           "lifecycleKept": "La instancia {{name}} conserva su ciclo de vida ({{lifecycle}}).",
+          "promote": {
+            "title": "Compartir esta configuración",
+            "saveFirst": "Guarde los cambios antes de compartir o sustituir esta configuración.",
+            "keeps": "La nueva configuración compartida de {{name}} conserva los despliegues, los valores y el estado de este enlace.",
+            "links_one": "Se transfiere {{count}} vínculo con una conexión de red a la configuración compartida.",
+            "links_other": "Se transfieren {{count}} vínculos con conexiones de red a la configuración compartida.",
+            "refused": "Sus permisos no le permiten compartir esta configuración."
+          },
           "attach": {
             "compared": "Valores del enlace → valores de la configuración:",
             "same": "El enlace ya tiene los valores de esta configuración.",

@@ -151,10 +151,11 @@ export default function SharedConfigLinks({ bindingId, owner = 'shared_config', 
  * A refusal is said in the screen's words; a binding or link gone meanwhile reads the interface again (`onGone`):
  * the cell's window closes once the read no longer holds its binding as it was.
  */
-export function BindingLinks({ bindingId, onGone }: { bindingId: string; onGone: () => void }) {
+export function BindingLinks({ bindingId, onGone, busy, setBusy }: {
+  bindingId: string; onGone: () => void; busy: boolean; setBusy: (busy: boolean) => void;
+}) {
   const { t } = useTranslation(['it', 'common']);
   const queryClient = useQueryClient();
-  const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const write = async (run: () => Promise<unknown>) => {
     setBusy(true);

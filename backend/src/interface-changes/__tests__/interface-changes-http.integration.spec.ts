@@ -242,6 +242,27 @@ async function publicPatch(notes: string) {
   assert.deepEqual([patch.body.id, patch.body.env_notes], [w.binding, notes]);
 }
 
+async function promoteBinding() {
+  const promote = { operation: 'promote_binding', interface_binding_id: w.binding };
+  const path = '/interfaces/changes/';
+  const before = await counts(w.tenantId);
+  for (const action of ['preview', 'apply']) {
+    for (const who of [w.reader, w.restricted]) {
+      expectAnswer(await call('POST', path + action, who, command(promote)), 403, null, 'a reader or a restricted contributor');
+    }
+    expectAnswer(await call('POST', path + action, w.stranger, command(promote)), 404, 'INTERFACE_BINDING_NOT_FOUND', 'another workspace');
+    expectAnswer(await call('POST', path + action, w.member, command({ ...promote, status: 'active' })), 400, 'INTERFACE_COMMAND_INVALID', 'only a binding id');
+  }
+  assert.deepEqual(await counts(w.tenantId), before);
+  const shared = await confirmed(w.member, { operation: 'promote_leg', interface_leg_id: w.route.extract.interface_leg_id });
+  expectAnswer(shared, 200, null, 'share the extraction');
+  expectAnswer(await call('POST', path + 'apply', w.member, command(promote)), 409, 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED', 'confirmation needed');
+  const done = await confirmed(w.member, promote);
+  expectAnswer(done, 200, null, 'share a configuration without Infrastructure access');
+  assert.equal(done.body.creates[0].table, 'interface_shared_configs');
+  assert.deepEqual(done.body.updates, [{ table: 'interface_bindings', id: w.binding }]);
+}
+
 async function closed() {
   assert.equal(Features.INTERFACE_TARGET_MODEL, false, 'off by default');
   const before = await counts(w.tenantId);
@@ -252,6 +273,8 @@ async function closed() {
       assert.equal(res.body.feature, 'interfaceTargetModel');
     }
   }
+  expectAnswer(await call('POST', '/interfaces/changes/preview', w.member, command({ operation: 'promote_binding', interface_binding_id: w.binding })),
+    403, 'FEATURE_DISABLED', 'binding promotion disabled');
   assert.deepEqual(await counts(w.tenantId), before, 'a closed route writes nothing');
   const off = await publicReads();
   const on = await withTargetModel(true, publicReads);
@@ -548,6 +571,7 @@ async function run() {
       ['open: another workspace finds nothing', () => withTargetModel(true, otherWorkspace)],
       ['open: the instance routes', () => withTargetModel(true, instanceRoutes)],
       ['open: a series, replayed by its key', () => withTargetModel(true, series)],
+      ['open: share a private binding, rights and confirmation', () => withTargetModel(true, promoteBinding)],
     ];
     for (const [name, scenario] of scenarios) {
       await scenario();

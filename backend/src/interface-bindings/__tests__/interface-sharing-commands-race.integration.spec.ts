@@ -498,6 +498,26 @@ async function promotionAgainstBinding() {
   });
 }
 
+async function simultaneousBindingPromotions() {
+  await withRace('binding-promotion', async (race) => {
+    const { actor } = await seedActor(race);
+    const w = await world(race, actor);
+    await attachLegC(race, actor, w);
+    const command = { operation: 'promote_binding', interface_binding_id: w.cells.c };
+    const { fingerprint } = await preview(race, actor, command);
+    const secondRef = randomUUID();
+    const [first, second] = await race2(race, 'same binding twice', interfacesLock,
+      share(actor, command, fingerprint), share(actor, command, fingerprint, secondRef));
+    assertSucceeded(first, 'the first promotion');
+    const stale = refused(second, 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'the second promotion');
+    assert.equal(stale.preview.blockers[0].code, 'INTERFACE_SHARING_BINDING_SHARED');
+    assert.deepEqual(await historyOf(race, secondRef), []);
+    const configs = await race.read('SELECT id FROM interface_shared_configs WHERE tenant_id = $1 AND shared_leg_id = $2', [race.tenantId, w.definition]);
+    assert.equal(configs.length, 2, 'the original configuration and one new configuration');
+    await assertConsistent(race);
+  });
+}
+
 void runRaceSpecs('interface-sharing-commands-race', [
   ['1. a third INT attaches its leg during a change for all of the definition, in both orders', legUpdateAgainstAttachment],
   ['2. a third INT attaches its binding during a change for all of the configuration (replacement), in both orders', configUpdateAgainstAttachment],
@@ -505,5 +525,6 @@ void runRaceSpecs('interface-sharing-commands-race', [
   ['4. two detachments of the last two usages: the configuration survives, then is deleted', lastUsagesDetached],
   ['5. a leg made independent and a binding attached from two INTs of one definition: no deadlock', oppositeEntries],
   ['6. a deployment of a configuration moved between the preview and the confirmation of an attachment', deploymentMoves],
+  ['two confirmations to share the same private binding', simultaneousBindingPromotions],
   ['7. a promotion against a private binding added to the same leg', promotionAgainstBinding],
 ]);

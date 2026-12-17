@@ -18,10 +18,8 @@ const LABELS: Record<string, string> = { active: 'Active', scheduled: 'Scheduled
 vi.mock('../../../../hooks/useItOpsEnumOptions', () => ({
   default: () => ({ byField: { lifecycleStatus: [{ code: 'active', label: 'Active' }] }, labelFor: (_field: string, code?: string | null) => LABELS[code ?? ''] ?? '' }),
 }));
-vi.mock('../../../../components/interface-changes/useInterfaceChange', () => ({
-  useInterfaceChange: () => ({ open: false, preview: null, loading: false, applying: false, changed: false, blockers: [], error: null,
-    requestPreview: vi.fn(), apply: vi.fn(), confirm: vi.fn(), close: vi.fn() }),
-}));
+const changes = vi.fn();
+vi.mock('../../../../api/client', () => ({ api: { post: (...args: unknown[]) => changes(...args) } }));
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 // The read gives each leg its effective model: the half-interface's for the shared extraction.
@@ -86,7 +84,7 @@ function renderTab(canManage = true) {
     if (url === '/connections') {
       return Promise.resolve({ data: { items: [link(62, 61, 'VPN Nord', 'binding').connection, { id: id(64), name: 'Fibre Ouest', connection_reference: 'CON-2' }], total: 2 } });
     }
-    return Promise.resolve({ data: read });
+    return Promise.resolve(read).then((data) => ({ data }));
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
   return render(
@@ -115,9 +113,179 @@ describe('the window of an instance cell', () => {
     interfaceLinks = [usageLink(62, 'VPN Nord', [22]), usageLink(63, 'MPLS Sud', [24], 'shared_config')];
     get.mockReset();
     post.mockReset();
+    changes.mockReset();
     remove.mockReset();
   });
   afterEach(cleanup);
+
+  const share = 'Share this configuration';
+  const command = { operation: 'promote_binding', interface_binding_id: id(21) };
+  const preview = (fingerprint: string, links: number) => ({
+    command, fingerprint, requires_confirmation: true, blockers: [], differences: [], losses: [], gaps: [], links_to_check: [],
+    creates: [{ table: 'interface_shared_configs', id: `new:${id(21)}` }], removes: [],
+    updates: [{ table: 'interface_bindings', id: id(21) },
+      ...Array.from({ length: links }, (_, n) => ({ table: 'interface_connection_links', id: id(80 + n) }))],
+    scope: { interface_ids: [READ.id], interface_instances: [{ id: id(1), interface_id: READ.id, environment: 'prod' }],
+      environments: ['prod'], interface_count: 1, interface_instance_count: 1, environment_count: 1 },
+  });
+
+  it('previews the saved private cell on a shared leg even when no configuration exists, and cancels without writing', async () => {
+    links = 'withheld';
+    renderTab();
+    const cell = await openCell('Extract · Prod · Nord');
+    expect(await within(cell).findByText('No compatible shared configuration.')).toBeInTheDocument();
+    const button = within(cell).getByRole('button', { name: share });
+    const input = within(cell).getAllByRole('textbox')[0];
+    fireEvent.change(input, { target: { value: 'New endpoint' } });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(changes).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: '' } });
+    expect(button).toBeEnabled();
+    changes.mockResolvedValueOnce(preview('first', 1));
+    fireEvent.click(button);
+    const dialog = await screen.findByRole('dialog', { name: share });
+    expect(await within(dialog).findByText('1 network connection link moves to the shared configuration.')).toBeInTheDocument();
+    expect(within(dialog).getByText(/configuration of Movements/)).toBeInTheDocument();
+    expect(await within(dialog).findByText('Orders')).toBeInTheDocument();
+    expect(within(dialog).getByText('Nord · Prod')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Sud|00000000-/)).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: share })).toBeNull());
+    expect(button).toBeEnabled();
+    expect(changes.mock.calls.map(([url, body]) => [url, body])).toEqual([['/interfaces/changes/preview', { command }]]);
+  });
+
+  it('waits for a private link to finish saving before allowing promotion', async () => {
+    renderTab();
+    const cell = await openCell('Extract · Prod · Nord');
+    let finish!: () => void;
+    post.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
+    const promote = within(cell).getByRole('button', { name: share });
+    fireEvent.click(await within(cell).findByRole('button', { name: 'Add' }));
+    const add = await screen.findByRole('dialog', { name: 'Add a network connection' });
+    fireEvent.click(await within(add).findByText('Fibre Ouest · CON-2'));
+    fireEvent.click(within(add).getByRole('button', { name: 'Continue' }));
+    expect(promote).toBeDisabled();
+    finish();
+    await waitFor(() => expect(promote).toBeEnabled());
+  });
+
+  it('names the current definition, deployments, interface and instance even when they changed before the first preview', async () => {
+    renderTab();
+    const cell = await openCell('Extract · Prod · Nord');
+    read = {
+      ...READ, name: 'Results', legs: [{ ...LEGS[0], shared_leg_id: id(72), shared_leg_name: 'Nightly' }, LEGS[1]],
+      instances: [instance(1, 'East', [usage(21, 1, 0, { source_deployment: { ...deployment(125), name: 'On site' } })])],
+    };
+    changes.mockResolvedValueOnce(preview('first', 0));
+    fireEvent.click(within(cell).getByRole('button', { name: share }));
+    const dialog = await screen.findByRole('dialog', { name: share });
+    expect(await within(dialog).findByText(/configuration of Nightly/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/On site/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Results')).toBeInTheDocument();
+    expect(within(dialog).getByText('Extract · Prod · East')).toBeInTheDocument();
+    expect(within(dialog).getByText('East · Prod')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Nord|Movements|Orders/)).toBeNull();
+  });
+
+  it('keeps confirmation disabled if the fresh read fails', async () => {
+    renderTab();
+    const cell = await openCell('Extract · Prod · Nord');
+    get.mockImplementationOnce(() => Promise.reject(new Error('down')));
+    changes.mockResolvedValueOnce(preview('first', 0));
+    fireEvent.click(within(cell).getByRole('button', { name: share }));
+    const dialog = await screen.findByRole('dialog', { name: share });
+    expect(await within(dialog).findByText(/interfaces this change reaches could not be read/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Share' })).toBeDisabled();
+    expect(within(dialog).queryByText(/Nord|Movements|Orders/)).toBeNull();
+  });
+
+  it('requires the refreshed preview after a concurrent write, submits its fingerprint and rereads the cell and its links', async () => {
+    renderTab();
+    const cell = await openCell('Extract · Prod · Nord');
+    changes.mockResolvedValueOnce(preview('first', 0))
+      .mockRejectedValueOnce({ response: { status: 409, data: { code: 'INTERFACE_CHANGE_PREVIEW_CHANGED', preview: preview('second', 2) } } })
+      .mockResolvedValueOnce({ creates: [], updates: [], removes: [] });
+    fireEvent.click(within(cell).getByRole('button', { name: share }));
+    const dialog = await screen.findByRole('dialog', { name: share });
+    const confirm = within(dialog).getByRole('button', { name: 'Share' });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    let finish!: (data: object) => void;
+    read = new Promise<object>((resolve) => { finish = resolve; });
+    fireEvent.click(confirm);
+    expect(await within(dialog).findByText(/situation changed/)).toBeInTheDocument();
+    expect(confirm).toBeDisabled();
+    expect(within(dialog).queryByText(/Nord|Movements|Orders/)).toBeNull();
+    fireEvent.click(confirm);
+    expect(changes).toHaveBeenCalledTimes(2);
+    finish({
+      ...READ, legs: [{ ...LEGS[0], shared_leg_id: id(74), shared_leg_name: 'Returns' }, LEGS[1]],
+      instances: [instance(2, '', []), instance(1, '', [usage(21, 1, 0, { target_deployment: { ...deployment(225), name: 'Remote' } })])],
+    });
+    expect(await within(dialog).findByText('2 network connection links move to the shared configuration.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Extract · Prod · No name 2')).toBeInTheDocument();
+    expect(within(dialog).getByText('No name 2 · Prod')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Remote/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/configuration of Returns/)).toBeInTheDocument();
+    expect(confirm).toBeEnabled();
+    expect(changes).toHaveBeenCalledTimes(2);
+    const before = interfaceReads();
+    const reads = calls('/connection-links').length;
+    fireEvent.click(confirm);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(interfaceReads()).toBeGreaterThan(before));
+    expect(calls('/connection-links').length).toBeGreaterThan(reads);
+    expect(changes.mock.calls.map(([url, body]) => [url, body])).toEqual([
+      ['/interfaces/changes/preview', { command }],
+      ['/interfaces/changes/apply', { command, fingerprint: 'first' }],
+      ['/interfaces/changes/apply', { command, fingerprint: 'second' }],
+    ]);
+  });
+
+  it.each(['blocked', 'forbidden'])('rereads after a %s promotion and prevents confirmation', async (kind) => {
+    renderTab();
+    const cell = await openCell('Extract · Prod · Nord');
+    const before = interfaceReads();
+    if (kind === 'blocked') changes.mockResolvedValueOnce({ ...preview('f', 0),
+      blockers: [{ code: 'INTERFACE_SHARING_BINDING_SHARED', message: 'Server text', params: {} }] });
+    else changes.mockRejectedValueOnce({ response: { status: 403, data: { code: 'MODULE_RIGHT_REQUIRED', message: 'Server text' } } });
+    fireEvent.click(within(cell).getByRole('button', { name: share }));
+    const dialog = await screen.findByRole('dialog', { name: share });
+    expect(await within(dialog).findByText(kind === 'blocked' ? /already uses a shared configuration/ : /access does not allow sharing/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Server text|00000000-/)).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Share' })).toBeDisabled();
+    await waitFor(() => expect(interfaceReads()).toBeGreaterThan(before));
+  });
+
+  it('drops the preview and reads the interface again when access is refused at confirmation', async () => {
+    renderTab();
+    const cell = await openCell('Extract · Prod · Nord');
+    changes.mockResolvedValueOnce(preview('first', 1))
+      .mockRejectedValueOnce({ response: { status: 403, data: { code: 'MODULE_RIGHT_REQUIRED', message: 'Server text' } } });
+    fireEvent.click(within(cell).getByRole('button', { name: share }));
+    const dialog = await screen.findByRole('dialog', { name: share });
+    const confirm = within(dialog).getByRole('button', { name: 'Share' });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    const before = interfaceReads();
+    fireEvent.click(confirm);
+    expect(await within(dialog).findByText(/access does not allow sharing/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/configuration of Movements/)).toBeNull();
+    expect(confirm).toBeDisabled();
+    await waitFor(() => expect(interfaceReads()).toBeGreaterThan(before));
+  });
+
+  it('offers no promotion to readers or on a private leg or an already shared cell', async () => {
+    renderTab(false);
+    expect(within(await openCell('Extract · Prod · Nord', 'View')).queryByRole('button', { name: share })).toBeNull();
+    cleanup();
+    renderTab();
+    expect(within(await openCell('Load · Prod · Nord')).queryByRole('button', { name: share })).toBeNull();
+    cleanup();
+    renderTab();
+    expect(within(await openCell('Extract · Prod · Sud', 'View')).queryByRole('button', { name: share })).toBeNull();
+    expect(changes).not.toHaveBeenCalled();
+  });
 
   it('marks a cell outside the rule with an icon naming its side, in columns, in rows and in its window', async () => {
     renderTab();

@@ -152,7 +152,9 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
   it('lets an empty cell use a configuration chosen in its list, nothing chosen for the person even alone, and sends the cell by instance and leg', async () => {
     renderTab();
     fireEvent.click(await screen.findByRole('button', { name: 'Add a binding: Extract · Prod · Sud' }));
-    const list = await chooser(await screen.findByRole('dialog', { name: 'Extract · Prod · Sud' }));
+    const empty = await screen.findByRole('dialog', { name: 'Extract · Prod · Sud' });
+    expect(within(empty).queryByRole('button', { name: 'Share this configuration' })).toBeNull();
+    const list = await chooser(empty);
     expect(calls('/binding-deployments').map(([, config]) => config.params)).toContainEqual({
       interface_leg_id: id(11), environment: 'prod', interface_instance_id: id(2), source_environment: 'all', target_environment: 'all' });
     expect(within(list).getByText('In Prod')).toBeInTheDocument();
