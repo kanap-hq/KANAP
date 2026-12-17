@@ -1,9 +1,11 @@
 // @database-spec
+// @throwaway-db-spec
 import 'dotenv/config';
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { QueryRunner } from 'typeorm';
+import { assertThrowawayConnection, assertThrowawayDatabase } from '../../common/__tests__/throwaway-database';
 import dataSource from '../../data-source';
 import { InterfaceInstances1856600000000 } from '../1856600000000-interface-instances';
 import { InterfaceInstancesRequired1856610000000 } from '../1856610000000-interface-instances-required';
@@ -297,6 +299,10 @@ async function testCutover(runner: QueryRunner) {
   const foreign = await one(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment,
     source_instance_id, target_instance_id) VALUES ($1,$2,$3,'prod',$4,$5)`, b.via, b.extract, a.sourceDeployment, a.hubDeployment);
   await runner.query(PRIVATE_LINK, [a.tenantId, foreign, a.network]);
+  const isolated = await one(`INSERT INTO connections (tenant_id, name, topology, risk_mode)
+    VALUES ($1,'Only orphan','server_to_server','derived')`);
+  await runner.query(PRIVATE_LINK, [a.tenantId, foreign, isolated]);
+  await runner.query("UPDATE connections SET risk_mode = 'derived' WHERE tenant_id = $1 AND id = $2", [a.tenantId, a.network]);
   // A row inserted by this transaction is checked again on any update: keep the orphan on a placed binding.
   await runner.query('UPDATE interface_bindings SET source_instance_id = $3 WHERE tenant_id = $1 AND id = $2',
     [a.tenantId, held, b.sourceDeployment]);
@@ -318,9 +324,9 @@ async function testCutover(runner: QueryRunner) {
   };
   const before = { audit: await audit(), b: await identities(runner, b), a: await snapshot(runner, a) };
   const lines = await replay(runner, cutover);
-  assert.deepEqual(logged(lines, gone.tenantId), ['removed {"missing_tenant":3,"missing_interface":0,"network_links":2}']);
+  assert.deepEqual(logged(lines, gone.tenantId), ['removed {"missing_tenant":3,"missing_interface":0,"network_links":2,"manual_risk":0}']);
   assert.deepEqual(logged(lines, a.tenantId), [
-    'removed {"missing_tenant":0,"missing_interface":1,"network_links":1}',
+    'removed {"missing_tenant":0,"missing_interface":1,"network_links":2,"manual_risk":1}',
     '{"joined_oldest":1,"joined_later":1,"parents_created":1,"empty_parents_removed":1,"empty_parents_kept":2}',
     'fk_interface_bindings_source NOT VALID, retained 1 orphan reference(s)',
   ]);
@@ -335,6 +341,9 @@ async function testCutover(runner: QueryRunner) {
 
   // The healthy bindings stay as they were, each in its parent. The orphan never joins B's interface.
   const after = await snapshot(runner, a);
+  assert.deepEqual(await runner.query(`SELECT risk_mode FROM connections
+    WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id = $3`, [a.tenantId, [a.network, isolated], isolated]),
+  [{ risk_mode: 'derived' }, { risk_mode: 'manual' }]);
   assert.deepEqual(after, { ...before.a, bindings: before.a.bindings.filter((row: { id: string }) => row.id !== foreign),
     links: before.a.links.filter((row: { interface_binding_id: string }) => row.interface_binding_id !== foreign) });
   const parentOf = new Map((await runner.query('SELECT id, interface_instance_id FROM interface_bindings WHERE tenant_id = $1',
@@ -370,14 +379,43 @@ async function testCutover(runner: QueryRunner) {
   [a.tenantId, a.via, a.transform, a.hubDeployment, a.hubDeployment], '23502');
 }
 
+async function repeatedLegs(runner: QueryRunner) {
+  await runner.query('ALTER TABLE interface_bindings ALTER COLUMN interface_instance_id DROP NOT NULL');
+  const worlds: World[] = [];
+  for (const existing of [0, 1, 2]) {
+    const w = await seed(runner, { legacy: true });
+    worlds.push(w);
+    await runner.query(`INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle)
+      SELECT $1, $2, 'prod', 'active' FROM generate_series(1, $3::int)`, [w.tenantId, w.via, existing]);
+    await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, environment, interface_leg_id,
+        source_instance_id, target_instance_id)
+      SELECT tenant_id, interface_id, environment, interface_leg_id, source_instance_id, target_instance_id
+        FROM interface_bindings CROSS JOIN generate_series(1, 2)
+       WHERE tenant_id = $1 AND interface_id = $2`, [w.tenantId, w.via]);
+  }
+  await replay(runner, cutover);
+  for (const w of worlds) {
+    await setTenant(runner, w.tenantId);
+    const paths = await runner.query(`SELECT count(DISTINCT interface_leg_id)::int AS legs FROM interface_bindings
+      WHERE tenant_id = $1 AND interface_id = $2 GROUP BY interface_instance_id`, [w.tenantId, w.via]);
+    assert.deepEqual(paths, [{ legs: 2 }, { legs: 2 }, { legs: 2 }]);
+  }
+}
+
 async function main() {
+  const spec = 'interface-instances-migration';
+  assertThrowawayDatabase(spec);
   await dataSource.initialize();
+  await assertThrowawayConnection(dataSource, spec);
   const runner = dataSource.createQueryRunner();
   await runner.startTransaction();
   try {
+    // A previous spec may already have populated parallel paths or shared cells.
+    await runner.query('TRUNCATE interface_connection_links, interface_bindings, interface_mapping_rules, interface_legs');
     await testUpgrade(runner);
     await orphanedRestrictionsAndMappings(runner);
     await testCutover(runner);
+    await repeatedLegs(runner);
   } finally {
     await runner.rollbackTransaction();
     await runner.release();

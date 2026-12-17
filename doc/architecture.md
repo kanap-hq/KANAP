@@ -479,11 +479,14 @@ intact. The log gives per-tenant counts of anomalies. Unresolvable historical
 references remain under `NOT VALID` composite keys until a clean replay can validate
 them.
 
-Migration `1856610000000` completes the cutover. It replays that reconciliation, then
+Drain older writers before running migration `1856610000000`. It takes exclusive
+locks on the 19 tables of the interface model until commit. It replays that reconciliation, then
 repairs what remains. A binding of a missing tenant, or whose interface is not in its
-tenant, cannot have a path: it is deleted with its private network links. Any other
+tenant, cannot have a path. The migration removes it and its private network links.
+Connections losing their last link revert to manual risk. Any other
 unassigned binding joins the oldest path of its interface and environment
-(`created_at, id`) whose cell is free, else a path created for it. A path without
+(`created_at, id`) whose cell is free. Extra paths group the remaining
+bindings by occurrence of each leg within that interface and environment. A path without
 bindings is removed unless it has a name or a company restriction. The migration then
 requires `interface_instance_id`, drops the trigger
 `interface_bindings_legacy_environment` and `detach_legacy_interface_binding()`, and

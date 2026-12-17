@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import { reconcileInterfaceInstances } from '../common/interface-instance-backfill';
 import { withRlsDisabled } from '../common/migration-rls';
@@ -72,12 +71,25 @@ async function repairTenant(runner: QueryRunner, tenantId: string) {
      WHERE b.tenant_id = $1 AND b.interface_instance_id IS NULL
        AND (t.id IS NULL OR NOT EXISTS (SELECT 1 FROM interfaces i WHERE i.tenant_id = b.tenant_id AND i.id = b.interface_id))
      ORDER BY b.id`, [tenantId]);
-  const removed = { missing_tenant: 0, missing_interface: 0, network_links: 0 };
+  const removed = { missing_tenant: 0, missing_interface: 0, network_links: 0, manual_risk: 0 };
   if (orphans.length) {
     const ids = orphans.map((row) => row.id);
     const [links] = await runner.query(`WITH gone AS (
-        DELETE FROM interface_connection_links WHERE tenant_id = $1 AND interface_binding_id = ANY($2::uuid[]) RETURNING 1
-      ) SELECT count(*)::int AS n FROM gone`, [tenantId, ids]);
+        DELETE FROM interface_connection_links WHERE tenant_id = $1 AND interface_binding_id = ANY($2::uuid[]) RETURNING connection_id
+      ) SELECT count(*)::int AS n, array_agg(DISTINCT connection_id) AS connections FROM gone`, [tenantId, ids]);
+    if (links.n && !orphans[0].missing_tenant) {
+      // The connection update also refreshes this tenant's search index under RLS.
+      const [previous] = await runner.query("SELECT current_setting('app.current_tenant', true) AS tenant");
+      await runner.query("SELECT set_config('app.current_tenant', $1, true)", [tenantId]);
+      const [risk] = await runner.query(`WITH changed AS (
+          UPDATE connections c SET risk_mode = 'manual'
+           WHERE c.tenant_id = $1 AND c.id = ANY($2::uuid[]) AND c.risk_mode = 'derived'
+             AND NOT EXISTS (SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = $1 AND l.connection_id = c.id)
+          RETURNING 1
+        ) SELECT count(*)::int AS n FROM changed`, [tenantId, links.connections]);
+      removed.manual_risk = risk.n;
+      await runner.query("SELECT set_config('app.current_tenant', $1, true)", [previous.tenant ?? '']);
+    }
     const [bindings] = await runner.query(`WITH gone AS (
         DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND interface_instance_id IS NULL RETURNING 1
       ) SELECT count(*)::int AS n FROM gone`, [tenantId, ids]);
@@ -113,24 +125,24 @@ async function repairTenant(runner: QueryRunner, tenantId: string) {
     ) SELECT count(*) FILTER (WHERE rank = 1)::int AS joined_oldest,
              count(*) FILTER (WHERE rank > 1)::int AS joined_later FROM changed`, [tenantId]);
 
-  const left: Array<{ id: string; interface_id: string; environment: string }> = await runner.query(`
-    SELECT id, interface_id, environment FROM interface_bindings
-     WHERE tenant_id = $1 AND interface_instance_id IS NULL ORDER BY created_at, id`, [tenantId]);
-  const parentIds = left.map(() => randomUUID());
-  if (left.length) {
-    await runner.query(`
+  // Group overflow by occurrence so that distinct legs share the same new path.
+  const [overflow] = await runner.query(`
+    WITH remaining AS (
+      SELECT id, interface_id, environment,
+             row_number() OVER (PARTITION BY interface_id, environment, interface_leg_id ORDER BY created_at, id) AS n
+        FROM interface_bindings WHERE tenant_id = $1 AND interface_instance_id IS NULL
+    ), paths AS (
+      SELECT gen_random_uuid() AS id, interface_id, environment, n FROM remaining GROUP BY interface_id, environment, n
+    ), added AS (
       INSERT INTO interface_instances (id, tenant_id, interface_id, environment, lifecycle)
-      SELECT g.id, i.tenant_id, i.id, g.environment, i.lifecycle
-        FROM unnest($2::uuid[], $3::uuid[], $4::text[]) AS g(id, interface_id, environment)
-        JOIN interfaces i ON i.tenant_id = $1 AND i.id = g.interface_id`,
-    [tenantId, parentIds, left.map((row) => row.interface_id), left.map((row) => row.environment)]);
-    const [attached] = await runner.query(`WITH changed AS (
-        UPDATE interface_bindings b SET interface_instance_id = g.parent_id
-          FROM unnest($2::uuid[], $3::uuid[]) AS g(id, parent_id)
-         WHERE b.tenant_id = $1 AND b.id = g.id AND b.interface_instance_id IS NULL RETURNING 1
-      ) SELECT count(*)::int AS n FROM changed`, [tenantId, left.map((row) => row.id), parentIds]);
-    if (attached.n !== left.length) throw new Error(`Interface bindings changed during the migration in tenant ${tenantId}`);
-  }
+      SELECT p.id, i.tenant_id, i.id, p.environment, i.lifecycle
+        FROM paths p JOIN interfaces i ON i.tenant_id = $1 AND i.id = p.interface_id
+      RETURNING id
+    ), attached AS (
+      UPDATE interface_bindings b SET interface_instance_id = p.id
+        FROM remaining r JOIN paths p USING (interface_id, environment, n) JOIN added a ON a.id = p.id
+       WHERE b.tenant_id = $1 AND b.id = r.id RETURNING 1
+    ) SELECT (SELECT count(*)::int FROM added) AS parents_created, count(*)::int AS attached FROM attached`, [tenantId]);
 
   const [empty] = await runner.query(`
     WITH empty AS (
@@ -144,7 +156,7 @@ async function repairTenant(runner: QueryRunner, tenantId: string) {
     ) SELECT (SELECT count(*)::int FROM gone) AS empty_parents_removed,
              (SELECT count(*)::int FROM empty WHERE NOT technical) AS empty_parents_kept`, [tenantId]);
   // Parents someone named or restricted are counted with a repair, and never removed.
-  const repaired = { ...joined, parents_created: left.length, ...empty };
+  const repaired = { ...joined, parents_created: overflow.parents_created, ...empty };
   if (repaired.joined_oldest + repaired.joined_later + repaired.parents_created + repaired.empty_parents_removed > 0) {
     console.log(`${prefix} ${tenantId}: ${JSON.stringify(repaired)}`);
   }
@@ -176,6 +188,9 @@ async function validateKeys(runner: QueryRunner) {
                    JOIN pg_attribute a ON a.attrelid = k.confrelid AND a.attnum = u.attnum ORDER BY u.n) AS refs
       FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid JOIN pg_class p ON p.oid = k.confrelid
      WHERE k.contype = 'f' AND NOT k.convalidated AND c.relnamespace = 'public'::regnamespace AND c.relname = ANY($1)
+       AND p.relnamespace = c.relnamespace AND p.relname = ANY($1)
+       AND k.conkey[1] = (SELECT attnum FROM pg_attribute WHERE attrelid = c.oid AND attname = 'tenant_id')
+       AND k.confkey[1] = (SELECT attnum FROM pg_attribute WHERE attrelid = p.oid AND attname = 'tenant_id')
      ORDER BY k.conname`, [tables]);
   for (const key of keys) {
     const filled = key.columns.map((column) => `c.${ident(column)} IS NOT NULL`).join(' AND ');
