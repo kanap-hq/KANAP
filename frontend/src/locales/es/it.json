@@ -1025,6 +1025,8 @@
     "interfaceMap": {
       "unavailable": "Esta interfaz no está disponible.",
       "filtered": "Los filtros actuales ocultan {{ref}}.",
+      "bindingFiltered": "Los filtros actuales ocultan este enlace de {{ref}}.",
+      "bindingMissing": "Este enlace ya no está disponible en {{ref}}.",
       "noBindings": "{{ref}} todavía no tiene enlaces de entorno.",
       "title": "Mapa de interfaces",
       "company": "Empresa",

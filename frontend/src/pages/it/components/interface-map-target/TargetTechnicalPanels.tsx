@@ -40,7 +40,7 @@ function UsageCard({ usage, intf, values = true }: { usage: TargetMapUsage; intf
     <Box sx={boxSx}>
       <Button variant="text" size="small" disabled={!intf || !usage.interface_instance_id}
         onClick={() => intf && usage.interface_instance_id && navigate(instanceHref(intf, usage.interface_instance_id))}
-        sx={{ justifyContent: 'flex-start', textAlign: 'left', px: 0, minWidth: 0 }}>
+        sx={{ justifyContent: 'flex-start', textAlign: 'left', px: 0, minWidth: 0, height: 'auto' }}>
         {/* An interface the read does not name still has a button that says so. */}
         {intf ? [intf.interface_reference, intf.name].filter(Boolean).join(' · ') : t('pages.interfaceMap.unavailable')}
       </Button>

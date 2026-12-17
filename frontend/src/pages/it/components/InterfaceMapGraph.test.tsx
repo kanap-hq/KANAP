@@ -172,6 +172,34 @@ describe('InterfaceMapGraph framing', () => {
     expect(d3.zoomTransform(svg).k).toBeLessThan(0.1);
   });
 
+  it('zooms into a dense map on selection and returns to the frame unless the user zoomed', () => {
+    const props = { nodes: PAIR_NODES, links: PAIR_LINKS, parallelPaths: true };
+    const { container, rerender } = render(<InterfaceMapGraph {...props} />);
+    const svg = svgOf(container);
+    Object.defineProperty(svg.querySelector('g')!, 'getBBox', {
+      value: () => ({ x: -7200, y: 0, width: 14000, height: 500 }),
+    });
+    Object.defineProperty(svg.parentElement!, 'clientWidth', { configurable: true, value: 900 });
+    resize();
+    const initial = d3.zoomTransform(svg);
+    expect(initial.k).toBeLessThan(0.1);
+    rerender(<InterfaceMapGraph {...props} selectedLinkId="if-1" autoCenter={false} />);
+    expect(d3.zoomTransform(svg)).toEqual(initial);
+    rerender(<InterfaceMapGraph {...props} selectedLinkId="if-1" />);
+    const focus = d3.zoomTransform(svg);
+    expect(focus.k).toBeCloseTo(1);
+    rerender(<InterfaceMapGraph {...props} selectedLinkId="if-1" linkLabelMode="name" />);
+    expect(d3.zoomTransform(svg)).toEqual(focus);
+    rerender(<InterfaceMapGraph {...props} />);
+    expect(d3.zoomTransform(svg)).toEqual(initial);
+    rerender(<InterfaceMapGraph {...props} selectedLinkId="if-1" />);
+    fireEvent.wheel(svg, { deltaY: -100 });
+    const manual = d3.zoomTransform(svg);
+    expect(manual.k).toBeGreaterThan(focus.k);
+    rerender(<InterfaceMapGraph {...props} />);
+    expect(d3.zoomTransform(svg)).toEqual(manual);
+  });
+
   it('settles only once and keeps manual zoom on resize or label changes', () => {
     const { container, rerender } = render(<InterfaceMapGraph nodes={SPREAD_NODES} links={SPREAD_LINKS} frozen />);
     const svg = svgOf(container);
@@ -362,13 +390,98 @@ describe('InterfaceMapGraph link labels', () => {
     expect(labelOf(svgEl, 'l-name')).toBe('REF-9');
   });
 
+  it('connects each parallel path to the diamond and rectangle in either direction and centres its own label', () => {
+    const nodes = [makeNode('a', 'A'), makeNode('b', 'B', { isMiddleware: true, totalInterfaces: 15 })];
+    const links = Array.from({ length: 15 }, (_, i) =>
+      makeLink(String(i), i % 2 ? 'b' : 'a', i % 2 ? 'a' : 'b', { interfaceName: `Orders for site ${i}` }));
+    const select = vi.fn();
+    const props = { nodes, links, parallelPaths: true, selectedLinkId: '4', onSelectLink: select, autoCenter: false };
+    const { container, rerender } = render(<InterfaceMapGraph {...props} />);
+    const svg = svgOf(container);
+    const paths = Array.from(svg.querySelectorAll('path.visual'));
+    const hits = Array.from(svg.querySelectorAll('path.hit'));
+    expect(paths).toHaveLength(links.length);
+    expect(hits).toHaveLength(links.length);
+    const shape = () => paths.map(path => path.getAttribute('d'));
+    const before = shape();
+    const centres: Array<{ x: number; y: number }> = [];
+    paths.forEach((path, i) => {
+      const { source, target, __geom: geom } = (path as any).__data__;
+      const [x1, y1, ax, ay, bx, by, x2, y2] = before[i]!.slice(1).split(/ L|,/).map(Number);
+      for (const [node, x, y] of [[source, x1, y1], [target, x2, y2]]) {
+        const dx = Math.abs(x - node.x);
+        const dy = Math.abs(y - node.y);
+        if (node.isMiddleware) expect(dx + dy).toBeCloseTo(node.mwSize / Math.SQRT2);
+        else {
+          expect(Math.max(dx / 80, dy / 25)).toBeCloseTo(1);
+          expect(dx <= 72 || dy <= 17).toBe(true);
+        }
+      }
+      expect(geom.labelX).toBeCloseTo((ax + bx) / 2);
+      expect(geom.labelY).toBeCloseTo((ay + by) / 2);
+      for (const point of centres) expect(Math.hypot(geom.labelX - point.x, geom.labelY - point.y)).toBeGreaterThan(13);
+      centres.push({ x: geom.labelX, y: geom.labelY });
+      expect(hits[i].getAttribute('d')).toEqual(before[i]);
+      fireEvent.click(hits[i]);
+      expect(select).toHaveBeenLastCalledWith(links[i].id);
+    });
+    rerender(<InterfaceMapGraph {...props} linkLabelMode="name" />);
+    expect(labelOf(svg, '4')).toBe('Orders for site 4');
+    expect(svg.querySelector('.nodes + .link-labels text')?.textContent).toBe('Orders for site 4');
+    rerender(<InterfaceMapGraph {...props} selectedLinkId={null} />);
+    expect(svg.querySelector('.nodes + .link-labels text')).toBeNull();
+    expect(svg.querySelectorAll('.link-labels text')).toHaveLength(15);
+    expect(shape()).toEqual(before);
+    expect(simulations).toHaveLength(1);
+  });
+
+  it('keeps the arrow outside closely placed rectangles and reserves the actual gap for text', () => {
+    let controls!: GraphControlsApi;
+    const { container } = render(<InterfaceMapGraph frozen parallelPaths nodes={PAIR_NODES} links={PAIR_LINKS}
+      onRegisterGraphControls={api => { controls = api; }} />);
+    const path = svgOf(container).querySelector('path.visual')!;
+    const link = (path as any).__data__;
+    Object.assign(link.source, { x: 0, y: 0 });
+    Object.assign(link.target, { x: 200, y: 0 });
+    controls.snapToGrid(50);
+    const xs = path.getAttribute('d')!.slice(1).split(' L').map(pair => Number(pair.split(',')[0]));
+    expect(xs[0]).toBe(80);
+    expect(xs[xs.length - 1]).toBe(120);
+    expect(xs).toEqual([...xs].sort((a, b) => a - b));
+    expect(link.__geom.labelWidth).toBeLessThanOrEqual(40);
+    expect(link.__geom.labelX).toBe(100);
+    link.target.x = 165;
+    controls.snapToGrid(5);
+    expect(link.__geom.labelWidth).toBe(0);
+    expect(labelOf(svgOf(container), 'if-1')).toBe('');
+  });
+
+  it('keeps the usage count and cross-environment warnings when shortening a shared configuration name', () => {
+    const suffix = ' · 2 usages · Production → QA · hors rattachement';
+    const links = [makeLink('if-1', 'p-1', 'p-2', {
+      fixedLabel: 'Shared orders '.repeat(9).trim() + ' · 2 usages',
+      labelDetail: 'Production → QA · hors rattachement',
+    })];
+    const { container } = render(<InterfaceMapGraph parallelPaths nodes={PAIR_NODES} links={links} />);
+    expect(labelOf(svgOf(container), 'if-1')).toContain('…' + suffix);
+  });
+
+  it('keeps the instance visible for long names with the full label available', () => {
+    const name = 'Daily order transmission '.repeat(7).trim();
+    const links = [makeLink('if-1', 'p-1', 'p-2', { interfaceName: name, labelDetail: 'Site 15 · Load' })];
+    const { container } = render(<InterfaceMapGraph parallelPaths nodes={PAIR_NODES} links={links} linkLabelMode="name" />);
+    const label = svgOf(container).querySelector('.link-labels text')!;
+    expect(label.textContent).toMatch(/^Daily order.*….*Site 15 · Load$/);
+    expect(label.getAttribute('aria-label')).toBe(name + ' · Site 15 · Load');
+  });
+
   it('serializes the chosen label and background as valid SVG for both exports', () => {
     const theme = createAppTheme('dark');
     const links = [makeLink('if-1', 'p-1', 'p-2', { interfaceName: 'Orders & returns' })];
     let controls!: GraphControlsApi;
-    render(
+    const { container } = render(
       <ThemeProvider theme={theme}>
-        <InterfaceMapGraph nodes={PAIR_NODES} links={links} linkLabelMode="name" onRegisterGraphControls={api => { controls = api; }} />
+        <InterfaceMapGraph parallelPaths nodes={PAIR_NODES} links={links} linkLabelMode="name" onRegisterGraphControls={api => { controls = api; }} />
       </ThemeProvider>,
     );
     const serializer = vi.spyOn(XMLSerializer.prototype, 'serializeToString');
@@ -381,11 +494,20 @@ describe('InterfaceMapGraph link labels', () => {
     });
     try {
       controls.exportSvg();
+      Object.defineProperty(svgOf(container).querySelector('g')!, 'getBBox', {
+        value: () => ({ x: 0, y: 0, width: 10000, height: 20000 }),
+      });
       controls.exportPng();
+      const imageCanvas = canvas.mock.instances[0] as unknown as HTMLCanvasElement;
+      expect(imageCanvas.height).toBeLessThanOrEqual(8192);
+      expect(imageCanvas.height * imageCanvas.width).toBeLessThanOrEqual(16_000_000);
       expect(serializer.mock.results).toHaveLength(2);
       for (const result of serializer.mock.results) {
         const image = new DOMParser().parseFromString(result.value, 'image/svg+xml');
         expect(image.documentElement.nodeName).toBe('svg');
+        expect(image.documentElement.lastElementChild?.textContent).toBe(new Date().toLocaleDateString('en'));
+        expect(image.querySelector('marker#arrow-normal')).toBeTruthy();
+        expect(image.querySelector('path.visual')?.getAttribute('marker-end')).toBe('url(#arrow-normal)');
         expect(image.querySelector('.link-labels text')?.textContent).toBe('Orders & returns');
         expect(image.documentElement.firstElementChild?.getAttribute('fill')).toBe(theme.palette.background.default);
       }

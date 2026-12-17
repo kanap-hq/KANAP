@@ -162,6 +162,7 @@ describe('InterfaceMapPage, business view of the interface model', () => {
     renderPage('/it/interface-map', () => THREE);
     fireEvent.click(await screen.findByRole('button', { name: `${RECORDS}>${LAB}` }));
     expect(screen.getByText('workspace.interface.instances.count {"count":2}')).toBeVisible();
+    expect(screen.getByText('Movements')).toBeVisible();
     // The Prod instance has no name and no gap; the QA one is marked once.
     const prodCard = screen.getByRole('button', { name: 'enums.environment.prod' }).parentElement!;
     expect(within(prodCard).queryByText(/components\.interfacePath\.gaps/)).toBeNull();
@@ -321,6 +322,38 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
     expect(label(D_HUB, D_QA)).toBe('MOV-1 · it:enums.legType.load {"defaultValue":"load"} · enums.environment.prod → enums.environment.qa · pages.interfaceMap.technical.outside');
     // The transformation inside Hub A is not drawn.
     expect(pairs()).not.toContain(`${D_HUB}>${D_HUB}`);
+  });
+
+  it('reopens the exact private binding, including the attachment and the second site', async () => {
+    renderPage(`/it/interface-map?environment=prod&focusInterfaceId=INT-1&focusInstanceId=${id(13)}&focusBindingId=${id(405)}`, answer);
+    expect(await screen.findByText('pages.interfaceMap.technical.usages {"count":1}')).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: 'pages.interfaceMap.showMiddleware' })).toBeChecked();
+    expect(where()).toContain(`focusBindingId=${id(405)}`);
+    fireEvent.click(screen.getByRole('button', { name: `${D_HUB}>${D_NORTH}` }));
+    await waitFor(() => expect(where()).toContain(`focusBindingId=${id(404)}`));
+    expect(where()).toContain(`focusInstanceId=${id(11)}`);
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.close' }));
+    await waitFor(() => expect(where()).not.toContain('focus'));
+  });
+
+  it('opens the requested usage first on a shared edge even when it is below the ten visible cards', async () => {
+    const usages = [...Array.from({ length: 10 }, (_, n) => usage(40 + n, SITES.id, 100 + n, 'extract', 'prod', ['prod', 'prod'])), EXTRACT.usages[1]];
+    const crowded = { ...TECHNICAL, technical: { ...TECHNICAL.technical, edges: [{ ...EXTRACT, usages, usage_count: 11 }] } };
+    renderPage(`/it/interface-map?environment=all&focusInterfaceId=INT-1&focusInstanceId=${id(12)}&focusBindingId=${id(402)}`, () => crowded);
+    expect(await screen.findByText('Lab QA')).toBeVisible();
+    expect(where()).toContain(`focusBindingId=${id(402)}`);
+    fireEvent.click(screen.getAllByRole('button', { name: 'INT-1 · Movements' })[0]);
+    expect(where()).toBe(`/it/interfaces/INT-1/environments?instance=${id(12)}`);
+  });
+
+  it.each(['filtered', 'missing', 'unavailable'])('does not silently select a sibling when a binding is %s', async state => {
+    const message = { filtered: 'bindingFiltered', missing: 'bindingMissing', unavailable: 'unavailable' }[state]!;
+    renderPage(`/it/interface-map?focusInterfaceId=INT-1&focusInstanceId=${id(13)}&focusBindingId=${id(499)}`, answer,
+      () => state === 'unavailable' ? Promise.reject({}) : { interface_reference: 'INT-1',
+        instances: [{ id: id(13), usages: state === 'filtered' ? [{ id: id(499) }] : [] }] });
+    expect(await screen.findByText(new RegExp(`pages.interfaceMap.${message}`))).toBeVisible();
+    expect(linkCalls()).toHaveLength(0);
+    if (state === 'unavailable') expect(screen.queryByRole('button', { name: 'workspace.interface.tabs.environments' })).toBeNull();
   });
 
   it('lists the usages of a shared link, opens one, and reads its connections once', async () => {

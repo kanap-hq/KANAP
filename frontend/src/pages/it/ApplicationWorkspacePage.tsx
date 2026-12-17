@@ -1571,7 +1571,7 @@ export default function ApplicationWorkspacePage() {
             {!!appQuery.error && <Alert severity="error">{t('messages.loadApplicationFailed')}</Alert>}
           </>
         ) : undefined}
-        activeTab={routeTab}
+        activeTab={routeTab === 'legs' && (!legsTab || isCreate) ? 'overview' : routeTab}
         tabs={tabs}
         onTabChange={handleTabChange}
         saveStatus={isCreate ? undefined : saveStatus}

@@ -478,6 +478,20 @@ describe('Application workspace vulnerabilities', () => {
       ]);
     });
 
+    it('keeps a valid selected tab while the middleware check for a direct address is pending', async () => {
+      features.interfaceTargetModel = true;
+      appUuid = eai;
+      let finish!: (value: unknown) => void;
+      const pending = new Promise((resolve) => { finish = resolve; });
+      renderPage(`/it/applications/${eai}/legs`, reach, async () => ({ data: { ...APP, id: eai } }), () => pending);
+      await waitFor(() => expect(interfaceCalls()).toHaveLength(1));
+      expect(legsTab()).toBeNull();
+      expect(screen.getByRole('tab', { selected: true })).toBeInTheDocument();
+      expect(inventoryCalls()).toEqual([]);
+      finish({ data: { items: routed() } });
+      expect(await screen.findByRole('tab', { name: /workspace\.application\.tabs\.legs/, selected: true })).toBeInTheDocument();
+    });
+
     it('shows for an application an interface names as its middleware, without the ETL flag, and reads its inventory', async () => {
       features.interfaceTargetModel = true;
       appUuid = eai;
