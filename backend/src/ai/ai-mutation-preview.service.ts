@@ -536,7 +536,8 @@ export class AiMutationPreviewService {
     prepared: Pick<AiPreparedMutationPreview, 'targetEntityType' | 'targetEntityId' | 'mutationInput' | 'currentValues'>,
     withCheck: boolean,
   ): string {
-    const values = prepared.currentValues?.values;
+    // Interface cards also capture names and readable details outside the command fingerprint.
+    const values = prepared.currentValues?.values ?? (withCheck ? prepared.currentValues?.card : undefined);
     // An import card's check (lot I3 of 26.11.9, review 4, C2): the same mapping of a file whose data
     // changed since is another card, never the old pending one with its stale check (a refusal included).
     const check = withCheck

@@ -399,12 +399,31 @@ async function testDriftBetweenCardAndApproval(harness: Harness) {
   // A card on the applications: a renamed new application is caught by the tool alone.
   await withSeed(harness, async (runner, seed) => {
     const ctx = context(seed, runner, seed.users.member);
-    const preview = await card(harness, ctx, { interface: seed.c.ref, target: seed.apps.store });
+    const input = { interface: seed.c.ref, target: 'APP-4' };
+    const preview = await card(harness, ctx, input);
+    assert.equal((await card(harness, ctx, input)).preview_id, preview.preview_id);
     await runner.query(`UPDATE applications SET name = 'Renamed store' WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, seed.appIds.store]);
+    const updated = await card(harness, ctx, input);
+    assert.notEqual(updated.preview_id, preview.preview_id);
+    assert.match(textOf(updated), /Renamed store/);
     const before = await state(runner, seed);
     const failed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
     assert.deepEqual([failed.status, failed.error_message], ['failed', STALE]);
     assert.deepEqual(await state(runner, seed), before);
+  });
+  // The chosen application stops offering data integration before approval.
+  await withSeed(harness, async (runner, seed) => {
+    const ctx = context(seed, runner, seed.users.member);
+    const toggle = (enabled: boolean) => runner.query(
+      'UPDATE applications SET etl_enabled = $3 WHERE tenant_id = $1 AND id = $2', [seed.tenantId, seed.appIds.store, enabled]);
+    await toggle(true);
+    const preview = await card(harness, ctx, { interface: seed.c.ref, middleware: [seed.apps.store] });
+    await toggle(false);
+    const before = await state(runner, seed);
+    const failed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
+    assert.deepEqual([failed.status, failed.error_message], ['failed', STALE]);
+    assert.deepEqual(await state(runner, seed), before);
+    assert.deepEqual(await audited(runner, seed, preview.preview_id), []);
   });
   // Two cards of the same change: the second, approved after the first, refuses.
   await withSeed(harness, async (runner, seed) => {

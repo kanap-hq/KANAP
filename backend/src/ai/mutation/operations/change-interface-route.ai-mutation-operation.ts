@@ -13,6 +13,7 @@ import { AiPolicyService } from '../../ai-policy.service';
 import {
   AiWriteLanguage, INTERFACE_LEG_TYPE_LABELS, interfaceChangeRefusalText, interfaceInstanceTitleText, interfaceRouteActionText, interfaceRouteCardText,
   interfaceRouteRuleText, previewSummaryText, type InterfaceRefusalKind, type InterfaceRouteField,
+  INTERFACE_CARD_LABELS,
 } from '../../ai-write-texts';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mutation-support.service';
@@ -306,7 +307,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
           : preview.status === 'failed' ? preview.error_message || 'Route change failed.' : `Route change ${preview.status}.`);
     return {
       target: { entity_type: 'interfaces', entity_id: preview.target_entity_id, ref: card.interface_ref, title: card.interface_title },
-      changes: { interface_route: { label: 'Interface route', from: null, to: text, format: 'markdown' } },
+      changes: { interface_route: { label: INTERFACE_CARD_LABELS.route[language], from: null, to: text, format: 'markdown' } },
       summary, ...(errorMessage ? { errorMessage } : {}),
     };
   }
@@ -343,6 +344,13 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
         if (ids.length && Number(row?.n) === ids.length) throw staleInterfaceCard();
       }
       throw error;
+    }
+    const middleware = command.middleware_application_ids as string[] | undefined;
+    if (middleware?.length) {
+      const [ineligible] = await context.manager.query(
+        'SELECT 1 FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND etl_enabled IS NOT TRUE LIMIT 1',
+        [context.tenantId, middleware]);
+      if (ineligible) throw staleInterfaceCard();
     }
     const companies = card.facts.bindings.rows.some((row) => [row.source, row.target].some((end) => !end.alone && !!end.companies?.length));
     if ((companies && !await this.policy.canReadEntityType(context, 'companies', context.manager))

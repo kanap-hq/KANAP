@@ -17,6 +17,7 @@ import { AiPolicyService } from '../../ai-policy.service';
 import {
   AiWriteLanguage, INTERFACE_CHANGE_REFUSED_MESSAGE, INTERFACE_LEG_TYPE_LABELS, interfaceChangeRefusalText, interfaceInstanceTitleText, interfaceSharedDefinitionActionText,
   interfaceSharedDefinitionCardText, interfaceSharingFieldText, previewSummaryText, type InterfaceRefusalKind, type InterfaceSharedDefinitionAction,
+  INTERFACE_CARD_LABELS,
 } from '../../ai-write-texts';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mutation-support.service';
@@ -495,7 +496,7 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
           : preview.status === 'failed' ? preview.error_message || `${what} failed.` : `${what} ${preview.status}.`);
     return {
       target: { entity_type: 'applications', entity_id: preview.target_entity_id, ref: card.middleware_ref, title: card.middleware_title },
-      changes: { interface_shared_definition: { label: card.action.endsWith('_leg') ? 'Half-interface' : 'Shared configuration', from: null, to: text, format: 'markdown' } },
+      changes: { interface_shared_definition: { label: INTERFACE_CARD_LABELS[card.action.endsWith('_leg') ? 'leg' : 'config'][language], from: null, to: text, format: 'markdown' } },
       summary, ...(errorMessage ? { errorMessage } : {}),
     };
   }

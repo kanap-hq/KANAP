@@ -15,6 +15,7 @@ import { AiPolicyService } from '../../ai-policy.service';
 import {
   AiWriteLanguage, deleteSharingLines, INTERFACE_LEG_TYPE_LABELS, interfaceChangeActionText, interfaceChangeCardText, interfaceChangeRefusalText,
   interfaceInstanceActionText, interfaceInstanceCardText, interfaceInstanceTitleText, orphanInstancesText, previewSummaryText, type InterfaceChangeAction, type InterfaceRefusalKind,
+  INTERFACE_CARD_LABELS,
 } from '../../ai-write-texts';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mutation-support.service';
@@ -387,7 +388,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     }) + (card.orphans?.length ? `\n\n${orphanInstancesText(language, card.orphans.map((row) => interfaceInstanceTitleText(language, env(row.environment), row)))}` : '');
     return {
       target: { entity_type: 'interfaces', entity_id: preview.target_entity_id, ref: card.interface_ref, title: card.interface_title },
-      changes: { interface_instance: { label: 'Interface instance', from: null, to: text, format: 'markdown' } },
+      changes: { interface_instance: { label: INTERFACE_CARD_LABELS.instance[language], from: null, to: text, format: 'markdown' } },
       summary: errorMessage ?? summary,
       ...(errorMessage ? { errorMessage } : {}),
     };
@@ -423,7 +424,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
           : preview.status === 'failed' ? preview.error_message || 'Interface instance preview failed.' : `Interface instance preview ${preview.status}.`);
     return {
       target: { entity_type: 'interfaces', entity_id: preview.target_entity_id, ref: card.interface_ref, title: card.interface_title },
-      changes: { interface_instance: { label: 'Interface instance', from: null, to: text, format: 'markdown' } },
+      changes: { interface_instance: { label: INTERFACE_CARD_LABELS.instance[language], from: null, to: text, format: 'markdown' } },
       summary, ...(errorMessage ? { errorMessage } : {}),
     };
   }
