@@ -3,24 +3,12 @@ import 'dotenv/config';
 import 'reflect-metadata';
 import type { QueryRunner } from 'typeorm';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
-import { AuditLog } from '../../audit/audit.entity';
-import { AuditService } from '../../audit/audit.service';
-import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
-import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
+import { classifyInterfaceFile } from '../../interface-files/interface-file-classify';
+import { readInterfaceFileState } from '../../interface-files/interface-file-import';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
-import { seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
-import { InterfaceEntity } from '../../interfaces/interface.entity';
-import { InterfaceLeg } from '../../interfaces/interface-leg.entity';
-import { InterfaceMappingGroup } from '../../interfaces/interface-mapping-group.entity';
-import { InterfaceMappingRule } from '../../interfaces/interface-mapping-rule.entity';
-import { InterfaceMappingSet } from '../../interfaces/interface-mapping-set.entity';
-import { InterfaceMappingsService } from '../../interfaces/services/interface-mappings.service';
-import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
-import { Location } from '../../locations/location.entity';
+import { targetModel, versionServices } from './application-version.fixtures';
+import { seedConnection, seedConnectionLink, seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
-import { Tenant } from '../../tenants/tenant.entity';
-import { Application } from '../application.entity';
-import { ApplicationsLifecycleService } from '../services/applications-lifecycle.service';
 
 type Ends = { interface_leg_id: string; source_instance_id: string; target_instance_id: string };
 
@@ -31,13 +19,7 @@ async function setup(runner: QueryRunner, tag: string) {
   const manager = runner.manager;
   const opts = { manager, tenantId };
   const query = (sql: string, ...args: unknown[]) => manager.query(sql, [tenantId, ...args]);
-  const audit = new AuditService(manager.getRepository(AuditLog));
-  const settings = new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), audit);
-  const mappings = new InterfaceMappingsService(manager.getRepository(InterfaceEntity), manager.getRepository(InterfaceLeg),
-    manager.getRepository(InterfaceMappingSet), manager.getRepository(InterfaceMappingGroup), manager.getRepository(InterfaceMappingRule), audit);
-  const lifecycle = new ApplicationsLifecycleService(manager.getRepository(Application), audit, mappings, settings);
-  const instances = new InterfaceInstanceCommandsService(settings);
-  const sharing = new InterfaceSharingCommandsService(settings);
+  const { lifecycle, instances, sharing } = versionServices(manager);
   const person = await seedPerson(runner, tenantId, { first: 'Ada', last: tag }, { applications: 'member', infrastructure: 'reader' });
   const actor = { tenantId, userId: person.id, permissions: { applications: 'member' as const, infrastructure: 'reader' as const }, isAdmin: false };
   const [apps] = await query(
@@ -84,7 +66,7 @@ async function setup(runner: QueryRunner, tag: string) {
   const shared = async () => (await query(
     `SELECT (SELECT count(*) FROM interface_shared_legs WHERE tenant_id = $1)::int AS definitions,
             (SELECT count(*) FROM interface_shared_configs WHERE tenant_id = $1)::int AS configurations`))[0];
-  return { tenantId, route, manager, opts, query, apps, legacy, flow, share, version, flows, cell, shared, crud, lifecycle };
+  return { tenantId, actor, route, manager, opts, query, apps, legacy, flow, share, version, flows, cell, shared, crud, lifecycle };
 }
 
 /** Today's shape (one flow per attachment, nothing shared): the rows and values the version wrote before. */
@@ -213,7 +195,7 @@ async function betweenEnvironments() {
 async function flowCompanies() {
   await inRolledBackTransaction(async (runner) => {
     {
-      const { route, query, apps, flow, version, flows, cell } = await setup(runner, 'companies');
+      const { route, query, apps, flow, version, flows, cell, share, shared } = await setup(runner, 'companies');
       const company = async (name: string) => (await query(
         "INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Brest') RETURNING id::text", name))[0].id as string;
       const a = await company('Armor'), b = await company('Breizh');
@@ -226,18 +208,21 @@ async function flowCompanies() {
       await serve(apps.source, route.extract.source_instance_id, [a, b]);
       await serve(apps.target, route.load.target_instance_id, [b]);
       await query('INSERT INTO interface_companies (tenant_id, interface_id, company_id) SELECT $1, $2, unnest($3::uuid[])', route.id, [a, b]);
-      await flow('prod', 'North', [route.extract], [a]);
+      const north = await flow('prod', 'North', [route.extract], [a]);
       await flow('prod', 'South', [route.extract, route.load], [a, b].sort());
+      await share({ operation: 'promote_leg', name: 'Orders', interface_leg_id: route.extract.interface_leg_id, binding_ids: [north.usages[0].id] });
 
       const kept = await version(apps.source, 'Source 2');
       const extract = cell('extract', { ...route.extract, source_instance_id: kept.deployment('prod') });
       assert.deepEqual((await flows(kept.id)).map((row: any) => [row.name, row.companies, row.cells]), [
         ['North', [a], [extract]], ['South', [a, b].sort(), [extract]]]);
 
+      assert.deepEqual(await shared(), { definitions: 2, configurations: 2 });
       const narrowed = await version(apps.source, 'Source 3', { copyCompanies: false, copyDepartments: false });
       assert.deepEqual((await flows(narrowed.id)).map((row: any) => [row.name, row.companies, row.cells]), [
         ['South', [b], [cell('extract', { ...route.extract, source_instance_id: narrowed.deployment('prod') })]]],
       'Armor is no company of the copy: North would serve Breizh, it is not copied');
+      assert.deepEqual(await shared(), { definitions: 3, configurations: 2 }, 'South inherits the definition, North leaves no orphan configuration');
     }
   });
 }
@@ -248,8 +233,10 @@ async function statementsPerFlow() {
     let n = 0;
     await inRolledBackTransaction(async (runner) => {
       {
-        const { route, apps, flow, version, flows } = await setup(runner, `count-${count}`);
-        for (let i = 0; i < count; i++) await flow('prod', `Flow ${i}`, [route.extract]);
+        const { route, apps, flow, version, flows, share } = await setup(runner, `count-${count}`);
+        const binding_ids: string[] = [];
+        for (let i = 0; i < count; i++) binding_ids.push((await flow('prod', `Flow ${i}`, [route.extract])).usages[0].id);
+        await share({ operation: 'promote_leg', interface_leg_id: route.extract.interface_leg_id, binding_ids });
         const query = runner.query.bind(runner);
         runner.query = ((...args: Parameters<QueryRunner['query']>) => { n++; return query(...args); }) as QueryRunner['query'];
         try {
@@ -342,14 +329,285 @@ async function anotherSpace() {
   });
 }
 
+async function sharedSelection() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, route, legacy, flow, query, share, shared, apps, version, crud, manager, flows } = await setup(runner, 'selection');
+    const prod = await legacy(route.extract, { env_notes: 'Prod only', integration_tool_application_id: apps.hub });
+    await flow('qa', 'Lab', [route.extract]);
+    await share({ operation: 'promote_leg', name: 'Orders', interface_leg_id: route.extract.interface_leg_id, binding_ids: [prod.id] });
+    const [original] = await query('SELECT shared_leg_id, shared_config_id FROM interface_bindings WHERE tenant_id = $1 AND id = $2', prod.id);
+    await share({ operation: 'update_shared_leg', shared_leg_id: original.shared_leg_id, job_name: 'Nightly' });
+    const [qa] = await query("SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND environment = 'qa'", route.id);
+    const attach = (id: string) => share({ operation: 'attach_binding', shared_config_id: original.shared_config_id, interface_binding_id: id });
+    await attach(qa.id);
+    const customer = async () => {
+      const copy = await crud.duplicate(route.id, tenantId, null, { manager, copyBindings: true });
+      const cells = await query('SELECT id, interface_leg_id, is_private FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2', copy.id);
+      assert.equal(cells.length, 2);
+      assert.ok(cells.every((cell: any) => cell.is_private), 'ordinary duplication stays private');
+      await share({ operation: 'attach_leg', shared_leg_id: original.shared_leg_id, interface_leg_id: cells[0].interface_leg_id });
+      for (const cell of cells) await attach(cell.id);
+      return copy.id;
+    };
+    const second = await customer(), excluded = await customer();
+    const connection = await seedConnection(runner, tenantId, 'Primary');
+    await seedConnectionLink(runner, tenantId, connection, { shared_config_id: original.shared_config_id });
+    const readOriginals = () => query(
+      `SELECT b.*, p.name, l.shared_leg_id AS definition FROM interface_bindings b
+       JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
+       JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
+       WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[]) ORDER BY b.id`, [route.id, second, excluded]);
+    const before = await readOriginals();
+    assert.equal(before.length, 6);
+    const [{ id: set }] = await query(
+      "INSERT INTO interface_mapping_sets (tenant_id, interface_id, name, is_default) VALUES ($1, $2, 'Default', true) RETURNING id", route.id);
+    await query(
+      `INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, order_index, applies_to_leg_id)
+       VALUES ($1, $2, $3, 'Extract only', 0, $4), ($1, $2, $3, 'Every leg', 1, NULL)`, route.id, set, route.extract.interface_leg_id);
+
+    for (const [app, name] of [[apps.hub, 'Hub 2'], [apps.source, 'Source 2']]) {
+      const copy = await version(app.toUpperCase(), name, { interfaceIds: [route.id, second] });
+      assert.equal(copy.ids.length, 2);
+      const source = app === apps.hub ? route.extract.source_instance_id : copy.deployment('prod');
+      const target = app === apps.hub ? copy.deployment('prod') : route.extract.target_instance_id;
+      for (const id of copy.ids) {
+        assert.deepEqual((await flows(id)).map((row: any) => [row.environment, row.name, row.cells]), [
+          ['prod', null, [`extract ${source} ${target}`]], ['qa', 'Lab', [`extract ${source} ${target}`]],
+        ]);
+      }
+      const rows = await query(
+        `SELECT DISTINCT d.id AS definition, d.name, d.business_application_id AS business, d.middleware_application_id AS hub, d.job_name,
+                c.id AS config, c.status, c.env_notes, c.integration_tool_application_id AS tool, c.source_instance_id, c.target_instance_id,
+                b.is_private, b.status AS local_status, l.job_name AS local_job
+           FROM interface_bindings b
+           JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
+           JOIN interface_shared_legs d ON d.tenant_id = l.tenant_id AND d.id = l.shared_leg_id
+           JOIN interface_shared_configs c ON c.tenant_id = b.tenant_id AND c.id = b.shared_config_id AND c.shared_leg_id = d.id
+          WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])`, copy.ids);
+      const { definition, config } = rows[0];
+      assert.notEqual(definition, original.shared_leg_id);
+      assert.notEqual(config, original.shared_config_id);
+      const hub = app === apps.hub ? copy.app : apps.hub;
+      assert.deepEqual(rows, [{
+        definition, config, name: `Orders (${name})`, business: app === apps.hub ? apps.source : copy.app, hub, job_name: 'Nightly',
+        status: 'proposed', env_notes: null, tool: hub, source_instance_id: source, target_instance_id: target,
+        is_private: false, local_status: null, local_job: null,
+      }]);
+      assert.deepEqual(await query('SELECT count(*)::int AS n FROM interface_bindings WHERE tenant_id = $1 AND shared_config_id = $2', config), [{ n: 4 }]);
+      assert.deepEqual(await query(
+        `SELECT r.title, l.shared_leg_id FROM interface_mapping_rules r
+         LEFT JOIN interface_legs l ON l.tenant_id = r.tenant_id AND l.interface_id = r.interface_id AND l.id = r.applies_to_leg_id
+         WHERE r.tenant_id = $1 AND r.interface_id = ANY($2::uuid[]) ORDER BY r.order_index`, copy.ids),
+      [{ title: 'Extract only', shared_leg_id: definition }, { title: 'Every leg', shared_leg_id: null }]);
+      assert.deepEqual(await query(
+        `SELECT record_id, parent_id FROM audit_log WHERE tenant_id = $1 AND source_ref = $2 AND action = 'create'
+           AND table_name IN ('interface_shared_configs','interface_shared_legs') ORDER BY table_name`, copy.app),
+      [{ record_id: config, parent_id: definition }, { record_id: definition, parent_id: null }]);
+      const history = await query(
+        `SELECT record_id, after_json->>'id' AS saved_id FROM audit_log
+          WHERE tenant_id = $1 AND action = 'create' AND source_ref = $2
+            AND table_name IN ('interfaces', 'interface_legs', 'interface_bindings', 'interface_instances')
+          ORDER BY record_id`, copy.app);
+      assert.deepEqual(history, [...copy.ids].sort().map((id) => ({ record_id: id, saved_id: id })),
+        'once per created interface, never the originals, the excluded interface or private children');
+      assert.deepEqual(await readOriginals(), before);
+    }
+    await version(apps.hub, 'Hub 3', { copyBindings: false });
+    await version(apps.hub, 'Hub 4', { copyInstances: false });
+    assert.deepEqual(await shared(), { definitions: 3, configurations: 3 });
+    assert.deepEqual(await query('SELECT shared_config_id FROM interface_connection_links WHERE tenant_id = $1'), [{ shared_config_id: original.shared_config_id }]);
+  });
+}
+
+async function receivingEnd() {
+  await inRolledBackTransaction(async (runner) => {
+    const { route, apps, query, flow, share, shared, version } = await setup(runner, 'receiving');
+    for (const name of ['One', 'Two', 'Private']) await flow('prod', name, [route.load]);
+    const cells = await query('SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 ORDER BY id', route.id);
+    await share({ operation: 'promote_leg', name: 'Orders', interface_leg_id: route.load.interface_leg_id, binding_ids: [cells[0].id, cells[1].id] });
+    await share({ operation: 'promote_leg', name: 'Orders (Target 2)', interface_leg_id: route.extract.interface_leg_id });
+    const copy = await version(apps.target, 'Target 2');
+    assert.deepEqual(await shared(), { definitions: 3, configurations: 4 }, 'two original configurations remain distinct on one pair');
+    assert.deepEqual(await query(
+      `SELECT d.name, d.business_application_id, b.target_instance_id, count(*)::int AS uses, count(DISTINCT b.shared_config_id)::int AS configs
+         FROM interface_bindings b JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
+         JOIN interface_shared_legs d ON d.tenant_id = l.tenant_id AND d.id = l.shared_leg_id
+        WHERE b.tenant_id = $1 AND b.interface_id = $2 GROUP BY 1, 2, 3`, copy.id),
+    [{ name: 'Orders (Target 2) (2)', business_application_id: copy.app, target_instance_id: copy.deployment('prod'), uses: 3, configs: 2 }]);
+  });
+}
+
+async function rollback() {
+  await inRolledBackTransaction(async (runner) => {
+    const { route, apps, query, legacy, share, version, shared, lifecycle } = await setup(runner, 'rollback');
+    const extract = await legacy(route.extract);
+    await share({ operation: 'promote_leg', interface_leg_id: route.extract.interface_leg_id, binding_ids: [extract.id] });
+    const check = async () => {
+      assert.deepEqual(await shared(), { definitions: 1, configurations: 1 });
+      assert.deepEqual(await query("SELECT id FROM applications WHERE tenant_id = $1 AND name = 'Hub 2'"), []);
+    };
+    const copyInstances = lifecycle['copyInstancesInternal'].bind(lifecycle);
+    lifecycle['copyInstancesInternal'] = async () => new Map();
+    await assert.rejects(() => version(apps.hub, 'Hub 2'), (error: any) => error.getResponse?.().code === 'retry');
+    lifecycle['copyInstancesInternal'] = copyInstances;
+    await check();
+
+    const send = runner.query.bind(runner);
+    // Simulate the effective reader seeing a historical deployment with no application.
+    runner.query = (async (sql: string, ...rest: unknown[]) => {
+      const result = await (send as (...args: unknown[]) => Promise<unknown>)(sql, ...rest);
+      if (sql.includes('s.application_id, s.environment FROM app_instances s') && Array.isArray(result)) {
+        return result.filter((item) => item.id !== route.extract.target_instance_id);
+      }
+      return result;
+    }) as QueryRunner['query'];
+    try {
+      await assert.rejects(() => version(apps.hub, 'Hub 2'), (error: any) => error.getResponse?.().code === 'retry');
+    } finally { runner.query = send; }
+    await check();
+
+    runner.query = ((sql: string, ...rest: unknown[]) => {
+      if (/^INSERT INTO "interface_bindings"/.test(sql)) throw new Error('Cancel after cloning');
+      return (send as (...args: unknown[]) => Promise<unknown>)(sql, ...rest);
+    }) as QueryRunner['query'];
+    try {
+      await assert.rejects(() => version(apps.hub, 'Hub 2'), /Cancel after cloning/);
+    } finally { runner.query = send; }
+    await check();
+
+    await query('UPDATE interface_shared_legs SET business_application_id = $2 WHERE tenant_id = $1', apps.target);
+    await assert.rejects(() => version(apps.hub, 'Hub 2'), (error: any) => error.getResponse?.().code === 'INTERFACE_SHARING_CONFIGURATION_APPLICATION');
+    await check();
+    await assert.rejects(() => version(apps.source, 'Source 2'), (error: any) => error.getResponse?.().code === 'INTERFACE_SHARING_CONFIGURATION_APPLICATION');
+    await check();
+  });
+}
+
+async function staleSelection() {
+  await inRolledBackTransaction(async (runner) => {
+    const { apps, route, query, legacy, share, shared, version, opts, lifecycle } = await setup(runner, 'stale');
+    const [tool] = await query("INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, 'Tool', true) RETURNING id");
+    const retry = (error: any) => error.getResponse?.().code === 'retry';
+    await assert.rejects(() => version(tool.id, 'Tool 2'), retry, 'unrelated selection');
+    const original = await legacy(route.extract, { integration_tool_application_id: tool.id });
+    await share({ operation: 'promote_leg', interface_leg_id: route.extract.interface_leg_id, binding_ids: [original.id] });
+    const candidates = await lifecycle.getInterfacesForMigration(tool.id, opts);
+    assert.deepEqual(candidates.map((row: { id: string }) => row.id), [route.id], 'the wizard still finds a tool after promotion');
+    const copy = await version(tool.id, 'Tool 2');
+    assert.deepEqual(await query(
+      'SELECT is_private FROM interface_bindings WHERE tenant_id = $1 AND integration_tool_application_id = $2', copy.app),
+    [{ is_private: true }], 'a tool outside the two ends does not copy their sharing');
+    assert.deepEqual(await shared(), { definitions: 1, configurations: 1 });
+
+    await query('DELETE FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2', route.id);
+    await assert.rejects(() => version(apps.hub, 'Hub 2'), retry, 'the middleware left the route');
+    assert.deepEqual(await query("SELECT id FROM applications WHERE tenant_id = $1 AND name = 'Hub 2'"), []);
+  });
+}
+
+async function naturalKeys() {
+  await inRolledBackTransaction(async (runner) => {
+    const { actor, apps, route, query, legacy, share, version, manager } = await setup(runner, 'names');
+    await query("UPDATE interfaces SET interface_id = 'ORD' WHERE tenant_id = $1 AND id = $2", route.id);
+    const original = await legacy(route.extract);
+    await share({ operation: 'promote_leg', name: 'Orders', interface_leg_id: route.extract.interface_leg_id, binding_ids: [original.id] });
+    const copy = await version(apps.hub, 'Hub 2', { interfaceIds: [route.id, route.id] });
+    const interfaces = await query(
+      `SELECT i.id, i.name, i.interface_id, s.sequential_id AS source_application, t.sequential_id AS target_application
+         FROM interfaces i JOIN applications s ON s.tenant_id = i.tenant_id AND s.id = i.source_application_id
+         JOIN applications t ON t.tenant_id = i.tenant_id AND t.id = i.target_application_id
+        WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) ORDER BY i.name`, copy.ids);
+    assert.deepEqual(interfaces.map((row: any) => row.interface_id), ['ORD (via Hub 2)', 'ORD (via Hub 2) (2)']);
+    const [definition] = await query(
+      `SELECT d.id, d.name, d.leg_type, b.sequential_id AS business_application, m.sequential_id AS middleware_application
+         FROM interface_shared_legs d JOIN applications b ON b.tenant_id = d.tenant_id AND b.id = d.business_application_id
+         JOIN applications m ON m.tenant_id = d.tenant_id AND m.id = d.middleware_application_id
+        WHERE d.tenant_id = $1 AND d.middleware_application_id = $2`, copy.app);
+    const data = [...interfaces.map(({ id, interface_id, ...row }: any) => ({ id, row_type: 'interface', ...row })),
+      { ...definition, row_type: 'definition' }];
+    const rows = data.map(({ id, ...cells }, index) => ({ line: index + 2, cells, amounts: {}, dates: {}, errors: [] }));
+    const classified = classifyInterfaceFile(rows, await readInterfaceFileState(manager, actor, rows));
+    assert.deepEqual(classified.map((row) => [row.handle, row.outcome]), data.map(({ id }) => [id, 'unchanged']));
+  });
+}
+
+async function restrictedContributor() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, route, apps, query, lifecycle, opts } = await setup(runner, 'restricted');
+    const restricted = await seedPerson(runner, tenantId, { first: 'Eve', last: 'Restricted' },
+      { applications: 'member' }, { exactRoleName: 'Business Contributor' });
+    const create = (ids: string[]) => lifecycle.createVersion(apps.hub, { name: 'Hub 2', interfaceIds: ids }, restricted.id, opts);
+    const send = runner.query.bind(runner);
+    const writes: string[] = [];
+    runner.query = ((sql: string, ...rest: unknown[]) => {
+      if (/^\s*(INSERT|UPDATE|DELETE)\b/i.test(sql)) writes.push(sql);
+      return (send as (...args: unknown[]) => Promise<unknown>)(sql, ...rest);
+    }) as QueryRunner['query'];
+    try {
+      await assert.rejects(() => create([route.id]), (error: any) =>
+        error.getStatus?.() === 403 && error.getResponse?.().code === 'BUSINESS_CONTRIBUTOR_NO_ACCESS');
+    } finally { runner.query = send; }
+    assert.deepEqual(writes, [], 'refused before the first write');
+    assert.deepEqual(await query("SELECT id FROM applications WHERE tenant_id = $1 AND name = 'Hub 2'"), []);
+    const app = await create([]);
+    assert.ok(app.id, 'the wizard can still send an empty selection');
+  });
+}
+
+async function toolOnly() {
+  await inRolledBackTransaction(async (runner) => {
+    const { query, route, apps, legacy, share, version, opts, lifecycle } = await setup(runner, 'tool');
+    const [hub] = await query('SELECT etl_enabled FROM applications WHERE tenant_id = $1 AND id = $2', apps.hub);
+    assert.equal(hub.etl_enabled, false);
+    const choices = await lifecycle.getInterfacesForMigration(apps.hub, opts);
+    assert.deepEqual(choices.map((row: { id: string; app_role: string }) => [row.id, row.app_role]), [[route.id, 'via_middleware']]);
+    const [tool] = await query("INSERT INTO applications (tenant_id, name) VALUES ($1, 'Tool') RETURNING id");
+    const use = await legacy(route.extract, { integration_tool_application_id: tool.id });
+    await legacy(route.qaExtract); // An unrestricted flow that is unrelated to the tool.
+    const noCopy = async (name: string, flags: object) => {
+      const copy = await version(tool.id, name, flags);
+      assert.ok(copy.app);
+      assert.deepEqual(await query('SELECT id FROM interfaces WHERE tenant_id = $1 AND id <> $2', route.id), []);
+      assert.deepEqual(await query(
+        "SELECT id FROM audit_log WHERE tenant_id = $1 AND table_name = 'interfaces' AND source_ref = $2", copy.app), []);
+    };
+    await noCopy('Tool 2', { copyBindings: false, copyInstances: false });
+    await noCopy('Tool 3', { copyBindings: false });
+    await noCopy('Tool 4', { copyInstances: false });
+    await share({ operation: 'promote_leg', interface_leg_id: route.extract.interface_leg_id, binding_ids: [use.id] });
+    await noCopy('Tool 5', { copyBindings: false });
+    // The historical restriction is no longer served by either end. QA survives, but it does not use this tool.
+    const [company] = await query("INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Lab', 'FR', 'Brest') RETURNING id");
+    await query(`INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id)
+       SELECT $1, interface_instance_id, $3 FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, use.id, company.id);
+    await noCopy('Tool 6', {});
+    await query('INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)', apps.source, company.id);
+    const kept = await version(tool.id, 'Tool 7');
+    assert.deepEqual(await query(
+      `SELECT b.environment FROM interface_bindings b WHERE b.tenant_id = $1 AND b.integration_tool_application_id = $2`, kept.app),
+    [{ environment: 'prod' }], 'a retained usage is enough to copy the interface');
+    const declared = await version(apps.hub, 'Hub 2', { copyInstances: false, copyBindings: false });
+    assert.deepEqual(await query(
+      "SELECT record_id FROM audit_log WHERE tenant_id = $1 AND table_name = 'interfaces' AND action = 'create' AND source_ref = $2",
+      declared.app), [{ record_id: declared.id }], 'a declared middleware never requires a binding');
+  });
+}
+
 void runSpecs('interface copies of an application version', [
+  ['a restricted contributor cannot submit a hidden selection', targetModel(restrictedContributor)],
+  ['a tool-only copy needs a surviving use, a declared middleware does not', targetModel(toolOnly)],
   ['today: same rows and values as before', todayShape],
-  ['a shared leg and a shared binding are copied private with their values', sharedLegAndBinding],
+  ['before opening, a shared leg and a shared binding are copied private with their values', targetModel(sharedLegAndBinding, false)],
+  ['share across two copies and two attachments, leave a third user alone', targetModel(sharedSelection)],
+  ['version the receiving application with private and shared cells', targetModel(receivingEnd)],
+  ['no implicit fallback and rollback on failure', targetModel(rollback)],
+  ['reject a stale route, preserve the role of an integration tool', targetModel(staleSelection)],
+  ['the import resolves copies by their natural keys', targetModel(naturalKeys)],
   ['two flows of one attachment stay apart; another space is untouched', twoFlowsOneAttachment],
   ['a flow between environments keeps each side by deployment', betweenEnvironments],
-  ['a flow keeps the companies the copy keeps', flowCompanies],
-  ['statements do not grow with the flows', statementsPerFlow],
+  ['a flow keeps the companies the copy keeps', targetModel(flowCompanies)],
+  ['statements do not grow with the flows', targetModel(statementsPerFlow)],
   ['an interface named twice is copied twice', sameInterfaceTwice],
-  ['legs, bindings and flows are read once for all the interfaces', readsPerInterface],
+  ['legs, bindings and flows are read once for all the interfaces', targetModel(readsPerInterface)],
   ['another space reads and writes nothing', anotherSpace],
 ]);
