@@ -3483,6 +3483,14 @@
           "otherDeployment": "eine andere Bereitstellung",
           "otherApplication": "eine andere Anwendung",
           "lifecycleKept": "Die Instanz {{name}} behält ihren Lebenszyklus ({{lifecycle}}).",
+          "promote": {
+            "title": "Diese Konfiguration teilen",
+            "saveFirst": "Speichern Sie Ihre Änderungen, bevor Sie diese Konfiguration teilen oder ersetzen.",
+            "keeps": "Die neue gemeinsame Konfiguration von {{name}} übernimmt die Bereitstellungen, Werte und den Status dieser Bindung.",
+            "links_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung geht auf die gemeinsame Konfiguration über.",
+            "links_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen gehen auf die gemeinsame Konfiguration über.",
+            "refused": "Sie haben keine Berechtigung, diese Konfiguration zu teilen."
+          },
           "attach": {
             "compared": "Werte der Bindung → Werte der Konfiguration:",
             "same": "Die Bindung hat bereits die Werte dieser Konfiguration.",

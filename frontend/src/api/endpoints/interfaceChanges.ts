@@ -107,6 +107,7 @@ export type InterfaceSharingCommand =
   /** A stored cell, or an empty cell named by its instance and its leg. */
   | { operation: 'attach_binding'; shared_config_id: string; interface_binding_id: string; interface_instance_id?: never; interface_leg_id?: never }
   | { operation: 'attach_binding'; shared_config_id: string; interface_instance_id: string; interface_leg_id: string; interface_binding_id?: never }
+  | { operation: 'promote_binding'; interface_binding_id: string }
   | { operation: 'detach_binding'; interface_binding_id: string }
   | { operation: 'detach_leg'; interface_leg_id: string }
   | { operation: 'delete_shared_config'; shared_config_id: string }

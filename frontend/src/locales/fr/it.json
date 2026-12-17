@@ -3483,6 +3483,14 @@
           "otherDeployment": "un autre déploiement",
           "otherApplication": "une autre application",
           "lifecycleKept": "L'instance {{name}} garde son cycle de vie ({{lifecycle}}).",
+          "promote": {
+            "title": "Partager cette configuration",
+            "saveFirst": "Enregistrez vos modifications avant de partager ou de remplacer cette configuration.",
+            "keeps": "La nouvelle configuration partagée de {{name}} conserve les déploiements, les valeurs et le statut de cette liaison.",
+            "links_one": "{{count}} lien vers une connexion réseau passe à la configuration partagée.",
+            "links_other": "{{count}} liens vers des connexions réseau passent à la configuration partagée.",
+            "refused": "Vos droits ne permettent pas de partager cette configuration."
+          },
           "attach": {
             "compared": "Valeurs de la liaison → valeurs de la configuration :",
             "same": "La liaison a déjà les valeurs de cette configuration.",

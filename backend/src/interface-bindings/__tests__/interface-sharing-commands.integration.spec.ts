@@ -492,6 +492,67 @@ async function staleReferences() {
   });
 }
 
+async function promoteBinding() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await setup(runner, 'one-cell');
+    const source = await s.app('Records'), hub = await s.app('Hub'), target = await s.app('Laboratory');
+    const a = await s.intf('Orders', source, target, hub);
+    const from = await s.deploy(source), to = await s.deploy(hub);
+    const values = { source_endpoint: 'sftp://in', target_endpoint: 'sftp://out', status: 'proposed', env_job_name: 'Night',
+      env_notes: 'Encrypted', trigger_details: 'Daily', monitoring_url: 'https://monitor.example', integration_tool_application_id: hub };
+    const north = await s.flow('prod', [a.extract, from, to, values]);
+    const south = await s.flow('prod', [a.extract, from, to]);
+    const id = north.bindings[0];
+    const command = { operation: 'promote_binding', interface_binding_id: id };
+    await refused(runner, s.tenantId, () => s.apply(command), 'INTERFACE_SHARING_LEG_PRIVATE');
+    const definition = s.created(await s.apply({ operation: 'promote_leg', interface_leg_id: a.extract }), 'interface_shared_legs');
+    const prior = await s.binding(south.bindings[0]);
+    const count = await shape(runner, s.tenantId);
+    const connection = await seedConnection(runner, s.tenantId, 'Delivery');
+    const link = await seedConnectionLink(runner, s.tenantId, connection, { interface_binding_id: id }, 'Overnight');
+    const before = await counts(runner, s.tenantId);
+    const preview = await s.preview(command);
+    assert.deepEqual(await counts(runner, s.tenantId), before);
+    assert.equal(preview.requires_confirmation, true);
+    assert.deepEqual(preview.scope.interface_instances, [{ id: north.id, interface_id: a.id, environment: 'prod' }]);
+    assert.deepEqual(preview.creates, [{ table: 'interface_shared_configs', id: `new:${id}` }]);
+    assert.deepEqual(preview.updates, [{ table: 'interface_bindings', id }, { table: 'interface_connection_links', id: link }]);
+    assert.deepEqual([preview.blockers, preview.removes, preview.losses], [[], [], []]);
+    const viewer = await seedPerson(runner, s.tenantId, { first: 'Cy', last: 'Promotion' }, { applications: 'member' });
+    const masked = await s.sharing.preview(command, { ...s.actor, userId: viewer.id, permissions: { applications: 'member' } }, s.opts);
+    assert.deepEqual(masked.updates, preview.updates);
+    for (const hidden of [connection, 'Delivery', 'Overnight']) assert.ok(!JSON.stringify(masked).includes(hidden));
+    await refused(runner, s.tenantId, () => s.apply(command), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
+    await runner.query("UPDATE interface_connection_links SET notes = 'After midnight' WHERE tenant_id = $1 AND id = $2", [s.tenantId, link]);
+    const changed = await refused(runner, s.tenantId, () => s.apply(command, preview.fingerprint), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
+    assert.equal((await s.binding(id)).shared_config_id, null);
+    const sourceRef = randomUUID();
+    const result = await s.apply(command, changed.preview.fingerprint, sourceRef);
+    const config = s.created(result, 'interface_shared_configs');
+    const [stored] = await runner.query('SELECT * FROM interface_shared_configs WHERE tenant_id = $1 AND id = $2', [s.tenantId, config]);
+    const row = await s.binding(id);
+    for (const [field, value] of Object.entries(values)) {
+      assert.equal(stored[field], value, field);
+      assert.equal(row[field], null, field);
+    }
+    for (const item of [stored, row]) assert.deepEqual([item.shared_leg_id, item.source_instance_id, item.target_instance_id], [definition, from, to]);
+    assert.deepEqual([row.shared_config_id, row.interface_instance_id], [config, north.id]);
+    assert.deepEqual(await s.binding(south.bindings[0]), prior);
+    assert.deepEqual(await shape(runner, s.tenantId), count);
+    assert.deepEqual(await runner.query(
+      `SELECT l.id, l.interface_binding_id, l.shared_config_id, l.notes, c.risk_mode FROM interface_connection_links l
+       JOIN connections c ON c.tenant_id = l.tenant_id AND c.id = l.connection_id WHERE l.tenant_id = $1 AND c.id = $2`, [s.tenantId, connection]),
+    [{ id: link, interface_binding_id: null, shared_config_id: config, notes: 'After midnight', risk_mode: 'derived' }]);
+    assert.deepEqual(await runner.query(
+      'SELECT table_name, action, record_id, parent_id FROM audit_log WHERE tenant_id = $1 AND source_ref = $2 ORDER BY table_name', [s.tenantId, sourceRef]), [
+      { table_name: 'interface_bindings', action: 'update', record_id: id, parent_id: a.id },
+      { table_name: 'interface_connection_links', action: 'update', record_id: link, parent_id: definition },
+      { table_name: 'interface_shared_configs', action: 'create', record_id: config, parent_id: definition },
+    ]);
+    await refused(runner, s.tenantId, () => s.apply(command), 'INTERFACE_SHARING_BINDING_SHARED');
+  });
+}
+
 /** Rights: a reader, a restricted Business Contributor and another session tenant are refused; no leak between tenants. */
 async function rights() {
   await inRolledBackTransaction(async (runner) => {
@@ -1046,6 +1107,7 @@ void runSpecs('interface-sharing-commands', [
   ['a replacement that loses a value and a link', replacementWithLoss],
   ['rule I3 and deployments on an attachment', ruleAndDeployments],
   ['a reference changed before the locks', staleReferences],
+  ['a single private binding becomes a shared configuration without replacing its network link', promoteBinding],
   ['rights and tenant isolation', rights],
   ['statements independent of the usages', constantStatements],
   ['T19: change for all, then a copy made independent changes alone', modifyForAll],
