@@ -1,43 +1,7 @@
-import { api, PaginatedResponse, PaginationParams } from '../client';
+import { api } from '../client';
 
 /**
- * Interface entity (data flow between applications)
- */
-export interface Interface {
-  id: string;
-  interface_reference: string; // Auto-assigned reference like INT-1
-  interface_id?: string | null; // Optional external or legacy interface code
-  name: string;
-  description?: string | null;
-  source_application_id: string;
-  target_application_id: string;
-  business_process_id?: string | null;
-  lifecycle: string;
-  criticality: string;
-  data_category?: string | null;
-  data_class?: 'public' | 'internal' | 'confidential' | 'restricted' | null;
-  integration_route_type?: string | null;
-  contains_pii: boolean;
-  frequency?: string | null;
-  notes?: string | null;
-  created_at: string;
-  updated_at?: string;
-}
-
-/**
- * Interface summary for list views
- */
-export interface InterfaceSummary extends Interface {
-  source_application_name: string;
-  target_application_name: string;
-  business_process_name?: string | null;
-  bindings_count?: number;
-  environment_coverage?: number;
-  binding_environments?: string[];
-}
-
-/**
- * Interface binding (environment-specific instance)
+ * Interface binding used to select mapping environments
  */
 export interface InterfaceBinding {
   id: string;
@@ -54,61 +18,6 @@ export interface InterfaceBinding {
   created_at: string;
   updated_at?: string;
 }
-
-/**
- * Binding summary for list views
- */
-export interface BindingSummary extends InterfaceBinding {
-  source_instance_label?: string | null;
-  target_instance_label?: string | null;
-  interface_name?: string;
-}
-
-/**
- * Connection entity (server-to-server network flow)
- */
-export interface Connection {
-  id: string;
-  connection_reference: string; // Auto-assigned reference like CONN-1
-  name: string;
-  description?: string | null;
-  topology: 'server_to_server' | 'multi_server';
-  lifecycle: string;
-  protocols?: string[];
-  source_server_id?: string | null;
-  destination_server_id?: string | null;
-  source_port?: number | null;
-  destination_port?: number | null;
-  notes?: string | null;
-  created_at: string;
-  updated_at?: string;
-}
-
-/**
- * Payload for creating an interface
- */
-export interface CreateInterfaceInput {
-  interface_id?: string | null;
-  name: string;
-  specification_markdown?: string | null;
-  description?: string | null;
-  source_application_id: string;
-  target_application_id: string;
-  business_process_id?: string | null;
-  lifecycle?: string;
-  criticality?: string;
-  data_category?: string | null;
-  data_class?: 'public' | 'internal' | 'confidential' | 'restricted' | null;
-  integration_route_type?: string | null;
-  contains_pii?: boolean;
-  frequency?: string | null;
-  notes?: string | null;
-}
-
-/**
- * Payload for updating an interface
- */
-export type UpdateInterfaceInput = Partial<CreateInterfaceInput>;
 
 export interface InterfaceMappingSet {
   id: string;
@@ -161,14 +70,6 @@ export interface InterfaceMappingRule {
   updated_at: string;
 }
 
-export interface CreateInterfaceMappingSetInput {
-  name: string;
-  description?: string | null;
-  is_default?: boolean;
-}
-
-export type UpdateInterfaceMappingSetInput = Partial<CreateInterfaceMappingSetInput>;
-
 export interface CreateInterfaceMappingGroupInput {
   title: string;
   description?: string | null;
@@ -205,48 +106,6 @@ export type UpdateInterfaceMappingRuleInput = Partial<CreateInterfaceMappingRule
  */
 export const interfacesApi = {
   /**
-   * List interfaces with pagination; column filters go in `filters` (the grid filter model, JSON).
-   */
-  list: (params?: PaginationParams): Promise<PaginatedResponse<InterfaceSummary>> =>
-    api.paginated<InterfaceSummary>('/interfaces', params),
-
-  /**
-   * Get a single interface by ID
-   */
-  get: (id: string): Promise<Interface> =>
-    api.get<Interface>(`/interfaces/${id}`),
-
-  /**
-   * Create a new interface
-   */
-  create: (data: CreateInterfaceInput): Promise<Interface> =>
-    api.post<Interface, CreateInterfaceInput>('/interfaces', data),
-
-  /**
-   * Update an existing interface
-   */
-  update: (id: string, data: UpdateInterfaceInput): Promise<Interface> =>
-    api.patch<Interface, UpdateInterfaceInput>(`/interfaces/${id}`, data),
-
-  /**
-   * Delete an interface
-   */
-  delete: (id: string): Promise<void> =>
-    api.delete(`/interfaces/${id}`),
-
-  /**
-   * Bulk delete interfaces
-   */
-  bulkDelete: (ids: string[], deleteRelatedBindings?: boolean): Promise<{ deleted: number }> =>
-    api.post<{ deleted: number }>('/interfaces/bulk', { ids, action: 'delete', deleteRelatedBindings }),
-
-  /**
-   * Duplicate an interface
-   */
-  duplicate: (id: string, copyBindings?: boolean): Promise<Interface> =>
-    api.post<Interface>(`/interfaces/${id}/duplicate`, { copyBindings }),
-
-  /**
    * Get bindings for an interface
    */
   getBindings: (id: string): Promise<{ items: InterfaceBinding[] }> =>
@@ -257,30 +116,6 @@ export const interfacesApi = {
    */
   listMappingSets: (interfaceId: string): Promise<{ items: InterfaceMappingSet[] }> =>
     api.get<{ items: InterfaceMappingSet[] }>(`/interfaces/${interfaceId}/mapping-sets`),
-
-  /**
-   * Get a single mapping set
-   */
-  getMappingSet: (mappingSetId: string): Promise<InterfaceMappingSet> =>
-    api.get<InterfaceMappingSet>(`/interfaces/mapping-sets/${mappingSetId}`),
-
-  /**
-   * Create a mapping set for an interface
-   */
-  createMappingSet: (interfaceId: string, data: CreateInterfaceMappingSetInput): Promise<InterfaceMappingSet> =>
-    api.post<InterfaceMappingSet, CreateInterfaceMappingSetInput>(`/interfaces/${interfaceId}/mapping-sets`, data),
-
-  /**
-   * Update a mapping set
-   */
-  updateMappingSet: (mappingSetId: string, data: UpdateInterfaceMappingSetInput): Promise<InterfaceMappingSet> =>
-    api.patch<InterfaceMappingSet, UpdateInterfaceMappingSetInput>(`/interfaces/mapping-sets/${mappingSetId}`, data),
-
-  /**
-   * Delete a mapping set
-   */
-  deleteMappingSet: (mappingSetId: string): Promise<{ deleted: boolean }> =>
-    api.delete<{ deleted: boolean }>(`/interfaces/mapping-sets/${mappingSetId}`),
 
   /**
    * List mapping groups for a mapping set

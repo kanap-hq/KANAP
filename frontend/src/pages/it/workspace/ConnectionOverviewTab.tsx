@@ -65,6 +65,7 @@ type Props = {
   topology: 'server_to_server' | 'multi_server';
   initialDescription: string;
   canManage: boolean;
+  canUnlink: boolean;
   source: { asset_id: string | null; entity_code: string | null };
   destination: { asset_id: string | null; entity_code: string | null };
   multiServerIds: string[];
@@ -131,6 +132,7 @@ export default function ConnectionOverviewTab({
   topology,
   initialDescription,
   canManage,
+  canUnlink,
   source,
   destination,
   multiServerIds,
@@ -176,7 +178,7 @@ export default function ConnectionOverviewTab({
 
   const handleUnlink = React.useCallback(
     async (linkId: string, bindingId: string) => {
-      if (!canManage) return;
+      if (!canUnlink) return;
       setUnlinkingLinkId(linkId);
       setUnlinkError(null);
       try {
@@ -188,7 +190,7 @@ export default function ConnectionOverviewTab({
         setUnlinkingLinkId(null);
       }
     },
-    [canManage, onLinkedInterfacesChanged, t],
+    [canUnlink, onLinkedInterfacesChanged, t],
   );
 
   // The description shown starts again from the page's text when the connection changes, or when that
@@ -509,6 +511,7 @@ export default function ConnectionOverviewTab({
         <ConnectionInterfaceLinksTable
           {...interfaceLinks}
           canManage={canManage}
+          canUnlink={canUnlink}
           unlinkingLinkId={unlinkingLinkId}
           onUnlink={(linkId, bindingId) => { void handleUnlink(linkId, bindingId); }}
           onLink={() => setLinkDialogOpen(true)}

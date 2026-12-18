@@ -1744,7 +1744,7 @@ export function unassignedText(language: AiWriteLanguage): string {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Writes of the interface model (IF08f): the card of an instance and the refusals of an approval
+// Writes of the interface model: the card of an instance and the refusals of an approval
 // ---------------------------------------------------------------------------------------------
 
 /** A 409 of the interface commands at the approval: the state the card showed is gone. */
@@ -1760,9 +1760,8 @@ export const INTERFACE_ROUTE_FIELDS_MESSAGE = 'The route type, source, target an
 export const INTERFACE_ROUTE_FIELDS_APPROVAL_MESSAGE = 'The route of an interface now has its own card, so nothing was changed. '
   + 'Ask Kad to change the route of the interface: its card shows what the change removes.';
 /**
- * A deployment card that would change the environment of an existing deployment
- * (IF-D06): neither Kad nor a screen changes it (the Deployments tab disables the environment of an
- * existing deployment). Said to the model at the preparation; translated for a card that meets it.
+ * The environment of an existing deployment is read-only in both Kad and the Deployments tab.
+ * Explain the restriction to the model during preparation and to the user on the approval card.
  */
 export const DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE = 'Kad cannot change the environment of an existing deployment. '
   + 'Create a deployment in the other environment and update any interface bindings that need it.';
@@ -2156,7 +2155,7 @@ export function interfaceChangeRefusalText(language: AiWriteLanguage, refusal: I
   return lines.length ? `${head}\n\n${words.now}\n${lines.join('\n')}` : head;
 }
 
-/** The changes of an existing instance (IF08f2): its update, its delete, and one of its bindings added, changed or removed. */
+/** The changes of an existing instance: its update, its delete, and one of its bindings added, changed or removed. */
 export type InterfaceChangeAction = 'update_instance' | 'delete_instance' | 'create_binding' | 'update_binding' | 'delete_binding';
 
 /** An instance as its tab titles it, in one language: "Prod", "Prod "North"", "Prod (No name 2)". */

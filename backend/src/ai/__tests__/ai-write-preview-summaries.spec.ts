@@ -722,7 +722,7 @@ function testApplicationBulkEditCards() {
   assert.equal(summary(operation, executed, 'es'), 'Aplicada: modificación del campo «Ciclo de vida» en 2 aplicaciones.');
 }
 
-/** The card of a new interface instance (IF08f) and its refusals at the approval, in each language. */
+/** The card of a new interface instance and its refusals at the approval, in each language. */
 function testInterfaceInstanceCards() {
   const operation = make(ChangeInterfaceInstancesAiMutationOperation);
   const end = (application: string, environment: string, name: string | null, companies: string[] | null, alone: boolean) =>

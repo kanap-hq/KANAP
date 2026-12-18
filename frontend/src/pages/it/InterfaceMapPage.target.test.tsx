@@ -364,7 +364,7 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
   it('lists the usages of a shared link, opens one, and reads its connections once', async () => {
     const links = { items: [
       { id: id(601), owner: 'shared_config', shared_config_id: SHARED, connection: { id: id(611), connection_reference: 'CONN-4', name: 'DPI to hub',
-        protocol_codes: ['sftp'], source_server_name: 'DPI-01', destination_server_name: 'HUB-01' },
+        protocol_codes: ['sftp'], source_server_name: 'DPI-01', destination_server_id: id(613) },
       usages: [{ interface_binding_id: id(401), interface_instance_name: null, environment: 'prod', leg_type: 'extract' },
         { interface_binding_id: id(403), interface_instance_name: 'South', environment: 'prod', leg_type: 'extract' }] },
       { id: id(602), owner: 'binding', shared_config_id: null, connection: { id: id(612), connection_reference: 'CONN-5', name: 'Other' },
@@ -376,8 +376,8 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
       .find((link) => link.getAttribute('data-label')?.startsWith('Movements'))!;
     fireEvent.click(shared);
     expect(await screen.findByText('pages.interfaceMap.technical.usages {"count":3}')).toBeVisible();
-    // The card of the list of today, one line per usage the link carries, each readable alone.
     expect(await screen.findByText('CONN-4')).toBeVisible();
+    expect(screen.getByText('pages.interfaceMap.destinationValue {"value":"-"}')).toBeVisible();
     expect(screen.queryByText('CONN-5')).toBeNull();
     expect(screen.getByText('pages.interfaceMap.protocolsValue {"value":"sftp"}')).toBeVisible();
     expect(screen.getByText('pages.interfaceMap.sourceValue {"value":"DPI-01"}')).toBeVisible();

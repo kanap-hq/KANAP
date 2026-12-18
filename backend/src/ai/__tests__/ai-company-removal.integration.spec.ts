@@ -320,7 +320,7 @@ async function testInstanceAndUnboundStepLines() {
 }
 
 /**
- * Two unnamed instances of one environment (IF08e review): the card titles the one that loses the
+ * Two unnamed instances of one environment: the card titles the one that loses the
  * company "No name n" as its tab does (by id, whatever the creation dates), never by its route; renaming
  * it between the card and the approval refuses the approval, nothing written.
  */

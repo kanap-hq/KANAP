@@ -94,7 +94,7 @@ import { connectionLinkUsagesSql } from '../../interface-connection-links/connec
 import { InterfaceBindingsManagementService } from '../services/interface-bindings.service';
 import { seedConnection, seedConnectionLink } from './interface-seed-helpers';
 
-// The eight reads IF07a wires to the usage projection, over HTTP with the real guards and pipeline:
+// The eight reads using the usage projection, over HTTP with the real guards and pipeline:
 // `/interfaces` and `/ids`, `/connections`, `/ids`, `/map`, `/:id`, `/:id/interface-link-options`, and
 // `/applications/:id/map-summary`. Without `view`, the default projection ignores usage parameters.
 // With `view=usages`, the usage projection on the shapes the commands write
@@ -1351,8 +1351,8 @@ async function bulkVolume(n: number, tag: string) {
 }
 
 /**
- * The list's rows and counters as its SQL read them before IF07a read the selection by id (main 9a3c02746): the kept
- * instances and the definitions joined as aggregates, ordered by a counter then by id, or by id alone.
+ * Reference query for comparing rows and counters with the selection by id. It joins the kept
+ * instances and definitions as aggregates, ordered by a counter then by id, or by id alone.
  */
 async function before(tenantId: string, selectionQuery: string, counter: string | null, direction: string) {
   const selection = parseInterfaceInstanceSelection(Object.fromEntries(new URLSearchParams(selectionQuery)));

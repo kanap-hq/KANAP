@@ -44,37 +44,34 @@ export default function InterfaceMapConnectionCard({ connection, captions }: { c
         p: 0.75,
       }}
     >
-        <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+      <Stack spacing={1} sx={{ overflowWrap: 'anywhere' }}>
         {(() => {
           const protocolLabels = (connection.protocol_codes || []).map((code) => protocolLabelMap.get(code) || code);
           const formatEndpoint = (
             serverName?: string | null,
             entityLabel?: string | null,
-            serverId?: string | null,
             entityCode?: string | null,
             isCluster?: boolean | null,
           ) => {
-            const label = serverName || (entityCode ? entityName(entityCode, entityLabel) : entityLabel) || serverId;
+            const label = serverName || (entityCode ? entityName(entityCode, entityLabel) : entityLabel);
             if (!label) return '-';
             return isCluster ? t('pages.interfaceMap.clusterEndpoint', { name: label }) : label;
           };
           const source = formatEndpoint(
             connection.source_server_name,
             connection.source_entity_label,
-            connection.source_server_id,
             connection.source_entity_code,
             connection.source_is_cluster,
           );
           const destination = formatEndpoint(
             connection.destination_server_name,
             connection.destination_entity_label,
-            connection.destination_server_id,
             connection.destination_entity_code,
             connection.destination_is_cluster,
           );
           return (
             <Stack spacing={0.35}>
-              <Typography variant="body2" fontWeight={600}>
+              <Typography variant="body2" fontWeight={500}>
                 <Typography component="span" sx={{ fontFamily: "'JetBrains Mono Variable', monospace", fontSize: '0.75rem', color: 'text.secondary' }}>
                   {connection.connection_reference}
                 </Typography>
@@ -91,7 +88,7 @@ export default function InterfaceMapConnectionCard({ connection, captions }: { c
             </Stack>
           );
         })()}
-        <Stack spacing={0.5}>
+        <Stack spacing={0.5} sx={{ '& .MuiButton-root': { height: 'auto' } }}>
           <Button
             size="small"
             variant="text"

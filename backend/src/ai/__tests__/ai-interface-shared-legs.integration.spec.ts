@@ -9,7 +9,7 @@ import { setCurrentTenant } from '../../interfaces/__tests__/interface-seed-help
 import { seedFork, seedTwoSites } from '../../interfaces/__tests__/interface-usage-reference';
 import { assertNoScanPerRow, type Statement } from '../../interfaces/__tests__/plan-scans';
 
-// Kad and the MCP server read the half-interfaces of the middlewares (IF08c-1): the family `interface_shared_legs`, in a
+// Kad and the MCP server read the half-interfaces of the middlewares: the family `interface_shared_legs`, in a
 // list (filters by middleware, business application by name or APP-n, direction, search; sorts; groups) and in a detail
 // (the definition, its configurations used and unused, its usages by interface and instance, the interfaces attached
 // without usage), with the counts of the routes' services. The rights of the routes (Applications reader; a restricted

@@ -9,7 +9,7 @@ import { seedFork, seedTwoSites } from '../../interfaces/__tests__/interface-usa
 import { readMiddlewareLegInventory, type MiddlewareLegFilters } from '../../interfaces/interface-application-read';
 import { cutText } from '../query/ai-interface-shared-legs.query';
 
-// Kad and the MCP server read the inventory of a middleware (IF08c-2): `interface_shared_legs` given `inventory_of` lists
+// Kad and the MCP server read the inventory of a middleware: `interface_shared_legs` given `inventory_of` lists
 // the Legs tab of the application, its half-interfaces and the private legs through it, through `readMiddlewareLegInventory`:
 // the same rows, total and filters as the service for the same person, a page at a time, within a character budget. The
 // detail of a half-interface names the network links of its configurations (withheld without Infrastructure), and
