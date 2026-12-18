@@ -1821,7 +1821,7 @@ export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'applicatio
   | 'cell_application' | 'binding_shared' | 'other_definition' | 'configuration_application' | 'leg_gone' | 'shared_leg_gone' | 'shared_config_gone'
   | 'binding_gone' | 'binding_private' | 'shared_leg_in_use' | 'application_gone' | 'catalog_value_retired' | 'shared_leg_taken'
   | 'shared_config_in_use' | 'shared_config_taken' | 'shared_link_taken' | 'link_private' | 'connection_gone' | 'link_gone'
-  | 'company_outside' | 'route_leg_absent' | 'mapping_rule_gone' | 'series_code_taken' | 'series_pair_changed' | 'series_side_changed'
+  | 'company_outside' | 'route_leg_absent' | 'mapping_rule_gone' | 'series_code_taken' | 'series_pair_changed' | 'series_route_changed' | 'series_side_changed'
   | 'series_share_middleware' | 'series_step_review' | 'series_model_value' | 'series_config_private' | 'series_row_refused' | 'series_too_large';
 const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLanguage, string>> = {
   // The refusals of a series of interfaces (`InterfaceSeriesService`).
@@ -1829,6 +1829,12 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     fr: "Son code métier est déjà employé par une autre interface : donnez un autre code, ou aucun.",
     de: 'Ihr Geschäftscode wird bereits von einer anderen Schnittstelle verwendet: Geben Sie einen anderen Code an oder keinen.',
     es: 'Su código de negocio ya lo usa otra interfaz: indique otro código, o ninguno.' },
+  series_route_changed: {
+    en: 'The interface to complete must use the same route and middleware as the model.',
+    fr: 'L’interface à compléter doit utiliser la même route et les mêmes middlewares que le modèle.',
+    de: 'Die zu ergänzende Schnittstelle muss dieselbe Route und dieselbe Middleware wie die Vorlage verwenden.',
+    es: 'La interfaz que se va a completar debe usar la misma ruta y los mismos middleware que el modelo.',
+  },
   series_pair_changed: { en: 'The interface to complete now joins other applications.', fr: "L'interface à compléter relie désormais d'autres applications.",
     de: 'Die zu ergänzende Schnittstelle verbindet jetzt andere Anwendungen.', es: 'La interfaz que se debe completar une ahora otras aplicaciones.' },
   series_side_changed: { en: 'The application the series keeps is no longer the model\'s: prepare the card again.',

@@ -826,6 +826,8 @@ export class InterfacesListService extends InterfacesBaseService {
         target_application_reference: target?.sequential_id ?? null,
         middleware_application_ids: (middleware.get(row.id) ?? []).map((application) => application.id),
         middleware_application_names: (middleware.get(row.id) ?? []).map((application) => application.name),
+        // A series needs the declared route even when this application also acts as a tool.
+        integration_route_type: row.integration_route_type,
         via_middleware: row.integration_route_type === 'via_middleware' || declaring.has(row.id) || tooled.has(row.id),
         // The application's deployment this row's usage names: an environment may hold several.
         deployment: deployment ? designations.get(deployment.toLowerCase()) ?? null : null,

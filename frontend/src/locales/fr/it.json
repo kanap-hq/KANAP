@@ -3545,6 +3545,7 @@
         "completed": "complétée",
         "blockers": {
           "codeTaken": "Le code métier {{code}} est déjà utilisé.",
+          "routeChanged": "L’interface à compléter doit utiliser la même route et les mêmes middlewares que le modèle.",
           "pairChanged": "{{name}} ne relie plus ces deux applications.",
           "sideChanged": "Les applications de cette interface ont changé. Fermez cette fenêtre et recommencez.",
           "shareNeedsMiddleware": "Seul un tronçon qui passe par un middleware peut être partagé.",

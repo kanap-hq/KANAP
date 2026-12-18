@@ -22,7 +22,8 @@ import {
 } from './seriesDraft';
 
 type Application = { id: string; name: string };
-type InterfaceOfApplication = SeriesCandidate & { source_application_id?: string | null; target_application_id?: string | null; middleware_application_ids?: string[] };
+type InterfaceOfApplication = SeriesCandidate & Pick<InterfaceInstancesRead,
+  'source_application_id' | 'target_application_id' | 'integration_route_type' | 'middleware_application_ids'>;
 
 export type InterfaceSeriesDialogProps = {
   interfaceId: string;
@@ -35,6 +36,7 @@ const textSx = { fontSize: 13 } as const;
 const errorSx = { ...textSx, color: 'kanap.danger' } as const;
 /** The refusals of a series in the screen's words; the rules of a binding as the instances tab says them; an object gone: the state moved. */
 const CODES: Record<string, string> = {
+  INTERFACE_SERIES_ROUTE_CHANGED: 'routeChanged',
   INTERFACE_SERIES_CODE_TAKEN: 'codeTaken', INTERFACE_SERIES_PAIR_CHANGED: 'pairChanged', INTERFACE_SERIES_SIDE_CHANGED: 'sideChanged',
   INTERFACE_SERIES_SHARE_NEEDS_MIDDLEWARE: 'shareNeedsMiddleware', INTERFACE_SERIES_STEP_NEEDS_REVIEW: 'stepNeedsReview',
   INTERFACE_SERIES_MODEL_VALUE_UNKNOWN: 'modelValueUnknown', INTERFACE_SERIES_CONFIG_PRIVATE: 'configPrivate',
@@ -80,11 +82,15 @@ export default function InterfaceSeriesDialog({ interfaceId, onClose, onApplied 
     return typeof data?.code === 'string' ? codeText(data.code, data.params ?? {}) : null;
   } });
 
-  const instancesRead = (id: string) => ({
-    queryKey: ['interface-instances', id], meta: interfaceAccessMeta, staleTime: 0,
-    queryFn: async ({ signal }: { signal: AbortSignal }) => (await api.get<InterfaceInstancesRead>(`/interfaces/${id}`, { params: { include: 'instances,legs' }, signal })).data,
+  // Only the model needs its declared middleware. Keep this richer read separate from the instances tab.
+  const instancesRead = (id: string, isModel = false) => ({
+    queryKey: isModel ? ['interface-instances', id, 'series-model'] : ['interface-instances', id],
+    meta: interfaceAccessMeta, staleTime: 0,
+    queryFn: async ({ signal }: { signal: AbortSignal }) => (await api.get<InterfaceInstancesRead>(`/interfaces/${id}`, {
+      params: { include: isModel ? 'instances,legs,relations' : 'instances,legs' }, signal,
+    })).data,
   });
-  const model = useInterfaceQuery(instancesRead(interfaceId));
+  const model = useInterfaceQuery(instancesRead(interfaceId, true));
   const applications = useQuery({
     queryKey: ['applications', 'multi-select'],
     queryFn: async () => (await api.get<{ items: Application[] }>('/applications', { params: { limit: 500, sort: 'name:ASC' } })).data.items || [],
@@ -124,11 +130,20 @@ export default function InterfaceSeriesDialog({ interfaceId, onClose, onApplied 
     const [source, target] = side === 'targets' ? [keptApplication, row.applicationId] : [row.applicationId, keptApplication];
     const found = existing.data.filter((item, k, all) => all.findIndex((other) => other.id === item.id) === k && item.id !== data.id
       && item.source_application_id === source && item.target_application_id === target
+      && item.integration_route_type === data.integration_route_type
       && sameIds(item.middleware_application_ids, data.middleware_application_ids));
     return { data: found, error: null };
   };
-  // Without an interface of the same route, the row's interface is a new one.
-  const effective = rows.map((row) => ({ ...row, target: row.target ?? (candidatesOf(row).data?.length === 0 ? 'new' : null) }));
+  // A refresh can remove a selected interface. Require an explicit choice in that case,
+  // even when a new interface is the only option left.
+  const effective = rows.map((row) => {
+    const candidates = candidatesOf(row).data;
+    if (!candidates) return { ...row, target: null };
+    if (row.target === null && !candidates.length) return { ...row, target: 'new' };
+    if (row.target === 'new' || candidates.some((item) => item.id === row.target)) return row;
+    return { ...row, target: null };
+  });
+  const lostSelection = rows.some((row, i) => row.target && row.target !== 'new' && !effective[i].target);
   const completedIds = [...new Set(effective.flatMap((row) => (row.target && row.target !== 'new' ? [row.target] : [])))];
   const completedReads = useQueries({ queries: completedIds.map((id) => ({ ...instancesRead(id), refetchOnMount: 'always' as const })) });
   const interfaceName = (row: RowDraft) => {
@@ -179,15 +194,12 @@ export default function InterfaceSeriesDialog({ interfaceId, onClose, onApplied 
     return codeText(blocker.code, blocker.params, row?.interface) ?? getApiErrorMessage({ response: { status: 400, data: blocker } }, t, t(`${base}.blockers.other`));
   };
   // An object of the series gone meanwhile: the model and the interfaces are read again.
-  const gone = change.blockers.some((blocker) => GONE.has(blocker.code)) || change.error === t(`${base}.blockers.changed`);
+  const gone = change.blockers.some((blocker) => GONE.has(blocker.code) || blocker.code === 'INTERFACE_SERIES_ROUTE_CHANGED') || change.error === t(`${base}.blockers.changed`);
   const { refetch: readModel } = model;
   const { refetch: readExisting } = existing;
   React.useEffect(() => {
     if (gone) { void readModel(); void readExisting(); }
   }, [gone, readModel, readExisting]);
-  const first = offered.proposals[0];
-  const relay = (first && (first.kept.leg_type === 'extract' ? first.kept.target_application_name : first.kept.source_application_name)) || '';
-
   const preview = change.preview;
   const created = preview?.rows.filter((row) => row.interface.created).length ?? 0;
   const phase = result ? 'done' : forbidden ? 'forbidden' : change.open ? 'check' : 'compose';
@@ -224,7 +236,7 @@ export default function InterfaceSeriesDialog({ interfaceId, onClose, onApplied 
           <SeriesRowEditor key={row.applicationId} row={effective[index]} side={side!} application={names.get(row.applicationId) ?? ''} kept={keptName}
             candidates={candidatesOf(row)} proposals={proposals} modelInstances={data.instances} unproposed={unproposed} completed={sent[index].completed}
             deployments={{ data: read?.data, error: read?.isError ? errorOf(read.error) : null }}
-            onChange={(next) => setRows(rows.map((item, k) => (k === index ? next : item)))}
+            onChange={(next) => setRows(rows.map((item, k) => (k === index ? { ...next, target: next.target ?? item.target } : item)))}
             onRemove={() => setRows(rows.filter((_, k) => k !== index))} />
         );
       })}
@@ -239,6 +251,7 @@ export default function InterfaceSeriesDialog({ interfaceId, onClose, onApplied 
           <CircularProgress size={12} /><Typography sx={{ ...textSx, color: 'kanap.text.secondary' }}>{t('common:status.loading')}</Typography>
         </Box>
       )}
+      {lostSelection && !change.blockers.length && <Typography role="alert" sx={errorSx}>{t(`${base}.blockers.routeChanged`)}</Typography>}
       {change.changed && <Typography role="status" sx={textSx}>{t('components.interfaceChanges.changed')}</Typography>}
       {change.error && <Typography role="alert" sx={errorSx}>{change.error}</Typography>}
       {change.blockers.some((blocker) => blocker.params.row == null) && (
@@ -246,7 +259,7 @@ export default function InterfaceSeriesDialog({ interfaceId, onClose, onApplied 
           {change.blockers.filter((blocker) => blocker.params.row == null).map((blocker, n) => <li key={n}>{blockerText(blocker)}</li>)}
         </Box>
       )}
-      {preview && data && <SeriesPreview preview={preview} rows={sentNames} relay={relay} modelInstances={data.instances} blockerText={blockerText} />}
+      {preview && data && <SeriesPreview preview={preview} rows={sentNames} modelInstances={data.instances} blockerText={blockerText} />}
     </Box>
   );
 
@@ -280,9 +293,12 @@ export default function InterfaceSeriesDialog({ interfaceId, onClose, onApplied 
       secondaryActions={phase === 'check' && (
         <Button variant="action" disabled={change.applying} onClick={change.close}>{t('common:buttons.back')}</Button>
       )}
-      onSave={() => { if (phase === 'check') void change.confirm(); else check(); }}
+      onSave={() => {
+        if (phase === 'compose') check();
+        if (phase === 'check' && !lostSelection) void change.confirm();
+      }}
       saveLabel={phase === 'check' ? (created > 0 ? t(`${base}.confirm`, { count: created }) : t(`${base}.confirmCompletion`)) : t(`${base}.check`)}
-      saveDisabled={phase === 'check' ? !data || !preview || change.blockers.length > 0 : !ready}
+      saveDisabled={phase === 'check' ? lostSelection || !data || !preview || change.blockers.length > 0 : !ready}
       saveLoading={phase === 'check' && (change.loading || change.applying)}
     >
       {phase === 'forbidden' ? <Typography sx={textSx}>{t(`${base}.forbidden`)}</Typography>

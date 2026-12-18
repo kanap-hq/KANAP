@@ -3545,6 +3545,7 @@
         "completed": "completada",
         "blockers": {
           "codeTaken": "El código de negocio {{code}} ya está en uso.",
+          "routeChanged": "La interfaz que se va a completar debe usar la misma ruta y los mismos middleware que el modelo.",
           "pairChanged": "{{name}} ya no une estas dos aplicaciones.",
           "sideChanged": "Las aplicaciones de esta interfaz han cambiado. Cierre esta ventana y empiece de nuevo.",
           "shareNeedsMiddleware": "Solo se puede compartir un tramo que pasa por un middleware.",

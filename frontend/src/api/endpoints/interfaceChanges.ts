@@ -221,6 +221,7 @@ export type InterfaceSeriesRowOutcome = {
     id: string | null; environment: string; name: string | null; created: boolean; signals: string[];
     bindings: Array<{
       leg_type: string | null; shared_config_id: string | null; shared: boolean; source_environment: string | null; target_environment: string | null;
+      source_application_name: string | null; target_application_name: string | null;
       cross_environment: boolean | null; outside_interface_instance_environment: boolean | null;
     }>;
   }>;

@@ -131,6 +131,12 @@ async function testYInBothDirections() {
         const before = await counts(runner, w.tenantId);
         const shown = await w.preview(command);
         assert.deepEqual(shown.blockers, [], `${side} ${share}: no blocker`);
+        const paths = (rows: typeof shown.rows) => rows[0].instances[0].bindings.map((b) =>
+          [b.leg_type, b.source_application_name, b.target_application_name]).sort();
+        assert.deepEqual(paths(shown.rows), [
+          ['extract', side === 'targets' ? 'DPI' : 'Radio', 'EAI'],
+          ['load', 'EAI', side === 'targets' ? 'Pharma' : 'Labo'],
+        ]);
         // The promotion: the model's binding that becomes a configuration, and the model's flows it reaches.
         assert.deepEqual(shown.shared_leg, share
           ? { id: null, promoted: true, model_binding_ids: [w.modelBinding(kept)], interface_instances: [{ id: w.modelFlow.id, environment: 'prod' }], links_moved: [] } : null);
@@ -139,6 +145,7 @@ async function testYInBothDirections() {
         // A configuration the series creates has no id in the preview; the result gives it.
         assert.deepEqual([keptBinding(shown.rows).shared_config_id, keptBinding(shown.rows).shared], [null, share]);
         const result = await w.apply(command, shown.fingerprint);
+        assert.deepEqual(paths(result.rows), paths(shown.rows));
         assert.equal(!!keptBinding(result.rows).shared_config_id, share);
         const after = await counts(runner, w.tenantId);
         assert.deepEqual(
@@ -309,6 +316,17 @@ async function testStalePreview() {
     await runner.query('UPDATE interfaces SET name = $3, updated_at = clock_timestamp() WHERE tenant_id = $1 AND id = $2', [w.tenantId, existing.id, 'Renamed']);
     const stale = await refused(w, () => w.apply(command, shown.fingerprint), 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED');
     assert.notEqual(stale.preview.fingerprint, shown.fingerprint);
+
+    // A second relay can leave every original binding valid while changing the declared route.
+    await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)',
+      [w.tenantId, existing.id, await w.app('Second relay')]);
+    const changed = await refused(w, () => w.apply(command, stale.preview.fingerprint), 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED');
+    assert.deepEqual(changed.preview.blockers.map((b: any) => [b.code, b.params.row]), [['INTERFACE_SERIES_ROUTE_CHANGED', 0]]);
+    await refused(w, () => w.apply(command, changed.preview.fingerprint), 400, 'INTERFACE_SERIES_ROUTE_CHANGED');
+
+    const direct = await w.intf('Direct', w.dpi, w.pharma);
+    const wrong = await w.preview(w.command([{ source_application_id: w.dpi, target_application_id: w.pharma, interface_id: direct.id }]));
+    assert.deepEqual(wrong.blockers.map((b) => b.code), ['INTERFACE_SERIES_ROUTE_CHANGED']);
   });
 }
 
