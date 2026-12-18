@@ -245,8 +245,7 @@ export function interfacePreviewRequiredMessage(error: unknown): string | null {
 
 
 /**
- * A deployment card whose rehearsal met the move of interface instances only a preview makes (IF-D06):
- * a plain refusal for the model; `null` keeps the error as it is.
+ * Explain a blocked deployment environment change to the model. Leave all other errors intact.
  */
 export function deploymentEnvironmentRefusal(error: unknown): BadRequestException | null {
   return codedErrorOf(error).code === 'deployment_environment_preview_required'

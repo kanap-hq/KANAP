@@ -10,12 +10,13 @@ import { KanapDialogProvider } from '../../components/design';
 import ConnectionWorkspacePage from './ConnectionWorkspacePage';
 import { CONNECTION_ID, LINKS, LINKS_WITH_UNUSED, LINKS_WITHOUT_HALF_INTERFACE, PRIVATE_BINDING_ID, PRIVATE_LINK_ID, UUID, WITHHELD } from './components/connection-interface-links/connectionInterfaceLinks.testData';
 
+const hasLevel = vi.hoisted(() => vi.fn());
 const apiGet = vi.hoisted(() => vi.fn());
 const apiDelete = vi.hoisted(() => vi.fn());
 const apiPatch = vi.hoisted(() => vi.fn());
 
 vi.mock('../../api', () => ({ default: { get: apiGet, patch: apiPatch, post: vi.fn(), delete: apiDelete } }));
-vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel }) }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () => ({ data: undefined }) }));
 vi.mock('../../hooks/useItOpsEnumOptions', () => {
   const value = {
@@ -123,6 +124,7 @@ const confirmButton = (dialog: HTMLElement, name = 'Delete') =>
 
 describe('ConnectionWorkspacePage, interface links by usage', () => {
   beforeEach(async () => {
+    hasLevel.mockReturnValue(true);
     apiGet.mockReset();
     apiDelete.mockReset();
     apiPatch.mockReset();
@@ -132,6 +134,15 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
   afterEach(async () => {
     cleanup();
     await i18n.changeLanguage('en');
+  });
+
+  it('lets an Infrastructure member with Applications read access link but not unlink a private binding', async () => {
+    hasLevel.mockImplementation((module, level) => module !== 'applications' || level === 'reader');
+    answer(CONNECTION, async () => LINKS);
+    renderPage();
+    expect(await screen.findByText('Linked interfaces (2)')).toBeVisible();
+    expect(screen.getByText('Link existing')).toBeVisible();
+    expect(screen.queryByLabelText('Unlink interface binding')).toBeNull();
   });
 
   it('lists each link with its usages: a private one to unlink, a shared one read only, QA on Prod marked', async () => {

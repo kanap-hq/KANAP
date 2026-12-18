@@ -13,6 +13,7 @@ import UsageDeployments from './UsageDeployments';
 
 type Props = InterfaceLinksReading & {
   canManage: boolean;
+  canUnlink: boolean;
   unlinkingLinkId: string | null;
   onUnlink: (linkId: string, bindingId: string) => void;
   onLink: () => void;
@@ -26,7 +27,7 @@ const note = (text: string, color = 'kanap.text.tertiary') => <Typography sx={{ 
  * (interface, leg, instance, attachment, the two real deployments). A link held by a shared configuration is
  * read here only: it is changed in the Environments tab of its interfaces.
  */
-export default function ConnectionInterfaceLinksTable({ data, loading, failed, canManage, unlinkingLinkId, onUnlink, onLink }: Props) {
+export default function ConnectionInterfaceLinksTable({ data, loading, failed, canManage, canUnlink, unlinkingLinkId, onUnlink, onLink }: Props) {
   const { t } = useTranslation(['it', 'common']);
   const navigate = useNavigate();
   if (failed) return note(t('messages.loadLinkedInterfacesFailed'), 'error.main');
@@ -113,7 +114,7 @@ export default function ConnectionInterfaceLinksTable({ data, loading, failed, c
                           <EditOutlinedIcon sx={{ fontSize: 16 }} />
                         </IconButton>
                       </TextTooltip>
-                    ) : canManage && (
+                    ) : canUnlink && (
                       <TextTooltip asChild title={t('workspace.connection.overview.unlink')}>
                         <IconButton
                           className="row-action"

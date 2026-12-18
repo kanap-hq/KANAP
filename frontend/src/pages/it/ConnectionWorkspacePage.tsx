@@ -829,6 +829,7 @@ export default function ConnectionWorkspacePage() {
       protocols={protocolsOf(connection)}
       riskMode={connection.risk_mode}
       interfaceLinks={interfaceLinks}
+      canUnlink={canManage && hasLevel('applications', 'member')}
       derivedInterfaceCount={shownDerivedCount ?? 0}
       missingFields={creation.marked}
       refusals={refusal && refusal.id === (isCreate ? null : connection.id) ? { [refusal.field]: refusal.message } : undefined}

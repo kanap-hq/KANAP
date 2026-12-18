@@ -5,7 +5,7 @@ import { ConflictException } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 
-// IF08f: Kad creates an interface instance with its bindings (`change_interface_instances`), through
+// Kad creates an interface instance with its bindings (`change_interface_instances`), through
 // the commands and the preview of the Environments tab, under the person's approval.
 //
 // - Two bindings: the card keeps the server's preview and its fingerprint; the approval writes the
@@ -15,7 +15,7 @@ import { DataSource, QueryRunner } from 'typeorm';
 // - The state changed between the card and its approval (409 with its preview): nothing written, the
 //   card says what differs, in the person's language. A blocker refuses the card before approval.
 // - Rights (applications member, read again at approval), another tenant, a request without a binding.
-// - The route change of `update_business_record` that needs the screen's preview fails in a sentence (IF-I21);
+// - The route change of `update_business_record` that needs the screen's preview fails in a sentence;
 //   a card refuses to change the environment of an existing deployment.
 // - Companies: a deployment is designated and named by its companies for a person who reads them only.
 // - What the card shows beyond the fingerprint (instances of the environment, a same name, the
@@ -159,7 +159,7 @@ async function createHarness(): Promise<Harness> {
 async function ensureConversation(ctx: any) {
   await ctx.manager.query(
     `INSERT INTO ai_conversations (id, tenant_id, user_id, title, provider, model, provider_source, created_at, updated_at)
-     VALUES ($1, $2, $3, 'IF08f', 'custom', 'm', 'custom', now(), now()) ON CONFLICT (id) DO NOTHING`, [ctx.conversationId, ctx.tenantId, ctx.userId]);
+     VALUES ($1, $2, $3, 'Interface creation', 'custom', 'm', 'custom', now(), now()) ON CONFLICT (id) DO NOTHING`, [ctx.conversationId, ctx.tenantId, ctx.userId]);
 }
 
 async function card(harness: Harness, ctx: any, input: Record<string, unknown>) {

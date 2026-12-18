@@ -141,6 +141,27 @@ function preferredDistance(link: MapGraphLink) {
   return Math.min(540, Math.max(360, width + 230));
 }
 
+// A linear route can fold back over itself when the simulation starts in a spiral.
+// Seed its nodes in route order, leaving the force and drag behaviour unchanged.
+function seedRelayPath(nodes: MapGraphNode[], links: { source: MapGraphNode; target: MapGraphNode; distance: number }[]) {
+  if (links.length !== nodes.length - 1 || !nodes.some(node => node.isMiddleware)) return;
+  const next = new Map(links.map(link => [link.source, link]));
+  const targets = new Set(links.map(link => link.target));
+  if (next.size !== links.length || targets.size !== links.length) return;
+  const path: MapGraphNode[] = [];
+  let node = nodes.find(candidate => !targets.has(candidate));
+  while (node) {
+    path.push(node);
+    node = next.get(node)?.target;
+  }
+  if (path.length !== nodes.length) return;
+  let x = 0;
+  for (const step of path) {
+    Object.assign(step, { x, y: 0 });
+    x += next.get(step)?.distance ?? 0;
+  }
+}
+
 // Measure each full label once. When the path is too short, keep the beginning
 // and the instance/leg suffix at their normal size. The panel shows the full name.
 function measureLabel(this: SVGTextElement, d: any) {
@@ -328,6 +349,8 @@ export default function InterfaceMapGraph({
     });
 
     // --- Simulation Setup ---
+    // A spring represents both directions. Only use its order for single edges.
+    if (linksData.length === springs.length) seedRelayPath(nodesData, springs);
     const simulation = d3.forceSimulation(nodesData)
       .force('link', d3.forceLink(springs).distance((d: any) => d.distance))
       .force('charge', d3.forceManyBody().strength(-800))

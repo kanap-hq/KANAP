@@ -1253,7 +1253,7 @@ async function testInterfaceCards(h: Harness, runner: QueryRunner, s: Seed) {
 }
 
 /**
- * The instances named as their tab titles them (IF08e review): by environment in the screen's order,
+ * The instances named as their tab titles them: by environment in the screen's order,
  * then name, then id, whatever their creation dates; an instance without a binding listed after the
  * others without moving their numbers; two shared configurations that would read the same told apart
  * by the applications of their deployments.

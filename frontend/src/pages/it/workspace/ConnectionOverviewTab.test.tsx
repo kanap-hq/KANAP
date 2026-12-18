@@ -48,6 +48,7 @@ describe('ConnectionOverviewTab risk derivation', () => {
             topology="server_to_server"
             initialDescription=""
             canManage={false}
+            canUnlink={false}
             source={{ asset_id: null, entity_code: null }}
             destination={{ asset_id: null, entity_code: null }}
             multiServerIds={[]}
@@ -90,6 +91,7 @@ describe('ConnectionOverviewTab description waiting to be saved', () => {
           topology="server_to_server"
           initialDescription=""
           canManage
+          canUnlink
           source={{ asset_id: null, entity_code: null }}
           destination={{ asset_id: null, entity_code: null }}
           multiServerIds={[]}

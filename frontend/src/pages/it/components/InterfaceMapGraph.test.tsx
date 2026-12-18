@@ -142,6 +142,27 @@ describe('InterfaceMapGraph framing', () => {
     simulations.length = 0;
   });
 
+  it('keeps the destination clear of the transformation between two relays, independent of input order', () => {
+    const nodes = [
+      makeNode('b', 'Relay B', { isMiddleware: true }),
+      makeNode('end', 'Warehouse'),
+      makeNode('start', 'ERP'),
+      makeNode('a', 'Relay A', { isMiddleware: true }),
+    ];
+    const links = [
+      makeLink('load', 'b', 'end'),
+      makeLink('extract', 'start', 'a'),
+      makeLink('transform', 'a', 'b', { labelDetail: 'Transformation · Prod → QA' }),
+    ];
+    const { container } = render(<InterfaceMapGraph nodes={nodes} links={links} />);
+    const svg = svgOf(container);
+    const [b, end, start, a] = screenCentres(svg);
+    expectEveryCentreInside([start, a, b, end]);
+    expect(start.x + 120).toBeLessThan(a.x);
+    expect(a.x + 120).toBeLessThan(b.x);
+    expect(b.x + 120).toBeLessThan(end.x);
+  });
+
   it('frames every node at first display', () => {
     const { container } = render(<InterfaceMapGraph nodes={SPREAD_NODES} links={SPREAD_LINKS} />);
     const svgEl = svgOf(container);

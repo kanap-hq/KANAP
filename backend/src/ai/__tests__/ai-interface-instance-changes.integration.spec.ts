@@ -5,7 +5,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 
-// IF08f2: Kad changes an existing interface instance (`change_interface_instances`): renames it or
+// Kad changes an existing interface instance (`change_interface_instances`): renames it or
 // changes its lifecycle and companies, deletes it, adds, changes or removes one of its bindings, through
 // the commands and the preview of the Environments tab, under the person's approval.
 //
@@ -160,7 +160,7 @@ async function createHarness(): Promise<Harness> {
 async function ensureConversation(ctx: any) {
   await ctx.manager.query(
     `INSERT INTO ai_conversations (id, tenant_id, user_id, title, provider, model, provider_source, created_at, updated_at)
-     VALUES ($1, $2, $3, 'IF08g', 'custom', 'm', 'custom', now(), now()) ON CONFLICT (id) DO NOTHING`, [ctx.conversationId, ctx.tenantId, ctx.userId]);
+     VALUES ($1, $2, $3, 'Interface changes', 'custom', 'm', 'custom', now(), now()) ON CONFLICT (id) DO NOTHING`, [ctx.conversationId, ctx.tenantId, ctx.userId]);
 }
 
 async function card(harness: Harness, ctx: any, input: Record<string, unknown>) {
