@@ -7,11 +7,12 @@ import { createAppTheme } from '../../config/ThemeContext';
 import i18n from '../../i18n';
 import ConnectionMapPage from './ConnectionMapPage';
 
+// jsdom lacks the SVG dimensions d3-zoom reads when centering the selected connection.
+Object.defineProperty(SVGSVGElement.prototype, 'width', { configurable: true, get: () => ({ baseVal: { value: 800 } }) });
+Object.defineProperty(SVGSVGElement.prototype, 'height', { configurable: true, get: () => ({ baseVal: { value: 600 } }) });
+
 const get = vi.hoisted(() => vi.fn());
 vi.mock('../../api', () => ({ default: { get } }));
-vi.mock('./components/ConnectionMapGraph', () => ({
-  default: () => <div data-testid="connection-map-graph" />,
-}));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({
   default: () => ({ data: { businessCriticalityLevels: [{ code: 'low', label: 'Faible' }] } }),
 }));
@@ -33,8 +34,8 @@ const MAP = {
   environment: 'prod',
   lifecycles: ['active'],
   nodes: [
-    { id: 'srv-1', name: 'SRV-A', kind: 'server', environment: 'prod', network_segment: null, hosting_category: null },
-    { id: 'srv-2', name: 'SRV-B', kind: 'server', environment: 'prod', network_segment: null, hosting_category: null },
+    { id: 'srv-1', name: 'SRV-A', kind: 'server', environment: 'prod', network_segment: null, hosting_category: 'cloud' },
+    { id: 'srv-2', name: 'SRV-B', kind: 'server', environment: 'prod', network_segment: null, hosting_category: 'on_prem' },
   ],
   connections: [{
     id: 'c-1',
@@ -65,17 +66,20 @@ function renderPage() {
     if (url === '/connections/c-1/interface-links') return { data: LINKS };
     return { data: { items: [] } };
   });
-  render(
-    <ThemeProvider theme={createAppTheme('light')}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const page = (theme: ReturnType<typeof createAppTheme>) => (
+    <ThemeProvider theme={theme}>
+      <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={['/it/connection-map?focusConnectionId=c-1']}>
           <Routes>
             <Route path="/it/connection-map" element={<ConnectionMapPage />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>
-    </ThemeProvider>,
+    </ThemeProvider>
   );
+  const view = render(page(createAppTheme('light')));
+  return { ...view, setTheme: (theme: ReturnType<typeof createAppTheme>) => view.rerender(page(theme)) };
 }
 
 describe('ConnectionMapPage labels', () => {
@@ -87,6 +91,27 @@ describe('ConnectionMapPage labels', () => {
   afterEach(async () => {
     cleanup();
     await i18n.changeLanguage('en');
+  });
+
+  it('repaints the map and its selected connection in place when the theme changes', async () => {
+    const { container, setTheme } = renderPage();
+    await screen.findByText(/Tronçon\s*: Direct · Instance\s*: North/);
+    const node = container.querySelector('[data-node-id="srv-1"]')!;
+    const shape = node.querySelector('rect')!;
+    const lightFill = shape.getAttribute('fill');
+    const dark = createAppTheme('dark');
+    setTheme(dark);
+
+    expect(container.querySelector('[data-node-id="srv-1"]')).toBe(node);
+    expect(shape.getAttribute('fill')).not.toBe(lightFill);
+    expect(shape.getAttribute('fill')).not.toBe(container.querySelector('[data-node-id="srv-2"] rect')?.getAttribute('fill'));
+    expect(node.querySelector('text')).toHaveAttribute('fill', dark.palette.kanap.text.primary);
+    expect(container.querySelector('.link-labels text')).toHaveAttribute('stroke', dark.palette.background.default);
+    expect(container.querySelector('.links .visual')).toHaveAttribute('stroke', dark.palette.kanap.text.primary);
+    expect(container.querySelector('#conn-arrow-selected path')).toHaveAttribute('fill', dark.palette.kanap.text.primary);
+
+    setTheme(createAppTheme('light'));
+    expect(shape).toHaveAttribute('fill', lightFill);
   });
 
   it('shows an application lifecycle by its label in the picker', async () => {
