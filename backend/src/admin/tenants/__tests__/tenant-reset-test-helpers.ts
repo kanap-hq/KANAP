@@ -40,6 +40,7 @@ import { TenantResetService } from '../tenant-reset.service';
 import { TenantStatsService } from '../tenant-stats.service';
 import { SeedLanguage } from '../../../analytics/recommended-dimensions.seed';
 import { enrollTrialMails } from '../../../email/trial-mails/trial-mails.service';
+import { interfaceInstanceOf } from '../../../interfaces/__tests__/interface-seed-helpers';
 
 // Shared by the tenant reset and tenant purge specs (not a spec itself: the runner only picks up
 // *.spec.ts files). The services under test open their own connections, so the tenants are
@@ -348,9 +349,9 @@ export async function loadDemoSet(tenantId: string, opts: { realUserId?: string 
        VALUES ($1, $2, 'direct', 'source', 'target', 'scheduled', 'batch', 'csv', 1) RETURNING id`,
       [tenantId, iface.id]);
     await q(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-       VALUES ($1, $2, $3, 'prod', $4, $5)`,
-      [tenantId, iface.id, leg.id, instanceIds[0], instanceIds[1]]);
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+       VALUES ($1, $2, $3, 'prod', $4, $5, $6)`,
+      [tenantId, iface.id, leg.id, instanceIds[0], instanceIds[1], await interfaceInstanceOf(manager, tenantId, iface.id, 'prod')]);
     const [connection] = await q(
       `INSERT INTO connections (tenant_id, name, topology) VALUES ($1, 'Cave link', 'server_to_server') RETURNING id, connection_reference`,
       [tenantId]);

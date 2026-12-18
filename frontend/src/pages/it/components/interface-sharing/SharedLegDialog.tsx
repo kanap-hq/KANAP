@@ -69,6 +69,8 @@ export default function SharedLegDialog({ id, onClose, onDeleted }: { id: string
   const change = useInterfaceChange<InterfaceSharingCommand>(() => {
     onClose();
     onDeleted();
+    // The card is still mounted until React commits the close. Don't refetch the deleted record or its children.
+    queryClient.removeQueries({ queryKey: [SHARED_LEGS_KEY, id] });
     void queryClient.invalidateQueries({ queryKey: [SHARED_LEGS_KEY] });
   });
   // Gone, or used meanwhile: the card and its caller read again, once each time it is found.

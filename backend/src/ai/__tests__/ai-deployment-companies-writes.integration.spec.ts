@@ -4,6 +4,7 @@ import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, EntityManager } from 'typeorm';
+import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 // Kad writes the companies and the name of an application's deployments, through the Deployments
 // tab's service, after a card the person approves:
@@ -123,9 +124,10 @@ async function main() {
            VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', 0)`, [tenantId, intfId]);
         return { id: intfId, leg };
       };
-      const bind = (target: { id: string; leg: string }, source: string) => id(m,
-        `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id) VALUES ($1, $2, $3, 'prod', $4, $5)`,
-        [tenantId, target.id, target.leg, source, millProd]);
+      const bind = async (target: { id: string; leg: string }, source: string) => id(m,
+        `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+         VALUES ($1, $2, $3, 'prod', $4, $5, $6)`,
+        [tenantId, target.id, target.leg, source, millProd, await interfaceInstanceOf(m, tenantId, target.id, 'prod')]);
       // I1 (computed: Armor SA and Bretagne SAS) bound from Bretagne SAS's production; I2 restricted to both, bound from Armor SA's.
       const I1 = await intf('Orders', []);
       const I2 = await intf('Invoices', [A, B]);
@@ -207,15 +209,18 @@ async function main() {
     assert.match(String(changed(narrow).bindings_deleted?.[0]), /Orders \(Prod · Bretagne SAS\)/, JSON.stringify(narrow.changes));
     assert.ok(await bindingExists(s.i1Binding), 'the card deletes nothing');
     // Another binding it would delete appears before the approval: refused, nothing written.
-    const extra = await inTenant((m) => m.query(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-       SELECT $1, $2, $3, 'prod', $4, target_instance_id FROM interface_bindings WHERE id = $5 RETURNING id`,
-      [tenantId, s.I3.id, s.I3.leg, s.prodB, s.i1Binding]));
+    const extra = await inTenant(async (m) => m.query(
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+       SELECT $1, $2, $3, 'prod', $4, target_instance_id, $6 FROM interface_bindings WHERE id = $5 RETURNING id, interface_instance_id`,
+      [tenantId, s.I3.id, s.I3.leg, s.prodB, s.i1Binding, await interfaceInstanceOf(m, tenantId, s.I3.id, 'prod')]));
     const stale = await approve(narrow);
     assert.equal(stale.status, 'failed');
     assert.match(String(stale.error_message), /changed after the preview/);
     assert.ok(await bindingExists(s.i1Binding), 'a refused card deletes nothing');
-    await inTenant((m) => m.query(`DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [tenantId, extra[0].id]));
+    await inTenant(async (m) => {
+      await m.query(`DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [tenantId, extra[0].id]);
+      await m.query(`DELETE FROM interface_instances WHERE tenant_id = $1 AND id = $2`, [tenantId, extra[0].interface_instance_id]);
+    });
     const again = await card({ relation: 'deployments', add: [{ deployment_id: s.prodB, companies: ['Cornouaille SARL'] }] });
     assert.equal((await approve(again)).status, 'executed');
     assert.equal(await bindingExists(s.i1Binding), false, 'the binding goes with the approval');

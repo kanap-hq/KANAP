@@ -6,7 +6,8 @@ import {
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import api from '../../../../api';
@@ -110,9 +111,10 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
     return () => window.clearTimeout(timer);
   }, [draft, q, update]);
 
-  const query = useQuery({
+  const query = useInterfaceQuery({
     queryKey: [LEG_INVENTORY_KEY, applicationId, q.trim(), side, offset, selection],
-    queryFn: async () => (await api.get<LegInventoryPage>('/interface-shared-legs/inventory', {
+    queryFn: async ({ signal }) => (await api.get<LegInventoryPage>('/interface-shared-legs/inventory', {
+      signal,
       params: {
         middleware_application_id: applicationId, limit: LEG_PAGE_SIZE, offset,
         ...(q.trim() ? { q: q.trim() } : {}), ...(side ? { side } : {}), ...selection,
@@ -154,7 +156,7 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
   const data = query.data;
   const total = data?.total ?? 0;
   let body: React.ReactNode;
-  if (query.isPending || beyond) {
+  if (query.isPending || query.isLoading || beyond) {
     body = <Box sx={{ display: 'flex', py: 2 }}><CircularProgress size={20} aria-label={t('common:selects.loadingEllipsis')} /></Box>;
   } else if (status === 400) {
     body = (

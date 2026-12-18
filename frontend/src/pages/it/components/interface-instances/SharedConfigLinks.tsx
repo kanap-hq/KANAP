@@ -1,7 +1,8 @@
 import React from 'react';
 import { Box, Button, IconButton, List, ListItemButton, ListItemText, Stack, TextField, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
 import { useTranslation } from 'react-i18next';
 import api from '../../../../api';
 import { KanapDialog, PropertyRow } from '../../../../components/design';
@@ -25,7 +26,7 @@ const failedSx = { ...lineSx, color: 'kanap.danger' } as const;
  * The network links of a binding: its own, or those of the shared configuration it uses. Without the
  * Infrastructure right the server withholds them. Under the sharing key: every sharing write reads them again.
  */
-export const useBindingLinks = (bindingId: string | null) => useQuery({
+export const useBindingLinks = (bindingId: string | null) => useInterfaceQuery({
   queryKey: [SHARED_LEGS_KEY, 'links', bindingId],
   enabled: !!bindingId,
   staleTime: 0,
@@ -47,14 +48,15 @@ function AddLinkDialog({ linked, onClose, onChoose }: { linked: Set<string>; onC
     const timer = setTimeout(() => setQuery(search.trim()), 300);
     return () => clearTimeout(timer);
   }, [search]);
-  const [selected, setSelected] = React.useState<ConnectionOption | null>(null);
-  const options = useQuery({
+  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const options = useInterfaceQuery({
     queryKey: ['interface-shared-config-connections', query],
     staleTime: 0,
     queryFn: async ({ signal }) => (await api.get<{ items: ConnectionOption[]; total: number }>('/connections', {
       params: { q: query || undefined, limit: SEARCH_LIMIT }, signal })).data,
   });
   const shown = (options.data?.items ?? []).filter((option) => !linked.has(option.id));
+  const selected = shown.find((option) => option.id === selectedId);
   // More connections than read: the person narrows the search, never told there is none.
   const more = !!options.data && options.data.total > options.data.items.length;
   return (
@@ -69,7 +71,7 @@ function AddLinkDialog({ linked, onClose, onChoose }: { linked: Set<string>; onC
               : (
                 <List dense disablePadding>
                   {shown.map((option) => (
-                    <ListItemButton key={option.id} selected={selected?.id === option.id} onClick={() => setSelected(option)} sx={{ borderRadius: 1 }}>
+                    <ListItemButton key={option.id} selected={selected?.id === option.id} onClick={() => setSelectedId(option.id)} sx={{ borderRadius: 1 }}>
                       <ListItemText primary={optionText(option)} />
                     </ListItemButton>
                   ))}
@@ -94,17 +96,24 @@ const isRefused = (error: unknown) => {
  * never "none"). Without `onAdd` and `onRemove` they are only shown; `busy` holds the gestures while a
  * write runs, `error` says how the last one ended.
  */
-export default function SharedConfigLinks({ bindingId, owner = 'shared_config', onAdd, onRemove, busy = false, error = null }: {
+export default function SharedConfigLinks({ bindingId, owner = 'shared_config', onAdd, onRemove, onAccessLost, busy = false, error = null }: {
   bindingId: string;
   owner?: ConfigLink['owner'];
   onAdd?: (option: ConnectionOption) => void;
   onRemove?: (link: ConfigLink) => void;
+  onAccessLost?: () => void;
   busy?: boolean;
   error?: string | null;
 }) {
   const { t } = useTranslation(['it', 'common']);
   const links = useBindingLinks(bindingId);
   const [adding, setAdding] = React.useState(false);
+  React.useLayoutEffect(() => {
+    if (links.data?.withheld || (!links.data && links.isError)) {
+      setAdding(false);
+      onAccessLost?.();
+    }
+  }, [links.data, links.isError, onAccessLost]);
   const own = (links.data?.items ?? []).filter((link) => link.owner === owner);
   const body = links.isError ? (isRefused(links.error) ? <Typography sx={quietSx}>{t(`${base}.readRefused`)}</Typography> : (
     <Stack direction="row" spacing={1} alignItems="center">
@@ -138,7 +147,7 @@ export default function SharedConfigLinks({ bindingId, owner = 'shared_config', 
   return (
     <Box sx={{ mt: 1.5 }}>
       <PropertyRow label={t(`${base}.title`)}>{body}</PropertyRow>
-      {adding && onAdd && (
+      {adding && onAdd && links.data && !links.data.withheld && !links.isError && (
         <AddLinkDialog linked={new Set(own.map((link) => link.connection_id))} onClose={() => setAdding(false)}
           onChoose={(option) => { setAdding(false); onAdd(option); }} />
       )}
@@ -151,10 +160,11 @@ export default function SharedConfigLinks({ bindingId, owner = 'shared_config', 
  * A refusal is said in the screen's words; a binding or link gone meanwhile reads the interface again (`onGone`):
  * the cell's window closes once the read no longer holds its binding as it was.
  */
-export function BindingLinks({ bindingId, onGone }: { bindingId: string; onGone: () => void }) {
+export function BindingLinks({ bindingId, onGone, busy, setBusy }: {
+  bindingId: string; onGone: () => void; busy: boolean; setBusy: (busy: boolean) => void;
+}) {
   const { t } = useTranslation(['it', 'common']);
   const queryClient = useQueryClient();
-  const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const write = async (run: () => Promise<unknown>) => {
     setBusy(true);

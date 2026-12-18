@@ -7,7 +7,7 @@ import type { InterfaceInstanceRow, UsageDeployment } from './types';
 /** One binding of the source as a copy for a company takes it (`POST /interfaces/:id/duplicate/preview`). */
 export type CopyPlanBinding = {
   binding_id: string;
-  interface_instance_id: string | null;
+  interface_instance_id: string;
   environment: string;
   interface_leg_id: string;
   leg_type: string;

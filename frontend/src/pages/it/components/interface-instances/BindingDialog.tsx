@@ -8,7 +8,6 @@ import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import BindingValuesFields from './BindingValuesFields';
 import DeploymentPairFields, { useLegChoices } from './DeploymentPairFields';
-import { StatusText } from './InstanceSummary';
 import { OutOfRuleLine } from './OutOfRule';
 import SharedConfigLinks, { BindingLinks } from './SharedConfigLinks';
 import type { InterfaceLegRow } from './InterfaceInstancesMatrix';
@@ -34,8 +33,8 @@ export type BindingDialogProps = {
   onSave: (command: BindingCommand, ends: BindingEnds) => void;
   onRemove: (command: BindingCommand) => void;
   onClose: () => void;
-  /** The sharing gestures of the cell, beside its own: an action at the left of the footer, a section of a shared cell's view. */
-  extraActions?: React.ReactNode;
+  /** A saved private cell can share its current values or use another configuration. */
+  extraActions?: (dirty: boolean, linking: boolean) => React.ReactNode;
   extraContent?: React.ReactNode;
   /** The binding or one of its network links is gone meanwhile: the interface is read again. */
   onGone: () => void;
@@ -64,6 +63,7 @@ export default function BindingDialog({ interfaceId, instance, leg, legs, usage,
   const [ends, setEnds] = React.useState<BindingEnds>(stored);
   const [changes, setChanges] = React.useState<Partial<Record<Field, string>>>({});
   const shared = !!usage?.shared_config_id;
+  const [linking, setLinking] = React.useState(false);
   const choices = useLegChoices(interfaceId, shared || readOnly ? null : leg.id, instance.environment, instance.id);
   const value = (field: Field) => changes[field] ?? held[field] ?? '';
   const values = Object.fromEntries(Object.entries(changes)
@@ -98,37 +98,31 @@ export default function BindingDialog({ interfaceId, instance, leg, legs, usage,
       open title={title} subtitle={model} onClose={() => { if (!saving) onClose(); }} disableEscapeKeyDown={saving} onSave={save}
       saveLabel={t('common:buttons.save')} saveDisabled={unchanged}
       saveLoading={saving} showSave={!shared && !readOnly} cancelLabel={shared || readOnly ? t('common:buttons.close') : undefined}
-      footerLeft={extraActions}
+      footerLeft={!usage && extraActions?.(false, false)}
       secondaryActions={usage && !shared && !readOnly ? (
         <Button variant="action-danger" disabled={saving} onClick={() => onRemove({ operation: 'delete_binding', interface_binding_id: usage.id })}>
           {t('common:buttons.remove')}
         </Button>
       ) : undefined}
     >
-      {readOnly && usage ? (
+      {(readOnly || shared) && usage ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           <OutOfRuleLine usage={usage} roleLabel={roleLabel} />
           <UsageSummary usage={usage} attachment={instance.environment} />
           <BindingValuesFields readOnly held={usage} value={value} jobName={leg.job_name}
             tools={[...tools].map(([id, name]) => ({ id, name }))} onChange={() => undefined} />
-          <SharedConfigLinks bindingId={usage.id} owner={shared ? 'shared_config' : 'binding'} />
-        </Box>
-      ) : shared ? (
-        <Box>
-          <StatusText code={usage!.status} />
-          <OutOfRuleLine usage={usage!} roleLabel={roleLabel} />
-          <UsageSummary usage={usage!} attachment={instance.environment} />
-          {extraContent}
+          {readOnly ? <SharedConfigLinks bindingId={usage.id} owner={shared ? 'shared_config' : 'binding'} /> : extraContent}
         </Box>
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          {usage && extraActions?.(!unchanged, linking)}
           {usage && <OutOfRuleLine usage={usage} roleLabel={roleLabel} />}
           <DeploymentPairFields choices={choices} leg={leg} environment={instance.environment} value={ends} onChange={setEnds} roleLabel={roleLabel} />
           <InterfacePath {...path} />
           <BindingValuesFields held={held} value={value} jobName={leg.job_name}
             tools={[...tools].map(([id, name]) => ({ id, name }))}
             onChange={(field, next) => setChanges((prev) => ({ ...prev, [field]: next }))} />
-          {usage && <BindingLinks bindingId={usage.id} onGone={onGone} />}
+          {usage && <BindingLinks bindingId={usage.id} onGone={onGone} busy={linking} setBusy={setLinking} />}
         </Box>
       )}
     </KanapDialog>

@@ -42,8 +42,7 @@ import { ShareRateLimit } from '../notifications/share-rate-limit';
 import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
 import { interfaceRelationKindOrThrow } from './interface-relations';
 import { cancelCreation, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
-import { copyInstanceSelection, detailReader, instanceSelection, sharedLegFilter, usageView, wholeNumber } from './interface-read-query';
-import { InterfaceTargetModelGuard } from '../common/feature-gates';
+import { detailReader, instanceSelection, sharedLegFilter, usageView, wholeNumber } from './interface-read-query';
 import { countEditedManagedDocuments, withChildCount, type CreationChanges } from '../common/creation/creation-changes';
 
 @UseGuards(JwtAuthGuard)
@@ -57,16 +56,19 @@ export class InterfacesController {
     private readonly dataSource: DataSource,
   ) {}
 
-  private async assertUnrestrictedApplicationReader(ctx: TenantRequest) {
+  private applicationReadScope(ctx: TenantRequest) {
     if (!ctx.manager) {
       throw requestContextMissing('Access scope could not be resolved');
     }
-    const accessScope = await resolveBusinessContributorScopeForUser({
+    return resolveBusinessContributorScopeForUser({
       manager: ctx.manager,
       userId: ctx.userId,
       tenantId: ctx.tenantId,
     }, 'applications', 'reader');
-    if (accessScope) {
+  }
+
+  private async assertUnrestrictedApplicationReader(ctx: TenantRequest) {
+    if (await this.applicationReadScope(ctx)) {
       throw businessContributorNoAccess('interfaces', 'Business Contributor cannot access interfaces');
     }
   }
@@ -105,7 +107,7 @@ export class InterfacesController {
   }
 
   // The half-interfaces the interfaces of the list use, under its parameters; declared before ':id'.
-  @UseGuards(InterfaceTargetModelGuard, PermissionGuard)
+  @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'reader')
   @Get('half-interfaces')
   async halfInterfaces(
@@ -222,7 +224,7 @@ export class InterfacesController {
       });
     }
     return this.svc.listConnectionLinksForInterface(id, ctx.tenantId, query, {
-      manager: ctx.manager,
+      manager: ctx.manager, historicalReader: ctx,
     });
   }
 
@@ -528,7 +530,7 @@ export class InterfacesController {
     @Body() body: { company_id?: string; interface_instance_ids?: string[] },
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.svc.previewDuplicate(id, { company_id: body?.company_id, interface_instance_ids: copyInstanceSelection(body) }, { manager: ctx.manager });
+    return this.svc.previewDuplicate(id, { company_id: body?.company_id, interface_instance_ids: body?.interface_instance_ids }, { manager: ctx.manager });
   }
 
   @UseGuards(PermissionGuard)
@@ -543,7 +545,7 @@ export class InterfacesController {
       manager: ctx.manager,
       copyBindings: body?.copyBindings === true,
       companyId: body?.company_id,
-      interfaceInstanceIds: copyInstanceSelection(body),
+      interfaceInstanceIds: body?.interface_instance_ids,
     });
   }
 
@@ -561,14 +563,16 @@ export class InterfacesController {
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Patch(':id/legs')
-  updateLegs(
+  async updateLegs(
     @Param('id') id: string,
     @Body() body: { legs: Array<Record<string, unknown>> },
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.svc.updateLegs(id, body, ctx.tenantId, ctx.userId || null, {
+    const result = await this.svc.updateLegs(id, body, ctx.tenantId, ctx.userId || null, {
       manager: ctx.manager,
     });
+    // The response contains the same effective technical values as GET /legs.
+    return await this.applicationReadScope(ctx) ? { items: [], withheld: 'applications' } : result;
   }
 
   @UseGuards(PermissionGuard)

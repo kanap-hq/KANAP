@@ -16,7 +16,7 @@ import { InterfaceMappingsService } from '../../interfaces/services/interface-ma
 import { countCatalogUsage, usedCatalogCodes } from '../../it-ops-settings/catalog-usage';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { Location } from '../../locations/location.entity';
-import { assert, inRolledBackTransaction, runSpecs, seedTenant, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
+import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { Tenant } from '../../tenants/tenant.entity';
 import { Application } from '../application.entity';
 import { ApplicationsDeleteService } from '../applications-delete.service';
@@ -60,36 +60,17 @@ async function seed(runner: QueryRunner) {
 
 const coded = (code: string) => (error: any) => error?.getResponse?.()?.code === code;
 
-async function moveOnlyAffectedLegs() {
+async function moveRequiresPreview() {
   await inRolledBackTransaction(async (runner) => {
-    const { route, opts, query, deployments, add, apps, hub, groups } = await seed(runner);
-    // Two relay steps of the production flow, each with both ends on one hub deployment: a move carries its own step only.
-    const [{ id: relay }] = await query("INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'prod', 'Relay') RETURNING id", apps.hub);
-    const steps: Array<{ id: string }> = await query(
+    const { route, opts, query, deployments, add, hub, groups } = await seed(runner);
+    // Even when both ends use the same deployment, a relay keeps its attachment.
+    const [{ id: leg }] = await query(
       `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
-       VALUES ($1, $2, 'transform', 'middleware', 'middleware', 'schedule', 'batch', 'json', 3), ($1, $2, 'transform', 'middleware', 'middleware', 'schedule', 'batch', 'json', 4)
-       RETURNING id`, route.id);
-    const first = await add({ interface_leg_id: steps[0].id, source_instance_id: hub, target_instance_id: hub });
-    const second = await add({ interface_leg_id: steps[1].id, source_instance_id: relay, target_instance_id: relay });
-    const [old] = await groups();
-    await deployments.update(hub, { environment: 'test' }, null, opts);
-    const [prod, test] = await groups();
-    assert.deepEqual(prod, { ...old, n: 1 });
-    assert.deepEqual(test, { id: test.id, environment: 'test', lifecycle: 'deprecated', n: 1 });
-    const check = () => query('SELECT id, interface_instance_id FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 ORDER BY environment', route.id);
-    assert.deepEqual(await check(), [{ id: second.id, interface_instance_id: old.id }, { id: first.id, interface_instance_id: test.id }]);
-    const removeLast = () => deployments.update(relay, { environment: 'test' }, null, opts);
-    await assert.rejects(underSavepoint(runner, async () => {
-      await removeLast();
-      throw new Error('Cancel');
-    }), /Cancel/);
-    assert.deepEqual(await groups(), [prod, test], 'rollback restores both groups');
-    await removeLast();
-    assert.deepEqual(await groups(), [{ ...test, n: 2 }]);
-    const removed = await query(
-      `SELECT record_id, parent_id, before_json->>'cause' AS cause FROM audit_log
-        WHERE tenant_id = $1 AND table_name = 'interface_instances' AND action = 'delete'`);
-    assert.deepEqual(removed, [{ record_id: old.id, parent_id: route.id, cause: 'deployment_environment' }]);
+       VALUES ($1, $2, 'transform', 'middleware', 'middleware', 'schedule', 'batch', 'json', 3) RETURNING id`, route.id);
+    await add({ interface_leg_id: leg, source_instance_id: hub, target_instance_id: hub });
+    const before = await groups();
+    await assert.rejects(deployments.update(hub, { environment: 'test' }, null, opts), coded('deployment_environment_preview_required'));
+    assert.deepEqual(await groups(), before);
     // A binding left across two environments (its hub moved first): moving its source next to the hub needs a preview, nothing moves.
     const across = await add(route.qaExtract);
     await query("UPDATE app_instances SET environment = 'dev' WHERE tenant_id = $1 AND id = $2", route.qaExtract.target_instance_id);
@@ -110,15 +91,13 @@ async function staleLastBinding() {
     const load = await add(route.load);
     await add(route.qaLoad);
     const [prod, qa] = await groups();
-    const body = { company_ids: [keep], environment: 'test' };
+    const body = { company_ids: [keep] };
     const preview = async () => (await deployments.previewUpdate(source, body, null, opts)).removal;
     const run = (removal_fingerprint: string | null) => deployments.update(source, { ...body, removal_fingerprint }, null, opts);
-    await query('UPDATE interface_bindings SET interface_instance_id = NULL WHERE tenant_id = $1 AND id = $2', extract.id);
-    const legacy = await preview();
-    await query('UPDATE interface_bindings SET interface_instance_id = $3 WHERE tenant_id = $1 AND id = $2', extract.id, prod.id);
-    assert.equal((await preview()).fingerprint, legacy.fingerprint, 'filling the reference alone is stable');
+    const initial = await preview();
+    assert.equal((await preview()).fingerprint, initial.fingerprint, 'a second reading is stable');
     await bindings.update(extract.id, { env_notes: 'Changed privately' }, opts.tenantId, null, opts);
-    await assert.rejects(run(legacy.fingerprint), coded('DEPLOYMENT_COMPANY_REMOVAL_CHANGED'));
+    await assert.rejects(run(initial.fingerprint), coded('DEPLOYMENT_COMPANY_REMOVAL_CHANGED'));
     const [{ id: connection_id }] = await query(
       "INSERT INTO connections (tenant_id, name, topology) VALUES ($1, 'Orders', 'server_to_server') RETURNING id");
     const addLink = (notes: string) => bindings.createConnectionLink(extract.id, { connection_id, notes }, opts.tenantId, null, opts);
@@ -138,9 +117,12 @@ async function staleLastBinding() {
     assert.notEqual(current.fingerprint, previous.fingerprint);
     await assert.rejects(run(previous.fingerprint), coded('DEPLOYMENT_COMPANY_REMOVAL_CHANGED'));
     assert.deepEqual(await groups(), [{ ...prod, n: 1 }, qa]);
+    await assert.rejects(deployments.update(source, { ...body, environment: 'test', removal_fingerprint: current.fingerprint }, null, opts),
+      coded('deployment_environment_preview_required'));
+    assert.deepEqual(await groups(), [{ ...prod, n: 1 }, qa], 'a combined removal and move writes nothing');
     await run(current.fingerprint);
-    assert.deepEqual(await groups(), [qa], 'combined removal and move leaves no empty destination');
-    assert.deepEqual(await query('SELECT environment FROM app_instances WHERE tenant_id = $1 AND id = $2', source), [{ environment: 'test' }]);
+    assert.deepEqual(await groups(), [qa], 'the removal leaves no empty attachment');
+    assert.deepEqual(await query('SELECT environment FROM app_instances WHERE tenant_id = $1 AND id = $2', source), [{ environment: 'prod' }]);
   });
 }
 
@@ -226,7 +208,7 @@ async function unusedConfiguration() {
 }
 
 void runSpecs('indirect interface instance writes', [
-  ['a deployment moves only its legs, reuses the destination and rolls back its audit', moveOnlyAffectedLegs],
+  ['a deployment PATCH cannot move any relay or create another attachment', moveRequiresPreview],
   ['a sibling disappeared after the deployment preview', staleLastBinding],
   ['undeclared middleware, ordinary refusals and guided removal', undeclaredMiddleware],
   ['version copies only the retained groups', applicationVersion],

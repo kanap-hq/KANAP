@@ -70,20 +70,7 @@ function hop(id: string, order: number) {
   return { id, order_index: order };
 }
 
-function binding(id: string) {
-  return {
-    id,
-    binding_id: id,
-    interface_id: `iface-${id}`,
-    interface_name: `Interface ${id}`,
-    environment: 'prod',
-    leg_type: 'sync',
-    source_endpoint: null,
-    target_endpoint: null,
-    pattern: '',
-    binding_status: 'active',
-  };
-}
+import { LINKS } from './components/connection-interface-links/connectionInterfaceLinks.testData';
 
 function renderPage() {
   return render(
@@ -121,34 +108,34 @@ describe('ConnectionWorkspacePage delete confirmation', () => {
   it('names the hops deleted with the connection', async () => {
     apiGet.mockImplementation(async (url: string) => {
       if (url === '/connections/c-1') return { data: { ...CONNECTION, legs: [hop('h1', 1), hop('h2', 2)] } };
-      if (url === '/connections/c-1/interface-links') return { data: { items: [] } };
+      if (url === '/connections/c-1/interface-links') return { data: { items: [], withheld: null, link_count: 0, usage_count: 0, interface_count: 0, interface_instance_count: 0 } };
       return { data: { items: [] } };
     });
     await openDelete();
     expect(await screen.findByText('This will permanently delete this connection and its 2 hops.')).toBeInTheDocument();
   });
 
-  it('names the hops alongside the interface bindings', async () => {
+  it('names the hops alongside the interface usages', async () => {
     apiGet.mockImplementation(async (url: string) => {
       if (url === '/connections/c-1') return { data: { ...CONNECTION, legs: [hop('h1', 1)] } };
-      if (url === '/connections/c-1/interface-links') return { data: { items: [binding('b1'), binding('b2')] } };
+      if (url === '/connections/c-1/interface-links') return { data: LINKS };
       return { data: { items: [] } };
     });
     await openDelete();
     expect(await screen.findByText(
-      'This will permanently delete this connection and its 1 hop, and unlink it from 2 interface bindings. The interfaces themselves are not deleted.',
+      'This will permanently delete this connection and its 1 hop, and unlink it from 4 interface usages (2 interfaces). The interfaces themselves are not deleted.',
     )).toBeInTheDocument();
   });
 
-  it('keeps the bindings sentence when the connection has no hops', async () => {
+  it('keeps the usages sentence when the connection has no hops', async () => {
     apiGet.mockImplementation(async (url: string) => {
       if (url === '/connections/c-1') return { data: CONNECTION };
-      if (url === '/connections/c-1/interface-links') return { data: { items: [binding('b1')] } };
+      if (url === '/connections/c-1/interface-links') return { data: { ...LINKS, items: LINKS.items.slice(0, 1), interface_count: 1, usage_count: 1, interface_instance_count: 1, link_count: 1 } };
       return { data: { items: [] } };
     });
     await openDelete();
     expect(await screen.findByText(
-      'This will permanently delete this connection and unlink it from 1 interface binding. The interfaces themselves are not deleted.',
+      'This will permanently delete this connection and unlink it from 1 interface usage (1 interface). The interfaces themselves are not deleted.',
     )).toBeInTheDocument();
   });
 });

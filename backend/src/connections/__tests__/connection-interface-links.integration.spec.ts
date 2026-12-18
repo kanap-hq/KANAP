@@ -262,7 +262,10 @@ async function historicalContract(runner: QueryRunner) {
   const opts = { manager: runner.manager };
   const [primary] = w.links.map((l) => l.connection);
   const slipped = { usageReader: reader(w.tenantId), usage_reader: 'admin', withheld: 'applications' };
-  const req = { tenant: { id: w.tenantId }, queryRunner: { manager: runner.manager }, ...slipped };
+  const req = { tenant: { id: w.tenantId }, queryRunner: { manager: runner.manager }, user: { sub: randomUUID() }, isAdmin: true, ...slipped };
+  const network = { ...req, isAdmin: false, permissions: { infrastructure: 'reader' } };
+  assert.deepEqual(await controller.listInterfaceLinkOptions(primary, slipped, network), { items: [], withheld: 'applications' });
+  assert.deepEqual(await controller.listInterfaceLinks(primary, network), { items: [], withheld: 'applications' });
   const pairs: Array<[unknown, unknown]> = [
     [await controller.listInterfaceLinks(primary, req), await facade.listInterfaceLinks(primary, w.tenantId, opts)],
     [await controller.listInterfaceLinkOptions(primary, slipped, req), await facade.listInterfaceLinkOptions(primary, w.tenantId, {}, opts)],
@@ -352,8 +355,10 @@ async function plan(runner: QueryRunner) {
       l AS (INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type,
                                         integration_pattern, data_format, order_index)
         SELECT $1, id, 'direct', 'source', 'target', 'event_based', 'rest_api_sync', 'json', 0 FROM i RETURNING id, interface_id),
-      b AS (INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-        SELECT $1, interface_id, id, 'prod', $5, $6 FROM l RETURNING id)
+      p AS (INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle)
+        SELECT $1, id, 'prod', 'active' FROM i RETURNING id, interface_id),
+      b AS (INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id)
+        SELECT $1, l.interface_id, p.id, l.id, 'prod', $5, $6 FROM l JOIN p ON p.interface_id = l.interface_id RETURNING id)
       INSERT INTO interface_connection_links (tenant_id, connection_id, interface_binding_id) SELECT $1, $7, id FROM b`,
     [tenantId, apps.source, apps.target, n, apps.sourceInstance, apps.targetInstance, connection]);
     const counted = counting(runner.manager);

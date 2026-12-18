@@ -5,6 +5,8 @@ import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
 import { AppAssetAssignmentsService } from './app-asset-assignments.service';
 import { resolveBusinessContributorScope } from '../auth/business-contributor-scope';
+import { requestReader } from '../interfaces/interface-read-query';
+import { readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
 import { hasLevel } from '../common/relations/relations-access';
 
 @UseGuards(JwtAuthGuard)
@@ -143,10 +145,12 @@ export class AppAssetAssignmentsController {
   @RequireLevel('applications', 'reader')
   @Post('app-asset-assignments/assets-by-apps')
   async listAssetsByApps(@Body() body: { applicationIds: string[]; environments: string[] }, @Req() req: any) {
+    const opts = this.opts(req);
+    if (!(await readCrossReadAccess(opts.manager, requestReader(req))).infrastructure) return { items: [], withheld: 'infrastructure' };
     const applicationIds = Array.isArray(body?.applicationIds) ? body.applicationIds : [];
     const environments = Array.isArray(body?.environments) ? body.environments : [];
     const accessScope = await resolveBusinessContributorScope(req, 'applications', 'reader');
-    return this.svc.listAssetsByApps(applicationIds, environments, { manager: req?.queryRunner?.manager, accessScope });
+    return this.svc.listAssetsByApps(applicationIds, environments, { ...opts, accessScope });
   }
 
   // Backwards compatibility endpoints (servers → assets)
@@ -228,9 +232,6 @@ export class AppAssetAssignmentsController {
   @RequireLevel('applications', 'reader')
   @Post('app-server-assignments/servers-by-apps')
   async listServersByAppsLegacy(@Body() body: { applicationIds: string[]; environments: string[] }, @Req() req: any) {
-    const applicationIds = Array.isArray(body?.applicationIds) ? body.applicationIds : [];
-    const environments = Array.isArray(body?.environments) ? body.environments : [];
-    const accessScope = await resolveBusinessContributorScope(req, 'applications', 'reader');
-    return this.svc.listAssetsByApps(applicationIds, environments, { manager: req?.queryRunner?.manager, accessScope });
+    return this.listAssetsByApps(body, req);
   }
 }

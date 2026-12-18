@@ -1211,14 +1211,14 @@ async function testVulnerabilityStateToolFollowsTheRightAndTheFeed() {
 }
 
 /**
- * The interface write tools (an instance, a half-interface for all, a route) need applications member and the interface model switch, as
- * the Environments and Legs tabs; never on the MCP server.
+ * The interface write tools need Applications member. The MCP server remains read-only.
  */
-async function testInterfaceInstanceToolFollowsTheRightAndTheSwitch() {
-  for (const toolName of ['change_interface_instances', 'change_interface_shared_definition', 'change_interface_route']) await interfaceToolFollowsTheRightAndTheSwitch(toolName);
+async function testInterfaceToolRights() {
+  for (const toolName of ['change_interface_instances', 'change_interface_sharing', 'change_interface_shared_definition',
+    'change_interface_route', 'create_interface_series']) await interfaceToolRights(toolName);
 }
 
-async function interfaceToolFollowsTheRightAndTheSwitch(toolName: string) {
+async function interfaceToolRights(toolName: string) {
   const operation = {
     toolName,
     description: 'Create a preview to add an instance to an interface.',
@@ -1242,17 +1242,9 @@ async function interfaceToolFollowsTheRightAndTheSwitch(toolName: string) {
   });
   const offered = async (level: 'member' | 'reader', context: any = createChatContext()) => (await registry(level).listAvailableTools(context))
     .some((tool) => tool.name === toolName);
-  const before = Features.INTERFACE_TARGET_MODEL;
-  try {
-    Features.INTERFACE_TARGET_MODEL = true;
-    assert.equal(await offered('member'), true, 'an applications member is offered the tool');
-    assert.equal(await offered('reader'), false, 'an applications reader is not');
-    assert.equal(await offered('member', createContext()), false, 'the MCP server writes nothing');
-    Features.INTERFACE_TARGET_MODEL = false;
-    assert.equal(await offered('member'), false, 'nobody is offered it while the switch is off');
-  } finally {
-    Features.INTERFACE_TARGET_MODEL = before;
-  }
+  assert.equal(await offered('member'), true, 'an applications member is offered the tool');
+  assert.equal(await offered('reader'), false, 'an applications reader is not');
+  assert.equal(await offered('member', createContext()), false, 'the MCP server writes nothing');
 }
 
 async function testUndoPreviewStaysHiddenWhenOnlyNonReversibleWritesExist() {
@@ -2586,7 +2578,7 @@ async function run() {
   await testWritePreviewToolsStayHiddenWithoutWriteAccess();
   await testDeleteRecordIsOfferedOnChatOnly();
   await testVulnerabilityStateToolFollowsTheRightAndTheFeed();
-  await testInterfaceInstanceToolFollowsTheRightAndTheSwitch();
+  await testInterfaceToolRights();
   await testImportToolsAreOfferedToAWriterWithoutTheImportRight();
   await testUpdateTaskAssigneesCreatesOnePreviewPerTaskAndReturnsPartialErrors();
   await testPrepareMutationPlanDelegatesToPreviewService();

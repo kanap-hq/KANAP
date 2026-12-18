@@ -40,7 +40,6 @@ import { countValueFormatter } from '../../components/grid/countValueFormatter';
 import ExportFormatButton from '../../components/csv/ExportFormatButton';
 import type { ExportFormat } from '../../components/csv/exportFormat';
 import { downloadServerExport } from '../../components/csv/serverExport';
-import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
 import InstanceSelectionButton from './components/interface-selection/InstanceSelectionButton';
 import {
   instanceSelectionCount, interfaceExportWarningKeys, interfaceTargetSort, isInterfaceQueryRefusal, readInstanceSelection,
@@ -80,7 +79,7 @@ type InterfaceRow = {
   bindings_count?: number;
   environment_coverage?: number;
   binding_environments?: string[];
-  /** With the interface model (`view=usages`): counted on the instances the selection keeps. */
+  /** Counted on the instances the selection keeps. */
   environment_count?: number;
   interface_instance_count?: number;
   usage_count?: number;
@@ -107,20 +106,25 @@ export default function InterfacesPage() {
   const canCreate = hasLevel('applications', 'manager');
   const openNewInterface = () => navigate('/it/interfaces/new/flow');
   const canAdmin = hasLevel('applications', 'admin');
-  // With the interface model, the list reads its usage projection and the instance selection of its address.
-  const targetModel = useInterfaceTargetModel();
   const location = useLocation();
   const selection = useMemo<InstanceSelection>(
-    () => (targetModel ? readInstanceSelection(new URLSearchParams(location.search)) : {}),
-    [targetModel, location.search],
+    () => readInstanceSelection(new URLSearchParams(location.search)),
+    [location.search],
   );
   const selectionKey = JSON.stringify(selection);
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
   // The view by half-interface (`group`), and the list's half-interface filter in the view by interface.
   const address = useMemo(() => new URLSearchParams(location.search), [location.search]);
-  const grouped = targetModel && address.get(GROUP_PARAM) === GROUP_BY_HALF_INTERFACE;
-  const sharedLegId = targetModel && !grouped ? address.get(SHARED_LEG_PARAM)?.trim() ?? '' : '';
+  const grouped = address.get(GROUP_PARAM) === GROUP_BY_HALF_INTERFACE;
+  const sharedLegId = !grouped ? address.get(SHARED_LEG_PARAM)?.trim() ?? '' : '';
+  // The grouped view unmounts the grid. A new grid has no selected rows.
+  React.useLayoutEffect(() => {
+    if (grouped) {
+      setSelectedRows([]);
+      setDuplicateDialogOpen(false);
+    }
+  }, [grouped]);
   const sharedLegRef = useRef(sharedLegId);
   sharedLegRef.current = sharedLegId;
   const listQueryKey = JSON.stringify(listQueryOf(address));
@@ -132,9 +136,9 @@ export default function InterfacesPage() {
   // The saved filters of the address are gone: the groups read without them, and one line says so.
   const [contextLost, setContextLost] = useState(false);
   const extraParams = useMemo(
-    () => (targetModel ? { view: 'usages', ...selection, ...(sharedLegId ? { [SHARED_LEG_PARAM]: sharedLegId } : {}) } : undefined),
+    () => ({ view: 'usages', ...selection, ...(sharedLegId ? { [SHARED_LEG_PARAM]: sharedLegId } : {}) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [targetModel, selectionKey, sharedLegId],
+    [selectionKey, sharedLegId],
   );
   const writeAddress = useCallback((change: (next: URLSearchParams) => URLSearchParams | void, push = false) => {
     const next = new URLSearchParams(location.search);
@@ -161,7 +165,7 @@ export default function InterfacesPage() {
   };
   const [exportError, setExportError] = useState<ExportRefusalKey | null>(null);
   // The interface file loads for an Applications member, a restricted Business Contributor aside (as the server).
-  const canImportFile = targetModel && hasLevel('applications', 'member') && !isBusinessContributorProfile(profile);
+  const canImportFile = hasLevel('applications', 'member') && !isBusinessContributorProfile(profile);
   const [importOpen, setImportOpen] = useState(false);
 
   const isPlainLeftClick = useCallback((event: React.MouseEvent) => {
@@ -226,8 +230,7 @@ export default function InterfacesPage() {
   const EnvPills = useMemo(() => {
     const mode = theme.palette.mode;
     const Cell: React.FC<ICellRendererParams<InterfaceRow, any>> = (params) => {
-      // With the interface model, the attachments of the instances the selection keeps, as the Environments count.
-      const envs = ((targetModel ? params.data?.interface_instance_environments : params.data?.binding_environments) || []) as string[];
+      const envs = params.data?.interface_instance_environments || [];
       if (!envs || envs.length === 0) return null;
       return (
         <Link
@@ -267,7 +270,7 @@ export default function InterfacesPage() {
       );
     };
     return Cell;
-  }, [getInterfaceHref, handleInternalNavigate, t, targetModel, theme.palette.mode]);
+  }, [getInterfaceHref, handleInternalNavigate, t, theme.palette.mode]);
 
   // Business processes the interfaces use, read through the interfaces permission.
   const getBusinessProcessValues = useCallback(async (): Promise<CheckboxSetFilterOption[]> => {
@@ -294,7 +297,7 @@ export default function InterfacesPage() {
   }
 
   // The counts follow the instance selection: the header says so on hover.
-  const countedHint = targetModel ? { headerTooltip: t('components.interfaceSelection.counted') } : {};
+  const countedHint = { headerTooltip: t('components.interfaceSelection.counted') };
 
   // Set filters send codes; the options show the same labels as the cells.
   const setFilter = (values: CheckboxSetFilterOption[]) => ({
@@ -494,7 +497,7 @@ export default function InterfacesPage() {
       headerName: t('pages.interfaces.columns.envCoverage'),
       field: 'environment_coverage',
       width: 140,
-      sortable: targetModel,
+      sortable: true,
       filter: false,
       valueFormatter: (p) => countValueFormatter({ value: p.data?.environment_count ?? p.value ?? 0 }),
       cellRenderer: ClickToWorkspace,
@@ -505,14 +508,14 @@ export default function InterfacesPage() {
       headerName: t('pages.interfaces.columns.bindings'),
       field: 'bindings_count',
       width: 120,
-      sortable: targetModel,
+      sortable: true,
       filter: false,
       valueFormatter: (p) => countValueFormatter({ value: p.data?.usage_count ?? p.value ?? 0 }),
       cellRenderer: ClickToWorkspace,
       defaultHidden: true,
       ...countedHint,
     },
-    ...(targetModel ? (['interface_instance_count', 'shared_leg_count'] as const).map((field): EnhancedColDef<InterfaceRow> => ({
+    ...(['interface_instance_count', 'shared_leg_count'] as const).map((field): EnhancedColDef<InterfaceRow> => ({
       headerName: t(field === 'interface_instance_count' ? 'pages.interfaces.columns.instances' : 'pages.interfaces.columns.halfInterfaces'),
       field,
       width: 130,
@@ -521,7 +524,7 @@ export default function InterfacesPage() {
       cellRenderer: ClickToWorkspace,
       defaultHidden: true,
       ...countedHint,
-    })) : []),
+    })),
   ];
 
   // An interface of a group, under the list's settings and that group, so prev/next walks the group.
@@ -596,7 +599,7 @@ export default function InterfacesPage() {
         />
       )}
       {canImportFile && <Button variant="action" onClick={() => setImportOpen(true)}>{t('common:buttons.import')}</Button>}
-      {targetModel && <ExportFormatButton label={t('common:buttons.export')} onExport={exportList} />}
+      <ExportFormatButton label={t('common:buttons.export')} onExport={exportList} />
     </Stack>
   );
 
@@ -623,13 +626,11 @@ export default function InterfacesPage() {
       {contextLost && (
         <Alert severity="info" onClose={() => setContextLost(false)} sx={{ mb: 1 }}>{t('common:filters.linkFiltersLost')}</Alert>
       )}
-      {targetModel && (
-        <ToggleButtonGroup size="small" exclusive value={grouped ? 'group' : 'list'} sx={{ mb: 1.5 }}
-          onChange={(_, value: string | null) => { if (value) setGrouped(value === 'group'); }}>
-          <ToggleButton value="list">{t('pages.interfaces.byHalfInterface.byInterface')}</ToggleButton>
-          <ToggleButton value="group">{t('pages.interfaces.byHalfInterface.byHalfInterface')}</ToggleButton>
-        </ToggleButtonGroup>
-      )}
+      <ToggleButtonGroup size="small" exclusive value={grouped ? 'group' : 'list'} sx={{ mb: 1.5 }}
+        onChange={(_, value: string | null) => { if (value) setGrouped(value === 'group'); }}>
+        <ToggleButton value="list">{t('pages.interfaces.byHalfInterface.byInterface')}</ToggleButton>
+        <ToggleButton value="group">{t('pages.interfaces.byHalfInterface.byHalfInterface')}</ToggleButton>
+      </ToggleButtonGroup>
       {grouped ? (
         <HalfInterfaceGroupsView
           listQuery={listQuery}
@@ -650,34 +651,32 @@ export default function InterfacesPage() {
         columns={columns}
         endpoint="/interfaces"
         extraParams={extraParams}
-        {...(targetModel ? {
-          toolbarExtras: (
-            <Stack direction="row" spacing={1} alignItems="center">
-              <InstanceSelectionButton value={selection} onChange={setSelection} />
-              {sharedLegId && (
-                <HalfInterfaceFilterChip
-                  id={sharedLegId}
-                  name={legName?.id === sharedLegId ? legName.name : undefined}
-                  onClear={clearSharedLeg}
-                  onRefused={() => { setLegRefused(true); clearSharedLeg(); }}
-                />
-              )}
-            </Stack>
-          ),
-          extraNarrows: instanceSelectionCount(selection) > 0 || !!sharedLegId,
-          serverSort: interfaceTargetSort,
-          onResetFilters: clearNarrowing,
-          renderLoadError: (error: Error) => (isInterfaceQueryRefusal(error) ? (
-            <Alert
-              severity="warning"
-              action={refusedField(error) === SHARED_LEG_PARAM
-                ? <Button color="inherit" size="small" onClick={clearSharedLeg}>{t('pages.interfaces.byHalfInterface.clearFilter')}</Button>
-                : <Button color="inherit" size="small" onClick={() => setSelection({})}>{t('components.interfaceSelection.clear')}</Button>}
-            >
-              {t(refusedField(error) === SHARED_LEG_PARAM ? 'components.interfaceSelection.halfInterfaceInvalid' : 'components.interfaceSelection.invalid')}
-            </Alert>
-          ) : null),
-        } : {})}
+        toolbarExtras={
+          <Stack direction="row" spacing={1} alignItems="center">
+            <InstanceSelectionButton value={selection} onChange={setSelection} />
+            {sharedLegId && (
+              <HalfInterfaceFilterChip
+                id={sharedLegId}
+                name={legName?.id === sharedLegId ? legName.name : undefined}
+                onClear={clearSharedLeg}
+                onRefused={() => { setLegRefused(true); clearSharedLeg(); }}
+              />
+            )}
+          </Stack>
+        }
+        extraNarrows={instanceSelectionCount(selection) > 0 || !!sharedLegId}
+        serverSort={interfaceTargetSort}
+        onResetFilters={clearNarrowing}
+        renderLoadError={(error: Error) => (isInterfaceQueryRefusal(error) ? (
+          <Alert
+            severity="warning"
+            action={refusedField(error) === SHARED_LEG_PARAM
+              ? <Button color="inherit" size="small" onClick={clearSharedLeg}>{t('pages.interfaces.byHalfInterface.clearFilter')}</Button>
+              : <Button color="inherit" size="small" onClick={() => setSelection({})}>{t('components.interfaceSelection.clear')}</Button>}
+          >
+            {t(refusedField(error) === SHARED_LEG_PARAM ? 'components.interfaceSelection.halfInterfaceInvalid' : 'components.interfaceSelection.invalid')}
+          </Alert>
+        ) : null)}
         showRowCount
         queryKey="interfaces"
         enableColumnChooser
@@ -685,7 +684,7 @@ export default function InterfacesPage() {
         defaultSort={{ field: 'interface_reference', direction: 'ASC' }}
         columnPreferencesKey="it-interfaces"
         refreshKey={refreshKey}
-        enableRowSelection={canAdmin}
+        enableRowSelection={canAdmin || canCreate}
         onSelectionChanged={setSelectedRows}
         onGridApiReady={(api) => {
           gridApiRef.current = api;

@@ -18,7 +18,6 @@ import { AiPolicyService } from '../ai-policy.service';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager } from '../ai.types';
 import { AiDeleteImpact, AiInterfaceDeleteSharing } from '../ai-write-texts';
-import { Features } from '../../config/features';
 import { environmentRank, readInterfaceInstanceTitles } from './ai-interface-instance-titles';
 import { buildAiMutationAudit } from './ai-mutation-audit.util';
 import { AiBusinessRecordMutationSupportService } from './ai-business-record-mutation-support.service';
@@ -671,8 +670,8 @@ export class AiDeleteMutationSupportService {
   /**
    * One statement for what a connection's delete takes, all under its tenant. The interfaces
    * that lose it (by a binding's own link, or by a binding on a shared configuration it links) are
-   * counted only for a reader of the applications, and its linked documents only
-   * for a reader of the knowledge library; anyone else sees them counted among the other links.
+   * counted only for unrestricted Applications readers. Hidden interfaces never contribute to
+   * the count of other links. The fingerprint still protects the approval if that count changes.
    */
   private async connectionImpact(context: AiExecutionContextWithManager, connectionId: string) {
     const [row] = await context.manager.query(
@@ -697,15 +696,15 @@ export class AiDeleteMutationSupportService {
       interfaces: Number(row?.interfaces ?? 0),
       documents: Number(row?.documents ?? 0),
     };
-    const readable = await this.policy.readableResources(context, ['applications', 'knowledge'], context.manager);
-    let hidden = 0;
-    for (const [family, resource] of [['interfaces', 'applications'], ['documents', 'knowledge']] as const) {
-      if (readable.has(resource)) continue;
-      hidden += counts[family];
-      delete counts[family];
+    const readable = await this.policy.readableResources(context, ['knowledge'], context.manager);
+    const hidden = readable.has('knowledge') ? 0 : counts.documents;
+    if (!readable.has('knowledge')) delete counts.documents;
+    const inputs = [context.tenantId, connectionId, row.links];
+    if (!await this.policy.canReadEntityType(context, 'interfaces', context.manager)) {
+      inputs.push(counts.interfaces);
+      delete counts.interfaces;
     }
-    // Keep the card's public counts unchanged when several links belong to one interface.
-    const bindingUsage = createHash('sha256').update(JSON.stringify([context.tenantId, connectionId, row.links])).digest('hex');
+    const bindingUsage = createHash('sha256').update(JSON.stringify(inputs)).digest('hex');
     return { impact: hidden > 0 ? { counts, hidden } : { counts }, bindingUsage };
   }
 
@@ -761,8 +760,7 @@ export class AiDeleteMutationSupportService {
   }
 
   /**
-   * What an interface's delete says of its instances and shared pieces, under its tenant (interface
-   * target model only; null when it is off or names nothing): its instances, as their tab orders and
+   * What an interface's delete says of its instances and shared pieces, under its tenant (null when it names nothing): its instances, as their tab orders and
    * titles them (`readInterfaceInstanceTitles`); the shared configurations its bindings use, with the
    * usages of other interfaces each keeps, two that would read the same told apart by the applications
    * of their deployments; the half-interfaces of its legs no other interface uses. The delete cascades
@@ -770,7 +768,6 @@ export class AiDeleteMutationSupportService {
    * module these pieces belong to: nothing is withheld here. No id reaches the card.
    */
   private async interfaceSharing(context: AiExecutionContextWithManager, interfaceId: string): Promise<AiInterfaceDeleteSharing | null> {
-    if (!Features.INTERFACE_TARGET_MODEL) return null;
     const [row] = await context.manager.query(
       `SELECT
          ARRAY(SELECT s.name FROM interface_shared_legs s

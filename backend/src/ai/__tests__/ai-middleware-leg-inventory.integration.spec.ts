@@ -14,7 +14,7 @@ import { cutText } from '../query/ai-interface-shared-legs.query';
 // the same rows, total and filters as the service for the same person, a page at a time, within a character budget. The
 // detail of a half-interface names the network links of its configurations (withheld without Infrastructure), and
 // search_all finds a half-interface by its name. Rights of the routes, another tenant, no id, queries constant with the
-// volume; with the target model off nothing of it is read.
+// volume.
 
 process.env.STRIPE_SECRET_KEY = '';
 process.env.JWT_SECRET ||= 'test-jwt-secret';
@@ -47,7 +47,6 @@ function ctx(runner: QueryRunner, tenantId: string, userId: string) {
 }
 
 const forbidden = (error: any) => error?.getStatus?.() === 403;
-const disabled = (error: any) => forbidden(error) && error.getResponse?.().code === 'FEATURE_DISABLED';
 
 /** Queries sent while `run` runs. */
 async function counted(runner: QueryRunner, run: () => Promise<unknown>): Promise<number> {
@@ -387,24 +386,13 @@ async function testHugeNames(h: Harness, runner: QueryRunner, w: World) {
   });
 }
 
-/** With the model off, the inventory is refused as the family, and search_all names no half-interface. */
-async function testModelOff(h: Harness, runner: QueryRunner, w: World) {
-  const c = ctx(runner, w.tenantId, w.reader.id);
-  await assert.rejects(() => h.tools.execute(c, 'query_entities', { entity_type: FAMILY, filters: { inventory_of: 'Hub' } }), disabled);
-  await assert.rejects(() => h.executor.execute(c, { entity_type: FAMILY, filters: { inventory_of: 'Hub' } }), disabled);
-  assert.ok(!JSON.stringify(await h.tools.execute(c, 'search_all', { query: 'Prescriptions' })).includes(FAMILY));
-}
-
 async function run() {
   const h = await createHarness();
-  const { Features } = require('../../config/features');
-  const targetModel = Features.INTERFACE_TARGET_MODEL;
   const runner = h.dataSource.createQueryRunner();
   await runner.connect();
   await runner.startTransaction();
   try {
     const w = await seed(runner);
-    Features.INTERFACE_TARGET_MODEL = true;
     for (const [name, scenario] of [
       ['the inventory: rows, total, filters and pages of the service, unknown and other middlewares', testInventory],
       ['the network links of the configurations, withheld without Infrastructure', testLinks],
@@ -417,11 +405,7 @@ async function run() {
       await scenario(h, runner, w);
       console.log(`ok - ${name}`);
     }
-    Features.INTERFACE_TARGET_MODEL = false;
-    await testModelOff(h, runner, w);
-    console.log('ok - off: nothing of it is read');
   } finally {
-    Features.INTERFACE_TARGET_MODEL = targetModel;
     await runner.rollbackTransaction();
     await runner.release();
     await h.app.close();

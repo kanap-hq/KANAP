@@ -14,10 +14,9 @@ import { DataSource, QueryRunner } from 'typeorm';
 // - An environment that already has an instance: a name is asked; two instances read by name.
 // - The state changed between the card and its approval (409 with its preview): nothing written, the
 //   card says what differs, in the person's language. A blocker refuses the card before approval.
-// - Rights (applications member, read again at approval), another tenant, the switch off (tool absent,
-//   a card prepared on and approved off refused), a request without a binding.
+// - Rights (applications member, read again at approval), another tenant, a request without a binding.
 // - The route change of `update_business_record` that needs the screen's preview fails in a sentence (IF-I21);
-//   a deployment's environment its interface instances hold is refused at the card (IF-D06).
+//   a card refuses to change the environment of an existing deployment.
 // - Companies: a deployment is designated and named by its companies for a person who reads them only.
 // - What the card shows beyond the fingerprint (instances of the environment, a same name, the
 //   interface's lifecycle) is read again at the approval.
@@ -34,18 +33,16 @@ process.env.AWS_ACCESS_KEY_ID ||= 'test';
 process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 
 const TOOL = 'change_interface_instances';
-const OFF = 'Interface instances are not turned on in this workspace, so nothing was changed.';
 const STALE = 'The interface changed since this card was prepared, so nothing was changed. Ask Kad for a new card.';
 const REFUSED = 'The interface no longer allows this change, so nothing was changed.';
 const BUSY = 'The data this change writes was busy with another operation, so nothing was changed. Approve it again in a moment.';
-const DEPLOYMENT_MOVE = 'The environment of a deployment that interfaces use is not changed, so nothing was prepared. '
-  + 'Create a deployment in the other environment, then attach the bindings of the interfaces to it.';
-const ROUTE = 'The route of an interface now has its own card, so nothing was changed. Ask Kad to change the route of the interface: its card shows what the change removes.';
+const DEPLOYMENT_MOVE = 'Kad cannot change the environment of an existing deployment. '
+  + 'Create a deployment in the other environment and update any interface bindings that need it.';
 const ROUTE_FIELDS = 'The route type, source, target and middleware applications of an interface are changed with change_interface_route, '
   + 'whose card shows what the change removes; nothing was prepared. Change the other fields of the interface without them.';
 
 type Harness = {
-  app: any; dataSource: DataSource; tools: any; previews: any; operation: any; policy: any; changes: any; features: { INTERFACE_TARGET_MODEL: boolean };
+  app: any; dataSource: DataSource; tools: any; previews: any; operation: any; policy: any; changes: any;
 };
 type Seed = {
   tenantId: string; otherApp: string; /** The other tenant's interface, by name (its INT-n may be this tenant's too). */ otherRef: string; ref: string; interfaceId: string;
@@ -148,14 +145,13 @@ async function createHarness(): Promise<Harness> {
   const { AiToolRegistry } = require('../ai-tool.registry');
   const { AiMutationPreviewService } = require('../ai-mutation-preview.service');
   const { ChangeInterfaceInstancesAiMutationOperation } = require('../mutation/operations/change-interface-instances.ai-mutation-operation');
-  const { Features } = require('../../config/features');
   const { AiPolicyService } = require('../ai-policy.service');
   const { InterfaceChangesService } = require('../../interface-changes/interface-changes.service');
   // The whole application: AiModule imports InterfaceChangesModule without a cycle.
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   return {
     app, dataSource: app.get(DataSource), tools: app.get(AiToolRegistry), previews: app.get(AiMutationPreviewService),
-    operation: app.get(ChangeInterfaceInstancesAiMutationOperation, { strict: false }), features: Features,
+    operation: app.get(ChangeInterfaceInstancesAiMutationOperation, { strict: false }),
     policy: app.get(AiPolicyService, { strict: false }), changes: app.get(InterfaceChangesService, { strict: false }),
   };
 }
@@ -275,8 +271,8 @@ async function testAmbiguityAndRouteRefusal(harness: Harness) {
       { message: `${seed.ref} in prod has 2 instances (one without a name, "North"): say which one by its name.` });
     assert.equal(pickAttachmentInstance(rows, ' north ', 'x').name, 'North');
 
-    // update_business_record leaves an interface's route to change_interface_route: switch on, refused at the card, the whole
-    // request as a refused field is (another field with it too); another field alone as before. Off, as before.
+    // update_business_record leaves an interface's route to change_interface_route: refused at the card, the whole
+    // request as a refused field is (another field with it too); another field alone as before.
     await one(runner, 'INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [seed.tenantId, `Lake ${tag()}`]);
     const lake = (await runner.query(`SELECT name FROM applications WHERE tenant_id = $1 AND name LIKE 'Lake %'`, [seed.tenantId]))[0].name;
     const record = (fields: Record<string, unknown>) => harness.tools.execute(ctx, 'update_business_record', { entity_type: 'interfaces', ref: seed.ref, fields }) as any;
@@ -285,19 +281,6 @@ async function testAmbiguityAndRouteRefusal(harness: Harness) {
     }
     const renamed = await record({ business_purpose: 'Stock and orders' });
     assert.equal((await harness.previews.executePreview(ctx, renamed.preview_id)).status, 'executed');
-    harness.features.INTERFACE_TARGET_MODEL = false;
-    let prepared: any;
-    try {
-      const off = await record({ target_application: lake });
-      assert.equal((await harness.previews.executePreview(ctx, off.preview_id)).error_message,
-        'This change reaches shared or several flows of the interface. Preview it before applying it.', 'off, the card fails as before');
-      prepared = await record({ target_application: lake });
-    } finally {
-      harness.features.INTERFACE_TARGET_MODEL = true;
-    }
-    // A card prepared off and approved on: refused before any write, in a sentence that points to the route card.
-    const failed = await harness.previews.executePreview(ctx, prepared.preview_id) as any;
-    assert.deepEqual([failed.status, failed.error_message, failed.error_is_technical], ['failed', ROUTE, false]);
   });
 }
 
@@ -393,27 +376,6 @@ async function testOtherTenant(harness: Harness) {
     const foreign = { leg: 'extract', source: end(seed.otherApp), target: end(seed.apps.hub) };
     await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'create_instance', interface: seed.ref, environment: 'prod', bindings: [foreign] }),
       /^No applications found matching/);
-  });
-}
-
-/** Switch off: the tool is absent and refused; a card prepared on and approved off writes nothing. */
-async function testSwitchOff(harness: Harness) {
-  await withSeed(harness, async (runner, seed) => {
-    const ctx = context(seed, runner);
-    const input = { action: 'create_instance', interface: seed.ref, environment: 'prod', bindings: [path(seed)[0]] };
-    const preview = await card(harness, ctx, input);
-    harness.features.INTERFACE_TARGET_MODEL = false;
-    try {
-      assert.ok(!(await harness.tools.listAvailableTools(ctx)).some((tool: any) => tool.name === TOOL), 'absent while off');
-      await rejects(() => harness.tools.execute(ctx, TOOL, input), 'AI tool is not available.');
-      await rejects(() => harness.previews.createPreview(ctx, TOOL, input), OFF);
-      const failed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
-      assert.equal(failed.status, 'failed');
-      assert.equal(failed.error_message, OFF);
-    } finally {
-      harness.features.INTERFACE_TARGET_MODEL = true;
-    }
-    assert.deepEqual(await written(runner, seed), { instances: 0, bindings: 0 });
   });
 }
 
@@ -526,7 +488,7 @@ async function testPeerAfterCard(harness: Harness) {
   }
 }
 
-/** T9b: the environment of a deployment whose interface instance needs a preview: refused at the card, in a sentence; off, as before. */
+/** T9b: the environment of a deployment whose interface instance needs a preview: refused at the card, in a sentence. */
 async function testDeploymentEnvironmentRefusal(harness: Harness) {
   await withSeed(harness, async (runner, seed) => {
     const ctx = context(seed, runner);
@@ -536,38 +498,11 @@ async function testDeploymentEnvironmentRefusal(harness: Harness) {
     await rejects(() => harness.tools.execute(ctx, 'update_entity_relations', move),
       DEPLOYMENT_MOVE);
     const { previewErrorText } = require('../ai-write-texts');
-    assert.equal(previewErrorText('fr', DEPLOYMENT_MOVE), "L'environnement d'un déploiement utilisé par des interfaces ne se change pas : rien n'a été préparé. "
-      + "Créez un déploiement dans l'autre environnement, puis rattachez-y les liaisons des interfaces.");
-    harness.features.INTERFACE_TARGET_MODEL = false;
-    try {
-      await rejects(() => harness.tools.execute(ctx, 'update_entity_relations', move), 'The interfaces of this deployment need a preview of this change of environment.');
-    } finally {
-      harness.features.INTERFACE_TARGET_MODEL = true;
-    }
-    // The guard lit between the card and its approval (a shared configuration now names the deployment): on, the
-    // sentence of the preparation; off, as before.
-    const cards = [];
-    for (const environment of ['test', 'dev']) {
-      const other = context(seed, runner);
-      await ensureConversation(other);
-      const prepared = await harness.tools.execute(other, 'update_entity_relations', { entity_type: 'applications', ref: seed.apps.erp, relation: 'deployments',
-        add: [{ deployment_id: seed.deployments['erp:qa'], environment }] }) as any;
-      assert.equal(prepared.status, 'pending');
-      cards.push([other, prepared] as const);
-    }
-    const definition = await one(runner, `INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id,
-      trigger_type, integration_pattern, data_format) VALUES ($1, 'Feed', 'extract', $2, $3, 'schedule', 'batch', 'json') RETURNING id`, [seed.tenantId, seed.appIds[0], seed.appIds[1]]);
-    await runner.query(`INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, status) VALUES ($1, $2, $3, $4, 'active')`,
-      [seed.tenantId, definition, seed.deployments['erp:qa'], seed.deployments['hub:qa']]);
-    const on = await harness.previews.executePreview(cards[0][0], cards[0][1].preview_id) as any;
-    assert.deepEqual([on.status, on.error_message, on.error_is_technical], ['failed', DEPLOYMENT_MOVE, false]);
-    harness.features.INTERFACE_TARGET_MODEL = false;
-    try {
-      const off = await harness.previews.executePreview(cards[1][0], cards[1][1].preview_id) as any;
-      assert.deepEqual([off.status, off.error_message], ['failed', 'The interfaces of this deployment need a preview of this change of environment.']);
-    } finally {
-      harness.features.INTERFACE_TARGET_MODEL = true;
-    }
+    assert.equal(previewErrorText('fr', DEPLOYMENT_MOVE), "Kad ne peut pas changer l'environnement d'un déploiement existant. "
+      + "Créez un déploiement dans l'autre environnement et rattachez-y les liaisons concernées.");
+    // The deployment need not be used by an interface: all environment changes require a separate preview.
+    await rejects(() => harness.tools.execute(ctx, 'update_entity_relations', { ...move,
+      add: [{ deployment_id: seed.deployments['erp:qa'], environment: 'test' }] }), DEPLOYMENT_MOVE);
     const [qa] = await runner.query('SELECT environment FROM app_instances WHERE tenant_id = $1 AND id = $2', [seed.tenantId, seed.deployments['erp:qa']]);
     assert.equal(qa.environment, 'qa', 'nothing written');
   });
@@ -575,8 +510,6 @@ async function testDeploymentEnvironmentRefusal(harness: Harness) {
 
 async function run() {
   const harness = await createHarness();
-  const before = harness.features.INTERFACE_TARGET_MODEL;
-  harness.features.INTERFACE_TARGET_MODEL = true;
   try {
     await testTwoBindings(harness);
     await testQaOnProd(harness);
@@ -585,14 +518,12 @@ async function run() {
     await testBlockerAndCodedRefusal(harness);
     await testRights(harness);
     await testOtherTenant(harness);
-    await testSwitchOff(harness);
     await testDeploymentCompanies(harness);
     await testRestrictionWithoutCompaniesRight(harness);
     await testLifecycleDrift(harness);
     await testPeerAfterCard(harness);
     await testDeploymentEnvironmentRefusal(harness);
   } finally {
-    harness.features.INTERFACE_TARGET_MODEL = before;
     await harness.app.close();
   }
   console.log('ai-interface-instance-writes.integration.spec: ok');

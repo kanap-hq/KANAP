@@ -1,26 +1,6 @@
-import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { QueryRunner } from 'typeorm';
 import { seedTenant } from './interface-seed-helpers';
-
-/** Call after preparing the parents. Only the second production requires this temporary schema. */
-export async function withMultipleProductions(runner: QueryRunner, run: () => Promise<void>) {
-  assert.ok(runner.isTransactionActive);
-  await runner.query('SAVEPOINT multiple_productions');
-  try {
-    await runner.query(`ALTER TABLE interface_bindings ALTER COLUMN interface_instance_id SET NOT NULL,
-      DROP CONSTRAINT uq_interface_binding_env_leg`);
-    await run();
-  } finally {
-    await runner.query('ROLLBACK TO SAVEPOINT multiple_productions');
-    await runner.query('RELEASE SAVEPOINT multiple_productions');
-    const restored = await runner.query(`SELECT a.attnotnull, c.convalidated
-      FROM pg_attribute a JOIN pg_constraint c ON c.conrelid = a.attrelid
-      WHERE a.attrelid = 'interface_bindings'::regclass AND a.attname = 'interface_instance_id'
-        AND c.conname = 'uq_interface_binding_env_leg' AND c.contype = 'u'`);
-    assert.deepEqual(restored, [{ attnotnull: false, convalidated: true }]);
-  }
-}
 
 /** Allocate keys up front so each table can be inserted in one batch, parents first. */
 async function reference(runner: QueryRunner, tag: string) {
@@ -97,7 +77,7 @@ async function reference(runner: QueryRunner, tag: string) {
   return { tenantId, add, flush, app, deploy, definition, config, intf, leg, route, path, mapping };
 }
 
-/** Seed the northern site and QA. Call addSouth inside withMultipleProductions. */
+/** Seed the northern site and QA. `addSouth` adds the southern production. */
 export async function seedTwoSites(runner: QueryRunner) {
   const { tenantId, add, flush, app, deploy, definition, config, route, path, mapping } = await reference(runner, 'sites');
   const north = add('companies', { name: 'North', country_iso: 'FR', city: 'Lille' });

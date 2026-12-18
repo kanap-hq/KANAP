@@ -167,6 +167,16 @@ describe('ConnectionMapPage node panel', () => {
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/it/assets/srv-1/overview'));
   });
 
+  it('distinguishes hidden applications from an empty assignment list', async () => {
+    renderPage('/it/connection-map', MAP, {
+      'cl-1': { assigned_applications_withheld: true },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'node QA-CL-A' }));
+    expect(await screen.findByText('workspace.technology.applications.noAccess')).toBeTruthy();
+    expect(screen.queryByText('pages.connectionMap.noApplications')).toBeNull();
+    expect(screen.queryByText('CheeseTrack')).toBeNull();
+  });
+
   it('lists the applications of a cluster in its panel', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'node QA-CL-A' }));

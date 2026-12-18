@@ -38,10 +38,10 @@ const LEGS = [
 ];
 const deployment = (n: number, environment: string) => ({ id: id(n), application_id: id(n + 50), environment, name: null, companies: [], shared: true, alone: true });
 const APPS = { extract: ['DPI', 'EAI'], transform: ['EAI', 'EAI'], load: ['EAI', 'Lab'] } as const;
-function usage(n: number, instance: number | null, leg: number, environment: string, ends: [string, string] = [environment, environment], extra = {}) {
+function usage(n: number, instance: number, leg: number, environment: string, ends: [string, string] = [environment, environment], extra = {}) {
   const type = LEGS[leg].leg_type as keyof typeof APPS;
   return {
-    id: id(n), interface_instance_id: instance ? id(instance) : null, interface_leg_id: LEGS[leg].id, environment, status: 'active',
+    id: id(n), interface_instance_id: id(instance), interface_leg_id: LEGS[leg].id, environment, status: 'active',
     shared_config_id: null, shared_leg_name: null, leg_type: type,
     source_application_name: APPS[type][0], target_application_name: APPS[type][1],
     source_environment: ends[0], target_environment: ends[1],
@@ -65,7 +65,7 @@ const QA = instance(3, null, 'qa', [usage(27, 3, 0, 'qa', ['prod', 'prod']), usa
 const READ = {
   id: id(99), name: 'Orders', source_application_name: 'DPI', target_application_name: 'Lab', legs: LEGS,
   effective_companies: [{ id: id(91), name: 'Fromage Nord' }, { id: id(92), name: 'Fromage Sud' }],
-  instances: [NORD, SUD, QA], unassigned_bindings: [usage(30, null, 0, 'test')],
+  instances: [NORD, SUD, QA],
 };
 
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
@@ -128,15 +128,13 @@ describe('InterfaceInstancesTab', () => {
     expect(screen.getByText('Shared configuration of DPI to EAI movements')).toBeInTheDocument();
     expect(screen.getAllByText('Production used outside production')).toHaveLength(2);
     expect(screen.getAllByText('Joins two different environments')).toHaveLength(1);
-    expect(screen.getByText('1 binding to attach to an instance')).toBeInTheDocument();
-    expect(screen.getByText('Test · Extract · DPI Test → EAI Test')).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'View' })).toBeInTheDocument();
     noUuid();
   });
 
   it('reads a binding without status as configured, and counts the bindings outside the route', async () => {
     const sud = { ...SUD, usages: [{ ...SUD.usages[0], status: null }, SUD.usages[1], usage(31, 2, 0, 'prod', undefined, { interface_leg_id: null, leg_type: null })] };
-    renderTab({ ...READ, instances: [NORD, sud, QA], unassigned_bindings: [] });
+    renderTab({ ...READ, instances: [NORD, sud, QA] });
     expect(await screen.findByText('Configured')).toBeInTheDocument();
     expect(screen.getByText('1 binding outside the route')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Rows' }));
@@ -160,10 +158,21 @@ describe('InterfaceInstancesTab', () => {
     first.unmount();
     renderTab(READ, true, client);
     await waitFor(() => expect(interfaceReads()).toBe(2));
+    expect(await screen.findByText('3 instances')).toBeInTheDocument();
     get.mockRejectedValue(new Error('offline'));
     change.onApplied?.(null);
     expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load interface');
     expect(screen.getByText('3 instances')).toBeInTheDocument();
+  });
+
+  it('hides the instance and its open editor on a refusal after a successful read', async () => {
+    await editQa();
+    expect(document.body).toHaveTextContent('Nord');
+    get.mockRejectedValue({ response: { status: 403, data: { code: 'MODULE_RIGHT_REQUIRED' } } });
+    change.onApplied?.(null);
+    await screen.findByRole('alert');
+    expect(document.body).not.toHaveTextContent('Nord');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('says when the interface cannot be read', async () => {
@@ -177,7 +186,7 @@ describe('InterfaceInstancesTab', () => {
   });
 
   it('says when the interface has no instance yet', async () => {
-    renderTab({ ...READ, instances: [], unassigned_bindings: [] });
+    renderTab({ ...READ, instances: [] });
     expect(await screen.findByText('No instance yet.')).toBeInTheDocument();
     expect(screen.queryByRole('table')).toBeNull();
   });

@@ -19,6 +19,7 @@ import { ConnectionLeg } from '../connection-leg.entity';
 import { ConnectionsController } from '../connections.controller';
 import { ConnectionsCrudService } from '../services/connections-crud.service';
 import { assert, describe, progress, runRaceSpecs, settle, sql, withRace, type Outcome, type Race } from '../../spend/__tests__/race-harness';
+import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 // Lot N1b (decision P17): "Cancel" of a connection being created and a link set on it by another
 // person (an interface binding, a document) at the same time, in both orders. The cancel locks the
@@ -115,9 +116,9 @@ async function seedRace(race: Race, opts: { creatorLinkedFirst: boolean }) {
         [race.tenantId, interfaceId, order],
       );
       return id(
-        `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-         VALUES ($1, $2, $3, 'prod', $4, $5)`,
-        [race.tenantId, interfaceId, leg, sourceInstance, targetInstance],
+        `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+         VALUES ($1, $2, $3, 'prod', $4, $5, $6)`,
+        [race.tenantId, interfaceId, leg, sourceInstance, targetInstance, await interfaceInstanceOf(runner, race.tenantId, interfaceId, 'prod')],
       );
     };
     const firstBinding = await binding(1);

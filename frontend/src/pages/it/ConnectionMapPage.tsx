@@ -14,7 +14,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
+import { useInterfaceQuery } from '../../auth/useInterfaceQuery';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
 import PauseCircleOutlineIcon from '@mui/icons-material/PauseCircleOutline';
@@ -28,7 +28,6 @@ import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import ViaAssetNames from '../../components/workspace/ViaAssetNames';
 import api from '../../api';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
-import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
 import ConnectionMapInterfaceLinks from './components/connection-interface-links/ConnectionMapInterfaceLinks';
 import ConnectionMapGraph, { ClusterMembership, ConnectionMapLink, ConnectionMapNode, GraphControlsApi } from './components/ConnectionMapGraph';
 import { foldMembers, withImplicitMembers } from './connectionMapMembers';
@@ -36,7 +35,6 @@ import { foldMembers, withImplicitMembers } from './connectionMapMembers';
 import { useTranslation } from 'react-i18next';
 import { classificationText } from '../../utils/applicationClassification';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
-import { legTypeLabel } from '../../utils/interfaceLegType';
 import { deploymentLabelNamesMore, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
 import DeploymentLabel from './components/DeploymentLabel';
 import { catalogOptionLabel } from '../../utils/catalogOffered';
@@ -92,27 +90,6 @@ type ApiConnectionMapConnection = {
   legs?: ApiConnectionMapLeg[];
 };
 
-type LinkedInterfaceBinding = {
-  id: string;
-  binding_id: string;
-  interface_id: string;
-  interface_reference?: string | null;
-  interface_code?: string | null;
-  interface_name: string;
-  environment: string;
-  leg_type: string;
-  source_endpoint: string | null;
-  target_endpoint: string | null;
-  pattern: string;
-  binding_status: string;
-  source_application_id?: string | null;
-  target_application_id?: string | null;
-  interface_lifecycle: string;
-  interface_criticality: string;
-  interface_data_class: string;
-  interface_contains_pii: boolean;
-};
-
 type AppWithServerAssignments = {
   id: string;
   name: string;
@@ -158,6 +135,7 @@ type ServerMapSummary = {
   location_name: string | null;
   /** A member also lists what its clusters carry: `inherited`, with the clusters in `via_clusters`. */
   /** `reference`: the application's APP-n, its page's address. */
+  assigned_applications_withheld?: boolean;
   assigned_applications: Array<{
     id: string; reference?: string | null; name: string; environment: string; inherited?: boolean; via_clusters?: Array<{ id: string; name: string }>;
     /** Its deployment and the pieces of its label (an environment may hold several). */
@@ -363,12 +341,6 @@ export default function ConnectionMapPage() {
   const [roleTierEnabled, setRoleTierEnabled] = React.useState<boolean>(true);
   const zoomApiRef = React.useRef<{ zoomIn: () => void; zoomOut: () => void } | null>(null);
   const graphControlsRef = React.useRef<GraphControlsApi | null>(null);
-  // On the interface model, the panel reads the links by their usages (`ConnectionMapInterfaceLinks`).
-  const interfaceModel = useInterfaceTargetModel();
-  const [linkedInterfaces, setLinkedInterfaces] = React.useState<LinkedInterfaceBinding[]>([]);
-  const [linkedInterfacesLoading, setLinkedInterfacesLoading] = React.useState<boolean>(false);
-  const [linkedInterfacesError, setLinkedInterfacesError] = React.useState<string | null>(null);
-  const [serverSummaries, setServerSummaries] = React.useState<Record<string, { data?: ServerMapSummary; loading: boolean; error?: string | null }>>({});
   const [rootNodeIds, setRootNodeIds] = React.useState<string[]>(() => {
     const raw = searchParams.get('rootIds');
     if (!raw) return [];
@@ -402,10 +374,10 @@ export default function ConnectionMapPage() {
   }, [byField.lifecycleStatus, t]);
 
   // Query applications with server assignments
-  const { data: appsWithAssignments, isLoading: appsLoading } = useQuery<AppWithServerAssignments[]>({
+  const { data: appsWithAssignments, isLoading: appsLoading } = useInterfaceQuery<AppWithServerAssignments[]>({
     queryKey: ['applications', 'with-server-assignments'],
-    queryFn: async () => {
-      const res = await api.get<{ items: AppWithServerAssignments[] }>('/applications/with-server-assignments');
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ items: AppWithServerAssignments[] }>('/applications/with-server-assignments', { signal });
       return res.data.items || [];
     },
   });
@@ -492,17 +464,17 @@ export default function ConnectionMapPage() {
     }
   }, [appDerivedServerIds, depthLimit]);
 
-  const { data, isLoading, isError, error, refetch, isFetching } = useQuery<ConnectionMapResponse>({
+  const { data, isLoading, isError, error, refetch, isFetching } = useInterfaceQuery<ConnectionMapResponse>({
     queryKey: ['connection-map', lifecycles.slice().sort().join(','), showMultiServer],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const response = await api.get<ConnectionMapResponse>('/connections/map', {
+        signal,
         params: {
           lifecycles: lifecycles.join(','),
         },
       });
       return response.data;
     },
-    placeholderData: (previousData) => previousData,
   });
 
   const graphData = React.useMemo<GraphData>(() => {
@@ -685,16 +657,16 @@ export default function ConnectionMapPage() {
   ), [filteredGraph, clusterMemberships, rootNodeIds, t]);
 
   React.useEffect(() => {
-    if (selectedNodeId && !filteredGraph.nodes.some((n) => n.id === selectedNodeId)) {
+    if (data && selectedNodeId && !filteredGraph.nodes.some((n) => n.id === selectedNodeId)) {
       setSelectedNodeId(null);
     }
-  }, [filteredGraph.nodes, selectedNodeId]);
+  }, [data, filteredGraph.nodes, selectedNodeId]);
 
   React.useEffect(() => {
-    if (selectedLinkId && !filteredGraph.links.some((l) => l.id === selectedLinkId)) {
+    if (data && selectedLinkId && !filteredGraph.links.some((l) => l.id === selectedLinkId)) {
       setSelectedLinkId(null);
     }
-  }, [filteredGraph.links, selectedLinkId]);
+  }, [data, filteredGraph.links, selectedLinkId]);
 
   const selectedNode = React.useMemo(
     () => (selectedNodeId ? filteredGraph.nodes.find((n) => n.id === selectedNodeId) || null : null),
@@ -706,34 +678,14 @@ export default function ConnectionMapPage() {
     [filteredGraph.links, selectedLinkId],
   );
 
-  // Fetch server/cluster summary on selection
-  React.useEffect(() => {
-    if (!selectedNode || (selectedNode.kind !== 'server' && selectedNode.kind !== 'cluster')) return;
-    const nodeId = selectedNode.id;
-    setServerSummaries((prev) => {
-      const existing = prev[nodeId];
-      if (existing && existing.data && !existing.error) return prev;
-      return { ...prev, [nodeId]: { ...existing, loading: true, error: null } };
-    });
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const res = await api.get<ServerMapSummary>(`/assets/${nodeId}/map-summary`);
-        if (!cancelled) {
-          setServerSummaries((prev) => ({ ...prev, [nodeId]: { data: res.data, loading: false, error: null } }));
-        }
-      } catch (e: any) {
-        if (!cancelled) {
-          setServerSummaries((prev) => ({
-            ...prev,
-            [nodeId]: { data: prev[nodeId]?.data, loading: false, error: getApiErrorMessage(e, t, t('messages.loadAssetFailed')) },
-          }));
-        }
-      }
-    };
-    void load();
-    return () => { cancelled = true; };
-  }, [selectedNode]);
+  const assetId = selectedNode?.kind === 'server' || selectedNode?.kind === 'cluster' ? selectedNode.id : null;
+  const summary = useInterfaceQuery({
+    queryKey: ['connection-map-summary', assetId],
+    enabled: !!assetId,
+    retry: false,
+    staleTime: 0,
+    queryFn: async ({ signal }) => (await api.get<ServerMapSummary>(`/assets/${assetId}/map-summary`, { signal })).data,
+  });
 
   React.useEffect(() => {
     if (!focusConnectionId) return;
@@ -745,45 +697,6 @@ export default function ConnectionMapPage() {
       setFocusConnectionId(null);
     }
   }, [graphData.links, focusConnectionId]);
-
-  React.useEffect(() => {
-    let cancelled = false;
-    if (!selectedLink || !selectedLink.connectionDbId || interfaceModel) {
-      setLinkedInterfaces([]);
-      setLinkedInterfacesError(null);
-      setLinkedInterfacesLoading(false);
-      return () => {
-        cancelled = true;
-      };
-    }
-    setLinkedInterfacesLoading(true);
-    setLinkedInterfacesError(null);
-    const load = async () => {
-      try {
-        const res = await api.get<{ items: LinkedInterfaceBinding[] }>(
-          `/connections/${selectedLink.connectionDbId}/interface-links`,
-        );
-        if (!cancelled) {
-          setLinkedInterfaces(res.data.items || []);
-        }
-      } catch (e: any) {
-        if (!cancelled) {
-          setLinkedInterfaces([]);
-          setLinkedInterfacesError(
-            getApiErrorMessage(e, t, t('messages.loadLinkedInterfacesFailed')),
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setLinkedInterfacesLoading(false);
-        }
-      }
-    };
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedLink, interfaceModel]);
 
   const lifecycleSelectValue = lifecycles.length > 0 ? lifecycles : ['active'];
 
@@ -1111,7 +1024,6 @@ export default function ConnectionMapPage() {
                 <Stack spacing={1.25}>
                   <Typography variant="h6">{selectedNode.name}</Typography>
                   {(() => {
-                    const summary = serverSummaries[selectedNode.id];
                     const kindLabel =
                       labelFor('serverKind', summary?.data?.kind) ||
                       (selectedNode.kind === 'cluster' ? t('pages.connectionMap.cluster') : selectedNode.kind === 'server' ? t('workspace.connection.server') : selectedNode.kind);
@@ -1127,11 +1039,11 @@ export default function ConnectionMapPage() {
                     }
                     return (
                       <Stack spacing={0.75}>
-                        {summary?.loading && (
+                        {summary.isLoading && (
                           <Typography variant="body2" color="text.secondary">{t('pages.maps.loadingDetails')}</Typography>
                         )}
-                        {summary?.error && (
-                          <Typography variant="body2" color="error">{summary.error}</Typography>
+                        {summary.isError && (
+                          <Typography variant="body2" color="error">{getApiErrorMessage(summary.error, t, t('messages.loadAssetFailed'))}</Typography>
                         )}
                         <Typography variant="body2"><strong>{t('pages.connectionMap.serverType')}</strong> {kindLabel || '—'}</Typography>
                         <Typography variant="body2">
@@ -1161,7 +1073,7 @@ export default function ConnectionMapPage() {
                         </Typography>
                         <Box sx={{ mt: 0.75 }}>
                           <Typography variant="body2"><strong>{t('pages.connectionMap.assignedApplications')}</strong></Typography>
-                          {summary?.data?.assigned_applications?.length ? (
+                          {!summary.data ? null : !summary.data.assigned_applications_withheld && summary.data.assigned_applications?.length ? (
                             <Stack spacing={0.6} sx={{ mt: 0.5 }}>
                               {(() => {
                                 const envOrder = ['prod', 'pre_prod', 'qa', 'test', 'dev', 'sandbox'];
@@ -1214,7 +1126,7 @@ export default function ConnectionMapPage() {
                             </Stack>
                           ) : (
                             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                              {t('pages.connectionMap.noApplications')}
+                              {summary.data.assigned_applications_withheld ? t('workspace.technology.applications.noAccess') : t('pages.connectionMap.noApplications')}
                             </Typography>
                           )}
                         </Box>
@@ -1272,80 +1184,12 @@ export default function ConnectionMapPage() {
 
                   <Box sx={{ mt: 0.5 }}>
                     <Typography variant="subtitle2">{t('pages.connections.columns.linkedInterfaces')}</Typography>
-                    {interfaceModel && selectedLink.connectionDbId && (
+                    {selectedLink.connectionDbId ? (
                       <ConnectionMapInterfaceLinks connectionId={selectedLink.connectionDbId} />
-                    )}
-                    {linkedInterfacesLoading && (
-                      <Typography variant="body2" color="text.secondary">
-                        {t('workspace.connection.interfaces.loadingLinked')}
-                      </Typography>
-                    )}
-                    {linkedInterfacesError && (
-                      <Typography variant="body2" color="error">
-                        {linkedInterfacesError}
-                      </Typography>
-                    )}
-                    {(!interfaceModel || !selectedLink.connectionDbId) && !linkedInterfacesLoading && !linkedInterfacesError && linkedInterfaces.length === 0 && (
+                    ) : (
                       <Typography variant="body2" color="text.secondary">
                         {t('pages.connectionMap.noLinked')}
                       </Typography>
-                    )}
-                    {!linkedInterfacesLoading && linkedInterfaces.length > 0 && (
-                      <Stack spacing={0.75} sx={{ mt: 0.5 }}>
-                        {linkedInterfaces.map((link) => (
-                          <Box
-                            key={link.id}
-                            sx={{
-                              borderRadius: 1,
-                              border: (theme) => `1px solid ${theme.palette.divider}`,
-                              p: 0.75,
-                            }}
-                          >
-                            <Stack spacing={0.35}>
-                              <Typography variant="body2" fontWeight={600}>
-                                {link.interface_name} ({link.interface_reference || link.interface_code})
-                              </Typography>
-                              <Typography variant="caption" color="text.secondary">
-                                {t('pages.connectionMap.interfaceLeg', { leg: legTypeLabel(t, link.leg_type), env: link.environment.toUpperCase() })}
-                              </Typography>
-                              <Typography variant="body2">{t('pages.connectionMap.patternValue', { value: link.pattern ? labelFor('interfacePattern', link.pattern) : '—' })}</Typography>
-                              <Typography variant="body2">{t('pages.maps.sourceEndpoint', { value: link.source_endpoint || '—' })}</Typography>
-                              <Typography variant="body2">{t('pages.maps.targetEndpoint', { value: link.target_endpoint || '—' })}</Typography>
-                            </Stack>
-                            <Stack spacing={0.25} sx={{ mt: 0.5 }}>
-                            </Stack>
-                            <Stack direction="row" spacing={0.5} sx={{ mt: 0.75 }}>
-                              <Button
-                                size="small"
-                                variant="text"
-                                onClick={() => {
-                                  navigate(`/it/interfaces/${link.interface_reference || link.interface_id}/overview`);
-                                }}
-                              >
-                                {t('pages.connectionMap.openInterface')}
-                              </Button>
-                              <Button
-                                size="small"
-                                variant="outlined"
-                                onClick={() => {
-                                  const roots = [link.source_application_id, link.target_application_id]
-                                    .filter(Boolean) as string[];
-                                  const params = new URLSearchParams({
-                                    environment: link.environment,
-                                    lifecycles: link.interface_lifecycle || 'active',
-                                    focusInterfaceId: link.interface_reference || link.interface_id,
-                                    depth: '1',
-                                  });
-                                  if (roots.length > 0) params.set('rootIds', roots.join(','));
-                                  navigate(`/it/interface-map?${params.toString()}`);
-                                }}
-                              >
-                                {t('pages.connectionMap.viewInInterfaceMap')}
-                              </Button>
-                            </Stack>
-                          </Box>
-                        ))}
-                      </Stack>
                     )}
                   </Box>
                 </Stack>

@@ -30,8 +30,6 @@ export class ConfigController {
         cveNames: cveListEnabled(),
         // Data imports accept an Excel workbook (.xlsx) as well as a CSV file (IMPORT_XLSX, on by default).
         importXlsx: Features.IMPORT_XLSX,
-        // The interface model being built (INTERFACE_TARGET_MODEL, off by default): no screen reads it yet.
-        interfaceTargetModel: Features.INTERFACE_TARGET_MODEL,
       },
       // The "Book a discovery call" button of trial workspaces: empty values hide it, always on-premise.
       discoveryCall: (({ url, fallbackEmail }) => ({ url, fallbackEmail }))(discoveryCallConfig()),

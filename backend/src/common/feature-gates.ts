@@ -26,7 +26,6 @@ export function throwNotAvailableInMode(): never {
  */
 const FEATURE_DISABLED_MESSAGES: Readonly<Record<string, string>> = {
   vulnerabilityFeed: 'Vulnerability tracking is turned off in this deployment.',
-  interfaceTargetModel: 'These changes to interfaces are not available yet.',
 };
 
 /** `message`: the sentence of one use of the feature, when the feature's own does not fit it (a read, not a change). */
@@ -42,18 +41,6 @@ export function throwFeatureDisabled(feature: string, message?: string): never {
 export class MultiTenantOnlyGuard implements CanActivate {
   canActivate(): boolean {
     if (Features.SINGLE_TENANT) throw new NotFoundException();
-    return true;
-  }
-}
-
-/**
- * The routes of the interface model being built: 403 `FEATURE_DISABLED` until it opens
- * (`INTERFACE_TARGET_MODEL`). Put it first in the class's guards: a closed route says nothing else.
- */
-@Injectable()
-export class InterfaceTargetModelGuard implements CanActivate {
-  canActivate(): boolean {
-    if (!Features.INTERFACE_TARGET_MODEL) throwFeatureDisabled('interfaceTargetModel');
     return true;
   }
 }

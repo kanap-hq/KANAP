@@ -48,7 +48,7 @@ import {
 /** One row per physical link and usage of an interface, with its connection, as the reader below returns it. */
 type InterfaceLinkRow = {
   link_id: string; binding_id: string; owner: 'binding' | 'shared_config'; shared_config_id: string | null; notes: string | null;
-  interface_instance_id: string | null; interface_instance_name: string | null; environment: string;
+  interface_instance_id: string; interface_instance_name: string | null; environment: string;
   source_environment: string | null; target_environment: string | null; binding_status: string; leg_type: string;
   connection_id: string; connection_reference: string; connection_name: string; topology: string; lifecycle: string;
   criticality: string | null; data_class: string | null; contains_pii: boolean; risk_mode: string | null;
@@ -58,7 +58,9 @@ type InterfaceLinkRow = {
   source_is_cluster: boolean | null; destination_is_cluster: boolean | null; order_index?: number;
 };
 
-export type InterfaceConnectionLinksTarget = ReturnType<InterfaceBindingsManagementService['targetConnectionLinks']>;
+export type InterfaceConnectionLinksTarget = Promise<
+  Awaited<ReturnType<InterfaceBindingsManagementService['targetConnectionLinks']>> | { items: []; withheld: 'infrastructure' }
+>;
 export type InterfaceConnectionLinksHistorical = ReturnType<InterfaceBindingsManagementService['historicalConnectionLinks']>;
 
 /**
@@ -250,17 +252,24 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
   listConnectionLinksForInterface(interfaceId: string, tenantId: string, query: any, opts?: InterfaceListOptions):
     Promise<Awaited<InterfaceConnectionLinksTarget | InterfaceConnectionLinksHistorical>>;
   async listConnectionLinksForInterface(interfaceId: string, tenantId: string, query: any, opts?: InterfaceListOptions) {
+    const mg = this.getManager(opts);
+    if (!tenantId) throw new BadRequestException('Tenant context is required');
+    const reader = opts?.usageReader ?? opts?.historicalReader;
+    if (reader) {
+      await assertInterfaceUsageReader(mg, reader);
+      if (reader.tenantId !== tenantId) throw new BadRequestException('Invalid tenant context');
+    }
+    await this.ensureInterfaceIn(mg, tenantId, interfaceId);
+    if (reader && !(await readCrossReadAccess(mg, reader)).infrastructure) {
+      return { items: [], withheld: 'infrastructure' as const };
+    }
     if (opts?.usageReader) return this.targetConnectionLinks(interfaceId, opts as TargetListOptions);
     if (opts?.interfaceInstanceSelection) throw new Error('An interface instance selection needs its usage reader.');
     return this.historicalConnectionLinks(interfaceId, tenantId, query, opts);
   }
 
   private async historicalConnectionLinks(interfaceId: string, tenantId: string, query: any, opts?: ServiceOpts) {
-    if (!tenantId) {
-      throw new BadRequestException('Tenant context is required');
-    }
     const mg = opts?.manager ?? this.repo.manager;
-    await this.ensureInterfaceIn(mg, tenantId, interfaceId);
     const environment = query?.environment ? this.normalizeEnvironment(query.environment) : null;
     const rows = await this.readInterfaceLinkRows(mg, tenantId, interfaceId, { environment });
     const connections = await this.linkConnections(mg, tenantId, rows);
@@ -278,11 +287,6 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
   private async targetConnectionLinks(interfaceId: string, opts: TargetListOptions) {
     const mg = this.getManager(opts);
     const reader = opts.usageReader;
-    await assertInterfaceUsageReader(mg, reader);
-    await this.ensureInterfaceIn(mg, reader.tenantId, interfaceId);
-    if (!(await readCrossReadAccess(mg, reader)).infrastructure) {
-      return { items: [], withheld: 'infrastructure' as const };
-    }
     const rows = await this.readInterfaceLinkRows(mg, reader.tenantId, interfaceId, { selection: opts.interfaceInstanceSelection });
     const connections = await this.linkConnections(mg, reader.tenantId, rows);
     const catalog = await this.itOpsSettings.getClassificationCatalog(reader.tenantId, { manager: mg });
@@ -300,7 +304,7 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
           classification_incomplete: risk?.classification_incomplete ?? true,
         },
         usages: [] as Array<{
-          interface_binding_id: string; interface_instance_id: string | null; interface_instance_name: string | null;
+          interface_binding_id: string; interface_instance_id: string; interface_instance_name: string | null;
           environment: string; source_environment: string | null; target_environment: string | null;
           leg_type: string; binding_status: string;
         }>,
@@ -374,10 +378,10 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
       const b = binding!;
       const [leg, c] = [legs.get(b.interface_leg_id), connections.get(link.connection_id)];
       if (!leg || !c) return [];
-      const p = b.interface_instance_id ? instances.get(b.interface_instance_id) : undefined;
+      const p = instances.get(b.interface_instance_id);
       const [src, dst] = [c.source_asset_id ? servers.get(c.source_asset_id) : undefined, c.destination_asset_id ? servers.get(c.destination_asset_id) : undefined];
       return [{
-        link_id: link.id, binding_id: b.id, owner, shared_config_id, notes: link.notes, interface_instance_id: p?.id ?? null,
+        link_id: link.id, binding_id: b.id, owner, shared_config_id, notes: link.notes, interface_instance_id: b.interface_instance_id,
         interface_instance_name: p?.name ?? null, environment: b.environment,
         source_environment: deployments.get(b.source_instance_id)?.environment ?? null, target_environment: deployments.get(b.target_instance_id)?.environment ?? null,
         binding_status: b.shared_config_id == null ? b.status : configs.get(b.shared_config_id)?.status ?? null, leg_type: leg.leg_type,

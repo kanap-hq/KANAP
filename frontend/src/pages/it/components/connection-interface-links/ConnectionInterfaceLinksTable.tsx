@@ -8,7 +8,7 @@ import TextTooltip from '../../../../components/workspace/TextTooltip';
 import { MONO_FONT_FAMILY } from '../../../../config/ThemeContext';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
-import { instanceLabel, sharedConfigurationText, type ConnectionLinkUsage, type InterfaceLinksReading } from './connectionInterfaceLinks';
+import { instanceLabel, sharedConfigurationText, usageHref, type InterfaceLinksReading } from './connectionInterfaceLinks';
 import UsageDeployments from './UsageDeployments';
 
 type Props = InterfaceLinksReading & {
@@ -44,7 +44,6 @@ export default function ConnectionInterfaceLinksTable({ data, loading, failed, c
       </Typography>
     );
   }
-  const interfacePath = (usage: ConnectionLinkUsage, tab: string) => `/it/interfaces/${usage.interface_reference || usage.interface_id}/${tab}`;
   const actionSx = { color: 'kanap.text.tertiary', '&:hover': { color: 'kanap.text.primary', bgcolor: 'transparent' } } as const;
   return (
     <Table size="small">
@@ -87,7 +86,7 @@ export default function ConnectionInterfaceLinksTable({ data, loading, failed, c
                     '& .row-action': { opacity: 0, transition: 'opacity 120ms ease' },
                     '&:hover .row-action, & .row-action:focus-visible': { opacity: 1 },
                   }}
-                  onClick={() => navigate(interfacePath(usage, shared ? 'environments' : 'overview'))}
+                  onClick={() => navigate(usageHref(usage))}
                 >
                   <TableCell sx={{ fontSize: 13 }}>
                     <Stack direction="row" spacing={1} alignItems="center">
@@ -108,7 +107,7 @@ export default function ConnectionInterfaceLinksTable({ data, loading, failed, c
                           className="row-action"
                           size="small"
                           aria-label={t('workspace.connection.interfaceLinks.changeInEnvironments')}
-                          onClick={(e) => { e.stopPropagation(); navigate(interfacePath(usage, 'environments')); }}
+                          onClick={(e) => { e.stopPropagation(); navigate(usageHref(usage)); }}
                           sx={actionSx}
                         >
                           <EditOutlinedIcon sx={{ fontSize: 16 }} />

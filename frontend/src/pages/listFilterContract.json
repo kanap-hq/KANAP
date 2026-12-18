@@ -372,7 +372,9 @@
     ]
   },
   "/interfaces": {
-    "params": {},
+    "params": {
+      "view": "usages"
+    },
     "filters": {
       "interface_reference": "text",
       "interface_id": "text",
@@ -415,7 +417,9 @@
       "restricted_companies",
       "companies_out_of_rule",
       "environment_coverage",
-      "bindings_count"
+      "bindings_count",
+      "interface_instance_count",
+      "shared_leg_count"
     ]
   },
   "/locations": {
@@ -440,7 +444,9 @@
     ]
   },
   "/connections": {
-    "params": {},
+    "params": {
+      "view": "usages"
+    },
     "filters": {
       "connection_reference": "text",
       "name": "text",

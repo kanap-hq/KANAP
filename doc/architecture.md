@@ -218,7 +218,7 @@ PostgreSQL ran on its defaults (128 MB shared buffers, 4 MB work memory; the ste
 - Subnets: IT Ops settings hold per-location subnets (`settings.subnets`) with CIDR, optional VLAN (1-4094), network zone and description. Assets pick a subnet, which fills the network zone. Catalog usage tracking reports subnets in use.
 - Endpoints: `/connections`, `/connections/ids`, `/connections/by-server/:serverId`, `/connections/:id`, `/connections/:id/legs`, `/connections/map` (environment + lifecycle filters), `/connections/:id/interface-links`, `/connections/:id/knowledge-documents`, bulk delete.
 - Visualization: Connection Map (`/it/connection-map`) renders assets and entities as nodes and connections as edges, with bidirectional meshes for multi-asset topology; environment/lifecycle filters, multi-asset toggle, freeze/auto-center/zoom, and a side panel with deep links to asset, connection and interface workspaces.
-- Interface linkage: `interface_connection_links` joins `interface_bindings` to `connections` (unique per pair, cascade delete). APIs: `GET/POST /interface-bindings/:bindingId/connection-links`, `DELETE /interface-bindings/:bindingId/connection-links/:linkId`, `GET /connections/:id/interface-links`, `GET /interfaces/:id/connection-links`. Cross-map links pass `rootIds` and `depth=1` to keep default views scoped.
+- Interface linkage: `interface_connection_links` joins a private binding or a shared configuration to a connection. Each owner has at most one link to a given connection. Reads count a physical link once across all usages. APIs include `GET /interface-connection-links`, `GET/POST /interface-bindings/:bindingId/connection-links`, `DELETE /interface-bindings/:bindingId/connection-links/:linkId`, `GET /connections/:id/interface-links`, `GET /interfaces/:id/connection-links`. Cross-map links pass `rootIds` and `depth=1` to keep default views scoped.
 
 ### Incidents
 - `IncidentsModule` keeps a tenant logbook (`INC-N` references): `incidents`, `incident_entries` (timeline), `incident_applications`, `incident_assets`, `incident_attachments`; tasks attach to incidents through `related_object_type = 'incident'` and a dedicated tasks controller. Permission resource `incidents` supports the `contributor` level.
@@ -424,7 +424,7 @@ Every table with a `tenant_id` column has `ENABLE` + `FORCE ROW LEVEL SECURITY` 
 - Budget: spend_items, spend_versions, spend_amounts, spend_allocations, spend_round_inputs (period, provenance and FTE of each budget column) and spend_round_input_lines (the quantity × price lines a column is computed from; a line references its round by `(tenant_id, round_input_id)`, backed by the round's `UNIQUE (tenant_id, id)`, and goes with it), spend_links/attachments/contacts/tasks (the lines of both natures, see "Budget Line Nature"); spend_version_totals (derived, keyed by `version_id`: the sums of the five amount columns over the months of the version's own budget year, kept by statement triggers on the amounts tables as increments, never deleted by them. A version with a month in its year has exactly one row holding those sums; a version without such a month has no row or a row of zeros, its months having been deleted after the row was created; the row goes with its version. A TRUNCATE of an amounts table truncates its totals, and a version's budget year cannot change once it has months. Never exported, rebuilt by the tenant import with `budget_version_totals_rebuild()`, checked by `backend/scripts/verify-version-totals.ts`); spend_item_analytics_values (one value per line and dimension; the value is referenced by `(tenant_id, category_id, axis_id)`, so a line can only hold a value of its own tenant that belongs to the named dimension); contracts, contract_spend_items, contract_attachments, contract_links, contract_contacts, contract_compliance_items (the compliance register, one row per contract and requirement; it references its contract by `(tenant_id, contract_id)` with `ON DELETE CASCADE`, backed by the contracts' `UNIQUE (tenant_id, id)`, so a row cannot name another tenant's contract); currency_rate_sets, freeze_states; subscriptions.
 - Portfolio: portfolio_requests and portfolio_projects with team, dependencies, phases, milestones, criteria, settings, types/categories/streams, teams, skills, employment types, task types, phase templates, effort allocations, time entries, the costs (`portfolio_cost_rates`, `portfolio_cost_items`, and `portfolio_project_cost_baselines`: a project's budget photos, added and never changed, whose jsonb detail names budget lines without a key, so the application masks the lines a person does not read), the versions of the roadmap (`portfolio_roadmap_versions`, added by each validation and never changed, version 0 the state before the first one; `portfolio_roadmap_version_projects`, the rank and dates of each project of a version), request link tables (applications, assets, business processes, capex, opex, projects), and the shared `portfolio_activities` history.
 - Tasks: tasks (`related_object_type` in `spend_item|contract|project|incident`, or standalone; `spend_item` is a budget line of either nature, the context "Budget" of the tasks list, and any other value is refused on input), task_attachments, task_applications, task_assets, task_time_entries, user_time_monthly_aggregates.
-- IT Landscape: applications and every `application_*` table (the budget line link table, `application_spend_items`, references its application and its line by `(tenant_id, id)` composite keys with `ON DELETE CASCADE`, since migration `1853690000000`; `applications` and `spend_items` carry `UNIQUE (tenant_id, id)` for them, so a link cannot join two tenants even though FK checks bypass RLS); assets and every `asset_*` table, including `asset_external_links` (one row per external inventory object, e.g. a Netbox device or VM, `tenant_id` defaulting to `app_current_tenant()`); app_instances, app_asset_assignments; connections, connection_servers, connection_legs, connection_protocols; interfaces and every `interface_*` table (bindings, legs, owners, companies, links, attachments, dependencies, data residency, key identifiers, middleware applications, mapping sets/groups/rules, connection links); incidents and every `incident_*` table; technologies and every `technology_*` table, `asset_technologies`, `application_technologies` and `application_business_processes` (migration `1854190000000`: every key to another row is composite on `(tenant_id, id)`, so a link cannot join two tenants; `assets`, `business_processes`, `portfolio_projects` and `incidents` gained `UNIQUE (tenant_id, id)` for them). `technology_vulnerabilities` (migration `1854260000000`) names a CVE of the platform cache by its id, without a foreign key, so the tenant export and purge stay within the tenant's tables.
+- IT Landscape: applications and every `application_*` table (the budget line link table, `application_spend_items`, references its application and its line by `(tenant_id, id)` composite keys with `ON DELETE CASCADE`, since migration `1853690000000`; `applications` and `spend_items` carry `UNIQUE (tenant_id, id)` for them, so a link cannot join two tenants even though FK checks bypass RLS); assets and every `asset_*` table, including `asset_external_links` (one row per external inventory object, e.g. a Netbox device or VM, `tenant_id` defaulting to `app_current_tenant()`); app_instances, app_asset_assignments; connections, connection_servers, connection_legs, connection_protocols; interfaces and every `interface_*` table (instances, instance companies, bindings, legs, shared legs and configurations, owners, companies, links, attachments, dependencies, data residency, key identifiers, middleware applications, mapping sets/groups/rules, connection links); incidents and every `incident_*` table; technologies and every `technology_*` table, `asset_technologies`, `application_technologies` and `application_business_processes` (migration `1854190000000`: every key to another row is composite on `(tenant_id, id)`, so a link cannot join two tenants; `assets`, `business_processes`, `portfolio_projects` and `incidents` gained `UNIQUE (tenant_id, id)` for them). `technology_vulnerabilities` (migration `1854260000000`) names a CVE of the platform cache by its id, without a foreign key, so the tenant export and purge stay within the tenant's tables.
 - Knowledge: documents and every `document_*` table, integrated_document_bindings, integrated_document_slot_settings, search_index.
 - AI: ai_settings, ai_api_keys, ai_conversations, ai_messages (+ attachments), ai_model_configs, ai_adapter_configs, ai_runs, ai_run_steps, ai_tool_executions, ai_action_requests, ai_approvals, ai_approval_policies, ai_autonomy_*, ai_evidence, ai_observations, ai_decisions, ai_recommendations, ai_evaluations, ai_emergency_pauses, ai_agent_* (definitions, triggers, target states, work items, audit events), ai_external_mcp_*, ai_mutation_*, ai_automation_job_catalog, ai_live_test_targets, ai_builtin_usage.
 - Cross-cutting: audit_log, item_sequences (business references), allocation_rules, notification_dedupe (when an event notification was last sent, per recipient, item and trigger; purged after a day, never exported), list_contexts (saved list filters: `POST /list-contexts { list, state: { filters } }` answers a content-addressed id, base64url of SHA-256 over tenant, list and canonical filters (set values sorted), 22 characters; the state holds the column filters only, any other parameter is refused; a GET carrying `ctx=<id>` gets the saved filters as its `filters` parameter from `ListContextInterceptor` (registered after `TenantInterceptor`, before the pipes, `common/request-pipeline.ts`), inline filters first, and `ctx` on a route without a tenant transaction answers 400; the grids send it instead of inline filters past 1,500 characters; at most 1,000 per tenant, the least recently used deleted when a new one is saved; saving is rate limited per user; purged after 90 days unused by the `list-context-purge` task; never exported).
@@ -454,6 +454,19 @@ Every column that names a row by its id (`*_id`, `*_ids`, any `uuid` column othe
 
 ### Interface instances and shared configurations
 
+Cloud and single-tenant installations use the same interface model. The default API
+projection preserves the fields used by existing clients. A client requests
+`view=usages` to distinguish paths, physical deployments and shared configurations.
+Both projections check access to linked records. A restricted reader receives
+an explicit indication when links or derived counts are withheld.
+
+Changes with an impact on other usages go through a preview and confirmation.
+The API checks the fingerprint against the current data under lock. A route change
+can remove a mapping rule scoped to a leg or explicitly reassign it. Removing
+the leg cannot turn that rule into one that applies to every leg.
+The assistant checks permissions again at approval and filters saved interface
+previews against current access when a conversation is reopened.
+
 Migration `1856600000000` adds four tenant-scoped tables with forced RLS. Each
 `interface_instances` row represents one path of an interface. Its optional company
 restriction lives in `interface_instance_companies`. The two deployment keys of a
@@ -472,20 +485,29 @@ binding's checked `is_private` flag. This also serializes concurrent sharing and
 creation. The tenant export carries both flags, so a transfer can verify them with
 triggers disabled.
 
-During the compatibility period the original leg and environment unique key remains
-in place alongside the new cell key. The migration attaches unassigned bindings in
-place to a single path per interface and environment. It copies lifecycle once and
-leaves private settings, dates, links and mapping scopes intact. The log gives
-per-tenant counts of anomalies. Unresolvable historical references remain under
-`NOT VALID` composite keys until a clean replay can validate them.
+Migration `1856600000000` attached unassigned bindings in place to a single path per
+interface and environment, under the original leg and environment unique key. It
+copies lifecycle once and leaves private settings, dates, links and mapping scopes
+intact. The log gives per-tenant counts of anomalies. Unresolvable historical
+references remain under `NOT VALID` composite keys until a clean replay can validate
+them.
 
-An older server may change the environment of a private binding while its old parent
-remains in place. The temporary trigger `interface_bindings_legacy_environment`
-then clears the stale pointer. A cascade from the parent keeps the pointer. Before
-requiring `interface_instance_id` at cutover, drain older writers, reconcile again
-under the original unique key, remove empty parents, verify the counts and drop that
-trigger and `detach_legacy_interface_binding()`. A downgrade that removes the
-new data requires restoring the pre-upgrade backup.
+Drain older writers before running migration `1856610000000`. It takes exclusive
+locks on the 19 tables of the interface model until commit. It replays that reconciliation, then
+repairs what remains. A binding of a missing tenant, or whose interface is not in its
+tenant, cannot have a path. The migration removes it and its private network links.
+Connections losing their last link revert to manual risk. Any other
+unassigned binding joins the oldest path of its interface and environment
+(`created_at, id`) whose cell is free. Extra paths group the remaining
+bindings by occurrence of each leg within that interface and environment. A path without
+bindings is removed unless it has a name or a company restriction. The migration then
+requires `interface_instance_id`, drops the trigger
+`interface_bindings_legacy_environment` and `detach_legacy_interface_binding()`, and
+retires the leg and environment key: the cell key `(tenant_id, interface_instance_id,
+interface_leg_id)` remains. It validates the `NOT VALID` keys that are clean and logs
+the orphans of the others, per tenant, with counts only. Every write that changes a
+binding's environment also writes its path. Neither migration can be undone: a
+downgrade requires restoring the pre-upgrade backup.
 
 ### Business References
 A record's reference (`T-12`, `BL-4`, `SUP-3`) is a number per tenant, allocated in `item_sequences` (one row per tenant and type, `INSERT … ON CONFLICT … DO UPDATE … RETURNING`); the check `item_sequences_entity_type_check` lists the types, and a migration that adds one copies the list from the database. The prefix is never stored: the screens, the API and the search index (`ref_prefix`, `ref_number`, and the reference at weight A of the vector) add it.

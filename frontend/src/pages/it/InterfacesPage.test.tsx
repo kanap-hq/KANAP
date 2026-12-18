@@ -11,8 +11,8 @@ vi.mock('react-i18next', () => {
 vi.mock('../../i18n', () => ({ default: { t: (key: string) => key, language: 'en' }, resolveSupportedLocale: () => 'en' }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 // Every right by default; a test takes the Applications member level or gives a Business Contributor profile.
-const auth = vi.hoisted(() => ({ member: true, profile: undefined as { role?: string } | undefined }));
-vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: (_module: string, level: string) => level !== 'member' || auth.member, profile: auth.profile }) }));
+const auth = vi.hoisted(() => ({ admin: true, member: true, profile: undefined as { role?: string } | undefined }));
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: (_module: string, level: string) => level === 'admin' ? auth.admin : level !== 'member' || auth.member, profile: auth.profile }) }));
 vi.mock('../../components/PageHeader', () => ({ default: ({ actions }: { actions?: React.ReactNode }) => <>{actions}</> }));
 vi.mock('../../components/DeleteSelectedButton', () => ({ default: () => null }));
 vi.mock('../../api', () => ({ default: { get: vi.fn(async () => ({ data: [] })), post: vi.fn() } }));
@@ -29,9 +29,6 @@ vi.mock('../../hooks/useItOpsEnumOptions', () => ({
       rest_api_sync: 'REST API', soap_webservice: 'SOAP web service', xml: 'XML', csv: 'CSV' } as Record<string, string>)[code] ?? code,
   }),
 }));
-// The interface model's switch: off unless a test opens it.
-const model = vi.hoisted(() => ({ on: false }));
-vi.mock('../../config/useInterfaceTargetModel', () => ({ useInterfaceTargetModel: () => model.on }));
 const exportFile = vi.hoisted(() => vi.fn());
 vi.mock('../../components/csv/serverExport', () => ({ downloadServerExport: (...args: unknown[]) => exportFile(...args) }));
 const notify = vi.hoisted(() => vi.fn());
@@ -177,7 +174,7 @@ describe('InterfacesPage', () => {
 
   it('sends the filter model, not flattened parameters', () => {
     render(<MemoryRouter><InterfacesPage /></MemoryRouter>);
-    expect((lastProps() as any).extraParams).toBeUndefined();
+    expect((lastProps() as any).extraParams).toEqual({ view: 'usages' });
   });
 
   it('carries sort, search and filters into the workspace link, so prev/next walks the filtered set', () => {
@@ -213,7 +210,7 @@ describe('InterfacesPage', () => {
       <MemoryRouter>
         <Cell
           value={['prod', 'pre_prod']}
-          data={{ id: 'i-1', interface_reference: 'INT-7', binding_environments: ['prod', 'pre_prod', 'QA'] }}
+          data={{ id: 'i-1', interface_reference: 'INT-7', interface_instance_environments: ['prod', 'pre_prod', 'QA'] }}
         />
       </MemoryRouter>,
     );
@@ -297,32 +294,22 @@ const hrefOf = () => {
   unmount();
   return href;
 };
-const fields = () => lastProps().columns.map((c) => c.field);
 const blobRefusal = (status: number, body: Record<string, unknown>) => Object.assign(new Error(`status ${status}`), {
   response: { status, data: new Blob([JSON.stringify(body)], { type: 'application/json' }) },
 });
 
 describe('InterfacesPage, interface model', () => {
-  afterEach(() => { model.on = false; auth.member = true; auth.profile = undefined; exportFile.mockReset(); notify.mockReset(); });
+  afterEach(() => { auth.admin = true; auth.member = true; auth.profile = undefined; exportFile.mockReset(); notify.mockReset(); });
 
-  it('is the page of today with the switch off: call, columns, toolbar and links, whatever the address holds', () => {
-    renderList(SELECTED);
-    const props = lastProps() as any;
-    expect(props.endpoint).toBe('/interfaces');
-    expect(props.extraParams).toBeUndefined();
-    for (const name of ['toolbarExtras', 'extraNarrows', 'onResetFilters', 'renderLoadError']) expect(props[name]).toBeUndefined();
-    expect(fields()).not.toContain('interface_instance_count');
-    expect(fields()).not.toContain('shared_leg_count');
-    expect(lastProps().columns.some((c: any) => c.headerTooltip)).toBe(false);
-    const coverage = lastProps().columns.find((c) => c.field === 'environment_coverage') as any;
-    expect(coverage.valueFormatter({ value: 2, data: { environment_coverage: 2 } })).toBe('2');
-    expect(screen.queryByRole('button', { name: 'common:buttons.export' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'common:buttons.import' })).toBeNull();
-    expect(new URLSearchParams(hrefOf().split('?')[1]).get('environment')).toBeNull();
+  it('lets a member select an interface for a copy without granting deletion', () => {
+    auth.admin = false;
+    renderList();
+    expect((lastProps() as any).enableRowSelection).toBe(true);
+    act(() => { (lastProps() as any).onSelectionChanged([{ id: 'i-1', name: 'Payslips' }]); });
+    expect(screen.getByRole('button', { name: 'pages.interfaces.duplicateInterface' })).toBeEnabled();
   });
 
   it('reads the usage projection, under the selection of its address', () => {
-    model.on = true;
     renderList();
     expect((lastProps() as any).extraParams).toEqual({ view: 'usages' });
     expect((lastProps() as any).extraNarrows).toBe(false);
@@ -338,7 +325,6 @@ describe('InterfacesPage, interface model', () => {
   });
 
   it('writes each setting of its menu into the address and the request, and clears it', async () => {
-    model.on = true;
     renderList('?sort=name:ASC');
     const toolbar = render(<ThemeProvider theme={createAppTheme('light')}>{(lastProps() as any).toolbarExtras}</ThemeProvider>);
     fireEvent.click(toolbar.getByRole('button', { name: 'components.interfaceSelection.button' }));
@@ -351,7 +337,6 @@ describe('InterfacesPage, interface model', () => {
   });
 
   it('reads the counts of the selection under the column ids of today, and adds instances and half-interfaces', () => {
-    model.on = true;
     renderList();
     const column = (field: string) => lastProps().columns.find((c) => c.field === field) as any;
     const data = { environment_coverage: 3, bindings_count: 9, environment_count: 1, interface_instance_count: 2, usage_count: 4, shared_leg_count: 1 };
@@ -378,9 +363,8 @@ describe('InterfacesPage, interface model', () => {
     };
     const row = { binding_environments: ['prod', 'qa'], environment_count: 1, interface_instance_environments: ['qa'] };
     renderList();
-    expect(shown(row)).toBe('enums.environment.prodenums.environment.qa');
+    expect(shown({ ...row, interface_instance_environments: ['prod', 'qa'], environment_count: 2 })).toBe('enums.environment.prodenums.environment.qa');
     cleanup();
-    model.on = true;
     renderList('?used_environment=prod');
     // A row kept by its QA instance alone: QA only, as the Environments count says 1.
     expect(shown(row)).toBe('enums.environment.qa');
@@ -388,13 +372,8 @@ describe('InterfacesPage, interface model', () => {
     expect(shown({ ...row, interface_instance_environments: [] })).toBe('');
   });
 
-  it('sorts the four count columns on the server field, the two of today only with the model', () => {
+  it('sorts the four count columns on the server field', () => {
     const sortable = () => ['environment_coverage', 'bindings_count'].map((field) => (lastProps().columns.find((c) => c.field === field) as any).sortable);
-    renderList();
-    expect(sortable()).toEqual([false, false]);
-    expect((lastProps() as any).serverSort).toBeUndefined();
-    cleanup();
-    model.on = true;
     renderList();
     expect(sortable()).toEqual([true, true]);
     const { serverSort } = lastProps() as any;
@@ -403,7 +382,6 @@ describe('InterfacesPage, interface model', () => {
   });
 
   it('words a selection the server refuses and offers to clear it, never the English of the server', async () => {
-    model.on = true;
     renderList('?environment=nowhere&q=pay');
     const { renderLoadError } = lastProps() as any;
     const refused = Object.assign(new Error('Request failed with status code 400'), {
@@ -418,7 +396,6 @@ describe('InterfacesPage, interface model', () => {
   });
 
   it('offers the import of the file to an Applications member, opens it and reloads the list after a load', async () => {
-    model.on = true;
     renderList();
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.import' }));
     fireEvent.click(screen.getByRole('button', { name: 'import dialog' }));
@@ -435,7 +412,6 @@ describe('InterfacesPage, interface model', () => {
   });
 
   it('exports the interfaces of its search, filters and selection, and says the warnings of the file', async () => {
-    model.on = true;
     exportFile.mockResolvedValue({ warnings: ['INTERFACE_FILE_LINKS_WITHHELD'] });
     renderList('?environment=qa&used_environment=prod');
     const filters = { lifecycle: { filterType: 'set', values: ['active'] } };

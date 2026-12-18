@@ -16,7 +16,7 @@ type EndRole = 'source' | 'middleware' | 'target';
 /**
  * A row of `GET /interfaces/by-application/:id`. With `view=usages`, one per interface, interface instance and
  * deployment of the application (`environment` is the instance's attachment, `deployment` the application's real
- * deployment); an interface without usage keeps one row without instance. Without it, one per binding environment.
+ * deployment); an interface without usage keeps one row without instance.
  */
 export type ApplicationInterfaceEntry = {
   id: string;

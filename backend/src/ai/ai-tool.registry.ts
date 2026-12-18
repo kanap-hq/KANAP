@@ -1127,9 +1127,9 @@ export class AiToolRegistry {
       case 'change_interface_sharing':
       case 'change_interface_shared_definition':
       case 'change_interface_route':
-        // The interface commands do not read the switch: off, the tool is not offered (IF08f). They refuse a
-        // Business Contributor limited to their applications (`assertInterfaceUsageReader`): not offered either.
-        return Features.INTERFACE_TARGET_MODEL && !await resolveBusinessContributorScopeForUser(
+      case 'create_interface_series':
+        // The commands refuse a Business Contributor limited to their applications.
+        return !await resolveBusinessContributorScopeForUser(
           { manager: context.manager, userId: context.userId, tenantId: context.tenantId }, 'applications', 'reader');
       default:
         return true;

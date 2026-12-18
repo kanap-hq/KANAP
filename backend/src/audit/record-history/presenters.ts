@@ -852,7 +852,10 @@ function networkLinkChanges(row: AuditRow, ctx: PageContext): RecordHistoryChang
   if (isPlainObject(row.before_json) && isUuid(row.before_json.interface_binding_id) && isPlainObject(row.after_json) && isUuid(row.after_json.shared_config_id)) {
     return [{ field: 'shared_link', event: 'added', after: connection(row.after_json) }];
   }
-  return genericChanges(row, ctx, { label: row.table_name });
+  const changes = genericChanges(row, ctx, { label: row.table_name });
+  return ctx.readable.connection ? changes : changes.map((change) => change.field === 'notes'
+    ? { field: change.field, after: { hidden: true, kind: 'connection' } }
+    : change);
 }
 
 function attachmentChanges(row: AuditRow): RecordHistoryChange[] {

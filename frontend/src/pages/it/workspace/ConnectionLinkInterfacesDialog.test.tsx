@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../i18n';
@@ -6,9 +6,7 @@ import { createAppTheme } from '../../../config/ThemeContext';
 import ConnectionLinkInterfacesDialog from './ConnectionLinkInterfacesDialog';
 
 const apiGet = vi.hoisted(() => vi.fn());
-const features = vi.hoisted(() => ({ interfaceTargetModel: true }));
 vi.mock('../../../api', () => ({ default: { get: apiGet, post: vi.fn() } }));
-vi.mock('../../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features }, isLoading: false }) }));
 vi.mock('../../../hooks/useItOpsEnumOptions', () => ({ default: () => ({ labelFor: (_: string, code: string) => code }) }));
 
 const CONNECTION_ID = '3f1c9a52-7d4e-4b8a-9c21-5e6f7a8b9c01';
@@ -36,22 +34,11 @@ const renderDialog = () => render(
 describe('ConnectionLinkInterfacesDialog', () => {
   beforeEach(async () => {
     apiGet.mockReset();
-    features.interfaceTargetModel = true;
     await i18n.changeLanguage('en');
   });
   afterEach(async () => {
     cleanup();
     await i18n.changeLanguage('en');
-  });
-
-  it('model closed: the call and the lines of today', async () => {
-    features.interfaceTargetModel = false;
-    const { interface_instance_id: _a, interface_instance_name: _b, owner: _c, shared_config_id: _d, ...today } =
-      option('b0a1c2d3-e4f5-4a6b-8c7d-9e0f1a2b3c01', '9c8d7e6f-5a4b-4c3d-8e2f-1a0b9c8d7e01', 'North');
-    apiGet.mockResolvedValue({ data: { items: [today] } });
-    renderDialog();
-    expect(await screen.findByText('PROD · Extract')).toBeInTheDocument();
-    expect(apiGet).toHaveBeenCalledWith(`/connections/${CONNECTION_ID}/interface-link-options`, { params: { q: undefined, limit: 100 } });
   });
 
   it('names each instance, and tells two options of one leg apart', async () => {
@@ -82,6 +69,23 @@ describe('ConnectionLinkInterfacesDialog', () => {
     renderDialog();
     expect(await screen.findByText('Interfaces not readable with your access.')).toBeInTheDocument();
     expect(screen.queryByText(/already linked/)).toBeNull();
+  });
+
+  it.each(['withheld', '403'])('clears options and selections when the next search is refused (%s)', async (mode) => {
+    const row = option('binding', 'instance', 'North');
+    apiGet.mockResolvedValueOnce({ data: { items: [row] } });
+    renderDialog();
+    fireEvent.click(await screen.findByText('North · Prod · Extract'));
+    expect(screen.getByRole('checkbox')).toBeChecked();
+    if (mode === '403') apiGet.mockRejectedValueOnce({ response: { status: 403 } });
+    else apiGet.mockResolvedValueOnce({ data: { items: [], withheld: 'applications' } });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'o' } });
+    expect(document.body).not.toHaveTextContent('North');
+    await screen.findByText(mode === '403' ? 'Failed to load interface bindings' : 'Interfaces not readable with your access.');
+    expect(screen.getByText('Link').closest('button')).toBeDisabled();
+    apiGet.mockResolvedValueOnce({ data: { items: [row] } });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+    expect(await screen.findByRole('checkbox')).not.toBeChecked();
   });
 
   it('a failed reading says so in its own words and keeps the link closed', async () => {

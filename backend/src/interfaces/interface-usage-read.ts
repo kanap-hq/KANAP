@@ -138,7 +138,6 @@ export const interfaceLegRoles = {
 
 function checkRoute(row: CheckedRow): string[] {
   const issues: string[] = [];
-  if (row.interface_instance_lifecycle == null) issues.push('missing_interface_instance');
   if (!row.source_application_id) issues.push('missing_source_deployment');
   if (!row.target_application_id) issues.push('missing_target_deployment');
   const type = row.leg_type;
@@ -212,8 +211,7 @@ export async function readBindingRows(mg: EntityManager, tenantId: string, inter
   return bindings.map((b) => {
     const { attachment_rank, position, ...binding } = b;
     const i = intfs.get(b.interface_id);
-    const found = b.interface_instance_id ? paths.get(b.interface_instance_id) : undefined;
-    const p = found && found.interface_id === b.interface_id && found.environment === b.environment ? found : undefined;
+    const p = paths.get(b.interface_instance_id);
     const found_leg = legs.get(b.interface_leg_id);
     const l = found_leg && found_leg.interface_id === b.interface_id ? found_leg : undefined;
     const sl = l?.shared_leg_id ? definitions.get(l.shared_leg_id) : undefined;
@@ -238,7 +236,7 @@ export async function readBindingRows(mg: EntityManager, tenantId: string, inter
   }).sort((a, b) => a.keys.reduce((order, key, at) => order || key - b.keys[at], 0)).map(({ row }) => row);
 }
 
-/** One row per usage, including historical bindings still missing a parent or deployment. */
+/** One row per usage, including historical bindings still missing a deployment. */
 export async function readEffectiveBindings(
   mg: EntityManager, tenantId: string, interfaceIds: string[],
 ): Promise<EffectiveBinding[]> {

@@ -22,7 +22,6 @@ import { createBodyParsers } from '../../common/body-parsers';
 import { ListContextsService } from '../../common/list-context/list-contexts.service';
 import { useRequestPipeline } from '../../common/request-pipeline';
 import { StorageService } from '../../common/storage/storage.service';
-import { Features } from '../../config/features';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { InterfaceFileExportService } from '../../interface-files/interface-file-export';
 import { InterfaceFileLoadService } from '../../interface-files/interface-file-load';
@@ -51,7 +50,7 @@ import { assertNoScanPerRow, MODEL_TABLES, type Statement } from './plan-scans';
 // ids and its file (a half-interface, or none), and `GET /interfaces/half-interfaces`, the half-interfaces the kept
 // interfaces use. Each group counts what the list filtered on it counts, under the same search, column filters and
 // instance selection; an interface counts in each of its half-interfaces. The rights of the list, another workspace's
-// ids read as unknown ones, a malformed id refused, the model closed as today. At 4,000 interfaces and 1,000
+// ids read as unknown ones, a malformed id refused. At 4,000 interfaces and 1,000
 // half-interfaces on statistics taken before them, as many queries as for a few and no table scanned per row.
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || `interface-half-${randomUUID()}`;
@@ -137,12 +136,6 @@ const refused = async (path: string, person: Person, status: number, code: strin
   assert.equal(body.code, code, `GET ${path}`);
   if (field) assert.equal(body.params?.field, field, `GET ${path}`);
 };
-
-async function withTargetModel<T>(enabled: boolean, run: () => Promise<T>): Promise<T> {
-  const before = Features.INTERFACE_TARGET_MODEL;
-  Features.INTERFACE_TARGET_MODEL = enabled;
-  try { return await run(); } finally { Features.INTERFACE_TARGET_MODEL = before; }
-}
 
 const one = async (runner: QueryRunner, sql: string, params: unknown[]) => (await runner.query(sql, params))[0];
 
@@ -369,24 +362,13 @@ async function rights() {
   assert.equal((await get(`/interfaces?view=usages&shared_leg_id=${w.alpha}`, w.stranger)).total, 0);
 }
 
-/**
- * Closed: no groups, and the list and its ids answer with the parameter as without it, even malformed (the same bytes in
- * this tree; it does not compare with the code before the parameter).
- */
-async function closed() {
-  await refused('/interfaces/half-interfaces', w.member, 403, 'FEATURE_DISABLED');
-  const today = (await call('/interfaces', w.member)).text;
-  const todayIds = (await call('/interfaces/ids', w.member)).text;
-  for (const value of [w.alpha, 'none', 'abc']) {
-    assert.equal((await call(`/interfaces?view=usages&shared_leg_id=${value}`, w.member)).text, today);
-    assert.equal((await call(`/interfaces/ids?view=usages&shared_leg_id=${value}`, w.member)).text, todayIds);
-  }
-}
-
-/** Open without `view`: the parameter is ignored by the list and its ids. */
 async function withoutView() {
-  const today = (await call('/interfaces', w.member)).text;
-  for (const value of [w.alpha, 'abc']) assert.equal((await call(`/interfaces?shared_leg_id=${value}`, w.member)).text, today);
+  for (const path of ['/interfaces', '/interfaces/ids']) {
+    const today = (await call(path, w.member)).text;
+    for (const value of [w.alpha, 'none', 'abc']) {
+      assert.equal((await call(`${path}?shared_leg_id=${value}`, w.member)).text, today);
+    }
+  }
 }
 
 /** `n` more interfaces of the volume workspace, the first `shared` of whose extracts use its half-interfaces in turn; the loads are private. */
@@ -506,13 +488,12 @@ async function run() {
     await app.listen(0, '127.0.0.1');
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
     const scenarios: Array<[string, () => Promise<void>]> = [
-      ['closed: no groups; the list and its ids answer the same bytes with the parameter as without it', () => withTargetModel(false, closed)],
-      ['open without view: the parameter ignored', () => withTargetModel(true, withoutView)],
-      ['open: groups and filtered lists agree under search, column filters and instance selection; pages; the file', () => withTargetModel(true, shapes)],
-      ['open: malformed parameters refused with their field', () => withTargetModel(true, malformed)],
-      ['open: the rights of the list, another workspace', () => withTargetModel(true, rights)],
-      ['open: as many queries for 30 and 4,000 interfaces; at 4,000 and 1,000 half-interfaces on stale then fresh statistics, no scan per row',
-        () => withTargetModel(true, volume)],
+      ['without view: the parameter ignored', withoutView],
+      ['groups and filtered lists agree under search, column filters and instance selection; pages; the file', shapes],
+      ['malformed parameters refused with their field', malformed],
+      ['the rights of the list, another workspace', rights],
+      ['as many queries for 30 and 4,000 interfaces; at 4,000 and 1,000 half-interfaces on stale then fresh statistics, no scan per row',
+        volume],
     ];
     for (const [name, scenario] of scenarios) {
       await scenario();

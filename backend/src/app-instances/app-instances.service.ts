@@ -20,7 +20,6 @@ import { UUID_RE } from '../common/relations/relation-target';
 import type { DeploymentCompany } from './deployment-label';
 import {
   assertRemovalRuns,
-  bindingUsageFingerprint,
   COMPANY_REMOVAL_SOURCE,
   lockDeploymentRemoval,
   planDeploymentCompanyRemoval,
@@ -32,7 +31,7 @@ import { interfaceChangeFingerprint } from '../interface-bindings/interface-path
 import { assertInterfaceWriter, invalid, stable } from '../interface-bindings/interface-instance-commands.service';
 import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import {
-  deploymentEnvironmentEffect, deploymentEnvironmentNeedsPreview, lockDeploymentEnvironmentChange,
+  deploymentEnvironmentEffect, lockDeploymentEnvironmentChange,
   type DeploymentEnvironmentConfiguration, type DeploymentEnvironmentUsage,
 } from './deployment-environment-change';
 
@@ -459,74 +458,6 @@ export class AppInstancesService {
   }
 
   /**
-   * A deployment moved to another environment: its interface bindings follow it (each binding's
-   * `environment`), one audit row each. As the writers of a binding, which refuse two ends in two
-   * environments, a binding whose other end stays in another environment is refused (409
-   * `deployment_binding_environment_mismatch`); so is a leg that already has a binding in that
-   * environment (409 `deployment_binding_environment_taken`): one binding per leg and environment.
-   */
-  private async moveBindings(
-    mg: EntityManager, tenantId: string, deploymentId: string, environment: string,
-    userId: string | null, audit: AuditSourceOptions | undefined, parents: InterfaceParents,
-  ) {
-    const [apart] = await mg.query(
-      `SELECT 1 FROM interface_bindings b
-         JOIN app_instances o ON o.tenant_id = b.tenant_id
-                             AND o.id = CASE WHEN b.source_instance_id = $2 THEN b.target_instance_id ELSE b.source_instance_id END
-        WHERE b.tenant_id = $1 AND (b.source_instance_id = $2 OR b.target_instance_id = $2) AND b.environment <> $3
-          AND o.id <> $2 AND o.environment <> $3
-        LIMIT 1`,
-      [tenantId, deploymentId, environment],
-    );
-    if (apart) {
-      throw applicationConflict(
-        'deployment_binding_environment_mismatch',
-        `An interface binding of this deployment joins a deployment that is not in environment "${environment}". Remove that binding first.`,
-        { environment },
-      );
-    }
-    const [taken] = await mg.query(
-      `SELECT 1 FROM interface_bindings b
-        WHERE b.tenant_id = $1 AND (b.source_instance_id = $2 OR b.target_instance_id = $2) AND b.environment <> $3
-          AND EXISTS (SELECT 1 FROM interface_bindings o
-                       WHERE o.tenant_id = b.tenant_id AND o.interface_leg_id = b.interface_leg_id
-                         AND o.environment = $3 AND o.id <> b.id)
-        LIMIT 1`,
-      [tenantId, deploymentId, environment],
-    );
-    if (taken) {
-      throw applicationConflict(
-        'deployment_binding_environment_taken',
-        `An interface of this deployment already has a binding in environment "${environment}". Remove it first.`,
-        { environment },
-      );
-    }
-    const bindingsRepo = this.getBindingsRepo(mg);
-    const bindings = await bindingsRepo
-      .createQueryBuilder('b')
-      .where('b.tenant_id = :tenantId', { tenantId })
-      .andWhere('(b.source_instance_id = :id OR b.target_instance_id = :id)', { id: deploymentId })
-      .andWhere('b.environment <> :environment', { environment })
-      .orderBy('b.id', 'ASC')
-      .getMany();
-    if (!bindings.length) return;
-    const destinations = await parents.resolve(bindings.map(({ interface_id }) => ({ interface_id, environment })));
-    const moved: InterfaceBinding[] = await mg.query(
-      `WITH changed AS (
-         UPDATE interface_bindings b SET environment = $2, interface_instance_id = m.parent_id, updated_at = clock_timestamp()
-           FROM unnest($3::uuid[], $4::uuid[]) AS m(id, parent_id)
-          WHERE b.tenant_id = $1 AND b.id = m.id RETURNING b.*
-       ) SELECT * FROM changed ORDER BY id`,
-      [tenantId, environment, bindings.map(({ id }) => id), destinations],
-    );
-    if (moved.length !== bindings.length) throw applicationConflict('retry', 'An interface changed meanwhile. Reload the page.');
-    await this.audit.logMany(moved.map((after, i) => ({
-      table: 'interface_bindings', recordId: after.id, action: 'update', before: bindings[i], after, userId, ...audit,
-      parent: { table: 'interfaces', id: after.interface_id },
-    })), { manager: mg });
-  }
-
-  /**
    * Creates a deployment: its environment, its optional `name`, and the companies it serves
    * (`company_ids`, among the application's; none, or `shared: true`, is a shared deployment).
    * Refused (409 `deployment_environment_taken`) when the application has one of the same
@@ -603,10 +534,8 @@ export class AppInstancesService {
    * deployment itself when its last company goes, need `removal_fingerprint`, the fingerprint of its
    * preview. Without it, removing the last company is refused (409 `deployment_last_company`): a
    * deployment never becomes shared by accident, only by `shared: true`; with it, the deployment is
-   * deleted (the answer is `{ id, deleted: true }`). Its environment, companies or name changed, the
-   * uniqueness is checked again; its environment changed, its interface bindings follow it, unless a form
-   * of the interface model the move cannot carry is involved (409 `deployment_environment_preview_required`,
-   * see `deploymentEnvironmentNeedsPreview`): that change goes through `applyEnvironmentChange`.
+   * deleted (the answer is `{ id, deleted: true }`). Changes of environment go through
+   * `applyEnvironmentChange` so their effects on interfaces can be reviewed first.
    */
   async update(instanceId: string, payload: any, userId: string | null, opts?: ServiceOpts): Promise<DeploymentRead | DeploymentDeleted> {
     const mg = opts?.manager ?? this.repo.manager;
@@ -620,19 +549,19 @@ export class AppInstancesService {
     const fingerprint = typeof payload.removal_fingerprint === 'string' && payload.removal_fingerprint.trim() ? payload.removal_fingerprint.trim() : null;
     let parents: InterfaceParents | null = null;
     if (payload.lifecycle !== undefined) await mg.query('SELECT id FROM tenants WHERE id = $1 FOR SHARE', [tenantId]);
-    if (askedCompanies !== undefined || payload.environment) {
-      const move = payload.environment ? { deploymentId: found.id, environment: this.normalizeEnvironment(payload.environment) } : null;
-      const previousUsage = move && await bindingUsageFingerprint(mg, tenantId, move);
+    if (askedCompanies !== undefined) {
       parents = await lockDeploymentRemoval(mg, tenantId, found.id, found.application_id);
       if (!parents) throw new NotFoundException('App instance not found');
-      if (move && previousUsage !== await bindingUsageFingerprint(mg, tenantId, move)) {
-        throw applicationConflict('retry', 'An interface changed meanwhile. Reload the page.');
-      }
     } else {
       await this.lockApplication(mg, tenantId, found.application_id);
     }
     // Read again under the lock: a write that held it may have changed the deployment.
     const existing = await this.findOrFail(instanceId, tenantId, mg);
+    const environment = payload.environment ? this.normalizeEnvironment(payload.environment) : existing.environment;
+    if (environment !== existing.environment) {
+      throw applicationConflict('deployment_environment_preview_required',
+        'Preview this change of deployment environment before applying it.', { environment });
+    }
     const before = { ...existing };
     let lifecycle: string | undefined;
     let audit = opts?.audit;
@@ -654,19 +583,10 @@ export class AppInstancesService {
         return { id: existing.id, deleted: true };
       }
     }
-    const environment = payload.environment && payload.environment !== existing.environment
-      ? this.normalizeEnvironment(payload.environment)
-      : existing.environment;
     const name = payload.name !== undefined ? this.normalizeName(payload.name) : existing.name;
     const companiesChanged = companySetKey(nextCompanies) !== companySetKey(storedCompanies);
-    const environmentChanged = environment !== existing.environment;
-    // Bindings that leave their attachment, shared configurations, several flows in the destination: the move would change them silently.
-    if (environmentChanged && await deploymentEnvironmentNeedsPreview(mg, tenantId, existing.id, environment)) {
-      throw applicationConflict('deployment_environment_preview_required',
-        'The interfaces of this deployment need a preview of this change of environment.', { environment });
-    }
     if (companiesChanged) await this.assertCompaniesOfApplication(mg, tenantId, existing.application_id, nextCompanies);
-    if (companiesChanged || environmentChanged || (name ?? '') !== (existing.name ?? '')) {
+    if (companiesChanged || (name ?? '') !== (existing.name ?? '')) {
       await this.assertDeploymentAvailable(mg, tenantId, existing.application_id, { environment, companyIds: nextCompanies, name }, existing.id);
     }
     // Measured on the companies it serves (a shared deployment serves the application's): the plan
@@ -675,12 +595,8 @@ export class AppInstancesService {
       audit = (await this.beforeDeploymentCompaniesRemoval(mg, tenantId, existing, { companyIds: nextCompanies, shared: payload.shared === true }, { userId, fingerprint, audit })).audit;
     }
 
-    if (environmentChanged) {
-      await this.moveBindings(mg, tenantId, existing.id, environment, userId, audit, parents!);
-      existing.environment = environment as EnvironmentValue;
-    }
-    if (parents && (environmentChanged || companiesChanged)) {
-      await parents.cleanup(userId, environmentChanged ? 'deployment_environment' : COMPANY_REMOVAL_SOURCE, audit);
+    if (parents && companiesChanged) {
+      await parents.cleanup(userId, COMPANY_REMOVAL_SOURCE, audit);
     }
     if (payload.name !== undefined) {
       existing.name = name;
@@ -766,7 +682,7 @@ export class AppInstancesService {
    * history entry; every binding keeps its flow and every flow its attachment. A blocker: 409 with its
    * code (`deployment_environment_taken`). A usage or a configuration without a fingerprint: 409
    * `INTERFACE_CHANGE_CONFIRMATION_REQUIRED`; a fingerprint of another state: 409
-   * `INTERFACE_CHANGE_PREVIEW_CHANGED`; both carry the new preview and write nothing. No route reaches it yet.
+   * `INTERFACE_CHANGE_PREVIEW_CHANGED`; both carry the new preview and write nothing.
    */
   async applyEnvironmentChange(
     command: unknown, actor: InterfaceUsageReader, opts: { manager: EntityManager; fingerprint?: string | null; audit?: AuditSourceOptions },

@@ -28,6 +28,7 @@ import { RolesService } from '../../roles/roles.service';
 import { Task } from '../../tasks/task.entity';
 import { TasksDeleteService } from '../../tasks/tasks-delete.service';
 import { UserRole } from '../../users/user-role.entity';
+import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 // The settings lists and the other refusable deletes answer as the master data ones (lot 5 bis):
 // a 409 whose `code` the interface translates, with what holds the record counted per kind
@@ -689,8 +690,8 @@ async function testInterfaces() {
        VALUES ($1, $2, 'direct', 'source', 'target', 'event', 'api', 'json', 0) RETURNING id`, [t, bound]);
     for (const environment of ['prod', 'test']) {
       await runner.query(
-        `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-         VALUES ($1, $2, $3, $4, $5, $6)`, [t, bound, leg, environment, from, to]);
+        `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`, [t, bound, leg, environment, from, to, await interfaceInstanceOf(runner, t, bound, environment)]);
     }
 
     await expectRefusal(runner, () => svc.delete(bound, null, { manager: m }), 'INTERFACE_HAS_BINDINGS',

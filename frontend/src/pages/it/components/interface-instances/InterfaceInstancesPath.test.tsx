@@ -260,15 +260,15 @@ describe('InterfaceInstancesTab, composing a path', () => {
     expect(within(list).getAllByRole('option').map((option) => option.textContent)).toEqual(['DPI Prod', 'DPI Prod · Old (no longer offered)']);
   });
 
-  it('opens a shared cell without any field', async () => {
+  it('opens a shared cell with its effective values in read-only fields', async () => {
     renderTab();
     fireEvent.click(await screen.findByRole('button', { name: 'Actions on Extract · Prod · Nord' }));
     expect(screen.queryByRole('menuitem', { name: 'Remove' })).toBeNull();
     fireEvent.click(await screen.findByRole('menuitem', { name: 'View' }));
     const shared = await screen.findByRole('dialog', { name: 'Extract · Prod · Nord' });
     expect(within(shared).getByText('Shared configuration of DPI to EAI movements')).toBeInTheDocument();
-    expect(within(shared).queryByRole('combobox')).toBeNull();
-    expect(within(shared).queryByRole('textbox')).toBeNull();
+    for (const select of within(shared).getAllByRole('combobox')) expect(select).toHaveAttribute('aria-disabled', 'true');
+    for (const field of within(shared).getAllByRole('textbox')) expect(field).toBeDisabled();
     expect(within(shared).queryByRole('button', { name: 'Save' })).toBeNull();
     expect(choiceCalls()).toEqual([]);
   });

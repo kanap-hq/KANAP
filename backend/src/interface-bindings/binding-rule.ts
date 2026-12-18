@@ -62,7 +62,7 @@ export type RuleInterfaceInstance = { id: string; interface_id: string; environm
 export type RuleBinding = {
   id: string;
   interface_id: string;
-  interface_instance_id: string | null;
+  interface_instance_id: string;
   interface_leg_id: string;
   leg_type: string;
   order_index: number;
@@ -210,8 +210,11 @@ export type SideBreak = { side: BindingSide; deployment_id: string; application_
 /**
  * The sides of `binding` that break rule I3 in `world`, each with the interface's companies its
  * deployment should serve one of. A deployment gone from `world` breaks nothing (the binding goes with it).
+ * A binding not written yet may have no instance.
  */
-export function bindingBreaks(world: RuleWorld, binding: RuleBinding): SideBreak[] {
+export function bindingBreaks(
+  world: RuleWorld, binding: Omit<RuleBinding, 'interface_instance_id'> & { interface_instance_id: string | null },
+): SideBreak[] {
   const intf = world.interfaces.get(binding.interface_id);
   if (!intf) return [];
   const path = binding.interface_instance_id ? world.interfaceInstances.get(binding.interface_instance_id) : undefined;

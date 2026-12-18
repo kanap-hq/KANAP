@@ -56,29 +56,13 @@ const MAP = {
 
 const APPS = [{ id: 'app-1', name: 'CheeseTrack', lifecycle: 'active', environments: ['prod', 'qa'] }];
 
-const LINKED = [{
-  id: 'l-1',
-  binding_id: 'b-1',
-  interface_id: 'i-1',
-  interface_reference: 'INT-1',
-  interface_name: 'Flux commandes',
-  environment: 'prod',
-  leg_type: 'direct',
-  source_endpoint: null,
-  target_endpoint: null,
-  pattern: 'rest_api_sync',
-  binding_status: 'active',
-  interface_lifecycle: 'active',
-  interface_criticality: 'low',
-  interface_data_class: 'internal',
-  interface_contains_pii: false,
-}];
+import { LINKS } from './components/connection-interface-links/connectionInterfaceLinks.testData';
 
 function renderPage() {
   get.mockImplementation(async (url: string) => {
     if (url === '/connections/map') return { data: MAP };
     if (url === '/applications/with-server-assignments') return { data: { items: APPS } };
-    if (url === '/connections/c-1/interface-links') return { data: { items: LINKED } };
+    if (url === '/connections/c-1/interface-links') return { data: LINKS };
     return { data: { items: [] } };
   });
   render(
@@ -114,9 +98,9 @@ describe('ConnectionMapPage labels', () => {
     expect(option.textContent).not.toMatch(/\bactive\b/);
   });
 
-  it('shows a linked interface pattern by its label', async () => {
+  it('shows a linked usage by translated step and instance', async () => {
     renderPage();
-    expect(await screen.findByText('Modèle : API REST (synchrone)')).toBeInTheDocument();
-    expect(document.body.textContent).not.toContain('rest_api_sync');
+    expect(await screen.findByText(/Tronçon\s*: Direct · Instance\s*: North/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('DIRECT');
   });
 });

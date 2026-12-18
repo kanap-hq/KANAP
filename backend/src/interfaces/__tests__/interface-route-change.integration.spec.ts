@@ -16,7 +16,6 @@ import { InterfaceRouteChangeService } from '../interface-route-change';
 import type { InterfaceUsageReader } from '../services/interfaces-base.service';
 import { services } from './interface-instance.fixtures';
 import { seedConnection, seedConnectionLink, seedTenant, setCurrentTenant } from './interface-seed-helpers';
-import { withMultipleProductions } from './interface-usage-reference';
 
 type Leg = 'direct' | 'extract' | 'transform' | 'load';
 
@@ -113,7 +112,7 @@ async function routeChange() {
        VALUES ($1, $2, $3, $4, $4, 1, 'direct', 'active', $5) RETURNING id`, [s.tenantId, f.id, set, key, leg]))[0].id);
     const targeted = await rule('amount', f.legs.extract), general = await rule('currency', null);
     const cable = await seedConnection(runner, s.tenantId, 'Cable');
-    await withMultipleProductions(runner, async () => {
+    {
       const a = await s.flow(f.id, 'prod', [[f.legs.extract, north, relay], [f.legs.load, relay, store]]);
       const b = await s.flow(f.id, 'prod', [[f.legs.extract, south, relay]]);
       const link = await seedConnectionLink(runner, s.tenantId, cable, { interface_binding_id: a.bindings[0] });
@@ -155,7 +154,7 @@ async function routeChange() {
         entry('interface_instances:delete', 2), entry('interface_mapping_rules:delete', 1), entry('interfaces:update', 1, false)]);
       assert.equal((await runner.query('SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1', [s.tenantId]))[0].n - kept.audit_log, 9,
         'one entry per object, all under one operation');
-    });
+    }
   });
 }
 
@@ -314,7 +313,7 @@ async function serialDeletion() {
   });
 }
 
-/** The field write: today's data keeps its answer, with the history of the links and risk modes; each new shape asks for the preview. */
+/** The field write keeps the route intact unless its replacement is lossless. */
 async function publicWrites() {
   await inRolledBackTransaction(async (runner) => {
     const s = await setup(runner, 'public');
@@ -339,38 +338,41 @@ async function publicWrites() {
     const fields: object[] = [{ integration_route_type: 'direct' }, { source_application_id: hub }, { target_application_id: hub }, { middleware_application_ids: [] }];
     for (const [i, [name, make]] of shapes.entries()) {
       await branch(runner, async () => {
-        await withMultipleProductions(runner, async () => {
+        {
           await make();
           for (const body of [fields[i], ...fields.filter((_, j) => j !== i)]) {
             await refused(runner, s.tenantId, () => s.crud.update(f.id, body, s.tenantId, null, opts), 'INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED');
           }
           const renamed = await s.crud.update(f.id, { name: `Stock ${name}`, integration_route_type: 'via_middleware', source_application_id: erp }, s.tenantId, null, opts);
           assert.equal(renamed.name, `Stock ${name}`, `${name}: a write of other fields and unchanged ones is accepted`);
-        });
+        }
       });
     }
-    // A binding across environments alone: the field write runs as for any INT.
-    await branch(runner, async () => {
-      const qa = await s.flow(f.id, 'qa', [[f.legs.extract, source, relay]]);
-      const kept = await counts(runner, s.tenantId);
-      const held: string[] = (await runner.query('SELECT id FROM audit_log WHERE tenant_id = $1', [s.tenantId])).map((row: any) => row.id);
-      await s.crud.update(f.id, { integration_route_type: 'direct' }, s.tenantId, null, opts);
-      const after = await counts(runner, s.tenantId);
-      assert.deepEqual([after.interface_instances, after.interface_bindings, after.interface_connection_links, await legTypes(runner, s.tenantId, f.id)],
-        [0, 0, 0, ['direct']], 'route changed, its flows and bindings gone');
-      const added: string[] = (await runner.query('SELECT table_name, action, record_id FROM audit_log WHERE tenant_id = $1 AND id <> ALL($2::uuid[])',
-        [s.tenantId, held])).map((row: any) => `${row.table_name}:${row.action}:${row.record_id}`).sort();
-      assert.deepEqual(added, [`connections:update:${cable}`, `interface_connection_links:delete:${link}`, `interface_instances:delete:${path.id}`,
-        `interface_instances:delete:${qa.id}`, `interfaces:update:${f.id}`].sort(), 'the INT, its two flows, the link and the connection');
-      assert.equal(after.audit_log - kept.audit_log, 5);
-    });
-    const before = await counts(runner, s.tenantId);
-    await s.crud.update(f.id, { integration_route_type: 'direct' }, s.tenantId, null, opts);
-    const added = await runner.query(`SELECT table_name, action, record_id, parent_id, after_json->>'risk_mode' AS mode FROM audit_log
-      WHERE tenant_id = $1 AND table_name IN ('interface_connection_links', 'connections') ORDER BY table_name`, [s.tenantId]);
-    assert.deepEqual(added, [{ table_name: 'connections', action: 'update', record_id: cable, parent_id: null, mode: 'manual' },
-      { table_name: 'interface_connection_links', action: 'delete', record_id: link, parent_id: f.id, mode: null }]);
-    assert.equal((await counts(runner, s.tenantId)).audit_log - before.audit_log, 4, 'the INT, its flow, the link and the connection');
+    // Even one private flow, on two deployments of the same environment, needs a preview.
+    const previewRequired = 'INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED';
+    for (const body of fields) {
+      await refused(runner, s.tenantId, () => s.crud.update(f.id, body, s.tenantId, null, opts), previewRequired);
+    }
+    await s.crud.update(f.id, { middleware_application_ids: [hub, await s.app('Spare')] }, s.tenantId, null, opts);
+    assert.deepEqual(await runner.query('SELECT id FROM interface_connection_links WHERE tenant_id = $1 AND connection_id = $2',
+      [s.tenantId, cable]), [{ id: link }]);
+    // No flow, but a mapping scoped to a leg: keep the actual rule and never clear its target.
+    const bare = await s.intf('direct', erp, warehouse);
+    const [set] = await runner.query("INSERT INTO interface_mapping_sets (tenant_id, interface_id, name) VALUES ($1,$2,'Mapping') RETURNING id",
+      [s.tenantId, bare.id]);
+    const [rule] = await runner.query(
+      `INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, applies_to_leg_id)
+       VALUES ($1, $2, $3, 'Amount', $4) RETURNING id`, [s.tenantId, bare.id, set.id, bare.legs.direct]);
+    const change = () => s.crud.update(bare.id, { integration_route_type: 'via_middleware' }, s.tenantId, null, opts);
+    await refused(runner, s.tenantId, change, previewRequired);
+    await s.crud.update(bare.id, { source_application_id: hub }, s.tenantId, null, opts);
+    const target = () => runner.query('SELECT id, applies_to_leg_id FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2',
+      [s.tenantId, bare.id]);
+    assert.deepEqual(await target(), [{ id: rule.id, applies_to_leg_id: bare.legs.direct }]);
+    await runner.query('UPDATE interface_mapping_rules SET applies_to_leg_id = NULL WHERE tenant_id = $1 AND id = $2', [s.tenantId, rule.id]);
+    await change();
+    assert.deepEqual(await legTypes(runner, s.tenantId, bare.id), ['extract', 'transform', 'load']);
+    assert.deepEqual(await target(), [{ id: rule.id, applies_to_leg_id: null }]);
 
     const g = await s.intf('direct', erp, warehouse);
     const flowOf = await s.flow(g.id, 'prod', [[g.legs.direct, source, store]]);
@@ -433,7 +435,7 @@ async function staleAndStatements() {
       }
     };
     const source = await s.deploy(erp), store = await s.deploy(warehouse);
-    await withMultipleProductions(runner, async () => {
+    {
       for (const n of [1, 30]) {
         const g = await s.intf('direct', erp, warehouse);
         const ids: string[] = (await runner.query(
@@ -446,7 +448,7 @@ async function staleAndStatements() {
         await count(`apply ${n}`, () => s.change(moved, preview.fingerprint));
         assert.deepEqual(await legTypes(runner, s.tenantId, g.id), ['extract', 'transform', 'load']);
       }
-    });
+    }
     assert.equal(counted['preview 30'], counted['preview 1'], JSON.stringify(counted));
     assert.equal(counted['apply 30'], counted['apply 1'], JSON.stringify(counted));
   });
@@ -459,7 +461,7 @@ void runSpecs('interface-route-change', [
   ['rule I3 on the bindings a new source leaves', companiesAfterApplicationChange],
   ['the connections left without links in the fingerprint', unlinkedConnections],
   ['two INTs of one derived connection deleted together', serialDeletion],
-  ['the field write: today and the new shapes', publicWrites],
+  ['the field write refuses destructive or incompatible changes', publicWrites],
   ['T12: rights and tenants', rights],
   ['stale preview and constant statements', staleAndStatements],
 ]);

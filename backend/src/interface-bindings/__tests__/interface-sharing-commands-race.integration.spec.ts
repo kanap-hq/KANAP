@@ -429,7 +429,11 @@ async function deploymentMoves() {
         source_instance_id: w.source, target_instance_id: relay, status: 'active' }), 'interface_shared_configs') };
     });
     const attachTo = (config: string) => ({ operation: 'attach_binding', interface_binding_id: w.cells.c, shared_config_id: config });
-    const move = (id: string) => (mg: Mg) => wiring(mg).deployments.update(id, { environment: 'qa' }, actor.userId, { manager: mg });
+    const move = async (id: string) => {
+      const change = { operation: 'change_deployment_environment', app_instance_id: id, environment: 'qa' };
+      const { fingerprint } = await committed(race, (mg) => wiring(mg).deployments.previewEnvironmentChange(change, actor, { manager: mg }));
+      return (mg: Mg) => wiring(mg).deployments.applyEnvironmentChange(change, actor, { manager: mg, fingerprint });
+    };
     const environmentOf = async (id: string) => (await race.readOne('SELECT environment FROM app_instances WHERE tenant_id = $1 AND id = $2', [race.tenantId, id]))!.environment;
 
     // The move first: the confirmation of the older preview writes nothing; the new preview shows the gap.
@@ -438,10 +442,7 @@ async function deploymentMoves() {
     assert.deepEqual([seen.requires_confirmation, seen.gaps], [true, []]);
     let ref = randomUUID();
     // A deployment a shared configuration names changes environment through its own previewed change.
-    const change = { operation: 'change_deployment_environment', app_instance_id: target.relay, environment: 'qa' };
-    const changeSeen = await committed(race, (mg) => wiring(mg).deployments.previewEnvironmentChange(change, actor, { manager: mg }));
-    const changeEnvironment = (mg: Mg) => wiring(mg).deployments.applyEnvironmentChange(change, actor, { manager: mg, fingerprint: changeSeen.fingerprint });
-    const [moved, confirmation] = await race2(race, 'race 6, move first', 'app_instances FOR SHARE', changeEnvironment, share(actor, attachTo(target.config), seen.fingerprint, ref));
+    const [moved, confirmation] = await race2(race, 'race 6, move first', 'app_instances FOR SHARE', await move(target.relay), share(actor, attachTo(target.config), seen.fingerprint, ref));
     assertSucceeded(moved, 'the move of the deployment');
     const changed = refused(confirmation, 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'the confirmation of the older preview');
     assert.equal(changed.preview.gaps.length, 1, 'the new preview shows the gap between environments');
@@ -451,9 +452,9 @@ async function deploymentMoves() {
     target = await spare('Spare 2');
     seen = await preview(race, actor, attachTo(target.config));
     ref = randomUUID();
-    const [attached, late] = await race2(race, 'race 6, attachment first', 'applications FOR UPDATE', share(actor, attachTo(target.config), seen.fingerprint, ref), move(target.relay));
+    const [attached, late] = await race2(race, 'race 6, attachment first', 'app_instances FOR UPDATE', share(actor, attachTo(target.config), seen.fingerprint, ref), await move(target.relay));
     assertSucceeded(attached, 'the attachment');
-    refused(late, 409, 'retry', 'the later move');
+    refused(late, 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'the later move');
     const cell = await binding(race, w.cells.c);
     assert.deepEqual([cell.shared_config_id, cell.target_instance_id, await environmentOf(target.relay)], [target.config, target.relay, 'prod']);
     await assertConsistent(race);
@@ -498,6 +499,26 @@ async function promotionAgainstBinding() {
   });
 }
 
+async function simultaneousBindingPromotions() {
+  await withRace('binding-promotion', async (race) => {
+    const { actor } = await seedActor(race);
+    const w = await world(race, actor);
+    await attachLegC(race, actor, w);
+    const command = { operation: 'promote_binding', interface_binding_id: w.cells.c };
+    const { fingerprint } = await preview(race, actor, command);
+    const secondRef = randomUUID();
+    const [first, second] = await race2(race, 'same binding twice', interfacesLock,
+      share(actor, command, fingerprint), share(actor, command, fingerprint, secondRef));
+    assertSucceeded(first, 'the first promotion');
+    const stale = refused(second, 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'the second promotion');
+    assert.equal(stale.preview.blockers[0].code, 'INTERFACE_SHARING_BINDING_SHARED');
+    assert.deepEqual(await historyOf(race, secondRef), []);
+    const configs = await race.read('SELECT id FROM interface_shared_configs WHERE tenant_id = $1 AND shared_leg_id = $2', [race.tenantId, w.definition]);
+    assert.equal(configs.length, 2, 'the original configuration and one new configuration');
+    await assertConsistent(race);
+  });
+}
+
 void runRaceSpecs('interface-sharing-commands-race', [
   ['1. a third INT attaches its leg during a change for all of the definition, in both orders', legUpdateAgainstAttachment],
   ['2. a third INT attaches its binding during a change for all of the configuration (replacement), in both orders', configUpdateAgainstAttachment],
@@ -505,5 +526,6 @@ void runRaceSpecs('interface-sharing-commands-race', [
   ['4. two detachments of the last two usages: the configuration survives, then is deleted', lastUsagesDetached],
   ['5. a leg made independent and a binding attached from two INTs of one definition: no deadlock', oppositeEntries],
   ['6. a deployment of a configuration moved between the preview and the confirmation of an attachment', deploymentMoves],
+  ['two confirmations to share the same private binding', simultaneousBindingPromotions],
   ['7. a promotion against a private binding added to the same leg', promotionAgainstBinding],
 ]);

@@ -148,9 +148,21 @@ export class DeleteRecordAiMutationOperation implements AiMutationOperation<Dele
         ...(impact.hidden ? { hidden: impact.hidden } : {}),
         ...(impact.inReview ? { in_review: true } : {}),
         ...(impact.lockHolder ? { lock_holder: impact.lockHolder } : {}),
-        // An interface's instances and shared pieces (interface target model only), read again at the approval.
+        // An interface's instances and shared pieces, read again at the approval.
         ...(impact.sharing ? { interface_sharing: impact.sharing } : {}),
       },
+    };
+  }
+
+  interfaceCardReads(preview: AiMutationPreview) {
+    const entity = preview.target_entity_type || preview.mutation_input?.entity_type;
+    if (entity !== 'connections' && entity !== 'interfaces') return null;
+    const counts = (preview.current_values?.counts ?? {}) as Record<string, number>;
+    // Own link totals on an interface belong to Applications. Only the inverse crosses modules.
+    return {
+      applications: entity === 'interfaces' || counts.interfaces !== undefined,
+      directConnection: entity === 'connections',
+      knowledge: !!(counts.documents || counts.integrated_documents),
     };
   }
 
@@ -160,6 +172,8 @@ export class DeleteRecordAiMutationOperation implements AiMutationOperation<Dele
     const noun = NOUNS[entityType] ?? 'record';
     const title = displayTitle(current);
     const impact = impactOf(current, language);
+    // The approval can fail because access to linked interfaces changed.
+    if (entityType === 'connections' && preview.status === 'failed') delete impact.counts.interfaces;
     // A document in review or locked for editing still deletes: one line says so, as the screen.
     impact.notices = documentDeleteNoticeText(language, {
       inReview: current.in_review === true,

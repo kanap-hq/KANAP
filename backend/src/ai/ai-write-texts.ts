@@ -1378,7 +1378,7 @@ export type AiDeleteImpact = {
   inReview?: boolean;
   /** The person holding the document's edit lock, when it is not the deleter. */
   lockHolder?: string | null;
-  /** An interface's instances and shared pieces (interface target model only): named lines after the counts. */
+  /** An interface's instances and shared pieces: named lines after the counts. */
   sharing?: AiInterfaceDeleteSharing;
 };
 
@@ -1484,6 +1484,20 @@ function spendDeleteRows(): ReadonlyArray<DeleteImpactRow> {
     { key: 'dimension_values', labels: { en: 'Dimension values', fr: 'Valeurs de dimensions', de: 'Dimensionswerte', es: 'Valores de dimensiones' } },
   ];
 }
+
+const INTERFACE_LINKS_UNAVAILABLE: Texts = {
+  en: 'Linked interfaces are hidden. Deleting the connection removes any links to them.',
+  fr: 'Les interfaces liées sont masquées. La suppression de la connexion retire aussi ses éventuels liens avec elles.',
+  de: 'Verknüpfte Schnittstellen sind ausgeblendet. Beim Löschen der Verbindung werden auch mögliche Verknüpfungen mit ihnen entfernt.',
+  es: 'Las interfaces vinculadas están ocultas. Al eliminar la conexión se eliminan también los posibles vínculos con ellas.',
+};
+
+const DOCUMENT_LINKS_UNAVAILABLE: Texts = {
+  en: 'Linked documents are hidden. Any links to them will also be removed.',
+  fr: 'Les documents liés sont masqués. Les éventuels liens avec eux seront également retirés.',
+  de: 'Verknüpfte Dokumente sind ausgeblendet. Mögliche Verknüpfungen mit ihnen werden ebenfalls entfernt.',
+  es: 'Los documentos vinculados están ocultos. También se eliminarán los posibles vínculos con ellos.',
+};
 
 const DELETE_IMPACT_OTHER: Texts = {
   en: 'Other links', fr: "D'autres rattachements", de: 'Weitere Verknüpfungen', es: 'Otros vínculos',
@@ -1603,7 +1617,11 @@ export function deletionImpactText(language: AiWriteLanguage, entityType: string
   const lines = shownRows.map((row) => `- ${row.labels[language]}${colon}${Number(impact.counts[row.key])}`);
   if (impact.sharing) lines.push(...deleteSharingLines(language, impact.sharing, colon));
   let showsLink = shownRows.some((row) => row.link === true);
-  if (Number(impact.hidden ?? 0) > 0) {
+  // Older cards included hidden interface counts in the total of other links.
+  if (entityType === 'connections' && impact.counts.interfaces === undefined) {
+    lines.push(`- ${INTERFACE_LINKS_UNAVAILABLE[language]}`);
+    if (impact.counts.documents === undefined) lines.push(`- ${DOCUMENT_LINKS_UNAVAILABLE[language]}`);
+  } else if (Number(impact.hidden ?? 0) > 0) {
     lines.push(`- ${DELETE_IMPACT_OTHER[language]}${colon}${Number(impact.hidden)}`);
     // A budget line's hidden count may hold its tasks, which are deleted: the card must not say they stay.
     if (!HIDDEN_INCLUDES_DELETED.has(entityType)) showsLink = true;
@@ -1729,37 +1747,38 @@ export function unassignedText(language: AiWriteLanguage): string {
 // Writes of the interface model (IF08f): the card of an instance and the refusals of an approval
 // ---------------------------------------------------------------------------------------------
 
-export const INTERFACE_CHANGE_OFF_MESSAGE = 'Interface instances are not turned on in this workspace, so nothing was changed.';
 /** A 409 of the interface commands at the approval: the state the card showed is gone. */
 export const INTERFACE_CHANGE_STALE_MESSAGE = 'The interface changed since this card was prepared, so nothing was changed. Ask Kad for a new card.';
 /** A coded refusal of the interface commands at the approval; its reason follows (`interfaceChangeRefusalText`). */
 export const INTERFACE_CHANGE_REFUSED_MESSAGE = 'The interface no longer allows this change, so nothing was changed.';
 /** A route change another write meets that only the route change and its preview make: Kad's route card does it. */
 export const INTERFACE_ROUTE_SCREEN_MESSAGE = 'This change of route reaches shared or several instances of the interface, so nothing was changed. Ask Kad to change the route of the interface: its card shows what the change removes.';
-/** To the model: with the interface model on, `update_business_record` leaves an interface's route to `change_interface_route`. */
+/** To the model: `update_business_record` leaves an interface's route to `change_interface_route`. */
 export const INTERFACE_ROUTE_FIELDS_MESSAGE = 'The route type, source, target and middleware applications of an interface are changed with change_interface_route, '
   + 'whose card shows what the change removes; nothing was prepared. Change the other fields of the interface without them.';
-/** An `update_business_record` card on an interface's route, prepared while the interface model was off and approved on. */
+/** An `update_business_record` card on an interface's route, prepared before the dedicated tool. */
 export const INTERFACE_ROUTE_FIELDS_APPROVAL_MESSAGE = 'The route of an interface now has its own card, so nothing was changed. '
   + 'Ask Kad to change the route of the interface: its card shows what the change removes.';
 /**
- * A deployment card that would move the environment of a deployment its interface instances use
+ * A deployment card that would change the environment of an existing deployment
  * (IF-D06): neither Kad nor a screen changes it (the Deployments tab disables the environment of an
  * existing deployment). Said to the model at the preparation; translated for a card that meets it.
  */
-export const DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE = 'The environment of a deployment that interfaces use is not changed, so nothing was prepared. '
-  + 'Create a deployment in the other environment, then attach the bindings of the interfaces to it.';
+export const DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE = 'Kad cannot change the environment of an existing deployment. '
+  + 'Create a deployment in the other environment and update any interface bindings that need it.';
 /** The right to change interfaces lost between the card and its approval. */
 export const INTERFACE_CHANGE_RIGHT_MESSAGE = 'You no longer have the right to change interfaces, so nothing was changed.';
-/** The right to read the companies or the connections a card writes or names, lost between the card and its approval. */
+/** A saved card that the person can no longer read in full. */
+export const INTERFACE_CARD_WITHHELD: Texts = {
+  en: 'You no longer have access to all the information on this card.',
+  fr: 'Vous n’avez plus accès à toutes les données de cette carte.',
+  de: 'Sie haben nicht mehr auf alle Informationen dieser Karte Zugriff.',
+  es: 'Ya no tiene acceso a todos los datos de esta tarjeta.',
+};
+
 export const INTERFACE_CHANGE_READ_RIGHT_MESSAGE = 'You no longer have the right to read the companies or the connections this card names, so nothing was changed.';
 
 const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
-  [INTERFACE_CHANGE_OFF_MESSAGE]: {
-    fr: "Les instances d'interface ne sont pas activées dans cet espace : rien n'a été modifié.",
-    de: 'Schnittstelleninstanzen sind in diesem Arbeitsbereich nicht aktiviert, daher wurde nichts geändert.',
-    es: 'Las instancias de interfaz no están activadas en este espacio, así que no se ha modificado nada.',
-  },
   [INTERFACE_CHANGE_STALE_MESSAGE]: {
     fr: "L'interface a changé depuis la préparation de cette carte : rien n'a été modifié. Demandez une nouvelle carte à Kad.",
     de: 'Die Schnittstelle hat sich seit der Vorbereitung dieser Karte geändert, daher wurde nichts geändert. Bitten Sie Kad um eine neue Karte.',
@@ -1781,9 +1800,9 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
     es: 'La ruta de una interfaz tiene ahora su propia tarjeta, así que no se ha modificado nada. Pida a Kad que cambie la ruta de la interfaz: su tarjeta muestra lo que elimina el cambio.',
   },
   [DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE]: {
-    fr: "L'environnement d'un déploiement utilisé par des interfaces ne se change pas : rien n'a été préparé. Créez un déploiement dans l'autre environnement, puis rattachez-y les liaisons des interfaces.",
-    de: 'Die Umgebung einer Bereitstellung, die von Schnittstellen genutzt wird, wird nicht geändert, daher wurde nichts vorbereitet. Legen Sie eine Bereitstellung in der anderen Umgebung an und ordnen Sie ihr dann die Bindungen der Schnittstellen zu.',
-    es: 'El entorno de un despliegue que usan interfaces no se cambia, así que no se ha preparado nada. Cree un despliegue en el otro entorno y asígnele después los enlaces de las interfaces.',
+    fr: "Kad ne peut pas changer l'environnement d'un déploiement existant. Créez un déploiement dans l'autre environnement et rattachez-y les liaisons concernées.",
+    de: 'Kad kann die Umgebung einer bestehenden Bereitstellung nicht ändern. Legen Sie eine Bereitstellung in der anderen Umgebung an und ordnen Sie ihr dann die Bindungen der Schnittstellen zu.',
+    es: 'Kad no puede cambiar el entorno de un despliegue existente. Cree un despliegue en el otro entorno y asígnele después los enlaces de las interfaces.',
   },
   [INTERFACE_CHANGE_READ_RIGHT_MESSAGE]: {
     fr: "Vous n'avez plus le droit de lire les sociétés ou les connexions que nomme cette carte : rien n'a été modifié.",
@@ -1803,8 +1822,40 @@ export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'applicatio
   | 'cell_application' | 'binding_shared' | 'other_definition' | 'configuration_application' | 'leg_gone' | 'shared_leg_gone' | 'shared_config_gone'
   | 'binding_gone' | 'binding_private' | 'shared_leg_in_use' | 'application_gone' | 'catalog_value_retired' | 'shared_leg_taken'
   | 'shared_config_in_use' | 'shared_config_taken' | 'shared_link_taken' | 'link_private' | 'connection_gone' | 'link_gone'
-  | 'company_outside' | 'route_leg_absent' | 'mapping_rule_gone';
+  | 'company_outside' | 'route_leg_absent' | 'mapping_rule_gone' | 'series_code_taken' | 'series_pair_changed' | 'series_side_changed'
+  | 'series_share_middleware' | 'series_step_review' | 'series_model_value' | 'series_config_private' | 'series_row_refused' | 'series_too_large';
 const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLanguage, string>> = {
+  // The refusals of a series of interfaces (`InterfaceSeriesService`).
+  series_code_taken: { en: 'Its business code is already used by another interface: give another code, or none.',
+    fr: "Son code métier est déjà employé par une autre interface : donnez un autre code, ou aucun.",
+    de: 'Ihr Geschäftscode wird bereits von einer anderen Schnittstelle verwendet: Geben Sie einen anderen Code an oder keinen.',
+    es: 'Su código de negocio ya lo usa otra interfaz: indique otro código, o ninguno.' },
+  series_pair_changed: { en: 'The interface to complete now joins other applications.', fr: "L'interface à compléter relie désormais d'autres applications.",
+    de: 'Die zu ergänzende Schnittstelle verbindet jetzt andere Anwendungen.', es: 'La interfaz que se debe completar une ahora otras aplicaciones.' },
+  series_side_changed: { en: 'The application the series keeps is no longer the model\'s: prepare the card again.',
+    fr: "L'application que la série garde n'est plus celle du modèle : préparez de nouveau la carte.",
+    de: 'Die Anwendung, die die Serie beibehält, ist nicht mehr die des Modells: Bereiten Sie die Karte erneut vor.',
+    es: 'La aplicación que conserva la serie ya no es la del modelo: prepare de nuevo la tarjeta.' },
+  series_share_middleware: { en: 'Only a leg through a middleware can be shared.', fr: "Seul un tronçon qui passe par un middleware peut être partagé.",
+    de: 'Nur ein Abschnitt über eine Middleware kann gemeinsam genutzt werden.', es: 'Solo se puede compartir un tramo que pasa por un middleware.' },
+  series_step_review: { en: 'This interface would change more than the series shows: make this change on its own first.',
+    fr: "Cette interface changerait plus que ce que montre la série : faites d'abord ce changement à part.",
+    de: 'Diese Schnittstelle würde sich stärker ändern, als die Serie zeigt: Nehmen Sie diese Änderung zuerst einzeln vor.',
+    es: 'Esta interfaz cambiaría más de lo que muestra la serie: haga primero este cambio por separado.' },
+  series_model_value: { en: 'A value of the model interface is no longer in the catalog: correct the model interface first.',
+    fr: "Une valeur de l'interface modèle n'est plus au catalogue : corrigez d'abord l'interface modèle.",
+    de: 'Ein Wert der Modellschnittstelle ist nicht mehr im Katalog: Korrigieren Sie zuerst die Modellschnittstelle.',
+    es: 'Un valor de la interfaz modelo ya no está en el catálogo: corrija primero la interfaz modelo.' },
+  series_config_private: { en: 'A binding of the model has no shared configuration.', fr: "Une liaison du modèle n'a pas de configuration partagée.",
+    de: 'Eine Bindung des Modells hat keine gemeinsame Konfiguration.', es: 'Un enlace del modelo no tiene configuración compartida.' },
+  series_row_refused: { en: 'A rule of the interfaces refuses its creation: create it on the interface page to see why.',
+    fr: "Une règle des interfaces refuse sa création : créez-la depuis la page de l'interface pour voir pourquoi.",
+    de: 'Eine Regel der Schnittstellen lehnt ihre Anlage ab: Legen Sie sie auf der Schnittstellenseite an, um den Grund zu sehen.',
+    es: 'Una regla de las interfaces rechaza su creación: créela desde la página de la interfaz para ver por qué.' },
+  series_too_large: { en: 'A series takes 50 interfaces, 10 instances per interface and 100 instances in all, at most.',
+    fr: 'Une série prend au plus 50 interfaces, 10 instances par interface et 100 instances en tout.',
+    de: 'Eine Serie umfasst höchstens 50 Schnittstellen, 10 Instanzen je Schnittstelle und insgesamt 100 Instanzen.',
+    es: 'Una serie admite como máximo 50 interfaces, 10 instancias por interfaz y 100 instancias en total.' },
   // The refusals of a route change (`InterfaceRouteChangeService`).
   company_outside: {
     en: 'A company the interface is limited to is a company of neither its new source nor its new target: remove it from the companies of the interface first.',
@@ -1993,6 +2044,15 @@ export function interfaceRefusalReasonText(language: AiWriteLanguage, kind: Inte
   return INTERFACE_REFUSAL_REASONS[kind][language];
 }
 
+export const INTERFACE_CARD_LABELS = {
+  instance: { en: 'Interface instance', fr: 'Instance d’interface', de: 'Schnittstelleninstanz', es: 'Instancia de interfaz' },
+  route: { en: 'Interface route', fr: 'Route de l’interface', de: 'Schnittstellenroute', es: 'Ruta de la interfaz' },
+  series: { en: 'Series of interfaces', fr: 'Série d’interfaces', de: 'Schnittstellenserie', es: 'Serie de interfaces' },
+  sharing: { en: 'Interface sharing', fr: 'Partage de l’interface', de: 'Schnittstellenfreigabe', es: 'Uso compartido de la interfaz' },
+  leg: { en: 'Half-interface', fr: 'Demi-interface', de: 'Halbschnittstelle', es: 'Media interfaz' },
+  config: { en: 'Shared configuration', fr: 'Configuration partagée', de: 'Gemeinsame Konfiguration', es: 'Configuración compartida' },
+} satisfies Record<string, Record<AiWriteLanguage, string>>;
+
 /** A leg's type as the Environments tab names it (`it:enums.legType`). */
 export const INTERFACE_LEG_TYPE_LABELS: Record<AiWriteLanguage, Record<string, string>> = {
   en: { extract: 'Extract', transform: 'Transform', load: 'Load', direct: 'Direct' },
@@ -2080,7 +2140,7 @@ export function interfaceInstanceActionText(language: AiTranslatedWriteLanguage,
 /** A refused approval in the person's language: what refused it, and for a changed state what differs (environments by leg). */
 export type InterfaceChangeRefusalText =
   | { kind: 'stale'; differences?: Array<{ step: string; before: string | null; after: string }> }
-  | { kind: InterfaceRefusalKind | 'right' | 'read_right' | 'other' };
+  | { kind: InterfaceRefusalKind | 'right' | 'read_right' | 'other'; subject?: string };
 
 export function interfaceChangeRefusalText(language: AiWriteLanguage, refusal: InterfaceChangeRefusalText): string {
   if (refusal.kind === 'right') return previewErrorText(language, INTERFACE_CHANGE_RIGHT_MESSAGE)!;
@@ -2088,7 +2148,7 @@ export function interfaceChangeRefusalText(language: AiWriteLanguage, refusal: I
   if (refusal.kind !== 'stale') {
     const head = previewErrorText(language, INTERFACE_CHANGE_REFUSED_MESSAGE)!;
     const reason = refusal.kind === 'other' ? null : INTERFACE_REFUSAL_REASONS[refusal.kind][language];
-    return reason ? `${head} ${reason}` : head;
+    return reason ? `${head} ${refusal.subject ? `${refusal.subject}${listColon(language)} ` : ''}${reason}` : head;
   }
   const head = previewErrorText(language, INTERFACE_CHANGE_STALE_MESSAGE)!;
   const words = INSTANCE_CARD_WORDS[language];
@@ -2146,12 +2206,32 @@ const CHANGE_CARD_WORDS: Record<AiWriteLanguage, {
     manual: 'Conexiones que ya no están vinculadas a una interfaz, de nuevo con riesgo manual' },
 };
 
+const MOVE_WORDS = {
+  en: { attachment: 'Instance environment', scope: 'Only this instance moves. Its bindings keep their deployments and network links.',
+    production: 'Production used outside production',
+    applicable: 'Mapping rules that now apply', inapplicable: 'Mapping rules that no longer apply',
+    created: 'new gap', changed: 'changed gap', removed: 'gap resolved', incomplete: 'Some legs have no binding.', relay: 'The path is missing a relay.' },
+  fr: { attachment: 'Rattachement', scope: 'Seule cette instance change de rattachement. Ses liaisons conservent leurs déploiements et leurs liens réseau.',
+    production: 'Production utilisée hors production',
+    applicable: "Règles de mappage qui s'appliquent désormais", inapplicable: "Règles de mappage qui ne s'appliquent plus",
+    created: 'nouvel écart', changed: 'écart modifié', removed: 'écart levé', incomplete: 'Certains tronçons sont sans liaison.', relay: 'Il manque un relais sur le chemin.' },
+  de: { attachment: 'Umgebung der Instanz', scope: 'Nur diese Instanz wechselt die Umgebung. Ihre Bindungen behalten ihre Bereitstellungen und Netzwerkverknüpfungen.',
+    production: 'Produktion außerhalb der Produktion genutzt',
+    applicable: 'Neu geltende Zuordnungsregeln', inapplicable: 'Nicht mehr geltende Zuordnungsregeln',
+    created: 'neue Abweichung', changed: 'geänderte Abweichung', removed: 'Abweichung behoben', incomplete: 'Einige Abschnitte haben keine Bindung.', relay: 'Im Pfad fehlt eine Zwischenstation.' },
+  es: { attachment: 'Entorno de la instancia', scope: 'Solo esta instancia cambia de entorno. Sus enlaces conservan sus despliegues y vínculos de red.',
+    production: 'Producción usada fuera de producción',
+    applicable: 'Reglas de mapeo que ahora se aplican', inapplicable: 'Reglas de mapeo que dejan de aplicarse',
+    created: 'nueva diferencia', changed: 'diferencia modificada', removed: 'diferencia resuelta', incomplete: 'Algunos tramos no tienen enlace.', relay: 'Falta un paso intermedio en la ruta.' },
+};
+
 type ChangeEnds = { source: string; target: string };
 /** The card of a change of an existing instance; every name already in the person's language. Lines of `from → to` only for what changes. */
 export type InterfaceChangeCardText = {
   action: InterfaceChangeAction; instance: string;
+  move?: { from: string; to: string; applicable: string[]; inapplicable: string[]; relay: boolean; incomplete: boolean };
   name?: { from: string | null; to: string | null }; lifecycle?: { from: string | null; to: string | null }; companies?: { from: string[]; to: string[] };
-  bindings: Array<{ step: string; before: ChangeEnds | null; after: ChangeEnds | null; cross: boolean; outside: boolean }>;
+  bindings: Array<{ step: string; before: ChangeEnds | null; after: ChangeEnds | null; cross: boolean; outside: boolean; production?: boolean; gap?: 'created' | 'changed' | 'removed' }>;
   status: string | null; links: { count: number; names: string[] | null }; manual: number; configs: string[]; orphans: string[];
   last: boolean; sameName: boolean; confirm: boolean;
 };
@@ -2163,19 +2243,27 @@ export function interfaceChangeCardText(language: AiWriteLanguage, card: Interfa
   const change = (label: string, from: string, to: string) => labelled(language, label, `${escapeMarkdownLabel(from)} → ${escapeMarkdownLabel(to)}`);
   const companies = (names: string[]) => (names.length ? names.join(', ') : words.allCompanies);
   const ends = (row: ChangeEnds) => `${escapeMarkdownLabel(row.source)} → ${escapeMarkdownLabel(row.target)}`;
+  const move = MOVE_WORDS[language];
   const head = [`${words.instance} ${escapeMarkdownLabel(card.instance)}`,
+    card.move ? change(move.attachment, card.move.from, card.move.to) : null,
     card.name ? change(words.name, card.name.from ?? words.none, card.name.to ?? words.none) : null,
     card.lifecycle ? change(instance.lifecycle, card.lifecycle.from ?? words.none, card.lifecycle.to ?? words.none) : null,
     card.companies ? change(instance.restricted, companies(card.companies.from), companies(card.companies.to)) : null].filter(Boolean).join('\n');
-  const title = { create_binding: words.added, update_binding: words.changed, delete_binding: words.removed, delete_instance: words.removedBindings }[card.action as string];
+  const title = card.move ? `${instance.bindings} (${card.bindings.length})` : { create_binding: words.added, update_binding: words.changed, delete_binding: words.removed, delete_instance: words.removedBindings }[card.action as string];
   const bindings = card.bindings.map((row) => {
-    const gaps = [row.cross ? instance.cross : null, row.outside ? instance.outside : null].filter(Boolean).join(', ');
+    const gaps = [row.gap ? move[row.gap] : null, row.cross ? instance.cross : null, row.outside ? instance.outside : null,
+      row.production ? move.production : null].filter(Boolean).join(', ');
     const shown = row.after && row.before ? `${ends(row.before)}\n  ${words.becomes}${colon} ${ends(row.after)}` : ends((row.after ?? row.before)!);
     return `- ${row.step}${colon} ${shown}${gaps ? ` (${gaps})` : ''}`;
   });
   const links = card.links.count ? `${words.links}${colon} ${card.links.count}${card.links.names ? ` (${card.links.names.map(escapeMarkdownLabel).join(', ')})` : ''}` : null;
-  const notes = [card.action === 'delete_instance' ? words.deleted : null, card.last ? words.last : null,
-    card.sameName ? instance.sameName : null, card.confirm ? instance.confirm : null].filter(Boolean);
+  const shared = SHARING_CARD_WORDS[language];
+  const rules = (label: string, names: string[]) => names.length ? labelled(language, label,
+    [...names.slice(0, 20).map(escapeMarkdownLabel), ...(names.length > 20 ? [shared.more(names.length - 20)] : [])].join(', ')) : null;
+  const notes = card.move ? [move.scope, rules(move.applicable, card.move.applicable), rules(move.inapplicable, card.move.inapplicable),
+    card.move.incomplete ? move.incomplete : null, card.move.relay ? move.relay : null, card.sameName ? instance.sameName : null, shared.confirm, shared.undo]
+    : [card.action === 'delete_instance' ? words.deleted : null, card.last ? words.last : null,
+      card.sameName ? instance.sameName : null, card.confirm ? instance.confirm : null];
   return [head, title && bindings.length ? `${title}${colon}\n${bindings.join('\n')}` : null,
     card.status ? labelled(language, words.status, escapeMarkdownLabel(card.status)) : null, links,
     card.manual ? `${words.manual}${colon} ${card.manual}` : null, card.configs.length ? card.configs.join('\n') : null,
@@ -2191,9 +2279,12 @@ export function orphanInstancesText(language: AiWriteLanguage, titles: string[])
 }
 
 /** The sharing gestures of the Environments tab that Kad makes. */
-export type InterfaceSharingAction = 'promote_leg' | 'attach_leg' | 'attach_binding' | 'detach_binding' | 'detach_leg';
+export type InterfaceSharingAction = 'promote_leg' | 'promote_binding' | 'attach_leg' | 'attach_binding' | 'detach_binding' | 'detach_leg';
 
 const SHARING_ACTION_WORDS: Record<InterfaceSharingAction, { en: [pending: string, done: string] } & Record<AiTranslatedWriteLanguage, string>> = {
+  promote_binding: { en: ['share the {l} configuration of instance {i} of {r}', '{l} configuration of instance {i} of {r} shared'],
+    fr: "partage de la configuration du tronçon {l} de l'instance {i} de {r}", de: 'Konfiguration des Abschnitts {l} der Instanz {i} von {r} teilen',
+    es: 'uso compartido de la configuración del tramo {l} de la instancia {i} de {r}' },
   promote_leg: { en: ['share the {l} leg of {r} as a half-interface', '{l} leg of {r} shared as a half-interface'],
     fr: 'partage du tronçon {l} de {r} en demi-interface', de: 'Abschnitt {l} von {r} als Halbschnittstelle teilen',
     es: 'compartición del tramo {l} de {r} como media interfaz' },
@@ -2320,10 +2411,21 @@ const DETACH_WORDS: Record<AiWriteLanguage, {
     each: (count) => `${count} vínculo${count === 1 ? '' : 's'} de red copiado${count === 1 ? '' : 's'}` },
 };
 
+const PROMOTE_BINDING_WORDS = {
+  en: { keeps: 'The new shared configuration keeps the deployments, values and status of this binding. Other bindings stay as they are.',
+    links: 'Network links moved with their notes' },
+  fr: { keeps: 'La nouvelle configuration partagée conserve les déploiements, les valeurs et le statut de cette liaison. Les autres liaisons restent inchangées.',
+    links: 'Liens réseau transférés avec leurs notes' },
+  de: { keeps: 'Die neue gemeinsame Konfiguration behält die Bereitstellungen, Werte und den Status dieser Bindung. Die übrigen Bindungen bleiben unverändert.',
+    links: 'Mit ihren Notizen übertragene Netzwerkverknüpfungen' },
+  es: { keeps: 'La nueva configuración compartida conserva los despliegues, los valores y el estado de este enlace. Los demás enlaces no cambian.',
+    links: 'Vínculos de red transferidos con sus notas' },
+};
+
 type SharingLinks = { count: number; names: string[] | null };
 /** The card of a sharing gesture; every name already in the person's language (leg, instance, deployments, values). */
 export type InterfaceSharingCardText = {
-  action: InterfaceSharingAction; leg: string; name: string; instance?: string; middleware?: string; ends?: { source: string; target: string };
+  action: InterfaceSharingAction; moved?: number; leg: string; name: string; instance?: string; middleware?: string; ends?: { source: string; target: string };
   /** attach_binding on an empty cell: the status the new binding takes. */
   created?: { status: string | null };
   differences?: Array<{ field: string; before: string | null; after: string | null }>; lost?: string[];
@@ -2342,11 +2444,15 @@ export function interfaceSharingCardText(language: AiWriteLanguage, card: Interf
   const text = escapeMarkdownLabel;
   const links = (label: string, row: SharingLinks) => (row.count ? `${label}${colon} ${row.count}${row.names ? ` (${row.names.map(text).join(', ')})` : ''}` : null);
   const detach = DETACH_WORDS[language];
-  const head = card.action === 'attach_binding' || card.action === 'detach_binding'
+  const head = card.action === 'promote_binding' || card.action === 'attach_binding' || card.action === 'detach_binding'
     ? [labelled(language, words.instance, `${text(card.instance ?? '')} · ${words.leg} ${text(card.leg)}`),
       labelled(language, `${words.config} ${quoted(language, text(card.name))}`, `${text(card.ends!.source)} → ${text(card.ends!.target)}`)]
     : [labelled(language, words.leg, text(card.leg)), labelled(language, card.action === 'promote_leg' ? words.newDefinition : words.definition,
       `${quoted(language, text(card.name))}${card.middleware ? ` (${words.through} ${text(card.middleware)})` : ''}`)];
+  if (card.moved !== undefined) {
+    const promotion = PROMOTE_BINDING_WORDS[language];
+    return [head.join('\n'), promotion.keeps, labelled(language, promotion.links, String(card.moved)), words.confirm, words.undo].join('\n\n');
+  }
   const rows = (card.differences ?? []).map((row) => `- ${text(row.field)}${colon} ${text(row.before ?? words.none)} → ${text(row.after ?? words.none)}`);
   const kept = (card.kept ?? []).map((row) => `- ${text(row.field)}${colon} ${text(row.value)}`);
   const leaving = (card.leaving ?? []).map((row) => {
@@ -2611,6 +2717,168 @@ export function interfaceRouteCardText(language: AiWriteLanguage, card: Interfac
     kept.length ? labelled(language, words.kept, kept.join(', ')) : null, labelled(language, words.legs, card.legs.join(', ')),
     list(words.moved, card.moved), list(words.removed, card.removed),
     card.confirm ? sharing.confirm : null, sharing.undo].filter(Boolean).join('\n\n');
+}
+
+const countOf = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+const SERIES_CARD_WORDS: Record<AiWriteLanguage, {
+  model: string; side: Record<'targets' | 'sources', string>; created: string; code: string; counts: (row: InterfaceSeriesCounts) => string[];
+  lifecycle: string; proposed: string; unproposed: string; notCopied: string; items: string; shared: (leg: string) => string; action: [string, string];
+}> = {
+  en: { model: 'Model', side: { targets: 'New targets of', sources: 'New sources of' }, created: 'Interfaces created', code: 'code',
+    counts: (row) => [countOf(row.instances, 'instance', 'instances'), countOf(row.bindings, 'binding', 'bindings'), row.gaps ? countOf(row.gaps, 'environment gap', 'environment gaps') : '',
+      row.checks ? `${row.checks} to check` : '', row.left ? `${row.left} left to complete` : ''],
+    lifecycle: 'Lifecycle of the new interfaces', proposed: 'Proposed', unproposed: 'Instances of the model not repeated (their kept binding lacks a deployment or its relay)',
+    notCopied: 'Not copied', items: 'addresses, transformation, mapping, network links, dependencies',
+    shared: (leg) => `Nothing is shared: each new interface gets its own copy of the ${leg} leg of the model.`, action: ['create {n} interfaces from {r}', '{n} interfaces created from {r}'] },
+  fr: { model: 'Modèle', side: { targets: 'Nouvelles cibles de', sources: 'Nouvelles sources de' }, created: 'Interfaces créées', code: 'code',
+    counts: (row) => [countOf(row.instances, 'instance', 'instances'), countOf(row.bindings, 'liaison', 'liaisons'), row.gaps ? countOf(row.gaps, "écart d'environnement", "écarts d'environnement") : '',
+      row.checks ? `${row.checks} à vérifier` : '', row.left ? `${row.left} à compléter` : ''],
+    lifecycle: 'Cycle de vie des nouvelles interfaces', proposed: 'Proposé', unproposed: "Instances du modèle non reprises (il manque à leur liaison gardée un déploiement ou son relais)",
+    notCopied: 'Non copié', items: 'adresses, transformation, mappage, liens réseau, dépendances',
+    shared: (leg) => `Rien n'est partagé : chaque nouvelle interface reçoit sa propre copie du tronçon ${leg} du modèle.`, action: ['création de {n} interfaces depuis {r}', ''] },
+  de: { model: 'Modell', side: { targets: 'Neue Ziele von', sources: 'Neue Quellen von' }, created: 'Angelegte Schnittstellen', code: 'Code',
+    counts: (row) => [countOf(row.instances, 'Instanz', 'Instanzen'), countOf(row.bindings, 'Bindung', 'Bindungen'), row.gaps ? countOf(row.gaps, 'Umgebungsabweichung', 'Umgebungsabweichungen') : '',
+      row.checks ? `${row.checks} zu prüfen` : '', row.left ? `${row.left} zu ergänzen` : ''],
+    lifecycle: 'Lebenszyklus der neuen Schnittstellen', proposed: 'Vorgeschlagen', unproposed: 'Nicht übernommene Instanzen des Modells (ihrer beibehaltenen Bindung fehlt eine Bereitstellung oder ihr Relais)',
+    notCopied: 'Nicht kopiert', items: 'Adressen, Transformation, Zuordnung, Netzwerkverknüpfungen, Abhängigkeiten',
+    shared: (leg) => `Nichts wird gemeinsam genutzt: Jede neue Schnittstelle erhält ihre eigene Kopie des Abschnitts ${leg} des Modells.`, action: ['{n} Schnittstellen aus {r} anlegen', ''] },
+  es: { model: 'Modelo', side: { targets: 'Nuevos destinos de', sources: 'Nuevos orígenes de' }, created: 'Interfaces creadas', code: 'código',
+    counts: (row) => [countOf(row.instances, 'instancia', 'instancias'), countOf(row.bindings, 'enlace', 'enlaces'), row.gaps ? countOf(row.gaps, 'diferencia de entorno', 'diferencias de entorno') : '',
+      row.checks ? `${row.checks} por revisar` : '', row.left ? `${row.left} por completar` : ''],
+    lifecycle: 'Ciclo de vida de las nuevas interfaces', proposed: 'Propuesto', unproposed: 'Instancias del modelo no repetidas (a su enlace conservado le falta un despliegue o su relevo)',
+    notCopied: 'No copiado', items: 'direcciones, transformación, mapeo, vínculos de red, dependencias',
+    shared: (leg) => `No se comparte nada: cada nueva interfaz recibe su propia copia del tramo ${leg} del modelo.`, action: ['creación de {n} interfaces a partir de {r}', ''] },
+};
+
+const SERIES_EFFECTS = {
+  en: {
+    complete: 'Interfaces completed', existing: 'Complete', create: 'Create', held: 'Existing instances', local: 'Local values replaced',
+    shared: 'New bindings using a shared configuration', own: 'New private bindings on this leg',
+    promote: 'Shared configurations created with the model bindings’ values', reuse: 'Shared configurations reused',
+    moved: 'Network links moved with their notes', kept: 'Network links kept on these configurations',
+    preserved: 'Existing bindings keep their values and network links. The leg takes the shared values for every instance.',
+    private: 'No new sharing. Existing interfaces keep their local values, bindings and links. New interfaces get a private copy of the leg.',
+    model: 'Model instances affected', bindings: 'Other model bindings stay as they are.',
+  },
+  fr: {
+    complete: 'Interfaces complétées', existing: 'Compléter', create: 'Créer', held: 'Instances existantes', local: 'Valeurs locales remplacées',
+    shared: 'Nouvelles liaisons utilisant une configuration partagée', own: 'Nouvelles liaisons privées sur ce tronçon',
+    promote: 'Configurations partagées créées avec les valeurs des liaisons du modèle', reuse: 'Configurations partagées réutilisées',
+    moved: 'Liens réseau transférés avec leurs notes', kept: 'Liens réseau conservés sur ces configurations',
+    preserved: 'Les liaisons existantes gardent leurs valeurs et leurs liens réseau. Le tronçon prend les valeurs partagées pour toutes les instances.',
+    private: 'Aucun nouveau partage. Les interfaces existantes gardent leurs valeurs locales, liaisons et liens. Les nouvelles reçoivent une copie privée du tronçon.',
+    model: 'Instances du modèle concernées', bindings: 'Les autres liaisons du modèle restent inchangées.',
+  },
+  de: {
+    complete: 'Ergänzte Schnittstellen', existing: 'Ergänzen', create: 'Anlegen', held: 'Vorhandene Instanzen', local: 'Ersetzte lokale Werte',
+    shared: 'Neue Bindungen mit gemeinsamer Konfiguration', own: 'Neue private Bindungen in diesem Abschnitt',
+    promote: 'Gemeinsame Konfigurationen mit den Werten der Modellbindungen angelegt', reuse: 'Weiterverwendete gemeinsame Konfigurationen',
+    moved: 'Mit ihren Notizen verschobene Netzwerkverknüpfungen', kept: 'Bei diesen Konfigurationen verbleibende Netzwerkverknüpfungen',
+    preserved: 'Vorhandene Bindungen behalten ihre Werte und Netzwerkverknüpfungen. Der Abschnitt übernimmt für alle Instanzen die gemeinsamen Werte.',
+    private: 'Keine neue Freigabe. Vorhandene Schnittstellen behalten lokale Werte, Bindungen und Verknüpfungen. Neue erhalten eine private Kopie des Abschnitts.',
+    model: 'Betroffene Modellinstanzen', bindings: 'Die übrigen Modellbindungen bleiben unverändert.',
+  },
+  es: {
+    complete: 'Interfaces completadas', existing: 'Completar', create: 'Crear', held: 'Instancias existentes', local: 'Valores locales sustituidos',
+    shared: 'Nuevos enlaces con configuración compartida', own: 'Nuevos enlaces privados de este tramo',
+    promote: 'Configuraciones compartidas creadas con los valores de los enlaces del modelo', reuse: 'Configuraciones compartidas reutilizadas',
+    moved: 'Vínculos de red trasladados con sus notas', kept: 'Vínculos de red que conservan estas configuraciones',
+    preserved: 'Los enlaces existentes conservan sus valores y vínculos de red. El tramo toma los valores compartidos para todas las instancias.',
+    private: 'No se comparte nada nuevo. Las interfaces existentes conservan sus valores locales, enlaces y vínculos. Las nuevas reciben una copia privada del tramo.',
+    model: 'Instancias del modelo afectadas', bindings: 'Los demás enlaces del modelo no cambian.',
+  },
+};
+
+/** The summary's action of a series card; in English, `done` gives the sentence of an executed card. */
+export function interfaceSeriesActionText(language: AiWriteLanguage, ref: string, count: number, done = false, completed = 0): string {
+  if (completed) {
+    const created = count - completed;
+    if (!created) {
+      return {
+        en: done ? `${countOf(completed, 'interface', 'interfaces')} completed from ${ref}` : `complete ${countOf(completed, 'interface', 'interfaces')} from ${ref}`,
+        fr: `complément de ${countOf(completed, 'interface', 'interfaces')} depuis ${ref}`,
+        de: `${countOf(completed, 'Schnittstelle', 'Schnittstellen')} aus ${ref} ergänzen`,
+        es: `ampliación de ${countOf(completed, 'interfaz', 'interfaces')} a partir de ${ref}`,
+      }[language];
+    }
+    return {
+      en: done ? `Interfaces from ${ref}: ${created} created, ${completed} completed` : `create ${countOf(created, 'interface', 'interfaces')} and complete ${completed} from ${ref}`,
+      fr: `création de ${countOf(created, 'interface', 'interfaces')} et complément de ${countOf(completed, 'interface', 'interfaces')} depuis ${ref}`,
+      de: `${countOf(created, 'Schnittstelle', 'Schnittstellen')} aus ${ref} anlegen und ${completed} ergänzen`,
+      es: `creación de ${countOf(created, 'interfaz', 'interfaces')} y ampliación de ${completed} a partir de ${ref}`,
+    }[language];
+  }
+  if (count === 1) {
+    return { en: done ? `1 interface created from ${ref}` : `create 1 interface from ${ref}`, fr: `création d'une interface depuis ${ref}`,
+      de: `1 Schnittstelle aus ${ref} anlegen`, es: `creación de 1 interfaz a partir de ${ref}` }[language];
+  }
+  return SERIES_CARD_WORDS[language].action[language === 'en' && done ? 1 : 0].replace('{n}', String(count)).replace('{r}', () => ref);
+}
+
+/** A row of a series card: the interface it creates (name, business code), the application of the other end, what it counts. */
+type InterfaceSeriesCounts = { instances: number; bindings: number; gaps: number; checks: number; left: number };
+type SeriesValue = Record<AiWriteLanguage, string | null>;
+export type InterfaceSeriesCardRow = InterfaceSeriesCounts & {
+  name: string; code: string | null; application: string; held?: number; shared?: number;
+  sharedTitles?: string[]; privateTitles?: string[]; reachedEnvironments?: string[];
+  differences?: Array<{ field: string; before: SeriesValue; after: SeriesValue }>;
+};
+export type InterfaceSeriesSharing = {
+  promoted: boolean; name: string; middleware: string; affected: number; configs: number; links: number; digest: string;
+  selected: number; reachedTitles?: string[]; configuredTitles?: string[];
+};
+export type InterfaceSeriesCardText = {
+  model: string; side: 'targets' | 'sources'; kept: string; leg: string; completed: number; sharing?: InterfaceSeriesSharing;
+  rows: { total: number; rows: InterfaceSeriesCardRow[] }; remaining: InterfaceSeriesCounts & { held: number; changed: number; shared: number };
+  unproposed: { total: number; rows: string[] };
+};
+
+/** What happens to the model's leg, and to bindings and values already in use. */
+export function interfaceSeriesEffectsText(language: AiWriteLanguage, completed: number, leg: string, shared?: InterfaceSeriesSharing) {
+  const effects = SERIES_EFFECTS[language];
+  const sharing = SHARING_CARD_WORDS[language];
+  if (!shared) return completed ? effects.private : '';
+  const titles = (count: number, rows?: string[]) => rows?.length
+    ? ' (' + [...rows.map(escapeMarkdownLabel), ...(count > rows.length ? [sharing.more(count - rows.length)] : [])].join(', ') + ')' : '';
+  return [labelled(language, shared.promoted ? sharing.newDefinition : sharing.definition,
+    `${escapeMarkdownLabel(shared.name)} (${leg} ${sharing.through} ${escapeMarkdownLabel(shared.middleware)})`),
+    shared.promoted && labelled(language, effects.model, String(shared.affected) + titles(shared.affected, shared.reachedTitles)),
+    labelled(language, shared.promoted ? effects.promote : effects.reuse, String(shared.configs) + titles(shared.selected, shared.configuredTitles)),
+    labelled(language, shared.promoted ? effects.moved : effects.kept, String(shared.links)),
+    effects.bindings, completed && effects.preserved].filter(Boolean).join(' ');
+}
+
+export function interfaceSeriesCardText(language: AiWriteLanguage, card: InterfaceSeriesCardText): string {
+  const words = SERIES_CARD_WORDS[language];
+  const sharing = SHARING_CARD_WORDS[language];
+  const effects = SERIES_EFFECTS[language];
+  const text = escapeMarkdownLabel;
+  const more = (shown: number, total: number) => (total > shown ? [sharing.more(total - shown)] : []);
+  const item = (label: string, count: number) => `${label}${listColon(language)} ${count}`;
+  const names = (titles?: string[], prefix = ' · ') => titles?.length ? prefix + titles.map(text).join(', ') : '';
+  const counts = (row: InterfaceSeriesCounts & { held?: number; shared?: number; changed?: number; sharedTitles?: string[]; privateTitles?: string[] }) => [
+    ...words.counts(row), card.completed && row.held !== undefined && item(effects.held, row.held),
+    row.changed && item(effects.local, row.changed),
+    card.sharing && item(effects.shared, row.shared ?? 0) + names(row.sharedTitles),
+    card.sharing && item(effects.own, row.instances - (row.shared ?? 0)) + names(row.privateTitles),
+    !card.sharing && names(row.privateTitles, ''),
+  ].filter(Boolean).join(', ');
+  const rows = [...card.rows.rows.map((row) => {
+    const verb = card.completed ? (row.held !== undefined ? effects.existing : effects.create) + ' ' : '';
+    const reached = row.reachedEnvironments?.length ? labelled(language, sharing.instances, row.reachedEnvironments.map(text).join(', ')) : '';
+    const value = (one: SeriesValue) => text(one[language] ?? sharing.none);
+    const changes = row.differences?.map((d) => `${interfaceSharingFieldText(language, d.field)}${listColon(language)} ${value(d.before)} → ${value(d.after)}`);
+    return `- ${verb}${quoted(language, text(row.name))}${row.code ? ` (${words.code} ${text(row.code)})` : ''} · ${text(row.application)}${listColon(language)} ${counts(row)}`
+      + (reached ? `\n  ${reached}` : '')
+      + (changes?.length ? `\n  ${labelled(language, sharing.replaced, changes.join(', '))}` : '');
+  }), ...more(card.rows.rows.length, card.rows.total).map((line) => `- ${line}${listColon(language)} ${counts(card.remaining)}`)];
+  const created = card.rows.total - card.completed;
+  const totals = [item(words.created, created), card.completed && item(effects.complete, card.completed)].filter(Boolean).join(' · ');
+  return [`${labelled(language, words.model, text(card.model))}\n${labelled(language, words.side[card.side], text(card.kept))}`,
+    `${totals}\n${rows.join('\n')}`, created && labelled(language, words.lifecycle, words.proposed),
+    card.unproposed.total ? labelled(language, words.unproposed, [...card.unproposed.rows.map(text), ...more(card.unproposed.rows.length, card.unproposed.total)].join(', ')) : null,
+    created && labelled(language, words.notCopied, words.items), interfaceSeriesEffectsText(language, card.completed, card.leg, card.sharing) || words.shared(card.leg),
+    sharing.confirm, sharing.undo].filter(Boolean).join('\n\n');
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -25,8 +25,7 @@ import type { ServerOption } from '../../components/fields/serverOptionRender';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { carryListFilters } from '../../lib/listContext';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
-import { connectionDeleteMessage, connectionDeleteUsageMessage } from './connectionDeleteMessage';
-import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
+import { connectionDeleteUsageMessage } from './connectionDeleteMessage';
 import { useConnectionInterfaceLinks } from './components/connection-interface-links/connectionInterfaceLinks';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
@@ -39,24 +38,6 @@ const TAB_KEYS: TabKey[] = ['overview', 'path', RECORD_HISTORY_TAB_KEY];
 // The History tab loads with its tab; a failed chunk shows a retry button in its place.
 const historyTab = retryableLazy(() => import('../../components/history/RecordHistoryTab'));
 const HistoryTab = historyTab.Component;
-
-type LinkedInterfaceRow = {
-  id: string;
-  binding_id: string;
-  interface_id: string;
-  interface_reference?: string | null;
-  interface_code?: string | null;
-  interface_name: string;
-  environment: string;
-  leg_type: string;
-  source_endpoint: string | null;
-  target_endpoint: string | null;
-  pattern: string;
-  binding_status: string;
-  interface_criticality?: string;
-  interface_data_class?: string;
-  interface_contains_pii?: boolean;
-};
 
 type AbsorbedAsset = { asset_id: string; name: string; cluster_id: string; cluster_name: string };
 
@@ -83,7 +64,7 @@ type ConnectionDetail = {
   effective_criticality: string;
   effective_data_class: string;
   effective_contains_pii: boolean;
-  /** Null, with `derived_counts_withheld`, for a reader without Applications (interface model). */
+  /** Null, with `derived_counts_withheld`, for a reader without Applications. */
   derived_interface_count: number | null;
   derived_counts_withheld?: boolean;
   classification_incomplete?: boolean;
@@ -218,15 +199,9 @@ export default function ConnectionWorkspacePage() {
 
   const canManage = hasLevel('infrastructure', 'member');
   const canDelete = hasLevel('infrastructure', 'member');
-  // On the interface model the connection and its links are read by their usages (`view=usages`).
-  const interfaceModel = useInterfaceTargetModel();
 
   const [data, setData] = React.useState<ConnectionDetail | null>(null);
   const [legs, setLegs] = React.useState<ConnectionPathHop[]>([]);
-  const [linkedInterfaces, setLinkedInterfaces] = React.useState<LinkedInterfaceRow[]>([]);
-  const [linkedInterfacesLoading, setLinkedInterfacesLoading] = React.useState(false);
-  const [linkedInterfacesError, setLinkedInterfacesError] = React.useState<string | null>(null);
-  const [loading, setLoading] = React.useState(!isCreate);
   const [error, setError] = React.useState<string | null>(null);
   // The HTTP status of the last failed read (0 without a response), null once a read starts.
   const [loadFailure, setLoadFailure] = React.useState<number | null>(null);
@@ -287,12 +262,11 @@ export default function ConnectionWorkspacePage() {
 
   const load = React.useCallback(async () => {
     if (isCreate || !routeId) return;
-    setLoading(true);
     setError(null);
     setLoadFailure(null);
     try {
       const res = await api.get<ConnectionDetail>(`/connections/${routeId}`, {
-        params: interfaceModel ? { include: 'legs', view: 'usages' } : { include: 'legs' },
+        params: { include: 'legs', view: 'usages' },
       });
       setData(res.data);
       setLegs(res.data.legs || []);
@@ -302,10 +276,8 @@ export default function ConnectionWorkspacePage() {
       const status = e?.response?.status;
       setLoadFailure(typeof status === 'number' ? status : 0);
       setError(getApiErrorMessage(e, t, t('messages.loadConnectionFailed')));
-    } finally {
-      setLoading(false);
     }
-  }, [interfaceModel, isCreate, routeId, t]);
+  }, [isCreate, routeId, t]);
 
   const loadRef = React.useRef(load);
   loadRef.current = load;
@@ -319,42 +291,14 @@ export default function ConnectionWorkspacePage() {
     window.history.replaceState(null, '', `/it/connections/${data.connection_reference}/${validTab}${qs ? `?${qs}` : ''}`);
   }, [data?.connection_reference, isCreate, navigate, routeId, routeMatchesLoadedConnection, searchParams, validTab]);
 
-  const usageLinks = useConnectionInterfaceLinks(interfaceModel && connectionId ? connectionId : null);
-  const reloadLinkedInterfaces = React.useCallback(async () => {
-    if (!connectionId) return;
-    if (interfaceModel) {
-      await usageLinks.refetch();
-      return;
-    }
-    setLinkedInterfacesLoading(true);
-    setLinkedInterfacesError(null);
-    try {
-      const res = await api.get<{ items: LinkedInterfaceRow[] }>(`/connections/${connectionId}/interface-links`);
-      setLinkedInterfaces(res.data.items || []);
-    } catch (e: any) {
-      setLinkedInterfacesError(
-        getApiErrorMessage(e, t, t('messages.loadLinkedInterfacesFailed')),
-      );
-      setLinkedInterfaces([]);
-    } finally {
-      setLinkedInterfacesLoading(false);
-    }
-  }, [connectionId, interfaceModel, usageLinks.refetch, t]);
-
-  React.useEffect(() => {
-    if (!connectionId || interfaceModel) return;
-    void reloadLinkedInterfaces();
-  }, [connectionId, interfaceModel, reloadLinkedInterfaces]);
-  const interfaceLinks = interfaceModel
-    ? { data: usageLinks.data, loading: usageLinks.isFetching, failed: usageLinks.isError }
-    : undefined;
+  const { data: links, isFetching, isError, refetch: reloadLinkedInterfaces } = useConnectionInterfaceLinks(connectionId || null);
+  const interfaceLinks = { data: links, loading: isFetching, failed: isError };
   // What the delete confirmation counts: never a reading in progress or failed.
-  const linksForDelete = !interfaceLinks || interfaceLinks.loading || interfaceLinks.failed ? undefined
-    : interfaceLinks.data?.withheld ? 'withheld' as const
-      : interfaceLinks.data ? { usages: interfaceLinks.data.usage_count, interfaces: interfaceLinks.data.interface_count } : undefined;
-  // Without Applications the counts are withheld: said as such, never as 0.
-  const shownDerivedCount = (connection: ConnectionDetail) =>
-    (connection.derived_counts_withheld ? null : connection.derived_interface_count || 0);
+  const linksForDelete = isFetching || isError ? undefined
+    : links?.withheld ? 'withheld' as const
+      : links ? { usages: links.usage_count, interfaces: links.interface_count } : undefined;
+  // The connection's own count can predate a change to Applications access.
+  const shownDerivedCount = links?.withheld === null ? links.interface_count : null;
 
   const handleLinkedInterfacesChanged = React.useCallback(async () => {
     await reloadLinkedInterfaces();
@@ -384,9 +328,9 @@ export default function ConnectionWorkspacePage() {
       try {
         const res = await api.patch<ConnectionDetail & { absorbed?: AbsorbedAsset[] }>(`/connections/${id}`, patch);
         const { absorbed: absorbedItems, ...answer } = res.data;
-        // The answer of a write is read without `view`: on the interface model its interface counts are not the
+        // The answer of a write is read without `view`: its interface counts are not the
         // reader's, so the counts read by usage stay (a write changes no link).
-        const saved = interfaceModel ? withoutDerivedCounts(answer) : answer;
+        const saved = withoutDerivedCounts(answer);
         setData((prev) => (prev ? { ...prev, ...saved } : saved as ConnectionDetail));
         notifyAbsorbed(absorbedItems);
         setError(null);
@@ -400,7 +344,7 @@ export default function ConnectionWorkspacePage() {
         setSaving(false);
       }
     },
-    [connectionId, interfaceModel, isCreate, notifyAbsorbed, t],
+    [connectionId, isCreate, notifyAbsorbed, t],
   );
 
   const listContextParams = React.useMemo(() => {
@@ -791,11 +735,9 @@ export default function ConnectionWorkspacePage() {
       effectiveCriticality={shown.effective_criticality}
       effectiveDataClass={shown.effective_data_class}
       effectiveContainsPii={shown.effective_contains_pii}
-      derivedInterfaceCount={shownDerivedCount(shown)}
+      derivedInterfaceCount={shownDerivedCount}
       classificationIncomplete={!!shown.classification_incomplete}
-      derivedAvailable={interfaceLinks
-        ? !!interfaceLinks.data && interfaceLinks.data.withheld === null && interfaceLinks.data.usage_count > 0
-        : linkedInterfaces.length > 0}
+      derivedAvailable={links?.withheld === null && links.usage_count > 0}
       createdAt={shown.created_at}
       updatedAt={shown.updated_at}
       disabled={isCreate || !canManage || saving}
@@ -816,7 +758,7 @@ export default function ConnectionWorkspacePage() {
       criticality={shown.criticality}
       effectiveCriticality={shown.effective_criticality}
       riskMode={shown.risk_mode}
-      derivedInterfaceCount={shownDerivedCount(shown)}
+      derivedInterfaceCount={shownDerivedCount}
       classificationIncomplete={!!shown.classification_incomplete}
       protocolCodes={shown.protocol_codes}
       protocolLabels={shown.protocol_codes}
@@ -855,7 +797,7 @@ export default function ConnectionWorkspacePage() {
         <DeleteIconButton
           onClick={() => {
             // The count of the confirmation is read again when it opens.
-            if (interfaceModel) void usageLinks.refetch();
+            void reloadLinkedInterfaces();
             setDeleteDialogOpen(true);
           }}
           disabled={deleting}
@@ -886,11 +828,8 @@ export default function ConnectionWorkspacePage() {
       assetMap={assetMap}
       protocols={protocolsOf(connection)}
       riskMode={connection.risk_mode}
-      linkedInterfaces={linkedInterfaces}
-      linkedInterfacesLoading={linkedInterfacesLoading}
-      linkedInterfacesError={linkedInterfacesError}
       interfaceLinks={interfaceLinks}
-      derivedInterfaceCount={connection.derived_interface_count || 0}
+      derivedInterfaceCount={shownDerivedCount ?? 0}
       missingFields={creation.marked}
       refusals={refusal && refusal.id === (isCreate ? null : connection.id) ? { [refusal.field]: refusal.message } : undefined}
       descriptionFlushRef={connection.id ? descriptionFlushRef : undefined}
@@ -1014,16 +953,14 @@ export default function ConnectionWorkspacePage() {
         onClose={() => !deleting && setDeleteDialogOpen(false)}
         onSave={handleDelete}
         saveLabel={t('common:buttons.delete')}
-        saveDisabled={deleting || (!!interfaceLinks && !linksForDelete)}
+        saveDisabled={deleting || !linksForDelete}
         saveLoading={deleting}
       >
         <Stack spacing={1}>
           <Box sx={{ fontSize: 13, color: 'kanap.text.primary' }}>
-            {interfaceLinks
-              ? connectionDeleteUsageMessage(t, legs.length, linksForDelete)
-              : connectionDeleteMessage(t, legs.length, linkedInterfaces.length)}
+            {connectionDeleteUsageMessage(t, legs.length, linksForDelete)}
           </Box>
-          {interfaceLinks?.failed && (
+          {isError && (
             <Typography sx={{ fontSize: 12, color: 'error.main' }}>{t('messages.loadLinkedInterfacesFailed')}</Typography>
           )}
         </Stack>

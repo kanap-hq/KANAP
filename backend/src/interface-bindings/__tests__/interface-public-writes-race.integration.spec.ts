@@ -176,8 +176,9 @@ async function seriesAgainstBindingRemoval() {
         assert.deepEqual([await linksOf(race, connection), await modeOf(race, connection)], [[w.b2], 'derived'], 'b1 gone with its link');
         assert.deepEqual([await historyOf(race, w.ada), await historyOf(race, w.bob)], [
           [{ entry: 'connections:update:derived', n: 1 }, { entry: 'interface_connection_links:create', n: 2 }],
-          [{ entry: 'interface_bindings:delete', n: 1 }, { entry: 'interface_connection_links:delete', n: 1 }],
-        ], 'the link removed with its binding is recorded');
+          [{ entry: 'interface_bindings:delete', n: 1 }, { entry: 'interface_connection_links:delete', n: 1 },
+            { entry: 'interface_instances:delete', n: 1 }],
+        ], 'the link removed with its binding is recorded, and the instance left empty');
       } else {
         const [removed, late] = await race2(race, `race 2, ${round}`, 'interface_bindings FOR KEY SHARE', removal, series);
         assertSucceeded(removed, 'the removal of the binding');

@@ -15,7 +15,7 @@ import { DataSource, QueryRunner } from 'typeorm';
 //   tool's own reading only (an interface or an application renamed); a second approval of the same gesture.
 // - Profiles: reader, restricted Business Contributor, member asking a delete, administrator without Infrastructure
 //   (no connection named: card and stored data), rights lost before the approval, another tenant; coded refusals in
-//   their sentence; the switch off (tool absent, a card prepared on refused).
+//   their sentence;
 // - The same for a shared configuration (created, changed for all, replaced, deleted) and its network links (added,
 //   removed): designation by half-interface and deployments, the bindings counted by interface, the risk mode of a
 //   connection, the right on Infrastructure for a link.
@@ -32,14 +32,13 @@ process.env.AWS_ACCESS_KEY_ID ||= 'test';
 process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 
 const TOOL = 'change_interface_shared_definition';
-const OFF = 'Interface instances are not turned on in this workspace, so nothing was changed.';
 const STALE = 'The interface changed since this card was prepared, so nothing was changed. Ask Kad for a new card.';
 const REFUSED = 'The interface no longer allows this change, so nothing was changed.';
 const READ_RIGHT = 'You no longer have the right to read the companies or the connections this card names, so nothing was changed.';
 const UNDO = 'Kad cannot undo this change.';
 
 type Role = 'member' | 'reader' | 'contributor' | 'admin' | 'bare';
-type Harness = { app: any; dataSource: DataSource; tools: any; previews: any; operation: any; changes: any; policy: any; features: { INTERFACE_TARGET_MODEL: boolean } };
+type Harness = { app: any; dataSource: DataSource; tools: any; previews: any; operation: any; changes: any; policy: any };
 type Intf = { id: string; ref: string; name: string; label: string };
 type Seed = {
   tenantId: string; t: string; a: Intf; b: Intf; c: Intf; users: Record<Role, string>; roles: Record<Role, string>;
@@ -154,7 +153,7 @@ async function createHarness(): Promise<Harness> {
   return {
     app, dataSource: app.get(DataSource), tools: app.get(require('../ai-tool.registry').AiToolRegistry), previews: app.get(require('../ai-mutation-preview.service').AiMutationPreviewService),
     operation: app.get(require('../mutation/operations/change-interface-shared-definition.ai-mutation-operation').ChangeInterfaceSharedDefinitionAiMutationOperation, { strict: false }),
-    features: require('../../config/features').Features, changes: app.get(require('../../interface-changes/interface-changes.service').InterfaceChangesService, { strict: false }),
+    changes: app.get(require('../../interface-changes/interface-changes.service').InterfaceChangesService, { strict: false }),
     policy: app.get(require('../ai-policy.service').AiPolicyService, { strict: false }),
   };
 }
@@ -416,6 +415,10 @@ async function testRights(harness: Harness) {
     const named = await card(harness, admin, removal(seed));
     await runner.query(`DELETE FROM role_permissions WHERE tenant_id = $1 AND role_id = $2 AND resource = 'infrastructure'`, [seed.tenantId, seed.roles.admin]);
     const before = await state(runner, seed);
+    const [hidden] = await harness.previews.listConversationPreviews(admin, admin.conversationId);
+    assert.deepEqual(hidden.changes, {});
+    assert.equal(hidden.target.ref, null);
+    assert.deepEqual(hidden.actions, []);
     const failed = await harness.previews.executePreview(admin, named.preview_id) as any;
     assert.deepEqual([failed.status, failed.error_message], ['failed', READ_RIGHT]);
     assert.deepEqual(await state(runner, seed), before);
@@ -446,29 +449,6 @@ async function testCodedRefusals(harness: Harness) {
     } finally {
       harness.changes.apply = apply;
     }
-  });
-}
-
-/** Switch off: the tool is absent; a card prepared on and approved off writes nothing. */
-async function testSwitchOff(harness: Harness) {
-  await withSeed(harness, async (runner, seed) => {
-    const ctx = context(seed, runner, seed.users.admin);
-    const inputs = [creation(seed), change(seed), removal(seed)];
-    const previews = [];
-    for (const input of inputs) previews.push(await card(harness, ctx, input));
-    const before = await state(runner, seed);
-    harness.features.INTERFACE_TARGET_MODEL = false;
-    try {
-      assert.ok(!(await harness.tools.listAvailableTools(ctx)).some((tool: any) => tool.name === TOOL), 'absent while off');
-      for (const [i, input] of inputs.entries()) {
-        await rejects(() => harness.tools.execute(ctx, TOOL, input), 'AI tool is not available.');
-        const failed = await harness.previews.executePreview(ctx, previews[i].preview_id) as any;
-        assert.deepEqual([failed.status, failed.error_message], ['failed', OFF], input.action);
-      }
-    } finally {
-      harness.features.INTERFACE_TARGET_MODEL = true;
-    }
-    assert.deepEqual(await state(runner, seed), before);
   });
 }
 
@@ -693,7 +673,7 @@ async function testConfigReplacement(harness: Harness) {
   });
 }
 
-/** Profiles on configurations and links, coded refusals in their sentence, the switch off. */
+/** Profiles on configurations and links, coded refusals in their sentence,  */
 async function testConfigRights(harness: Harness) {
   await withSeed(harness, async (runner, seed) => {
     await seedConfig(harness, runner, seed);
@@ -754,38 +734,23 @@ async function testConfigRights(harness: Harness) {
     } finally {
       harness.changes.apply = apply;
     }
-    // Switch off: the cards prepared on are refused, nothing written.
-    const previews = [];
-    for (const input of [configCreation(seed), configChange(seed), linkAdd(seed), linkRemoval(seed)]) previews.push(await card(harness, ctx, input));
-    const before = await configState(runner, seed);
-    harness.features.INTERFACE_TARGET_MODEL = false;
-    try {
-      for (const preview of previews) assert.equal((await harness.previews.executePreview(ctx, preview.preview_id) as any).error_message, OFF);
-    } finally {
-      harness.features.INTERFACE_TARGET_MODEL = true;
-    }
-    assert.deepEqual(await configState(runner, seed), before);
   });
 }
 
 async function run() {
   const harness = await createHarness();
-  const before = harness.features.INTERFACE_TARGET_MODEL;
-  harness.features.INTERFACE_TARGET_MODEL = true;
   try {
     await testEachAction(harness);
     await testDesignationAndRefusals(harness);
     await testDriftBetweenCardAndApproval(harness);
     await testRights(harness);
     await testCodedRefusals(harness);
-    await testSwitchOff(harness);
     await testConfigActions(harness);
     await testConfigRefusals(harness);
     await testConfigDrift(harness);
     await testConfigReplacement(harness);
     await testConfigRights(harness);
   } finally {
-    harness.features.INTERFACE_TARGET_MODEL = before;
     await harness.app.close();
   }
   console.log('ai-interface-shared-definition.integration.spec: ok');

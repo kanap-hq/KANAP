@@ -1,6 +1,5 @@
 import { Box, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { copiedText, leftOutText, type CopyPlan } from './copyPlan';
 
 const textSx = { fontSize: 13 } as const;
@@ -8,8 +7,8 @@ const listSx = { m: 0, pl: 2.5, fontSize: 13 } as const;
 
 export type CopyPlanSummaryProps = {
   plan: CopyPlan;
-  /** The title of an instance's group (null: the bindings without an instance); none for a plan of one instance. */
-  groupTitle?: (instanceId: string | null, environment: string) => string;
+  /** Omit the group title for a plan of one instance. */
+  groupTitle?: (instanceId: string, environment: string) => string;
   appName: (applicationId: string) => string | null;
   sideName: (side: 'source' | 'target' | null) => string;
 };
@@ -17,31 +16,22 @@ export type CopyPlanSummaryProps = {
 /**
  * What a copy for a company does, instance by instance: each binding taken onto its deployments, or
  * left out and why, and an instance none of whose bindings is taken, which the copy does not create.
- * With `groupTitle`, what the selection leaves out is named too: each instance not ticked, and the
- * bindings without an instance, counted by environment.
+ * With groupTitle, also name the instances excluded by the selection.
  */
 export default function CopyPlanSummary({ plan, groupTitle, appName, sideName }: CopyPlanSummaryProps) {
   const { t } = useTranslation(['it', 'common']);
   const shown = plan.bindings.filter((entry) => entry.reason !== 'not_selected');
-  const groups: Array<string | null> = [
-    ...plan.interface_instances.filter((row) => row.selected).map((row) => row.id),
-    ...(shown.some((entry) => !entry.interface_instance_id) ? [null] : []),
-  ];
+  const groups = plan.interface_instances.filter((row) => row.selected);
   const unselected = plan.interface_instances.filter((row) => !row.selected);
-  const unassigned = new Map<string, number>();
-  for (const entry of plan.bindings) {
-    if (entry.reason === 'not_selected' && !entry.interface_instance_id) unassigned.set(entry.environment, (unassigned.get(entry.environment) ?? 0) + 1);
-  }
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-      {groups.map((id) => {
+      {groups.map((instance) => {
+        const { id } = instance;
         const entries = shown.filter((entry) => entry.interface_instance_id === id);
-        const instance = plan.interface_instances.find((row) => row.id === id);
-        const created = instance ? instance.copied : entries.some((entry) => entry.copied);
         return (
-          <Box key={id ?? 'none'}>
-            {groupTitle && <Typography sx={{ ...textSx, fontWeight: 500 }}>{groupTitle(id, instance?.environment ?? entries[0]?.environment ?? '')}</Typography>}
-            {!created && <Typography sx={{ ...textSx, color: 'kanap.text.secondary' }}>{t('it:pages.interfaces.duplicateInstanceNotCopied')}</Typography>}
+          <Box key={id}>
+            {groupTitle && <Typography sx={{ ...textSx, fontWeight: 500 }}>{groupTitle(id, instance.environment)}</Typography>}
+            {!instance.copied && <Typography sx={{ ...textSx, color: 'kanap.text.secondary' }}>{t('it:pages.interfaces.duplicateInstanceNotCopied')}</Typography>}
             <Box component="ul" sx={listSx}>
               {entries.map((entry) => (
                 <li key={entry.binding_id}>{entry.copied ? copiedText(t, entry, appName) : leftOutText(t, entry, sideName)}</li>
@@ -50,14 +40,11 @@ export default function CopyPlanSummary({ plan, groupTitle, appName, sideName }:
           </Box>
         );
       })}
-      {groupTitle && (unselected.length > 0 || unassigned.size > 0) && (
+      {groupTitle && unselected.length > 0 && (
         <Box>
           <Typography sx={{ ...textSx, fontWeight: 500 }}>{t('it:pages.interfaces.duplicateNotSelected')}</Typography>
           <Box component="ul" sx={listSx}>
             {unselected.map((row) => <li key={row.id}>{groupTitle(row.id, row.environment)}</li>)}
-            {[...unassigned].map(([environment, count]) => (
-              <li key={environment}>{t('it:pages.interfaces.duplicateUnassigned', { count, environment: environmentLabel(t, environment) })}</li>
-            ))}
           </Box>
         </Box>
       )}

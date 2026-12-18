@@ -12,6 +12,7 @@ import { DataSource } from 'typeorm';
 import dataSource from '../../data-source';
 import { AppAssetAssignment } from '../../app-asset-assignments/app-asset-assignment.entity';
 import { AppInstance } from '../../app-instances/app-instance.entity';
+import { AppInstancesController } from '../../app-instances/app-instances.controller';
 import { AppInstancesService } from '../../app-instances/app-instances.service';
 import { Application } from '../../applications/application.entity';
 import { seedPerson, type Person } from '../../audit/__tests__/record-history.fixtures';
@@ -24,7 +25,6 @@ import { ListContextsService } from '../../common/list-context/list-contexts.ser
 import { useRequestPipeline } from '../../common/request-pipeline';
 import { StorageService } from '../../common/storage/storage.service';
 import { ConfigController } from '../../config/config.controller';
-import { Features } from '../../config/features';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { InterfaceBindingsController } from '../../interface-bindings/interface-bindings.controller';
 import { InterfaceBindingsService } from '../../interface-bindings/interface-bindings.service';
@@ -52,8 +52,7 @@ import { InterfaceSeriesService } from '../../interface-series/interface-series.
 // The interface change routes over HTTP, beside the interfaces and bindings controllers (same
 // prefix, same order as the application module), with the real guards (signed token, stored
 // roles), the real command services and the request pipeline of main.ts (tenant transaction,
-// commit, rollback on a refusal). Closed by the switch: 403 `FEATURE_DISABLED` before anything
-// else, the public routes unchanged. Open: one operation of each family by preview then apply,
+// commit, rollback on a refusal). Test one operation of each family by preview then apply,
 // the refusals passed through, nothing written on a refusal, one history reference per apply,
 // long, misread and non-object bodies, the rights of each profile (shared deletions: administrators),
 // another workspace, and the instance routes.
@@ -74,10 +73,11 @@ const deployments = new AppInstancesService(dataSource.getRepository(AppInstance
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 1000 }])],
   // The order of the application module: interfaces, bindings, then the changes.
-  controllers: [InterfacesController, InterfaceBindingsController, InterfaceChangesController, ConfigController],
+  controllers: [InterfacesController, InterfaceBindingsController, InterfaceChangesController, ConfigController, AppInstancesController],
   providers: [
-    { provide: InterfacesService, useValue: new InterfacesService({} as any, fixtures.crud, {} as any, {} as any) },
+    { provide: InterfacesService, useValue: new InterfacesService({} as any, fixtures.crud, fixtures.management, {} as any) },
     { provide: InterfaceBindingsService, useValue: fixtures.bindings },
+    { provide: AppInstancesService, useValue: deployments },
     {
       provide: InterfaceChangesService,
       useValue: new InterfaceChangesService(instanceCommands, sharingCommands, new InterfaceRouteChangeService(settings), deployments,
@@ -138,16 +138,6 @@ async function call(method: string, path: string, person: Person | null, body?: 
 function expectAnswer(res: Answer, status: number, code: string | null, what: string) {
   assert.equal(res.status, status, `${what}: ${res.text}`);
   if (code) assert.equal(res.body?.code, code, `${what}: ${res.text}`);
-}
-
-async function withTargetModel<T>(enabled: boolean, run: () => Promise<T>): Promise<T> {
-  const before = Features.INTERFACE_TARGET_MODEL;
-  Features.INTERFACE_TARGET_MODEL = enabled;
-  try {
-    return await run();
-  } finally {
-    Features.INTERFACE_TARGET_MODEL = before;
-  }
 }
 
 const read = (tenantId: string, sql: string, params: unknown[] = []) => seed(tenantId, (runner) => runner.query(sql, params));
@@ -220,7 +210,6 @@ async function publicReads() {
   assert.equal(detail.body.id, w.intf);
   const list = await call('GET', `/interfaces/${w.intf}/bindings`, w.member);
   expectAnswer(list, 200, null, 'GET /interfaces/:id/bindings');
-  return { detail: detail.body, list: list.body };
 }
 
 /** Routes of the interfaces controller beside the new ones: a copy's preview, an empty bulk delete, a read. */
@@ -232,7 +221,6 @@ async function neighbourRoutes() {
   ];
   // The copy's preview asks for a company: its refusal is the interfaces controller's own.
   assert.deepEqual(answers.map((res) => [res.status, res.body?.code ?? null]), [[400, 'INTERFACE_COMPANY_INVALID'], [200, null], [200, null]]);
-  return answers.map(({ status, body }) => ({ status, body }));
 }
 
 /** The PATCH of a binding of today: its value changed, nothing else. */
@@ -242,31 +230,102 @@ async function publicPatch(notes: string) {
   assert.deepEqual([patch.body.id, patch.body.env_notes], [w.binding, notes]);
 }
 
-async function closed() {
-  assert.equal(Features.INTERFACE_TARGET_MODEL, false, 'off by default');
+async function promoteBinding() {
+  const promote = { operation: 'promote_binding', interface_binding_id: w.binding };
+  const path = '/interfaces/changes/';
   const before = await counts(w.tenantId);
-  for (const route of newRoutes()) {
-    for (const person of [w.admin, w.reader, w.restricted, null]) {
-      const res = await call(route.method, route.path, person, route.body);
-      expectAnswer(res, 403, 'FEATURE_DISABLED', `${route.method} ${route.path} closed`);
-      assert.equal(res.body.feature, 'interfaceTargetModel');
+  for (const action of ['preview', 'apply']) {
+    for (const who of [w.reader, w.restricted]) {
+      expectAnswer(await call('POST', path + action, who, command(promote)), 403, null, 'a reader or a restricted contributor');
     }
+    expectAnswer(await call('POST', path + action, w.stranger, command(promote)), 404, 'INTERFACE_BINDING_NOT_FOUND', 'another workspace');
+    expectAnswer(await call('POST', path + action, w.member, command({ ...promote, status: 'active' })), 400, 'INTERFACE_COMMAND_INVALID', 'only a binding id');
   }
-  assert.deepEqual(await counts(w.tenantId), before, 'a closed route writes nothing');
-  const off = await publicReads();
-  const on = await withTargetModel(true, publicReads);
-  assert.deepEqual(on, off, 'the public reads answer the same, open or closed');
-  assert.deepEqual(await withTargetModel(true, neighbourRoutes), await neighbourRoutes(), 'the neighbour routes answer the same, open or closed');
-  await publicPatch('closed');
-  await withTargetModel(true, () => publicPatch('open'));
+  assert.deepEqual(await counts(w.tenantId), before);
+  const shared = await confirmed(w.member, { operation: 'promote_leg', interface_leg_id: w.route.extract.interface_leg_id });
+  expectAnswer(shared, 200, null, 'share the extraction');
+  expectAnswer(await call('POST', path + 'apply', w.member, command(promote)), 409, 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED', 'confirmation needed');
+  const done = await confirmed(w.member, promote);
+  expectAnswer(done, 200, null, 'share a configuration without Infrastructure access');
+  assert.equal(done.body.creates[0].table, 'interface_shared_configs');
+  assert.deepEqual(done.body.updates, [{ table: 'interface_bindings', id: w.binding }]);
 }
 
-async function publicConfig() {
-  for (const enabled of [false, true]) {
-    const res = await withTargetModel(enabled, () => call('GET', '/config/public', null));
-    expectAnswer(res, 200, null, 'GET /config/public without a token');
-    assert.equal(res.body.features.interfaceTargetModel, enabled);
+async function publicWrites() {
+  const { route, member, tenantId } = w;
+  const intf = `/interfaces/${route.id}`;
+  const post = (body: object, who = member) => call('POST', intf + '/bindings', who, body);
+  const patch = (body: object) => call('PATCH', `/interface-bindings/${w.binding}`, member, body);
+  for (const root of ['/app-deployments/', '/app-instances/']) {
+    const url = root + w.devDeployment;
+    const before = await counts(tenantId);
+    expectAnswer(await call('PATCH', url, member, { environment: 'qa', name: 'Refused' }), 409,
+      'deployment_environment_preview_required', root);
+    assert.deepEqual(await counts(tenantId), before);
+    expectAnswer(await call('PATCH', url, member, { environment: 'dev', notes: root }), 200, null, root);
   }
+  const before = await counts(tenantId);
+  const current = (await call('GET', intf, member)).body;
+  for (const payload of [
+    { target_application_id: null }, { source_application_id: null }, { source_application_id: 'invalid' },
+    { middleware_application_ids: ['invalid'] }, { middleware_application_ids: null },
+  ]) {
+    expectAnswer(await call('PATCH', intf, member, payload), 400, 'INTERFACE_COMMAND_INVALID', 'malformed route');
+  }
+  assert.deepEqual((await call('GET', intf, member)).body, current);
+  expectAnswer(await call('PATCH', intf, member, { integration_route_type: 'direct' }),
+    409, 'INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED', 'one private binding');
+  expectAnswer(await patch({ environment: 'qa' }), 400, 'INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS', 'PATCH attachment');
+  expectAnswer(await patch(route.qaExtract), 409, 'INTERFACE_BINDING_PREVIEW_REQUIRED', 'both endpoints changed environment');
+  expectAnswer(await post(route.extract), 400, 'INTERFACE_BINDING_TAKEN', 'no free cell');
+  expectAnswer(await post({ ...route.load, environment: 'qa' }), 400, 'INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS', 'POST attachment');
+  const mixed = { ...route.load, target_instance_id: route.qaLoad.target_instance_id };
+  expectAnswer(await post({ ...mixed, source_instance_id: route.extract.source_instance_id }), 400, null, 'check roles before choices');
+  for (const who of [member, w.restricted]) {
+    const result = await post(mixed, who);
+    expectAnswer(result, 409, 'INTERFACE_INSTANCE_CHOICE_REQUIRED', 'mixed endpoints');
+    assert.deepEqual(result.body.interface_instances, who === member ? [{ id: w.prodFlow, environment: 'prod' }] : []);
+  }
+  assert.deepEqual(await counts(tenantId), before, 'none of the refusals writes an audit entry or a cell');
+  expectAnswer(await patch({ environment: 'prod', env_notes: 'Kept' }), 200, null, 'same attachment');
+}
+
+/** A leg now gets its values from a shared definition. Both an empty PATCH and a write return those values. */
+async function sharedResponseAndChoice() {
+  const path = `/interfaces/${w.intf}`;
+  const leg = w.route.extract.interface_leg_id;
+  const held = await call('GET', path + '/legs', w.member);
+  expectAnswer(held, 200, null, 'shared legs');
+  const restricted = await call('PATCH', path + '/legs', w.restricted, { items: [] });
+  expectAnswer(restricted, 200, null, 'unchanged permission to write');
+  assert.deepEqual(restricted.body, { items: [], withheld: 'applications' });
+  const effective = held.body.items.find((row: { id: string }) => row.id === leg);
+  assert.ok(effective.trigger_type && effective.data_format && effective.integration_pattern);
+  for (const items of [[], [{ id: leg }]]) {
+    const patch = await call('PATCH', path + '/legs', w.member, { items });
+    expectAnswer(patch, 200, null, 'leg values');
+    const current = await call('GET', path + '/legs', w.member);
+    expectAnswer(current, 200, null, 'effective legs after the write');
+    assert.deepEqual(patch.body, current.body);
+  }
+  const newFlow = await confirmed(w.member, createFlow('prod', [w.route.load], 'South'));
+  expectAnswer(newFlow, 200, null, 'a second flow on the other leg');
+  const before = await counts(w.tenantId);
+  for (const who of [w.member, w.restricted]) {
+    const result = await call('POST', path + '/bindings', who, w.route.load);
+    expectAnswer(result, 409, 'INTERFACE_INSTANCE_CHOICE_REQUIRED', 'the one free cell requires a choice');
+    assert.deepEqual(result.body.interface_instances, who === w.member ? [{ id: w.prodFlow, environment: 'prod' }] : []);
+  }
+  assert.deepEqual(await counts(w.tenantId), before);
+}
+
+async function publicRoutes() {
+  await publicReads();
+  await neighbourRoutes();
+  await publicPatch('Updated notes');
+  const res = await call('GET', '/config/public', null);
+  expectAnswer(res, 200, null, 'GET /config/public without a token');
+  assert.ok(res.body.features);
 }
 
 async function families() {
@@ -538,16 +597,18 @@ async function run() {
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
 
     const scenarios: Array<[string, () => Promise<void>]> = [
-      ['closed: 403 before anything else, the public routes unchanged', closed],
-      ['GET /config/public tells the switch', publicConfig],
-      ['open: one operation of each family, the refusals passed through', () => withTargetModel(true, families)],
-      ['open: an unknown operation and malformed commands', () => withTargetModel(true, malformed)],
-      ['open: long, misread and non-object bodies', () => withTargetModel(true, bodies)],
-      ['open: the rights of each profile', () => withTargetModel(true, rights)],
-      ['open: shared deletions by an administrator only', () => withTargetModel(true, sharedDeletes)],
-      ['open: another workspace finds nothing', () => withTargetModel(true, otherWorkspace)],
-      ['open: the instance routes', () => withTargetModel(true, instanceRoutes)],
-      ['open: a series, replayed by its key', () => withTargetModel(true, series)],
+      ['existing routes beside the change commands', publicRoutes],
+      ['field writes, collisions and mixed endpoints', publicWrites],
+      ['one operation of each family, the refusals passed through', families],
+      ['an unknown operation and malformed commands', malformed],
+      ['long, misread and non-object bodies', bodies],
+      ['the rights of each profile', rights],
+      ['shared deletions by an administrator only', sharedDeletes],
+      ['another workspace finds nothing', otherWorkspace],
+      ['the instance routes', instanceRoutes],
+      ['a series, replayed by its key', series],
+      ['share a private binding, rights and confirmation', promoteBinding],
+      ['shared leg response and free cells', sharedResponseAndChoice],
     ];
     for (const [name, scenario] of scenarios) {
       await scenario();

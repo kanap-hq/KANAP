@@ -1,6 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
 import { validate as isUuid } from 'uuid';
-import { Features } from '../config/features';
 import type { LegDeploymentContext } from '../interface-bindings/leg-deployment-choices';
 import { interfaceBadRequest } from './interface-companies';
 import { parseInterfaceInstanceSelection, type InterfaceInstanceSelection } from './interface-instance-selection';
@@ -23,11 +22,10 @@ export function requestReader(req: any): InterfaceUsageReader {
 
 /**
  * `view=usages` asks a read for its usage projection (interface instances, usages, real environments),
- * with that projection's own rights. Absent, or while the interface model is closed, the read answers
- * as before and the parameter is ignored.
+ * with that projection's own rights. Without this parameter clients keep the default response.
  */
 export function usageView(query: Query, reader: InterfaceUsageReader): InterfaceUsageReader | undefined {
-  if (!Features.INTERFACE_TARGET_MODEL || query?.view === undefined) return undefined;
+  if (query?.view === undefined) return undefined;
   if (query.view !== 'usages') throw interfaceQueryInvalid('view', 'view takes the value usages.');
   return reader;
 }
@@ -73,22 +71,13 @@ export function sharedLegFilter(query: Query): SharedLegFilter | undefined {
 const USAGE_INCLUDES = ['instances', 'legs', 'environment_coverage'];
 
 /**
- * The reader of `GET /interfaces/:id`. With the model open, the usage values of `include` only add to the
+ * The reader of `GET /interfaces/:id`. The usage values of `include` only add to the
  * response; any other value is read as before (an unknown one is ignored).
  */
 export function detailReader(query: Query, reader: InterfaceUsageReader): InterfaceUsageReader | undefined {
-  if (!Features.INTERFACE_TARGET_MODEL) return undefined;
   const raw = query?.include;
   const values = (Array.isArray(raw) ? raw.join(',') : String(raw ?? '')).split(',').map((value) => value.trim());
   return values.some((value) => USAGE_INCLUDES.includes(value)) ? reader : undefined;
-}
-
-/**
- * `interface_instance_ids` of a duplicate and its preview: the instances a copy for a company starts
- * from. While the interface model is closed it is ignored, as the other parameters of the model are.
- */
-export function copyInstanceSelection(body: { interface_instance_ids?: unknown } | undefined): unknown {
-  return Features.INTERFACE_TARGET_MODEL ? body?.interface_instance_ids : undefined;
 }
 
 const SELECTION_FIELDS = ['environment', 'used_environment', 'exclude_environment', 'outside_interface_instance_environment',
@@ -119,10 +108,10 @@ const CONTEXT_FIELDS = ['interface_leg_id', 'environment', 'interface_instance_i
 
 /**
  * The context of `GET /interfaces/:id/binding-deployments` (a cell of an interface instance): null without
- * any of its parameters, or while the model is closed. A leg and an environment are required.
+ * any of its parameters. A leg and an environment are required.
  */
 export function deploymentContext(query: Query): LegDeploymentContext | null {
-  if (!Features.INTERFACE_TARGET_MODEL || !CONTEXT_FIELDS.some((field) => query?.[field] !== undefined)) return null;
+  if (!CONTEXT_FIELDS.some((field) => query?.[field] !== undefined)) return null;
   const value = (field: (typeof CONTEXT_FIELDS)[number]) => {
     const raw = query?.[field];
     if (raw !== undefined && typeof raw !== 'string') throw interfaceQueryInvalid(field, `${field} takes one value.`);

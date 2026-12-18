@@ -1102,22 +1102,22 @@ export class AiAggregateExecutor {
     }
 
     if (entityType === 'interfaces') {
-      // The same interfaces as query_entities: the person's instances with the target model, today's list off.
+      // The same interfaces as query_entities: the person's instances.
       const target = await aiInterfaceTargetRead(context, this.policy, adaptedFilters);
       const result = await this.interfaces.listIds(
         {
           q,
           limit: AGGREGATE_ID_COLLECTION_LIMIT,
-          filters: target?.filters ?? adaptedFilters,
+          filters: target.filters,
         },
-        target?.options ?? { manager: context.manager },
+        target.options,
       );
       return {
         ids: result.ids || [],
         total: typeof result.total === 'number' ? result.total : (result.ids || []).length,
         scope: null,
         // What the half-interface's name found, as query_entities says it.
-        ...(target?.half_interface_note ? { half_interface_note: target.half_interface_note } : {}),
+        ...(target.half_interface_note ? { half_interface_note: target.half_interface_note } : {}),
       };
     }
 

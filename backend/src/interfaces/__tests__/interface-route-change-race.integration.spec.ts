@@ -17,7 +17,7 @@ import { InterfaceMappingSet } from '../interface-mapping-set.entity';
 import { InterfaceRouteChangeService } from '../interface-route-change';
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceMappingsService } from '../services/interface-mappings.service';
-import { seedRoute } from './interface-instance.fixtures';
+import { seedRoute, services } from './interface-instance.fixtures';
 
 // The route change against a binding created on the same INT, and against a mapping rule limited to one
 // of its legs, on two connections of committed data: the later write is refused, or seen by the preview.
@@ -106,7 +106,7 @@ const rules = (race: Race, id: string) => race.read<{ id: string; leg: string | 
  * route change waits after its reads makes it retry, never widens the rule; committed before, the preview has it.
  */
 async function routeAgainstMappingRule() {
-  for (const order of ['rule during the change', 'rule first'] as const) {
+  for (const order of ['rule during the change', 'rule first', 'rule before patch'] as const) {
     await withRace(`if04d-rule-${order.replace(/ /g, '-')}`, async (race) => {
       const person = await race.seedWith((r) => seedPerson(r, race.tenantId, { first: 'Ada', last: 'Rule' }, { applications: 'member' }));
       const actor: Actor = { tenantId: race.tenantId, userId: person.id, permissions: { applications: 'member' }, isAdmin: false };
@@ -122,6 +122,14 @@ async function routeAgainstMappingRule() {
       const { fingerprint } = await race.seedWith((r) => wiring(r.manager).route.preview(change, actor, { manager: r.manager }));
       const routeChange = (mg: Mg) => wiring(mg).route.apply(change, actor, { manager: mg, fingerprint });
       const limit = (mg: Mg) => wiring(mg).mappings.updateRule(rule, { applies_to_leg_id: route.extract.interface_leg_id }, person.id, { manager: mg });
+      if (order === 'rule before patch') {
+        const [limited, patched] = await race2(race, limit, (mg) =>
+          services(mg).crud.update(route.id, { integration_route_type: 'direct' }, race.tenantId, person.id, { manager: mg }));
+        assertSucceeded(limited, 'the rule acquires a target before the field write');
+        refused(patched, 409, ['INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED'], 'the field write');
+        assert.deepEqual(await rules(race, route.id), [{ id: rule, leg: 'extract' }]);
+        return;
+      }
       if (order === 'rule during the change') {
         const a = await race.open('route change');
         const b = await race.open('mapping rule');

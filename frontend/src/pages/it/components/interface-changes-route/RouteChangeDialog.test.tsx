@@ -79,7 +79,6 @@ const READ = {
     instance(NORTH, 'North', [usage(B_NORTH_EXTRACT, NORTH, 'extract', true), usage(B_NORTH_LOAD, NORTH, 'load', false)]),
     instance(SOUTH, 'South', [usage(B_SOUTH_EXTRACT, SOUTH, 'extract', false), usage(B_SOUTH_LOAD, SOUTH, 'load', false)]),
   ],
-  unassigned_bindings: [],
 };
 
 /** The Flow tab's write of a direct route: the middleware goes with it. */
@@ -116,7 +115,9 @@ function serve(url: string) {
   const rule = url.match(/^\/interfaces\/mapping-rules\/(.+)$/)?.[1];
   if (rule) return reads.rules ? Promise.resolve({ data: { id: rule, title: TITLES[rule], applies_to_leg_id: TRANSFORM } }) : refused(403);
   if (url === `/interfaces/${INT}/connection-links`) {
-    return reads.connections ? Promise.resolve({ data: { items: [{ id: LINK, binding_id: B_NORTH_EXTRACT, connection: { id: CABLE, name: 'Cable North' } }] } }) : refused(403);
+    return reads.connections ? Promise.resolve({ data: { withheld: null, items: [{
+      id: LINK, owner: 'binding', usages: [{ interface_binding_id: B_NORTH_EXTRACT }], connection: { id: CABLE, name: 'Cable North' },
+    }] } }) : refused(403);
   }
   if (url === `/applications/${LAB}`) return Promise.resolve({ data: { id: LAB, name: 'Lab' } });
   if (url === `/applications/${HUB}`) return Promise.resolve({ data: { id: HUB, name: 'Hub' } });
@@ -139,7 +140,7 @@ function renderDialog(command: InterfaceRouteChangeCommand | null = TO_DIRECT) {
       </ThemeProvider>
     </QueryClientProvider>,
   );
-  return { ...view, ...handlers, invalidate };
+  return { ...view, ...handlers, invalidate, client };
 }
 
 const dialog = () => screen.getByRole('dialog');
@@ -239,6 +240,30 @@ describe('RouteChangeDialog', () => {
     await waitFor(() => expect(mocks.preview).toHaveBeenLastCalledWith({ ...TO_DIRECT, mapping_rule_legs: { [RULES[0]]: 'direct' } }, expect.anything()));
   });
 
+  it('reads current titles and flow names before confirming a changed preview', async () => {
+    mocks.preview.mockResolvedValueOnce(routePreview([RULES[0]]));
+    mocks.apply.mockRejectedValueOnce({ response: { status: 409, data: {
+      code: 'INTERFACE_CHANGE_PREVIEW_CHANGED', preview: routePreview([RULES[0]], { fingerprint: 'fp-new' }),
+    } } });
+    renderDialog();
+    await ready();
+    choose(ruleName(RULES[0]), 'Remove the rule');
+    await waitFor(() => expect(confirmButton()).toBeEnabled());
+    const next = deferred<{ data: typeof READ }>();
+    mocks.get.mockImplementation((url: string) => {
+      if (url === `/interfaces/${INT}`) return next.promise;
+      if (url.endsWith(RULES[0])) return Promise.resolve({ data: { id: RULES[0], title: 'Revised', applies_to_leg_id: TRANSFORM } });
+      return serve(url);
+    });
+    fireEvent.click(confirmButton());
+    await waitFor(() => expect(mocks.get.mock.calls.filter(([url]) => url === `/interfaces/${INT}`)).toHaveLength(2));
+    expect(confirmButton()).toBeDisabled();
+    expect(screen.queryByRole('combobox', { name: ruleName(RULES[0]) })).toBeNull();
+    await act(async () => next.resolve({ data: READ }));
+    expect(await screen.findByRole('combobox', { name: 'Revised (Transform)' })).toBeInTheDocument();
+    await waitFor(() => expect(confirmButton()).toBeEnabled());
+  });
+
   it('puts a rule that appears with a new preview after the others, and waits for its choice', async () => {
     mocks.preview.mockResolvedValueOnce(routePreview(RULES.slice(0, 1)));
     mocks.apply.mockRejectedValueOnce({ response: { status: 409, data: {
@@ -300,6 +325,17 @@ describe('RouteChangeDialog', () => {
     expect(await within(await screen.findByRole('dialog')).findByText('This change cannot be made on this interface.')).toBeInTheDocument();
     expect(dialog()).not.toHaveTextContent('Invalid command field');
     expect(mocks.preview).toHaveBeenCalledTimes(1);
+  });
+
+  it('forgets network names on a refusal after a successful read', async () => {
+    mocks.preview.mockResolvedValueOnce(routePreview());
+    const { client } = renderDialog();
+    await ready();
+    expect(mocks.get).toHaveBeenCalledWith(`/interfaces/${INT}/connection-links`, { params: { view: 'usages' }, signal: expect.any(AbortSignal) });
+    reads.connections = false;
+    await act(async () => { await client.invalidateQueries({ queryKey: ['interface-route-change', INT, 'connections'] }); });
+    expect(await screen.findByText('The names of these network connections cannot be read with your access.')).toBeInTheDocument();
+    expect(screen.queryByText('Cable North')).toBeNull();
   });
 
   it('never reads a read in progress or failed as nothing: the interface keeps the confirmation closed, rules and connections say they cannot be read', async () => {

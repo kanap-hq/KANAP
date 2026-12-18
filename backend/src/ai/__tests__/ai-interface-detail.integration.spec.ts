@@ -4,14 +4,14 @@ import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 import { setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
-import { seedMixedEnvironments, seedTwoSites, withMultipleProductions } from '../../interfaces/__tests__/interface-usage-reference';
+import { seedMixedEnvironments, seedTwoSites } from '../../interfaces/__tests__/interface-usage-reference';
 
-// Kad and the MCP server read the detail of an interface by instance with the target model on (IF08b): its instances
+// Kad and the MCP server read the detail of an interface by instance: its instances
 // as the Environments tab titles them, their bindings with both deployments, the gaps between environments, the
 // half-interface and the shared configuration a binding uses, its network links. The companies are named to a
 // reader of companies and the network links to a reader of infrastructure, otherwise withheld with the reason, never
 // "none"; no id is given; the instances and bindings are capped and the rest counted. The history names a binding's
-// environment and status. With the model off, the detail and the history are today's.
+// environment and status.
 
 process.env.STRIPE_SECRET_KEY = '';
 process.env.JWT_SECRET ||= 'test-jwt-secret';
@@ -49,8 +49,6 @@ function ctx(runner: QueryRunner, tenantId: string, userId: string) {
 }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
-const NEW_KEYS = ['interface_instances', 'interface_instance_bindings', 'interface_instances_not_shown',
-  'interface_instance_bindings_not_shown', 'bindings_without_instance', 'interface_instances_note'];
 const detail = (h: Harness, c: any, ref: string) => h.tools.execute(c, 'get_entity_detail', { entity_type: 'interfaces', entity_id: ref });
 const withheldFields = (result: any) => (result.fields_withheld ?? []).map((entry: any) => entry.field).sort();
 const binding = (b: any) => [b.instance, b.leg_type, b.source_deployment, b.target_deployment, b.outside_interface_instance_environment,
@@ -94,7 +92,7 @@ async function testMixed(h: Harness, runner: QueryRunner) {
   assert.ok(!/endpoint|monitoring/.test(JSON.stringify([instances, bindings])), 'no technical address');
   assert.equal(result.fields_withheld, undefined, 'a reader of everything');
   assert.match(result.data.interface_instances_note, /Environments tab/);
-  assert.match(result.data.interface_instances_note, /bindings_without_instance/);
+  assert.match(result.data.interface_instances_note, /interface_instance_bindings_not_shown/);
   // The keys of before that the instances contradict give way to the list's counters, read with the reader.
   assert.ok(!('environment_coverage' in result.data), 'no coverage by attachment');
   const metadata = result.entity.metadata;
@@ -139,7 +137,9 @@ async function testMixed(h: Harness, runner: QueryRunner) {
  * three network links, applications and connections named in 80 characters; and three unnamed ones of INT-33, in French.
  */
 async function testWorstCase(h: Harness, runner: QueryRunner, w: Awaited<ReturnType<typeof seedMixedEnvironments>>, full: any) {
-  await withMultipleProductions(runner, async () => {
+  // Rolled back afterwards: the later checks read the mixed tenant as seeded.
+  await runner.query('SAVEPOINT worst_case');
+  {
     const long = (expression: string) => `left(${expression} || ' ' || repeat('x', 80), 80)`;
     await runner.query(`UPDATE applications SET name = ${long('name')} WHERE tenant_id = $1`, [w.tenantId]);
     const [{ relay, target }] = await runner.query(`SELECT source_instance_id AS relay, target_instance_id AS target
@@ -200,7 +200,8 @@ async function testWorstCase(h: Harness, runner: QueryRunner, w: Awaited<ReturnT
     assert.deepEqual(french.data.interface_instances.map((i: any) => i.label), ['Pré-prod · Sans nom 1', 'Pré-prod · Sans nom 2', 'Pré-prod · Sans nom 3', 'Dev']);
     const composed = french.data.interface_instance_bindings.flatMap((b: any) => [b.instance, b.source_deployment, b.target_deployment]);
     assert.ok(composed.every((text: string) => text.split(' · ').every((part) => !['prod', 'pre_prod', 'qa', 'dev'].includes(part))), composed.join(' | '));
-  });
+  }
+  await runner.query('ROLLBACK TO SAVEPOINT worst_case');
 }
 
 /** Two Prod instances restricted to North and South and a QA one for the group: the companies, with and without the right. */
@@ -209,7 +210,7 @@ async function testTwoSites(h: Harness, runner: QueryRunner, mixed: { tenantId: 
   await setCurrentTenant(runner, w.tenantId);
   const sites = ctx(runner, w.tenantId, await person(runner, w.tenantId, 'Sites', ['applications', 'infrastructure', 'companies']));
   const blind = ctx(runner, w.tenantId, await person(runner, w.tenantId, 'Blind', ['applications', 'infrastructure']));
-  await withMultipleProductions(runner, async () => {
+  {
     await w.addSouth();
     const result = await detail(h, sites, 'INT-12');
     const companies = (i: any) => [i.label, i.companies, i.restricted_to, i.companies_provisional, i.companies_out_of_rule];
@@ -233,50 +234,32 @@ async function testTwoSites(h: Harness, runner: QueryRunner, mixed: { tenantId: 
 
     // Each tenant reads its own interfaces.
     await assert.rejects(() => detail(h, sites, 'INT-31'), (error: any) => error?.getStatus?.() === 404);
-  });
+  }
   await setCurrentTenant(runner, mixed.tenantId);
 }
 
-/** The history names a binding's environment and status with the model on; off, the entries are today's. */
-function testHistory(Features: any) {
+/** The history names a binding's environment and status. */
+function testHistory() {
   const { aiHistoryEntry } = require('../ai-record-history.service');
   const { AiCodeNamer } = require('../ai-code-names');
   const namer = new AiCodeNamer('fr', { lifecycleStates: [{ code: 'active', label: 'Active', translations: { fr: { label: 'Actif' } } }] } as any);
   const entry = () => aiHistoryEntry({ id: 'x', at: '2026-12-16T10:00:00.000Z', action: 'update', actor: { kind: 'user', name: 'Ada' },
     subject: { kind: 'binding', label: 'Extract' }, changes: [{ field: 'environment', before: 'qa', after: 'prod' }, { field: 'status', before: null, after: 'active' }],
   } as any, 'interfaces', namer).changes;
-  Features.INTERFACE_TARGET_MODEL = true;
   assert.deepEqual(entry(), [{ field: 'environment', before: 'qa', after: 'prod', before_label: 'QA', after_label: 'Prod' },
     { field: 'status', before: null, after: 'active', after_label: 'Actif' }]);
-  Features.INTERFACE_TARGET_MODEL = false;
-  assert.deepEqual(entry(), [{ field: 'environment', before: 'qa', after: 'prod' }, { field: 'status', before: null, after: 'active' }]);
-}
-
-/** With the model off: today's detail, without the instances and their notes. */
-async function testModelOff(h: Harness, mixed: { tenantId: string; full: any }) {
-  const result = await detail(h, mixed.full, 'INT-31');
-  for (const key of NEW_KEYS) assert.ok(!(key in result.data), key);
-  assert.equal(result.fields_withheld, undefined);
-  assert.ok(Array.isArray(result.data.legs) && result.data.environment_coverage, 'today\'s legs and coverage');
-  assert.deepEqual(['bindings_count' in result.entity.metadata, 'interface_instance_count' in result.entity.metadata], [true, false]);
 }
 
 async function run() {
   const h = await createHarness();
-  const { Features } = require('../../config/features');
-  const targetModel = Features.INTERFACE_TARGET_MODEL;
   const runner = h.dataSource.createQueryRunner();
   await runner.connect();
   await runner.startTransaction();
   try {
-    Features.INTERFACE_TARGET_MODEL = true;
     const mixed = await testMixed(h, runner);
     await testTwoSites(h, runner, mixed);
-    testHistory(Features);
-    Features.INTERFACE_TARGET_MODEL = false;
-    await testModelOff(h, mixed);
+    testHistory();
   } finally {
-    Features.INTERFACE_TARGET_MODEL = targetModel;
     await runner.rollbackTransaction();
     await runner.release();
     await h.app.close();

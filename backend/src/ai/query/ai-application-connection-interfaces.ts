@@ -11,7 +11,7 @@ import type { AiWithheldField } from './ai-filter.types';
 
 /**
  * The interfaces of an application by real deployment and those of a connection by usage, as Kad and the MCP server
- * read them with the target model on: through the services of the Interfaces tab (`readApplicationInterfaces`) and of
+ * read them through the services of the Interfaces tab (`readApplicationInterfaces`) and of
  * the connection's interface links (`listInterfaceLinks`), with the person's reader, never a query of their own.
  * Names and business references only. Each text is cut at `AI_TEXT_MAX` characters as serialized; the rows get what
  * the rest of the answer, measured as the tools render it, leaves under `AI_INTERFACE_DETAIL_CHARS` (`ai-interface-detail.ts`),

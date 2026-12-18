@@ -14,10 +14,10 @@ import {
 import { useTranslation } from 'react-i18next';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import api from '../../../api';
+import { accessRefused } from '../../../auth/useInterfaceQuery';
 import KanapDialog from '../../../components/design/KanapDialog';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { legTypeLabel } from '../../../utils/interfaceLegType';
-import { useInterfaceTargetModel } from '../../../config/useInterfaceTargetModel';
 import { linkOptionInstanceLines } from '../components/connection-interface-links/linkOptionLabels';
 
 export type LinkOption = {
@@ -55,39 +55,44 @@ export default function ConnectionLinkInterfacesDialog({
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  // On the interface model each option names its instance; a reader without Applications gets them withheld.
-  const model = useInterfaceTargetModel();
   const [withheld, setWithheld] = React.useState(false);
   const [readFailed, setReadFailed] = React.useState(false);
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!open) return;
     setSearch('');
+    setOptions([]);
+    setWithheld(false);
     setSelectedIds(new Set());
     setError(null);
   }, [open, connectionId]);
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!open) return;
+    setOptions([]);
+    setLoading(true);
+    setError(null);
     let cancelled = false;
     const handle = setTimeout(async () => {
-      setLoading(true);
       setReadFailed(false);
       try {
         const params = { q: search || undefined, limit: 100 };
         const res = await api.get<{ items: LinkOption[]; withheld?: 'applications' | null }>(
           `/connections/${connectionId}/interface-link-options`,
-          { params: model ? { ...params, view: 'usages' } : params },
+          { params: { ...params, view: 'usages' } },
         );
         if (!cancelled) {
-          setOptions(res.data.items || []);
-          setWithheld(model && res.data.withheld === 'applications');
+          const denied = res.data.withheld === 'applications';
+          setOptions(denied ? [] : res.data.items || []);
+          setWithheld(denied);
+          if (denied) setSelectedIds(new Set());
         }
       } catch (e: any) {
         if (!cancelled) {
           setOptions([]);
+          if (accessRefused(e)) setSelectedIds(new Set());
           setReadFailed(true);
-          setError(model ? t('it:workspace.connection.linkInterfaces.loadFailed') : getApiErrorMessage(e, t, t('it:workspace.connection.linkInterfaces.loadFailed')));
+          setError(t('it:workspace.connection.linkInterfaces.loadFailed'));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -97,10 +102,10 @@ export default function ConnectionLinkInterfacesDialog({
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [open, search, connectionId, t, model]);
+  }, [open, search, connectionId, t]);
   const instanceLines = React.useMemo(
-    () => (model ? linkOptionInstanceLines(t, options) : null),
-    [model, options, t],
+    () => linkOptionInstanceLines(t, options),
+    [options, t],
   );
 
   const toggle = (bindingId: string) => {
@@ -127,6 +132,11 @@ export default function ConnectionLinkInterfacesDialog({
       onLinked(res.data.linked || 0);
       onClose();
     } catch (e: any) {
+      if (accessRefused(e)) {
+        setOptions([]);
+        setReadFailed(true);
+        setSelectedIds(new Set());
+      }
       setError(getApiErrorMessage(e, t, t('it:workspace.connection.linkInterfaces.linkFailed')));
     } finally {
       setSubmitting(false);
@@ -140,7 +150,7 @@ export default function ConnectionLinkInterfacesDialog({
       onClose={() => !submitting && onClose()}
       onSave={handleSave}
       saveLabel={selectedIds.size > 0 ? t('it:workspace.connection.linkInterfaces.linkCount', { count: selectedIds.size }) : t('common:buttons.link')}
-      saveDisabled={submitting || selectedIds.size === 0 || (model && (loading || readFailed))}
+      saveDisabled={submitting || selectedIds.size === 0 || loading || readFailed || withheld}
       saveLoading={submitting}
       sx={{ maxWidth: 720 }}
     >
@@ -174,7 +184,7 @@ export default function ConnectionLinkInterfacesDialog({
               <CircularProgress size={14} />
             </Box>
           )}
-          {!loading && options.length === 0 && !(model && readFailed) && (
+          {!loading && options.length === 0 && !readFailed && (
             <Box sx={{ p: 3, textAlign: 'center' }}>
               <Typography sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>
                 {withheld ? t('it:workspace.application.interfaces.instances.withheld') : search

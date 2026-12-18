@@ -45,7 +45,7 @@ async function testPerFamilySearches() {
 function testQueryReads() {
   const executor = Object.create(AiQueryExecutor.prototype) as any;
   assert.equal(executor.mapConnection({ id: ID, connection_reference: 'CONN-4', name: 'VPN' }).ref, 'CONN-4', 'query_entities: a connection by its reference');
-  assert.equal(executor.mapInterface({ id: ID, interface_reference: 'INT-3', name: 'Orders' }).ref, 'INT-3', 'query_entities: an interface by its reference');
+  assert.equal(executor.mapInterface({ id: ID, interface_reference: 'INT-3', name: 'Orders' }, undefined, new Map()).ref, 'INT-3', 'query_entities: an interface by its reference');
   assert.equal(executor.mapLocation({ id: ID, location_reference: 'LOC-2', name: 'Lyon' }).ref, 'LOC-2', 'query_entities: a site by its reference');
   assert.equal(executor.mapConnection({ id: ID, connection_reference: null, name: 'VPN' }).ref, null, 'a connection without a reference');
   console.log('  query_entities: connections, interfaces and sites carry their reference: OK');

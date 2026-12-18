@@ -13,11 +13,12 @@ import { AiPolicyService } from '../../ai-policy.service';
 import {
   AiWriteLanguage, INTERFACE_LEG_TYPE_LABELS, interfaceChangeRefusalText, interfaceInstanceTitleText, interfaceRouteActionText, interfaceRouteCardText,
   interfaceRouteRuleText, previewSummaryText, type InterfaceRefusalKind, type InterfaceRouteField,
+  INTERFACE_CARD_LABELS,
 } from '../../ai-write-texts';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mutation-support.service';
 import {
-  applyInterfaceChange, assertInterfaceTargetModel, interfaceBlockerSentence, interfaceChangeReader, previewInterfaceChange, readCardDeployments,
+  applyInterfaceChange, canNameInterfaceConnections, interfaceBlockerSentence, interfaceChangeReader, previewInterfaceChange, readCardDeployments,
   readRightInterfaceCard, readRiskModeReturns, staleInterfaceCard, type ResolvedDeployment,
 } from '../ai-interface-change';
 import { readInterfaceInstanceTitles } from '../ai-interface-instance-titles';
@@ -114,7 +115,6 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
   }
 
   async prepareCreatePreview(context: AiExecutionContextWithManager, input: Input): Promise<AiPreparedMutationPreview> {
-    assertInterfaceTargetModel();
     // The author as the command checks it (applications member, no restricted contributor), before any name is read.
     const reader = await interfaceChangeReader(this.policy, context);
     await assertInterfaceWriter(context.manager, reader);
@@ -124,7 +124,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
     const { manager, tenantId } = context;
     const rights: Rights = {
       companies: await this.policy.canReadEntityType(context, 'companies', manager),
-      connections: await this.policy.canReadEntityType(context, 'connections', manager),
+      connections: await canNameInterfaceConnections(this.policy, context, reader),
     };
     const intf = await this.records.resolveRecordReference(context, 'interfaces', input.interface);
     const now = await readRoute(context, intf.id);
@@ -276,6 +276,12 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
     };
   }
 
+  interfaceCardReads(preview: AiMutationPreview) {
+    const card = preview.current_values?.card as Card;
+    const companies = card.facts.bindings.rows.some((row) => [row.source, row.target].some((end) => !end.alone && (end.shared || !!end.companies?.length)));
+    return { applications: true, companies, infrastructure: !!card.facts.unlinked.names?.length };
+  }
+
   presentPreview(preview: AiMutationPreview, language: AiWriteLanguage = 'en'): AiMutationPreviewPresentation {
     const card = preview.current_values?.card as Card;
     const refusal = preview.current_values?.interface_change_refusal as StoredRefusal | undefined;
@@ -306,17 +312,13 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
           : preview.status === 'failed' ? preview.error_message || 'Route change failed.' : `Route change ${preview.status}.`);
     return {
       target: { entity_type: 'interfaces', entity_id: preview.target_entity_id, ref: card.interface_ref, title: card.interface_title },
-      changes: { interface_route: { label: 'Interface route', from: null, to: text, format: 'markdown' } },
+      changes: { interface_route: { label: INTERFACE_CARD_LABELS.route[language], from: null, to: errorMessage && refusal?.kind === 'read_right' ? errorMessage : text, format: 'markdown' } },
       summary, ...(errorMessage ? { errorMessage } : {}),
     };
   }
 
   async executePreview(context: AiExecutionContextWithManager, preview: AiMutationPreview): Promise<void> {
-    // Read again at the approval: the switch may be off, or the right gone, since the card.
-    assertInterfaceTargetModel();
-    await this.policy.assertWriteAccess(context, 'applications', context.manager, { level: 'member' });
-    const reader = await interfaceChangeReader(this.policy, context);
-    await applyInterfaceChange(this.changes, reader, context, preview, () => this.assertCardHolds(context, reader, preview));
+    await applyInterfaceChange(this.changes, this.policy, context, preview, (reader) => this.assertCardHolds(context, reader, preview));
   }
 
   /**
@@ -344,9 +346,16 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
       }
       throw error;
     }
-    const companies = card.facts.bindings.rows.some((row) => [row.source, row.target].some((end) => !end.alone && !!end.companies?.length));
+    const middleware = command.middleware_application_ids as string[] | undefined;
+    if (middleware?.length) {
+      const [ineligible] = await context.manager.query(
+        'SELECT 1 FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND etl_enabled IS NOT TRUE LIMIT 1',
+        [context.tenantId, middleware]);
+      if (ineligible) throw staleInterfaceCard();
+    }
+    const { companies, infrastructure } = this.interfaceCardReads(preview);
     if ((companies && !await this.policy.canReadEntityType(context, 'companies', context.manager))
-        || (card.facts.unlinked.names?.length && !await this.policy.canReadEntityType(context, 'connections', context.manager))) throw readRightInterfaceCard();
+        || (infrastructure && !await canNameInterfaceConnections(this.policy, context))) throw readRightInterfaceCard();
     if (stable(await this.facts(context, card, fresh)) !== stable(card.facts)) throw staleInterfaceCard();
   }
 }

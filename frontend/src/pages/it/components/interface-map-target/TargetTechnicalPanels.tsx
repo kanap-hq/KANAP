@@ -38,9 +38,9 @@ function UsageCard({ usage, intf, values = true }: { usage: TargetMapUsage; intf
   const name = usage.interface_instance_name?.trim();
   return (
     <Box sx={boxSx}>
-      <Button variant="text" size="small" disabled={!intf || !usage.interface_instance_id}
-        onClick={() => intf && usage.interface_instance_id && navigate(instanceHref(intf, usage.interface_instance_id))}
-        sx={{ justifyContent: 'flex-start', textAlign: 'left', px: 0, minWidth: 0 }}>
+      <Button variant="text" size="small" disabled={!intf}
+        onClick={() => intf && navigate(instanceHref(intf, usage.interface_instance_id))}
+        sx={{ justifyContent: 'flex-start', textAlign: 'left', px: 0, minWidth: 0, height: 'auto' }}>
         {/* An interface the read does not name still has a button that says so. */}
         {intf ? [intf.interface_reference, intf.name].filter(Boolean).join(' · ') : t('pages.interfaceMap.unavailable')}
       </Button>
@@ -85,7 +85,7 @@ export function TargetEdgePanel({ edge, interfaces, params, heading }: {
         <Typography sx={{ ...lineSx, color: 'kanap.text.secondary' }}>{t(`${tech}.moreUsages`, { count: edge.usages.length - SHOWN_USAGES })}</Typography>
       )}
       {first && (
-        <TargetLinkConnections interfaceId={first.interface_id} params={params} heading={heading}
+        <TargetLinkConnections key={edge.id} interfaceId={first.interface_id} params={params} heading={heading}
           // The links of a shared configuration are the same for all its usages; a private link is its usage's.
           keep={(link) => (edge.shared_config_id
             ? link.shared_config_id === edge.shared_config_id

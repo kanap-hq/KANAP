@@ -28,19 +28,14 @@ import ConnectionOverviewTab from './ConnectionOverviewTab';
 
 const binding = (id: string, ref: string, name: string, environment: string) => ({
   id,
-  binding_id: `b-${id}`,
-  interface_id: `if-${ref}`,
-  interface_reference: ref,
-  interface_name: name,
-  environment,
-  leg_type: 'direct',
-  source_endpoint: null,
-  target_endpoint: null,
-  pattern: 'direct',
-  binding_status: 'enabled',
-  interface_criticality: 'high',
-  interface_data_class: 'internal',
-  interface_contains_pii: false,
+  owner: 'binding' as const, shared_config_id: null, notes: null, usage_count: 1,
+  usages: [{
+    interface_binding_id: `b-${id}`, interface_instance_id: `i-${id}`, interface_instance_name: null,
+    interface_id: `if-${ref}`, interface_reference: ref, interface_name: name, environment,
+    interface_code: null, interface_lifecycle: 'active', source_application_id: null, target_application_id: null,
+    source_deployment: null, target_deployment: null, leg_type: 'direct', binding_status: 'enabled',
+    interface_criticality: 'high', interface_data_class: 'internal', interface_contains_pii: false,
+  }],
 });
 
 describe('ConnectionOverviewTab risk derivation', () => {
@@ -59,13 +54,13 @@ describe('ConnectionOverviewTab risk derivation', () => {
             assetMap={{}}
             protocols={[]}
             riskMode="derived"
-            linkedInterfaces={[
+            interfaceLinks={{ loading: false, failed: false, data: {
+              withheld: null, interface_count: 2, interface_instance_count: 3, usage_count: 3, link_count: 3, items: [
               binding('1', 'INT-2', 'Billing feed', 'prod'),
               binding('2', 'INT-1', 'HR sync', 'prod'),
               binding('3', 'INT-1', 'HR sync', 'qa'),
-            ]}
-            linkedInterfacesLoading={false}
-            linkedInterfacesError={null}
+              ],
+            } }}
             derivedInterfaceCount={2}
             onEndpointChange={vi.fn()}
             onMultiServerChange={vi.fn()}
@@ -101,9 +96,7 @@ describe('ConnectionOverviewTab description waiting to be saved', () => {
           assetMap={{}}
           protocols={[]}
           riskMode="manual"
-          linkedInterfaces={[]}
-          linkedInterfacesLoading={false}
-          linkedInterfacesError={null}
+          interfaceLinks={{ data: undefined, loading: false, failed: false }}
           derivedInterfaceCount={0}
           onEndpointChange={vi.fn()}
           onMultiServerChange={vi.fn()}

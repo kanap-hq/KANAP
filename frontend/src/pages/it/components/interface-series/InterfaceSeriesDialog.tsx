@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, Button, Checkbox, CircularProgress, FormControlLabel, Link, Radio, RadioGroup, Stack, Typography } from '@mui/material';
+import { interfaceAccessMeta, useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
@@ -80,10 +81,10 @@ export default function InterfaceSeriesDialog({ interfaceId, onClose, onApplied 
   } });
 
   const instancesRead = (id: string) => ({
-    queryKey: ['interface-instances', id],
+    queryKey: ['interface-instances', id], meta: interfaceAccessMeta, staleTime: 0,
     queryFn: async ({ signal }: { signal: AbortSignal }) => (await api.get<InterfaceInstancesRead>(`/interfaces/${id}`, { params: { include: 'instances,legs' }, signal })).data,
   });
-  const model = useQuery(instancesRead(interfaceId));
+  const model = useInterfaceQuery(instancesRead(interfaceId));
   const applications = useQuery({
     queryKey: ['applications', 'multi-select'],
     queryFn: async () => (await api.get<{ items: Application[] }>('/applications', { params: { limit: 500, sort: 'name:ASC' } })).data.items || [],
@@ -95,7 +96,7 @@ export default function InterfaceSeriesDialog({ interfaceId, onClose, onApplied 
     enabled: !!keptApplication, staleTime: 0, refetchOnMount: 'always',
     queryFn: async () => (await api.get<{ items: InterfaceOfApplication[] }>(`/interfaces/by-application/${keptApplication}`)).data.items,
   });
-  const forbidden = statusOf(existing.error) === 403;
+  const forbidden = statusOf(existing.error) === 403 || statusOf(model.error) === 403;
   const offered = React.useMemo(() => (model.data && side ? seriesProposals(model.data, side) : { proposals: [], unproposed: [] }), [model.data, side]);
   const proposals = React.useMemo(() => new Map(offered.proposals.map((proposal) => [proposal.instance.id, proposal])), [offered]);
   const deployments = useQueries({
@@ -141,7 +142,7 @@ export default function InterfaceSeriesDialog({ interfaceId, onClose, onApplied 
     const read = completedReads[completedIds.indexOf(row.target)];
     const name = interfaceName(row);
     if (read?.isError) return { name, present: { error: errorOf(read.error) } };
-    if (!read?.data) return { name, present: { error: null } };
+    if (!read?.data || read.fetchStatus !== 'idle') return { name, present: { error: null } };
     const held = new Set(read.data.instances.map(instanceKey));
     const present = row.instances.filter((draft) => { const proposal = proposals.get(draft.modelInstanceId); return !!proposal && held.has(instanceKey(proposal.instance)); });
     return { name, present: { data: new Set(present.map((draft) => draft.modelInstanceId)), error: null } };
@@ -281,7 +282,7 @@ export default function InterfaceSeriesDialog({ interfaceId, onClose, onApplied 
       )}
       onSave={() => { if (phase === 'check') void change.confirm(); else check(); }}
       saveLabel={phase === 'check' ? (created > 0 ? t(`${base}.confirm`, { count: created }) : t(`${base}.confirmCompletion`)) : t(`${base}.check`)}
-      saveDisabled={phase === 'check' ? !preview || change.blockers.length > 0 : !ready}
+      saveDisabled={phase === 'check' ? !data || !preview || change.blockers.length > 0 : !ready}
       saveLoading={phase === 'check' && (change.loading || change.applying)}
     >
       {phase === 'forbidden' ? <Typography sx={textSx}>{t(`${base}.forbidden`)}</Typography>

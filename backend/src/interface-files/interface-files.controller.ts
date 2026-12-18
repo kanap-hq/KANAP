@@ -10,18 +10,17 @@ import { csvExportBody } from '../common/csv/send-csv-export';
 import { BULK_WRITE_TIMEOUTS, LongRunningRequest } from '../common/request-db-timeouts';
 import { languageOf } from '../common/csv-sheet/request-options';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
-import { InterfaceTargetModelGuard } from '../common/feature-gates';
 import { parseExportFormat } from '../common/xlsx/format';
 import { InterfaceFileExportService } from './interface-file-export';
 import { InterfaceFileSizeInterceptor, interfaceFileMulterOptions } from './interface-file-import';
 import { InterfaceFileLoadService } from './interface-file-load';
 
 /**
- * The interface file. Closed (403 `FEATURE_DISABLED`, before authentication and rights) until the
- * interface model opens. Export: applications reader; import: applications member. A restricted Business
+ * The interface file.
+ * Export: applications reader; import: applications member. A restricted Business
  * Contributor is refused.
  */
-@UseGuards(InterfaceTargetModelGuard, JwtAuthGuard)
+@UseGuards(JwtAuthGuard)
 @Controller('interface-files')
 export class InterfaceFilesController {
   constructor(private readonly files: InterfaceFileExportService, private readonly loads: InterfaceFileLoadService) {}

@@ -52,7 +52,7 @@ const QA = instance(42, null, 'qa', [usage(53, 42, 0, 'qa', DEP.dpiQa, DEP.eaiQa
 const READ = {
   id: MODEL, interface_reference: 'INT-10', name: 'DPI → Labo', source_application_id: APP.dpi, target_application_id: APP.labo,
   source_application_name: 'DPI', target_application_name: 'Labo', integration_route_type: 'via_middleware', middleware_application_ids: [APP.eai],
-  legs: LEGS, instances: [NORD, QA], unassigned_bindings: [],
+  legs: LEGS, instances: [NORD, QA],
 };
 const APPLICATIONS = [
   { id: APP.dpi, name: 'DPI' }, { id: APP.labo, name: 'Labo' }, { id: APP.pharma, name: 'Pharma' }, { id: APP.radio, name: 'Radio' },
@@ -336,6 +336,18 @@ describe('InterfaceSeriesDialog', () => {
     expect(button('Check')).toBeDisabled();
     answer({ data: { items: BY_APPLICATION } });
     expect(await screen.findByRole('combobox', { name: 'Interface DPI → Pharma' })).toBeInTheDocument();
+  });
+
+  it('rechecks the model shared with the instances tab before offering the series', async () => {
+    const client = newClient();
+    const key = ['interface-instances', MODEL];
+    client.setQueryData(key, READ);
+    get.mockRejectedValueOnce({ response: { status: 403 } });
+    renderDialog(client);
+    expect(screen.getByRole('radio', { name: 'Feeds several targets' })).toBeDisabled();
+    await screen.findByText(/Your access does not include/);
+    expect(client.getQueryCache().find({ queryKey: key })?.meta?.interfaceAccess).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
   });
 
   it('offers neither application of the model', async () => {

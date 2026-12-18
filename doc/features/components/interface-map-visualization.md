@@ -1,14 +1,11 @@
 # Interface Map Visualization
 
-**Status:** Implemented  
-**Last Updated:** 2025-12-07
-
 ## Overview
 
 The Interface Map provides a visual representation of the application landscape and the integrations between systems. It supports two distinct views to serve different audiences:
 
-1.  **Business View:** Focuses on logical connections between business applications. Middleware and technical routing details are hidden to provide a clean, high-level overview.
-2.  **Technical View:** Displays the full routing path, including middleware, ETL tools, and multiple "legs" of an interface.
+1. Business view groups the selected flows by interface between their source and target applications.
+2. Technical view shows the actual deployments, including middleware. A shared configuration has one path with its usages.
 
 ## Technology Stack
 
@@ -25,56 +22,20 @@ The map uses a force-directed graph simulation (`d3.forceSimulation`) with the f
 -   **Center Force:** Keeps the graph centered in the viewport.
 -   **Collision Force:** Prevents nodes from physically overlapping, with dynamic radii based on node type (Applications vs. Middleware).
 
-### 2. "Highway" Parallel Edge Layout
-To handle multiple interfaces between the same two applications without visual clutter or overlap, the map uses a **Parallel Straight Lines** (“Highway”) layout strategy:
+### 2. Parallel paths
 
--   **Straight Lines:** All connections are rendered as straight lines, avoiding the visual complexity of Bezier curves.
--   **Canonical Pairing (A–B):**
-    -   For each interface link we derive a *canonical* unordered pair of applications `(A, B)` based on the two application IDs.
-    -   The pair is ordered by ID (`min(idA, idB) → max(idA, idB)`) and used purely to compute a stable center line and its perpendicular normal.
-    -   All links between the same two apps, in either direction, share this canonical center line.
--   **Directional “Lanes”:**
-    -   Within each `(A, B)` pair, links are split into two lanes:
-        -   **Forward lane:** links whose actual direction is `A → B`.
-        -   **Reverse lane:** links whose actual direction is `B → A`.
-    -   A → B links are offset on one side of the center line.
-    -   B → A links are offset on the opposite side (the offset sign is inverted).
-    -   This creates a clear, two-sided “highway” where traffic flows in opposite directions on separated lanes.
--   **Stacking Within a Lane:**
-    -   If there are multiple interfaces in the same direction (e.g. three links from A → B), they are stacked *within that lane*:
-        -   Link 1 uses an offset of `0.5 × LINK_SPACING`.
-        -   Link 2 uses `1.5 × LINK_SPACING`.
-        -   Link 3 uses `2.5 × LINK_SPACING`, and so on.
-    -   This ensures each interface remains a distinct, non-overlapping line with its own arrowhead.
--   **Ray-Box Intersection:** To ensure lines connect cleanly to the edge of the rectangular (or diamond) nodes regardless of their offset, a robust ray–box intersection algorithm calculates the exact connection point on the node boundary.
+The graph groups links by unordered node pair, including both directions. Each pair uses one spring. The middle segments use separate offsets along a common normal. Both ends converge on the corresponding node boundaries. Arrowheads show the actual direction.
 
-> **Maintenance Note:**  
-> The highway behavior depends on:
-> - Grouping links by *unordered* application pair (A–B) to find the shared center line.
-> - Using a *canonical* normal vector derived from that pair for all links in both directions.
-> - Applying lane offsets via a signed multiplier (`+1` for A → B, `-1` for B → A) and a half-step `(index + 0.5)` factor.  
-> When changing the link geometry in `InterfaceMapGraph.tsx`, preserve this pattern to avoid regressing to overlapping bidirectional lines.
+### 3. View modes
 
-### 3. View Modes
+Both views use `GET /interfaces/map?view=usages`. The default attachment is Prod. Selection distinguishes the flow's environment from the environments of the actual deployments. Conditions on flows must match the same flow.
 
-#### Business View
--   **Nodes:** Displays only Business Applications.
--   **Filtering:** Middleware applications (`isMiddleware: true`) are strictly filtered out.
--   **Links:** Shows logical interfaces directly between source and target applications.
--   **Goal:** Show "Who talks to whom" from a business process perspective.
+Technical mode requests bindings. It draws the recorded legs and keeps parallel configurations distinct. A missing relay handoff remains visible as a gap. A shared path can be opened on a specific usage.
 
-#### Technical View
--   **Nodes:** Displays Business Applications AND Middleware/ETL nodes.
--   **Links:** Shows the physical routing. An interface routed via middleware (App A → Middleware → App B) is visualized as two links: A → Middleware and Middleware → B.
--   **Goal:** Show the actual data flow and infrastructure dependencies.
+### 4. Labels and hit areas
 
-### 4. Labels & Hit Areas
-
--   **Embedded, Rotated Labels:**
-    -   Each interface label (Interface ID) is positioned directly *on* its lane, not offset away from the line.
-    -   Labels are rotated to be parallel to the link segment and centered vertically on the stroke using `text-anchor="middle"` and `dominant-baseline="middle"`.
-    -   Within each lane, labels are distributed along the line via a `0 < t < 1` fraction so they do not all pile up in the middle (e.g. 25%, 50%, 75% for three links).
--   **Halo Over the Line:**
+- Labels fit the available middle segment. Truncation keeps the usage count, environments and warnings together when space permits.
+- **Halo over the line**
     -   Labels use a light stroke (`paint-order: stroke`) to create a halo that visually masks the line under the text instead of cutting the line geometry.
     -   This keeps the topology intact while saving vertical space and making labels clearly associated with their link.
 -   **Dual-Path Hit Zones:**
@@ -132,7 +93,7 @@ To handle multiple interfaces between the same two applications without visual c
         -   Clean, scalable output suitable for embedding in documents or further editing
         -   Removes invisible hit areas but preserves all visual elements
     -   **PNG Export**: "PNG" text button exports the current view as a raster image (`interface-map.png`)
-        -   Rendered at 2x resolution for clarity
+        - Scale depends on the drawing bounds, zoom and device pixel ratio.
         -   Note: Browser SVG-to-canvas conversion may produce minor rendering artifacts; use SVG export for production-quality output
 
 ### 8. Side Panel & Navigation
@@ -140,7 +101,7 @@ To handle multiple interfaces between the same two applications without visual c
 -   **Selection Details Panel:**
     -   Selecting an application node or interface link opens a details panel on the right of the map.
     -   For applications, the panel shows name, description, publisher, criticality, servers grouped by environment (items are `Server name`, environment conveyed by the group header), business owners, IT owners, and support contacts (click → Application workspace “Technical & Support” tab). Chips were removed to match the Connection Map styling.
-    -   For interfaces, the panel summarizes criticality, route type, bindings count, middleware usage, environment-specific endpoints (source/target endpoints per leg), and linked infra connections for the current environment. Linked infra connections now show connection name/ID, source endpoint (server/cluster/entity), destination endpoint, protocol labels, and binding env/leg (chips removed).
+    - Business view summarizes the interface. Technical view shows actual deployments, endpoints and job details for a binding. Link visibility follows Infrastructure permissions.
 -   **Edit & Cross-Map Navigation:**
     -   The panel exposes “Open application” and “Open interface” buttons that deep-link into the corresponding IT Landscape workspaces:
         -   Applications: `/it/applications/:id/overview`
@@ -154,8 +115,8 @@ To handle multiple interfaces between the same two applications without visual c
 
 -   **Component:** `src/pages/it/components/InterfaceMapGraph.tsx`
 -   **Data Transformation & Cross-Map Integration:** `src/pages/it/InterfaceMapPage.tsx` handles the logic for:
-    -   `buildBusinessGraph` (filtering middleware) and `buildTechnicalGraph` (expanding middleware legs).
-    -   Fetching linked infra connections for a selected interface via `GET /interfaces/:id/connection-links?environment=...`.
+    - `buildTargetBusinessGraph` and `buildTargetTechnicalGraph` build the two views. A link can specify `focusInterfaceId` and `focusBindingId` to reopen a usage.
+    - The panel queries links for the selected interface or the owners of the selected path.
     -   Driving “View in Connection Map” deep-links using the `focusConnectionId` URL parameter plus optional `rootIds`/`depth` to preselect nodes and limit depth.
 
 ## Export & Layout Tools
@@ -178,13 +139,7 @@ To handle multiple interfaces between the same two applications without visual c
 ### PNG Export
 - Button: "PNG" text button in left toolbar
 - Function: `exportPng()` in `InterfaceMapGraph.tsx`
-- Implementation:
-  - Clones SVG and applies cleanup (removes hit areas, drop-shadow filters, defs/markers, main `<g>` transform)
-  - Adds explicit background rect (`#F8FAFC`)
-  - Uses `OffscreenCanvas` (if available) or regular canvas
-  - Renders SVG to canvas via Image element at 2x scale, exports as PNG
-- Output: `interface-map.png` at 2x resolution for clarity
-- Known limitation: Browser SVG-to-canvas rendering may produce minor artifacts (gray lines, anti-aliasing issues); use SVG export for production-quality output
+- The export keeps arrowheads and the date. Its scale caps the longest side at 8,192 pixels and the image at 16 million pixels. SVG remains available for vector output.
 
 ## Future Evolution Guidelines
 

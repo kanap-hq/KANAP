@@ -280,7 +280,7 @@ export class ConnectionsCrudService extends ConnectionsBaseService {
    * Update an existing connection.
    */
   /** `audit`: as for `create`. */
-  async update(id: string, body: any, tenantId: string, userId: string | null, opts?: ServiceOpts & { audit?: AuditSourceOptions }) {
+  async update(id: string, body: any, tenantId: string, userId: string | null, opts?: ServiceOpts & Pick<ConnectionReadOptions, 'historicalReader'> & { audit?: AuditSourceOptions }) {
     const tenant = this.ensureTenantId(tenantId);
     const mg = opts?.manager ?? this.connRepo.manager;
     if (!body || typeof body !== 'object') throw new BadRequestException('Body is required');
@@ -527,7 +527,7 @@ export class ConnectionsCrudService extends ConnectionsBaseService {
 
     // Return the enriched response so the frontend keeps protocol_codes, source_server,
     // effective_*, etc. without an extra round-trip.
-    return { ...(await this.get(id, tenant, { manager: mg })), absorbed };
+    return { ...(await this.get(id, tenant, { manager: mg, historicalReader: opts?.historicalReader })), absorbed };
   }
 
   async delete(id: string, userId: string | null, opts?: ServiceOpts & { audit?: AuditSourceOptions }) {

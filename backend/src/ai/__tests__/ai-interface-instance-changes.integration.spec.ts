@@ -18,7 +18,7 @@ import { DataSource, QueryRunner } from 'typeorm';
 //   deployment moved, neighbour created, a second card approved first) refuses without writing or auditing.
 // - Without the rights on companies and Infrastructure, no name leaves (card, refusal, stored data).
 // - Rights: reader, right lost, restricted Business Contributor, another tenant; a lasting `retry` fails
-//   on its second approval; the switch off (tool absent, a card prepared on refused).
+//   on its second approval;
 
 process.env.AI_CHAT_ENABLED = 'true';
 process.env.AI_SETTINGS_ENABLED = 'true';
@@ -32,7 +32,6 @@ process.env.AWS_ACCESS_KEY_ID ||= 'test';
 process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 
 const TOOL = 'change_interface_instances';
-const OFF = 'Interface instances are not turned on in this workspace, so nothing was changed.';
 const STALE = 'The interface changed since this card was prepared, so nothing was changed. Ask Kad for a new card.';
 const REFUSED = 'The interface no longer allows this change, so nothing was changed.';
 const BUSY = 'The data this change writes was busy with another operation, so nothing was changed. Approve it again in a moment.';
@@ -40,7 +39,7 @@ const READ_RIGHT = 'You no longer have the right to read the companies or the co
 const SHARED = 'The extract binding of this instance uses a shared configuration or a shared leg: it is changed on the Environments tab of the interface; nothing was prepared.';
 
 type Role = 'member' | 'reader' | 'full' | 'contributor';
-type Harness = { app: any; dataSource: DataSource; tools: any; previews: any; operation: any; changes: any; policy: any; features: { INTERFACE_TARGET_MODEL: boolean } };
+type Harness = { app: any; dataSource: DataSource; tools: any; previews: any; operation: any; changes: any; policy: any };
 type Seed = {
   tenantId: string; otherRef: string; ref: string; interfaceId: string; users: Record<Role, string>; roles: Record<Role, string>;
   apps: Record<'erp' | 'hub' | 'warehouse', string>; appIds: string[]; deployments: Record<string, string>;
@@ -149,12 +148,11 @@ async function createHarness(): Promise<Harness> {
   const { AiToolRegistry } = require('../ai-tool.registry');
   const { AiMutationPreviewService } = require('../ai-mutation-preview.service');
   const { ChangeInterfaceInstancesAiMutationOperation } = require('../mutation/operations/change-interface-instances.ai-mutation-operation');
-  const { Features } = require('../../config/features');
   const { InterfaceChangesService } = require('../../interface-changes/interface-changes.service');
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   return {
     app, dataSource: app.get(DataSource), tools: app.get(AiToolRegistry), previews: app.get(AiMutationPreviewService),
-    operation: app.get(ChangeInterfaceInstancesAiMutationOperation, { strict: false }), features: Features,
+    operation: app.get(ChangeInterfaceInstancesAiMutationOperation, { strict: false }),
     changes: app.get(InterfaceChangesService, { strict: false }), policy: app.get(require('../ai-policy.service').AiPolicyService, { strict: false }),
   };
 }
@@ -275,6 +273,9 @@ async function testAmbiguity(harness: Harness) {
       assert.match(textOf(preview), /^Instance Prod \(No name 2\)\n/);
       assert.equal((await storedPreview(runner, preview.preview_id)).mutation_input.command.interface_instance_id, ids[1]);
     }
+    await seedInstance(runner, seed, 'prod', 'No name 1', [fullPath[0]]);
+    await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'update_instance', interface: seed.ref, environment: 'prod',
+      instance: 'No name 1', new_environment: 'qa' }), /both a name and a title/);
   });
 }
 
@@ -347,6 +348,10 @@ async function testNoNamesWithoutRights(harness: Harness) {
 /** Every change between the card and its approval refuses without writing or auditing. */
 async function testDriftBetweenCardAndApproval(harness: Harness) {
   const cases: Array<[string, Record<string, unknown>, (runner: QueryRunner, seed: Seed, ids: { instanceId: string; bindings: Record<string, string> }) => Promise<void>]> = [
+    ['interface renamed before move', { action: 'update_instance', new_environment: 'qa' },
+      (runner, seed) => runner.query("UPDATE interfaces SET name = 'Renamed' WHERE tenant_id = $1 AND id = $2", [seed.tenantId, seed.interfaceId])],
+    ['deployment renamed before move', { action: 'update_instance', new_environment: 'qa' },
+      (runner, seed) => runner.query("UPDATE applications SET name = 'Changed relay' WHERE tenant_id = $1 AND id = $2", [seed.tenantId, seed.appIds[1]])],
     ['instance renamed', { action: 'update_instance', lifecycle: 'retired' },
       (runner, seed, ids) => runner.query(`UPDATE interface_instances SET name = 'Other', updated_at = now() WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, ids.instanceId])],
     ['instance deleted', { action: 'create_binding', leg: 'transform', source: { application: 'hub' }, target: { application: 'hub' } },
@@ -438,26 +443,6 @@ async function testBoundedRetry(harness: Harness) {
   });
 }
 
-/** Switch off: the tool is absent; a card prepared on and approved off writes nothing. */
-async function testSwitchOff(harness: Harness) {
-  await withSeed(harness, async (runner, seed) => {
-    await seedInstance(runner, seed, 'prod', 'Main', fullPath);
-    const ctx = context(seed, runner);
-    const input = { action: 'delete_instance', interface: seed.ref, environment: 'prod' };
-    const preview = await card(harness, ctx, input);
-    harness.features.INTERFACE_TARGET_MODEL = false;
-    try {
-      assert.ok(!(await harness.tools.listAvailableTools(ctx)).some((tool: any) => tool.name === TOOL), 'absent while off');
-      await rejects(() => harness.tools.execute(ctx, TOOL, input), 'AI tool is not available.');
-      const failed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
-      assert.deepEqual([failed.status, failed.error_message], ['failed', OFF]);
-    } finally {
-      harness.features.INTERFACE_TARGET_MODEL = true;
-    }
-    assert.deepEqual((await state(runner, seed)).instances, [['prod', 'Main', 'active']]);
-  });
-}
-
 /** A write of the screen through the commands, as the person: its preview, then its application with the fingerprint. */
 async function screenWrite(harness: Harness, ctx: any, command: Record<string, unknown>) {
   const { interfaceChangeReader } = require('../mutation/ai-interface-change');
@@ -543,6 +528,10 @@ async function testReadRightAndMinors(harness: Harness) {
     const restrict = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', companies: ['Acme'] });
     await runner.query(`DELETE FROM role_permissions WHERE tenant_id = $1 AND role_id = $2 AND resource = 'companies'`, [seed.tenantId, seed.roles.full]);
     const before = await state(runner, seed);
+    const [hidden] = await harness.previews.listConversationPreviews(ctx, ctx.conversationId);
+    assert.deepEqual(hidden.changes, {});
+    assert.equal(hidden.target.ref, null);
+    assert.deepEqual(hidden.actions, []);
     const failed = await harness.previews.executePreview(ctx, restrict.preview_id) as any;
     assert.deepEqual([failed.status, failed.error_message], ['failed', READ_RIGHT]);
     assert.deepEqual(await state(runner, seed), before);
@@ -581,43 +570,68 @@ async function testBindinglessInstance(harness: Harness) {
   });
 }
 
-/** Last pass 2: a binding of the interface without its instance refuses every action, at the card and under the locks at the approval. */
-async function testUnparentedBinding(harness: Harness) {
+async function testMove(harness: Harness) {
   await withSeed(harness, async (runner, seed) => {
-    await seedInstance(runner, seed, 'prod', 'Main', fullPath);
+    const { tenantId, interfaceId } = seed;
     const ctx = context(seed, runner);
-    const base = { interface: seed.ref, environment: 'prod' };
-    const cards = [
-      await card(harness, ctx, { action: 'delete_binding', ...base, leg: 'load' }),
-      await card(harness, ctx, { action: 'create_instance', interface: seed.ref, environment: 'qa', bindings: [{ leg: 'extract',
-        source: { application: seed.apps.erp }, target: { application: seed.apps.hub } }] }),
-    ];
-    await runner.query(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id, status)
-       SELECT $1, $2, NULL, l.id, 'qa', $3, $3, 'active' FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = $2 AND l.leg_type = 'transform'`,
-      [seed.tenantId, seed.interfaceId, seed.deployments['hub:qa']]);
-    const before = await state(runner, seed);
-    for (const preview of cards) {
-      const failed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
-      assert.deepEqual([failed.status, failed.error_message], ['failed', STALE]);
+    const input = { action: 'update_instance', interface: seed.ref, environment: 'prod', new_environment: 'qa', instance: 'North' };
+    const [tool] = harness.tools.toToolJsonSchemas((await harness.tools.listAvailableTools(ctx)).filter((item: any) => item.name === TOOL));
+    assert.ok(tool.parameters.properties.new_environment.enum.includes('qa'));
+    const north = await seedInstance(runner, seed, 'prod', 'North', [fullPath[0], ['load', 'hub:qa', 'warehouse:qa']]);
+    await seedInstance(runner, seed, 'prod', 'South', fullPath);
+    await seedInstance(runner, seed, 'qa', 'North', fullPath);
+    await ensureConversation(ctx);
+    const name = await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, instance: undefined }), /has 2 instances/);
+    assert.match(name, /North.*South/);
+    for (const other of [{ name: 'Elsewhere' }, { companies: [] }, { lifecycle: 'active' }]) {
+      await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, ...other }), /Move the instance separately/);
     }
-    assert.deepEqual(await state(runner, seed), before, 'nothing written nor audited');
-    const hub = { application: seed.apps.hub };
-    for (const input of [
-      { action: 'create_instance', interface: seed.ref, environment: 'test', bindings: [{ leg: 'extract', source: { application: seed.apps.erp }, target: hub }] },
-      { action: 'update_instance', ...base, name: 'North' }, { action: 'delete_instance', ...base },
-      { action: 'create_binding', ...base, leg: 'transform', source: hub, target: hub },
-      { action: 'update_binding', ...base, leg: 'load', target: { application: seed.apps.warehouse, environment: 'qa' } },
-      { action: 'delete_binding', ...base, leg: 'load' },
-    ]) await rejects(() => harness.tools.execute(ctx, TOOL, input), 'The interface changed meanwhile: prepare the card again.');
+    await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, new_environment: 'prod' }), /already belongs/);
+    await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, action: 'delete_instance' }), /does not take new_environment/);
+    const set = await one(runner, "INSERT INTO interface_mapping_sets (tenant_id,interface_id,name,is_default) VALUES ($1,$2,'A',true) RETURNING id", [tenantId, interfaceId]);
+    for (const [step, attachment, title] of [['extract', 'prod', 'Original'], ['load', 'qa', 'Revised'], ['transform', 'qa', 'Absent']]) {
+      await runner.query(`INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, environment_scope, applies_to_leg_id)
+        SELECT $1,$2,$3,$4,$5,l.id FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = $2 AND l.leg_type = $6`,
+      [tenantId, interfaceId, set, title, [attachment], step]);
+    }
+    const before = await state(runner, seed);
+    const reviewed = await card(harness, ctx, input);
+    assert.deepEqual(await state(runner, seed), before);
+    const stored = await storedPreview(runner, reviewed.preview_id);
+    assert.deepEqual(stored.mutation_input.command, { operation: 'reclassify_instance', interface_instance_id: north.instanceId, environment: 'qa' });
+    assert.match(textOf(reviewed), /Prod → QA/);
+    assert.match(textOf(reviewed), /Extract: .*new gap.*outside.*Production used outside production/);
+    assert.match(textOf(reviewed), /Load: .*gap resolved/);
+    assert.match(textOf(reviewed), /missing a relay/);
+    assert.match(textOf(reviewed), /same name/);
+    assert.doesNotMatch(textOf(reviewed), /Absent|South/);
+    for (const [language, phrase] of [['en', 'Mapping rules that now apply'], ['fr', 'Règles de mappage'], ['de', 'Zuordnungsregeln'], ['es', 'Reglas de mapeo']]) {
+      const shown = harness.operation.presentPreview(stored, language);
+      assert.ok(textOf(shown).includes(phrase));
+      assert.match(textOf(shown), /Revised[\s\S]+Original/);
+      assert.ok(shown.summary.includes(seed.ref) && shown.summary.includes('North') && shown.summary.includes('→'));
+    }
+    // A changed title, even without a timestamp change, must invalidate the old explanation.
+    await runner.query("UPDATE interface_mapping_rules SET title = 'New title' WHERE tenant_id = $1 AND title = 'Revised'", [tenantId]);
+    const stale = await harness.previews.executePreview(ctx, reviewed.preview_id);
+    assert.deepEqual([stale.status, stale.error_message], ['failed', STALE]);
+    assert.deepEqual(await state(runner, seed), before);
+    const next = await card(harness, ctx, input);
+    assert.match(textOf(next), /New title/);
+    const done = await harness.previews.executePreview(ctx, next.preview_id);
+    assert.equal(done.status, 'executed', done.error_message);
+    assert.deepEqual((await state(runner, seed)).bindings, before.bindings);
+    const rows = await runner.query(`SELECT record_id, before_json->>'environment' AS was, after_json->>'environment' AS now
+      FROM audit_log WHERE tenant_id = $1 AND source = 'ai_chat' AND source_ref = $2 ORDER BY record_id`, [tenantId, next.preview_id]);
+    assert.deepEqual(rows, [north.instanceId, ...Object.values(north.bindings)].sort().map((record_id) => ({ record_id, was: 'prod', now: 'qa' })));
+    assert.deepEqual((await state(runner, seed)).instances, [['prod', 'South', 'active'], ['qa', 'North', 'active'], ['qa', 'North', 'active']]);
   });
 }
 
 async function run() {
   const harness = await createHarness();
-  const before = harness.features.INTERFACE_TARGET_MODEL;
-  harness.features.INTERFACE_TARGET_MODEL = true;
   try {
+    await testMove(harness);
     await testEachAction(harness);
     await testAmbiguity(harness);
     await testDeleteWithSharedAndLinks(harness);
@@ -625,15 +639,12 @@ async function run() {
     await testDriftBetweenCardAndApproval(harness);
     await testRights(harness);
     await testBoundedRetry(harness);
-    await testSwitchOff(harness);
     await testLegSharedAfterCard(harness);
     await testOrphanInstances(harness);
     await testUpdateWithoutChange(harness);
     await testReadRightAndMinors(harness);
     await testBindinglessInstance(harness);
-    await testUnparentedBinding(harness);
   } finally {
-    harness.features.INTERFACE_TARGET_MODEL = before;
     await harness.app.close();
   }
   console.log('ai-interface-instance-changes.integration.spec: ok');

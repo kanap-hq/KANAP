@@ -49,10 +49,17 @@ export async function reconcileInterfaceInstances(runner: QueryRunner) {
         SELECT tenant_id, interface_id, environment, (array_agg(id))[1] AS id
           FROM interface_instances WHERE tenant_id = $1
          GROUP BY tenant_id, interface_id, environment HAVING count(*) = 1
+      ), available AS (
+        SELECT DISTINCT ON (b.interface_id, b.environment, b.interface_leg_id) b.id, p.id AS parent_id
+          FROM interface_bindings b JOIN parents p ON p.tenant_id = b.tenant_id
+           AND p.interface_id = b.interface_id AND p.environment = b.environment
+         WHERE b.tenant_id = $1 AND b.interface_instance_id IS NULL
+           AND NOT EXISTS (SELECT 1 FROM interface_bindings o WHERE o.tenant_id = b.tenant_id
+             AND o.interface_instance_id = p.id AND o.interface_leg_id = b.interface_leg_id)
+         ORDER BY b.interface_id, b.environment, b.interface_leg_id, b.created_at, b.id
       ), changed AS (
-        UPDATE interface_bindings b SET interface_instance_id = p.id FROM parents p
-         WHERE b.tenant_id = $1 AND b.tenant_id = p.tenant_id AND b.interface_id = p.interface_id
-           AND b.environment = p.environment AND b.interface_instance_id IS NULL
+        UPDATE interface_bindings b SET interface_instance_id = a.parent_id FROM available a
+         WHERE b.tenant_id = $1 AND b.id = a.id
         RETURNING 1
       ) SELECT count(*)::int AS attached FROM changed`, [id]);
     const after = await contents(runner, id);

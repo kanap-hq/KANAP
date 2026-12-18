@@ -7,7 +7,6 @@ import {
   type CompanyRemovalItem,
 } from '../../applications/application-company-removal';
 import { businessContributorScope, moduleRightRequired } from '../../auth/module-right-required';
-import { Features } from '../../config/features';
 import type { DeploymentOption } from '../../interface-bindings/binding-rule';
 import type { EntityManager } from 'typeorm';
 import { readInterfaceInstanceTitles } from './ai-interface-instance-titles';
@@ -27,7 +26,7 @@ export type UnboundStep = CompanyRemovalEffects['unbound_steps'][number] & { int
 /** An interface instance item as a card stores it: its rank among the unnamed of its environment, when it needs one. */
 type Titled = { unnamed?: number };
 
-/** The names a line of the interface target model shows before it counts the rest (`+3`). */
+/** The names an interface line shows before it counts the rest (`+3`). */
 export const REMOVAL_LINE_NAMED = 10;
 
 /** "1 server assignment", "2 bindings": a count of `contents` in English, for the model. */
@@ -43,7 +42,7 @@ export function contentsCountText(kind: string, total: number): string {
  * them or are deleted, and the bindings deleted (English labels until the card words them; a
  * deployment by its label, in `language`). Shared by the relation card (`companies`), the card that
  * clears the whole group (`all_companies`), and the cards of a deployment's companies and of an
- * interface's restriction, and the card deleting a deployment. With the interface target model, also
+ * interface's restriction, and the card deleting a deployment. It also
  * the interface instances that lose the company and the legs left without a binding (`unboundSteps`).
  */
 export function companyRemovalCardChanges(
@@ -62,7 +61,7 @@ export function companyRemovalCardChanges(
     .filter(([, total]) => Number(total) > 0).map(([kind, total]) => [kind, Number(total)]));
   const line = (key: string, label: string, entries: Array<{ name: string; contents?: Record<string, number> }>, capped = false) => {
     if (entries.length === 0) return;
-    // A long list of the interface target model's lines: the first names, then the rest counted (`+3`).
+    // A long list of the interface card's lines: the first names, then the rest counted (`+3`).
     const shown = capped && entries.length > REMOVAL_LINE_NAMED
       ? [...entries.slice(0, REMOVAL_LINE_NAMED), { name: `+${entries.length - REMOVAL_LINE_NAMED}` }]
       : entries;
@@ -120,39 +119,36 @@ export function companyRemovalCardChanges(
       relation_items: { from: items, to: [] },
     };
   }
-  // The interface target model: the instances that lose the company, and the legs the thread leaves without a binding
+  // The interface: the instances that lose the company, and the legs the thread leaves without a binding
   // in an interface it keeps (one entry per interface, environment and instance, its legs counted).
-  if (Features.INTERFACE_TARGET_MODEL) {
-    line('interface_instances_restricted', 'Interface instances that lose the company',
-      items.filter((item) => item.type === 'interface_instance' && item.action === 'remove_companies' && item.interface_instance).map((item) => {
-        const instance = item.interface_instance!;
-        return { name: `${named(item)}, ${instanceName(instance.environment, instance.name, (instance as Titled).unnamed)} (${companiesOf(item)})` };
-      }), true);
-    const groups = new Map<string, { name: string; legs: Set<number> }>();
-    for (const step of unboundSteps) {
-      const key = `${step.interface_id}|${step.environment}|${step.interface_instance_id ?? ''}`;
-      const group = groups.get(key) ?? {
-        name: `${named(step)}, ${instanceName(step.environment, step.interface_instance_name, step.interface_instance_unnamed)}`,
-        legs: new Set<number>(),
-      };
-      group.legs.add(step.order_index);
-      groups.set(key, group);
-    }
-    line('unbound_steps', 'Interfaces kept with legs left without a binding',
-      [...groups.values()].map((group) => ({ name: group.name, contents: { legs: group.legs.size } })), true);
+  line('interface_instances_restricted', 'Interface instances that lose the company',
+    items.filter((item) => item.type === 'interface_instance' && item.action === 'remove_companies' && item.interface_instance).map((item) => {
+      const instance = item.interface_instance!;
+      return { name: `${named(item)}, ${instanceName(instance.environment, instance.name, (instance as Titled).unnamed)} (${companiesOf(item)})` };
+    }), true);
+  const groups = new Map<string, { name: string; legs: Set<number> }>();
+  for (const step of unboundSteps) {
+    const key = `${step.interface_id}|${step.environment}|${step.interface_instance_id ?? ''}`;
+    const group = groups.get(key) ?? {
+      name: `${named(step)}, ${instanceName(step.environment, step.interface_instance_name, step.interface_instance_unnamed)}`,
+      legs: new Set<number>(),
+    };
+    group.legs.add(step.order_index);
+    groups.set(key, group);
   }
+  line('unbound_steps', 'Interfaces kept with legs left without a binding',
+    [...groups.values()].map((group) => ({ name: group.name, contents: { legs: group.legs.size } })), true);
   return changes;
 }
 
 /**
  * A thread as a card stores it (`thread_removal`, `audience_effects.removal`, `audience_cleared.removal`):
- * its fingerprint and items; with the interface target model, its steps left without a binding too.
+ * its fingerprint and items; its steps left without a binding too.
  */
 export async function storedCompanyRemoval(
   mg: EntityManager, tenantId: string, removal: CompanyRemoval,
 ): Promise<{ fingerprint: string; items: CompanyRemovalItem[]; unbound_steps?: UnboundStep[] } | null> {
   if (!removal.fingerprint) return null;
-  if (!Features.INTERFACE_TARGET_MODEL) return { fingerprint: removal.fingerprint, items: removal.items };
   // The rank of an instance without a name among several of its environment, read once for the interfaces named.
   const instances = removal.items.filter((item) => item.type === 'interface_instance' && item.interface_instance);
   const steps = removal.effects.unbound_steps;
@@ -173,10 +169,10 @@ export async function storedCompanyRemoval(
 
 /**
  * The instances a stored thread names, by their titles (name, rank among the unnamed): compared at the
- * approval with the thread read again, as the fingerprint does not hold names. Empty with the model off.
+ * approval with the thread read again, as the fingerprint does not hold names.
  */
 export function removalTitlesKey(removal: { items?: CompanyRemovalItem[]; unbound_steps?: UnboundStep[] } | null | undefined): string {
-  if (!Features.INTERFACE_TARGET_MODEL || !removal) return '';
+  if (!removal) return '';
   const instances = (removal.items ?? []).filter((item) => item.type === 'interface_instance' && item.interface_instance)
     .map((item) => `${item.id}|${item.interface_instance!.name ?? ''}|${(item.interface_instance as Titled).unnamed ?? ''}`);
   const steps = (removal.unbound_steps ?? []).filter((step) => step.interface_instance_id)
@@ -184,7 +180,7 @@ export function removalTitlesKey(removal: { items?: CompanyRemovalItem[]; unboun
   return [...new Set([...instances, ...steps])].sort().join(',');
 }
 
-/** The `unbound_steps` a card stored, read defensively (none in a card made before, or with the model off). */
+/** The `unbound_steps` a card stored, read defensively (none in a card made before). */
 export function storedUnboundSteps(value: unknown): UnboundStep[] {
   const raw = value && typeof value === 'object' ? (value as Record<string, unknown>).unbound_steps : null;
   return Array.isArray(raw) ? raw as UnboundStep[] : [];

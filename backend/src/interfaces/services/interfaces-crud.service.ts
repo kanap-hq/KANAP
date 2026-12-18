@@ -17,8 +17,8 @@ import { InterfaceAttachment } from '../interface-attachment.entity';
 import { InterfaceDataResidency } from '../interface-data-residency.entity';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { lockInterfaceInstances } from '../interface-instance-write';
-import { routeChangeNeedsPreview } from '../interface-route-change';
-import { followConnectionRiskModes, readConnectionLinks, writeConnectionLinkEffects } from '../../interface-bindings/connection-link-effects';
+import { InterfaceRouteChangeService, normalizeRouteApplications } from '../interface-route-change';
+import { followConnectionRiskModes } from '../../interface-bindings/connection-link-effects';
 import { applicationConflict } from '../../applications/application-rules';
 import { Application } from '../../applications/application.entity';
 import { AuditService, AuditSourceOptions, writeAuditLogs } from '../../audit/audit.service';
@@ -44,7 +44,7 @@ import type { BulkDeleteResult } from '../../common/delete.types';
 import { touchUpdatedAt } from '../../common/updated-at-trigger';
 import { assertRestrictionFollowsApplications, interfaceBadRequest, lockInterfaceWriteScope, readInterfaceCompanies, restrictionKeptFor } from '../interface-companies';
 import {
-  checkCopyCompany, flowOfBinding, insertCopiedFlows, planCopyForCompany, readCopyFlows, type CopyFlow, type CopyForCompanyPlan,
+  checkCopyCompany, insertCopiedFlows, planCopyForCompany, readCopyFlows, type CopyFlow, type CopyForCompanyPlan,
 } from '../interface-copy-for-company';
 
 /**
@@ -196,7 +196,6 @@ export class InterfacesCrudService extends InterfacesBaseService {
           ...path, usages: path.usages.map(usageResponse),
           effective_companies: path.effective_company_ids.filter((id) => names.has(id)).map((id) => ({ id, name: names.get(id)! })),
         }));
-        data.unassigned_bindings = bindings.filter((row) => row.anomalies.includes('missing_interface_instance')).map(usageResponse);
       }
       if (include.has('environment_coverage')) {
         data.environment_coverage = {
@@ -349,6 +348,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     if (!body.source_application_id) throw new BadRequestException('source_application_id is required');
     if (!body.target_application_id) throw new BadRequestException('target_application_id is required');
 
+    normalizeRouteApplications(body);
     const sourceApp = await this.ensureApplication(body.source_application_id, opts?.manager);
     const targetApp = await this.ensureApplication(body.target_application_id, opts?.manager);
 
@@ -438,18 +438,17 @@ export class InterfacesCrudService extends InterfacesBaseService {
     }
     const routing = ['integration_route_type', 'source_application_id', 'target_application_id', 'middleware_application_ids'].some(has);
     if (routing) {
+      const apps = normalizeRouteApplications(body);
       await lockInterfaceWriteScope(mg, tenantId, [interfaceDbId], {
-        applicationIds: [body.source_application_id, body.target_application_id,
-          ...Array.isArray(body.middleware_application_ids) ? body.middleware_application_ids : []],
+        applicationIds: [apps.source_application_id, apps.target_application_id, ...apps.middleware_application_ids ?? []],
       });
     }
     const existing = await repo.findOne({
       where: { tenant_id: tenantId, id: interfaceDbId }, lock: { mode: 'pessimistic_write' },
     });
     if (!existing) throw new NotFoundException('Interface not found');
-    // A route, source, target or middleware change on shared or several flows goes through its preview.
-    if (routing && await routeChangeNeedsPreview(mg, tenantId, existing, body)) {
-      throw applicationConflict('INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED', 'This change reaches shared or several flows of the interface. Preview it before applying it.');
+    if (routing && await InterfaceRouteChangeService.needsPreview(mg, tenantId, existing, body)) {
+      throw applicationConflict('INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED', 'Preview this route change before applying it.');
     }
     const before = { ...existing };
     if (has('name')) {
@@ -483,18 +482,9 @@ export class InterfacesCrudService extends InterfacesBaseService {
     if (has('integration_route_type')) {
       const nextRoute = this.normalizeRouteType(body.integration_route_type);
       if (nextRoute !== existing.integration_route_type) {
-        // Replacing the legs cascades to the bindings. Keep the environment identities until
-        // the replacement has finished so cleanup can record the actual removals once.
-        const parents = await lockInterfaceInstances(mg, tenantId, [existing.id]);
-        const bindingIds: Array<{ id: string }> = await mg.query(
-          'SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2', [existing.tenant_id, existing.id],
-        );
-        const links = bindingIds.length ? await readConnectionLinks(mg, existing.tenant_id, { bindingIds: bindingIds.map((row) => row.id) }) : [];
+        // The preview guard has locked the old legs and ruled out any dependent flow or targeted rule.
         existing.integration_route_type = nextRoute;
         await this.createDefaultLegs(existing, tenantId, mg);
-        await parents.cleanup(userId, 'route_changed', opts?.audit);
-        // The private network links went with the bindings: their history, and a connection left without links is `manual` again.
-        if (links.length) await writeConnectionLinkEffects(mg, existing.tenant_id, { removed: links }, userId, opts?.audit);
       }
     }
     if (has('lifecycle')) {
@@ -977,8 +967,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
    * Each flow of the source with a copied binding gets its own copied flow (name, attachment and, with
    * `keepRestriction`, the companies of its own that the copy keeps; lifecycle of the copied interface),
    * so two flows of one attachment stay two; a flow that would keep none of its companies is not copied,
-   * nor its bindings (`insertCopiedFlows`). A row an earlier writer left without a flow goes where the
-   * plan places it (`flowOfBinding`), or into one flow created for its attachment. No network link is copied.
+   * nor its bindings (`insertCopiedFlows`). No network link is copied.
    */
   private async copyFlows(
     mg: EntityManager, tenantId: string, sourceId: string, copyId: string,
@@ -987,14 +976,13 @@ export class InterfacesCrudService extends InterfacesBaseService {
     const usages = await readEffectiveBindings(mg, tenantId, [sourceId]);
     const flows = await readCopyFlows(mg, tenantId, [sourceId]);
     const byId = new Map(flows.map((flow) => [flow.id, flow]));
-    const flowOf = flowOfBinding(flows);
     const planned = plan && new Map(plan.bindings.map((entry) => [entry.binding_id, entry]));
     const copies = new Map<string, CopyFlow>();
     const rows = usages.flatMap((usage) => {
       const legId = legMapping.get(usage.interface_leg_id);
       const entry = planned?.get(usage.id);
       if (!legId || (planned && (!entry?.copied || !entry.source || !entry.target))) return [];
-      const from = byId.get(flowOf(usage) ?? '');
+      const from = byId.get(usage.interface_instance_id);
       const key = from?.id ?? `environment:${usage.environment}`;
       let copy = copies.get(key);
       if (!copy) {

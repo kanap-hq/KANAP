@@ -13,18 +13,19 @@ import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import { getRoleLabel } from '../../../../utils/interfaceBindingLabels';
-import SharingScope, { gateOnScope, lineSx, listSx, useScopeReads } from '../interface-sharing/SharingScope';
+import SharingScope, { gateOnScope, lineSx, listSx, ScopeList, useScopeReads, type ScopeReads } from '../interface-sharing/SharingScope';
 import { SHARED_LEGS_KEY, useSharingWords } from '../interface-sharing/sharedLegs';
+import { LEG_INVENTORY_KEY } from '../leg-inventory/ConfigurationDeletion';
 import BindingValuesFields from './BindingValuesFields';
 import DeploymentPairFields, { LEG_CHOICES_KEY, useLegChoices } from './DeploymentPairFields';
 import type { InterfaceLegRow } from './InterfaceInstancesMatrix';
-import { deploymentText, gapKeys, instanceLabel, usageEnds } from './labels';
+import { deploymentText, gapKeys, instanceLabel, instanceTitle, usageEnds, usageText } from './labels';
 import SharedConfigLinks, { useBindingLinks } from './SharedConfigLinks';
 import type { BindingEnd, BindingEnds, InstanceUsage, InterfaceInstanceRow, InterfaceInstancesRead, LegDeploymentChoices } from './types';
 
 type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: InstanceUsage | null };
 type Field = keyof InterfaceBindingValues;
-type Gesture = 'attach' | 'detach' | 'edit' | 'link';
+type Gesture = 'promote' | 'attach' | 'detach' | 'edit' | 'link';
 /** A shared configuration a cell may use, as `binding-deployments` lists it with a cell's context. */
 type ConfigurationChoice = {
   id: string; shared_leg_id: string; requires_definition: boolean; status: string;
@@ -51,6 +52,27 @@ const CHOICE_GONE: Record<string, string> = { INTERFACE_CONNECTION_NOT_FOUND: 'l
 const CONFIGURATION_GONE = 'CONFIGURATION_GONE';
 const OWN_BLOCKERS = ['INTERFACE_SHARING_BINDING_SHARED', 'INTERFACE_SHARING_BINDING_PRIVATE', 'INTERFACE_SHARING_OTHER_DEFINITION',
   'INTERFACE_SHARING_CONFIGURATION_APPLICATION', 'INTERFACE_SHARED_LINK_TAKEN', 'INTERFACE_SHARING_LINK_PRIVATE'];
+
+/** A binding can have changed deployments or its leg's definition since the editor opened.
+ * Name this preview from a single fresh read, including the order of its unnamed instances. */
+function usePromotion(preview: InterfaceSharingChangePreview | null) {
+  const instance = preview?.scope.interface_instances[0];
+  const query = useQuery({
+    queryKey: ['interface-binding-promotion', instance?.interface_id, preview?.fingerprint],
+    enabled: !!instance, staleTime: 0, gcTime: 0, retry: false,
+    queryFn: async ({ signal }) => (await api.get<InterfaceInstancesRead>(`/interfaces/${instance!.interface_id}`, {
+      params: { include: 'instances,legs' }, signal,
+    })).data,
+  });
+  const data = query.data;
+  const row = data?.instances.find((item) => item.id === instance?.id);
+  const bindingId = preview?.command.operation === 'promote_binding' ? preview.command.interface_binding_id : null;
+  const usage = row?.usages.find((item) => item.id === bindingId);
+  const leg: InterfaceLegRow | undefined = data?.legs.find((item) => item.id === usage?.interface_leg_id);
+  const cell = data && row && usage && !usage.shared_config_id && leg?.shared_leg_name ? { data, instance: row, usage, leg } : null;
+  const state: ScopeReads = !preview ? 'ready' : query.isFetching ? 'pending' : query.isError || !cell ? 'failed' : 'ready';
+  return { state, cell: state === 'ready' ? cell : null };
+}
 
 /** The shared configurations a cell may use, every environment read: a choice is never made on a stale read. */
 function useConfigurationChoices(interfaceId: string | undefined, cell: Cell | null) {
@@ -134,6 +156,7 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
   const [target, setTarget] = React.useState<{ gesture: Gesture; cell: Cell; name?: string; ends?: BindingEnd[] } | null>(null);
   const change = useInterfaceChange<InterfaceSharingCommand>(() => {
     void queryClient.invalidateQueries({ queryKey: [SHARED_LEGS_KEY] });
+    if (target?.gesture === 'promote') void queryClient.invalidateQueries({ queryKey: [LEG_INVENTORY_KEY] });
     setChoosing(null);
     setEditing(null);
     onChanged(target?.gesture !== 'link');
@@ -143,14 +166,17 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
   // An empty cell takes the status of the configuration chosen: read again with the preview, it must still be offered.
   const chosenId = target?.gesture === 'attach' && !target.cell.usage && command?.operation === 'attach_binding' ? command.shared_config_id : null;
   const choiceGone = !!chosenId && !choices.query.isFetching && !!choices.query.data && !choices.configurations.some((row) => row.id === chosenId);
-  const gone = !!change.errorCode && GONE.includes(change.errorCode);
+  const gone = change.open && !!change.errorCode && GONE.includes(change.errorCode);
+  const promoting = target?.gesture === 'promote';
+  const refused = promoting && change.open && (change.changed || !!change.error || change.blockers.length > 0);
+  const refusedPreview = refused ? change.preview?.fingerprint : null;
   const changed = React.useRef(onChanged);
   React.useEffect(() => { changed.current = onChanged; });
   React.useEffect(() => {
-    if (!gone) return;
+    if (!gone && !refused) return;
     void queryClient.invalidateQueries({ queryKey: [SHARED_LEGS_KEY] });
-    changed.current(false);
-  }, [gone, queryClient]);
+    changed.current(refused);
+  }, [gone, refused, refusedPreview, queryClient]);
   // A configuration gone from the choices: the interface is read again, once per preview.
   const missed = React.useRef<string | null>(null);
   React.useEffect(() => {
@@ -160,20 +186,31 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
   }, [choiceGone, chosenId]);
   // A refusal in the screen's words: what changed meanwhile, a choice gone, else the common sentence; never the server's text.
   const errorText = !change.errorCode ? change.error : GONE.includes(change.errorCode) ? t(`it:${base}.changedMeanwhile`)
+    : promoting && ['MODULE_RIGHT_REQUIRED', 'BUSINESS_CONTRIBUTOR_NO_ACCESS', 'BUSINESS_CONTRIBUTOR_SCOPE'].includes(change.errorCode)
+      ? t(`it:${own}.promote.refused`)
     : CHOICE_GONE[change.errorCode] ? t(`it:${own}.${CHOICE_GONE[change.errorCode]}`) : t('it:components.interfaceChanges.failed');
   // Its confirmation waits for the reads that name the preview: the scope, the configuration chosen.
-  const scopeReads = useScopeReads(data?.id ?? '', target?.cell.leg.shared_leg_id ?? null, !!target && target.gesture !== 'attach');
-  const scoped = gateOnScope({ ...change, error: errorText }, scopeReads.state);
+  const scopeReads = useScopeReads(data?.id ?? '', target?.cell.leg.shared_leg_id ?? null, !!target && target.gesture !== 'attach' && !promoting);
+  const promotion = usePromotion(promoting && change.open && !errorText && !change.blockers.length ? change.preview : null);
+  const scoped = gateOnScope({ ...change, error: errorText, preview: promoting && errorText ? null : change.preview },
+    promoting ? promotion.state : scopeReads.state);
   const shownChange = !chosenId || !change.preview ? scoped
     : choiceGone ? { ...scoped, blockers: [...scoped.blockers, { code: CONFIGURATION_GONE, message: '', params: {} }] }
       : choices.query.isError ? { ...scoped, blockers: [...scoped.blockers, { code: 'CONFIGURATIONS_UNREAD', message: '', params: {} }] }
         : choices.query.isFetching || !choices.query.data ? { ...scoped, loading: true } : scoped;
   const attached = target?.gesture === 'attach' && target.cell.usage ? change.preview?.losses[0] : undefined;
+  // A link preview names the chosen connection outside the list that granted the read.
+  const forgetLink = React.useCallback(() => {
+    if (target?.gesture !== 'link') return;
+    setTarget(null);
+    change.close();
+  }, [target, change.close]);
+  React.useLayoutEffect(() => { if (!data) forgetLink(); }, [data, forgetLink]);
   const privateLinks = useBindingLinks(attached?.connection_ids?.length ? target!.cell.usage!.id : null);
   const instances = data?.instances ?? [];
   const current = { id: data?.id ?? '', interface_reference: data?.interface_reference ?? null, name: data?.name ?? '' };
   const roleLabel = (role: string) => getRoleLabel(t, role, data?.source_application_name, data?.target_application_name);
-  const cellName = (cell: Cell) => `${legTypeLabel(t, cell.leg.leg_type)} · ${instanceLabel(t, cell.instance, instances)}`;
+  const cellName = (cell: Cell, all = instances) => `${legTypeLabel(t, cell.leg.leg_type)} · ${instanceLabel(t, cell.instance, all)}`;
 
   // Every deployment the reads name: the usages, the cell's choices, those just chosen in the editor.
   const ends = new Map<string, BindingEnd>();
@@ -222,6 +259,20 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
     const scopeOf = (scope: InterfaceSharingChangePreview['scope'], detail?: (id: string) => string | null) => (
       <SharingScope scope={scope} current={current} sharedLegId={cell.leg.shared_leg_id ?? null} empty={t(`it:${own}.detach.unused`)} detail={detail} />
     );
+    if (target.gesture === 'promote') {
+      if (!promotion.cell) return null;
+      const { data: fresh, instance, leg, usage } = promotion.cell;
+      const count = preview.updates.filter((item) => item.table === 'interface_connection_links').length;
+      const name = instanceTitle(t, instance, fresh.instances);
+      return (
+        <Stack spacing={1}>
+          <Typography sx={lineSx}>{t(`it:${own}.promote.keeps`, { name: leg.shared_leg_name })}</Typography>
+          <Typography sx={lineSx}>{usageText(t, usage)}</Typography>
+          <Typography sx={lineSx}>{t(`it:${own}.promote.links`, { count })}</Typography>
+          <ScopeList empty="" groups={[{ id: fresh.id, label: words.interfaceLabel(fresh), instances: [words.instanceLabel(name, instance.environment)] }]} />
+        </Stack>
+      );
+    }
     if (target.gesture === 'attach') {
       const rows = preview.differences.filter((row) => row.table === 'interface_bindings');
       const loss = preview.losses[0];
@@ -303,11 +354,22 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
     const usage = cell.usage;
     const configId = usage?.shared_config_id;
     return {
-      extraActions: data && cell.leg.shared_leg_id && !configId ? (
-        <UseEntry interfaceId={data.id} cell={cell} disabled={saving} onOpen={() => { setSelected(null); setChoosing(cell); }} />
+      extraActions: data && cell.leg.shared_leg_id && !configId ? (dirty: boolean, linking: boolean) => (
+        <Stack spacing={0.75}>
+          <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center">
+            <UseEntry interfaceId={data.id} cell={cell} disabled={saving || dirty || linking} onOpen={() => { setSelected(null); setChoosing(cell); }} />
+            {usage && (
+              <Button variant="action" disabled={saving || dirty || linking}
+                onClick={() => start('promote', cell, { operation: 'promote_binding', interface_binding_id: usage.id })}>
+                {t(`it:${own}.promote.title`)}
+              </Button>
+            )}
+          </Stack>
+          {dirty && <Typography sx={noteSx}>{t(`it:${own}.promote.saveFirst`)}</Typography>}
+        </Stack>
       ) : undefined,
       extraContent: usage && configId ? (
-        <SharedConfigLinks bindingId={usage.id}
+        <SharedConfigLinks bindingId={usage.id} onAccessLost={forgetLink}
           onAdd={(option) => start('link', cell, { operation: 'create_shared_link', shared_config_id: configId, connection_id: option.id }, { name: option.name })}
           onRemove={(link) => start('link', cell, { operation: 'delete_shared_link', interface_connection_link_id: link.id }, { name: link.connection.name })} />
       ) : undefined,
@@ -329,9 +391,9 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
     ? { operation: 'attach_binding', shared_config_id: id, interface_binding_id: cell.usage.id }
     : { operation: 'attach_binding', shared_config_id: id, interface_instance_id: cell.instance.id, interface_leg_id: cell.leg.id });
   const operation = command?.operation;
-  const title = target?.gesture === 'attach' ? t(`it:${own}.use`) : target?.gesture === 'detach' ? t(`it:${own}.makeIndependent`)
+  const title = promoting ? t(`it:${own}.promote.title`) : target?.gesture === 'attach' ? t(`it:${own}.use`) : target?.gesture === 'detach' ? t(`it:${own}.makeIndependent`)
     : target?.gesture === 'edit' ? words.text('edit.title') : t(`it:${own}.links.${operation === 'create_shared_link' ? 'addTitle' : 'removeTitle'}`);
-  const confirmLabel = target?.gesture === 'attach' ? t(`it:${own}.attach.${target.cell.usage ? 'replace' : 'confirm'}`)
+  const confirmLabel = promoting ? words.text('share.confirm') : target?.gesture === 'attach' ? t(`it:${own}.attach.${target.cell.usage ? 'replace' : 'confirm'}`)
     : target?.gesture === 'detach' ? t(`it:${own}.makeIndependent`) : target?.gesture === 'edit' ? words.text('edit.confirm')
       : t(operation === 'create_shared_link' ? 'common:buttons.add' : 'common:buttons.remove');
   const configName = (cell: Cell) => t(`it:${base}.sharedConfiguration`, { name: cell.usage?.shared_leg_name ?? '' });
@@ -367,7 +429,7 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
         <InterfaceChangeDialog<InterfaceSharingCommand>
           change={shownChange}
           title={title}
-          subtitle={cellName(target.cell)}
+          subtitle={!promoting ? cellName(target.cell) : promotion.cell ? cellName(promotion.cell, promotion.cell.data.instances) : undefined}
           confirmLabel={confirmLabel}
           confirmVariant={operation === 'delete_shared_link' ? 'action-danger' : undefined}
           renderEffects={effects}

@@ -14,7 +14,7 @@ import { InterfacesService } from '../services/interfaces.service';
 import { InterfacesController } from '../interfaces.controller';
 import { applicationAsBefore } from './application-read-before';
 import { seedTenant, setCurrentTenant } from './interface-seed-helpers';
-import { seedMixedEnvironments, seedParallelRelays, seedTwoSites, withMultipleProductions } from './interface-usage-reference';
+import { seedMixedEnvironments, seedParallelRelays, seedTwoSites } from './interface-usage-reference';
 
 const PAGE = { limit: 50, offset: 0 };
 const readerOf = (tenantId: string) =>
@@ -110,7 +110,7 @@ async function sharedExtraction() {
 async function sitesAndRelays() {
   await inRolledBackTransaction(async (runner) => {
     const w = await seedTwoSites(runner);
-    await withMultipleProductions(runner, async () => {
+    {
       await w.addSouth();
       const lab = (await sheet(runner, w.tenantId, w.records)).filter((entry) => entry.id === w.labRoute.id);
       assert.deepEqual(lab.map((e) => [e.interface_instance_id, e.environment, e.deployment?.companies.map((c) => c.name)]),
@@ -137,7 +137,7 @@ async function sitesAndRelays() {
         [w.tenantId, w.labRoute.id, w.hub]);
       assert.deepEqual((await sheet(runner, w.tenantId, w.hub)).filter((e) => e.id === w.labRoute.id)
         .map((e) => e.interface_instance_id), [w.labNorth.id, w.labSouth.id, w.labQa.id]);
-    });
+    }
 
     for (const transfer of [false, true]) {
       const r = await seedParallelRelays(runner, transfer);
@@ -217,13 +217,13 @@ async function historicalParity() {
       source_application_id: w.records, target_application_id: w.lab, integration_route_type: 'via_middleware',
       business_purpose: 'Unbound', data_category: 'operational', lifecycle: 'active' });
     await rows(runner, w.tenantId)('interface_middleware_applications', { interface_id: unbound, application_id: w.hub });
-    await withMultipleProductions(runner, async () => {
+    {
       await w.addSouth();
       await same(w.tenantId, [w.records, w.lab, w.pharmacy, w.hub]);
       const entry = (await sheet(runner, w.tenantId, w.records)).filter((e) => e.id === unbound);
       assert.deepEqual(entry.map((e) => [e.interface_instance_id, e.environment, e.deployment, e.roles]), [[null, null, null, []]]);
       assert.equal((await sheet(runner, w.tenantId, w.records, { environment: 'prod' })).some((e) => e.id === unbound), false);
-    });
+    }
     const r = await seedParallelRelays(runner);
     await same(r.tenantId, [r.tool, r.a, r.b]);
     assert.ok((await sheet(runner, r.tenantId, r.a)).every((e) => e.integration_tools.map((t) => t.id).join() === r.tool));

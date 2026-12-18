@@ -8,7 +8,7 @@ export type UsageDeployment = DeploymentLabelPieces & { id: string; application_
 /** One usage (binding) of `GET /interfaces/:id?include=instances`, the fields the screen reads (its values are the effective ones). */
 export type InstanceUsage = InterfaceBindingValues & {
   id: string;
-  interface_instance_id: string | null;
+  interface_instance_id: string;
   interface_leg_id: string | null;
   environment: string;
   status: string | null;
@@ -47,7 +47,6 @@ export type InterfaceInstanceRow = {
 export type InterfaceInstancesRead = InterfaceDetail & {
   legs: Array<InterfaceLeg & { provenance?: 'shared' | 'private'; shared_leg_id?: string | null; shared_leg_name?: string | null }>;
   instances: InterfaceInstanceRow[];
-  unassigned_bindings: InstanceUsage[];
 };
 
 /** One end of a binding, named: its deployment and the name of its application. */

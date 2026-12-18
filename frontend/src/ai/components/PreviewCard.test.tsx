@@ -99,6 +99,17 @@ describe('PreviewCard in French', () => {
     await i18n.changeLanguage('en');
   });
 
+  it('shows the server explanation without controls or links on a read-only pending card', () => {
+    const summary = 'Vous n’avez plus accès à toutes les données de cette carte.';
+    renderCard(preview({
+      target: { entity_type: 'interfaces', entity_id: null, ref: null, title: null },
+      summary, actions: [], requires_confirmation: false,
+    }));
+    expect(screen.getByText(summary)).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('opens the exact pending roadmap in another tab without approving it', () => {
     const page_url = '/portfolio/planning?view=board#simulation=test-token';
     renderCard(preview({

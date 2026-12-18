@@ -15,11 +15,11 @@ import { Location } from '../../locations/location.entity';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { Tenant } from '../../tenants/tenant.entity';
 import { AppInstancesService, companySetKey, DEPLOYMENT_NAME_MAX, type DeploymentRead } from '../app-instances.service';
+import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 // The companies and the name of a deployment, through `AppInstancesService` and the writers around
 // it: one deployment per environment, set of companies and name; companies among the application's;
-// a deployment never shared by accident; its bindings follow its environment, never apart from their
-// other end; its companies and name
+// a deployment never shared by accident; a new environment requires a preview; its companies and name
 // in the application's history; a company it names leaves the application only through the guided
 // removal (a write without its preview is refused) and is a usage of the company; a new version keeps them, or makes them shared.
 
@@ -152,7 +152,7 @@ async function testUpdateCompaniesAndShared() {
   });
 }
 
-async function testEnvironmentChangeMovesBindings() {
+async function testEnvironmentChangeNeedsPreview() {
   await inRolledBackTransaction(async (runner) => {
     const w = await seed(runner, 'dep-env');
     const one = async (text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
@@ -170,14 +170,14 @@ async function testEnvironmentChangeMovesBindings() {
       [w.tenantId, intf],
     );
     const binding = await one(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-       VALUES ($1, $2, $3, 'prod', $4, $5) RETURNING id`,
-      [w.tenantId, intf, leg, prod.id, target.id],
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+       VALUES ($1, $2, $3, 'prod', $4, $5, $6) RETURNING id`,
+      [w.tenantId, intf, leg, prod.id, target.id, await interfaceInstanceOf(runner, w.tenantId, intf, 'prod')],
     );
-    // qa already holds the same set: the move is refused before anything moves.
-    await refused(runner, () => w.svc.instances.update(prod.id, { environment: 'qa' }, null, w.opts), 409, 'deployment_environment_taken');
-    // Its binding's other end stays in production: refused, as the writers of a binding refuse two environments.
-    await refused(runner, () => w.svc.instances.update(prod.id, { environment: 'test' }, null, w.opts), 409, 'deployment_binding_environment_mismatch');
+    // A PATCH never moves a deployment, even to an environment that already holds the same set.
+    for (const environment of ['qa', 'test']) {
+      await refused(runner, () => w.svc.instances.update(prod.id, { environment }, null, w.opts), 409, 'deployment_environment_preview_required');
+    }
     const [unmoved] = await runner.query(`SELECT environment FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [w.tenantId, binding]);
     assert.equal(unmoved.environment, 'prod', 'nothing moved');
     // The other end moved first (a binding left across two environments): the move needs a preview, the binding stays.
@@ -190,7 +190,7 @@ async function testEnvironmentChangeMovesBindings() {
       [w.tenantId, binding],
     );
     assert.equal(n, 0, 'no audit row of the binding');
-    // Another binding of the leg already in the next environment: refused. A relay step (both ends on one deployment) is what a move carries.
+    // An occupied relay step at the destination does not bypass the preview either.
     const relay = await one(
       `INSERT INTO interfaces (tenant_id, name, interface_reference, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
        VALUES ($1, 'Relay', 'INT-2', 'Purpose', $2, $3, 'master_data', 'via_middleware', 'active') RETURNING id`,
@@ -205,11 +205,12 @@ async function testEnvironmentChangeMovesBindings() {
     const hubProd = await w.svc.instances.create(w.other, { environment: 'prod', name: 'Hub' }, null, w.opts);
     const hubDev = await w.svc.instances.create(w.other, { environment: 'dev', name: 'Second' }, null, w.opts);
     await runner.query(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-       VALUES ($1, $2, $3, 'prod', $4, $4), ($1, $2, $3, 'dev', $5, $5)`,
-      [w.tenantId, relay, step, hubProd.id, hubDev.id],
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+       VALUES ($1, $2, $3, 'prod', $4, $4, $6), ($1, $2, $3, 'dev', $5, $5, $7)`,
+      [w.tenantId, relay, step, hubProd.id, hubDev.id,
+        await interfaceInstanceOf(runner, w.tenantId, relay, 'prod'), await interfaceInstanceOf(runner, w.tenantId, relay, 'dev')],
     );
-    await refused(runner, () => w.svc.instances.update(hubProd.id, { environment: 'dev' }, null, w.opts), 409, 'deployment_binding_environment_taken');
+    await refused(runner, () => w.svc.instances.update(hubProd.id, { environment: 'dev' }, null, w.opts), 409, 'deployment_environment_preview_required');
   });
 }
 
@@ -286,7 +287,7 @@ runSpecs('deployment-companies.integration.spec', [
   ['create, read and one deployment per environment, companies and name', testCreateReadAndUniqueness],
   ['a hundred companies, and the bound of a name', testHundredCompaniesAndLongNames],
   ['update of the companies, never shared by accident', testUpdateCompaniesAndShared],
-  ['a change of environment moves the bindings, never apart from their other end', testEnvironmentChangeMovesBindings],
+  ['a change of environment always requires a preview, even for an occupied destination', testEnvironmentChangeNeedsPreview],
   ['companies and name in the application history', testHistoryReadsCompaniesAndName],
   ['a company named by a deployment leaves only through the guided removal', testCompanyNamedByADeploymentStays],
   ['a new version keeps the companies or shares the deployments', testNewVersionKeepsOrSharesDeployments],

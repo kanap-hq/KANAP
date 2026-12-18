@@ -18,11 +18,11 @@ import { followConnectionRiskModes } from './connection-link-effects';
 import { normalizeBindingText } from './interface-bindings.service';
 import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
 import {
-  PATH_MESSAGES, assertInterfaceWriter, bindingNotFound, bindingValues, instanceNotFound, interfaceNotFound, invalid,
-  normalizeObject, notFound, refusalKeys, ruleBlockers, stable, type BindingRow, type InterfaceChangeBlocker, type Shape,
+  assertInterfaceWriter, bindingNotFound, bindingValues, instanceNotFound, interfaceNotFound, invalid,
+  normalizeObject, notFound, ruleBlockers, stable, type BindingRow, type InterfaceChangeBlocker, type Shape,
 } from './interface-instance-commands.service';
 import {
-  checkInterfacePath, environmentGaps, interfaceChangeFingerprint,
+  PATH_MESSAGES, checkInterfacePath, refusalKeys, environmentGaps, interfaceChangeFingerprint,
   type EnvironmentGap, type PathBinding, type PathDeployment, type PathInterface, type PathState,
 } from './interface-path-rule';
 import {
@@ -54,6 +54,7 @@ export type InterfaceSharingCommand =
   | { operation: 'promote_leg'; interface_leg_id: string; name?: string | null; binding_ids?: string[] }
   | { operation: 'attach_leg'; interface_leg_id: string; shared_leg_id: string }
   | { operation: 'attach_binding'; shared_config_id: string; interface_binding_id?: string; interface_instance_id?: string; interface_leg_id?: string }
+  | { operation: 'promote_binding'; interface_binding_id: string }
   | { operation: 'detach_binding'; interface_binding_id: string }
   | { operation: 'detach_leg'; interface_leg_id: string }
   | { operation: 'delete_shared_config'; shared_config_id: string }
@@ -73,6 +74,7 @@ const SHAPES: Record<Operation, Shape> = {
   promote_leg: [['interface_leg_id'], ['name', 'binding_ids']],
   attach_leg: [['interface_leg_id', 'shared_leg_id'], []],
   attach_binding: [['shared_config_id'], ['interface_binding_id', 'interface_instance_id', 'interface_leg_id']],
+  promote_binding: [['interface_binding_id'], []],
   detach_binding: [['interface_binding_id'], []],
   detach_leg: [['interface_leg_id'], []],
   delete_shared_config: [['shared_config_id'], []],
@@ -305,7 +307,9 @@ export class InterfaceSharingCommandsService {
       blockers: plan.blockers,
       requires_confirmation: plan.confirm,
       fingerprint: interfaceChangeFingerprint({
-        tenant_id: tenantId, user_id: actor.userId, operation: stable(command),
+        tenant_id: tenantId, user_id: actor.userId, operation: stable(command.operation === 'promote_binding'
+          ? { command, binding: plan.bindings[0]?.before, links: plan.links.moved.map(({ before }) => before) }
+          : command),
         usages: [
           ...plan.legs.map(({ before }) => before),
           ...state.legs.filter((leg) => leg.shared_leg_id && plan.scope.definitions.includes(leg.shared_leg_id)),
@@ -352,6 +356,13 @@ export class InterfaceSharingCommandsService {
         const start = command.interface_binding_id ? await binding(command.interface_binding_id)
           : await one('SELECT interface_id FROM interface_instances WHERE tenant_id = $1 AND id = $2', command.interface_instance_id!, instanceNotFound);
         return of(start.interface_id, [], [command.shared_config_id]);
+      }
+      case 'promote_binding': {
+        // A private binding has no shared_leg_id of its own. Lock the definition of its leg.
+        const row = await one(`SELECT b.interface_id, l.shared_leg_id FROM interface_bindings b
+          JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.interface_id = b.interface_id AND l.id = b.interface_leg_id
+          WHERE b.tenant_id = $1 AND b.id = $2`, command.interface_binding_id, bindingNotFound);
+        return of(row.interface_id, [row.shared_leg_id], []);
       }
       case 'detach_binding': {
         const row = await binding(command.interface_binding_id);
@@ -471,12 +482,7 @@ export class InterfaceSharingCommandsService {
     });
     const intf = () => state.interfaces.get(start!) ?? (() => { throw interfaceNotFound(); })();
     const legOf = (id: string) => state.legs.find((leg) => leg.id === id && leg.interface_id === start) ?? (() => { throw legNotFound(); })();
-    const bindingOf = (id: string) => {
-      const row = state.bindings.find((binding) => binding.id === id) ?? (() => { throw bindingNotFound(); })();
-      // An older writer's row not yet given its parent: its write is still under way.
-      if (!row.interface_instance_id) throw retry();
-      return row;
-    };
+    const bindingOf = (id: string) => state.bindings.find((binding) => binding.id === id) ?? (() => { throw bindingNotFound(); })();
     const configurationOf = (id: string) => state.configurations.get(id) ?? (() => { throw configurationNotFound(); })();
     const definitionRow = (id: string) => state.definitions.get(id) ?? (() => { throw definitionNotFound(); })();
     const linksOf = (owner: 'interface_binding_id' | 'shared_config_id', id: string) => state.links.filter((link) => link[owner] === id);
@@ -513,6 +519,15 @@ export class InterfaceSharingCommandsService {
       ...row, ...valuesOf(config), shared_config_id: config.id, shared_leg_id: config.shared_leg_id,
       source_instance_id: config.source_instance_id, target_instance_id: config.target_instance_id,
     });
+    const promote = (row: BindingRow, definition: DefinitionRow) => {
+      // The configuration takes the binding's values and status; its links change owner.
+      const config: ConfigRow = { ...valuesOf(row as Values), id: fresh(`new:${row.id}`), shared_leg_id: definition.id,
+        source_instance_id: row.source_instance_id, target_instance_id: row.target_instance_id };
+      plan.configs.push(config);
+      plan.bindings.push({ before: row, after: shared(row, config) });
+      plan.links.moved.push(...linksOf('interface_binding_id', row.id).map((link) => ({ before: link, after: { ...link, interface_binding_id: null, shared_config_id: config.id } })));
+      return config;
+    };
     const usersOf = (definitionId: string) => state.legs.filter((leg) => leg.shared_leg_id === definitionId);
 
     switch (command.operation) {
@@ -576,15 +591,21 @@ export class InterfaceSharingCommandsService {
         plan.blockers.push(...checkLegDefinition({ intf: owner, leg, definition, cells: cells.map(pathOf) }).refusals.map(sharingBlocker));
         for (const id of command.binding_ids ?? []) {
           const row = cells.find((cell) => cell.id === id) ?? (() => { throw bindingNotFound(); })();
-          if (!row.interface_instance_id) throw retry();
-          // The configuration takes the binding's values and status; its links change owner.
-          const config: ConfigRow = { ...valuesOf(row as Values), id: fresh(`new:${row.id}`), shared_leg_id: definition.id,
-            source_instance_id: row.source_instance_id, target_instance_id: row.target_instance_id };
-          plan.configs.push(config);
-          plan.bindings.push({ before: row, after: shared(row, config) });
-          plan.links.moved.push(...linksOf('interface_binding_id', row.id).map((link) => ({ before: link, after: { ...link, interface_binding_id: null, shared_config_id: config.id } })));
+          promote(row, definition);
         }
         plan.scope.instances.push(...instancesOf(owner.id));
+        return plan;
+      }
+      case 'promote_binding': {
+        const row = bindingOf(command.interface_binding_id);
+        const leg = legOf(row.interface_leg_id);
+        plan.scope.instances.push(row.interface_instance_id!);
+        if (row.shared_config_id) return { ...plan, blockers: [blocker('INTERFACE_SHARING_BINDING_SHARED', 'This binding already uses a shared configuration. Make it independent first.')] };
+        if (!leg.shared_leg_id) return { ...plan, blockers: [blocker('INTERFACE_SHARING_LEG_PRIVATE', 'This step does not use a shared leg.')] };
+        const definition = state.definitions.get(leg.shared_leg_id) ?? (() => { throw retry(); })();
+        const config = promote(row, definition);
+        plan.blockers.push(...checkCellConfiguration({ definition, configuration: sharing(config), cell: null }).refusals.map(sharingBlocker));
+        plan.confirm = true;
         return plan;
       }
       case 'attach_leg': {
@@ -629,10 +650,6 @@ export class InterfaceSharingCommandsService {
         const before = { environment: instance.environment, bindings: steps.map(pathOf) };
         const next = { environment: instance.environment, bindings: [...steps.filter((cell) => cell.id !== base.id), after].map(pathOf) };
         plan.blockers.push(...pathBlockers(owner, before, next));
-        if (!row && state.bindings.some((cell) => cell.interface_leg_id === leg.id && cell.environment === instance.environment && cell.interface_instance_id !== instance.id)) {
-          const [present] = await mg.query(`SELECT 1 FROM pg_constraint WHERE conrelid = 'interface_bindings'::regclass AND conname = 'uq_interface_binding_env_leg'`);
-          if (present) plan.blockers.push(blocker('INTERFACE_BINDING_TAKEN', 'Binding already exists for this leg and environment', { binding: 'new', environment: instance.environment }));
-        }
         // Rule I3 with the instance's restriction, as on a binding the flow commands create.
         const key = plan.keys.get(base.id) ?? base.id;
         plan.blockers.push(...await ruleBlockers(mg, tenantId, {
@@ -738,7 +755,6 @@ export class InterfaceSharingCommandsService {
         plan.blockers.push(...checkCellConfiguration({ definition, configuration: sharing(after), cell: null }).refusals.map(sharingBlocker));
         const users = state.bindings.filter((row) => row.shared_config_id === before.id);
         for (const row of users) {
-          if (!row.interface_instance_id) throw retry();
           plan.bindings.push({ before: { ...row, ...valuesOf(before) }, after: { ...row, ...valuesOf(after), source_instance_id: after.source_instance_id, target_instance_id: after.target_instance_id } });
           plan.differences.push(...fields.map((field) => ({ table: 'interface_bindings' as const, id: row.id, field, before: before[field] ?? null, after: after[field] ?? null })));
         }

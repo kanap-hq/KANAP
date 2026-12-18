@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -11,7 +11,7 @@ import ApplicationWorkspacePage, { OperationsTab, OverviewTab } from './Applicat
 import type { ReachVulnerabilities } from './workspace/ReachVulnerabilitiesSection';
 import { TITLE_FIELD } from '../../test/titleField';
 
-const features = vi.hoisted(() => ({ vulnerabilityFeed: true, interfaceTargetModel: false }));
+const features = vi.hoisted(() => ({ vulnerabilityFeed: true }));
 
 const translation = {
   t: (key: string, opts?: Record<string, unknown>) => {
@@ -139,7 +139,6 @@ beforeEach(() => {
   mocked.get.mockReset();
   mocked.post.mockReset();
   features.vulnerabilityFeed = true;
-  features.interfaceTargetModel = false;
   appNav.value = { total: 0, index: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null };
   enumOptions.byField.accessMethod = [];
   auth.hasLevel = () => true;
@@ -302,6 +301,7 @@ describe('Application workspace vulnerabilities', () => {
     vulnerabilities: ReachVulnerabilities | (() => Promise<unknown>) = reach,
     application: (() => Promise<unknown>) | null = null,
     interfaces: unknown[] | (() => Promise<unknown>) = [],
+    cachedInterfaces?: unknown[],
   ) {
     mocked.get.mockImplementation(async (called: string) => {
       // An application read by its uuid answers as the fixture's.
@@ -318,6 +318,10 @@ describe('Application workspace vulnerabilities', () => {
       throw new Error(`unexpected GET ${url}`);
     });
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    if (cachedInterfaces) {
+      client.setQueryData(['application-workspace', 'APP-1'], { ...APP, id: appUuid });
+      client.setQueryData(['application-workspace-interfaces', appUuid, 'usages'], cachedInterfaces);
+    }
     render(
       <QueryClientProvider client={client}>
         <ThemeProvider theme={createAppTheme('light')}>
@@ -354,6 +358,7 @@ describe('Application workspace vulnerabilities', () => {
   it('opens an interface and its counterpart through real links, and does not name the open application as its middleware', async () => {
     const base = {
       environment: 'prod', source_application_id: 'app-1', source_application_name: 'Billing',
+      interface_instance_id: 'instance', roles: ['source'], deployment: { id: 'd', environment: 'prod', companies: [], shared: true, alone: true },
       target_application_id: 'app-2', target_application_name: 'ERP', via_middleware: true,
     };
     renderPage('/it/applications/app-1/interfaces', reach, null, [
@@ -361,12 +366,12 @@ describe('Application workspace vulnerabilities', () => {
       { ...base, id: 'int-2', name: 'Invoices', interface_reference: 'INT-2', middleware_application_ids: ['app-1', 'mw-1'], middleware_application_names: ['Billing', 'Hub'] },
     ]);
     const orders = await screen.findByRole('link', { name: /Orders/ });
-    expect(orders.getAttribute('href')).toBe('/it/interfaces/INT-1/overview');
+    expect(orders.getAttribute('href')).toBe('/it/interfaces/INT-1/environments');
     // The counterpart opens by its reference, by its id only when it has none.
     expect(screen.getAllByRole('link', { name: 'ERP' }).map((link) => link.getAttribute('href'))).toEqual(['/it/applications/APP-2/overview', '/it/applications/app-2/overview']);
     expect(screen.getByText('workspace.application.interfaces.viaNames(names=Hub)')).toBeInTheDocument();
     expect(screen.queryByText(/names=Billing/)).toBeNull();
-    expect(screen.getByText('enums.environment.prod')).toBeInTheDocument();
+    expect(screen.getAllByText('enums.environment.prod')[0]).toBeInTheDocument();
   });
 
   it('opens a connected application of the overview by its reference, by its id when it has none', async () => {
@@ -395,31 +400,44 @@ describe('Application workspace vulnerabilities', () => {
     expect(calls).toBe(2);
   });
 
+  it('hides previously displayed interfaces and their count after access is refused', async () => {
+    let allowed = true;
+    renderPage('/it/applications/app-1/interfaces', reach, null, async () => {
+      if (!allowed) throw { response: { status: 403 } };
+      return { data: { items: [{ id: 'int-1', name: 'Orders', interface_reference: 'INT-1', source_application_id: 'app-1' }] } };
+    });
+    expect(await screen.findByRole('link', { name: /Orders/ })).toBeInTheDocument();
+    allowed = false;
+    await act(async () => { await client.invalidateQueries({ queryKey: ['application-workspace-interfaces', 'app-1'] }); });
+    expect(await screen.findByText('workspace.application.interfaces.instances.withheld')).toBeInTheDocument();
+    expect(screen.queryByText('Orders')).toBeNull();
+    expect(screen.getByRole('tab', { name: /workspace\.application\.tabs\.interfaces/ }).textContent).not.toMatch(/1$/);
+  });
+
   it('counts distinct interfaces and lists the unbound ones last, without environment', async () => {
     const row = (id: string, name: string, environment: string | null) => ({
       id, name, environment, interface_reference: id.toUpperCase(), via_middleware: false,
+      interface_instance_id: environment && id + '-' + environment, roles: environment ? ['source'] : [],
+      deployment: environment ? { id: environment, environment, companies: [], shared: true, alone: true } : null,
       source_application_id: 'app-1', source_application_name: 'Billing', target_application_id: 'app-2', target_application_name: 'ERP',
     });
     renderPage('/it/applications/app-1/interfaces', reach, null, [
       row('int-1', 'Orders', 'prod'), row('int-1', 'Orders', 'test'), row('int-2', 'Invoices', null),
     ]);
-    const unbound = await screen.findByText('workspace.application.interfaces.unbound');
-    expect(screen.getByText('workspace.application.interfaces.unboundHint')).toBeInTheDocument();
-    const test = screen.getByText('enums.environment.test');
-    expect(screen.getByText('enums.environment.prod').compareDocumentPosition(test) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const unbound = await screen.findByText('workspace.application.interfaces.instances.noBindingHere');
+    const test = screen.getAllByText('enums.environment.test')[0];
+    expect(screen.getAllByText('enums.environment.prod')[0].compareDocumentPosition(test) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(test.compareDocumentPosition(unbound) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByText('Orders')).toHaveLength(2);
     expect(screen.getAllByText('Invoices')).toHaveLength(1);
     const tab = screen.getByRole('tab', { name: /workspace\.application\.tabs\.interfaces/ });
     expect(tab.textContent).toMatch(/2$/);
-    // The interface model closed: the same call, under the same key, opening the interface on its overview.
-    expect(interfaceCalls()).toEqual([['/interfaces/by-application/app-1']]);
-    expect(interfaceKeys()).toEqual([['application-workspace-interfaces', 'app-1']]);
-    expect(screen.getAllByRole('link', { name: /Orders/ })[0].getAttribute('href')).toBe('/it/interfaces/INT-1/overview');
+    expect(interfaceCalls()).toEqual([['/interfaces/by-application/app-1', { params: { view: 'usages' }, signal: expect.any(AbortSignal) }]]);
+    expect(interfaceKeys()).toEqual([['application-workspace-interfaces', 'app-1', 'usages']]);
+    expect(screen.getAllByRole('link', { name: /Orders/ })[0].getAttribute('href')).toBe('/it/interfaces/INT-1/environments');
   });
 
-  it('on the interface model, reads one row per instance and deployment, counts interfaces and opens their environments', async () => {
-    features.interfaceTargetModel = true;
+  it('reads one row per instance and deployment, counts interfaces and opens their environments', async () => {
     appUuid = '5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e';
     const erp = '6c7d8e9f-0a1b-4c2d-9e3f-4a5b6c7d8e9f';
     const deployment = { id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', application_id: appUuid, environment: 'prod', name: null, companies: [], shared: true, alone: true };
@@ -440,7 +458,7 @@ describe('Application workspace vulnerabilities', () => {
     expect(await screen.findByText('Nord')).toBeInTheDocument();
     expect(screen.getByText('Sud')).toBeInTheDocument();
     expect(screen.getByText('workspace.application.interfaces.instances.noBindingHere')).toBeInTheDocument();
-    expect(interfaceCalls()).toEqual([[`/interfaces/by-application/${appUuid}`, { params: { view: 'usages' } }]]);
+    expect(interfaceCalls()).toEqual([[`/interfaces/by-application/${appUuid}`, { params: { view: 'usages' }, signal: expect.any(AbortSignal) }]]);
     expect(interfaceKeys(appUuid)).toEqual([['application-workspace-interfaces', appUuid, 'usages']]);
     const tab = screen.getByRole('tab', { name: /workspace\.application\.tabs\.interfaces/ });
     expect(tab.textContent).toMatch(/2$/);
@@ -463,33 +481,33 @@ describe('Application workspace vulnerabilities', () => {
       interface_instance_id: null, interface_instance_name: null, environment: null, deployment: null, roles: [], integration_tools: [],
     }];
 
-    it('does not exist while the interface model is closed: its address opens the overview and nothing more is read', async () => {
+    it.each([false, true])('keeps the direct address while checking the middleware, warm cache %s', async (warm) => {
       appUuid = eai;
-      renderPage(`/it/applications/${eai}/legs`, reach, async () => ({ data: { ...APP, id: eai, etl_enabled: true } }), routed());
-      expect(await screen.findByRole('tab', { name: /workspace\.application\.tabs\.overview/, selected: true })).toBeInTheDocument();
+      let finish!: (value: unknown) => void;
+      const pending = new Promise((resolve) => { finish = resolve; });
+      const path = warm ? '/it/applications/APP-1/legs' : `/it/applications/${eai}/legs`;
+      renderPage(path, reach, async () => ({ data: { ...APP, id: eai } }), () => pending, warm ? routed() : undefined);
       await waitFor(() => expect(interfaceCalls()).toHaveLength(1));
+      await act(async () => {});
       expect(legsTab()).toBeNull();
+      expect(screen.getByTestId('location').firstChild?.textContent).toBe(path);
+      expect(screen.getByRole('tab', { selected: true })).toBeInTheDocument();
       expect(inventoryCalls()).toEqual([]);
-      expect(interfaceCalls()).toEqual([[`/interfaces/by-application/${eai}`]]);
-      expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.replace(/\d+$/, ''))).toEqual([
-        'workspace.application.tabs.overview', 'workspace.application.tabs.deployments', 'workspace.application.tabs.interfaces',
-        'workspace.application.tabs.operations', 'workspace.application.tabs.compliance', 'workspace.application.tabs.relations',
-        'workspace.application.tabs.history',
-      ]);
+      finish({ data: { items: routed() } });
+      expect(await screen.findByRole('tab', { name: /workspace\.application\.tabs\.legs/, selected: true })).toBeInTheDocument();
+      await waitFor(() => expect(inventoryCalls()).toHaveLength(1));
     });
 
     it('shows for an application an interface names as its middleware, without the ETL flag, and reads its inventory', async () => {
-      features.interfaceTargetModel = true;
       appUuid = eai;
       renderPage(`/it/applications/${eai}/legs`, reach, async () => ({ data: { ...APP, id: eai } }), routed());
       expect(await screen.findByRole('tab', { name: /workspace\.application\.tabs\.legs/, selected: true })).toBeInTheDocument();
       await waitFor(() => expect(inventoryCalls()).toHaveLength(1));
-      expect(inventoryCalls()[0][1]).toEqual({ params: { middleware_application_id: eai, limit: 50, offset: 0 } });
+      expect(inventoryCalls()[0][1]).toEqual({ signal: expect.any(AbortSignal), params: { middleware_application_id: eai, limit: 50, offset: 0 } });
       expect(await screen.findByText('workspace.application.legs.empty')).toBeInTheDocument();
     });
 
     it('shows for an application that a usage crosses as middleware, though no interface declares it', async () => {
-      features.interfaceTargetModel = true;
       appUuid = eai;
       const [row] = routed();
       renderPage(`/it/applications/${eai}/interfaces`, reach, async () => ({ data: { ...APP, id: eai } }), [{
@@ -503,7 +521,6 @@ describe('Application workspace vulnerabilities', () => {
     });
 
     it('keeps the tab on its address when the interfaces cannot be read, and lets the inventory answer', async () => {
-      features.interfaceTargetModel = true;
       appUuid = eai;
       renderPage(`/it/applications/${eai}/legs`, reach, async () => ({ data: { ...APP, id: eai } }), async () => { throw new Error('boom'); });
       expect(await screen.findByRole('tab', { name: /workspace\.application\.tabs\.legs/, selected: true })).toBeInTheDocument();
@@ -512,7 +529,6 @@ describe('Application workspace vulnerabilities', () => {
     });
 
     it('keeps its search and page on its own tab: not on another tab, another application or the list', async () => {
-      features.interfaceTargetModel = true;
       appUuid = eai;
       appNav.value = { total: 2, index: 0, hasPrev: false, hasNext: true, prevId: null, nextId: 'APP-9' };
       renderPage(`/it/applications/${eai}/legs?q=billing&legs_q=mouv&legs_side=source&legs_page=2`, reach,
@@ -538,7 +554,6 @@ describe('Application workspace vulnerabilities', () => {
     });
 
     it('is absent for an ordinary application, whose Legs address opens the overview', async () => {
-      features.interfaceTargetModel = true;
       appUuid = eai;
       renderPage(`/it/applications/${eai}/legs`, reach, async () => ({ data: { ...APP, id: eai } }), []);
       await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(`/it/applications/APP-1-billing/overview`));

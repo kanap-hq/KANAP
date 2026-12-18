@@ -7,6 +7,7 @@ import { bindingsOutOfRule, readRuleWorld } from '../../interface-bindings/bindi
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { Application } from '../application.entity';
 import { ApplicationsOwnersService } from '../services/applications-owners.service';
+import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 // The guided removal of a company from an application is measured on the set the gesture leaves: a
 // company replaced by another in one write (Breizh becoming Cornouaille) narrows the computed
@@ -38,8 +39,9 @@ async function world(runner: QueryRunner, tag: string) {
       `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
        VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', 0) RETURNING id`, [tenantId, intf]);
     const binding = await one(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-       VALUES ($1, $2, $3, 'prod', $4, $5) RETURNING id`, [tenantId, intf, leg, sourceDeployment, targetDeployment]);
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+       VALUES ($1, $2, $3, 'prod', $4, $5, $6) RETURNING id`,
+      [tenantId, intf, leg, sourceDeployment, targetDeployment, await interfaceInstanceOf(runner, tenantId, intf, 'prod')]);
     return { intf, binding };
   };
   const outOfRule = async (intf: string) => [...bindingsOutOfRule(await readRuleWorld(m, tenantId, [intf])).values()].flat().map((side) => side.side);

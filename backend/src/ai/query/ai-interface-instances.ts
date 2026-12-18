@@ -1,6 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { Features } from '../../config/features';
 import {
   interfaceInstanceSelectionSql,
   parseInterfaceInstanceSelection,
@@ -14,7 +13,7 @@ import type { AiPolicyService } from '../ai-policy.service';
 import type { AiFilterRepairSuggestion, AiInvalidFilterValue } from './ai-filter.types';
 import { HALF_INTERFACE_FIELD, INTERFACE_INSTANCE_SELECTION_FIELDS } from './registries/interfaces.registry';
 
-/** What a list of interfaces says of its counters, with the target model on. */
+/** What a list of interfaces says of its counters. */
 export const AI_INTERFACE_LIST_NOTE = 'Per interface, interface_instance_count counts the instances the filters keep, '
   + 'environment_count their distinct attachments (interface_instance_environments) and usage_count their links; '
   + 'shared_leg_count counts the half-interfaces its legs use. An interface without instance has 0 and stays listed '
@@ -36,16 +35,14 @@ export type AiInterfaceTargetRead = {
 };
 
 /**
- * The target projection's read of a list of interfaces: the person's rights as the service checks them, and the
- * instance selection taken out of the adapted filters (one value each). Null with the target model off: the list
- * reads today's projection.
+ * A list of interfaces reads the person's rights as the service checks them and the
+ * instance selection taken out of the adapted filters (one value each).
  */
 export async function aiInterfaceTargetRead(
   context: AiExecutionContextWithManager,
   policy: AiPolicyService | undefined,
   filters: Record<string, any> | undefined,
-): Promise<AiInterfaceTargetRead | null> {
-  if (!Features.INTERFACE_TARGET_MODEL) return null;
+): Promise<AiInterfaceTargetRead> {
   if (!policy) throw new Error('AiPolicyService is needed to read the interface instances.');
   const { rest, selection, sharedLeg, note } = await aiInterfaceInstanceSelection(context, filters);
   const access = await policy.effectiveAccess(context, context.manager);

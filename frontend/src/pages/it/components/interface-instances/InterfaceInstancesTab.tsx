@@ -1,13 +1,11 @@
 import React from 'react';
 import { Alert, Box, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
+import { useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
 import { useTranslation } from 'react-i18next';
 import api from '../../../../api';
-import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import InterfaceInstancesMatrix from './InterfaceInstancesMatrix';
 import InterfaceInstancesRows, { type InstanceRowFilters } from './InterfaceInstancesRows';
-import { usageText } from './labels';
 import type { InterfaceInstancesRead } from './types';
 import { useInstanceGestures } from './useInstanceGestures';
 import { useInterfaceLinks } from './UsageLinks';
@@ -24,14 +22,14 @@ export type InterfaceInstancesTabProps = {
 };
 
 /**
- * The Environments tab of an interface in the instance model: its instances in columns (or in rows),
- * the bindings still to attach to an instance or outside the route, and, for an Applications member,
+ * The Environments tab of an interface: its instances in columns (or in rows),
+ * the bindings outside the current route and, for an Applications member,
  * the gestures on an instance and on its cells. The interface is read again each time the tab opens.
  */
 export default function InterfaceInstancesTab({ interfaceId, canManage, openInstanceId }: InterfaceInstancesTabProps) {
   const { t } = useTranslation(['it', 'common']);
   const base = 'workspace.interface.instances';
-  const read = useQuery({
+  const read = useInterfaceQuery({
     queryKey: ['interface-instances', interfaceId],
     queryFn: async ({ signal }) => (await api.get<InterfaceInstancesRead>(`/interfaces/${interfaceId}`, {
       params: { include: 'instances,legs' }, signal,
@@ -44,7 +42,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
   const [chosenView, setChosenView] = React.useState<'columns' | 'rows' | null>(null);
   const [filters, setFilters] = React.useState<InstanceRowFilters>({ environments: [], companies: [] });
 
-  // A failed read again keeps what is shown, and the windows open on it.
+  // A temporary failure keeps the windows open. A refusal hides the entire tab.
   const error = read.isError ? <Alert severity="error">{getApiErrorMessage(read.error, t, t('messages.loadInterfaceFailed'))}</Alert> : null;
   if (!read.data) return error;
   const data = read.data;
@@ -84,14 +82,6 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
               renderRowAction={gestures.renderRowAction} openedInstanceId={opened} />}
           {outOfRoute > 0 && <Typography sx={{ ...textSx, color: 'kanap.text.secondary' }}>{t(`${base}.outOfRoute`, { count: outOfRoute })}</Typography>}
         </>
-      )}
-      {data.unassigned_bindings.length > 0 && (
-        <Box>
-          <Typography sx={{ ...textSx, fontWeight: 500 }}>{t(`${base}.unassigned`, { count: data.unassigned_bindings.length })}</Typography>
-          <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.5, ...textSx }}>
-            {data.unassigned_bindings.map((usage) => <li key={usage.id}>{`${environmentLabel(t, usage.environment)} · ${usageText(t, usage)}`}</li>)}
-          </Box>
-        </Box>
       )}
       {gestures.dialogs}
     </Box>

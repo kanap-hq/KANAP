@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
@@ -32,7 +33,9 @@ describe('InterfacesPage delete', () => {
   it('asks the check before its confirmation, and lets the bindings option lift the refusal', async () => {
     render(
       <ThemeProvider theme={createAppTheme('light')}>
-        <MemoryRouter><InterfacesPage /></MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter><InterfacesPage /></MemoryRouter>
+        </QueryClientProvider>
       </ThemeProvider>,
     );
     const props = deleteButton.props!;

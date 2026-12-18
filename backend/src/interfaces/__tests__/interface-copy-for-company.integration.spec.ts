@@ -10,6 +10,7 @@ import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
 import { InterfacesCrudService } from '../services/interfaces-crud.service';
+import { interfaceInstanceOf } from './interface-seed-helpers';
 
 /**
  * Duplicating an interface for a company (`interface-copy-for-company.ts`). Ledger (Armor A, Bretagne
@@ -35,9 +36,10 @@ async function inWorld(fn: (ctx: Ctx) => Promise<void>) {
     const [leg] = await q(
       `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
        VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', 0) RETURNING id`, [w.tenantId, intf.id]);
-    const bind = (environment: string, source: string, target: string) => q(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-       VALUES ($1, $2, $3, $4, $5, $6)`, [w.tenantId, intf.id, leg.id, environment, source, target]);
+    const bind = async (environment: string, source: string, target: string) => q(
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [w.tenantId, intf.id, leg.id, environment, source, target, await interfaceInstanceOf(runner, w.tenantId, intf.id, environment)]);
     await bind('prod', w.prodGroup, vaultA.id);
     await bind('qa', w.qa, vaultQa.id);
     const m = runner.manager;

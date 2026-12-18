@@ -19,6 +19,7 @@ import { ApplicationsCrudService } from '../services/applications-crud.service';
 import { ApplicationsListService } from '../services/applications-list.service';
 import { ApplicationsOwnersService } from '../services/applications-owners.service';
 import { ApplicationsService } from '../services/applications.service';
+import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 /**
  * The guided removal of a company from an application (`application-company-removal.ts`): the thread
@@ -188,8 +189,9 @@ async function testConnectionLinks() {
       `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
        VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', 0) RETURNING id`, [ctx.tenantId, deleted]);
     const [binding] = await q(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-       VALUES ($1, $2, $3, 'prod', $4, $5) RETURNING id`, [ctx.tenantId, deleted, leg.id, await instance(ctx.X), await instance(ctx.Z)]);
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+       VALUES ($1, $2, $3, 'prod', $4, $5, $6) RETURNING id`, [ctx.tenantId, deleted, leg.id, await instance(ctx.X), await instance(ctx.Z),
+        await interfaceInstanceOf(ctx.runner, ctx.tenantId, deleted, 'prod')]);
     const flow = async (reference: string) => {
       const [connection] = await q(`INSERT INTO connections (tenant_id, connection_reference, name, topology) VALUES ($1, $2, $2, 'server_to_server') RETURNING id`, [ctx.tenantId, reference]);
       await q(`INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) VALUES ($1, $2, $3)`, [ctx.tenantId, binding.id, connection.id]);

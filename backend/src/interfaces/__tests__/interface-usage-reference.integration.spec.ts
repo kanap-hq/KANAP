@@ -9,7 +9,7 @@ import { readInterfaceUsageImpact, type InterfaceUsageSubject } from '../interfa
 import { readInterfaceUsage, type EffectiveBinding } from '../interface-usage-read';
 import { setCurrentTenant } from './interface-seed-helpers';
 import {
-  seedFork, seedMixedEnvironments, seedParallelRelays, seedSelectiveRoutes, seedTwoSites, withMultipleProductions,
+  seedFork, seedMixedEnvironments, seedParallelRelays, seedSelectiveRoutes, seedTwoSites,
 } from './interface-usage-reference';
 
 function sameIds(actual: string[], expected: string[]) {
@@ -35,7 +35,7 @@ async function twoSites(runner: QueryRunner) {
   const w = await seedTwoSites(runner);
   const lab = [w.labNorth, w.labSouth, w.labQa], pharmacy = [w.pharmacyNorth, w.pharmacySouth];
   const all = [...lab, ...pharmacy], interfaces = [w.labRoute.id, w.pharmacyRoute.id];
-  await withMultipleProductions(runner, async () => {
+  {
     await w.addSouth();
     const { paths, bindings, legs } = await readInterfaceUsage(runner.manager, w.tenantId, interfaces);
     sameIds(paths.map(p => p.id), all.map(p => p.id));
@@ -63,18 +63,19 @@ async function twoSites(runner: QueryRunner) {
       [w.labNorth.id, w.pharmacyNorth.id], interfaces);
     await impact('configuration', w.pharmacyLoad, pharmacy.map(p => p.load), pharmacy.map(p => p.id), [w.pharmacyRoute.id]);
     await impact('mapping_rule', w.labRule, lab.flatMap(p => [p.extract, p.load]), lab.map(p => p.id), [w.labRoute.id]);
-  });
+  }
 }
 
 async function rollbackAfterCollision(runner: QueryRunner) {
   const w = await seedTwoSites(runner);
-  await assert.rejects(withMultipleProductions(runner, async () => {
+  await assert.rejects(underSavepoint(runner, async () => {
     await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id,
         environment, source_instance_id, target_instance_id)
       SELECT tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id
         FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.labNorth.load]);
   }), { code: '23505', constraint: 'uq_interface_binding_cell' });
-  await assert.rejects(underSavepoint(runner, w.addSouth), { code: '23505', constraint: 'uq_interface_binding_env_leg' });
+  // A second production of the same legs is one more instance.
+  await w.addSouth();
 }
 
 async function selectiveRoutes(runner: QueryRunner) {

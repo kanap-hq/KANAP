@@ -4,16 +4,15 @@ import { requestContextMissing } from '../auth/module-right-required';
 import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
-import { InterfaceTargetModelGuard } from '../common/feature-gates';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { readConnectionLinksByOwner } from './connection-links-by-owner';
 
 /**
- * The network links of the interface model, read by owner (a line of the map). Closed (403 `FEATURE_DISABLED`,
- * before authentication and rights) until the interface model opens. Applications reader; a restricted Business
+ * The network links of the interface model, read by owner (a line of the map).
+ * Applications reader; a restricted Business
  * Contributor is refused; the network side needs Infrastructure (`withheld`).
  */
-@UseGuards(InterfaceTargetModelGuard, JwtAuthGuard)
+@UseGuards(JwtAuthGuard)
 @Controller('interface-connection-links')
 export class InterfaceConnectionLinksController {
   constructor(private readonly itOpsSettings: ItOpsSettingsService) {}

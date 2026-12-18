@@ -3,17 +3,17 @@ import { readDeploymentDesignations, type DeploymentDesignation } from '../../ap
 import { deploymentOfCompany } from '../../app-instances/deployment-label';
 import { codedErrorOf } from '../../applications/application-rules';
 import { moduleRightRequired } from '../../auth/module-right-required';
-import { Features } from '../../config/features';
 import type { InterfaceChangeBlocker, InterfaceInstanceChangePreview } from '../../interface-bindings/interface-instance-commands.service';
 import type { PathBindingEnvironments } from '../../interface-bindings/interface-path-rule';
 import type { InterfaceChangesService } from '../../interface-changes/interface-changes.service';
+import { readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
 import { readEffectiveLegs } from '../../interfaces/interface-usage-read';
 import type { InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
 import { aiDeploymentLabel, type AiDeploymentCardPieces } from '../ai-deployment-read';
 import type { AiMutationPreview } from '../ai-mutation-preview.entity';
 import type { AiPolicyService } from '../ai-policy.service';
 import {
-  DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE, INTERFACE_CHANGE_OFF_MESSAGE, INTERFACE_CHANGE_READ_RIGHT_MESSAGE, INTERFACE_CHANGE_REFUSED_MESSAGE, INTERFACE_CHANGE_RIGHT_MESSAGE,
+  DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE, INTERFACE_CHANGE_READ_RIGHT_MESSAGE, INTERFACE_CHANGE_REFUSED_MESSAGE, INTERFACE_CHANGE_RIGHT_MESSAGE,
   INTERFACE_CHANGE_STALE_MESSAGE, INTERFACE_ROUTE_SCREEN_MESSAGE, interfaceRefusalReasonText, PREVIEW_DATA_BUSY_MESSAGE, unnamedInstanceText,
   type AiInterfaceDeleteSharing, type InterfaceRefusalKind,
 } from '../ai-write-texts';
@@ -24,24 +24,17 @@ import { readInterfaceInstanceTitles } from './ai-interface-instance-titles';
 import { buildAiMutationAudit } from './ai-mutation-audit.util';
 import { AiPreviewExecutionRefusal, AiPreviewExecutionRetry } from './ai-mutation-operation.types';
 
-/**
- * The base of Kad's writes on the interface model (instances and bindings now; sharing, route and
- * series next): the commands and previews of the Environments tab (`InterfaceChangesService`), run
- * with the person's rights as a request carries them. The commands do not read
- * `INTERFACE_TARGET_MODEL`: each write checks it here, at its card and at its approval. The card
- * keeps the server's preview and its fingerprint; the approval sends that fingerprint, and a refusal
- * of the commands becomes a sentence of `ai-write-texts`, never their English or their code.
- */
-
-/** A write of the interface model while the switch is off: refused, at the card and at the approval. */
-export function assertInterfaceTargetModel(): void {
-  if (!Features.INTERFACE_TARGET_MODEL) throw new BadRequestException(INTERFACE_CHANGE_OFF_MESSAGE);
-}
-
 /** The person as the commands read their author (`assertInterfaceWriter`): the rights of the policy, the session's tenant. */
 export async function interfaceChangeReader(policy: AiPolicyService, context: AiExecutionContextWithManager): Promise<InterfaceUsageReader> {
   const access = await policy.effectiveAccess(context, context.manager);
   return { tenantId: context.tenantId, userId: context.userId, isAdmin: access.isAdmin, permissions: access.permissions };
+}
+
+/** A contributor may read some connections without being allowed to see them from an interface.
+ * At approval, after the locks, obtain a fresh reader as well as a fresh scope. */
+export async function canNameInterfaceConnections(policy: AiPolicyService, context: AiExecutionContextWithManager, reader?: InterfaceUsageReader) {
+  return await policy.canReadEntityType(context, 'connections', context.manager)
+    && (await readCrossReadAccess(context.manager, reader ?? await interfaceChangeReader(policy, context))).infrastructure;
 }
 
 /** What a card keeps of the server's preview to say, at its approval, what differs: each binding's environments. */
@@ -73,6 +66,13 @@ const ROUTE_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_COMPANY_OUTSIDE_APPLICATIONS: 'company_outside', INTERFACE_ROUTE_CHANGE_LEG_TYPE_ABSENT: 'route_leg_absent',
   INTERFACE_MAPPING_RULE_NOT_FOUND: 'mapping_rule_gone',
 };
+/** The codes of a series of interfaces (`InterfaceSeriesService`) besides those of the commands it composes, with their reasons. */
+const SERIES_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
+  INTERFACE_SERIES_CODE_TAKEN: 'series_code_taken', INTERFACE_SERIES_PAIR_CHANGED: 'series_pair_changed', INTERFACE_SERIES_SIDE_CHANGED: 'series_side_changed',
+  INTERFACE_SERIES_SHARE_NEEDS_MIDDLEWARE: 'series_share_middleware', INTERFACE_SERIES_STEP_NEEDS_REVIEW: 'series_step_review',
+  INTERFACE_SERIES_MODEL_VALUE_UNKNOWN: 'series_model_value', INTERFACE_SERIES_CONFIG_PRIVATE: 'series_config_private',
+  INTERFACE_SERIES_ROW_REFUSED: 'series_row_refused', INTERFACE_SERIES_TOO_LARGE: 'series_too_large',
+};
 /** Refusals said at the approval only: a value the card resolved is no longer offered (at a card, it is the person's value that is refused). */
 const APPROVAL_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   catalog_value_unknown: 'catalog_value_retired', catalog_value_retired: 'catalog_value_retired', catalog_value_ambiguous: 'catalog_value_retired',
@@ -91,7 +91,7 @@ export function interfaceReferenceOrder(alias = ''): string {
  * server's message, which names deployments and companies without the reader's rights.
  */
 const BLOCKER_SENTENCES: Record<string, (deployment: string) => string> = {
-  ...Object.fromEntries(Object.entries({ ...SHARING_REFUSAL_KINDS, ...ROUTE_REFUSAL_KINDS }).map(([code, kind]) => [code, () => interfaceRefusalReasonText('en', kind)])),
+  ...Object.fromEntries(Object.entries({ ...SHARING_REFUSAL_KINDS, ...ROUTE_REFUSAL_KINDS, ...SERIES_REFUSAL_KINDS }).map(([code, kind]) => [code, () => interfaceRefusalReasonText('en', kind)])),
   INTERFACE_PATH_FOREIGN_LEG: () => 'this leg is not a leg of the interface.',
   INTERFACE_PATH_LEG_OUT_OF_ROUTE: () => 'this leg does not fit the route of the interface.',
   INTERFACE_PATH_WRONG_APPLICATION: (deployment) => `${deployment} is not a deployment of the application of its end.`,
@@ -161,26 +161,15 @@ const REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_PATH_DUPLICATE_CELL: 'taken', INTERFACE_BINDING_TAKEN: 'taken',
   INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE: 'companies', INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE: 'companies',
   INTERFACE_BINDING_SHARED: 'shared', INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS: 'moved',
-  ...SHARING_REFUSAL_KINDS, ...ROUTE_REFUSAL_KINDS,
+  ...SHARING_REFUSAL_KINDS, ...ROUTE_REFUSAL_KINDS, ...SERIES_REFUSAL_KINDS,
 };
+/** The reason a card gives for a coded refusal or blocker of the commands, or null. */
+export const interfaceRefusalKind = (code: string | null | undefined): InterfaceRefusalKind | null => (code && REFUSAL_KINDS[code]) || null;
 
 /** The card no longer holds (`assertCardHolds` of an operation): nothing is written, the card says the data changed. */
 export const staleInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_STALE_MESSAGE, { interface_change_refusal: { kind: 'stale' } });
 /** The leg of the card's binding became shared since the card: it is changed on the Environments tab. */
 export const sharedInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_REFUSED_MESSAGE, { interface_change_refusal: { kind: 'shared' } });
-/**
- * A binding of the interface without its instance: an older writer's row the commands' cleanup would
- * give an instance, created or chosen, that no card says. Refused at the card (`card`) and, under the
- * locks, at the approval: the data changed. One statement.
- */
-export async function assertNoUnparentedBinding(context: AiExecutionContextWithManager, interfaceId: string, card: boolean): Promise<void> {
-  const [row] = await context.manager.query(
-    'SELECT 1 FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND interface_instance_id IS NULL LIMIT 1', [context.tenantId, interfaceId]);
-  if (!row) return;
-  if (card) throw new ConflictException('The interface changed meanwhile: prepare the card again.');
-  throw staleInterfaceCard();
-}
-
 /** The right to read the companies or connections the card writes or names, lost since the card. */
 export const readRightInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_READ_RIGHT_MESSAGE, { interface_change_refusal: { kind: 'read_right' } });
 
@@ -193,16 +182,26 @@ export const readRightInterfaceCard = () => new AiPreviewExecutionRefusal(INTERF
  * leaves the card pending, with the fixed "busy" sentence (failed with it outside a transaction); met
  * again on the next approval (the card still says "busy"), it may be lasting (a binding without its
  * instance): the card fails, the data changed. Nothing was written (the approval rolls back to its savepoint).
+ * A series sends its `idempotencyKey`; the command's result is returned.
  */
 export async function applyInterfaceChange(
-  changes: InterfaceChangesService, reader: InterfaceUsageReader, context: AiExecutionContextWithManager, preview: AiMutationPreview,
-  assertCardHolds: () => Promise<void>,
-): Promise<void> {
+  changes: InterfaceChangesService, policy: AiPolicyService, context: AiExecutionContextWithManager, preview: AiMutationPreview,
+  assertCardHolds: (reader: InterfaceUsageReader) => Promise<void>, { level = 'member', idempotencyKey }: { level?: 'member' | 'admin'; idempotencyKey?: string } = {},
+): Promise<unknown> {
+  const authorize = async () => {
+    await policy.assertWriteAccess(context, 'applications', context.manager, { level });
+    return interfaceChangeReader(policy, context);
+  };
+  const initial = await authorize();
   const { command, fingerprint } = (preview.mutation_input ?? {}) as { command?: Record<string, unknown>; fingerprint?: string };
   if (!command || typeof fingerprint !== 'string') throw new BadRequestException('Preview is missing its change.');
   try {
-    await assertCardHolds();
-    await changes.apply({ command, fingerprint }, reader, { manager: context.manager, audit: buildAiMutationAudit(preview) });
+    await assertCardHolds(initial);
+    // An approval may have waited for a writer, or for a replay of the same key. The command consumes
+    // the reader's permissions as supplied, so both the policy and the reader must see committed changes.
+    const reader = await authorize();
+    return await changes.apply({ command, fingerprint, ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}) }, reader,
+      { manager: context.manager, audit: buildAiMutationAudit(preview) });
   } catch (error) {
     if (!(error instanceof HttpException)) throw error;
     const { code } = codedErrorOf(error);
@@ -234,12 +233,11 @@ function usageDifferences(before: StoredInterfaceUsage[], after: PathBindingEnvi
 }
 
 /**
- * An approval that met a change only a preview makes, switch on only (off, the card fails as it does today): a
+ * An approval that met a change only a preview makes: a
  * route change (`update_business_record`, a card prepared before its fields were refused), or the environment of
  * a deployment whose interfaces need a preview (`update_entity_relations`), in the sentence of its preparation.
  */
 export function interfacePreviewRequiredMessage(error: unknown): string | null {
-  if (!Features.INTERFACE_TARGET_MODEL) return null;
   const { code } = codedErrorOf(error);
   return code === 'INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED' ? INTERFACE_ROUTE_SCREEN_MESSAGE
     : code === 'deployment_environment_preview_required' ? DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE : null;
@@ -248,10 +246,10 @@ export function interfacePreviewRequiredMessage(error: unknown): string | null {
 
 /**
  * A deployment card whose rehearsal met the move of interface instances only a preview makes (IF-D06):
- * a plain refusal for the model, switch on only; `null` keeps the error as it is.
+ * a plain refusal for the model; `null` keeps the error as it is.
  */
 export function deploymentEnvironmentRefusal(error: unknown): BadRequestException | null {
-  return Features.INTERFACE_TARGET_MODEL && codedErrorOf(error).code === 'deployment_environment_preview_required'
+  return codedErrorOf(error).code === 'deployment_environment_preview_required'
     ? new BadRequestException(DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE) : null;
 }
 
@@ -288,6 +286,8 @@ export function pickAttachmentInstance(rows: AttachmentInstance[], name: string 
   if (!matches.length) throw new NotFoundException(`${where} has no instance${name === undefined ? '' : ` named "${name}"`}.`);
   // Names that differ only by case or spaces: the exact name, spaces aside, tells them apart.
   const exact = name === undefined ? [] : matches.filter((row) => row.name?.trim() === name.trim());
+  // A real name may also be the translated title of an unnamed sibling.
+  if (matches.some(titled) && exact.length) throw new BadRequestException(`${where} has both a name and a title matching "${name}": rename one on the Environments tab of the interface; nothing was prepared.`);
   if (exact.length === 1) return exact[0];
   const named = matches.filter((row) => row.name);
   if (name !== undefined && named.length > 1 && new Set(named.map((row) => row.name!.trim())).size === 1) {

@@ -1,9 +1,7 @@
-import TextTooltip from '../../../components/workspace/TextTooltip';
 import useApplicationClassificationCatalog from '../../../hooks/useApplicationClassificationCatalog';
 import React from 'react';
 import {
   Box,
-  IconButton,
   Stack,
   Table,
   TableBody,
@@ -13,7 +11,6 @@ import {
   Typography,
 } from '@mui/material';
 import LinkIcon from '@mui/icons-material/Link';
-import LinkOffIcon from '@mui/icons-material/LinkOff';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import api from '../../../api';
@@ -32,10 +29,8 @@ import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 import type { ServerOption } from '../../../components/fields/serverOptionRender';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
-import { legTypeLabel } from '../../../utils/interfaceLegType';
 import { classificationText } from '../../../utils/applicationClassification';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
-import { deploymentLabelFull, deploymentLabelNamesMore, type DeploymentLabelPieces } from '../../../utils/deploymentLabel';
 import ConnectionInterfaceLinksTable from '../components/connection-interface-links/ConnectionInterfaceLinksTable';
 import { usagesOf, type InterfaceLinksReading } from '../components/connection-interface-links/connectionInterfaceLinks';
 
@@ -47,27 +42,6 @@ const writeDescription = (connectionId: string, next: string) =>
 type ConnectionTypeOption = { code: string; label: string; typicalPorts: string };
 
 export type { ConnectionProtocol };
-
-type LinkedInterfaceRow = {
-  id: string;
-  binding_id: string;
-  interface_id: string;
-  interface_reference?: string | null;
-  interface_code?: string | null;
-  interface_name: string;
-  environment: string;
-  /** The deployments of the binding, with the pieces of their label (an environment may hold several). */
-  source_deployment?: DeploymentLabelPieces | null;
-  target_deployment?: DeploymentLabelPieces | null;
-  leg_type: string;
-  source_endpoint: string | null;
-  target_endpoint: string | null;
-  pattern: string;
-  binding_status: string;
-  interface_criticality?: string;
-  interface_data_class?: string;
-  interface_contains_pii?: boolean;
-};
 
 /** What a risk derivation line reads of a link: the interface, its risk fields and the environment. */
 type DerivationSource = {
@@ -97,11 +71,7 @@ type Props = {
   assetMap: Record<string, ServerOption>;
   protocols: ConnectionProtocol[];
   riskMode: 'manual' | 'derived';
-  linkedInterfaces: LinkedInterfaceRow[];
-  linkedInterfacesLoading: boolean;
-  linkedInterfacesError: string | null;
-  /** The links read by their usages (interface model): shown in place of `linkedInterfaces` when given. */
-  interfaceLinks?: InterfaceLinksReading;
+  interfaceLinks: InterfaceLinksReading;
   derivedInterfaceCount: number;
   /** Fields Create found missing (`protocols`, `source`, `destination`, `servers`): their labels turn red. */
   missingFields?: ReadonlySet<string>;
@@ -167,9 +137,6 @@ export default function ConnectionOverviewTab({
   assetMap,
   protocols,
   riskMode,
-  linkedInterfaces,
-  linkedInterfacesLoading,
-  linkedInterfacesError,
   interfaceLinks,
   derivedInterfaceCount,
   missingFields,
@@ -189,7 +156,7 @@ export default function ConnectionOverviewTab({
   const CRITICALITIES = [{ code: '', label: classificationText('Not set') }, ...(classificationCatalog?.businessCriticalityLevels || [])];
   const { t } = useTranslation(['it', 'common']);
   const navigate = useNavigate();
-  const { settings, labelFor } = useItOpsEnumOptions();
+  const { settings } = useItOpsEnumOptions();
   // Rule P7: the protocols still offered, plus those the connection holds.
   const connectionTypes: ConnectionTypeOption[] = offeredCatalogOptions(settings?.connectionTypes, protocols.map((p) => p.code)).map((ct: any) => ({
     code: ct.code,
@@ -335,7 +302,7 @@ export default function ConnectionOverviewTab({
   // One line per interface (its risk fields are the interface's), with the environments it is bound in.
   const derivationRows = React.useMemo(() => {
     if (riskMode !== 'derived') return [];
-    const rows: DerivationSource[] = interfaceLinks ? usagesOf(interfaceLinks.data) : linkedInterfaces;
+    const rows: DerivationSource[] = usagesOf(interfaceLinks.data);
     const byInterface = new Map<string, DerivationSource & { environments: string[] }>();
     for (const row of rows) {
       const existing = byInterface.get(row.interface_id);
@@ -344,9 +311,11 @@ export default function ConnectionOverviewTab({
       else if (row.environment && !existing.environments.includes(row.environment)) existing.environments.push(row.environment);
     }
     return Array.from(byInterface.values());
-  }, [riskMode, linkedInterfaces, interfaceLinks]);
-  const targetLinks = interfaceLinks?.data;
+  }, [riskMode, interfaceLinks.data]);
+  const targetLinks = interfaceLinks.data;
   const targetWithheld = !!targetLinks?.withheld;
+  const canLink = canManage && !!targetLinks && !targetWithheld;
+  React.useEffect(() => { if (!canLink) setLinkDialogOpen(false); }, [canLink]);
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -511,7 +480,7 @@ export default function ConnectionOverviewTab({
       {later(<Box>
         <SectionHeader
           action={
-            canManage && !targetWithheld ? (
+            canLink ? (
               <Typography
                 component="button"
                 onClick={() => setLinkDialogOpen(true)}
@@ -533,120 +502,19 @@ export default function ConnectionOverviewTab({
             ) : null
           }
         >
-          {!interfaceLinks
-            ? t('workspace.connection.overview.linkedInterfaces', { count: linkedInterfaces.length })
-            : targetLinks && targetLinks.withheld === null && !interfaceLinks.failed
-              ? t('workspace.connection.overview.linkedInterfaces', { count: targetLinks.interface_count })
-              : t('pages.connections.columns.linkedInterfaces')}
+          {targetLinks && targetLinks.withheld === null && !interfaceLinks.failed
+            ? t('workspace.connection.overview.linkedInterfaces', { count: targetLinks.interface_count })
+            : t('pages.connections.columns.linkedInterfaces')}
         </SectionHeader>
-        {interfaceLinks && (
-          <ConnectionInterfaceLinksTable
-            {...interfaceLinks}
-            canManage={canManage}
-            unlinkingLinkId={unlinkingLinkId}
-            onUnlink={(linkId, bindingId) => { void handleUnlink(linkId, bindingId); }}
-            onLink={() => setLinkDialogOpen(true)}
-          />
-        )}
-        {linkedInterfacesLoading && (
-          <Typography sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>{t('common:status.loading')}</Typography>
-        )}
-        {linkedInterfacesError && (
-          <Typography sx={{ fontSize: 13, color: 'error.main' }}>{linkedInterfacesError}</Typography>
-        )}
-        {!interfaceLinks && !linkedInterfacesLoading && !linkedInterfacesError && linkedInterfaces.length === 0 && (
-          <Typography sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>
-            {t('workspace.connection.overview.noLinkedBindings')}{' '}
-            {canManage && (
-              <Typography
-                component="span"
-                onClick={() => setLinkDialogOpen(true)}
-                sx={{
-                  fontSize: 13,
-                  color: 'kanap.teal',
-                  cursor: 'pointer',
-                  textDecoration: 'underline',
-                }}
-              >
-                {t('workspace.connection.overview.linkBinding')}
-              </Typography>
-            )}
-          </Typography>
-        )}
+        <ConnectionInterfaceLinksTable
+          {...interfaceLinks}
+          canManage={canManage}
+          unlinkingLinkId={unlinkingLinkId}
+          onUnlink={(linkId, bindingId) => { void handleUnlink(linkId, bindingId); }}
+          onLink={() => setLinkDialogOpen(true)}
+        />
         {unlinkError && (
           <Typography sx={{ fontSize: 12, color: 'error.main', mb: 0.5 }}>{unlinkError}</Typography>
-        )}
-        {!linkedInterfacesLoading && linkedInterfaces.length > 0 && (
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell sx={{ fontSize: 11, fontWeight: 500, color: 'kanap.text.tertiary' }}>{t('workspace.connection.interfaces.interface')}</TableCell>
-                <TableCell sx={{ fontSize: 11, fontWeight: 500, color: 'kanap.text.tertiary' }}>{t('workspace.connection.interfaces.environment')}</TableCell>
-                <TableCell sx={{ fontSize: 11, fontWeight: 500, color: 'kanap.text.tertiary' }}>{t('workspace.connection.overview.leg')}</TableCell>
-                <TableCell sx={{ fontSize: 11, fontWeight: 500, color: 'kanap.text.tertiary' }}>{t('workspace.connection.overview.pattern')}</TableCell>
-                <TableCell sx={{ fontSize: 11, fontWeight: 500, color: 'kanap.text.tertiary' }}>{t('workspace.connection.layers.source')}</TableCell>
-                <TableCell sx={{ fontSize: 11, fontWeight: 500, color: 'kanap.text.tertiary' }}>{t('workspace.connection.overview.target')}</TableCell>
-                <TableCell align="right" sx={{ width: 36, p: 0 }} />
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {linkedInterfaces.map((row) => (
-                <TableRow
-                  key={row.id}
-                  hover
-                  sx={{
-                    cursor: 'pointer',
-                    '& .row-unlink': { opacity: 0, transition: 'opacity 120ms ease' },
-                    '&:hover .row-unlink': { opacity: 1 },
-                  }}
-                  onClick={() => navigate(`/it/interfaces/${row.interface_reference || row.interface_id}/overview`)}
-                >
-                  <TableCell sx={{ fontSize: 13 }}>
-                    <Stack direction="row" spacing={1} alignItems="center">
-                      <Typography component="span" sx={{ fontSize: 12, fontFamily: "'JetBrains Mono Variable', monospace", color: 'kanap.text.secondary' }}>
-                        {row.interface_reference || row.interface_code}
-                      </Typography>
-                      <Typography component="span" sx={{ fontSize: 13 }}>{row.interface_name}</Typography>
-                    </Stack>
-                  </TableCell>
-                  <TableCell sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
-                    {row.environment.toUpperCase()}
-                    {(deploymentLabelNamesMore(row.source_deployment) || deploymentLabelNamesMore(row.target_deployment)) && (
-                      <Typography component="div" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>
-                        {[row.source_deployment, row.target_deployment].map((deployment) => (deployment ? deploymentLabelFull(t, deployment) : '—')).join(' → ')}
-                      </Typography>
-                    )}
-                  </TableCell>
-                  <TableCell sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{legTypeLabel(t, row.leg_type)}</TableCell>
-                  <TableCell sx={{ fontSize: 13 }}>{labelFor('interfacePattern', row.pattern) || '—'}</TableCell>
-                  <TableCell sx={{ fontSize: 13 }}>{row.source_endpoint || '—'}</TableCell>
-                  <TableCell sx={{ fontSize: 13 }}>{row.target_endpoint || '—'}</TableCell>
-                  <TableCell align="right" sx={{ p: 0, width: 36 }}>
-                    {canManage && (
-                      <TextTooltip asChild title={t('workspace.connection.overview.unlink')}>
-                        <IconButton
-                          className="row-unlink"
-                          size="small"
-                          aria-label={t('workspace.connection.overview.unlinkBinding')}
-                          disabled={unlinkingLinkId === row.id}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleUnlink(row.id, row.binding_id);
-                          }}
-                          sx={{
-                            color: 'kanap.text.tertiary',
-                            '&:hover': { color: 'kanap.danger', bgcolor: 'transparent' },
-                          }}
-                        >
-                          <LinkOffIcon sx={{ fontSize: 16 }} />
-                        </IconButton>
-                      </TextTooltip>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
         )}
       </Box>)}
 
@@ -655,7 +523,7 @@ export default function ConnectionOverviewTab({
       </Box>)}
 
       <ConnectionLinkInterfacesDialog
-        open={linkDialogOpen}
+        open={canLink && linkDialogOpen}
         connectionId={connectionId}
         onClose={() => setLinkDialogOpen(false)}
         onLinked={() => onLinkedInterfacesChanged()}

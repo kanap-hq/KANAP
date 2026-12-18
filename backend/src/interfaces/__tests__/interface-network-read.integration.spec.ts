@@ -138,6 +138,9 @@ async function rights(runner: QueryRunner) {
   const withheld = await interfaces.listConnectionLinksForInterface(a.labRoute.id, a.tenantId, {},
     { manager: counted.mg, usageReader: reader(a.tenantId, appsOnly) });
   assert.deepEqual(withheld, { items: [], withheld: 'infrastructure' });
+  const historical = { manager: counted.mg, historicalReader: reader(a.tenantId, appsOnly) };
+  assert.deepEqual(await interfaces.listConnectionLinksForInterface(a.labRoute.id, a.tenantId, {}, historical), withheld);
+  assert.deepEqual(await bindings.listConnectionLinks(a.labQa.extract, a.tenantId, historical), withheld);
   assert.ok(counted.sql.length > 0 && counted.sql.every((sql) => !/connection/.test(sql)), 'no network query');
   assert.deepEqual(await bindings.listConnectionLinks(a.labQa.extract, a.tenantId, { manager, usageReader: reader(a.tenantId, appsOnly) }),
     { items: [], withheld: 'infrastructure' });
@@ -211,6 +214,9 @@ async function mapSummary(runner: QueryRunner) {
   const historical = await applications.mapSummary(app, { manager, tenantId });
   assert.deepEqual(historical.assigned_servers.map((s) => s.name), ['lab-prod', 'lab-qa']);
   assert.ok(!('assigned_servers_withheld' in historical));
+  assert.deepEqual(await applications.mapSummary(app, { manager, historicalReader: reader(tenantId) }), historical);
+  assert.deepEqual(await applications.mapSummary(app, { manager, historicalReader: reader(tenantId, appsOnly) }),
+    { ...historical, assigned_servers: [], assigned_servers_withheld: true });
   assert.deepEqual(await applications.mapSummary(app, { manager, tenantId, usageReader: reader(tenantId) }),
     { ...historical, assigned_servers_withheld: false });
   const bounded = await applications.mapSummary(app, { manager, usageReader: reader(tenantId), appInstanceIds: [deployments[1]] });

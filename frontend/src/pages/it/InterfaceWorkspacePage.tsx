@@ -14,12 +14,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { isBusinessContributorProfile } from '../../hooks/useBusinessContributorApplicationVisibility';
-import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
 import { useKanapDialogs } from '../../components/design';
 import { type IntegratedDocumentEditorHandle } from '../../components/IntegratedDocumentEditor';
 import RecordDeleteButton from '../../components/workspace/RecordDeleteButton';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
-import InterfaceBindingsMatrix from './components/InterfaceBindingsMatrix';
 import InterfaceInstancesTab from './components/interface-instances/InterfaceInstancesTab';
 import RouteChangeDialog from './components/interface-changes-route/RouteChangeDialog';
 import { routeChangeOf, routePreviewRequired } from './components/interface-changes-route/routeChange';
@@ -174,8 +172,6 @@ export default function InterfaceWorkspacePage() {
   const { addToRecent } = useRecentlyViewed();
 
   const canManage = hasLevel('applications', 'member');
-  // The instance model's Environments tab, and its read, only once the server announces the model.
-  const instanceModel = useInterfaceTargetModel();
   const canDelete = hasLevel('applications', 'admin');
   const idParam = String(params.id || '');
   const isCreate = idParam === 'new';
@@ -254,15 +250,14 @@ export default function InterfaceWorkspacePage() {
   const navSort = searchParams.get('sort') || null;
   const navQ = searchParams.get('q') || null;
   const navFilters = searchParams.get('filters') || null;
-  // With the interface model, prev/next walks the list's usage projection under its instance selection.
-  const navSelection = instanceModel ? readInstanceSelection(searchParams) : null;
+  const navSelection = readInstanceSelection(searchParams);
   const navSharedLeg = searchParams.get(SHARED_LEG_PARAM)?.trim();
   const nav = useInterfaceItemNav({
     id: interfaceApiId,
-    sort: navSort && navSelection ? interfaceTargetSort(navSort) : navSort,
+    sort: navSort ? interfaceTargetSort(navSort) : navSort,
     q: navQ,
     filters: navFilters,
-    extraParams: navSelection ? { view: 'usages', ...navSelection, ...(navSharedLeg ? { [SHARED_LEG_PARAM]: navSharedLeg } : {}) } : undefined,
+    extraParams: { view: 'usages', ...navSelection, ...(navSharedLeg ? { [SHARED_LEG_PARAM]: navSharedLeg } : {}) },
   });
   const routeMatchesLoadedInterface = React.useMemo(() => {
     if (isCreate || !data) return false;
@@ -373,7 +368,7 @@ export default function InterfaceWorkspacePage() {
     } catch (panelError) {
       // A change the server takes only with its preview: the interface is read again as the server
       // holds it, and the change asked for opens on its preview (or is said not possible from here).
-      if (instanceModel && previous.id && routePreviewRequired(panelError)) {
+      if (previous.id && routePreviewRequired(panelError)) {
         const asked = routeChangeOf(previous.id, patch);
         // The read clears the page's error first: the sentence follows it.
         void load();
@@ -384,7 +379,7 @@ export default function InterfaceWorkspacePage() {
       replaceCurrent(previous);
       throw panelError;
     }
-  }, [applyLocalPatch, canManage, getCurrentState, instanceModel, interfaceApiId, isCreate, load, replaceCurrent, t]);
+  }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, isCreate, load, replaceCurrent, t]);
 
   // The top bar says the interface's saves: Saving while one is on its way, then Saved. What a draft
   // holds is not a save, and a draft shows no save state anyway.
@@ -520,7 +515,7 @@ export default function InterfaceWorkspacePage() {
     const previous = cloneState(getCurrentState());
     applyLocalPatch({ legs: nextLegs });
     try {
-      const response = await api.patch<{ items: InterfaceLeg[] }>(`/interfaces/${interfaceApiId}/legs`, {
+      await api.patch(`/interfaces/${interfaceApiId}/legs`, {
         items: nextLegs.map((leg) => ({
           id: leg.id,
           trigger_type: leg.trigger_type,
@@ -530,13 +525,12 @@ export default function InterfaceWorkspacePage() {
         })),
       });
       // The answer gives the effective values but never names the definition a leg uses: only the read says which legs are shared.
-      if (instanceModel) await load();
-      else applyLocalPatch({ legs: response.data.items || nextLegs });
+      await load();
     } catch (saveError) {
       replaceCurrent(previous);
       throw saveError;
     }
-  }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, instanceModel, isCreate, load, replaceCurrent, t]);
+  }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, isCreate, load, replaceCurrent, t]);
 
   const persistAdditionalState = React.useCallback(async (interfaceId: string, current: Partial<InterfaceDetail>) => {
     const companies = Array.from(new Set(
@@ -603,8 +597,8 @@ export default function InterfaceWorkspacePage() {
     if (sort) sp.set('sort', sort);
     if (q) sp.set('q', q);
     carryListFilters(sp, searchParams);
-    return instanceModel ? carryHalfInterfaceView(writeInstanceSelection(sp, readInstanceSelection(searchParams)), searchParams) : sp;
-  }, [instanceModel, searchParams]);
+    return carryHalfInterfaceView(writeInstanceSelection(sp, readInstanceSelection(searchParams)), searchParams);
+  }, [searchParams]);
 
   const listPath = `/it/interfaces${listContextParams.toString() ? `?${listContextParams.toString()}` : ''}`;
   // Where the creation started: a new interface created, cancelled or left goes back there.
@@ -791,7 +785,7 @@ export default function InterfaceWorkspacePage() {
         </Button>
       )}
       {/* A business contributor reads no interface list: the series could not find the interfaces to complete. */}
-      {instanceModel && canManage && !isBusinessContributorProfile(profile) && !isCreate && !creation.beingCreated && current?.source_application_id && current.target_application_id && (
+      {canManage && !isBusinessContributorProfile(profile) && !isCreate && !creation.beingCreated && current?.source_application_id && current.target_application_id && (
         <Button variant="action" size="small" onClick={() => setSeriesOpen(true)}>{t('workspace.interface.series.open')}</Button>
       )}
       {!isCreate && !creation.beingCreated && current && canDelete && (
@@ -868,7 +862,7 @@ export default function InterfaceWorkspacePage() {
           onCancel={() => setCompanyRemoval(null)}
         />
       )}
-      {instanceModel && !isCreate && (
+      {!isCreate && (
         <RouteChangeDialog
           command={routeChange}
           onClose={() => setRouteChange(null)}
@@ -968,22 +962,8 @@ export default function InterfaceWorkspacePage() {
         )}
 
         {routeTab === 'environments' && (
-          !isCreate && current?.source_application_id && current?.target_application_id ? instanceModel ? (
+          !isCreate && current?.source_application_id && current?.target_application_id ? (
             <InterfaceInstancesTab interfaceId={current.id} canManage={canManage} openInstanceId={searchParams.get('instance')} />
-          ) : (
-            <InterfaceBindingsMatrix
-              interfaceId={current.id}
-              canManage={canManage}
-              interfaceName={current.name}
-              sourceApplicationId={current.source_application_id}
-              targetApplicationId={current.target_application_id}
-              sourceApplicationName={current.source_application_name}
-              targetApplicationName={current.target_application_name}
-              middlewareApplicationIds={(current.middleware_application_ids || []) as string[]}
-              legs={(current.legs || []) as InterfaceLeg[]}
-              integrationRouteType={current.integration_route_type || 'direct'}
-              companiesKey={(current.effective_companies || []).map((company) => company.id).sort().join(',')}
-            />
           ) : !isCreate ? (
             <Alert severity="info">{t('workspace.interface.selectSourceTarget')}</Alert>
           ) : (

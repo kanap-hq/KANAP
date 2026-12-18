@@ -73,7 +73,17 @@ export type AiMutationPreviewPresentation = {
   errorMessage?: string;
 };
 
+/** Read scope needed by the displayed data of a saved interface or related deletion card. */
+export type InterfaceCardReads = {
+  applications?: boolean;
+  infrastructure?: boolean;
+  directConnection?: boolean;
+  companies?: boolean;
+  knowledge?: boolean;
+};
+
 export interface AiMutationOperation<TInput = unknown> {
+  interfaceCardReads?(preview: AiMutationPreview): InterfaceCardReads | null;
   readonly toolName: AiMutationWriteToolName;
   readonly description: string;
   readonly inputSchema: z.ZodTypeAny;

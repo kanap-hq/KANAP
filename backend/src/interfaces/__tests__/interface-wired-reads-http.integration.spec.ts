@@ -32,7 +32,15 @@ import { createBodyParsers } from '../../common/body-parsers';
 import { ListContextsService } from '../../common/list-context/list-contexts.service';
 import { useRequestPipeline } from '../../common/request-pipeline';
 import { StorageService } from '../../common/storage/storage.service';
-import { Features } from '../../config/features';
+import { AssetsController } from '../../assets/assets.controller';
+import { AssetsService } from '../../assets/services/assets.service';
+import { AssetsListService } from '../../assets/services/assets-list.service';
+import { AssetsDeleteService } from '../../assets/assets-delete.service';
+import { AssetsCsvService } from '../../assets/assets-csv.service';
+import { AssetImpactService } from '../../assets/services/asset-impact.service';
+import { AssetRelationsTabService } from '../../assets/asset-relations-tab.service';
+import { AppAssetAssignmentsController } from '../../app-asset-assignments/app-asset-assignments.controller';
+import { AppAssetAssignmentsService } from '../../app-asset-assignments/app-asset-assignments.service';
 import { ConnectionsController } from '../../connections/connections.controller';
 import { Connection } from '../../connections/connection.entity';
 import { ConnectionLeg } from '../../connections/connection-leg.entity';
@@ -88,8 +96,8 @@ import { seedConnection, seedConnectionLink } from './interface-seed-helpers';
 
 // The eight reads IF07a wires to the usage projection, over HTTP with the real guards and pipeline:
 // `/interfaces` and `/ids`, `/connections`, `/ids`, `/map`, `/:id`, `/:id/interface-link-options`, and
-// `/applications/:id/map-summary`. Closed, or open without `view`: today's answer, byte for byte, whatever
-// the new parameters. Open with `view=usages`: the usage projection on the shapes the commands write
+// `/applications/:id/map-summary`. Without `view`, the default projection ignores usage parameters.
+// With `view=usages`, the usage projection on the shapes the commands write
 // (two instances of one attachment, a shared leg, an instance restricted to a company), the same
 // selection on the list and its ids, each profile served as without the view with only the other module
 // withheld, another workspace's ids read as unknown ones, a number of queries that does not grow with the
@@ -113,7 +121,7 @@ const none = {} as any;
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 10_000 }])],
   controllers: [InterfacesController, InterfaceBindingsController, InterfaceChangesController, ConnectionsController, ApplicationsController,
-    InterfaceFilesController, InterfaceSharedLegsController],
+    InterfaceFilesController, InterfaceSharedLegsController, AssetsController, AppAssetAssignmentsController],
   providers: [
     InterfaceFileExportService,
     InterfaceFileLoadService,
@@ -125,7 +133,7 @@ const none = {} as any;
     {
       provide: ConnectionsService,
       useValue: new ConnectionsService(new ConnectionsListService(...connectionRepos, settings),
-        new ConnectionsCrudService(...connectionRepos, settings, none), none, none),
+        new ConnectionsCrudService(...connectionRepos, settings, audit), none, none),
     },
     {
       provide: ApplicationsService,
@@ -136,6 +144,13 @@ const none = {} as any;
       useValue: new InterfaceChangesService(new InterfaceInstanceCommandsService(settings), new InterfaceSharingCommandsService(settings),
         new InterfaceRouteChangeService(settings), deployments, none),
     },
+    { provide: AssetsService, useValue: new AssetsService(new AssetsListService(m.getRepository(Asset), settings), none, none, none, none, none) },
+    { provide: AppAssetAssignmentsService, useValue: new AppAssetAssignmentsService(m.getRepository(AppAssetAssignment),
+      m.getRepository(AppInstance), m.getRepository(Asset), audit, settings) },
+    { provide: AssetsDeleteService, useValue: none },
+    { provide: AssetsCsvService, useValue: none },
+    { provide: AssetImpactService, useValue: none },
+    { provide: AssetRelationsTabService, useValue: none },
     { provide: ApplicationsDeleteService, useValue: none },
     { provide: ApplicationsCsvService, useValue: none },
     { provide: ApplicationsRelationsService, useValue: none },
@@ -204,12 +219,6 @@ const refused = async (path: string, person: Person, status: number, code: strin
   if (code) assert.equal(body.code, code, `GET ${path}`);
   if (field) assert.equal(body.params?.field, field, `GET ${path}`);
 };
-
-async function withTargetModel<T>(enabled: boolean, run: () => Promise<T>): Promise<T> {
-  const before = Features.INTERFACE_TARGET_MODEL;
-  Features.INTERFACE_TARGET_MODEL = enabled;
-  try { return await run(); } finally { Features.INTERFACE_TARGET_MODEL = before; }
-}
 
 async function confirmed(body: Record<string, unknown>): Promise<any> {
   const preview = await call('POST', '/interfaces/changes/preview', w.member, { command: body });
@@ -307,14 +316,10 @@ function wiredReads(): Array<[string, string]> {
   ].map((path) => [path, extra]);
 }
 
-/** Closed: today's answer whatever the parameters; open without `view`, the same bytes. */
 async function sameAsToday() {
   for (const [path, extra] of wiredReads()) {
     const today = (await answer(path)).text;
-    assert.equal((await answer(`${path}?${extra}`)).text, today, `${path} closed, with the new parameters`);
-    assert.equal((await answer(`${path}?view=anything&app_instance_id=hub`)).text, today, `${path} closed, another view`);
-    const open = await withTargetModel(true, async () => [(await answer(path)).text, (await answer(`${path}?${extra.replace('view=usages&', '')}`)).text]);
-    assert.deepEqual(open, [today, today], `${path} open without view`);
+    assert.equal((await answer(`${path}?${extra.replace('view=usages&', '')}`)).text, today, `${path} without view`);
   }
 }
 
@@ -403,14 +408,14 @@ const TODAY: Record<string, string[]> = {
   ],
 };
 
-async function closed() {
-  assert.equal(Features.INTERFACE_TARGET_MODEL, false, 'off by default');
+async function defaultReads() {
   for (const [path] of wiredReads()) {
     const route = path.replace(w.connection, ':id').replace(w.hub, ':id');
     const shape = shapeOf((await answer(path)).body);
     assert.deepEqual(shape, TODAY[route], `${route}: today's answer`);
   }
   await sameAsToday();
+  await historicalRights();
 }
 
 async function malformed() {
@@ -520,6 +525,69 @@ async function shapes() {
   assert.ok(!('assigned_servers_withheld' in await get(summary)));
 }
 
+// The default projection and ignored parameters obey the same limits.
+async function historicalRights() {
+  const hidden = { items: [], withheld: 'infrastructure' };
+  const reverse = { items: [], withheld: 'applications' };
+  const connection = `/connections/${w.connection}`;
+  const asset = `/assets/${w.serverProd}/map-summary`;
+  const assigned = '/applications/with-server-assignments';
+  for (const suffix of ['', '?app_instance_id=ignored&historicalReader=admin', '?view=usages']) {
+    for (const path of [`/interfaces/${w.route.id}/connection-links`, `/interface-bindings/${w.binding}/connection-links`]) {
+      for (const person of [w.reader, w.bcInfra]) assert.deepEqual(await get(path + suffix, person), hidden);
+      await get(path + suffix, w.bcApps, 403);
+    }
+    for (const path of [connection + '/interface-links', connection + '/interface-link-options']) {
+      assert.deepEqual(await get(path + suffix, w.network), reverse);
+    }
+    const summary = await get(`/applications/${w.hub}/map-summary${suffix}`, w.reader);
+    assert.deepEqual([summary.assigned_servers_withheld, summary.assigned_servers], [true, []]);
+    const server = await get(asset + suffix, w.network);
+    assert.deepEqual([server.assigned_applications_withheld, server.assigned_applications], [true, []]);
+    for (const path of ['/connections', '/connections/map', connection, `/connections/by-server/${w.serverProd}`]) {
+      const body = await get(path + suffix, w.network);
+      const row = body.id ? body : (body.items ?? body.connections).find((item: any) => item.id === w.connection);
+      assert.deepEqual(DERIVED.slice(0, 5).map((field) => row[field]), [null, null, null, null, true], path);
+      if (body.items) assert.equal(row.linked_interface_count, null, path);
+    }
+  }
+  // The write level is unchanged. The enriched update response follows the same rule as the detail.
+  assert.equal((await call('PATCH', connection, w.network, {})).status, 403);
+  const updated = await call('PATCH', connection, w.restricted, { description: 'Updated on the network' });
+  assert.equal(updated.status, 200, updated.text);
+  assert.deepEqual(DERIVED.slice(0, 5).map((field) => updated.body[field]), [null, null, null, null, true]);
+  const full = await call('PATCH', connection, w.bcInfra, { description: null });
+  assert.equal(full.status, 200, full.text);
+  assert.ok(full.body.derived_interface_count > 0 && !('derived_counts_withheld' in full.body));
+  await get(asset, w.reader, 403);
+  await get(asset, w.stranger, 404);
+  const server = await get(asset);
+  assert.ok(!('assigned_applications_withheld' in server));
+  assert.match(server.asset_reference, /^AST-\d+$/);
+  assert.deepEqual(await get(`/assets/${server.asset_reference}/map-summary`), server);
+  assert.deepEqual(await get(`/assets/${server.asset_reference}/map-summary`, w.network), await get(asset, w.network));
+  assert.deepEqual(server.assigned_applications.map((a: any) => a.id), [w.hub]);
+  for (const person of [w.bcApps, w.bcOwner]) {
+    assert.deepEqual(await get(asset, person), { ...server, assigned_applications_withheld: true, assigned_applications: [] });
+  }
+  const filters = ['/app-server-assignments/servers-by-apps', '/app-asset-assignments/assets-by-apps'];
+  const servers = async (path: string, person: Person) => {
+    const res = await call('POST', path, person, { applicationIds: [w.hub], environments: ['prod'] });
+    assert.equal(res.status, 201, res.text);
+    return res.body;
+  };
+  assert.ok((await get(assigned)).items.some((a: any) => a.id === w.hub));
+  for (const path of filters) assert.deepEqual((await servers(path, w.member)).items.map((s: any) => s.id), [w.serverProd]);
+  for (const person of [w.reader, w.bcInfra, w.bcOwner]) {
+    assert.deepEqual(await get(assigned, person), hidden);
+    for (const path of filters) assert.deepEqual(await servers(path, person), hidden);
+  }
+  for (const person of [w.bcApps, w.stranger]) {
+    assert.deepEqual(await get(assigned, person), { items: [] });
+    for (const path of filters) assert.deepEqual(await servers(path, person), { items: [] });
+  }
+}
+
 /** Each profile on each route. */
 async function rights() {
   const connection = `/connections/${w.connection}`;
@@ -540,7 +608,8 @@ async function rights() {
   assert.deepEqual([...derived(listed), listed.linked_interface_count], [...withheld, null]);
   assert.deepEqual(derived((await get('/connections/map?view=usages', w.network)).connections.find((row: any) => row.id === w.connection)), withheld);
   assert.deepEqual(await get(`${connection}/interface-link-options?view=usages`, w.network), { items: [], withheld: 'applications' });
-  assert.equal((await get('/connections', w.network)).items.find((row: any) => row.id === w.connection).linked_interface_count, 2, 'today: counted');
+  assert.equal((await get('/connections', w.network)).items.find((row: any) => row.id === w.connection).linked_interface_count, null);
+  await historicalRights();
   for (const path of ['/interfaces', '/interfaces/ids', summary]) await refused(`${path}?view=usages`, w.network, 403, null);
   await profiles();
   // Another workspace finds nothing of the first.
@@ -605,10 +674,16 @@ async function profiles() {
       if (!applications) assert.deepEqual(counts(drawn.body.connections.find((item: any) => item.id === w.connection)), withheldCounts, who);
       const [record, recordWith] = await pair(connection);
       assert.deepEqual(without(recordWith.body, DERIVED), without(record.body, DERIVED), `${who} connection record`);
-      if (!applications) assert.deepEqual(counts(recordWith.body), withheldCounts, who);
+      if (!applications) {
+        assert.deepEqual(counts(recordWith.body), withheldCounts, who);
+        assert.deepEqual(counts(record.body), withheldCounts, who);
+        assert.deepEqual(counts(map.body.connections.find((item: any) => item.id === w.connection)), withheldCounts, who);
+        assert.deepEqual(counts(list.body.items.find((item: any) => item.id === w.connection)), withheldCounts, who);
+      }
       for (const suffix of ['/interface-link-options', '/interface-links']) {
         const [bare, usages] = await pair(`${connection}${suffix}`);
         if (!applications) {
+          assert.deepEqual(bare.body, usages.body, who);
           assert.deepEqual(usages.body, { items: [], withheld: 'applications' }, `${who} ${suffix}`);
           continue;
         }
@@ -621,6 +696,7 @@ async function profiles() {
     const [bare, usages] = await pair(summary);
     assert.equal(bare.status === 200, ownsSummary, `${who} map-summary: ${bare.status}`);
     if (bare.status === 200) {
+      if (!infrastructure) assert.deepEqual([bare.body.assigned_servers_withheld, bare.body.assigned_servers], [true, []], who);
       const servers = ['assigned_servers', 'assigned_servers_withheld'];
       assert.deepEqual(without(usages.body, servers), without(bare.body, servers), `${who} map-summary: the same application`);
       assert.deepEqual([usages.body.assigned_servers_withheld, usages.body.assigned_servers], infrastructure
@@ -1365,20 +1441,20 @@ async function run() {
     await app.listen(0, '127.0.0.1');
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
     const scenarios: Array<[string, () => Promise<void>]> = [
-      ['closed: the eight reads answer as today whatever their parameters, open without view the same', closed],
-      ['open: malformed views, selections and deployment bounds', () => withTargetModel(true, malformed)],
-      ['open: the usage projection on two instances of one attachment, a shared leg, a restricted instance', () => withTargetModel(true, shapes)],
-      ['closed again on the new shapes: the same bytes as today, open without view too', sameAsToday],
-      ['open: the list, its pages and its ids as the SQL of before, for each selection and sort', () => withTargetModel(true, () => sameAsBefore(w.tenantId,
+      ['default response and permissions for the eight reads', defaultReads],
+      ['malformed views, selections and deployment bounds', malformed],
+      ['the usage projection on two instances of one attachment, a shared leg, a restricted instance', shapes],
+      ['usage parameters without a view keep the default response', sameAsToday],
+      ['the list, its pages and its ids as the SQL of before, for each selection and sort', () => sameAsBefore(w.tenantId,
         w.member, ['', 'environment=prod', 'environment=qa', 'environment=all', 'environment=qa&used_environment=prod',
           'used_environment=prod&exclude_environment=prod', `companies=${w.company}`, `companies=${w.otherCompany}`, 'cross_environment=true',
           'outside_interface_instance_environment=true', `app_instance_id=${w.hubProd}`, `application_id=${w.source}&application_role=source`],
-        ['usage_count:DESC', 'interface_instance_count:ASC', 'environment_count:DESC', 'shared_leg_count:DESC', 'name:ASC']))],
-      ['open: the reads rewritten one table at a time as their SQL of before', () => withTargetModel(true, () => rewrittenAsBefore(w.tenantId, w.member))],
-      ['open: the list filtered on a flow code as the SQL of before, on varied routes', () => withTargetModel(true, () => flowVariety(tenants[3]))],
-      ['open: the rights of each profile, another workspace', () => withTargetModel(true, rights)],
-      ['open: another workspace\'s ids read as unknown ones', () => withTargetModel(true, isolation)],
-      ['open: as many queries for 1 and 30 interfaces; at 4,000 on stale then fresh statistics and for the file of 10,000, no scan per row', () => withTargetModel(true, volume)],
+        ['usage_count:DESC', 'interface_instance_count:ASC', 'environment_count:DESC', 'shared_leg_count:DESC', 'name:ASC'])],
+      ['the reads rewritten one table at a time as their SQL of before', () => rewrittenAsBefore(w.tenantId, w.member)],
+      ['the list filtered on a flow code as the SQL of before, on varied routes', () => flowVariety(tenants[3])],
+      ['the rights of each profile, another workspace', rights],
+      ['another workspace\'s ids read as unknown ones', isolation],
+      ['as many queries for 1 and 30 interfaces; at 4,000 on stale then fresh statistics and for the file of 10,000, no scan per row', volume],
     ];
     for (const [name, scenario] of scenarios) {
       await scenario();

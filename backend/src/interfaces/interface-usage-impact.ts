@@ -85,7 +85,7 @@ async function readDefinitionImpact(mg: EntityManager, tenantId: string, id: str
   const legs: Array<{ id: string; interface_id: string }> = await mg.query(
     'SELECT l.id, l.interface_id FROM interface_legs l WHERE l.tenant_id = $1 AND l.shared_leg_id = $2', [tenantId, id]);
   const interfaceOf = new Map(legs.map((leg) => [leg.id, leg.interface_id]));
-  const bindings: Array<{ id: string; interface_instance_id: string | null; interface_leg_id: string; interface_id: string;
+  const bindings: Array<{ id: string; interface_instance_id: string; interface_leg_id: string; interface_id: string;
     shared_config_id: string | null }> = legs.length ? (await mg.query(
     `SELECT b.id, b.interface_instance_id, b.interface_leg_id, b.interface_id, b.shared_config_id
        FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_leg_id = ANY($2::uuid[])`, [tenantId, [...interfaceOf.keys()]],

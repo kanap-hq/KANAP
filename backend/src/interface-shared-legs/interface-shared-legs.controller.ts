@@ -4,7 +4,6 @@ import { requestContextMissing } from '../auth/module-right-required';
 import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
-import { InterfaceTargetModelGuard } from '../common/feature-gates';
 import {
   listSharedLegs, readLegInventory, readSharedLeg, readSharedLegConfigurations, readSharedLegUsages,
 } from './interface-shared-legs-read';
@@ -16,10 +15,10 @@ function manager(ctx: TenantRequest) {
 
 /**
  * The shared leg definitions and their configurations, read only: their changes go through
- * `POST /interfaces/changes/*`. Closed (403 `FEATURE_DISABLED`, before authentication and rights) until
- * the interface model opens. Applications reader; a restricted Business Contributor is refused.
+ * `POST /interfaces/changes/*`.
+ * Applications reader; a restricted Business Contributor is refused.
  */
-@UseGuards(InterfaceTargetModelGuard, JwtAuthGuard)
+@UseGuards(JwtAuthGuard)
 @Controller('interface-shared-legs')
 export class InterfaceSharedLegsController {
   @UseGuards(PermissionGuard)

@@ -9,6 +9,22 @@ export async function setCurrentTenant(runner: QueryRunner, tenantId: string) {
   await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
 }
 
+/**
+ * The instance a binding of `interfaceId` in `environment` belongs to: the oldest one, created with the
+ * interface's lifecycle when there is none yet.
+ */
+export async function interfaceInstanceOf(
+  db: { query: (sql: string, params?: unknown[]) => Promise<any> }, tenantId: string, interfaceId: string, environment: string,
+): Promise<string> {
+  const [found] = await db.query(`SELECT id FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2
+    AND environment = $3 ORDER BY created_at, id LIMIT 1`, [tenantId, interfaceId, environment]);
+  if (found) return found.id;
+  const [created] = await db.query(`INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle)
+    SELECT tenant_id, id, $3, lifecycle FROM interfaces WHERE tenant_id = $1 AND id = $2 RETURNING id`,
+  [tenantId, interfaceId, environment]);
+  return created.id;
+}
+
 /** A tenant, made the current one. */
 export async function seedTenant(runner: QueryRunner, tag: string): Promise<string> {
   const tenantId = randomUUID();
@@ -84,9 +100,9 @@ export async function seedInterface(
     [tenantId, row.id],
   );
   const [binding] = await runner.query(
-    `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-     VALUES ($1, $2, $3, 'prod', $4, $5) RETURNING id`,
-    [tenantId, row.id, leg.id, apps.sourceInstance, apps.targetInstance],
+    `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id)
+     VALUES ($1, $2, $3, $4, 'prod', $5, $6) RETURNING id`,
+    [tenantId, row.id, await interfaceInstanceOf(runner, tenantId, row.id, 'prod'), leg.id, apps.sourceInstance, apps.targetInstance],
   );
   return { id: row.id, bindingId: binding.id };
 }

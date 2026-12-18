@@ -38,10 +38,6 @@ vi.mock('../../hooks/useModuleItemNav', () => ({
 }));
 const recent = vi.hoisted(() => ({ addToRecent: vi.fn() }));
 vi.mock('../workspace/hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () => recent }));
-vi.mock('./components/InterfaceBindingsMatrix', () => ({ default: () => <div data-testid="environments-matrix" /> }));
-// The instance model's switch, and its tab: off by default, as the server answers until the model opens.
-const model = vi.hoisted(() => ({ on: false }));
-vi.mock('../../config/useInterfaceTargetModel', () => ({ useInterfaceTargetModel: () => model.on }));
 vi.mock('./components/interface-instances/InterfaceInstancesTab', () => ({
   default: ({ openInstanceId }: { openInstanceId?: string | null }) => <div data-testid="instances-tab" data-open={openInstanceId ?? ''} />,
 }));
@@ -513,55 +509,32 @@ describe('InterfaceWorkspacePage delete', () => {
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces?q=orders'));
   });
 
-  it('walks prev/next and returns to the list under the instance selection, with the interface model only', async () => {
+  it('walks prev/next and returns to the list under the instance selection', async () => {
     const path = '/it/interfaces/int-1/overview?q=orders&sort=bindings_count%3ADESC&environment=qa&cross_environment=true&legs_environment=prod';
     post.mockResolvedValue({ data: { refused: [] } });
     navCalls.length = 0;
-    const off = renderRecord(path);
-    await screen.findByRole('heading', { name: 'Orders sync' });
-    // Off: the call of today, whatever the address holds.
-    expect(navCalls.every((call) => call.extraParams === undefined && call.sort === 'bindings_count:DESC')).toBe(true);
-    off.unmount();
-
-    model.on = true;
-    try {
-      navCalls.length = 0;
-      renderRecord(path);
-      fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
-      expect(navCalls[navCalls.length - 1].extraParams).toEqual({ view: 'usages', environment: 'qa', cross_environment: 'true' });
-      // The column of today sorts on the counter the server sorts the list by.
-      expect(navCalls[navCalls.length - 1].sort).toBe('usage_count:DESC');
-      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
-      // Back on the list with its search and its selection, not the state of another screen.
-      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces?sort=bindings_count%3ADESC&q=orders&environment=qa&cross_environment=true'));
-      expect(screen.getByTestId('where')).not.toHaveTextContent('legs_');
-    } finally {
-      model.on = false;
-    }
+    renderRecord(path);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    expect(navCalls[navCalls.length - 1].extraParams).toEqual({ view: 'usages', environment: 'qa', cross_environment: 'true' });
+    // The column of today sorts on the counter the server sorts the list by.
+    expect(navCalls[navCalls.length - 1].sort).toBe('usage_count:DESC');
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    // Back on the list with its search and its selection, not the state of another screen.
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces?sort=bindings_count%3ADESC&q=orders&environment=qa&cross_environment=true'));
+    expect(screen.getByTestId('where')).not.toHaveTextContent('legs_');
   });
 
-  it('walks prev/next within the half-interface of the list and returns to its view, with the interface model only', async () => {
+  it('walks prev/next within the half-interface of the list and returns to its view', async () => {
     const LEG = '4d8e2a1c-6f3b-4c9d-9e5a-1b2c3d4e5f6a';
     const path = `/it/interfaces/int-1/overview?q=orders&sort=name%3AASC&environment=qa&shared_leg_id=${LEG}&group=half-interface`;
     post.mockResolvedValue({ data: { refused: [] } });
     navCalls.length = 0;
-    const off = renderRecord(path);
-    await screen.findByRole('heading', { name: 'Orders sync' });
-    expect(navCalls.every((call) => call.extraParams === undefined)).toBe(true);
-    off.unmount();
-
-    model.on = true;
-    try {
-      navCalls.length = 0;
-      renderRecord(path);
-      fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
-      expect(navCalls[navCalls.length - 1].extraParams).toEqual({ view: 'usages', environment: 'qa', shared_leg_id: LEG });
-      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
-      await waitFor(() => expect(screen.getByTestId('where'))
-        .toHaveTextContent(`/it/interfaces?sort=name%3AASC&q=orders&environment=qa&group=half-interface&shared_leg_id=${LEG}`));
-    } finally {
-      model.on = false;
-    }
+    renderRecord(path);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    expect(navCalls[navCalls.length - 1].extraParams).toEqual({ view: 'usages', environment: 'qa', shared_leg_id: LEG });
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(screen.getByTestId('where'))
+      .toHaveTextContent(`/it/interfaces?sort=name%3AASC&q=orders&environment=qa&group=half-interface&shared_leg_id=${LEG}`));
   });
 
   it('deletes an interface with no bindings and returns to the list', async () => {
@@ -661,13 +634,12 @@ describe('InterfaceWorkspacePage save state', () => {
   });
 });
 
-describe('InterfaceWorkspacePage legs with the interface model', () => {
+describe('InterfaceWorkspacePage legs', () => {
   const shared = { id: 'leg-s', leg_type: 'load', shared_leg_id: 'def-1', shared_leg_name: 'Hub → Billing', trigger_type: 'realtime', integration_pattern: 'api', data_format: 'json', job_name: null };
   const own = { id: 'leg-p', leg_type: 'extract', trigger_type: 'batch', integration_pattern: 'file', data_format: 'csv', job_name: null };
   let reads = 0;
   beforeEach(async () => {
     await i18n.changeLanguage('en');
-    model.on = true;
     reads = 0;
     get.mockReset();
     get.mockImplementation(async (url: string) => {
@@ -681,7 +653,7 @@ describe('InterfaceWorkspacePage legs with the interface model', () => {
         ? { id: 'leg-s', leg_type: 'load', trigger_type: 'realtime', integration_pattern: 'api', data_format: 'json', job_name: null } : item)) },
     }));
   });
-  afterEach(() => { cleanup(); model.on = false; patch.mockReset(); });
+  afterEach(() => { cleanup(); patch.mockReset(); });
 
   it('reads the interface again after a private leg changes, so the shared leg stays shared and is never sent empty', async () => {
     renderRecord('/it/interfaces/int-1/flow');
@@ -707,7 +679,6 @@ describe('InterfaceWorkspacePage route change', () => {
   };
   beforeEach(async () => {
     auth.admin = true;
-    model.on = true;
     await i18n.changeLanguage('en');
     routeFlow.refusals = [];
     routeFlow.patch = { integration_route_type: 'via_middleware', middleware_application_ids: [HUB] };
@@ -716,7 +687,7 @@ describe('InterfaceWorkspacePage route change', () => {
     get.mockImplementation(async (url: string) => (['/interfaces/int-1', '/interfaces/INT-1', `/interfaces/${ID}`].includes(url)
       ? { data: { ...INTERFACE, id: ID } } : { data: { items: [] } }));
   });
-  afterEach(() => { cleanup(); model.on = false; patch.mockReset(); });
+  afterEach(() => { cleanup(); patch.mockReset(); });
 
   it('writes a route the server takes as today, without a preview', async () => {
     patch.mockResolvedValue({ data: {} });
@@ -796,20 +767,13 @@ describe('InterfaceWorkspacePage route change', () => {
     expect(routeFlow.refusals).toEqual([]);
   });
 
-  it('keeps today\'s refusal for any other conflict, and while the model is off', async () => {
+  it('keeps the refusal for any other conflict', async () => {
     patch.mockRejectedValue({ response: { status: 409, data: { code: 'retry', message: 'An interface changed meanwhile. Reload the page.' } } });
     const view = renderRecord('/it/interfaces/int-1/flow');
     fireEvent.click(await screen.findByRole('button', { name: 'change route' }));
     await waitFor(() => expect(routeFlow.refusals).toHaveLength(1));
     expect(screen.queryByTestId('route-change')).toBeNull();
     view.unmount();
-
-    model.on = false;
-    patch.mockRejectedValue(previewRequired);
-    renderRecord('/it/interfaces/int-1/flow');
-    fireEvent.click(await screen.findByRole('button', { name: 'change route' }));
-    await waitFor(() => expect(routeFlow.refusals).toHaveLength(2));
-    expect(screen.queryByTestId('route-change')).toBeNull();
   });
 });
 
@@ -823,28 +787,16 @@ describe('InterfaceWorkspacePage environments tab', () => {
 
   afterEach(async () => {
     cleanup();
-    model.on = false;
     auth.member = true;
     auth.profile = null;
   });
 
-  it('keeps the environments matrix while the instance model is off, and reads no instance', async () => {
-    renderRecord('/it/interfaces/int-1/environments');
-    expect(await screen.findByTestId('environments-matrix')).toBeInTheDocument();
-    expect(screen.queryByTestId('instances-tab')).toBeNull();
-    const includes = get.mock.calls.map(([, config]) => String(config?.params?.include ?? ''));
-    expect(includes.filter((include) => /instances|environment_coverage/.test(include))).toEqual([]);
-  });
-
-  it('shows the instances once the model is on', async () => {
-    model.on = true;
+  it('shows the instances on the environments tab', async () => {
     renderRecord('/it/interfaces/int-1/environments');
     expect(await screen.findByTestId('instances-tab')).toBeInTheDocument();
-    expect(screen.queryByTestId('environments-matrix')).toBeNull();
   });
 
   it('opens the instance of the address, and leaves it behind on another tab', async () => {
-    model.on = true;
     const instance = '00000000-0000-4000-8000-000000000012';
     renderRecord(`/it/interfaces/int-1/environments?q=orders&instance=${instance}`);
     expect(await screen.findByTestId('instances-tab')).toHaveAttribute('data-open', instance);
@@ -853,13 +805,7 @@ describe('InterfaceWorkspacePage environments tab', () => {
     expect(screen.getByTestId('where')).not.toHaveTextContent('instance=');
   });
 
-  it('offers a series only once the model is on, to an Applications member', async () => {
-    const view = renderRecord();
-    expect(await screen.findByRole('heading', { name: 'Orders sync' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Create a series' })).toBeNull();
-    view.unmount();
-
-    model.on = true;
+  it('offers a series to an Applications member', async () => {
     auth.member = false;
     const reader = renderRecord();
     expect(await screen.findByRole('heading', { name: 'Orders sync' })).toBeInTheDocument();

@@ -1025,6 +1025,8 @@
     "interfaceMap": {
       "unavailable": "This interface is unavailable.",
       "filtered": "The current filters hide {{ref}}.",
+      "bindingFiltered": "The current filters hide this binding on {{ref}}.",
+      "bindingMissing": "This binding is no longer available on {{ref}}.",
       "noBindings": "{{ref}} has no environment bindings yet.",
       "title": "Interface map",
       "company": "Company",
@@ -1156,7 +1158,7 @@
         },
         "lifecycleStates": {
           "title": "Lifecycle statuses",
-          "description": "Shared lifecycle options for applications, deployments, interfaces, interface bindings, and servers.",
+          "description": "Shared lifecycle options for applications, deployments, interfaces, interface instances, interface bindings, and servers.",
           "usage": "Apps, interfaces & servers / Status"
         },
         "interfaceProtocols": {
@@ -3483,6 +3485,14 @@
           "otherDeployment": "another deployment",
           "otherApplication": "another application",
           "lifecycleKept": "The instance {{name}} keeps its lifecycle ({{lifecycle}}).",
+          "promote": {
+            "title": "Share this configuration",
+            "saveFirst": "Save your changes before sharing or replacing this configuration.",
+            "keeps": "The new shared configuration of {{name}} keeps the deployments, values and status of this binding.",
+            "links_one": "{{count}} network connection link moves to the shared configuration.",
+            "links_other": "{{count}} network connection links move to the shared configuration.",
+            "refused": "Your access does not allow sharing this configuration."
+          },
           "attach": {
             "compared": "Values of the binding → values of the configuration:",
             "same": "The binding already holds the values of this configuration.",
