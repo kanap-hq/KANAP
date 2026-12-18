@@ -46,6 +46,7 @@ La lista proporciona una visión filtrable de todas las conexiones en su registr
   - **Clase de datos**: Nivel de sensibilidad de los datos
   - **PII**: Si datos personales atraviesan esta conexión
   - **Riesgo**: Manual o Derivado (muestra el número de interfaces vinculadas)
+  - **Interfaces asociadas** indica cuántas interfaces están vinculadas a la conexión. Si no tiene acceso de lectura a Aplicaciones, la celda muestra **No legible**
   - **Ciclo de vida**: Estado actual
   - **Creado el**: Cuándo se creó el registro
 
@@ -101,7 +102,7 @@ Haga clic en una fila para abrir el espacio de trabajo. Tiene tres pestañas: **
 
 **Valores que ya no se proponen**: el ciclo de vida, los protocolos, la entidad de cada extremo, y la función, los protocolos y la entidad de un salto ofrecen los valores que siguen disponibles en [Configuración del Panorama IT](it-ops-settings.md). Un valor con **Dejar de proponer** marcado permanece en las conexiones y los saltos que ya lo tienen, que lo conservan al guardarse. Los demás no pueden tomarlo, ni en esta página ni a través de Kad. Un salto nuevo toma los protocolos de la conexión que siguen disponibles.
 
-**Eliminar**, un icono de papelera en el encabezado, elimina la conexión tras una confirmación (`infrastructure:member`). La confirmación cuenta los saltos que se eliminan con ella y los enlaces de interfaz de los que se desvincula. Las interfaces se conservan.
+El icono de papelera **Eliminar** del encabezado elimina la conexión tras una confirmación (`infrastructure:member`). La confirmación indica cuántos saltos se eliminan con la conexión y de cuántos enlaces de interfaz e interfaces se desvincula. Las interfaces se conservan.
 
 ### Vista general
 
@@ -109,7 +110,7 @@ Haga clic en una fila para abrir el espacio de trabajo. Tiene tres pestañas: **
 - **Endpoints**: El origen y el destino, o los servidores de una conexión multi-servidor. Consulte [Tipos de conexión](#connection-types)
 - **Protocolos**: Uno o varios protocolos de red, de su configuración de tipos de conexión, con sus puertos habituales
 - **Derivación del riesgo**: En modo de riesgo derivado, las interfaces de las que viene el riesgo, con su criticidad, su clasificación de datos y su PII
-- **Interfaces asociadas**: Los enlaces de interfaz vinculados a esta conexión. **Asociar existente** vincula otro
+- **Interfaces asociadas** muestra la interfaz, el tramo, la instancia, el entorno y los dos despliegues de cada enlace. Señala los despliegues que están fuera del entorno de la instancia. Si se usa una [configuración compartida](interfaces.md#shared-configurations), la sección indica el nombre de la media interfaz y cuántas veces se utiliza. Modifique sus vínculos en la pestaña **Entornos** de la interfaz. Con el nivel Miembro en Infraestructura, use **Asociar existente** para añadir un enlace por instancia, entorno y tramo. Para desvincular aquí un enlace privado, también necesita el nivel Miembro en Aplicaciones. Para ver estos datos necesita acceso de lectura a Aplicaciones.
 
 ### Ruta
 

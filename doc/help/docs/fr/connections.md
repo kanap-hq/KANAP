@@ -46,6 +46,7 @@ La liste vous offre une vue filtrable de chaque connexion de votre registre.
   - **Classe de données** : Niveau de sensibilité des données
   - **PII** : Si des données personnelles transitent par cette connexion
   - **Risque** : Manuel ou Dérivé (affiche le nombre d'interfaces liées)
+  - **Interfaces associées** indique le nombre d'interfaces liées à la connexion. Sans accès en lecture aux applications, la cellule indique **Non lisible**.
   - **Cycle de vie** : Statut actuel
   - **Créé le** : Date de création de l'enregistrement
 
@@ -101,7 +102,7 @@ Cliquez sur une ligne pour ouvrir l'espace de travail. Il a trois onglets : **Vu
 
 **Valeurs qui ne sont plus proposées** : le cycle de vie, les protocoles, l'entité de chaque extrémité, ainsi que la fonction, les protocoles et l'entité d'un saut listent les valeurs encore proposées dans les [Paramètres de la cartographie](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les connexions et les sauts qui l'ont déjà, et ils la gardent quand ils sont enregistrés. Les autres ne peuvent pas la prendre, sur cette page ou par Kad. Un nouveau saut prend les protocoles de la connexion qui sont encore proposés.
 
-**Supprimer**, une icône de corbeille dans l'en-tête, supprime la connexion après confirmation (`infrastructure:member`). La confirmation compte les sauts supprimés avec elle et les liaisons d'interfaces dont elle est détachée. Les interfaces elles-mêmes restent.
+L'icône de corbeille **Supprimer** dans l'en-tête supprime la connexion après confirmation (`infrastructure:member`). La confirmation indique le nombre de sauts supprimés avec la connexion et le nombre de liaisons et d'interfaces dont elle sera dissociée. Les interfaces sont conservées.
 
 ### Vue d'ensemble
 
@@ -109,7 +110,7 @@ Cliquez sur une ligne pour ouvrir l'espace de travail. Il a trois onglets : **Vu
 - **Endpoints** : La source et la destination, ou les serveurs d'une connexion multi-serveur. Voir [Types de connexion](#connection-types)
 - **Protocoles** : Un ou plusieurs protocoles réseau, issus de vos paramètres de types de connexion, avec leurs ports usuels
 - **Dérivation du risque** : En mode de risque dérivé, les interfaces dont vient le risque, avec leur criticité, leur classification des données et leurs PII
-- **Interfaces associées** : Les liaisons d'interfaces liées à cette connexion. **Associer une existante** en lie une autre
+- **Interfaces associées** indique pour chaque liaison l'interface, le tronçon, l'instance, l'environnement et les deux déploiements. La section signale les déploiements hors de l'environnement de rattachement de l'instance. Pour une [configuration partagée](interfaces.md#shared-configurations), elle indique le nom de la demi-interface et le nombre d'usages. Modifiez les liens de cette configuration dans l'onglet **Environnements** de l'interface. Avec le niveau Membre sur l’infrastructure, cliquez sur **Associer une existante** pour ajouter une liaison par instance, environnement et tronçon. Pour dissocier une liaison privée ici, il faut aussi le niveau Membre sur les applications. La consultation de ces détails demande un accès en lecture aux applications.
 
 ### Chemin
 

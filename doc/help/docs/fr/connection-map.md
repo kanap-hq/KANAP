@@ -132,9 +132,9 @@ Cliquez sur une arête de connexion pour voir :
 - **Objectif**, **Protocoles**, **Ports typiques**, **Criticité**
 - **Topologie** : Serveur à serveur ou Multi-serveur
 - Bouton **Ouvrir la connexion** pour ouvrir l'espace de travail de la connexion
-- Section **Interfaces liées** affichant quelles interfaces applicatives utilisent cette connexion. Chaque carte d'interface liée affiche le type de leg, l'environnement, le pattern et les points de terminaison source/cible. Depuis là, vous pouvez :
+- La section **Interfaces associées** indique les interfaces applicatives qui utilisent cette connexion. Chaque carte indique l'interface, le tronçon et l'instance. Si le lien appartient à une configuration partagée, les liaisons qui l'utilisent sont listées sous celle-ci. La carte propose deux actions.
   - Cliquer sur **Ouvrir l'interface** pour consulter l'interface
-  - Cliquer sur **Voir dans la Carte des interfaces** pour sauter à l'interface dans son contexte
+  - Cliquer sur **Voir dans la carte des interfaces** pour retrouver l'interface dans son contexte, dans l'environnement de rattachement de son instance
 
 ### Faire glisser des nœuds
 

@@ -355,7 +355,7 @@ Patrones de integración utilizados por los segmentos de interfaz (p. ej., REST 
 **Columnas**: Nombre, Dejar de proponer
 
 **Dónde se usa**:
-- Segmentos de interfaz → campo **Patrón**
+- Tramos de interfaz y medias interfaces → campo **Patrón**
 
 ### Modos de autenticación de interfaz
 
@@ -364,7 +364,7 @@ Modos de autenticación de los segmentos y enlaces de interfaz (p. ej., Cuenta d
 **Columnas**: Nombre, Dejar de proponer
 
 **Dónde se usa**:
-- Enlaces de interfaz → campo **Modo de autenticación**
+- Enlaces de interfaz y configuraciones compartidas → campo **Modo de autenticación**
 
 ### Categorías de datos de interfaz
 
@@ -382,16 +382,16 @@ Formatos de datos de los segmentos de interfaz (p. ej., CSV, JSON, XML, IDoc, Bi
 **Columnas**: Nombre, Dejar de proponer
 
 **Dónde se usa**:
-- Segmentos de interfaz → campo **Formato de datos**
+- Tramos de interfaz y medias interfaces → campo **Formato**
 
 ### Protocolos de interfaz
 
-Protocolos admitidos para los enlaces de interfaz entre aplicaciones (p. ej., HTTP/REST, gRPC, SFTP, Kafka, Base de datos).
+Este catálogo guarda nombres de protocolos como HTTP/REST, gRPC y SFTP.
 
 **Columnas**: Nombre, Dejar de proponer
 
 **Dónde se usa**:
-- Enlaces de interfaz → campo **Protocolo** (enlaces legado)
+- Solo la página de configuración usa esta lista. Modificarla no afecta a los enlaces de interfaz.
 
 ### Tipos de disparador de interfaz
 
@@ -400,18 +400,18 @@ Tipos de disparador de los segmentos de interfaz (p. ej., Basado en eventos, Pro
 **Columnas**: Nombre, Dejar de proponer
 
 **Dónde se usa**:
-- Segmentos de interfaz → campo **Disparador**
+- Tramos de interfaz y medias interfaces → campo **Tipo de disparador**
 
 ### Estados del ciclo de vida
 
-Opciones de ciclo de vida compartidas por aplicaciones, instancias de aplicación, interfaces, enlaces de interfaz y servidores.
+Opciones de ciclo de vida comunes a las aplicaciones, las instancias de aplicación, las interfaces, las instancias de interfaz, los enlaces de interfaz, las configuraciones compartidas y los servidores.
 
 **Columnas**: Nombre, Dejar de proponer
 
 **Estados integrados**: Propuesto, Activo, Obsoleto y Retirado son textos en su idioma, con la marca **Integrado**. No se pueden renombrar, retirar ni eliminar. Los estados que usted añade se editan como cualquier otro valor.
 
 **Dónde se usa**:
-- Aplicaciones, Instancias de app, Interfaces, Enlaces de interfaz, Activos → campos de **Estado**
+- Aplicaciones, instancias de aplicación, interfaces, instancias de interfaz, enlaces de interfaz, configuraciones compartidas y activos → campos **Estado** y **Ciclo de vida**
 
 ---
 
@@ -453,15 +453,15 @@ Este enfoque le permite evolucionar su taxonomía con el tiempo sin romper los r
 | **Dominios** | Activos (pestaña Red → Dominio, FQDN), página Zonas de administración |
 | **Entidades** | Conexiones (Entidad de origen/destino), Mapa de conexiones (ubicación por nivel del grafo) |
 | **Tipos de alojamiento** | Ubicaciones (Visión general), Tecnologías (Tipo de alojamiento) |
-| **Patrones de integración** | Segmentos de interfaz (Patrón) |
-| **Modos de autenticación de interfaz** | Enlaces de interfaz (Modo de autenticación) |
+| **Patrones de integración** | Tramos de interfaz y medias interfaces (Patrón) |
+| **Modos de autenticación de interfaz** | Enlaces de interfaz y configuraciones compartidas (Modo de autenticación) |
 | **Categorías de datos de interfaz** | Interfaces (Categoría de datos) |
-| **Formatos de datos de interfaz** | Segmentos de interfaz (Formato de datos) |
-| **Protocolos de interfaz** | Enlaces de interfaz (Protocolo) |
-| **Tipos de disparador de interfaz** | Segmentos de interfaz (Disparador) |
+| **Formatos de datos de interfaz** | Tramos de interfaz y medias interfaces (Formato) |
+| **Protocolos de interfaz** | Solo en la configuración |
+| **Tipos de disparador de interfaz** | Tramos de interfaz y medias interfaces (Tipo de disparador) |
 | **Categorías de incidente** | Incidentes (Categoría) |
 | **Tipos de dirección IP** | Activos (pestaña Red → Direcciones IP → Tipo) |
-| **Estados del ciclo de vida** | Aplicaciones, Instancias de app, Interfaces, Enlaces, Activos |
+| **Estados del ciclo de vida** | Aplicaciones, instancias de aplicación, interfaces, instancias de interfaz, enlaces, configuraciones compartidas y activos |
 | **Zonas de red** | Subredes (Zona de red), Activos (auto-rellenado desde subred) |
 | **Subredes** | Activos (pestaña Red → Direcciones IP → Selector de subred) |
 | **Roles de servidor** | Aplicaciones → pestaña Servidores (rol al vincular activo a app), Mapa de conexiones (ubicación por nivel del grafo) |

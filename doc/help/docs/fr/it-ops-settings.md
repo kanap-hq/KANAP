@@ -350,21 +350,21 @@ La liste **Confidentialité des données** contient les classes de données util
 
 ### Modèles d'intégration
 
-Modèles d'intégration utilisés par les segments d'interface (ex. : API REST, Batch fichier, File d'attente, Staging BDD).
+Modèles d'intégration utilisés par les tronçons d'interface (ex. : API REST, Batch fichier, File d'attente, Staging BDD).
 
 **Colonnes** : Nom, Ne plus proposer
 
 **Où c'est utilisé** :
-- Segments d'interface > Champ **Modèle**
+- Tronçons d'interface et demi-interfaces > Champ **Modèle**
 
 ### Modes d'authentification d'interface
 
-Modes d'authentification des segments et liaisons d'interface (ex. : Compte de service, OAuth2, Clé API, Certificat).
+Modes d'authentification des tronçons et liaisons d'interface (ex. : Compte de service, OAuth2, Clé API, Certificat).
 
 **Colonnes** : Nom, Ne plus proposer
 
 **Où c'est utilisé** :
-- Liaisons d'interfaces > Champ **Mode d'authentification**
+- Liaisons d'interface et configurations partagées > Champ **Mode d'authentification**
 
 ### Catégories de données d'interface
 
@@ -377,41 +377,41 @@ Catégories de données métier des interfaces (ex. : Master Data, Transactionne
 
 ### Formats de données d'interface
 
-Formats de données des segments d'interface (ex. : CSV, JSON, XML, IDoc, Binaire).
+Formats de données des tronçons d'interface (ex. : CSV, JSON, XML, IDoc, Binaire).
 
 **Colonnes** : Nom, Ne plus proposer
 
 **Où c'est utilisé** :
-- Segments d'interface > Champ **Format**
+- Tronçons d'interface et demi-interfaces > Champ **Format**
 
 ### Protocoles d'interface
 
-Protocoles pris en charge pour les liaisons d'interface entre applications (ex. : HTTP/REST, gRPC, SFTP, Kafka, Base de données).
+Ce catalogue contient les noms de protocoles tels que HTTP/REST, gRPC et SFTP.
 
 **Colonnes** : Nom, Ne plus proposer
 
 **Où c'est utilisé** :
-- Liaisons d'interfaces > Champ **Protocole** (liaisons historiques)
+- Seule la page des paramètres utilise cette liste. La modifier ne change aucune liaison d'interface.
 
 ### Types de déclenchement d'interface
 
-Types de déclenchement des segments d'interface (ex. : Événementiel, Planifié, Temps réel, Manuel).
+Types de déclenchement des tronçons d'interface (ex. : Événementiel, Planifié, Temps réel, Manuel).
 
 **Colonnes** : Nom, Ne plus proposer
 
 **Où c'est utilisé** :
-- Segments d'interface > Champ **Déclenchement**
+- Tronçons d'interface et demi-interfaces > Champ **Type de déclencheur**
 
 ### Statuts du cycle de vie
 
-Options de cycle de vie partagées par les applications, les instances d'application, les interfaces, les liaisons d'interface et les serveurs.
+Options de cycle de vie communes aux applications, aux instances d'application, aux interfaces, aux instances d'interface, aux liaisons d'interface, aux configurations partagées et aux serveurs.
 
 **Colonnes** : Nom, Ne plus proposer
 
 **Statuts intégrés** : Proposé, Actif, Obsolète et Retiré sont des libellés dans votre langue, marqués **Intégré**. Ils ne peuvent être ni renommés, ni retirés, ni supprimés. Les statuts que vous ajoutez se modifient comme toute autre valeur.
 
 **Où c'est utilisé** :
-- Applications, Instances d'applications, Interfaces, Liaisons d'interfaces, Actifs > Champs **Statut**
+- Applications, instances d'application, interfaces, instances d'interface, liaisons d'interface, configurations partagées, actifs > Champs **Statut** et **Cycle de vie**
 
 ---
 
@@ -453,15 +453,15 @@ Cette approche vous permet de faire évoluer votre taxonomie au fil du temps san
 | **Domaines** | Actifs (Onglet Réseau > Domaine, FQDN), page Zones d'administration |
 | **Entités** | Connexions (Entité source/cible), Carte des connexions (placement par niveau du graphe) |
 | **Types d'hébergement** | Sites (Vue d'ensemble), Technologies (Type d'hébergement) |
-| **Modèles d'intégration** | Segments d'interface (Modèle) |
-| **Modes d'authentification d'interface** | Liaisons d'interfaces (Mode d'auth.) |
+| **Modèles d'intégration** | Tronçons d'interface et demi-interfaces (Modèle) |
+| **Modes d'authentification d'interface** | Liaisons d'interface et configurations partagées (Mode d'authentification) |
 | **Catégories de données d'interface** | Interfaces (Catégorie de données) |
-| **Formats de données d'interface** | Segments d'interface (Format) |
-| **Protocoles d'interface** | Liaisons d'interfaces (Protocole) |
-| **Types de déclenchement d'interface** | Segments d'interface (Déclenchement) |
+| **Formats de données d'interface** | Tronçons d'interface et demi-interfaces (Format) |
+| **Protocoles d'interface** | Paramètres uniquement |
+| **Types de déclenchement d'interface** | Tronçons d'interface et demi-interfaces (Type de déclencheur) |
 | **Catégories d'incident** | Incidents (Catégorie) |
 | **Types d'adresse IP** | Actifs (Onglet Réseau > Adresses IP > Type) |
-| **Statuts du cycle de vie** | Applications, Instances, Interfaces, Liaisons, Actifs |
+| **Statuts du cycle de vie** | Applications, instances d'application, interfaces, instances d'interface, liaisons, configurations partagées, actifs |
 | **Zones réseau** | Sous-réseaux (Zone réseau), Actifs (auto-rempli depuis le sous-réseau) |
 | **Sous-réseaux** | Actifs (Onglet Réseau > Adresses IP > Sélecteur de sous-réseau) |
 | **Rôles de serveur** | Applications > Onglet Serveurs (rôle lors de la liaison actif-app), Carte des connexions (placement par niveau du graphe) |

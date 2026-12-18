@@ -1,6 +1,6 @@
 # Interfaces
 
-Las interfaces documentan los flujos lógicos de datos entre sus aplicaciones. Cada interfaz representa una integración de negocio (el "por qué" y el "qué" del intercambio de datos), independiente de cómo se implementa técnicamente. El espacio de trabajo le permite describir la interfaz, definir los tramos que mueven datos a través de su panorama, configurar enlaces específicos por entorno, capturar las reglas de mapeo a nivel de campo y vincular interfaces, documentos y adjuntos relacionados.
+Las interfaces documentan los flujos lógicos de datos entre sus aplicaciones. Cada interfaz representa una integración de negocio (qué datos se intercambian y por qué), independientemente de cómo se implemente. El espacio de trabajo le permite describir la interfaz, definir los tramos por los que circulan los datos, configurarla en cada entorno mediante sus instancias, registrar las reglas de mapeo de campos y vincular interfaces, documentos y archivos adjuntos relacionados.
 
 ## Primeros pasos
 
@@ -14,7 +14,7 @@ Navegue a **Panorama IT > Interfaces** para ver su registro de integraciones. Ha
 
 Puede rellenarlos en cualquier orden. No se guarda nada hasta que los cuatro estén rellenados. En cuanto lo están, Kadratis crea la interfaz con todo lo que contiene el borrador y le asigna su referencia (`INT-4`). La página pasa a la interfaz, y **Entornos**, **Mapeo de datos**, **Relaciones** e **Historial** se abren.
 
-**Consejo**: Defina pronto el **Tipo de ruta**. Controla qué tramos se generan automáticamente y qué aparece en la pestaña Flujo y en la matriz de Entornos.
+**Consejo**. Defina pronto el **Tipo de ruta**. Determina qué tramos se generan automáticamente y qué aparece en las pestañas Flujo y Entornos.
 
 ### Crear o cancelar { #cancelling-a-creation }
 
@@ -31,7 +31,7 @@ Antes de que se cree la interfaz, **Cancelar**, la flecha de retroceso o Escape 
 
 ---
 
-## Trabajar con la lista
+## Trabajar con la lista { #working-with-the-list }
 
 La cuadrícula de Interfaces muestra su registro de integraciones de un vistazo.
 
@@ -39,7 +39,7 @@ La cuadrícula de Interfaces muestra su registro de integraciones de un vistazo.
 
 - **Referencia**: La referencia que asigna Kadratis (`INT-4`)
 - **Nombre**: Nombre de la interfaz
-- **Entornos**: Puntos de colores que muestran qué entornos ya tienen enlaces configurados (p. ej., PROD, QA, DEV)
+- **Entornos** muestra con puntos de colores los entornos en los que la interfaz tiene una instancia (p. ej., PROD, QA, DEV)
 - **App de origen** y **App de destino**: Las aplicaciones conectadas
 - **Tipo de ruta** indica si el flujo es directo o pasa por middleware.
 - **Middleware** muestra las aplicaciones intermedias en orden alfabético.
@@ -57,8 +57,12 @@ La cuadrícula de Interfaces muestra su registro de integraciones de un vistazo.
 - **Contiene PII**: Si la interfaz maneja datos personales
 - **Restringida a**: Las empresas a las que la interfaz está restringida, cuando lo está
 - **Empresa fuera de las aplicaciones**: **Sí** cuando la restricción nombra una empresa de ninguna de las dos aplicaciones
-- **Cobertura de entornos**: Número de entornos con al menos un enlace
-- **Enlaces**: Número total de enlaces de entorno
+- **Cobertura de entorno** indica en cuántos entornos tiene una instancia la interfaz
+- **Enlaces** indica el número de enlaces de sus instancias
+- **Instancias** indica cuántas instancias tiene
+- **Medias interfaces** indica cuántas [medias interfaces](#half-interfaces) utilizan sus tramos
+
+Los puntos de **Entornos** y los cuatro recuentos reflejan los filtros del menú **Instancias**. Pase el cursor sobre el encabezado de un recuento para ver los detalles o haga clic en él para ordenar la lista.
 
 **Filtrado**:
 
@@ -70,6 +74,15 @@ La cuadrícula de Interfaces muestra su registro de integraciones de un vistazo.
 - **Empresa fuera de las aplicaciones** filtra por **Sí** para encontrar las restricciones que revisar
 - **Ciclo de vida**, **Criticidad**, **Proceso de negocio**, **Categoría de datos** y **Contiene PII** usan filtros de casillas, así que puede elegir varios valores a la vez. El filtro **Criticidad** ofrece también **(Vacío)** para las interfaces sin criticidad
 
+Use **Instancias**, encima de la cuadrícula, para filtrar las interfaces por sus [instancias](#instances). El botón indica el número de filtros activos. Haga clic en la cruz para borrarlos.
+
+- **Entorno de la instancia** permite elegir el entorno de la instancia (**Todos** por defecto)
+- **Usa un despliegue de** permite elegir un entorno en el que algún enlace de la instancia utiliza un despliegue (**Indiferente** por defecto)
+- **Usa otro entorno que el suyo** muestra las instancias que usan algún despliegue fuera de su entorno, como una instancia de QA que lee datos de un origen de producción
+- **Paso entre entornos** muestra las instancias con algún enlace cuyos dos despliegues están en entornos distintos
+
+Una misma instancia debe cumplir todas las condiciones seleccionadas. Por ejemplo, elija **QA** en **Entorno de la instancia** y **Producción** en **Usa un despliegue de** para buscar pruebas que utilizan sistemas de producción. Una interfaz con una instancia de producción independiente solo aparece si su instancia de QA también utiliza producción. El mismo menú filtra el [Mapa de interfaces](interface-map.md) y la pestaña **Tramos** de una aplicación middleware.
+
 **Ordenación**:
 
 - **Criticidad** se ordena por gravedad, en el orden de los niveles de [Clasificaciones y continuidad](it-ops-settings.md#clasificaciones-y-continuidad). Las interfaces sin valor van al final
@@ -78,17 +91,41 @@ La cuadrícula de Interfaces muestra su registro de integraciones de un vistazo.
 
 - **Añadir interfaz**: Crear una nueva interfaz (requiere `applications:member`)
 - **Duplicar interfaz**: Crear una copia de una interfaz seleccionada (requiere `applications:member`). Seleccione exactamente una fila para activar esta acción. Un diálogo le permite elegir si copiar los enlaces de entorno, y si la copia se hace para una empresa; consulte [Copiar interfaces](#copiar-interfaces) más abajo.
-- **Eliminar seleccionadas**: Eliminar interfaces seleccionadas (requiere `applications:admin`). Antes de la confirmación, la ventana muestra como conservadas las interfaces que tienen enlaces, con su número de enlaces. Marque **Eliminar también los enlaces relacionados** para eliminarlas con sus enlaces; sus conexiones se conservan. El mensaje nombra después las interfaces eliminadas y las conservadas, con el motivo.
+- **Eliminar** quita las interfaces seleccionadas (requiere `applications:admin`). Antes de la confirmación, la ventana muestra como conservadas las interfaces que tienen enlaces, con su número de enlaces. Marque **Eliminar también los enlaces relacionados** para eliminarlas con sus enlaces; sus conexiones se conservan. El mensaje nombra después las interfaces eliminadas y las conservadas, con el motivo.
+- **Importar** y **Exportar** permiten leer y generar el [archivo de interfaces](#the-interface-file)
+
+### Por media interfaz
+
+Elija **Por media interfaz** encima de la cuadrícula para agrupar los resultados por tramo compartido. Despliegue un grupo para ver las interfaces que lo utilizan. **Sin media interfaz** agrupa las demás. Elija **Por interfaz** para volver a la lista. Ambas vistas utilizan la misma búsqueda, los mismos filtros de columna y el mismo menú **Instancias**.
+
+**Ver las N en la lista** vuelve a la lista filtrada por esa media interfaz. El filtro se muestra como una etiqueta con el texto **Media interfaz** seguido del nombre y un botón para borrarlo. Al abrir una interfaz desde un grupo, las flechas de anterior y siguiente de su ficha permiten recorrer las interfaces de ese grupo.
+
+---
+
+## El archivo de interfaces { #the-interface-file }
+
+El archivo de interfaces puede ser un CSV o un libro de Excel de una sola hoja. Cada fila describe una interfaz, un tramo, una media interfaz, una configuración compartida, una instancia, un enlace o un vínculo a una conexión de red. La columna `row_type` identifica el tipo de fila. Los nombres de las columnas se mantienen en inglés en todos los idiomas. Para los valores de las listas de configuración, el archivo utiliza códigos.
+
+Con el nivel Lector en Aplicaciones, use **Exportar** para descargar los resultados en CSV o Excel. La exportación respeta la búsqueda, los filtros de columna, el menú **Instancias** y el filtro por media interfaz. Incluye tramos, instancias, enlaces, medias interfaces y configuraciones compartidas. Para incluir los vínculos a conexiones de red necesita acceso de lectura a Infraestructura. Un mensaje le avisa si se han omitido.
+
+Con el nivel Miembro en Aplicaciones, haga clic en **Importar** y seleccione un archivo o arrástrelo a **Importar el archivo de interfaces**. Si el archivo contiene vínculos a conexiones de red, también necesita acceso de lectura a Infraestructura.
+
+1. Revise el informe. Enumera los registros que se crearán o actualizarán y explica por qué se han rechazado ciertas filas. **Por confirmar** señala los enlaces que utilizan un despliegue fuera del entorno de su instancia. También muestra a cuántas otras interfaces afecta un cambio en una media interfaz o en una configuración compartida.
+2. Haga clic en **Cargar** o, si el informe indica cambios que requieren confirmación, en **Confirmar y cargar**.
+
+Puede importar hasta 100 interfaces por archivo. Una sola fila rechazada impide importar todo el archivo. Cargar dos veces los mismos datos no genera duplicados. Los registros que se omiten del archivo se conservan. Si los datos cambian tras la comprobación, revise el informe actualizado antes de volver a cargarlos.
+
+Exporte unas pocas interfaces para usarlas como plantilla.
 
 ---
 
 ## El espacio de trabajo de Interfaces
 
-Haga clic en cualquier fila para abrir el espacio de trabajo. El espacio de trabajo tiene seis pestañas, con las propiedades de la interfaz en un panel lateral a la derecha. El nombre de la cabecera se puede editar en el mismo lugar. La última, **Historial**, lista los cambios hechos en la interfaz (vea [Historial de los registros](record-history.md)).
+Haga clic en cualquier fila para abrir el espacio de trabajo. Una de sus seis pestañas es **Historial**, donde puede revisar los [cambios del registro](record-history.md). Edite el nombre en el encabezado y las propiedades de la interfaz en el panel derecho.
 
 **Valores que ya no se proponen**: la categoría de datos, el ciclo de vida, la criticidad, la clasificación de datos, y el estado y el modo de autenticación de un enlace ofrecen los valores que siguen disponibles en [Configuración del Panorama IT](it-ops-settings.md). Un valor con **Dejar de proponer** marcado permanece en las interfaces y los enlaces que ya lo tienen, que lo conservan al guardarse. Los demás no pueden tomarlo, ni en esta página ni a través de Kad. En la pestaña **Flujo**, un disparador, un patrón o un formato que ya no se propone sigue disponible mientras un tramo de la interfaz lo tenga.
 
-La cabecera lleva **Eliminar**, un icono de papelera con su nombre en una información emergente (`applications:admin`). La confirmación usa la misma comprobación que **Eliminar seleccionadas**. Indica que esta acción no se puede deshacer. Cuando la interfaz tiene enlaces, los explica y ofrece **Eliminar también los enlaces relacionados**: la eliminación está disponible una vez marcada esa opción, los enlaces se van con la interfaz y las conexiones se conservan. La lista se abre de nuevo después.
+El encabezado ofrece **Ver en el mapa**, **Crear una serie** (consulte [Crear una serie](#creating-a-series)) y **Eliminar**, el icono de papelera con el nombre en la información emergente (`applications:admin`). La confirmación realiza la misma comprobación que **Eliminar** en la lista e indica que la acción no se puede deshacer. Si la interfaz tiene enlaces, los detalla y ofrece **Eliminar también los enlaces relacionados**. Marque esta opción para habilitar la eliminación. Se eliminan la interfaz y sus enlaces, y se conservan las conexiones. Después se vuelve a abrir la lista.
 
 ### Propiedades de la interfaz (panel lateral)
 
@@ -129,11 +166,13 @@ Por ejemplo, SAP usado por A, B y C que envía a Salesforce usado por A y B sirv
 
 **Restringir una interfaz**: cuando las mismas dos aplicaciones intercambian datos distintos para cada empresa, cree una interfaz por empresa y marque sus empresas en el campo **Empresas**. Marcar una empresa desmarca **Automático** y restringe la interfaz a las empresas marcadas. El campo solo ofrece las empresas del origen y del destino. Vuelva a marcar **Automático**, o desmarque la última empresa, para volver a las empresas calculadas. Cambiar el origen o el destino se rechaza cuando la restricción nombra una empresa de ninguna de las dos nuevas aplicaciones.
 
+Si los datos son los mismos y solo varían los despliegues según la empresa, conserve una sola interfaz y cree una [instancia](#instances) por empresa.
+
 Una empresa de la restricción que ya no es una empresa del origen ni del destino lleva un icono de advertencia. Desmárquela para quitarla. El filtro **Empresa fuera de las aplicaciones** de la lista encuentra estas interfaces.
 
 Cuando se quita una empresa de una aplicación, las interfaces restringidas a ella la pierden, o se eliminan cuando era su única empresa. La ficha de la aplicación las lista antes de guardar nada. Consulte [Quitar una empresa](applications.md#removing-a-company).
 
-**Empresas y enlaces**: un enlace une despliegues que sirven a una empresa de la interfaz (consulte [Entornos](#entornos)). Cambiar las empresas de la interfaz puede dejar un enlace cuyo despliegue ya no sirve a ninguna. Ese enlace se elimina, y una ventana lo lista antes de guardar nada, con los tramos que se quedan sin enlace y las conexiones que pierden su interfaz. Consulte [Quitar una empresa](applications.md#removing-a-company).
+**Empresas y enlaces**. Un enlace une despliegues que prestan servicio a alguna empresa de su instancia. Se tienen en cuenta las empresas a las que está restringida la instancia o, si no hay restricción, las empresas de la interfaz (consulte [Entornos](#environments)). Al cambiar las empresas de una interfaz, puede que un despliegue ya no preste servicio a ninguna de las empresas de la instancia o que la restricción de una instancia incluya una empresa que la interfaz ya no tiene. En el primer caso se elimina el enlace y en el segundo se quita la empresa de la instancia. Antes de guardar, una ventana muestra los cambios, los tramos que se quedan sin enlace y las conexiones que pierden su interfaz. Se rechaza todo cambio que deje sin empresas la restricción de una instancia. Consulte [Quitar una empresa](applications.md#removing-a-company).
 
 ---
 
@@ -166,38 +205,98 @@ La pestaña Flujo define la ruta de la interfaz y, después, los **tramos** comp
 
 Si aún no aparecen tramos, seleccione las aplicaciones de origen y destino. Los tramos se generan a partir de **Aplicación de origen**, **Aplicación de destino** y **Tipo de ruta**.
 
+#### Cambiar la ruta { #changing-the-route }
+
+Al cambiar el tipo de ruta, el origen, el destino o el middleware, puede aparecer una vista previa. Kadratis exige confirmación siempre que el cambio elimine una instancia o un enlace, o afecte a una regla de mapeo asociada a un tramo que desaparece. La vista previa muestra los siguientes datos.
+
+- Las instancias y los enlaces que se eliminan, o el mensaje **No se elimina nada. Las instancias y sus enlaces se conservan.**
+- Las conexiones de red que se quedan sin vínculo con ninguna interfaz
+- Los tramos que se sustituyen por los de la nueva ruta, con su tipo de disparador, patrón, formato y nombre de trabajo
+- Las reglas de mapeo limitadas a un tramo que desaparece. Elija para cada una un tramo de la nueva ruta o **Eliminar la regla**. Use **Para cada regla sin elección** y **Aplicar** para asignar la misma opción a todas las demás
+- Lo que impide el cambio, por ejemplo, un despliegue que no pertenece a la nueva aplicación o una media interfaz incompatible con las nuevas aplicaciones
+
+Si se abre la vista previa, nada se guarda hasta que confirme. Los cambios sin vista previa se guardan de inmediato. Si pulsa **Cancelar** o la tecla Esc, la interfaz se conserva tal como estaba.
+
+#### Medias interfaces { #half-interfaces }
+
+Una media interfaz es una extracción o una carga que varias interfaces comparten a través del mismo middleware. Coinciden la aplicación de negocio, el middleware y el sentido. El nombre, el tipo de disparador, el patrón, el formato y el nombre de trabajo se definen una sola vez y se aplican a todas las interfaces que la utilizan. En cada entorno, sus [configuraciones compartidas](#shared-configurations) contienen los despliegues y los valores técnicos.
+
+Si un tramo utiliza una media interfaz, debajo del tipo de tramo aparecen **Media interfaz** y su nombre. Los valores son de solo lectura en esta pestaña. Haga clic en el nombre para ver el lado, la aplicación, el middleware, las interfaces e instancias que la utilizan (**Usada por**) y su historial. Para eliminar una media interfaz o una configuración sin uso, abra la [pestaña Tramos del middleware](applications.md#legs). Necesita el nivel Administrador en Aplicaciones.
+
+Con `applications:member`, el menú situado al final de cada tramo ofrece las opciones siguientes.
+
+- **Compartir este tramo** está disponible en una extracción o carga cuando se conocen la aplicación y el middleware. Asigne un nombre a la media interfaz. Si solo hay un middleware, Kadratis propone «aplicación → middleware · interfaz». El tramo conserva sus valores. Confirme con **Compartir**
+- **Reutilizar una media interfaz** aparece debajo de un tramo privado cuando existe una media interfaz con el mismo lado, aplicación y middleware. Elija una. La vista previa muestra los valores del tramo que se sustituirán y las instancias de esta interfaz. Confirme con **Reutilizar**
+- **Modificar para todas** permite cambiar el nombre y los cuatro valores de un tramo compartido. La vista previa enumera las interfaces y las instancias afectadas. Confirme con **Guardar para todas**
+- **Hacer independiente** permite que un tramo compartido conserve sus valores actuales como propios. Los enlaces que utilizaban una configuración compartida también conservan sus valores y reciben una copia de sus vínculos a conexiones de red. Las demás interfaces siguen utilizando la media interfaz
+
 ---
 
-### Entornos
+### Entornos { #environments }
 
-La pestaña Entornos gestiona los enlaces por entorno que convierten las plantillas de tramos en configuraciones reales. Presenta una matriz con una fila por tramo y una columna por entorno, para que pueda configurar cada combinación de forma independiente.
+La pestaña Entornos muestra dónde y cómo funciona la interfaz a través de sus instancias.
 
-**Entornos**:
+#### Instancias { #instances }
 
-- **Añadir entorno** (`applications:member`) ofrece los entornos donde las aplicaciones de origen y destino (y el middleware, en una ruta vía middleware) tienen todas un despliegue que un enlace puede unir (vea **Panel de enlace** más abajo). Los despliegues se crean en el espacio de trabajo Aplicaciones. Cuando ningún entorno cumple, el botón queda atenuado y su información emergente da el motivo, por ejemplo una aplicación sin despliegue.
-- Añada al menos un enlace para conservar un entorno. Una columna sin enlaces desaparece al salir de la pestaña.
-- Para eliminar un entorno, haga clic en el icono de papelera de la cabecera de su columna. La confirmación indica el número de enlaces que se eliminan con él.
-- Una banda encima de la matriz muestra cada entorno con el número de tramos configurados sobre el total, por ejemplo `QA 2/3`. El punto es verde cuando todos los tramos están configurados, naranja cuando lo están algunos y gris cuando no lo está ninguno.
+Una instancia representa el funcionamiento de la interfaz en un entorno. La mayoría de las interfaces tienen una instancia por entorno, por ejemplo, una en producción y otra en QA. Un mismo entorno puede tener varias instancias si la interfaz funciona en despliegues distintos, por ejemplo, uno para la sede norte y otro para la sede sur, o un despliegue de producción por empresa. Cada instancia tiene los siguientes elementos.
 
-**Celdas**: Cada celda muestra el estado del enlace y sus puntos de conexión de origen y destino. Cuando un entorno contiene varios despliegues de una aplicación, la celda nombra también los despliegues de origen y destino por su [etiqueta](applications.md#deployments). Una vez abierto un enlace, su celda muestra también su conexión de infraestructura: la primera, con el número de las demás cuando hay más (`+2`). Un enlace **Activo** sin conexión de infraestructura muestra entonces **Falta la conexión** en naranja. Haga clic en una celda vacía para añadir un enlace, o en una celda configurada para editarlo. El icono de papelera de una celda elimina su enlace, tras una confirmación.
+- Su **Entorno**. Sus despliegues pueden estar en otro entorno. Por ejemplo, una instancia de QA puede leer datos de un origen de producción. La pestaña lo indica
+- Un **Nombre** opcional. Si el entorno ya tiene una instancia, el nombre es obligatorio para distinguirlas (p. ej., Sede norte). Una instancia sin nombre que es la única de su entorno se identifica por el entorno
+- Un **Ciclo de vida** que, por defecto, es el de la interfaz
+- Sus **Empresas**. Si no marca ninguna, se incluyen todas las empresas de la interfaz. Si marca algunas, restringe la instancia a las empresas elegidas entre las de la interfaz
+- Un enlace como máximo por tramo
 
-Un enlace registrado antes de la regla siguiente puede unir un despliegue que no sirve a ninguna de las empresas de la interfaz. Su celda lleva un icono de alerta naranja, y la información emergente nombra el lado afectado. Kadratis conserva ese enlace tal cual.
+Cada instancia muestra su nombre, su ciclo de vida, su restricción y los tramos que cubre (**2 de 3 tramos**). Si un tramo termina en un despliegue distinto del que inicia el siguiente, aparece **Ruta discontinua**.
 
-**Panel del enlace**: Al hacer clic en una celda se abre un panel junto a la matriz.
+**Vistas**. **Columnas** muestra una columna por instancia, agrupadas por entorno, y una fila por tramo. **Filas** muestra una fila por enlace, con filtros por entorno y empresa. La pestaña se abre en **Columnas** hasta ocho instancias y en **Filas** a partir de nueve. Si abre una instancia desde el [Mapa de interfaces](interface-map.md), la pestaña se abre con esa instancia resaltada.
 
-- Para un enlace nuevo, rellene los campos y haga clic en **Añadir enlace**. Los selectores **Despliegue de origen** y **Despliegue de destino** solo ofrecen los despliegues que sirven al menos a una empresa de la interfaz. Un despliegue compartido las sirve a todas. Un lado cuya aplicación no tiene ninguna de las empresas de la interfaz no está limitado, ni tampoco los despliegues del middleware. Los selectores aparecen cuando más de un despliegue cumple la condición en ese entorno. Si no, se usa el único. El selector **Herramienta de integración** aparece, y es obligatorio, en una ruta vía middleware cuando más de una aplicación middleware tiene un despliegue en el entorno.
-- Para un enlace existente, cada cambio se guarda sobre la marcha. La cabecera del panel indica cuándo se ha guardado el cambio.
+**Gestión de instancias** (`applications:member`)
 
-**Campos del enlace**:
+- **Añadir una instancia** o **+** en un grupo de entorno abre una ventana. Elija el entorno, el nombre, el ciclo de vida y las empresas. A continuación, elija un tramo y sus dos despliegues. La instancia se crea con un enlace
+- El menú de la instancia ofrece **Editar** (nombre, ciclo de vida, empresas), **Añadir un enlace** para cada tramo que aún no cubre, **Añadir una instancia para una empresa**, **Mover a** otro entorno y **Eliminar**
+- **Añadir una instancia para una empresa** crea a partir de esta instancia otra en el mismo entorno, restringida a la empresa elegida. Cada enlace pasa al despliegue de esa empresa, igual que en una [copia para una empresa](#copiar-interfaces). La ventana muestra qué se incluye, qué se omite y por qué. Los enlaces nuevos son privados aunque los originales utilicen una configuración compartida
+- **Mover a** cambia el entorno de la instancia. Sus enlaces conservan sus despliegues. La vista previa muestra las reglas de mapeo que pasan a aplicarse o dejan de aplicarse y las diferencias entre entornos que aparecen o desaparecen. Confirme con **Mover**
+- **Eliminar** quita la instancia con sus enlaces y los vínculos a conexiones de red. La vista previa los enumera e indica qué medias interfaces y configuraciones compartidas se conservan
 
-- **Estado**: Los [estados del ciclo de vida](it-ops-settings.md#estados-del-ciclo-de-vida): Propuesto, Activo, Obsoleto, Retirado, más los que añada su administrador
-- **Modo de autenticación**: Cómo autentica el enlace
-- **Conexión de infraestructura**: La conexión de infraestructura de su registro de conexiones, para que pueda trazar la ruta completa desde la interfaz lógica hasta la conexión de red física. El panel edita una conexión. Cuando el enlace tiene más, las demás se indican con un número y se mantienen sin cambios.
-- **Punto de conexión de origen** y **Punto de conexión de destino**: Puntos de conexión técnicos (URLs, rutas, nombres de cola, etc.)
-- **Detalles del disparador**: Configuración del disparador específica del entorno
-- **Nombre de job específico**: Sustituye el nombre de trabajo de la plantilla de tramo en este entorno
-- **URL de supervisión**: Enlace a la supervisión u observabilidad de este enlace
-- **Notas**: Notas específicas del entorno
+Si quita el último enlace de una instancia, también se elimina la instancia. La vista previa se lo indica.
+
+#### Celdas y enlaces
+
+Cada celda corresponde a un tramo de una instancia. Un enlace la completa con los dos despliegues que ejecutan el tramo. En la celda se muestran los siguientes datos.
+
+- El estado del enlace o **Enlace faltante**
+- Los dos despliegues, cada uno con su aplicación y su [etiqueta](applications.md#deployments)
+- **Media interfaz** o **Configuración compartida de** y un nombre, si hay elementos compartidos
+- La primera conexión de red y el número de conexiones adicionales (`+2`). Si un enlace **Activo** carece de conexión de red, aparece un icono naranja con el mensaje **Falta la conexión** al pasar el cursor
+- Las diferencias entre entornos, en naranja. Los avisos son **Une dos entornos distintos**, **Usa un entorno distinto del de la instancia** y **Producción usada fuera de producción**
+- Un icono de advertencia naranja cuando un despliegue no presta servicio a ninguna de las empresas de la interfaz. Al pasar el cursor se indica el lado afectado. Kadratis conserva ese enlace tal como está
+
+
+**Ventana del enlace**. Haga clic en **+** en una celda vacía o en **Editar** en el menú de una celda. El subtítulo indica el tipo de disparador, el patrón y el formato del tramo. La ventana contiene los siguientes elementos.
+
+- Los dos despliegues, que se eligen según su rol. Se ofrecen los que prestan servicio a alguna empresa de la instancia, primero los del entorno de la instancia. **Ver los otros entornos** muestra los demás. La **Sugerencia** tiene en cuenta los tramos contiguos de la instancia. Pulse **Usar** para aceptarla. Si no hay despliegues disponibles para un extremo, se indica el motivo
+- La ruta de la instancia, despliegue por despliegue, con sus diferencias entre entornos
+- **Herramienta de integración**, cuando varias aplicaciones middleware pueden ejecutar el tramo
+- **Estado** permite elegir entre los [estados del ciclo de vida](it-ops-settings.md#estados-del-ciclo-de-vida). Un enlace nuevo comienza en estado **Propuesto**
+- **Modo de autenticación**, **Punto de conexión de origen**, **Punto de conexión de destino**, **Detalles del disparador**, **Nombre de job específico** (sustituye el nombre de trabajo del tramo), **URL de supervisión** y **Notas**
+- **Conexiones de red** permite añadir y quitar al instante vínculos a las conexiones del [registro de conexiones](connections.md). Sirven para seguir la ruta desde la interfaz hasta la red. Para consultarlas necesita acceso a Infraestructura
+
+Haga clic en **Guardar** para actualizar el enlace. **Quitar** muestra una vista previa antes de eliminar el enlace y sus vínculos. Las conexiones de red se conservan en el registro. Los lectores pueden consultar los mismos datos en una ventana de solo lectura.
+
+#### Configuraciones compartidas { #shared-configurations }
+
+Una configuración compartida reúne en un solo lugar los datos del enlace de una media interfaz. Incluye los dos despliegues, los valores técnicos (estado, modo de autenticación, puntos de conexión, detalles del disparador, nombre de trabajo, URL de supervisión, notas y herramienta de integración) y las conexiones de red. La utilizan los enlaces de varias interfaces. Basta con modificarla una vez para que el cambio se aplique a todos ellos.
+
+**Ejemplo**. SAP envía un extracto de clientes a la plataforma de integración, que lo entrega al CRM, a la tienda en línea y al almacén de datos. Son tres interfaces con el mismo tramo de extracción. Comparta ese tramo una sola vez como la media interfaz «SAP → Plataforma de integración · Maestro de clientes». En producción, una configuración compartida reúne los despliegues de producción de SAP y de la plataforma, el trabajo de extracción y el punto de conexión. Los enlaces de producción de las tres interfaces utilizan esa configuración. Si cambia el punto de conexión, **Modificar para todas** lo actualiza en las tres interfaces. La vista previa indica cuáles son.
+
+En un tramo que utiliza una media interfaz, dispone de las siguientes opciones.
+
+- La ventana de una celda vacía o privada ofrece **Usar una configuración compartida**. Elija una de las configuraciones compatibles. Aparecen primero las del entorno de la instancia. Cada una muestra su estado y las interfaces, instancias y entornos que la utilizan. La vista previa compara los valores del enlace con los de la configuración e indica qué se perderá, incluidos los vínculos a conexiones de red. Confirme con **Usar** o **Reemplazar**. Si ninguna configuración es adecuada, aparece **Ninguna configuración compartida compatible.**
+- Una celda compartida se abre con **Ver**. Su ventana muestra el enlace y las conexiones de red de su configuración. Al añadir o quitar una conexión, verá una vista previa antes de que el cambio se aplique a todos los enlaces que utilizan la configuración
+- **Modificar para todas** en el menú de una celda compartida permite cambiar los despliegues y los valores de la configuración. La vista previa enumera las interfaces y las instancias afectadas y sus diferencias entre entornos
+- **Hacer independiente** da al enlace su propia copia de los valores y de los vínculos a conexiones de red. Los demás enlaces conservan la configuración. Para quitar un enlace compartido, hágalo independiente primero
+
+Para compartir un enlace privado, guarde los cambios y elija **Compartir esta configuración**. La vista previa indica cuántos vínculos a conexiones de red pasarán a la configuración compartida. Los despliegues, los valores y el estado se conservan. A partir de ese momento, otras instancias pueden utilizar la configuración. También puede crear una configuración compartida mediante [una serie](#creating-a-series), el [archivo de interfaces](#the-interface-file) o [Kad](ai-assistant.md).
 
 ---
 
@@ -238,6 +337,7 @@ Haga clic en **Añadir regla** o haga clic en cualquier fila de regla para abrir
 - **Campo(s) de destino**: Misma estructura, una fila por enlace de destino
 - **Operación**: Copia directa, Transformación, Búsqueda, División, Fusión, Filtro, Valor predeterminado u **Otra** (con una etiqueta de texto libre)
 - **Se aplica al tramo**: Restringir la regla a un tramo específico (p. ej., solo el tramo EXTRACT) o dejar como **Todos los tramos**
+- **Entornos** permite limitar la regla a algunos de los entornos en los que la interfaz tiene enlaces o mantener **Todos los entornos declarados**
 - **Orden**: Orden de visualización dentro del grupo
 - **Condición**: Cuándo se aplica la regla
 - **Regla de negocio**: Explicación en lenguaje claro de la lógica de negocio
@@ -272,7 +372,7 @@ Una dependencia va en un solo sentido. Si añade la interfaz B como anterior a l
 
 ## Copiar interfaces
 
-Hay dos formas de copiar interfaces en Kadratis.
+Hay tres formas de copiar interfaces en Kadratis.
 
 ### Duplicar Interfaz (desde la cuadrícula de Interfaces)
 
@@ -282,15 +382,19 @@ Use esto cuando desee una copia independiente de una interfaz, típicamente para
 2. Haga clic en **Duplicar interfaz**
 3. Elija si copiar los enlaces de entorno:
    - **Sin enlaces**: Una copia limpia: solo la definición de la interfaz, los tramos, los responsables y los metadatos
-   - **Con enlaces**: También copia los enlaces de entorno, pero borra los detalles específicos del entorno (puntos finales, autenticación, nombres de trabajo) para que pueda configurarlos de nuevo
+   - **Con enlaces** (**Copiar enlaces de entorno**) incluye también las instancias y sus enlaces. Cada enlace conserva los despliegues de origen y destino y la herramienta de integración, y comienza en estado **Propuesto**. Los puntos de conexión, la autenticación, los nombres de trabajo y los demás detalles del entorno quedan vacíos
 4. Si lo necesita, elija una empresa en **Para una empresa** (vea más abajo). **No, conservar sus empresas** es el valor por defecto
+
+La copia es independiente. Un tramo compartido se convierte en un tramo privado con la misma definición. Todos los enlaces copiados son privados. Se vacían los mismos campos tanto si el enlace original era privado como si era compartido. Cada instancia conserva su nombre, entorno y empresas. Los vínculos a conexiones de red se quedan en la interfaz original.
 
 **Para una empresa**: úselo cuando las mismas dos aplicaciones intercambian los mismos datos para otra empresa, en otros despliegues. El campo ofrece las empresas del origen y del destino, y aparece cuando tienen alguna. La copia se restringe a la empresa elegida. Cada enlace copiado pasa, lado por lado, al despliegue que sirve a la empresa en su entorno: entre los que la sirven, el que tiene menos empresas. Un lado cuya aplicación no usa la empresa conserva su despliegue, igual que los del middleware.
 
-Con **Copiar enlaces de entorno** marcado, el diálogo muestra los enlaces antes de que confirme:
+Si marca **Copiar enlaces de entorno** y elige una empresa, **Instancias que copiar** muestra todas las instancias de la interfaz, marcadas por defecto. Desmarque las que desee excluir. Antes de confirmar, revise en el diálogo los resultados de cada instancia.
 
-- **Estos enlaces se copian en los despliegues de la empresa**, cada uno con su entorno, su tramo y sus dos despliegues
-- **Estos enlaces no se copian**, con el motivo: varios despliegues de un lado sirven a la empresa por igual, o ningún despliegue de ese lado la sirve
+- Los enlaces que se copian a los despliegues de la empresa, cada uno con su tramo y sus dos despliegues
+- Los enlaces que se omiten y el motivo. En uno de los extremos hay varios despliegues igualmente adecuados para la empresa o ninguno que le preste servicio
+- **Ninguno de sus enlaces se puede copiar: esta instancia no se crea.**
+- **No copiado (fuera de la selección)** indica las instancias que ha desmarcado
 
 **Qué se copia**:
 
@@ -306,11 +410,23 @@ Con **Copiar enlaces de entorno** marcado, el diálogo muestra los enlaces antes
 | Enlaces a URLs externas | Sí |
 | Residencia de datos | Sí |
 | Especificación | Sí, con sus imágenes |
-| Enlaces | Opcional |
+| Instancias y enlaces | Opcional |
 | Grupos y reglas de mapeo | No |
 | Adjuntos | No |
 
 La copia recibe su propia referencia. En español, su nombre termina en « - copia ». El código de interfaz conserva el sufijo técnico `-copy`. Un código vacío sigue vacío.
+
+### Crear una serie { #creating-a-series }
+
+Use **Crear una serie** en el encabezado de una interfaz cuando una aplicación envíe los mismos datos a varias aplicaciones o los reciba de varias. La interfaz de partida sirve de modelo. Para utilizar el botón necesita `applications:member` y una interfaz con origen y destino.
+
+1. En **Esta interfaz**, elija **Alimenta varios destinos** (se mantiene el origen y cambian los destinos) o **Recibe de varios orígenes**
+2. En **Aplicaciones del otro lado**, elija las aplicaciones. Se crea una fila por aplicación
+3. En **Crear o completar una interfaz**, elija para cada fila una **Nueva interfaz**, con su nombre y un código de negocio opcional, o una interfaz existente con la misma ruta entre las dos aplicaciones. Elija después el despliegue de la aplicación de la fila para cada instancia del modelo. Los despliegues del entorno de la instancia aparecen primero
+4. En una ruta vía middleware, **Compartir el tramo común** permite usar la misma media interfaz en toda la serie. Si el tramo era privado, solo los enlaces reutilizados por la serie se convierten en configuraciones compartidas. Sus vínculos a conexiones de red pasan a esas configuraciones. Si el tramo ya se compartía, sus enlaces privados siguen siendo privados
+5. **Verificar** muestra la vista previa fila por fila. Revise la interfaz que se crea o completa, cada nueva instancia y sus enlaces con sus entornos reales y sus diferencias, lo que falta por completar y el alcance del tramo compartido. Confirme con **Crear N interfaces** o **Completar las interfaces**
+
+La nueva interfaz toma del modelo la ruta, el middleware, la categoría de datos, el propósito y el proceso de negocio, la clasificación de datos, los campos de datos personales, los objetos de negocio, los principales casos de uso y las reglas funcionales. Solo el tramo del lado que se mantiene conserva sus valores. La serie no copia puntos de conexión, transformaciones, mapeos, vínculos a conexiones de red ni dependencias. Las instancias que reutilizan una configuración compartida usan directamente sus puntos de conexión y sus vínculos a conexiones de red. Una serie admite hasta 50 filas, 10 instancias por fila y 100 instancias en total.
 
 ### Migración de versión (desde el versionado de aplicaciones)
 
@@ -332,9 +448,11 @@ Use esto al actualizar una aplicación a una nueva versión y necesite migrar in
 
 ## Preguntar al asistente
 
-Pregunte a Kad qué entornos tienen enlaces y cuántos tramos están enlazados en cada uno.
+Pregunte a Kad qué instancias tiene una interfaz, en qué entornos están y qué despliegues utilizan sus enlaces, tramo por tramo.
 
 [Kad](ai-assistant.md) lee las empresas de cada interfaz, calculadas o restringidas. También restringe una interfaz a algunas empresas, o quita la restricción, como una vista previa que usted aprueba. Cuando el cambio elimina enlaces, la vista previa los lista, y la aprobación los comprueba de nuevo. Ese cambio no se puede deshacer: cambie de nuevo las empresas con una nueva vista previa.
+
+Kad puede mover una instancia a otro entorno sin cambiar sus despliegues. Puede compartir un enlace guardado en una media interfaz o preparar una serie para crear o completar interfaces. Revise la vista previa y apruebe el cambio. También puede pedir a Kad que cambie una ruta. Indíquele qué reglas de mapeo debe trasladar a un nuevo tramo y cuáles debe eliminar. Antes de aprobar, revise las instancias, los enlaces y los vínculos a conexiones de red afectados.
 
 ---
 
@@ -342,8 +460,9 @@ Pregunte a Kad qué entornos tienen enlaces y cuántos tramos están enlazados e
 
 - **Documente primero el "por qué"**: Use la **Especificación** de la pestaña Vista general para capturar la intención antes de sumergirse en tramos y enlaces.
 - **Use el panel lateral desde cualquier pestaña**: Responsables, criticidad, indicador PII y el resto persisten inmediatamente, de modo que puede actualizarlos mientras revisa reglas o enlaces.
-- **Una interfaz, muchos entornos**: No cree interfaces separadas para cada entorno. Use una interfaz y configure cada entorno en la pestaña Entornos.
+- **Una interfaz, varios entornos**. Use una sola interfaz con una instancia por entorno. Añada más instancias cuando las sedes o las empresas utilicen sus propios despliegues.
+- **Comparta lo que tengan en común**. Si un middleware recibe el mismo extracto para varias interfaces, comparta ese tramo una sola vez como media interfaz y utilice una configuración compartida por entorno.
 - **Agrupe sus reglas de mapeo**: Para interfaces con más de un puñado de campos, organice las reglas en grupos de mapeo (Cabecera, Líneas de detalle, Pie, etc.). Hace que la revisión y el análisis de impacto sean mucho más fáciles.
 - **Mantenga el middleware explícito**: Si los datos fluyen a través de middleware, defina el tipo de ruta como **Vía middleware** en la pestaña Flujo y elija las aplicaciones middleware. El Mapa de interfaces renderizará entonces la ruta de datos real.
-- **Duplique para interfaces similares**: Al crear una nueva interfaz que es similar a una existente, use **Duplicar interfaz** para copiar todas las configuraciones, luego modifique lo que sea diferente. Opcionalmente incluya enlaces para obtener una ventaja en la configuración del entorno.
-- **Vincule enlaces a conexiones de infra**: En la pestaña Entornos, vincule cada enlace a su conexión de infraestructura subyacente para que pueda trazar la ruta completa desde la interfaz de negocio hasta la conexión de red.
+- **Duplique las interfaces similares**. Para crear una interfaz parecida a otra, use **Duplicar interfaz** y modifique lo que cambie. Si hay un emisor y varios destinatarios, use **Crear una serie**.
+- **Vincule los enlaces a las conexiones de red**. En la ventana de cada enlace, asócielo a su conexión de red para poder seguir la ruta desde la interfaz de negocio hasta la conexión de red.

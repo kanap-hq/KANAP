@@ -132,9 +132,9 @@ Klicken Sie auf eine Verbindungskante, um Folgendes zu sehen:
 - **Zweck**, **Protokolle**, **Typische Ports**, **Kritikalität**
 - **Topologie**: Server zu Server oder Multi-Server
 - Schaltfläche **Verbindung öffnen**, um den Verbindungs-Arbeitsbereich zu öffnen
-- Bereich **Verknüpfte Schnittstellen**, der zeigt, welche Anwendungsschnittstellen diese Verbindung verwenden. Jede verknüpfte Schnittstellen-Karte zeigt den Leg-Typ, die Umgebung, das Muster sowie Quell-/Zielendpunkte. Von dort aus können Sie:
-  - Auf **Schnittstelle öffnen** klicken, um die Schnittstelle anzuzeigen
-  - Auf **In Schnittstellenkarte anzeigen** klicken, um zur Schnittstelle im Kontext zu springen
+- Unter **Verknüpfte Schnittstellen** sehen Sie, welche Anwendungsschnittstellen diese Verbindung nutzen. Jede Karte nennt die Schnittstelle, den Abschnitt und die Instanz. Unter der Verknüpfung einer gemeinsamen Konfiguration stehen die Bindungen, die sie nutzen. Die Karte bietet zwei Aktionen.
+  - **Schnittstelle öffnen** zeigt die Schnittstelle an
+  - **In der Schnittstellenkarte anzeigen** öffnet die Karte bei der Schnittstelle in der Umgebung ihrer Instanz
 
 ### Knoten ziehen
 

@@ -46,6 +46,7 @@ Die Liste gibt Ihnen einen filterbaren Überblick über jede Verbindung in Ihrem
   - **Datenklasse**: Datensensibilitätsstufe
   - **PII**: Ob personenbezogene Daten über diese Verbindung übertragen werden
   - **Risiko**: Manuell oder Abgeleitet (zeigt die Anzahl verknüpfter Schnittstellen)
+  - **Verknüpfte Schnittstellen** zeigt die Anzahl der mit der Verbindung verknüpften Schnittstellen. Ohne Leserechte für Anwendungen steht in der Zelle **Nicht lesbar**
   - **Lebenszyklus**: Aktueller Status
   - **Erstellt am**: Wann der Datensatz erstellt wurde
 
@@ -101,7 +102,7 @@ Klicken Sie auf eine Zeile, um den Arbeitsbereich zu öffnen. Er hat drei Reiter
 
 **Nicht mehr angebotene Werte**: Lebenszyklus, Protokolle, die Entität an jedem Ende sowie Funktion, Protokolle und Entität eines Hops bieten die Werte an, die in den [IT-Landschaft-Einstellungen](it-ops-settings.md) noch angeboten werden. Ein Wert, bei dem **Nicht mehr anbieten** angekreuzt ist, bleibt bei den Verbindungen und Hops, die ihn bereits haben, und sie behalten ihn beim Speichern. Andere können ihn nicht übernehmen, weder auf dieser Seite noch über Kad. Ein neuer Hop übernimmt die Protokolle der Verbindung, die noch angeboten werden.
 
-**Löschen**, ein Papierkorbsymbol in der Kopfzeile, löscht die Verbindung nach einer Bestätigung (`infrastructure:member`). Die Bestätigung zählt die Hops, die mit ihr gelöscht werden, und die Schnittstellen-Bindungen, von denen sie gelöst wird. Die Schnittstellen selbst bleiben.
+Mit **Löschen** (Papierkorbsymbol in der Kopfzeile) löschen Sie die Verbindung nach einer Bestätigung (`infrastructure:member`). Das Fenster zeigt, wie viele Hops mit der Verbindung gelöscht werden und von wie vielen Bindungen und Schnittstellen sie gelöst wird. Die Schnittstellen selbst bleiben erhalten.
 
 ### Übersicht
 
@@ -109,7 +110,7 @@ Klicken Sie auf eine Zeile, um den Arbeitsbereich zu öffnen. Er hat drei Reiter
 - **Endpunkte**: Quelle und Ziel oder die Server einer Multi-Server-Verbindung. Siehe [Verbindungstypen](#connection-types)
 - **Protokolle**: Ein oder mehrere Netzwerkprotokolle aus Ihren Verbindungstyp-Einstellungen, mit ihren typischen Ports
 - **Risikoableitung**: Im abgeleiteten Risikomodus die Schnittstellen, aus denen das Risiko stammt, mit ihrer Kritikalität, Datenklasse und PII
-- **Verknüpfte Schnittstellen**: Die mit dieser Verbindung verknüpften Schnittstellen-Bindungen. **Vorhandene verknüpfen** verknüpft eine weitere
+- **Verknüpfte Schnittstellen** zeigt für jede Bindung die Schnittstelle, den Abschnitt, die Instanz, die Umgebung und beide Bereitstellungen. Bereitstellungen außerhalb der Instanzumgebung sind gekennzeichnet. Bei einer [gemeinsamen Konfiguration](interfaces.md#shared-configurations) sehen Sie den Namen der Halbschnittstelle und die Zahl der Nutzungen. Bearbeiten Sie die Verknüpfungen der Konfiguration auf dem Reiter **Umgebungen** der Schnittstelle. Mit der Stufe Mitglied für Infrastruktur fügen Sie über **Vorhandene verknüpfen** eine Bindung nach Instanz, Umgebung und Abschnitt hinzu. Zum Lösen einer privaten Bindung benötigen Sie hier zusätzlich die Stufe Mitglied für Anwendungen. Für diese Details benötigen Sie Leserechte für Anwendungen.
 
 ### Pfad
 

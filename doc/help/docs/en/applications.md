@@ -233,8 +233,9 @@ The interfaces and the deployments of the application may depend on the company 
 
 - An interface restricted to other companies too loses the company. An interface whose only company was this one is deleted, with what it holds. The window counts it, for example its legs, bindings, mappings, links and attachments.
 - A deployment reserved for other companies too loses the company. A deployment whose only company was this one is deleted, with its server assignments and its interface bindings. The window counts them. A shared deployment does not change.
-- An interface binding is deleted when its deployment would then serve none of the companies of the interface.
-- The window also names the legs left without a binding in an environment, and the connections that lose their interface.
+- An interface instance restricted to this company and others loses it. The window names the companies it keeps.
+- An interface binding is deleted when its deployment would then serve none of the companies of its instance.
+- The window also names the legs left without a binding in an instance, and the connections that lose their interface.
 
 The same window opens when you untick a company in the **Companies** of a deployment, or in the **Companies** of an interface, and that change deletes bindings.
 
@@ -245,6 +246,8 @@ Click **Remove** to confirm, or **Cancel** to keep the company. When the list ch
 - Deleting an interface needs the Administrator level on applications. Ask an administrator of applications to delete it, or change its companies first.
 - Deleting a deployment with its servers needs the Member level on infrastructure. Remove its servers first, or ask someone with that level.
 - A deployment would be left with the same companies and name as another deployment of its environment. Rename or delete one of them first.
+- An interface instance would be left with no company in its restriction. Remove the restriction or the instance first.
+- The change reaches the companies of interface instances, which your access does not allow.
 
 A change in bulk and an import refuse such a removal: make it from the application's page.
 
@@ -283,7 +286,7 @@ The Deployments tab documents where the application actually runs: one block per
 
 **Add deployment** opens a dialog with these fields. A new deployment starts on the first environment that has none yet. Two deployments of the same environment, with the same companies and the same name, are refused: give one of them a name, or other companies. The lifecycle chip on a deployment header can also be changed inline from a popup menu. A deployment that still has servers or interface bindings cannot be deleted: remove them first.
 
-On this tab, a deployment's environment is chosen when it is created; Kad can move a deployment to another environment. Its interface bindings follow it when the deployment at their other end is already in the new environment. Otherwise the move is refused: remove that binding first. The move is also refused when a leg of one of its interfaces already has a binding in the new environment.
+Choose the environment when you create a deployment. Both this tab and Kad keep that environment fixed. To move work to another environment, create a deployment there and update the affected bindings on the [Environments tab](interfaces.md#environments) of each interface. Changing the environment of an interface instance keeps its deployments in place.
 
 **Companies of a deployment**: the field shows when the application has companies, and offers those companies only.
 
@@ -314,17 +317,36 @@ When the application is assigned directly to each member in service of a cluster
 
 ### Interfaces
 
-The Interfaces tab shows all integrations this application participates in, as source, target, or middleware. The tab badge shows the total count.
+The Interfaces tab shows all integrations this application participates in, as source, target, or middleware. The tab badge counts the interfaces.
 
-Interfaces are **grouped by environment** (PROD, PRE_PROD, QA, ...). Within each environment they are split into:
+The rows are grouped by deployment of the application, each group titled by the deployment's [label](#deployments). A row is one interface instance that uses the deployment, with:
 
-- **Inbound**: this application receives data
-- **Outbound**: this application sends data
-- **Routed**: this application is the middleware/ETL for a flow between two other apps
+- **Interface name**: click it, or the row, to open the interface
+- **Instance**: its name, or its environment. An instance of another environment that uses this deployment says so, for example "Environment QA, uses this Production deployment". Instances of one interface that share a deployment, an environment and a name make one row, with their count
+- **Role**: Source, Middleware or Target
+- **Other application**: the application at the other end. Click it to open that application
+- **Via middleware**: the middleware applications of the interface, other than this one
 
-Each row shows the interface name, the counterpart application, and a **Via middleware** indicator. Click the row to open the interface workspace; click the counterpart to open the other application.
+The interfaces without any binding on this application come last, under **No binding on this application**.
 
-**Tip**: Interfaces are managed from the Interfaces page. This tab is a convenience read-only view, but it is the fastest way to navigate between connected applications.
+**Tip**: Interfaces are managed from the Interfaces page. This tab is read-only, and the fastest way to navigate between connected applications.
+
+### Legs { #legs }
+
+A middleware application has a **Legs** tab: an application flagged **Data integration / ETL**, or one an interface routes through. It lists the legs that run through the middleware, one line per [half-interface](interfaces.md#half-interfaces) and one per private leg, with:
+
+- **Name**
+- **Type**: **Half-interface** or **Private leg**
+- **Business application**: the application at the other end of the leg
+- **Interfaces** and **Instances**: how many use it
+
+Search by name or filter by **Direction**. Choose **To the middleware** for extracts and **From the middleware** for loads. Use the [Instances](interfaces.md#working-with-the-list) menu to narrow the results.
+
+Expand a row to see the deployments and uses of each shared configuration, private bindings by instance, and interfaces that have yet to add a binding. Open an interface to see its **Environments** tab.
+
+An Applications administrator can delete a configuration marked **Unused**. To delete a half-interface that no leg uses, open its name and choose **Delete**. The preview includes any configurations that will be deleted with it and the number of network links removed. The connections themselves remain.
+
+**Export the register** includes the middleware's interfaces selected by the **Instances** menu. The search and direction filters only affect the screen. See [The interface file](interfaces.md#the-interface-file).
 
 ---
 
@@ -529,13 +551,13 @@ Classification and continuity values are copied, but the new version starts with
 
 ### Interface migration
 
-During version creation, the wizard shows all interfaces where this application is source, target, or middleware (when ETL is enabled). Selected interfaces are duplicated with their references updated to the new version. Each migrated interface includes its legs, owners, companies, key identifiers, links, data residency and its specification (the source's text and images). An empty interface ID stays empty. Migrated interfaces start with a **Proposed** lifecycle. The original interfaces stay linked to the old version.
+The wizard lists interfaces that use this application as a source, target, middleware or integration tool. Select the interfaces to copy. Each copy points to the new version and includes its legs, mapping rules, owners, companies, key identifiers, links, data residency and specification (text and images). An empty interface ID stays empty. The copies start with a **Proposed** lifecycle. The original interfaces stay linked to the old version.
 
 **Copying deployments**: the copied deployments keep their names. With **Companies** copied too, they keep their companies. Without it, each copy is shared. When two deployments of an environment and a name differ only by their companies, the copy is refused: copy the companies of the application with them.
 
-**Copying bindings**: If you select both **Deployments** and **Deployment bindings**, interface bindings are also copied. Each binding moves to the copy of its deployment; environment-specific details (endpoints, authentication, job names) are cleared, and binding status is reset to **Proposed**.
+**Copying bindings**. Select both **Deployments** and **Deployment bindings** to copy eligible bindings to the new deployments. Each instance keeps its name, environment and the companies included in the copy. Instances and bindings start as **Proposed**. Enter the endpoints, authentication details and job name overrides for the new version. For a source or target application, only bindings at its end of the route are copied. For middleware, the copy covers the whole path. An interface that uses the application only as an integration tool is copied only if you copy a binding that uses the tool.
 
-**ETL/Middleware applications**: If the application has **Data integration / ETL** enabled, the wizard also shows interfaces that *flow through* this application as middleware. These are interfaces where another source sends data to another target via your ETL. Copying them creates new interface definitions for the upgraded ETL with middleware references properly updated.
+On shared legs involving the application being versioned, the copied bindings share a new half-interface. Bindings that share a configuration and use the same pair of new deployments share one new configuration. You can edit the copies independently of the original interfaces.
 
 **Tip**: Use this when upgrading your ERP or ETL: migrate the critical interfaces and optionally copy bindings to get a head start on environment configuration.
 

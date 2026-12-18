@@ -46,6 +46,7 @@ The list gives you a filterable overview of every connection in your registry.
   - **Data class**: Data sensitivity level
   - **PII**: Whether personal data traverses this connection
   - **Risk**: Manual or Derived (shows the number of linked interfaces)
+  - **Linked interfaces**: The number of interfaces linked to the connection. Without read access to Applications, the cell reads **Not readable**
   - **Lifecycle**: Current status
   - **Created on**: When the record was created
 
@@ -101,7 +102,7 @@ Click any row to open the workspace. It has three tabs: **Overview**, **Path** a
 
 **Values no longer offered**: The lifecycle, the protocols, the entity at each end, and the function, the protocols and the entity of a hop list the values still offered in [IT Landscape Settings](it-ops-settings.md). A value with **Stop offering** ticked stays on the connections and hops that already have it, which keep it when they are saved. The others cannot take it, on this page or through Kad. A new hop takes the protocols of the connection that are still offered.
 
-**Delete**, a trash icon in the header, deletes the connection after a confirmation (`infrastructure:member`). The confirmation counts the hops deleted with the connection and the interface bindings it is unlinked from. The interfaces themselves stay.
+**Delete**, a trash icon in the header, deletes the connection after a confirmation (`infrastructure:member`). The confirmation counts the hops deleted with the connection, and the interface bindings and interfaces it is unlinked from. The interfaces themselves stay.
 
 ### Overview
 
@@ -109,7 +110,7 @@ Click any row to open the workspace. It has three tabs: **Overview**, **Path** a
 - **Endpoints**: The source and the destination, or the servers of a multi-server connection. See [Connection types](#connection-types)
 - **Protocols**: One or more network protocols, from your Connection Types settings, with their typical ports
 - **Risk derivation**: In derived risk mode, the interfaces the risk comes from, with their criticality, data class and PII
-- **Linked interfaces**: The interface bindings linked to this connection. **Link existing** links another one
+- **Linked interfaces** shows the interface, leg, instance, environment and both deployments for each binding. It marks deployments outside the instance environment. For a [shared configuration](interfaces.md#shared-configurations), the section names the half-interface and counts its uses. Edit its links on the **Environments** tab of the interface. With Member access to Infrastructure, use **Link existing** to add a binding by instance, environment and leg. Unlinking a private binding here also requires Member access to Applications. Viewing these details requires read access to Applications.
 
 ### Path
 

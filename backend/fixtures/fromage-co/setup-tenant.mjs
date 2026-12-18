@@ -1682,6 +1682,52 @@ async function instanceIdByAppEnv(appName, environment, { name = '', company = '
   return found[0]?.id ?? '';
 }
 
+// The same SAP prices feed both production deployments of the shop. The interface file
+// matches the business code, definition, pair of deployments and instance names on a rerun.
+async function ensureShopPrices() {
+  const apps = await getAll('/applications?limit=1000&include_inactive=true');
+  const reference = (name) => {
+    const matches = apps.filter((app) => app.name === name);
+    if (matches.length !== 1 || !matches[0].sequential_id) throw new Error(`Expected one application reference for ${name}`);
+    return matches[0].sequential_id;
+  };
+  const shop = 'La Boutique du Fromage';
+  const source = reference('SAP S/4HANA');
+  const middleware = reference('Talend Data Integration');
+  const target = reference(shop);
+  const stores = readCsv('20-app-instances.csv').filter((row) => row.application_name === shop && row.environment === 'prod');
+  const technical = { trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' };
+  const rows = [
+    { row_type: 'interface', ref: '#prices', business_code: 'IF-FROMAGE-014', name: t('Shop prices'),
+      business_purpose: t('Publish the SAP price list to both storefronts'), data_category: 'master_data', lifecycle: 'active',
+      source_application: source, target_application: target, route_type: 'via_middleware', middleware_applications: middleware },
+    { row_type: 'definition', ref: '#extract', name: t('SAP price extract'), leg_type: 'extract',
+      business_application: source, middleware_application: middleware, ...technical },
+    { row_type: 'leg', interface: '#prices', leg_type: 'extract', definition: '#extract' },
+    { row_type: 'leg', interface: '#prices', leg_type: 'load', ...technical },
+    { row_type: 'configuration', ref: '#shared', definition: '#extract', source_deployment: `${source} prod`,
+      target_deployment: `${middleware} prod`, status: 'active', env_job_name: 'SAP_PRICES' },
+  ];
+  for (const [index, store] of stores.entries()) {
+    const instance = `#shop${index}`;
+    rows.push(
+      { row_type: 'instance', ref: instance, interface: '#prices', environment: 'prod', name: store.name, lifecycle: 'active' },
+      { row_type: 'usage', instance, leg_type: 'extract', configuration: '#shared' },
+      { row_type: 'usage', instance, leg_type: 'load', source_deployment: `${middleware} prod`,
+        target_deployment: `${target} prod/${store.name}:${store.companies}`, status: 'active' },
+    );
+  }
+  const columns = [...new Set(rows.flatMap(Object.keys))];
+  const csv = [columns.join(';'), ...rows.map((row) => columns.map((key) => `"${String(row[key] ?? '').replaceAll('"', '""')}"`).join(';'))].join('\n');
+  const upload = { uploadName: 'shop-prices.csv', uploadBytes: Buffer.from(csv) };
+  const check = await request('POST', '/interface-files/import?dryRun=true', undefined, upload);
+  if (!check.ok) throw new Error(`Shop price interface: ${JSON.stringify(check.errors)}`);
+  if (check.inserted || check.updated) {
+    await request('POST', '/interface-files/import?dryRun=false', undefined, { ...upload, uploadFields: { fingerprint: check.fingerprint } });
+  }
+  ok('Shop price interface ensured');
+}
+
 async function ensureInterfaceBindings() {
   info('Ensuring interface bindings');
   for (const row of readCsv('22-interface-bindings.csv')) {
@@ -3094,6 +3140,7 @@ async function runRelations() {
   await ensureConnectionLegs(refToId);
   await ensureInterfaceBindings();
   await ensureInterfaceConnectionLinks(refToId);
+  await ensureShopPrices();
   await ensureAssetGraph();
   await ensureApplicationServers();
   await ensureTechnologies();
