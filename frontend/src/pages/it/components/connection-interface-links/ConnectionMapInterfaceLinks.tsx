@@ -2,7 +2,7 @@ import { Box, Button, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
-import { instanceLabel, namedDeploymentLabel, sharedConfigurationText, useConnectionInterfaceLinks, type ConnectionLinkUsage } from './connectionInterfaceLinks';
+import { instanceLabel, usageHref, namedDeploymentLabel, sharedConfigurationText, useConnectionInterfaceLinks, type ConnectionLinkUsage } from './connectionInterfaceLinks';
 
 /**
  * The linked interfaces of the connection selected on the connection map, on the interface model: each usage
@@ -46,7 +46,7 @@ export default function ConnectionMapInterfaceLinks({ connectionId }: { connecti
         </Typography>
       </Stack>
       <Stack direction="row" spacing={0.5} sx={{ mt: 0.75 }}>
-        <Button size="small" variant="text" onClick={() => navigate(`/it/interfaces/${usage.interface_reference || usage.interface_id}/overview`)}>
+        <Button size="small" variant="text" onClick={() => navigate(usageHref(usage))}>
           {t('pages.connectionMap.openInterface')}
         </Button>
         <Button size="small" variant="outlined" onClick={() => openMap(usage)}>

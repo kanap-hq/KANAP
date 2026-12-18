@@ -18,7 +18,7 @@ export const TOOL = 'create_interface_series';
 export const STALE = 'The interface changed since this card was prepared, so nothing was changed. Ask Kad for a new card.';
 
 type Role = 'member' | 'reader' | 'contributor' | 'bare';
-export type Harness = { app: any; dataSource: DataSource; tools: any; previews: any; operation: any; changes: any; features: { INTERFACE_TARGET_MODEL: boolean } };
+export type Harness = { app: any; dataSource: DataSource; tools: any; previews: any; operation: any; changes: any };
 export type Seed = {
   tenantId: string; t: string; users: Record<Role, string>; roles: Record<Role, string>; apps: Record<string, string>; appIds: Record<string, string>;
   refs: Record<string, string>; deployments: Record<string, string>; model: { id: string; ref: string; label: string }; companies: Record<'acme' | 'beta', string>;
@@ -150,7 +150,7 @@ export async function createHarness(): Promise<Harness> {
   return {
     app, dataSource: app.get(DataSource), tools: app.get(require('../ai-tool.registry').AiToolRegistry), previews: app.get(require('../ai-mutation-preview.service').AiMutationPreviewService),
     operation: app.get(require('../mutation/operations/create-interface-series.ai-mutation-operation').CreateInterfaceSeriesAiMutationOperation, { strict: false }),
-    features: require('../../config/features').Features, changes: app.get(require('../../interface-changes/interface-changes.service').InterfaceChangesService, { strict: false }),
+    changes: app.get(require('../../interface-changes/interface-changes.service').InterfaceChangesService, { strict: false }),
   };
 }
 

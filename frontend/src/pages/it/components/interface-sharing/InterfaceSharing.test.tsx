@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => {
     interfacePattern: [], interfaceFormat: [],
   };
   const labelFor = (_field: string, code?: string | null) => code || '';
-  return { get: vi.fn(), preview: vi.fn(), apply: vi.fn(), model: { on: true }, admin: { on: false }, options: { byField, labelFor } };
+  return { get: vi.fn(), preview: vi.fn(), apply: vi.fn(), admin: { on: false }, options: { byField, labelFor } };
 });
 vi.mock('../../../../api', () => ({ default: { get: mocks.get } }));
 vi.mock('../../../../api/endpoints/interfaceChanges', async (importOriginal) => ({
@@ -19,7 +19,6 @@ vi.mock('../../../../api/endpoints/interfaceChanges', async (importOriginal) => 
   previewInterfaceChange: mocks.preview,
   applyInterfaceChange: mocks.apply,
 }));
-vi.mock('../../../../config/useInterfaceTargetModel', () => ({ useInterfaceTargetModel: () => mocks.model.on }));
 vi.mock('../../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: (_: string, level: string) => level !== 'admin' || mocks.admin.on }) }));
 vi.mock('../../../../hooks/useItOpsEnumOptions', () => ({ default: () => mocks.options }));
 vi.mock('../../../../components/fields/ApplicationSelect', () => ({ default: ({ label }: { label: string }) => <input aria-label={label} /> }));
@@ -104,7 +103,7 @@ const confirmIn = async (label: string) => {
 };
 const chooseCandidate = async () => {
   fireEvent.click(await screen.findByText('Reuse a half-interface'));
-  fireEvent.click(within(dialog()).getByText('ERP → Hub · Orders'));
+  fireEvent.click(await within(dialog()).findByText('ERP → Hub · Orders'));
   fireEvent.click(within(dialog()).getByRole('button', { name: 'Continue' }));
 };
 
@@ -115,21 +114,10 @@ describe('Flow tab sharing', () => {
     mocks.apply.mockResolvedValue({ creates: [], updates: [], removes: [] });
     candidates = [definition(CANDIDATE, 'ERP → Hub · Orders', { leg_type: 'extract', side: 'source', leg_count: 1, interface_count: 0, interface_instance_count: 0 })];
     routes = {};
-    mocks.model.on = true;
     mocks.admin.on = false;
     answer();
   });
   afterEach(() => { cleanup(); vi.clearAllMocks(); });
-
-  it('keeps today\'s tab while the model is off: every leg editable, no sharing read', async () => {
-    mocks.model.on = false;
-    renderTab();
-    await waitFor(() => expect(mocks.get).toHaveBeenCalledWith('/applications', expect.anything()));
-    expect(screen.queryByText(/Half-interface/)).toBeNull();
-    expect(screen.queryByRole('button', { name: /Actions on the leg/ })).toBeNull();
-    expect(screen.getAllByRole('combobox')).toHaveLength(8);
-    expect(sharedCalls()).toHaveLength(0);
-  });
 
   it('shows a shared leg read only with its two gestures in its menu, and suggests a definition without attaching it', async () => {
     renderTab();
@@ -140,9 +128,9 @@ describe('Flow tab sharing', () => {
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Edit for all', 'Make independent']);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     fireEvent.click(await screen.findByText('Reuse a half-interface'));
-    expect(mocks.get).toHaveBeenCalledWith('/interface-shared-legs', { params: expect.objectContaining({ side: 'source', application_id: SOURCE_APP, middleware_application_id: MIDDLEWARE }) });
+    expect(mocks.get).toHaveBeenCalledWith('/interface-shared-legs', { signal: expect.any(AbortSignal), params: expect.objectContaining({ side: 'source', application_id: SOURCE_APP, middleware_application_id: MIDDLEWARE }) });
     // Counted by the legs that use it, even without any binding.
-    expect(within(dialog()).getByText(/1 interface · 0 instances/)).toBeInTheDocument();
+    expect(await within(dialog()).findByText(/1 interface · 0 instances/)).toBeInTheDocument();
     expect(within(dialog()).getByRole('button', { name: 'Continue' })).toBeDisabled();
     expect(mocks.preview).not.toHaveBeenCalled();
     expect(document.body.textContent).not.toMatch(UUID);
@@ -314,6 +302,21 @@ describe('Flow tab sharing', () => {
     expect(within(dialog()).getByText('Nord · Prod')).toBeInTheDocument();
     expect(within(dialog()).getByTestId('history')).toHaveTextContent('interface_shared_legs:shared');
     expect(within(dialog()).queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('hides cached usages when reopening a half-interface before and after a refusal', async () => {
+    renderTab({ canManage: false });
+    const open = () => fireEvent.click(screen.getByText('Half-interface Hub → WMS · Stock'));
+    open();
+    expect(await within(dialog()).findByText('INT-2 · Returns')).toBeInTheDocument();
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Close' }));
+    let fail: (reason: unknown) => void = () => undefined;
+    routes[`/interface-shared-legs/${SHARED}/usages`] = () => new Promise((_resolve, reject) => { fail = reject; });
+    open();
+    expect(within(dialog()).queryByText('INT-2 · Returns')).toBeNull();
+    fail({ response: { status: 403 } });
+    expect(await within(dialog()).findByText('Failed to load data')).toBeInTheDocument();
+    expect(within(dialog()).queryByText('Nord · Prod')).toBeNull();
   });
 
   it('never reads usages loading or refused as none', async () => {

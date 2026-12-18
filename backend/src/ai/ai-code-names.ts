@@ -577,7 +577,7 @@ export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, Ai
     data_class: one(L.dataClass),
     data_category: one(L.interfaceDataCategory),
     binding_environments: many(L.environment),
-    // The target model (`interfacesTargetRegistry`): an instance's attachment, the environments it uses.
+    // An instance's attachment and the environments it uses.
     environment: one(L.environment),
     used_environment: one(L.environment),
     exclude_environment: one(L.environment),
@@ -759,10 +759,10 @@ export const AI_NAMED_CHILD_FIELDS: Readonly<Record<string, Readonly<Record<stri
     data_residency: { country_iso: one(L.country) },
     suites: { lifecycle: one(L.lifecycle), criticality: one(L.businessCriticality) },
     linked_budget_lines: { nature: one(L.budgetNature) },
-    // The target model's interfaces by deployment (`ai-application-connection-interfaces.ts`): absent with it off.
+    // Interfaces by deployment (`ai-application-connection-interfaces.ts`).
     interface_deployments: { deployment_environment: one(L.environment), instance_environment: one(L.environment), roles: many(L.interfaceRole) },
   },
-  // The target model's interface links of a connection (`ai-application-connection-interfaces.ts`): absent with it off.
+  // Interface links of a connection (`ai-application-connection-interfaces.ts`).
   connections: {
     interface_links: { environment: one(L.environment), leg_type: one(L.legType), status: one(L.lifecycle) },
     shared_configuration_links: { leg_type: one(L.legType) },
@@ -771,7 +771,7 @@ export const AI_NAMED_CHILD_FIELDS: Readonly<Record<string, Readonly<Record<stri
   interfaces: {
     legs: { integration_pattern: one(L.interfacePattern), data_format: one(L.interfaceFormat) },
     data_residency: { country_iso: one(L.country) },
-    // The target model's detail (`ai-interface-detail.ts`): absent with it off, so nothing is named.
+    // The interface detail (`ai-interface-detail.ts`).
     interface_instances: { environment: one(L.environment), lifecycle: one(L.lifecycle), used_environments: many(L.environment) },
     interface_instance_bindings: {
       leg_type: one(L.legType), source_environment: one(L.environment), target_environment: one(L.environment), status: one(L.lifecycle),

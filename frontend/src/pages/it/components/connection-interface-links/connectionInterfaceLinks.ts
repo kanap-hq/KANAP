@@ -1,4 +1,5 @@
 import { useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
+import { instanceHref } from '../interface-map-target/targetMap';
 import type { TFunction } from 'i18next';
 import api from '../../../../api';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
@@ -76,6 +77,12 @@ export function useConnectionInterfaceLinks(connectionId: string | null) {
       return res.data;
     },
   });
+}
+
+export function usageHref(usage: ConnectionLinkUsage): string {
+  return usage.interface_instance_id
+    ? instanceHref({ id: usage.interface_id, interface_reference: usage.interface_reference }, usage.interface_instance_id)
+    : `/it/interfaces/${usage.interface_reference || usage.interface_id}/environments`;
 }
 
 export const usagesOf = (links: TargetInterfaceLinks | undefined): ConnectionLinkUsage[] =>

@@ -1158,7 +1158,7 @@
         },
         "lifecycleStates": {
           "title": "Statuts du cycle de vie",
-          "description": "Options de cycle de vie partagées par les applications, les déploiements, les interfaces, les liaisons d'interface et les serveurs.",
+          "description": "Options de cycle de vie partagées par les applications, les déploiements, les interfaces, les instances d'interface, les liaisons d'interface et les serveurs.",
           "usage": "Applications, interfaces et serveurs / Statut"
         },
         "interfaceProtocols": {

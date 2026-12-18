@@ -239,9 +239,12 @@ async function crossEnvironmentPatch(runner: QueryRunner) {
   const qa = await bindings.create(route.id, route.qaExtract, tenantId, null, opts);
   await assert.rejects(bindings.update(qa.id, { target_instance_id: route.extract.target_instance_id }, tenantId, null, opts),
     (error: any) => error.getStatus() === 400 && /must share the same environment/.test(error.message));
-  // The legacy POST between environments keeps its answer.
+  // A POST between environments has no implicit attachment, even with one instance.
   await assert.rejects(bindings.create(route.id, { ...route.qaLoad, source_instance_id: route.load.source_instance_id }, tenantId, null, opts),
-    /must share the same environment/);
+    (error: any) => coded(409, 'INTERFACE_INSTANCE_CHOICE_REQUIRED')(error)
+      && error.getResponse().interface_instances.length === 1 && error.getResponse().interface_instances[0].environment === 'qa');
+  await assert.rejects(bindings.create(route.id, { ...route.qaLoad, environment: 'prod' }, tenantId, null, opts),
+    coded(400, 'INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS'));
   assert.equal((await runner.query('SELECT count(*)::int AS n FROM interface_bindings WHERE tenant_id = $1', [tenantId]))[0].n, 1);
 }
 
@@ -259,6 +262,8 @@ async function crossEnvironmentOrder(runner: QueryRunner) {
   const fresh = journal(runner, w.tenantId);
   await fresh();
   const before = await stored(cell);
+  await assert.rejects(bindings.update(cell, { environment: 'prod', env_notes: 'Moved' }, w.tenantId, null, opts),
+    coded(400, 'INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS'));
   const role = (side: string) => (error: any) => error.getStatus() === 400 && new RegExp(`does not match leg ${side} role`).test(error.message);
   await assert.rejects(bindings.update(cell, { source_instance_id: labQa, env_notes: 'Moved' }, w.tenantId, null, opts), role('source'),
     'a deployment of another role, with the hub of another environment: the roles answer');
@@ -267,7 +272,7 @@ async function crossEnvironmentOrder(runner: QueryRunner) {
     coded(409, 'INTERFACE_BINDING_PREVIEW_REQUIRED'), 'the right role: the preview');
   assert.deepEqual([await stored(cell), await fresh()], [before, []], 'nothing written');
 
-  for (const [payload, notes] of [[{ source_instance_id: w.sourceQa, env_notes: 'One end' }, 'One end'], [{ env_notes: 'No end' }, 'No end']] as const) {
+  for (const [payload, notes] of [[{ source_instance_id: w.sourceQa, environment: 'qa', env_notes: 'One end' }, 'One end'], [{ env_notes: 'No end' }, 'No end']] as const) {
     const saved = await bindings.update(cell, payload, w.tenantId, null, opts);
     assert.deepEqual([saved.environment, saved.env_notes], ['qa', notes]);
     const row = await stored(cell);
@@ -275,6 +280,38 @@ async function crossEnvironmentOrder(runner: QueryRunner) {
       [notes, w.pharmacyQa.id, 'qa', w.sourceQa, w.hubProd], 'no reclassification');
   }
   assert.deepEqual((await fresh()).map((r) => r.slice(0, 3)), [['interface_bindings', 'update', cell], ['interface_bindings', 'update', cell]]);
+}
+
+async function relayContinuity(runner: QueryRunner) {
+  const tenantId = await seedTenant(runner, 'public-transform');
+  const route = await seedRoute(runner, tenantId);
+  const { bindings } = services(runner.manager);
+  const opts = { manager: runner.manager };
+  const relay = route.extract.target_instance_id;
+  const [{ id: other }] = await runner.query(
+    `INSERT INTO app_instances (tenant_id, application_id, environment, name)
+     SELECT tenant_id, application_id, environment, 'Other' FROM app_instances WHERE tenant_id = $1 AND id = $2 RETURNING id`,
+    [tenantId, relay]);
+  const [{ id: step }] = await runner.query(
+    `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+     VALUES ($1, $2, 'transform', 'middleware', 'middleware', 'schedule', 'batch', 'json', 3) RETURNING id`, [tenantId, route.id]);
+  const add = (cell: object) => bindings.create(route.id, cell, tenantId, null, opts);
+  const patch = (id: string, values: object) => bindings.update(id, values, tenantId, null, opts);
+  const conflict = coded(400, 'INTERFACE_PATH_CONTRADICTS_STEP');
+  const transform = await add({ interface_leg_id: step, source_instance_id: relay, target_instance_id: relay });
+  await assert.rejects(add({ ...route.extract, target_instance_id: other }), conflict);
+  await assert.rejects(add({ ...route.load, source_instance_id: other }), conflict);
+  const extract = await add(route.extract);
+  const load = await add(route.load);
+  await assert.rejects(patch(extract.id, { target_instance_id: other }), conflict);
+  await assert.rejects(patch(load.id, { source_instance_id: other }), conflict);
+  await assert.rejects(patch(transform.id, { target_instance_id: other }), conflict);
+  // A different flow is independent. A missing handoff without a transformation is only a signal.
+  await add(route.qaExtract);
+  await bindings.delete(transform.id, null, opts);
+  await patch(extract.id, { target_instance_id: other });
+  await assert.rejects(add({ interface_leg_id: step, source_instance_id: relay, target_instance_id: relay }), conflict);
+  await add({ interface_leg_id: step, source_instance_id: other, target_instance_id: relay });
 }
 
 /** A POST into an attachment with several instances: 409 INTERFACE_INSTANCE_CHOICE_REQUIRED, nothing written. */
@@ -300,9 +337,18 @@ async function instanceChoice(runner: QueryRunner) {
     await assert.rejects(bindings.create(route.id, { ...route.load, env_notes: 'Night' }, tenantId, null, opts), (error: any) =>
       coded(409, 'INTERFACE_INSTANCE_CHOICE_REQUIRED')(error)
       && JSON.stringify(error.getResponse().interface_instances.map((p: { id: string }) => p.id)) === JSON.stringify([...instances].sort()));
-    const [{ n }] = await runner.query('SELECT count(*)::int AS n FROM interface_bindings WHERE tenant_id = $1 AND interface_leg_id = $2',
+    await assert.rejects(bindings.create(route.id, route.extract, tenantId, null, opts), coded(400, 'INTERFACE_BINDING_TAKEN'));
+    // Only one free cell in a choice of two instances still requires a choice.
+    await runner.query(
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id, source_instance_id, target_instance_id, status)
+       VALUES ($1, $2, $3, 'prod', $4, $5, $6, 'active')`,
+      [tenantId, route.id, instances[0], route.load.interface_leg_id, route.load.source_instance_id, route.load.target_instance_id]);
+    await assert.rejects(bindings.create(route.id, route.load, tenantId, null, opts), (error: any) =>
+      coded(409, 'INTERFACE_INSTANCE_CHOICE_REQUIRED')(error)
+      && JSON.stringify(error.getResponse().interface_instances) === JSON.stringify([{ id: instances[1], environment: 'prod' }]));
+    const cells = await runner.query('SELECT interface_instance_id FROM interface_bindings WHERE tenant_id = $1 AND interface_leg_id = $2',
       [tenantId, route.load.interface_leg_id]);
-    assert.deepEqual([n, await fresh()], [0, []], 'nothing written');
+    assert.deepEqual([cells, await fresh()], [[{ interface_instance_id: instances[0] }], []], 'nothing written');
   }
 }
 
@@ -499,6 +545,7 @@ void runSpecs('interface-public-writes', [
   ['connection removal', () => inRolledBackTransaction(connectionRemoval)],
   ['PATCH of a cell between environments', () => inRolledBackTransaction(crossEnvironmentPatch)],
   ['a cell between environments: roles before the preview, values alone', () => inRolledBackTransaction(crossEnvironmentOrder)],
+  ['legacy writes respect the transformation of this flow only', () => inRolledBackTransaction(relayContinuity)],
   ['POST into an attachment with several instances', () => inRolledBackTransaction(instanceChoice)],
   ['another tenant: removals and PATCH find nothing', () => inRolledBackTransaction(otherTenant)],
   ['instance restriction on POST and PATCH', () => inRolledBackTransaction(instanceRestriction)],

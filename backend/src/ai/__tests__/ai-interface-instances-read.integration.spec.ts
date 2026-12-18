@@ -7,13 +7,12 @@ import { parseInterfaceInstanceSelection } from '../../interfaces/interface-inst
 import { setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 import { seedMixedEnvironments, seedTwoSites } from '../../interfaces/__tests__/interface-usage-reference';
 
-// Kad and the MCP server read the interfaces by instance with the target model on (IF08a): the instance selection
+// Kad and the MCP server read the interfaces by instance: the instance selection
 // under the server's names (attachment, environment used, crossings, companies an instance runs for), the counters of the kept instances and their
 // attachments in each row, the sorts on those counters, and the groups by attachment and by environment used,
 // which count interfaces and instances. query_entities and aggregate_entities keep the same interfaces, those of the
 // service with the same reader and selection; what the selection refuses is a filter refusal with its repair. A person
-// without the right on applications is refused, a tenant reads its own interfaces only. With the model off, the
-// registry, the answers and the groups are today's.
+// without the right on applications is refused, a tenant reads its own interfaces only.
 
 process.env.STRIPE_SECRET_KEY = '';
 process.env.JWT_SECRET ||= 'test-jwt-secret';
@@ -60,10 +59,6 @@ function ctx(runner: QueryRunner, tenantId: string, userId: string) {
 const refs = (result: any): string[] => result.items.map((item: any) => item.metadata.interface_reference).sort();
 const groups = (result: any) => Object.fromEntries(result.groups.map((group: any) => [String(group.key), [group.count, group.interface_instance_count]]));
 
-/** Today's row of a list of interfaces, its counters those of the bindings. */
-const HISTORICAL_KEYS = ['interface_reference', 'interface_id', 'source_application', 'target_application', 'business_process', 'data_category',
-  'data_class', 'criticality', 'integration_route_type', 'integration_pattern', 'data_format', 'middleware', 'contains_pii', 'bindings_count',
-  'environment_coverage', 'binding_environments', 'companies', 'restricted_companies', 'companies_out_of_rule'];
 const TARGET_KEYS = ['interface_reference', 'interface_id', 'source_application', 'target_application', 'business_process', 'data_category',
   'data_class', 'criticality', 'integration_route_type', 'integration_pattern', 'data_format', 'middleware', 'contains_pii',
   'interface_instance_count', 'environment_count', 'interface_instance_environments', 'usage_count', 'shared_leg_count',
@@ -256,49 +251,16 @@ async function testTwoSites(h: Harness, runner: QueryRunner, mixed: { tenantId: 
   }
 }
 
-/** With the model off: today's registry, rows and groups. */
-async function testModelOff(h: Harness, runner: QueryRunner, other: { tenantId: string; c: any }) {
-  await setCurrentTenant(runner, other.tenantId);
-  assert.equal(h.registries.getAiEntityRegistry('interfaces'), h.registries.aiEntityRegistries.interfaces);
-  const registry = await h.registries.resolveAiEntityRegistry({ manager: runner.manager, tenantId: other.tenantId }, 'interfaces');
-  assert.deepEqual(Object.keys(registry.fields), ['lifecycle', 'criticality', 'data_category', 'data_class', 'integration_route_type',
-    'integration_pattern', 'data_format', 'middleware', 'source_application', 'target_application', 'business_process', 'companies',
-    'restricted_companies', 'companies_out_of_rule']);
-  assert.deepEqual(Object.keys(registry.sortFields), ['label', 'interface_reference', 'integration_route_type', 'interface_id', 'name',
-    'lifecycle', 'criticality', 'created_at', 'updated_at']);
-  const description: any = await h.tools.execute(other.c, 'describe_entity_filters', { entity_type: 'interfaces' });
-  assert.ok(!JSON.stringify(description).includes('used_environment'), 'no instance field described');
-
-  const result = await h.executor.execute(other.c, { entity_type: 'interfaces', sort: { field: 'interface_reference', direction: 'asc' } });
-  assert.deepEqual(Object.keys(result), ['items', 'total', 'page', 'limit', 'returned', 'truncated', 'complete', 'filters_applied',
-    'filters_ignored', 'scope', 'sort', 'sort_ignored']);
-  for (const item of result.items) assert.deepEqual(Object.keys(item.metadata), HISTORICAL_KEYS);
-  const counts = result.items.map((item: any) => [item.metadata.interface_reference, item.metadata.bindings_count,
-    item.metadata.environment_coverage, item.metadata.binding_environments]);
-  assert.deepEqual(counts, [['INT-31', 4, 2, 'prod, qa'], ['INT-32', 2, 1, 'qa'], ['INT-33', 1, 1, 'dev'], ['INT-34', 0, 0, null]]);
-  const refused = await h.executor.execute(other.c, { entity_type: 'interfaces', filters: { used_environment: ['prod'] } });
-  assert.deepEqual([refused.status, refused.filters_ignored], ['invalid_filter', ['used_environment']]);
-  await assert.rejects(() => h.aggregates.execute(other.c, { entity_type: 'interfaces', group_by: 'environment' }), /Unsupported group_by field/);
-  const sorted = await h.executor.execute(other.c, { entity_type: 'interfaces', sort: { field: 'usage_count', direction: 'desc' } });
-  assert.deepEqual(sorted.sort_ignored, ['usage_count']);
-}
-
 async function run() {
   const h = await createHarness();
-  const { Features } = require('../../config/features');
-  const targetModel = Features.INTERFACE_TARGET_MODEL;
   const runner = h.dataSource.createQueryRunner();
   await runner.connect();
   await runner.startTransaction();
   try {
     const seeded = await seedMixedEnvironments(runner);
-    Features.INTERFACE_TARGET_MODEL = true;
     const mixed = await testSelection(h, runner, seeded);
     await testTwoSites(h, runner, mixed);
-    Features.INTERFACE_TARGET_MODEL = false;
-    await testModelOff(h, runner, mixed);
   } finally {
-    Features.INTERFACE_TARGET_MODEL = targetModel;
     await runner.rollbackTransaction();
     await runner.release();
     await h.app.close();

@@ -1,5 +1,4 @@
 import type { EntityManager } from 'typeorm';
-import { Features } from '../../config/features';
 import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
@@ -25,12 +24,4 @@ export function versionServices(manager: EntityManager) {
   const instances = new InterfaceInstanceCommandsService(settings);
   const sharing = new InterfaceSharingCommandsService(settings);
   return { lifecycle, instances, sharing };
-}
-
-export function targetModel(test: () => Promise<void>, enabled = true) {
-  return async () => {
-    const before = Features.INTERFACE_TARGET_MODEL;
-    Features.INTERFACE_TARGET_MODEL = enabled;
-    try { await test(); } finally { Features.INTERFACE_TARGET_MODEL = before; }
-  };
 }

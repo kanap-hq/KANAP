@@ -56,7 +56,7 @@ export type TargetMapApplication = {
 export type TargetMapUsage = {
   id: string;
   interface_id: string;
-  interface_instance_id: string | null;
+  interface_instance_id: string;
   interface_instance_name: string | null;
   interface_leg_id: string | null;
   leg_type: string | null;
@@ -271,7 +271,6 @@ export function technicalWithinDepth(
   for (const edge of edges) {
     for (const usage of edge.usages) {
       const instance = usage.interface_instance_id;
-      if (!instance) continue;
       const roles = LEG_ROLES[usage.leg_type ?? ''] ?? [];
       [edge.source_deployment_id, edge.target_deployment_id].forEach((end, side) => {
         add(pathOf, instance, end);
@@ -303,6 +302,6 @@ export function technicalWithinDepth(
   return {
     nodes: graph.nodes.filter((node) => shown.has(node.id)),
     links: graph.links.filter((link) => edgeOf.get(link.id)?.usages
-      .some((usage) => !!usage.interface_instance_id && whole.has(usage.interface_instance_id))),
+      .some((usage) => whole.has(usage.interface_instance_id))),
   };
 }

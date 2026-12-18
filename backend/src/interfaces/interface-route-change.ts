@@ -6,11 +6,11 @@ import { touchUpdatedAt } from '../common/updated-at-trigger';
 import { bindingsOutOfRule, cloneWorld, readRuleWorld, worldInterfaceCompanies, type RuleWorld } from '../interface-bindings/binding-rule';
 import { readConnectionLinks, writeConnectionLinkEffects, type ConnectionLinkRecord } from '../interface-bindings/connection-link-effects';
 import {
-  PATH_MESSAGES, assertInterfaceWriter, interfaceNotFound, invalid, notFound, refusalKeys, stable,
+  assertInterfaceWriter, interfaceNotFound, invalid, notFound, stable,
   type BindingRow, type InterfaceChangeBlocker,
 } from '../interface-bindings/interface-instance-commands.service';
 import { interfaceInstanceRestrictionSql } from '../interface-bindings/interface-instance-companies';
-import { checkInterfacePath, interfaceChangeFingerprint, type PathBinding, type PathDeployment, type PathInterface } from '../interface-bindings/interface-path-rule';
+import { PATH_MESSAGES, checkInterfacePath, refusalKeys, interfaceChangeFingerprint, type PathBinding, type PathDeployment, type PathInterface } from '../interface-bindings/interface-path-rule';
 import { checkLegDefinition, sharingBlocker, sharingDefinitionOf, type SharingRefusal } from '../interface-bindings/interface-sharing-rule';
 import { readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
 import { ItOpsSettingsService, type ItOpsSettings } from '../it-ops-settings/it-ops-settings.service';
@@ -78,6 +78,20 @@ const uuid = (value: unknown, at: string) => {
   return value.toLowerCase();
 };
 
+type RouteApplications = Pick<InterfaceRouteChangeCommand, 'source_application_id' | 'target_application_id' | 'middleware_application_ids'>;
+
+/** Check the endpoint ids before locking or reading them. TypeORM omits a null id from a lookup. */
+export function normalizeRouteApplications(input: Record<string, unknown>): RouteApplications {
+  const out: RouteApplications = {};
+  if (Object.hasOwn(input, 'source_application_id')) out.source_application_id = uuid(input.source_application_id, 'source_application_id');
+  if (Object.hasOwn(input, 'target_application_id')) out.target_application_id = uuid(input.target_application_id, 'target_application_id');
+  if (input.middleware_application_ids !== undefined) {
+    if (!Array.isArray(input.middleware_application_ids)) throw invalid('middleware_application_ids');
+    out.middleware_application_ids = [...new Set(input.middleware_application_ids.map((id, i) => uuid(id, `middleware_application_ids.${i}`)))].sort();
+  }
+  return out;
+}
+
 /** The command checked field by field: an unknown field or a malformed value is refused (400 `INTERFACE_COMMAND_INVALID`). */
 export function normalizeInterfaceRouteChange(raw: unknown): InterfaceRouteChangeCommand {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw invalid('command');
@@ -89,12 +103,7 @@ export function normalizeInterfaceRouteChange(raw: unknown): InterfaceRouteChang
     if (!ROUTE_TYPES.includes(input.integration_route_type as RouteType)) throw invalid('integration_route_type');
     out.integration_route_type = input.integration_route_type as RouteType;
   }
-  if (input.source_application_id !== undefined) out.source_application_id = uuid(input.source_application_id, 'source_application_id');
-  if (input.target_application_id !== undefined) out.target_application_id = uuid(input.target_application_id, 'target_application_id');
-  if (input.middleware_application_ids !== undefined) {
-    if (!Array.isArray(input.middleware_application_ids)) throw invalid('middleware_application_ids');
-    out.middleware_application_ids = [...new Set(input.middleware_application_ids.map((id, i) => uuid(id, `middleware_application_ids.${i}`)))].sort();
-  }
+  Object.assign(out, normalizeRouteApplications(input));
   if (input.mapping_rule_legs !== undefined) {
     const legs = input.mapping_rule_legs;
     if (!legs || typeof legs !== 'object' || Array.isArray(legs)) throw invalid('mapping_rule_legs');
@@ -105,33 +114,6 @@ export function normalizeInterfaceRouteChange(raw: unknown): InterfaceRouteChang
   }
   if (!CHANGES.some((key) => key in out)) throw invalid('command');
   return out;
-}
-
-/**
- * Whether a write of an interface's fields changes its route type, source, target or declared middleware
- * on a shape that only `InterfaceRouteChangeService` handles: a shared leg or binding, two flows of one
- * attachment, a flow restricted to companies.
- * The caller holds the interface's lock.
- */
-export async function routeChangeNeedsPreview(
-  mg: EntityManager, tenantId: string,
-  intf: Pick<InterfaceEntity, 'id' | 'integration_route_type' | 'source_application_id' | 'target_application_id'>, body: Record<string, unknown>,
-): Promise<boolean> {
-  const text = (value: unknown) => String(value ?? '').trim().toLowerCase();
-  const fields = (Object.hasOwn(body, 'integration_route_type') && text(body.integration_route_type) !== intf.integration_route_type)
-    || (['source_application_id', 'target_application_id'] as const).some((key) => Object.hasOwn(body, key) && text(body[key]) !== text(intf[key]));
-  const middleware = Array.isArray(body.middleware_application_ids) ? [...new Set(body.middleware_application_ids.map(text).filter(Boolean))].sort() : null;
-  if (!fields && !middleware) return false;
-  const [row] = await mg.query(
-    `SELECT ARRAY(SELECT application_id FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2 ORDER BY 1)::text[] AS middleware,
-            (EXISTS (SELECT 1 FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 AND shared_leg_id IS NOT NULL)
-             OR EXISTS (SELECT 1 FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND shared_config_id IS NOT NULL)
-             OR EXISTS (SELECT 1 FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2 GROUP BY environment HAVING count(*) > 1)
-             OR EXISTS (SELECT 1 FROM interface_instance_companies r JOIN interface_instances p ON p.tenant_id = r.tenant_id AND p.id = r.interface_instance_id
-                         WHERE r.tenant_id = $1 AND p.interface_id = $2)) AS novel`,
-    [tenantId, intf.id],
-  );
-  return row.novel === true && (fields || stable([...row.middleware].sort()) !== stable(middleware));
 }
 
 type InterfaceRow = InterfaceEntity & { middleware_application_ids: string[] };
@@ -148,6 +130,54 @@ const ruleVersion = (row: { id: string; updated_at: Date }) => `${row.id}|${new 
 @Injectable()
 export class InterfaceRouteChangeService {
   constructor(private readonly itOpsSettings: ItOpsSettingsService) {}
+
+  /** The ordinary field write holds the interface lock. Only the preview may discard flows or targeted rules. */
+  static async needsPreview(
+    mg: EntityManager, tenantId: string, intf: InterfaceEntity, body: Record<string, unknown>,
+  ): Promise<boolean> {
+    const text = (value: unknown) => String(value ?? '').trim().toLowerCase();
+    const routeChanged = Object.hasOwn(body, 'integration_route_type') && text(body.integration_route_type) !== intf.integration_route_type;
+    const appsChanged = (['source_application_id', 'target_application_id'] as const).some((key) => Object.hasOwn(body, key) && text(body[key]) !== text(intf[key]));
+    const middleware = Array.isArray(body.middleware_application_ids) ? [...new Set(body.middleware_application_ids.map(text).filter(Boolean))].sort() : null;
+    if (!routeChanged && !appsChanged && !middleware) return false;
+    if (routeChanged) {
+      // A mapping may acquire a target without locking the interface. Wait for its FK lock before
+      // reading the rules in a separate statement, and prevent any new target until the replacement.
+      await mg.query('SELECT id FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 ORDER BY id FOR UPDATE', [tenantId, intf.id]);
+      const [loss] = await mg.query(
+        `SELECT EXISTS (SELECT 1 FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2)
+             OR EXISTS (SELECT 1 FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2)
+             OR EXISTS (SELECT 1 FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 AND applies_to_leg_id IS NOT NULL) AS affected`,
+        [tenantId, intf.id],
+      );
+      if (loss.affected) return true;
+    }
+    const [row] = await mg.query(
+      `SELECT ARRAY(SELECT application_id FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2 ORDER BY 1)::text[] AS middleware,
+              (EXISTS (SELECT 1 FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 AND shared_leg_id IS NOT NULL)
+               OR EXISTS (SELECT 1 FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND shared_config_id IS NOT NULL)
+               OR EXISTS (SELECT 1 FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2 GROUP BY environment HAVING count(*) > 1)
+               OR EXISTS (SELECT 1 FROM interface_instance_companies r JOIN interface_instances p ON p.tenant_id = r.tenant_id AND p.id = r.interface_instance_id
+                           WHERE r.tenant_id = $1 AND p.interface_id = $2)) AS novel`,
+      [tenantId, intf.id],
+    );
+    if (!routeChanged && !appsChanged && stable([...row.middleware].sort()) === stable(middleware)) return false;
+    if (row.novel || routeChanged) return row.novel;
+    const bindings: BindingRow[] = await mg.query('SELECT * FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 ORDER BY id', [tenantId, intf.id]);
+    if (!bindings.length) return false;
+    // An endpoint change keeps the legs. A path it would invalidate needs the same review as the route command.
+    const current: PathInterface = {
+      id: intf.id, route: intf.integration_route_type, source_application_id: intf.source_application_id,
+      target_application_id: intf.target_application_id, middleware_application_ids: row.middleware,
+    };
+    const next = {
+      ...current, source_application_id: text(body.source_application_id ?? current.source_application_id),
+      target_application_id: text(body.target_application_id ?? current.target_application_id), middleware_application_ids: middleware ?? row.middleware,
+    };
+    const legs = await readEffectiveLegs(mg, tenantId, [intf.id]);
+    if (this.usageBlockers(current, next, legs, bindings, await this.deployments(mg, tenantId, bindings)).length) return true;
+    return appsChanged && companyBlockers(await readRuleWorld(mg, tenantId, [intf.id], [next.source_application_id, next.target_application_id]), next).length > 0;
+  }
 
   /** The effect of `command` on the state under its locks, without any write. */
   async preview(command: unknown, actor: InterfaceUsageReader, opts: InterfaceRouteChangeOptions): Promise<InterfaceRouteChangePreview> {
@@ -243,8 +273,8 @@ export class InterfaceRouteChangeService {
         blockers.push({ code, message, params: params ?? {} });
       }
     }
-    const deployments = await this.deployments(mg, tenantId, bindings);
-    if (!routeChanged) blockers.push(...this.usageBlockers(current, next, legs, bindings, deployments));
+    const deployments = await InterfaceRouteChangeService.deployments(mg, tenantId, bindings);
+    if (!routeChanged) blockers.push(...InterfaceRouteChangeService.usageBlockers(current, next, legs, bindings, deployments));
     if (!routeChanged && appsChanged) blockers.push(...companyBlockers(await readRuleWorld(mg, tenantId, [id], [next.source_application_id, next.target_application_id]
       .filter((app): app is string => !!app)), next));
 
@@ -303,7 +333,7 @@ export class InterfaceRouteChangeService {
     return { tenantId, settings, intf, next, routeChanged, middlewareChanged, bindings, links, dropped, moved, preview, general: new Set(general.map(ruleVersion)) };
   }
 
-  private async deployments(mg: EntityManager, tenantId: string, bindings: BindingRow[]): Promise<Map<string, PathDeployment>> {
+  private static async deployments(mg: EntityManager, tenantId: string, bindings: BindingRow[]): Promise<Map<string, PathDeployment>> {
     const ids = [...new Set(bindings.flatMap((row) => [row.source_instance_id, row.target_instance_id]))];
     const rows: PathDeployment[] = ids.length
       ? await mg.query('SELECT id, application_id, environment FROM app_instances WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, ids]) : [];
@@ -314,7 +344,7 @@ export class InterfaceRouteChangeService {
    * Without a new route type: the refusals the new applications or middleware add, for each flow
    * (`checkInterfacePath`) and each shared leg (`checkLegDefinition`). A refusal already there stays.
    */
-  private usageBlockers(
+  private static usageBlockers(
     current: PathInterface, next: PathInterface, legs: EffectiveLeg[], bindings: BindingRow[], deployments: Map<string, PathDeployment>,
   ): InterfaceChangeBlocker[] {
     const deployment = (ref: string): PathDeployment => deployments.get(ref) ?? { id: ref, application_id: null, environment: null };

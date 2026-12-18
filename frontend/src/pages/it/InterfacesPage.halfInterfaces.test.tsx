@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
@@ -23,8 +23,6 @@ vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () 
 vi.mock('../../hooks/useItOpsEnumOptions', () => ({
   default: () => ({ byField: { lifecycleStatus: [], interfaceDataCategory: [] }, labelFor: (_field: string, code: string) => (code === 'active' ? 'Active' : code) }),
 }));
-const model = vi.hoisted(() => ({ on: true }));
-vi.mock('../../config/useInterfaceTargetModel', () => ({ useInterfaceTargetModel: () => model.on }));
 const exportFile = vi.hoisted(() => vi.fn());
 vi.mock('../../components/csv/serverExport', () => ({ downloadServerExport: (...args: unknown[]) => exportFile(...args) }));
 vi.mock('../../components/notify/NotifyProvider', () => ({ useNotify: () => vi.fn() }));
@@ -73,7 +71,7 @@ const renderList = (search = '') => render(
 );
 const reads = (url: string) => get.mock.calls.filter(([called]) => called === url).length;
 const callsTo = (url: string) => get.mock.calls.filter(([called]) => called === url).map(([, config]) => (config as { params: unknown }).params);
-const lastGrid = () => grid.mock.calls[grid.mock.calls.length - 1][0] as { extraParams?: Record<string, string>; renderLoadError: (error: Error) => React.ReactNode };
+const lastGrid = () => grid.mock.calls[grid.mock.calls.length - 1][0] as { onSelectionChanged: (rows: typeof INT_31[]) => void; extraParams?: Record<string, string>; renderLoadError: (error: Error) => React.ReactNode };
 
 describe('InterfacesPage by half-interface', () => {
   const serve = () => get.mockImplementation(async (url: string) => {
@@ -83,15 +81,18 @@ describe('InterfacesPage by half-interface', () => {
     return { data: [] };
   });
   beforeEach(serve);
-  afterEach(() => { model.on = true; get.mockReset(); grid.mockClear(); exportFile.mockReset(); });
+  afterEach(() => { get.mockReset(); grid.mockClear(); exportFile.mockReset(); });
 
-  it('is the list of today with the switch off, whatever the address holds', () => {
-    model.on = false;
-    renderList(`?group=half-interface&shared_leg_id=${EXTRACT}`);
-    expect(screen.getByTestId('grid')).toBeInTheDocument();
-    expect(lastGrid().extraParams).toBeUndefined();
-    expect(screen.queryByRole('button', { name: 'pages.interfaces.byHalfInterface.byHalfInterface' })).toBeNull();
-    expect(callsTo('/interfaces/half-interfaces')).toEqual([]);
+  it('drops the selection of a grid that was closed, including through browser history', async () => {
+    renderList();
+    const duplicate = () => screen.getByRole('button', { name: 'pages.interfaces.duplicateInterface' });
+    act(() => lastGrid().onSelectionChanged([INT_31]));
+    expect(duplicate()).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'pages.interfaces.byHalfInterface.byHalfInterface' }));
+    await screen.findByText('DPI movements');
+    fireEvent.click(screen.getByRole('button', { name: 'back' }));
+    await screen.findByTestId('grid');
+    expect(duplicate()).toBeDisabled();
   });
 
   it('switches views in the address, dropping the half-interface filter, and keeps only the actions of the groups', async () => {
@@ -303,6 +304,16 @@ describe('InterfacesPage by half-interface', () => {
     expect(callsTo('/interfaces/half-interfaces')).toEqual([
       { view: 'usages', ctx: CTX, environment: 'qa', limit: 50, offset: 0 }, { view: 'usages', environment: 'qa', limit: 50, offset: 0 },
     ]);
+  });
+
+  it('hides previous groups and their count on a refused next page', async () => {
+    get.mockResolvedValueOnce({ data: groups({ total: 3 }) }).mockRejectedValueOnce(refusal(403));
+    renderList('?group=half-interface');
+    expect(await screen.findByText('DPI movements')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.loadMore' }));
+    expect(await screen.findByText('pages.interfaces.byHalfInterface.withheld')).toBeInTheDocument();
+    expect(screen.queryByText('DPI movements')).toBeNull();
+    expect(screen.queryByText('pages.interfaces.byHalfInterface.count:33')).toBeNull();
   });
 
   it('reads more groups by pages of 50, the interfaces without any coming last', async () => {

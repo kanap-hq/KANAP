@@ -25,7 +25,6 @@ import { useRequestPipeline } from '../../common/request-pipeline';
 import { XLSX_CONTENT_TYPE } from '../../common/xlsx';
 import { readXlsxGrid } from '../../common/xlsx/read';
 import { writeXlsx } from '../../common/xlsx/write';
-import { Features } from '../../config/features';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
 import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
@@ -55,7 +54,7 @@ import { InterfaceBindingsService } from '../../interface-bindings/interface-bin
 // The interface file export over HTTP, with the real guards, request pipeline and export audit, on the shapes
 // the commands write: two instances of one attachment, a QA instance on production deployments, a leg shared
 // by two interfaces, a definition and a configuration nobody uses. The exact file, each value on its owner,
-// the filters, the rights (Infrastructure, a restricted contributor, another workspace), the switch off, the
+// the filters, the rights (Infrastructure, a restricted contributor, another workspace), the
 // audit entry, and as many queries for 1 and 30 interfaces. Then the check of the import: the exported file
 // read back unchanged in each format, nothing written, its refusals, and two instances of one name.
 
@@ -112,12 +111,6 @@ async function file(path: string, person: Person): Promise<Answer> {
   return answer;
 }
 const code = (answer: Answer) => JSON.parse(answer.text).code;
-
-async function withTargetModel<T>(enabled: boolean, run: () => Promise<T>): Promise<T> {
-  const before = Features.INTERFACE_TARGET_MODEL;
-  Features.INTERFACE_TARGET_MODEL = enabled;
-  try { return await run(); } finally { Features.INTERFACE_TARGET_MODEL = before; }
-}
 
 /** One expected line, by column. */
 function line(type: InterfaceFileRowType, values: Partial<Record<InterfaceFileColumn, string>> = {}): string {
@@ -314,19 +307,6 @@ async function stored(tenantId: string) {
   return seed(tenantId, (runner) => one(runner, `SELECT ${TABLES.map((table) => `(SELECT count(*) FROM ${table} WHERE tenant_id = $1) AS ${table}`).join(', ')},
     (SELECT count(*) FROM audit_log WHERE tenant_id = $1 AND action <> 'export') AS audit,
     (SELECT count(*) FROM audit_log WHERE tenant_id = $1 AND action = 'import') AS imports`, [tenantId]));
-}
-
-async function closed() {
-  assert.equal(Features.INTERFACE_TARGET_MODEL, false, 'off by default');
-  for (const person of [w.member, w.reader, w.restricted]) {
-    const answer = await call('/interface-files/export?probe=closed', person);
-    assert.deepEqual([answer.status, code(answer)], [403, 'FEATURE_DISABLED']);
-  }
-  // Before authentication: without a token too.
-  const anonymous = await fetch(`${base}/interface-files/export?probe=closed`, { headers: { 'x-probe-tenant': w.tenantId } });
-  assert.deepEqual([anonymous.status, (await anonymous.json()).code], [403, 'FEATURE_DISABLED']);
-  assert.deepEqual(await exportEntries({ probe: 'closed' }), [], 'a closed export writes no audit entry');
-  for (const person of [w.member, null]) assert.deepEqual(await upload('/interface-files/import', person, csv([])).then((a) => [a.status, a.body.code]), [403, 'FEATURE_DISABLED']);
 }
 
 async function contents() {
@@ -749,8 +729,6 @@ async function loadRefusals() {
   assert.deepEqual([commands.body.updated, (await upload(LOAD, w.member, csv([line('interface', { ref: w.refs.c, data_category: 'nonsense' })]))).status], [1, 400]);
   for (const person of [w.reader, w.restricted]) assert.equal((await upload(LOAD, person, csv([good]))).status, 403);
   assert.deepEqual(await stored(w.tenantId), before);
-  // Closed: before authentication.
-  assert.deepEqual(await withTargetModel(false, () => upload(LOAD, w.member, csv([good]))).then((a) => [a.status, a.body.code]), [403, 'FEATURE_DISABLED']);
   // Over 10 MB: 413 in plain words.
   const heavy = await upload(IMPORT, w.member, `${INTERFACE_FILE_HEADERS.join(',')}\n${'x'.repeat(10 * 1024 * 1024 + 1)}`);
   assert.deepEqual([heavy.status, heavy.body.code], [413, 'INTERFACE_FILE_TOO_HEAVY']);
@@ -901,29 +879,28 @@ async function run() {
     await app.listen(0, '127.0.0.1');
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
     const scenarios: Array<[string, () => Promise<void>]> = [
-      ['closed: 403 before authentication, no audit entry', closed],
-      ['open: the exact file, each value on its owner, the audit entry, csv and the workbook read back', () => withTargetModel(true, contents)],
-      ['open: the filters of the list and of the instances, unused definitions and configurations, ids of another workspace', () => withTargetModel(true, filters)],
-      ['open: Infrastructure withheld, refused profiles, another workspace', () => withTargetModel(true, rights)],
-      ['open: too many rows refused before the shared values are read, and after the links', () => withTargetModel(true, size)],
-      ['open: the exported file checked back unchanged, csv, French and the workbook, nothing written', () => withTargetModel(true, reimport)],
-      ['open: the check refuses the load, the rights and the ids of another workspace', () => withTargetModel(true, refusals)],
-      ['open: the answer of a check, a workbook of two sheets, names compared as SQL does', () => withTargetModel(true, answerShape)],
-      ['open: link rows without Infrastructure', () => withTargetModel(true, linksWithheld)],
-      ['open: as many queries for 1 and 30 interfaces, to export and to check', () => withTargetModel(true, () => volume(tenants[2]))],
-      ['open: two instances of one name written by hand are both ambiguous', () => withTargetModel(true, homonyms)],
-      ['open: a middleware without reference and a business code that is another reference, read back unchanged', () => withTargetModel(true, middlewareWithoutReference)],
+      ['the exact file, each value on its owner, the audit entry, csv and the workbook read back', contents],
+      ['the filters of the list and of the instances, unused definitions and configurations, ids of another workspace', filters],
+      ['Infrastructure withheld, refused profiles, another workspace', rights],
+      ['too many rows refused before the shared values are read, and after the links', size],
+      ['the exported file checked back unchanged, csv, French and the workbook, nothing written', reimport],
+      ['the check refuses the load, the rights and the ids of another workspace', refusals],
+      ['the answer of a check, a workbook of two sheets, names compared as SQL does', answerShape],
+      ['link rows without Infrastructure', linksWithheld],
+      ['as many queries for 1 and 30 interfaces, to export and to check', () => volume(tenants[2])],
+      ['two instances of one name written by hand are both ambiguous', homonyms],
+      ['a middleware without reference and a business code that is another reference, read back unchanged', middlewareWithoutReference],
       // The load, on a workspace of its own.
       ['load: a workspace of its own', async () => { w = await setup(tenants[3]); }],
-      ['load: the exported file loaded back changes nothing, one import entry', () => withTargetModel(true, loadExported)],
-      ['load: a file written by hand, the check is the load, loaded again without duplicate', () => withTargetModel(true, loadHandWritten)],
-      ['load: two instances of one name created by their labels, then ambiguous', () => withTargetModel(true, loadHomonyms)],
-      ['load: refused whole on a moved instance, a row in error, a refused command; rights, switch, 413', () => withTargetModel(true, loadRefusals)],
-      ['load: gaps to confirm, a stale fingerprint', () => withTargetModel(true, loadGaps)],
-      ['load: two loads at once', () => withTargetModel(true, loadRace)],
-      ['load: more interfaces than a check or a load takes', () => withTargetModel(true, loadBound)],
-      ['load: the scope locked is what the file writes; a record that appears meanwhile', () => withTargetModel(true, loadScope)],
-      ['load: the cost of a check and a load of 30 interfaces (or INTERFACE_FILE_LOAD_VOLUME), measured', () => withTargetModel(true, () => loadVolume(Number(process.env.INTERFACE_FILE_LOAD_VOLUME ?? 30)))],
+      ['load: the exported file loaded back changes nothing, one import entry', loadExported],
+      ['load: a file written by hand, the check is the load, loaded again without duplicate', loadHandWritten],
+      ['load: two instances of one name created by their labels, then ambiguous', loadHomonyms],
+      ['load: refused whole on a moved instance, a row in error, a refused command; rights, 413', loadRefusals],
+      ['load: gaps to confirm, a stale fingerprint', loadGaps],
+      ['load: two loads at once', loadRace],
+      ['load: more interfaces than a check or a load takes', loadBound],
+      ['load: the scope locked is what the file writes; a record that appears meanwhile', loadScope],
+      ['load: the cost of a check and a load of 30 interfaces (or INTERFACE_FILE_LOAD_VOLUME), measured', () => loadVolume(Number(process.env.INTERFACE_FILE_LOAD_VOLUME ?? 30))],
     ];
     for (const [name, scenario] of scenarios) {
       await scenario();

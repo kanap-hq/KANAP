@@ -22,7 +22,6 @@ import { StripeConfigService } from '../../billing/stripe/stripe.config';
 import { createBodyParsers } from '../../common/body-parsers';
 import { ListContextsService } from '../../common/list-context/list-contexts.service';
 import { useRequestPipeline } from '../../common/request-pipeline';
-import { Features } from '../../config/features';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { InterfaceConnectionLinksController } from '../../interface-connection-links/interface-connection-links.controller';
 import { InterfaceFileExportService } from '../../interface-files/interface-file-export';
@@ -55,7 +54,7 @@ import { InterfaceSharedLegsController } from '../interface-shared-legs.controll
 // HTTP with the real guards and request pipeline, on the set of the contract § 2.4 (one production extraction serving
 // a production and a QA instance), a definition without flow, a configuration nobody uses with an interface attached
 // without usage, two declared middlewares, a leg run through a middleware the interface does not declare, and a
-// direct interface. Selection, filters, pages, rights, the other workspace, the switch off, and a number of queries
+// direct interface. Selection, filters, pages, rights, the other workspace, and a number of queries
 // that does not grow with the interfaces.
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || `leg-inventory-${randomUUID()}`;
@@ -133,12 +132,6 @@ async function upload(path: string, person: Person, content: Buffer, filename = 
   const res = await fetch(`${base}${path}`, { method: 'POST', body: form, headers: { 'x-probe-tenant': person.tenant_id, authorization: `Bearer ${token(person)}` },
     signal: AbortSignal.timeout(15_000) });
   return { status: res.status, body: await res.json() };
-}
-
-async function withTargetModel<T>(enabled: boolean, run: () => Promise<T>): Promise<T> {
-  const before = Features.INTERFACE_TARGET_MODEL;
-  Features.INTERFACE_TARGET_MODEL = enabled;
-  try { return await run(); } finally { Features.INTERFACE_TARGET_MODEL = before; }
 }
 
 const one = async (runner: QueryRunner, sql: string, params: unknown[]) => (await runner.query(sql, params))[0];
@@ -271,15 +264,6 @@ const inventory = (query = '') => `/interface-shared-legs/inventory?middleware_a
 const lineKey = (line: any) => line.shared_leg_id ?? line.interface_leg_id;
 const counts = (row: any) => [row.usage_count, row.interface_count, row.interface_instance_count];
 const usagesOf = (row: any) => row.usages.map((usage: any) => [usage.interface_instance_id, usage.environment]);
-
-async function closed() {
-  assert.equal(Features.INTERFACE_TARGET_MODEL, false, 'off by default');
-  const paths = [inventory(), `/interface-shared-legs/${w.movements}/configurations`, `/interface-shared-legs/${w.movements}/usages`,
-    `/interface-connection-links?shared_config_ids=${w.common}`, `/interface-files/export?middleware_application_id=${w.app.EAI}`];
-  for (const path of paths) {
-    for (const person of [w.member, w.reader, w.network, w.restricted, null]) await refused(path, person, 403, 'FEATURE_DISABLED');
-  }
-}
 
 /** § 2.4 and its neighbours: one line per definition or private leg, each usage once, ends and attachments. */
 async function lines() {
@@ -946,17 +930,16 @@ async function run() {
     await app.listen(0, '127.0.0.1');
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
     const scenarios: Array<[string, () => Promise<void>]> = [
-      ['closed: the inventory, the links and the file answer 403 before authentication', closed],
-      ['open: one line per definition or private leg, each usage once, the applications of the deployments', () => withTargetModel(true, lines)],
-      ['open: stable pages and refused parameters', () => withTargetModel(true, pages)],
-      ['open: the instance selection keeps usages, the filters keep lines', () => withTargetModel(true, selection)],
-      ['open: the network links of a line of the map, by owner', () => withTargetModel(true, links)],
-      ['open: the rights of each profile, another workspace', () => withTargetModel(true, rights)],
-      ['open: the file of a middleware, read back unchanged, audited', () => withTargetModel(true, file)],
-      ['open: as many queries for 1 and 30 more interfaces', () => withTargetModel(true, volume)],
-      ['open: the bound of the file on the interfaces of a middleware', () => withTargetModel(true, bound)],
-      ['open: the list of the definitions after a bulk import, no scan per row, then as its SQL of before', () => withTargetModel(true, definitions)],
-      ['open: the filtered inventory and the detail of a definition, no scan per row on stale statistics, at 300 and 4,000 lines', () => withTargetModel(true, stale)],
+      ['one line per definition or private leg, each usage once, the applications of the deployments', lines],
+      ['stable pages and refused parameters', pages],
+      ['the instance selection keeps usages, the filters keep lines', selection],
+      ['the network links of a line of the map, by owner', links],
+      ['the rights of each profile, another workspace', rights],
+      ['the file of a middleware, read back unchanged, audited', file],
+      ['as many queries for 1 and 30 more interfaces', volume],
+      ['the bound of the file on the interfaces of a middleware', bound],
+      ['the list of the definitions after a bulk import, no scan per row, then as its SQL of before', definitions],
+      ['the filtered inventory and the detail of a definition, no scan per row on stale statistics, at 300 and 4,000 lines', stale],
     ];
     for (const [name, scenario] of scenarios) {
       await scenario();

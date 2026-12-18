@@ -18,11 +18,11 @@ import { followConnectionRiskModes } from './connection-link-effects';
 import { normalizeBindingText } from './interface-bindings.service';
 import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
 import {
-  PATH_MESSAGES, assertInterfaceWriter, bindingNotFound, bindingValues, instanceNotFound, interfaceNotFound, invalid,
-  normalizeObject, notFound, refusalKeys, ruleBlockers, stable, type BindingRow, type InterfaceChangeBlocker, type Shape,
+  assertInterfaceWriter, bindingNotFound, bindingValues, instanceNotFound, interfaceNotFound, invalid,
+  normalizeObject, notFound, ruleBlockers, stable, type BindingRow, type InterfaceChangeBlocker, type Shape,
 } from './interface-instance-commands.service';
 import {
-  checkInterfacePath, environmentGaps, interfaceChangeFingerprint,
+  PATH_MESSAGES, checkInterfacePath, refusalKeys, environmentGaps, interfaceChangeFingerprint,
   type EnvironmentGap, type PathBinding, type PathDeployment, type PathInterface, type PathState,
 } from './interface-path-rule';
 import {

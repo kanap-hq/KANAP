@@ -18,7 +18,6 @@ import { AiPolicyService } from '../ai-policy.service';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager } from '../ai.types';
 import { AiDeleteImpact, AiInterfaceDeleteSharing } from '../ai-write-texts';
-import { Features } from '../../config/features';
 import { environmentRank, readInterfaceInstanceTitles } from './ai-interface-instance-titles';
 import { buildAiMutationAudit } from './ai-mutation-audit.util';
 import { AiBusinessRecordMutationSupportService } from './ai-business-record-mutation-support.service';
@@ -761,8 +760,7 @@ export class AiDeleteMutationSupportService {
   }
 
   /**
-   * What an interface's delete says of its instances and shared pieces, under its tenant (interface
-   * target model only; null when it is off or names nothing): its instances, as their tab orders and
+   * What an interface's delete says of its instances and shared pieces, under its tenant (null when it names nothing): its instances, as their tab orders and
    * titles them (`readInterfaceInstanceTitles`); the shared configurations its bindings use, with the
    * usages of other interfaces each keeps, two that would read the same told apart by the applications
    * of their deployments; the half-interfaces of its legs no other interface uses. The delete cascades
@@ -770,7 +768,6 @@ export class AiDeleteMutationSupportService {
    * module these pieces belong to: nothing is withheld here. No id reaches the card.
    */
   private async interfaceSharing(context: AiExecutionContextWithManager, interfaceId: string): Promise<AiInterfaceDeleteSharing | null> {
-    if (!Features.INTERFACE_TARGET_MODEL) return null;
     const [row] = await context.manager.query(
       `SELECT
          ARRAY(SELECT s.name FROM interface_shared_legs s

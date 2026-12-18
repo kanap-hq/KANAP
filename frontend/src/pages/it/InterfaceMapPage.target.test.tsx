@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -8,7 +8,6 @@ import { createAppTheme } from '../../config/ThemeContext';
 import InterfaceMapPage from './InterfaceMapPage';
 
 const get = vi.hoisted(() => vi.fn());
-const flag = vi.hoisted(() => ({ on: true }));
 // The key, then the values it receives, so a test reads what the sentence names.
 const translation = vi.hoisted(() => ({
   t: (key: string, options?: Record<string, unknown>) => (options ? `${key} ${JSON.stringify(options)}` : key),
@@ -16,7 +15,6 @@ const translation = vi.hoisted(() => ({
 }));
 vi.mock('react-i18next', () => ({ initReactI18next: { type: '3rdParty', init: () => undefined }, useTranslation: () => translation }));
 vi.mock('../../api', () => ({ default: { get } }));
-vi.mock('../../config/useInterfaceTargetModel', () => ({ useInterfaceTargetModel: () => flag.on }));
 const catalog = vi.hoisted(() => ({ data: undefined }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () => catalog }));
 const enums = vi.hoisted(() => ({ settings: null, byField: {}, labelFor: () => '', entityName: (_code: string, fallback?: string) => fallback ?? '' }));
@@ -73,17 +71,6 @@ const NODES = [app(RECORDS, 'Records', true, false), app(LAB, 'Lab', true, false
 const target = (interfaces: unknown[], nodes: unknown[] = NODES, environment = 'prod') => ({ environment, lifecycles: ['active'], companies: [], nodes, interfaces });
 const THREE = target([MOVEMENTS, PRESCRIPTIONS, REPORT]);
 const FOUR = target([MOVEMENTS, PRESCRIPTIONS, REPORT, INVOICES], [...NODES, app(BILLING, 'Billing', true, false)]);
-const LEGACY = { environment: 'prod', lifecycles: ['active'], nodes: [], interfaces: [], bindings: [] };
-// The map of before (`historicalMap`): no `is_business`, no instances.
-const LEGACY_LINKED = {
-  ...LEGACY,
-  nodes: [RECORDS, LAB].map((appId, n) => ({ id: appId, name: n ? 'Lab' : 'Records', lifecycle: 'active', criticality: 'high',
-    external_facing: false, is_middleware: false, in_degree: n, out_degree: 1 - n, total_interfaces: 1 })),
-  interfaces: [{ id: MOVEMENTS.id, interface_id: 'MOV-1', interface_reference: 'INT-1', name: 'Movements', source_application_id: RECORDS,
-    target_application_id: LAB, lifecycle: 'active', criticality: 'high', data_category: 'operational', contains_pii: false,
-    integration_route_type: 'direct', bindings_count: 1, has_middleware: false, middleware_application_ids: [] }],
-};
-
 function Where() {
   const location = useLocation();
   return <div data-testid="where">{`${location.pathname}${location.search}`}</div>;
@@ -118,7 +105,7 @@ const where = () => screen.getByTestId('where').textContent ?? '';
 const refusal = { response: { status: 400, data: { code: 'INTERFACE_QUERY_INVALID', params: { field: 'used_environment' } } } };
 
 describe('InterfaceMapPage, business view of the interface model', () => {
-  beforeEach(() => { get.mockReset(); flag.on = true; });
+  beforeEach(() => { get.mockReset(); });
 
   it('checks access to servers for all deployments of a business node each time its panel opens', async () => {
     let allowed = true;
@@ -314,7 +301,7 @@ const showTechnical = async () => {
 const answer = (params: Record<string, unknown>) => (params.includeBindings ? TECHNICAL : THREE);
 
 describe('InterfaceMapPage, technical view of the interface model', () => {
-  beforeEach(() => { get.mockReset(); flag.on = true; });
+  beforeEach(() => { get.mockReset(); });
 
   it('reads the same map by instance with its technical part, the whole selection included', async () => {
     renderPage('/it/interface-map?environment=all&used_environment=prod', answer);
@@ -458,11 +445,19 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'pages.maps.applications' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Lab · it:enums.environment.prod · North' }));
     await waitFor(() => expect(screen.queryAllByTestId('node').map((node) => node.textContent).sort()).toEqual(['Hub A', 'Lab', 'Records']));
+    await waitFor(() => expect(where()).toContain(`rootIds=${D_NORTH}`));
+    expect(where()).toContain('depth=1');
     // Exactly the path of the North instance: the shared extraction and its load; Prescriptions stops at the hub.
     expect(screen.queryAllByTestId('link').map((link) => link.getAttribute('data-label')).sort()).toEqual([
       'MOV-1 · it:enums.legType.load {"defaultValue":"load"}',
       'Movements · pages.interfaceMap.technical.usages {"count":3} · pages.interfaceMap.technical.outside',
     ]);
+    const address = where();
+    cleanup();
+    renderPage(address, answer);
+    expect(screen.getByRole('checkbox', { name: 'pages.interfaceMap.showMiddleware' })).toBeChecked();
+    await waitFor(() => expect(screen.queryAllByTestId('node').map((node) => node.textContent).sort()).toEqual(['Hub A', 'Lab', 'Records']));
+    expect(where()).toBe(address);
   });
 
   it('says a refused selection, with no map under it', async () => {
@@ -472,32 +467,5 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
     expect(await screen.findByText('components.interfaceSelection.invalid')).toBeVisible();
     expect(screen.queryAllByTestId('link')).toHaveLength(0);
     expect(screen.queryByText(/pages\.interfaceMap\.empty/)).toBeNull();
-  });
-});
-
-describe('InterfaceMapPage, switch off', () => {
-  beforeEach(() => { get.mockReset(); flag.on = false; });
-
-  it('asks for the map of today, with its environment picker and no instance selection', async () => {
-    renderPage('/it/interface-map?used_environment=prod&cross_environment=true', () => LEGACY);
-    await waitFor(() => expect(mapCalls()).toEqual([{ environment: 'prod', lifecycles: 'active', includeBindings: true }]));
-    expect(screen.getByRole('combobox', { name: 'common.environment' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /components\.interfaceSelection/ })).toBeNull();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'pages.interfaceMap.showMiddleware' }));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    // The same key for both views: no second call.
-    expect(mapCalls()).toHaveLength(1);
-  });
-
-  it('keeps the cache key, the graph and the connection call of before, whatever the address holds', async () => {
-    const client = renderPage('/it/interface-map?environment=all&used_environment=prod', () => LEGACY_LINKED);
-    await waitFor(() => expect(pairs()).toEqual([`${RECORDS}>${LAB}`]));
-    expect(client.getQueryCache().findAll({ queryKey: ['interface-map'] }).map((query) => query.queryKey))
-      .toEqual([['interface-map', 'all', 'active', '']]);
-    expect(mapCalls()).toEqual([{ environment: 'all', lifecycles: 'active', includeBindings: true }]);
-    fireEvent.click(screen.getByRole('button', { name: `${RECORDS}>${LAB}` }));
-    await waitFor(() => expect(get).toHaveBeenCalledWith(`/interfaces/${MOVEMENTS.id}/connection-links`, { params: { environment: 'all' } }));
-    expect(screen.queryByText(/workspace\.interface\.instances\.count/)).toBeNull();
-    expect(where()).not.toContain('focusInterfaceId');
   });
 });

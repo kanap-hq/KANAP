@@ -1,12 +1,12 @@
 import TextTooltip from '../../components/workspace/TextTooltip';
 import { useTranslation } from 'react-i18next';
 import { classificationText } from '../../utils/applicationClassification';
+import { useInterfaceQuery } from '../../auth/useInterfaceQuery';
 import React from 'react';
 import {
   Alert,
   Box,
   Button,
-  CircularProgress,
   IconButton,
   LinearProgress,
   MenuItem,
@@ -24,7 +24,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { KanapDialog, PropertyGroup, PropertyRow, StatusDot } from '../../components/design';
@@ -42,7 +42,6 @@ import ApplicationAudienceFields, { ApplicationUsersCount, type ApplicationAudie
 import { companyRemovalOf } from './components/ApplicationCompanyRemovalDialog';
 import ForbiddenPage from '../ForbiddenPage';
 import { ApplicationFeedbackProvider, useApplicationFeedback } from './applicationFeedback';
-import { compareEnvironments, environmentLabelKey } from '../../utils/applicationEnvironments';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 import { useApplicationNav } from '../../hooks/useApplicationNav';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
@@ -56,8 +55,6 @@ import { APPLICATION_NAME_MAX } from './applicationLimits';
 import { PortfolioMetadataItem, PortfolioStatusMetadata } from '../portfolio/workspace/PortfolioMetadataBar';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
 import DeploymentsEditor from './components/DeploymentsEditor';
-import DeploymentLabel from './components/DeploymentLabel';
-import { deploymentLabelFull, deploymentLabelNamesMore, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
 import ApplicationRelationsPanel from './editors/ApplicationRelationsPanel';
 import ApplicationTechnologiesSection from './workspace/ApplicationTechnologiesSection';
 import ReachVulnerabilitiesSection, { reachVulnerabilitiesRefetchMs, type ReachVulnerabilities } from './workspace/ReachVulnerabilitiesSection';
@@ -78,8 +75,7 @@ import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/
 import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { catalogOptionLabel, isHeldUnknown, offeredCatalogOptions } from '../../utils/catalogOffered';
-import { useInterfaceTargetModel } from '../../config/useInterfaceTargetModel';
-import ApplicationInterfacesTab, { viaMiddlewareLabel, type ApplicationInterfaceEntry } from './components/application-interfaces/ApplicationInterfacesTab';
+import ApplicationInterfacesTab, { type ApplicationInterfaceEntry } from './components/application-interfaces/ApplicationInterfacesTab';
 import LegInventoryTab, { withoutLegParams } from './components/leg-inventory/LegInventoryTab';
 
 type TabKey = 'overview' | 'deployments' | 'interfaces' | 'legs' | 'operations' | 'compliance' | 'relations' | typeof RECORD_HISTORY_TAB_KEY;
@@ -831,254 +827,9 @@ export function OverviewTab({
   );
 }
 
-const interfaceLinkSx = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 1,
-  minWidth: 0,
-  color: 'inherit',
-  textDecoration: 'none',
-  '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2, borderRadius: '2px' },
-} as const;
-
-function InterfaceRowsTable({
-  app,
-  rows,
-  direction,
-  interfaceHref,
-  applicationHref,
-}: {
-  app: ApplicationDetail;
-  rows: InterfaceMiniRow[];
-  direction: 'inbound' | 'outbound' | 'routed';
-  interfaceHref: (id: string) => string;
-  applicationHref: (id: string) => string;
-}) {
-  const theme = useTheme();
-  const navigate = useNavigate();
-  const { t } = useTranslation(['it', 'common']);
-  const counterpartHeader = direction === 'inbound'
-    ? t('workspace.application.interfaces.source')
-    : direction === 'outbound'
-      ? t('workspace.application.interfaces.target')
-      : t('workspace.application.interfaces.endpoints');
-
-  return (
-    <Table
-      size="small"
-      sx={(theme) => ({
-        '& th': {
-          fontSize: 11,
-          fontWeight: 500,
-          color: theme.palette.kanap.text.tertiary,
-          borderBottom: `1px solid ${theme.palette.kanap.border.default}`,
-          py: '5px',
-        },
-        '& td': {
-          fontSize: 13,
-          color: theme.palette.kanap.text.primary,
-          borderBottom: `1px solid ${theme.palette.kanap.border.soft}`,
-          py: '6px',
-        },
-        '& tbody tr': { cursor: 'pointer' },
-        '& tbody tr:hover': { bgcolor: theme.palette.kanap.bg.hover },
-      })}
-    >
-      <TableHead>
-        <TableRow>
-          <TableCell>{t('workspace.application.interfaces.interfaceName')}</TableCell>
-          <TableCell sx={{ width: direction === 'routed' ? 260 : 180 }}>{counterpartHeader}</TableCell>
-          <TableCell sx={{ width: 190 }}>{t('workspace.application.interfaces.viaMiddleware')}</TableCell>
-        </TableRow>
-      </TableHead>
-      <TableBody>
-        {rows.length === 0 && (
-          <TableRow>
-            <TableCell colSpan={3} sx={(theme) => ({ color: `${theme.palette.kanap.text.tertiary} !important`, cursor: 'default' })}>
-              {t('workspace.application.interfaces.noRows')}
-            </TableCell>
-          </TableRow>
-        )}
-        {rows.map((row) => {
-          const counterpartId = direction === 'inbound' ? row.source_application_id : direction === 'outbound' ? row.target_application_id : null;
-          // The link names the counterpart by its reference (APP-n), its id only when it has none.
-          const counterpartRef = direction === 'inbound' ? row.source_application_reference : direction === 'outbound' ? row.target_application_reference : null;
-          const counterpartName = direction === 'inbound'
-            ? row.source_application_name
-            : direction === 'outbound'
-              ? row.target_application_name
-              : `${row.source_application_name || '—'} → ${row.target_application_name || '—'}`;
-          const via = viaMiddlewareLabel(row, app.id, t);
-          return (
-            <TableRow
-              key={`${direction}:${row.id}:${row.environment}:${row.deployment?.id ?? ''}`}
-              onClick={(event) => {
-                // The links inside the row open their own page.
-                if ((event.target as HTMLElement).closest('a')) return;
-                navigate(interfaceHref(row.interface_reference || row.id));
-              }}
-            >
-              <TableCell>
-                <Box component={RouterLink} to={interfaceHref(row.interface_reference || row.id)} sx={interfaceLinkSx}>
-                  {row.interface_reference && (
-                    <Typography component="span" sx={(theme) => ({ fontFamily: MONO_FONT_FAMILY, fontSize: 12, color: theme.palette.kanap.text.secondary })}>
-                      {row.interface_reference}
-                    </Typography>
-                  )}
-                  <Typography component="span" sx={{ fontSize: 13 }} noWrap>{row.name}</Typography>
-                </Box>
-              </TableCell>
-              <TableCell>
-                {counterpartId && counterpartId !== app.id && counterpartName ? (
-                  <Box
-                    component={RouterLink}
-                    to={applicationHref(counterpartRef || counterpartId)}
-                    sx={{ ...interfaceLinkSx, display: 'inline-flex', '&:hover': { textDecoration: 'underline' } }}
-                  >
-                    {counterpartName}
-                  </Box>
-                ) : (counterpartName || '—')}
-              </TableCell>
-              <TableCell>
-                {via !== '—' ? (
-                  <Box sx={(theme) => ({ display: 'inline-flex', alignItems: 'center', gap: '6px', color: theme.palette.kanap.text.primary })}>
-                    <StatusDot color={theme.palette.kanap.text.secondary} />
-                    {via}
-                  </Box>
-                ) : '—'}
-              </TableCell>
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
-  );
-}
-
-/** The block of the interfaces that have no binding in any environment. */
-const UNBOUND_ENVIRONMENT = '__unbound__';
-
-/** Interfaces, not rows: the tab lists an interface once per environment it is bound in. */
+/** Count each interface once across its deployments. */
 function distinctInterfaceCount(rows: Array<{ id: string }> | undefined): number {
   return new Set((rows || []).map((row) => row.id)).size;
-}
-
-function InterfacesTab({
-  app,
-  rows,
-  loading,
-  failed = false,
-  onRetry,
-  interfaceHref,
-  applicationHref,
-}: {
-  app: ApplicationDetail;
-  rows: InterfaceMiniRow[];
-  loading: boolean;
-  /** The read failed: say so, with a way to try again, instead of an empty tab. */
-  failed?: boolean;
-  onRetry?: () => void;
-  interfaceHref: (id: string) => string;
-  applicationHref: (id: string) => string;
-}) {
-  const { t } = useTranslation(['it', 'common']);
-  // One block per environment (per deployment when the environment holds several), then the
-  // interfaces without any binding in a last block.
-  type Block = { environment: string; deployment: InterfaceMiniRow['deployment']; inbound: InterfaceMiniRow[]; outbound: InterfaceMiniRow[]; routed: InterfaceMiniRow[] };
-  const grouped = React.useMemo(() => {
-    const map = new Map<string, Block>();
-    rows.forEach((row) => {
-      const env = row.environment || UNBOUND_ENVIRONMENT;
-      const deployment = row.environment && deploymentLabelNamesMore(row.deployment) ? row.deployment! : null;
-      const key = deployment ? `${env}:${deployment.id}` : env;
-      const bucket = map.get(key) || { environment: env, deployment, inbound: [], outbound: [], routed: [] };
-      if (row.target_application_id === app.id) bucket.inbound.push(row);
-      else if (row.source_application_id === app.id) bucket.outbound.push(row);
-      else bucket.routed.push(row);
-      map.set(key, bucket);
-    });
-    const labelOf = (block: Block) => (block.deployment ? deploymentLabelFull(t, block.deployment) : '');
-    return Array.from(map.entries()).sort(([, a], [, b]) => {
-      if (a.environment === UNBOUND_ENVIRONMENT || b.environment === UNBOUND_ENVIRONMENT) return a.environment === UNBOUND_ENVIRONMENT ? 1 : -1;
-      return compareEnvironments(a.environment, b.environment) || labelOf(a).localeCompare(labelOf(b), undefined, { sensitivity: 'base' });
-    });
-  }, [app.id, rows, t]);
-
-  if (loading) {
-    return (
-      <Box sx={{ display: 'flex', py: 2 }}>
-        <CircularProgress size={20} aria-label={t('common:selects.loadingEllipsis')} />
-      </Box>
-    );
-  }
-  if (failed && rows.length === 0) {
-    return (
-      <Alert
-        severity="error"
-        action={onRetry ? <Button color="inherit" size="small" onClick={onRetry}>{t('common:buttons.retry')}</Button> : undefined}
-      >
-        {t('workspace.application.interfaces.loadFailed')}
-      </Alert>
-    );
-  }
-  if (rows.length === 0) {
-    return (
-      <Typography sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.tertiary })}>
-        {t('workspace.application.interfaces.noInterfaces')}
-      </Typography>
-    );
-  }
-
-  return (
-    <Stack spacing={3}>
-      {grouped.map(([key, groups]) => (
-        <Box key={key}>
-          {groups.environment === UNBOUND_ENVIRONMENT ? (
-            <Box sx={{ mb: 1.25 }}>
-              <SectionLabel>{t('workspace.application.interfaces.unbound')}</SectionLabel>
-              <Typography sx={(theme) => ({ mt: 0.25, fontSize: 12, color: theme.palette.kanap.text.tertiary })}>
-                {t('workspace.application.interfaces.unboundHint')}
-              </Typography>
-            </Box>
-          ) : (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.25 }}>
-              <Box sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: 14, fontWeight: 500 }}>
-                {groups.deployment
-                  ? <DeploymentLabel deployment={groups.deployment} />
-                  : environmentLabelKey(groups.environment) ? t(environmentLabelKey(groups.environment)!) : groups.environment}
-              </Box>
-            </Box>
-          )}
-          <Stack spacing={2}>
-            {groups.inbound.length > 0 && (
-              <Box>
-                <Box sx={{ mb: 0.75 }}>
-                  <SectionLabel>{t('workspace.application.interfaces.inbound', { count: groups.inbound.length })}</SectionLabel>
-                </Box>
-                <InterfaceRowsTable app={app} rows={groups.inbound} direction="inbound" interfaceHref={interfaceHref} applicationHref={applicationHref} />
-              </Box>
-            )}
-            {groups.outbound.length > 0 && (
-              <Box>
-                <Box sx={{ mb: 0.75 }}>
-                  <SectionLabel>{t('workspace.application.interfaces.outbound', { count: groups.outbound.length })}</SectionLabel>
-                </Box>
-                <InterfaceRowsTable app={app} rows={groups.outbound} direction="outbound" interfaceHref={interfaceHref} applicationHref={applicationHref} />
-              </Box>
-            )}
-            {groups.routed.length > 0 && (
-              <Box>
-                <Box sx={{ mb: 0.75 }}>
-                  <SectionLabel>{t('workspace.application.interfaces.routed', { count: groups.routed.length })}</SectionLabel>
-                </Box>
-                <InterfaceRowsTable app={app} rows={groups.routed} direction="routed" interfaceHref={interfaceHref} applicationHref={applicationHref} />
-              </Box>
-            )}
-          </Stack>
-        </Box>
-      ))}
-    </Stack>
-  );
 }
 
 export function OperationsTab({
@@ -1188,7 +939,6 @@ function ComplianceTab({
   const { t } = useTranslation(['it', 'common']);
   const feedback = useApplicationFeedback();
   const countryOptions = useCountryOptions();
-  const { byField } = useItOpsEnumOptions();
   // Interfaces to applications restored later: the key carries the wave so a change refetches; a 403 (restricted reader) shows nothing.
   const dependenciesQuery = useQuery({
     queryKey: ['application-recovery-dependencies', app.id, app.recovery_wave],
@@ -1256,17 +1006,14 @@ export default function ApplicationWorkspacePage() {
 
   const routeId = String(params.id || '');
   const isCreate = routeId === 'new';
-  // The Legs tab exists on the interface model only: closed, its address opens the overview as any unknown tab.
-  const interfaceModel = useInterfaceTargetModel();
   const routeTab = React.useMemo<TabKey>(() => {
     const rawTab = params.tab as string | undefined;
-    if (rawTab === 'legs' && !interfaceModel) return 'overview';
     if (VALID_TABS.has(rawTab as TabKey)) return rawTab as TabKey;
     if (rawTab === 'instances' || rawTab === 'servers') return 'deployments';
     if (rawTab === 'technical') return 'operations';
     if (rawTab === 'business' || rawTab === 'knowledge') return 'relations';
     return 'overview';
-  }, [interfaceModel, params.tab]);
+  }, [params.tab]);
   const canManage = hasLevel('applications', 'member');
   const canDelete = hasLevel('applications', 'admin');
   const canConvert = canDelete && hasLevel('infrastructure', 'member');
@@ -1308,14 +1055,11 @@ export default function ApplicationWorkspacePage() {
     onError: setError,
   });
 
-  // On the interface model, one row per interface instance and deployment (`view=usages`), under its own key.
-  const interfacesQuery = useQuery({
-    queryKey: interfaceModel ? ['application-workspace-interfaces', app?.id, 'usages'] : ['application-workspace-interfaces', app?.id],
-    queryFn: async () => {
+  const interfacesQuery = useInterfaceQuery({
+    queryKey: ['application-workspace-interfaces', app?.id, 'usages'],
+    queryFn: async ({ signal }) => {
       const url = `/interfaces/by-application/${app?.id}`;
-      const res = interfaceModel
-        ? await api.get<{ items: InterfaceMiniRow[] }>(url, { params: { view: 'usages' } })
-        : await api.get<{ items: InterfaceMiniRow[] }>(url);
+      const res = await api.get<{ items: InterfaceMiniRow[] }>(url, { params: { view: 'usages' }, signal });
       return res.data.items || [];
     },
     enabled: !!app?.id,
@@ -1386,13 +1130,14 @@ export default function ApplicationWorkspacePage() {
 
   // A middleware has a Legs tab: declared ETL, named as middleware by one of its interfaces, or a middleware end of a
   // usage (rows already read). When that read fails, its address keeps the tab: the inventory answers for itself.
-  const legsTab = interfaceModel && !!app && (app.etl_enabled
+  const legsTab = !!app && (app.etl_enabled
     || (interfacesQuery.data ?? []).some((row) => (row.middleware_application_ids ?? []).includes(app.id) || !!row.roles?.includes('middleware'))
     || (routeTab === 'legs' && interfacesQuery.isError));
   React.useEffect(() => {
-    if (routeTab !== 'legs' || !app || !interfacesQuery.isSuccess || legsTab) return;
+    // A cached success is hidden until the fresh read confirms this application's access.
+    if (routeTab !== 'legs' || !app || !interfacesQuery.isSuccess || interfacesQuery.data === undefined || legsTab) return;
     navigate(canonicalPathFor(app.sequential_id ? `${app.sequential_id}-${slugify(app.name)}` : routeId, 'overview'), { replace: true });
-  }, [app, canonicalPathFor, interfacesQuery.isSuccess, legsTab, navigate, routeId, routeTab]);
+  }, [app, canonicalPathFor, interfacesQuery.isSuccess, interfacesQuery.data, legsTab, navigate, routeId, routeTab]);
 
   const updateApplicationCache = React.useCallback((updater: (prev: ApplicationDetail) => ApplicationDetail) => {
     const keys = new Set<string>([routeId]);
@@ -1756,7 +1501,7 @@ export default function ApplicationWorkspacePage() {
           <DeploymentsEditor applicationId={app.id} deployments={deployments as any} onRefresh={async () => { await appQuery.refetch(); }} readOnly={!canManage} applicationName={app.name} companyIds={(app.companies || []).map((row) => row.company_id).filter(Boolean)} />
         )}
 
-        {!isCreate && app && routeTab === 'interfaces' && interfaceModel && (
+        {!isCreate && app && routeTab === 'interfaces' && (
           <ApplicationInterfacesTab
             appId={app.id}
             rows={interfacesQuery.data || []}
@@ -1764,17 +1509,6 @@ export default function ApplicationWorkspacePage() {
             error={interfacesQuery.error}
             onRetry={() => { void interfacesQuery.refetch(); }}
             interfaceHref={(id) => `/it/interfaces/${id}/environments`}
-            applicationHref={(id) => canonicalPathFor(id, 'overview')}
-          />
-        )}
-        {!isCreate && app && routeTab === 'interfaces' && !interfaceModel && (
-          <InterfacesTab
-            app={app}
-            rows={interfacesQuery.data || []}
-            loading={interfacesQuery.isLoading}
-            failed={interfacesQuery.isError}
-            onRetry={() => { void interfacesQuery.refetch(); }}
-            interfaceHref={(id) => `/it/interfaces/${id}/overview`}
             applicationHref={(id) => canonicalPathFor(id, 'overview')}
           />
         )}

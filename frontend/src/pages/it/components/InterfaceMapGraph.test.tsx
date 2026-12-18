@@ -173,7 +173,7 @@ describe('InterfaceMapGraph framing', () => {
   });
 
   it('zooms into a dense map on selection and returns to the frame unless the user zoomed', () => {
-    const props = { nodes: PAIR_NODES, links: PAIR_LINKS, parallelPaths: true };
+    const props = { nodes: PAIR_NODES, links: PAIR_LINKS };
     const { container, rerender } = render(<InterfaceMapGraph {...props} />);
     const svg = svgOf(container);
     Object.defineProperty(svg.querySelector('g')!, 'getBBox', {
@@ -395,7 +395,7 @@ describe('InterfaceMapGraph link labels', () => {
     const links = Array.from({ length: 15 }, (_, i) =>
       makeLink(String(i), i % 2 ? 'b' : 'a', i % 2 ? 'a' : 'b', { interfaceName: `Orders for site ${i}` }));
     const select = vi.fn();
-    const props = { nodes, links, parallelPaths: true, selectedLinkId: '4', onSelectLink: select, autoCenter: false };
+    const props = { nodes, links, selectedLinkId: '4', onSelectLink: select, autoCenter: false };
     const { container, rerender } = render(<InterfaceMapGraph {...props} />);
     const svg = svgOf(container);
     const paths = Array.from(svg.querySelectorAll('path.visual'));
@@ -437,7 +437,7 @@ describe('InterfaceMapGraph link labels', () => {
 
   it('keeps the arrow outside closely placed rectangles and reserves the actual gap for text', () => {
     let controls!: GraphControlsApi;
-    const { container } = render(<InterfaceMapGraph frozen parallelPaths nodes={PAIR_NODES} links={PAIR_LINKS}
+    const { container } = render(<InterfaceMapGraph frozen nodes={PAIR_NODES} links={PAIR_LINKS}
       onRegisterGraphControls={api => { controls = api; }} />);
     const path = svgOf(container).querySelector('path.visual')!;
     const link = (path as any).__data__;
@@ -462,14 +462,14 @@ describe('InterfaceMapGraph link labels', () => {
       fixedLabel: 'Shared orders '.repeat(9).trim() + ' · 2 usages',
       labelDetail: 'Production → QA · hors rattachement',
     })];
-    const { container } = render(<InterfaceMapGraph parallelPaths nodes={PAIR_NODES} links={links} />);
+    const { container } = render(<InterfaceMapGraph nodes={PAIR_NODES} links={links} />);
     expect(labelOf(svgOf(container), 'if-1')).toContain('…' + suffix);
   });
 
   it('keeps the instance visible for long names with the full label available', () => {
     const name = 'Daily order transmission '.repeat(7).trim();
     const links = [makeLink('if-1', 'p-1', 'p-2', { interfaceName: name, labelDetail: 'Site 15 · Load' })];
-    const { container } = render(<InterfaceMapGraph parallelPaths nodes={PAIR_NODES} links={links} linkLabelMode="name" />);
+    const { container } = render(<InterfaceMapGraph nodes={PAIR_NODES} links={links} linkLabelMode="name" />);
     const label = svgOf(container).querySelector('.link-labels text')!;
     expect(label.textContent).toMatch(/^Daily order.*….*Site 15 · Load$/);
     expect(label.getAttribute('aria-label')).toBe(name + ' · Site 15 · Load');
@@ -481,7 +481,7 @@ describe('InterfaceMapGraph link labels', () => {
     let controls!: GraphControlsApi;
     const { container } = render(
       <ThemeProvider theme={theme}>
-        <InterfaceMapGraph parallelPaths nodes={PAIR_NODES} links={links} linkLabelMode="name" onRegisterGraphControls={api => { controls = api; }} />
+        <InterfaceMapGraph nodes={PAIR_NODES} links={links} linkLabelMode="name" onRegisterGraphControls={api => { controls = api; }} />
       </ThemeProvider>,
     );
     const serializer = vi.spyOn(XMLSerializer.prototype, 'serializeToString');

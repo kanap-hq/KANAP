@@ -18,7 +18,7 @@ import { DataSource, QueryRunner } from 'typeorm';
 //   deployment moved, neighbour created, a second card approved first) refuses without writing or auditing.
 // - Without the rights on companies and Infrastructure, no name leaves (card, refusal, stored data).
 // - Rights: reader, right lost, restricted Business Contributor, another tenant; a lasting `retry` fails
-//   on its second approval; the switch off (tool absent, a card prepared on refused).
+//   on its second approval;
 
 process.env.AI_CHAT_ENABLED = 'true';
 process.env.AI_SETTINGS_ENABLED = 'true';
@@ -32,7 +32,6 @@ process.env.AWS_ACCESS_KEY_ID ||= 'test';
 process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 
 const TOOL = 'change_interface_instances';
-const OFF = 'Interface instances are not turned on in this workspace, so nothing was changed.';
 const STALE = 'The interface changed since this card was prepared, so nothing was changed. Ask Kad for a new card.';
 const REFUSED = 'The interface no longer allows this change, so nothing was changed.';
 const BUSY = 'The data this change writes was busy with another operation, so nothing was changed. Approve it again in a moment.';
@@ -40,7 +39,7 @@ const READ_RIGHT = 'You no longer have the right to read the companies or the co
 const SHARED = 'The extract binding of this instance uses a shared configuration or a shared leg: it is changed on the Environments tab of the interface; nothing was prepared.';
 
 type Role = 'member' | 'reader' | 'full' | 'contributor';
-type Harness = { app: any; dataSource: DataSource; tools: any; previews: any; operation: any; changes: any; policy: any; features: { INTERFACE_TARGET_MODEL: boolean } };
+type Harness = { app: any; dataSource: DataSource; tools: any; previews: any; operation: any; changes: any; policy: any };
 type Seed = {
   tenantId: string; otherRef: string; ref: string; interfaceId: string; users: Record<Role, string>; roles: Record<Role, string>;
   apps: Record<'erp' | 'hub' | 'warehouse', string>; appIds: string[]; deployments: Record<string, string>;
@@ -149,12 +148,11 @@ async function createHarness(): Promise<Harness> {
   const { AiToolRegistry } = require('../ai-tool.registry');
   const { AiMutationPreviewService } = require('../ai-mutation-preview.service');
   const { ChangeInterfaceInstancesAiMutationOperation } = require('../mutation/operations/change-interface-instances.ai-mutation-operation');
-  const { Features } = require('../../config/features');
   const { InterfaceChangesService } = require('../../interface-changes/interface-changes.service');
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   return {
     app, dataSource: app.get(DataSource), tools: app.get(AiToolRegistry), previews: app.get(AiMutationPreviewService),
-    operation: app.get(ChangeInterfaceInstancesAiMutationOperation, { strict: false }), features: Features,
+    operation: app.get(ChangeInterfaceInstancesAiMutationOperation, { strict: false }),
     changes: app.get(InterfaceChangesService, { strict: false }), policy: app.get(require('../ai-policy.service').AiPolicyService, { strict: false }),
   };
 }
@@ -445,28 +443,6 @@ async function testBoundedRetry(harness: Harness) {
   });
 }
 
-/** Switch off: the tool is absent; a card prepared on and approved off writes nothing. */
-async function testSwitchOff(harness: Harness) {
-  await withSeed(harness, async (runner, seed) => {
-    await seedInstance(runner, seed, 'prod', 'Main', fullPath);
-    const ctx = context(seed, runner);
-    const input = { action: 'delete_instance', interface: seed.ref, environment: 'prod' };
-    const preview = await card(harness, ctx, input);
-    const move = await card(harness, ctx, { ...input, action: 'update_instance', new_environment: 'test' });
-    harness.features.INTERFACE_TARGET_MODEL = false;
-    try {
-      assert.ok(!(await harness.tools.listAvailableTools(ctx)).some((tool: any) => tool.name === TOOL), 'absent while off');
-      await rejects(() => harness.tools.execute(ctx, TOOL, input), 'AI tool is not available.');
-      const failed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
-      assert.deepEqual([failed.status, failed.error_message], ['failed', OFF]);
-      assert.equal((await harness.previews.executePreview(ctx, move.preview_id)).error_message, OFF);
-    } finally {
-      harness.features.INTERFACE_TARGET_MODEL = true;
-    }
-    assert.deepEqual((await state(runner, seed)).instances, [['prod', 'Main', 'active']]);
-  });
-}
-
 /** A write of the screen through the commands, as the person: its preview, then its application with the fingerprint. */
 async function screenWrite(harness: Harness, ctx: any, command: Record<string, unknown>) {
   const { interfaceChangeReader } = require('../mutation/ai-interface-change');
@@ -552,6 +528,10 @@ async function testReadRightAndMinors(harness: Harness) {
     const restrict = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', companies: ['Acme'] });
     await runner.query(`DELETE FROM role_permissions WHERE tenant_id = $1 AND role_id = $2 AND resource = 'companies'`, [seed.tenantId, seed.roles.full]);
     const before = await state(runner, seed);
+    const [hidden] = await harness.previews.listConversationPreviews(ctx, ctx.conversationId);
+    assert.deepEqual(hidden.changes, {});
+    assert.equal(hidden.target.ref, null);
+    assert.deepEqual(hidden.actions, []);
     const failed = await harness.previews.executePreview(ctx, restrict.preview_id) as any;
     assert.deepEqual([failed.status, failed.error_message], ['failed', READ_RIGHT]);
     assert.deepEqual(await state(runner, seed), before);
@@ -650,8 +630,6 @@ async function testMove(harness: Harness) {
 
 async function run() {
   const harness = await createHarness();
-  const before = harness.features.INTERFACE_TARGET_MODEL;
-  harness.features.INTERFACE_TARGET_MODEL = true;
   try {
     await testMove(harness);
     await testEachAction(harness);
@@ -661,14 +639,12 @@ async function run() {
     await testDriftBetweenCardAndApproval(harness);
     await testRights(harness);
     await testBoundedRetry(harness);
-    await testSwitchOff(harness);
     await testLegSharedAfterCard(harness);
     await testOrphanInstances(harness);
     await testUpdateWithoutChange(harness);
     await testReadRightAndMinors(harness);
     await testBindinglessInstance(harness);
   } finally {
-    harness.features.INTERFACE_TARGET_MODEL = before;
     await harness.app.close();
   }
   console.log('ai-interface-instance-changes.integration.spec: ok');

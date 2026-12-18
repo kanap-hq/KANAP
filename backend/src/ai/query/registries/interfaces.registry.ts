@@ -4,7 +4,7 @@ import { flowGroup } from '../../../interfaces/interface-flow-values';
 import { middlewareJoins } from '../../../interfaces/interface-middleware';
 import { effectiveCompanyIdsSql, hasOutOfRuleSql } from '../../../interfaces/interface-companies';
 
-export const interfacesRegistry: AiEntityFilterRegistry = {
+const baseRegistry: AiEntityFilterRegistry = {
   entityType: 'interfaces',
   fields: {
     lifecycle: {
@@ -214,7 +214,7 @@ const ENVIRONMENT_VALUES: string[] = [...ENVIRONMENTS];
 const SAME_INSTANCE = 'Every instance condition holds on the same instance of the interface. One value.';
 
 /**
- * The instance selection of the target model (`interface-instance-selection.ts`), under the server's names: the
+ * The instance selection (`interface-instance-selection.ts`), under the server's names: the
  * executors pass these filters to the list as its `interfaceInstanceSelection`, never as columns. Grouped by
  * `environment` or `used_environment`, a group counts its interfaces (`count`) and its instances
  * (`interface_instance_count`).
@@ -337,16 +337,16 @@ export const INTERFACE_INSTANCE_SELECTION_FIELDS = Object.keys(INTERFACE_INSTANC
 export const INTERFACE_INSTANCE_GROUPS = new Set(['environment', 'used_environment']);
 
 /**
- * The registry with the target model on (`INTERFACE_TARGET_MODEL`): the instance selection, and the sorts on the
+ * The instance selection and the sorts on the
  * counters of the kept instances (`interfaces-list.service.ts`). One object, as the static registries.
  */
-export const interfacesTargetRegistry: AiEntityFilterRegistry = {
-  ...interfacesRegistry,
+export const interfacesRegistry: AiEntityFilterRegistry = {
+  ...baseRegistry,
   fields: {
-    ...interfacesRegistry.fields,
+    ...baseRegistry.fields,
     companies: {
-      ...interfacesRegistry.fields.companies,
-      description: `${interfacesRegistry.fields.companies.description} These are the companies of the interface; `
+      ...baseRegistry.fields.companies,
+      description: `${baseRegistry.fields.companies.description} These are the companies of the interface; `
         + 'for the companies one of its instances runs for, use interface_instance_companies.',
     },
     ...INTERFACE_INSTANCE_FIELDS,
@@ -355,10 +355,10 @@ export const interfacesTargetRegistry: AiEntityFilterRegistry = {
   // The values of the instance companies are the companies of the interfaces (get_filter_values), those of the
   // half-interface the names of the definitions the legs use; no group (two half-interfaces may share a name).
   aggregate: {
-    ...interfacesRegistry.aggregate,
+    ...baseRegistry.aggregate,
     groupFields: {
-      ...interfacesRegistry.aggregate.groupFields,
-      interface_instance_companies: interfacesRegistry.aggregate.groupFields.companies,
+      ...baseRegistry.aggregate.groupFields,
+      interface_instance_companies: baseRegistry.aggregate.groupFields.companies,
       [HALF_INTERFACE_FIELD]: {
         expression: 'sl_g.name',
         joins: ['LEFT JOIN interface_legs l_g ON l_g.tenant_id = i.tenant_id AND l_g.interface_id = i.id AND l_g.shared_leg_id IS NOT NULL',
@@ -367,7 +367,7 @@ export const interfacesTargetRegistry: AiEntityFilterRegistry = {
     },
   },
   sortFields: {
-    ...interfacesRegistry.sortFields,
+    ...baseRegistry.sortFields,
     interface_instance_count: 'interface_instance_count',
     environment_count: 'environment_count',
     usage_count: 'usage_count',

@@ -216,7 +216,10 @@ async function testInterfaces(h: Harness, runner: QueryRunner, s: Seed) {
   const counts = Object.fromEntries(grouped.groups.map((group: any) => [String(group.key ?? group.label ?? null), Number(group.count)]));
   assert.deepEqual([counts.North, counts.South], [2, 1], `grouped by company (${JSON.stringify(grouped.groups)})`);
   const detail = await h.executor.executeDetail(c, { entity_type: 'interfaces', entity_id: 'Restricted feed' });
-  assert.deepEqual(detail.data.environment_coverage, { total_legs: 0, environments: [] });
+  assert.equal(detail.data.environment_coverage, undefined);
+  assert.deepEqual(detail.data.legs, []);
+  assert.deepEqual(detail.data.interface_instances, []);
+  assert.deepEqual(detail.data.interface_instance_bindings, []);
   assert.deepEqual(detail.data.middleware, [{ reference: 'APP-3', name: 'Lonely' }]);
   const direct = await h.executor.executeDetail(c, { entity_type: 'interfaces', entity_id: 'Computed feed' });
   assert.deepEqual(direct.data.middleware, []);

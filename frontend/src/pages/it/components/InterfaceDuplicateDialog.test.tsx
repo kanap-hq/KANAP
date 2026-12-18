@@ -1,4 +1,3 @@
-import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,7 +5,6 @@ import { createAppTheme } from '../../../config/ThemeContext';
 
 const apiGet = vi.hoisted(() => vi.fn());
 const apiPost = vi.hoisted(() => vi.fn());
-const model = vi.hoisted(() => ({ open: false }));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -17,7 +15,6 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
 }));
 vi.mock('../../../api', () => ({ default: { get: apiGet, post: apiPost } }));
-vi.mock('../../../config/useInterfaceTargetModel', () => ({ useInterfaceTargetModel: () => model.open }));
 vi.mock('../../../hooks/useItOpsEnumOptions', () => ({
   default: () => ({ labelFor: (_field: string, code?: string | null) => ({ active: 'Active', proposed: 'Proposed' } as Record<string, string>)[code ?? ''] ?? '' }),
 }));
@@ -41,15 +38,17 @@ async function readToday(url: string, config?: { params?: { ids?: string } }) {
 
 describe('InterfaceDuplicateDialog', () => {
   beforeEach(() => {
-    model.open = false;
     apiGet.mockReset();
     apiPost.mockReset();
     apiGet.mockImplementation(readToday);
     apiPost.mockImplementation(async (url: string) => {
       if (url === '/interfaces/int-1/duplicate/preview') {
-        return { data: { company: COMPANIES[1], bindings: [
-          { binding_id: 'b-1', environment: 'prod', leg_type: 'direct', order_index: 0, copied: true, reason: null, side: null, source: deployment([COMPANIES[1]]), target: { ...deployment([]), shared: true }, candidates: [] },
-          { binding_id: 'b-2', environment: 'qa', leg_type: 'direct', order_index: 0, copied: false, reason: 'tie', side: 'target', source: null, target: null, candidates: [] },
+        return { data: { company: COMPANIES[1], interface_instances: [
+          { id: 'p', name: null, environment: 'prod', selected: true, copied: true },
+          { id: 'q', name: null, environment: 'qa', selected: true, copied: false },
+        ], bindings: [
+          { binding_id: 'b-1', interface_instance_id: 'p', environment: 'prod', leg_type: 'direct', order_index: 0, copied: true, reason: null, side: null, source: deployment([COMPANIES[1]]), target: { ...deployment([]), shared: true }, candidates: [] },
+          { binding_id: 'b-2', interface_instance_id: 'q', environment: 'qa', leg_type: 'direct', order_index: 0, copied: false, reason: 'tie', side: 'target', source: null, target: null, candidates: [] },
         ] } };
       }
       return { data: { id: 'int-2', name: 'Orders copy' } };
@@ -76,12 +75,12 @@ describe('InterfaceDuplicateDialog', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Kaas BV' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'it:pages.interfaces.copyEnvBindings' }));
 
-    expect(await screen.findByText('it:pages.interfaces.duplicateCopied:1')).toBeInTheDocument();
-    expect(apiPost).toHaveBeenCalledWith('/interfaces/int-1/duplicate/preview', { company_id: 'c-2' });
-    const copied = screen.getByText('it:pages.interfaces.duplicateCopied:1').nextElementSibling?.textContent ?? '';
+    const copied = (await screen.findByText(/Kaas BV →/)).textContent ?? '';
+    expect(apiPost).toHaveBeenCalledWith('/interfaces/int-1/duplicate/preview', { company_id: 'c-2' }, { signal: undefined });
+
     expect(copied).toContain('Kaas BV →');
     expect(copied).toContain('it:components.deploymentLabel.allCompanies');
-    const leftOut = screen.getByText('it:pages.interfaces.duplicateLeftOut:1').nextElementSibling?.textContent ?? '';
+    const leftOut = screen.getByText(/duplicateReason.tie/).textContent ?? '';
     expect(leftOut).toContain('it:pages.interfaces.duplicateReason.tie:ERP');
 
     fireEvent.click(screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' }));
@@ -99,18 +98,7 @@ describe('InterfaceDuplicateDialog', () => {
     expect(apiPost).toHaveBeenCalledWith('/interfaces/int-1/duplicate', { copyBindings: true });
   });
 
-  it('reads and sends nothing of the instance model while it is closed', async () => {
-    renderDialog();
-    fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'it:pages.interfaces.duplicateCompany' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Kaas BV' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'it:pages.interfaces.copyEnvBindings' }));
-    await screen.findByText('it:pages.interfaces.duplicateCopied:1');
-    expect(apiGet.mock.calls.find(([url]) => url === '/interfaces/int-1')).toEqual(['/interfaces/int-1']);
-    expect(screen.queryByText('it:pages.interfaces.duplicateInstances')).toBeNull();
-    expect(screen.getByText('it:pages.interfaces.copyEnvBindingsDescription')).toBeInTheDocument();
-  });
-
-  describe('with the instance model open', () => {
+  describe('copy by instance', () => {
     const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const NORD = uuid(1), SUD = uuid(2);
     const prod = (n: number, application: number) => ({ id: uuid(n), application_id: uuid(application), environment: 'prod', name: null, companies: [], shared: true, alone: true });
@@ -119,7 +107,6 @@ describe('InterfaceDuplicateDialog', () => {
       effective_companies: [], usages: [{ id: uuid(id === NORD ? 21 : 22), source_application_name: 'Caves', target_application_name: 'ERP',
         source_deployment: prod(31, 41), target_deployment: prod(32, 42) }],
     });
-    // The plan the server gives: without a selection (`ids` absent) every binding, the one without an instance included.
     const planOf = (ids?: string[]) => {
       const on = (id: string) => !ids || ids.includes(id);
       return {
@@ -133,14 +120,11 @@ describe('InterfaceDuplicateDialog', () => {
             copied: on(NORD), reason: on(NORD) ? null : 'not_selected', side: null, source: prod(33, 41), target: prod(34, 42), candidates: [] },
           { binding_id: uuid(22), interface_instance_id: SUD, environment: 'prod', interface_leg_id: uuid(51), leg_type: 'direct', order_index: 0,
             copied: false, reason: on(SUD) ? 'tie' : 'not_selected', side: 'target', source: null, target: null, candidates: [] },
-          { binding_id: uuid(23), interface_instance_id: null, environment: 'qa', interface_leg_id: uuid(51), leg_type: 'direct', order_index: 0,
-            copied: !ids, reason: ids ? 'not_selected' : null, side: null, source: ids ? null : prod(35, 41), target: ids ? null : prod(36, 42), candidates: [] },
         ],
       };
     };
 
     beforeEach(() => {
-      model.open = true;
       apiGet.mockImplementation(async (url: string, config?: { params?: { ids?: string } }) => (url === '/interfaces/int-1'
         ? { data: { ...(await readToday(url)).data, source_application_id: uuid(41), target_application_id: uuid(42),
           effective_companies: COMPANIES, instances: [instance(NORD, 'Nord', 'active', []), instance(SUD, 'Sud', 'proposed', ['c-2'])] } }
@@ -166,7 +150,6 @@ describe('InterfaceDuplicateDialog', () => {
       const boxes = await screen.findAllByRole('checkbox', { name: /Nord|Sud/ });
       expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([true, true]);
       expect(screen.getByText('Proposed · it:workspace.interface.instances.restrictedTo:Kaas BV')).toBeInTheDocument();
-      // All ticked is the copy of before: no field, the binding without an instance taken.
       expect(apiPost).toHaveBeenCalledWith('/interfaces/int-1/duplicate/preview', { company_id: 'c-2' }, { signal: undefined });
 
       // Two instances of one environment, each with its own outcome.
@@ -185,14 +168,14 @@ describe('InterfaceDuplicateDialog', () => {
       expect(apiPost).toHaveBeenLastCalledWith('/interfaces/int-1/duplicate', { copyBindings: true, company_id: 'c-2' });
     });
 
-    it('sends a partial selection and names what it leaves out, the bindings without an instance counted', async () => {
+    it('sends a partial selection and names the instance it leaves out', async () => {
       const onDuplicated = renderDialog();
       await chooseCompanyAndBindings();
       fireEvent.click((await screen.findAllByRole('checkbox', { name: /Nord|Sud/ }))[1]);
       await waitFor(() => expect(apiPost).toHaveBeenLastCalledWith('/interfaces/int-1/duplicate/preview', { company_id: 'c-2', interface_instance_ids: [NORD] }, { signal: undefined }));
       const left = (await screen.findByText('it:pages.interfaces.duplicateNotSelected')).nextElementSibling!;
       expect([...left.querySelectorAll('li')].map((item) => item.textContent)).toEqual([
-        expect.stringMatching(/· Sud$/), 'it:pages.interfaces.duplicateUnassigned:1',
+        expect.stringMatching(/· Sud$/),
       ]);
       fireEvent.click(duplicateButton());
       await waitFor(() => expect(onDuplicated).toHaveBeenCalled());
@@ -215,25 +198,6 @@ describe('InterfaceDuplicateDialog', () => {
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('it:pages.interfaces.duplicateInstancesChanged'));
       expect(screen.queryByText(/must list flows/)).toBeNull();
       expect(duplicateButton()).toBeDisabled();
-    });
-
-    it('keeps the company and the bindings box when the model opens while the window is open', async () => {
-      model.open = false;
-      const { rerender } = render(
-        <ThemeProvider theme={createAppTheme('light')}>
-          <InterfaceDuplicateDialog open interfaceId="int-1" interfaceName="Orders" onClose={vi.fn()} onDuplicated={vi.fn()} />
-        </ThemeProvider>,
-      );
-      await chooseCompanyAndBindings();
-      model.open = true;
-      rerender(
-        <ThemeProvider theme={createAppTheme('light')}>
-          <InterfaceDuplicateDialog open interfaceId="int-1" interfaceName="Orders" onClose={vi.fn()} onDuplicated={vi.fn()} />
-        </ThemeProvider>,
-      );
-      expect(await screen.findAllByRole('checkbox', { name: /Nord|Sud/ })).toHaveLength(2);
-      expect(screen.getByRole('combobox', { name: 'it:pages.interfaces.duplicateCompany' })).toHaveTextContent('Kaas BV');
-      expect(screen.getByRole('checkbox', { name: 'it:pages.interfaces.copyEnvBindings' })).toBeChecked();
     });
 
     it('keeps the copy without a company as it was: no instance list, no selection', async () => {

@@ -39,12 +39,9 @@ All tables are tenant-scoped with standard tenant-isolation policies (`tenant_id
 - `interface_legs`: per‑interface technical legs (`EXTRACT` / `TRANSFORM` / `LOAD` / `DIRECT`):
   - `{ id, tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, job_name?, order_index, created_at, updated_at }`.
   - Legs are reused across environments as templates.
-- `interface_bindings` (env‑specific leg bindings):
-  - `{ id, tenant_id, interface_id, interface_leg_id, environment('prod'|'pre_prod'|'qa'|'test'|'dev'|'sandbox'), source_instance_id, target_instance_id, source_endpoint?, target_endpoint?, trigger_details?, env_job_name?, authentication_mode?, monitoring_url?, env_notes?, status(text), integration_tool_application_id?, created_at, updated_at }`.
-  - Binding `status` uses the same lifecycle codes as Interfaces/Applications (validated via IT Ops settings).
-  - Constraints:
-    - One row per `(tenant_id, interface_leg_id, environment)`.
-    - Source/target instances must belong to the correct applications for the leg roles and share the same `environment`.
+- `interface_instances` stores the flows of each interface. Several flows can have the same environment. `interface_instance_companies` records optional restrictions.
+- `interface_bindings` has one cell per `(tenant_id, interface_instance_id, interface_leg_id)`. Its environment follows the flow. Each end refers to a deployment of an application matching the role of that leg. Their actual environments may differ.
+- Extract and load legs may refer to a shared definition. Each cell on such a leg can have private settings or use one configuration of that definition. See [Interface relationships](interfaces-specifications.md).
 
 ### Servers & App Server Assignments
 - `servers`: `{ id, tenant_id, name, kind('vm'|'db'|'queue'|'topic'|'function'|'container'|'service'), provider('on_prem'|'aws'|'azure'|'gcp'|'other'), environment, region?, zone?, hostname?, ip?, is_cluster:boolean, status(text), operating_system?, network_segment?, location_id?, created_at, updated_at }`.
@@ -74,11 +71,11 @@ All tables are tenant-scoped with standard tenant-isolation policies (`tenant_id
         - Resets interface lifecycle to 'proposed'
         - Optionally copies bindings when `copyBindings=true` and `copyInstances=true`:
           - Maps old instance IDs to new instance IDs for correct environment linking
-          - For via_middleware interfaces, properly maps ETL instance references in leg bindings
+          - Copies a shared definition and configuration once across the selected usages. The originals remain independent.
           - Clears environment-specific fields (endpoints, auth, job names) for fresh configuration
       - New app starts with `lifecycle: 'proposed'`
     - `GET /applications/:id/version-lineage` (reader) returns `{ predecessors[], current, successors[] }` walking the predecessor chain
-    - `GET /applications/:id/interfaces-for-migration` (reader) returns interfaces where app is source, target, or middleware (if `etl_enabled`), with `app_role` indicator ('source' | 'target' | 'both' | 'via_middleware')
+    - `GET /applications/:id/interfaces-for-migration` includes the application's direct interfaces, declared middleware roles and actual integration tool usages.
   - **Copy Item** (frontend-implemented in `ApplicationsPage.tsx`):
     - Creates independent duplicate without lineage
     - Copies: core fields (name with "(copy)" suffix, description, etl_enabled, support_notes, etc.), owners, companies, departments, suites, OPEX/CAPEX items, contracts, links, data residency, support contacts
@@ -104,17 +101,17 @@ All tables are tenant-scoped with standard tenant-isolation policies (`tenant_id
   - Endpoints: `GET /applications/:id/instances`, `POST /applications/:id/instances`, `PATCH /app-instances/:instanceId`, `DELETE /app-instances/:instanceId`.
   - Validations: one deployment per environment, set of companies and name, prevents deletion when bindings or assignments reference the instance, derives status/disabled timestamps consistently.
 - **Interfaces Module** (`backend/src/interfaces/*`)
-  - `GET /interfaces` supports pagination, filters (type, lifecycle, criticality, contains_pii, owner, optional `environment` via binding EXISTS), quick search, and returns binding/coverage counts and the set of environments with bindings per interface.
+  - `GET /interfaces?view=usages` filters flows and counts their usages.
   - `POST/PATCH/DELETE /interfaces` manage the logical metadata.
-  - `GET /interfaces/:id?include=bindings` hydrates binding rows with source/target environment data.
+  - `GET /interfaces/:id?include=instances,legs,environment_coverage` returns flows with their actual deployments, coverage and continuity.
   - `PATCH /interfaces/:id/legs` updates leg template fields (`trigger_type`, `integration_pattern`, `data_format`, `job_name`) using tenant-configured enums.
 - **Interface Bindings Module** (`backend/src/interface-bindings/*`)
-  - CRUD endpoints for bindings; enforces environment alignment and deduplicates `(tenant_id, interface_leg_id, environment)`.
+  - The binding routes support unambiguous single-environment additions. The [change commands](../../api-reference.md) handle flow selection, sharing and cross-environment changes.
 - **Servers Module** (`backend/src/servers/*`)
   - CRUD plus `GET /servers` with filters for environment/kind/provider/status. Response rows include an `assignments_count` derived via subquery.
 - **App Server Assignments Module** (`backend/src/app-server-assignments/*`)
   - Endpoints: `GET/POST /app-instances/:id/servers`, `DELETE /app-instances/:id/servers/:assignmentId`, `GET /servers/:serverId/assignments`.
-- **Permissions**: All controllers use `PermissionGuard` with `RequireLevel('applications', …)`. Readers can list; managers mutate.
+- **Permissions** follow each operation in the [API reference](../../api-reference.md). Interface reads also check access to linked infrastructure.
 - **Tenant purge**: `AdminTenantsService` now deletes `interface_bindings`, `app_server_assignments`, `interfaces`, `app_instances`, and `servers` (in that order) and continues to delete attachments from object storage.
 
 ## Frontend (React + Vite)
@@ -145,13 +142,8 @@ All tables are tenant-scoped with standard tenant-isolation policies (`tenant_id
   - Servers tab uses `ServerAssignmentsEditor`: grouped by instance, add assignment dialog (server autocomplete + role), remove assignment action, deep link to Servers workspace.
   - Save button persists logical fields + relations; Instances/Servers edits persist immediately and refresh using `/applications/:id?include=instances`.
 - **Interfaces**
-  - Grid: `frontend/src/pages/it/InterfacesPage.tsx` shows Interface ID, Name, Business Process, Source/Target Apps, Lifecycle, Criticality, Data Category, Contains PII, Environments (chips for envs with bindings), Env Coverage, Bindings count, Created. Column filters mirror backend capabilities except the optional `environment` filter, which is backend-only.
-  - Workspace: `frontend/src/pages/it/InterfaceWorkspacePage.tsx` includes:
-    - Overview, Ownership & Criticality, Functional Definition, Technical Definition, Environments, Compliance.
-    - Technical tab: leg template editor backed by `interface_legs` plus technical docs/attachments.
-    - Environments tab with `InterfaceBindingsMatrix`:
-      - User-managed environment list (Add/Delete environment constrained to envs where AppInstances exist for the route).
-      - Per-environment, per-leg bindings between App Instances, showing readable instance labels derived from AppInstances.
+  - `InterfacesPage.tsx` lists interfaces or groups them by half-interface. Counts use the current selection of flows.
+  - `InterfaceWorkspacePage.tsx` uses `InterfaceInstancesTab` to show flows and edit their cells. The application workspace shows usages by deployment and the inventory of middleware legs.
 - **Servers**
   - Grid: `frontend/src/pages/ops/ServersPage.tsx` lists assets with environment/kind/provider filters, assignments count, and actions.
   - Workspace: `frontend/src/pages/ops/ServerWorkspacePage.tsx` has Overview + Technical + Assignments tabs.
@@ -160,12 +152,12 @@ All tables are tenant-scoped with standard tenant-isolation policies (`tenant_id
     - Assignments: add/edit/remove. Add flow lets you pick an Application, then its instance (environment), then role; edit/remove remain available; deep links to the Application workspace are kept.
 - **Shared Components**
   - `ApplicationSelect`, `ServerSelect`: Autocomplete components that fetch options (and load missing selections) for dialogs.
-  - `InstancesEditor`, `ServerAssignmentsEditor`, `InterfaceBindingsMatrix` live under `frontend/src/pages/it/components` and encapsulate the complex per-environment editors.
+  - The interface workspace uses the editors under `frontend/src/pages/it/components/interface-instances`.
 
 ## Notes / QA
 - RLS: verify all new tables honor tenant context by querying as different tenants and ensuring cross-tenant access fails.
 - App Instances: attempt to add duplicate environments to confirm validation errors bubble to the UI.
 - Delete guards: deleting an instance with active bindings or assignments should return 400 with a friendly message surfaced in the editor.
-- Interfaces: ensure bindings enforce same-environment rule by trying to mix Prod/Dev instances.
+- Interfaces: try a Prod source with a Dev target. Review the preview and verify that both actual environments and the selected flow environment survive a reload.
 - Servers: assigning the same server + role twice to an instance must be rejected.
 - Tenant purge: purge a sample tenant and confirm `interface_bindings`, `app_instances`, `interfaces`, `servers`, and `app_server_assignments` rows drop to zero.

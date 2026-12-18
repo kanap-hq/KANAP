@@ -1158,7 +1158,7 @@
         },
         "lifecycleStates": {
           "title": "Lebenszyklus-Status",
-          "description": "Gemeinsame Lebenszyklus-Optionen für Anwendungen, Bereitstellungen, Schnittstellen, Schnittstellen-Bindungen und Server.",
+          "description": "Gemeinsame Lebenszyklus-Optionen für Anwendungen, Bereitstellungen, Schnittstellen, Schnittstelleninstanzen, Schnittstellen-Bindungen und Server.",
           "usage": "Anwendungen, Schnittstellen und Server / Status"
         },
         "interfaceProtocols": {

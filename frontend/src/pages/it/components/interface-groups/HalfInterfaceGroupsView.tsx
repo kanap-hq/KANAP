@@ -4,7 +4,8 @@ import {
 } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { interfaceAccessMeta, useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
 import { useTranslation } from 'react-i18next';
 import api from '../../../../api';
 import { getWithListContext, isListContextNotFound } from '../../../../lib/listContext';
@@ -69,11 +70,11 @@ function Loading() {
 export function HalfInterfaceFilterChip({ id, name, onClear, onRefused }: { id: string; name?: string; onClear: () => void; onRefused: () => void }) {
   const { t } = useTranslation(['it', 'common']);
   const none = id === WITHOUT_HALF_INTERFACE;
-  const query = useQuery({
+  const query = useInterfaceQuery({
     queryKey: ['interface-shared-leg-name', id],
     enabled: !none && !name,
     staleTime: 0,
-    queryFn: async () => (await api.get<{ name: string }>(`/interface-shared-legs/${encodeURIComponent(id)}`)).data,
+    queryFn: async ({ signal }) => (await api.get<{ name: string }>(`/interface-shared-legs/${encodeURIComponent(id)}`, { signal })).data,
   });
   const found = query.data?.name;
   // Unknown or malformed: refused. Any other failure keeps the filter, its name unread.
@@ -81,7 +82,7 @@ export function HalfInterfaceFilterChip({ id, name, onClear, onRefused }: { id: 
   const onRefusedRef = React.useRef(onRefused);
   onRefusedRef.current = onRefused;
   React.useEffect(() => { if (refused) onRefusedRef.current(); }, [refused]);
-  const label = name ?? found ?? (query.isPending ? t('common:selects.loadingEllipsis') : t(`${base}.filterUnread`));
+  const label = name ?? found ?? (query.isPending || query.isLoading ? t('common:selects.loadingEllipsis') : t(`${base}.filterUnread`));
   return <Chip size="small" variant="outlined" label={none ? t(`${base}.without`) : t(`${base}.filter`, { name: label })} onDelete={onClear} />;
 }
 
@@ -106,16 +107,16 @@ function useContextLost(error: unknown, onContextLost: () => void) {
 /** The interfaces of one group, read as the list filtered on it, the first ones only. */
 function GroupInterfaces({ id, name, params, sort, interfaceHref, lifecycleLabel, onSeeInList, onContextLost }: MemberProps) {
   const { t } = useTranslation(['it', 'common']);
-  const query = useQuery({
+  const query = useInterfaceQuery({
     queryKey: ['interface-half-interface-members', id, params, sort],
-    queryFn: async () => (await getWithListContext<{ items: GroupInterface[]; total: number }>(
-      '/interfaces', { ...params, shared_leg_id: id, sort, page: 1, limit: GROUP_INTERFACE_LIMIT },
+    queryFn: async ({ signal }) => (await getWithListContext<{ items: GroupInterface[]; total: number }>(
+      '/interfaces', { ...params, shared_leg_id: id, sort, page: 1, limit: GROUP_INTERFACE_LIMIT }, { signal },
     )).data,
   });
   useContextLost(query.error, onContextLost);
   let body: React.ReactNode;
-  if (query.isPending) body = <Loading />;
-  else if (query.isError) body = <Failure error={query.error} onRetry={() => { void query.refetch(); }} />;
+  if (query.isError) body = <Failure error={query.error} onRetry={() => { void query.refetch(); }} />;
+  else if (!query.data) body = <Loading />;
   else if (!query.data.items.length) body = <Typography sx={muted}>{t(`${base}.noInterface`)}</Typography>;
   else {
     body = (
@@ -175,17 +176,21 @@ export default function HalfInterfaceGroupsView({ listQuery, selection, onSelect
   const params = React.useMemo(() => ({ view: 'usages', ...listQuery, ...selection }), [listQuery, selection]);
   const groups = useInfiniteQuery({
     queryKey: ['interface-half-interface-groups', params],
+    meta: interfaceAccessMeta, refetchOnMount: 'always', staleTime: 0,
     initialPageParam: 0,
-    queryFn: async ({ pageParam }) => (await getWithListContext<HalfInterfaceGroups>(
-      '/interfaces/half-interfaces', { ...params, limit: GROUP_PAGE_SIZE, offset: pageParam },
+    queryFn: async ({ pageParam, signal }) => (await getWithListContext<HalfInterfaceGroups>(
+      '/interfaces/half-interfaces', { ...params, limit: GROUP_PAGE_SIZE, offset: pageParam }, { signal },
     )).data,
     getNextPageParam: (last) => {
       const next = last.offset + last.items.length;
       return last.items.length && next < last.total ? next : undefined;
     },
   });
-  const first = groups.data?.pages[0];
-  const items = groups.data?.pages.flatMap((page) => page.items) ?? [];
+  // A refusal on any page also hides previously downloaded names and counts.
+  const loading = groups.isPending || groups.isPaused || (groups.isFetching && !groups.isFetchingNextPage);
+  const pages = loading || groups.isError ? undefined : groups.data?.pages;
+  const first = pages?.[0];
+  const items = pages?.flatMap((page) => page.items) ?? [];
   const without = first?.without_half_interface_count ?? 0;
   const applied = Object.keys(listQuery).length > 0;
   useContextLost(groups.error, member.onContextLost);
@@ -216,8 +221,8 @@ export default function HalfInterfaceGroupsView({ listQuery, selection, onSelect
   };
 
   let body: React.ReactNode;
-  if (groups.isPending) body = <Loading />;
-  else if (!groups.data) body = <Failure error={groups.error} onRetry={() => { void groups.refetch(); }} onReset={onReset} />;
+  if (loading) body = <Loading />;
+  else if (!pages) body = <Failure error={groups.error} onRetry={() => { void groups.refetch(); }} onReset={onReset} />;
   else if (!items.length && !without) {
     body = applied || instanceSelectionCount(selection) ? <Typography sx={muted}>{t(`${base}.noMatch`)}</Typography> : emptyState;
   } else {
@@ -257,10 +262,7 @@ export default function HalfInterfaceGroupsView({ listQuery, selection, onSelect
         {first && <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${base}.count`, { count: first.interface_count })}</Typography>}
       </Stack>
       {body}
-      {groups.data && groups.isFetchNextPageError && (
-        <Failure error={groups.error} onRetry={() => { void groups.fetchNextPage(); }} />
-      )}
-      {groups.hasNextPage && !groups.isFetchNextPageError && (
+      {pages && groups.hasNextPage && (
         <Button variant="action" sx={{ alignSelf: 'flex-start' }} disabled={groups.isFetchingNextPage} onClick={() => { void groups.fetchNextPage(); }}>
           {t('common:buttons.loadMore')}
         </Button>

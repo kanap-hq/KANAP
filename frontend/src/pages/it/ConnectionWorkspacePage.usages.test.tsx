@@ -2,7 +2,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
 import { createAppTheme } from '../../config/ThemeContext';
@@ -13,10 +13,8 @@ import { CONNECTION_ID, LINKS, LINKS_WITH_UNUSED, LINKS_WITHOUT_HALF_INTERFACE, 
 const apiGet = vi.hoisted(() => vi.fn());
 const apiDelete = vi.hoisted(() => vi.fn());
 const apiPatch = vi.hoisted(() => vi.fn());
-const features = vi.hoisted(() => ({ interfaceTargetModel: true }));
 
 vi.mock('../../api', () => ({ default: { get: apiGet, patch: apiPatch, post: vi.fn(), delete: apiDelete } }));
-vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features }, isLoading: false }) }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () => ({ data: undefined }) }));
 vi.mock('../../hooks/useItOpsEnumOptions', () => {
@@ -77,16 +75,10 @@ const WITHHELD_CONNECTION = {
   ...CONNECTION, derived_interface_count: null, derived_interface_instance_count: null, derived_usage_count: null,
   derived_link_count: null, derived_counts_withheld: true,
 };
-const HISTORICAL_ROW = {
-  id: PRIVATE_LINK_ID, binding_id: PRIVATE_BINDING_ID, interface_id: '6a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01',
-  interface_reference: 'INT-1', interface_code: 'ORDERS', interface_name: 'Orders', environment: 'prod', leg_type: 'direct',
-  source_endpoint: null, target_endpoint: null, pattern: '', binding_status: 'enabled', interface_criticality: 'high',
-  interface_data_class: 'internal', interface_contains_pii: false,
-};
 
 function InterfaceTab() {
   const { id, tab } = useParams();
-  return <p>{`interface ${id} ${tab}`}</p>;
+  return <p>{`interface ${id} ${tab}${useLocation().search}`}</p>;
 }
 
 function renderPage(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
@@ -134,28 +126,12 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     apiGet.mockReset();
     apiDelete.mockReset();
     apiPatch.mockReset();
-    features.interfaceTargetModel = true;
     await i18n.changeLanguage('en');
   });
 
   afterEach(async () => {
     cleanup();
     await i18n.changeLanguage('en');
-  });
-
-  it('model closed: the calls, table and delete message of today', async () => {
-    features.interfaceTargetModel = false;
-    answer({ ...CONNECTION, derived_interface_count: 1 }, async () => ({ items: [HISTORICAL_ROW] }));
-    renderPage();
-    expect((await screen.findAllByText('PROD')).length).toBeGreaterThan(0);
-    expect(callsTo(`/connections/${CONNECTION_ID}`)).toEqual([[`/connections/${CONNECTION_ID}`, { params: { include: 'legs' } }]]);
-    expect(callsTo(`/connections/${CONNECTION_ID}/interface-links`)).toEqual([[`/connections/${CONNECTION_ID}/interface-links`]]);
-    expect(screen.queryByText(/Shared configuration/)).toBeNull();
-    expect(screen.getByTestId('drawer')).toHaveTextContent('count:1 available:true');
-    const dialog = await deleteDialog();
-    expect(within(dialog).getByText(
-      'This will permanently delete this connection and unlink it from 1 interface binding. The interfaces themselves are not deleted.',
-    )).toBeInTheDocument();
   });
 
   it('lists each link with its usages: a private one to unlink, a shared one read only, QA on Prod marked', async () => {
@@ -218,7 +194,14 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     // The last 'Stock' is in the links table (the risk derivation lists it first).
     const stock = screen.getAllByText('Stock');
     fireEvent.click(stock[stock.length - 1]);
-    expect(await screen.findByText('interface INT-2 environments')).toBeInTheDocument();
+    expect(await screen.findByText(`interface INT-2 environments?instance=${LINKS.items[1].usages[2].interface_instance_id}`)).toBeInTheDocument();
+  });
+
+  it('opens the exact instance from a private usage', async () => {
+    answer(CONNECTION, async () => LINKS);
+    renderPage();
+    fireEvent.click(await screen.findByText('North'));
+    expect(await screen.findByText(`interface INT-1 environments?instance=${LINKS.items[0].usages[0].interface_instance_id}`)).toBeInTheDocument();
   });
 
   it('names a shared configuration no instance uses, on a line with nothing to do', async () => {

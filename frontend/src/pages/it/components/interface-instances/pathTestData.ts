@@ -45,7 +45,7 @@ export const QA = instance(3, null, 'qa', [usage(27, 3, 0, ['qa', 'prod'], { out
 export const READ = {
   id: id(99), name: 'Orders', lifecycle: 'active', source_application_name: 'DPI', target_application_name: 'Lab', legs: LEGS,
   effective_companies: [{ id: id(91), name: 'Fromage Nord' }, { id: id(92), name: 'Fromage Sud' }],
-  instances: [NORD, SUD, QA], unassigned_bindings: [],
+  instances: [NORD, SUD, QA],
 };
 
 /**

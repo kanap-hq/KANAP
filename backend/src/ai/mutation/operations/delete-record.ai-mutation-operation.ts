@@ -148,9 +148,21 @@ export class DeleteRecordAiMutationOperation implements AiMutationOperation<Dele
         ...(impact.hidden ? { hidden: impact.hidden } : {}),
         ...(impact.inReview ? { in_review: true } : {}),
         ...(impact.lockHolder ? { lock_holder: impact.lockHolder } : {}),
-        // An interface's instances and shared pieces (interface target model only), read again at the approval.
+        // An interface's instances and shared pieces, read again at the approval.
         ...(impact.sharing ? { interface_sharing: impact.sharing } : {}),
       },
+    };
+  }
+
+  interfaceCardReads(preview: AiMutationPreview) {
+    const entity = preview.target_entity_type || preview.mutation_input?.entity_type;
+    if (entity !== 'connections' && entity !== 'interfaces') return null;
+    const counts = (preview.current_values?.counts ?? {}) as Record<string, number>;
+    // Own link totals on an interface belong to Applications. Only the inverse crosses modules.
+    return {
+      applications: entity === 'interfaces' || counts.interfaces !== undefined,
+      directConnection: entity === 'connections',
+      knowledge: !!(counts.documents || counts.integrated_documents),
     };
   }
 

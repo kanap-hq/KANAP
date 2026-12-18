@@ -31,7 +31,10 @@ vi.mock('./components/InterfaceMapGraph', async () => {
     resolveLinkLabel: actual.resolveLinkLabel,
     default: (props: React.ComponentProps<typeof actual.default>) => (
       <div>
-        {props.nodes.map((node) => <button key={node.id} onClick={() => props.onSelectNode?.(node.id)}>{`node ${node.name}`}</button>)}
+        {props.nodes.map((node) => <React.Fragment key={node.id}>
+          <button onClick={() => props.onSelectNode?.(node.id)}>{`node ${node.name}`}</button>
+          <span data-testid={`node-detail-${node.id}`}>{node.detail}</span>
+        </React.Fragment>)}
         {props.links.map((link) => (
           <span key={link.id} data-testid={`link-label-${link.id}`}>
             {actual.resolveLinkLabel(link, props.linkLabelMode ?? 'code')}
@@ -47,10 +50,9 @@ const MAP = {
   lifecycles: ['active'],
   nodes: [{
     id: 'app-1', name: 'CheeseTrack', lifecycle: 'active', criticality: 'high', external_facing: false, is_middleware: false,
-    in_degree: 0, out_degree: 0, total_interfaces: 0,
+    in_degree: 0, out_degree: 0, total_interfaces: 0, is_business: true,
   }],
   interfaces: [],
-  bindings: [],
 };
 
 // The servers of the application, as its summary answers: a cluster, the members that inherit it, a server of its own.
@@ -66,10 +68,10 @@ let summaryReference: string | undefined;
 
 const CONNECTION_LINK = {
   id: 'link-1',
-  binding_id: 'bind-1',
-  environment: 'dev',
-  leg_type: 'primary',
-  binding_status: 'active',
+  owner: 'binding', usages: [{
+    interface_binding_id: 'bind-1', interface_instance_id: 'inst-1', interface_instance_name: 'Orders Dev',
+    environment: 'dev', leg_type: 'direct', binding_status: 'active',
+  }],
   connection: {
     id: 'conn-1',
     connection_reference: 'CN-1',
@@ -108,10 +110,34 @@ const LINKED_MAP = {
     contains_pii: false,
     integration_route_type: 'api',
     bindings_count: 1,
+    instances: [{
+      interface_instance_id: 'inst-1', name: 'Orders Dev', environment: 'dev', lifecycle: 'active', used_environments: ['dev'],
+      continuity: 'continuous', cross_environment: false, outside_interface_instance_environment: false, usage_count: 1, anomalies: [],
+    }],
     has_middleware: false,
     middleware_application_ids: [] as string[],
   }],
 };
+
+function technical(middleware: string[] = [], named = false) {
+  const applications = [LINKED_MAP.nodes[0], ...middleware.map(id => ({ id, name: id })), LINKED_MAP.nodes[1]];
+  const nodes = applications.map((app, index) => ({
+    id: 'dep-' + app.id, application_id: app.id, application_name: app.name, environment: 'dev',
+    name: named && index === 0 ? 'Takeover' : null,
+    companies: named && index === 0 ? [{ id: 'c-2', name: 'Kaas BV' }] : [],
+    alone: !named || index !== 0, shared: !named || index !== 0,
+    roles: [index === 0 ? 'source' : index < applications.length - 1 ? 'middleware' : 'target'],
+    internal_usages: [],
+  }));
+  const edges = nodes.slice(1).map((target, index) => ({
+    id: 'edge-' + index, source_deployment_id: nodes[index].id, target_deployment_id: target.id,
+    usage_count: 1, usages: [{
+      id: 'bind-' + (index + 1), interface_id: 'if-1', interface_instance_id: 'inst-1',
+      environment: 'dev', leg_type: middleware.length ? ['extract', 'transform', 'load'][index] : 'direct',
+    }],
+  }));
+  return { nodes, edges };
+}
 
 function Where() {
   const location = useLocation();
@@ -125,7 +151,7 @@ function Where() {
 
 const COMPANIES = [{ id: 'c-1', name: 'Fromage SA' }, { id: 'c-2', name: 'Kaas BV' }];
 
-function renderPage(entry = '/it/interface-map', map: typeof MAP | typeof LINKED_MAP = MAP) {
+function renderPage(entry = '/it/interface-map', map: (typeof MAP | typeof LINKED_MAP) & { technical?: ReturnType<typeof technical> } = MAP) {
   get.mockImplementation(async (url: string, config?: { params?: { ids?: string } }) => {
     if (url === '/interfaces/INT-4') return { data: { interface_reference: 'INT-4' } };
     if (url === '/interfaces/INT-2' || url === '/interfaces/INT-3') {
@@ -318,28 +344,18 @@ describe('InterfaceMapPage connection card', () => {
   });
 });
 
-describe('InterfaceMapPage bindings in the panel', () => {
+describe('InterfaceMapPage deployments in the technical view', () => {
   beforeEach(() => { get.mockReset(); });
 
-  const binding = (source: Record<string, unknown> | null, target: Record<string, unknown> | null) => ({
-    id: 'bind-1', interface_id: 'if-1', leg_id: 'leg-1', leg_type: 'direct', from_role: 'source', to_role: 'target', environment: 'dev',
-    source_application_id: 'app-1', target_application_id: 'app-2', integration_tool_application_id: null, status: 'active',
-    source_endpoint: null, target_endpoint: null, trigger_details: null, env_job_name: null, authentication_mode: null,
-    monitoring_url: null, env_notes: null, source_deployment: source, target_deployment: target,
-  });
-
   it('names the deployments a binding joins when their environment holds several', async () => {
-    const source = { environment: 'dev', name: 'Takeover', companies: [{ id: 'c-2', name: 'Kaas BV' }], shared: false, alone: false };
-    const target = { environment: 'dev', name: null, companies: [], shared: true, alone: true };
-    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', { ...LINKED_MAP, bindings: [binding(source, target)] } as typeof LINKED_MAP);
-    expect(await screen.findByText(/Takeover · Kaas BV → /)).toBeTruthy();
+    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1&focusBindingId=bind-1', { ...LINKED_MAP, technical: technical([], true) });
+    expect(await screen.findByTestId('node-detail-dep-app-1')).toHaveTextContent('Takeover · Kaas BV');
   });
 
-  it('adds no deployment line when the environment suffices', async () => {
-    const alone = { environment: 'dev', name: null, companies: [], shared: true, alone: true };
-    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', { ...LINKED_MAP, bindings: [binding(alone, alone)] } as typeof LINKED_MAP);
-    await screen.findByText('pages.interfaceMap.endpointsEnv');
-    expect(screen.getAllByText(/ → /).map((line) => line.textContent)).toEqual([expect.stringMatching(/^CheeseTrack → Billing/)]);
+  it('gives the environment alone when it suffices', async () => {
+    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1&focusBindingId=bind-1', { ...LINKED_MAP, technical: technical() });
+    expect(await screen.findByTestId('node-detail-dep-app-1')).toHaveTextContent(/enums.environment.dev$/);
+    expect(screen.getByTestId('node-detail-dep-app-2')).toHaveTextContent(/enums.environment.dev$/);
   });
 });
 
@@ -356,7 +372,7 @@ describe('InterfaceMapPage connection map link', () => {
     expect(params.get('focusConnectionId')).toBe('conn-1');
     expect(params.get('depth')).toBe('1');
     expect(params.get('rootIds')).toBe('srv-a,srv-b');
-    expect(get).toHaveBeenCalledWith('/interfaces/if-1/connection-links', { params: { environment: 'dev' } });
+    expect(get).toHaveBeenCalledWith('/interfaces/if-1/connection-links', { params: { environment: 'dev', view: 'usages' }, signal: expect.any(AbortSignal) });
   });
 });
 
@@ -406,7 +422,7 @@ describe('InterfaceMapPage link labels', () => {
   it('labels the links of both views with the chosen field, and keeps the choice', async () => {
     const middleware = ['mw-1', 'mw-2'];
     renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', {
-      ...CODED_MAP,
+      ...CODED_MAP, technical: technical(middleware),
       nodes: [...CODED_MAP.nodes, ...middleware.map(id => ({ ...MAP.nodes[0], id, name: id, is_middleware: true }))],
       interfaces: [{ ...CODED_MAP.interfaces[0], has_middleware: true, middleware_application_ids: middleware }],
     });
@@ -419,16 +435,18 @@ describe('InterfaceMapPage link labels', () => {
 
     // The technical view: the segments of the interface carry the same fields.
     fireEvent.click(screen.getByText('pages.interfaceMap.showMiddleware'));
-    const segments = ['if-1-mid-0', 'if-1-mid-1', 'if-1-sink'];
-    expect(segments.map(labelOf)).toEqual(['Orders', 'Orders', 'Orders']);
+    const segments = ['edge-0', 'edge-1', 'edge-2'];
+    const field = (id: string) => labelOf(id)?.split(' · ')[0];
+    await screen.findByTestId('link-label-edge-0');
+    expect(segments.map(field)).toEqual(['Orders', 'Orders', 'Orders']);
     await choose('pages.interfaces.columns.interfaceCode');
-    expect(segments.map(labelOf)).toEqual(['IF-CODE-9', 'IF-CODE-9', 'IF-CODE-9']);
+    expect(segments.map(field)).toEqual(['IF-CODE-9', 'IF-CODE-9', 'IF-CODE-9']);
     await choose('pages.interfaces.columns.reference');
 
     // A filter change keeps the choice too.
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'pages.interfaceMap.company' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Kaas BV' }));
-    await waitFor(() => expect(segments.map(labelOf)).toEqual(['IF-1', 'IF-1', 'IF-1']));
+    await waitFor(() => expect(segments.map(field)).toEqual(['IF-1', 'IF-1', 'IF-1']));
   });
 
   it('falls back on the reference when the interface has no code', async () => {

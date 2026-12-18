@@ -17,9 +17,8 @@ import { context, createHarness, mixedSeries, one, seedGraph, seedModel, STALE, 
 // - Every change between the card and its approval refuses without writing: the model changed, an instance of the model
 //   added, an application renamed, a name taken, a deployment deleted.
 // - Fifty new interfaces: the card names twenty and counts the rest; the tool's own statements do not grow with the rows.
-// - Profiles and the switch off.
+// - Profiles and
 
-const OFF = 'Interface instances are not turned on in this workspace, so nothing was changed.';
 
 async function ensureConversation(ctx: any) {
   await ctx.manager.query(`INSERT INTO ai_conversations (id, tenant_id, user_id, title, provider, model, provider_source, created_at, updated_at)
@@ -291,7 +290,7 @@ async function testDrift(harness: Harness) {
   });
 }
 
-/** Profiles: a reader and a restricted Business Contributor are refused, the right lost before the approval; the switch off. */
+/** Profiles: a reader and a restricted Business Contributor are refused, the right lost before the approval. */
 async function testRights(harness: Harness) {
   await withSeed(harness, async (runner, seed) => {
     for (const [user, refusal] of [[seed.users.reader, /^You need the right to /], [seed.users.contributor, 'You do not have the rights for this action.']] as const) {
@@ -305,19 +304,15 @@ async function testRights(harness: Harness) {
     assert.ok((await harness.tools.listAvailableTools(bare)).some((tool: any) => tool.name === TOOL), 'offered to an applications member');
     const prepared = await card(harness, bare, three(seed));
     const kept = await counts(runner, seed);
-    // The switch off: absent, and a card prepared on fails at its approval.
-    harness.features.INTERFACE_TARGET_MODEL = false;
-    try {
-      assert.ok(!(await harness.tools.listAvailableTools(bare)).some((tool: any) => tool.name === TOOL), 'absent while off');
-      await rejects(() => harness.tools.execute(bare, TOOL, three(seed)), 'AI tool is not available.');
-      const failed = await harness.previews.executePreview(bare, prepared.preview_id) as any;
-      assert.deepEqual([failed.status, failed.error_message], ['failed', OFF]);
-    } finally {
-      harness.features.INTERFACE_TARGET_MODEL = true;
-    }
-    const second = await card(harness, bare, three(seed));
     await runner.query(`UPDATE role_permissions SET level = 'reader' WHERE tenant_id = $1 AND role_id = $2 AND resource = 'applications'`, [seed.tenantId, seed.roles.bare]);
-    await rejects(() => harness.previews.executePreview(bare, second.preview_id), /^You need the right to /);
+    await rejects(() => harness.previews.executePreview(bare, prepared.preview_id), /^You need the right to /);
+    const history = () => harness.previews.listConversationPreviews(bare, bare.conversationId);
+    assert.equal((await history())[0].target.ref, prepared.target.ref, 'a reader still sees the card');
+    await runner.query("DELETE FROM role_permissions WHERE tenant_id = $1 AND role_id = $2 AND resource = 'applications'", [seed.tenantId, seed.roles.bare]);
+    const [hidden] = await history();
+    assert.deepEqual(hidden.changes, {});
+    assert.equal(hidden.target.ref, null);
+    assert.deepEqual(hidden.actions, []);
     assert.deepEqual(await counts(runner, seed), kept, 'nothing written');
   });
 }
@@ -392,8 +387,6 @@ async function testFiftyRows(harness: Harness) {
 
 async function run() {
   const harness = await createHarness();
-  const before = harness.features.INTERFACE_TARGET_MODEL;
-  harness.features.INTERFACE_TARGET_MODEL = true;
   try {
     for (const [name, test] of [['mixed sharing', testSharing], ['completion', testCompletion], ['series', testSeries], ['deployments', testDeployments], ['unnamed', testUnnamed], ['refusals', testRefusals], ['drift', testDrift],
       ['rights', testRights], ['fifty rows', testFiftyRows]] as const) {
@@ -401,7 +394,6 @@ async function run() {
       console.log(`ok - ${name}`);
     }
   } finally {
-    harness.features.INTERFACE_TARGET_MODEL = before;
     await harness.app.close();
   }
   console.log('ai-interface-series.integration.spec: ok');

@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 import { writeAuditLog } from '../../audit/audit.service';
-import { Features } from '../../config/features';
 import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 // Lot L3: Plaid deletes one task, contact, location, budget line, connection or interface under
@@ -960,9 +959,38 @@ async function testBudgetLineRefusals(h: Harness, runner: QueryRunner, s: Seed) 
   console.log('  line refused to a budget member and to a limited person, at the preview and at the run: OK');
 }
 
+async function deleteChat(runner: QueryRunner, s: Seed, user: UserKey) {
+  const context = ctx(runner, s, user);
+  const conversationId = await insertId(runner,
+    `INSERT INTO ai_conversations (id, tenant_id, user_id, title, provider, model, provider_source, created_at, updated_at)
+     VALUES ($1, $2, $3, 'Delete', 'custom', 'm', 'custom', now(), now())`, [randomUUID(), s.tenantId, context.userId]);
+  return { ...context, conversationId };
+}
+
 async function testConnectionDelete(h: Harness, runner: QueryRunner, s: Seed) {
-  const restricted = ctx(runner, s, 'infraOnly');
+  const restricted = await deleteChat(runner, s, 'infraOnly');
   const ask = { entity_type: 'connections', ref: 'CON-1' };
+  // A legacy Business Contributor role alone grants Infrastructure. Reading a connection
+  // directly is allowed even though its name cannot be disclosed from an interface.
+  const direct = await deleteChat(runner, s, 'bc');
+  await runner.query(
+    `INSERT INTO user_roles (tenant_id, user_id, role_id, is_primary)
+     SELECT tenant_id, $3, role_id, false FROM users WHERE tenant_id = $1 AND id = $2`, [s.tenantId, s.users.appsMember, direct.userId]);
+  const [{ role_id }] = await runner.query(
+    `INSERT INTO role_permissions (tenant_id, role_id, resource, level)
+     SELECT tenant_id, role_id, 'infrastructure', 'member' FROM users WHERE tenant_id = $1 AND id = $2 RETURNING role_id`,
+    [s.tenantId, direct.userId]);
+  const visible = await h.previews.createPreview(direct, 'delete_record', ask);
+  assert.equal(visible.target.ref, 'CON-1');
+  assert.deepEqual(visible.actions, ['approve', 'reject']);
+  assert.match(String(visible.changes.deletion.to), /Interfaces that will lose this connection: 1/);
+  await runner.query("DELETE FROM role_permissions WHERE tenant_id = $1 AND role_id = $2 AND resource = 'infrastructure'",
+    [s.tenantId, role_id]);
+  const [unreadable] = await h.previews.listConversationPreviews(direct, direct.conversationId);
+  assert.equal(unreadable.target.ref, null);
+  assert.deepEqual(unreadable.actions, []);
+  assert.deepEqual(unreadable.changes, {});
+
   const fullRole = await insertId(runner,
     "INSERT INTO roles (tenant_id, role_name, role_description) VALUES ($1, 'Full application reader', 'Reader')", [s.tenantId]);
   await runner.query(
@@ -991,9 +1019,16 @@ async function testConnectionDelete(h: Harness, runner: QueryRunner, s: Seed) {
   assert.match(String(before.changes.deletion.to), /Interfaces that will lose this connection: 1/);
   await runner.query('DELETE FROM user_roles WHERE tenant_id = $1 AND user_id = $2 AND role_id = $3',
     [s.tenantId, restricted.userId, fullRole]);
+  const history = await h.previews.listConversationPreviews(restricted, restricted.conversationId);
+  const hidden = history.find((item: any) => item.preview_id === before.preview_id);
+  assert.deepEqual(hidden.changes, {});
+  assert.equal(hidden.target.ref, null);
+  assert.deepEqual(hidden.actions, []);
+  assert.doesNotMatch(JSON.stringify(history), /Interfaces that will lose/);
   const changed = await h.previews.executePreview(restricted, before.preview_id);
   assert.equal(changed.status, 'failed');
-  assert.doesNotMatch(String(changed.changes.deletion.to), /Interfaces that will lose/);
+  assert.deepEqual(changed.changes, {});
+  assert.equal(changed.target.page_url, undefined);
   console.log('  connection delete respects Applications participation and rechecks it on approval: OK');
   const context = ctx(runner, s, 'infraMember');
   // The bindings flag belongs to interfaces: on another family it is refused, no preview made.
@@ -1051,7 +1086,7 @@ async function testInterfaceDelete(h: Harness, runner: QueryRunner, s: Seed) {
   }));
   assert.match(member, /applications/);
 
-  const context = ctx(runner, s, 'appsAdmin');
+  const context = await deleteChat(runner, s, 'appsAdmin');
   const before = await count(runner, 'ai_mutation_previews', 'tenant_id = $1', [s.tenantId]);
   // Without the flag, the screen's refusal, with the number of bindings and what to ask again.
   const refused = await refusal(() => h.previews.createPreview(context, 'delete_record', {
@@ -1085,6 +1120,18 @@ async function testInterfaceDelete(h: Harness, runner: QueryRunner, s: Seed) {
   assert.ok(!impact.includes('Integrated documents'), impact);
   assert.ok(!impact.includes('Links to documents'), impact);
 
+  const history = () => h.previews.listConversationPreviews(context, context.conversationId);
+  assert.doesNotMatch(JSON.stringify([preview, await history()]), /CON-2|Orders MQ/);
+  const [{ role_id }] = await runner.query('SELECT role_id FROM users WHERE tenant_id = $1 AND id = $2', [s.tenantId, context.userId]);
+  await runner.query("DELETE FROM role_permissions WHERE tenant_id = $1 AND role_id = $2 AND resource = 'applications'", [s.tenantId, role_id]);
+  const [hidden] = await history();
+  assert.deepEqual(hidden.actions, []);
+  assert.deepEqual(hidden.changes, {});
+  assert.equal(hidden.target.title, null);
+  assert.doesNotMatch(JSON.stringify(hidden), /Orders|INT-2|Bindings/);
+  await runner.query("INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1,$2,'applications','admin')", [s.tenantId, role_id]);
+  assert.deepEqual((await history())[0], preview);
+
   const executed = await h.previews.executePreview(context, preview.preview_id);
   assert.equal(executed.status, 'executed', executed.error_message ?? '');
   assert.equal(await count(runner, 'interfaces', 'tenant_id = $1 AND id = $2', [s.tenantId, s.interfaceWithBindings]), 0);
@@ -1105,14 +1152,13 @@ async function testInterfaceDelete(h: Harness, runner: QueryRunner, s: Seed) {
 }
 
 /**
- * The interface target model (IF08e): a connection linked by a shared configuration to two interfaces
+ * A connection linked by a shared configuration to two interfaces
  * counts both; an interface's delete names its instances, the shared configuration another interface
  * still uses, the one left without usage and the half-interface left without interface, for an
  * applications administrator who does not read the infrastructure (no connection named); another
- * interface taking the half-interface after the preview refuses the approval; the model off, the card
- * of before, nothing stored.
+ * interface taking the half-interface after the preview refuses the approval.
  */
-async function testInterfaceTargetModelCards(h: Harness, runner: QueryRunner, s: Seed) {
+async function testInterfaceCards(h: Harness, runner: QueryRunner, s: Seed) {
   const t = s.tenantId;
   const id = (sql: string, params: unknown[]) => insertId(runner, sql, [t, ...params]);
   const deployment = (app: string, environment: string) => id("INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, $3, 'Shared')", [app, environment]);
@@ -1149,80 +1195,61 @@ async function testInterfaceTargetModelCards(h: Harness, runner: QueryRunner, s:
   const network = await id(`INSERT INTO connections (tenant_id, connection_reference, name, topology) VALUES ($1, 'CON-7', 'Shared MQ', 'server_to_server')`, []);
   await runner.query('INSERT INTO interface_connection_links (tenant_id, connection_id, shared_config_id) VALUES ($1, $2, $3)', [t, network, sapConfig]);
 
-  const before = Features.INTERFACE_TARGET_MODEL;
-  try {
-    // The connection's count, the same with the model off or on: both interfaces lose it through the shared configuration.
-    for (const open of [false, true]) {
-      Features.INTERFACE_TARGET_MODEL = open;
-      const card = await h.previews.createPreview(ctx(runner, s, 'infraMember'), 'delete_record', { entity_type: 'connections', ref: 'CON-7' });
-      assert.ok(String(card.changes.deletion.to).includes('Interfaces that will lose this connection: 2'), String(card.changes.deletion.to));
-      await h.previews.rejectPreview(ctx(runner, s, 'infraMember'), card.preview_id);
-    }
-
-    const context = ctx(runner, s, 'appsAdmin');
-    const ask = { entity_type: 'interfaces', ref: 'INT-7', delete_related_bindings: true };
-    const stored = async (previewId: string) => (await runner.query('SELECT current_values FROM ai_mutation_previews WHERE id = $1', [previewId]))[0].current_values;
-    // The model off: the card of before, written out, and nothing more stored.
-    Features.INTERFACE_TARGET_MODEL = false;
-    const off = await h.previews.createPreview(context, 'delete_record', ask);
-    assert.equal(off.changes.deletion.to, '- Bindings: 3\n- Links to applications: 2\n\nThe connections stay.');
-    assert.equal((await stored(off.preview_id)).interface_sharing, undefined);
-    await h.previews.rejectPreview(context, off.preview_id);
-
-    Features.INTERFACE_TARGET_MODEL = true;
-    const first = await h.previews.createPreview(context, 'delete_record', ask);
-    const impact = String(first.changes.deletion.to);
-    assert.equal(impact, [
-      '- Bindings: 3',
-      '- Links to applications: 2',
-      '- Instances deleted: Prod, QA · Nightly',
-      '- Shared configurations that lose a usage (kept): SAP extract (Prod, 1 usage left)',
-      '- Shared configurations left without usage (kept): CRM load (Prod)',
-      '- Half-interfaces left without interface (kept): CRM load',
-      '',
-      'The connections stay.',
-    ].join('\n'));
-    // No infrastructure read: the network flow the shared configuration links is not named.
-    assert.ok(!/CON-7|Shared MQ/.test(JSON.stringify(first.changes)), impact);
-    // Another interface takes the half-interface after the preview: the approval is refused, nothing deleted.
-    const taken = await sharedStep(stock, crm, 2);
-    const refused = await h.previews.executePreview(context, first.preview_id);
-    assert.equal(refused.status, 'failed');
-    assert.equal(refused.error_message, 'Interface changed after the preview was created.');
-    assert.equal(await count(runner, 'interfaces', 'tenant_id = $1 AND id = $2', [t, orders]), 1);
-    await runner.query('DELETE FROM interface_legs WHERE tenant_id = $1 AND id = $2', [t, taken]);
-    // A shared configuration that changes between the card and the approval: another interface stops using it, or takes it.
-    const drifts: Array<[string, () => Promise<() => Promise<unknown>>]> = [
-      ['another interface stops using it', async () => {
-        await runner.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND shared_config_id = $3', [t, stock, sapConfig]);
-        return () => sharedBinding(stock, stockProd, stockStep, sap, sapConfig);
-      }],
-      ['another interface takes it', async () => {
-        const step = await sharedStep(stock, crm, 2);
-        await sharedBinding(stock, stockProd, step, crm, crmConfig);
-        return () => runner.query('DELETE FROM interface_legs WHERE tenant_id = $1 AND id = $2', [t, step]);
-      }],
-    ];
-    for (const [what, drift] of drifts) {
-      const card = await h.previews.createPreview(context, 'delete_record', ask);
-      const undo = await drift();
-      const failed = await h.previews.executePreview(context, card.preview_id);
-      assert.deepEqual([failed.status, failed.error_message], ['failed', 'Interface changed after the preview was created.'], what);
-      await undo();
-    }
-
-    const preview = await h.previews.createPreview(context, 'delete_record', ask);
-    assert.equal(preview.changes.deletion.to, impact, 'the same card once the state is back');
-    const executed = await h.previews.executePreview(context, preview.preview_id);
-    assert.equal(executed.status, 'executed', executed.error_message ?? '');
-    assert.equal(await count(runner, 'interface_instances', 'tenant_id = $1 AND interface_id = $2', [t, orders]), 0, 'its instances go');
-    assert.equal(await count(runner, 'interface_shared_configs', 'tenant_id = $1 AND id = ANY($2::uuid[])', [t, [sapConfig, crmConfig]]), 2, 'the configurations stay');
-    assert.equal(await count(runner, 'interface_shared_legs', 'tenant_id = $1 AND id = ANY($2::uuid[])', [t, [sap, crm]]), 2, 'the half-interfaces stay');
-    assert.equal(await count(runner, 'interface_connection_links', 'tenant_id = $1 AND connection_id = $2', [t, network]), 1, 'the shared link stays');
-  } finally {
-    Features.INTERFACE_TARGET_MODEL = before;
+  const card = await h.previews.createPreview(ctx(runner, s, 'infraMember'), 'delete_record', { entity_type: 'connections', ref: 'CON-7' });
+  assert.ok(String(card.changes.deletion.to).includes('Interfaces that will lose this connection: 2'), String(card.changes.deletion.to));
+  await h.previews.rejectPreview(ctx(runner, s, 'infraMember'), card.preview_id);
+  const context = ctx(runner, s, 'appsAdmin');
+  const ask = { entity_type: 'interfaces', ref: 'INT-7', delete_related_bindings: true };
+  const stored = async (previewId: string) => (await runner.query('SELECT current_values FROM ai_mutation_previews WHERE tenant_id = $1 AND id = $2', [t, previewId]))[0].current_values;
+  const first = await h.previews.createPreview(context, 'delete_record', ask);
+  const impact = String(first.changes.deletion.to);
+  assert.equal(impact, [
+    '- Bindings: 3',
+    '- Links to applications: 2',
+    '- Instances deleted: Prod, QA · Nightly',
+    '- Shared configurations that lose a usage (kept): SAP extract (Prod, 1 usage left)',
+    '- Shared configurations left without usage (kept): CRM load (Prod)',
+    '- Half-interfaces left without interface (kept): CRM load',
+    '',
+    'The connections stay.',
+  ].join('\n'));
+  // No infrastructure read: the network flow the shared configuration links is not named.
+  assert.ok(!/CON-7|Shared MQ/.test(JSON.stringify(first.changes)), impact);
+  // Another interface takes the half-interface after the preview: the approval is refused, nothing deleted.
+  const taken = await sharedStep(stock, crm, 2);
+  const refused = await h.previews.executePreview(context, first.preview_id);
+  assert.equal(refused.status, 'failed');
+  assert.equal(refused.error_message, 'Interface changed after the preview was created.');
+  assert.equal(await count(runner, 'interfaces', 'tenant_id = $1 AND id = $2', [t, orders]), 1);
+  await runner.query('DELETE FROM interface_legs WHERE tenant_id = $1 AND id = $2', [t, taken]);
+  // A shared configuration that changes between the card and the approval: another interface stops using it, or takes it.
+  const drifts: Array<[string, () => Promise<() => Promise<unknown>>]> = [
+    ['another interface stops using it', async () => {
+      await runner.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND shared_config_id = $3', [t, stock, sapConfig]);
+      return () => sharedBinding(stock, stockProd, stockStep, sap, sapConfig);
+    }],
+    ['another interface takes it', async () => {
+      const step = await sharedStep(stock, crm, 2);
+      await sharedBinding(stock, stockProd, step, crm, crmConfig);
+      return () => runner.query('DELETE FROM interface_legs WHERE tenant_id = $1 AND id = $2', [t, step]);
+    }],
+  ];
+  for (const [what, drift] of drifts) {
+    const card = await h.previews.createPreview(context, 'delete_record', ask);
+    const undo = await drift();
+    const failed = await h.previews.executePreview(context, card.preview_id);
+    assert.deepEqual([failed.status, failed.error_message], ['failed', 'Interface changed after the preview was created.'], what);
+    await undo();
   }
-  console.log('  interface target model: connection counted through a shared configuration, interface delete names instances and shared pieces: OK');
+  const preview = await h.previews.createPreview(context, 'delete_record', ask);
+  assert.equal(preview.changes.deletion.to, impact, 'the same card once the state is back');
+  const executed = await h.previews.executePreview(context, preview.preview_id);
+  assert.equal(executed.status, 'executed', executed.error_message ?? '');
+  assert.equal(await count(runner, 'interface_instances', 'tenant_id = $1 AND interface_id = $2', [t, orders]), 0, 'its instances go');
+  assert.equal(await count(runner, 'interface_shared_configs', 'tenant_id = $1 AND id = ANY($2::uuid[])', [t, [sapConfig, crmConfig]]), 2, 'the configurations stay');
+  assert.equal(await count(runner, 'interface_shared_legs', 'tenant_id = $1 AND id = ANY($2::uuid[])', [t, [sap, crm]]), 2, 'the half-interfaces stay');
+  assert.equal(await count(runner, 'interface_connection_links', 'tenant_id = $1 AND connection_id = $2', [t, network]), 1, 'the shared link stays');
+  console.log('  interface: connection counted through a shared configuration, interface delete names instances and shared pieces: OK');
 }
 
 /**
@@ -1277,21 +1304,15 @@ async function testInterfaceInstanceTitles(h: Harness, runner: QueryRunner, s: S
   assert.deepEqual([titles.get(small).unnamed, titles.get(large).unnamed, titles.get(loose).unnamed], [1, 2, 3], 'the same numbers, the loose one after');
   assert.deepEqual([...titles.keys()].slice(0, 4), paths.map((path: any) => path.id), 'the screen\'s order, the loose one last');
 
-  const before = Features.INTERFACE_TARGET_MODEL;
-  Features.INTERFACE_TARGET_MODEL = true;
-  try {
-    const context = ctx(runner, s, 'appsAdmin');
-    const card = await h.previews.createPreview(context, 'delete_record', { entity_type: 'interfaces', ref: 'INT-9', delete_related_bindings: true });
-    const impact = String(card.changes.deletion.to);
-    assert.ok(impact.includes('- Instances deleted: Prod · No name 1, Prod · No name 2, QA · Nightly, Dev · Alpha, Prod · No name 3\n'), impact);
-    // By the applications' names, as the card orders two configurations of one half-interface.
-    const [one, two] = [`${erp} → ${crm}`, `${crm} → ${erp}`].sort((x, y) => x.toLowerCase().localeCompare(y.toLowerCase()));
-    assert.ok(impact.includes(`- Shared configurations left without usage (kept): Titled extract (Prod, ${one}), Titled extract (Prod, ${two})\n`), impact);
-    await h.previews.rejectPreview(context, card.preview_id);
-  } finally {
-    Features.INTERFACE_TARGET_MODEL = before;
-  }
-  console.log('  interface target model: instances titled as their tab, twin configurations told apart: OK');
+  const context = ctx(runner, s, 'appsAdmin');
+  const card = await h.previews.createPreview(context, 'delete_record', { entity_type: 'interfaces', ref: 'INT-9', delete_related_bindings: true });
+  const impact = String(card.changes.deletion.to);
+  assert.ok(impact.includes('- Instances deleted: Prod · No name 1, Prod · No name 2, QA · Nightly, Dev · Alpha, Prod · No name 3\n'), impact);
+  // By the applications' names, as the card orders two configurations of one half-interface.
+  const [one, two] = [`${erp} → ${crm}`, `${crm} → ${erp}`].sort((x, y) => x.toLowerCase().localeCompare(y.toLowerCase()));
+  assert.ok(impact.includes(`- Shared configurations left without usage (kept): Titled extract (Prod, ${one}), Titled extract (Prod, ${two})\n`), impact);
+  await h.previews.rejectPreview(context, card.preview_id);
+  console.log('  interface: instances titled as their tab, twin configurations told apart: OK');
 }
 
 async function testDocumentRefusals(h: Harness, runner: QueryRunner, s: Seed) {
@@ -1494,7 +1515,7 @@ async function run() {
       await testCapexLineDelete(harness, runner, s);
       await testConnectionDelete(harness, runner, s);
       await testInterfaceDelete(harness, runner, s);
-      await testInterfaceTargetModelCards(harness, runner, s);
+      await testInterfaceCards(harness, runner, s);
       await testInterfaceInstanceTitles(harness, runner, s);
       await testDocumentRefusals(harness, runner, s);
       await testDocumentDelete(harness, runner, s);

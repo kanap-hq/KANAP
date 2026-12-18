@@ -20,10 +20,9 @@ import { DataSource, QueryRunner } from 'typeorm';
 //   connection back to manual risk); a mapping rule moved to every leg is that change too; a second approval.
 // - Long lists: the first twenty connections and mapping rules named, the rest counted; the statements of a card and of
 //   its approval do not grow with the mapping rules.
-// - update_business_record: a route card prepared switch off and approved on writes nothing.
+// - update_business_record: a route card from an earlier version writes nothing.
 // - Profiles: reader, restricted Business Contributor, member without Companies and Infrastructure (nothing named:
 //   card, refusal, stored data), rights lost before the approval, another tenant; coded refusals in their sentence;
-//   the switch off.
 
 process.env.AI_CHAT_ENABLED = 'true';
 process.env.AI_SETTINGS_ENABLED = 'true';
@@ -37,7 +36,6 @@ process.env.AWS_ACCESS_KEY_ID ||= 'test';
 process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 
 const TOOL = 'change_interface_route';
-const OFF = 'Interface instances are not turned on in this workspace, so nothing was changed.';
 const STALE = 'The interface changed since this card was prepared, so nothing was changed. Ask Kad for a new card.';
 const REFUSED = 'The interface no longer allows this change, so nothing was changed.';
 const READ_RIGHT = 'You no longer have the right to read the companies or the connections this card names, so nothing was changed.';
@@ -48,7 +46,7 @@ const WAY = 'Change or remove what blocks first (a binding with change_interface
   + 'the companies of the interface on its page), or keep the current applications; nothing was prepared.';
 
 type Role = 'member' | 'reader' | 'contributor' | 'admin' | 'bare';
-type Harness = { app: any; dataSource: DataSource; tools: any; previews: any; operation: any; changes: any; policy: any; features: { INTERFACE_TARGET_MODEL: boolean } };
+type Harness = { app: any; dataSource: DataSource; tools: any; previews: any; operation: any; changes: any; policy: any };
 type Intf = { id: string; ref: string; name: string; label: string };
 type Seed = {
   tenantId: string; t: string; a: Intf; b: Intf; c: Intf; users: Record<Role, string>; roles: Record<Role, string>; apps: Record<'erp' | 'hub' | 'wh' | 'store', string>;
@@ -170,7 +168,7 @@ async function createHarness(): Promise<Harness> {
   return {
     app, dataSource: app.get(DataSource), tools: app.get(require('../ai-tool.registry').AiToolRegistry), previews: app.get(require('../ai-mutation-preview.service').AiMutationPreviewService),
     operation: app.get(require('../mutation/operations/change-interface-route.ai-mutation-operation').ChangeInterfaceRouteAiMutationOperation, { strict: false }),
-    features: require('../../config/features').Features, changes: app.get(require('../../interface-changes/interface-changes.service').InterfaceChangesService, { strict: false }),
+    changes: app.get(require('../../interface-changes/interface-changes.service').InterfaceChangesService, { strict: false }),
     policy: app.get(require('../ai-policy.service').AiPolicyService, { strict: false }),
   };
 }
@@ -463,6 +461,10 @@ async function testRights(harness: Harness) {
     const member = context(seed, runner, seed.users.member);
     const named = await card(harness, member, direct(seed));
     await runner.query(`DELETE FROM role_permissions WHERE tenant_id = $1 AND role_id = $2 AND resource = 'infrastructure'`, [seed.tenantId, seed.roles.member]);
+    const [hidden] = await harness.previews.listConversationPreviews(member, member.conversationId);
+    assert.deepEqual(hidden.changes, {});
+    assert.equal(hidden.target.ref, null);
+    assert.deepEqual(hidden.actions, []);
     const failed = await harness.previews.executePreview(member, named.preview_id) as any;
     assert.deepEqual([failed.status, failed.error_message], ['failed', READ_RIGHT]);
     assert.deepEqual(await state(runner, seed), kept);
@@ -496,29 +498,6 @@ async function testCodedRefusals(harness: Harness) {
     } finally {
       harness.changes.apply = apply;
     }
-  });
-}
-
-/** Switch off: the tool is absent; a card prepared on and approved off writes nothing. */
-async function testSwitchOff(harness: Harness) {
-  await withSeed(harness, async (runner, seed) => {
-    const ctx = context(seed, runner, seed.users.member);
-    const inputs = [direct(seed), { interface: seed.c.ref, target: seed.apps.store }];
-    const previews = [];
-    for (const input of inputs) previews.push(await card(harness, ctx, input));
-    const before = await state(runner, seed);
-    harness.features.INTERFACE_TARGET_MODEL = false;
-    try {
-      assert.ok(!(await harness.tools.listAvailableTools(ctx)).some((tool: any) => tool.name === TOOL), 'absent while off');
-      for (const [i, input] of inputs.entries()) {
-        await rejects(() => harness.tools.execute(ctx, TOOL, input), 'AI tool is not available.');
-        const failed = await harness.previews.executePreview(ctx, previews[i].preview_id) as any;
-        assert.deepEqual([failed.status, failed.error_message], ['failed', OFF]);
-      }
-    } finally {
-      harness.features.INTERFACE_TARGET_MODEL = true;
-    }
-    assert.deepEqual(await state(runner, seed), before);
   });
 }
 
@@ -568,7 +547,7 @@ async function testCapsAndStatements(harness: Harness) {
   assert.match(many.refusal, /in mapping_rules: a rule without a title \(load leg\), "Codes" \(extract leg\), "Dates" \(load leg\), .+, and 10 more\. A rule without a title cannot be named: give its choice with other_rules, which applies to every rule not named in mapping_rules; nothing was prepared\.$/);
 }
 
-/** update_business_record on a simple interface (one instance, one binding, nothing shared): prepared switch off, approved on, nothing written. */
+/** update_business_record on a simple interface (one instance, one binding, nothing shared): an older card, nothing written. */
 async function testRecordFieldsAtApproval(harness: Harness) {
   await withSeed(harness, async (runner, seed) => {
     const ctx = context(seed, runner, seed.users.member);
@@ -579,16 +558,13 @@ async function testRecordFieldsAtApproval(harness: Harness) {
       VALUES ($1, $2, $3, $4, 'prod', $5, $6, 'active')`, [seed.tenantId, seed.c.id, instance, await legOf(runner, seed.tenantId, seed.c, 'extract'),
       seed.deployments['erp:prod'], seed.deployments['hub:prod']]);
     const record = (fields: Record<string, unknown>) => harness.tools.execute(ctx, 'update_business_record', { entity_type: 'interfaces', ref: seed.c.ref, fields }) as any;
-    const prepared: any[] = [];
-    harness.features.INTERFACE_TARGET_MODEL = false;
-    try {
-      for (const fields of [{ integration_route_type: 'direct' }, { name: `Results renamed ${seed.t}`, target_application: seed.apps.store }]) {
-        const preview = await record(fields);
-        assert.equal(preview.status, 'pending');
-        prepared.push(preview);
-      }
-    } finally {
-      harness.features.INTERFACE_TARGET_MODEL = true;
+    // A card saved before the route had a dedicated operation: even a mixed update must be refused.
+    const prepared = [];
+    for (const fields of [{ integration_route_type: 'direct' }, { name: 'Renamed', target_application_id: seed.appIds.store }]) {
+      const preview = await record({ business_purpose: 'Changed' });
+      await runner.query("UPDATE ai_mutation_previews SET mutation_input = jsonb_set(mutation_input, '{fields}', $3::jsonb) WHERE tenant_id = $1 AND id = $2",
+        [seed.tenantId, preview.preview_id, JSON.stringify(fields)]);
+      prepared.push(preview);
     }
     const before = await state(runner, seed);
     for (const preview of prepared) {
@@ -603,19 +579,15 @@ async function testRecordFieldsAtApproval(harness: Harness) {
 
 async function run() {
   const harness = await createHarness();
-  const before = harness.features.INTERFACE_TARGET_MODEL;
-  harness.features.INTERFACE_TARGET_MODEL = true;
   try {
     await testRouteType(harness);
     await testApplications(harness);
     await testDriftBetweenCardAndApproval(harness);
     await testRights(harness);
     await testCodedRefusals(harness);
-    await testSwitchOff(harness);
     await testCapsAndStatements(harness);
     await testRecordFieldsAtApproval(harness);
   } finally {
-    harness.features.INTERFACE_TARGET_MODEL = before;
     await harness.app.close();
   }
   console.log('ai-interface-route.integration.spec: ok');

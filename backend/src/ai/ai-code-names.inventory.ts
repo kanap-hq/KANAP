@@ -50,7 +50,6 @@ export const AI_NOT_CODE_FIELDS: Readonly<Record<string, Readonly<Record<string,
   },
   departments: { reference: REFERENCE, company: NAME },
   documents: { library: NAME, folder: NAME, type: NAME, owner: NAME },
-  // `interface_instance_companies`, `half_interface`: the target model's registry only (`interfacesTargetRegistry`).
   interfaces: { companies: NAME, restricted_companies: NAME, middleware: REFERENCE, interface_instance_companies: NAME, half_interface: NAME },
   incidents: {
     owner: NAME, reporter: NAME, asset: NAME, application: NAME, technology: NAME, detected_month: DATE_PART, resolved_month: DATE_PART,

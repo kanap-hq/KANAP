@@ -15,7 +15,7 @@ import { assertNoScanPerRow, type Statement } from '../../interfaces/__tests__/p
 // without usage), with the counts of the routes' services. The rights of the routes (Applications reader; a restricted
 // Business Contributor and a person without the right refused), the companies of the deployments withheld without the
 // right on companies, another tenant, no id but the record's own, as many queries for 1 and 30 more definitions or
-// usages. With the target model off, every tool that takes a family refuses it, and no family list holds it.
+// usages.
 
 process.env.STRIPE_SECRET_KEY = '';
 process.env.JWT_SECRET ||= 'test-jwt-secret';
@@ -433,26 +433,9 @@ async function testLimitedAccess(h: Harness, runner: QueryRunner, w: World) {
   });
 }
 
-/** With the model off: every tool that takes a family refuses it; no family list holds it. */
-async function testModelOff(h: Harness, runner: QueryRunner, w: World) {
+
+async function testHistoryFamilies(h: Harness, runner: QueryRunner, w: World) {
   const { Features } = require('../../config/features');
-  const c = ctx(runner, w.tenantId, w.reader.id);
-  const disabled = (error: any) => error?.getStatus?.() === 403 && error.getResponse?.().code === 'FEATURE_DISABLED';
-  for (const [tool, input] of [
-    ['describe_entity_filters', { entity_type: FAMILY }],
-    ['query_entities', { entity_type: FAMILY }],
-    ['aggregate_entities', { entity_type: FAMILY, group_by: 'leg_type' }],
-    ['get_filter_values', { entity_type: FAMILY, fields: ['leg_type'] }],
-    ['get_entity_detail', { entity_type: FAMILY, entity_id: w.extract }],
-    ['get_record_history', { entity_type: FAMILY, entity_id: w.extract }],
-  ] as const) await assert.rejects(() => h.tools.execute(c, tool, input), disabled, tool);
-  await assert.rejects(() => h.tools.execute(c, 'search_all', { query: 'Movements', entity_types: [FAMILY] }), /search_all/);
-  await assert.rejects(() => h.executor.execute(c, { entity_type: FAMILY }), disabled, 'the executor too');
-  // The feature first, as the route: a person without the right on applications reads the same refusal, in words of a read.
-  for (const person of [w.reader, w.budget]) {
-    await assert.rejects(() => h.tools.execute(ctx(runner, w.tenantId, person.id), 'query_entities', { entity_type: FAMILY }),
-      (error: any) => disabled(error) && error.getResponse().message === 'The half-interfaces of the middlewares are not available yet in this deployment.');
-  }
   // The vulnerabilities keep today's order: the right first.
   const feed = Features.VULNERABILITY_FEED_ENABLED;
   Features.VULNERABILITY_FEED_ENABLED = false;
@@ -463,27 +446,16 @@ async function testModelOff(h: Harness, runner: QueryRunner, w: World) {
   // The refusal of a family without history names the families of today.
   const accounts = await seedPerson(runner, w.tenantId, { first: 'Acc', last: 'Ounts' }, { accounts: 'reader', applications: 'reader' });
   const noHistory = () => h.tools.execute(ctx(runner, w.tenantId, accounts.id), 'get_record_history', { entity_type: 'chart_of_accounts', entity_id: w.extract });
-  await assert.rejects(noHistory, (error: any) => /The records with a history are: /.test(error?.message) && !error.message.includes('interface shared legs'));
-  Features.INTERFACE_TARGET_MODEL = true;
   await assert.rejects(noHistory, (error: any) => error?.message?.includes('interface shared legs'));
-  Features.INTERFACE_TARGET_MODEL = false;
-  const { readable } = await h.policy.listReadableFamilies(c, [FAMILY, 'interfaces'], runner.manager, []);
-  assert.deepEqual(readable, ['interfaces']);
-  assert.equal(await h.policy.canReadEntityType(c, FAMILY, runner.manager), false);
-  const search: any = await h.tools.execute(c, 'search_all', { query: 'Movements' });
-  assert.ok(!JSON.stringify(search).includes(FAMILY), 'search_all names no half-interface');
 }
 
 async function run() {
   const h = await createHarness();
-  const { Features } = require('../../config/features');
-  const targetModel = Features.INTERFACE_TARGET_MODEL;
   const runner = h.dataSource.createQueryRunner();
   await runner.connect();
   await runner.startTransaction();
   try {
     const w = await seed(runner);
-    Features.INTERFACE_TARGET_MODEL = true;
     for (const [name, scenario] of [
       ['the list, its filters, sorts, groups and values, as the service', testList],
       ['the detail: configurations used and unused, usages, attached interfaces, companies withheld', testDetail],
@@ -497,14 +469,10 @@ async function run() {
       await scenario(h, runner, w);
       console.log(`ok - ${name}`);
     }
-    Features.INTERFACE_TARGET_MODEL = false;
-    await testModelOff(h, runner, w);
-    console.log('ok - off: the family refused by every tool, in no list');
-    Features.INTERFACE_TARGET_MODEL = true;
+    await testHistoryFamilies(h, runner, w);
     await testLimitedAccess(h, runner, w);
     console.log('ok - limited data access: the companies the route shows');
   } finally {
-    Features.INTERFACE_TARGET_MODEL = targetModel;
     await runner.rollbackTransaction();
     await runner.release();
     await h.app.close();

@@ -79,12 +79,14 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   const locationId = await one(runner,
     `INSERT INTO locations (tenant_id, location_reference, name, hosting_type) VALUES ($1, 'LOC-1', 'Paris DC', 'cloud') RETURNING id`, [tenantId]);
   await seedManagedDocsKnowledgeAssets(runner.manager as any, tenantId);
-  const app = (name: string) => one(runner, `INSERT INTO applications (tenant_id, name, status, lifecycle) VALUES ($1, $2, 'enabled', 'active') RETURNING id`, [tenantId, name]);
+  const app = (name: string, middleware = false) => one(runner,
+    `INSERT INTO applications (tenant_id, name, status, lifecycle, etl_enabled) VALUES ($1, $2, 'enabled', 'active', $3) RETURNING id`,
+    [tenantId, name, middleware]);
   const appId = await app('Alpha');
   const sourceAppId = await app('Orders');
   const targetAppId = await app('Billing');
-  const middlewareAppId = await app('Bus One');
-  const otherMiddlewareAppId = await app('Bus Two');
+  const middlewareAppId = await app('Bus One', true);
+  const otherMiddlewareAppId = await app('Bus Two', true);
   const asset = (name: string) => one(runner,
     `INSERT INTO assets (tenant_id, name, kind, environment, location_id) VALUES ($1, $2, 'server', 'prod', $3) RETURNING id`, [tenantId, name, locationId]);
   const sourceAssetId = await asset('srv-orders');
@@ -283,8 +285,12 @@ async function testInterfaceMiddleware(harness: Harness) {
         source_application_id: s.sourceAppId, target_application_id: s.targetAppId, middleware_application_ids: [s.middlewareAppId],
       },
     }));
-    const preview = await card(harness, ctx, 'update_business_record', { entity_type: 'interfaces', ref: intf, fields: { middleware_application_ids: [s.otherMiddlewareAppId] } });
-    assert.match(String(preview.changes.middleware_application_ids.from), new RegExp(s.middlewareAppId), 'the card reads the middleware the interface has');
+    await refused(
+      () => card(harness, ctx, 'update_business_record', { entity_type: 'interfaces', ref: intf, fields: { middleware_application_ids: [s.otherMiddlewareAppId] } }),
+      /change_interface_route/,
+    );
+    const preview = await card(harness, ctx, 'change_interface_route', { interface: intf, middleware: ['Bus Two'] });
+    assert.match(preview.changes.interface_route.to, /Bus One → .*Bus Two/, 'the card names the current and proposed middleware');
     await approve(harness, ctx, preview);
     const rows = await runner.query(`SELECT application_id FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2`, [s.tenantId, intf]);
     assert.deepEqual(rows.map((row: any) => row.application_id), [s.otherMiddlewareAppId]);

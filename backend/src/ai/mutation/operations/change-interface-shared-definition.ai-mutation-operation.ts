@@ -22,7 +22,7 @@ import {
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mutation-support.service';
 import {
-  applyInterfaceChange, assertInterfaceTargetModel, canNameInterfaceConnections, interfaceChangeReader, interfaceReferenceOrder, previewInterfaceChange, readCardDeployments, readRightInterfaceCard,
+  applyInterfaceChange, canNameInterfaceConnections, interfaceChangeReader, interfaceReferenceOrder, previewInterfaceChange, readCardDeployments, readRightInterfaceCard,
   readRiskModeReturns, resolveInterfaceDeployments, staleInterfaceCard, type ResolvedDeployment,
 } from '../ai-interface-change';
 import { readInterfaceInstanceTitles } from '../ai-interface-instance-titles';
@@ -173,7 +173,6 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
   }
 
   async prepareCreatePreview(context: AiExecutionContextWithManager, input: Input): Promise<AiPreparedMutationPreview> {
-    assertInterfaceTargetModel();
     // The author as the commands check it, and a delete's administrator level as the command and the screen ask it, before any name is read.
     const reader = await interfaceChangeReader(this.policy, context);
     await assertInterfaceWriter(context.manager, reader);
@@ -468,6 +467,15 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
     return { total: rows.length, rows: rows.slice(0, NAMED) };
   }
 
+  interfaceCardReads(preview: AiMutationPreview) {
+    const { facts } = preview.current_values?.card as Card;
+    const ends = [...(facts.configs?.rows ?? []).flatMap((row) => [row.source, row.target]), facts.config?.source, facts.config?.target,
+      ...(facts.differences ?? []).flatMap((row) => [row.before, row.after]).map((value) => (value && 'end' in value ? value.end : null))];
+    const companies = ends.some((end) => !!end && !end.alone && (end.shared || !!end.companies?.length));
+    const connections = !!(facts.links?.names?.length || facts.link);
+    return { applications: true, companies, infrastructure: connections };
+  }
+
   presentPreview(preview: AiMutationPreview, language: AiWriteLanguage = 'en'): AiMutationPreviewPresentation {
     const card = preview.current_values?.card as Card;
     const refusal = preview.current_values?.interface_change_refusal as StoredRefusal | undefined;
@@ -502,8 +510,6 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
   }
 
   async executePreview(context: AiExecutionContextWithManager, preview: AiMutationPreview): Promise<void> {
-    // Read again at the approval: the switch may be off, or the right gone, since the card.
-    assertInterfaceTargetModel();
     const card = preview.current_values?.card as Card;
     await applyInterfaceChange(this.changes, this.policy, context, preview, (reader) => this.assertCardHolds(context, reader, preview),
       { level: ADMIN.has(card.action) ? 'admin' : 'member' });
@@ -520,11 +526,9 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
     if (stable(command) !== stable(commandOf(card))) throw staleInterfaceCard();
     const fresh = await this.changes.preview({ command }, reader, { manager: context.manager }) as InterfaceSharingChangePreview;
     const { facts, rights } = card;
-    const ends = [...(facts.configs?.rows ?? []).flatMap((row) => [row.source, row.target]), facts.config?.source, facts.config?.target,
-      ...(facts.differences ?? []).flatMap((row) => [row.before, row.after]).map((value) => (value && 'end' in value ? value.end : null))];
-    const companies = ends.some((end) => !!end && !end.alone && !!end.companies?.length);
+    const { companies, infrastructure: connections } = this.interfaceCardReads(preview);
     if ((companies && !await this.policy.canReadEntityType(context, 'companies', context.manager))
-        || ((facts.links?.names?.length || facts.link) && !await canNameInterfaceConnections(this.policy, context))) throw readRightInterfaceCard();
+        || (connections && !await canNameInterfaceConnections(this.policy, context))) throw readRightInterfaceCard();
     const now = await this.facts(context, card, fresh, rights);
     // A homonym created since the card: said so, the tool could no longer tell them apart.
     if (now.homonyms) {

@@ -9,7 +9,7 @@ import {
 import { useTheme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 import type { AiImportChoice, AiMutationPreview } from '../aiTypes';
-import { isApprovable } from '../previewApproval';
+import { isApprovable, isRejectable, offersAction } from '../previewApproval';
 import { MarkdownContent } from '../../components/MarkdownContent';
 import { getDotColor } from '../../utils/statusColors';
 import { getPreviewStatusColorKey, getPreviewStatusDisplay } from '../utils/previewStatus';
@@ -144,7 +144,9 @@ function PreviewCard({
 }: PreviewCardProps) {
   const { t, i18n } = useTranslation(['ai', 'common']);
   const mode = useTheme().palette.mode;
-  const isPending = preview.status === 'pending';
+  const showApproval = offersAction(preview, 'approve');
+  const showRejection = isRejectable(preview);
+  const isPending = showApproval || showRejection;
   // The file prepared for an import, in the import's format: downloaded whatever the card's status.
   const canDownload = !!preview.import_mapping && !!preview.conversation_id;
   const [downloading, setDownloading] = React.useState(false);
@@ -447,27 +449,27 @@ function PreviewCard({
               borderTop: `1px solid ${theme.palette.kanap.border.soft}`,
             }) : undefined}
           >
-            {isPending && (
-              <>
-                <Button
-                  size="small"
-                  variant="contained"
-                  // An import whose check refuses the file cannot run: the card says why.
-                  disabled={disabled || choosing || !isApprovable(preview)}
-                  onClick={() => onApprove(preview.preview_id)}
-                >
-                  {t('ai:previewCard.approve')}
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  color="inherit"
-                  disabled={disabled || choosing}
-                  onClick={() => onReject(preview.preview_id)}
-                >
-                  {t('ai:previewCard.reject')}
-                </Button>
-              </>
+            {showApproval && (
+              <Button
+                size="small"
+                variant="contained"
+                // An import whose check refuses the file cannot run: the card says why.
+                disabled={disabled || choosing || !isApprovable(preview)}
+                onClick={() => onApprove(preview.preview_id)}
+              >
+                {t('ai:previewCard.approve')}
+              </Button>
+            )}
+            {showRejection && (
+              <Button
+                size="small"
+                variant="outlined"
+                color="inherit"
+                disabled={disabled || choosing}
+                onClick={() => onReject(preview.preview_id)}
+              >
+                {t('ai:previewCard.reject')}
+              </Button>
             )}
             {canDownload && (
               <Button

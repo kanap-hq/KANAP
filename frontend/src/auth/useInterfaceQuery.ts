@@ -15,19 +15,19 @@ export function accessRefused(error: unknown) {
  * first receive its own response. On a background refresh, keep the current form mounted
  * through a transient failure, but never render a previously authorised value after refusal.
  */
-export function useInterfaceQuery<T>(options: UseQueryOptions<T>, protect = true) {
-  const query = useQuery<T>(protect ? {
+export function useInterfaceQuery<T>(options: UseQueryOptions<T>) {
+  const query = useQuery<T>({
     ...options, meta: interfaceAccessMeta, refetchOnMount: 'always', staleTime: 0,
-  } : options);
+  });
   // A later outage must not reveal the cached value again after a refusal.
   // Remember only the current authorised selection, never the data itself.
   const key = hashKey(options.queryKey);
   const [confirmed, setConfirmed] = useState<string>();
   const refused = accessRefused(query.error) || accessRefused(query.failureReason);
   const fresh = query.isSuccess && query.fetchStatus === 'idle' && !query.isPlaceholderData;
-  const visible = !protect || (query.isEnabled && !refused && (fresh || confirmed === key));
+  const visible = query.isEnabled && !refused && (fresh || confirmed === key);
   useLayoutEffect(() => {
-    setConfirmed(protect && visible && query.data !== undefined ? key : undefined);
-  }, [key, visible, protect, query.data]);
+    setConfirmed(visible && query.data !== undefined ? key : undefined);
+  }, [key, visible, query.data]);
   return { ...query, data: visible ? query.data : undefined, isLoading: query.isLoading || (!visible && query.isFetching) };
 }

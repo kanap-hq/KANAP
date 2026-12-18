@@ -274,22 +274,12 @@ const KNOWN_ENTITY_TYPES: ReadonlySet<string> = new Set<string>([
 /**
  * A family whose records exist only with a feature on. Off, the family is never readable: left
  * out of the readable families, and refused with the feature's name, as its HTTP routes
- * (`VulnerabilityFeedGuard`). `vulnerabilities` needs the vulnerability feed, `interface_shared_legs` the
- * interface target model (`InterfaceTargetModelGuard`).
+ * (`VulnerabilityFeedGuard`). `vulnerabilities` needs the vulnerability feed.
  */
 function entityTypeFeature(entityType: string): string | null {
   if (entityType === 'vulnerabilities' && !Features.VULNERABILITY_FEED_ENABLED) return 'vulnerabilityFeed';
-  if (entityType === 'interface_shared_legs' && !Features.INTERFACE_TARGET_MODEL) return 'interfaceTargetModel';
   return null;
 }
-
-/**
- * The families whose feature is checked before the right, as their routes' guard runs first (`InterfaceTargetModelGuard`),
- * each with the sentence of a read. The vulnerabilities keep today's order: the right, then the feature.
- */
-const FEATURE_FIRST_FAMILIES: Readonly<Record<string, string>> = {
-  interface_shared_legs: 'The half-interfaces of the middlewares are not available yet in this deployment.',
-};
 
 type EffectivePermissionState = {
   isAdmin: boolean;
@@ -876,7 +866,6 @@ export class AiPolicyService {
     manager: EntityManager,
   ): Promise<void> {
     const feature = entityTypeFeature(entityType);
-    if (feature && FEATURE_FIRST_FAMILIES[entityType]) throwFeatureDisabled(feature, FEATURE_FIRST_FAMILIES[entityType]);
     await this.assertFamilyRight(context, entityType, manager);
     if (feature) throwFeatureDisabled(feature);
     if (await this.isReservedFamilyClosed(context, entityType, manager)) throw new DataAccessReservedException();

@@ -4,8 +4,7 @@ import { api } from '../client';
  * The commands of the interface model (`/interfaces/changes/*`): a preview that writes nothing,
  * then its application with the preview's fingerprint. Instances are written through these two
  * routes too (`create_instance`, `update_instance`, `delete_instance`). The types follow the
- * server's commands and previews field by field. These routes answer 403 while the model is off:
- * call them only behind `useInterfaceTargetModel()`.
+ * server's commands and previews field by field.
  */
 
 /**
@@ -180,7 +179,7 @@ export type DeploymentEnvironmentChangePreview = InterfaceChangePreviewBase & {
   usages: Array<{
     interface_binding_id: string;
     interface_id: string;
-    interface_instance_id: string | null;
+    interface_instance_id: string;
     environment: string;
     shared_config_id: string | null;
     before: PathBindingEnvironments;

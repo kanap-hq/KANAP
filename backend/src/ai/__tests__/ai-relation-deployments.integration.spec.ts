@@ -7,7 +7,7 @@ import { DataSource, EntityManager } from 'typeorm';
 
 // The assistant writes an application's deployments as the Deployments tab does, through its
 // service (`AppInstancesService`), after a card the person approves:
-// - a creation, a change (its environment included) and a deletion write the row the screen writes,
+// - a creation, a change to notes and a deletion write the row the screen writes,
 //   with the screen's audit row, by the card (`ai_chat`, the preview id), in the application's History;
 // - the card names the deployment by its environment and each field it changes;
 // - the service's refusals reach the card: an environment already taken, a deployment still used
@@ -146,25 +146,29 @@ async function main() {
     assert.ok(history.items.some((item: any) => item.actor.kind === 'assistant'), 'the History tab holds the change by the assistant');
     console.log('  creation: the screen\'s row and audit row, by the card: OK');
 
-    // A change, its environment included: the card names the deployment and each field changed.
-    const update = await card({ relation: 'deployments', add: [{ deployment_id: qa.id, environment: 'test', notes: 'Recette' }] });
-    assert.deepEqual(changed(update), { environment: ['QA', 'Test'], notes: [null, 'Recette'] });
+    // The page locks the environment. Even an unoccupied destination needs the separate preview.
+    for (const environment of ['test', 'prod']) {
+      const error = await refusal(() => card({ relation: 'deployments', add: [{ deployment_id: qa.id, environment, notes: 'Refused' }] }));
+      assert.match(error.message, /cannot change the environment of an existing deployment/);
+    }
+    assert.deepEqual((await rows(seed.appId)).find((row: any) => row.id === qa.id), qa);
+    assert.equal((await auditOf(qa.id)).length, 1, 'a refusal leaves no update in the audit');
+    const update = await card({ relation: 'deployments', add: [{ deployment_id: qa.id, notes: 'Recette' }] });
+    assert.deepEqual(changed(update), { notes: [null, 'Recette'] });
     assert.equal((await approve(update)).status, 'executed');
-    const test = (await rows(seed.appId)).find((row: any) => row.id === qa.id);
-    assert.equal(test.environment, 'test');
-    assert.equal(test.notes, 'Recette');
+    const edited = (await rows(seed.appId)).find((row: any) => row.id === qa.id);
+    assert.equal(edited.environment, 'qa');
+    assert.equal(edited.notes, 'Recette');
     const [, updated] = await auditOf(qa.id);
     assert.equal(updated.action, 'update');
     assert.equal(updated.before_json.environment, 'qa');
-    assert.equal(updated.after_json.environment, 'test');
+    assert.equal(updated.after_json.environment, 'qa');
+    assert.equal(updated.after_json.notes, 'Recette');
     assert.equal(updated.source_ref, update.preview_id);
-    console.log('  change: environment and notes, audited by the card: OK');
+    console.log('  change: environment locked, notes audited by the card: OK');
 
-    // The service's refusals reach the card: an environment already taken, created or changed to.
-    for (const add of [{ environment: 'prod' }, { deployment_id: qa.id, environment: 'prod' }]) {
-      const error = await refusal(() => card({ relation: 'deployments', add: [add] }));
-      assert.match(error.message, /Environment "prod" already exists/, JSON.stringify(add));
-    }
+    const duplicate = await refusal(() => card({ relation: 'deployments', add: [{ environment: 'prod' }] }));
+    assert.match(duplicate.message, /Environment "prod" already exists/);
     assert.equal((await rows(seed.appId)).length, 2, 'nothing written');
     // The Member level on applications, as the screen's routes.
     const denied = await refusal(() => card({ relation: 'deployments', add: [{ environment: 'dev' }] }, seed.reader));
@@ -186,7 +190,7 @@ async function main() {
     const remove = await card({ relation: 'deployments', remove: [{ deployment_id: qa.id }] });
     // Only the deletion: no field of the deployment emptied one by one.
     assert.deepEqual(Object.keys(remove.changes), ['deployments_deleted_direct'], JSON.stringify(remove.changes));
-    assert.deepEqual(changed(remove).deployments_deleted_direct, ['Test', null]);
+    assert.deepEqual(changed(remove).deployments_deleted_direct, ['QA', null]);
     assert.equal((await approve(remove)).status, 'executed');
     assert.ok(!(await rows(seed.appId)).some((row: any) => row.id === qa.id), 'the deployment is deleted');
     const deleted = (await auditOf(qa.id)).at(-1);

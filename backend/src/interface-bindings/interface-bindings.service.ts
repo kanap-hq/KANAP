@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
 import { takenRefusal } from '../common/duplicate-name';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Raw, Repository } from 'typeorm';
@@ -18,11 +19,11 @@ import { Connection } from '../connections/connection.entity';
 import { assertBindingInRule, bindingDeploymentChoices, lockBindingWrite, readRuleWorld, type BindingDeploymentChoices, type BindingRulePath } from './binding-rule';
 import { readEffectiveBindings, readEffectiveLegs, type EffectiveBinding } from '../interfaces/interface-usage-read';
 import { definitionCellBlockers } from './interface-sharing-rule';
-import type { PathBinding } from './interface-path-rule';
+import { PATH_MESSAGES, refusalKeys, relayConflicts, type PathBinding, type RelayStep } from './interface-path-rule';
 import { assertInterfaceUsageReader, usageResponse, type InterfaceDetailOptions, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { readLegDeploymentChoices, type LegDeploymentContext } from './leg-deployment-choices';
 import { connectionLinkUsagesSql, readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
-import { resolveSingleInterfaceInstance, type lockInterfaceInstances } from '../interfaces/interface-instance-write';
+import type { lockInterfaceInstances } from '../interfaces/interface-instance-write';
 import { connectionLinkEntries, readConnectionLinks, writeConnectionLinkEffects } from './connection-link-effects';
 
 export type BindingLifecycle = string;
@@ -108,24 +109,46 @@ export const bindingShared = () =>
   interfaceBadRequest('INTERFACE_BINDING_SHARED', 'This binding uses a shared configuration. Change the configuration instead.');
 
 /**
- * The instance rule I3 reads for a binding written into `group` (`assertBindingInRule`): `held`, the one it
- * stays in, else the single one of that attachment, else a new one (no restriction). With several, 409
- * `INTERFACE_INSTANCE_CHOICE_REQUIRED`, as the write itself would answer.
+ * A legacy write names an attachment, not an instance. Never infer a choice from a free cell:
+ * with several instances even the last free one needs an explicit choice. All occupied is a collision.
  */
 async function rulePath(
-  parents: Awaited<ReturnType<typeof lockInterfaceInstances>>, group: { interface_id: string; environment: string }, held?: string | null,
+  mg: EntityManager, parents: Awaited<ReturnType<typeof lockInterfaceInstances>>, tenantId: string, userId: string | null,
+  interfaceId: string, legId: string, environment: string | null,
 ): Promise<BindingRulePath> {
-  if (held) return { interface_instance_id: held };
-  const ids = parents.candidates(group);
-  if (ids.length > 1) await resolveSingleInterfaceInstance(parents, group);
-  return ids.length ? { interface_instance_id: ids[0] } : { restriction: [] };
+  const candidates = parents.candidates(interfaceId, environment);
+  const held: { id: string }[] = await mg.query(
+    `SELECT interface_instance_id AS id FROM interface_bindings
+      WHERE tenant_id = $1 AND interface_id = $2 AND interface_leg_id = $3 AND ($4::text IS NULL OR environment = $4)`,
+    [tenantId, interfaceId, legId, environment],
+  );
+  const taken = new Set(held.map((row) => row.id));
+  const free = candidates.filter((row) => !taken.has(row.id));
+  if (environment && taken.size && !free.length) throw bindingTaken(environment);
+  if (!environment || candidates.length > 1) {
+    const restricted = userId && await resolveBusinessContributorScopeForUser({ manager: mg, userId, tenantId }, 'applications');
+    throw new ConflictException({
+      code: 'INTERFACE_INSTANCE_CHOICE_REQUIRED',
+      message: environment ? 'Several flows of this interface use this environment. Choose the flow.'
+        : 'The deployments use different environments. Choose the flow.',
+      params: environment ? { environment } : {},
+      interface_instances: restricted ? [] : free,
+    });
+  }
+  return free.length ? { interface_instance_id: free[0].id } : { restriction: [] };
+}
+
+function checkEnvironment(payload: Record<string, unknown>, environment: string) {
+  if (payload.environment !== undefined && String(payload.environment).trim().toLowerCase() !== environment) {
+    throw interfaceBadRequest('INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS', 'The environment does not match the flow.', { environment });
+  }
 }
 
 /** 409 `INTERFACE_BINDING_PREVIEW_REQUIRED`: other deployments for a cell between environments. */
 const previewRequired = () =>
   applicationConflict('INTERFACE_BINDING_PREVIEW_REQUIRED', 'This change crosses environments. Preview it before applying it.', {});
 
-/** A binding the leg already has in this environment (one binding per leg and environment). */
+/** No instance of this attachment has a free cell on the leg. */
 function bindingTaken(environment: string) {
   return takenRefusal(HttpStatus.BAD_REQUEST, 'Binding already exists for this leg and environment', {
     code: 'INTERFACE_BINDING_TAKEN', params: { environment },
@@ -344,26 +367,15 @@ export class InterfaceBindingsService {
     const { sourceDeployment, targetDeployment } = await this.deployments(
       payload.source_instance_id, payload.target_instance_id, tenantId, mg,
     );
-    if (sourceDeployment.environment !== targetDeployment.environment) {
-      throw new BadRequestException('Source and target instances must share the same environment');
-    }
     await this.validateInstanceAlignment(targetInterface, leg, sourceDeployment, targetDeployment, mg);
-    // A leg holds one binding per environment: a taken one is refused as such, before rule I3.
     const environment = sourceDeployment.environment;
-    const duplicate = await repo.findOne({
-      where: {
-        tenant_id: tenantId,
-        interface_leg_id: leg.id,
-        environment,
-      } as any,
-    });
-    if (duplicate) {
-      throw bindingTaken(environment);
-    }
+    const mixed = environment !== targetDeployment.environment;
+    if (!mixed) checkEnvironment(payload, environment);
+    const path = await rulePath(mg, parents, tenantId, userId, targetInterface.id, leg.id, mixed ? null : environment);
     await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
       source_instance_id: sourceDeployment.id, target_instance_id: targetDeployment.id, environment,
-    }, await rulePath(parents, { interface_id: interfaceId, environment }));
-    await this.assertDefinitionCell(mg, targetInterface, leg, { id: 'new', interface_leg_id: leg.id, source: sourceDeployment, target: targetDeployment });
+    }, path);
+    await this.assertPathCell(mg, targetInterface, leg, 'interface_instance_id' in path ? path.interface_instance_id : undefined, { id: 'new', interface_leg_id: leg.id, source: sourceDeployment, target: targetDeployment });
 
     const binding = repo.create({
       tenant_id: tenantId,
@@ -384,7 +396,7 @@ export class InterfaceBindingsService {
         ? (await this.ensureIntegrationTool(payload.integration_tool_application_id, tenantId, mg)).id
         : null,
     });
-    binding.interface_instance_id = await resolveSingleInterfaceInstance(parents, binding);
+    [binding.interface_instance_id] = await parents.resolve([binding]);
     const saved = await repo.save(binding);
     await this.audit.log(
       { table: 'interface_bindings', recordId: saved.id, action: 'create', before: null, after: saved, userId, ...opts?.audit },
@@ -407,8 +419,9 @@ export class InterfaceBindingsService {
     if (!tenantId) throw new BadRequestException('Tenant context is required');
 
     const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, mg);
-    const { existing, parents } = await this.lockExisting(mg, bindingId, payload);
+    const { existing } = await this.lockExisting(mg, bindingId, payload);
     if (existing.tenant_id !== tenantId) throw new NotFoundException('Binding not found');
+    checkEnvironment(payload, existing.environment);
     // A shared binding takes its values from its configuration: only a PATCH that changes nothing goes on.
     const shared = !!existing.shared_config_id;
     if (shared) await assertSharedConfigurationKept(mg, existing, payload, settings);
@@ -421,7 +434,6 @@ export class InterfaceBindingsService {
         payload.target_instance_id ?? existing.target_instance_id, tenantId, mg,
       );
       // Rule I3 when the binding names other deployments; a binding kept on its deployments stays as it is.
-      // A taken environment is refused as such, before the rule (as on a creation).
       const movesDeployments = sourceDeployment.id !== existing.source_instance_id || targetDeployment.id !== existing.target_instance_id;
       // A cell between environments (an end outside its instance's attachment) stays in its instance: its values
       // change here, its deployments only through a preview, once the roles are checked. A homogeneous cell keeps
@@ -435,32 +447,16 @@ export class InterfaceBindingsService {
         }
       }
       await this.validateInstanceAlignment(targetInterface, leg, sourceDeployment, targetDeployment, mg);
-      if (crossEnvironment) throw previewRequired();
-
-      const nextEnvironment = movesDeployments ? sourceDeployment.environment : existing.environment;
-      if (nextEnvironment !== existing.environment) {
-        const duplicate = await repo.findOne({
-          where: {
-            tenant_id: tenantId,
-            interface_leg_id: existing.interface_leg_id,
-            environment: nextEnvironment,
-          } as any,
-        });
-        if (duplicate && duplicate.id !== existing.id) {
-          throw bindingTaken(nextEnvironment);
-        }
-      }
       if (movesDeployments) {
+        if (crossEnvironment || sourceDeployment.environment !== existing.environment) throw previewRequired();
         await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
-          source_instance_id: sourceDeployment.id, target_instance_id: targetDeployment.id, environment: nextEnvironment,
-        }, await rulePath(parents, { interface_id: existing.interface_id, environment: nextEnvironment },
-          nextEnvironment === existing.environment ? existing.interface_instance_id : null));
-        await this.assertDefinitionCell(mg, targetInterface, leg, { id: existing.id, interface_leg_id: leg.id, source: sourceDeployment, target: targetDeployment });
+          source_instance_id: sourceDeployment.id, target_instance_id: targetDeployment.id, environment: existing.environment,
+        }, { interface_instance_id: existing.interface_instance_id });
+        await this.assertPathCell(mg, targetInterface, leg, existing.interface_instance_id, { id: existing.id, interface_leg_id: leg.id, source: sourceDeployment, target: targetDeployment });
       }
 
       existing.source_instance_id = sourceDeployment.id;
       existing.target_instance_id = targetDeployment.id;
-      existing.environment = nextEnvironment;
     }
 
     // The private columns of a shared binding stay empty: its values were checked unchanged above.
@@ -495,16 +491,12 @@ export class InterfaceBindingsService {
           : null;
       }
     }
-    if (existing.environment !== before.environment) {
-      existing.interface_instance_id = await resolveSingleInterfaceInstance(parents, existing);
-    }
     existing.updated_at = new Date();
     const saved = await repo.save(existing);
     await this.audit.log(
       { table: 'interface_bindings', recordId: saved.id, action: 'update', before, after: saved, userId, ...opts?.audit },
       { manager: mg },
     );
-    await parents.cleanup(userId, 'binding_moved', opts?.audit);
     return bindingResponse(saved);
   }
 
@@ -718,12 +710,29 @@ export class InterfaceBindingsService {
     return { deleted: true };
   }
 
-  /** A binding written on a leg that uses a shared definition follows it, as the interface commands require; a private leg reads nothing more. */
-  private async assertDefinitionCell(mg: EntityManager, intf: InterfaceEntity, leg: InterfaceLeg, cell: PathBinding) {
-    if (!leg.shared_leg_id) return;
-    // Only the cell rule is read: the INT's middlewares are not needed.
-    const [blocker] = definitionCellBlockers({ ...intf, middleware_application_ids: [] }, await readEffectiveLegs(mg, intf.tenant_id, [intf.id]), [cell]);
-    if (blocker) throw interfaceBadRequest(blocker.code, blocker.message, blocker.params);
+  /** The caller holds the interface and its flows. Neighbours in other flows have no bearing on this cell. */
+  private async assertPathCell(mg: EntityManager, intf: InterfaceEntity, leg: InterfaceLeg, instanceId: string | undefined, cell: PathBinding) {
+    if (leg.shared_leg_id) {
+      const [blocker] = definitionCellBlockers({ ...intf, middleware_application_ids: [] }, await readEffectiveLegs(mg, intf.tenant_id, [intf.id]), [cell]);
+      if (blocker) throw interfaceBadRequest(blocker.code, blocker.message, blocker.params);
+    }
+    if (!instanceId || leg.leg_type === 'direct') return;
+    const rows: { id: string; leg_type: string; source_instance_id: string; target_instance_id: string }[] = await mg.query(
+      `SELECT b.id, l.leg_type, b.source_instance_id, b.target_instance_id
+         FROM interface_bindings b
+         JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.interface_id = b.interface_id AND l.id = b.interface_leg_id
+        WHERE b.tenant_id = $1 AND b.interface_id = $2 AND b.interface_instance_id = $3`,
+      [intf.tenant_id, intf.id, instanceId],
+    );
+    const steps = new Map<string, RelayStep>(rows.map((row) => [row.leg_type, {
+      id: row.id, source: { id: row.source_instance_id }, target: { id: row.target_instance_id },
+    }]));
+    // An existing discrepancy on an unchanged end may be repaired independently.
+    const before = new Set(relayConflicts(steps).map(refusalKeys({ bindings: [...steps.values()] })));
+    steps.set(leg.leg_type, cell);
+    const key = refusalKeys({ bindings: [...steps.values()] });
+    const conflict = relayConflicts(steps).find((item) => !before.has(key(item)));
+    if (conflict) throw interfaceBadRequest(conflict.code, PATH_MESSAGES[conflict.code]);
   }
 
   /** The deployments of the leg's roles. The environments are each caller's: a creation requires one, a PATCH keeps the cell's. */

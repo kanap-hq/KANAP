@@ -20,7 +20,7 @@ import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mutation-support.service';
 import { readSharedConfigUsages } from '../ai-delete-mutation-support.service';
 import {
-  applyInterfaceChange, assertInterfaceTargetModel, canNameInterfaceConnections, assertNoUnparentedBinding, interfaceChangeReader, interfaceReferenceOrder, pickAttachmentInstance, previewInterfaceChange,
+  applyInterfaceChange, canNameInterfaceConnections, interfaceChangeReader, interfaceReferenceOrder, pickAttachmentInstance, previewInterfaceChange,
   readAttachmentTitles, readCardDeployments, readInstanceFacts, readRightInterfaceCard, readRiskModeReturns, resolveInterfaceDeployments, staleInterfaceCard,
   type ResolvedDeployment,
 } from '../ai-interface-change';
@@ -136,7 +136,6 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
   }
 
   async prepareCreatePreview(context: AiExecutionContextWithManager, input: Input): Promise<AiPreparedMutationPreview> {
-    assertInterfaceTargetModel();
     // The author as the commands check it (applications member, no restricted contributor), before any name is read.
     const reader = await interfaceChangeReader(this.policy, context);
     await assertInterfaceWriter(context.manager, reader);
@@ -148,7 +147,6 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     };
     const { manager, tenantId } = context;
     const intf = await this.records.resolveRecordReference(context, 'interfaces', input.interface);
-    await assertNoUnparentedBinding(context, intf.id, true);
     const legs = (await readEffectiveLegs(manager, tenantId, [intf.id])).filter((row) => row.leg_type === input.leg);
     if (legs.length !== 1) throw new BadRequestException(legs.length ? `${intf.label} has ${legs.length} ${input.leg} legs: share them ${SCREEN}` : `${intf.label} has no ${input.leg} leg.`);
     const leg = legs[0];
@@ -398,6 +396,16 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     };
   }
 
+  interfaceCardReads(preview: AiMutationPreview) {
+    const { facts } = preview.current_values?.card as Card;
+    const ends = [facts.config?.source, facts.config?.target, ...(facts.differences ?? []).flatMap((row) => [row.before, row.after])
+      .map((value) => (value && 'end' in value ? value.end : null)), ...(facts.leaving ?? []).flatMap((row) => [row.source, row.target])];
+    const companies = ends.some((end) => !!end && !end.alone && (end.shared || !!end.companies?.length));
+    const connections = [facts.links?.removed, facts.links?.serve, facts.copied].some((row) => !!row?.names?.length)
+      || facts.leaving?.some((row) => !!row.links.names?.length);
+    return { applications: true, companies, infrastructure: connections };
+  }
+
   presentPreview(preview: AiMutationPreview, language: AiWriteLanguage = 'en'): AiMutationPreviewPresentation {
     const card = preview.current_values?.card as Card;
     const refusal = preview.current_values?.interface_change_refusal as StoredRefusal | undefined;
@@ -441,8 +449,6 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
   }
 
   async executePreview(context: AiExecutionContextWithManager, preview: AiMutationPreview): Promise<void> {
-    // Read again at the approval: the switch may be off, or the right gone, since the card.
-    assertInterfaceTargetModel();
     await applyInterfaceChange(this.changes, this.policy, context, preview, (reader) => this.assertCardHolds(context, reader, preview));
   }
 
@@ -458,17 +464,12 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     // The command stored is the card's (its ids), whatever wrote it.
     if (stable(command) !== stable(commandOf(card))) throw staleInterfaceCard();
     const fresh = await this.changes.preview({ command }, reader, { manager: context.manager }) as InterfaceSharingChangePreview;
-    await assertNoUnparentedBinding(context, card.interface_id, false);
     if (card.action === 'promote_binding') {
       const current = await this.records.resolveRecordReference(context, 'interfaces', card.interface_id);
       if (current.label !== card.interface_title || current.id !== preview.target_entity_id) throw staleInterfaceCard();
     }
     const { facts, rights } = card;
-    const ends = [facts.config?.source, facts.config?.target, ...(facts.differences ?? []).flatMap((row) => [row.before, row.after])
-      .map((value) => (value && 'end' in value ? value.end : null)), ...(facts.leaving ?? []).flatMap((row) => [row.source, row.target])];
-    const companies = ends.some((end) => !!end && !end.alone && !!end.companies?.length);
-    const connections = [facts.links?.removed, facts.links?.serve, facts.copied].some((row) => !!row?.names?.length)
-      || facts.leaving?.some((row) => !!row.links.names?.length);
+    const { companies, infrastructure: connections } = this.interfaceCardReads(preview);
     if ((companies && !await this.policy.canReadEntityType(context, 'companies', context.manager))
         || (connections && !await canNameInterfaceConnections(this.policy, context))) throw readRightInterfaceCard();
     if (stable(await this.facts(context, card, fresh, rights)) !== stable(facts)) throw staleInterfaceCard();

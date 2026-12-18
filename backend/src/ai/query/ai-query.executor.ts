@@ -1849,7 +1849,7 @@ export class AiQueryExecutor {
       const found = await listAiWorkingDayCalendars(services, {}, opts, true);
       rows = found.items.map((row) => ({ code: row.code, name: row.name, item: this.mapWorkingDayCalendar(row) }));
     } else if (entityType === 'interface_shared_legs') {
-      // A half-interface by its name, with the target model on only (`AiEntityService.searchAll`): one bounded statement, no count.
+      // A half-interface by its name (`AiEntityService.searchAll`): one bounded statement, no count.
       return { ...await searchAiSharedLegs(await aiSharedLegOpts(context, this.policy), words, rest, limit), named };
     } else if (entityType === 'contributors') {
       const { services, opts } = await this.contributorServices(context, checked);
@@ -2056,23 +2056,17 @@ export class AiQueryExecutor {
   /**
    * With the list's `registry`, the companies it withholds are null (`RIGHT_GATED_FIELDS`); the detail
    * sets them null itself (`interfaceCompaniesRead`): never read as "none".
-   * With `environments` (a list of the target model), the counters of the kept instances replace the binding
+   * With `environments`, the counters of the kept instances replace the binding
    * counts, which read every binding whatever the selection and take a binding's attachment for its environment.
    */
-  private mapInterface(row: any, registry?: AiEntityFilterRegistry, environments?: Map<string, string[]>): AiEntitySummaryDto {
-    const counts: AiEntityMetadata = environments
-      ? {
-        interface_instance_count: numericScalar(row.interface_instance_count),
-        environment_count: numericScalar(row.environment_count),
-        interface_instance_environments: scalar((environments.get(row.id) ?? []).join(', ')),
-        usage_count: numericScalar(row.usage_count),
-        shared_leg_count: numericScalar(row.shared_leg_count),
-      }
-      : {
-        bindings_count: numericScalar(row.bindings_count),
-        environment_coverage: numericScalar(row.environment_coverage),
-        binding_environments: scalar(Array.isArray(row.binding_environments) ? row.binding_environments.join(', ') : null),
-      };
+  private mapInterface(row: any, registry: AiEntityFilterRegistry | undefined, environments: Map<string, string[]>): AiEntitySummaryDto {
+    const counts: AiEntityMetadata = {
+      interface_instance_count: numericScalar(row.interface_instance_count),
+      environment_count: numericScalar(row.environment_count),
+      interface_instance_environments: scalar((environments.get(row.id) ?? []).join(', ')),
+      usage_count: numericScalar(row.usage_count),
+      shared_leg_count: numericScalar(row.shared_leg_count),
+    };
     const names = (field: string) => ((registry && !registry.fields[field]) || !Array.isArray(row[field])
       ? null
       : scalar(row[field].map((item: any) => (typeof item === 'string' ? item : item?.name)).filter(Boolean).join(', ')));
@@ -2126,7 +2120,7 @@ export class AiQueryExecutor {
         contains_pii: row.effective_contains_pii == null ? null : Boolean(row.effective_contains_pii),
         risk_mode: scalar(row.risk_mode),
         derived_interface_count: numericScalar(row.derived_interface_count),
-        // The target model: the four counts of the connection page, read with the person's reader (null when withheld).
+        // The four counts of the connection page, read with the person's reader (null when withheld).
         ...aiConnectionCounts(row),
       },
     });
@@ -3242,22 +3236,20 @@ export class AiQueryExecutor {
     }
 
     if (input.entity_type === 'interfaces') {
-      // The target model reads the person's instances (`interfaceInstanceSelection`); off, today's list.
+      // Read the person's instances using the requested selection.
       const target = await aiInterfaceTargetRead(context, this.policy, scoped.query.filters);
-      const listQuery = target ? { ...scoped.query, filters: target.filters } : scoped.query;
-      if (target && !Object.keys(target.filters).length) delete listQuery.filters;
-      const result = await this.interfaces.list(listQuery, target?.options ?? { manager: context.manager });
+      const listQuery: typeof scoped.query = { ...scoped.query, filters: target.filters };
+      if (!Object.keys(target.filters).length) delete listQuery.filters;
+      const result = await this.interfaces.list(listQuery, target.options);
       const resultPage = result.page ?? page;
       const resultLimit = result.limit ?? limit;
       const returned = Array.isArray(result.items) ? result.items.length : 0;
       const truncated = (result.total ?? 0) > ((resultPage - 1) * resultLimit + returned);
-      const environments = target
-        ? await readKeptInstanceEnvironments(context.manager, context.tenantId, target.options.interfaceInstanceSelection,
-          (result.items || []).map((row: any) => row.id))
-        : undefined;
+      const environments = await readKeptInstanceEnvironments(context.manager, context.tenantId, target.options.interfaceInstanceSelection,
+        (result.items || []).map((row: any) => row.id));
       return {
-        ...(target ? { interface_instance_note: AI_INTERFACE_LIST_NOTE } : {}),
-        ...(target?.half_interface_note ? { half_interface_note: target.half_interface_note } : {}),
+        interface_instance_note: AI_INTERFACE_LIST_NOTE,
+        ...(target.half_interface_note ? { half_interface_note: target.half_interface_note } : {}),
         items: (result.items || []).map((row: any) => this.mapInterface(row, registry, environments)),
         total: result.total ?? 0,
         page: resultPage,
@@ -3273,9 +3265,7 @@ export class AiQueryExecutor {
 
     if (input.entity_type === 'connections') {
       const usageReader = await aiInterfaceDetailReader(context, this.policy);
-      const result: { items?: any[]; total?: number; page?: number; limit?: number } = usageReader
-        ? await this.connections.list(context.tenantId, scoped.query, { manager: context.manager, usageReader })
-        : await this.connections.list(context.tenantId, scoped.query, { manager: context.manager });
+      const result: { items?: any[]; total?: number; page?: number; limit?: number } = await this.connections.list(context.tenantId, scoped.query, { manager: context.manager, usageReader });
       const countsWithheld = (result.items ?? []).some((row) => row.derived_counts_withheld === true);
       const resultPage = result.page ?? page;
       const resultLimit = result.limit ?? limit;
@@ -4234,9 +4224,8 @@ export class AiQueryExecutor {
       // The deprecated column defaults to prod on every application. The deployments keep their own environment.
       delete row.environment;
       const audience = await this.applicationAudienceRead(context, row);
-      // The target model: its interfaces by real deployment, as its Interfaces tab reads them with the person's reader.
+      // Its interfaces by real deployment, as its Interfaces tab reads them with the person's reader.
       const usageReader = await aiInterfaceDetailReader(context, this.policy);
-      if (!usageReader) return { ...this.toDetailResult(this.mapApplication(row), row), ...audience };
       const interfaces = await aiApplicationInterfaces(context.manager, usageReader, row.id, {
         restricted: !!accessScope,
         // The companies read as its deployments' (`applicationAudienceRead`), not probed again.
@@ -4407,18 +4396,17 @@ export class AiQueryExecutor {
     }
 
     if (entityType === 'interfaces') {
-      // With the target model on, the instances read with the person's rights replace the coverage by attachment.
+      // The instances read with the person's rights replace the coverage by attachment.
       const usageReader = await aiInterfaceDetailReader(context, this.policy);
       const row = await this.interfaces.get(
         entityId,
-        { include: `relations,legs,attachments,middleware_applications,${usageReader ? 'instances' : 'environment_coverage'}` },
-        { manager: context.manager, ...(usageReader ? { usageReader } : {}) },
+        { include: 'relations,legs,attachments,middleware_applications,instances' },
+        { manager: context.manager, usageReader },
       );
       const interfaceCompanies = row.effective_companies ?? [];
       const companies = await this.interfaceCompaniesRead(context, row);
       // A direct route can retain old associations for editing. Report only the active route.
       const detail = row.integration_route_type === 'direct' ? { ...row, middleware_application_ids: [] } : row;
-      if (!usageReader) return { ...this.toDetailResult(this.mapInterface(row), detail), ...companies };
       // `companies` is null for a person who does not read them.
       const environments = new Map([[row.id, [...new Set<string>((row.instances ?? []).map((instance: any) => instance.environment))]]]);
       // The answer around the instances, as rendered, which their lists may not push past the MCP server's limit.
@@ -4434,11 +4422,7 @@ export class AiQueryExecutor {
 
     if (entityType === 'connections') {
       const usageReader = await aiInterfaceDetailReader(context, this.policy);
-      if (!usageReader) {
-        const row = await this.connections.get(entityId, context.tenantId, { manager: context.manager, includeLegs: true });
-        return this.toDetailResult(this.mapConnection(row), row);
-      }
-      // The target model: the four counts and the interface links by usage, as the connection page reads them.
+      // The four counts and the interface links by usage, as the connection page reads them.
       const row = await this.connections.get(entityId, context.tenantId, { manager: context.manager, includeLegs: true, usageReader });
       const counts = row.derived_counts_withheld ? [AI_CONNECTION_COUNTS_WITHHELD] : [];
       const links = await aiConnectionInterfaceLinks(this.connections, context.manager, usageReader, row.id, {

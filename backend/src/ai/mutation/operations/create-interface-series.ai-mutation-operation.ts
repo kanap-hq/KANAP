@@ -26,7 +26,7 @@ import {
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mutation-support.service';
 import {
-  applyInterfaceChange, assertInterfaceTargetModel, companiesRightRequired, instanceNameKey, interfaceBlockerSentence, interfaceChangeReader,
+  applyInterfaceChange, companiesRightRequired, instanceNameKey, interfaceBlockerSentence, interfaceChangeReader,
   interfaceRefusalKind, pickAttachmentInstance, previewInterfaceChange, readRightInterfaceCard, staleInterfaceCard,
 } from '../ai-interface-change';
 import { readInterfaceInstanceTitles } from '../ai-interface-instance-titles';
@@ -125,7 +125,6 @@ export class CreateInterfaceSeriesAiMutationOperation implements AiMutationOpera
   }
 
   async prepareCreatePreview(context: AiExecutionContextWithManager, input: Input): Promise<AiPreparedMutationPreview> {
-    assertInterfaceTargetModel();
     // The author as the command checks it (applications member, no restricted contributor), before any name is read.
     const reader = await interfaceChangeReader(this.policy, context);
     await assertInterfaceWriter(context.manager, reader);
@@ -334,6 +333,11 @@ export class CreateInterfaceSeriesAiMutationOperation implements AiMutationOpera
     };
   }
 
+  interfaceCardReads() {
+    // The series names interfaces and applications. It displays no company or connection names.
+    return { applications: true };
+  }
+
   presentPreview(preview: AiMutationPreview, language: AiWriteLanguage = 'en'): AiMutationPreviewPresentation {
     const card = preview.current_values?.card as Card;
     const refusal = preview.current_values?.interface_change_refusal as StoredRefusal | undefined;
@@ -379,8 +383,6 @@ export class CreateInterfaceSeriesAiMutationOperation implements AiMutationOpera
   }
 
   async executePreview(context: AiExecutionContextWithManager, preview: AiMutationPreview): Promise<void> {
-    // Read again at the approval: the switch may be off, or the right gone, since the card.
-    assertInterfaceTargetModel();
     // The card is the series' idempotency key. The command's own lock of the key comes first: a second approval waits for the first,
     // then finds its entry, and the command answers the first result again, written once.
     const key = preview.id.toLowerCase();

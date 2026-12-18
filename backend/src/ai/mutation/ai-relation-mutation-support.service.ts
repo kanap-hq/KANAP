@@ -2243,7 +2243,7 @@ export class AiRelationMutationSupportService {
     try {
       stored = await this.writeDeployment(context, applicationId, change, null, removalFingerprint);
     } catch (error) {
-      // A move of interface instances only a preview makes (IF-D06): a plain refusal, switch on only.
+      // Deployment environment changes require their own preview.
       throw deploymentEnvironmentRefusal(error) ?? error;
     } finally {
       await context.manager.query('ROLLBACK TO SAVEPOINT ai_deployment_rehearsal');

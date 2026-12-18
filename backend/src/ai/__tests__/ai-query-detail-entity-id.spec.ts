@@ -14,7 +14,13 @@ function createExecutor(options: {
   applications?: Record<string, unknown>;
 } = {}) {
   const services: any[] = Array.from({ length: 23 }, () => ({}));
-  if (options.applications) services[4] = options.applications;
+  if (options.applications) {
+    services[4] = options.applications;
+    services[23] = {
+      canReadEntityType: async (_context: unknown, entity: string) => entity === 'applications',
+      effectiveAccess: async () => ({ isAdmin: false, permissions: { applications: 'reader' } }),
+    };
+  }
   services[6] = options.contracts ?? {};
   services[10] = options.knowledge ?? {};
   const executor = new (AiQueryExecutor as any)(...services) as AiQueryExecutor;
@@ -245,7 +251,15 @@ async function testApplicationReadsOmitLegacyEnvironment() {
   assert.equal(deployed.metadata.environment, undefined);
   assert.equal(deployed.metadata.environments, 'qa, dev', 'the deployments keep their environments');
 
-  const detailContext = createContext(async (sql) => (sql.includes('FROM tenants') ? [{ metadata: {} }] : []));
+  const detailContext = createContext(async (sql, params) => {
+    if (sql.includes('FROM tenants')) return [{ metadata: {} }];
+    if (sql.includes('app_current_tenant() AS tenant_id')) return [{ tenant_id: detailContext.tenantId }];
+    if (sql.startsWith('SELECT 1 FROM applications WHERE tenant_id')) {
+      assert.equal(params?.[0], detailContext.tenantId);
+      return [{ exists: true }];
+    }
+    return [];
+  });
   const bareId = randomUUID();
   const bareDetail = await createExecutor({
     applications: applicationDetailRow({

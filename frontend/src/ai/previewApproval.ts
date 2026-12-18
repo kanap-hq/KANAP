@@ -1,18 +1,18 @@
 import type { AiMutationPreview } from './aiTypes';
 
-/**
- * A card the person can approve: pending, and not an import whose check refuses the file or finds
- * nothing to import (the server refuses it alone, and leaves it out of a batch). "Approve all" takes
- * these cards only.
- */
-/** A card the person can reject: any pending card, a refused import included. "Reject all" takes these cards. */
-export function isRejectable(preview: AiMutationPreview): boolean {
-  return preview.status === 'pending';
+/** A pending card can become read-only when the person loses access to the records it names. */
+export function offersAction(preview: AiMutationPreview, action: AiMutationPreview['actions'][number]): boolean {
+  return preview.status === 'pending' && preview.requires_confirmation && preview.actions.includes(action);
 }
 
+/** A refused import can still be rejected, including with "Reject all". */
+export function isRejectable(preview: AiMutationPreview): boolean {
+  return offersAction(preview, 'reject');
+}
+
+/** "Approve all" also skips failed checks, empty imports and bulk edits with no remaining changes. */
 export function isApprovable(preview: AiMutationPreview): boolean {
   const validation = preview.import_mapping?.validation;
-  // A change in bulk whose records are all left out: nothing to approve (the server refuses it too).
   if (preview.bulk_edit && preview.bulk_edit.kept === 0) return false;
-  return preview.status === 'pending' && validation?.ok !== false && validation?.nothing_to_import !== true;
+  return offersAction(preview, 'approve') && validation?.ok !== false && validation?.nothing_to_import !== true;
 }

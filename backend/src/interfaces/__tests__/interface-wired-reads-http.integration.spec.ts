@@ -41,7 +41,6 @@ import { AssetImpactService } from '../../assets/services/asset-impact.service';
 import { AssetRelationsTabService } from '../../assets/asset-relations-tab.service';
 import { AppAssetAssignmentsController } from '../../app-asset-assignments/app-asset-assignments.controller';
 import { AppAssetAssignmentsService } from '../../app-asset-assignments/app-asset-assignments.service';
-import { Features } from '../../config/features';
 import { ConnectionsController } from '../../connections/connections.controller';
 import { Connection } from '../../connections/connection.entity';
 import { ConnectionLeg } from '../../connections/connection-leg.entity';
@@ -97,8 +96,8 @@ import { seedConnection, seedConnectionLink } from './interface-seed-helpers';
 
 // The eight reads IF07a wires to the usage projection, over HTTP with the real guards and pipeline:
 // `/interfaces` and `/ids`, `/connections`, `/ids`, `/map`, `/:id`, `/:id/interface-link-options`, and
-// `/applications/:id/map-summary`. Closed, or open without `view`: today's answer, byte for byte, whatever
-// the new parameters. Open with `view=usages`: the usage projection on the shapes the commands write
+// `/applications/:id/map-summary`. Without `view`, the default projection ignores usage parameters.
+// With `view=usages`, the usage projection on the shapes the commands write
 // (two instances of one attachment, a shared leg, an instance restricted to a company), the same
 // selection on the list and its ids, each profile served as without the view with only the other module
 // withheld, another workspace's ids read as unknown ones, a number of queries that does not grow with the
@@ -221,12 +220,6 @@ const refused = async (path: string, person: Person, status: number, code: strin
   if (field) assert.equal(body.params?.field, field, `GET ${path}`);
 };
 
-async function withTargetModel<T>(enabled: boolean, run: () => Promise<T>): Promise<T> {
-  const before = Features.INTERFACE_TARGET_MODEL;
-  Features.INTERFACE_TARGET_MODEL = enabled;
-  try { return await run(); } finally { Features.INTERFACE_TARGET_MODEL = before; }
-}
-
 async function confirmed(body: Record<string, unknown>): Promise<any> {
   const preview = await call('POST', '/interfaces/changes/preview', w.member, { command: body });
   assert.equal(preview.status, 200, preview.text);
@@ -323,14 +316,10 @@ function wiredReads(): Array<[string, string]> {
   ].map((path) => [path, extra]);
 }
 
-/** Closed: today's answer whatever the parameters; open without `view`, the same bytes. */
 async function sameAsToday() {
   for (const [path, extra] of wiredReads()) {
     const today = (await answer(path)).text;
-    assert.equal((await answer(`${path}?${extra}`)).text, today, `${path} closed, with the new parameters`);
-    assert.equal((await answer(`${path}?view=anything&app_instance_id=hub`)).text, today, `${path} closed, another view`);
-    const open = await withTargetModel(true, async () => [(await answer(path)).text, (await answer(`${path}?${extra.replace('view=usages&', '')}`)).text]);
-    assert.deepEqual(open, [today, today], `${path} open without view`);
+    assert.equal((await answer(`${path}?${extra.replace('view=usages&', '')}`)).text, today, `${path} without view`);
   }
 }
 
@@ -419,8 +408,7 @@ const TODAY: Record<string, string[]> = {
   ],
 };
 
-async function closed() {
-  assert.equal(Features.INTERFACE_TARGET_MODEL, false, 'off by default');
+async function defaultReads() {
   for (const [path] of wiredReads()) {
     const route = path.replace(w.connection, ':id').replace(w.hub, ':id');
     const shape = shapeOf((await answer(path)).body);
@@ -537,7 +525,7 @@ async function shapes() {
   assert.ok(!('assigned_servers_withheld' in await get(summary)));
 }
 
-// The default projection and ignored parameters obey the same limits, with the model open or closed.
+// The default projection and ignored parameters obey the same limits.
 async function historicalRights() {
   const hidden = { items: [], withheld: 'infrastructure' };
   const reverse = { items: [], withheld: 'applications' };
@@ -1453,20 +1441,20 @@ async function run() {
     await app.listen(0, '127.0.0.1');
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
     const scenarios: Array<[string, () => Promise<void>]> = [
-      ['closed: the eight reads answer as today whatever their parameters, open without view the same', closed],
-      ['open: malformed views, selections and deployment bounds', () => withTargetModel(true, malformed)],
-      ['open: the usage projection on two instances of one attachment, a shared leg, a restricted instance', () => withTargetModel(true, shapes)],
-      ['closed again on the new shapes: the same bytes as today, open without view too', sameAsToday],
-      ['open: the list, its pages and its ids as the SQL of before, for each selection and sort', () => withTargetModel(true, () => sameAsBefore(w.tenantId,
+      ['default response and permissions for the eight reads', defaultReads],
+      ['malformed views, selections and deployment bounds', malformed],
+      ['the usage projection on two instances of one attachment, a shared leg, a restricted instance', shapes],
+      ['usage parameters without a view keep the default response', sameAsToday],
+      ['the list, its pages and its ids as the SQL of before, for each selection and sort', () => sameAsBefore(w.tenantId,
         w.member, ['', 'environment=prod', 'environment=qa', 'environment=all', 'environment=qa&used_environment=prod',
           'used_environment=prod&exclude_environment=prod', `companies=${w.company}`, `companies=${w.otherCompany}`, 'cross_environment=true',
           'outside_interface_instance_environment=true', `app_instance_id=${w.hubProd}`, `application_id=${w.source}&application_role=source`],
-        ['usage_count:DESC', 'interface_instance_count:ASC', 'environment_count:DESC', 'shared_leg_count:DESC', 'name:ASC']))],
-      ['open: the reads rewritten one table at a time as their SQL of before', () => withTargetModel(true, () => rewrittenAsBefore(w.tenantId, w.member))],
-      ['open: the list filtered on a flow code as the SQL of before, on varied routes', () => withTargetModel(true, () => flowVariety(tenants[3]))],
-      ['open: the rights of each profile, another workspace', () => withTargetModel(true, rights)],
-      ['open: another workspace\'s ids read as unknown ones', () => withTargetModel(true, isolation)],
-      ['open: as many queries for 1 and 30 interfaces; at 4,000 on stale then fresh statistics and for the file of 10,000, no scan per row', () => withTargetModel(true, volume)],
+        ['usage_count:DESC', 'interface_instance_count:ASC', 'environment_count:DESC', 'shared_leg_count:DESC', 'name:ASC'])],
+      ['the reads rewritten one table at a time as their SQL of before', () => rewrittenAsBefore(w.tenantId, w.member)],
+      ['the list filtered on a flow code as the SQL of before, on varied routes', () => flowVariety(tenants[3])],
+      ['the rights of each profile, another workspace', rights],
+      ['another workspace\'s ids read as unknown ones', isolation],
+      ['as many queries for 1 and 30 interfaces; at 4,000 on stale then fresh statistics and for the file of 10,000, no scan per row', volume],
     ];
     for (const [name, scenario] of scenarios) {
       await scenario();

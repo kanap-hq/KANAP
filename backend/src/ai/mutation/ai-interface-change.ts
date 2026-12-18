@@ -3,7 +3,6 @@ import { readDeploymentDesignations, type DeploymentDesignation } from '../../ap
 import { deploymentOfCompany } from '../../app-instances/deployment-label';
 import { codedErrorOf } from '../../applications/application-rules';
 import { moduleRightRequired } from '../../auth/module-right-required';
-import { Features } from '../../config/features';
 import type { InterfaceChangeBlocker, InterfaceInstanceChangePreview } from '../../interface-bindings/interface-instance-commands.service';
 import type { PathBindingEnvironments } from '../../interface-bindings/interface-path-rule';
 import type { InterfaceChangesService } from '../../interface-changes/interface-changes.service';
@@ -14,7 +13,7 @@ import { aiDeploymentLabel, type AiDeploymentCardPieces } from '../ai-deployment
 import type { AiMutationPreview } from '../ai-mutation-preview.entity';
 import type { AiPolicyService } from '../ai-policy.service';
 import {
-  DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE, INTERFACE_CHANGE_OFF_MESSAGE, INTERFACE_CHANGE_READ_RIGHT_MESSAGE, INTERFACE_CHANGE_REFUSED_MESSAGE, INTERFACE_CHANGE_RIGHT_MESSAGE,
+  DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE, INTERFACE_CHANGE_READ_RIGHT_MESSAGE, INTERFACE_CHANGE_REFUSED_MESSAGE, INTERFACE_CHANGE_RIGHT_MESSAGE,
   INTERFACE_CHANGE_STALE_MESSAGE, INTERFACE_ROUTE_SCREEN_MESSAGE, interfaceRefusalReasonText, PREVIEW_DATA_BUSY_MESSAGE, unnamedInstanceText,
   type AiInterfaceDeleteSharing, type InterfaceRefusalKind,
 } from '../ai-write-texts';
@@ -24,20 +23,6 @@ import { readSharedConfigUsages } from './ai-delete-mutation-support.service';
 import { readInterfaceInstanceTitles } from './ai-interface-instance-titles';
 import { buildAiMutationAudit } from './ai-mutation-audit.util';
 import { AiPreviewExecutionRefusal, AiPreviewExecutionRetry } from './ai-mutation-operation.types';
-
-/**
- * The base of Kad's writes on the interface model (instances and bindings now; sharing, route and
- * series next): the commands and previews of the Environments tab (`InterfaceChangesService`), run
- * with the person's rights as a request carries them. The commands do not read
- * `INTERFACE_TARGET_MODEL`: each write checks it here, at its card and at its approval. The card
- * keeps the server's preview and its fingerprint; the approval sends that fingerprint, and a refusal
- * of the commands becomes a sentence of `ai-write-texts`, never their English or their code.
- */
-
-/** A write of the interface model while the switch is off: refused, at the card and at the approval. */
-export function assertInterfaceTargetModel(): void {
-  if (!Features.INTERFACE_TARGET_MODEL) throw new BadRequestException(INTERFACE_CHANGE_OFF_MESSAGE);
-}
 
 /** The person as the commands read their author (`assertInterfaceWriter`): the rights of the policy, the session's tenant. */
 export async function interfaceChangeReader(policy: AiPolicyService, context: AiExecutionContextWithManager): Promise<InterfaceUsageReader> {
@@ -185,19 +170,6 @@ export const interfaceRefusalKind = (code: string | null | undefined): Interface
 export const staleInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_STALE_MESSAGE, { interface_change_refusal: { kind: 'stale' } });
 /** The leg of the card's binding became shared since the card: it is changed on the Environments tab. */
 export const sharedInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_REFUSED_MESSAGE, { interface_change_refusal: { kind: 'shared' } });
-/**
- * A binding of the interface without its instance: an older writer's row the commands' cleanup would
- * give an instance, created or chosen, that no card says. Refused at the card (`card`) and, under the
- * locks, at the approval: the data changed. One statement.
- */
-export async function assertNoUnparentedBinding(context: AiExecutionContextWithManager, interfaceId: string, card: boolean): Promise<void> {
-  const [row] = await context.manager.query(
-    'SELECT 1 FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND interface_instance_id IS NULL LIMIT 1', [context.tenantId, interfaceId]);
-  if (!row) return;
-  if (card) throw new ConflictException('The interface changed meanwhile: prepare the card again.');
-  throw staleInterfaceCard();
-}
-
 /** The right to read the companies or connections the card writes or names, lost since the card. */
 export const readRightInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_READ_RIGHT_MESSAGE, { interface_change_refusal: { kind: 'read_right' } });
 
@@ -261,12 +233,11 @@ function usageDifferences(before: StoredInterfaceUsage[], after: PathBindingEnvi
 }
 
 /**
- * An approval that met a change only a preview makes, switch on only (off, the card fails as it does today): a
+ * An approval that met a change only a preview makes: a
  * route change (`update_business_record`, a card prepared before its fields were refused), or the environment of
  * a deployment whose interfaces need a preview (`update_entity_relations`), in the sentence of its preparation.
  */
 export function interfacePreviewRequiredMessage(error: unknown): string | null {
-  if (!Features.INTERFACE_TARGET_MODEL) return null;
   const { code } = codedErrorOf(error);
   return code === 'INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED' ? INTERFACE_ROUTE_SCREEN_MESSAGE
     : code === 'deployment_environment_preview_required' ? DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE : null;
@@ -275,10 +246,10 @@ export function interfacePreviewRequiredMessage(error: unknown): string | null {
 
 /**
  * A deployment card whose rehearsal met the move of interface instances only a preview makes (IF-D06):
- * a plain refusal for the model, switch on only; `null` keeps the error as it is.
+ * a plain refusal for the model; `null` keeps the error as it is.
  */
 export function deploymentEnvironmentRefusal(error: unknown): BadRequestException | null {
-  return Features.INTERFACE_TARGET_MODEL && codedErrorOf(error).code === 'deployment_environment_preview_required'
+  return codedErrorOf(error).code === 'deployment_environment_preview_required'
     ? new BadRequestException(DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE) : null;
 }
 

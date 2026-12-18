@@ -1,6 +1,7 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { interfaceAccessMeta, useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
 import { useTranslation } from 'react-i18next';
 import api from '../../../../api';
 import type { InterfaceChangeBlocker, InterfaceRouteChangeCommand, InterfaceRouteChangePreview } from '../../../../api/endpoints/interfaceChanges';
@@ -74,8 +75,13 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
     onApplied();
   });
   // Each command asked for opens a session: its own read of the interface, its rules, its choices.
-  const session = React.useRef<{ command: Command | null; n: number }>({ command: null, n: 0 });
-  if (command && session.current.command !== command) session.current = { command, n: session.current.n + 1 };
+  const session = React.useId();
+  const version = React.useRef({ command, conflict: '', n: 0 });
+  // Refresh all labels together when a conflict replaces the preview, even if the ids are unchanged.
+  const conflict = change.changed && change.preview?.fingerprint;
+  if (version.current.command !== command || (conflict && version.current.conflict !== conflict)) {
+    version.current = { command, conflict: conflict || '', n: version.current.n + 1 };
+  }
   const [choices, setChoices] = React.useState<Record<string, string>>({});
   const [order, setOrder] = React.useState<string[]>([]);
   const [last, setLast] = React.useState<Preview | null>(null);
@@ -123,6 +129,7 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
     const code = change.errorCode;
     if (!code || !GONE.includes(code) || !command || change.loading || change.applying || retried.current) return;
     retried.current = true;
+    version.current.n += 1;
     setMeanwhile(true);
     requestPreview(command);
   }, [change.errorCode, change.loading, change.applying, command, requestPreview]);
@@ -131,8 +138,9 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
   const stale = !change.preview && change.loading && !!last;
   const shown = change.preview ?? (stale ? last : null);
   const ruleIds = order.filter((id) => rulesOf(shown).includes(id));
-  const read = useQuery({
-    queryKey: ['interface-route-change', interfaceId, 'interface', session.current.n],
+  const scope = (part: string) => ['interface-route-change', interfaceId, part, session, version.current.n];
+  const read = useInterfaceQuery({
+    queryKey: scope('interface'),
     enabled: open,
     queryFn: async ({ signal }) => (await api.get<InterfaceRead>(`/interfaces/${interfaceId}`, {
       params: { include: 'instances,legs,middleware_applications' }, signal,
@@ -141,7 +149,8 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
   // One read per rule the preview names: the mapping set routes would create default sets and groups.
   const ruleReads = useQueries({
     queries: order.map((id) => ({
-      queryKey: ['interface-route-change', interfaceId, 'mapping-rule', id],
+      queryKey: [...scope('mapping-rule'), id],
+      meta: interfaceAccessMeta,
       enabled: open,
       retry: false,
       staleTime: Infinity,
@@ -149,31 +158,34 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
     })),
   });
   const unlinkedIds = shown?.connections_unlinked.ids ?? [];
-  const connections = useQuery({
-    queryKey: ['interface-route-change', interfaceId, 'connections', session.current.n],
+  const connections = useInterfaceQuery({
+    queryKey: scope('connections'),
     enabled: open && unlinkedIds.length > 0,
     retry: false,
-    queryFn: async ({ signal }) => (await api.get<{ items: ConnectionLink[] }>(`/interfaces/${interfaceId}/connection-links`, { signal })).data.items,
+    queryFn: async ({ signal }) => (await api.get<{ items: ConnectionLink[]; withheld?: string | null }>(`/interfaces/${interfaceId}/connection-links`, {
+      params: { view: 'usages' }, signal,
+    })).data,
   });
   // The applications given, read as the application picker reads them.
   const appIds = command ? [...new Set([command.source_application_id, command.target_application_id, ...command.middleware_application_ids ?? []]
     .filter((id): id is string => !!id))] : [];
   const apps = useQueries({
     queries: appIds.map((id) => ({
-      queryKey: ['applications', 'by-id', id],
+      queryKey: [...scope('application'), id],
+      meta: interfaceAccessMeta,
       queryFn: async () => (await api.get<ApplicationOption>(`/applications/${id}`)).data,
     })),
   });
   const appName = (id: string) => {
     const found = apps[appIds.indexOf(id)];
-    return found?.data?.name ?? t(found?.isError ? `${base}.unknownApplication` : 'common:status.loading');
+    if (found?.isError) return t(`${base}.unknownApplication`);
+    return found?.data?.name ?? t('common:status.loading');
   };
 
   const data = read.data;
-  const usages: Array<[string | null, InstanceUsage]> = data ? [
-    ...data.instances.flatMap((row) => row.usages.map((usage): [string | null, InstanceUsage] => [instanceLabel(t, row, data.instances), usage])),
-    ...data.unassigned_bindings.map((usage): [string | null, InstanceUsage] => [null, usage]),
-  ] : [];
+  const usages = data?.instances.flatMap((row) =>
+    row.usages.map((usage): [string, InstanceUsage] => [instanceLabel(t, row, data.instances), usage]),
+  ) ?? [];
 
   const changeLines = (before: InterfaceRead, asked: Preview['command']) => {
     const line = (field: string, from: string, to: string) => (
@@ -213,7 +225,7 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
     const removedInstances = data.instances.filter((row) => instanceIds.includes(row.id));
     const { count: unlinked, ids } = preview.connections_unlinked;
     const connectionNames = (ids ?? []).flatMap((id) => {
-      const found = connections.data?.find((link) => link.connection.id === id)?.connection;
+      const found = connections.data?.withheld ? undefined : connections.data?.items.find((link) => link.connection.id === id)?.connection;
       return found && (found.name || found.connection_reference) ? [found.name || found.connection_reference!] : [];
     });
     // What stays: the half-interfaces of the legs replaced, the shared configurations of the bindings removed.
@@ -224,7 +236,8 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
     const legTypes = ROUTE_LEGS[preview.command.integration_route_type ?? data.integration_route_type] ?? [];
     const ruleRead = (id: string) => ruleReads[order.indexOf(id)];
     const rules = ruleIds.map((id) => {
-      const rule = ruleRead(id)?.data;
+      const result = ruleRead(id);
+      const rule = result?.isError ? undefined : result?.data;
       if (!rule) return { id, name: t(`${base}.ruleUnnamed`, { number: order.indexOf(id) + 1 }) };
       const leg = data.legs.find((row) => row.id === rule.applies_to_leg_id)?.leg_type;
       return { id, name: leg ? t(`${base}.ruleOfLeg`, { rule: rule.title, leg: legTypeLabel(t, leg) }) : rule.title };
@@ -250,7 +263,7 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
             <Typography sx={textSx}>{t(`${base}.bindingsRemoved`, { count: bindingIds.size })}</Typography>
             <Box component="ul" sx={listSx}>
               {named.map(([instance, usage]) => (
-                <li key={usage.id}>{instance ? t(`${base}.bindingOf`, { instance, binding: usageText(t, usage) }) : usageText(t, usage)}</li>
+                <li key={usage.id}>{t(`${base}.bindingOf`, { instance, binding: usageText(t, usage) })}</li>
               ))}
               {others(bindingIds.size - named.length)}
             </Box>
@@ -261,7 +274,7 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
           <Box>
             <Typography sx={textSx}>{t(`${base}.connectionsUnlinked`, { count: unlinked })}</Typography>
             {connections.isLoading && <Typography role="status" sx={quietSx}>{t('common:status.loading')}</Typography>}
-            {connections.isError && <Typography sx={quietSx}>{t(`${base}.connectionsUnreadable`)}</Typography>}
+            {(connections.isError || connections.data?.withheld) && <Typography sx={quietSx}>{t(`${base}.connectionsUnreadable`)}</Typography>}
             {connectionNames.length > 0 && (
               <Box component="ul" sx={listSx}>
                 {connectionNames.map((name, index) => <li key={`${name}-${index}`}>{name}</li>)}
@@ -307,7 +320,9 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
         : errorCode && !i18n.exists(`errors:${errorCode}`) ? t(`${base}.blockers.other`)
           : change.error;
   const placing = !!shown && !stale && (ruleIds.some((id) => !choices[id]) || ruleLegsKey(legsFor(ruleIds, choices)) !== ruleLegsKey(shown.command.mapping_rule_legs));
-  const closed = placing || stale || !data;
+  const readingLabels = rulesOf(shown).some((id) => !ruleReads[order.indexOf(id)] || ruleReads[order.indexOf(id)].isPending)
+    || connections.isLoading || apps.some((app) => app.isPending);
+  const closed = placing || stale || !data || readingLabels;
   const routeChanges = shown ? shown.route_changed : !!command?.integration_route_type;
   const applications = !!(command?.source_application_id || command?.target_application_id);
   const title = t(`${base}.titles.${routeChanges ? 'route'
@@ -315,7 +330,7 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
   const windowChange = {
     ...change,
     preview: data ? shown : null,
-    loading: change.loading || (open && !data && !read.isError),
+    loading: change.loading || (open && ((!data && !read.isError) || readingLabels)),
     changed: change.changed || (meanwhile && !change.error),
     error,
     blockers: placing ? [...change.blockers, { code: RULES_TO_PLACE, message: '', params: {} }] : change.blockers,
