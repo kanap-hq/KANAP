@@ -233,8 +233,9 @@ Les interfaces et les déploiements de l'application peuvent dépendre de la soc
 
 - Une interface restreinte aussi à d'autres sociétés perd la société. Une interface dont c'était la seule société est supprimée, avec ce qu'elle contient. La fenêtre le compte, par exemple ses tronçons, liaisons, correspondances, liens et pièces jointes.
 - Un déploiement réservé aussi à d'autres sociétés perd la société. Un déploiement dont c'était la seule société est supprimé, avec ses affectations de serveurs et ses liaisons d'interface. La fenêtre les compte. Un déploiement partagé ne change pas.
-- Une liaison d'interface est supprimée quand son déploiement ne servirait plus aucune des sociétés de l'interface.
-- La fenêtre nomme aussi les tronçons laissés sans liaison dans un environnement, et les connexions qui perdent leur interface.
+- Si une instance d'interface est restreinte à cette société et à d'autres, elle perd cette société. La fenêtre indique les sociétés qu'elle conserve.
+- Une liaison d'interface est supprimée quand son déploiement ne servirait plus aucune des sociétés de son instance.
+- La fenêtre nomme aussi les tronçons laissés sans liaison dans une instance et les connexions qui perdent leur interface.
 
 La même fenêtre s'ouvre quand vous décochez une société dans les **Sociétés** d'un déploiement, ou dans les **Sociétés** d'une interface, et que ce changement supprime des liaisons.
 
@@ -245,6 +246,8 @@ Cliquez sur **Retirer** pour confirmer, ou sur **Annuler** pour garder la socié
 - Supprimer une interface demande le niveau Administrateur sur les applications. Demandez à un administrateur des applications de la supprimer, ou changez d'abord ses sociétés.
 - Supprimer un déploiement avec ses serveurs demande le niveau Membre sur l'infrastructure. Retirez d'abord ses serveurs, ou demandez-le à une personne qui a ce niveau.
 - Un déploiement se retrouverait avec les mêmes sociétés et le même nom qu'un autre déploiement de son environnement. Renommez ou supprimez d'abord l'un des deux.
+- La restriction d'une instance d'interface ne contiendrait plus aucune société. Retirez d'abord la restriction ou l'instance.
+- Le retrait modifierait les sociétés d'instances d'interface et vos droits ne le permettent pas.
 
 La modification en masse et l'import refusent un tel retrait : faites-le depuis la fiche de l'application.
 
@@ -283,7 +286,7 @@ L'onglet Déploiements documente où l'application s'exécute réellement : un b
 
 **Ajouter un déploiement** ouvre une boîte de dialogue avec ces champs. Un nouveau déploiement part sur le premier environnement qui n'en a pas encore. Deux déploiements du même environnement, avec les mêmes sociétés et le même nom, sont refusés : donnez un nom à l'un d'eux, ou d'autres sociétés. La pastille de cycle de vie sur l'en-tête d'un déploiement peut aussi être modifiée en ligne depuis un menu contextuel. Un déploiement qui a encore des serveurs ou des liaisons d'interface ne peut pas être supprimé : retirez-les d'abord.
 
-Sur cet onglet, l'environnement d'un déploiement se choisit à sa création ; Kad peut passer un déploiement dans un autre environnement. Ses liaisons d'interface le suivent quand le déploiement à leur autre extrémité est déjà dans le nouvel environnement. Sinon, le changement est refusé : supprimez d'abord cette liaison. Il est aussi refusé quand un tronçon de l'une de ses interfaces a déjà une liaison dans le nouvel environnement.
+Choisissez l'environnement à la création du déploiement. Ce choix est définitif, aussi bien dans cet onglet qu'avec Kad. Pour passer à un autre environnement, créez-y un déploiement et mettez à jour les liaisons concernées dans l'[onglet Environnements](interfaces.md#environnements) de chaque interface. Si vous rattachez une instance d'interface à un autre environnement, elle conserve ses déploiements.
 
 **Sociétés d'un déploiement** : le champ s'affiche quand l'application a des sociétés, et ne propose que celles-ci.
 
@@ -314,17 +317,36 @@ Quand l'application est affectée directement à chaque membre en service d'un c
 
 ### Interfaces
 
-L'onglet Interfaces affiche toutes les intégrations auxquelles cette application participe, en tant que source, cible ou middleware. Le badge de l'onglet affiche le total.
+L'onglet Interfaces affiche toutes les intégrations auxquelles cette application participe en tant que source, cible ou middleware. Le badge de l'onglet indique le nombre d'interfaces.
 
-Les interfaces sont **regroupées par environnement** (PROD, PRE_PROD, QA, ...). Au sein de chaque environnement, elles sont divisées en :
+Les lignes sont regroupées par déploiement de l'application. Chaque groupe porte le [libellé](#deployments) du déploiement. Chaque ligne décrit une instance d'interface qui utilise ce déploiement.
 
-- **Entrantes** : cette application reçoit des données
-- **Sortantes** : cette application envoie des données
-- **Routées** : cette application est le middleware/ETL pour un flux entre deux autres apps
+- Cliquez sur le **Nom de l'interface** ou sur la ligne pour ouvrir l'interface.
+- **Instance** indique son nom ou son environnement. Si l'instance est rattachée à un autre environnement, la ligne le précise, par exemple « Rattachement QA, utilise ce déploiement Production ». Si plusieurs instances d'une interface portent le même nom, ont le même rattachement et utilisent le même déploiement, une seule ligne les regroupe et indique leur nombre.
+- Le **Rôle** peut être Source, Middleware ou Cible.
+- **Autre application** indique l'application à l'autre extrémité. Cliquez dessus pour l'ouvrir.
+- **Via middleware** liste les applications middleware de l'interface autres que celle-ci.
 
-Chaque ligne affiche le nom de l'interface, l'application contrepartie et un indicateur **Via middleware**. Cliquez sur la ligne pour ouvrir l'espace de travail de l'interface ; cliquez sur la contrepartie pour ouvrir l'autre application.
+Les interfaces qui n'ont aucune liaison sur cette application figurent à la fin, sous **Sans liaison sur cette application**.
 
-**Conseil** : Les interfaces sont gérées depuis la page Interfaces. Cet onglet est une vue pratique en lecture seule, mais c'est le moyen le plus rapide de naviguer entre les applications connectées.
+Gérez les interfaces depuis la page Interfaces. Cet onglet en lecture seule offre le chemin le plus rapide entre les applications connectées.
+
+### Tronçons { #legs }
+
+L'onglet **Tronçons** est disponible pour les applications middleware. Il s'agit des applications dont l'option **Intégration de données / ETL** est cochée ou par lesquelles transite une interface. L'onglet liste les tronçons qui passent par le middleware, à raison d'une ligne par [demi-interface](interfaces.md#half-interfaces) et par tronçon privé. Chaque ligne indique les éléments suivants.
+
+- Le **Nom**
+- Le **Type**, soit **Demi-interface** ou **Tronçon privé**
+- L'**Application métier** à l'autre extrémité du tronçon
+- Le nombre d'**Interfaces** et d'**Instances** qui l'utilisent
+
+Recherchez un nom ou filtrez par **Sens**. Choisissez **Vers le middleware** pour les extractions et **Depuis le middleware** pour les chargements. Affinez les résultats avec le menu [Instances](interfaces.md#travailler-avec-la-liste).
+
+Développez une ligne pour voir les déploiements et les usages de chaque configuration partagée, les liaisons privées par instance et les interfaces qui n'ont pas encore de liaison. Ouvrez une interface pour accéder à son onglet **Environnements**.
+
+Un administrateur des applications peut supprimer une configuration marquée **Inutilisée**. Pour supprimer une demi-interface qu'aucun tronçon n'utilise, cliquez sur son nom puis sur **Supprimer**. L'aperçu indique les configurations qui seront supprimées avec elle et le nombre de liens réseau retirés. Les connexions sont conservées.
+
+**Exporter le registre** inclut les interfaces du middleware retenues par le menu **Instances**. La recherche et le filtre de sens s'appliquent uniquement à l'écran. Voir [Le fichier des interfaces](interfaces.md#the-interface-file).
 
 ---
 
@@ -529,13 +551,13 @@ Les valeurs de classification et de continuité sont copiées, mais la nouvelle 
 
 ### Migration d'interfaces
 
-Pendant la création de version, l'assistant affiche toutes les interfaces où cette application est source, cible ou middleware (lorsque ETL est activé). Les interfaces sélectionnées sont dupliquées avec leurs références mises à jour vers la nouvelle version. Chaque interface migrée inclut ses legs, responsables, sociétés, identifiants clés, liens, sa résidence des données et sa spécification (le texte de la source et ses images). Un identifiant d'interface vide le reste. Les interfaces migrées démarrent avec un cycle de vie **Proposé**. Les interfaces originales restent liées à l'ancienne version.
+L'assistant de création de version liste les interfaces qui utilisent cette application comme source, cible, middleware ou outil d'intégration. Sélectionnez les interfaces à copier. Chaque copie pointe vers la nouvelle version et reprend les tronçons, les règles de mappage, les responsables, les sociétés, les identifiants clés, les liens, la résidence des données et la spécification (texte et images). Un identifiant d'interface vide le reste. Les copies démarrent avec le cycle de vie **Proposé**. Les interfaces d'origine restent liées à l'ancienne version.
 
 **Copie des déploiements** : les déploiements copiés gardent leur nom. Avec **Sociétés** copiées aussi, ils gardent leurs sociétés. Sans elles, chaque copie est partagée. Quand deux déploiements d'un environnement et d'un nom ne diffèrent que par leurs sociétés, la copie est refusée : copiez les sociétés de l'application avec eux.
 
-**Copie des liaisons** : Si vous sélectionnez à la fois **Déploiements** et **Liaisons de déploiement**, les liaisons d'interfaces sont également copiées. Chaque liaison passe sur la copie de son déploiement ; les détails spécifiques à l'environnement (endpoints, authentification, noms de jobs) sont effacés, et le statut de liaison est réinitialisé à **Proposé**.
+Pour la **copie des liaisons**, sélectionnez à la fois **Déploiements** et **Liaisons de déploiement** pour copier les liaisons compatibles sur les nouveaux déploiements. Chaque instance conserve son nom, son environnement et les sociétés incluses dans la copie. Les instances et les liaisons démarrent au statut **Proposé**. Saisissez les points de terminaison, les informations d'authentification et les noms de jobs spécifiques à la nouvelle version. Pour une application source ou cible, seules les liaisons de son côté sont copiées. Pour un middleware, la copie couvre le chemin complet. Si l’application sert uniquement d’outil d’intégration, l’interface est copiée seulement si vous copiez une liaison qui utilise cet outil.
 
-**Applications ETL/Middleware** : Si l'application a **Intégration de données / ETL** activé, l'assistant affiche également les interfaces qui *transitent par* cette application en tant que middleware. Ce sont des interfaces où une autre source envoie des données vers une autre cible via votre ETL. Les copier crée de nouvelles définitions d'interfaces pour l'ETL mis à niveau, avec les références middleware correctement mises à jour.
+Sur les tronçons partagés qui concernent l’application dont vous créez une version, les copies des liaisons partagent une nouvelle demi-interface. Si les liaisons partagent une configuration et que leurs copies utilisent la même paire de nouveaux déploiements, ces copies partagent une nouvelle configuration. Vous pouvez modifier les copies indépendamment des interfaces d'origine.
 
 **Conseil** : Utilisez cela lors de la mise à niveau de votre ERP ou ETL : migrez les interfaces critiques et copiez optionnellement les liaisons pour prendre de l'avance sur la configuration des environnements.
 

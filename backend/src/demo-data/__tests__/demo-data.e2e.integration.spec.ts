@@ -23,6 +23,7 @@ import {
   checkExchangeRates,
   checkIncidents,
   checkPortfolioStory,
+  checkShopPrices,
   checkVmwareLandscape,
   checkVmwareNotes,
   fixtureRows,
@@ -89,8 +90,8 @@ async function testLoadResetAndFailure() {
 
     const expected = {
       app_instances: fixtureRows('20-app-instances.csv').length,
-      interfaces: fixtureRows('21-interfaces.csv').length,
-      interface_bindings: fixtureRows('22-interface-bindings.csv').length,
+      interfaces: fixtureRows('21-interfaces.csv').length + 1, // Shop prices
+      interface_bindings: fixtureRows('22-interface-bindings.csv').length + 4, // Two extracts and two loads
       connections: fixtureRows('23-connections.csv').length,
       users: fixtureRows('10-users.csv').length,
     };
@@ -118,7 +119,16 @@ async function testLoadResetAndFailure() {
     await checkVmwareLandscape(served.port, a.tenantId, hostA, token);
     await checkVmwareNotes(a.tenantId);
     await checkCompanyDeployments(a.tenantId);
-    lap('VMware landscape and deployments per company checked');
+    const prices = await checkShopPrices(a.tenantId, 'en');
+    const detail = await request(served.port, { method: 'GET', path: `/interfaces/${prices[0].id}?include=instances`, host: hostA, token });
+    assert.equal(detail.status, 200);
+    assert.deepEqual(detail.body.instances.map((flow: { id: string }) => flow.id).sort(), prices.map((row) => row.flow).sort());
+    const exported = await request(served.port, { method: 'GET', path: '/interface-files/export?format=csv&language=en&q=Shop%20prices', host: hostA, token });
+    assert.equal(exported.status, 200);
+    for (const value of ['IF-FROMAGE-014', 'SAP price extract', 'SAP_PRICES', 'Retail', 'Trade']) {
+      assert.ok(exported.body.includes(value), `shop export includes ${value}`);
+    }
+    lap('VMware landscape, company deployments and shared shop prices checked');
 
     // A tenant built before this lot: no third host, old notes, a host link to a VM of the
     // cluster, no dependency. A full loader run brings it back in line.
@@ -134,6 +144,7 @@ async function testLoadResetAndFailure() {
     lap('idempotence load ended');
     assert.deepEqual(await vmwareSnapshot(a.tenantId), snapshot, 'a second load changes nothing');
     await checkCompanyDeployments(a.tenantId);
+    assert.deepEqual(await checkShopPrices(a.tenantId, 'en'), prices, 'the same shared configuration and bindings after both replays');
     assert.deepEqual(await portfolioFingerprint(a.tenantId), portfolio, 'a second load changes nothing in the portfolio story');
     await checkPortfolioStory(served.port, hostA, token, a.tenantId);
     await checkExchangeRates(served.port, hostA, token);

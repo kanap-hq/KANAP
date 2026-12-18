@@ -1,6 +1,6 @@
 # Interfaces
 
-Les Interfaces documentent les flux de données logiques entre vos applications. Chaque interface représente une intégration métier (le « pourquoi » et le « quoi » de l'échange de données), indépendamment de la manière dont elle est techniquement implémentée. L'espace de travail vous permet de décrire l'interface, de définir les legs qui déplacent les données dans votre paysage, de configurer les liaisons spécifiques à chaque environnement, de capturer les règles de mappage au niveau des champs et de lier interfaces, documents et pièces jointes connexes.
+Les interfaces décrivent les flux de données logiques entre vos applications. Chaque interface précise quelles données sont échangées et dans quel but, indépendamment de la mise en œuvre technique. Dans l'espace de travail, vous décrivez l'interface et les tronçons que parcourent les données. Vous configurez son fonctionnement dans chaque environnement à travers ses instances, définissez les règles de mappage des champs et associez d'autres interfaces, des documents et des pièces jointes.
 
 ## Premiers pas
 
@@ -14,7 +14,7 @@ Rendez-vous dans **Cartographie > Interfaces** pour voir votre registre d'intég
 
 Vous pouvez les remplir dans l'ordre de votre choix. Rien n'est enregistré tant que les quatre ne sont pas remplis. Dès qu'ils le sont, Kadratis crée l'interface avec tout ce que contient le brouillon et lui attribue sa référence (`INT-4`). La page passe à l'interface, et **Environnements**, **Mappage des données**, **Relations** et **Historique** s'ouvrent.
 
-**Conseil** : Définissez tôt le **Type de route**. Il contrôle quels legs sont générés automatiquement et ce qui apparaît dans l'onglet Flux et la matrice Environnements.
+Définissez le **Type de route** dès le départ. Il détermine les tronçons générés automatiquement et le contenu des onglets Flux et Environnements.
 
 ### Créer ou annuler { #cancelling-a-creation }
 
@@ -39,7 +39,7 @@ La grille Interfaces affiche votre registre d'intégration en un coup d'œil.
 
 - **Référence** : La référence attribuée par Kadratis (`INT-4`)
 - **Nom** : Nom de l'interface
-- **Environnements** : Points colorés montrant quels environnements ont déjà des liaisons configurées (ex. : PROD, QA, DEV)
+- **Environnements** affiche un point de couleur pour chaque environnement où l'interface a une instance (PROD, QA, DEV, par exemple).
 - **App source** et **App cible** : Les applications connectées
 - **Type de route** distingue les flux directs des flux qui passent par un middleware.
 - **Middleware** présente les applications intermédiaires par ordre alphabétique.
@@ -57,8 +57,12 @@ La grille Interfaces affiche votre registre d'intégration en un coup d'œil.
 - **Contient des PII** : Si l'interface manipule des données personnelles
 - **Restreint à** : Les sociétés auxquelles l'interface est restreinte, quand elle l'est
 - **Société hors des applications** : **Oui** quand la restriction nomme une société d'aucune des deux applications
-- **Couverture env.** : Nombre d'environnements avec au moins une liaison
-- **Liaisons** : Nombre total de liaisons d'environnement
+- **Couverture env.** indique le nombre d'environnements où l'interface a une instance.
+- **Liaisons** indique le nombre de liaisons de ses instances.
+- **Instances** indique le nombre de ses instances.
+- **Demi-interfaces** indique le nombre de [demi-interfaces](#half-interfaces) utilisées par ses tronçons.
+
+Les points de couleur de la colonne **Environnements** et les quatre décomptes tiennent compte des filtres du menu **Instances**. Survolez l'en-tête d'une colonne de décompte pour en savoir plus ou cliquez dessus pour trier les résultats.
 
 **Filtrage** :
 
@@ -70,6 +74,15 @@ La grille Interfaces affiche votre registre d'intégration en un coup d'œil.
 - **Société hors des applications** filtre sur **Oui** pour retrouver les restrictions à revoir
 - **Cycle de vie**, **Criticité**, **Processus métier**, **Catégorie de données** et **Contient des PII** utilisent des filtres par cases à cocher : vous pouvez choisir plusieurs valeurs à la fois. Le filtre **Criticité** propose aussi **(Vide)** pour les interfaces sans criticité
 
+Au-dessus de la grille, cliquez sur **Instances** pour filtrer les interfaces en fonction de leurs [instances](#instances). Le bouton indique le nombre de filtres actifs. Cliquez sur la croix pour les effacer.
+
+- **Rattachement** désigne l'environnement de l'instance (**Tous** par défaut).
+- **Utilise un déploiement de** sélectionne les instances dont au moins une liaison utilise un déploiement de l'environnement choisi (**Indifférent** par défaut).
+- **Utilise un autre environnement que son rattachement** sélectionne les instances qui utilisent un déploiement hors de leur environnement, par exemple une instance de QA qui lit une source de production.
+- **Passage entre environnements** sélectionne les instances dont une liaison relie deux déploiements d'environnements différents.
+
+Une même instance doit remplir toutes les conditions. Par exemple, pour trouver les tests qui utilisent des systèmes de production, choisissez **QA** dans **Rattachement** et **Production** dans **Utilise un déploiement de**. Une interface qui a sa propre instance de production apparaît uniquement si son instance de QA utilise aussi la production. Le même menu permet de filtrer la [Carte des interfaces](interface-map.md) et l'onglet **Tronçons** d'une application middleware.
+
 **Tri** :
 
 - **Criticité** trie par gravité, dans l'ordre des niveaux définis dans [Classifications et continuité](it-ops-settings.md#classifications-et-continuite). Les interfaces sans valeur viennent en dernier
@@ -78,17 +91,41 @@ La grille Interfaces affiche votre registre d'intégration en un coup d'œil.
 
 - **Ajouter une interface** : Créer une nouvelle interface (nécessite `applications:member`)
 - **Dupliquer l'interface** : Créer une copie d'une interface sélectionnée (nécessite `applications:member`). Sélectionnez exactement une ligne pour activer cette action. Une boîte de dialogue vous permet de choisir si vous voulez copier les liaisons d'environnement, et si la copie est faite pour une société. Voir [Copier des interfaces](#copier-des-interfaces) ci-dessous.
-- **Supprimer la sélection** : Supprimer les interfaces sélectionnées (nécessite `applications:admin`). Avant la confirmation, la fenêtre liste comme conservées les interfaces qui ont des liaisons, avec leur nombre de liaisons. Cochez **Supprimer également les liaisons associées** pour les supprimer avec leurs liaisons ; leurs connexions sont conservées. Le message nomme ensuite les interfaces supprimées et celles conservées, avec la raison.
+- **Supprimer** retire les interfaces sélectionnées (`applications:admin`). Avant la confirmation, la fenêtre indique quelles interfaces ont des liaisons et combien elles en ont. Par défaut, ces interfaces sont conservées. Cochez **Supprimer également les liaisons associées** pour les supprimer avec leurs liaisons. Leurs connexions sont conservées. Le message précise ensuite quelles interfaces ont été supprimées et lesquelles ont été conservées, avec le motif.
+- **Importer** et **Exporter** permettent de lire et de produire le [fichier des interfaces](#the-interface-file).
+
+### Par demi-interface
+
+Au-dessus de la grille, choisissez **Par demi-interface** pour regrouper les résultats par tronçon partagé. Développez un groupe pour voir les interfaces qui l'utilisent. Le groupe **Sans demi-interface** réunit les autres. Choisissez **Par interface** pour revenir à la liste. Les deux vues partagent la recherche, les filtres de colonne et le menu **Instances**.
+
+**Voir les N dans la liste** vous ramène à la liste filtrée sur cette demi-interface. Une pastille affiche **Demi-interface** et son nom, avec un bouton pour effacer le filtre. Si vous ouvrez une interface depuis un groupe, les flèches Précédent et Suivant de sa fiche vous permettent de parcourir les interfaces de ce groupe.
+
+---
+
+## Le fichier des interfaces { #the-interface-file }
+
+Le fichier des interfaces est un fichier CSV ou un classeur Excel à une seule feuille. Chaque ligne décrit une interface, un tronçon, une demi-interface, une configuration partagée, une instance, une liaison ou un lien vers une connexion réseau. La colonne `row_type` indique le type de ligne. Les noms de colonnes restent en anglais dans toutes les langues. Le fichier utilise les codes des valeurs des listes de vos paramètres.
+
+Avec le niveau Lecteur sur les applications, cliquez sur **Exporter** pour télécharger les résultats au format CSV ou Excel. L'export tient compte de la recherche, des filtres de colonne, du menu **Instances** et du filtre par demi-interface. Il inclut les tronçons, les instances, les liaisons, les demi-interfaces et les configurations partagées. L'export des liens réseau demande un accès en lecture à l'infrastructure. Un message vous avertit si ces liens ont été omis.
+
+Avec le niveau Membre sur les applications, cliquez sur **Importer** et choisissez un fichier ou déposez-le dans la fenêtre **Importer le fichier des interfaces**. Si le fichier contient des liens réseau, il faut aussi un accès en lecture à l’infrastructure.
+
+1. Consultez le rapport. Il liste les enregistrements à créer ou à mettre à jour et explique les rejets éventuels. La section **À confirmer** signale les liaisons qui utilisent un déploiement hors de l'environnement de rattachement de leur instance. Elle indique aussi combien d'autres interfaces sont concernées par la modification d'une demi-interface ou d'une configuration partagée.
+2. Cliquez sur **Charger** ou, si le rapport indique des changements à confirmer, sur **Confirmer et charger**.
+
+Vous pouvez importer jusqu'à 100 interfaces par fichier. Une seule ligne rejetée bloque tout l'import. Charger deux fois les mêmes données ne crée aucun doublon. Les enregistrements absents du fichier sont conservés. Si les données changent après la vérification, consultez le rapport actualisé avant de relancer le chargement.
+
+Pour obtenir un modèle, exportez quelques interfaces.
 
 ---
 
 ## L'espace de travail des Interfaces
 
-Cliquez sur n'importe quelle ligne pour ouvrir l'espace de travail. L'espace de travail comporte six onglets, avec les propriétés de l'interface dans un panneau latéral à droite. Le nom dans l'en-tête se modifie directement. Le dernier onglet, **Historique**, liste les modifications apportées à l'interface (voir [Historique des fiches](record-history.md)).
+Cliquez sur une ligne pour ouvrir l'espace de travail. Parmi ses six onglets, **Historique** permet de consulter les [modifications de la fiche](record-history.md). Modifiez le nom dans l'en-tête et les propriétés de l'interface dans le panneau de droite.
 
-**Valeurs qui ne sont plus proposées** : la catégorie de données, le cycle de vie, la criticité, la classification des données, ainsi que le statut et le mode d'authentification d'une liaison listent les valeurs encore proposées dans les [Paramètres de la cartographie](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les interfaces et les liaisons qui l'ont déjà, et elles la gardent quand elles sont enregistrées. Les autres ne peuvent pas la prendre, sur cette page ou par Kad. Dans l'onglet **Flux**, un déclencheur, un pattern ou un format qui n'est plus proposé reste disponible tant qu'un leg de l'interface l'a.
+**Valeurs qui ne sont plus proposées** : la catégorie de données, le cycle de vie, la criticité, la classification des données, ainsi que le statut et le mode d'authentification d'une liaison listent les valeurs encore proposées dans les [Paramètres de la cartographie](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les interfaces et les liaisons qui l'ont déjà, et elles la gardent quand elles sont enregistrées. Les autres ne peuvent pas la prendre, sur cette page ou par Kad. Dans l'onglet **Flux**, un déclencheur, un modèle ou un format qui n'est plus proposé reste disponible tant qu'un tronçon de l'interface l'utilise.
 
-L'en-tête porte **Supprimer**, une icône corbeille avec son nom en infobulle (`applications:admin`). La confirmation utilise la même vérification que **Supprimer la sélection**. Elle indique que cette action est irréversible. Lorsque l'interface a des liaisons, elle les explique et propose **Supprimer également les liaisons associées** : la suppression est disponible une fois cette option cochée, les liaisons partent avec l'interface et les connexions sont conservées. La liste s'ouvre ensuite.
+L'en-tête propose **Voir sur la carte**, **Créer une série** (voir [Créer une série](#creating-a-series)) et **Supprimer**. L'icône de corbeille affiche le nom de cette dernière action en infobulle (`applications:admin`). La confirmation effectue les mêmes vérifications que le bouton **Supprimer** de la liste et précise que la suppression est irréversible. Si l'interface a des liaisons, la fenêtre les décrit et propose **Supprimer également les liaisons associées**. Cochez cette option pour activer la suppression. Les liaisons sont supprimées avec l'interface et les connexions sont conservées. La liste s'ouvre ensuite.
 
 ### Propriétés de l'interface (panneau latéral)
 
@@ -129,11 +166,13 @@ Par exemple, SAP utilisé par A, B et C qui envoie vers Salesforce utilisé par 
 
 **Restreindre une interface** : quand les deux mêmes applications échangent des données différentes pour chaque société, créez une interface par société et cochez ses sociétés dans le champ **Sociétés**. Cocher une société décoche **Automatique** et restreint l'interface aux sociétés cochées. Le champ ne propose que les sociétés de la source et de la cible. Recochez **Automatique**, ou décochez la dernière société, pour revenir aux sociétés calculées. Changer la source ou la cible est refusé quand la restriction nomme une société d'aucune des deux nouvelles applications.
 
+Si les données sont identiques et que seuls les déploiements varient d'une société à l'autre, gardez une seule interface et créez une [instance](#instances) par société.
+
 Une société de la restriction qui n'est plus une société de la source ni de la cible porte une icône d'avertissement. Décochez-la pour la retirer. Le filtre **Société hors des applications** de la liste retrouve ces interfaces.
 
 Quand une société est retirée d'une application, les interfaces restreintes à cette société la perdent, ou sont supprimées quand c'était leur seule société. La fiche de l'application les liste avant tout enregistrement. Voir [Retirer une société](applications.md#removing-a-company).
 
-**Sociétés et liaisons** : une liaison relie des déploiements qui servent une société de l'interface (voir [Environnements](#environnements)). Changer les sociétés de l'interface peut laisser une liaison dont le déploiement n'en sert plus aucune. Une telle liaison est supprimée, et une fenêtre la liste avant tout enregistrement, avec les tronçons laissés sans liaison et les connexions qui perdent leur interface. Voir [Retirer une société](applications.md#removing-a-company).
+Pour vérifier les **sociétés et liaisons** d'une interface, examinez ses instances. Chaque liaison relie des déploiements qui servent une société de son instance. L'instance sert les sociétés auxquelles elle est restreinte ou, sans restriction, toutes les sociétés de l'interface (voir [Environnements](#environnements)). Si vous modifiez les sociétés de l'interface, un déploiement peut ne plus servir aucune de ces sociétés. La liaison correspondante est alors supprimée. Si une instance est restreinte à une société que l'interface ne sert plus, elle perd cette société. Avant tout enregistrement, une fenêtre liste les liaisons et les instances concernées, les tronçons laissés sans liaison et les connexions qui perdent leur interface. Toute modification qui laisserait une restriction d'instance vide est refusée. Voir [Retirer une société](applications.md#removing-a-company).
 
 ---
 
@@ -141,13 +180,13 @@ Quand une société est retirée d'une application, les interfaces restreintes �
 
 L'onglet Vue d'ensemble contient la **Spécification**, un document texte enrichi managé où vous décrivez l'interface de bout en bout : contexte métier, périmètre, contrat, exemples. C'est le document narratif principal de l'interface.
 
-**Conseil** : Utilisez cet onglet comme votre source unique de vérité pour la prose. Les règles de mappage et les legs techniques vivent dans les onglets dédiés ci-dessous ; gardez ce document focalisé sur l'intention, le périmètre et le résumé lisible.
+Décrivez dans cet onglet l'objectif et le périmètre de l'interface et résumez son fonctionnement. Détaillez les règles de mappage et les tronçons techniques dans leurs onglets respectifs.
 
 ---
 
 ### Flux
 
-L'onglet Flux définit la route de l'interface, puis les **legs** partagés qui la composent.
+L'onglet Flux définit la route de l'interface, puis les **tronçons** partagés qui la composent.
 
 **Flux logique** :
 
@@ -155,49 +194,109 @@ L'onglet Flux définit la route de l'interface, puis les **legs** partagés qui 
 - **Type de route** : Direct ou Via middleware
 - **Applications middleware** : Affiché uniquement lorsque le type de route est Via middleware. La liste est restreinte aux applications marquées comme ETL/middleware.
 
-**Modèle de tronçons** : Les legs décrivent ce que fait chaque étape en général (la même définition s'applique dans tous les environnements). Pour chaque leg, vous pouvez modifier :
+Le **modèle de tronçons** décrit les étapes du flux. La même définition s'applique dans tous les environnements. Vous pouvez modifier les champs suivants pour chaque tronçon.
 
 - **Type de tronçon** : Extraction, Transformation, Chargement ou Direct (défini automatiquement en fonction de la route d'intégration)
 - **De -> Vers** : Quel rôle gère chaque étape (App source, App cible ou Middleware)
-- **Type de déclencheur** : Ce qui initie ce leg (ex. : planifié, événementiel, manuel)
-- **Pattern** : Le pattern d'intégration (ex. : batch, temps réel, pub/sub)
+- Le **Type de déclencheur** détermine comment le tronçon démarre (sur planification, sur événement ou manuellement, par exemple).
+- Le **Modèle** indique le mode d'intégration (traitement par lots, temps réel, publication et abonnement, par exemple).
 - **Format** : Le format des données (ex. : JSON, XML, CSV, fichier plat)
 - **Nom du job** : Un nom de job ou de processus par défaut optionnel
 
-Si aucun leg n'apparaît encore, choisissez les applications source et cible. Les legs sont générés depuis l'**Application source**, l'**Application cible** et le **Type de route**.
+Si aucun tronçon n'apparaît encore, choisissez les applications source et cible. Kadratis génère les tronçons à partir de l'**Application source**, de l'**Application cible** et du **Type de route**.
+
+#### Changer de route { #changing-the-route }
+
+Quand vous modifiez le type de route, la source, la cible ou le middleware, un aperçu peut s’ouvrir. Kadratis demande une confirmation si le changement supprime une instance ou une liaison, ou s'il touche une règle de mappage liée à un tronçon qui disparaît. L'aperçu indique les éléments suivants.
+
+- Les instances et liaisons supprimées, ou le message **Rien n'est supprimé. Les instances et leurs liaisons restent.**
+- Les connexions réseau qui n'auront plus de lien avec une interface
+- Les tronçons remplacés par ceux de la nouvelle route, avec leur type de déclencheur, leur modèle, leur format et leur nom de job
+- Les règles de mappage limitées à un tronçon qui disparaît. Pour chacune, choisissez un tronçon de la nouvelle route ou **Supprimer la règle**. Pour faire le même choix pour toutes les règles restantes, sélectionnez-le dans **Pour chaque règle sans choix** et cliquez sur **Appliquer**.
+- Les obstacles au changement, par exemple un déploiement qui n'appartient pas à la nouvelle application ou une demi-interface incompatible avec les nouvelles applications
+
+Si l’aperçu s’ouvre, rien n’est enregistré avant votre confirmation. Les changements sans aperçu sont enregistrés directement. Cliquez sur **Annuler** ou appuyez sur Échap pour conserver l'interface en l'état.
+
+#### Demi-interfaces { #half-interfaces }
+
+Une demi-interface est une extraction ou un chargement que plusieurs interfaces partagent. L'application métier, le middleware et le sens de l'échange sont les mêmes. Vous définissez une seule fois le nom, le type de déclencheur, le modèle, le format et le nom du job pour toutes les interfaces qui l'utilisent. Dans chaque environnement, les [configurations partagées](#shared-configurations) de la demi-interface contiennent les déploiements et les valeurs techniques.
+
+Quand un tronçon utilise une demi-interface, la mention **Demi-interface** et son nom figurent sous le type du tronçon. Les valeurs sont en lecture seule dans cet onglet. Cliquez sur le nom pour consulter le sens de l'échange, l'application, le middleware, les interfaces et les instances qui utilisent la demi-interface (**Utilisée par**), ainsi que son historique. Pour supprimer une demi-interface ou une configuration inutilisée, ouvrez l'[onglet Tronçons du middleware](applications.md#legs). Cette opération demande le niveau Administrateur sur les applications.
+
+Avec le droit `applications:member`, le menu en bout de ligne du tronçon propose les actions suivantes.
+
+- **Partager ce tronçon** pour une extraction ou un chargement dont l'application et le middleware sont connus. Donnez un nom à la demi-interface. Avec un seul middleware, Kadratis propose « application → middleware · interface ». Le tronçon conserve ses valeurs. Confirmez avec **Partager**.
+- **Réutiliser une demi-interface** apparaît sous un tronçon privé s'il existe une demi-interface de même sens pour la même application et le même middleware. Choisissez-en une. L'aperçu liste les valeurs du tronçon qu'elle remplace et les instances de cette interface. Confirmez avec **Réutiliser**.
+- **Modifier pour tous** permet de modifier le nom et les quatre valeurs d'un tronçon partagé. L'aperçu liste les interfaces et les instances concernées. Confirmez avec **Enregistrer pour tous**.
+- **Rendre indépendant** donne au tronçon partagé sa propre copie des valeurs actuelles. Ses liaisons qui utilisaient une configuration partagée reçoivent aussi leur propre copie des valeurs et des liens réseau. La demi-interface reste disponible pour les autres interfaces.
 
 ---
 
 ### Environnements
 
-L'onglet Environnements gère les liaisons par environnement qui transforment les modèles de leg en configurations réelles. Il présente une matrice avec une ligne par leg et une colonne par environnement, pour configurer chaque combinaison indépendamment.
+L'onglet Environnements présente les instances de l'interface pour vous montrer où et comment elle fonctionne.
 
-**Environnements** :
+#### Instances { #instances }
 
-- **Ajouter un environnement** (`applications:member`) propose les environnements où les applications source et cible (et le middleware, pour une route via middleware) ont toutes un déploiement qu'une liaison peut relier (voir **Panneau de liaison** ci-dessous). Les déploiements se créent dans l'espace de travail Applications. Quand aucun environnement ne convient, le bouton reste grisé et son infobulle en donne la raison, par exemple une application sans déploiement.
-- Ajoutez au moins une liaison pour conserver un environnement. Une colonne sans liaison disparaît quand vous quittez l’onglet.
-- Pour supprimer un environnement, cliquez sur l'icône corbeille dans l'en-tête de sa colonne. La confirmation indique le nombre de liaisons supprimées avec lui.
-- Un bandeau au-dessus de la matrice montre chaque environnement avec le nombre de legs configurés sur le total, par exemple `QA 2/3`. Le point est vert quand chaque leg est configuré, orange quand certains le sont, et gris quand aucun ne l'est.
+Une instance correspond à l'exécution de l'interface dans un environnement. La plupart des interfaces ont une instance par environnement, par exemple une en production et une en QA. Un environnement peut accueillir plusieurs instances de la même interface si elles utilisent des déploiements distincts, par exemple pour un site Nord et un site Sud ou pour une production par société. Chaque instance possède les éléments suivants.
 
-**Cellules** : Chaque cellule montre le statut de la liaison et ses points de terminaison source et cible. Quand un environnement contient plusieurs déploiements d'une application, la cellule nomme aussi les déploiements source et cible par leur [libellé](applications.md#deployments). Une fois la liaison ouverte, sa cellule montre aussi sa connexion d'infrastructure : la première, avec le nombre des autres quand il y en a plusieurs (`+2`). Une liaison **Actif** sans connexion d'infrastructure affiche alors **Connexion manquante** en orange. Cliquez sur une cellule vide pour ajouter une liaison, ou sur une cellule configurée pour la modifier. L'icône corbeille d'une cellule supprime sa liaison, après une confirmation.
+- Un **Rattachement** à un environnement. Les déploiements peuvent se trouver ailleurs. Si une instance de QA lit une source de production, par exemple, l'onglet le signale.
+- Un **Nom** facultatif. Il devient obligatoire quand l'environnement contient déjà une instance, pour les distinguer (par exemple « Site Nord »). Une instance sans nom, seule dans son environnement, porte le nom de cet environnement.
+- Un **Cycle de vie**, celui de l'interface par défaut.
+- Des **Sociétés**. Sans sélection, l'instance sert toutes les sociétés de l'interface. Cochez certaines de ces sociétés pour restreindre l'instance à celles-ci.
+- Au plus une liaison par tronçon.
 
-Une liaison enregistrée avant la règle ci-dessous peut relier un déploiement qui ne sert aucune des sociétés de l'interface. Sa cellule porte une icône d'alerte orange, et l'infobulle nomme le côté concerné. Kadratis garde une telle liaison telle quelle.
+Chaque instance affiche son nom, son cycle de vie, sa restriction et le nombre de tronçons couverts (par exemple **2 sur 3 tronçons**). La mention **Chemin discontinu** indique qu'un tronçon se termine sur un déploiement différent de celui où commence le suivant.
 
-**Panneau de liaison** : Un clic sur une cellule ouvre un panneau à côté de la matrice.
+Deux **vues** sont disponibles. La vue **Colonnes** présente une ligne par tronçon et une colonne par instance. Les colonnes sont regroupées par environnement. La vue **Lignes** présente une ligne par liaison, avec des filtres par environnement et par société. L'onglet s'ouvre en vue **Colonnes** jusqu'à huit instances et en vue **Lignes** au-delà. Si vous ouvrez une instance depuis la [Carte des interfaces](interface-map.md), elle apparaît en surbrillance dans cet onglet.
 
-- Pour une nouvelle liaison, remplissez les champs et cliquez sur **Ajouter une liaison**. Les sélecteurs **Déploiement source** et **Déploiement cible** ne proposent que les déploiements qui servent au moins une société de l'interface. Un déploiement partagé les sert toutes. Un côté dont l'application n'a aucune des sociétés de l'interface n'est pas limité, pas plus que les déploiements du middleware. Les sélecteurs apparaissent quand plusieurs déploiements conviennent dans cet environnement ; sinon, le seul est utilisé. Le sélecteur **Outil d'intégration** apparaît, et devient obligatoire, pour une route via middleware quand plusieurs applications middleware ont un déploiement dans l'environnement.
-- Pour une liaison existante, chaque modification est enregistrée au fil de l'eau. L'en-tête du panneau indique quand la modification est enregistrée.
+**Gestion des instances** (`applications:member`)
 
-**Champs de liaison** :
+- Cliquez sur **Ajouter une instance** ou sur **+** dans un groupe d'environnement. Dans la fenêtre, renseignez le rattachement, le nom, le cycle de vie et les sociétés, puis choisissez un tronçon et ses deux déploiements. Une instance commence avec une liaison.
+- Le menu d'une instance propose **Modifier** (nom, cycle de vie, sociétés), **Ajouter une liaison** pour chaque tronçon non couvert, **Ajouter une instance pour une société**, **Changer le rattachement** et **Supprimer**.
+- **Ajouter une instance pour une société** crée à partir de cette instance une autre instance du même environnement, restreinte à la société choisie. Chaque liaison passe sur le déploiement de cette société, comme dans une [copie pour une société](#copier-des-interfaces). La fenêtre indique les éléments repris et ceux écartés, avec le motif. Les nouvelles liaisons sont privées, même si les liaisons d'origine utilisent une configuration partagée.
+- **Changer le rattachement** permet de choisir un autre environnement pour l'instance. Ses liaisons conservent leurs déploiements. L'aperçu indique quelles règles de mappage commencent ou cessent de s'appliquer et quels écarts entre environnements apparaissent ou disparaissent. Confirmez avec **Changer le rattachement**.
+- **Supprimer** retire l'instance, ses liaisons et leurs liens vers les connexions réseau. L'aperçu les liste et indique les demi-interfaces et les configurations partagées qui seront conservées.
 
-- **Statut** : Les [statuts du cycle de vie](it-ops-settings.md#statuts-du-cycle-de-vie) : Proposé, Actif, Obsolète, Retiré, plus ceux qu'ajoute votre administrateur
-- **Mode d'authentification** : Comment la liaison s'authentifie
-- **Connexion d'infrastructure** : La connexion d'infrastructure de votre registre de connexions, pour tracer le chemin complet de l'interface logique jusqu'à la connexion réseau physique. Le panneau modifie une seule connexion. Quand la liaison en a plusieurs, les autres sont indiquées par leur nombre et restent inchangées.
-- **Point de terminaison source** et **Point de terminaison cible** : Points de terminaison techniques (URL, chemins, noms de file d'attente, etc.)
-- **Détails du déclenchement** : Configuration de déclenchement spécifique à l'environnement
-- **Nom du job spécifique** : Remplace le nom du job du modèle de leg dans cet environnement
-- **URL de supervision** : Lien vers la supervision ou l'observabilité de cette liaison
-- **Notes** : Notes propres à l'environnement
+La suppression de la dernière liaison d'une instance supprime aussi l'instance. L'aperçu vous en avertit.
+
+#### Cellules et liaisons
+
+Une cellule correspond à un tronçon d'une instance. Une liaison y indique les deux déploiements qui exécutent ce tronçon. La cellule affiche les informations suivantes.
+
+- Le statut de la liaison ou la mention **Liaison manquante**
+- Les deux déploiements, chacun avec son application et son [libellé](applications.md#deployments)
+- La mention **Demi-interface** ou **Configuration partagée de**, suivie du nom, en cas de partage
+- La première connexion réseau et le nombre de connexions supplémentaires (`+2`). Une liaison au statut **Actif** sans connexion réseau affiche une icône orange avec l'infobulle **Connexion manquante**.
+- Les écarts entre environnements, en orange, avec les mentions **Relie deux environnements différents**, **Utilise un environnement hors de son rattachement** ou **Production utilisée hors production**.
+- Une icône d'avertissement orange si un déploiement ne sert aucune des sociétés de l'interface. L'infobulle précise le côté concerné. Kadratis conserve cette liaison en l'état.
+
+
+**La fenêtre de liaison** s'ouvre quand vous cliquez sur **+** dans une cellule vide ou sur **Modifier** dans le menu d'une cellule. Le sous-titre indique le type de déclencheur, le modèle et le format du tronçon. La fenêtre contient les éléments suivants.
+
+- Les deux déploiements, à choisir selon leur rôle. Les déploiements proposés servent une société de l'instance. Ceux de son environnement de rattachement apparaissent en premier. Cliquez sur **Voir les autres environnements** pour afficher les autres. La **Suggestion** tient compte des tronçons voisins de l'instance. Cliquez sur **Utiliser** pour l'accepter. Si aucun déploiement ne convient à une extrémité, la fenêtre explique pourquoi.
+- Le chemin de l'instance, déploiement par déploiement, avec ses écarts.
+- L'**Outil d'intégration** si plusieurs applications middleware peuvent exécuter le tronçon.
+- Le **Statut**, à choisir parmi les [statuts du cycle de vie](it-ops-settings.md#statuts-du-cycle-de-vie). Une nouvelle liaison démarre au statut **Proposé**.
+- Les champs **Mode d'authentification**, **Point de terminaison source**, **Point de terminaison cible**, **Détails du déclenchement**, **Nom du job spécifique** (qui remplace celui du tronçon), **URL de supervision** et **Notes**.
+- La section **Connexions réseau** permet d'ajouter et de retirer des liens vers les connexions de votre [registre des connexions](connections.md). Les modifications prennent effet immédiatement. Ces liens permettent de suivre le chemin de l'interface jusqu'au réseau. Leur lecture demande un accès à l'infrastructure.
+
+Cliquez sur **Enregistrer** pour mettre à jour la liaison. **Retirer** affiche un aperçu avant de supprimer la liaison et ses liens. Les connexions réseau restent dans le registre. Les lecteurs peuvent consulter les mêmes informations dans une fenêtre en lecture seule.
+
+#### Configurations partagées { #shared-configurations }
+
+Une configuration partagée regroupe au même endroit les éléments d'une liaison de demi-interface. Elle contient les deux déploiements, les valeurs techniques (statut, mode d'authentification, points de terminaison, détails du déclenchement, nom du job, URL de supervision, notes, outil d'intégration) et les connexions réseau. Les liaisons de plusieurs interfaces l'utilisent. Une seule modification s'applique à toutes ces liaisons.
+
+Dans cet **exemple**, SAP envoie une extraction des données clients à la plateforme d'intégration, qui la transmet au CRM, à la boutique en ligne et à l'entrepôt de données. Ces trois interfaces ont le même tronçon d'extraction. Partagez ce tronçon une seule fois sous forme de demi-interface nommée « SAP → Plateforme d'intégration · Référentiel clients ». En production, une configuration partagée réunit les déploiements de production de SAP et de la plateforme, le job d'extraction et le point de terminaison. Les liaisons de production des trois interfaces l'utilisent. Si le point de terminaison change, **Modifier pour tous** le met à jour pour les trois interfaces, dont l'aperçu indique les noms.
+
+Sur un tronçon qui utilise une demi-interface, vous disposez des options suivantes.
+
+- La fenêtre d'une cellule vide ou privée propose **Utiliser une configuration partagée**. Choisissez l'une des configurations compatibles. Celles de l'environnement de rattachement de l'instance apparaissent en premier. Chacune indique son statut ainsi que les interfaces, les instances et les environnements qui l'utilisent. L'aperçu compare les valeurs de la liaison à celles de la configuration et liste les éléments perdus, y compris les liens réseau. Confirmez avec **Utiliser** ou **Remplacer**. Si aucune configuration ne convient, la fenêtre indique **Aucune configuration partagée compatible.**
+- **Voir** ouvre la fenêtre d'une cellule partagée. Elle présente la liaison et les connexions réseau de sa configuration. Tout ajout ou retrait de connexion dans cette fenêtre s'applique après aperçu à toutes les liaisons qui utilisent la configuration.
+- Dans le menu d'une cellule partagée, **Modifier pour tous** permet de changer les déploiements et les valeurs de la configuration. L'aperçu liste les interfaces et les instances concernées et leurs écarts entre environnements.
+- **Rendre indépendante** donne à la liaison sa propre copie des valeurs et des liens réseau. La configuration reste disponible pour les autres liaisons. Pour retirer une liaison partagée, rendez-la d'abord indépendante.
+
+Pour partager une liaison privée, enregistrez vos modifications puis choisissez **Partager cette configuration**. L'aperçu indique combien de liens réseau passeront à la configuration partagée. Les déploiements, les valeurs et le statut restent identiques. D'autres instances peuvent alors utiliser cette configuration. Vous pouvez aussi créer une configuration partagée à partir d'[une série](#creating-a-series), du [fichier des interfaces](#the-interface-file) ou avec [Kad](ai-assistant.md).
 
 ---
 
@@ -237,14 +336,15 @@ Cliquez sur **Ajouter une règle** ou cliquez sur n'importe quelle ligne de règ
 - **Champ(s) source** : Une ligne par liaison source. Chaque ligne a un **chemin** (ex. : `origin.customerId`) et un **type** optionnel (string, number, date, etc., ou tout descripteur en texte libre). Utilisez plusieurs lignes pour modéliser des mappages 1:N ou N:1.
 - **Champ(s) cible** : Même structure, une ligne par liaison de destination
 - **Opération** : Copie directe, Transformation, Lookup, Division, Fusion, Filtre, Valeur par défaut, ou **Autre** (avec un libellé en texte libre)
-- **S'applique au leg** : Restreindre la règle à un leg spécifique (ex. : uniquement le leg EXTRACT) ou laisser sur **Tous les legs**
+- **S'applique au tronçon** permet de limiter la règle à un tronçon, par exemple celui d'extraction. Sinon, gardez **Tous les tronçons**.
+- **Environnements** permet de restreindre la règle à certains environnements où l'interface a des liaisons. Sinon, gardez **Tous les environnements déclarés**.
 - **Ordre** : Ordre d'affichage dans le groupe
 - **Condition** : Quand la règle s'applique
 - **Règle métier** : Explication en langage naturel de la logique métier
 - **Note middleware / transformation** : Notes d'implémentation pour l'équipe middleware ou ETL
 - **Remarques** : Tout autre point à noter
 
-Le tableau de mappage résume chaque règle en listant les liaisons source, une flèche, et les liaisons cibles, plus l'opération, le groupe auquel elle appartient et la portée du leg. Cliquez sur une ligne pour la modifier, ou utilisez les icônes de la ligne pour modifier ou supprimer.
+Le tableau de mappage résume chaque règle en listant les liaisons source, une flèche, et les liaisons cibles, plus l'opération, le groupe auquel elle appartient et le tronçon auquel elle s'applique. Cliquez sur une ligne pour la modifier, ou utilisez les icônes de la ligne pour modifier ou supprimer.
 
 **Conseil** : Gardez une règle par décision logique plutôt qu'une règle par champ. Une règle qui prend trois champs source et produit un champ cible concaténé est plus claire que trois lignes presque identiques, et le champ opération rend l'intention explicite.
 
@@ -272,7 +372,7 @@ Une dépendance va dans un seul sens. Si vous ajoutez l'interface B en amont de 
 
 ## Copier des interfaces
 
-Il existe deux façons de copier des interfaces dans Kadratis.
+Il existe trois façons de copier des interfaces dans Kadratis.
 
 ### Dupliquer l'interface (depuis la grille Interfaces)
 
@@ -281,23 +381,27 @@ Utilisez cela lorsque vous voulez une copie indépendante d'une interface, typiq
 1. Sélectionnez une interface dans la grille
 2. Cliquez sur **Dupliquer l'interface**
 3. Choisissez si vous voulez copier les liaisons d'environnement :
-   - **Sans liaisons** : Une copie propre, avec juste la définition de l'interface, les legs, responsables et métadonnées
-   - **Avec liaisons** : Copie également les liaisons d'environnement, mais efface les détails spécifiques à l'environnement (points de terminaison, authentification, noms de jobs) afin que vous puissiez les configurer à frais
+   - **Sans liaisons** reprend uniquement la définition de l'interface, les tronçons, les responsables et les métadonnées.
+   - **Avec liaisons** (option **Copier les liaisons d'environnement**) inclut les instances et leurs liaisons. Chaque liaison conserve ses déploiements source et cible et son outil d'intégration. Elle démarre au statut **Proposé**. Les points de terminaison, l'authentification, les noms de jobs et les autres détails propres à l'environnement restent vides.
 4. Choisissez au besoin une société dans **Pour une société** (voir ci-dessous). **Non, garder ses sociétés** est la valeur par défaut
+
+La copie est indépendante. Un tronçon partagé devient un tronçon privé de même définition. Toutes les liaisons copiées sont privées. Les mêmes champs sont effacés, que la liaison d'origine soit privée ou partagée. Chaque instance conserve son nom, son environnement et ses sociétés. Les liens réseau restent sur l'original.
 
 **Pour une société** : utilisez-le quand les deux mêmes applications échangent les mêmes données pour une autre société, sur d'autres déploiements. Le champ propose les sociétés de la source et de la cible, et s'affiche quand elles en ont. La copie est restreinte à la société choisie. Chaque liaison copiée passe, côté par côté, sur le déploiement qui sert la société dans son environnement : parmi ceux qui la servent, celui qui a le moins de sociétés. Un côté dont l'application n'utilise pas la société garde son déploiement, de même que ceux du middleware.
 
-Avec **Copier les liaisons d'environnement** coché, la boîte de dialogue montre les liaisons avant que vous confirmiez :
+Si vous cochez **Copier les liaisons d'environnement** et choisissez une société, la section **Instances à copier** liste les instances de l'interface, toutes cochées. Décochez celles que vous voulez exclure. Avant la confirmation, la fenêtre présente les résultats pour chaque instance.
 
-- **Ces liaisons sont copiées sur les déploiements de la société**, chacune avec son environnement, son tronçon et ses deux déploiements
-- **Ces liaisons ne sont pas copiées**, avec la raison : plusieurs déploiements d'un côté servent la société à égalité, ou aucun déploiement de ce côté ne la sert
+- Les liaisons copiées sur les déploiements de la société, chacune avec son tronçon et ses deux déploiements
+- Les liaisons non copiées et le motif. À une extrémité, plusieurs déploiements servent la société à égalité ou aucun ne la sert.
+- **Aucune de ses liaisons ne peut être copiée : cette instance n'est pas créée.**
+- **Non copié (hors de la sélection)** regroupe les instances que vous avez décochées.
 
 **Ce qui est copié** :
 
 | Données | Copiées |
 |---------|---------|
 | Définition de l'interface (nom, apps, type de route) | Oui |
-| Legs (extract / transform / load / direct) | Oui |
+| Tronçons (extraction, transformation, chargement, direct) | Oui |
 | Applications middleware | Oui |
 | Responsables (métier et IT) | Oui |
 | Sociétés de la restriction | Oui |
@@ -306,11 +410,23 @@ Avec **Copier les liaisons d'environnement** coché, la boîte de dialogue montr
 | Liens URL externes | Oui |
 | Résidence des données | Oui |
 | Spécification | Oui, avec ses images |
-| Liaisons | Optionnel |
+| Instances et liaisons | Facultatif |
 | Groupes et règles de mappage | Non |
 | Pièces jointes | Non |
 
 La copie reçoit sa propre référence. En français, son nom se termine par « - copie ». Le code d’interface conserve le suffixe technique `-copy`. Un code vide reste vide.
+
+### Créer une série { #creating-a-series }
+
+Cliquez sur **Créer une série** dans l'en-tête d'une interface quand une application envoie les mêmes données à plusieurs autres ou les reçoit de plusieurs applications. L'interface de départ sert de modèle. Ce bouton demande le droit `applications:member` et une interface avec une source et une cible.
+
+1. Sous **Cette interface**, choisissez **Alimente plusieurs cibles** (la source reste la même, les cibles changent) ou **Reçoit de plusieurs sources**.
+2. Sous **Applications de l'autre côté**, sélectionnez les applications. Chacune donne lieu à une ligne.
+3. Pour chaque ligne, sous **Créer ou compléter une interface**, choisissez **Nouvelle interface** et renseignez son nom et éventuellement un code métier. Vous pouvez aussi choisir une interface existante qui suit la même route entre les deux applications. Pour chaque instance du modèle, sélectionnez ensuite un déploiement de l'application de la ligne. Les déploiements de l'environnement de rattachement de l'instance apparaissent en premier.
+4. Si la route passe par un middleware, **Partager le tronçon commun** permet à toute la série d’utiliser la même demi-interface. Si le tronçon était privé, seules les liaisons réutilisées par la série deviennent des configurations partagées. Leurs liens réseau les suivent. Si le tronçon était déjà partagé, ses liaisons privées restent privées.
+5. Cliquez sur **Vérifier** pour consulter l'aperçu ligne par ligne. Il indique l'interface créée ou complétée, chaque nouvelle instance et ses liaisons, les environnements réellement utilisés et les écarts éventuels, les éléments à compléter et les effets du partage du tronçon. Confirmez avec **Créer N interfaces** ou **Compléter les interfaces**.
+
+Une nouvelle interface reprend du modèle la route, le middleware, la catégorie de données, la finalité et le processus métier, la classification des données, les champs de données personnelles, les objets métier, les principaux cas d’utilisation et les règles fonctionnelles. Seul le tronçon du côté conservé garde ses valeurs. La série ne copie ni les points de terminaison, ni les transformations, ni le mappage, ni les liens réseau, ni les dépendances. Les instances qui réutilisent une configuration partagée utilisent directement ses points de terminaison et ses liens réseau. Une série peut contenir jusqu'à 50 lignes, 10 instances par ligne et 100 instances au total.
 
 ### Migration de version (depuis le versionnage d'application)
 
@@ -332,18 +448,21 @@ Utilisez cela lors de la mise à niveau d'une application vers une nouvelle vers
 
 ## Demander à l'assistant
 
-Demandez à Kad quels environnements ont des liaisons et combien de tronçons sont reliés dans chacun.
+Demandez à Kad quelles sont les instances d'une interface, à quels environnements elles sont rattachées et quels déploiements leurs liaisons utilisent, tronçon par tronçon.
 
 [Kad](ai-assistant.md) lit les sociétés de chaque interface, calculées ou restreintes. Il restreint aussi une interface à certaines sociétés, ou efface la restriction, sous forme d'aperçu que vous approuvez. Quand la modification supprime des liaisons, l'aperçu les liste, et l'approbation les vérifie de nouveau. Une telle modification ne peut pas être annulée : changez de nouveau les sociétés par un nouvel aperçu.
+
+Kad peut rattacher une instance à un autre environnement en conservant ses déploiements. Il peut partager une liaison enregistrée sur une demi-interface ou préparer une série pour créer ou compléter des interfaces. Vérifiez l'aperçu et approuvez la modification. Vous pouvez aussi demander à Kad de changer une route. Indiquez-lui quelles règles de mappage déplacer vers un nouveau tronçon et lesquelles supprimer. Vérifiez les instances, les liaisons et les liens réseau concernés avant d'approuver.
 
 ---
 
 ## Conseils
 
-- **Documentez d'abord le « pourquoi »** : Utilisez la **Spécification** de l'onglet Vue d'ensemble pour capturer l'intention avant de plonger dans les legs et les liaisons.
+- **Documentez d'abord l'objectif** dans la **Spécification** de l'onglet Vue d'ensemble avant de détailler les tronçons et les liaisons.
 - **Utilisez le panneau latéral depuis n'importe quel onglet** : Responsables, criticité, indicateur PII et le reste persistent immédiatement, vous pouvez donc les mettre à jour pendant que vous examinez les règles ou les liaisons.
-- **Une interface, plusieurs environnements** : Ne créez pas d'interfaces séparées pour chaque environnement : utilisez une interface et configurez chaque environnement dans l'onglet Environnements.
+- **Utilisez une seule interface pour plusieurs environnements** en créant une instance par environnement. Ajoutez des instances quand des sites ou des sociétés l'exécutent sur leurs propres déploiements.
+- **Partagez les tronçons communs** quand un middleware reçoit la même extraction pour plusieurs interfaces. Créez une seule demi-interface pour le tronçon et utilisez une configuration partagée par environnement.
 - **Groupez vos règles de mappage** : Pour les interfaces ayant plus de quelques champs, organisez les règles en groupes de mappage (En-tête, Lignes d'articles, Pied de page, etc.). Cela rend la revue et l'analyse d'impact bien plus faciles.
 - **Gardez le middleware explicite** : Si les données passent par un middleware, définissez le type de route sur **Via middleware** dans l'onglet Flux et choisissez les applications middleware. La Carte des interfaces affichera alors le chemin de données réel.
-- **Dupliquez pour des interfaces similaires** : Lors de la création d'une nouvelle interface similaire à une existante, utilisez **Dupliquer l'interface** pour copier tous les paramètres, puis modifiez ce qui diffère. Incluez optionnellement les liaisons pour prendre de l'avance sur la configuration des environnements.
-- **Liez les liaisons aux connexions d'infra** : Dans l'onglet Environnements, liez chaque liaison à sa connexion d'infrastructure sous-jacente afin de pouvoir tracer le chemin complet de l'interface métier jusqu'à la connexion réseau.
+- Pour créer une interface semblable à une autre, cliquez sur **Dupliquer l'interface** afin de copier tous ses paramètres, puis modifiez ce qui diffère. Pour un seul émetteur et plusieurs destinataires, utilisez **Créer une série**.
+- Dans la fenêtre de liaison, **associez chaque liaison à sa connexion réseau** pour suivre le chemin complet de l'interface métier jusqu'au réseau.

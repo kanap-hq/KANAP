@@ -233,8 +233,9 @@ Las interfaces y los despliegues de la aplicación pueden depender de la empresa
 
 - Una interfaz restringida también a otras empresas pierde la empresa. Una interfaz cuya única empresa era esta se elimina, con lo que contiene. La ventana lo cuenta, por ejemplo sus tramos, enlaces, correspondencias, vínculos y archivos adjuntos.
 - Un despliegue reservado también a otras empresas pierde la empresa. Un despliegue cuya única empresa era esta se elimina, con sus asignaciones de servidores y sus enlaces de interfaz. La ventana los cuenta. Un despliegue compartido no cambia.
-- Un enlace de interfaz se elimina cuando su despliegue ya no serviría a ninguna de las empresas de la interfaz.
-- La ventana nombra también los tramos que se quedan sin enlace en un entorno, y las conexiones que pierden su interfaz.
+- Si una instancia de interfaz está restringida a esta empresa y a otras, pierde esta empresa. La ventana indica qué empresas conserva.
+- Un enlace de interfaz se elimina si su despliegue ya no presta servicio a ninguna de las empresas de su instancia.
+- La ventana también indica qué tramos se quedan sin enlace en una instancia y qué conexiones pierden su interfaz.
 
 La misma ventana se abre cuando usted desmarca una empresa en las **Empresas** de un despliegue, o en las **Empresas** de una interfaz, y ese cambio elimina enlaces.
 
@@ -245,6 +246,8 @@ Haga clic en **Quitar** para confirmar, o en **Cancelar** para conservar la empr
 - Eliminar una interfaz requiere el nivel Administrador en las aplicaciones. Pida a un administrador de las aplicaciones que la elimine, o cambie antes sus empresas.
 - Eliminar un despliegue con sus servidores requiere el nivel Miembro en la infraestructura. Quite antes sus servidores, o pídalo a una persona con ese nivel.
 - Un despliegue quedaría con las mismas empresas y el mismo nombre que otro despliegue de su entorno. Cambie el nombre de uno de los dos o elimínelo primero.
+- La restricción de una instancia de interfaz se quedaría sin empresas. Quite primero la restricción o la instancia.
+- El cambio afecta a las empresas de las instancias de interfaz y sus permisos no le permiten modificarlas.
 
 La modificación masiva y la importación rechazan esa retirada: hágala desde la ficha de la aplicación.
 
@@ -283,7 +286,7 @@ La pestaña Despliegues documenta dónde se ejecuta realmente la aplicación: un
 
 **Añadir despliegue** abre un diálogo con estos campos. Un despliegue nuevo empieza en el primer entorno que aún no tiene ninguno. Dos despliegues del mismo entorno, con las mismas empresas y el mismo nombre, se rechazan: dé un nombre a uno de ellos, u otras empresas. El chip de ciclo de vida en el encabezado de un despliegue también puede cambiarse en línea desde un menú emergente. Un despliegue que todavía tiene servidores o enlaces de interfaz no se puede eliminar: retírelos primero.
 
-En esta pestaña, el entorno de un despliegue se elige al crearlo; Kad puede pasar un despliegue a otro entorno. Sus enlaces de interfaz lo siguen cuando el despliegue de su otro extremo ya está en el nuevo entorno. Si no, el cambio se rechaza: elimine primero ese enlace. También se rechaza cuando un tramo de una de sus interfaces ya tiene un enlace en el nuevo entorno.
+Elija el entorno al crear el despliegue. Una vez creado, ni esta pestaña ni Kad permiten cambiarlo. Para trasladar la actividad a otro entorno, cree allí un despliegue y actualice los enlaces afectados en la [pestaña Entornos](interfaces.md#environments) de cada interfaz. Si cambia el entorno de una instancia de interfaz, sus despliegues se mantienen donde están.
 
 **Empresas de un despliegue**: el campo aparece cuando la aplicación tiene empresas, y solo ofrece esas.
 
@@ -314,17 +317,36 @@ Cuando la aplicación está asignada directamente a cada miembro en servicio de 
 
 ### Interfaces
 
-La pestaña Interfaces muestra todas las integraciones en las que participa esta aplicación: como origen, destino o middleware. La insignia de la pestaña muestra el conteo total.
+La pestaña Interfaces muestra todas las integraciones en las que participa esta aplicación como origen, destino o middleware. La insignia de la pestaña indica el número de interfaces.
 
-Las interfaces se **agrupan por entorno** (PROD, PRE_PROD, QA, ...). Dentro de cada entorno se dividen en:
+Las filas se agrupan por despliegue de la aplicación. La [etiqueta](#deployments) del despliegue da nombre al grupo. Cada fila corresponde a una instancia de interfaz que usa el despliegue y muestra los siguientes datos.
 
-- **Entrantes**: esta aplicación recibe datos
-- **Salientes**: esta aplicación envía datos
-- **Enrutadas**: esta aplicación es el middleware/ETL para un flujo entre otras dos apps
+- **Nombre de la interfaz**. Haga clic en el nombre o en la fila para abrir la interfaz
+- **Instancia**. Muestra su nombre o su entorno. Si la instancia pertenece a otro entorno, lo indica, por ejemplo, «Entorno QA, usa este despliegue Producción». Si varias instancias de la misma interfaz comparten despliegue, entorno y nombre, aparecen en una sola fila con el número de instancias
+- **Rol**. Origen, Middleware o Destino
+- **Otra aplicación**. Es la aplicación del otro extremo. Haga clic para abrirla
+- **Vía middleware**. Muestra las aplicaciones middleware de la interfaz, salvo la que está abierta
 
-Cada fila muestra el nombre de la interfaz, la aplicación contraparte y un indicador **Vía middleware**. Haga clic en la fila para abrir el espacio de trabajo de la interfaz; haga clic en la contraparte para abrir la otra aplicación.
+Al final, en **Sin enlace en esta aplicación**, aparecen las interfaces que no tienen ningún enlace en esta aplicación.
 
-**Consejo**: Las interfaces se gestionan desde la página de Interfaces. Esta pestaña es una vista de solo lectura por conveniencia, pero es la forma más rápida de navegar entre aplicaciones conectadas.
+**Consejo**. Gestione las interfaces desde la página Interfaces. Esta pestaña de solo lectura le permite pasar rápidamente de una aplicación a otra conectada con ella.
+
+### Tramos { #legs }
+
+Las aplicaciones middleware tienen una pestaña **Tramos**. Aparece si la aplicación está marcada como **Integración de datos / ETL** o si alguna interfaz pasa por ella. La pestaña muestra los tramos que pasan por el middleware, con una fila por [media interfaz](interfaces.md#half-interfaces) y otra por cada tramo privado.
+
+- **Nombre**
+- **Tipo**. Puede ser **Media interfaz** o **Tramo privado**
+- **Aplicación de negocio**. Es la aplicación del otro extremo del tramo
+- **Interfaces** e **Instancias**. Indican cuántas lo utilizan
+
+Busque por nombre o filtre por **Sentido**. Elija **Hacia el middleware** para las extracciones o **Desde el middleware** para las cargas. Use el menú [Instancias](interfaces.md#working-with-the-list) para acotar los resultados.
+
+Amplíe una fila para ver los despliegues y los usos de cada configuración compartida, los enlaces privados por instancia y las interfaces que aún no tienen enlace. Abra una interfaz para ver su pestaña **Entornos**.
+
+Un administrador de Aplicaciones puede eliminar una configuración marcada como **Sin usar**. Para eliminar una media interfaz que ningún tramo utiliza, haga clic en su nombre y elija **Eliminar**. La vista previa muestra las configuraciones que se eliminarán con ella y el número de vínculos a conexiones de red que se quitarán. Las conexiones se conservan.
+
+**Exportar el registro** incluye las interfaces del middleware seleccionadas mediante el menú **Instancias**. La búsqueda y el filtro de sentido solo afectan a lo que se muestra en pantalla. Consulte [El archivo de interfaces](interfaces.md#the-interface-file).
 
 ---
 
@@ -529,13 +551,13 @@ Los valores de clasificación y continuidad se copian, pero la nueva versión em
 
 ### Migración de interfaces
 
-Durante la creación de versiones, el asistente muestra todas las interfaces donde esta aplicación es origen, destino o middleware (cuando ETL está habilitado). Las interfaces seleccionadas se duplican con sus referencias actualizadas a la nueva versión. Cada interfaz migrada incluye sus tramos, responsables, empresas, identificadores clave, enlaces, residencia de datos y su especificación (el texto del origen y sus imágenes). Un ID de interfaz vacío permanece vacío. Las interfaces migradas comienzan con un ciclo de vida **Propuesto**. Las interfaces originales permanecen vinculadas a la versión anterior.
+El asistente muestra las interfaces que utilizan esta aplicación como origen, destino, middleware o herramienta de integración. Seleccione las que desea copiar. Cada copia apunta a la nueva versión e incluye sus tramos, reglas de mapeo, responsables, empresas, identificadores clave, vínculos, residencia de datos y especificación (texto e imágenes). Un ID de interfaz vacío permanece vacío. Las copias comienzan con el ciclo de vida **Propuesto**. Las interfaces originales siguen vinculadas a la versión anterior.
 
 **Copiar despliegues**: los despliegues copiados conservan su nombre. Con **Empresas** copiadas también, conservan sus empresas. Sin ellas, cada copia es compartida. Cuando dos despliegues de un entorno y un nombre solo difieren por sus empresas, la copia se rechaza: copie las empresas de la aplicación con ellos.
 
-**Copiar enlaces**: Si selecciona tanto **Despliegues** como **Enlaces de despliegue**, los enlaces de interfaz también se copian. Cada enlace pasa a la copia de su despliegue; los detalles específicos del entorno (endpoints, autenticación, nombres de trabajo) se borran y el estado del enlace se restablece a **Propuesto**.
+**Copiar enlaces**. Seleccione **Despliegues** y **Enlaces de despliegue** para copiar los enlaces que cumplan los requisitos a los nuevos despliegues. Cada instancia conserva su nombre, su entorno y las empresas incluidas en la copia. Las instancias y los enlaces comienzan en estado **Propuesto**. Introduzca los puntos de conexión, los datos de autenticación y los nombres de job específicos de la nueva versión. Para una aplicación de origen o destino, solo se copian los enlaces de su lado de la ruta. Para un middleware se copia la ruta completa. Si la aplicación solo sirve como herramienta de integración, la interfaz se copia únicamente si copia un enlace que usa esa herramienta.
 
-**Aplicaciones ETL/Middleware**: Si la aplicación tiene **Integración de datos / ETL** habilitado, el asistente también muestra interfaces que *fluyen a través de* esta aplicación como middleware. Estas son interfaces donde otro origen envía datos a otro destino a través de su ETL. Copiarlas crea nuevas definiciones de interfaz para el ETL actualizado, con las referencias de middleware debidamente actualizadas.
+En los tramos compartidos que afectan a la aplicación de la que crea una versión, las copias de los enlaces comparten una nueva media interfaz. Los enlaces que comparten una configuración y utilizan el mismo par de despliegues nuevos comparten una única configuración nueva. Puede modificar las copias independientemente de las interfaces originales.
 
 **Consejo**: Use esto al actualizar su ERP o ETL: migre las interfaces críticas y opcionalmente copie los enlaces para obtener una ventaja en la configuración del entorno.
 

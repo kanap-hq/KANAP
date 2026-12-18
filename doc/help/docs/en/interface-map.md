@@ -14,7 +14,7 @@ Navigate to **IT Landscape > Interface Map** to open the visualization.
 
 ## Understanding the visualization
 
-The map fits all applications on screen when it opens and when a filter changes the results. Each rectangle shows an application and its interface count. Arrows show the direction of data flow.
+The map fits all applications on screen when it opens and when a filter changes the results. In the business view, each rectangle shows an application and its interface count. Arrows show the direction of data flow.
 
 Use **Link label** to choose **Interface code** (the default), **Reference** or **Name**. If an interface has no code, its reference appears instead, for example `INT-8`. Changing labels preserves your zoom and selection.
 
@@ -36,7 +36,7 @@ Toggle between the two view modes with the **Show middleware** switch in the too
 - A link also says when its two deployments sit in different environments (`QA → Production`), or when it runs outside the environment of its instance
 - Best for understanding the technical architecture
 
-Every segment of an interface uses the same label. Your choice carries over between views and into SVG and PNG exports.
+Your choice carries over between views and into SVG and PNG exports.
 
 ---
 
@@ -48,7 +48,7 @@ All filters are in the toolbar above the map.
 
 The **Instances** button chooses the interface instances the map draws. It works as on the [Interfaces list](interfaces.md#working-with-the-list):
 
-- **Instance environment**: the environment of the instances. The default is **Production**; **All** shows every environment
+- **Instance environment**: the environment of the instances. The default is **Production**. Choose **All** for every environment
 - **Uses a deployment in**: an environment where a binding of the instance has a deployment
 - **Uses another environment than its own**: instances with a deployment outside their environment
 - **Crosses environments**: instances with a binding whose two deployments are in different environments
@@ -169,7 +169,7 @@ In the business view, a link is one interface. Its panel shows:
   - Click **View in Connection Map** to jump to the infrastructure topology, pre-focused on the connection
 - **Open interface**: Opens the interface workspace
 
-In the technical view, a link is one shared configuration or one binding. Its panel names its half-interface, when it has one, and lists its usages: the interface, the instance, its environment, the leg and the environment gaps of each one. Ten are shown and the others counted. Click a usage to open its instance. The network connections of the link follow.
+In the technical view, select a link to see its deployments, endpoints and job name when available. The panel shows shared values once. It lists up to ten uses with the interface, instance, environment, leg and any environment gaps. It counts the remaining uses. Select a use to open its instance. The network connections appear below the list.
 
 Without read access to Infrastructure, the panels say the network connections and servers are not readable.
 

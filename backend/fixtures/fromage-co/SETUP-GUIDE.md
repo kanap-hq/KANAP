@@ -130,7 +130,12 @@ its own: load the current dataset on a new tenant instead.
    (the project converted from Cave Climate Digital Twin starts with its first
    phase) and team members, the people named on two requests, two dependencies
    between projects, project costs and company allocations on selected
-   spend/CAPEX versions. Then the IT landscape: the
+   spend/CAPEX versions. In the interface **Shop prices** (`IF-FROMAGE-014`),
+   the Retail and Trade instances share one SAP extract into Talend. Each
+   instance delivers prices to its own production deployment of La Boutique
+   du Fromage. The runner imports this example through the interface file
+   after loading the bindings and connection links from files 22 and 25.
+   The IT landscape also includes the
    `PAR-VSPHERE-CL01` and `PAR-SQL-CL01` clusters and their members. The
    Paris vSphere landscape has the `PAR-SAN-01` storage array, its three ESXi
    hosts `PAR-ESX-01`, `PAR-ESX-02` and `PAR-ESX-05`, and the cluster. The

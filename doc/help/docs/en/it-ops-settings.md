@@ -386,12 +386,12 @@ Data formats for interface legs (e.g., CSV, JSON, XML, IDoc, Binary).
 
 ### Interface protocols
 
-Supported protocols for interface bindings between applications (e.g., HTTP/REST, gRPC, SFTP, Kafka, Database).
+This catalog stores protocol names such as HTTP/REST, gRPC and SFTP.
 
 **Columns**: Name, Stop offering
 
 **Where used**:
-- Interface bindings → **Protocol** field (legacy bindings)
+- Only the settings page uses this list. Editing it leaves interface bindings unchanged.
 
 ### Interface trigger types
 
@@ -457,7 +457,7 @@ This approach lets you evolve your taxonomy over time without breaking existing 
 | **Interface authentication modes** | Interface bindings and shared configurations (Authentication mode) |
 | **Interface data categories** | Interfaces (Data Category) |
 | **Interface data formats** | Interface legs and half-interfaces (Format) |
-| **Interface protocols** | Interface bindings (Protocol) |
+| **Interface protocols** | Settings only |
 | **Interface trigger types** | Interface legs and half-interfaces (Trigger type) |
 | **Incident categories** | Incidents (Category) |
 | **IP address types** | Assets (Network tab → IP Addresses → Type) |

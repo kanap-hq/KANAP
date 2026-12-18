@@ -355,7 +355,7 @@ Integrationsmuster, die von Schnittstellenabschnitten verwendet werden (z. B. RE
 **Spalten**: Name, Nicht mehr anbieten
 
 **Verwendung**:
-- Schnittstellenabschnitte → Feld **Muster**
+- Schnittstellenabschnitte und Halbschnittstellen → Feld **Muster**
 
 ### Authentifizierungsmodi für Schnittstellen
 
@@ -364,7 +364,7 @@ Authentifizierungsmodi für Schnittstellenabschnitte und -bindungen (z. B. Diens
 **Spalten**: Name, Nicht mehr anbieten
 
 **Verwendung**:
-- Schnittstellenbindungen → Feld **Authentifizierungsmodus**
+- Schnittstellenbindungen und gemeinsame Konfigurationen → Feld **Authentifizierungsmodus**
 
 ### Datenkategorien für Schnittstellen
 
@@ -382,16 +382,16 @@ Datenformate für Schnittstellenabschnitte (z. B. CSV, JSON, XML, IDoc, Binär).
 **Spalten**: Name, Nicht mehr anbieten
 
 **Verwendung**:
-- Schnittstellenabschnitte → Feld **Format**
+- Schnittstellenabschnitte und Halbschnittstellen → Feld **Format**
 
 ### Schnittstellenprotokolle
 
-Unterstützte Protokolle für Schnittstellenbindungen zwischen Anwendungen (z. B. HTTP/REST, gRPC, SFTP, Kafka, Datenbank).
+Dieser Katalog enthält Protokollnamen wie HTTP/REST, gRPC und SFTP.
 
 **Spalten**: Name, Nicht mehr anbieten
 
 **Verwendung**:
-- Schnittstellenbindungen → Feld **Protokoll** (ältere Bindungen)
+- Nur die Einstellungsseite verwendet diese Liste. Änderungen daran lassen die Schnittstellenbindungen unverändert.
 
 ### Auslösertypen für Schnittstellen
 
@@ -400,18 +400,18 @@ Auslösertypen für Schnittstellenabschnitte (z. B. Ereignisbasiert, Geplant, Ec
 **Spalten**: Name, Nicht mehr anbieten
 
 **Verwendung**:
-- Schnittstellenabschnitte → Feld **Auslöser**
+- Schnittstellenabschnitte und Halbschnittstellen → Feld **Auslösertyp**
 
 ### Lebenszyklus-Status
 
-Gemeinsame Lebenszyklus-Optionen für Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstellenbindungen und Server.
+Gemeinsame Lebenszyklusoptionen für Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstelleninstanzen, Schnittstellenbindungen, gemeinsame Konfigurationen und Server.
 
 **Spalten**: Name, Nicht mehr anbieten
 
 **Integrierte Status**: Vorgeschlagen, Aktiv, Veraltet und Außer Betrieb sind Texte in Ihrer Sprache, als **Integriert** gekennzeichnet. Sie können weder umbenannt noch zurückgezogen noch gelöscht werden. Die Status, die Sie hinzufügen, werden wie jeder andere Wert bearbeitet.
 
 **Verwendung**:
-- Anwendungen, App-Instanzen, Schnittstellen, Schnittstellenbindungen, Assets → Felder **Status**
+- Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstelleninstanzen, Schnittstellenbindungen, gemeinsame Konfigurationen, Assets → Felder **Status** und **Lebenszyklus**
 
 ---
 
@@ -453,15 +453,15 @@ So können Sie Ihre Taxonomie im Laufe der Zeit weiterentwickeln, ohne bestehend
 | **Domänen** | Assets (Reiter Netzwerk → Domäne, FQDN), Seite Administrationszonen |
 | **Entitäten** | Verbindungen (Quell-/Zielentität), Verbindungskarte (Platzierung nach Graph-Ebene) |
 | **Hosting-Typen** | Standorte (Übersicht), Technologien (Hosting-Typ) |
-| **Integrationsmuster** | Schnittstellenabschnitte (Muster) |
-| **Authentifizierungsmodi für Schnittstellen** | Schnittstellenbindungen (Authentifizierungsmodus) |
+| **Integrationsmuster** | Schnittstellenabschnitte und Halbschnittstellen (Muster) |
+| **Authentifizierungsmodi für Schnittstellen** | Schnittstellenbindungen und gemeinsame Konfigurationen (Authentifizierungsmodus) |
 | **Datenkategorien für Schnittstellen** | Schnittstellen (Datenkategorie) |
-| **Datenformate für Schnittstellen** | Schnittstellenabschnitte (Format) |
-| **Schnittstellenprotokolle** | Schnittstellenbindungen (Protokoll) |
-| **Auslösertypen für Schnittstellen** | Schnittstellenabschnitte (Auslöser) |
+| **Datenformate für Schnittstellen** | Schnittstellenabschnitte und Halbschnittstellen (Format) |
+| **Schnittstellenprotokolle** | Nur Einstellungen |
+| **Auslösertypen für Schnittstellen** | Schnittstellenabschnitte und Halbschnittstellen (Auslösertyp) |
 | **Vorfallkategorien** | Vorfälle (Kategorie) |
 | **IP-Adresstypen** | Assets (Reiter Netzwerk → IP-Adressen → Typ) |
-| **Lebenszyklus-Status** | Anwendungen, App-Instanzen, Schnittstellen, Bindungen, Assets |
+| **Lebenszyklus-Status** | Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstelleninstanzen, Bindungen, gemeinsame Konfigurationen, Assets |
 | **Netzwerkzonen** | Subnetze (Netzwerkzone), Assets (automatisch aus dem Subnetz) |
 | **Subnetze** | Assets (Reiter Netzwerk → IP-Adressen → Subnetzauswahl) |
 | **Serverrollen** | Anwendungen → Reiter Server (Rolle beim Verknüpfen eines Assets mit der Anwendung), Verbindungskarte (Platzierung nach Graph-Ebene) |

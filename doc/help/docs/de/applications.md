@@ -233,8 +233,9 @@ Die Schnittstellen und Bereitstellungen der Anwendung können von dem Unternehme
 
 - Eine Schnittstelle, die auch auf andere Unternehmen beschränkt ist, verliert das Unternehmen. Eine Schnittstelle, deren einziges Unternehmen es war, wird mit ihrem Inhalt gelöscht. Das Fenster zählt ihn, zum Beispiel ihre Abschnitte, Bindungen, Zuordnungen, Links und Anhänge.
 - Eine Bereitstellung, die auch anderen Unternehmen vorbehalten ist, verliert das Unternehmen. Eine Bereitstellung, deren einziges Unternehmen es war, wird mit ihren Serverzuordnungen und ihren Schnittstellen-Bindungen gelöscht. Das Fenster zählt sie. Eine gemeinsame Bereitstellung ändert sich nicht.
-- Eine Schnittstellen-Bindung wird gelöscht, wenn ihre Bereitstellung danach keinem Unternehmen der Schnittstelle mehr dienen würde.
-- Das Fenster nennt auch die Abschnitte, die in einer Umgebung ohne Bindung bleiben, und die Verbindungen, die ihre Schnittstelle verlieren.
+- Ist eine Schnittstelleninstanz auf dieses und weitere Unternehmen beschränkt, entfällt dieses Unternehmen. Das Fenster nennt die verbleibenden Unternehmen.
+- Eine Schnittstellenbindung wird gelöscht, wenn ihre Bereitstellung danach keinem Unternehmen der Instanz mehr dienen würde.
+- Das Fenster nennt auch die Abschnitte, die in einer Instanz ohne Bindung bleiben, und die Verbindungen, die ihre Schnittstelle verlieren.
 
 Dasselbe Fenster öffnet sich, wenn Sie ein Unternehmen in den **Unternehmen** einer Bereitstellung oder in den **Unternehmen** einer Schnittstelle abwählen und diese Änderung Bindungen löscht.
 
@@ -245,6 +246,8 @@ Klicken Sie auf **Entfernen**, um zu bestätigen, oder auf **Abbrechen**, um das
 - Das Löschen einer Schnittstelle erfordert die Stufe Administrator für Anwendungen. Bitten Sie einen Administrator der Anwendungen, sie zu löschen, oder ändern Sie zuerst ihre Unternehmen.
 - Das Löschen einer Bereitstellung mit ihren Servern erfordert die Stufe Mitglied für die Infrastruktur. Entfernen Sie zuerst ihre Server, oder bitten Sie eine Person mit dieser Stufe.
 - Eine Bereitstellung hätte danach dieselben Unternehmen und denselben Namen wie eine andere Bereitstellung ihrer Umgebung. Benennen Sie zuerst eine von beiden um oder löschen Sie sie.
+- Die Beschränkung einer Schnittstelleninstanz würde kein Unternehmen mehr umfassen. Entfernen Sie zuerst die Beschränkung oder die Instanz.
+- Die Änderung betrifft die Unternehmen von Schnittstelleninstanzen. Dafür fehlen Ihnen die Berechtigungen.
 
 Die Massenänderung und der Import lehnen ein solches Entfernen ab: Nehmen Sie es auf der Seite der Anwendung vor.
 
@@ -283,7 +286,7 @@ Der Reiter Bereitstellungen dokumentiert, wo die Anwendung tatsächlich läuft: 
 
 **Bereitstellung hinzufügen** öffnet einen Dialog mit diesen Feldern. Eine neue Bereitstellung beginnt in der ersten Umgebung, die noch keine hat. Zwei Bereitstellungen derselben Umgebung mit denselben Unternehmen und demselben Namen werden abgelehnt: Geben Sie einer von ihnen einen Namen oder andere Unternehmen. Der Lebenszyklus-Chip auf einer Bereitstellungs-Kopfzeile kann auch inline aus einem Popup-Menü geändert werden. Eine Bereitstellung, die noch Server oder Schnittstellenbindungen hat, kann nicht gelöscht werden: Entfernen Sie diese zuerst.
 
-Auf diesem Reiter wird die Umgebung einer Bereitstellung bei ihrer Anlage gewählt; Kad kann eine Bereitstellung in eine andere Umgebung verschieben. Ihre Schnittstellen-Bindungen folgen ihr, wenn die Bereitstellung an ihrem anderen Ende bereits in der neuen Umgebung ist. Sonst wird das Verschieben abgelehnt: Entfernen Sie zuerst diese Bindung. Es wird auch abgelehnt, wenn ein Abschnitt einer ihrer Schnittstellen in der neuen Umgebung bereits eine Bindung hat.
+Wählen Sie die Umgebung beim Erstellen einer Bereitstellung. Danach lässt sie sich weder auf diesem Reiter noch über Kad ändern. Um den Betrieb in eine andere Umgebung zu verlagern, legen Sie dort eine Bereitstellung an. Aktualisieren Sie dann die betroffenen Bindungen auf dem Reiter [Umgebungen](interfaces.md#environments) jeder Schnittstelle. Wenn Sie die Umgebung einer Schnittstelleninstanz ändern, bleiben deren Bereitstellungen an ihrem bisherigen Ort.
 
 **Unternehmen einer Bereitstellung**: Das Feld erscheint, wenn die Anwendung Unternehmen hat, und bietet nur diese an.
 
@@ -314,17 +317,36 @@ Ist die Anwendung jedem Mitglied in Betrieb eines Clusters direkt zugeordnet, ne
 
 ### Schnittstellen
 
-Der Reiter Schnittstellen zeigt alle Integrationen, an denen diese Anwendung beteiligt ist: als Quelle, Ziel oder Middleware. Das Reiter-Badge zeigt die Gesamtzahl an.
+Der Reiter Schnittstellen zeigt alle Integrationen, an denen die Anwendung als Quelle, Ziel oder Middleware beteiligt ist. Die Zahl am Reiter gibt die Anzahl der Schnittstellen an.
 
-Schnittstellen werden **nach Umgebung gruppiert** (PROD, PRE_PROD, QA, ...). Innerhalb jeder Umgebung werden sie aufgeteilt in:
+Die Zeilen sind nach Bereitstellung der Anwendung gruppiert. Über jeder Gruppe steht die [Bezeichnung](#deployments) der Bereitstellung. Jede Zeile zeigt eine Schnittstelleninstanz, die diese Bereitstellung nutzt. Sie sehen folgende Angaben.
 
-- **Eingehend**: diese Anwendung empfängt Daten
-- **Ausgehend**: diese Anwendung sendet Daten
-- **Geleitet**: diese Anwendung ist die Middleware/ETL für einen Fluss zwischen zwei anderen Apps
+- **Schnittstellenname** öffnet die Schnittstelle. Sie können auch auf die Zeile klicken
+- **Instanz** zeigt den Namen oder die Umgebung der Instanz. Nutzt eine Instanz aus einer anderen Umgebung diese Bereitstellung, erscheint ein Hinweis, etwa „Umgebung QA, nutzt diese Bereitstellung Produktion“. Instanzen derselben Schnittstelle mit gleicher Bereitstellung, Umgebung und gleichem Namen stehen mit ihrer Anzahl in einer Zeile
+- **Rolle** gibt an, ob die Anwendung Quelle, Middleware oder Ziel ist
+- **Andere Anwendung** zeigt die Anwendung am anderen Ende. Klicken Sie darauf, um sie zu öffnen
+- **Über Middleware** listet die übrigen Middleware-Anwendungen der Schnittstelle auf
 
-Jede Zeile zeigt den Schnittstellennamen, die Gegenanwendung und einen Indikator **Via Middleware**. Klicken Sie auf die Zeile, um den Schnittstellen-Arbeitsbereich zu öffnen; klicken Sie auf die Gegenanwendung, um die andere Anwendung zu öffnen.
+Schnittstellen ohne Bindung an dieser Anwendung stehen am Ende unter **Keine Bindung an dieser Anwendung**.
 
-**Tipp**: Schnittstellen werden über die Schnittstellen-Seite verwaltet. Dieser Reiter ist eine bequeme schreibgeschützte Ansicht, aber er ist der schnellste Weg, um zwischen verbundenen Anwendungen zu navigieren.
+Verwalten Sie Schnittstellen auf der Seite **Schnittstellen**. Über diesen schreibgeschützten Reiter wechseln Sie am schnellsten zwischen verbundenen Anwendungen.
+
+### Abschnitte { #legs }
+
+Der Reiter **Abschnitte** erscheint bei Anwendungen mit dem Merkmal **Datenintegration / ETL** und bei Anwendungen, über die eine Schnittstelle Daten leitet. Er zeigt die Abschnitte, die über diese Middleware laufen. Für jede [Halbschnittstelle](interfaces.md#half-interfaces) und jeden privaten Abschnitt gibt es eine Zeile mit folgenden Angaben.
+
+- **Name**
+- **Typ** mit den Werten **Halbschnittstelle** oder **Privater Abschnitt**
+- **Fachanwendung** am anderen Ende des Abschnitts
+- **Schnittstellen** und **Instanzen** zeigen, wie viele Schnittstellen und Instanzen den Abschnitt nutzen
+
+Suchen Sie nach dem Namen oder filtern Sie nach **Richtung**. Wählen Sie für die Extraktion **Zur Middleware** und für das Laden **Von der Middleware**. Über das Menü [Instanzen](interfaces.md#working-with-the-list) können Sie die Ergebnisse weiter eingrenzen.
+
+Klappen Sie eine Zeile auf. Sie sehen die Bereitstellungen und Nutzungen jeder gemeinsamen Konfiguration, die privaten Bindungen je Instanz und die Schnittstellen, denen noch eine Bindung fehlt. Öffnen Sie eine Schnittstelle, um zu ihrem Reiter **Umgebungen** zu gelangen.
+
+Als Administrator für Anwendungen können Sie eine als **Ungenutzt** gekennzeichnete Konfiguration löschen. Um eine Halbschnittstelle zu löschen, die kein Abschnitt nutzt, klicken Sie auf ihren Namen und wählen Sie **Löschen**. Die Vorschau zeigt, welche Konfigurationen ebenfalls gelöscht werden und wie viele Netzwerkverknüpfungen entfallen. Die Verbindungen selbst bleiben erhalten.
+
+**Register exportieren** exportiert die Schnittstellen der Middleware, die Sie über das Menü **Instanzen** ausgewählt haben. Die Suche und der Richtungsfilter wirken sich nur auf die Bildschirmanzeige aus. Siehe [Die Schnittstellendatei](interfaces.md#the-interface-file).
 
 ---
 
@@ -529,13 +551,13 @@ Klassifizierungs- und Kontinuitätswerte werden kopiert, die neue Version beginn
 
 ### Schnittstellenmigration
 
-Während der Versionserstellung zeigt der Assistent alle Schnittstellen an, bei denen diese Anwendung Quelle, Ziel oder Middleware ist (wenn ETL aktiviert ist). Ausgewählte Schnittstellen werden mit auf die neue Version aktualisierten Referenzen dupliziert. Jede migrierte Schnittstelle enthält ihre Legs, Verantwortlichen, Unternehmen, Schlüsselkennungen, Verknüpfungen, Datenhaltung und ihre Spezifikation (der Text der Quelle und ihre Bilder). Eine leere Schnittstellen-ID bleibt leer. Migrierte Schnittstellen starten mit einem **Vorgeschlagen**-Lebenszyklus. Die ursprünglichen Schnittstellen bleiben mit der alten Version verknüpft.
+Der Assistent listet alle Schnittstellen auf, die diese Anwendung als Quelle, Ziel, Middleware oder Integrationswerkzeug nutzen. Wählen Sie die zu kopierenden Schnittstellen aus. Jede Kopie verweist auf die neue Version und enthält die Abschnitte, Zuordnungsregeln, Verantwortlichen, Unternehmen, Schlüsselkennungen, Verknüpfungen, Angaben zur Datenhaltung und die Spezifikation mit Text und Bildern. Eine leere Schnittstellen-ID bleibt leer. Die Kopien starten mit dem Lebenszyklus **Vorgeschlagen**. Die ursprünglichen Schnittstellen bleiben mit der alten Version verknüpft.
 
 **Bereitstellungen kopieren**: Die kopierten Bereitstellungen behalten ihren Namen. Werden **Unternehmen** mitkopiert, behalten sie ihre Unternehmen. Ohne sie ist jede Kopie gemeinsam. Unterscheiden sich zwei Bereitstellungen einer Umgebung und eines Namens nur durch ihre Unternehmen, wird die Kopie abgelehnt: Kopieren Sie die Unternehmen der Anwendung mit.
 
-**Bindungen kopieren**: Wenn Sie sowohl **Bereitstellungen** als auch **Bereitstellungs-Bindungen** auswählen, werden auch Schnittstellen-Bindungen kopiert. Jede Bindung geht auf die Kopie ihrer Bereitstellung über; umgebungsspezifische Details (Endpunkte, Authentifizierung, Job-Namen) werden gelöscht, und der Bindungsstatus wird auf **Vorgeschlagen** zurückgesetzt.
+Wenn Sie **Bindungen kopieren** möchten, wählen Sie **Bereitstellungen** und **Bereitstellungsbindungen**. Damit übernehmen Sie alle geeigneten Bindungen für die neuen Bereitstellungen. Jede Instanz behält ihren Namen, ihre Umgebung und die mitkopierten Unternehmen. Instanzen und Bindungen starten mit dem Status **Vorgeschlagen**. Geben Sie die Endpunkte, Authentifizierungsdaten und abweichenden Jobnamen für die neue Version ein. Bei einer Quell- oder Zielanwendung werden nur die Bindungen auf ihrer Seite kopiert. Bei Middleware umfasst die Kopie den ganzen Pfad. Dient die Anwendung nur als Integrationswerkzeug, wird die Schnittstelle nur dann kopiert, wenn Sie eine Bindung mit diesem Werkzeug kopieren.
 
-**ETL/Middleware-Anwendungen**: Wenn die Anwendung **Datenintegration / ETL** aktiviert hat, zeigt der Assistent auch Schnittstellen an, die *durch* diese Anwendung als Middleware fließen. Dies sind Schnittstellen, bei denen eine andere Quelle Daten an ein anderes Ziel über Ihren ETL sendet. Das Kopieren erstellt neue Schnittstellendefinitionen für den aufgerüsteten ETL mit ordnungsgemäß aktualisierten Middleware-Referenzen.
+Bei geteilten Abschnitten, die die versionierte Anwendung betreffen, teilen sich die kopierten Bindungen eine neue Halbschnittstelle. Bindungen mit derselben Konfiguration und demselben Paar neuer Bereitstellungen teilen sich eine neue Konfiguration. Sie können die Kopien unabhängig von den ursprünglichen Schnittstellen bearbeiten.
 
 **Tipp**: Verwenden Sie dies beim Upgrade Ihres ERP oder ETL: migrieren Sie die kritischen Schnittstellen und kopieren Sie optional Bindungen, um einen Vorsprung bei der Umgebungskonfiguration zu erhalten.
 

@@ -1,8 +1,8 @@
 # Carte des interfaces
 
-La Carte des interfaces est une visualisation interactive de votre paysage d'intégration applicative. Les applications apparaissent comme des nœuds et les interfaces comme des arêtes de connexion, vous donnant une vue d'ensemble de la circulation des données entre vos systèmes pour un environnement donné.
+La Carte des interfaces montre comment les données circulent entre vos systèmes. Sur cette carte interactive, les nœuds représentent les applications et les liens représentent les interfaces. Vous choisissez les [instances](interfaces.md#instances) d'interface à afficher. Par défaut, la carte montre celles de production.
 
-Quand vous ouvrez la carte depuis une interface, elle indique si celle-ci n’a aucune liaison ou si les filtres actuels la masquent.
+Quand vous ouvrez la carte depuis une interface, elle indique si celle-ci n'a aucune liaison ou si les filtres actuels la masquent. Le bouton **Environnements** ouvre alors l'onglet Environnements de l'interface.
 
 ## Où la trouver
 
@@ -14,7 +14,7 @@ Rendez-vous dans **Cartographie > Carte des interfaces** pour ouvrir la visualis
 
 ## Comprendre la visualisation
 
-La carte cadre toutes les applications à l’ouverture et lorsqu’un filtre modifie les résultats. Chaque rectangle indique le nom de l’application et son nombre d’interfaces. Les flèches indiquent le sens des échanges.
+La carte cadre toutes les applications à l'ouverture et lorsqu'un filtre modifie les résultats. En vue métier, chaque rectangle indique le nom de l'application et son nombre d'interfaces. Les flèches indiquent le sens des échanges.
 
 Dans **Libellé des liens**, choisissez **Code d'interface** (par défaut), **Référence** ou **Nom**. Si une interface n’a pas de code, sa référence s’affiche à la place, par exemple `INT-8`. Vous conservez le zoom et la sélection en changeant de libellé.
 
@@ -30,11 +30,13 @@ Basculez entre les deux modes de vue avec le commutateur **Afficher les middlewa
 
 **Vue technique** (commutateur activé) :
 
-- Affiche les plateformes middleware comme nœuds intermédiaires (rendus comme des losanges)
-- Développe chaque interface en son chemin de données réel (Source -> Middleware -> Cible)
+- Affiche un nœud par déploiement, avec le nom de l'application et le [libellé](applications.md#deployments) du déploiement. Un déploiement qui sert uniquement de relais apparaît sous la forme d'un losange, symbole du middleware
+- Trace un lien entre les deux déploiements de chaque configuration partagée et un lien par liaison privée
+- Sur un lien utilisé par une seule liaison, indique le libellé de l'interface et son tronçon. Pour une configuration partagée par plusieurs liaisons, indique le nom de la demi-interface et le nombre d'usages
+- Signale sur le lien si les déploiements se trouvent dans deux environnements différents (`QA → Production`) ou si le lien passe hors de l'environnement de rattachement de son instance
 - Idéale pour comprendre l'architecture technique
 
-Chaque tronçon d’une même interface porte le même libellé. Votre choix s’applique aux deux vues et aux exports SVG et PNG.
+Votre choix de libellé s'applique aux deux vues et aux exports SVG et PNG.
 
 ---
 
@@ -42,13 +44,16 @@ Chaque tronçon d’une même interface porte le même libellé. Votre choix s�
 
 Tous les filtres se trouvent dans la barre d'outils au-dessus de la carte.
 
-### Environnement
+### Instances
 
-Filtrer les interfaces par environnement de déploiement :
+Le bouton **Instances** permet de choisir les instances d'interface à afficher sur la carte. Il fonctionne comme dans la [liste des interfaces](interfaces.md#travailler-avec-la-liste).
 
-- Production, Pré-prod, QA, Test, Développement, Sandbox
+- **Rattachement** désigne l'environnement des instances. La valeur par défaut est **Production**. Choisissez **Tous** pour afficher tous les environnements.
+- **Utilise un déploiement de** sélectionne les instances dont au moins une liaison utilise un déploiement de l'environnement choisi.
+- **Utilise un autre environnement que son rattachement** sélectionne les instances qui utilisent un déploiement hors de leur environnement.
+- **Passage entre environnements** sélectionne les instances dont une liaison relie deux déploiements d'environnements différents.
 
-La valeur par défaut est **Production**. Les liaisons affichées dans le panneau latéral et les connexions d'infrastructure liées reflètent toujours l'environnement sélectionné.
+Le bouton indique le nombre de filtres actifs. La sélection s'applique aussi au panneau latéral et aux connexions d'infrastructure associées.
 
 ### Cycle de vie
 
@@ -123,9 +128,12 @@ La carte prend en charge les paramètres URL pour partager des vues spécifiques
 
 | Paramètre | Description | Exemple |
 |-----------|-------------|---------|
-| `environment` | Pré-sélectionner un environnement | `prod`, `dev` |
+| `environment` | Présélectionner l'environnement de rattachement des instances (`all` pour tous les environnements) | `prod`, `dev`, `all` |
+| `used_environment` | Présélectionner **Utilise un déploiement de** | `prod` |
+| `outside_interface_instance_environment` | Cocher **Utilise un autre environnement que son rattachement** | `true` |
+| `cross_environment` | Cocher **Passage entre environnements** | `true` |
 | `lifecycles` | Pré-sélectionner les filtres de cycle de vie (séparés par virgules) | `active,planned` |
-| `focusInterfaceId` | Mettre en évidence une interface spécifique | `INT-1` |
+| `focusInterfaceId` | Mettre en évidence une interface. La carte renseigne ce paramètre à la sélection d'une interface pour la rouvrir au rechargement de la page ou à l'ouverture d'un lien partagé | `INT-1` |
 | `companies` | Pré-sélectionner des sociétés (séparées par virgules) | UUIDs |
 | `rootIds` | Pré-sélectionner les applications à mettre en avant (séparés par virgules) | UUIDs |
 | `depth` | Définir la limite de profondeur | `1`, `2`, `all` |
@@ -148,25 +156,31 @@ Lorsque vous sélectionnez un nœud ou une arête, un panneau latéral s'ouvre s
 - **Informations de support** : Contacts de support avec leurs rôles. Cliquez sur un nom de contact pour naviguer vers l'onglet Technique de l'application.
 - **Ouvrir l'application** : Ouvre l'espace de travail de l'application
 
+En vue technique, chaque nœud représente un déploiement. Son panneau affiche uniquement les serveurs de ce déploiement, ses **Rôles** dans les interfaces affichées (source, middleware, cible) et ses **Transformations internes**. Il s'agit des tronçons qui partent et aboutissent au même déploiement et que la carte ne trace pas.
+
 ### Panneau Interface
 
-Pour l'interface sélectionnée et l'environnement courant :
+En vue métier, chaque lien représente une interface. Son panneau présente les informations suivantes.
 
-- **Criticité**, **Route**, **Nombre de liaisons**, **Via middleware** (oui/non)
-- **Points de terminaison** : Pour chaque liaison dans l'environnement actif, affiche app source -> app cible, type de leg, nom du job, point de terminaison source et point de terminaison cible
-- **Connexions infra** : Connexions d'infrastructure liées à cette interface pour l'environnement courant. Chaque carte affiche source, destination, protocoles et l'environnement / type de leg de la liaison. Depuis la carte, vous pouvez :
+- **Criticité**, **Route**, **Liaisons**, **Via middleware** (oui/non)
+- Les instances retenues par le menu **Instances**. Chacune apparaît sous son nom ou celui de son environnement. Le panneau précise son rattachement, son cycle de vie, les environnements qu'elle utilise (**Utilise**) et les écarts éventuels, par exemple **Production utilisée hors production**. Cliquez sur une instance pour l'ouvrir dans l'onglet Environnements de son interface.
+- **Connexions d'infrastructure** regroupe les connexions réseau associées aux liaisons de ces instances. Chaque carte indique la source, la destination, les protocoles ainsi que l'instance et le tronçon de chaque liaison desservie. La carte propose deux actions.
   - Cliquer sur **Ouvrir la connexion** pour ouvrir l'espace de travail de la connexion
-  - Cliquer sur **Voir dans la Carte des connexions** pour sauter à la topologie d'infrastructure, pré-focalisée sur la connexion
+  - Cliquer sur **Voir dans la carte des connexions** pour sauter à la topologie d'infrastructure, pré-focalisée sur la connexion
 - **Ouvrir l'interface** : Ouvre l'espace de travail de l'interface
+
+En vue technique, sélectionnez un lien pour voir ses déploiements, ses points de terminaison et le nom du job, s'il est renseigné. Le panneau affiche les valeurs partagées une seule fois. Il présente jusqu'à dix usages, chacun avec son interface, son instance, son environnement, son tronçon et ses éventuels écarts entre environnements. Il indique le nombre d'usages restants. Sélectionnez un usage pour ouvrir son instance. Les connexions réseau figurent sous la liste.
+
+Sans accès en lecture à l'infrastructure, les panneaux indiquent que les connexions réseau et les serveurs ne sont pas lisibles.
 
 ---
 
 ## Conseils
 
-- **Commencez par Production** : Sélectionnez l'environnement Prod pour voir d'abord vos intégrations les plus critiques.
+- **Commencez par la production** pour voir vos intégrations les plus critiques. La carte s'ouvre sur les instances de production.
 - **Concentrez-vous sur des apps spécifiques** : Choisissez quelques apps dans le filtre Applications et utilisez la profondeur 1 ou 2 pour explorer le voisinage d'une application sans le paysage complet.
 - **Basculez en vue Technique** : Lors du dépannage, activez **Afficher les middlewares** pour voir le chemin de données réel à travers les plateformes d'intégration.
 - **Exportez pour la documentation** : Utilisez SVG pour créer des diagrammes d'architecture vectoriels, ou PNG lorsque vous avez besoin d'une image matricielle.
 - **Alignez pour la clarté** : Après avoir glissé les nœuds en position, utilisez **Aligner sur la grille** pour créer des dispositions plus propres et mieux alignées.
 - **Liens directs pour le partage** : Copiez l'URL après avoir défini les filtres pour partager des vues spécifiques avec des collègues.
-- **Recoupez avec la Carte des connexions** : Utilisez **Voir dans la Carte des connexions** dans la section Connexions infra pour voir la topologie réseau sous-jacente d'une liaison choisie.
+- Pour **consulter la Carte des connexions** et examiner la topologie réseau de la connexion choisie, cliquez sur **Voir dans la carte des connexions** dans la section Connexions d'infrastructure.

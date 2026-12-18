@@ -62,7 +62,7 @@ The Interfaces grid shows your integration registry at a glance.
 - **Instances**: Number of its instances
 - **Half-interfaces**: Number of [half-interfaces](#half-interfaces) its legs use
 
-The **Environments** dots and the four counts follow the **Instances** menu: hover over a count header to see it. The counts can be sorted.
+The **Environments** dots and the four counts reflect the filters in the **Instances** menu. Hover over a count heading for details or click it to sort.
 
 **Filtering**:
 
@@ -74,14 +74,14 @@ The **Environments** dots and the four counts follow the **Instances** menu: hov
 - **Company outside the applications** filters on **Yes** to find the restrictions to review
 - **Lifecycle**, **Criticality**, **Business process**, **Data category** and **Contains PII** use checkbox filters, so you can pick several values at once. The **Criticality** filter also offers **(Blank)** for interfaces without a criticality
 
-**Instances**: the button above the grid keeps the interfaces by their [instances](#instances). It shows the number of settings in use, and its cross clears them.
+Use **Instances** above the grid to filter interfaces by their [instances](#instances). The button shows the number of active filters. Click the cross to clear them.
 
 - **Instance environment**: the environment of the instance (**All** by default)
 - **Uses a deployment in**: an environment where a binding of the instance has a deployment (**Any** by default)
 - **Uses another environment than its own**: an instance with a deployment outside its environment, such as a QA instance that reads a production source
 - **Crosses environments**: an instance with a binding whose two deployments are in different environments
 
-The same menu filters the [Interface Map](interface-map.md) and the **Legs** tab of a middleware application.
+All selected conditions must apply to the same instance. For example, choose **QA** under **Instance environment** and **Production** under **Uses a deployment in** to find tests that use production systems. An interface with a separate production instance only appears if its QA instance also uses production. The same menu filters the [Interface Map](interface-map.md) and the **Legs** tab of a middleware application.
 
 **Sorting**:
 
@@ -91,12 +91,12 @@ The same menu filters the [Interface Map](interface-map.md) and the **Legs** tab
 
 - **Add interface**: Create a new interface (requires `applications:member`)
 - **Duplicate interface**: Create a copy of a selected interface (requires `applications:member`). Select exactly one row to enable this action. A dialog lets you choose whether to copy environment bindings, and whether to make the copy for one company (see [Copying interfaces](#copying-interfaces) below).
-- **Delete selected**: Remove selected interfaces (requires `applications:admin`). Before the confirmation, the window lists the interfaces that have bindings as kept, with their count of bindings. Check **Also delete related bindings** to delete them with their bindings; their connections stay. The message then names the interfaces deleted and those kept, with the reason.
+- **Delete**: Remove selected interfaces (requires `applications:admin`). Before the confirmation, the window lists the interfaces that have bindings as kept, with their count of bindings. Check **Also delete related bindings** to delete them with their bindings; their connections stay. The message then names the interfaces deleted and those kept, with the reason.
 - **Import** and **Export**: read and write the [interface file](#the-interface-file)
 
 ### By half-interface
 
-**By interface** and **By half-interface**, above the grid, switch between the list and a grouped view. The grouped view shows one line per half-interface used by the interfaces the list keeps, then **Without half-interface**. Each line unfolds into its interfaces. The search, the column filters and the **Instances** menu of the list apply here too.
+Choose **By half-interface** above the grid to group the results by shared leg. Expand a group to see the interfaces that use it. **Without half-interface** groups the others. Choose **By interface** to return to the list. Both views use the same search, column filters and **Instances** menu.
 
 **See the N in the list** goes back to the list, filtered on that half-interface. The filter shows as a chip (**Half-interface:** and its name) with a button to clear it. An interface opened from a group keeps the group: the previous and next arrows of the interface page walk through it.
 
@@ -104,28 +104,28 @@ The same menu filters the [Interface Map](interface-map.md) and the **Legs** tab
 
 ## The interface file { #the-interface-file }
 
-The interface file describes interfaces in one table: a CSV file, or an Excel workbook with one sheet. Its `row_type` column says what each row describes: an interface, a leg, a half-interface, a shared configuration, an instance, a binding, or a link to a network connection. The columns have stable English names. Values from your settings lists are written by their code.
+The interface file is a CSV file or a single-sheet Excel workbook. Each row describes an interface, a leg, a half-interface, a shared configuration, an instance, a binding or a link to a network connection. The `row_type` column identifies the type. The column names stay in English in all languages. The file uses codes for values from your settings lists.
 
-**Export** (`applications:reader`) writes the interfaces the list keeps, as CSV or Excel: the search, the column filters, the **Instances** menu and the half-interface filter apply. The file holds their legs, instances, bindings, half-interfaces and shared configurations. The links to network connections need read access to Infrastructure; without it, a message says the file holds none.
+Use **Export** with Reader access to Applications to download the results in CSV or Excel. The export respects the search, column filters, **Instances** menu and half-interface filter. It includes legs, instances, bindings, half-interfaces and shared configurations. Network links require read access to Infrastructure. A message tells you if they were omitted.
 
-**Import** (`applications:member`) opens **Import the interface file**. Drop a file or pick one:
+With Member access to Applications, click **Import** and choose a file or drop it in **Import the interface file**. Files with network links also require read access to Infrastructure.
 
-1. Kadratis checks the file at once (**Checking the file**). The report says what the load would create and change, which rows are refused and why, and the points **To confirm**: a binding that runs outside the environment of its instance, or a change to a half-interface or a shared configuration that reaches other interfaces (the report counts them).
-2. **Load** writes the file. When the report has points to confirm, the button reads **Confirm and load**.
+1. Review the report. It lists records to create or update and explains any rejected rows. **To confirm** flags bindings that use a deployment outside their instance environment. It also shows how many other interfaces a change to a half-interface or shared configuration affects.
+2. Click **Load** or, if the report lists changes to confirm, **Confirm and load**.
 
-The load is all or nothing: one refused row and nothing is written. A row identical to what is stored changes nothing. The import creates and changes records; it deletes none. A file reaches 100 interfaces at most. When the interfaces changed since the check, the window shows the new report: read it, then load again.
+Import up to 100 interfaces per file. One rejected row prevents the entire import. Loading the same data twice creates no duplicates. Records omitted from the file stay in place. If the data changes after the check, review the updated report before loading again.
 
-**Tip**: Export a few interfaces first. The exported file imports again as it is, so it is the best template.
+Export a few interfaces to use as a template.
 
 ---
 
 ## The Interfaces workspace
 
-Click any row to open the workspace. The workspace has six tabs, with the interface properties in a side panel on the right. The name in the header can be edited in place. The last one, **History**, lists the changes made to the interface (see [Record history](record-history.md)).
+Click any row to open the workspace. Its six tabs include **History**, where you can review [record changes](record-history.md). Edit the name in the header and the interface properties in the right panel.
 
 **Values no longer offered**: The data category, the lifecycle, the criticality, the data class, and the status and the authentication mode of a binding list the values still offered in [IT Landscape Settings](it-ops-settings.md). A value with **Stop offering** ticked stays on the interfaces and bindings that already have it, which keep it when they are saved. The others cannot take it, on this page or through Kad. On the **Flow** tab, a trigger, a pattern or a format no longer offered stays available while a leg of the interface has it.
 
-The header carries **View in map**, **Create a series** (see [Creating a series](#creating-a-series)) and **Delete**, a trash icon with its name in a tooltip (`applications:admin`). The confirmation uses the same check as **Delete selected**. It says this cannot be undone. When the interface has bindings, it explains them and offers **Also delete related bindings**: the delete is available once that option is checked, the bindings go with the interface, and the connections stay. The list opens again afterwards.
+The header carries **View in map**, **Create a series** (see [Creating a series](#creating-a-series)) and **Delete**, a trash icon with its name in a tooltip (`applications:admin`). The confirmation uses the same check as **Delete**. It says this cannot be undone. When the interface has bindings, it explains them and offers **Also delete related bindings**: the delete is available once that option is checked, the bindings go with the interface, and the connections stay. The list opens again afterwards.
 
 ### Interface properties (side panel)
 
@@ -207,7 +207,7 @@ If no legs appear yet, select the source and target applications. Legs are gener
 
 #### Changing the route { #changing-the-route }
 
-A change of the route type, the source, the target or the middleware applications is saved at once on a simple interface. When the interface has a half-interface, a shared configuration, two instances in one environment, or an instance restricted to some companies, the change opens a preview first. Its title names what changes, for example **Change the route** or **Change the applications**. It lists:
+When you change the route type, source, target or middleware, you may see a preview. Kadratis requires confirmation whenever the change removes an instance or binding, or affects a mapping rule tied to a leg that disappears. The preview shows the following details.
 
 - the instances and bindings removed, or **Nothing is removed. The instances and their bindings stay.**
 - the network connections left without any interface link
@@ -215,17 +215,17 @@ A change of the route type, the source, the target or the middleware application
 - the mapping rules limited to a leg that disappears. Choose a leg of the new route for each one, or **Remove the rule**. **For every rule without a choice** and **Apply** set the same choice for all the others
 - what prevents the change, for example a deployment that does not belong to the new application, or a half-interface that does not fit the new applications
 
-Nothing is written until you confirm. **Cancel** or Escape keeps the interface as it was.
+If a preview opens, nothing is saved until you confirm. Changes that need no preview are saved immediately. **Cancel** or Escape keeps the interface as it was.
 
 #### Half-interfaces { #half-interfaces }
 
 A half-interface is an extract or a load that several interfaces share through the same middleware: the same business application, the same middleware, the same direction. Its name, trigger type, pattern, format and job name are set once and apply to every interface that uses it. In each environment, its [shared configurations](#shared-configurations) hold the deployments and technical values.
 
-A leg that uses a half-interface shows **Half-interface** and its name under its type. Its values are read-only on this tab. Click the name to open the half-interface: its side, its application, its middleware, the interfaces and instances that use it (**Used by**), and its history. An administrator of applications can delete a half-interface that no interface uses.
+A leg that uses a half-interface shows **Half-interface** and its name under its type. Its values are read-only on this tab. Click the name to open the half-interface: its side, its application, its middleware, the interfaces and instances that use it (**Used by**), and its history. To delete an unused half-interface or configuration, open the [Legs tab of the middleware](applications.md#legs). This requires administrator access to Applications.
 
 With `applications:member`, the menu at the end of a leg offers:
 
-- **Share this leg**, on an extract or a load whose application and middleware are known. Give the half-interface a name; with one middleware, Kadratis proposes "application → middleware · interface". No value of the leg changes. Confirm with **Share**
+- **Share this leg**, on an extract or a load whose application and middleware are known. Give the half-interface a name. With one middleware, Kadratis proposes "application → middleware · interface". The leg keeps its values. Confirm with **Share**
 - **Reuse a half-interface** appears under a private leg when a half-interface with the same side, application and middleware exists. Pick one: the preview lists the values of the leg it replaces and the instances of this interface. Confirm with **Reuse**
 - **Edit for all**, on a shared leg: its name and four values. The preview lists the interfaces and instances that change. Confirm with **Save for all**
 - **Make independent**, on a shared leg: the leg keeps its current values as its own, and so do its bindings that used a shared configuration. Their network links are copied to them. The half-interface stays for the other interfaces
@@ -246,7 +246,7 @@ An instance is the interface running in one environment. Most interfaces have on
 - its **Companies**: none means every company of the interface. Ticking some restricts the instance to them, among the companies of the interface
 - at most one binding per leg
 
-Each instance shows its name, its lifecycle, its restriction, the legs it covers (`2 of 3 legs`) and **Discontinuous path** when a leg ends on a deployment other than the one where the next leg starts.
+Each instance shows its name, its lifecycle, its restriction, the legs it covers (**2 of 3 legs**) and **Discontinuous path** when a leg ends on a deployment other than the one where the next leg starts.
 
 **Views**: **Columns** shows one column per instance, grouped by environment, and one row per leg. **Rows** shows one row per binding, with filters by environment and by company. The tab opens on **Columns** up to eight instances, on **Rows** beyond. Opening an instance from the [Interface Map](interface-map.md) opens this tab on it, highlighted.
 
@@ -271,7 +271,6 @@ A cell is one leg of one instance. A binding fills it with the two deployments t
 - the environment gaps, in orange: **Joins two different environments**, **Uses an environment other than the instance's**, **Production used outside production**
 - an orange warning icon when a deployment serves none of the companies of the interface. The tooltip names the side. Kadratis keeps such a binding as it is
 
-Bindings that belong to no instance are listed under the matrix (**bindings to attach to an instance**). So are the bindings of a leg the route no longer has.
 
 **The binding window**: click **+** on an empty cell, or **Edit** in the menu of a cell. The subtitle gives the trigger type, pattern and format of the leg. The window holds:
 
@@ -282,7 +281,7 @@ Bindings that belong to no instance are listed under the matrix (**bindings to a
 - **Authentication mode**, **Source endpoint**, **Target endpoint**, **Trigger details**, **Job name override** (it replaces the job name of the leg), **Monitoring URL** and **Notes**
 - **Network connections**: the links to the connections of your [connection registry](connections.md), added and removed at once. They trace the path from the interface down to the network. Reading them needs access to Infrastructure
 
-**Save** writes the binding. **Remove** deletes it after a preview, with its links to network connections; the connections stay. A refusal says why in plain words, for example a deployment that serves none of the companies of the instance. Readers see the same window read-only.
+Click **Save** to update the binding. **Remove** shows a preview before deleting the binding and its links. The network connections stay in the registry. Readers can inspect the same details in a read-only window.
 
 #### Shared configurations { #shared-configurations }
 
@@ -297,7 +296,7 @@ On a leg that uses a half-interface:
 - **Edit for all** in the menu of a shared cell changes the deployments and values of the configuration. The preview lists the interfaces and instances reached and their environment gaps
 - **Make independent** gives the binding its own copy of the values and network links. The configuration stays for the others. To remove a shared binding, make it independent first
 
-The Environments tab cannot create a shared configuration. One comes from [a series](#creating-a-series) that shares its common leg, from the [interface file](#the-interface-file), or from [Kad](ai-assistant.md).
+To share a private binding, save any changes and choose **Share this configuration**. The preview shows how many network links will move to the shared configuration. The deployments, values and status stay the same. Other instances can then use this configuration. You can also create a shared configuration through [a series](#creating-a-series), the [interface file](#the-interface-file) or [Kad](ai-assistant.md).
 
 ---
 
@@ -386,7 +385,7 @@ Use this when you want an independent copy of an interface, typically to create 
    - **With bindings** (**Copy environment bindings**): Also copies the instances and their bindings. Each binding keeps its source and target deployments and its integration tool, and starts **Proposed**. Endpoints, authentication, job names and the other details of its environment are left empty
 4. Optionally, choose a company in **For one company** (see below). **No, keep its companies** is the default
 
-The copy shares nothing. A leg that uses a half-interface, and a binding that uses a shared configuration, are copied with the values they show, as their own. Each instance keeps its name, its environment and its companies. No network link is copied.
+The copy is independent. A shared leg becomes a private leg with the same definition. All copied bindings are private. The same fields are cleared whether the original binding was private or shared. Each instance keeps its name, environment and companies. Network links stay with the original.
 
 **For one company**: use it when the same two applications exchange the same data for another company, on other deployments. The field offers the companies of the source and of the target, and shows when they have some. The copy is restricted to the company chosen. Each binding copied moves, side by side, to the deployment that serves the company in its environment: among those that serve it, the one with the fewest companies. A side whose application does not use the company keeps its deployment, and so do the middleware's.
 
@@ -424,10 +423,10 @@ Use **Create a series**, in the header of an interface, when one application sen
 1. **This interface**: choose **Feeds several targets** (the source stays, the targets change) or **Receives from several sources**
 2. **Applications on the other side**: pick the applications. Each one makes a row
 3. For each row, **Create or complete an interface**: a **New interface**, with its name and an optional business code, or an existing interface with the same route between the two applications. Then pick, for each instance of the model, the deployment of the row's application. The deployments of the instance's environment come first
-4. On a route through a middleware, **Share the common leg** turns the leg on the kept side into a half-interface that every interface of the series uses. The bindings of the model on that leg become shared configurations
+4. On a route through middleware, **Share the common leg** uses one half-interface for the whole series. If the leg was private, only the bindings reused by the series become shared configurations. Their network links follow them. If the leg was already shared, its private bindings stay private
 5. **Check** shows the preview, row by row: the interface created or completed, each new instance and its bindings with their real environments and gaps, what is left to complete, and what the shared leg reaches. Then confirm with **Create N interfaces** or **Complete the interfaces**
 
-A new interface takes from the model its route, middleware, data category, business purpose, business process, data class, personal data fields, and leg values. It does not take endpoints, transformations, mapping, network links or dependencies: the preview says so. A series holds 50 rows, 10 instances per row and 100 instances in all.
+A new interface takes the model's route, middleware, data category, business purpose and process, data class, personal data fields, business objects, main use cases and functional rules. Only the leg on the unchanged side keeps its values. The series does not copy endpoints, transformations, mapping, network links or dependencies. Instances that reuse a shared configuration use its endpoints and network links directly. A series holds 50 rows, 10 instances per row and 100 instances in all.
 
 ### Version Migration (from Application versioning)
 
@@ -453,7 +452,7 @@ Ask Kad which instances an interface has, in which environments, and which deplo
 
 [Kad](ai-assistant.md) reads the companies of each interface, computed or restricted. It also restricts an interface to some companies, or clears the restriction, as a preview that you approve. When the change deletes bindings, the preview lists them, and approving it checks them again. Such a change cannot be undone: change the companies again with a new preview.
 
-Kad also changes instances, bindings, half-interfaces and shared configurations, each as a preview that you approve. A change of route that needs a preview is made on this page: Kad says so.
+Kad can move an instance to another environment while keeping its deployments. It can share a saved binding on a half-interface, or prepare a series that creates or completes interfaces. Check the preview and approve the change. You can also ask Kad to change a route. Tell it which mapping rules to move to a new leg and which to remove. Check the affected instances, bindings and network links before approving.
 
 ---
 
