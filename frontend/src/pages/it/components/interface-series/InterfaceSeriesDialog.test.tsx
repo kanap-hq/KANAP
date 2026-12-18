@@ -46,7 +46,7 @@ const instance = (n: number, name: string | null, environment: string, usages: R
   id: id(n), name, environment, lifecycle: 'active', usages, covered_legs: usages.length, total_legs: 3, continuity: 'incomplete',
   restriction: [], effective_companies: [],
 });
-// The model, read with `include=instances,legs`: DPI → Labo through EAI, a Nord production instance and a QA one without loading.
+// The model, read with `include=instances,legs,relations`: DPI → Labo through EAI, a Nord production instance and a QA one without loading.
 const NORD = instance(41, 'Nord', 'prod', [usage(51, 41, 0, 'prod', DEP.dpiProd, DEP.eaiProd), usage(52, 41, 2, 'prod', DEP.eaiProd, DEP.laboProd)]);
 const QA = instance(42, null, 'qa', [usage(53, 42, 0, 'qa', DEP.dpiQa, DEP.eaiQa)]);
 const READ = {
@@ -60,16 +60,20 @@ const APPLICATIONS = [
 ];
 // The kept application's interfaces (one entry per interface and environment): the model and DPI → Pharma through EAI.
 const BY_APPLICATION = [
-  { id: MODEL, interface_reference: 'INT-10', name: 'DPI → Labo', source_application_id: APP.dpi, target_application_id: APP.labo, middleware_application_ids: [APP.eai] },
-  { id: INT12, interface_reference: 'INT-12', name: 'DPI → Pharma', source_application_id: APP.dpi, target_application_id: APP.pharma, middleware_application_ids: [APP.eai] },
-  { id: INT12, interface_reference: 'INT-12', name: 'DPI → Pharma', source_application_id: APP.dpi, target_application_id: APP.pharma, middleware_application_ids: [APP.eai] },
+  { id: MODEL, interface_reference: 'INT-10', name: 'DPI → Labo', source_application_id: APP.dpi, target_application_id: APP.labo, integration_route_type: 'via_middleware', middleware_application_ids: [APP.eai] },
+  { id: INT12, interface_reference: 'INT-12', name: 'DPI → Pharma', source_application_id: APP.dpi, target_application_id: APP.pharma, integration_route_type: 'via_middleware', middleware_application_ids: [APP.eai] },
+  { id: INT12, interface_reference: 'INT-12', name: 'DPI → Pharma', source_application_id: APP.dpi, target_application_id: APP.pharma, integration_route_type: 'via_middleware', middleware_application_ids: [APP.eai] },
 ];
 
 // INT-12, read once chosen to complete: its instances (none by default).
 const INT12_READ = { ...READ, id: INT12, interface_reference: 'INT-12', name: 'DPI → Pharma', target_application_id: APP.pharma, instances: [] as object[] };
 function serve(read: object = READ, completed: object = INT12_READ, interfaces: object[] | Error = BY_APPLICATION) {
-  get.mockImplementation(async (url: string) => {
-    if (url === `/interfaces/${MODEL}`) return { data: read };
+  get.mockImplementation(async (url: string, opts?: { params?: { include?: string } }) => {
+    // The detail endpoint only sends declared middleware with relations.
+    if (url === `/interfaces/${MODEL}`) {
+      const relations = opts?.params?.include?.split(',').includes('relations');
+      return { data: relations ? read : { ...read, middleware_application_ids: undefined } };
+    }
     if (url === `/interfaces/${INT12}`) return { data: completed };
     if (url === `/interfaces/by-application/${APP.dpi}` && interfaces instanceof Error) throw interfaces;
     if (url === '/applications') return { data: { items: APPLICATIONS } };
@@ -125,6 +129,7 @@ async function compose(client = newClient()) {
 
 const binding = (leg: string, source: string, target: string, flags: Partial<Record<'cross_environment' | 'outside_interface_instance_environment' | 'shared', boolean>> = {}) => ({
   leg_type: leg, shared_config_id: null, shared: false, source_environment: source, target_environment: target,
+  source_application_name: leg === 'extract' ? 'DPI' : 'EAI', target_application_name: leg === 'extract' ? 'EAI' : 'Pharma',
   cross_environment: false, outside_interface_instance_environment: false, ...flags,
 });
 // A preview as the series service answers it: created objects without ids, a completion with its replaced values, a row blocked.
@@ -141,9 +146,9 @@ const ROW_PHARMA = {
 const ROW_RADIO = {
   row: 1, interface: { id: null, interface_reference: null, created: true },
   instances: [
-    { id: null, environment: 'prod', name: 'Nord', created: true, signals: [], bindings: [binding('extract', 'prod', 'prod', { shared: true }), binding('load', 'prod', 'prod')] },
+    { id: null, environment: 'prod', name: 'Nord', created: true, signals: [], bindings: [binding('extract', 'prod', 'prod', { shared: true }), { ...binding('load', 'prod', 'prod'), target_application_name: 'Radio' }] },
     { id: null, environment: 'qa', name: null, created: true, signals: [],
-      bindings: [binding('extract', 'qa', 'qa', { shared: true }), binding('load', 'qa', 'prod', { cross_environment: true, outside_interface_instance_environment: true })] },
+      bindings: [binding('extract', 'qa', 'qa', { shared: true }), { ...binding('load', 'qa', 'prod', { cross_environment: true, outside_interface_instance_environment: true }), target_application_name: 'Radio' }] },
   ],
   shared_leg_change: null,
   to_complete: [{ interface_instance_id: null, environment: null, leg_type: 'transform' }],
@@ -168,6 +173,87 @@ beforeEach(async () => {
 afterEach(() => cleanup());
 
 describe('InterfaceSeriesDialog', () => {
+  it('keeps the single relay of a partial instance and excludes direct routes and other relays', async () => {
+    const other = { ...BY_APPLICATION[1], id: id(87) };
+    serve(READ, INT12_READ, [
+      { ...other, integration_route_type: 'direct', via_middleware: true, middleware_application_ids: [] },
+      { ...other, id: id(88), middleware_application_ids: [id(6)] },
+    ]);
+    renderDialog();
+    await chooseApplications('Pharma');
+    expect(await screen.findByRole('textbox', { name: 'Name of DPI → Pharma' })).toBeVisible();
+    expect(screen.queryByRole('combobox', { name: 'Interface DPI → Pharma' })).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Deployment of Pharma for QA' })).toBeVisible();
+  });
+
+  it('compares the route type even when neither interface declares a middleware', async () => {
+    serve({ ...READ, middleware_application_ids: [] }, INT12_READ, [
+      { ...BY_APPLICATION[1], integration_route_type: 'direct', via_middleware: true, middleware_application_ids: [] },
+    ]);
+    renderDialog();
+    await chooseApplications('Pharma');
+    expect(await screen.findByRole('textbox', { name: 'Name of DPI → Pharma' })).toBeVisible();
+    expect(screen.queryByRole('combobox', { name: 'Interface DPI → Pharma' })).toBeNull();
+  });
+
+  it('requires a new choice if the selected interface no longer has the model route', async () => {
+    const client = newClient();
+    await compose(client);
+    await waitFor(() => expect(button('Check')).toBeEnabled());
+    serve(READ, INT12_READ, [{ ...BY_APPLICATION[1], middleware_application_ids: [APP.eai, id(6)] }]);
+    await client.invalidateQueries({ queryKey: ['interfaces', 'by-application'] });
+    await waitFor(() => expect(button('Check')).toBeDisabled());
+    expect(screen.queryByRole('textbox', { name: 'Name of DPI → Pharma' })).toBeNull();
+    await pick('Interface DPI → Pharma', 'New interface');
+    expect(screen.getByRole('textbox', { name: 'Name of DPI → Pharma' })).toBeVisible();
+    expect(button('Check')).toBeEnabled();
+  });
+
+  it('matches the source and relay when adding sources to the same target', async () => {
+    const reads = get.getMockImplementation()!;
+    get.mockImplementation((url: string, ...args: unknown[]) => url === `/interfaces/by-application/${APP.labo}`
+      ? Promise.resolve({ data: { items: [
+        { ...BY_APPLICATION[1], source_application_id: APP.pharma, target_application_id: APP.labo },
+        { ...BY_APPLICATION[1], id: id(89), source_application_id: APP.radio, target_application_id: APP.labo, middleware_application_ids: [id(6)] },
+      ] } }) : reads(url, ...args));
+    renderDialog();
+    fireEvent.click(await screen.findByRole('radio', { name: 'Receives from several sources' }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Applications on the other side' }));
+    for (const name of ['Pharma', 'Radio']) fireEvent.click(await screen.findByRole('option', { name }));
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Escape' });
+    expect(await screen.findByRole('combobox', { name: 'Interface Pharma → Labo' })).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Name of Radio → Labo' })).toBeVisible();
+  });
+
+  it('blocks confirmation when the chosen route disappears after preview', async () => {
+    post.mockResolvedValueOnce(preview([ROW_PHARMA, ROW_RADIO]));
+    const client = newClient();
+    await compose(client);
+    fireEvent.click(button('Check'));
+    await waitFor(() => expect(button('Create 1 interface')).toBeEnabled());
+    serve(READ, INT12_READ, []);
+    await client.invalidateQueries({ queryKey: ['interfaces', 'by-application'] });
+    await waitFor(() => expect(button('Create 1 interface')).toBeDisabled());
+    expect(screen.getByRole('alert')).toHaveTextContent(/route/);
+    expect(screen.getByText('Completes INT-12 · DPI → Pharma')).toBeInTheDocument();
+    fireEvent.click(button('Create 1 interface'));
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('names each relay from its own binding in the preview', async () => {
+    const flow = ROW_PHARMA.instances[0];
+    const bindings = [
+      { ...flow.bindings[0], source_application_name: 'DPI', target_application_name: 'Relay A' },
+      { ...flow.bindings[1], source_application_name: 'Relay B', target_application_name: 'Pharma' },
+    ];
+    post.mockResolvedValueOnce(preview([{ ...ROW_PHARMA, instances: [{ ...flow, bindings }] }, ROW_RADIO]));
+    await compose();
+    fireEvent.click(button('Check'));
+    const [pharma] = await screen.findAllByTestId('series-preview-row');
+    expect(within(pharma).getByText(/^Extract: DPI Prod → Relay A Prod/)).toBeVisible();
+    expect(within(pharma).getByText(/^Load: Relay B Prod → Pharma Prod/)).toBeVisible();
+  });
+
   it('makes one row per application chosen, removes one, and asks for the interface to complete explicitly', async () => {
     renderDialog();
     await chooseApplications('Pharma', 'Radio');
@@ -245,18 +331,18 @@ describe('InterfaceSeriesDialog', () => {
     expect(within(radio).getByText('Not copied: addresses, transformation, mapping, network links, dependencies')).toBeInTheDocument();
     expect(within(within(radio).getByRole('alert')).getByText('The business code RAD-1 is already used.')).toBeInTheDocument();
     expect(within(pharma).queryByRole('alert')).toBeNull();
-    // The names are those of the moment the preview was asked for, whatever the lists read since.
-    serve(READ, INT12_READ, []);
+    // The names are those shown when the preview was requested, even after a refresh.
+    serve(READ, INT12_READ, BY_APPLICATION.map((item) => ({ ...item, name: 'Renamed' })));
     await client.invalidateQueries({ queryKey: ['interfaces', 'by-application'] });
     await waitFor(() => expect(get.mock.calls.filter(([url]) => url === `/interfaces/by-application/${APP.dpi}`).length).toBeGreaterThan(1));
     expect(within(pharma).getByText('Completes INT-12 · DPI → Pharma')).toBeInTheDocument();
-    serve();
     expect(button('Create 1 interface')).toBeDisabled();
     expect(document.body.textContent).not.toMatch(UUID);
 
     // Removing the blocked row lifts it.
     fireEvent.click(button('Back'));
     fireEvent.click(button('Remove DPI → Radio'));
+    await waitFor(() => expect(button('Check')).toBeEnabled());
     post.mockResolvedValueOnce(preview([ROW_PHARMA]));
     fireEvent.click(button('Check'));
     await waitFor(() => expect(button('Complete the interfaces')).toBeEnabled());
@@ -338,9 +424,9 @@ describe('InterfaceSeriesDialog', () => {
     expect(await screen.findByRole('combobox', { name: 'Interface DPI → Pharma' })).toBeInTheDocument();
   });
 
-  it('rechecks the model shared with the instances tab before offering the series', async () => {
+  it('rechecks the series model before offering the series', async () => {
     const client = newClient();
-    const key = ['interface-instances', MODEL];
+    const key = ['interface-instances', MODEL, 'series-model'];
     client.setQueryData(key, READ);
     get.mockRejectedValueOnce({ response: { status: 403 } });
     renderDialog(client);

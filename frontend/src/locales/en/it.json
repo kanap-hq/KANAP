@@ -3584,6 +3584,7 @@
         "completed": "completed",
         "blockers": {
           "codeTaken": "The business code {{code}} is already used.",
+          "routeChanged": "The interface to complete must use the same route and middleware as the model.",
           "pairChanged": "{{name}} no longer joins these two applications.",
           "sideChanged": "The applications of this interface changed. Close this window and start again.",
           "shareNeedsMiddleware": "Only a leg through a middleware can be shared.",

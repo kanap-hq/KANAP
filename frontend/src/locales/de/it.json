@@ -3584,6 +3584,7 @@
         "completed": "ergänzt",
         "blockers": {
           "codeTaken": "Der Fachcode {{code}} wird bereits verwendet.",
+          "routeChanged": "Die zu ergänzende Schnittstelle muss dieselbe Route und dieselbe Middleware wie die Vorlage verwenden.",
           "pairChanged": "{{name}} verbindet diese beiden Anwendungen nicht mehr.",
           "sideChanged": "Die Anwendungen dieser Schnittstelle haben sich geändert. Schließen Sie dieses Fenster und beginnen Sie neu.",
           "shareNeedsMiddleware": "Nur ein Abschnitt über eine Middleware kann geteilt werden.",

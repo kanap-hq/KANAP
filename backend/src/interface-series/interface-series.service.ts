@@ -76,6 +76,7 @@ export type InterfaceSeriesCommand = {
 /** A binding's configuration: `shared_config_id` null in the preview for one the series creates, `shared` says it is one. */
 type SeriesBinding = {
   leg_type: string | null; shared_config_id: string | null; shared: boolean; source_environment: string | null; target_environment: string | null;
+  source_application_name: string | null; target_application_name: string | null;
   cross_environment: boolean | null; outside_interface_instance_environment: boolean | null;
 };
 type SeriesInstanceRef = { id: string; environment: string };
@@ -335,13 +336,27 @@ export class InterfaceSeriesService {
     const promotable = modelBindings.filter((one) => keptLeg && one.interface_leg_id === keptLeg.id).map((one) => one.id);
 
     const state = await readInterfaceVersions(mg, tenantId, interfaceIds);
+    // An added relay may leave every binding valid. Check the declared routes under the
+    // same locks as the instances, including completions without a binding to validate.
+    const completing = uniq(command.rows.map((row) => row.interface_id));
+    const routes: Array<{ id: string; route: string; middleware: string[] }> = completing.length ? await mg.query(
+      `SELECT i.id, i.integration_route_type AS route,
+              COALESCE(array_agg(m.application_id::text ORDER BY m.application_id::text)
+                FILTER (WHERE m.application_id IS NOT NULL), '{}'::text[]) AS middleware
+         FROM interfaces i
+         LEFT JOIN interface_middleware_applications m ON m.tenant_id = i.tenant_id AND m.interface_id = i.id
+        WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])
+        GROUP BY i.id, i.integration_route_type ORDER BY i.id`, [tenantId, completing],
+    ) : [];
+    const matching = new Set(routes.filter((item) => item.route === model.route
+      && stable(item.middleware) === stable(model.middleware_application_ids)).map((item) => item.id));
     const deployments: Array<{ id: string; environment: string }> = await mg.query(
       'SELECT id, environment FROM app_instances WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, deploymentIds],
     );
     const fingerprint = interfaceChangeFingerprint({
       tenant_id: tenantId, user_id: actor.userId, usages: state, deployments, company_ids: [],
       // The model's values a new INT takes, its kept step's and the bindings the rows name, beside the command.
-      operation: stable({ command, model, kept_leg: keptLeg ? pick(keptLeg, ['id', 'shared_leg_id', ...LEG_PROPS]) : null, model_bindings: modelBindings }),
+      operation: stable({ command, model, routes, kept_leg: keptLeg ? pick(keptLeg, ['id', 'shared_leg_id', ...LEG_PROPS]) : null, model_bindings: modelBindings }),
       shared: [...locked.sharing?.definitions ?? [], ...locked.sharing?.configurations ?? []],
     });
 
@@ -364,6 +379,8 @@ export class InterfaceSeriesService {
       if (row.interface_id && intf?.kind !== 'interface') block(i, 'INTERFACE_NOT_FOUND', 'Interface not found');
       else if (intf && (intf.source_application_id !== row.source_application_id || intf.target_application_id !== row.target_application_id)) {
         block(i, 'INTERFACE_SERIES_PAIR_CHANGED', 'The interface of this row joins other applications.');
+      } else if (intf && !matching.has(intf.id)) {
+        block(i, 'INTERFACE_SERIES_ROUTE_CHANGED', 'The interface to complete must use the same route and middleware as the model.');
       }
       if (row.business_code && taken.has(row.business_code)) block(i, 'INTERFACE_SERIES_CODE_TAKEN', 'This business code is already used.', { code: row.business_code });
       if (row.business_code) taken.add(row.business_code);
@@ -398,6 +415,7 @@ export class InterfaceSeriesService {
               leg_type: legType.get(usage.interface_leg_id) ?? null,
               shared_config_id: own(usage.shared_config_id ?? null, !!usage.shared_config_id && createdConfigs.has(usage.shared_config_id)),
               shared: !!usage.shared_config_id,
+              source_application_name: usage.source_application_name, target_application_name: usage.target_application_name,
               source_environment: usage.source_deployment?.environment ?? null, target_environment: usage.target_deployment?.environment ?? null,
               cross_environment: usage.cross_environment, outside_interface_instance_environment: usage.outside_interface_instance_environment,
             })),

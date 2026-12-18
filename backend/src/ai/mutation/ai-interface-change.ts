@@ -68,6 +68,7 @@ const ROUTE_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
 };
 /** The codes of a series of interfaces (`InterfaceSeriesService`) besides those of the commands it composes, with their reasons. */
 const SERIES_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
+  INTERFACE_SERIES_ROUTE_CHANGED: 'series_route_changed',
   INTERFACE_SERIES_CODE_TAKEN: 'series_code_taken', INTERFACE_SERIES_PAIR_CHANGED: 'series_pair_changed', INTERFACE_SERIES_SIDE_CHANGED: 'series_side_changed',
   INTERFACE_SERIES_SHARE_NEEDS_MIDDLEWARE: 'series_share_middleware', INTERFACE_SERIES_STEP_NEEDS_REVIEW: 'series_step_review',
   INTERFACE_SERIES_MODEL_VALUE_UNKNOWN: 'series_model_value', INTERFACE_SERIES_CONFIG_PRIVATE: 'series_config_private',

@@ -15,8 +15,6 @@ export type SeriesRowNames = { source: string; target: string; interface: string
 export type SeriesPreviewProps = {
   preview: InterfaceSeriesPreview;
   rows: SeriesRowNames[];
-  /** The middleware's name, between the two legs of a route through it. */
-  relay: string;
   modelInstances: InterfaceInstanceRow[];
   blockerText: (blocker: InterfaceChangeBlocker) => React.ReactNode;
 };
@@ -38,7 +36,7 @@ const SIGNALS: Record<string, string> = { INTERFACE_PATH_MISSING_RELAY: 'missing
  * an interface completed, and the row's blockers; then what the shared leg reaches. Counts come from
  * the preview; names from the screen's reads.
  */
-export default function SeriesPreview({ preview, rows, relay, modelInstances, blockerText }: SeriesPreviewProps) {
+export default function SeriesPreview({ preview, rows, modelInstances, blockerText }: SeriesPreviewProps) {
   const { t } = useTranslation(['it', 'common']);
   const { labelFor } = useItOpsEnumOptions();
   const base = 'workspace.interface.series.preview';
@@ -53,9 +51,6 @@ export default function SeriesPreview({ preview, rows, relay, modelInstances, bl
   const row = (outcome: InterfaceSeriesRowOutcome) => {
     const names = rows[outcome.row];
     if (!names) return null;
-    const ends: Record<string, [string, string]> = {
-      direct: [names.source, names.target], extract: [names.source, relay], transform: [relay, relay], load: [relay, names.target],
-    };
     const blockers = preview.blockers.filter((blocker) => blocker.params.row === outcome.row);
     const change = outcome.shared_leg_change;
     const notCopied = outcome.not_copied.filter((item) => NOT_COPIED.includes(item)).map((item) => t(`${base}.notCopiedItems.${item}`));
@@ -70,8 +65,9 @@ export default function SeriesPreview({ preview, rows, relay, modelInstances, bl
             </Typography>
             {items([
               ...instance.bindings.map((binding, n) => {
-                const [from, to] = ends[binding.leg_type ?? ''] ?? ['', ''];
-                const path = `${from} ${env(binding.source_environment)} → ${to} ${env(binding.target_environment)}`;
+                const from = [binding.source_application_name, env(binding.source_environment)].filter(Boolean).join(' ');
+                const to = [binding.target_application_name, env(binding.target_environment)].filter(Boolean).join(' ');
+                const path = `${from} → ${to}`;
                 return (
                   <li key={`b${n}`}>
                     {t(`${base}.binding`, { leg: legTypeLabel(t, binding.leg_type), path })}

@@ -56,7 +56,7 @@ export default function SeriesRowEditor({
   const presentLabels = row.instances.filter((draft) => present?.has(draft.modelInstanceId)).map((draft) => labelOf(draft.modelInstanceId));
   const indistinct = indistinctEnvironments(sent, proposals);
 
-  const choice = candidates.data && candidates.data.length > 0 && (
+  const choice = candidates.data && (candidates.data.length > 0 || !row.target) && (
     <Select variant="standard" fullWidth displayEmpty value={row.target ?? ''} inputProps={{ 'aria-label': t(`${base}.interfaceChoice`, pair) }}
       onChange={(event) => onChange({ ...row, target: String(event.target.value) || null })}>
       <MenuItem value="" disabled>{t(`${base}.chooseInterface`)}</MenuItem>
