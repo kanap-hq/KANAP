@@ -4,6 +4,7 @@ import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { DataSource, EntityManager, QueryRunner } from 'typeorm';
 import appDataSource from '../../data-source';
+import { budgetLineIdsByNature } from '../../spend/budget-line-links';
 import { applyDataAccess } from '../data-access';
 import { DataAccessHiddenLinesException } from '../hidden-links';
 import { readRelatedBudgetLines, type RelationLinkTable } from '../../common/relations/related-objects';
@@ -333,14 +334,22 @@ async function testReplacements(runner: QueryRunner, s: Seed, o: Objects): Promi
       (err: any) => err?.getStatus?.() === 400 && err.message === 'Budget line not found.',
     );
     const portfolio = new PortfolioRelationsService(stub(), stub(), fxRates as any, audit);
-    await assert.rejects(
-      () => portfolio.setProjectLink(
-        'budget_lines', L5, false,
-        { manager: m, tenantId: s.tenantId, userId: rita, access: { budget_lines: true } } as any,
-        async () => ({ id: o.project.both, tenantId: s.tenantId }),
-      ),
-      (err: any) => err?.getStatus?.() === 400,
-    );
+    // The unified replacement checks the complete selection before splitting it by nature.
+    const missing = (err: any) => err?.getStatus?.() === 400;
+    await assert.rejects(() => budgetLineIdsByNature(m, [L1, L5]), missing);
+    // Exercise both directions of the Relations tab, including an attempt to add a hidden
+    // line to a record which has never had that link.
+    const ctx = { manager: m, tenantId: s.tenantId, userId: rita, access: { budget_lines: true } } as any;
+    for (const owner of ['project', 'request'] as const) {
+      for (const add of [true, false]) {
+        const id = add ? o[owner].one : o[owner].both;
+        const loadOwner = async () => ({ id, tenantId: s.tenantId });
+        await assert.rejects(() => owner === 'project'
+          ? portfolio.setProjectLink('budget_lines', L5, add, ctx, loadOwner)
+          : portfolio.setRequestLink('budget_lines', L5, add, ctx, loadOwner), missing);
+        assert.deepEqual(await storedLines(runner, owner, id), add ? [L1] : [L1, L5].sort());
+      }
+    }
     // One link added from the Relations tab: its audit row counts the hidden line too.
     await setOwnedLink({
       manager: m, userId: rita, kind: 'budget_lines', targetId: L1, add: true, allowed: true,
