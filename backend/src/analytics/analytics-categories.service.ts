@@ -69,6 +69,8 @@ export type AnalyticsCategoryDetail = StoredAnalyticsCategory & {
   axis_code: string;
   opex_count: number;
   capex_count: number;
+  linked_value_count: number;
+  linked_from_count: number;
 };
 
 /** The dimension a value is written into, as the checks need it. */
@@ -752,7 +754,11 @@ export class AnalyticsCategoriesService {
               (SELECT count(*)::int FROM spend_item_analytics_values v JOIN spend_items si ON si.tenant_id = v.tenant_id AND si.id = v.item_id AND si.nature = 'opex'
                 WHERE v.tenant_id = $1 AND v.category_id = c.id) AS opex_count,
               (SELECT count(*)::int FROM spend_item_analytics_values v JOIN spend_items si ON si.tenant_id = v.tenant_id AND si.id = v.item_id AND si.nature = 'capex'
-                WHERE v.tenant_id = $1 AND v.category_id = c.id) AS capex_count
+                WHERE v.tenant_id = $1 AND v.category_id = c.id) AS capex_count,
+              (SELECT count(*)::int FROM analytics_linked_values lv
+                WHERE lv.tenant_id = $1 AND lv.category_id = c.id) AS linked_value_count,
+              (SELECT count(*)::int FROM analytics_linked_values lv
+                WHERE lv.tenant_id = $1 AND lv.target_category_id = c.id) AS linked_from_count
          FROM analytics_categories c
          JOIN analytics_axes a ON a.id = c.axis_id AND a.tenant_id = c.tenant_id
         WHERE c.tenant_id = $1 AND c.id = $2`,

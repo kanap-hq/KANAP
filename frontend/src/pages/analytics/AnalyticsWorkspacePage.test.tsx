@@ -155,6 +155,14 @@ describe('AnalyticsWorkspacePage', () => {
     apiGet.mockRejectedValue(new Error('no API in this test'));
   });
 
+  it('counts links in both directions even when no budget line uses the value', async () => {
+    mocked.getAnalyticsValue.mockResolvedValue({ ...VALUE, opex_count: 0, capex_count: 0, linked_value_count: 2, linked_from_count: 1 });
+    renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    const usage = await screen.findByTestId('analytics-value-usage');
+    expect(usage).toHaveTextContent('analytics.usage.links:2 · analytics.usage.linkedFrom:1');
+    expect(usage).not.toHaveTextContent('analytics.usage.valueUnused');
+  });
+
   it('counts the linked values the delete of the value takes, asked when Delete is clicked', async () => {
     levels.value = 'admin';
     mocked.getAnalyticsValuesLinkedValueCount.mockResolvedValue(3);

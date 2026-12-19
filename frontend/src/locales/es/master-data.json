@@ -834,6 +834,10 @@
       "dimensionUnused": "Aún sin usar",
       "valueLines_one": "Usado por {{count}} línea",
       "valueLines_other": "Usado por {{count}} líneas",
+      "links_one": "{{count}} valor vinculado",
+      "links_other": "{{count}} valores vinculados",
+      "linkedFrom_one": "Lo usa {{count}} valor más",
+      "linkedFrom_other": "Lo usan {{count}} valores más",
       "valueUnused": "Aún sin usar"
     },
     "forceDelete": {

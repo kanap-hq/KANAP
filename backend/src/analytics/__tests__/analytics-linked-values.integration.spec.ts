@@ -400,6 +400,10 @@ async function testDeletesTakeLinkedValuesOnBothSides() {
     await linkValue(runner, 'opex', tenantId, line, orders.id, order1.id);
 
     // Counted before: a carrying value (2) and a target value (1).
+    const source = await values.get(order1.id, ctx);
+    const target = await values.get(run.id, ctx);
+    assert.deepEqual([source.linked_value_count, source.linked_from_count], [2, 0]);
+    assert.deepEqual([target.linked_value_count, target.linked_from_count], [0, 1]);
     assert.equal((await values.deleteCheck([order1.id], ctx)).linked_values, 2);
     assert.equal((await values.deleteCheck([run.id], ctx)).linked_values, 1);
     assert.equal((await axes.get(activity.id, ctx)).linked_value_count, 2);
