@@ -9,7 +9,7 @@ export function WithQueryClient({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={appQueryClient}>
       {children}
-      <ReactQueryDevtools initialIsOpen={false} />
+      <ReactQueryDevtools buttonPosition="bottom-left" initialIsOpen={false} />
     </QueryClientProvider>
   );
 }
