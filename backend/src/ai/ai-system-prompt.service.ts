@@ -423,6 +423,8 @@ export class AiSystemPromptService {
             'When assigning a value without a named dimension, always pass the name alone in `analytics_value` (omit `dimension` in bulk), even if a search suggests one match. ' +
             'A single exact match gives a preview naming the dimension. For several matches ask which of those dimensions before any preview. Never guess or retry on one of them. ' +
             'No match means the value is unavailable for that line in this workspace. ' +
+            'Keep allowed choices separate from current assignments. If giving alternatives, list every returned choice for each dimension you mention, including unused choices. ' +
+            'An empty choices list says nothing about the current value. Never infer choices from a list of budget lines. ' +
             'To report current values read the budget line with get_entity_detail. Only an explicit null on that dimension means an empty cell. A missing field or refused read means you cannot tell. ' +
             'Name dimensions and rights in words only, never their keys or codes.'
           : params.analyticsDimensions

@@ -1173,7 +1173,10 @@ name is another one's code, the tool asks which one the person means. Kad then
 passes the explicit `analytics:<code>` key. The same rule applies to the choice
 of dimensions when aligning linked values.
 
-The lookup is independent of the values already used on budget lines. Only an
+The lookup is independent of the values already used on budget lines. On a missing
+name for one line type, readers of analytics values receive the complete set of
+applicable choices, including unused ones. Large lists are omitted in full and
+Kad asks which dimension to look up. Only an
 explicit null in the line detail identifies an empty cell. For readers of analytics
 values, `search_all` on both chat and MCP includes the dimension name and code
 with each value, like `query_entities`.

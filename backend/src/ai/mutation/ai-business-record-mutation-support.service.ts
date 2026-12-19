@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
+import { AiPolicyService } from '../ai-policy.service';
 import { PRODUCT_NAME } from '../../config/product';
 import { ApplicationsService } from '../../applications/services/applications.service';
 import { readApplicationAudience } from '../../applications/services/applications-owners.service';
@@ -802,6 +803,7 @@ export class AiBusinessRecordMutationSupportService {
     private readonly technologies: TechnologiesService,
     private readonly technologyCatalog: TechnologyCatalogService,
     @Optional() private readonly operatingSystems?: OperatingSystemService,
+    @Optional() private readonly policy?: AiPolicyService,
   ) {}
 
   getBusinessResource(entityType: unknown): string {
@@ -1379,12 +1381,42 @@ export class AiBusinessRecordMutationSupportService {
       .map((row) => [row.axis_id, row]));
     const matches = offered.filter((axis) => byAxis.has(axis.id));
     if (!matches.length) {
-      throw new BadRequestException(`No available value named "${name}" in the applicable dimensions of this workspace. This says nothing about the values held by a line.`);
+      const choices = scope ? await this.pickerChoices(context, offered, scope) : '';
+      throw new BadRequestException(`No available value named "${name}" in the applicable dimensions of this workspace. This says nothing about the values held by a line.${choices}`);
     }
     if (matches.length > 1) {
       throw new BadRequestException(`"${name}" matches several dimensions. Ask the person which dimension before preparing a change: ${matches.map((axis) => axis.name).join(', ')}.`);
     }
     return { axis: matches[0], value: byAxis.get(matches[0].id)! };
+  }
+
+  /** Only report a complete picker. A list of values already used on lines would omit unused choices. */
+  private async pickerChoices(
+    context: AiExecutionContextWithManager,
+    axes: AnalyticsAxisInfo[],
+    scope: ItemAnalyticsScope,
+  ): Promise<string> {
+    if (!await this.policy?.canReadEntityType(context, 'analytics_categories', context.manager)) {
+      return ' The available choices could not be read.';
+    }
+    const limit = 40;
+    const rows: Array<{ axis_id: string; name: string }> = await context.manager.query(
+      `SELECT axis_id, name FROM analytics_categories
+        WHERE tenant_id = $1 AND axis_id = ANY($2::uuid[])
+          AND status = 'enabled' AND (disabled_at IS NULL OR disabled_at > NOW())
+          AND (applies_to IS NULL OR applies_to = $3)
+        ORDER BY axis_id, name LIMIT $4`,
+      [context.tenantId, axes.map((axis) => axis.id), scope, limit + 1],
+    );
+    const choices = axes.map((axis) => ({
+      dimension: axis.name,
+      choices: rows.filter((row) => row.axis_id === axis.id).map((row) => row.name),
+    }));
+    const data = JSON.stringify(choices);
+    if (rows.length > limit || data.length > 1500) {
+      return ' Too many choices to list. Ask which dimension to look up.';
+    }
+    return ` All allowed choices for ${scope.toUpperCase()} (not current assignments): ${data}`;
   }
 
   /** The value of one dimension named by `ref` (its id, or its name, unique within the dimension); also Kad's change in bulk. */

@@ -1309,7 +1309,14 @@ async function testItemAnalyticsDimensions(harness: Harness) {
       // unused values. Neither disabled matches nor the other nature's values participate.
       assert.equal(await refusal({ analytics_value: 'LICENCES' }),
         '"LICENCES" matches several dimensions. Ask the person which dimension before preparing a change: Nature de coût, Site.');
-      assert.match(await refusal({ analytics_value: 'Licen' }), /No available value named "Licen"/);
+      const unavailable = await refusal({ analytics_value: 'Licen' });
+      assert.match(unavailable, /No available value named "Licen"/);
+      assert.match(unavailable, /not current assignments/);
+      const choices = JSON.parse(unavailable.split('assignments): ')[1]);
+      const choicesFor = (name: string) => choices.find((entry: any) => entry.dimension === name)?.choices;
+      assert.deepEqual(choicesFor('Nature de coût').sort(), ['Licences', 'Services', 'Hardware', line.lineType + ' only'].sort());
+      assert.equal(choicesFor(line.otherName), undefined);
+      assert.equal(choicesFor('Old'), undefined);
       assert.match(await refusal({ analytics_value: 'Retired' }), /No available value/);
       assert.match(await refusal({ analytics_value: null }), /Ask the person which dimension/);
       assert.deepEqual(await links(), {}, 'no change for an ambiguous or missing name');
