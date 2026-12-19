@@ -1958,6 +1958,24 @@ async function testBudgetLineSingleFamilyWrites(harness: Harness) {
       /must be one of/,
     );
 
+    const [contract] = await runner.query(
+      'SELECT item_number FROM contracts WHERE tenant_id = $1 AND id = $2', [seed.tenantId, seed.contractId],
+    );
+    const ref = `CTR-${contract.item_number}`;
+    const reminder = { title: `Renewal ${seed.tag}`, relation_type: 'contract', relation_ref: ref, due_date: '2027-09-10' };
+    const renewal = await executeToolPreview(harness, ctx, 'create_task', reminder);
+    assert.ok(renewal.changes.relation.to.startsWith(ref + ' - '));
+    assert.equal(renewal.changes.due_date.to, reminder.due_date);
+    const reminders = () => runner.query(
+      `SELECT related_object_type, related_object_id, due_date::text FROM tasks WHERE tenant_id = $1 AND title = $2`,
+      [seed.tenantId, reminder.title],
+    );
+    assert.deepEqual(await reminders(), []);
+    await approvePreview(harness, ctx, renewal);
+    assert.deepEqual(await reminders(), [{
+      related_object_type: 'contract', related_object_id: seed.contractId, due_date: reminder.due_date,
+    }]);
+
     const task = await executeToolPreview(harness, ctx, 'create_task', {
       title: `CAPEX task ${seed.tag}`,
       relation_type: 'budget_line',

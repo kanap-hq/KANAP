@@ -20,7 +20,7 @@ import { AGENT_NAME } from '../../../config/product';
 
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-const RELATION_TYPE_VALUES = ['standalone', 'project', 'budget_line', 'incident'] as const;
+const RELATION_TYPE_VALUES = ['standalone', 'project', 'budget_line', 'contract', 'incident'] as const;
 const PRIORITY_LEVEL_VALUES = ['blocker', 'high', 'normal', 'low', 'optional'] as const;
 
 type CreateTaskRelationType = typeof RELATION_TYPE_VALUES[number];
@@ -80,9 +80,9 @@ const CreateTaskInputSchema = z.object({
   relation_type: z.preprocess(
     normalizeRelationType,
     z.enum(RELATION_TYPE_VALUES).optional(),
-  ).describe('Optional relation type. Use `project`, `budget_line`, `incident`, or `standalone`. Omit this to create a standalone task.'),
+  ).describe('Optional relation type. Use `project`, `budget_line`, `contract`, `incident`, or `standalone`. Omit this to create a standalone task.'),
   relation_ref: z.union([z.string(), z.null()]).optional()
-    .describe('Optional relation target reference. For project tasks, prefer a PRJ reference such as `PRJ-33`. For budget line tasks, use a BL-n reference, an exact title or a UUID. For incident tasks, use an INC-n reference, the incident UUID or its exact title. Required when relation_type is not standalone.'),
+    .describe('Optional relation target reference. For project tasks, prefer a PRJ reference such as `PRJ-33`. For budget line tasks, use a BL-n reference, an exact title or a UUID. For a contract use its CTR-n reference and specify due_date. For incident tasks, use an INC-n reference, the incident UUID or its exact title. Required when relation_type is not standalone.'),
   assignee: z.union([z.string(), z.null()]).optional()
     .describe('Optional assignee email, full name, or unique user label in the current tenant.'),
   priority_level: z.union([z.enum(PRIORITY_LEVEL_VALUES), z.null()]).optional()
@@ -106,6 +106,20 @@ const CreateTaskInputSchema = z.object({
 }).superRefine((value, ctx) => {
   const relationType = value.relation_type ?? 'standalone';
   const relationRef = textOrNull(value.relation_ref);
+  if (relationType === 'contract' && !value.due_date) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Ask the person when the contract task is due before preparing a preview.',
+      path: ['due_date'],
+    });
+  }
+  if (!value.relation_type && /\bCTR-\d+\b/i.test([value.title, value.description].join(' '))) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Confirm the contract link and due date. Use relation_type contract and relation_ref, or standalone only if explicitly requested.',
+      path: ['relation_type'],
+    });
+  }
   if (relationType !== 'standalone' && !relationRef) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -167,13 +181,13 @@ const CreateTaskInputSchema = z.object({
 @Injectable()
 export class CreateTaskAiMutationOperation implements AiMutationOperation<CreateTaskInput> {
   readonly toolName = 'create_task' as const;
-  readonly description = `Create a preview to create one task. Tasks can be standalone or linked to one project, budget line or incident. The requestor is always the current ${AGENT_NAME} user. Requires explicit user approval before execution.`;
+  readonly description = `Create a preview to create one task. Tasks can be standalone or linked to one project, budget line, contract or incident. The requestor is always the current ${AGENT_NAME} user. Requires explicit user approval before execution.`;
   readonly inputSchema = CreateTaskInputSchema;
   readonly inputSummary = {
     title: 'Task title.',
     description: 'Optional task description with the full instructions, specifications, and implementation notes.',
-    relation_type: 'Optional relation type: project, budget_line, incident, or standalone. Omit this to create a standalone task.',
-    relation_ref: 'Optional relation target reference. Required when relation_type is project, budget_line or incident. Use a PRJ reference for projects, a BL-n reference or exact title for budget lines, and an INC-n reference or exact title for incidents.',
+    relation_type: 'Optional relation type: project, budget_line, contract, incident, or standalone. Omit this to create a standalone task.',
+    relation_ref: 'Optional relation target reference. Required when relation_type is project, budget_line, contract or incident. Use a PRJ reference for projects, a BL-n reference or exact title for budget lines, a CTR-n reference for contracts, and an INC-n reference or exact title for incidents.',
     assignee: 'Optional assignee email, full name, or unique user label in the current tenant.',
     priority_level: 'Optional task priority. Defaults to normal.',
     priority: 'Alias for priority_level.',
@@ -190,7 +204,7 @@ export class CreateTaskAiMutationOperation implements AiMutationOperation<Create
     entity_type: 'tasks',
     fields: ['relation', 'title', 'description', 'assignee', 'priority_level', 'start_date', 'due_date', 'task_type', 'phase', 'applications', 'assets'],
     reversible: false,
-    prompt_hint: 'For task creation, use `create_task` with a title. Use `relation_type` plus `relation_ref` for project, budget line or incident tasks. Omit the relation fields to create a standalone task. The requestor is always the current user. On an incident, the task follows the incident visibility and is refused on a closed or cancelled incident. If the assignee, relation target, task type, or phase is ambiguous, ask the user to confirm before retrying.',
+    prompt_hint: 'For task creation, use `create_task` with a title. Use `relation_type` plus `relation_ref` for project, budget line, contract or incident tasks. For a contract renewal use relation_type contract and its CTR-n as relation_ref. Ask when to remind the team if the task date is unclear. Never assume the contract expiry or cancellation deadline is the reminder date. Put the agreed date in due_date before approval. Only omit the relation for a standalone task. The requestor is always the current user. On an incident, the task follows the incident visibility and is refused on a closed or cancelled incident. If the assignee, relation target, task type, or phase is ambiguous, ask the user to confirm before retrying.',
   };
 
   constructor(
@@ -219,6 +233,9 @@ export class CreateTaskAiMutationOperation implements AiMutationOperation<Create
       throw new BadRequestException('Task title is required.');
     }
 
+    if (input.relation_type === 'contract') {
+      await this.policy.assertBusinessPermission(context, 'contracts', 'member', context.manager);
+    }
     const requestor = await this.support.resolveCurrentUser(context);
     const relation = await this.support.resolveCreateTarget(context, input.relation_type, input.relation_ref);
     await this.assertRelationAccess(context, relation);
@@ -419,6 +436,9 @@ export class CreateTaskAiMutationOperation implements AiMutationOperation<Create
     preview: AiMutationPreview,
   ): Promise<void> {
     const mutation = preview.mutation_input ?? {};
+    if (mutation.relation_type === 'contract') {
+      await this.policy.assertBusinessPermission(context, 'contracts', 'member', context.manager);
+    }
     const relation = await this.support.resolveStoredCreateTarget(
       context,
       (mutation.relation_type as CreateTaskRelationType | undefined) ?? 'standalone',
