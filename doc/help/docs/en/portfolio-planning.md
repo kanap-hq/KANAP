@@ -58,7 +58,7 @@ Choose **Back to planned dates** to discard the simulation. To keep it, restore 
 
 If the week, version or calculated dates have changed, run the simulation again and review the result before validating it.
 
-You can also ask Kad to validate a roadmap. Paste the personal link or reply directly to a simulation from Kad. In the conversation or the approval panel, choose **Open simulation** to check the order, settings and proposed dates in a new tab. If you reject the proposal, Kad saves no version and leaves project dates unchanged. A simulated request, a trial deadline or a removed project prevents validation. A change to a project deadline requires a separate approval.
+You can ask Kad to simulate one change and prepare it for approval in the same message. You can also paste a personal link or reply directly to a simulation from Kad. In the conversation or the approval panel, choose **Open simulation** to check the order, settings and proposed dates in a new tab. If you reject the proposal, Kad saves no version and leaves project dates unchanged. A simulated request, a trial deadline or a removed project prevents validation. A change to a project deadline requires a separate approval.
 
 ### Simulating a request
 
