@@ -1100,9 +1100,19 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   const text = normalizeText(raw);
   const referencedTypes = extractReferencedEntityTypes(raw);
   const hasUnknownReference = hasEntityReference(raw) && referencedTypes.size === 0;
-  const roadmapApproval = /\b(valid(?:e|er|ate|ar|a)|approuv(?:e|er)|approve|bestatige|freigeben|aprueba)\b/.test(text)
-    && /\b(feuille de route|roadmap|hoja de ruta|simulation du planning)\b/.test(text);
-  if (roadmapApproval && !/\b(comment|how|como|wie)\b/.test(text)) {
+  // The request and project stay unchanged when a person tries a scenario on the roadmap.
+  const whatIf = /\b(simul(?:e|er|erait|ation|ate|ating|ieren|a|ar|acion)|what if|was ware wenn)\b/.test(text)
+    || /\b(?:teste?|essaye|prueba|probar|ausprobieren)\b.*\b(?:echeance|deadline|fecha limite|frist)\b/.test(text);
+  const settingsTrial = /\b(et si|si on|what if|wenn|y si)\b/.test(text)
+    && /\b(projets? (?:en parallele|a la fois)|charge metier|business effort|pauses?|simultaneous projects?)\b/.test(text);
+  const roadmapTrial = settingsTrial || (whatIf && /\b(roadmap|feuille de route|hoja de ruta|(?:req|prj)-\d+|echeance|deadline|rang|rank|projects? at a time|projets? (?:simultanes?|a la fois)|sans pause)\b/.test(text));
+
+  // The same trial can be sent for approval in one turn, even without the word "roadmap".
+  const asksApproval = /\b(valid(?:e|er|ate|ar|a)|approuv(?:e|er)|approve|bestatige|freigeben|aprueba)\b/.test(text)
+    || /\b(?:prepare|propose|demande|puis) (?:sa|la|une) validation\b/.test(text);
+  const roadmapApproval = asksApproval && (roadmapTrial || text.includes('#simulation=')
+    || /\b(feuille de route|roadmap|hoja de ruta|simulation du planning)\b/.test(text));
+  if (roadmapApproval && !/\b(comment|how|como|wie|sans (?:la )?valider|without (?:approval|validating))\b/.test(text)) {
     return { profile: buildProfile('write_business', 'write', 'roadmap approval', ['get_roadmap', 'validate_roadmap']), explicitIntent: true };
   }
 
@@ -1118,12 +1128,7 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
     wordsInOrder(/\b(?:demain|today|tomorrow)\b/, /\b(?:meteo|weather|forecast)\b/),
   ]);
 
-  // The request and project stay unchanged when a person tries a scenario on the roadmap.
-  const whatIf = /\b(simul(?:e|er|erait|ation|ate|ating|ieren|a|ar|acion)|what if|was ware wenn)\b/.test(text)
-    || /\b(?:teste?|essaye|prueba|probar|ausprobieren)\b.*\b(?:echeance|deadline|fecha limite|frist)\b/.test(text);
-  const settingsTrial = /\b(et si|si on|what if|wenn|y si)\b/.test(text)
-    && /\b(projets? (?:en parallele|a la fois)|charge metier|business effort|pauses?|simultaneous projects?)\b/.test(text);
-  if (settingsTrial || (whatIf && /\b(roadmap|feuille de route|hoja de ruta|(?:req|prj)-\d+|echeance|deadline|rang|rank|projects? at a time|projets? (?:simultanes?|a la fois)|sans pause)\b/.test(text))) {
+  if (roadmapTrial) {
     // A masked project or request stays unavailable. No second lookup through the record directory.
     return { profile: buildProfile('read_query', 'read', 'roadmap simulation', ['get_roadmap']), explicitIntent: true };
   }

@@ -696,8 +696,9 @@ first lines (`ToolResultRenderer`, phase `reading_context`).
 
 Kad offers `validate_roadmap` to planning administrators with project editing rights in chat.
 The approval card opens the exact personal simulation. A pasted link takes priority, followed by
-a single simulation calculated in the same turn. Only a turn with no new attempt can reuse the
-preceding answer. Multiple variants require a choice. A stale card asks for a new simulation.
+a single simulation calculated in the same turn. A failed trial cannot reuse an earlier
+result. Only a turn with no new attempt can reuse the preceding answer. Multiple variants
+require a choice. A stale card asks for a new simulation.
 A fresh proposal uses the current settings only on request. The server verifies the sealed
 simulation at preview and approval, rejects hypothetical requests and deadlines and requires
 the complete portfolio. The same transaction and workspace lock as the planning page protect

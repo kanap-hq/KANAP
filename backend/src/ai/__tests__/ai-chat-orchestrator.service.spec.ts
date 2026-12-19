@@ -740,23 +740,41 @@ async function testApproveSameTurnSimulation() {
     { type: 'tool_call_end', id }, { type: 'done' },
   ];
   const url = '/portfolio/planning?view=board#simulation=';
-  for (const count of [1, 2]) {
-    const tokens = ['server_token-1', 'server_token-2'].slice(0, count);
-    const { orchestrator, validationLinks, recordedRequests } = createOrchestrator({
+  const first = { page_url: url + 'server_token-1' };
+  const second = { page_url: url + 'server_token-2' };
+  const trial = 'Simule PRJ-5 avant PRJ-15 puis valide le planning.';
+  const scenarios = [
+    { message: trial, attempts: [first], expected: ['server_token-1'] },
+    { message: trial, attempts: [first, second], expected: ['server_token-1', 'server_token-2'] },
+    { message: trial, attempts: [new Error('Unavailable')], expected: [] },
+    { message: trial, attempts: [first, { page_url: null }], expected: [] },
+    { message: trial, attempts: [new Error('Unavailable'), second], expected: ['server_token-2'] },
+    { message: 'Valide cette simulation ' + url + 'pasted', attempts: [first], expected: ['pasted'] },
+    { message: 'Valide la simulation de la feuille de route.', attempts: [], expected: ['previous'] },
+  ];
+  for (const { message, attempts, expected } of scenarios) {
+    const { orchestrator, validationLinks, recordedRequests, systemPromptParams } = createOrchestrator({
+      historyMessages: [
+        { role: 'user', content: 'Simule une première variante.' },
+        { role: 'assistant', content: '[Simulation](' + url + 'previous)' },
+        { role: 'user', content: message },
+      ],
       availableTools: ['get_roadmap', 'validate_roadmap'].map((name) => ({
         name, category: 'authoritative', description: name, input_summary: {}, read_only: name === 'get_roadmap', surfaces: ['chat'],
       })),
       providerEventBatches: [
-        ...tokens.map((id, i) => call(String(i), 'get_roadmap', { simulation: { max_parallel: i + 1 } })),
+        ...attempts.map((_, i) => call(String(i), 'get_roadmap', { simulation: { max_parallel: i + 1 } })),
         call('validate', 'validate_roadmap', { source: 'simulation' }),
       ],
-      toolOutcomes: [...tokens.map((token) => ({ page_url: url + token })), {}],
+      toolOutcomes: [...attempts, {}],
     });
     await collectEvents(orchestrator.stream({
       context: { tenantId: 'tenant-1', userId: 'user-1', isPlatformHost: false, surface: 'chat', authMethod: 'jwt' },
-      userMessage: 'Simule PRJ-5 avant PRJ-15 puis valide la feuille de route.',
+      conversationId: 'conv-1',
+      userMessage: message,
     }));
-    assert.deepEqual(validationLinks, [tokens]);
+    assert.ok(systemPromptParams[0].availableTools.some((tool: any) => tool.name === 'validate_roadmap'), message);
+    assert.deepEqual(validationLinks, [expected], message);
     assert.ok(!JSON.stringify(recordedRequests).includes('server_token'));
   }
 }

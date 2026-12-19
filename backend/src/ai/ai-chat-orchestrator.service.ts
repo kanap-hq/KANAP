@@ -2731,7 +2731,7 @@ export class AiChatOrchestratorService {
     const pastedSimulation = latestPersonText.includes('#simulation=');
     const linkText = pastedSimulation ? latestPersonText
       : preceding?.role === 'assistant' ? preceding.content : '';
-    const previousLinks = [...linkText.matchAll(/#simulation=([a-zA-Z0-9_-]*)/g)].map((match) => match[1]);
+    let roadmapLinks = [...linkText.matchAll(/#simulation=([a-zA-Z0-9_-]*)/g)].map((match) => match[1]);
     let totalUsage: StreamUsage | undefined;
     let lastUsage: StreamUsage | undefined;
     let previousToolCallSignature: string | null = null;
@@ -2750,7 +2750,6 @@ export class AiChatOrchestratorService {
     let writeToolRefusedThisTurn = false;
     let deletePreviewCountThisTurn = 0;
     const simulationLinks = new Map<string, string>();
-    let simulationAttempted = false;
     let toolCallCountThisTurn = 0;
     let controlPlaneRunId: string | null = null;
     const searchAllProgress: SearchAllProgressState = {
@@ -3060,6 +3059,11 @@ export class AiChatOrchestratorService {
           const parsedArgsResult = tryParseToolCallArguments(tc.arguments || '{}');
           const parseErrorMessage = 'message' in parsedArgsResult ? parsedArgsResult.message : null;
           const parsedArgs = 'value' in parsedArgsResult ? parsedArgsResult.value : {};
+          // A new trial must not fall back to any earlier proposal if it fails or has no link.
+          // Keep the user's explicit choice when they pasted a personal link.
+          if (!pastedSimulation && tc.name === 'get_roadmap' && (parseErrorMessage || parsedArgs?.simulation)) {
+            roadmapLinks = [];
+          }
           const activityPhase = toolActivityPhase(tc.name);
           {
             const trace = buildDebugTrace('tool_call_ready', {
@@ -3230,11 +3234,6 @@ export class AiChatOrchestratorService {
               if (trace) yield trace;
             }
             try {
-              // A new what-if supersedes the last reply even if the calculation failed.
-              // Only forward server tokens. The operation requires a single proposal.
-              if (tc.name === 'get_roadmap' && parsedArgs?.simulation) simulationAttempted = true;
-              const roadmapLinks = pastedSimulation || !simulationAttempted ? previousLinks
-                : [...simulationLinks.values()].map((url) => url.split('#simulation=')[1]);
               result = await this.tenantExecutor.runWithContext({ ...context, conversationId, roadmapLinks }, async (ctx) => {
                 const dispatched = await this.dispatcher.execute(ctx, {
                   capabilityName: executionToolName,
@@ -3362,6 +3361,10 @@ export class AiChatOrchestratorService {
             if (tc.name === 'get_roadmap' && result && typeof result === 'object' && 'page_url' in result
               && typeof result.page_url === 'string' && result.page_url.includes('/portfolio/planning?view=board#simulation=')) {
               simulationLinks.set(JSON.stringify(parsedArgs?.simulation), result.page_url);
+              if (!pastedSimulation) {
+                // Pass every variant so validation refuses an ambiguous choice.
+                roadmapLinks = [...simulationLinks.values()].map((url) => url.split('#simulation=')[1]);
+              }
               result = { ...result, page_url: undefined, link_in_reply: true };
             }
             // The chat and the panel already link to the exact proposal via the preview.
