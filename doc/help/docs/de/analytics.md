@@ -258,7 +258,7 @@ Solange der Wert erstellt wird, zeigt die Kopfzeile **Erstellen** und **Abbreche
 ### Der Werte-Arbeitsbereich
 
 - **Kopfzeile**: der Name des Werts. Klicken Sie darauf, um den Wert umzubenennen. **Zurück** / **Weiter** bewegen sich durch die Werte derselben Dimension, in der aktuellen Reihenfolge und mit den aktuellen Filtern der Liste. Die Schließen-Schaltfläche führt zur Liste zurück
-- **Hauptbereich**: eine Nutzungszeile, dann die **Beschreibung**. Die Nutzungszeile zählt die Budgetzeilen, die den Wert tragen, OPEX und CAPEX zusammen, zum Beispiel „Verwendet von 4 Zeilen“. Sie ist ein Link, der diese Zeilen in der Liste der Budgetzeilen in einem neuen Tab öffnet. Ein Wert, den keine Zeile verwendet, zeigt „Noch nicht verwendet“. Solange die Dimension deaktiviert ist, erscheint die Anzahl ohne Link
+- **Hauptbereich**: eine Nutzungszeile, dann die **Beschreibung**. Die Nutzungszeile zählt die Budgetzeilen, die den Wert tragen, OPEX und CAPEX zusammen, zum Beispiel „Verwendet von 4 Zeilen“. Sie ist ein Link, der diese Zeilen in der Liste der Budgetzeilen in einem neuen Tab öffnet. Sie zählt auch die Verknüpfungen dieses Werts und die anderen Werte, die auf ihn verweisen. „Noch nicht verwendet“ bedeutet, dass es weder Budgetzeilen noch Verknüpfungen in einer der beiden Richtungen gibt. Solange die Dimension deaktiviert ist, erscheint die Anzahl ohne Link
 - **Bereich Eigenschaften** rechts: **Dimension** (schreibgeschützt), **Verwendet für** und **Lebenszyklus**, danach ein Feld je verknüpftem Feld der Dimension. Siehe [Verknüpfte Felder](#linked-fields)
 
 Die Schaltfläche **Verlauf** in der Kopfzeile öffnet den Verlauf des Werts in einem Seitenbereich. Siehe [Verlauf der Datensätze](record-history.md).

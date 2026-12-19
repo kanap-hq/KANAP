@@ -258,7 +258,7 @@ Tant que la valeur est en cours de création, l'en-tête affiche **Créer** et *
 ### L'espace de travail de la valeur
 
 - **En-tête** : le nom de la valeur. Cliquez dessus pour renommer la valeur. **Précédent** / **Suivant** parcourent les valeurs de la même dimension, dans l'ordre et avec les filtres actuels de la liste. Le bouton de fermeture ramène à la liste
-- **Zone principale** : une ligne d'utilisation, puis la **Description**. La ligne d'utilisation compte les lignes budgétaires qui portent la valeur, OPEX et CAPEX ensemble, par exemple « Utilisée par 4 lignes ». C'est un lien qui ouvre ces lignes dans la liste des lignes budgétaires, dans un nouvel onglet. Une valeur qu'aucune ligne n'utilise indique « Pas encore utilisée ». Tant que la dimension est désactivée, le compte s'affiche sans lien
+- **Zone principale** : une ligne d'utilisation, puis la **Description**. La ligne d'utilisation compte les lignes budgétaires qui portent la valeur, OPEX et CAPEX ensemble, par exemple « Utilisée par 4 lignes ». C'est un lien qui ouvre ces lignes dans la liste des lignes budgétaires, dans un nouvel onglet. Elle indique aussi le nombre de liens définis par cette valeur et le nombre d’autres valeurs qui la désignent. « Pas encore utilisée » signifie qu’il n’y a ni ligne budgétaire ni lien dans un sens ou dans l’autre. Tant que la dimension est désactivée, le compte s'affiche sans lien
 - **Panneau Propriétés** à droite : **Dimension** (en lecture seule), **Utilisé pour** et **Cycle de vie**, puis un champ par champ lié de la dimension. Voir [Champs liés](#linked-fields)
 
 Le bouton **Historique** de l'en-tête ouvre l'historique de la valeur dans un panneau latéral. Voir [Historique des fiches](record-history.md).

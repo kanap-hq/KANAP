@@ -258,7 +258,7 @@ Mientras el valor se está creando, el encabezado muestra **Crear** y **Cancelar
 ### El espacio de trabajo del valor
 
 - **Encabezado**: el nombre del valor. Haga clic en él para cambiar el nombre del valor. **Ant.** / **Sig.** recorren los valores de la misma dimensión, en el orden y con los filtros actuales de la lista. El botón de cierre vuelve a la lista
-- **Zona principal**: una línea de uso, y después la **Descripción**. La línea de uso cuenta las líneas de presupuesto que tienen el valor, OPEX y CAPEX juntas, por ejemplo «Usado por 4 líneas». Es un enlace que abre esas líneas en la lista de líneas presupuestarias, en una pestaña nueva. Un valor que ninguna línea usa indica «Aún sin usar». Mientras la dimensión esté desactivada, el recuento se muestra sin enlace
+- **Zona principal**: una línea de uso, y después la **Descripción**. La línea de uso cuenta las líneas de presupuesto que tienen el valor, OPEX y CAPEX juntas, por ejemplo «Usado por 4 líneas». Es un enlace que abre esas líneas en la lista de líneas presupuestarias, en una pestaña nueva. También cuenta los vínculos que define este valor y los demás valores que lo designan. «Aún sin usar» significa que no hay líneas presupuestarias ni vínculos en ningún sentido. Mientras la dimensión esté desactivada, el recuento se muestra sin enlace
 - **Panel de propiedades** a la derecha: **Dimensión** (solo lectura), **Usada para** y **Ciclo de vida**, y después un campo por cada campo vinculado de la dimensión. Consulte [Campos vinculados](#linked-fields)
 
 El botón **Historial** de la cabecera abre el historial del valor en un panel lateral. Vea [Historial de los registros](record-history.md).

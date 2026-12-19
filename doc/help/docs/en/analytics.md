@@ -258,7 +258,7 @@ While the value is being created, the header shows **Create** and **Cancel** unt
 ### The value workspace
 
 - **Header**: the name of the value. Click it to rename the value. **Prev** / **Next** move through the values of the same dimension, in the list's current order and filters. The close button returns to the list
-- **Main area**: a usage line, then the **Description**. The usage line counts the budget lines that hold the value, OPEX and CAPEX together, for example "Used by 4 lines". It is a link that opens those lines in the budget lines list, in a new tab. A value no line uses reads "Not used yet". While the dimension is disabled, the count shows without a link
+- **Main area**: a usage line, then the **Description**. The usage line counts the budget lines that hold the value, OPEX and CAPEX together, for example "Used by 4 lines". It is a link that opens those lines in the budget lines list, in a new tab. It also counts the links this value defines and the other values that point to it. “Not used yet” means there are no budget lines or links in either direction. While the dimension is disabled, the count shows without a link
 - **Properties panel** on the right: **Dimension** (read only), **Used for** and **Lifecycle**, then one field per linked field of the dimension. See [Linked fields](#linked-fields)
 
 The **History** button in the header opens the value's history in a side panel. See [Record history](record-history.md).
