@@ -178,6 +178,7 @@ const FIXTURE_ROWS: Row[] = [
   { prompt: 'Lie APP-2 à INC-3', profile: 'write_business', mode: 'write' },
 
   // Tasks: a status word in a read stays a read; a write verb names the status tool.
+  { prompt: 'Crée une tâche de renouvellement pour le contrat CTR-1.', profile: 'write_task', mode: 'write', tools: ['create_task'] },
   { prompt: 'Clos la tâche T-4', profile: 'write_task', mode: 'write' },
   { prompt: 'Clos le ticket T-4', profile: 'write_task', mode: 'write' },
   { prompt: 'Ferme le ticket GLPI 123', profile: 'read_query', mode: 'read' },

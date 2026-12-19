@@ -92,7 +92,7 @@ const CreateTaskInputSchema = z.object({
   start_date: z.union([z.string().trim().regex(DATE_ONLY_RE, 'start_date must be in YYYY-MM-DD format.'), z.null()]).optional()
     .describe('Optional task start date in YYYY-MM-DD format.'),
   due_date: z.union([z.string().trim().regex(DATE_ONLY_RE, 'due_date must be in YYYY-MM-DD format.'), z.null()]).optional()
-    .describe('Optional task due date in YYYY-MM-DD format.'),
+    .describe('Task due date in YYYY-MM-DD format. Required for a contract task.'),
   task_type: z.union([z.string(), z.null()]).optional()
     .describe('Optional task type name or UUID in the current tenant.'),
   type: z.union([z.string(), z.null()]).optional()
@@ -192,7 +192,7 @@ export class CreateTaskAiMutationOperation implements AiMutationOperation<Create
     priority_level: 'Optional task priority. Defaults to normal.',
     priority: 'Alias for priority_level.',
     start_date: 'Optional start date in YYYY-MM-DD format.',
-    due_date: 'Optional due date in YYYY-MM-DD format.',
+    due_date: 'Task due date in YYYY-MM-DD format. Required for a contract task.',
     task_type: 'Optional task type name or UUID in the current tenant.',
     type: 'Alias for task_type.',
     phase: 'Optional project phase name or UUID. Only valid for project-linked tasks.',
