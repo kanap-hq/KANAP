@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { AuditService } from '../../../audit/audit.service';
 import { codedForbidden } from '../../../auth/module-right-required';
@@ -8,7 +8,7 @@ import { assertCanValidateRoadmap, proposeRoadmap, validateRoadmap } from '../..
 import { PortfolioProjectsCrudService } from '../../../portfolio/services/portfolio-projects-crud.service';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiPolicyService } from '../../ai-policy.service';
-import { AiWriteLanguage } from '../../ai-write-texts';
+import { AiWriteLanguage, PREVIEW_ROADMAP_CHANGED_MESSAGE } from '../../ai-write-texts';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { buildAiMutationAudit } from '../ai-mutation-audit.util';
 import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
@@ -71,13 +71,13 @@ export class ValidateRoadmapAiMutationOperation implements AiMutationOperation<z
   readonly toolName = 'validate_roadmap' as const;
   readonly description = 'Prepare approval of a complete portfolio roadmap. Changes planned dates only on approval. Never changes deadlines.';
   readonly inputSchema = input;
-  readonly inputSummary = { source: 'simulation for a personal link in this message or preceding reply. new_proposal only when explicitly asked for a fresh proposal using the current settings.' };
+  readonly inputSummary = { source: 'simulation for a pasted link, one simulation just calculated, or the preceding reply. new_proposal only when explicitly asked for a fresh proposal using the current settings.' };
   readonly businessResource = 'portfolio_planning';
   readonly writePreview = {
     entity_type: 'roadmap',
     fields: ['version', 'scheduled', 'undated', 'parallel', 'pauses', 'business'],
     reversible: false,
-    prompt_hint: 'Use validate_roadmap only for an explicit request to validate the portfolio roadmap. Use source simulation for a link or the preceding simulation. Ask for the personal link if missing. Never substitute a new calculation. Use new_proposal only for an explicitly requested fresh proposal with current settings. The chat and approval panel already link to the complete proposal. Do not generate a link. A deadline change needs its own approval.',
+    prompt_hint: 'Use validate_roadmap only for an explicit request to validate the portfolio roadmap. If asked to simulate and validate together, first call get_roadmap with simulation, then validate_roadmap with source simulation in the same turn. The server attaches the unique simulation. A pasted link takes precedence, otherwise use the preceding reply only when no new simulation was attempted. Ask for a single link only if missing or ambiguous. Never substitute a new calculation. Use new_proposal only for an explicitly requested fresh proposal with current settings. The chat and approval panel already link to the complete proposal. Do not generate a link. A deadline change needs its own approval.',
   };
 
   constructor(
@@ -137,11 +137,22 @@ export class ValidateRoadmapAiMutationOperation implements AiMutationOperation<z
   async executePreview(context: AiExecutionContextWithManager, preview: AiMutationPreview): Promise<void> {
     const { resume, tz } = preview.mutation_input!;
     const writer = await this.writer(context, String(tz));
-    const p = await proposeRoadmap(writer, { resume });
-    checkProposal(p);
-    await validateRoadmap(writer, {
-      ...p.resumed, weekZero: p.weekZero, basedOnVersion: p.version?.number ?? null,
-      proposal: p.projects.map(({ id, start, end }) => ({ projectId: id, start, end })),
-    }, { projects: this.projects, audit: this.audit, approval: buildAiMutationAudit(preview) });
+    try {
+      const p = await proposeRoadmap(writer, { resume });
+      checkProposal(p);
+      await validateRoadmap(writer, {
+        ...p.resumed, weekZero: p.weekZero, basedOnVersion: p.version?.number ?? null,
+        proposal: p.projects.map(({ id, start, end }) => ({ projectId: id, start, end })),
+      }, { projects: this.projects, audit: this.audit, approval: buildAiMutationAudit(preview) });
+    } catch (error) {
+      if (error instanceof ConflictException) {
+        const response = error.getResponse();
+        if (typeof response === 'object' && 'code' in response
+          && ['roadmap_simulation_unavailable', 'roadmap_version_moved', 'roadmap_changed'].includes(String(response.code))) {
+          throw new ConflictException(PREVIEW_ROADMAP_CHANGED_MESSAGE);
+        }
+      }
+      throw error;
+    }
   }
 }

@@ -798,6 +798,9 @@ async function testKad(h: Harness, runner: QueryRunner, s: Seed) {
     assert.equal(card.changes.parallel.to, '1');
     assert.equal(card.changes.pauses.to, 'No');
     assert.deepEqual(await versions(runner, s.tenantId), []);
+    const alternate = await proposal({ settings: { maxParallel: 2, allowPause: true } });
+    const stale = await prepare([alternate.resumeToken!]);
+    assert.notEqual(stale.preview_id, card.preview_id);
     const other = await registry.execute(ctx, 'validate_roadmap', { source: 'new_proposal' });
     await runner.query('SAVEPOINT kad_access');
     await runner.query("UPDATE role_permissions SET level = 'reader' WHERE tenant_id = $1 AND resource = 'portfolio_projects'", [s.tenantId]);
@@ -809,6 +812,10 @@ async function testKad(h: Harness, runner: QueryRunner, s: Seed) {
     assert.equal(result.status, 'executed', result.error_message ?? result.summary);
     assert.equal(result.target.page_url, undefined);
     assert.match(result.summary, /^Roadmap saved/);
+    const failed = await previews.executePreview({ ...ctx, screenLanguage: 'fr' }, stale.preview_id);
+    assert.equal(failed.status, 'failed');
+    assert.match(failed.error_message!, /^Cette simulation n’est plus valide/);
+    assert.equal(failed.error_is_technical, false);
     assert.match(denied.summary, /could not be saved/);
     const saved = await versions(runner, s.tenantId);
     assert.equal(saved[1].max_parallel, 1);

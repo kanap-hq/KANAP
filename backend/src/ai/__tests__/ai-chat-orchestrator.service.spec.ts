@@ -272,6 +272,7 @@ function createOrchestrator(options?: {
     rejectPreviews: async () => options?.previewResults ?? [defaultRejectedPreview()],
   };
 
+  const validationLinks: string[][] = [];
   const mockDispatcher = {
     execute: async (_ctx: any, input: any) => {
       if (input.capabilityName === 'kanap.mutation_preview.execute_approved') {
@@ -285,6 +286,7 @@ function createOrchestrator(options?: {
           },
         };
       }
+      if (input.capabilityName === 'validate_roadmap') validationLinks.push(_ctx.roadmapLinks);
       toolExecuteCount.value++;
       executedToolCalls.push({ toolName: input.capabilityName, input: input.input });
       if (options?.toolError) throw new Error(options.toolError);
@@ -369,7 +371,7 @@ function createOrchestrator(options?: {
     options?.dataSource as any,
   );
 
-  return { orchestrator, persistedMessages, providerCallCount, recordedRequests, systemPromptParams, toolExecuteCount, executedToolCalls, approvalCalls };
+  return { orchestrator, persistedMessages, providerCallCount, recordedRequests, systemPromptParams, toolExecuteCount, executedToolCalls, validationLinks, approvalCalls };
 }
 
 async function collectEvents(gen: AsyncGenerator<ChatStreamEvent>): Promise<ChatStreamEvent[]> {
@@ -729,6 +731,34 @@ async function testSimulationLinkBelongsToTheReply() {
   assert.ok(shown.endsWith('](' + page_url + ')'));
   assert.equal(persistedMessages.filter(m => m.role === 'assistant').at(-1).content, shown);
   assert.ok(!JSON.stringify(recordedRequests[1]).includes(page_url));
+}
+
+async function testApproveSameTurnSimulation() {
+  const call = (id: string, name: string, args: object) => [
+    { type: 'tool_call_start', id, name },
+    { type: 'tool_call_delta', id, arguments: JSON.stringify(args) },
+    { type: 'tool_call_end', id }, { type: 'done' },
+  ];
+  const url = '/portfolio/planning?view=board#simulation=';
+  for (const count of [1, 2]) {
+    const tokens = ['server_token-1', 'server_token-2'].slice(0, count);
+    const { orchestrator, validationLinks, recordedRequests } = createOrchestrator({
+      availableTools: ['get_roadmap', 'validate_roadmap'].map((name) => ({
+        name, category: 'authoritative', description: name, input_summary: {}, read_only: name === 'get_roadmap', surfaces: ['chat'],
+      })),
+      providerEventBatches: [
+        ...tokens.map((id, i) => call(String(i), 'get_roadmap', { simulation: { max_parallel: i + 1 } })),
+        call('validate', 'validate_roadmap', { source: 'simulation' }),
+      ],
+      toolOutcomes: [...tokens.map((token) => ({ page_url: url + token })), {}],
+    });
+    await collectEvents(orchestrator.stream({
+      context: { tenantId: 'tenant-1', userId: 'user-1', isPlatformHost: false, surface: 'chat', authMethod: 'jwt' },
+      userMessage: 'Simule PRJ-5 avant PRJ-15 puis valide la feuille de route.',
+    }));
+    assert.deepEqual(validationLinks, [tokens]);
+    assert.ok(!JSON.stringify(recordedRequests).includes('server_token'));
+  }
 }
 
 async function testApprovalLinkStaysOnThePreview() {
@@ -5240,6 +5270,7 @@ async function run() {
   await testAnswerCutAtTheLongestAnswerSaysSo();
   await testAnswerEndedNormallyGetsNoNotice();
   await testSimulationLinkBelongsToTheReply();
+  await testApproveSameTurnSimulation();
   await testApprovalLinkStaysOnThePreview();
   await testToolCallFlow();
   await testAssistantMessagesRecordTheirModelPricesAndCost();

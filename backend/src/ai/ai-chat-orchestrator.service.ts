@@ -2728,9 +2728,10 @@ export class AiChatOrchestratorService {
     let messages = [...providerMessages];
     // Use the original text, before the model can shorten an opaque link. A pasted link wins.
     const preceding = providerMessages.at(-2);
-    const linkText = latestPersonText.includes('#simulation=') ? latestPersonText
+    const pastedSimulation = latestPersonText.includes('#simulation=');
+    const linkText = pastedSimulation ? latestPersonText
       : preceding?.role === 'assistant' ? preceding.content : '';
-    const roadmapLinks = [...linkText.matchAll(/#simulation=([a-zA-Z0-9_-]*)/g)].map((match) => match[1]);
+    const previousLinks = [...linkText.matchAll(/#simulation=([a-zA-Z0-9_-]*)/g)].map((match) => match[1]);
     let totalUsage: StreamUsage | undefined;
     let lastUsage: StreamUsage | undefined;
     let previousToolCallSignature: string | null = null;
@@ -2749,6 +2750,7 @@ export class AiChatOrchestratorService {
     let writeToolRefusedThisTurn = false;
     let deletePreviewCountThisTurn = 0;
     const simulationLinks = new Map<string, string>();
+    let simulationAttempted = false;
     let toolCallCountThisTurn = 0;
     let controlPlaneRunId: string | null = null;
     const searchAllProgress: SearchAllProgressState = {
@@ -3228,6 +3230,11 @@ export class AiChatOrchestratorService {
               if (trace) yield trace;
             }
             try {
+              // A new what-if supersedes the last reply even if the calculation failed.
+              // Only forward server tokens. The operation requires a single proposal.
+              if (tc.name === 'get_roadmap' && parsedArgs?.simulation) simulationAttempted = true;
+              const roadmapLinks = pastedSimulation || !simulationAttempted ? previousLinks
+                : [...simulationLinks.values()].map((url) => url.split('#simulation=')[1]);
               result = await this.tenantExecutor.runWithContext({ ...context, conversationId, roadmapLinks }, async (ctx) => {
                 const dispatched = await this.dispatcher.execute(ctx, {
                   capabilityName: executionToolName,

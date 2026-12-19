@@ -215,7 +215,7 @@ export type AiExecutionContext = {
   surface: AiSurface;
   authMethod: AiAuthMethod;
   conversationId?: string | null;
-  /** A personal link in this chat turn or the preceding answer, never supplied by a tool call. */
+  /** Personal simulation tokens from pasted links, server results this turn or the preceding answer. */
   roadmapLinks?: string[];
   requestId?: string | null;
   aiApiKeyId?: string | null;
