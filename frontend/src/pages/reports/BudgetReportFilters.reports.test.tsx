@@ -637,6 +637,17 @@ describe('A report while new numbers load', () => {
     expect(gridRows()).toHaveLength(5);
   });
 
+  it('clears the previous top lines while a different budget column loads under the same measure id', async () => {
+    renderReport(<TopOpexReport />, '/report');
+    await waitFor(() => expect(gridRows()).toHaveLength(5));
+    holdAnswers();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'reports.filters.metric' }));
+    const choices = within(await screen.findByRole('listbox')).getAllByRole('option');
+    fireEvent.click(choices.find(option => option.getAttribute('aria-selected') !== 'true')!);
+    await waitFor(() => expect(busy()).toBe('true'));
+    expect(gridRows()).toEqual([]);
+  });
+
   it('shows no last answer under new columns when the measures change (a year added)', async () => {
     renderReport(<ConsolidationReport />, '/report');
     await waitFor(() => expect(gridRows().map((row) => row[String(Y)])).toEqual([8123]));
