@@ -46,6 +46,7 @@ import {
 } from '../../spend/item-analytics.util';
 import {
   ANALYTICS_CSV_PREFIX,
+  ANALYTICS_VALUE_ORDER_SQL,
   AnalyticsAxisInfo,
   analyticsAxisPhrase,
   axisAppliesTo,
@@ -1399,13 +1400,14 @@ export class AiBusinessRecordMutationSupportService {
     if (!await this.policy?.canReadEntityType(context, 'analytics_categories', context.manager)) {
       return ' The available choices could not be read.';
     }
-    const limit = 40;
+    // Keep an ordinary workspace (45 choices in the sample) together without sending a large catalogue.
+    const limit = 64;
     const rows: Array<{ axis_id: string; name: string }> = await context.manager.query(
-      `SELECT axis_id, name FROM analytics_categories
-        WHERE tenant_id = $1 AND axis_id = ANY($2::uuid[])
-          AND status = 'enabled' AND (disabled_at IS NULL OR disabled_at > NOW())
-          AND (applies_to IS NULL OR applies_to = $3)
-        ORDER BY axis_id, name LIMIT $4`,
+      `SELECT c.axis_id, c.name FROM analytics_categories c
+        WHERE c.tenant_id = $1 AND c.axis_id = ANY($2::uuid[])
+          AND c.status = 'enabled' AND (c.disabled_at IS NULL OR c.disabled_at > NOW())
+          AND (c.applies_to IS NULL OR c.applies_to = $3)
+        ORDER BY c.axis_id, ${ANALYTICS_VALUE_ORDER_SQL} LIMIT $4`,
       [context.tenantId, axes.map((axis) => axis.id), scope, limit + 1],
     );
     const choices = axes.map((axis) => ({

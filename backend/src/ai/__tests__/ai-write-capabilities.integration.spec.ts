@@ -3,6 +3,7 @@ import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
+import { ensureRecommendedDimensions, RECOMMENDED_DIMENSION_KEYS } from '../../analytics/recommended-dimensions.seed';
 import { ensureCapexDimensions } from '../../analytics/capex-dimensions.seed';
 import { AGENT_NAME } from '../../config/product';
 import { seedManagedDocsKnowledgeAssets } from '../../knowledge/integrated-document-seed';
@@ -1219,6 +1220,52 @@ async function testItemDimensionValueThroughTheLinks(harness: Harness) {
   });
 }
 
+async function testMissingAnalyticsChoice(harness: Harness) {
+  await withSeededTransaction(harness, async (runner, seed) => {
+    const { tenantId, spendItemId } = seed;
+    // The sample workspace has the five recommended dimensions plus thirteen further choices.
+    await ensureRecommendedDimensions(runner.manager, tenantId, 'fr', RECOMMENDED_DIMENSION_KEYS);
+    const extra = await insertDimension(runner, tenantId, 'domain', 'Domaine métier');
+    const addChoices = (first: number, last: number) => runner.query(
+      `INSERT INTO analytics_categories (tenant_id, axis_id, name)
+       SELECT $1, $2, 'Domaine ' || n FROM generate_series($3::int, $4::int) AS n`,
+      [tenantId, extra, first, last],
+    );
+    await addChoices(1, 13);
+    await runner.query(
+      `INSERT INTO spend_item_analytics_values (tenant_id, item_id, axis_id, category_id)
+       SELECT tenant_id, $2, axis_id, id FROM analytics_categories WHERE tenant_id = $1 AND name = 'Services externes'`,
+      [tenantId, spendItemId],
+    );
+    const ctx = context(seed, runner, 'missing-value');
+    const tryMissing = (user = ctx) => harness.tools.execute(user, 'update_business_record', {
+      entity_type: 'budget_lines', ref: spendItemId, fields: { analytics_value: 'Stratégique' },
+    });
+    await assert.rejects(tryMissing(), (error: Error) => {
+      assert.match(error.message, /All allowed choices for OPEX/);
+      const choices = JSON.parse(error.message.split('assignments): ')[1]);
+      assert.deepEqual(choices.find((c: any) => c.dimension === 'Priorité').choices, ['Obligatoire', 'Haute', 'Moyenne', 'Basse']);
+      return true;
+    });
+    const detail = await harness.tools.execute(ctx, 'get_entity_detail', { entity_type: 'budget_lines', entity_id: spendItemId });
+    assert.deepEqual(detail.data.analytics_values.map((v: any) => [v.axis_name, v.category_name]), [['Nature de coût', 'Services externes']]);
+
+    const role = await seedRole(runner, tenantId, 'Budget member', { ai_chat: 'member', budget: 'member' });
+    const member = await seedUser(runner, tenantId, role, `budget-${seed.tag}@example.test`, 'Budget');
+    await assert.rejects(tryMissing(context(seed, runner, 'missing-value', member)), (error: Error) => {
+      assert.match(error.message, /choices could not be read/);
+      assert.doesNotMatch(error.message, /Obligatoire|Services externes|Domaine/);
+      return true;
+    });
+    await addChoices(14, 100);
+    await assert.rejects(tryMissing(), (error: Error) => {
+      assert.match(error.message, /Too many choices/);
+      assert.doesNotMatch(error.message, /Obligatoire|Services externes|Domaine/);
+      return true;
+    });
+  });
+}
+
 /**
  * Lot A: the AI writes any analytics dimension of an OPEX or CAPEX line through
  * `analytics:<code>`, the first one like the others, with the write gate's rules at
@@ -2106,6 +2153,7 @@ async function run() {
     await testApplicationLineRelationAuditByNature(harness);
     await testTaskRelatedSortByDisplayedFamily(harness);
     await testItemDimensionValueThroughTheLinks(harness);
+    await testMissingAnalyticsChoice(harness);
     await testItemAnalyticsDimensions(harness);
     await testItemRequiredDimensions(harness);
     await testCapexCriteriaAreDimensions(harness);

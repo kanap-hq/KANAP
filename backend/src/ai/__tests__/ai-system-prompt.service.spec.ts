@@ -501,6 +501,7 @@ async function testAnalyticsDimensionsFollowOpexOrCapexRead() {
   assert.match(withDimensions, /For several matches ask which of those dimensions before any preview/);
   assert.match(withDimensions, /Keep allowed choices separate from current assignments/);
   assert.match(withDimensions, /list every returned choice/);
+  assert.match(withDimensions, /category_name is the value held on axis_name/);
   assert.match(withDimensions, /Only an explicit null on that dimension means an empty cell/);
   assert.match(withDimensions, /refused read means you cannot tell/);
   assert.doesNotMatch(withDimensions, /analytics_category/, 'no key outside analytics:<code>');
