@@ -63,8 +63,10 @@ opex;Contractor · M365 administrator · TRV-500;2026;planned;M365 administrator
 opex;Contractor · M365 administrator · TRV-500;2026;expected_landing;M365 administrator;people;1;620;per_day;per_month;;2026-01-01;2026-12-31;CAD218
 opex;Contractor · Workday project manager · TRV-500;2026;planned;Workday project manager;people;1;880;per_day;per_month;;2026-01-01;2026-12-31;CAD218
 opex;Contractor · Workday project manager · TRV-500;2026;expected_landing;Workday project manager;people;1;880;per_day;per_month;;2026-01-01;2026-12-31;CAD218
+opex;Contractor · Workday project manager · TRV-500;2025;planned;Workday project manager;people;0.843;880;per_day;per_month;20.22;2025-01-01;2025-12-31;CAD218
 opex;Contractor · Workday payroll consultant · TRV-500;2026;planned;Workday payroll consultant;people;1;1050;per_day;per_month;;2026-01-01;2026-09-30;CAD218
 opex;Contractor · Workday payroll consultant · TRV-500;2026;expected_landing;Workday payroll consultant;people;1;1050;per_day;per_month;;2026-01-01;2026-12-31;CAD218
+opex;Contractor · Workday payroll consultant · TRV-500;2025;planned;Workday payroll consultant;people;0.71;1050;per_day;per_month;20.389;2025-01-01;2025-10-31;CAD218
 opex;Contractor · In-house SOC analyst · TRV-600;2026;planned;In-house SOC analyst;people;1;700;per_day;per_month;;2026-01-01;2026-12-31;CAD218
 opex;Contractor · In-house SOC analyst · TRV-600;2026;expected_landing;In-house SOC analyst;people;1;700;per_day;per_month;;2026-01-01;2026-12-31;CAD218
 opex;Contractor · Network security engineer · TRV-600;2026;planned;Network security engineer;people;1;820;per_day;per_month;;2026-01-01;2026-12-31;CAD218

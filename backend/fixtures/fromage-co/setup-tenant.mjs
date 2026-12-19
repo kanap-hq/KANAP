@@ -860,6 +860,8 @@ async function ensureCostedLines(index) {
     groups.get(key).lines.push(row);
   }
   let written = 0;
+  // Keep the same calculation row across fiscal years, as a column copy does.
+  const rowKeys = new Map();
   for (const group of groups.values()) {
     const item = index[group.item_type]?.get(group.item_name);
     if (!item) { warn(`Costed lines: ${group.item_type} '${group.item_name}' not found`); continue; }
@@ -867,10 +869,12 @@ async function ensureCostedLines(index) {
     const versions = items(await apiGet(`/budget-lines/${item.id}/versions`));
     let version = versions.find((v) => Number(v.budget_year) === year);
     if (!version) version = await apiPost(`/budget-lines/${item.id}/versions`, { budget_year: year });
+    const keyOf = (line) => JSON.stringify([item.id, group.measure, line.label]);
     const lines = group.lines.map((line) => {
       const calendar = line.calendar_code ? calendarId(line.calendar_code) : null;
       if (line.calendar_code && !calendar) throw new Error(`Costed lines: calendar '${line.calendar_code}' not found`);
       return {
+        row_key: rowKeys.get(keyOf(line)),
         label: line.label,
         quantity_unit: line.quantity_unit,
         quantity: line.quantity,
@@ -883,7 +887,9 @@ async function ensureCostedLines(index) {
         working_day_profile_id: calendar,
       };
     });
-    await apiPost(`/budget-lines/versions/${version.id}/amounts/bulk-upsert`, { kind: 'lines', year, measure: group.measure, lines });
+    const saved = await apiPost(`/budget-lines/versions/${version.id}/amounts/bulk-upsert`, { kind: 'lines', year, measure: group.measure, lines });
+    const round = saved.round_inputs.find((input) => input.measure === group.measure);
+    for (const line of round.lines) rowKeys.set(keyOf(line), line.row_key);
     written += 1;
   }
   ok(`Costed lines written on ${written} item columns`);
