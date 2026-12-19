@@ -270,9 +270,9 @@ the tasks of a project in `19-tasks.csv`, the project phases and the project
 converted from Cave Climate Digital Twin move by whole weeks, from the week of
 Monday 7 December 2026 to the week of the load. The days of the week stay as
 written, so the roadmap tells the same story whatever the day: Workday Global
-Rollout and Facturation électronique 2026 are due on 31 December and miss it by
+Rollout and E-invoicing 2026 are due on 31 December and miss it by
 one and five weeks, even served first; three projects end later than planned
-(Facturation électronique 2026, Espace contrats fournisseurs, Endpoint
+(E-invoicing 2026, Supplier contract workspace, Endpoint
 Compliance Automation); simulating AI Cheese Grading pushes Digital Cheese
 Passport past its planned end; two projects wait for another one; Branch
 Network Segmentation starts no earlier than 15 February (the `deadline` and

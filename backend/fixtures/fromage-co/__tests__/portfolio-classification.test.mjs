@@ -54,7 +54,7 @@ const DESCRIPTIONS = {
 /** English project name, category, stream. Categories stay as they are. */
 const PAIRS = [
   ['Legacy CRM Decommission', 'Business Applications', 'Customer Experience'],
-  ["Suivi connecté de l'affinage", 'Digital Transformation', 'Cheese Production Excellence'],
+  ["Connected cheese maturation monitoring", 'Digital Transformation', 'Cheese Production Excellence'],
   ['Fromage-as-a-Service', 'Digital Transformation', 'Digital Commerce'],
   ['Zero Trust Fromage', 'Security & Compliance', 'Cyber Resilience'],
   ['Workday Global Rollout', 'Business Applications', 'Core Business Systems'],
@@ -62,12 +62,12 @@ const PAIRS = [
   ['Digital Cheese Passport', 'Digital Transformation', 'Cheese Production Excellence'],
   ['Project Fondue', 'Data & Analytics', 'Data Platform'],
   ['Territory Planning Cockpit', 'Business Applications', 'Customer Experience'],
-  ['Espace contrats fournisseurs', 'Business Applications', 'Core Business Systems'],
+  ['Supplier contract workspace', 'Business Applications', 'Core Business Systems'],
   ['Pricing Rules API Refactor', 'Digital Transformation', 'Digital Commerce'],
   ['Customer 360 Data Contracts', 'Data & Analytics', 'Data Platform'],
   ['Branch Network Segmentation', 'Security & Compliance', 'Cyber Resilience'],
   ['Endpoint Compliance Automation', 'Security & Compliance', 'Cyber Resilience'],
-  ['Facturation électronique 2026', 'Business Applications', 'Core Business Systems'],
+  ['E-invoicing 2026', 'Business Applications', 'Core Business Systems'],
 ];
 
 const NEW_STREAMS = ['Digital Commerce', 'Core Business Systems', 'Cyber Resilience', 'Data Platform'];
@@ -121,6 +121,22 @@ test('every sample project names a stream of its category, in the four languages
         offered.get(t(category))?.has(t(stream)),
         `${language}: "${t(stream)}" is not a stream of "${t(category)}"`,
       );
+    }
+  }
+});
+
+test('translated project tasks still name their project in each sample workspace', () => {
+  for (const language of DATASET_LANGUAGES) {
+    const t = datasetTranslator(language);
+    const dir = path.join(DIR, language === 'en' ? '' : language);
+    const tasks = parseCsv(readFileSync(path.join(dir, '19-tasks.csv'), 'utf8'));
+    for (const [title, project] of [
+      ['CaveGuard full site rollout planning', 'Connected cheese maturation monitoring'],
+      ['Track rejected invoices after launch', 'E-invoicing 2026'],
+    ]) {
+      const task = tasks.find(row => row.title === t(title));
+      assert.equal(task?.related_object_name, t(project), language);
+      if (language !== 'en') assert.notEqual(t(project), project);
     }
   }
 });
