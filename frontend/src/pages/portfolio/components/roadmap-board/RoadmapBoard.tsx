@@ -516,7 +516,10 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, onMo
     if (kind === 'target' && roadmap.simulatedRequest?.targetDeliveryDate) {
       return t(`${K}.request.target`, { date: formatDay(toDay(roadmap.simulatedRequest.targetDeliveryDate), locale) });
     }
-    if (kind === 'deadline') return deadlineText(p, { axis, index, t, locale, launch: roadmap.launch });
+    if (kind === 'deadline') {
+      const tip = deadlineText(p, { axis, index, t, locale, launch: roadmap.launch });
+      return p.end ? `${tip} · ${t(`${K}.panel.fields.end`)} ${formatDay(toDay(p.end), locale)}` : tip;
+    }
     const part = extra == null ? null : p.parts[extra];
     const dates = part ?? p;
     const end = part ? part.end : p.end;

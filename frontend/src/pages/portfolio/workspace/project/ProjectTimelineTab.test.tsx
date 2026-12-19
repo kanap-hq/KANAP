@@ -391,7 +391,7 @@ describe('ProjectTimelineTab schedule', () => {
       `Start planned at launch: ${day('2027-03-01')} · End planned at launch: ${day('2027-05-31')}`,
     );
     expect(mark('not-before')).toHaveAttribute('aria-label', `Not before: ${day('2027-03-01')}`);
-    expect(mark('deadline')).toHaveAttribute('aria-label', `Deadline: ${day('2027-07-15')}`);
+    expect(mark('deadline')).toHaveAttribute('aria-label', `Deadline: ${day('2027-07-15')} · Planned end: ${day('2027-06-30')}`);
     // The diamond stands at the end of 15 Jul, 165 days in.
     expect(parseFloat(mark('deadline')!.style.left)).toBeCloseTo((165 / 181) * 100, 10);
     // The actual start is the start of the bar: no mark of its own.
@@ -413,6 +413,7 @@ describe('ProjectTimelineTab schedule', () => {
     await settle();
     expect(mark('bar-planned')).toBeNull();
     expect(mark('bar-actual')).toHaveAttribute('aria-label', `Actual start: ${day('2027-03-08')} · Actual end: ${day('2027-03-31')}`);
+    expect(mark('deadline')).toHaveAttribute('aria-label', `Deadline: ${day('2027-07-15')} · Actual end: ${day('2027-03-31')}`);
     expect(legend()[0]).toEqual(['actual', 'Actual']);
     expect(legend().map(([key]) => key)).not.toContain('planned');
   });
@@ -425,7 +426,7 @@ describe('ProjectTimelineTab schedule', () => {
     expect(mark('bar-planned')!.querySelector('.ps-late')).not.toBeNull();
     expect(parseFloat(mark('bar-planned')!.style.getPropertyValue('--ps-late-from'))).toBeCloseTo((60 / 90) * 100, 10);
     expect(mark('deadline')).toHaveClass('ps-missed');
-    expect(mark('deadline')).toHaveAttribute('aria-label', `Deadline missed: ${day('2027-05-31')}`);
+    expect(mark('deadline')).toHaveAttribute('aria-label', `Deadline missed: ${day('2027-05-31')} · Planned end: ${day('2027-06-30')}`);
     expect(legend().map(([key]) => key)).toEqual(['actual', 'planned', 'baseline', 'notBefore', 'deadlineMissed', 'today']);
   });
 
@@ -437,6 +438,7 @@ describe('ProjectTimelineTab schedule', () => {
     expect(mark('bar-actual')).toHaveAttribute('aria-label', `Actual start: ${day('2027-03-08')} · Today: ${day('2027-04-01')}`);
     expect(mark('bar-actual')!.querySelector('.ps-late')).not.toBeNull();
     expect(mark('deadline')).toHaveClass('ps-missed');
+    expect(mark('deadline')).toHaveAttribute('aria-label', `Deadline missed: ${day('2027-03-25')} · Today: ${day('2027-04-01')}`);
     // The planned end left behind keeps its tick, named in the legend by the same tick.
     expect(mark('planned-end')).toHaveAttribute('aria-label', `Planned end: ${day('2027-03-20')}`);
     expect(mark('planned-end')).toHaveClass('ps-bar-point');

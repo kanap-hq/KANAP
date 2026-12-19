@@ -246,6 +246,9 @@ export default function ProjectScheduleStrip({ form }: { form: any }) {
   });
   const barStart = layout.bar.start;
   const barEnd = layout.bar.end;
+  const endTip = layout.endBasis && {
+    planned: plannedEndTip, actual: actualEndTip, today: todayTip, start: actualStartTip,
+  }[layout.endBasis];
   if (barStart) {
     point('bar-start', `ps-line ps-bar-point ps-${barStart.kind}`, barStart.left, layout.started ? actualStartTip : plannedStartTip);
   }
@@ -278,7 +281,10 @@ export default function ProjectScheduleStrip({ form }: { form: any }) {
     'deadline',
     `ps-deadline${layout.deadlineMissed ? ' ps-missed' : ''}`,
     layout.deadline,
-    t(layout.deadlineMissed ? `${K}.deadlineMissed` : `${K}.deadline`, { date: date(form?.deadline) }),
+    [
+      t(layout.deadlineMissed ? `${K}.deadlineMissed` : `${K}.deadline`, { date: date(form?.deadline) }),
+      endTip,
+    ].filter(Boolean).join(' · '),
   );
   // The keyboard goes through the marks from left to right (the layers keep today underneath).
   const ordered = [...marks].sort((a, b) => a.left - b.left);
