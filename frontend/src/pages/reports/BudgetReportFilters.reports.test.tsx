@@ -645,7 +645,9 @@ describe('A report while new numbers load', () => {
     const choices = within(await screen.findByRole('listbox')).getAllByRole('option');
     fireEvent.click(choices.find(option => option.getAttribute('aria-selected') !== 'true')!);
     await waitFor(() => expect(busy()).toBe('true'));
-    expect(gridRows()).toEqual([]);
+    expect(screen.queryByTestId('grid')).not.toBeInTheDocument();
+    expect(screen.queryByText(/reports.topOpex.totalMetric/)).not.toBeInTheDocument();
+    expect(screen.getByText('ops:reports.shared.loadingData')).toBeInTheDocument();
   });
 
   it('shows no last answer under new columns when the measures change (a year added)', async () => {

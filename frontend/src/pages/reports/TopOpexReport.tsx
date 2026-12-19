@@ -303,34 +303,36 @@ export default function TopOpexReport() {
       }}
       onExportChartPng={() => chartRef.current?.download(measureText.fileName(`top${processed.length}-${scope}-${year}-${metricFileName(budgetColumns, metric)}-${chartType}`))}
     >
-      <Stack direction="column" spacing={2} alignItems="stretch">
-        <Box sx={{ minWidth: 0 }}>
-          <ChartCard ref={chartRef} title={t('reports.shared.chart')} options={chartOptions} height={520} />
-        </Box>
-        <Paper variant="outlined" sx={{ p: 2 }}>
-          <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 600 }}>{t("reports.shared.keyTable")}</Typography>
-          <ReportGrid
-            rowData={table.rows}
-            columnDefs={columns}
-            defaultColDef={{ sortable: true, resizable: true }}
-            domLayout="autoHeight"
-          />
-          <ReportFteNotice scope={scope} request={request} result={report.data} columnLabel={(column) => `${budgetColumns.label(column.metric)} ${column.year}`} />
-          <Box sx={{ mt: 2, display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' } }}>
-            <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-              <Typography variant="body2" color="text.secondary">{t('reports.topOpex.topTotal', { count: processed.length })}</Typography>
-              <Typography variant="subtitle2">{formatNumber(topSelectionTotal)}</Typography>
-              <Typography variant="caption" color="text.secondary">
-                {selectionSharePct == null ? '—' : t('reports.topOpex.ofFilteredMetric', { pct: selectionSharePct })}
-              </Typography>
-            </Box>
-            <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-              <Typography variant="body2" color="text.secondary">{t('reports.topOpex.totalMetric', { metric: metricLabel })}</Typography>
-              <Typography variant="subtitle2">{formatNumber(knownTotal)}</Typography>
-            </Box>
+      {report.data && (
+        <Stack direction="column" spacing={2} alignItems="stretch">
+          <Box sx={{ minWidth: 0 }}>
+            <ChartCard ref={chartRef} title={t('reports.shared.chart')} options={chartOptions} height={520} />
           </Box>
-        </Paper>
-      </Stack>
+          <Paper variant="outlined" sx={{ p: 2 }}>
+            <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 600 }}>{t("reports.shared.keyTable")}</Typography>
+            <ReportGrid
+              rowData={table.rows}
+              columnDefs={columns}
+              defaultColDef={{ sortable: true, resizable: true }}
+              domLayout="autoHeight"
+            />
+            <ReportFteNotice scope={scope} request={request} result={report.data} columnLabel={(column) => `${budgetColumns.label(column.metric)} ${column.year}`} />
+            <Box sx={{ mt: 2, display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' } }}>
+              <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                <Typography variant="body2" color="text.secondary">{t('reports.topOpex.topTotal', { count: processed.length })}</Typography>
+                <Typography variant="subtitle2">{formatNumber(topSelectionTotal)}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {selectionSharePct == null ? '—' : t('reports.topOpex.ofFilteredMetric', { pct: selectionSharePct })}
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                <Typography variant="body2" color="text.secondary">{t('reports.topOpex.totalMetric', { metric: metricLabel })}</Typography>
+                <Typography variant="subtitle2">{formatNumber(knownTotal)}</Typography>
+              </Box>
+            </Box>
+          </Paper>
+        </Stack>
+      )}
       <ReportDataStatus loading={busy} error={report.isError} onRetry={() => void report.refetch()} />
     </ReportLayout>
   );
