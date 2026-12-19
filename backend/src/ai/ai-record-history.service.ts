@@ -8,6 +8,7 @@ import {
   type RecordHistoryItem,
   type RecordHistorySubject,
 } from '../audit/record-history.service';
+import { hasLevel } from '../common/relations/relations-access';
 import { resolveBudgetLine, resolveToUuid } from '../common/resolve-item-id';
 import { BUDGET_LINE_TABLE } from '../spend/budget-nature';
 import { PRODUCT_NAME } from '../config/product';
@@ -387,9 +388,27 @@ export class AiRecordHistoryService {
     if (!table) throw new BadRequestException(noRecordHistoryMessage(input.entity_type));
     const entry = recordHistoryEntry(table)!;
 
-    await this.policy.assertEntityTypeReadAccess(context, input.entity_type, context.manager);
-    const id = await this.recordId(context, input.entity_type, input.entity_id);
+    await this.policy.assertSurfaceAccess(context, context.manager);
     const access = await this.policy.effectiveAccess(context, context.manager);
+    let id: string;
+    const wantsOwn = input.entity_id.trim().toLowerCase() === 'me';
+    if (input.entity_type === 'contributors' && (wantsOwn || !hasLevel(access, entry.module, entry.level))) {
+      // Resolve only the caller's row. Looking up other names or references would disclose
+      // which contributors exist. The shared history service rechecks ownership and fields.
+      const refused = () => moduleRightRequired(entry.module, entry.level, missingRightMessage(entry.module, entry.level));
+      if (!entry.ownRecord?.anyOf.some(({ resource, level }) => hasLevel(access, resource, level))) throw refused();
+      const [own] = await context.manager.query(
+        'SELECT id, item_number FROM portfolio_team_member_configs WHERE tenant_id = $1 AND user_id = $2',
+        [context.tenantId, context.userId],
+      );
+      const key = input.entity_id.trim().toLowerCase();
+      if (!wantsOwn && (!own || (key !== own.id && key !== `mem-${own.item_number}`))) throw refused();
+      if (!own) throw entityNotFound(input.entity_type, input.entity_id);
+      id = own.id;
+    } else {
+      await this.policy.assertEntityTypeReadRight(context, input.entity_type, context.manager);
+      id = await this.recordId(context, input.entity_type, input.entity_id);
+    }
 
     const reader = { tenantId: context.tenantId, userId: context.userId, isAdmin: access.isAdmin, permissions: access.permissions, manager: context.manager };
     let page;

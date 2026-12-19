@@ -691,7 +691,10 @@ own right, for the families of the history inventory
 (`backend/src/audit/record-history.inventory.ts`). A family without a History
 tab is refused in words with the list of the families that have one; the prompt
 says a history is never rebuilt from other data, the audit log included. The
-tool is in the MCP core read group. The chat shows its entries as the tab's
+tool is in the MCP core read group. A portfolio reader can request their own
+contributor history with `contributors` and `me` or their MEM reference.
+Reading other contributors still requires portfolio settings access.
+The chat shows its entries as the tab's
 first lines (`ToolResultRenderer`, phase `reading_context`).
 
 Kad offers `validate_roadmap` to planning administrators with project editing rights in chat.

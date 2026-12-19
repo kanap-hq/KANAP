@@ -1,4 +1,5 @@
 import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { PORTFOLIO_READER_REQUIREMENTS } from '../portfolio/portfolio-reader-requirements';
 import { EntityManager } from 'typeorm';
 import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
 import { businessContributorNoAccess, codedForbidden, moduleRightRequired, requestContextMissing } from '../auth/module-right-required';
@@ -890,7 +891,7 @@ export class AiPolicyService {
     requested: Array<AiQueryEntityType | AiContextEntityType>,
     manager: EntityManager,
     stricter: ReadonlyArray<{ entityType: AiQueryEntityType | AiContextEntityType; level: PermissionLevel; unscopedOnly: boolean }> = [],
-  ): Promise<{ readable: Array<AiQueryEntityType | AiContextEntityType>; meeting: Set<string>; canReadRoadmap: boolean }> {
+  ): Promise<{ readable: Array<AiQueryEntityType | AiContextEntityType>; meeting: Set<string>; canReadRoadmap: boolean; canReadOwnHistory: boolean }> {
     await this.assertSurfaceAccess(context, manager);
 
     let state: EffectivePermissionState | null = null;
@@ -932,7 +933,8 @@ export class AiPolicyService {
     }
     // The roadmap needs both rights, already known from this permission read.
     const canReadRoadmap = readable.includes('projects') && this.hasPermission(state, 'portfolio_planning', 'reader');
-    return { readable, meeting, canReadRoadmap };
+    const canReadOwnHistory = PORTFOLIO_READER_REQUIREMENTS.some(({ resource, level }) => this.hasPermission(state, resource, level));
+    return { readable, meeting, canReadRoadmap, canReadOwnHistory };
   }
 
   /**

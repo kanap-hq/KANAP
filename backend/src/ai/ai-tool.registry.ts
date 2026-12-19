@@ -124,7 +124,7 @@ const GetEntityCommentsInputSchema = z.object({
 const GetRecordHistoryInputSchema = z.object({
   entity_type: AiDetailEntityTypeSchema.describe(`The entity family of the record. The families with a history: ${AI_RECORD_HISTORY_ENTITY_TYPES.join(', ')}.`),
   entity_id: z.string().trim().min(1)
-    .describe('The UUID or reference of the record, such as TEC-3, AST-9, BL-5, OPX-12, CPX-3 or DOC-4; a record without a reference by its UUID or exact name.'),
+    .describe('The UUID or reference of the record, such as TEC-3, AST-9, BL-5, OPX-12, CPX-3 or DOC-4; a record without a reference by its UUID or exact name. For the caller’s own contributor history use contributors and "me", even without portfolio settings access.'),
   cursor: z.string().trim().min(1).optional().describe('The next_cursor of the previous page, for older entries.'),
   limit: z.number().int().min(1).max(100).default(50).describe('Maximum number of entries (default 50, max 100).'),
 });
@@ -1137,7 +1137,7 @@ export class AiToolRegistry {
   }
 
   private async loadAvailabilityContext(context: AiExecutionContextWithManager) {
-    const { readable: readableEntityTypes, meeting, canReadRoadmap } = await this.policy.listReadableFamilies(
+    const { readable: readableEntityTypes, meeting, canReadRoadmap, canReadOwnHistory } = await this.policy.listReadableFamilies(
       context,
       [...AI_QUERY_ENTITY_TYPES],
       context.manager,
@@ -1203,7 +1203,7 @@ export class AiToolRegistry {
     // data), that requirement too, read with the families above.
     const recordHistoryEntityTypes = AI_RECORD_HISTORY_ENTITY_TYPES.filter((entityType) =>
       recordHistoryEntry(AI_RECORD_HISTORY_TABLES.get(entityType) ?? '')
-      && readableEntityTypes.includes(entityType)
+      && (readableEntityTypes.includes(entityType) || (entityType === 'contributors' && canReadOwnHistory))
       && (!STRICTER_RECORD_HISTORY.some((family) => family.entityType === entityType) || meeting.has(entityType)));
 
     return { readableEntityTypes, canReadKnowledge, webSearchEnabled, writableMutationToolNames, canUndoPreview, recordHistoryEntityTypes, canReadRoadmap };
