@@ -319,13 +319,16 @@ export type LinesPanelProps = {
    * second (`narrow`), or `auto`: the first of these the panel has room for. Fixed for the specs,
    * which have no layout.
    */
-  layout?: 'wide' | 'medium' | 'narrow' | 'auto';
+  layout?: 'wide' | 'medium' | 'narrow' | 'compact' | 'auto';
   /** The unit a new line opens in: the first one the line's account expects; people otherwise. */
   newLineUnit?: QuantityUnit | null;
 };
 
 /** The widths `auto` switches at: how often on the first row, then one row per line. */
-const LAYOUT_MIN_WIDTHS = [LINES_OFTEN_FIRST_MIN_WIDTH, LINES_TABLE_MIN_WIDTH] as const;
+// With the properties open, keep the full price and dates. Move frequency to
+// a row of its own and let the description take the remaining space.
+const COMPACT_MIN_WIDTH = Math.max(gridWidth(LINE_TIMING_ROW_WIDTHS), PRICED_ROW_WIDTH - LINE_COLUMN_WIDTHS.description + 100);
+const LAYOUT_MIN_WIDTHS = [LINES_TWO_ROWS_MIN_WIDTH, LINES_OFTEN_FIRST_MIN_WIDTH, LINES_TABLE_MIN_WIDTH] as const;
 
 /**
  * "Quantity and price": the column as a table of lines, each a quantity times a unit price. Every
@@ -701,8 +704,9 @@ export default function LinesPanel({
   // Every row takes one date: the header says Date over the first date column.
   const allDates = drafts.length > 0 && drafts.every(isDateDraft);
   const [tableBoxRef, widthTier] = useWidthTier(LAYOUT_MIN_WIDTHS);
-  const shape = layout === 'auto' ? (['narrow', 'medium', 'wide'] as const)[widthTier] : layout;
+  const shape = layout === 'auto' ? (['compact', 'narrow', 'medium', 'wide'] as const)[widthTier] : layout;
   // Two rows per line: how often on the first one when the panel has room for it.
+  const compact = shape === 'compact';
   const oftenFirst = shape === 'medium';
 
   // The fields of a line, laid out in one row or two.
@@ -870,7 +874,7 @@ export default function LinesPanel({
   const secondRowSx = {
     display: 'grid',
     alignItems: 'center',
-    gridTemplateColumns: (oftenFirst ? LINE_TIMING_ROW_WIDTHS : LINE_SECOND_ROW_WIDTHS).map((w) => `${w}px`).join(' '),
+    gridTemplateColumns: (oftenFirst || compact ? LINE_TIMING_ROW_WIDTHS : LINE_SECOND_ROW_WIDTHS).map((w) => `${w}px`).join(' '),
     columnGap: `${LINE_COLUMN_GAP}px`,
   } as const;
   // Split like its cells: the label right-aligned over the number field, nothing over what the price is for.
@@ -950,7 +954,7 @@ export default function LinesPanel({
       data-testid="lines-table"
       sx={{
         width: '100%',
-        minWidth: oftenFirst ? LINES_OFTEN_FIRST_MIN_WIDTH : LINES_TWO_ROWS_MIN_WIDTH,
+        minWidth: compact ? COMPACT_MIN_WIDTH : oftenFirst ? LINES_OFTEN_FIRST_MIN_WIDTH : LINES_TWO_ROWS_MIN_WIDTH,
         tableLayout: 'fixed',
         borderCollapse: 'collapse',
         '& thead > tr > th': { borderBottom: '1px solid', borderColor: 'kanap.border.default' },
@@ -961,13 +965,13 @@ export default function LinesPanel({
       <Box component="thead">
         <Box component="tr" data-testid="lines-head">
           <Box component="th" sx={{ ...headSx, width: LINE_COLUMN_WIDTHS.number }} />
-          <Box component="th" sx={{ ...headSx, width: LINE_COLUMN_WIDTHS.description }}>{t('budgetTab.lines.description')}</Box>
+          <Box component="th" sx={{ ...headSx, width: compact ? undefined : LINE_COLUMN_WIDTHS.description }}>{t('budgetTab.lines.description')}</Box>
           <Box component="th" sx={{ ...headSx, width: LINE_COLUMN_WIDTHS.quantity, textAlign: 'right' }}>{t('budgetTab.lines.quantity')}</Box>
           <Box component="th" sx={{ ...headSx, width: LINE_COLUMN_WIDTHS.unit }}>{t('budgetTab.lines.unit')}</Box>
           <Box component="th" sx={{ ...headSx, width: LINE_MUL_WIDTH }} />
           {unitPriceHead}
           {oftenFirst && <Box component="th" sx={{ ...headSx, width: LINE_COLUMN_WIDTHS.often }}>{t('budgetTab.lines.howOften')}</Box>}
-          <Box component="th" sx={headSx} />
+          {!compact && <Box component="th" sx={headSx} />}
           <Box component="th" sx={{ ...headSx, width: LINE_COLUMN_WIDTHS.amount, textAlign: 'right' }}>{amountHead}</Box>
           <Box component="th" sx={{ ...headSx, width: LINE_COLUMN_WIDTHS.remove }} />
         </Box>
@@ -986,16 +990,17 @@ export default function LinesPanel({
               <Box component="td" aria-hidden sx={mulCellSx}>×</Box>
               <Box component="td" sx={pricedCellSx}>{priceField(draft)}</Box>
               {oftenFirst && <Box component="td" sx={pricedCellSx}>{oftenField(draft)}</Box>}
-              <Box component="td" sx={pricedCellSx} />
+              {!compact && <Box component="td" sx={pricedCellSx} />}
               {amountCell(index, pricedCellSx)}
               <Box component="td" sx={pricedCellSx}>{removeButton(draft)}</Box>
             </Box>
             <Box component="tr" data-testid="line-timing">
-              <Box component="td" colSpan={oftenFirst ? 10 : 9} sx={timingCellSx}>
+              <Box component="td" colSpan={compact ? 8 : oftenFirst ? 10 : 9} sx={timingCellSx}>
+                {compact && <Box sx={{ ml: `${LINE_SECOND_ROW_WIDTHS[0] + LINE_COLUMN_GAP}px`, mb: 0.5, width: LINE_COLUMN_WIDTHS.often }}>{oftenField(draft)}</Box>}
                 <Box data-testid="line-sentence" sx={secondRowSx}>
                   {/* Under the line number of the row above. */}
                   <Box />
-                  {!oftenFirst && <Box sx={gridCellSx}>{oftenField(draft)}</Box>}
+                  {!oftenFirst && !compact && <Box sx={gridCellSx}>{oftenField(draft)}</Box>}
                   <Box data-testid="line-from-word" sx={wordSx}>{t(once ? 'budgetTab.lines.onWord' : 'budgetTab.lines.fromWord')}</Box>
                   <Box sx={gridCellSx}>{fromField}</Box>
                   <Box data-testid="line-to-word" sx={wordSx}>{once ? '' : t('budgetTab.lines.toWord')}</Box>
