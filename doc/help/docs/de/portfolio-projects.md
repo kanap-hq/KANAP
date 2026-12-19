@@ -234,7 +234,7 @@ Der Reiter **Zeitstrahl** ist der Ort, an dem die Lieferstruktur explizit wird.
 Der obere Teil des Reiters zeichnet die Daten des Projekts auf einer Linie, über die Monate, die sie abdecken. Eine Legende darunter benennt jede Markierung.
 
 - Der Balken zeigt das Projekt, wie es steht. Vor dem Start reicht er vom geplanten Start bis zum geplanten Ende. Nach dem Start ist sein bereits verlaufener Teil dunkel: vom tatsächlichen Start bis heute, oder bis zum tatsächlichen Ende, sobald das Projekt abgeschlossen ist. Der noch kommende Teil behält die Farbe des Geplanten, bis zum geplanten Ende.
-- Nach der **Frist** ist der Balken schraffiert und die Raute der Frist gefüllt.
+- Nach der **Frist** ist der Balken schraffiert und die Raute der Frist gefüllt. Bewegen Sie den Mauszeiger über die Raute, um zu sehen, welches Datum die Zeitleiste mit der Frist vergleicht. Die Roadmap verwendet ihr berechnetes Ende, das vom geplanten Ende abweichen kann.
 - Eine dünne Linie unter dem Balken zeigt die beim Start geplanten Daten (siehe unten).
 - Eine Klammer markiert das Datum **Nicht vor**, eine senkrechte Linie den heutigen Tag.
 

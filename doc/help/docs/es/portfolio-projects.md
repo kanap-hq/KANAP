@@ -234,7 +234,7 @@ La pestaña **Cronograma** es donde la estructura de entrega se hace explícita.
 La parte superior de la pestaña dibuja las fechas del proyecto en una línea, sobre los meses que abarcan. Una leyenda debajo nombra cada marca.
 
 - La barra muestra el proyecto tal como está. Antes de empezar, va del inicio planificado al fin planificado. Una vez empezado, su parte ya vivida es oscura: del inicio real a hoy, o al fin real cuando el proyecto ha terminado. La parte por venir conserva el color de lo planificado, hasta el fin planificado.
-- Después de la **Fecha límite**, la barra aparece rayada y el rombo de la fecha límite se rellena.
+- Después de la **Fecha límite**, la barra aparece rayada y el rombo de la fecha límite se rellena. Pase el cursor por el rombo para ver qué fecha compara la cronología con la fecha límite. La hoja de ruta utiliza el fin que calcula, que puede diferir del fin planificado.
 - Una línea fina bajo la barra muestra las fechas previstas al lanzamiento (vea más abajo).
 - Un corchete marca la fecha **No antes de**, y una línea vertical marca el día de hoy.
 
