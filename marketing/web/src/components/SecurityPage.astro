@@ -1,11 +1,12 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { Section, PageHeader, PillarGrid, Callout, CTABand } from './sections';
-import { getLocaleFromUrl, localePath } from '../i18n/ui';
+import { getLocaleFromUrl, localePath, useTranslations } from '../i18n/ui';
 import { getSecurityContent } from '../content/resolve';
 
 const locale = getLocaleFromUrl(Astro.url);
 const c = getSecurityContent(locale);
+const t = useTranslations(locale);
 
 const sections = [c.tenancy, c.dataProtection, c.access, c.audit, c.agentGovernance, c.supplyChain, c.deployment]
   .filter((s): s is NonNullable<typeof s> => s != null);
@@ -13,6 +14,38 @@ const sections = [c.tenancy, c.dataProtection, c.access, c.audit, c.agentGoverna
 
 <BaseLayout title={c.meta.title} description={c.meta.description}>
   <PageHeader eyebrow={c.header.eyebrow} title={c.header.title} lead={c.header.lead} />
+
+  <Section id="cloud" compact>
+    <div class="mk-hosting">
+      {(['shared', 'dedicated'] as const).map((id) => {
+        const plan = c.hosting[id];
+        return (
+          <article id={id}>
+            <span class="mk-eyebrow">{plan.support}</span>
+            <h2>{plan.title}</h2>
+            <dl>
+              <dt>{c.hosting.production}</dt>
+              <dd>{plan.production}</dd>
+              <dt>{c.hosting.backups}</dt>
+              <dd>{plan.backups}</dd>
+            </dl>
+          </article>
+        );
+      })}
+    </div>
+    <div class="mk-hosting-links">
+      <a href={localePath(locale, '/offer')}>{c.hosting.compare} →</a>
+      <a href={localePath(locale, '/contact')}>{c.hosting.contact}</a>
+    </div>
+  </Section>
+
+  <Section tone="sunken" compact>
+    <PillarGrid title={c.hosting.operations} pillars={c.hosting.practices} columns={2} />
+    <div class="mk-hosting-links">
+      <a href="https://status.kadratis.com/" target="_blank" rel="noopener">{t('footer.status')} ↗</a>
+      <a href={localePath(locale, '/privacy')}>{t('footer.privacy')} →</a>
+    </div>
+  </Section>
 
   <Section tone="default">
     <PillarGrid
@@ -57,6 +90,59 @@ const sections = [c.tenancy, c.dataProtection, c.access, c.audit, c.agentGoverna
 </BaseLayout>
 
 <style>
+  :global(#cloud.mk-s) {
+    scroll-margin-top: 68px;
+    padding-top: 12px;
+  }
+
+  .mk-hosting {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+    gap: 24px;
+  }
+
+  .mk-hosting article {
+    padding: 24px;
+    background: var(--kanap-bg-primary);
+    border: 1px solid var(--kanap-border-default);
+    border-radius: var(--kanap-radius-composer);
+    scroll-margin-top: 84px;
+  }
+
+  .mk-hosting h2 {
+    margin: 8px 0 0;
+    font-size: 23px;
+  }
+
+  .mk-hosting dl {
+    margin: 0;
+    font-size: 15px;
+  }
+
+  .mk-hosting dt {
+    font-weight: 500;
+    margin: 16px 0 4px;
+  }
+
+  .mk-hosting dd {
+    color: var(--kanap-text-secondary);
+    line-height: 1.55;
+    margin: 0;
+  }
+
+  .mk-hosting-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 20px;
+    font-size: 14px;
+  }
+
+  .mk-hosting-links a {
+    color: var(--kanap-teal);
+  }
+
   .mk-sec {
     max-width: 760px;
     display: flex;

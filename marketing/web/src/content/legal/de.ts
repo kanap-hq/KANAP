@@ -17,7 +17,7 @@ const content: LegalContent = {
     header: {
       eyebrow: 'Rechtliches',
       title: 'Datenschutzerklärung',
-      lastUpdated: 'Zuletzt aktualisiert: 11. November 2026',
+      lastUpdated: 'Zuletzt aktualisiert: 20. Dezember 2026',
     },
     body: `
 <h2>Präambel</h2>
@@ -69,7 +69,8 @@ const content: LegalContent = {
 <p>KANAP verpflichtet sich, die personenbezogenen Daten der Benutzer nicht zu anderen als den oben genannten geschäftlichen Zwecken weiterzugeben. KANAP wird Ihre personenbezogenen Daten niemals an Dritte verkaufen oder vermieten.</p>
 <p>Die Dienstleister (Unterauftragsverarbeiter), die im Rahmen des Cloud-Dienstes personenbezogene Daten im Auftrag von KANAP verarbeiten, sind:</p>
 <ul>
-  <li><strong>Hetzner Online GmbH</strong> (Deutschland): Hosting der Server, der Datenbank und der Dateispeicherung.</li>
+  <li><strong>Hetzner Online GmbH</strong> (Deutschland): Hosting der gemeinsamen Cloud (Server, Datenbank und Dateien) und auf Wunsch des Kunden Speicherung der Sicherungen der dedizierten Cloud.</li>
+  <li><strong>OVHcloud</strong> (Frankreich): Speicherung der verschlüsselten Sicherungen der gemeinsamen Cloud.</li>
   <li><strong>Cloudflare</strong> (Vereinigte Staaten): Netzwerk, CDN und TLS-Terminierung vor den Servern, mit vertraglichen Garantien für Übermittlungen außerhalb der Europäischen Union.</li>
   <li><strong>Resend</strong> (Transaktions-E-Mails, Vereinigte Staaten): E-Mails zur Kontoaktivierung, zum Zurücksetzen des Passworts, Benachrichtigungen und Nachrichten der Testphase.</li>
   <li><strong>Stripe</strong> (Zahlungen, Irland und Vereinigte Staaten): Zahlungsabwicklung und Abrechnung der Abonnements.</li>
@@ -81,7 +82,8 @@ const content: LegalContent = {
 <h2>6. Speicherdauer der Daten</h2>
 <ul>
   <li>Die Kontodaten und die von den Kunden in die Plattform eingegebenen Daten werden für die Dauer des Vertrags gespeichert. Am Ende des Vertrags werden sie auf Anfrage des Kunden gelöscht.</li>
-  <li>Ein Testarbeitsbereich ohne Abonnement wird mit all seinen Daten dreißig Tage nach dem Ende der Testphase endgültig gelöscht.</li>
+  <li>Ein Testarbeitsbereich ohne Abonnement wird dreißig Tage nach Testende von der Plattform gelöscht.</li>
+  <li>Bei der Löschung auf der Plattform bleiben die Daten zunächst in bestehenden Sicherungen erhalten. Die verschlüsselten Kopien der gemeinsamen Cloud bei OVHcloud sind ab Erstellung dreißig Tage lang vor Löschung geschützt.</li>
   <li>Eine Registrierung, deren Aktivierungslink nie verwendet wurde, wird nach 90 Tagen gelöscht.</li>
   <li>Die Daten eines Kennenlerngesprächs werden höchstens sechzig Tage nach dem Gespräch aufbewahrt.</li>
   <li>Rechnungsdaten werden gemäß den französischen Buchführungs- und Steuervorschriften 10 Jahre lang aufbewahrt.</li>
@@ -93,7 +95,7 @@ const content: LegalContent = {
   <li>HTTPS für alle Verbindungen zur Plattform</li>
   <li>Verschlüsselung ruhender Daten für die von der Plattform gespeicherten Geheimnisse und Zugangsdaten (AES-256-GCM)</li>
   <li>Rollenbasierte Zugriffskontrolle und Authentifizierungsmechanismen</li>
-  <li>Hosting in der Europäischen Union (Hetzner, Deutschland)</li>
+  <li>Hosting der gemeinsamen Cloud in Deutschland mit verschlüsselten Sicherungen in Frankreich</li>
   <li>Hashing der Passwörter mit anerkannten Algorithmen (Argon2id)</li>
   <li>Mandantentrennung durch Sicherheit auf Zeilenebene (Row-Level Security, RLS) in der Datenbank</li>
   <li>Unter der Lizenz AGPL v3 veröffentlichter Quellcode und ein vertraulicher Kanal zur Meldung von Sicherheitslücken</li>
@@ -113,7 +115,7 @@ const content: LegalContent = {
 <p>Um Ihre Rechte auszuüben, können Sie KANAP unter <a href="mailto:contact@kadratis.com">contact@kadratis.com</a> kontaktieren. Sie haben außerdem das Recht, eine Beschwerde bei der französischen Datenschutzbehörde (Commission nationale de l'informatique et des libertés, CNIL) einzureichen.</p>
 
 <h2>9. Internationale Datenübermittlungen</h2>
-<p>Die Plattform wird in der Europäischen Union, in Deutschland, gehostet. Einige der in Abschnitt 5 genannten Dienstleister können personenbezogene Daten außerhalb der Europäischen Union verarbeiten, zum Beispiel Cloudflare für den Netzwerkverkehr. In diesem Fall stellt KANAP sicher, dass geeignete Garantien bestehen (der EU-US-Datenschutzrahmen oder Standardvertragsklauseln).</p>
+<p>Die gemeinsame Cloud wird in Deutschland betrieben. Eine verschlüsselte Sicherung liegt in Frankreich. Die dedizierte Cloud wird standardmäßig in Frankreich betrieben. Für ihre Sicherungen wählen Kunden ihren eigenen S3-kompatiblen Speicher oder Hetzner in Deutschland. Einige der in Abschnitt 5 genannten Dienstleister können personenbezogene Daten außerhalb der Europäischen Union verarbeiten, zum Beispiel Cloudflare für den Netzwerkverkehr. In diesem Fall stellt KANAP sicher, dass geeignete Garantien bestehen (der EU-US-Datenschutzrahmen oder Standardvertragsklauseln).</p>
 
 <h2>10. Cookies und Tracking-Technologien</h2>
 <p>Die Website kadratis.com setzt keine Werbe- oder Analyse-Cookies und zeigt kein Cookie-Banner. Wir messen die Besucherzahlen mit Cloudflare Web Analytics, das ohne Cookies und ohne Speicherung auf Ihrem Gerät funktioniert. Die Kontakt- und Testformulare verwenden Cloudflare Turnstile, eine Sicherheitsprüfung, die Menschen von automatisierten Programmen unterscheidet. Die Website speichert Ihre Wahl zwischen hellem und dunklem Design in Ihrem Browser, nur wenn Sie eines auswählen.</p>

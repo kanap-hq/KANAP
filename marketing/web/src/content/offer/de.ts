@@ -2,64 +2,117 @@ import type { OfferContent } from './types';
 
 const content: OfferContent = {
   meta: {
-    title: 'Angebot',
-    description:
-      'Kostenlos und Open Source. Selbsthosting ohne Limits, Support bei Bedarf oder Kadratis Cloud. Alle Funktionen in jedem Plan, Agenten inklusive. AGPL v3.',
+    title: 'Angebot und Preise',
+    description: 'Freie Software, Standardsupport und Enterprise-Support im Vergleich. Selbst hosten oder die gemeinsame oder dedizierte Kadratis Cloud nutzen. Keine Gebühren pro Nutzer oder Unternehmen.',
   },
-
   header: {
-    eyebrow: 'Ein einfaches, transparentes Angebot',
-    title: 'Kostenlos und Open Source.\nSelbst hosten oder von uns betreiben lassen.',
-    lead: 'Alle Funktionen in jedem Plan. Keine Feature-Gates, keine Sitzplatzsteuer, kein Lock-in. Sie zahlen nur für Betrieb und Support, die Sie nicht selbst übernehmen möchten.',
+    eyebrow: 'Angebot und Preise',
+    title: 'Eine Plattform, drei Servicestufen',
+    lead: 'Sie erhalten alle Funktionen für unbegrenzt viele Nutzer und Unternehmen. Betreiben Sie Kadratis selbst oder überlassen Sie uns den Betrieb.',
   },
 
-  selfHosted: {
-    eyebrow: 'Wählen Sie Ihren Weg',
-    title: 'Drei Wege, Kadratis zu nutzen',
-    intro:
-      'Starten Sie mit der vollständigen, selbst gehosteten Open-Source-Plattform. Ergänzen Sie Support, wenn Sie möchten, sobald Sie in Produktion gehen, oder wählen Sie die gehostete Version, wenn Sie uns den Betrieb lieber anvertrauen.',
-    plans: [
-      {
-        name: 'Self-Hosted',
-        badge: 'Open Source',
-        target: 'Unbegrenzte Nutzer · unbegrenzte Arbeitsbereiche',
-        price: '0 €',
-        period: '',
-        subPrice: 'Für immer kostenlos',
-        features: [
-          'Voller Funktionsumfang, keine Limits',
-          'Kad und Agenten enthalten, kein KI-Feature-Gate',
-          'Ihr eigener LLM-Schlüssel für Kad und Agenten',
-          'Ihre Daten bleiben auf Ihrer Infrastruktur',
-          'Docker-Compose-Deployment in Minuten',
-          'Open Source unter AGPL v3',
-          'Community-Support über GitHub Issues',
-        ],
-        ctaLabel: 'Von GitHub bereitstellen',
-        ctaHref: 'https://github.com/kanap-hq/kanap',
-        ctaVariant: 'primary',
-      },
-      {
-        name: 'Self-Hosted Support',
-        badge: 'On-Prem mit Produktionssupport',
-        target: 'Unbegrenzte Nutzer · unbegrenzte Arbeitsbereiche',
-        price: '2.490 €',
-        period: '/Jahr',
-        subPrice: 'Jährliche Abrechnung',
-        features: [
-          'Alles aus Self-Hosted',
-          'Prioritärer E-Mail-Support',
-          'Unterstützung bei Installation und Upgrades',
-          'Direkte Linie zum Team für Produktionsprobleme',
-          'Über 20 % Rabatt auf Beratung',
-          'Unterstützt das Open-Source-Projekt',
-        ],
-        ctaLabel: 'Abonnieren',
-        ctaHref: '#support-invoice',
-        ctaVariant: 'primary',
-      },
-    ],
-  },
+  levels: [
+    {
+      title: 'Sie arbeiten eigenständig',
+      plans: [
+        {
+          name: 'Self-Hosted',
+          badge: 'Open Source',
+          target: 'Unbegrenzte Nutzer · unbegrenzte Arbeitsbereiche',
+          price: '0 €',
+          period: '',
+          subPrice: 'Für immer kostenlos',
+          features: [
+            'Voller Funktionsumfang, keine Limits',
+            'Kad und Agenten enthalten, kein KI-Feature-Gate',
+            'Ihr eigener LLM-Schlüssel für Kad und Agenten',
+            'Ihre Daten bleiben auf Ihrer Infrastruktur',
+            'Docker-Compose-Deployment in Minuten',
+            'Open Source unter AGPL v3',
+            'Community-Support über GitHub Issues',
+          ],
+          ctaLabel: 'Von GitHub bereitstellen',
+          ctaHref: 'https://github.com/kanap-hq/kanap',
+          ctaVariant: 'primary',
+        },
+      ],
+    },
+    {
+      title: 'Unser Team antwortet',
+      plans: [
+        {
+          name: 'Self-Hosted Support',
+          badge: 'Standardsupport',
+          target: 'Unbegrenzte Nutzer · unbegrenzte Arbeitsbereiche',
+          price: '2.490 €',
+          period: '/Jahr',
+          subPrice: 'Jährliche Abrechnung',
+          features: [
+            'Alles aus Self-Hosted',
+            { label: 'Online-Abschluss zu den allgemeinen Geschäftsbedingungen von Kadratis', href: '/sales' },
+            'Bevorzugter E-Mail-Support für den Produktivbetrieb',
+            'Bei einem blockierenden Vorfall antworten wir innerhalb eines Arbeitstags',
+            'Hilfe bei Installation und Updates',
+            '90 Tage Support pro Version',
+            'Über 20 % Rabatt auf Beratung',
+            'Unterstützt das Open-Source-Projekt',
+          ],
+          ctaLabel: 'Abonnieren',
+          ctaHref: '#support-invoice',
+          ctaVariant: 'primary',
+        },
+        {
+          name: 'Kadratis Cloud',
+          badge: 'Gemeinsame Cloud · Standardsupport',
+          target: 'Unbegrenzte Nutzer',
+          price: '249 €',
+          period: '/Mon',
+          subPrice: 'oder 2.490 €/Jahr (2 Monate gratis)',
+          features: [
+            'Alles aus Self-Hosted',
+            'Wir hosten, aktualisieren und sichern Kadratis für Sie',
+            { label: 'Hosting in Deutschland und verschlüsselte Sicherungen in Frankreich', href: '/security#cloud' },
+            '1.500 Kad-Nachrichten/Mon enthalten oder eigener Schlüssel ohne Limit',
+            'Standardsupport mit bevorzugter Bearbeitung per E-Mail',
+            'Über 20 % Rabatt auf Beratung',
+            'Unterstützt das Open-Source-Projekt',
+          ],
+          ctaLabel: 'Testversion starten',
+          ctaHref: '/trial/start',
+          ctaVariant: 'primary',
+        },
+      ],
+    },
+    {
+      title: 'Wir geben verbindliche Zusagen',
+      plans: [
+        {
+          name: 'Enterprise-Support',
+          badge: 'Vor Ort oder in der dedizierten Cloud mit Servicezusagen',
+          highlight: 'Individuelle Update-Hinweise für Ihre Installation',
+          price: '12.490 €',
+          period: 'netto/Jahr',
+          subPrice: 'Ein Preis für unbegrenzt viele Nutzer und Unternehmen',
+          featured: true,
+          features: [
+            'Alle Leistungen des Standardsupports',
+            'Ein auf Ihr Unternehmen zugeschnittener Vertrag mit Servicezusagen für Ihre Installation',
+            'Support für Produktion und Abnahmeumgebung',
+            'Bei einem blockierenden Vorfall beginnen wir innerhalb von 4 Geschäftsstunden mit der Bearbeitung. Unsere Ziele sind eine Übergangslösung innerhalb eines Arbeitstags und eine Korrektur binnen 5 Arbeitstagen',
+            'Bei dringenden Fällen telefonische Eskalation und Diagnose per Video',
+            'Updates in Ihrem Tempo, ein Jahr Support pro Version',
+            'Quartalsgespräch zu eingehaltenen Fristen, kommenden Versionen und Ihren Prioritäten für die Weiterentwicklung',
+            { label: 'Dedizierte Kadratis Cloud ohne Aufpreis. Eine Produktionsinstanz in Standardgröße nur für Ihr Unternehmen, standardmäßig in Frankreich', href: '/security#dedicated' },
+            { label: 'Für Hosting auf einem SecNumCloud-qualifizierten Infrastrukturdienst kontaktieren Sie uns', href: '/contact' },
+          ],
+          ctaLabel: 'Kontakt aufnehmen',
+          ctaHref: '/contact',
+          ctaVariant: 'primary',
+        },
+      ],
+    },
+  ],
+  comparison: 'Für den Standardsupport gelten unsere Bedingungen. Den Enterprise-Support richten wir nach Ihren Vorgaben aus.',
 
   openSourceBanner: {
     title: 'Wirklich Open Source, AGPL v3',
@@ -69,61 +122,13 @@ const content: OfferContent = {
     linkHref: 'https://www.gnu.org/licenses/agpl-3.0.html',
   },
 
-  cloud: {
-    eyebrow: 'Cloud · wenn wir es für Sie betreiben sollen',
-    title: 'Dieselbe Plattform, von uns betrieben.',
-    intro:
-      'Kadratis Cloud ist dieselbe Open-Source-Plattform, von uns betrieben: Hosting, Updates, Backups und prioritärer Support. 14 Tage Test, keine Kreditkarte, auf Wunsch mit einem Kennenlerngespräch von 30 Minuten.',
-    plans: [
-      {
-        name: 'Kadratis Cloud',
-        badge: 'Vollständig verwaltet',
-        target: 'Unbegrenzte Nutzer',
-        price: '249 €',
-        period: '/Mon',
-        subPrice: 'oder 2.490 €/Jahr (2 Monate gratis)',
-        features: [
-          'Alles aus Self-Hosted',
-          'Wir hosten, aktualisieren und sichern Kadratis für Sie',
-          'EU-Hosting für europäische Teams',
-          '1.500 Kad-Nachrichten/Mon enthalten oder eigener Schlüssel ohne Limit',
-          'Prioritärer E-Mail-Support',
-          'Über 20 % Rabatt auf Beratung',
-          'Unterstützt das Open-Source-Projekt',
-        ],
-        ctaLabel: 'Testversion starten',
-        ctaHref: '/trial/start',
-        ctaVariant: 'primary',
-      },
-    ],
-  },
-
-  howToChoose: {
-    title: 'Wie Sie wählen',
-    intro: 'Wählen Sie danach, wer den Betrieb führt. Jeder Plan enthält alle Produktfunktionen.',
-    items: [
-      {
-        title: 'Self-Hosted · kostenlos',
-        body: 'Sie haben IT-Kapazität und wollen volle Kontrolle. Installieren Sie Kadratis in Ihrer Infrastruktur und nutzen Sie alle Funktionen. Community-Support.',
-      },
-      {
-        title: 'Self-Hosted · mit Support',
-        body: 'Sie brauchen das Selbsthosting-Modell wegen Souveränität, Compliance oder Datenschutz, möchten aber Produktionssupport und eine direkte Linie bei Problemen.',
-      },
-      {
-        title: 'Cloud-Hosting',
-        body: 'Sie wollen den schnellsten Weg zum Ergebnis, ohne Infrastruktur zu betreiben. Dasselbe Produkt, von Kadratis betrieben.',
-      },
-    ],
-  },
-
   services: {
     title: 'Expertise und Beratung in Ihrem Tempo',
     intro: 'Kadratis ist für selbstständige Einführung gebaut. Wenn Sie schneller vorankommen möchten, enthalten bezahlte Angebote prioritären Support und einen reduzierten Beratungstarif.',
     support: {
       title: 'Prioritärer Support',
       subtitle: 'In jedem kostenpflichtigen Plan enthalten',
-      body: 'Wir sichern Ihnen einen hochwertigen Betriebssupport zu, ohne Chatbot, endlose Formulare oder Callcenter im Ausland.',
+      body: 'Sie erreichen unser Team direkt per E-Mail. Mit Enterprise-Support können Sie dringende Fälle telefonisch eskalieren und per Video untersuchen lassen.',
       items: [
         'Bugs, Fehler, Ausfälle, Zugriffsprobleme',
         'Hilfe bei On-Premise-Installation',
@@ -140,7 +145,7 @@ const content: OfferContent = {
         'Workflow-Design und Best Practices',
         'CIO-Advisory zu Ihrem IT-Governance-Modell',
         'Entwicklung spezifischer Funktionen für Ihren Bedarf',
-        'Alles, was einen geplanten Call erfordert',
+        'Vereinbarte Beratungsgespräche',
       ],
     },
   },

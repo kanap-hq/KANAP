@@ -3,21 +3,16 @@
 export interface OfferPlan {
   name: string;
   badge?: string;
-  target: string;
+  target?: string;
   price: string;
   period?: string;
   subPrice?: string;
-  features: string[];
+  features: (string | { label: string; href: string })[];
   ctaLabel: string;
   ctaHref: string;
   ctaVariant: 'primary' | 'ghost';
-  note?: string;
+  highlight?: string;
   featured?: boolean;
-}
-
-export interface ChoiceEntry {
-  title: string;
-  body: string;
 }
 
 export interface ServiceCard {
@@ -44,28 +39,13 @@ export interface OfferContent {
     title: string;
     lead: string;
   };
-  selfHosted: {
-    eyebrow: string;
-    title: string;
-    intro: string;
-    plans: OfferPlan[];
-  };
+  levels: { title: string; plans: OfferPlan[] }[];
+  comparison: string;
   openSourceBanner: {
     title: string;
     body: string;
     linkLabel: string;
     linkHref: string;
-  };
-  cloud: {
-    eyebrow: string;
-    title: string;
-    intro: string;
-    plans: OfferPlan[];
-  };
-  howToChoose: {
-    title: string;
-    intro: string;
-    items: ChoiceEntry[];
   };
   services: {
     title: string;

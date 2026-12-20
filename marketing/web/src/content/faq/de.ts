@@ -3,8 +3,7 @@ import type { FaqContent } from './types';
 const content: FaqContent = {
   meta: {
     title: 'FAQ',
-    description:
-      'Häufige Fragen zu Kadratis: Preise, Lizenz, Self-Hosting, Kadratis Cloud, Kad, Agenten, Support und Abrechnung.',
+    description: 'Freie Software, Standardsupport und Enterprise-Support, Preise, Testphase, Hosting, Datensicherung und Abrechnung bei Kadratis.',
   },
   header: {
     eyebrow: 'FAQ',
@@ -35,11 +34,11 @@ const content: FaqContent = {
       items: [
         {
           q: 'Wie funktioniert die kostenlose Testversion?',
-          a: "Kadratis Cloud beginnt mit einem kostenlosen 14-tägigen Test, ohne Kreditkarte und mit allen Funktionen. Sie starten mit Beispieldaten oder mit einem leeren Arbeitsbereich; drei geführte Pfade zeigen Ihnen Budget, IT-Landkarte und Projekte, und Kad kann Ihnen beim Import Ihrer Daten helfen. Aus Ihrem Arbeitsbereich können Sie außerdem ein Kennenlerngespräch von dreißig Minuten vereinbaren.",
+          a: "Die gemeinsame Kadratis Cloud beginnt mit einem kostenlosen 14-tägigen Test, ohne Kreditkarte und mit allen Funktionen. Sie starten mit Beispieldaten oder mit einem leeren Arbeitsbereich; drei geführte Pfade zeigen Ihnen Budget, IT-Landkarte und Projekte, und Kad kann Ihnen beim Import Ihrer Daten helfen. Aus Ihrem Arbeitsbereich können Sie außerdem ein Kennenlerngespräch von dreißig Minuten vereinbaren.",
         },
         {
           q: 'Was passiert nach meiner Testphase?',
-          a: "Am Ende des Tests wechselt Ihr Arbeitsbereich in den Nur-Lese-Modus: Ihre Daten bleiben dreißig Tage lang einsehbar und exportierbar. Ein Abonnement auf der Seite Abrechnung des Arbeitsbereichs aktiviert ihn wieder, mit allem, was Sie erfasst haben. Ohne Abonnement wird der Arbeitsbereich mit allen Daten dreißig Tage nach Testende endgültig gelöscht.",
+          a: 'Nach Testende können Sie Ihre Daten 30 Tage lang einsehen und exportieren. Ein Abonnement auf der Seite Abrechnung aktiviert Ihren Arbeitsbereich wieder. Ohne Abonnement wird er nach diesen 30 Tagen von der Plattform gelöscht. Für Sicherungen gelten eigene Aufbewahrungsfristen.',
         },
         {
           q: "Was ist das Kennenlerngespräch?",
@@ -47,20 +46,32 @@ const content: FaqContent = {
         },
         {
           q: 'Was ist der Unterschied zwischen Cloud und Self-Hosting?',
-          a: 'Cloud-Hosting heißt, wir betreiben alles für Sie: Hosting, Updates, Backups, Infrastruktur und prioritären Support. Self-Hosting heißt, Sie betreiben Kadratis auf eigenen Servern. Das komplette Produkt ist kostenlos selbst hostbar; für prioritäre Hilfe können Sie Self-Hosted Support hinzubuchen.',
+          a: 'Beim Self-Hosting verwalten Sie Infrastruktur, Updates und Sicherungen selbst. In der Kadratis Cloud übernehmen wir das. Die gemeinsame Cloud enthält den Standardsupport. Der Enterprise-Support deckt Ihre eigene Installation ab oder umfasst eine dedizierte Produktionsinstanz in Standardgröße.',
+        },
+        {
+          q: 'Wo liegen meine Daten und Sicherungen?',
+          a: 'Die gemeinsame Cloud läuft in Deutschland. Jede Nacht geht eine verschlüsselte Sicherung nach Frankreich. Die dedizierte Cloud läuft standardmäßig in Frankreich. Für die Sicherungen wählen Sie Ihren eigenen S3-kompatiblen Speicher oder Hetzner in Deutschland. <a href="/de/security#cloud">Hosting und Sicherheit</a>',
+        },
+        {
+          q: 'Wo sehe ich, ob die Kadratis Cloud verfügbar ist?',
+          a: 'Die <a href="https://status.kadratis.com/">Statusseite</a> zeigt die Verfügbarkeit der gemeinsamen Cloud und der öffentlichen Website.',
         },
       ],
     },
     {
-      label: 'Self-Hosting & Support',
+      label: 'Standardsupport und Enterprise-Support',
       items: [
         {
-          q: 'Was ist Self-Hosted Support?',
-          a: 'Self-Hosted Support ist ein professionelles Support-Add-on für selbstgehostete Installationen. Es enthält prioritären E-Mail-Support, Installations- und Upgrade-Troubleshooting sowie einen reduzierten Beratungstarif (900 € pro Tag statt 1.150 €). Preis: 2.490 €/Jahr.',
+          q: 'Was umfasst der Standardsupport?',
+          a: 'Der Standardsupport kostet beim Self-Hosting 2.490 € pro Jahr und ist in der gemeinsamen Kadratis Cloud enthalten. Er umfasst den Produktivbetrieb mit bevorzugtem E-Mail-Support und 90 Tagen Support pro Version. Bei einem blockierenden Vorfall antworten wir innerhalb eines Arbeitstags. Schreiben Sie an <a href="mailto:support@kadratis.com">support@kadratis.com</a>.',
         },
         {
-          q: 'Wie funktioniert der prioritäre Support?',
-          a: 'Für zahlende Abonnenten: Schreiben Sie bei operativen Problemen an support@kadratis.com. Wir streben eine Reaktion innerhalb von 24 Stunden an und lösen Ihr Problem. Best-Effort, kein SLA, aber echte Menschen, die jede Nachricht lesen und beantworten.',
+          q: 'Was bietet der Enterprise-Support zusätzlich?',
+          a: 'Für 12.490 € netto pro Jahr deckt Ihr Vertrag Produktion und Abnahmeumgebung vor Ort oder in der dedizierten Cloud ab. Wir unterstützen jede Version ein Jahr und schreiben individuelle Update-Hinweise für Ihre Installation. Vierteljährlich besprechen wir die Einhaltung der Fristen, kommende Versionen und Ihre Prioritäten.',
+        },
+        {
+          q: 'Wie bearbeiten Sie blockierende Vorfälle im Enterprise-Support?',
+          a: 'Wir verpflichten uns, innerhalb von 4 Geschäftsstunden mit der Bearbeitung zu beginnen. Wir streben eine Übergangslösung innerhalb eines Arbeitstags und eine Korrektur innerhalb von 5 Arbeitstagen an. Dringende Fälle können Sie telefonisch eskalieren und per Video untersuchen lassen.',
         },
       ],
     },
@@ -69,7 +80,7 @@ const content: FaqContent = {
       items: [
         {
           q: 'Kann ich per Rechnung zahlen?',
-          a: 'Rechnungszahlung (Überweisung) ist für jährliche Abonnements über 1.000 € für EUR-Kunden verfügbar. Heute heißt das: Self-Hosted Support und Kadratis Cloud im Jahresabo. Rechnungen sind NET30.',
+          a: 'Den Standardsupport schließen Sie online ab. Jahresabonnements über 1.000 € in Euro können Sie per Überweisung innerhalb von 30 Tagen nach Rechnungsstellung bezahlen. Für einen Enterprise-Vertrag <a href="/de/contact">kontaktieren Sie uns</a>.',
         },
         {
           q: 'Kann ich zwischen Self-Hosting und Kadratis Cloud wechseln?',
@@ -77,7 +88,7 @@ const content: FaqContent = {
         },
         {
           q: 'Kann ich mein Abonnement kündigen?',
-          a: "Selbstverständlich. Kündigen Sie jederzeit auf der Seite Abrechnung Ihres Arbeitsbereichs: Ihr Abonnement bleibt bis zum Ende der aktuellen Abrechnungsperiode aktiv, keine Nachfragen.",
+          a: 'Die gemeinsame Cloud kündigen Sie auf der Seite Abrechnung. Ihr Abonnement bleibt bis zum Ende des laufenden Abrechnungszeitraums aktiv. Beim Enterprise-Support gelten die Kündigungsbedingungen Ihres Vertrags.',
         },
       ],
     },
@@ -86,7 +97,7 @@ const content: FaqContent = {
       items: [
         {
           q: 'Was ist der Unterschied zwischen den inkludierten Kad-Nachrichten und Bring Your Own Key?',
-          a: 'Kadratis Cloud enthält 1.500 Kad-Nachrichten pro Monat, mit einem Modell, das wir ausgewählt und mit Kadratis getestet haben. Für noch leistungsfähigere Antworten können Sie über Bring Your Own Key State-of-the-Art-Modelle von OpenAI, Anthropic oder jedem kompatiblen Anbieter anbinden. BYOK lässt Sie zudem den Anbieter wählen, der Ihre Anfragen verarbeitet, und entfernt jede Nachrichten-Grenze.',
+          a: 'Die gemeinsame Kadratis Cloud enthält 1.500 Kad-Nachrichten pro Monat, mit einem Modell, das wir ausgewählt und mit Kadratis getestet haben. Für noch leistungsfähigere Antworten können Sie über Bring Your Own Key State-of-the-Art-Modelle von OpenAI, Anthropic oder jedem kompatiblen Anbieter anbinden. BYOK lässt Sie zudem den Anbieter wählen, der Ihre Anfragen verarbeitet, und entfernt jede Nachrichten-Grenze.',
         },
         {
           q: 'Wie kann ich Kad steuern?',

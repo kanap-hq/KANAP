@@ -2,64 +2,117 @@ import type { OfferContent } from './types';
 
 const content: OfferContent = {
   meta: {
-    title: 'Offre',
-    description:
-      'Gratuit et open source. Auto-hébergement sans limite, support si vous en avez besoin, ou Kadratis Cloud. Toutes les fonctionnalités sur tous les plans, agents inclus. AGPL v3.',
+    title: 'Offre et tarifs',
+    description: 'Comparez le logiciel libre, le support standard et le support Entreprise. Auto-hébergement, Kadratis Cloud mutualisé ou dédié, sans frais par utilisateur ni par société.',
   },
-
   header: {
-    eyebrow: 'Une offre simple et transparente',
-    title: 'Gratuit et open source.\nAuto-hébergez, ou laissez-nous gérer.',
-    lead: 'Toutes les fonctionnalités sur chaque plan. Aucune option verrouillée, aucune taxe par siège, aucun enfermement. Vous payez uniquement l\'exploitation et le support que vous ne voulez pas assurer vous-même.',
+    eyebrow: 'Offre et tarifs',
+    title: 'Un même logiciel, trois niveaux de service',
+    lead: 'Toutes les fonctionnalités sont incluses, sans limite d’utilisateurs ni de sociétés. Hébergez Kadratis chez vous ou confiez-nous son exploitation.',
   },
 
-  selfHosted: {
-    eyebrow: 'Choisissez votre chemin',
-    title: 'Trois façons d\'utiliser Kadratis',
-    intro:
-      'Démarrez avec la plateforme open source complète et auto-hébergée. Ajoutez le support si vous le souhaitez, quand vous passez en production, ou choisissez la version hébergée si vous préférez nous confier l\'exploitation.',
-    plans: [
-      {
-        name: 'Auto-hébergé',
-        badge: 'Open source',
-        target: 'Utilisateurs illimités · espaces de travail illimités',
-        price: '0 €',
-        period: '',
-        subPrice: 'Gratuit à vie',
-        features: [
-          'Toutes les fonctionnalités, sans plafond',
-          "Kad et agents inclus, sans verrou fonctionnel sur l'IA",
-          'Apportez votre propre clé LLM pour Kad et les agents',
-          'Vos données restent sur votre infrastructure',
-          'Déploiement Docker Compose en quelques minutes',
-          'Open source sous licence AGPL v3',
-          'Support communautaire via GitHub issues',
-        ],
-        ctaLabel: 'Déployer depuis GitHub',
-        ctaHref: 'https://github.com/kanap-hq/kanap',
-        ctaVariant: 'primary',
-      },
-      {
-        name: 'Support auto-hébergé',
-        badge: 'On-prem avec support de production',
-        target: 'Utilisateurs illimités · espaces de travail illimités',
-        price: '2 490 €',
-        period: '/an',
-        subPrice: 'Facturation annuelle',
-        features: [
-          'Tout ce qui est inclus dans Auto-hébergé',
-          'Support email prioritaire',
-          'Assistance installation et mises à jour',
-          'Ligne directe avec l\'équipe pour les incidents de production',
-          'Plus de 20 % de remise sur le conseil',
-          'Soutient le projet open source',
-        ],
-        ctaLabel: 'Souscrire',
-        ctaHref: '#support-invoice',
-        ctaVariant: 'primary',
-      },
-    ],
-  },
+  levels: [
+    {
+      title: 'Vous êtes autonome',
+      plans: [
+        {
+          name: 'Auto-hébergé',
+          badge: 'Open source',
+          target: 'Utilisateurs illimités · espaces de travail illimités',
+          price: '0 €',
+          period: '',
+          subPrice: 'Gratuit à vie',
+          features: [
+            'Toutes les fonctionnalités, sans plafond',
+            "Kad et agents inclus, sans verrou fonctionnel sur l'IA",
+            'Apportez votre propre clé LLM pour Kad et les agents',
+            'Vos données restent sur votre infrastructure',
+            'Déploiement Docker Compose en quelques minutes',
+            'Open source sous licence AGPL v3',
+            'Support communautaire via GitHub issues',
+          ],
+          ctaLabel: 'Déployer depuis GitHub',
+          ctaHref: 'https://github.com/kanap-hq/kanap',
+          ctaVariant: 'primary',
+        },
+      ],
+    },
+    {
+      title: 'L’éditeur vous répond',
+      plans: [
+        {
+          name: 'Support auto-hébergé',
+          badge: 'Support standard',
+          target: 'Utilisateurs illimités · espaces de travail illimités',
+          price: '2 490 €',
+          period: '/an',
+          subPrice: 'Facturation annuelle',
+          features: [
+            'Tout ce qui est inclus dans Auto-hébergé',
+            { label: 'Conditions générales de Kadratis, souscription en ligne', href: '/sales' },
+            'Support prioritaire par e-mail pour la production',
+            'Incident bloquant : réponse de l’équipe sous un jour ouvré',
+            'Aide à l’installation et aux mises à jour',
+            'Versions couvertes 90 jours',
+            'Plus de 20 % de remise sur le conseil',
+            'Soutient le projet open source',
+          ],
+          ctaLabel: 'Souscrire',
+          ctaHref: '#support-invoice',
+          ctaVariant: 'primary',
+        },
+        {
+          name: 'Kadratis Cloud',
+          badge: 'Cloud mutualisé · support standard',
+          target: 'Utilisateurs illimités',
+          price: '249 €',
+          period: '/mois',
+          subPrice: 'ou 2 490 €/an (2 mois offerts)',
+          features: [
+            'Tout ce qui est inclus dans Auto-hébergé',
+            'Nous hébergeons, mettons à jour et sauvegardons Kadratis pour vous',
+            { label: 'Hébergement en Allemagne et sauvegardes chiffrées en France', href: '/security#cloud' },
+            '1 500 messages Kad/mois inclus, ou votre propre clé en illimité',
+            'Support standard avec assistance prioritaire par e-mail',
+            'Plus de 20 % de remise sur le conseil',
+            'Soutient le projet open source',
+          ],
+          ctaLabel: 'Essai gratuit',
+          ctaHref: '/trial/start',
+          ctaVariant: 'primary',
+        },
+      ],
+    },
+    {
+      title: 'L’éditeur s’engage',
+      plans: [
+        {
+          name: 'Support Entreprise',
+          badge: 'Sur site ou cloud dédié, avec engagements de service',
+          highlight: 'Une note de mise à jour écrite pour votre installation',
+          price: '12 490 €',
+          period: 'HT/an',
+          subPrice: 'Tarif unique, utilisateurs et sociétés illimités',
+          featured: true,
+          features: [
+            'Tout ce qui est inclus dans le support standard',
+            'Un contrat adapté à votre organisation, avec des engagements de service pour votre installation',
+            'Production et recette couvertes',
+            'Incident bloquant : prise en charge sous 4 heures ouvrées. Objectifs : contournement sous 1 jour ouvré et correctif sous 5 jours ouvrés',
+            'Escalade par téléphone et diagnostic en visioconférence pour les urgences',
+            'Mises à jour à votre rythme, versions couvertes un an',
+            'Point trimestriel sur les délais tenus, les prochaines versions et les évolutions à prioriser avec vous',
+            { label: 'Kadratis Cloud dédié inclus sans supplément. Une instance de production de taille standard réservée à votre organisation, en France par défaut', href: '/security#dedicated' },
+            { label: 'Hébergement sur une offre d’infrastructure qualifiée SecNumCloud : nous contacter', href: '/contact' },
+          ],
+          ctaLabel: 'Nous contacter',
+          ctaHref: '/contact',
+          ctaVariant: 'primary',
+        },
+      ],
+    },
+  ],
+  comparison: 'Le support standard se souscrit à nos conditions. Le support Entreprise s’inscrit dans les vôtres.',
 
   openSourceBanner: {
     title: 'Véritablement open source, AGPL v3',
@@ -69,61 +122,13 @@ const content: OfferContent = {
     linkHref: 'https://www.gnu.org/licenses/agpl-3.0.html',
   },
 
-  cloud: {
-    eyebrow: 'Hébergement cloud · si vous préférez nous confier l\'exploitation',
-    title: 'La même plateforme, opérée par nous.',
-    intro:
-      'Kadratis Cloud, c\'est la même plateforme open source, opérée par nous : hébergement, mises à jour, sauvegardes et support prioritaire. Essai de 14 jours, sans carte, avec un appel découverte de 30 minutes si vous le souhaitez.',
-    plans: [
-      {
-        name: 'Kadratis Cloud',
-        badge: 'Entièrement managé',
-        target: 'Utilisateurs illimités',
-        price: '249 €',
-        period: '/mois',
-        subPrice: 'ou 2 490 €/an (2 mois offerts)',
-        features: [
-          'Tout ce qui est inclus dans Auto-hébergé',
-          'Nous hébergeons, mettons à jour et sauvegardons Kadratis pour vous',
-          'Hébergement UE pour les équipes européennes',
-          '1 500 messages Kad/mois inclus, ou votre propre clé en illimité',
-          'Support email prioritaire',
-          'Plus de 20 % de remise sur le conseil',
-          'Soutient le projet open source',
-        ],
-        ctaLabel: 'Essai gratuit',
-        ctaHref: '/trial/start',
-        ctaVariant: 'primary',
-      },
-    ],
-  },
-
-  howToChoose: {
-    title: 'Comment choisir',
-    intro: 'Choisissez selon qui opère la plateforme. Toutes les fonctionnalités produit sont dans chaque plan.',
-    items: [
-      {
-        title: 'Auto-hébergé · gratuit',
-        body: 'Vous avez les ressources IT et voulez le contrôle complet. Installez dans votre infrastructure et accédez à toutes les fonctionnalités. Support communautaire.',
-      },
-      {
-        title: 'Auto-hébergé · avec support',
-        body: 'Vous avez besoin du mode auto-hébergé pour la souveraineté, la conformité ou la confidentialité, mais vous voulez un support de production et une ligne directe en cas de problème.',
-      },
-      {
-        title: 'Hébergement cloud',
-        body: 'Vous voulez le chemin le plus court vers la valeur sans opérer l\'infrastructure. Même produit, opéré par Kadratis.',
-      },
-    ],
-  },
-
   services: {
     title: 'Expertise et conseil à votre rythme',
     intro: 'Kadratis est conçu pour une adoption autonome. Si vous voulez aller plus vite, les offres payantes incluent le support prioritaire et un tarif de conseil réduit.',
     support: {
       title: 'Support prioritaire',
       subtitle: 'Inclus avec tout plan payant',
-      body: 'On vous assure un support opérationnel de qualité, sans chatbot, formulaire à rallonge ou centre d\'appels à l\'étranger.',
+      body: 'Votre équipe échange directement avec la nôtre par écrit. Le support Entreprise ajoute l’escalade téléphonique et le diagnostic en visioconférence pour les urgences.',
       items: [
         'Bugs, erreurs, incidents, problèmes d\'accès',
         'Aide à l\'installation auto-hébergée',
@@ -140,7 +145,7 @@ const content: OfferContent = {
         'Conception de workflows et bonnes pratiques',
         'Advisory CIO sur votre modèle de gouvernance IT',
         'Développement de fonctionnalités spécifiques à vos besoins',
-        'Tout ce qui nécessite un appel programmé',
+        'Les appels de conseil se planifient à l’avance',
       ],
     },
   },

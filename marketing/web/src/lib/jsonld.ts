@@ -36,11 +36,19 @@ export function softwareApplicationLd(site: string) {
     operatingSystem: 'Web, Linux (self-hosted)',
     url: site,
     description:
-      'Open source IT governance platform: IT budget (OPEX and CAPEX, landing, chargeback, cost per FTE), application landscape, project portfolio and documentation in one record, with Kad, a built-in AI agent. AGPL v3 licensed. Self-host free, or choose Kadratis Cloud.',
+      'Open source IT governance platform: IT budget (OPEX and CAPEX, landing, chargeback, cost per FTE), application landscape, project portfolio and documentation in one record, with Kad, a built-in AI agent. AGPL v3 licensed. Self-host for free, add standard or Enterprise support, or choose shared or dedicated Kadratis Cloud.',
     offers: [
       { '@type': 'Offer', name: 'Self-hosted', price: '0', priceCurrency: 'EUR' },
-      { '@type': 'Offer', name: 'Kadratis Cloud', price: '249', priceCurrency: 'EUR' },
-      { '@type': 'Offer', name: 'Self-Hosted Support', price: '2490', priceCurrency: 'EUR' },
+      { '@type': 'Offer', name: 'Standard support for self-hosting (annual)', price: '2490', priceCurrency: 'EUR' },
+      { '@type': 'Offer', name: 'Shared Kadratis Cloud with standard support (monthly)', price: '249', priceCurrency: 'EUR' },
+      { '@type': 'Offer', name: 'Shared Kadratis Cloud with standard support (annual)', price: '2490', priceCurrency: 'EUR' },
+      {
+        '@type': 'Offer',
+        name: 'Enterprise support for self-hosting or dedicated Kadratis Cloud (annual)',
+        price: '12490',
+        priceCurrency: 'EUR',
+        url: new URL('/contact', site).href,
+      },
     ],
     publisher: { '@type': 'Organization', name: 'Kadratis', legalName: 'KANAP SARL', url: site },
   };

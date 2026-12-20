@@ -38,7 +38,7 @@ La [politique d'usage de la marque](https://github.com/kanap-hq/KANAP/blob/main/
 - **Le logiciel** : mêmes fonctions, mêmes données, même feuille de route.
 - **La licence** : AGPL v3, le code reste public, l'auto-hébergement reste gratuit et sans fonction bridée.
 - **L'éditeur** : la société KANAP, en France. Vos contrats, vos factures et le support restent à son nom.
-- **L'hébergement** : Kadratis Cloud tourne sur les mêmes serveurs dédiés chez Hetzner, en Allemagne.
+- **L'hébergement** : Le cloud mutualisé reste hébergé chez Hetzner, en Allemagne.
 - **Le dépôt GitHub** : le même dépôt ; il changera de nom dans les prochaines semaines, et GitHub redirigera l'ancienne adresse.
 
 Une question sur ce changement : écrivez à [contact@kadratis.com](mailto:contact@kadratis.com).

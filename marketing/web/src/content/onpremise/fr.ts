@@ -137,16 +137,13 @@ const content: OnPremContent = {
   },
 
   support: {
-    title: 'Besoin d\'aide prioritaire ?',
-    body:
-      'Le plan Support auto-hébergé ajoute le support email prioritaire, l\'aide à l\'installation et 20 % de remise sur le conseil, sans changer votre mode de déploiement.',
+    title: 'Quel support pour votre installation ?',
+    body: 'L’auto-hébergement est gratuit. Vous pouvez souscrire un support sans changer d’infrastructure.',
     bullets: [
-      'Support email prioritaire (de vrais humains, réponse meilleur effort)',
-      'Aide à l\'installation et aux mises à niveau',
-      '20 % de remise sur tous les services de conseil',
-      '2 490 €/an, facturation annuelle',
+      'Support standard à 2 490 € par an. Assistance par e-mail pour la production, réponse sous un jour ouvré en cas d’incident bloquant et couverture des versions pendant 90 jours.',
+      'Support Entreprise à 12 490 € HT par an. Production et recette couvertes, prise en charge d’un incident bloquant sous 4 heures ouvrées, versions couvertes un an et note de mise à jour propre à votre installation.',
     ],
-    ctaLabel: 'Voir les tarifs',
+    ctaLabel: 'Voir les offres de support',
     ctaHref: '/offer',
   },
 

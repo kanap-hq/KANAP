@@ -3,7 +3,7 @@ import type { FaqContent } from './types';
 const content: FaqContent = {
   meta: {
     title: 'FAQ',
-    description: 'Common questions about Kadratis pricing, licensing, self-hosting, hosted cloud, Kad, agents, support and billing.',
+    description: 'Free software, standard and Enterprise support, pricing, trial, hosting, backups and billing for Kadratis.',
   },
   header: {
     eyebrow: 'FAQ',
@@ -33,11 +33,11 @@ const content: FaqContent = {
       items: [
         {
           q: 'How does the free trial work?',
-          a: "Kadratis Cloud starts with a 14-day free trial, no credit card required, with every feature. You start with sample data or with an empty workspace; three guided paths walk you through the budget, the IT landscape map and projects, and Kad can help you import your data. You can also schedule a thirty-minute discovery call from your workspace.",
+          a: "Shared Kadratis Cloud starts with a 14-day free trial, no credit card required, with every feature. You start with sample data or with an empty workspace; three guided paths walk you through the budget, the IT landscape map and projects, and Kad can help you import your data. You can also schedule a thirty-minute discovery call from your workspace.",
         },
         {
           q: 'What happens after my trial?',
-          a: "At the end of the trial, your workspace becomes read-only: your data stays viewable and exportable for thirty days. Subscribing from the workspace's Billing page reactivates it, with everything you entered. Without a subscription, the workspace and all its data are permanently deleted thirty days after the trial ends.",
+          a: 'You can view and export your data for 30 days after the trial. A subscription from the Billing page reactivates your workspace. Without one, the workspace is removed from the platform after those 30 days. Backups have their own retention period.',
         },
         {
           q: "What is the discovery call?",
@@ -45,20 +45,32 @@ const content: FaqContent = {
         },
         {
           q: 'What is the difference between cloud and self-hosted?',
-          a: 'Cloud hosting means we run everything for you: hosting, updates, backups, infrastructure and priority support. Self-hosted means you run Kadratis on your own servers. The full product is free to self-host; you can purchase Self-Hosted Support if you want priority help while keeping control of your infrastructure.',
+          a: 'When you self-host, you manage infrastructure, updates and backups. With Kadratis Cloud, we take care of them. Shared cloud includes standard support. Enterprise support covers your own installation or includes a standard-sized dedicated production instance.',
+        },
+        {
+          q: 'Where are my data and backups stored?',
+          a: 'Shared cloud runs in Germany, with encrypted backups sent to France every night. Dedicated cloud runs in France by default. Choose your own S3-compatible storage or Hetzner in Germany for dedicated cloud backups. <a href="/security#cloud">Hosting and security</a>',
+        },
+        {
+          q: 'How can I check Kadratis Cloud availability?',
+          a: 'The <a href="https://status.kadratis.com/">service status page</a> shows availability for the shared cloud and the public website.',
         },
       ],
     },
     {
-      label: 'Self-hosting & support',
+      label: 'Standard and Enterprise support',
       items: [
         {
-          q: 'What is Self-Hosted Support?',
-          a: 'Self-Hosted Support is a professional support add-on for self-hosted installations. It includes priority email support, install and upgrade troubleshooting, and a reduced consulting rate (€900 a day instead of €1,150). Priced at €2,490/yr.',
+          q: 'What does standard support include?',
+          a: 'Standard support costs €2,490 a year for self-hosted installations and is included in shared Kadratis Cloud. It covers production with priority email support and 90 days of coverage per version. Our team responds to blocking incidents within one business day. Email us at <a href="mailto:support@kadratis.com">support@kadratis.com</a>.',
         },
         {
-          q: 'How does priority support work?',
-          a: 'For paying subscribers, email support@kadratis.com about operational issues. We aim to respond within 24h and fix your problem. It\'s best-effort, no SLA, but we\'re real humans who read and respond to every message.',
+          q: 'What does Enterprise support add?',
+          a: 'For €12,490 a year excluding VAT, your contract covers production and user acceptance testing on your premises or in a dedicated cloud. We support each version for one year and write release notes for your installation. We review response times, upcoming releases and your priorities with you every quarter.',
+        },
+        {
+          q: 'How do you handle blocking incidents under Enterprise support?',
+          a: 'We commit to starting work on the incident within 4 business hours. We aim to provide a workaround within 1 business day and a fix within 5 business days. For urgent issues, you can escalate by phone and request a video call for diagnosis.',
         },
       ],
     },
@@ -67,7 +79,7 @@ const content: FaqContent = {
       items: [
         {
           q: 'Can I pay by invoice?',
-          a: 'Invoice payment (bank transfer) is available for annual subscriptions above €1,000 for EUR customers. Today that means Self-Hosted Support and Kadratis Cloud annual subscriptions. Invoices are NET30.',
+          a: 'Sign up for standard support online. Annual subscriptions over €1,000 billed in euros can be paid by bank transfer within 30 days of invoicing. For Enterprise support, <a href="/contact">contact us</a> to discuss your contract.',
         },
         {
           q: 'Can I switch between self-hosted and hosted?',
@@ -75,7 +87,7 @@ const content: FaqContent = {
         },
         {
           q: 'Can I cancel my subscription?',
-          a: "Of course. Cancel at any time from your workspace's Billing page: your subscription stays active until the end of the current billing period, no questions asked.",
+          a: 'For shared cloud, cancel anytime from the Billing page. Your subscription stays active until the end of the current billing period. Your Enterprise support contract sets out its cancellation terms.',
         },
       ],
     },
@@ -84,7 +96,7 @@ const content: FaqContent = {
       items: [
         {
           q: 'What\'s the difference between included Kad messages and Bring Your Own Key?',
-          a: 'Kadratis Cloud includes 1,500 Kad messages a month, with a model we selected and tested with Kadratis. For even more capable responses, the Bring Your Own Key option lets you connect state-of-the-art models from OpenAI, Anthropic, or any compatible provider. BYOK also lets you choose the provider that processes your prompts, and removes any message limit.',
+          a: 'Shared Kadratis Cloud includes 1,500 Kad messages a month, with a model we selected and tested with Kadratis. For even more capable responses, the Bring Your Own Key option lets you connect state-of-the-art models from OpenAI, Anthropic, or any compatible provider. BYOK also lets you choose the provider that processes your prompts, and removes any message limit.',
         },
         {
           q: 'How can I control Kad?',

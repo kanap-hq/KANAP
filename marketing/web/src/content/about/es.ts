@@ -40,7 +40,7 @@ const content: AboutContent = {
       title: 'Por qué open source',
       paragraphs: [
         'Una herramienta de gobierno contiene lo más sensible de un departamento de TI: sus costes, sus contratos, sus proveedores, los puntos débiles de sus sistemas de información. Usted debe poder leerla, alojarla en sus propios servidores y no quedar nunca atrapado en ella.',
-        'Por eso Kadratis se publica bajo la licencia AGPL v3: el código es público, puede instalarlo en sus propios servidores y modificarlo, y sus datos siguen siendo suyos. Si confía la operación a Kadratis, la aplicación se aloja en Alemania en servidores dedicados, sus datos se pueden exportar en CSV y siempre es posible volver a sus propios servidores.',
+        'El código de Kadratis es público bajo la licencia AGPL v3. Puede modificarlo e instalarlo en sus servidores. Si nos confía la gestión, puede elegir entre la nube compartida en Alemania y la nube dedicada, en Francia por defecto. Puede exportar sus datos en CSV y volver a sus propios servidores en cualquier momento.',
       ],
     },
     {

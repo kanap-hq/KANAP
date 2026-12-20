@@ -3,8 +3,7 @@ import type { FaqContent } from './types';
 const content: FaqContent = {
   meta: {
     title: 'FAQ',
-    description:
-      "Questions fréquentes sur les tarifs, la licence, l'auto-hébergement, le cloud hébergé, Kad, les agents, le support et la facturation Kadratis.",
+    description: 'Logiciel libre, support standard et support Entreprise, tarifs, essai, hébergement, sauvegardes et facturation de Kadratis.',
   },
   header: {
     eyebrow: 'FAQ',
@@ -35,11 +34,11 @@ const content: FaqContent = {
       items: [
         {
           q: 'Comment fonctionne l\'essai gratuit ?',
-          a: "Kadratis Cloud commence par un essai gratuit de 14 jours, sans carte bancaire, avec toutes les fonctionnalités. Vous démarrez avec des données d'exemple ou avec un espace vide ; trois parcours guidés vous font découvrir le budget, la cartographie et les projets, et Kad peut vous aider à importer vos données. Vous pouvez aussi planifier depuis votre espace un appel découverte de trente minutes.",
+          a: "Kadratis Cloud mutualisé commence par un essai gratuit de 14 jours, sans carte bancaire, avec toutes les fonctionnalités. Vous démarrez avec des données d'exemple ou avec un espace vide ; trois parcours guidés vous font découvrir le budget, la cartographie et les projets, et Kad peut vous aider à importer vos données. Vous pouvez aussi planifier depuis votre espace un appel découverte de trente minutes.",
         },
         {
           q: 'Que se passe-t-il à la fin de mon essai ?',
-          a: "À la fin de l'essai, votre espace de travail passe en lecture seule : vos données restent consultables et exportables pendant trente jours. Un abonnement souscrit depuis la page Facturation de l'espace le réactive, avec tout ce que vous avez saisi. Sans abonnement, l'espace est supprimé définitivement, avec toutes ses données, trente jours après la fin de l'essai.",
+          a: 'Votre espace reste consultable et exportable pendant trente jours après l’essai. Vous pouvez le réactiver depuis la page Facturation. Sans souscription, il est supprimé de la plateforme à l’issue de ces trente jours. Les copies de sauvegarde suivent leur propre durée de conservation.',
         },
         {
           q: "Qu'est-ce que l'appel découverte ?",
@@ -47,20 +46,32 @@ const content: FaqContent = {
         },
         {
           q: 'Quelle est la différence entre cloud et auto-hébergé ?',
-          a: 'L\'hébergement cloud signifie que nous opérons tout pour vous : hébergement, mises à jour, sauvegardes, infrastructure et support prioritaire. L\'auto-hébergement signifie que vous exécutez Kadratis sur vos propres serveurs. Le produit complet est gratuit à auto-héberger ; vous pouvez acheter le Support auto-hébergé si vous voulez une aide prioritaire tout en gardant le contrôle de votre infrastructure.',
+          a: 'En auto-hébergement, vous gérez l’infrastructure, les mises à jour et les sauvegardes. Avec Kadratis Cloud, nous nous en chargeons. Le cloud mutualisé inclut le support standard. Le support Entreprise inclut au choix une instance dédiée de taille standard ou la prise en charge de votre installation sur site.',
+        },
+        {
+          q: 'Où sont hébergées mes données et mes sauvegardes ?',
+          a: 'Le cloud mutualisé fonctionne en Allemagne, avec une sauvegarde chiffrée chaque nuit en France. Le cloud dédié est hébergé en France par défaut. Vous choisissez votre stockage compatible S3 ou Hetzner en Allemagne pour les sauvegardes. <a href="/fr/security#cloud">Hébergement et sécurité</a>',
+        },
+        {
+          q: 'Comment suivre la disponibilité de Kadratis Cloud ?',
+          a: 'Consultez la <a href="https://status.kadratis.com/">page d’état du service</a> pour suivre la disponibilité du cloud mutualisé et du site public.',
         },
       ],
     },
     {
-      label: 'Auto-hébergement et support',
+      label: 'Support standard et support Entreprise',
       items: [
         {
-          q: 'Qu\'est-ce que le Support auto-hébergé ?',
-          a: 'Le Support auto-hébergé est un module de support professionnel pour les installations auto-hébergées. Il inclut le support email prioritaire, l\'aide au diagnostic pour l\'installation et les mises à niveau, et un tarif de conseil réduit (900 € la journée au lieu de 1 150 €). Tarifé à 2 490 €/an.',
+          q: 'Que comprend le support standard ?',
+          a: 'Sur site, le support standard coûte 2 490 € par an. Il est inclus dans Kadratis Cloud mutualisé. Il couvre la production, avec assistance prioritaire par e-mail et couverture des versions pendant 90 jours. En cas d’incident bloquant, l’équipe répond sous un jour ouvré. Écrivez à <a href="mailto:support@kadratis.com">support@kadratis.com</a>.',
         },
         {
-          q: 'Comment fonctionne le support prioritaire ?',
-          a: 'Pour les abonnés payants, écrivez-nous à support@kadratis.com pour tout problème opérationnel. Nous visons une réponse sous 24h et la résolution de votre problème. C\'est en meilleur effort, sans SLA, mais nous sommes de vrais humains qui lisent et répondent à chaque message.',
+          q: 'Que change le support Entreprise ?',
+          a: 'Pour 12 490 € HT par an, votre contrat couvre la production et la recette, sur site ou en cloud dédié. Les versions sont couvertes un an. Une note de mise à jour est rédigée pour votre installation. Chaque trimestre, nous examinons les délais tenus, les prochaines versions et vos priorités.',
+        },
+        {
+          q: 'Comment un incident bloquant est-il traité en Entreprise ?',
+          a: 'Nous nous engageons à prendre en charge l’incident sous 4 heures ouvrées. Nos objectifs sont de proposer un contournement sous 1 jour ouvré et un correctif sous 5 jours ouvrés. En cas d’urgence, vous pouvez demander une escalade par téléphone et un diagnostic en visioconférence.',
         },
       ],
     },
@@ -69,7 +80,7 @@ const content: FaqContent = {
       items: [
         {
           q: 'Puis-je payer par facture ?',
-          a: 'Le paiement par facture (virement bancaire) est disponible pour les abonnements annuels au-dessus de 1 000 € pour les clients EUR. Aujourd\'hui cela concerne le Support auto-hébergé et Kadratis Cloud en annuel. Les factures sont à NET30.',
+          a: 'Le support standard se souscrit en ligne. Pour les abonnements annuels en euros de plus de 1 000 €, vous pouvez régler par virement à 30 jours sur facture. Pour le support Entreprise, <a href="/fr/contact">contactez-nous</a> afin de définir votre contrat.',
         },
         {
           q: 'Puis-je passer de l\'auto-hébergement au cloud hébergé ?',
@@ -77,7 +88,7 @@ const content: FaqContent = {
         },
         {
           q: 'Puis-je annuler mon abonnement ?',
-          a: "Bien sûr. Annulez à tout moment depuis la page Facturation de votre espace : votre abonnement reste actif jusqu'à la fin de la période de facturation en cours, sans questions.",
+          a: 'Pour le cloud mutualisé, vous pouvez résilier depuis la page Facturation. L’abonnement reste actif jusqu’à la fin de la période en cours. Pour le support Entreprise, les modalités sont précisées dans votre contrat.',
         },
       ],
     },
@@ -86,7 +97,7 @@ const content: FaqContent = {
       items: [
         {
           q: 'Quelle est la différence entre les messages Kad inclus et Bring Your Own Key ?',
-          a: 'Kadratis Cloud inclut 1 500 messages Kad par mois, avec un modèle que nous avons choisi et testé avec Kadratis. Pour des réponses encore plus performantes, l\'option Bring Your Own Key vous permet de connecter les modèles de pointe d\'OpenAI, Anthropic ou de tout fournisseur compatible. BYOK vous laisse aussi choisir le fournisseur qui traite vos requêtes, et supprime toute limite de messages.',
+          a: 'Kadratis Cloud mutualisé inclut 1 500 messages Kad par mois, avec un modèle que nous avons choisi et testé avec Kadratis. Pour des réponses encore plus performantes, l\'option Bring Your Own Key vous permet de connecter les modèles de pointe d\'OpenAI, Anthropic ou de tout fournisseur compatible. BYOK vous laisse aussi choisir le fournisseur qui traite vos requêtes, et supprime toute limite de messages.',
         },
         {
           q: 'Comment puis-je contrôler Kad ?',

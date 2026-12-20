@@ -3,13 +3,12 @@ import type { ContactContent } from './types';
 const content: ContactContent = {
   meta: {
     title: 'Contact',
-    description:
-      'Get in touch. Product demos, deployment questions, procurement coordination, partnerships. We respond within one business day.',
+    description: 'Contact Kadratis about a demo, Enterprise support, dedicated cloud or deployment. We reply within one business day.',
   },
   header: {
     eyebrow: 'Contact',
     title: 'We\'d love to hear from you.',
-    lead: 'Demo, deployment question, procurement or partnership, whatever brings you here, we read every message.',
+    lead: 'Tell us about your project, whether you need a demo, deployment advice or an Enterprise support contract.',
   },
   responsePromise: 'Reply within one business day',
   highlightsLabel: 'What we can help with',
@@ -18,7 +17,7 @@ const content: ContactContent = {
     'Connector and agent requests (tell us which system you need an agent to work)',
     'Procurement and billing coordination',
     'Self-hosting install and upgrade advice',
-    'Partnership and integration inquiries',
+    'Enterprise support and dedicated cloud',
   ],
   form: {
     nameLabel: 'Full name',

@@ -3,8 +3,7 @@ import type { FaqContent } from './types';
 const content: FaqContent = {
   meta: {
     title: 'FAQ',
-    description:
-      'Preguntas frecuentes sobre precios, licencia, autoalojamiento, nube alojada, Kad, agentes, soporte y facturación de Kadratis.',
+    description: 'Software libre, soporte estándar y Enterprise, precios, prueba, alojamiento, copias de seguridad y facturación de Kadratis.',
   },
   header: {
     eyebrow: 'FAQ',
@@ -35,11 +34,11 @@ const content: FaqContent = {
       items: [
         {
           q: '¿Cómo funciona la prueba gratuita?',
-          a: "Kadratis Cloud empieza con una prueba gratuita de 14 días, sin tarjeta de crédito y con todas las funcionalidades. Empieza con datos de ejemplo o con un espacio de trabajo vacío; tres recorridos guiados le muestran el presupuesto, el mapa del SI y los proyectos, y Kad puede ayudarle a importar sus datos. También puede programar una llamada de descubrimiento de treinta minutos desde su espacio de trabajo.",
+          a: "Kadratis Cloud compartido empieza con una prueba gratuita de 14 días, sin tarjeta de crédito y con todas las funcionalidades. Empieza con datos de ejemplo o con un espacio de trabajo vacío; tres recorridos guiados le muestran el presupuesto, el mapa del SI y los proyectos, y Kad puede ayudarle a importar sus datos. También puede programar una llamada de descubrimiento de treinta minutos desde su espacio de trabajo.",
         },
         {
           q: '¿Qué pasa cuando termina mi prueba?',
-          a: "Al terminar la prueba, su espacio de trabajo pasa a solo lectura: sus datos siguen consultables y exportables durante treinta días. Una suscripción contratada desde la página Facturación del espacio lo reactiva, con todo lo que haya introducido. Sin suscripción, el espacio se elimina definitivamente, con todos sus datos, treinta días después del final de la prueba.",
+          a: 'Puede consultar y exportar sus datos durante los 30 días posteriores a la prueba. Para reactivar su espacio de trabajo, suscríbase en Facturación. Sin suscripción, el espacio se elimina de la plataforma al cabo de esos 30 días. Las copias de seguridad tienen su propio plazo de conservación.',
         },
         {
           q: "¿Qué es la llamada de descubrimiento?",
@@ -47,20 +46,32 @@ const content: FaqContent = {
         },
         {
           q: '¿Cuál es la diferencia entre nube y autoalojado?',
-          a: 'El alojamiento en nube significa que nosotros lo gestionamos todo por usted: alojamiento, actualizaciones, copias de seguridad, infraestructura y soporte prioritario. Autoalojado significa que usted ejecuta Kadratis en sus propios servidores. El producto completo es gratuito para autoalojar; puede contratar Soporte autoalojado si quiere ayuda prioritaria manteniendo el control de su infraestructura.',
+          a: 'En sus servidores, usted gestiona la infraestructura, las actualizaciones y las copias de seguridad. En Kadratis Cloud nos encargamos nosotros. La nube compartida incluye soporte estándar. El soporte Enterprise cubre su instalación o incluye una instancia de producción dedicada de tamaño estándar.',
+        },
+        {
+          q: '¿Dónde se guardan mis datos y las copias de seguridad?',
+          a: 'La nube compartida se aloja en Alemania y cada noche se envía una copia cifrada a Francia. La nube dedicada se aloja por defecto en Francia. Para las copias de la nube dedicada puede elegir su almacenamiento compatible con S3 o Hetzner en Alemania. <a href="/es/security#cloud">Alojamiento y seguridad</a>',
+        },
+        {
+          q: '¿Cómo consulto la disponibilidad de Kadratis Cloud?',
+          a: 'La <a href="https://status.kadratis.com/">página de estado</a> muestra la disponibilidad de la nube compartida y del sitio público.',
         },
       ],
     },
     {
-      label: 'Autoalojamiento y soporte',
+      label: 'Soporte estándar y Enterprise',
       items: [
         {
-          q: '¿Qué es el Soporte autoalojado?',
-          a: 'El Soporte autoalojado es un complemento de soporte profesional para instalaciones autoalojadas. Incluye soporte por email prioritario, ayuda con la instalación y las actualizaciones, y una tarifa de consultoría reducida (900 € al día en lugar de 1 150 €). Precio: 2 490 €/año.',
+          q: '¿Qué incluye el soporte estándar?',
+          a: 'El soporte estándar cuesta 2 490 € al año si aloja Kadratis en sus servidores y está incluido en Kadratis Cloud compartido. Cubre la producción con atención prioritaria por correo y 90 días de cobertura por versión. En caso de incidencia bloqueante, respondemos en un día laborable. Escriba a <a href="mailto:support@kadratis.com">support@kadratis.com</a>.',
         },
         {
-          q: '¿Cómo funciona el soporte prioritario?',
-          a: 'Para suscriptores de pago: escriba a support@kadratis.com por cualquier incidencia operativa. Aspiramos a responder en 24h y resolver su problema. Es best-effort, sin SLA, pero somos personas reales que leen y responden cada mensaje.',
+          q: '¿Qué añade el soporte Enterprise?',
+          a: 'Por 12 490 € al año sin IVA, el contrato cubre producción y pruebas de aceptación en sus servidores o en la nube dedicada. Cubrimos cada versión durante un año y redactamos una nota de actualización para su instalación. Cada trimestre revisamos los plazos, las próximas versiones y sus prioridades.',
+        },
+        {
+          q: '¿Cómo se atiende una incidencia bloqueante con el soporte Enterprise?',
+          a: 'Nos comprometemos a empezar a atender la incidencia en un máximo de 4 horas laborables. Nuestro objetivo es ofrecer una solución provisional en 1 día laborable y una corrección en 5 días laborables. En casos urgentes puede solicitar un escalado telefónico y un diagnóstico por videollamada.',
         },
       ],
     },
@@ -69,7 +80,7 @@ const content: FaqContent = {
       items: [
         {
           q: '¿Puedo pagar por factura?',
-          a: 'El pago por factura (transferencia bancaria) está disponible para suscripciones anuales superiores a 1 000 € para clientes en EUR. Hoy esto significa las suscripciones anuales de Soporte autoalojado y de Kadratis Cloud. Las facturas son NET30.',
+          a: 'El soporte estándar se contrata en línea. Las suscripciones anuales en euros superiores a 1 000 € se pueden pagar por transferencia en un plazo de 30 días desde la factura. Para el soporte Enterprise, <a href="/es/contact">contáctenos</a> para definir su contrato.',
         },
         {
           q: '¿Puedo cambiar entre autoalojado y alojado?',
@@ -77,7 +88,7 @@ const content: FaqContent = {
         },
         {
           q: '¿Puedo cancelar mi suscripción?',
-          a: "Por supuesto. Cancele cuando quiera desde la página Facturación de su espacio de trabajo: su suscripción sigue activa hasta el final del periodo de facturación actual, sin preguntas.",
+          a: 'Puede cancelar la suscripción a la nube compartida desde Facturación. Seguirá activa hasta el final del periodo en curso. Las condiciones de cancelación del soporte Enterprise se detallan en su contrato.',
         },
       ],
     },
@@ -86,7 +97,7 @@ const content: FaqContent = {
       items: [
         {
           q: '¿Cuál es la diferencia entre los mensajes Kad incluidos y Bring Your Own Key?',
-          a: 'Kadratis Cloud incluye 1 500 mensajes Kad al mes, con un modelo que hemos seleccionado y probado con Kadratis. Para respuestas aún más capaces, la opción Bring Your Own Key le permite conectar modelos de última generación de OpenAI, Anthropic o cualquier proveedor compatible. BYOK también le permite elegir el proveedor que procesa sus solicitudes y elimina cualquier límite de mensajes.',
+          a: 'Kadratis Cloud compartido incluye 1 500 mensajes Kad al mes, con un modelo que hemos seleccionado y probado con Kadratis. Para respuestas aún más capaces, la opción Bring Your Own Key le permite conectar modelos de última generación de OpenAI, Anthropic o cualquier proveedor compatible. BYOK también le permite elegir el proveedor que procesa sus solicitudes y elimina cualquier límite de mensajes.',
         },
         {
           q: '¿Cómo puedo controlar Kad?',

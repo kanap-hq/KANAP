@@ -3,12 +3,29 @@ export interface SecurityPillar {
   body: string;
 }
 
+interface CloudHosting {
+  title: string;
+  support: string;
+  production: string;
+  backups: string;
+}
+
 export interface SecurityContent {
   meta: { title: string; description: string };
   header: {
     eyebrow: string;
     title: string;
     lead: string;
+  };
+  hosting: {
+    production: string;
+    backups: string;
+    shared: CloudHosting;
+    dedicated: CloudHosting;
+    compare: string;
+    contact: string;
+    operations: string;
+    practices: SecurityPillar[];
   };
   overview: {
     title: string;

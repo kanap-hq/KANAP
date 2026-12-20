@@ -2,20 +2,54 @@ import type { SecurityContent } from './types';
 
 const content: SecurityContent = {
   meta: {
-    title: 'Sécurité',
-    description:
-      "Comment Kadratis protège vos données : row-level security, mots de passe hachés, secrets chiffrés, RBAC, journal d'audit de sécurité, gouvernance des agents, SSO, une chaîne de fabrication transparente et l'open source. Auto-hébergé ou cloud.",
+    title: 'Sécurité et confiance',
+    description: 'Où Kadratis héberge vos données, comment le cloud mutualisé est sauvegardé et surveillé, et ce que vous choisissez avec le cloud dédié ou l’auto-hébergement.',
   },
   header: {
-    eyebrow: 'Sécurité',
-    title: 'Une sécurité qui respecte vos données.',
-    lead:
-      "Contrôles de niveau gouvernance dès le premier jour. La même plateforme tourne sur notre cloud et sur vos serveurs, avec la même isolation, le même contrôle d'accès, la même auditabilité et la même gouvernance sur ce que les agents ont le droit de faire.",
+    eyebrow: 'Sécurité et confiance',
+    title: 'Où sont hébergées vos données ?',
+    lead: 'Avec Kadratis Cloud, nous gérons l’exploitation. Le lieu de production et la destination des sauvegardes dépendent de la formule choisie. En auto-hébergement, vous gardez la main sur les deux.',
+  },
+  hosting: {
+    production: 'Production',
+    backups: 'Sauvegardes',
+    shared: {
+      title: 'Kadratis Cloud mutualisé',
+      support: 'Support standard',
+      production: 'Hetzner à Nuremberg, en Allemagne. Les espaces de travail partagent l’infrastructure. La base de données isole leurs données.',
+      backups: 'Chaque nuit, une copie chiffrée est envoyée chez OVHcloud à Paris, en France.',
+    },
+    dedicated: {
+      title: 'Kadratis Cloud dédié',
+      support: 'Support Entreprise',
+      production: 'Une instance de production de taille standard réservée à votre organisation, en France par défaut. Elle est incluse sans supplément.',
+      backups: 'Vous choisissez votre propre stockage compatible S3 ou le stockage de Hetzner en Allemagne.',
+    },
+    compare: 'Comparer les offres',
+    contact: 'Besoin d’une offre d’infrastructure qualifiée SecNumCloud ? Contactez-nous.',
+    operations: 'Comment nous protégeons le cloud mutualisé',
+    practices: [
+      {
+        title: 'Sauvegardes quotidiennes',
+        body: 'Nous chiffrons la base de données, les pièces jointes et la configuration avant l’envoi à OVHcloud. Chaque copie est protégée contre la suppression pendant 30 jours. Hetzner conserve aussi les sept dernières sauvegardes quotidiennes du serveur.',
+      },
+      {
+        title: 'Restauration testée le 15 novembre 2026',
+        body: 'Lors d’un exercice, nous avons rétabli Kadratis chez le second hébergeur sur un serveur neuf, à partir de la sauvegarde de la nuit. Nous avons vérifié le fonctionnement de l’application et la présence des pièces jointes.',
+      },
+      {
+        title: 'Supervision externe',
+        body: 'Toutes les deux minutes, un service indépendant vérifie que l’application répond et accède à la base de données. Une alerte nous signale aussi toute sauvegarde attendue qui manque.',
+      },
+      {
+        title: 'Mises à jour et protection réseau',
+        body: 'Les correctifs de sécurité du système sont appliqués automatiquement. Nous testons les nouvelles versions de Kadratis avant leur mise en production. Cloudflare protège le trafic vers l’application et assure la terminaison TLS.',
+      },
+    ],
   },
   overview: {
     title: 'Principes',
-    intro:
-      "Kadratis est conçu pour les DSI qui manipulent des données sensibles. Nous traitons vos données comme nous voulons que nos fournisseurs IT traitent les nôtres, transparentes, isolées, à portée de main quand il le faut.",
+    intro: 'Le code source est public. Vous pouvez vérifier les contrôles d’accès et exporter vos données, quel que soit votre mode d’hébergement.',
     pillars: [
       {
         title: 'Transparent par défaut',
@@ -49,7 +83,7 @@ const content: SecurityContent = {
     body:
       'Pratiques standards, appliquées rigoureusement. Hachage robuste des mots de passe, secrets chiffrés, jetons hachés et HTTPS sur chaque connexion au cloud.',
     bullets: [
-      "Cloud : HTTPS pour chaque connexion entre les utilisateurs et la plateforme, avec redirection de HTTP vers HTTPS et Cloudflare qui termine TLS devant nos serveurs. Auto-hébergement : vous terminez TLS avec vos propres certificats",
+      'Les connexions à Kadratis Cloud utilisent HTTPS. En auto-hébergement, vous configurez TLS avec vos propres certificats',
       'Hachage Argon2id des mots de passe (64 Mio de mémoire) avec sels par utilisateur',
       "Secrets stockés via l'environnement, jamais dans le code",
       "Vos propres clés de fournisseur IA et identifiants d'intégration (GLPI, Netbox) chiffrés au repos en AES-256-GCM",
@@ -116,17 +150,15 @@ const content: SecurityContent = {
     ],
   },
   deployment: {
-    title: 'Déploiement et exploitation',
-    body:
-      "Les déploiements cloud tournent sur des hôtes Linux en Allemagne, dans l'Union européenne, avec Cloudflare en frontal. Les déploiements auto-hébergés tournent où vous décidez. Les deux embarquent le même modèle de sécurité.",
+    title: 'Auto-hébergement',
+    body: 'Vous choisissez l’infrastructure et assurez l’exploitation. Le support standard et le support Entreprise sont tous deux disponibles sur site.',
     bullets: [
-      "Hébergement cloud chez Hetzner Online GmbH à Nuremberg, en Allemagne (UE), avec Cloudflare en frontal pour le CDN, la terminaison TLS et la protection",
-      "Auto-hébergement : le code source complet est public, et vous le construisez et l'exécutez vous-même avec Docker Compose",
-      "Auto-hébergement : aucun appel sortant obligatoire pour les fonctions de base, Kadratis peut donc tourner sans accès internet",
-      "Auto-hébergement : vous choisissez où il tourne et comment il est sauvegardé",
-      "Auto-hébergement : les fonctions d'IA n'utilisent que le fournisseur de modèle configuré par votre administrateur",
-      "Auto-hébergement : au démarrage, Kadratis avertit quand le secret de signature est court ou que le mot de passe du premier administrateur est encore une valeur d'exemple ou trop court",
-      'Auto-hébergement : la santé des conteneurs API et web apparaît dans la sortie de docker ps, et les journaux Docker sont plafonnés à environ 50 Mo par conteneur',
+      "Le code source complet est public, et vous le construisez et l'exécutez vous-même avec Docker Compose",
+      "Aucun appel sortant obligatoire pour les fonctions de base, Kadratis peut donc tourner sans accès internet",
+      "Vous choisissez où il tourne et comment il est sauvegardé",
+      "Les fonctions d'IA n'utilisent que le fournisseur de modèle configuré par votre administrateur",
+      "Au démarrage, Kadratis avertit quand le secret de signature est court ou que le mot de passe du premier administrateur est encore une valeur d'exemple ou trop court",
+      'La santé des conteneurs API et web apparaît dans la sortie de docker ps, et les journaux Docker sont plafonnés à environ 50 Mo par conteneur',
     ],
   },
   disclosure: {

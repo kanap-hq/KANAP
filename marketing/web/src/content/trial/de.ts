@@ -9,6 +9,7 @@ const content: TrialContent = {
     lead: 'Ihr Arbeitsbereich wird in zwei Minuten eingerichtet. Sie starten mit einem löschbaren Beispieldatensatz oder mit einem leeren Arbeitsbereich, bereit für Ihre Daten.',
     benefits: [
       'Alle Funktionen vierzehn Tage lang, ohne Kreditkarte.',
+      'Ihr Arbeitsbereich in der gemeinsamen Cloud in Deutschland mit täglichen verschlüsselten Sicherungen in Frankreich.',
       'Drei geführte Pfade, um Kadratis zu entdecken: Budget, IT-Landkarte, Projekte.',
       'Kad, der Assistent, beantwortet Ihre Fragen zu Ihren Daten und kann Ihnen beim Import helfen.',
       'Ein Kennenlerngespräch von dreißig Minuten, das Sie jederzeit aus Ihrem Arbeitsbereich vereinbaren.',
