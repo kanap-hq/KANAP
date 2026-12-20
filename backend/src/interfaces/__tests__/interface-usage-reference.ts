@@ -3,7 +3,7 @@ import type { QueryRunner } from 'typeorm';
 import { seedTenant } from './interface-seed-helpers';
 
 /** Allocate keys up front so each table can be inserted in one batch, parents first. */
-async function reference(runner: QueryRunner, tag: string) {
+export async function reference(runner: QueryRunner, tag: string) {
   const tenantId = await seedTenant(runner, tag);
   const rows = new Map<string, Record<string, unknown>[]>();
   const add = (table: string, values: Record<string, unknown>): string => {
