@@ -20,6 +20,8 @@ import { AppInstance } from '../../app-instances/app-instance.entity';
 import { InterfaceEntity } from '../../interfaces/interface.entity';
 import { InterfaceMiddlewareApplication } from '../../interfaces/interface-middleware-application.entity';
 import { InterfaceLeg } from '../../interfaces/interface-leg.entity';
+import { assertSimpleRoutes } from '../../interfaces/interface-legacy-route';
+import { initializeInterfaceRoutes } from '../../common/interface-route-backfill';
 import { InterfaceOwner } from '../../interfaces/interface-owner.entity';
 import { InterfaceCompany } from '../../interfaces/interface-company.entity';
 import { InterfaceKeyIdentifier } from '../../interfaces/interface-key-identifier.entity';
@@ -544,6 +546,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     const residencies = byInterface(await dataResRepo.find(children));
     const legs = await readEffectiveLegs(mg, tenantId, ids);
     const legsOf = byInterface(legs);
+    await assertSimpleRoutes(mg, tenantId, ids);
     const usagesOf = byInterface(copyBindings ? await readEffectiveBindings(mg, tenantId, ids) : []);
     const sourceFlows = copyBindings ? await readCopyFlows(mg, tenantId, ids) : [];
     const flowById = new Map(sourceFlows.map((flow) => [flow.id, flow]));
@@ -801,6 +804,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
       if (usages.length) await bindingRepo.save(usages.map(({ copy }) => copy), { chunk: 500 });
     }
     if (copiedInterfaces.length) {
+      await initializeInterfaceRoutes(mg, tenantId, copiedInterfaces.map((row) => row.id));
       await this.audit.logMany(copiedInterfaces.map((row) => ({
         table: 'interfaces', recordId: row.id, action: 'create', before: null, after: row, userId, sourceRef: targetAppId,
       })), { manager: mg });

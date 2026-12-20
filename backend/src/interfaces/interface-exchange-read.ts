@@ -28,8 +28,8 @@ export async function readInterfaceExchanges(
   if (!ids.length) return [];
   const where = { tenant_id: tenantId, interface_id: In(ids) };
   const declared = await readDeclaredMiddleware(mg, tenantId, ids, 'a.id');
-  const legs = await readEffectiveLegs(mg, tenantId, ids);
-  const bindings = await readEffectiveBindings(mg, tenantId, ids);
+  const legs = await readEffectiveLegs(mg, tenantId, ids, true);
+  const bindings = await readEffectiveBindings(mg, tenantId, ids, new Map(legs.map((l) => [l.id, l])));
   // One physical link per owner, even across interfaces. Do not query the network at all without access.
   const links: StoredConnectionLink[] | null = access.infrastructure ? await mg.query(
     `SELECT id, interface_binding_id, shared_config_id, connection_id, notes FROM interface_connection_links
@@ -45,6 +45,10 @@ export async function readInterfaceExchanges(
     interfaces: headers.map((header) => ({
       ...header, middleware_application_ids: (declared.get(header.id) ?? []).map((app) => app.id),
     })),
+    declarations: await mg.query(`SELECT interface_id, input_leg_id, output_leg_id, historical
+      FROM interface_leg_contributions WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])`, [tenantId, ids]),
+    steps: await mg.query(`SELECT interface_id, output_leg_id, step_leg_id, position
+      FROM interface_delivery_steps WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])`, [tenantId, ids]),
     legs, bindings, links, lifecycle_codes: new Set(catalog.lifecycleStates.map((state) => state.code)),
     instances: await mg.find(InterfaceInstance, { where, select: ['id', 'interface_id', 'environment', 'name', 'lifecycle'] }),
     companies, company_names: new Map(names.map((c) => [c.id, c.name])),

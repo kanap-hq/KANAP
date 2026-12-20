@@ -1,0 +1,75 @@
+import { interfaceLegRoles, type EffectiveBinding, type EffectiveLeg } from './interface-usage-read';
+import type { ExchangeHeader } from './interface-exchange';
+
+export type LocalEnds = {
+  flow_label: string | null;
+  source_application_id: string | null;
+  target_application_id: string | null;
+  from_relay_id: string | null;
+  to_relay_id: string | null;
+  sources_confirmed: boolean | null;
+};
+export type LocalLeg = EffectiveLeg & Partial<LocalEnds>;
+export type Declaration = { interface_id: string; input_leg_id: string; output_leg_id: string; historical: boolean };
+export type DeliveryStep = { interface_id: string; output_leg_id: string; step_leg_id: string; position: number };
+
+const validRole = (leg: LocalLeg) => {
+  const role = interfaceLegRoles[leg.leg_type];
+  return role && role[0] === leg.from_role && role[1] === leg.to_role;
+};
+
+/** A legacy binary can still insert a simple route. Never infer a pair after a local edit,
+ * even when a single potential input remains. No matching by deployment, name or order. */
+export function describeDeliveries(
+  intf: ExchangeHeader, legs: LocalLeg[], declarations: Declaration[], steps: DeliveryStep[], usages: EffectiveBinding[],
+) {
+  const inputs = legs.filter((leg) => leg.leg_type === 'extract');
+  const outputs = legs.filter((leg) => leg.leg_type === 'load');
+  const transforms = legs.filter((leg) => leg.leg_type === 'transform');
+  const simpleVia = intf.route === 'via_middleware' && inputs.length === 1 && outputs.length === 1
+    && transforms.length <= 1 && legs.length === 2 + transforms.length && legs.every(validRole);
+  const untouched = !declarations.length && !steps.length && legs.every((leg) =>
+    leg.source_application_id == null && leg.target_application_id == null && leg.from_relay_id == null
+    && leg.to_relay_id == null && leg.flow_label == null && leg.sources_confirmed == null);
+  const legacy = simpleVia && untouched;
+  const documented = new Set(usages.map((u) => u.interface_leg_id));
+  for (const step of transforms) if (step.job_name || step.flow_label) documented.add(step.id);
+  const byOutput = new Map<string, Declaration[]>();
+  for (const pair of declarations) {
+    if (!byOutput.has(pair.output_leg_id)) byOutput.set(pair.output_leg_id, []);
+    byOutput.get(pair.output_leg_id)!.push(pair);
+  }
+  const via = new Map<string, string[]>();
+  for (const step of steps.sort((a, b) => a.position - b.position)) {
+    if (!via.has(step.output_leg_id)) via.set(step.output_leg_id, []);
+    via.get(step.output_leg_id)!.push(step.step_leg_id);
+  }
+  const deliveries = legs.filter((leg) => leg.leg_type === 'direct' || leg.leg_type === 'load').map((leg) => {
+    const direct = leg.leg_type === 'direct';
+    const pairs = byOutput.get(leg.id) ?? [];
+    const historical = legacy || pairs.some((p) => p.historical);
+    const path = legacy ? transforms.map((t) => t.id) : via.get(leg.id) ?? [];
+    return {
+      output_leg_id: leg.id,
+      route: direct ? 'direct' as const : 'via_middleware' as const,
+      input_leg_ids: direct ? [leg.id] : legacy ? [inputs[0].id] : pairs.map((p) => p.input_leg_id).sort(),
+      sources_confirmed: direct || legacy || (pairs.length > 0 && !!leg.sources_confirmed),
+      // A historical transformation is an optional template. Only a usage proves it ran in an instance.
+      step_leg_ids: historical ? path.filter((id) => documented.has(id)) : path,
+      historical,
+    };
+  });
+  const contributions = outputs.flatMap((leg) => {
+    const pairs = byOutput.get(leg.id) ?? [];
+    if (!pairs.length) return [{
+      input_leg_id: legacy ? inputs[0].id : null, output_leg_id: leg.id,
+      evidence: legacy ? 'historical_pair' : 'unknown',
+    }];
+    return pairs.sort((a, b) => a.input_leg_id.localeCompare(b.input_leg_id)).map((p) => ({
+      input_leg_id: p.input_leg_id, output_leg_id: p.output_leg_id, evidence: p.historical ? 'historical_pair' : 'declared',
+    }));
+  });
+  const singlePath = (simpleVia && deliveries[0].historical) || !deliveries.length
+    || (legs.length === 1 && legs[0].leg_type === 'direct' && intf.route === 'direct');
+  return { deliveries, contributions, singlePath };
+}

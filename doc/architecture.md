@@ -509,6 +509,36 @@ the orphans of the others, per tenant, with counts only. Every write that change
 binding's environment also writes its path. Neither migration can be undone: a
 downgrade requires restoring the pre-upgrade backup.
 
+### Local interface routes
+
+Migration `1856620000000` keeps each `interface_legs.id` and adds an optional label,
+business endpoints and relay endpoints. A fixed relay belongs to the interface's
+declared middleware and requires an ETL-enabled application. An open end leaves the
+choice to the shared definition or the deployments of each binding. A direct delivery
+uses one leg for both ends.
+
+`interface_leg_contributions` records each known extract/load pair once.
+`interface_delivery_steps` orders the intermediate steps of a delivery. Both tables
+have forced RLS and foreign keys that check the tenant, interface and leg type.
+`sources_confirmed` on a load distinguishes a complete list from an open question.
+A new eligible input reopens that question for the affected outputs. Deleting a
+declaration also clears the confirmation. Sharing a relay or a deployment supplies
+no evidence of a data dependency.
+
+The migration takes exclusive locks and initializes simple routes in one transaction.
+It reports counts per tenant. A single valid historical extract and load establish a
+pair even when the technical path is incomplete. Ambiguous routes keep their original
+legs. The internal reader distinguishes a documented step from an unused historical
+transformation template. The migration preserves usage IDs, timestamps, status,
+network ownership and mapping scope. It refuses a destructive downgrade.
+
+The public writers still accept simple routes. A trigger follows a change of source
+or target on a migrated simple route even when an older server updates only the
+header during a rollback. Route replacement, duplication and
+application version creation check the shape before rebuilding the local references.
+The interface API, assistant and MCP keep their existing projections. Complex
+examples are confined to isolated tests.
+
 ### Business References
 A record's reference (`T-12`, `BL-4`, `SUP-3`) is a number per tenant, allocated in `item_sequences` (one row per tenant and type, `INSERT … ON CONFLICT … DO UPDATE … RETURNING`); the check `item_sequences_entity_type_check` lists the types, and a migration that adds one copies the list from the database. The prefix is never stored: the screens, the API and the search index (`ref_prefix`, `ref_number`, and the reference at weight A of the vector) add it.
 - Allocated by the application (`common/item-number.service.ts`): tasks, requests, projects, documents, applications, budget lines, incidents, contributors, technologies.

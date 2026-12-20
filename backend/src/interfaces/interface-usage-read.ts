@@ -1,3 +1,4 @@
+import type { LocalLeg } from './interface-deliveries';
 import type { EntityManager } from 'typeorm';
 import {
   bindingsOutOfRule, deploymentOption, readInterfaceInstanceCompanies, readRuleWorld,
@@ -78,13 +79,14 @@ export function effectiveLegValue(field: (typeof EFFECTIVE_LEG_FIELDS)[number]) 
 }
 
 export async function readEffectiveLegs(
-  mg: EntityManager, tenantId: string, interfaceIds: string[],
-): Promise<EffectiveLeg[]> {
+  mg: EntityManager, tenantId: string, interfaceIds: string[], local = false,
+): Promise<LocalLeg[]> {
   if (!interfaceIds.length) return [];
   // The legs, then their definitions by ids, put together here: joined, a planner with stale statistics reads the
   // workspace's half-interfaces for each leg. Ordered by interface, leg order, creation, then id.
   const legs: Array<Record<string, any>> = await mg.query(
     `SELECT l.id, l.tenant_id, l.interface_id, l.shared_leg_id, l.leg_type, l.from_role, l.to_role,
+            ${local ? 'l.flow_label, l.source_application_id, l.target_application_id, l.from_relay_id, l.to_relay_id, l.sources_confirmed,' : ''}
             l.order_index, l.created_at, l.updated_at, ${EFFECTIVE_LEG_FIELDS.map((field) => `l.${field}`).join(', ')}
        FROM interface_legs l
       WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[])
@@ -238,7 +240,7 @@ export async function readBindingRows(mg: EntityManager, tenantId: string, inter
 
 /** One row per usage, including historical bindings still missing a deployment. */
 export async function readEffectiveBindings(
-  mg: EntityManager, tenantId: string, interfaceIds: string[],
+  mg: EntityManager, tenantId: string, interfaceIds: string[], local?: ReadonlyMap<string, LocalLeg>,
 ): Promise<EffectiveBinding[]> {
   if (!interfaceIds.length) return [];
   const rows = await readBindingRows(mg, tenantId, interfaceIds);
@@ -259,7 +261,16 @@ export async function readEffectiveBindings(
     const { route, expected_source, expected_target, source_middleware, target_middleware,
       business_application_id, middleware_application_id, ...binding } = row;
     const { environment, source_environment: source, target_environment: target } = row;
-    const anomalies = checkRoute(row);
+    const leg = local?.get(row.interface_leg_id);
+    // A malformed historical route still needs its original header diagnostics.
+    const described = leg && (leg.source_application_id || leg.target_application_id || leg.from_relay_id || leg.to_relay_id || leg.flow_label);
+    const anomalies = checkRoute(described ? {
+      ...row, route: leg.leg_type === 'direct' ? 'direct' : 'via_middleware',
+      expected_source: leg.source_application_id ?? row.expected_source,
+      expected_target: leg.target_application_id ?? row.expected_target,
+      source_middleware: row.source_middleware && (!leg.from_relay_id || leg.from_relay_id === row.source_application_id),
+      target_middleware: row.target_middleware && (!leg.to_relay_id || leg.to_relay_id === row.target_application_id),
+    } : row);
     if (!known(environment) || !known(source) || !known(target)) anomalies.push('unknown_environment');
     const sides = (violations.get(row.id) ?? []).map((entry) => entry.side);
     return {

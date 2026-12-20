@@ -103,4 +103,27 @@ assert.deepEqual(broken.anomalies, [{ code: 'missing_shared_config', id: 'a' }, 
 assert.equal(broken.instances[0].computed_lifecycle, null);
 assert.equal(broken.instances[0].usages[0].effective_job_name, null);
 assert.equal(broken.unassigned[0].id, 'l1');
-console.log('Interface exchanges: lifecycle decisions, ambiguous and repeated steps, incomplete reads OK');
+
+// Four extractions of the same application can have independent results. Their identical
+// deployment pair and the order of the rows are not evidence of any additional contribution.
+const four = [0, 1, 2, 3];
+const inputs = four.map((i) => ({ ...input, id: 'in' + i, source_application_id: 'origin', flow_label: 'Result ' + i }));
+const outputs = four.map((i) => ({ ...output, id: 'out' + i, target_application_id: 'target' + i, sources_confirmed: true }));
+const declarations = four.map((i) => ({
+  interface_id: intf.id, input_leg_id: inputs[i].id, output_leg_id: outputs[i].id, historical: false,
+}));
+for (const independent of [false, true]) {
+  const cases: ExchangeRows = {
+    ...rows, instances: [], bindings: [], legs: [...(independent ? inputs : [inputs[0]]), ...outputs],
+    declarations: declarations.map((pair) => independent ? pair : { ...pair, input_leg_id: inputs[0].id }),
+  };
+  const [delivery] = assembleInterfaceExchanges(cases);
+  assert.deepEqual(delivery.deliveries.map((d) => d.input_leg_ids), four.map((i) => [inputs[independent ? i : 0].id]));
+  assert.equal(delivery.contributions.length, 4);
+  assert.deepEqual(assembleInterfaceExchanges({ ...cases, legs: [...cases.legs].reverse(), declarations: [...cases.declarations!].reverse() }), [delivery]);
+}
+const [unknown] = assembleInterfaceExchanges({ ...rows, legs: [inputs[0], outputs[0]], bindings: [] });
+assert.equal(unknown.deliveries[0].sources_confirmed, false);
+assert.deepEqual(unknown.deliveries[0].input_leg_ids, []);
+assert.equal(unknown.contributions[0].evidence, 'unknown');
+console.log('Interface exchanges: lifecycle, repeated steps, declared sources and incomplete reads OK');

@@ -60,6 +60,8 @@ export const interfacesRecord = {
   },
   explicitParentLabels: ['interface_instances', 'interface_connection_links'],
   exclusions: [
+    { table: 'interface_leg_contributions', reason: 'internal projection of the audited interface route, no independent public writer' },
+    { table: 'interface_delivery_steps', reason: 'internal projection of the audited interface route, no independent public writer' },
     { table: 'interface_instance_companies', reason: 'a local company restriction is written with its interface instance (company_ids)' },
   ],
 } as const satisfies RecordHistoryRecord;
