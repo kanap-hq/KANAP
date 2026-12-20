@@ -1,3 +1,4 @@
+import { duplicateAfter, duplicatePath, readDuplicateState } from './interface-duplicates';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
@@ -151,7 +152,7 @@ export type InterfaceSharingChangePreview = {
 };
 /** The objects written, by their stored ids. */
 export type InterfaceSharingResult = Pick<InterfaceSharingChangePreview, 'creates' | 'updates' | 'removes'>;
-export type InterfaceSharingCommandOptions = { manager: EntityManager; localStatuses?: boolean };
+export type InterfaceSharingCommandOptions = { manager: EntityManager; localStatuses?: boolean; duplicateBatch?: boolean };
 export type InterfaceSharingApplyOptions = InterfaceSharingCommandOptions & { fingerprint?: string | null; audit?: AuditSourceOptions };
 
 const legNotFound = () => notFound('INTERFACE_LEG_NOT_FOUND', 'Interface leg not found');
@@ -233,7 +234,7 @@ export class InterfaceSharingCommandsService {
 
   /** The effect of `command` on the state under its locks, without any write. */
   async preview(command: unknown, actor: InterfaceUsageReader, opts: InterfaceSharingCommandOptions): Promise<InterfaceSharingChangePreview> {
-    return (await this.run(command, actor, opts.manager, opts.localStatuses)).preview;
+    return (await this.run(command, actor, opts.manager, opts.localStatuses, opts.duplicateBatch)).preview;
   }
 
   /**
@@ -244,7 +245,7 @@ export class InterfaceSharingCommandsService {
    */
   async apply(command: unknown, actor: InterfaceUsageReader, opts: InterfaceSharingApplyOptions): Promise<InterfaceSharingResult> {
     const mg = opts.manager;
-    const { tenantId, plan, preview, state } = await this.run(command, actor, mg, opts.localStatuses);
+    const { tenantId, plan, preview, state } = await this.run(command, actor, mg, opts.localStatuses, opts.duplicateBatch);
     if (opts.fingerprint && opts.fingerprint !== preview.fingerprint) {
       throw new ConflictException({ code: 'INTERFACE_CHANGE_PREVIEW_CHANGED', message: 'The shared resources changed since the preview. Check it again.', preview });
     }
@@ -257,7 +258,7 @@ export class InterfaceSharingCommandsService {
     return { creates: preview.creates.map(stored), updates: preview.updates, removes: preview.removes };
   }
 
-  private async run(raw: unknown, actor: InterfaceUsageReader, mg: EntityManager, localStatuses = false) {
+  private async run(raw: unknown, actor: InterfaceUsageReader, mg: EntityManager, localStatuses = false, duplicateBatch = false) {
     await assertInterfaceWriter(mg, actor);
     const command = normalizeInterfaceSharingCommand(raw);
     // Deleting a shared resource needs the administrator level, checked before any state is read; a link is removed as on its route.
@@ -268,6 +269,21 @@ export class InterfaceSharingCommandsService {
     const state = await this.lockAndRead(mg, tenantId, target);
     const plan = await this.plan(mg, tenantId, command, target.interfaceId, state, settings, localStatuses);
 
+    const snapshot = !duplicateBatch && !plan.blockers.length
+      ? await readDuplicateState(mg, tenantId, [...state.interfaces.keys()], [...state.configurations.keys()]) : null;
+    if (snapshot) {
+      const usages = new Map(snapshot.usages.map((b) => [b.id, b]));
+      const legs = new Map(snapshot.legs.map((l) => [l.id, l]));
+      const links = new Map(snapshot.links.map((l) => [l.id, l]));
+      for (const { after } of plan.bindings) usages.set(after.id, after);
+      for (const { after } of plan.legs) legs.set(after.id, after);
+      for (const row of plan.links.removed) links.delete(row.id);
+      for (const { after } of plan.links.moved) links.set(after.id, after);
+      for (const row of plan.links.created) links.set(row.id, row);
+      if (duplicateAfter(snapshot, { ...snapshot, legs: [...legs.values()], usages: [...usages.values()], links: [...links.values()] })) {
+        plan.blockers.push(duplicatePath);
+      }
+    }
     const touchedIds = new Set([...plan.bindings.flatMap(({ before }) => (before ? [before.id] : [])), ...plan.links.removed.map((link) => link.id)]);
     const access = plan.losses.length ? await readCrossReadAccess(mg, actor) : null;
     const scope = scopeOf(state, plan);
@@ -308,7 +324,7 @@ export class InterfaceSharingCommandsService {
       requires_confirmation: plan.confirm,
       fingerprint: interfaceChangeFingerprint({
         tenant_id: tenantId, user_id: actor.userId, operation: stable({
-          command, localStatuses, statuses: plan.bindings.map(({ before, after }) => [before?.id, before?.status, after.status]),
+          command, localStatuses, snapshot, statuses: plan.bindings.map(({ before, after }) => [before?.id, before?.status, after.status]),
           ...(command.operation === 'promote_binding'
             ? { binding: plan.bindings[0]?.before, links: plan.links.moved.map(({ before }) => before) } : {}),
         }),

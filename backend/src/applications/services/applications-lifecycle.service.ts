@@ -1,3 +1,4 @@
+import { assertDistinctInstances } from '../../interface-bindings/interface-duplicates';
 import { randomUUID } from 'node:crypto';
 import { markLinkedEnds } from '../../common/relations/linked-ends';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
@@ -805,6 +806,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     }
     if (copiedInterfaces.length) {
       await initializeInterfaceRoutes(mg, tenantId, copiedInterfaces.map((row) => row.id));
+      await assertDistinctInstances(mg, tenantId, copiedInterfaces.map((row) => row.id));
       await this.audit.logMany(copiedInterfaces.map((row) => ({
         table: 'interfaces', recordId: row.id, action: 'create', before: null, after: row, userId, sourceRef: targetAppId,
       })), { manager: mg });

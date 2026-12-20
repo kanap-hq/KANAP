@@ -1,3 +1,4 @@
+import { describeDeliveries, groupBy, readDeliveryRoutes, type LocalLeg } from '../interfaces/interface-deliveries';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { deploymentLabel, deploymentOfCompany, type DeploymentCompany, type DeploymentLabel } from '../app-instances/deployment-label';
@@ -79,7 +80,13 @@ export type RuleBinding = {
  * the deployments their bindings name (the middleware's), each with its companies, and the names of
  * the companies.
  */
+type BusinessEnd = {
+  simple: boolean; confirmed: boolean;
+  interface_id: string; output_id: string; leg_id: string | null; application_id: string | null; destination: boolean;
+};
 export type RuleWorld = {
+  businessEnds?: Map<string, BusinessEnd[]>;
+  localEnds?: Map<string, BusinessEnd[]>;
   interfaces: Map<string, RuleInterface>;
   interfaceInstances: Map<string, RuleInterfaceInstance>;
   applicationCompanies: Map<string, string[]>;
@@ -88,7 +95,7 @@ export type RuleWorld = {
   companyNames: Map<string, string>;
 };
 
-/** Reads the `RuleWorld` of the interfaces `interfaceIds` (plus the deployments of the applications `extraApplicationIds`), in nine statements. */
+/** Reads the `RuleWorld` of the interfaces `interfaceIds` (plus the deployments of the applications `extraApplicationIds`), in batches. */
 export async function readRuleWorld(mg: EntityManager, tenantId: string, interfaceIds: string[], extraApplicationIds: string[] = []): Promise<RuleWorld> {
   const ids = Array.from(new Set(interfaceIds));
   // The interfaces, their restriction, their instances and theirs, one table at a time: read for each row, a planner with
@@ -102,9 +109,10 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
     }
     return out;
   };
-  const found: Array<Omit<RuleInterface, 'restriction'>> = await read(`SELECT i.id::text AS id, i.interface_reference AS reference, i.name,
+  const headers: Array<Omit<RuleInterface, 'restriction'> & {route: string}> = await read(`SELECT i.id::text AS id, i.interface_reference AS reference, i.name, i.integration_route_type AS route,
       i.source_application_id::text AS source_application_id, i.target_application_id::text AS target_application_id
     FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, ids);
+  const found = headers.map(({ route, ...header }) => header);
   const restrictionOf = ofOwner(await read(`SELECT r.interface_id::text AS owner, r.company_id::text AS company_id FROM interface_companies r
     WHERE r.tenant_id = $1 AND r.interface_id = ANY($2::uuid[]) ORDER BY r.company_id`, found.map((row) => row.id)));
   const pathRows: Array<{ id: string; interface_id: string; environment: string }> = await read(`SELECT p.id::text AS id,
@@ -129,10 +137,10 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
               dense_rank() OVER (ORDER BY b.interface_id, b.environment) AS attachment_rank
          FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])`,
       [tenantId, ids]);
-  const legs = new Map<string, { interface_id: string; leg_type: string; order_index: number; from_role: string; to_role: string }>(
-    (usages.length ? await mg.query(`SELECT l.id::text AS id, l.interface_id::text AS interface_id, l.leg_type, l.order_index, l.from_role, l.to_role
-       FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])`, [tenantId, [...new Set(usages.map((b) => b.interface_leg_id))]]) : [])
-      .map(({ id, ...leg }: any) => [id, leg]));
+  const legRows: LocalLeg[] = await read(`SELECT l.id, l.interface_id, l.leg_type, l.order_index, l.from_role, l.to_role,
+    l.source_application_id, l.target_application_id, l.from_relay_id, l.to_relay_id, l.flow_label, l.sources_confirmed
+    FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[])`, ids);
+  const legs = new Map(legRows.map((leg) => [leg.id, leg]));
   const bindings: RuleBinding[] = usages.flatMap((b) => {
     const leg = legs.get(b.interface_leg_id);
     return leg?.interface_id === b.interface_id ? [{ row: { id: b.id, interface_id: b.interface_id, interface_leg_id: b.interface_leg_id,
@@ -140,7 +148,37 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
       from_role: leg.from_role, to_role: leg.to_role, source_instance_id: b.source_instance_id, target_instance_id: b.target_instance_id },
     keys: [Number(b.attachment_rank), leg.order_index ?? Number.MAX_SAFE_INTEGER, b.id] as const }] : [];
   }).sort((x, y) => x.keys[0] - y.keys[0] || x.keys[1] - y.keys[1] || (x.keys[2] < y.keys[2] ? -1 : 1)).map(({ row }) => row);
+  const businessEnds = new Map<string, BusinessEnd[]>();
+  const localEnds = new Map<string, BusinessEnd[]>();
+  const routes = await readDeliveryRoutes(mg, tenantId, ids);
+  const byInterface = (r: { interface_id: string }) => r.interface_id;
+  const byFlow = groupBy(legRows, byInterface);
+  const declared = groupBy(routes.declarations, byInterface), steps = groupBy(routes.steps, byInterface);
+  for (const header of headers) {
+    const id = header.id;
+    const rows = byFlow.get(id) ?? [];
+    const { deliveries } = describeDeliveries(header, rows, declared.get(id) ?? [], steps.get(id) ?? [], []);
+    const simple = deliveries.length <= 1 && rows.filter((l) => l.leg_type === 'extract').length <= 1;
+    const ends: BusinessEnd[] = [];
+    // Keep an incomplete historical header visible with provisional coverage.
+    for (const output of deliveries.length ? deliveries : [null]) {
+      const output_id = output?.output_leg_id ?? '';
+      const base = { interface_id: id, output_id, simple, confirmed: !!output?.sources_confirmed };
+      ends.push({ ...base, leg_id: output_id, destination: true,
+        application_id: legs.get(output_id)?.target_application_id ?? header.target_application_id });
+      for (const leg_id of output?.input_leg_ids.length ? output.input_leg_ids : [null]) {
+        const source = leg_id ? legs.get(leg_id)?.source_application_id : null;
+        ends.push({ ...base, leg_id, destination: false,
+          application_id: source ?? (!output || output.route === 'direct' || output.historical ? header.source_application_id : null) });
+      }
+    }
+    businessEnds.set(id, ends);
+    if (!simple || ends.some((e) => e.application_id !== (e.destination ? header.target_application_id : header.source_application_id))) {
+      localEnds.set(id, ends);
+    }
+  }
   const appIds = Array.from(new Set([
+    ...[...businessEnds.values()].flat().map((e) => e.application_id),
     ...interfaces.flatMap((intf) => [intf.source_application_id, intf.target_application_id]),
     ...extraApplicationIds,
   ].filter((id): id is string => !!id)));
@@ -175,7 +213,7 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
   return {
     interfaces: new Map(interfaces.map(({ paths, ...intf }) => [intf.id, intf])),
     interfaceInstances: new Map(interfaces.flatMap((intf) => intf.paths).map((path) => [path.id, path])),
-    applicationCompanies,
+    businessEnds, localEnds, applicationCompanies,
     deployments: new Map(deployments.map((d) => [d.id, { ...d, companies: d.companies ?? [] }])),
     bindings,
     companyNames: new Map(names.map((row) => [row.id, row.name])),
@@ -185,6 +223,7 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
 /** A copy of `world` its caller may change (the state a removal would leave). */
 export function cloneWorld(world: RuleWorld): RuleWorld {
   return {
+    businessEnds: world.businessEnds, localEnds: world.localEnds,
     interfaces: new Map([...world.interfaces].map(([id, intf]) => [id, { ...intf, restriction: [...intf.restriction] }])),
     interfaceInstances: new Map([...world.interfaceInstances].map(([id, path]) => [id, { ...path, restriction: [...path.restriction] }])),
     applicationCompanies: new Map([...world.applicationCompanies].map(([id, list]) => [id, [...list]])),
@@ -195,7 +234,18 @@ export function cloneWorld(world: RuleWorld): RuleWorld {
 }
 
 /** The effective companies of an interface of `world`. */
-export function worldInterfaceCompanies(world: RuleWorld, intf: RuleInterface): string[] {
+export function worldInterfaceCompanies(world: RuleWorld, intf: RuleInterface, legId?: string): string[] {
+  const local = world.localEnds?.get(intf.id);
+  if (local && !intf.restriction.length) {
+    const outputs = new Set(local.filter((e) => !legId || e.leg_id === legId).map((e) => e.output_id));
+    const companies = new Set<string>();
+    for (const output of outputs) {
+      const sets = local.filter((e) => e.output_id === output).map((e) => world.applicationCompanies.get(e.application_id ?? '') ?? []);
+      const common = sets[0].filter((id) => sets.every((set) => set.includes(id)));
+      for (const id of common.length ? common : sets.flat()) companies.add(id);
+    }
+    return [...companies];
+  }
   const of = (appId: string | null) => (appId ? world.applicationCompanies.get(appId) ?? [] : []);
   return effectiveCompanyIds(intf.restriction, of(intf.source_application_id), of(intf.target_application_id));
 }
@@ -218,12 +268,14 @@ export function bindingBreaks(
   const intf = world.interfaces.get(binding.interface_id);
   if (!intf) return [];
   const path = binding.interface_instance_id ? world.interfaceInstances.get(binding.interface_instance_id) : undefined;
-  const effective = requestedCompanies(world, intf, path);
+  const local = world.localEnds?.get(intf.id);
+  const effective = path?.restriction.length ? path.restriction : worldInterfaceCompanies(world, intf, binding.interface_leg_id);
   const out: SideBreak[] = [];
   const ends: Array<[string, string]> = [[binding.from_role, binding.source_instance_id], [binding.to_role, binding.target_instance_id]];
   for (const [role, appInstanceId] of ends) {
     if (role !== 'source' && role !== 'target') continue;
-    const appId = role === 'source' ? intf.source_application_id : intf.target_application_id;
+    const appId = local ? local.find((e) => e.leg_id === binding.interface_leg_id && e.destination === (role === 'target'))?.application_id
+      : role === 'source' ? intf.source_application_id : intf.target_application_id;
     const deployment = world.deployments.get(appInstanceId);
     if (!appId || !deployment) continue;
     const appCompanies = world.applicationCompanies.get(appId) ?? [];
@@ -356,7 +408,7 @@ export async function lockBindingWrite(
     applicationIds: [payload.integration_tool_application_id],
   });
   if (!found) throw new NotFoundException('Interface not found');
-  return lockInterfaceInstances(mg, tenantId, [interfaceId]);
+  return lockInterfaceInstances(mg, tenantId, [interfaceId], { checkDuplicates: true });
 }
 
 /** The instance a binding is written into: an existing one (its stored restriction) or one to create (its proposed restriction). */

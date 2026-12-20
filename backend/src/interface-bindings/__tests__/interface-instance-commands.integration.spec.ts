@@ -7,10 +7,10 @@ import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
-import { seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
+import { seedConnection, seedConnectionLink, seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { Location } from '../../locations/location.entity';
-import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
+import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { Tenant } from '../../tenants/tenant.entity';
 import { InterfaceInstanceCommandsService } from '../interface-instance-commands.service';
 
@@ -118,7 +118,7 @@ async function twoProductions() {
       ({ operation: 'create_instance', interface_id: route.id, environment, name, bindings: [binding] });
     const north = await commands.apply(create('North', 'prod', route.extract), actor, opts);
     {
-      const south = await commands.apply(create('South', 'prod', route.extract), actor, opts);
+      const south = await commands.apply(create('South', 'prod', { ...route.extract, env_job_name: 'South' }), actor, opts);
       await commands.apply(create('Group', 'qa', route.qaExtract), actor, opts);
       await refused(runner, tenantId, () => commands.apply({ operation: 'create_binding', interface_instance_id: north!.id, ...route.extract }, actor, opts),
         'INTERFACE_PATH_DUPLICATE_CELL');
@@ -242,6 +242,10 @@ async function companyRestriction() {
       { action: 'create', before: null, after: [north], name: null },
       { action: 'update', before: [north], after: [], name: 'North site' },
     ]);
+    const restricted = await commands.apply(create([north], whNorth), actor, opts);
+    await refused(runner, tenantId, apply(update({ company_ids: [north] })), 'INTERFACE_INSTANCE_DUPLICATE_PATH');
+    const remove = { operation: 'delete_instance', interface_instance_id: restricted!.id };
+    await commands.apply(remove, actor, { ...opts, fingerprint: (await commands.preview(remove, actor, opts)).fingerprint });
     // The source becomes out of rule after the fact: the other side may move, the faulty side only into the rule.
     await commands.apply(update({ company_ids: [north] }), actor, opts);
     await runner.query('UPDATE app_instance_companies SET company_id = $3 WHERE tenant_id = $1 AND app_instance_id = $2', [tenantId, erpNorth, south]);
@@ -756,7 +760,67 @@ async function constantStatements() {
   });
 }
 
+async function duplicatePath() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, commands, actor, opts } = await setup(runner, 'duplicate');
+    const route = await seedRoute(runner, tenantId);
+    const command = (values: object, reverse = false) => {
+      const bindings = [route.extract, { ...route.load, ...values }];
+      return { operation: 'create_instance', interface_id: route.id, environment: 'prod', bindings: reverse ? bindings.reverse() : bindings };
+    };
+    await runner.query("UPDATE interface_legs SET job_name = 'Extract' WHERE tenant_id = $1 AND id = $2", [tenantId, route.extract.interface_leg_id]);
+    const load = { source_endpoint: '/out', target_endpoint: '/files', env_job_name: 'Night' };
+    const create = (values: object) => commands.apply(command(values), actor, opts);
+    const first = await create(load);
+    const code = 'INTERFACE_INSTANCE_DUPLICATE_PATH';
+    const sameJob = { ...command(load), bindings: [{ ...route.extract, env_job_name: 'Extract' }, { ...route.load, ...load }] };
+    await refused(runner, tenantId, () => commands.apply(sameJob, actor, opts), code);
+
+    for (const values of [{}, load, { source_endpoint: '  /out ' }, { env_job_name: ' ' },
+      { status: 'proposed', env_notes: 'Different note', monitoring_url: 'https://monitor.example' }]) {
+      const replay = { ...command(values, true), lifecycle: 'active', name: 'Another name', company_ids: [] };
+      const seen = await commands.preview(replay, actor, opts);
+      assert.deepEqual(seen.blockers.map((row) => row.code), [code]);
+      for (const fingerprint of [undefined, seen.fingerprint]) {
+        await refused(runner, tenantId, () => commands.apply(replay, actor, { ...opts, fingerprint }), code);
+      }
+    }
+    for (const change of [{ source_endpoint: '/other' }, { target_endpoint: '/other' }, { env_job_name: 'Day' }, { trigger_details: 'On request' }]) {
+      const values = { ...load, ...change };
+      assert.ok(await create(values));
+      await refused(runner, tenantId, () => create(values), code);
+    }
+    const qa = { ...command(load), environment: 'qa' };
+    const seen = await commands.preview(qa, actor, opts);
+    const other = await commands.apply(qa, actor, { ...opts, fingerprint: seen.fingerprint });
+    await refused(runner, tenantId, () => commands.apply(reclassify(other!.id, 'prod'), actor, opts), code);
+    const parallel = await create({ ...load, env_job_name: 'Parallel' });
+    const usage = parallel!.usages.find((u) => u.interface_leg_id === route.load.interface_leg_id)!;
+    for (const command of [
+      { operation: 'update_binding', interface_binding_id: usage.id, env_job_name: 'Night' },
+      { operation: 'update_bindings', interface_instance_id: parallel!.id,
+        bindings: [{ interface_binding_id: usage.id, env_job_name: null }] },
+    ]) {
+      assert.deepEqual((await commands.preview(command, actor, opts)).blockers.map((b) => b.code), [code]);
+      await refused(runner, tenantId, () => commands.apply(command, actor, opts), code);
+    }
+    await runner.query("UPDATE interface_legs SET job_name = 'Default' WHERE tenant_id = $1 AND id = $2", [tenantId, route.load.interface_leg_id]);
+    await refused(runner, tenantId, () => create({ source_endpoint: '/out' }), code);
+    const connection = await seedConnection(runner, tenantId, 'Distinct route');
+    const link = await seedConnectionLink(runner, tenantId, connection, { interface_binding_id: usage.id });
+    await commands.apply({ operation: 'update_binding', interface_binding_id: usage.id, env_job_name: 'Night' }, actor, opts);
+    const { bindings } = services(runner.manager);
+    await refused(runner, tenantId, () => underSavepoint(runner, () =>
+      bindings.deleteConnectionLink(usage.id, link, actor.userId, opts)), code);
+    const partial = { operation: 'create_instance', interface_id: route.id, environment: 'prod', bindings: [route.extract] };
+    await commands.apply(partial, actor, opts);
+    await refused(runner, tenantId, () => commands.apply({ operation: 'delete_binding', interface_binding_id: usage.id }, actor, opts), code);
+    assert.ok(await commands.apply({ operation: 'update_instance', interface_instance_id: first!.id, name: 'Original' }, actor, opts));
+  });
+}
+
 void runSpecs('interface-instance-commands', [
+  ['a technical path is unique on the complete final state', duplicatePath],
   ['T16: a flow needs a binding, history', creationNeedsABinding],
   ['T02: two productions and the older ambiguous command', twoProductions],
   ['T18: between environments, confirmation and stale preview', betweenEnvironments],

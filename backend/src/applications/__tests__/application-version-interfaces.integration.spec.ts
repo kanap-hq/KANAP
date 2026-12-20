@@ -10,7 +10,7 @@ import { versionServices } from './application-version.fixtures';
 import { seedConnection, seedConnectionLink, seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 
-type Ends = { interface_leg_id: string; source_instance_id: string; target_instance_id: string };
+type Ends = { interface_leg_id: string; source_instance_id: string; target_instance_id: string; integration_tool_application_id?: string; env_job_name?: string };
 
 /** The interface of `seedRoute` (Source → Hub → Target, Hub in prod and QA) and the writers of its flows. */
 async function setup(runner: QueryRunner, tag: string) {
@@ -244,9 +244,12 @@ async function statementsPerFlow() {
     let n = 0;
     await inRolledBackTransaction(async (runner) => {
       {
-        const { route, apps, flow, version, flows, share } = await setup(runner, `count-${count}`);
+        const { route, apps, flow, version, flows, share, query: seedQuery } = await setup(runner, `count-${count}`);
         const binding_ids: string[] = [];
-        for (let i = 0; i < count; i++) binding_ids.push((await flow('prod', `Flow ${i}`, [route.extract])).usages[0].id);
+        const origins = await seedQuery(`INSERT INTO app_instances (tenant_id, application_id, environment, name)
+          SELECT $1, $2, 'prod', 'Origin ' || n FROM generate_series(1, $3) n RETURNING id`, apps.source, count);
+        for (const origin of origins) binding_ids.push((await flow('prod', `Flow ${binding_ids.length}`,
+          [{ ...route.extract, source_instance_id: origin.id }])).usages[0].id);
         await share({ operation: 'promote_leg', interface_leg_id: route.extract.interface_leg_id, binding_ids });
         const query = runner.query.bind(runner);
         runner.query = ((...args: Parameters<QueryRunner['query']>) => { n++; return query(...args); }) as QueryRunner['query'];
@@ -433,7 +436,9 @@ async function sharedSelection() {
 async function receivingEnd() {
   await inRolledBackTransaction(async (runner) => {
     const { route, apps, query, flow, share, shared, version } = await setup(runner, 'receiving');
-    for (const name of ['One', 'Two', 'Private']) await flow('prod', name, [route.load]);
+    for (const [name, tool] of [['One', apps.source], ['Two', apps.hub], ['Private', apps.target]]) {
+      await flow('prod', name, [{ ...route.load, integration_tool_application_id: tool }]);
+    }
     const cells = await query('SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 ORDER BY id', route.id);
     await share({ operation: 'promote_leg', name: 'Orders', interface_leg_id: route.load.interface_leg_id, binding_ids: [cells[0].id, cells[1].id] });
     await share({ operation: 'promote_leg', name: 'Orders (Target 2)', interface_leg_id: route.extract.interface_leg_id });
@@ -445,6 +450,15 @@ async function receivingEnd() {
          JOIN interface_shared_legs d ON d.tenant_id = l.tenant_id AND d.id = l.shared_leg_id
         WHERE b.tenant_id = $1 AND b.interface_id = $2 GROUP BY 1, 2, 3`, copy.id),
     [{ name: 'Orders (Target 2) (2)', business_application_id: copy.app, target_instance_id: copy.deployment('prod'), uses: 3, configs: 2 }]);
+  });
+}
+
+async function copyCollision() {
+  await inRolledBackTransaction(async (runner) => {
+    const { route, apps, flow, version } = await setup(runner, 'copy-collision');
+    for (const job of ['Day', 'Night']) await flow('prod', job, [{ ...route.extract, env_job_name: job }]);
+    // The target version clears environment-specific jobs. Do not silently coalesce the two.
+    await assert.rejects(version(apps.hub, 'Hub 2'), (e: any) => e.response?.code === 'INTERFACE_INSTANCE_DUPLICATE_PATH');
   });
 }
 
@@ -605,6 +619,7 @@ async function toolOnly() {
 }
 
 void runSpecs('interface copies of an application version', [
+  ['clearing job names cannot create a duplicate in a version', copyCollision],
   ['a restricted contributor cannot submit a hidden selection', restrictedContributor],
   ['a tool-only copy needs a surviving use, a declared middleware does not', toolOnly],
   ['today: same rows and values as before', todayShape],

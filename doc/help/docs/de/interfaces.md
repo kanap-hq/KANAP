@@ -250,6 +250,8 @@ Eine Instanz steht für den Betrieb der Schnittstelle in einer Umgebung. Meist g
 - **Unternehmen** der Instanz. Ohne Auswahl gelten alle Unternehmen der Schnittstelle. Wählen Sie einzelne dieser Unternehmen aus, um die Instanz auf sie zu beschränken
 - Höchstens eine Bindung pro Abschnitt
 
+Für dieselbe Umgebung und dieselben Unternehmen prüft Kadratis beim Speichern, Kopieren oder Importieren einer Instanz den gesamten Pfad. Ein anderer Name oder Status allein unterscheidet zwei identische Übertragungen nicht. Geben Sie bei parallelen Übertragungen an, was sich unterscheidet, etwa den Jobnamen oder eine Adresse.
+
 Bei jeder Instanz sehen Sie den Namen, den Lebenszyklus, die Beschränkung und die Abdeckung der Abschnitte (**2 von 3 Abschnitten**). Endet ein Abschnitt an einer anderen Bereitstellung als der, an der der nächste Abschnitt beginnt, erscheint **Unterbrochener Pfad**.
 
 Unter **Ansicht** zeigt **Spalten** eine Spalte pro Instanz, gruppiert nach Umgebung, und eine Zeile pro Abschnitt. **Zeilen** zeigt eine Zeile pro Bindung und bietet Filter nach Umgebung und Unternehmen. Bei bis zu acht Instanzen öffnet sich der Reiter in der Ansicht **Spalten**, bei mehr Instanzen in der Ansicht **Zeilen**. Öffnen Sie eine Instanz über die [Schnittstellenkarte](interface-map.md), wird sie auf diesem Reiter hervorgehoben.

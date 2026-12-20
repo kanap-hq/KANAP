@@ -1,3 +1,4 @@
+import { duplicateAfter, duplicatePath, readDuplicateState } from '../interface-bindings/interface-duplicates';
 import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
@@ -394,8 +395,14 @@ export class InterfaceSeriesService {
     });
 
     return underSavepoint(mg, SAVEPOINT, ({ preview }) => keep(preview), async () => {
+      const before = await readDuplicateState(mg, tenantId, interfaceIds);
       const { done, definitionId, promotion, createdConfigs } = await this.compose(command, actor, mg, audit, { model, keptType, keptLeg, promotable, blocked, block });
       const ids = uniq(done.map((row) => row.interfaceId));
+      const collision = duplicateAfter(before, await readDuplicateState(mg, tenantId, uniq([...interfaceIds, ...ids])));
+      if (collision) {
+        const owner = done.find((row) => row.instances.some((p) => p.id === collision.id));
+        block(owner?.row ?? null, duplicatePath.code, duplicatePath.message);
+      }
       const paths = new Map((ids.length ? await readInterfacePaths(mg, tenantId, ids) : []).map((path) => [path.id, path]));
       const legs = ids.length ? await readEffectiveLegs(mg, tenantId, ids) : [];
       const references = new Map<string, string | null>((ids.length ? await mg.query(
@@ -477,7 +484,7 @@ export class InterfaceSeriesService {
   ): Promise<{ done: Done[]; definitionId: string | null; promotion: Promotion | null; createdConfigs: Set<string> }> {
     const { tenantId, userId } = actor;
     const { model, keptType, keptLeg, promotable, blocked, block } = ctx;
-    const opts = { manager: mg, audit };
+    const opts = { manager: mg, audit, duplicateBatch: true };
     const blocks = (row: number | null, list: InterfaceChangeBlocker[]) => list.forEach((one) => block(row, one.code, one.message, one.params));
     const unknownValues = new Set<string>();
     /** A refusal (400, 404) blocks the row; one of a model's value the catalog no longer offers is said once, without a row. */
@@ -503,7 +510,7 @@ export class InterfaceSeriesService {
       body: Record<string, unknown>, hidden: (preview: P) => string[],
     ): Promise<{ shown: P; result: R } | null> => {
       try {
-        const shown = await service.preview(body, actor, { manager: mg });
+        const shown = await service.preview(body, actor, opts);
         if (shown.blockers.length) {
           blocks(row, shown.blockers);
           return null;

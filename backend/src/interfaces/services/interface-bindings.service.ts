@@ -1,3 +1,4 @@
+import { assertDistinctInstances, readDuplicateState } from '../../interface-bindings/interface-duplicates';
 import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -102,7 +103,7 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
     body: any,
     tenantId: string,
     userId: string | null,
-    opts?: ServiceOpts & { audit?: AuditSourceOptions },
+    opts?: ServiceOpts & { audit?: AuditSourceOptions; duplicateBatch?: boolean },
   ) {
     const mg = opts?.manager ?? this.repo.manager;
     const intfRepo = this.getRepo(mg);
@@ -211,7 +212,9 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
       return effectiveLegs();
     }
 
+    const prior = opts?.duplicateBatch ? null : await readDuplicateState(mg, tenantId, [interfaceId]);
     await legRepo.save(toUpdate);
+    if (prior) await assertDistinctInstances(mg, tenantId, [interfaceId], prior);
 
     const updatedLegs = await legRepo.find({
       where: { tenant_id: tenantId, interface_id: interfaceId },
@@ -574,7 +577,7 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
     await assertRestrictionAdds(mg, tenantId, intf, added);
     let audit = opts?.audit;
     if (added.length > 0 || removed.length > 0 || opts?.removalFingerprint) {
-      const parents = await lockInterfaceInstances(mg, tenantId, [id]);
+      const parents = await lockInterfaceInstances(mg, tenantId, [id], { checkDuplicates: true });
       const removal = await planRestrictionChange(mg, tenantId, id, next, userId ?? null);
       if (removal.items.length > 0 || opts?.removalFingerprint) {
         assertRemovalRuns(removal, opts?.removalFingerprint ?? null, 'INTERFACE');

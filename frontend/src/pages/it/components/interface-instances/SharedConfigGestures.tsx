@@ -332,6 +332,7 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
     if (code === CONFIGURATION_GONE) return t(`it:${base}.changedMeanwhile`);
     if (code === 'CONFIGURATIONS_UNREAD') return t(`it:${own}.choicesFailed`);
     if (code === 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE') return t(`it:${base}.blockers.companiesOutOfScope`);
+    if (code === 'INTERFACE_INSTANCE_DUPLICATE_PATH') return t(`it:${base}.blockers.duplicatePath`);
     if (code === 'INTERFACE_BINDING_TAKEN') return t(`it:${base}.blockers.bindingTakenHere`);
     if (code === 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE') {
       return typeof params.companies === 'string' ? t(`it:${base}.blockers.deploymentOutOfRuleUnnamed`, { companies: params.companies }) : t(`it:${own}.blockers.outOfRule`);

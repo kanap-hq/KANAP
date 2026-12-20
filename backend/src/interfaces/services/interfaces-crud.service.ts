@@ -1,3 +1,4 @@
+import { assertDistinctInstances } from '../../interface-bindings/interface-duplicates';
 import { randomUUID } from 'node:crypto';
 import { languageOf } from '../../common/csv-sheet';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
@@ -156,6 +157,14 @@ export class InterfacesCrudService extends InterfacesBaseService {
     qb.addSelect('sa.name', 'source_name');
     qb.addSelect('ta.name', 'target_name');
     qb.addSelect('bp.name', 'business_process_name');
+    if (opts?.usageReader && include.has('instances')) {
+      // A shared deployment serves its own application's companies. The editor needs both sides
+      // even before the first binding exists, including for a reused configuration.
+      for (const [side, alias] of [['source', 'sa'], ['target', 'ta']]) {
+        qb.addSelect(`ARRAY(SELECT ac.company_id FROM application_companies ac
+          WHERE ac.tenant_id = i.tenant_id AND ac.application_id = ${alias}.id)`, `${side}_company_ids`);
+      }
+    }
     qb.where('i.tenant_id = app_current_tenant() AND i.id = :id', { id: interfaceDbId });
     const { raw, entities } = await qb.getRawAndEntities();
     const entity = entities[0];
@@ -233,6 +242,13 @@ export class InterfacesCrudService extends InterfacesBaseService {
     // each link with its company's name and its I2 flag, with the relations.
     const companies = (await readInterfaceCompanies(mg, entity.tenant_id, [entity.id])).get(entity.id);
     data.effective_companies = companies?.effective ?? [];
+    if (usage && include.has('instances')) {
+      const visible = (ids: string[]) => {
+        const held = new Set(ids);
+        return (companies?.effective ?? []).filter(({ id }) => held.has(id)).map(({ id }) => id);
+      };
+      data.application_company_ids = { source: visible(r.source_company_ids), target: visible(r.target_company_ids) };
+    }
     if (includeRelations || include.has('companies')) {
       const repoCompany = mg.getRepository(InterfaceCompany);
       const byCompany = new Map((companies?.restriction ?? []).map((link) => [link.company_id, link]));
@@ -1019,6 +1035,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     const written = await insertCopiedFlows(mg, tenantId, [...copies.values()]);
     const kept = rows.filter((row) => written.has(row.interface_instance_id));
     if (kept.length) await this.getBindingRepo(mg).insert(kept);
+    if (kept.length) await assertDistinctInstances(mg, tenantId, [copyId]);
   }
 }
 

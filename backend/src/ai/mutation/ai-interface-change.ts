@@ -97,6 +97,7 @@ const BLOCKER_SENTENCES: Record<string, (deployment: string) => string> = {
   INTERFACE_PATH_LEG_OUT_OF_ROUTE: () => 'this leg does not fit the route of the interface.',
   INTERFACE_PATH_WRONG_APPLICATION: (deployment) => `${deployment} is not a deployment of the application of its end.`,
   INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED: (deployment) => `${deployment} is not a deployment of a middleware of the interface.`,
+  INTERFACE_INSTANCE_DUPLICATE_PATH: () => 'an instance already uses this path for the same companies and environment.',
   INTERFACE_PATH_DUPLICATE_CELL: () => 'this leg already has a binding in this instance.',
   INTERFACE_PATH_CONTRADICTS_STEP: (deployment) => `${deployment} does not meet the transformation on the same deployment.`,
   INTERFACE_SHARING_CELL_MIDDLEWARE: (deployment) => `${deployment} is not a deployment of the middleware of the shared half-interface of this leg.`,
@@ -159,6 +160,7 @@ const REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_BINDING_DEPLOYMENT_NOT_FOUND: 'deployment',
   INTERFACE_PATH_FOREIGN_LEG: 'route', INTERFACE_PATH_LEG_OUT_OF_ROUTE: 'route', INTERFACE_PATH_CONTRADICTS_STEP: 'route',
   INTERFACE_PATH_WRONG_APPLICATION: 'application', INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED: 'application',
+  INTERFACE_INSTANCE_DUPLICATE_PATH: 'duplicate_path',
   INTERFACE_PATH_DUPLICATE_CELL: 'taken', INTERFACE_BINDING_TAKEN: 'taken',
   INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE: 'companies', INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE: 'companies',
   INTERFACE_BINDING_SHARED: 'shared', INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS: 'moved',
@@ -433,8 +435,7 @@ export async function readInstanceFacts(
 export type InstanceFacts = NonNullable<Awaited<ReturnType<typeof readInstanceFacts>>>;
 
 /**
- * The instances of the interface without a binding, which the commands' cleanup (`lockInterfaceInstances`)
- * removes with any write, as the tab titles them; `except`: the one the write gives a binding or removes itself.
+ * The instances of the interface without a binding, preserved by other changes, as the tab titles them; `except`: the one the write gives a binding or removes itself.
  */
 export async function readOrphanInstances(context: AiExecutionContextWithManager, interfaceId: string, except: string | null) {
   const rows: Array<{ id: string }> = await context.manager.query(

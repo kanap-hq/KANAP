@@ -2,10 +2,9 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 
 /**
- * The companies of an interface. By default nothing is entered: they are the companies common to its
- * source and target applications, or, when these have none in common (or one of them has no
- * company), the companies of both. Its restriction (`interface_companies`), when it names any, gives
- * them instead. The SQL function `interface_effective_company_ids` (migration 1856551000000) is the
+ * The companies of an interface combine the scopes of its deliveries. Each delivery uses
+ * the companies common to its required business ends, or their union when disjoint. Its restriction (`interface_companies`), when it names any, gives
+ * them instead. The SQL function `interface_effective_company_ids` (migration 1856650000000) is the
  * one place that computes them: the list, its filters, the map and Kad read it. Adding or removing a
  * company of an application changes the companies of its interfaces without a restriction.
  *
@@ -24,7 +23,8 @@ export function effectiveCompanyIdsSql(alias: string): string {
 export function outOfRuleSql(link: string, intf: string): string {
   return `NOT EXISTS (SELECT 1 FROM application_companies ac_rule
       WHERE ac_rule.tenant_id = ${link}.tenant_id AND ac_rule.company_id = ${link}.company_id
-        AND ac_rule.application_id IN (${intf}.source_application_id, ${intf}.target_application_id))`;
+        AND ac_rule.application_id IN (SELECT e.application_id
+          FROM interface_delivery_ends(${intf}.tenant_id, ARRAY[${intf}.id]) e))`;
 }
 
 /** True when the interface aliased `intf` has a restriction row out of rule I2. */
@@ -102,6 +102,8 @@ export async function readInterfaceWriteScope(
     `WITH endpoints AS (
        SELECT unnest(ARRAY[source_application_id, target_application_id]) AS id
          FROM interfaces WHERE tenant_id = $1 AND id = ANY($2::uuid[])
+       UNION SELECT unnest(ARRAY[source_application_id, target_application_id]) FROM interface_legs
+         WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
      ), bindings AS (
        SELECT source_instance_id, target_instance_id, integration_tool_application_id, shared_config_id
          FROM interface_bindings WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])

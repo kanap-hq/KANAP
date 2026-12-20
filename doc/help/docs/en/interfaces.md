@@ -246,6 +246,8 @@ An instance is the interface running in one environment. Most interfaces have on
 - its **Companies**: none means every company of the interface. Ticking some restricts the instance to them, among the companies of the interface
 - at most one binding per leg
 
+For the same environment and companies, Kadratis checks the entire path when you save, copy or import an instance. A new name or status alone cannot distinguish two identical transfers. For parallel transfers, specify what differs, such as the job name or an endpoint.
+
 Each instance shows its name, its lifecycle, its restriction, the legs it covers (**2 of 3 legs**) and **Discontinuous path** when a leg ends on a deployment other than the one where the next leg starts.
 
 **Views**: **Columns** shows one column per instance, grouped by environment, and one row per leg. **Rows** shows one row per binding, with filters by environment and by company. The tab opens on **Columns** up to eight instances, on **Rows** beyond. Opening an instance from the [Interface Map](interface-map.md) opens this tab on it, highlighted.

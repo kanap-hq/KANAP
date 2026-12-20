@@ -689,7 +689,7 @@ async function loadHomonyms() {
   const { refs } = w;
   const hubProd = `${refs.hub} prod:COMP-${w.armor}|Brest\\: North`;
   const values = { trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' };
-  const content = csv([
+  const rows = [
     line('interface', { business_code: 'IF-TWIN', name: 'Twins', business_purpose: 'Twins', data_category: 'transactional', source_application: refs.source,
       target_application: refs.target, route_type: 'via_middleware', middleware_applications: refs.hub }),
     line('leg', { interface: 'IF-TWIN', leg_type: 'extract', ...values }),
@@ -698,7 +698,19 @@ async function loadHomonyms() {
     line('usage', { instance: '#one', leg_type: 'extract', source_deployment: `${refs.source} prod`, target_deployment: hubProd }),
     line('instance', { ref: '#two', interface: 'IF-TWIN', environment: 'prod', name: 'Twin' }),
     line('usage', { instance: '#two', leg_type: 'load', source_deployment: hubProd, target_deployment: `${refs.target} prod` }),
+  ];
+  const initial = await stored(w.tenantId);
+  const duplicate = csv([...rows.slice(0, 5),
+    line('instance', { ref: '#two', interface: 'IF-TWIN', environment: 'prod', name: 'Other' }),
+    line('usage', { instance: '#two', leg_type: 'extract', source_deployment: `${refs.source} prod`, target_deployment: hubProd }),
   ]);
+  const refused = await checkThenLoad(w.member, duplicate);
+  for (const response of [refused.checked, refused.loaded]) {
+    assert.deepEqual(response.body.errors.map((e: any) => e.code), ['INTERFACE_INSTANCE_DUPLICATE_PATH']);
+  }
+  assert.equal(refused.loaded.status, 400);
+  assert.deepEqual(await stored(w.tenantId), initial);
+  const content = csv(rows);
   const first = (await checkThenLoad(w.member, content)).loaded;
   assert.equal(first.status, 201, JSON.stringify(first.body.errors));
   const before = await stored(w.tenantId);
@@ -706,6 +718,24 @@ async function loadHomonyms() {
   assert.deepEqual([again.status, again.body.errors.map((error: any) => [error.row, error.code])],
     [400, [[5, 'INTERFACE_FILE_AMBIGUOUS'], [6, 'INTERFACE_FILE_REF_REFUSED'], [7, 'INTERFACE_FILE_AMBIGUOUS'], [8, 'INTERFACE_FILE_REF_REFUSED']]]);
   assert.deepEqual(await stored(w.tenantId), before, 'same quantities');
+
+  // The first update alone would be a collision. Check the two final jobs together.
+  const swap = (jobs: string[]) => csv([
+    line('interface', { business_code: 'IF-SWAP', name: 'Parallel', business_purpose: 'Parallel', data_category: 'transactional',
+      source_application: refs.source, target_application: refs.target, route_type: 'via_middleware', middleware_applications: refs.hub }),
+    line('leg', { interface: 'IF-SWAP', leg_type: 'extract', ...values }),
+    ...jobs.flatMap((env_job_name, i) => [
+      line('instance', { ref: '#p' + i, interface: 'IF-SWAP', environment: 'prod', name: 'Path ' + i }),
+      line('usage', { instance: '#p' + i, leg_type: 'extract', source_deployment: `${refs.source} prod`, target_deployment: hubProd, env_job_name }),
+    ]),
+  ]);
+  for (const jobs of [['Day', 'Night'], ['Night', 'Day']]) {
+    const { loaded } = await checkThenLoad(w.member, swap(jobs));
+    assert.equal(loaded.status, 201, JSON.stringify(loaded.body.errors));
+  }
+  const rejected = await checkThenLoad(w.member, swap(['Day', 'Day']));
+  assert.equal(rejected.loaded.status, 400);
+  assert.equal(rejected.checked.body.errors[0].code, 'INTERFACE_INSTANCE_DUPLICATE_PATH');
 }
 
 /** What a load refuses whole: a moved instance, a row in error beside a good one, a command refused on its row; nothing written, no entry. */

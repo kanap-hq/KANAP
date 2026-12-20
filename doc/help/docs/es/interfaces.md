@@ -246,6 +246,8 @@ Una instancia representa el funcionamiento de la interfaz en un entorno. La mayo
 - Sus **Empresas**. Si no marca ninguna, se incluyen todas las empresas de la interfaz. Si marca algunas, restringe la instancia a las empresas elegidas entre las de la interfaz
 - Un enlace como máximo por tramo
 
+Para el mismo entorno y las mismas empresas, Kadratis comprueba la ruta completa al guardar, copiar o importar una instancia. Cambiar solo el nombre o el estado no basta para distinguir dos transferencias idénticas. Para transferencias en paralelo, indique qué cambia, por ejemplo el nombre del trabajo o una dirección.
+
 Cada instancia muestra su nombre, su ciclo de vida, su restricción y los tramos que cubre (**2 de 3 tramos**). Si un tramo termina en un despliegue distinto del que inicia el siguiente, aparece **Ruta discontinua**.
 
 **Vistas**. **Columnas** muestra una columna por instancia, agrupadas por entorno, y una fila por tramo. **Filas** muestra una fila por enlace, con filtros por entorno y empresa. La pestaña se abre en **Columnas** hasta ocho instancias y en **Filas** a partir de nueve. Si abre una instancia desde el [Mapa de interfaces](interface-map.md), la pestaña se abre con esa instancia resaltada.

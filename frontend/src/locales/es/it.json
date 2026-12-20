@@ -3385,6 +3385,7 @@
         },
         "blockers": {
           "companiesOutOfScope": "Las empresas de una instancia deben estar entre las empresas de la interfaz.",
+          "duplicatePath": "Una instancia ya usa esta ruta para las mismas empresas en este entorno. Para una transferencia en paralelo, indique otro trabajo u otra dirección.",
           "deploymentOutOfRule": "{{leg}}: el despliegue {{deployment}} no da servicio a ninguna de estas empresas ({{companies}}).",
           "bindingTaken": "{{binding}}: otra instancia de este entorno ya ocupa este tramo.",
           "deploymentOutOfRuleUnnamed": "Un despliegue de esta instancia no da servicio a ninguna de estas empresas ({{companies}}).",

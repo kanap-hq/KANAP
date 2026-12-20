@@ -246,6 +246,8 @@ Une instance correspond à l'exécution de l'interface dans un environnement. La
 - Des **Sociétés**. Sans sélection, l'instance sert toutes les sociétés de l'interface. Cochez certaines de ces sociétés pour restreindre l'instance à celles-ci.
 - Au plus une liaison par tronçon.
 
+Pour un même environnement et les mêmes sociétés, Kadratis vérifie tout le chemin à l’enregistrement, à la copie ou à l’import d’une instance. Changer le nom ou le statut ne suffit pas à distinguer deux transferts identiques. Pour des transferts parallèles, précisez ce qui diffère, par exemple le nom du job ou une adresse.
+
 Chaque instance affiche son nom, son cycle de vie, sa restriction et le nombre de tronçons couverts (par exemple **2 sur 3 tronçons**). La mention **Chemin discontinu** indique qu'un tronçon se termine sur un déploiement différent de celui où commence le suivant.
 
 Deux **vues** sont disponibles. La vue **Colonnes** présente une ligne par tronçon et une colonne par instance. Les colonnes sont regroupées par environnement. La vue **Lignes** présente une ligne par liaison, avec des filtres par environnement et par société. L'onglet s'ouvre en vue **Colonnes** jusqu'à huit instances et en vue **Lignes** au-delà. Si vous ouvrez une instance depuis la [Carte des interfaces](interface-map.md), elle apparaît en surbrillance dans cet onglet.

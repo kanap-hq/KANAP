@@ -472,22 +472,22 @@ async function testLegSharedAfterCard(harness: Harness) {
   }
 }
 
-/** Review 2: an instance left without a binding goes with any write (the commands' cleanup): the card says it, it is read again, and the creation says it too. */
+/** Review 2: an existing empty instance survives other changes: the card says it, it is read again, and the creation says it too. */
 async function testOrphanInstances(harness: Harness) {
   await withSeed(harness, async (runner, seed) => {
     await seedInstance(runner, seed, 'prod', 'Main', [fullPath[0]]);
     await seedInstance(runner, seed, 'qa', null, []);
     const ctx = context(seed, runner);
     const rename = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', name: 'North' });
-    assert.match(textOf(rename), /\n\nInstances without a binding, removed with this change: QA$/);
+    assert.match(textOf(rename), /\n\nInstances kept without a binding: QA$/);
     const done = await harness.previews.executePreview(ctx, rename.preview_id) as any;
     assert.equal(done.status, 'executed', done.error_message);
     assert.deepEqual((await audited(runner, seed, rename.preview_id)).map((row: any) => [row.table_name, row.action]),
-      [['interface_instances', 'delete'], ['interface_instances', 'update']]);
+      [['interface_instances', 'update']]);
 
-    const created = await card(harness, ctx, { action: 'create_instance', interface: seed.ref, environment: 'qa', bindings: [{ leg: 'extract',
+    const created = await card(harness, ctx, { action: 'create_instance', interface: seed.ref, environment: 'qa', name: 'Parallel', bindings: [{ leg: 'extract',
       source: { application: seed.apps.erp }, target: { application: seed.apps.hub } }] });
-    assert.ok(!/without a binding/.test(textOf(created)));
+    assert.match(textOf(created), /Instances kept without a binding: QA/);
     // A neighbour without a binding appears after both cards: each refuses.
     const other = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', lifecycle: 'retired' });
     await seedInstance(runner, seed, 'test', 'Empty', []);
@@ -497,9 +497,9 @@ async function testOrphanInstances(harness: Harness) {
       assert.deepEqual([failed.status, failed.error_message], ['failed', STALE]);
     }
     assert.deepEqual(await state(runner, seed), before);
-    const said = await card(harness, ctx, { action: 'create_instance', interface: seed.ref, environment: 'qa', bindings: [{ leg: 'extract',
+    const said = await card(harness, ctx, { action: 'create_instance', interface: seed.ref, environment: 'qa', name: 'Parallel', bindings: [{ leg: 'extract',
       source: { application: seed.apps.erp }, target: { application: seed.apps.hub } }] });
-    assert.match(textOf(said), /\n\nInstances without a binding, removed with this change: Test "Empty"$/);
+    assert.match(textOf(said), /\n\nInstances kept without a binding: QA, Test "Empty"$/);
   });
 }
 

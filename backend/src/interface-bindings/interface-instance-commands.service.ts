@@ -1,3 +1,4 @@
+import { duplicateAfter, duplicatePath, readDuplicateState } from './interface-duplicates';
 import { planOccurrences, writeBindingSources, type OccurrenceOptions, type OccurrencePlan } from './interface-occurrence-plan';
 import type { DeliveryBranch } from './interface-delivery-paths';
 import { groupBy, type LocalLeg } from '../interfaces/interface-deliveries';
@@ -99,7 +100,7 @@ export type InterfaceInstanceChangePreview = {
   fingerprint: string;
 };
 // The local contract is server-only. Public routes, imports and assistant keep the legacy contract.
-export type InterfaceInstanceCommandOptions = { manager: EntityManager; localStatuses?: boolean; occurrences?: OccurrenceOptions };
+export type InterfaceInstanceCommandOptions = { manager: EntityManager; localStatuses?: boolean; duplicateBatch?: boolean; occurrences?: OccurrenceOptions };
 export type InterfaceInstanceApplyOptions = InterfaceInstanceCommandOptions & { fingerprint?: string | null; audit?: AuditSourceOptions };
 
 export const invalid = (field: string) => interfaceBadRequest('INTERFACE_COMMAND_INVALID', 'This change is not valid.', { field });
@@ -571,6 +572,30 @@ export class InterfaceInstanceCommandsService {
 
     const gaps = environmentGaps(before, after);
     // A new attachment: the mapping rules it makes applicable or not, and the instances already there (kept apart, no merge).
+    // Check the whole final instance, including unchanged usages and inherited values.
+    const peersExist = [...state.instances.values()].some((p) => p.id !== plan.instance?.id && p.environment === plan.environment);
+    const snapshot = peersExist && !plan.removesInstance && !opts.duplicateBatch
+      ? await readDuplicateState(mg, tenantId, [interfaceId], configIds) : null;
+    if (snapshot && !blockers.length) {
+      const id = plan.instance?.id ?? NEW;
+      const edits = new Map(plan.updated.map(({ after }) => [after.id, after]));
+      const removed = new Set(plan.removed.map((row) => row.id));
+      const byId = new Map(state.bindings.map((row) => [row.id, row]));
+      const collision = duplicateAfter(snapshot, {
+        ...snapshot,
+        parents: [...snapshot.parents.filter((p) => p.id !== id),
+          { id, interface_id: interfaceId, environment: plan.environment, company_ids: plan.restriction }],
+        usages: [
+          ...snapshot.usages.filter((b) => !removed.has(b.id)).map((b) =>
+            byId.get(b.id)?.shared_config_id ? b : edits.get(b.id) ?? b),
+          ...plan.created.map(({ key, values, ...step }) => ({ ...step, ...values,
+            ...state.configurations.get(String(values.shared_config_id)), id: key, interface_instance_id: id })),
+        ],
+        choices: plan.occurrences ? [...snapshot.choices.filter((c) => byId.get(c.output_binding_id)?.interface_instance_id !== id),
+          ...plan.occurrences.after.choices] : snapshot.choices,
+      });
+      if (collision) blockers.push(duplicatePath);
+    }
     const moved = plan.instance !== null && plan.environment !== plan.instance.environment;
     const rules = moved ? await readMappingRuleScopes(mg, tenantId, [interfaceId]) : [];
     const peers = moved ? [...state.instances.values()].filter((row) => row.id !== plan.instance!.id && row.environment === plan.environment) : [];
@@ -582,7 +607,7 @@ export class InterfaceInstanceCommandsService {
     ) : [];
     const fingerprint = interfaceChangeFingerprint({
       tenant_id: tenantId, user_id: actor.userId, operation: stable({
-        command, localStatuses, lifecycle: plan.lifecycle,
+        command, localStatuses, lifecycle: plan.lifecycle, snapshot,
         ...(occurrences ? { occurrences: plan.occurrences, before, after } : {}),
         initial: plan.created.map((step) => step.values.status),
         held: state.bindings.filter((b) => b.interface_instance_id === plan.instance?.id).map((b) => [b.id, b.status]),

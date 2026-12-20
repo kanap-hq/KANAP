@@ -296,6 +296,7 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
     const { code, params } = item;
     if (code === RULES_TO_PLACE) return t(`${base}.rulesToPlace`);
     if (code === 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE') return t(`${instancesBase}.blockers.companiesOutOfScope`);
+    if (code === 'INTERFACE_INSTANCE_DUPLICATE_PATH') return t(`${instancesBase}.blockers.duplicatePath`);
     const key = BLOCKER_KEYS[code];
     if (key) {
       // The binding as the instances tab names it; the server's label is not shown.
