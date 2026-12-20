@@ -717,7 +717,12 @@ individual load requests, including a lookup by reference.
 
 With `simulation`, the tool compares two read-only proposals for the same week
 and version through `proposeRoadmap`. Use a project reference and `deadline`
-or `rank`, a request reference with optional `it_days`, `business_days` and
+or an absolute `rank`. For an order between projects, `before_project` keeps an
+already satisfied order and otherwise inserts the project just before the named
+project. `immediately_before_project` always requests adjacent positions.
+The result includes both old and new ranks. The same-turn approval card reads
+the two proposed ranks from the verified simulation. Other trials take
+a request reference with optional `it_days`, `business_days` and
 `it` or `business` allocations, or the `max_parallel`, `allow_pause` and
 `count_business_effort` settings. Individual shares require Portfolio reports.
 An empty allocation array leaves the work unassigned. Names must match one

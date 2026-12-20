@@ -24,6 +24,8 @@ const words = {
   es: ['Hoja de ruta', 'Versión', 'Proyectos planificados', 'Proyectos sin fechas', 'Proyectos simultáneos por persona', 'Permitir pausas', 'Contar la carga de negocio', 'Sí', 'No', 'La aprobación guarda el orden y la configuración y actualiza las fechas previstas. Los plazos no cambian.'],
 };
 
+const rankLabels = { en: 'Project ranks', fr: 'Rangs des projets', de: 'Projektränge', es: 'Posiciones de los proyectos' };
+
 const outcomes = {
   rejected: {
     en: 'Proposal rejected. No roadmap version was saved and no project dates changed.',
@@ -75,7 +77,7 @@ export class ValidateRoadmapAiMutationOperation implements AiMutationOperation<z
   readonly businessResource = 'portfolio_planning';
   readonly writePreview = {
     entity_type: 'roadmap',
-    fields: ['version', 'scheduled', 'undated', 'parallel', 'pauses', 'business'],
+    fields: ['version', 'ranks', 'scheduled', 'undated', 'parallel', 'pauses', 'business'],
     reversible: false,
     prompt_hint: 'Use validate_roadmap only for an explicit request to validate the portfolio roadmap. If asked to simulate and validate together, first call get_roadmap with simulation, then validate_roadmap with source simulation in the same turn. The server attaches the unique simulation. A pasted link takes precedence, otherwise use the preceding reply only when no new simulation was attempted. Ask for a single link only if missing or ambiguous. Never substitute a new calculation. Use new_proposal only for an explicitly requested fresh proposal with current settings. The chat and approval panel already link to the complete proposal. Do not generate a link. A deadline change needs its own approval.',
   };
@@ -106,11 +108,13 @@ export class ValidateRoadmapAiMutationOperation implements AiMutationOperation<z
     checkProposal(p);
     const resume = p.resumeToken ?? links[0];
     if (!resume) throw new BadRequestException('The complete proposal could not be linked.');
+    const ranks = p.projects.filter(row => row.ref && context.roadmapRankRefs?.includes(row.ref))
+      .map(row => `${row.rank}. ${row.ref}`).join(' · ');
     const undated = p.projects.filter((r) => r.noDates).length;
     return {
       targetEntityType: 'roadmap', targetEntityId: null,
       mutationInput: { resume, tz: writer.tz },
-      currentValues: { version: p.version?.number ?? null, scheduled: p.projects.length - undated, undated, ...p.settings },
+      currentValues: { ...(ranks && { ranks }), version: p.version?.number ?? null, scheduled: p.projects.length - undated, undated, ...p.settings },
     };
   }
 
@@ -127,6 +131,7 @@ export class ValidateRoadmapAiMutationOperation implements AiMutationOperation<z
       summary: status === 'pending' ? summary : outcomes[status][language],
       changes: {
         version: { label: version, from: c.version == null ? null : String(c.version), to: String(Number(c.version ?? 0) + 1) },
+        ...(c.ranks ? { ranks: value(rankLabels[language], c.ranks) } : {}),
         scheduled: value(scheduled, c.scheduled), undated: value(undated, c.undated),
         parallel: value(parallel, c.maxParallel), pauses: value(pauses, c.allowPause ? yes : no),
         business: value(business, c.countBusinessEffort ? yes : no),

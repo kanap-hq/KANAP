@@ -217,6 +217,8 @@ export type AiExecutionContext = {
   conversationId?: string | null;
   /** Personal simulation tokens from pasted links, server results this turn or the preceding answer. */
   roadmapLinks?: string[];
+  /** Display only. The approval takes the actual ranks from the verified proposal. */
+  roadmapRankRefs?: string[];
   requestId?: string | null;
   aiApiKeyId?: string | null;
   // Agent definition driving this execution, when the context belongs to an

@@ -12,13 +12,16 @@ const shares = z.array(z.object({
   pct: z.number().int().min(0).max(100),
 }).strict()).max(1000);
 const days = z.number().min(0).max(99999999.99);
+const projectRef = z.string().regex(/^PRJ-[1-9]\d{0,9}$/);
 export const Simulation = z.object({
   request: RequestRef.optional(),
   it_days: days.optional(),
   business_days: days.optional(),
   it: shares.optional(),
   business: shares.optional(),
-  project: z.string().regex(/^PRJ-[1-9]\d{0,9}$/).optional(),
+  project: projectRef.optional(),
+  before_project: projectRef.optional().describe('Place project before this project, preserving the order if it already comes first among the two.'),
+  immediately_before_project: projectRef.optional().describe('Only for an explicit request to put the two projects next to each other.'),
   deadline: z.string().refine(isCalendarDate).optional(),
   rank: z.number().int().min(1).max(10000).optional(),
   max_parallel: z.number().int().min(1).max(3).optional(),
@@ -26,7 +29,13 @@ export const Simulation = z.object({
   count_business_effort: z.boolean().optional(),
 }).strict().refine(s => ![s.it_days, s.business_days, s.it, s.business].some(v => v !== undefined) || !!s.request,
   'Days and shares require a request.').refine(s => !s.deadline || !!s.project, 'A deadline requires a project.')
-  .refine(s => !s.rank || !!s.project || !!s.request, 'A rank requires a project or a request.');
+  .refine(s => !s.rank || !!s.project || !!s.request, 'A rank requires a project or a request.')
+  .refine(s => [s.rank, s.before_project, s.immediately_before_project].filter(Boolean).length <= 1,
+    'Choose an absolute rank or one relative position.')
+  .refine(s => {
+    const anchor = s.before_project ?? s.immediately_before_project;
+    return !anchor || (!!s.project && !s.request && anchor !== s.project);
+  }, 'A relative position requires two distinct projects.');
 
 type Scenario = z.output<typeof Simulation>;
 type Row = PlanningRoadmapResponse['projects'][number];
@@ -72,7 +81,18 @@ export async function simulateRoadmap(reader: RoadmapReader, s: Scenario, origin
       if (s.business) trial.request.business = allocate(draft, s.business);
     }
   }
-  if (s.rank) {
+  const anchor = s.before_project ?? s.immediately_before_project;
+  if (anchor && s.project) {
+    const rows = [...before.projects];
+    const from = rows.findIndex(p => p.ref === s.project);
+    const to = rows.findIndex(p => p.ref === anchor);
+    if (from < 0 || !rows[to]?.id || from === to) throw unavailable();
+    if (from > to || s.immediately_before_project) {
+      const [moving] = rows.splice(from, 1);
+      rows.splice(from < to ? to - 1 : to, 0, moving);
+      trial.rank = rows.flatMap(p => p.id ? [p.id] : []);
+    }
+  } else if (s.rank) {
     const ranked = s.request ? (draft ?? await proposeRoadmap(reader, trial)) : before;
     const target = s.project ?? s.request;
     const rows = [...ranked.projects];
@@ -87,6 +107,13 @@ export async function simulateRoadmap(reader: RoadmapReader, s: Scenario, origin
     throw new ConflictException('The roadmap changed. Run the simulation again.');
   }
   if (s.project && !project(after, s.project)) throw unavailable();
+  if (anchor && s.project) {
+    const a = project(after, s.project);
+    const b = project(after, anchor);
+    if (!a || !b || a.rank >= b.rank || (s.immediately_before_project && a.rank + 1 !== b.rank)) {
+      throw unavailable();
+    }
+  }
   return describeSimulation(before, after, s, origin, offset, comparison);
 }
 
@@ -99,6 +126,10 @@ function deadline(p: Row) {
 
 function describeSimulation(before: PlanningRoadmapResponse, after: PlanningRoadmapResponse,
   scenario: Scenario, origin: string | null, offset: number, { later, earlier }: RoadmapFinishComparison) {
+  const anchor = scenario.before_project ?? scenario.immediately_before_project;
+  const positions = anchor && scenario.project ? [scenario.project, anchor].map(ref => ({
+    project: ref, previous_rank: project(before, ref)!.rank, rank: project(after, ref)!.rank,
+  })) : undefined;
   const previous = new Map(before.projects.filter(p => p.id).map(p => [p.id, p]));
   const lines: string[] = [];
   let unknown = 0;
@@ -120,7 +151,7 @@ function describeSimulation(before: PlanningRoadmapResponse, after: PlanningRoad
     if (!p.id || !p.ref) { masked = true; continue; }
     const old = previous.get(p.id);
     const changed = !old || old.start !== p.start || old.end !== p.end;
-    if (!changed && p.ref !== scenario.project && !p.deadline) continue;
+    if (!changed && p.ref !== scenario.project && p.ref !== anchor && !p.deadline) continue;
     const was = old && changed ? ' Previously ' + (old.start ?? 'unknown') + ' to ' + (old.end ?? 'unknown') + '.' : '';
     lines.push(p.ref + ' rank ' + p.rank + '. Start ' + (p.start ?? 'unknown') + ', finish ' + (p.end ?? 'unknown') + '.' + was + deadline(p));
   }
@@ -137,6 +168,7 @@ function describeSimulation(before: PlanningRoadmapResponse, after: PlanningRoad
       + (last ?? 'unknown') + '. Unknown finishes ' + unknown + '.'
       + ' Mandatory deadlines met ' + met + ', missed ' + missed + ', unconfirmed ' + uncertain + '.'
       + (masked ? ' These totals include anonymous rows. The list excludes them. Do not infer their identity or use the list to count changes.' : ''),
+    ...(positions && { positions, order_changed: positions.some(p => p.previous_rank !== p.rank) }),
     settings: after.settings,
     ...(request && { request: { ref: request.ref, it_days: request.effortIt, business_days: request.effortBusiness } }),
     items: lines.slice(offset, next),
