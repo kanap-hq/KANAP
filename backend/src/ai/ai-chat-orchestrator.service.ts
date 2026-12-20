@@ -1457,9 +1457,9 @@ export class AiChatOrchestratorService {
     if (params.previewResults.length === 0) {
       return false;
     }
-    // A replacement simulation needs a fresh request. Replaying "simulate then validate"
-    // here would narrate the refusal twice and prepare a different proposal automatically.
-    if (params.previewResults.some(preview => preview.tool_name === 'validate_roadmap' && preview.status === 'failed')) {
+    // A roadmap card completes "simulate then validate". Its localized result is final.
+    // Replaying the request can prepare another proposal or invent a link to the saved one.
+    if (params.previewResults.every(preview => preview.tool_name === 'validate_roadmap')) {
       return false;
     }
     // An approved import leaves nothing to prepare: its card shows what the import did.

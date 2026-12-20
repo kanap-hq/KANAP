@@ -153,7 +153,8 @@ function describeSimulation(before: PlanningRoadmapResponse, after: PlanningRoad
     const changed = !old || old.start !== p.start || old.end !== p.end;
     if (!changed && p.ref !== scenario.project && p.ref !== anchor && !p.deadline) continue;
     const was = old && changed ? ' Previously ' + (old.start ?? 'unknown') + ' to ' + (old.end ?? 'unknown') + '.' : '';
-    lines.push(p.ref + ' rank ' + p.rank + '. Start ' + (p.start ?? 'unknown') + ', finish ' + (p.end ?? 'unknown') + '.' + was + deadline(p));
+    const priorRank = old && anchor ? (old.rank === p.rank ? ' Rank unchanged.' : ' Previous rank ' + old.rank + '.') : '';
+    lines.push(p.ref + ' rank ' + p.rank + '.' + priorRank + ' Start ' + (p.start ?? 'unknown') + ', finish ' + (p.end ?? 'unknown') + '.' + was + deadline(p));
   }
   const request = after.simulatedRequest;
   if (request && !project(after, request.ref)) {

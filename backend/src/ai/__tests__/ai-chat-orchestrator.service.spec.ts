@@ -5165,27 +5165,31 @@ async function testToolOutputApprovalMarkerDoesNotCreateDurableApproval() {
  * error, the message is that sentence alone. An import whose summary lists the refused rows keeps
  * the summary and the error line. A failure with no summary keeps the fixed sentence and the error.
  */
-async function testStaleRoadmapEndsTheApprovalTurn() {
+async function testRoadmapEndsTheApprovalTurn() {
   const id = '11111111-1111-4111-8111-111111111111';
   const userMessage = `[APPROVE:${id}]`;
   const refusal = 'Cette simulation n’est plus valide. Aucune modification n’a été appliquée. Relancez la simulation avant de la valider.';
-  const { orchestrator, providerCallCount, persistedMessages } = createOrchestrator({
-    historyMessages: [
-      { role: 'user', content: 'Simule PRJ-5 avant PRJ-15 puis prépare la validation de cette simulation.' },
-      { role: 'assistant', content: 'J’ai simulé PRJ-5 avant PRJ-15, puis préparé la validation.' },
-      { role: 'user', content: userMessage },
-    ],
-    previewResult: {
-      preview_id: id, tool_name: 'validate_roadmap', status: 'failed',
-      target: { entity_type: 'roadmap', title: 'Feuille de route' },
-      summary: 'La feuille de route n’a pas pu être enregistrée.', error_message: refusal, error_is_technical: false,
-    },
-  });
-  const events = await collectEvents(orchestrator.stream({ context: STREAM_CONTEXT, conversationId: 'conv-1', userMessage }));
-  assert.equal(providerCallCount.value, 0, 'a stale approval cannot start another trial');
-  assert.equal(events.filter(e => e.type === 'preview').length, 0);
-  assert.deepEqual(events.filter(e => e.type === 'text_delta').map(e => e.text), [refusal]);
-  assert.deepEqual(persistedMessages.filter(m => m.role === 'assistant').map(m => m.content), [refusal]);
+  const saved = 'Feuille de route enregistrée. Les dates prévues des projets ont été mises à jour. Les échéances restent inchangées.';
+  for (const [status, expected] of [['failed', refusal], ['executed', saved]]) {
+    const { orchestrator, providerCallCount, persistedMessages } = createOrchestrator({
+      historyMessages: [
+        { role: 'user', content: 'Simule PRJ-5 avant PRJ-15 puis prépare la validation de cette simulation.' },
+        { role: 'assistant', content: 'J’ai simulé PRJ-5 avant PRJ-15, puis préparé la validation.' },
+        { role: 'user', content: userMessage },
+      ],
+      previewResult: {
+        preview_id: id, tool_name: 'validate_roadmap', status,
+        target: { entity_type: 'roadmap', title: 'Feuille de route' },
+        summary: status === 'failed' ? 'La feuille de route n’a pas pu être enregistrée.' : saved,
+        error_message: status === 'failed' ? refusal : null, error_is_technical: false,
+      },
+    });
+    const events = await collectEvents(orchestrator.stream({ context: STREAM_CONTEXT, conversationId: 'conv-1', userMessage }));
+    assert.equal(providerCallCount.value, 0, 'the card already has the outcome');
+    assert.equal(events.filter(e => e.type === 'preview').length, 0);
+    assert.deepEqual(events.filter(e => e.type === 'text_delta').map(e => e.text), [expected]);
+    assert.deepEqual(persistedMessages.filter(m => m.role === 'assistant').map(m => m.content), [expected]);
+  }
 }
 
 async function testFailedApprovalStatesTheErrorOnce() {
@@ -5329,7 +5333,7 @@ async function run() {
     germanFollowUp,
     'Die genehmigte Änderung ist fehlgeschlagen. Fehler: Task changed.\n\nAbhängige Vorschauen bereit, die auf Ihre Genehmigung warten: 1.\n- T-7',
   );
-  await testStaleRoadmapEndsTheApprovalTurn();
+  await testRoadmapEndsTheApprovalTurn();
   await testFailedApprovalStatesTheErrorOnce();
   await testSimpleTextResponse();
   await testAnswerCutAtTheLongestAnswerSaysSo();
