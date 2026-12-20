@@ -124,6 +124,7 @@ export const TENANT_SCOPED_TABLES = [
   'integrated_document_bindings',
   'integrated_document_slot_settings',
   'interface_attachments',
+  'interface_binding_sources',
   'interface_bindings',
   'interface_companies',
   'interface_connection_links',

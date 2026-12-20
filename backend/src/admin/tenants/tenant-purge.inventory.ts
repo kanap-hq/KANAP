@@ -166,6 +166,7 @@ export const TENANT_PURGE_TABLES = [
   'interface_mapping_groups',
   'interface_mapping_sets',
   'interface_connection_links',
+  'interface_binding_sources',
   'interface_bindings',
   'interface_leg_contributions',
   'interface_delivery_steps',

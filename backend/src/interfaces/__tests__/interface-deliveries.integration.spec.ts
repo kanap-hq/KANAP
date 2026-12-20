@@ -65,6 +65,16 @@ async function mixed(runner: QueryRunner) {
   assert.equal(flow.deliveries.length, 3);
   assert.deepEqual([flow.route, flow.source_application_id, flow.target_application_id], [null, null, null]);
   assert.equal(flow.usages_by_id.size, 6);
+  const [instance] = flow.instances;
+  assert.equal(instance.continuity, 'continuous');
+  assert.deepEqual(instance.refusals, []);
+  assert.equal(instance.branches.length, 4);
+  const usage = (legId: string) => instance.usages_by_leg.get(legId)![0].id;
+  assert.deepEqual(instance.branches.filter((b) => b.output_leg_id === course).map((b) => b.input_binding_id), [usage(employees)]);
+  assert.deepEqual(instance.branches.filter((b) => b.output_leg_id === badge).map((b) => b.step_binding_ids),
+    [[usage(combine)], [usage(combine)]]);
+  const absence = instance.branches.find((b) => b.output_leg_id === direct)!;
+  assert.equal(absence.input_binding_id, absence.output_binding_id);
   assert.deepEqual(flow.anomalies, []);
   assert.equal(flow.contributions.length, 3);
   assert.ok(flow.contributions.every((c) => c.evidence === 'declared'));

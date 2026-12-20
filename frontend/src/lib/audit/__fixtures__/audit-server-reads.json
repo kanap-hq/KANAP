@@ -1082,7 +1082,8 @@
       "target_instance_id": null,
       "tenant_id": null,
       "trigger_details": null,
-      "updated_at": null
+      "updated_at": null,
+      "upstream_sources": null
     },
     "interface_companies": {
       "company_id": "company",
@@ -5407,6 +5408,9 @@
       },
       "updated_at": {
         "kind": "date"
+      },
+      "upstream_sources": {
+        "kind": "payload"
       }
     },
     "interface_companies": {
@@ -9848,6 +9852,7 @@
     "integrated_document_bindings",
     "integrated_document_slot_settings",
     "interface_attachments",
+    "interface_binding_sources",
     "interface_bindings",
     "interface_companies",
     "interface_connection_links",

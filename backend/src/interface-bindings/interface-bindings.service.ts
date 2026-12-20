@@ -1,3 +1,4 @@
+import { assertSingleOccurrences } from '../interfaces/interface-legacy-route';
 import { BadRequestException, ConflictException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
 import { takenRefusal } from '../common/duplicate-name';
@@ -327,6 +328,7 @@ export class InterfaceBindingsService {
     const mg = opts?.manager ?? this.repo.manager;
     if (opts?.usageReader) await assertInterfaceUsageReader(mg, opts.usageReader);
     const intf = await this.ensureInterface(interfaceId, mg);
+    await assertSingleOccurrences(mg, intf.tenant_id, [intf.id]);
     const rows = await readEffectiveBindings(mg, intf.tenant_id, [intf.id]);
     if (opts?.usageReader) return { items: rows.map(usageResponse) };
     // The historical inner joins required a local leg and two deployments of this tenant, but no parent.
@@ -344,6 +346,7 @@ export class InterfaceBindingsService {
     const mg = opts?.manager ?? this.repo.manager;
     if (opts && 'usageReader' in opts) await assertInterfaceUsageReader(mg, opts.usageReader);
     const intf = await this.ensureInterface(interfaceId, mg);
+    await assertSingleOccurrences(mg, intf.tenant_id, [intf.id]);
     const middleware = await this.getMiddlewareRepo(mg).find({ where: { interface_id: intf.id, tenant_id: intf.tenant_id } });
     const middlewareIds = Array.from(new Set(middleware.map((row) => row.application_id)));
     const world = await readRuleWorld(mg, intf.tenant_id, [intf.id], middlewareIds);

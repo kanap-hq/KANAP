@@ -1,4 +1,5 @@
-import type { LocalLeg } from './interface-deliveries';
+import { describeDeliveries, groupBy, isSinglePath, readDeliveryRoutes, type LocalLeg } from './interface-deliveries';
+import { deliveryPaths, pathBinding, readBindingSources } from '../interface-bindings/interface-delivery-paths';
 import type { EntityManager } from 'typeorm';
 import {
   bindingsOutOfRule, deploymentOption, readInterfaceInstanceCompanies, readRuleWorld,
@@ -311,8 +312,9 @@ export function continuity(usages: readonly EffectiveBinding[]): InterfacePath['
 
 /** Read the three related projections together for details which need the local legs too. */
 export async function readInterfaceUsage(mg: EntityManager, tenantId: string, interfaceIds: string[]) {
-  const legs = await readEffectiveLegs(mg, tenantId, interfaceIds);
-  const bindings = await readEffectiveBindings(mg, tenantId, interfaceIds);
+  const local = await readEffectiveLegs(mg, tenantId, interfaceIds, true);
+  const legs = local.map(({ flow_label, source_application_id, target_application_id, from_relay_id, to_relay_id, sources_confirmed, ...leg }) => leg);
+  const bindings = await readEffectiveBindings(mg, tenantId, interfaceIds, new Map(local.map((leg) => [leg.id, leg])));
   const byInterfaceInstance = new Map<string, EffectiveBinding[]>();
   for (const binding of bindings) {
     const parent = binding.interface_instance_id;
@@ -325,23 +327,35 @@ export async function readInterfaceUsage(mg: EntityManager, tenantId: string, in
   const paths: InterfacePath[] = [];
   if (!byInterfaceInstance.size) return { legs, bindings, paths };
   const companies = await readInterfaceInstanceCompanies(mg, tenantId, interfaceIds);
-  const totals = new Map<string, number>();
-  for (const leg of legs) totals.set(leg.interface_id, (totals.get(leg.interface_id) ?? 0) + 1);
+  const sources = await readBindingSources(mg, tenantId, interfaceIds);
+  const byInstance = groupBy(sources, (row) => row.interface_instance_id);
+  const { declarations, steps } = await readDeliveryRoutes(mg, tenantId, interfaceIds);
+  const headers = await mg.query<Array<{ id: string; route: string }>>(
+    'SELECT id, integration_route_type AS route FROM interfaces WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, interfaceIds]);
+  const of = <T extends { interface_id: string }>(rows: T[]) => groupBy(rows, (row) => row.interface_id);
+  const definitions = of(local), pairs = of(declarations), via = of(steps), all = of(bindings), selected = of(sources);
+  const routes = new Map(headers.map((header) => [header.id, describeDeliveries(header, definitions.get(header.id) ?? [],
+    pairs.get(header.id) ?? [], via.get(header.id) ?? [], all.get(header.id) ?? [], selected.get(header.id))]));
   for (const [id, usages] of byInterfaceInstance) {
     const first = usages[0];
     const used = new Set(usages.flatMap((u) => [u.source_environment, u.target_environment]));
     const scope = companies.get(id);
+    const route = routes.get(first.interface_id);
+    const choices = byInstance.get(id) ?? [];
+    const occurrences = route && !isSinglePath(route.singlePath, usages, choices) ? deliveryPaths({
+      deliveries: route.deliveries, choices,
+    }, groupBy(usages.map(pathBinding), (b) => b.interface_leg_id), [], []) : null;
     paths.push({
       id, interface_id: first.interface_id, name: first.interface_instance_name, environment: first.environment,
       lifecycle: first.interface_instance_lifecycle!, interface_lifecycle: first.interface_lifecycle,
       usages, usage_count: usages.length,
       covered_legs: new Set(usages.filter((u) => u.leg_type).map((u) => u.interface_leg_id)).size,
-      total_legs: totals.get(first.interface_id) ?? 0,
+      total_legs: definitions.get(first.interface_id)?.length ?? 0,
       configuration_count: new Set(usages.map((u) => u.configuration_key)).size,
       used_environments: ENVIRONMENTS.filter((environment) => used.has(environment)),
       cross_environment: anyTrue(usages.map((u) => u.cross_environment)),
       outside_interface_instance_environment: anyTrue(usages.map((u) => u.outside_interface_instance_environment)),
-      continuity: continuity(usages),
+      continuity: occurrences?.continuity ?? continuity(usages),
       anomalies: [...new Set(usages.flatMap((u) => u.anomalies))],
       ...(scope ?? { effective_company_ids: [], restriction: [], provisional: true, out_of_rule: true }),
     });

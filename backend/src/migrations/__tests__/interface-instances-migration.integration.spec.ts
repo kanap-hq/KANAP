@@ -75,6 +75,7 @@ async function testUpgrade(runner: QueryRunner) {
   // a pre-upgrade single-column key could point to a real deployment in the other tenant.
   assert.deepEqual(await schema(runner), FINAL);
   await runner.query(`
+    DROP TABLE interface_binding_sources;
     ALTER TABLE interface_bindings ADD CONSTRAINT uq_interface_binding_env_leg UNIQUE (tenant_id, interface_leg_id, environment);
     ALTER TABLE interface_bindings DROP CONSTRAINT fk_interface_bindings_source;
     ALTER TABLE interface_bindings ADD CONSTRAINT old_source FOREIGN KEY (source_instance_id) REFERENCES app_instances(id) ON DELETE CASCADE;
@@ -412,7 +413,7 @@ async function main() {
   await runner.startTransaction();
   try {
     // A previous spec may already have populated parallel paths or shared cells.
-    await runner.query('TRUNCATE interface_connection_links, interface_bindings, interface_mapping_rules, interface_leg_contributions, interface_delivery_steps, interface_legs');
+    await runner.query('TRUNCATE interface_binding_sources, interface_connection_links, interface_bindings, interface_mapping_rules, interface_leg_contributions, interface_delivery_steps, interface_legs');
     await testUpgrade(runner);
     await orphanedRestrictionsAndMappings(runner);
     await testCutover(runner);

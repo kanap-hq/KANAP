@@ -60,6 +60,7 @@ export const interfacesRecord = {
   },
   explicitParentLabels: ['interface_instances', 'interface_connection_links'],
   exclusions: [
+    { table: 'interface_binding_sources', reason: 'upstream choices are audited with the delivery binding' },
     { table: 'interface_leg_contributions', reason: 'internal projection of the audited interface route, no independent public writer' },
     { table: 'interface_delivery_steps', reason: 'internal projection of the audited interface route, no independent public writer' },
     { table: 'interface_instance_companies', reason: 'a local company restriction is written with its interface instance (company_ids)' },
@@ -196,6 +197,7 @@ const INTERFACE_LINK_FIELDS: HistoryFields = {
  * the leg and instance ids are technical links the screen names by their own labels.
  */
 const INTERFACE_BINDING_FIELDS: HistoryFields = {
+  upstream_sources: hiddenChanged('internal upstream usage references', 'upstreamSourcesChanged'),
   interface_instance_id: hidden('technical parent link, described by the environment'),
   shared_config_id: hidden('technical link to a shared configuration'),
   shared_leg_id: hidden('technical link to a shared leg'),

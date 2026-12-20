@@ -81,7 +81,12 @@ for (const bindings of [[extraction, ...loads], [extraction, usage('b', input, '
     const ids = bindings.filter((b) => b.interface_leg_id === step.id).map((b) => b.id);
     assert.deepEqual(instance.usages_by_leg.get(step.id)?.map((u) => u.id), ids);
   }
-  assert.deepEqual(flow.anomalies, [{ code: 'ambiguous_steps', id: parent.id }]);
+  assert.deepEqual(flow.anomalies, []);
+  const ambiguous = bindings.length === 4;
+  assert.equal(instance.continuity, ambiguous ? 'incomplete' : 'continuous');
+  assert.equal(instance.branches.length, ambiguous ? 2 : 4);
+  assert.ok(instance.branches.every((b) => b.input_binding_id === (ambiguous ? null : 'a')));
+  assert.equal(instance.signals.filter((s) => s.code === 'INTERFACE_PATH_SOURCE_UNRESOLVED').length, ambiguous ? 2 : 0);
 }
 
 const [ambiguous] = assembleInterfaceExchanges({ ...rows, legs: [...rows.legs, leg('other', 'extract')] });

@@ -1106,6 +1106,10 @@ describe('values the screens write that the detail read raw', () => {
     expect(text).toBe('APP-3 CheeseTrack · Prod · Europe · Fromage SA');
   });
 
+  it('keeps internal upstream ids out of the audit field list', () => {
+    expect(rowsOf('interface_bindings', {}, { upstream_sources: [{ leg: uuid, binding: uuid }] })).toEqual([]);
+  });
+
   it('names the source and target deployments of an interface binding by their label', () => {
     const deployment = { environment: 'prod', name: null, companies: [{ id: 'c-2', name: 'Kaas BV' }], shared: false };
     const named = context({ table: 'interface_bindings', referencedRecords: { [uuid]: { ref: 'APP-11', name: 'Ledger', deployment } } });

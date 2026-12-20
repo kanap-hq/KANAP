@@ -1,5 +1,7 @@
 import { interfaceLegRoles, type EffectiveBinding, type EffectiveLeg } from './interface-usage-read';
-import type { ExchangeHeader } from './interface-exchange';
+import type { BindingSource } from '../interface-bindings/interface-delivery-paths';
+import type { PathInterface } from '../interface-bindings/interface-path-rule';
+import type { EntityManager } from 'typeorm';
 
 export type LocalEnds = {
   flow_label: string | null;
@@ -21,7 +23,8 @@ const validRole = (leg: LocalLeg) => {
 /** A legacy binary can still insert a simple route. Never infer a pair after a local edit,
  * even when a single potential input remains. No matching by deployment, name or order. */
 export function describeDeliveries(
-  intf: ExchangeHeader, legs: LocalLeg[], declarations: Declaration[], steps: DeliveryStep[], usages: EffectiveBinding[],
+  intf: Pick<PathInterface, 'route'>, legs: LocalLeg[], declarations: Declaration[], steps: DeliveryStep[],
+  usages: readonly Pick<EffectiveBinding, 'interface_leg_id'>[], choices: readonly BindingSource[] = [],
 ) {
   const inputs = legs.filter((leg) => leg.leg_type === 'extract');
   const outputs = legs.filter((leg) => leg.leg_type === 'load');
@@ -33,6 +36,8 @@ export function describeDeliveries(
     && leg.to_relay_id == null && leg.flow_label == null && leg.sources_confirmed == null);
   const legacy = simpleVia && untouched;
   const documented = new Set(usages.map((u) => u.interface_leg_id));
+  // Clearing an explicit choice leaves a missing step, even for an optional historical template.
+  for (const choice of choices) documented.add(choice.upstream_leg_id);
   for (const step of transforms) if (step.job_name || step.flow_label) documented.add(step.id);
   const byOutput = new Map<string, Declaration[]>();
   for (const pair of declarations) {
@@ -54,7 +59,7 @@ export function describeDeliveries(
       route: direct ? 'direct' as const : 'via_middleware' as const,
       input_leg_ids: direct ? [leg.id] : legacy ? [inputs[0].id] : pairs.map((p) => p.input_leg_id).sort(),
       sources_confirmed: direct || legacy || (pairs.length > 0 && !!leg.sources_confirmed),
-      // A historical transformation is an optional template. Only a usage proves it ran in an instance.
+      // An unused historical transformation is only a template.
       step_leg_ids: historical ? path.filter((id) => documented.has(id)) : path,
       historical,
     };
@@ -72,4 +77,30 @@ export function describeDeliveries(
   const singlePath = (simpleVia && deliveries[0].historical) || !deliveries.length
     || (legs.length === 1 && legs[0].leg_type === 'direct' && intf.route === 'direct');
   return { deliveries, contributions, singlePath };
+}
+
+/** The legacy projection only has an ordering for a single chain. */
+export function isSinglePath(singleRoute: boolean, usages: EffectiveBinding[], choices: readonly BindingSource[]) {
+  return singleRoute && !choices.length && new Set(usages.map((u) => u.leg_type)).size === usages.length;
+}
+
+export type Delivery = ReturnType<typeof describeDeliveries>['deliveries'][number];
+
+export async function readDeliveryRoutes(mg: EntityManager, tenantId: string, ids: string[]) {
+  return {
+    declarations: await mg.query<Declaration[]>(`SELECT interface_id, input_leg_id, output_leg_id, historical
+      FROM interface_leg_contributions WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])`, [tenantId, ids]),
+    steps: await mg.query<DeliveryStep[]>(`SELECT interface_id, output_leg_id, step_leg_id, position
+      FROM interface_delivery_steps WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])`, [tenantId, ids]),
+  };
+}
+
+export function groupBy<T>(rows: readonly T[], key: (row: T) => string) {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const id = key(row);
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id)!.push(row);
+  }
+  return groups;
 }

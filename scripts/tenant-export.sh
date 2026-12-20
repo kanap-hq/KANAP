@@ -213,6 +213,7 @@ TENANT_TABLES=(
   integrated_document_slot_settings
   interface_attachments
   interface_bindings
+  interface_binding_sources
   interface_companies
   interface_connection_links
   interface_data_residency

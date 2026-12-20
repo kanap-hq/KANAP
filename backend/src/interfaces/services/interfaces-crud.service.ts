@@ -8,7 +8,7 @@ import { readEffectiveBindings, readEffectiveLegs, readInterfaceUsage, type Effe
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { initializeInterfaceRoutes } from '../../common/interface-route-backfill';
-import { assertSimpleRoutes } from '../interface-legacy-route';
+import { assertSimpleRoutes, assertSingleOccurrences } from '../interface-legacy-route';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
 import { InterfaceOwner } from '../interface-owner.entity';
 import { InterfaceCompany } from '../interface-company.entity';
@@ -171,6 +171,9 @@ export class InterfacesCrudService extends InterfacesBaseService {
 
     const includeRelations = include.has('relations');
     const where = { tenant_id: entity.tenant_id, interface_id: interfaceDbId };
+    if (include.has('instances') || include.has('environment_coverage')) {
+      await assertSingleOccurrences(mg, entity.tenant_id, [interfaceDbId]);
+    }
     const usage = opts?.usageReader && (include.has('instances') || include.has('environment_coverage'))
       ? await readInterfaceUsage(mg, entity.tenant_id, [interfaceDbId]) : undefined;
 
@@ -729,6 +732,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     const source = await this.getRepo(mg).findOne({ where: { id: sourceId } });
     if (!source) throw new NotFoundException('Interface not found');
     const companyId = await checkCopyCompany(mg, source.tenant_id, source, body?.company_id);
+    await assertSimpleRoutes(mg, source.tenant_id, [sourceId]);
     return planCopyForCompany(mg, source.tenant_id, sourceId, companyId, body?.interface_instance_ids);
   }
 
