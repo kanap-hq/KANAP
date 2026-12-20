@@ -519,7 +519,62 @@ async function simultaneousBindingPromotions() {
   });
 }
 
+async function competingTreatments() {
+  await withRace('treatment-reuse', async race => {
+    const { actor } = await seedActor(race);
+    const w = await world(race, actor);
+    const create = { operation: 'create_instance', interface_id: w.a.id, environment: 'test',
+      bindings: [{ interface_leg_id: w.a.extract, source_binding_id: w.cells.c }] };
+    const opts = (manager: Mg) => ({ manager, treatments: true });
+    const firstPreview = await committed(race, mg => wiring(mg).instances.preview(create, actor, opts(mg)));
+    const rejected = randomUUID();
+    const add = (mg: Mg, sourceRef = randomUUID()) => wiring(mg).instances.apply(create, actor,
+      { ...opts(mg), fingerprint: firstPreview.fingerprint, audit: { sourceRef } });
+    const [added, duplicate] = await race2(race, 'same private result in two drafts', interfacesLock, add, mg => add(mg, rejected));
+    assertSucceeded(added, 'first draft');
+    refused(duplicate, 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'second draft');
+    assert.deepEqual(await historyOf(race, rejected), []);
+    const config = (await binding(race, w.cells.c))!.shared_config_id as string;
+    const users = await usersOfConfig(race, config);
+    assert.equal(users.length, 2);
+    const edit = { operation: 'update_shared_config', shared_config_id: config, source_endpoint: '/new' };
+    const previewOf = (command: object) => committed(race, mg => wiring(mg).sharing.preview(command, actor, opts(mg)));
+    const apply = (command: object, fingerprint: string, sourceRef = randomUUID()) => (mg: Mg) =>
+      wiring(mg).sharing.apply(command, actor, { ...opts(mg), fingerprint, audit: { sourceRef } });
+    const other = { ...edit, target_endpoint: '/other' };
+    const [saved, stale] = await race2(race, 'competing shared edits', interfacesLock,
+      apply(edit, (await previewOf(edit)).fingerprint), apply(other, (await previewOf(other)).fingerprint, rejected));
+    assertSucceeded(saved, 'first edit');
+    refused(stale, 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'second edit');
+    const configRow = () => race.readOne('SELECT * FROM interface_shared_configs WHERE tenant_id = $1 AND id = $2', [race.tenantId, config]);
+    assert.equal((await configRow())!.target_endpoint, null);
+    const remove = (interface_binding_id: string) => ({ operation: 'delete_binding', interface_binding_id });
+    const erase = async (id: string) => {
+      const command = remove(id);
+      const { fingerprint } = await committed(race, mg => wiring(mg).instances.preview(command, actor, opts(mg)));
+      return (mg: Mg) => wiring(mg).instances.apply(command, actor, { ...opts(mg), fingerprint });
+    };
+    const editBeforeDelete = await previewOf(other);
+    const [removed, lost] = await race2(race, 'remove one usage during confirmation', interfacesLock,
+      await erase(users[0]), apply(other, editBeforeDelete.fingerprint, rejected));
+    assertSucceeded(removed, 'first removal');
+    refused(lost, 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'propagation over a changed scope');
+    const reuse = { operation: 'create_instance', interface_id: w.b.id, environment: 'test',
+      bindings: [{ interface_leg_id: w.b.extract, shared_config_id: config }] };
+    const { fingerprint } = await committed(race, mg => wiring(mg).instances.preview(reuse, actor, opts(mg)));
+    const [last, obsolete] = await race2(race, 'last usage disappears during reuse', interfacesLock, await erase(users[1]),
+      mg => wiring(mg).instances.apply(reuse, actor, { ...opts(mg), fingerprint, audit: { sourceRef: rejected } }));
+    assertSucceeded(last, 'last removal');
+    refused(obsolete, 409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', 'stale reuse');
+    assert.deepEqual(await historyOf(race, rejected), []);
+    assert.deepEqual(await usersOfConfig(race, config), []);
+    assert.equal((await configRow())!.source_endpoint, '/new');
+    await assertConsistent(race);
+  });
+}
+
 void runRaceSpecs('interface-sharing-commands-race', [
+  ['independent promotion, competing edits and removal of the last usage', competingTreatments],
   ['1. a third INT attaches its leg during a change for all of the definition, in both orders', legUpdateAgainstAttachment],
   ['2. a third INT attaches its binding during a change for all of the configuration (replacement), in both orders', configUpdateAgainstAttachment],
   ['3. an attachment against the deletion of its configuration or definition, in both orders', attachmentAgainstDeletion],

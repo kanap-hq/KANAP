@@ -665,6 +665,44 @@ recorded, pause affected writes, back up the current state and correct in
 place. Restoring an earlier backup requires reconciling later changes.
 The migration has no automatic downgrade.
 
+#### Reuse in isolated transactions
+
+The instance and sharing services accept a server-side `treatments` option
+for isolated exercises. No HTTP body, assistant action, import or MCP tool
+sets it. The public cell key still applies. The repeated-usage test removes
+that constraint only inside a transaction that rolls back.
+
+`readTreatmentChoices` starts with actual usages on the selected deployment
+pair. It returns one choice per technical owner with its result, effective
+format and job, executor, endpoints, notes and origins. Network details are
+unavailable without Infrastructure access. A choice must fit the receiving
+leg and the caller's scope. An unused configuration stays in inventory.
+
+In this mode, a row of `create_instance`, a `create_binding` or a replacement
+by `update_binding` selects either a private `source_binding_id` or an existing
+`shared_config_id`. The two deployment IDs identify a new private transfer
+instead. A replacement keeps its pair and status. Reusing an input twice
+in one instance is refused. Several deliveries can select the same input.
+A format mismatch requires a separate treatment until conversion is
+documented. A private result becomes a configuration on first use, with
+its effective values and existing links. The definition of each leg stays
+in place. A draft can combine both kinds of reuse with new transfers.
+
+The preview shows the replaced values and network links and all usages
+of the affected owners. An edit of the common values uses
+`update_shared_config`. A status edit targets one binding. Detaching copies
+the values and link notes to the binding and retains the connections.
+The last departure leaves the unused configuration and its links intact.
+
+The caller supplies the tenant transaction. The services lock applications,
+deployments, interfaces, instances, shared resources, bindings, connections
+and links in the existing order. They recheck access and compare the
+confirmation fingerprint with the locked state, including other usages,
+delivery choices, mapping scopes and link notes. A changed scope requires
+a fresh preview. Cancelling leaves the draft with the caller. Promotion and
+attachment share the transaction and one history reference. A failure at
+any stage rolls back both.
+
 ### Business References
 A record's reference (`T-12`, `BL-4`, `SUP-3`) is a number per tenant, allocated in `item_sequences` (one row per tenant and type, `INSERT … ON CONFLICT … DO UPDATE … RETURNING`); the check `item_sequences_entity_type_check` lists the types, and a migration that adds one copies the list from the database. The prefix is never stored: the screens, the API and the search index (`ref_prefix`, `ref_number`, and the reference at weight A of the vector) add it.
 - Allocated by the application (`common/item-number.service.ts`): tasks, requests, projects, documents, applications, budget lines, incidents, contributors, technologies.

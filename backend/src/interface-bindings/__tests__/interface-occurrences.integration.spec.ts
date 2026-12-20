@@ -324,8 +324,37 @@ async function unresolved(runner: QueryRunner) {
   assert.equal(last.continuity, 'continuous');
 }
 
+async function mixedOwners(runner: QueryRunner) {
+  const { actor, service, settings, opts, read, create, input, load, flow, common, manager } = await fixture(runner);
+  await enableInTransaction(runner);
+  const shared = { interface_leg_id: flow.extract, shared_config_id: common };
+  const existing = (await service.apply(create(shared, load(0)), actor, opts))!;
+  const local = (await service.apply(create(input('Other'), load(1)), actor, opts))!;
+  const source = local.usages.find(u => u.interface_leg_id === flow.extract)!;
+  const draft = create(shared, load(2), { interface_leg_id: flow.extract, source_binding_id: source.id }, load(3));
+  const options = { manager, treatments: true, occurrences: { sources: [pair('new:0', 'new:1'), pair('new:2', 'new:3')] } };
+  const preview = await service.preview(draft, actor, options);
+  assert.equal(preview.reuses?.length, 2);
+  assert.deepEqual(preview.blockers, []);
+  const added = (await service.apply(draft, actor, { ...options, fingerprint: preview.fingerprint }))!;
+  const path = (await read()).instances.find(instance => instance.id === added.id)!;
+  assert.equal(path.branches.length, 2);
+  assert.equal(path.usages.length, 4);
+  assert.ok(path.branches.every(branch => branch.continuity === 'continuous'));
+  const sharing = new InterfaceSharingCommandsService(settings);
+  const edit = { operation: 'update_shared_config', shared_config_id: common, target_endpoint: '/new' };
+  const changes = await sharing.preview(edit, actor, { manager, treatments: true });
+  assert.deepEqual(changes.scope.interface_instances.map(row => row.id).sort(), [existing.id, added.id].sort());
+  await sharing.apply(edit, actor, { manager, treatments: true, fingerprint: changes.fingerprint });
+  const result = (await read()).instances.find(instance => instance.id === added.id)!;
+  assert.deepEqual(result.branches, path.branches);
+  assert.equal(result.usages.filter(row => row.target_endpoint === '/new').length, 1);
+  assert.equal(result.usages.find(row => row.env_job_name === 'Other')!.target_endpoint, endpoints.target_endpoint);
+}
+
 assertThrowawayDatabase('occurrences');
 void runSpecs('Interface occurrences', [
+  ['two input occurrences, private promotion and common reuse in one creation', () => inRolledBackTransaction(mixedOwners)],
   ['C02 and C03: one release and four autonomous releases', () => inRolledBackTransaction(independentReleases)],
   ['C09: compare pairings across a permutation and a later edit', () => inRolledBackTransaction(duplicateChoices)],
   ['C02: four deliveries of one output', () => inRolledBackTransaction(fanOut)],

@@ -393,6 +393,10 @@ async function malformed() {
   const before = await counts(w.tenantId);
   const cases: Array<[unknown, string]> = [
     [command({ operation: 'rename_everything' }), 'operation'],
+    [command({ operation: 'update_binding', interface_binding_id: w.binding, source_binding_id: randomUUID() }), 'source_binding_id'],
+    [command({ operation: 'update_binding', interface_binding_id: w.binding, treatments: true }), 'treatments'],
+    [command({ operation: 'update_shared_config', shared_config_id: randomUUID(), job_runner_label: 'Worker' }), 'job_runner_label'],
+    [{ ...command({ operation: 'detach_binding', interface_binding_id: w.binding }), treatments: true }, 'treatments'],
     [command({ operation: 'constructor' }), 'operation'],
     [command({ operation: '__proto__' }), 'operation'],
     [command({ operation: 'toString' }), 'operation'],
