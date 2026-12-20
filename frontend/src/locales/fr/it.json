@@ -3385,6 +3385,7 @@
         },
         "blockers": {
           "companiesOutOfScope": "Les sociétés d'une instance doivent faire partie des sociétés de l'interface.",
+          "duplicatePath": "Une instance utilise déjà ce chemin pour les mêmes sociétés dans cet environnement. Pour un transfert parallèle, indiquez un autre job ou une autre adresse.",
           "deploymentOutOfRule": "{{leg}} : le déploiement {{deployment}} ne sert aucune de ces sociétés ({{companies}}).",
           "bindingTaken": "{{binding}} : une autre instance de ce rattachement occupe déjà ce tronçon.",
           "deploymentOutOfRuleUnnamed": "Un déploiement de cette instance ne sert aucune de ces sociétés ({{companies}}).",

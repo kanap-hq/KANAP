@@ -87,7 +87,7 @@ type CardBinding = { key: string; leg: string; source: ResolvedDeployment; targe
 type Card = {
   interface_ref: string; interface_title: string; environment: string; name: string | null;
   lifecycle: CatalogLabel | null; lifecycle_code: string; companies: string[]; bindings: CardBinding[]; peers: number; same_name: boolean; confirm: boolean;
-  /** The instances without a binding the write removes with it (the commands' cleanup); absent on a card made before they were said. */
+  /** Empty historical instances preserved by this change. */
   orphans?: Orphan[];
 };
 type Orphan = { id: string; environment: string; name: string | null; unnamed?: number };

@@ -253,6 +253,8 @@ describe('InterfaceInstancesTab', () => {
   });
 
   it.each([
+    ['a duplicate path', { code: 'INTERFACE_INSTANCE_DUPLICATE_PATH', message: 'flow', params: {} },
+      'An instance already uses this path for the same companies in this environment. Specify a different job or endpoint for a parallel transfer.'],
     ['a refusal of the screen', { code: 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', message: 'flow', params: {} },
       'The companies of an instance must be among the companies of the interface.'],
     ['a deployment out of rule, named from the read', { code: 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE', message: 'flow',

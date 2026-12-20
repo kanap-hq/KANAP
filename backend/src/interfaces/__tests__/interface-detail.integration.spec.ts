@@ -44,7 +44,7 @@ async function historicalContract() {
     const legacy = await interfaces.get(id, { include: 'legs,environment_coverage,relations' }, { manager: runner.manager });
     const base = await controller.get('int-31-lab', { include: 'relations' }, ctx);
     assert.deepEqual(base, await interfaces.get(id, { include: 'relations' }, { manager: runner.manager }));
-    assert.ok(!('instances' in base || 'usage_count' in base));
+    assert.ok(!('instances' in base || 'usage_count' in base || 'application_company_ids' in base));
     assert.deepEqual(legacy.environment_coverage, { total_legs: 3, environments: [
       { environment: 'prod', linked_legs: 2 }, { environment: 'qa', linked_legs: 2 },
     ] });
@@ -93,8 +93,14 @@ async function twoSites() {
     const { opts, detail, bindings } = readers(runner, w.tenantId);
     {
       await w.addSouth();
+      // A company of the source only is outside this interface's common scope.
+      await runner.query(`WITH extra AS (
+        INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'West', 'FR', 'Brest') RETURNING tenant_id, id
+      ) INSERT INTO application_companies (tenant_id, application_id, company_id) SELECT tenant_id, $2, id FROM extra`,
+      [w.tenantId, w.records]);
       const lab = await detail(w.labRoute.id);
       const pharmacy = await detail(w.pharmacyRoute.id);
+      assert.deepEqual(lab.application_company_ids, { source: [w.north, w.south], target: [w.north, w.south] });
       assert.deepEqual([lab.environment_count, lab.interface_instance_count, lab.usage_count, lab.configuration_count],
         [2, 3, 6, 6]);
       assert.deepEqual([pharmacy.environment_count, pharmacy.interface_instance_count, pharmacy.usage_count,

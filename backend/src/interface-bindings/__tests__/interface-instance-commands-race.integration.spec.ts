@@ -213,7 +213,10 @@ async function sameCell() {
     const actor = await seedActor(race);
     const route = await race.seedWith((r) => seedRoute(r, race.tenantId));
     const create = { operation: 'create_instance', interface_id: route.id, environment: 'prod', bindings: [route.extract] };
-    const [north, south] = await race2(race, apply(actor, create), apply(actor, create));
+    const [north, duplicate] = await race2(race, apply(actor, create), apply(actor, { ...create, name: 'South' }));
+    refused(duplicate, 400, 'INTERFACE_INSTANCE_DUPLICATE_PATH', 'same path under another name');
+    assert.deepEqual(await history(race), [{ entry: 'interface_bindings:create', n: 1 }, { entry: 'interface_instances:create', n: 1 }]);
+    const south = await settle(committed(race, apply(actor, { ...create, bindings: [{ ...route.extract, env_job_name: 'South' }] })));
     assertSucceeded(north, 'the first flow');
     assertSucceeded(south, 'the second flow on the same leg and attachment');
     const flow = (north as { value: { id: string } }).value;

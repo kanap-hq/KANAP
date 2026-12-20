@@ -1,3 +1,4 @@
+import { assertDistinctInstances, readDuplicateState } from '../interface-bindings/interface-duplicates';
 import { assertSingleOccurrences } from './interface-legacy-route';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
@@ -16,7 +17,7 @@ const keyOf = (group: Group) => group.interface_id.toLowerCase() + ':' + group.e
  */
 export async function lockInterfaceInstances(
   mg: EntityManager, tenantId: string, interfaceIds: readonly string[],
-  opts?: { lockLinks?: boolean; sharing?: InterfaceSharingIds; occurrences?: boolean },
+  opts?: { checkDuplicates?: boolean; lockLinks?: boolean; sharing?: InterfaceSharingIds; occurrences?: boolean },
 ) {
   const ids = [...new Set(interfaceIds.map((id) => id.toLowerCase()))];
   const locked: { id: string }[] = ids.length ? await mg.query(
@@ -33,8 +34,8 @@ export async function lockInterfaceInstances(
   const sharing = opts?.sharing ? await lockInterfaceSharing(mg, tenantId, opts.sharing) : null;
   if (sharing?.interfaceIds.some((id) => !allowed.has(id))) throw retry();
   // A separate statement sees what a writer we waited on committed.
-  const bindings: { id: string }[] = locked.length ? await mg.query(
-    `SELECT id FROM interface_bindings
+  const bindings: { id: string; interface_instance_id: string }[] = locked.length ? await mg.query(
+    `SELECT id, interface_instance_id FROM interface_bindings
       WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`,
     [tenantId, ids],
   ) : [];
@@ -55,6 +56,11 @@ export async function lockInterfaceInstances(
         AND interface_binding_id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`,
       [tenantId, bindingIds],
     );
+  }
+  const occupied = new Set(bindings.map((row) => row.interface_instance_id));
+  const before = opts?.checkDuplicates ? await readDuplicateState(mg, tenantId, ids) : null;
+  async function checkDuplicates() {
+    if (before) await assertDistinctInstances(mg, tenantId, ids, before);
   }
   const byGroup = new Map<string, string | null>();
   for (const parent of parents) {
@@ -85,6 +91,7 @@ export async function lockInterfaceInstances(
       if (created.length !== missing.size) throw new NotFoundException('Interface not found');
       for (const parent of created) {
         byGroup.set(keyOf(parent), parent.id);
+        occupied.add(parent.id);
         parents.push(parent);
       }
     }
@@ -92,7 +99,10 @@ export async function lockInterfaceInstances(
   }
 
   async function cleanup(userId: string | null | undefined, cause: string, auditSource?: AuditSourceOptions): Promise<void> {
-    if (!parents.length) return;
+    await checkDuplicates();
+    // An empty historical parent can have its own name or restriction. Only remove
+    // parents that this operation emptied or provisioned.
+    if (!occupied.size) return;
     const removed: Parent[] = await mg.query(
       `WITH removed AS (
          DELETE FROM interface_instances p
@@ -101,7 +111,7 @@ export async function lockInterfaceInstances(
                              WHERE b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id)
           RETURNING p.*
        ) SELECT * FROM removed ORDER BY id`,
-      [tenantId, parents.map((parent) => parent.id)],
+      [tenantId, [...occupied]],
     );
     await writeAuditLogs(mg, removed.map((parent) => ({
       table: 'interface_instances', recordId: parent.id, action: 'delete',
@@ -116,7 +126,7 @@ export async function lockInterfaceInstances(
       .map((row) => ({ id: row.id, environment: row.environment }));
   }
 
-  return { resolve, cleanup, candidates, interfaceIds: allowed, sharing };
+  return { resolve, cleanup, checkDuplicates, candidates, interfaceIds: allowed, sharing };
 }
 
 export type InterfaceSharingIds = { sharedLegIds: readonly string[]; sharedConfigIds: readonly string[] };

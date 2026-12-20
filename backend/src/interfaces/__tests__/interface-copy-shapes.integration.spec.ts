@@ -9,7 +9,7 @@ import { InterfaceInstanceCommandsService } from '../../interface-bindings/inter
 import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { Location } from '../../locations/location.entity';
-import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
+import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { Tenant } from '../../tenants/tenant.entity';
 import { InterfacesController } from '../interfaces.controller';
 import { InterfacesService } from '../services';
@@ -192,6 +192,11 @@ async function twoFlowsOfOneAttachment() {
           (error: any) => error.getResponse().code === 'INTERFACE_INSTANCE_SELECTION_INVALID');
       }
       assert.equal(await count(), before, 'nothing written on a refused selection');
+      // Both survive an ordinary copy. A copy for A would remove the only remaining distinction.
+      await s.flow(a.id, 'prod', [[a.extract, source, relay]], { name: 'Restricted', company_ids: [s.A] });
+      await assert.rejects(underSavepoint(runner, () => s.crud.duplicate(a.id, s.tenantId, null,
+        { manager: s.manager, copyBindings: true, companyId: s.A })), (e: any) => e.getResponse().code === 'INTERFACE_INSTANCE_DUPLICATE_PATH');
+      assert.equal(await count(), before);
     }
   });
 }
@@ -246,7 +251,8 @@ async function statementsPerFlow() {
     {
       const statements = async (flows: number) => {
         const a = await s.intf(`Results ${flows}`, records, lab);
-        for (let i = 0; i < flows; i++) await s.flow(a.id, 'prod', [[a.direct, source, target]], { name: `Flow ${i}` });
+        for (let i = 0; i < flows; i++) await s.flow(a.id, 'prod',
+          [[a.direct, source, target, { integration_tool_application_id: await s.app(`Tool ${flows} ${i}`) }]], { name: `Flow ${i}` });
         const original = runner.query.bind(runner);
         let n = 0;
         const counted: Array<[string, (opts: object) => Promise<unknown>]> = [

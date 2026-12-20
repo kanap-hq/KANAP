@@ -1,3 +1,4 @@
+import { lockLinkPaths } from '../../interface-bindings/interface-duplicates';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { textSortKey } from '../../common/list-sort';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -848,6 +849,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
     const tenant = this.ensureTenantId(tenantId);
     const mg = opts?.manager ?? this.connRepo.manager;
     const cleanIds = Array.from(new Set((bindingIds || []).map((id) => String(id || '').trim().toLowerCase()).filter(Boolean)));
+    const verify = await lockLinkPaths(mg, tenant, cleanIds);
     // A PATCH locks the bindings of the same interface in id order. Take the keys
     // in that order before touching the connection, regardless of selection order.
     const bindings: { id: string; shared_config_id: string | null }[] = cleanIds.length ? await mg.query(
@@ -870,6 +872,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
        RETURNING id`,
       [tenant, connectionId, cleanIds],
     );
+    if (added.length) await verify();
     const created = added.length ? await readConnectionLinks(mg, tenant, { ids: added.map((link) => link.id) }) : [];
     await writeConnectionLinkEffects(mg, tenant, { created }, userId);
     return { linked: added.length, skipped: cleanIds.length - added.length };

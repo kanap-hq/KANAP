@@ -1,3 +1,4 @@
+import { lockConnectionPaths } from '../../interface-bindings/interface-duplicates';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
@@ -544,12 +545,14 @@ export class ConnectionsCrudService extends ConnectionsBaseService {
   private async deleteConnections(ids: string[], userId: string | null, opts?: ServiceOpts & { audit?: AuditSourceOptions }) {
     const manager = opts?.manager ?? this.connRepo.manager;
     const repo = this.getRepo(manager);
+    const check = await lockConnectionPaths(manager, ids.map((id) => id.toLowerCase()));
     // Take the whole selection before deleting any leg or cascading to interface
     // links, in the same order as an interface write that uses several connections.
     const existing = await repo.createQueryBuilder('c')
       .where('c.tenant_id = app_current_tenant() AND c.id = ANY(CAST(:ids AS uuid[]))', { ids })
       .orderBy('c.id', 'ASC').setLock('pessimistic_write').getMany();
     if (!existing.length) return [];
+    await check();
     const tenant_id = existing[0].tenant_id;
     const deleted = existing.map((row) => row.id);
     // Their network links go by cascade, those of shared configurations too: one entry each, under its interface or definition.

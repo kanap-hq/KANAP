@@ -3385,6 +3385,7 @@
         },
         "blockers": {
           "companiesOutOfScope": "The companies of an instance must be among the companies of the interface.",
+          "duplicatePath": "An instance already uses this path for the same companies in this environment. Specify a different job or endpoint for a parallel transfer.",
           "deploymentOutOfRule": "{{leg}}: the deployment {{deployment}} serves none of these companies ({{companies}}).",
           "bindingTaken": "{{binding}}: another instance of this environment already holds this leg.",
           "deploymentOutOfRuleUnnamed": "A deployment of this instance serves none of these companies ({{companies}}).",

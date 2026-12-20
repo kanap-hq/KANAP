@@ -90,6 +90,9 @@ async function reversedSelectionAndPatch() {
     const waiter = await race.open('reverse selection');
     const held = race.gate(writer, { match: sql.lockOn('interface_bindings'), when: 'after', label: 'A locked' });
     const patch = race.start(writer, async (manager) => {
+      // Take the same parent lock as the real PATCH before simulating a pause between rows.
+      await manager.query(`SELECT id FROM interfaces WHERE tenant_id = $1 AND id IN (
+        SELECT interface_id FROM interface_bindings WHERE tenant_id = $1 AND id = $2) FOR UPDATE`, [tenantId, a]);
       // Stop after the first row of the ordered set, before PATCH requests the second one.
       await manager.query('SELECT id FROM interface_bindings WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [tenantId, a]);
       return services(manager).bindings.update(a, { env_notes: 'Edited' }, tenantId, null, { manager });
@@ -134,6 +137,7 @@ async function reversedDeleteAndPatch() {
     const waiter = await race.open('reverse deletion');
     const held = race.gate(writer, { match: sql.lockOn('connections'), when: 'after', label: 'first connection locked' });
     const patch = race.start(writer, async (manager) => {
+      await manager.query('SELECT id FROM interfaces WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [tenantId, binding.interface_id]);
       await manager.query('SELECT id FROM connections WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [tenantId, ids[0]]);
       return services(manager).bindings.update(binding.id, { env_notes: 'Edited' }, tenantId, null, { manager });
     });

@@ -1,3 +1,4 @@
+import { duplicateAfter, duplicatePath, readDuplicateState } from '../interface-bindings/interface-duplicates';
 import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, HttpException, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
@@ -128,7 +129,7 @@ export class InterfaceFileLoadService {
     const audit = { ...opts.audit, sourceRef: opts.audit?.sourceRef ?? randomUUID() };
     const accepted = (report: InterfaceFileReport) => report.ok && (given ? given === fingerprint : !report.requires_confirmation);
     const report = await underSavepoint(mg, SAVEPOINT, (done) => !opts.dryRun && accepted(done), async () => {
-      const gaps = await this.compose(results, actor, mg, audit);
+      const gaps = await this.compose(results, actor, mg, audit, scope.interfaceIds);
       return interfaceFileReport(read, results, opts.dryRun, gaps, fingerprint);
     });
     if (opts.dryRun || accepted(report)) return report;
@@ -162,9 +163,11 @@ export class InterfaceFileLoadService {
    * The commands of the rows that create or update a record, kind after kind; a refused one becomes the error of
    * its row, a row whose record is not written (`new:` or `auto:` handle) refuses the rows that name it.
    */
-  private async compose(results: InterfaceFileRowResult[], actor: InterfaceUsageReader, mg: EntityManager, audit: AuditSourceOptions): Promise<InterfaceFileGap[]> {
+  private async compose(results: InterfaceFileRowResult[], actor: InterfaceUsageReader, mg: EntityManager, audit: AuditSourceOptions, locked: string[]): Promise<InterfaceFileGap[]> {
     const { tenantId, userId } = actor;
-    const opts = { manager: mg, audit };
+    // A file can swap two jobs or supply the distinguishing link on a later row.
+    const before = await readDuplicateState(mg, tenantId, locked);
+    const opts = { manager: mg, audit, duplicateBatch: true };
     const gaps: InterfaceFileGap[] = [];
     const ids = new Map<string, string>();
     const live = (type: string, outcome?: string) => results.filter((r) => r.type === type && !r.error && (outcome ? r.outcome === outcome : r.outcome !== 'unchanged'));
@@ -196,7 +199,7 @@ export class InterfaceFileLoadService {
     };
     /** A sharing command, previewed then applied on that preview; a change of a stored resource for every user (`forAll`) is a gap. */
     const shared = (r: InterfaceFileRowResult, command: Record<string, unknown>, forAll = false) => run(r, async () => {
-      const shown = await this.sharing.preview(command, actor, { manager: mg });
+      const shown = await this.sharing.preview(command, actor, opts);
       if (forAll && shown.requires_confirmation) {
         const { interface_count, interface_instance_count, environment_count } = shown.scope;
         gaps.push({ row: r.row, code: 'INTERFACE_FILE_SHARED_CHANGE', operation: String(command.operation), scope: { interface_count, interface_instance_count, environment_count } });
@@ -313,7 +316,16 @@ export class InterfaceFileLoadService {
       const owner = id(r, r.of?.owner);
       if (!owner) continue;
       if (r.of?.configuration) await shared(r, { operation: 'create_shared_link', shared_config_id: owner, connection_id: r.of.connection, ...body(r.values) }, !isNew(r.of.owner!));
-      else await run(r, () => this.bindings.createConnectionLink(owner, { connection_id: r.of?.connection, ...r.values }, tenantId, userId, { manager: mg }));
+      else await run(r, () => this.bindings.createConnectionLink(owner, { connection_id: r.of?.connection, ...r.values }, tenantId, userId, opts));
+    }
+    const createdIds = live('interface', 'create').map((r) => ids.get(r.handle!));
+    const collision = duplicateAfter(before, await readDuplicateState(mg, tenantId, uniq([...locked, ...createdIds])));
+    if (collision) {
+      const changed = written(results);
+      const stored = (handle?: string | null) => handle && (ids.get(handle) ?? handle);
+      const row = changed.find((r) => stored(r.of?.instance) === collision.id || stored(r.handle) === collision.id)
+        ?? changed.find((r) => stored(r.of?.interface) === collision.interface_id) ?? changed[0];
+      if (row) fail(row, duplicatePath);
     }
     return gaps;
   }

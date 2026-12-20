@@ -155,9 +155,8 @@ async function seriesAgainstLastLinkRemoval() {
 
 /**
  * 2. A series link against the removal of one of its bindings, in both orders, and with the series paused
- * after its links: the link stands with its binding, or neither. The series dates the interfaces of its
- * links last (their history), skipping an interface another write holds: the removal, waiting on the
- * binding the series holds, never waits for it in return.
+ * after its links: the link stands with its binding, or neither. The series serializes on the interface
+ * before taking binding locks, including while checking the final technical path.
  */
 async function seriesAgainstBindingRemoval() {
   await withRace('if04a-binding-removal', async (race) => {
@@ -170,7 +169,7 @@ async function seriesAgainstBindingRemoval() {
       if (round !== 'removal first') {
         const [linked, removed] = round === 'series first'
           ? await race2(race, `race 2, ${round}`, 'interfaces FOR UPDATE', series, removal)
-          : await race2(race, `race 2, ${round}`, 'interface_bindings FOR UPDATE', series, removal, linksWritten);
+          : await race2(race, `race 2, ${round}`, 'interfaces FOR UPDATE', series, removal, linksWritten);
         assertSucceeded(linked, 'the series');
         assertSucceeded(removed, 'the removal of the binding');
         assert.deepEqual([await linksOf(race, connection), await modeOf(race, connection)], [[w.b2], 'derived'], 'b1 gone with its link');
@@ -180,7 +179,7 @@ async function seriesAgainstBindingRemoval() {
             { entry: 'interface_instances:delete', n: 1 }],
         ], 'the link removed with its binding is recorded, and the instance left empty');
       } else {
-        const [removed, late] = await race2(race, `race 2, ${round}`, 'interface_bindings FOR KEY SHARE', removal, series);
+        const [removed, late] = await race2(race, `race 2, ${round}`, 'interfaces FOR UPDATE', removal, series);
         assertSucceeded(removed, 'the removal of the binding');
         assert.ok(!late.ok && httpStatus(late.error) === 404 && /Binding not found/.test((late.error as HttpException).message),
           `the series names a binding gone: 404, never a raw key error; ${describe(late)}`);
@@ -201,7 +200,7 @@ async function twoSeriesOnSharedBindings() {
     const [left, right] = await race.seedWith(async (r) => [
       await seedConnection(r, race.tenantId, 'Left', { risk_mode: 'manual' }), await seedConnection(r, race.tenantId, 'Right', { risk_mode: 'manual' }),
     ]);
-    const outcomes = await race2(race, 'race 3, two series', null, link(race, left, [w.b1, w.b2], w.ada), link(race, right, [w.b2, w.b1], w.bob));
+    const outcomes = await race2(race, 'race 3, two series', 'interfaces FOR UPDATE', link(race, left, [w.b1, w.b2], w.ada), link(race, right, [w.b2, w.b1], w.bob));
     outcomes.forEach((outcome, i) => assertSucceeded(outcome, `series ${i + 1}`));
     for (const connection of [left, right]) {
       assert.deepEqual([await linksOf(race, connection), await modeOf(race, connection)], [[w.b1, w.b2].sort(), 'derived']);

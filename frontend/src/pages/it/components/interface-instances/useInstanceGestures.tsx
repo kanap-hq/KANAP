@@ -178,6 +178,7 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
     // The window's title names the cell a binding command writes.
     if (PATH_BLOCKERS[code]) return t(`${base}.blockers.${PATH_BLOCKERS[code]}`);
     if (code === 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE') return t(`${base}.blockers.companiesOutOfScope`);
+    if (code === 'INTERFACE_INSTANCE_DUPLICATE_PATH') return t(`${base}.blockers.duplicatePath`);
     if (code === 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE') {
       // The deployment as the matrix names it; the server's label is not shown.
       const side = params.side === 'source' || params.side === 'target' ? params.side : null;

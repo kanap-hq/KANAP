@@ -18,6 +18,7 @@ import { readInterfaceExchanges } from '../../interfaces/interface-exchange-read
 import { InterfaceBindingSources1856640000000 } from '../../migrations/1856640000000-interface-binding-sources';
 import { reject, setTenant } from '../../migrations/__tests__/interface-instances.fixtures';
 import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
+import { interfaceInstanceCompaniesSql } from '../interface-instance-companies';
 import { InterfaceInstanceCommandsService } from '../interface-instance-commands.service';
 import { InterfaceSharingCommandsService } from '../interface-sharing-commands.service';
 
@@ -52,12 +53,68 @@ async function fixture(runner: QueryRunner) {
   const input = (job: string) => ({ interface_leg_id: flow.extract, source_instance_id: origin, target_instance_id: relay, env_job_name: job, ...endpoints });
   const load = (i: number) => ({ interface_leg_id: flow.load, source_instance_id: relay, target_instance_id: targets[i] });
   const step = (from: string, to: string) => ({ interface_leg_id: flow.transform, source_instance_id: from, target_instance_id: to });
-  return { tenantId, flow, settings, actor, manager, bindings, crud, service, opts, read, create, input, load, step, relay, alternate, targets, common };
+  return { source, hub, target, tenantId, flow, settings, actor, manager, bindings, crud, service, opts, read, create, input, load, step, relay, alternate, targets, common };
 }
 
 async function enableInTransaction(runner: QueryRunner) {
   assert.ok(runner.isTransactionActive);
   await runner.query('ALTER TABLE interface_bindings DROP CONSTRAINT uq_interface_binding_cell');
+}
+
+async function independentReleases(runner: QueryRunner) {
+  const { tenantId, flow, actor, service, opts, read, create, load, targets, common, source, hub, target, relay } = await fixture(runner);
+  const companies = targets.map(() => randomUUID());
+  const unrelated = randomUUID();
+  await runner.query(`INSERT INTO companies (tenant_id, id, name, country_iso, city)
+    SELECT $1, id, 'Site ' || n, 'FR', 'Lyon' FROM unnest($2::uuid[]) WITH ORDINALITY c(id,n)`, [tenantId, [...companies, unrelated]]);
+  await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id)
+    SELECT $1::uuid, app, company FROM unnest($2::uuid[]) app CROSS JOIN unnest($3::uuid[]) company
+    UNION ALL SELECT $1, $4, $5`, [tenantId, [source, target], companies, hub, unrelated]);
+  await runner.query(`INSERT INTO app_instance_companies (tenant_id, app_instance_id, application_id, company_id)
+    SELECT $1::uuid, unnest($2::uuid[]), $3::uuid, unnest($4::uuid[]) UNION ALL SELECT $1, $5, $6, $7`,
+  [tenantId, targets, target, companies, relay, hub, unrelated]);
+  await enableInTransaction(runner);
+  const input = { interface_leg_id: flow.extract, shared_config_id: common };
+  const outputs = targets.map((_, i) => ({ ...load(i), status: 'proposed' }));
+  const single = (await service.apply(create(input, ...outputs), actor, opts))!;
+  const [one] = (await read()).instances;
+  assert.deepEqual(one.effective_company_ids, [...companies].sort());
+  assert.deepEqual([one.provisional, one.usages.length, one.delivery_coverage?.length], [false, 5, 4]);
+  for (const d of one.delivery_coverage!) {
+    const targetId = one.usages.find((u) => u.id === d.output_binding_id)!.target_instance_id;
+    assert.deepEqual(d.effective_company_ids, [companies[targets.indexOf(targetId)]]);
+  }
+  const again = await service.preview(create(...[...outputs].reverse(), input), actor, opts);
+  assert.deepEqual(again.blockers.map((b) => b.code), ['INTERFACE_INSTANCE_DUPLICATE_PATH']);
+  await service.apply({ operation: 'delete_instance', interface_instance_id: single.id }, actor, opts);
+  for (const [i, output] of outputs.entries()) {
+    await service.apply(create({ ...input, status: i ? 'proposed' : 'active' }, output), actor, opts);
+  }
+  const many = (await read()).instances;
+  assert.equal(many.length, 4);
+  assert.equal(many.flatMap((p) => p.usages).length, 8);
+  assert.deepEqual(many.map((p) => p.computed_lifecycle).sort(), ['active', 'proposed', 'proposed', 'proposed']);
+  assert.ok(many.every((p) => p.delivery_coverage?.length === 1 && !p.provisional && p.usages.some((u) => u.shared_config_id === common)));
+  assert.deepEqual(many.flatMap((p) => p.effective_company_ids!).sort(), [...companies].sort());
+}
+
+async function duplicateChoices(runner: QueryRunner) {
+  const { actor, manager, service, opts, read, create, input, load } = await fixture(runner);
+  await enableInTransaction(runner);
+  const choices = (a: string, b: string) => ({ manager, occurrences: { sources: [pair(a, 'new:1'), pair(b, 'new:3')] } });
+  const first = create(input('A'), load(0), input('B'), load(1));
+  await service.apply(first, actor, choices('new:0', 'new:2'));
+  const check = async (command: object, options: typeof opts | ReturnType<typeof choices>) =>
+    assert.deepEqual((await service.preview(command, actor, options)).blockers.map((b) => b.code), ['INTERFACE_INSTANCE_DUPLICATE_PATH']);
+  await check(create(input('B'), load(1), input('A'), load(0)), choices('new:0', 'new:2'));
+  await check(first, opts);
+  const swapped = (await service.apply(first, actor, choices('new:2', 'new:0')))!;
+  assert.equal((await read()).instances.length, 2);
+  const ids = swapped.usages.map((b) => b.id);
+  const job = (name: string) => swapped.usages.find((b) => b.env_job_name === name)!.id;
+  const output = (i: number) => swapped.usages.find((b) => b.target_instance_id === load(i).target_instance_id)!.id;
+  await check({ operation: 'update_binding', interface_binding_id: ids[0], env_notes: 'Changed' },
+    { manager, occurrences: { sources: [pair(job('A'), output(0)), pair(job('B'), output(1))] } });
 }
 
 async function fanOut(runner: QueryRunner) {
@@ -234,27 +291,43 @@ async function relays(runner: QueryRunner) {
 }
 
 async function unresolved(runner: QueryRunner) {
-  const { actor, manager, service, opts, read, create, input, load } = await fixture(runner);
+  const { actor, manager, service, opts, read, create, input, load, tenantId, source, target, flow } = await fixture(runner);
   await enableInTransaction(runner);
+  const [{ id: site }] = await runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city)
+    VALUES ($1, 'Shared', 'FR', 'Lyon') RETURNING id`, [tenantId]);
+  await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id)
+    SELECT $1, unnest($2::uuid[]), $3`, [tenantId, [source, target], site]);
   const path = (await service.apply(create(input('A'), load(1), input('B')), actor, opts))!;
+  const check = async (instance: { provisional?: boolean; effective_company_ids?: string[] }, provisional: boolean) => {
+    const expected = { provisional, effective_company_ids: provisional ? [] : [site] };
+    const [scope] = await runner.query(`SELECT provisional, effective_company_ids FROM
+      (${interfaceInstanceCompaniesSql('$1', '$2')}) c WHERE c.interface_instance_id = $3`, [tenantId, [flow.id], path.id]);
+    assert.deepEqual(scope, expected);
+    assert.deepEqual({ provisional: instance.provisional, effective_company_ids: instance.effective_company_ids }, expected);
+  };
   const [first] = (await read()).instances;
+  await check(first, true);
   assert.equal(first.branches.length, 1);
   assert.equal(first.branches[0].input_binding_id, null);
   const output = first.branches[0].output_binding_id!;
   const [a, b] = first.usages.filter((u) => u.leg_type === 'extract');
   await service.apply({ operation: 'delete_binding', interface_binding_id: a.id }, actor, opts);
   const [second] = (await read()).instances;
+  await check(second, true);
   assert.equal(second.branches[0].input_binding_id, null);
   const change = { operation: 'update_instance', interface_instance_id: path.id };
   await assert.rejects(service.apply(change, actor, { manager }), ConflictException);
   await service.apply(change, actor, { manager, occurrences: { sources: [pair(b.id, output)] } });
   const [last] = (await read()).instances;
+  await check(last, false);
   assert.equal(last.branches[0].input_binding_id, b.id);
   assert.equal(last.continuity, 'continuous');
 }
 
 assertThrowawayDatabase('occurrences');
 void runSpecs('Interface occurrences', [
+  ['C02 and C03: one release and four autonomous releases', () => inRolledBackTransaction(independentReleases)],
+  ['C09: compare pairings across a permutation and a later edit', () => inRolledBackTransaction(duplicateChoices)],
   ['C02: four deliveries of one output', () => inRolledBackTransaction(fanOut)],
   ['C09: explicit independent pairs', () => inRolledBackTransaction(independent)],
   ['one relay choice per delivery, local and transferred', () => inRolledBackTransaction(relays)],

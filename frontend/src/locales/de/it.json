@@ -3385,6 +3385,7 @@
         },
         "blockers": {
           "companiesOutOfScope": "Die Unternehmen einer Instanz müssen zu den Unternehmen der Schnittstelle gehören.",
+          "duplicatePath": "Eine Instanz verwendet diesen Pfad bereits für dieselben Unternehmen in dieser Umgebung. Geben Sie für eine parallele Übertragung einen anderen Job oder eine andere Adresse an.",
           "deploymentOutOfRule": "{{leg}}: Die Bereitstellung {{deployment}} bedient keines dieser Unternehmen ({{companies}}).",
           "bindingTaken": "{{binding}}: Eine andere Instanz dieser Umgebung belegt diesen Abschnitt bereits.",
           "deploymentOutOfRuleUnnamed": "Eine Bereitstellung dieser Instanz bedient keines dieser Unternehmen ({{companies}}).",

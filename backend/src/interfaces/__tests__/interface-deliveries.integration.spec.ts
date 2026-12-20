@@ -4,6 +4,9 @@ import 'reflect-metadata';
 import { ConflictException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { QueryRunner } from 'typeorm';
+import { interfaceInstanceCompaniesSql } from '../../interface-bindings/interface-instance-companies';
+import { readRuleWorld, worldInterfaceCompanies } from '../../interface-bindings/binding-rule';
+import { InterfaceDeliveryCompanies1856650000000 } from '../../migrations/1856650000000-interface-delivery-companies';
 import { initializeInterfaceRoutes } from '../../common/interface-route-backfill';
 import { reject } from '../../migrations/__tests__/interface-instances.fixtures';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
@@ -60,6 +63,48 @@ async function mixed(runner: QueryRunner) {
     [tenantId, id]);
   await confirm();
   const read = reader(runner, tenantId);
+  await runner.query('SAVEPOINT coverage');
+  const [a, b, c, unrelated] = Array.from({ length: 4 }, () => randomUUID());
+  await runner.query(`INSERT INTO companies (tenant_id, id, name, country_iso, city)
+    SELECT $1, id, 'Site ' || n, 'FR', 'Lyon' FROM unnest($2::uuid[]) WITH ORDINALITY t(id,n)`,
+  [tenantId, [a, b, c, unrelated]]);
+  await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id)
+    SELECT $1, unnest($2::uuid[]), unnest($3::uuid[])`,
+  [tenantId, [ad, hr, access, hr, access, training, hr, time, relay], [a, a, a, b, b, b, c, c, unrelated]]);
+  const coverage = async () => {
+    const [instance] = (await read(id)).instances;
+    const [row] = await runner.query(`SELECT effective_company_ids, provisional, out_of_rule, restriction
+      FROM (${interfaceInstanceCompaniesSql('$1', '$2')}) c WHERE c.interface_instance_id = $3`, [tenantId, [id], parent]);
+    assert.deepEqual(row, { effective_company_ids: instance.effective_company_ids, provisional: instance.provisional,
+      out_of_rule: instance.out_of_rule, restriction: instance.restriction });
+    return new Map(instance.delivery_coverage!.map((d) => [d.output_leg_id, [d.effective_company_ids, d.provisional]]));
+  };
+  const expected = new Map([[badge, [[a], false]], [course, [[b], false]], [direct, [[c], false]]]);
+  assert.deepEqual(await coverage(), expected);
+  await new InterfaceDeliveryCompanies1856650000000().up(runner);
+  assert.deepEqual(await coverage(), expected);
+  const scope = async (tenant: string) => (await runner.query(
+    'SELECT interface_effective_company_ids($1,$2) AS ids', [tenant, id]))[0].ids;
+  assert.deepEqual(await scope(randomUUID()), []);
+  assert.deepEqual(await scope(tenantId), [a, b, c].sort());
+  const world = await readRuleWorld(runner.manager, tenantId, [id]);
+  assert.deepEqual(worldInterfaceCompanies(world, world.interfaces.get(id)!).sort(), [a, b, c].sort());
+  await runner.query(`INSERT INTO app_instance_companies (tenant_id, app_instance_id, application_id, company_id)
+    VALUES ($1,$2,$3,$4)`, [tenantId, endpoints.get(access), access, b]);
+  assert.deepEqual((await coverage()).get(badge), [[], true], 'disjoint without an explicit relationship');
+  await runner.query(`INSERT INTO interface_companies (tenant_id, interface_id, company_id)
+    SELECT $1, $2, unnest($3::uuid[])`, [tenantId, id, [a, b]]);
+  assert.deepEqual(await scope(tenantId), [a, b].sort());
+  assert.deepEqual((await coverage()).get(badge), [[a, b].sort(), false]);
+  await runner.query(`INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id)
+    VALUES ($1,$2,$3)`, [tenantId, parent, b]);
+  const limited = await coverage();
+  assert.deepEqual(limited.get(course), [[b], false]);
+  assert.deepEqual(limited.get(badge), [[], true]);
+  assert.deepEqual(limited.get(direct), [[], true]);
+  await runner.query('UPDATE interface_legs SET sources_confirmed = false WHERE tenant_id = $1 AND id = $2', [tenantId, course]);
+  assert.equal((await coverage()).get(course)![1], true);
+  await runner.query('ROLLBACK TO SAVEPOINT coverage');
   const flow = await read(id);
   const delivery = (f: typeof flow, output: string) => f.deliveries.find((row) => row.output_leg_id === output)!;
   assert.equal(flow.deliveries.length, 3);

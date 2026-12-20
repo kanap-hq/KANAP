@@ -602,6 +602,34 @@ the extended schema while the new combinations remain disabled. The migration
 refuses a downgrade that would discard choices. Restore a pre-upgrade backup
 for a full rollback.
 
+### Company coverage and duplicate interface instances
+
+Migration `1856650000000` replaces a calculation that could see only the two
+header applications. `interface_delivery_ends` reads each output and its
+required business inputs under the caller's policies. It uses the original
+two applications for an untouched historical route. The effective companies
+of the interface combine the scopes of the outputs unless the interface has
+an explicit restriction. Each output contributes the companies common to
+its applications, falling back to their union when they have none in common.
+
+The instance reader resolves the business deployments separately for each
+output usage. A shared deployment serves the companies of its application.
+Relay deployments contribute no companies. The interface and instance
+restrictions narrow the result. A disjoint exchange with several inputs or
+destinations needs an explicit scope covering both sides. A missing deployment
+or an unresolved input leaves the delivery provisional. Simple routes keep
+the historical coverage rule. The selection SQL and the batch reader are
+tested together. Only the internal reader returns the per-delivery breakdown.
+
+Writers lock the interfaces in id order before comparing the complete paths
+in each environment and company scope. The comparison pairs usages one to
+one, including the selected upstream usages and effective technical values.
+The file and series commands check their final state within the savepoint.
+A collision aborts the change. Existing incomplete instances and their
+restrictions remain separate. The migration changes only read functions.
+The previous binary can run while the public cell constraint stays in place.
+
+
 ### Business References
 A record's reference (`T-12`, `BL-4`, `SUP-3`) is a number per tenant, allocated in `item_sequences` (one row per tenant and type, `INSERT … ON CONFLICT … DO UPDATE … RETURNING`); the check `item_sequences_entity_type_check` lists the types, and a migration that adds one copies the list from the database. The prefix is never stored: the screens, the API and the search index (`ref_prefix`, `ref_number`, and the reference at weight A of the vector) add it.
 - Allocated by the application (`common/item-number.service.ts`): tasks, requests, projects, documents, applications, budget lines, incidents, contributors, technologies.

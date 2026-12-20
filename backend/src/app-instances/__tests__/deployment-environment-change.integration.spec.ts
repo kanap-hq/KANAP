@@ -182,7 +182,7 @@ async function publicNewForms() {
       const hubTest = await s.deploy(d.hub, 'test'), labTest = await s.deploy(d.lab, 'test');
       await s.flow(d.id, 'test', [d.load, hubTest, labTest]);
       await refused(runner, s.tenantId, () => s.move(dHub, 'test'), 409, code);
-      await s.flow(d.id, 'test', [d.load, hubTest, labTest]);
+      await s.flow(d.id, 'test', [d.load, hubTest, await s.deploy(d.lab, 'test', 'Other')]);
       await refused(runner, s.tenantId, () => s.move(dHub, 'test'), 409, code);
     }
     // The same step, while its flow or the destination's flow is named or restricted to companies.

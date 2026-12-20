@@ -1,0 +1,168 @@
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import type { EntityManager } from 'typeorm';
+import { groupBy } from '../interfaces/interface-deliveries';
+import { effectiveBindingValue, effectiveLegValue, sharedConfigJoin, sharedLegJoin } from '../interfaces/interface-usage-read';
+import { readBindingSources, type BindingSource } from './interface-delivery-paths';
+import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
+
+export const duplicatePath = {
+  code: 'INTERFACE_INSTANCE_DUPLICATE_PATH',
+  message: 'An instance already uses this path for the same companies in this environment. Specify a different job or endpoint for a parallel transfer.',
+  params: {},
+};
+
+type Parent = { id: string; interface_id: string; environment: string; company_ids: string[] };
+type Usage = Record<string, unknown> & {
+  id: string; interface_instance_id: string; interface_leg_id: string; source_instance_id: string; target_instance_id: string;
+};
+type Leg = { id: string; job_name: string | null; data_format: string | null };
+type Link = { id: string; interface_binding_id: string | null; shared_config_id: string | null; connection_id: string };
+type State = { parents: Parent[]; usages: Usage[]; legs: Leg[]; links: Link[]; choices: BindingSource[] };
+const fields = ['env_job_name', 'source_endpoint', 'target_endpoint', 'trigger_details',
+  'authentication_mode', 'integration_tool_application_id'] as const;
+
+/** The caller holds the interface locks. Read even peers outside the current filter, in batches.
+ * Values on the technical owner and the definition are kept separate for edits to inherited jobs. */
+export async function readDuplicateState(mg: EntityManager, tenant: string, ids: string[], namedConfigs: string[] = []): Promise<State> {
+  const read = <T>(sql: string) => mg.query<T[]>(sql, [tenant, ids]);
+  const parents = await read<Parent>(`SELECT p.id, p.interface_id, p.environment, ${interfaceInstanceRestrictionSql('p')} AS company_ids
+    FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = ANY($2::uuid[]) ORDER BY p.id`);
+  const legs = await read<Leg>(`SELECT l.id, ${effectiveLegValue('job_name')} AS job_name, ${effectiveLegValue('data_format')} AS data_format
+    FROM interface_legs l ${sharedLegJoin} WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[]) ORDER BY l.id`);
+  const usages = await read<Usage>(`SELECT b.id, b.interface_instance_id, b.interface_leg_id, b.source_instance_id, b.target_instance_id,
+      b.shared_config_id, ${fields.map((f) => effectiveBindingValue(f) + ' AS ' + f).join(', ')}
+    FROM interface_bindings b ${sharedConfigJoin} WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[]) ORDER BY b.id`);
+  const links = await mg.query<Link[]>(`SELECT id, interface_binding_id, shared_config_id, connection_id FROM interface_connection_links
+    WHERE tenant_id = $1 AND (interface_binding_id = ANY($2::uuid[]) OR shared_config_id = ANY($3::uuid[])) ORDER BY id`,
+  [tenant, usages.map((b) => b.id), [...namedConfigs, ...usages.map((b) => b.shared_config_id).filter(Boolean)]]);
+  return { parents, legs, usages, links, choices: await readBindingSources(mg, tenant, ids) };
+}
+
+const value = (field: unknown) => typeof field === 'string' ? field.trim() : '';
+function identities(state: State, previous?: State | null) {
+  const old = new Map(previous?.usages.map((b) => [b.id, b]));
+  const legs = new Map(state.legs.map((l) => [l.id, l]));
+  const usages = groupBy(state.usages, (b) => b.interface_instance_id);
+  const links = groupBy(state.links, (l) => l.shared_config_id ?? l.interface_binding_id!);
+  const choices = groupBy(state.choices, (c) => c.output_binding_id);
+  return state.parents.map((p) => {
+    const rows = usages.get(p.id) ?? [];
+    const byLeg = groupBy(rows, (b) => b.interface_leg_id);
+    const cells = rows.map((b) => {
+      const leg = legs.get(b.interface_leg_id);
+      const connections = links.get(value(b.shared_config_id) || b.id) ?? [];
+      const job = value(b.env_job_name) || value(leg?.job_name);
+      // A new private usage with a blank override cannot distinguish itself by
+      // leaving out a job. A shared selection explicitly chooses its inherited job.
+      const prior = old.get(b.id);
+      const omitted = !b.shared_config_id && !value(b.env_job_name) && (!prior || !!value(prior.env_job_name));
+      return {
+        id: b.id, key: [b.interface_leg_id, b.source_instance_id, b.target_instance_id].join('/'),
+        omitted, values: [job, value(leg?.data_format),
+          ...fields.slice(1).map((f) => value(b[f])), connections.map((c) => c.connection_id).sort().join(',')],
+        // An explicitly selected sole candidate has the same effect as the automatic choice.
+        sources: (choices.get(b.id) ?? []).filter((c) => (byLeg.get(c.upstream_leg_id)?.length ?? 0) > 1)
+          .map(({ upstream_leg_id, upstream_binding_id }) => ({ upstream_leg_id, upstream_binding_id }))
+          .sort((a, b) => a.upstream_leg_id.localeCompare(b.upstream_leg_id)),
+      };
+    });
+    const key = JSON.stringify([p.interface_id, p.environment, [...p.company_ids].sort(), cells.map((b) => b.key).sort()]);
+    return { parent: p, key, cells };
+  });
+}
+type Identity = ReturnType<typeof identities>[number];
+
+/** One bijection for all occurrences and all edges. Two individually compatible deliveries
+ * cannot independently claim the same upstream occurrence. Unknowns prove no distinction. */
+function matches(next: Identity, peer: Identity, bothChanged: boolean, historical = false) {
+  const candidates = groupBy(peer.cells, (row) => row.key);
+  const pairs = next.cells.map((row) => ({
+    row, options: candidates.get(row.key)!.filter((other) =>
+      row.values.every((v, i) => !v || (bothChanged && !other.values[i]) || v === other.values[i]
+        || (i === 0 && !historical && (row.omitted || (bothChanged && other.omitted))))),
+  })).sort((a, b) => a.options.length - b.options.length);
+  const assigned = new Map<string, string>();
+  const taken = new Set<string>();
+  const compatible = (a: Identity['cells'][number], b: Identity['cells'][number]) => a.sources.every((source) => {
+    const target = b.sources.find((c) => c.upstream_leg_id === source.upstream_leg_id);
+    if (!source.upstream_binding_id || !target?.upstream_binding_id) return true;
+    const mapped = assigned.get(source.upstream_binding_id);
+    return mapped ? mapped === target.upstream_binding_id : !taken.has(target.upstream_binding_id);
+  });
+  const consistent = () => pairs.every(({ row, options }) => {
+    const id = assigned.get(row.id);
+    return !id || !row.sources.length || compatible(row, options.find((opt) => opt.id === id)!);
+  });
+  function match(i: number): boolean {
+    if (i === pairs.length) return true;
+    const { row, options } = pairs[i];
+    for (const other of options) {
+      if (taken.has(other.id)) continue;
+      assigned.set(row.id, other.id);
+      taken.add(other.id);
+      if (consistent() && match(i + 1)) return true;
+      taken.delete(other.id);
+      assigned.delete(row.id);
+    }
+    return false;
+  }
+  return match(0);
+}
+
+/** Only an actual change to a technical identity can introduce a collision. Unrelated
+ * edits and incomplete historical parents stay possible, with no automatic merging. */
+export function duplicateAfter(before: State | null, after: State) {
+  const previous = new Map(before && identities(before, before).map((p) => [p.parent.id, p]));
+  const groups = groupBy(identities(after, before).filter((p) => p.cells.length), (p) => p.key);
+  for (const peers of groups.values()) {
+    if (peers.length < 2) continue;
+    const changed = new Set(peers.filter((p) => JSON.stringify(previous.get(p.parent.id)) !== JSON.stringify(p)));
+    for (const path of changed) {
+      for (const peer of peers) {
+        if (path === peer || !matches(path, peer, changed.has(peer))) continue;
+        const old = previous.get(path.parent.id), other = previous.get(peer.parent.id);
+        // Keep pre-existing identical pairs when a common change affects both.
+        if (old && other && old.key === other.key && matches(old, other, false, true) && matches(other, old, false, true)) continue;
+        return path.parent;
+      }
+    }
+  }
+  return null;
+}
+
+export async function assertDistinctInstances(mg: EntityManager, tenant: string, ids: string[], before: State | null = null) {
+  if (ids.length && duplicateAfter(before, await readDuplicateState(mg, tenant, ids))) throw new BadRequestException(duplicatePath);
+}
+
+/** Private network edits also change the technical path. Lock the parents before the
+ * bindings and connections, in the same order as instance and sharing commands. */
+export async function lockLinkPaths(mg: EntityManager, tenant: string, bindings: string[]) {
+  const rows = await mg.query<Array<{ id: string }>>(`
+    SELECT id FROM interfaces WHERE tenant_id = $1 AND id IN (
+      SELECT interface_id FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[])
+    ) ORDER BY id FOR UPDATE`, [tenant, bindings]);
+  const ids = rows.map((r) => r.id);
+  const before = await readDuplicateState(mg, tenant, ids);
+  return () => assertDistinctInstances(mg, tenant, ids, before);
+}
+
+/** Deleting a connection can erase the last distinction between two paths. A
+ * concurrent link may expand the selection while we wait for the connection. */
+export async function lockConnectionPaths(mg: EntityManager, connections: string[]) {
+  const scope = (lock: boolean) => mg.query<Array<{ id: string; tenant_id: string }>>(`
+    SELECT id, tenant_id FROM interfaces WHERE tenant_id = app_current_tenant() AND id IN (
+      SELECT b.interface_id FROM interface_bindings b
+       WHERE b.tenant_id = app_current_tenant() AND EXISTS (
+         SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = b.tenant_id AND l.connection_id = ANY($1::uuid[])
+           AND (l.interface_binding_id = b.id OR l.shared_config_id = b.shared_config_id))
+    ) ORDER BY id ${lock ? 'FOR UPDATE' : ''}`, [connections]);
+  const ids = new Set((await scope(true)).map((r) => r.id));
+  return async () => {
+    const current = await scope(false);
+    if (current.some((r) => !ids.has(r.id))) throw new ConflictException({ code: 'retry', message: 'The links changed. Try again.' });
+    if (!current.length) return;
+    const before = await readDuplicateState(mg, current[0].tenant_id, current.map((r) => r.id));
+    const links = before.links.filter((l) => !connections.includes(l.connection_id));
+    if (duplicateAfter(before, { ...before, links })) throw new BadRequestException(duplicatePath);
+  };
+}

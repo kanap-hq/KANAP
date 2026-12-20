@@ -174,7 +174,7 @@ async function statusOnAttachment() {
     const source = await s.deploy(records), relay = await s.deploy(hub);
     {
       const north = await s.flow('prod', [a.extract, source, relay, { status: 'active' }]);
-      const south = await s.flow('prod', [a.extract, source, relay, { status: 'proposed', source_endpoint: 'sftp://south' }]);
+      const south = await s.flow('prod', [a.extract, source, relay, { status: 'proposed', source_endpoint: 'sftp://south' }], [a.load, relay, await s.deploy(lab)]);
       await runner.query(`UPDATE interface_instances SET lifecycle = 'proposed' WHERE id = $1`, [south.id]);
       const done = await s.apply({ operation: 'promote_leg', interface_leg_id: a.extract, binding_ids: [north.bindings[0]] });
       const config = s.created(done, 'interface_shared_configs');
@@ -219,6 +219,16 @@ async function firstSharedBinding() {
     assert.equal(seen.requires_confirmation, true, 'a QA flow on production deployments');
     await refused(runner, s.tenantId, () => run(create(a.id, shared)), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
     const path = await run(create(a.id, shared), seen.fingerprint);
+    const code = 'INTERFACE_INSTANCE_DUPLICATE_PATH';
+    await refused(runner, s.tenantId, () => run({ ...create(a.id, shared), environment: 'prod' }), code);
+    const parallel = await s.flow('prod', [a.extract, source, relay, { env_job_name: 'Parallel' }]);
+    for (const command of [
+      { operation: 'attach_binding', interface_binding_id: parallel.bindings[0], shared_config_id: config },
+      { operation: 'update_shared_config', shared_config_id: config, env_job_name: 'Parallel' },
+    ]) {
+      assert.deepEqual((await s.preview(command)).blockers.map((b) => b.code), [code]);
+      await refused(runner, s.tenantId, () => s.confirmed(command), code);
+    }
     const cell = await s.binding(path!.usages[0].id);
     assert.deepEqual([cell.shared_config_id, cell.status, cell.source_instance_id, cell.target_instance_id], [config, 'active', source, relay]);
     assert.equal(path!.usages[0].status, 'active', 'the status is the configuration\'s');
@@ -317,7 +327,7 @@ async function deletions() {
     assert.equal(seen.requires_confirmation, true, 'a deletion is always confirmed');
     await refused(runner, s.tenantId, () => s.apply(drop, undefined, undefined, s.admin), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
     {
-      const south = await s.flow('prod', [a.extract, source, relay]);
+      const south = await s.flow('prod', [a.extract, source, relay], [a.load, relay, await s.deploy(lab)]);
       await s.confirmed({ operation: 'attach_binding', interface_binding_id: south.bindings[0], shared_config_id: spare });
       await refused(runner, s.tenantId, () => s.apply(drop, seen.fingerprint, undefined, s.admin), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
     }
@@ -501,7 +511,7 @@ async function promoteBinding() {
     const values = { source_endpoint: 'sftp://in', target_endpoint: 'sftp://out', status: 'proposed', env_job_name: 'Night',
       env_notes: 'Encrypted', trigger_details: 'Daily', monitoring_url: 'https://monitor.example', integration_tool_application_id: hub };
     const north = await s.flow('prod', [a.extract, from, to, values]);
-    const south = await s.flow('prod', [a.extract, from, to]);
+    const south = await s.flow('prod', [a.extract, from, to, { env_job_name: 'Day' }]);
     const id = north.bindings[0];
     const command = { operation: 'promote_binding', interface_binding_id: id };
     await refused(runner, s.tenantId, () => s.apply(command), 'INTERFACE_SHARING_LEG_PRIVATE');

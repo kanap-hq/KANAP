@@ -1816,7 +1816,7 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
 };
 
 /** Why the interface commands refused an approval, by kind of their coded refusals (`ai-interface-change.ts`). */
-export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'application' | 'taken' | 'companies' | 'shared' | 'moved'
+export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'application' | 'taken' | 'duplicate_path' | 'companies' | 'shared' | 'moved'
   | 'leg_shared' | 'leg_private' | 'leg_type' | 'sharing_application' | 'sharing_middleware' | 'middleware_unknown' | 'cell_middleware'
   | 'cell_application' | 'binding_shared' | 'other_definition' | 'configuration_application' | 'leg_gone' | 'shared_leg_gone' | 'shared_config_gone'
   | 'binding_gone' | 'binding_private' | 'shared_leg_in_use' | 'application_gone' | 'catalog_value_retired' | 'shared_leg_taken'
@@ -2031,6 +2031,12 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
   application: {
     en: 'A deployment no longer belongs to the application of its end.', fr: "Un déploiement n'appartient plus à l'application de son extrémité.",
     de: 'Eine Bereitstellung gehört nicht mehr zur Anwendung ihres Endpunkts.', es: 'Un despliegue ya no pertenece a la aplicación de su extremo.',
+  },
+  duplicate_path: {
+    en: 'An instance already uses this path for the same companies in this environment.',
+    fr: 'Une instance utilise déjà ce trajet pour les mêmes sociétés dans cet environnement.',
+    de: 'Eine Instanz verwendet diesen Weg bereits für dieselben Unternehmen in dieser Umgebung.',
+    es: 'Una instancia ya utiliza esta ruta para las mismas empresas en este entorno.',
   },
   taken: {
     en: 'A leg already has a binding in this environment.', fr: 'Un tronçon a déjà une liaison dans cet environnement.',
@@ -2275,11 +2281,11 @@ export function interfaceChangeCardText(language: AiWriteLanguage, card: Interfa
     orphanInstancesText(language, card.orphans), ...notes].filter(Boolean).join('\n\n');
 }
 
-/** The instances left without a binding that the write removes with the change (the commands' cleanup), by title. */
+/** Empty instances preserved by the write, by title. */
 export function orphanInstancesText(language: AiWriteLanguage, titles: string[]): string | null {
   if (!titles.length) return null;
-  const label = { en: 'Instances without a binding, removed with this change', fr: 'Instances sans liaison, retirées avec cette modification',
-    de: 'Instanzen ohne Bindung, die mit dieser Änderung entfernt werden', es: 'Instancias sin enlace, retiradas con este cambio' }[language];
+  const label = { en: 'Instances kept without a binding', fr: 'Instances conservées sans liaison',
+    de: 'Beibehaltene Instanzen ohne Bindung', es: 'Instancias conservadas sin enlace' }[language];
   return `${label}${listColon(language)} ${titles.map(escapeMarkdownLabel).join(', ')}`;
 }
 

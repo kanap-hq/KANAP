@@ -807,7 +807,7 @@ async function lockRemovalScope(
   );
   const deployments = new Set(rows.map((row) => row.id));
   if (deploymentId && !deployments.has(deploymentId)) changedScope();
-  const parents = await lockInterfaceInstances(mg, tenantId, interfaceIds, { lockLinks });
+  const parents = await lockInterfaceInstances(mg, tenantId, interfaceIds, { lockLinks, checkDuplicates: true });
   if (interfaceIds.join() !== (await readIds()).join()) changedScope();
   if (interfaceIds.length) {
     const current = await readInterfaceWriteScope(mg, tenantId, interfaceIds);

@@ -1,3 +1,4 @@
+import { lockLinkPaths } from './interface-duplicates';
 import { assertSingleOccurrences } from '../interfaces/interface-legacy-route';
 import { BadRequestException, ConflictException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
@@ -433,7 +434,7 @@ export class InterfaceBindingsService {
     if (!tenantId) throw new BadRequestException('Tenant context is required');
 
     const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, mg);
-    const { existing } = await this.lockExisting(mg, bindingId, payload);
+    const { existing, parents } = await this.lockExisting(mg, bindingId, payload);
     if (existing.tenant_id !== tenantId) throw new NotFoundException('Binding not found');
     checkEnvironment(payload, existing.environment);
     // A shared binding takes its values from its configuration: only a PATCH that changes nothing goes on.
@@ -508,6 +509,7 @@ export class InterfaceBindingsService {
     if (Object.entries(before).every(([key, value]) => existing[key as keyof InterfaceBinding] === value)) return bindingResponse(existing);
     existing.updated_at = new Date();
     const saved = await repo.save(existing);
+    await parents.checkDuplicates();
     await this.audit.log(
       { table: 'interface_bindings', recordId: saved.id, action: 'update', before, after: saved, userId, ...opts?.audit },
       { manager: mg },
@@ -616,7 +618,7 @@ export class InterfaceBindingsService {
     body: any,
     tenantId: string,
     userId: string | null,
-    opts?: { manager?: EntityManager },
+    opts?: { manager?: EntityManager; duplicateBatch?: boolean },
   ) {
     if (!tenantId) throw new BadRequestException('Tenant context is required');
     if (!body || typeof body !== 'object') throw new BadRequestException('Body is required');
@@ -624,6 +626,7 @@ export class InterfaceBindingsService {
     if (!connectionId) throw new BadRequestException('connection_id is required');
 
     const mg = opts?.manager ?? this.repo.manager;
+    const verify = opts?.duplicateBatch ? null : await lockLinkPaths(mg, tenantId, [bindingId]);
     const binding = await this.getRepo(mg).findOne({
       where: { tenant_id: tenantId, id: bindingId }, lock: { mode: 'for_key_share' },
     });
@@ -664,6 +667,7 @@ export class InterfaceBindingsService {
       notes,
     });
     const saved = await linkRepo.save(link);
+    await verify?.();
     await this.audit.logMany(connectionLinkEntries(await readConnectionLinks(mg, tenantId, { ids: [saved.id] }), 'create', userId), { manager: mg });
 
     // Auto-switch to derived risk when the first link is created and the
@@ -703,6 +707,7 @@ export class InterfaceBindingsService {
     if (!link) throw new NotFoundException('Link not found');
     const connectionId = link.connection_id;
     const tenantId = link.tenant_id;
+    const verify = await lockLinkPaths(mg, tenantId, [bindingId]);
     // Keep the connection before its links in the same order as guided removals.
     const connRepo = mg.getRepository(Connection);
     const conn = await connRepo.findOne({
@@ -711,6 +716,7 @@ export class InterfaceBindingsService {
     const record = await readConnectionLinks(mg, tenantId, { ids: [linkId] });
     const removed = await linkRepo.delete({ tenant_id: tenantId, id: linkId, interface_binding_id: bindingId, connection_id: connectionId });
     if (!removed.affected) throw new NotFoundException('Link not found');
+    await verify();
     await this.audit.logMany(connectionLinkEntries(record, 'delete', userId), { manager: mg });
     if (conn?.risk_mode === 'derived' && !await linkRepo.existsBy({ tenant_id: tenantId, connection_id: connectionId })) {
       const before = { ...conn };
