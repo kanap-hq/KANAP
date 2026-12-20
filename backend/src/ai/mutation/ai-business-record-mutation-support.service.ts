@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
+import { AiPolicyService } from '../ai-policy.service';
 import { PRODUCT_NAME } from '../../config/product';
 import { ApplicationsService } from '../../applications/services/applications.service';
 import { readApplicationAudience } from '../../applications/services/applications-owners.service';
@@ -90,7 +91,7 @@ import {
   writeActionText,
 } from '../ai-write-texts';
 import { BUDGET_LINE_BULK_FIELD_LABELS, BUDGET_LINE_VALUE_WORDS } from '../ai-bulk-edit-texts';
-import { analyticsDimensionChoiceText } from '../ai-analytics-dimensions-context';
+import { analyticsDimensionChoiceText, readAnalyticsChoices } from '../ai-analytics-dimensions-context';
 import { loadLinkedValuesCatalog } from '../../analytics/linked-values';
 import { linkedTargetKey, planLinkedFill, type LinkedFillOptions } from '../../spend/item-linked-fill';
 
@@ -802,6 +803,7 @@ export class AiBusinessRecordMutationSupportService {
     private readonly technologies: TechnologiesService,
     private readonly technologyCatalog: TechnologyCatalogService,
     @Optional() private readonly operatingSystems?: OperatingSystemService,
+    @Optional() private readonly policy?: AiPolicyService,
   ) {}
 
   getBusinessResource(entityType: unknown): string {
@@ -1379,12 +1381,32 @@ export class AiBusinessRecordMutationSupportService {
       .map((row) => [row.axis_id, row]));
     const matches = offered.filter((axis) => byAxis.has(axis.id));
     if (!matches.length) {
-      throw new BadRequestException(`No available value named "${name}" in the applicable dimensions of this workspace. This says nothing about the values held by a line.`);
+      const choices = scope ? await this.pickerChoices(context, offered, scope) : '';
+      throw new BadRequestException(`No available value named "${name}" in the applicable dimensions of this workspace. This says nothing about the values held by a line.${choices}`);
     }
     if (matches.length > 1) {
       throw new BadRequestException(`"${name}" matches several dimensions. Ask the person which dimension before preparing a change: ${matches.map((axis) => axis.name).join(', ')}.`);
     }
     return { axis: matches[0], value: byAxis.get(matches[0].id)! };
+  }
+
+  /** Only report a complete picker. A list of values already used on lines would omit unused choices. */
+  private async pickerChoices(
+    context: AiExecutionContextWithManager,
+    axes: AnalyticsAxisInfo[],
+    scope: ItemAnalyticsScope,
+  ): Promise<string> {
+    const rows = await readAnalyticsChoices(context, this.policy, axes.map((axis) => axis.id), scope);
+    if (rows === 'withheld') return ' The available choices could not be read.';
+    const tooMany = ' Too many choices to list. Ask which dimension to look up.';
+    if (rows === 'large') return tooMany;
+    const choices = axes.map((axis) => ({
+      dimension: axis.name,
+      choices: rows.filter((row) => row.axis_id === axis.id).map((row) => row.name),
+    }));
+    const data = JSON.stringify(choices);
+    if (data.length > 1500) return tooMany;
+    return ` All allowed choices for ${scope.toUpperCase()} (not current assignments): ${data}`;
   }
 
   /** The value of one dimension named by `ref` (its id, or its name, unique within the dimension); also Kad's change in bulk. */

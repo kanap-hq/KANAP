@@ -528,7 +528,7 @@ export class AiToolRegistry {
         {
           name: 'get_filter_values',
           category: 'authoritative',
-          description: 'Returns the exact values that exist for set-like filter fields of one entity family (statuses, categories, owners and similar), as accepted by the filters of query_entities and aggregate_entities. `names` gives each value\'s name in the person\'s language, which the answer quotes. `fields_ignored` lists the requested fields this family cannot filter on; `fields_withheld` names those this person may not read, for lack of a right, with the reason: their values are withheld, not empty.',
+          description: 'Returns the exact values that exist for set-like filter fields of one entity family (statuses, categories, owners and similar), as accepted by the filters of query_entities and aggregate_entities. For budget_lines analytics:<code>, `values` gives observed filters only. For assignment choices including unused ones, read `analytics_choices` by field and line nature, and `analytics_choices_note`. `names` gives each value\'s name in the person\'s language, which the answer quotes. `fields_ignored` lists the requested fields this family cannot filter on; `fields_withheld` names those this person may not read, for lack of a right, with the reason: their values are withheld, not empty.',
           inputSchema: GetFilterValuesInputSchema,
           inputSummary: fieldDescriptions(GetFilterValuesInputSchema),
           surfaces: ['chat', 'mcp'],

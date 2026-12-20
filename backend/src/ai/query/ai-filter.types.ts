@@ -479,6 +479,9 @@ export type AiAggregateResult = {
 };
 
 export type AiFilterValuesResult = {
+  /** Eligible assignments per requested analytics field, separate from the observed filter values. */
+  analytics_choices?: Record<string, Partial<Record<BudgetNature, string[]>>>;
+  analytics_choices_note?: string;
   values: Record<string, Array<string | boolean | null>>;
   /** The name on screen of each value of a field whose values are codes (budget lines: `to_check`), in the person's language. */
   value_names?: Record<string, Record<string, string>>;
