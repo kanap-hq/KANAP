@@ -112,16 +112,18 @@ export async function readEffectiveLegs(
 }
 
 const technicalFields = [
-  'status', 'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name',
+  'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name',
   'authentication_mode', 'monitoring_url', 'env_notes', 'integration_tool_application_id',
 ] as const;
 
 export const sharedConfigJoin = 'LEFT JOIN interface_shared_configs sc ON sc.tenant_id = b.tenant_id AND sc.id = b.shared_config_id';
-export function effectiveBindingValue(field: typeof technicalFields[number]) {
+export function effectiveBindingValue(field: 'status' | typeof technicalFields[number]) {
+  if (field === 'status') return 'b.status';
   return `CASE WHEN b.shared_config_id IS NULL THEN b.${field} ELSE sc.${field} END`;
 }
 
 export type CheckedRow = BindingRow & {
+  missing_config?: boolean;
   route: RouteType | null;
   expected_source: string | null;
   expected_target: string | null;
@@ -183,7 +185,7 @@ export async function readBindingRows(mg: EntityManager, tenantId: string, inter
   // scans a whole table for each usage. Ordered by interface, attachment, leg order, then creation.
   const bindings: Array<Record<string, any>> = await mg.query(
     `SELECT b.id, b.interface_id, b.interface_instance_id, b.interface_leg_id, b.environment, b.shared_config_id, b.shared_leg_id,
-            b.created_at, b.updated_at, b.source_instance_id, b.target_instance_id, ${technicalFields.map((field) => `b.${field}`).join(', ')},
+            b.created_at, b.updated_at, b.status, b.source_instance_id, b.target_instance_id, ${technicalFields.map((field) => `b.${field}`).join(', ')},
             dense_rank() OVER (ORDER BY b.interface_id, b.environment) AS attachment_rank, row_number() OVER (ORDER BY b.created_at, b.id) AS position
        FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])`,
     [tenantId, interfaceIds],
@@ -220,7 +222,8 @@ export async function readBindingRows(mg: EntityManager, tenantId: string, inter
     const [s, t] = [deployments.get(b.source_instance_id), deployments.get(b.target_instance_id)];
     const tool = effective(b, 'integration_tool_application_id');
     return { row: {
-      ...binding, ...Object.fromEntries(technicalFields.map((field) => [field, effective(b, field)])),
+      ...binding, ...(b.shared_config_id != null && !configs.has(b.shared_config_id) ? { missing_config: true } : {}),
+      ...Object.fromEntries(technicalFields.map((field) => [field, effective(b, field)])),
       interface_instance_name: p?.name ?? null, interface_instance_lifecycle: p?.lifecycle ?? null,
       interface_lifecycle: i?.lifecycle ?? null, route: i?.integration_route_type ?? null,
       expected_source: i?.source_application_id ?? null, expected_target: i?.target_application_id ?? null,
@@ -259,7 +262,7 @@ export async function readEffectiveBindings(
   }
   return rows.map((row) => {
     const { route, expected_source, expected_target, source_middleware, target_middleware,
-      business_application_id, middleware_application_id, ...binding } = row;
+      business_application_id, middleware_application_id, missing_config, ...binding } = row;
     const { environment, source_environment: source, target_environment: target } = row;
     const leg = local?.get(row.interface_leg_id);
     // A malformed historical route still needs its original header diagnostics.
@@ -271,6 +274,7 @@ export async function readEffectiveBindings(
       source_middleware: row.source_middleware && (!leg.from_relay_id || leg.from_relay_id === row.source_application_id),
       target_middleware: row.target_middleware && (!leg.to_relay_id || leg.to_relay_id === row.target_application_id),
     } : row);
+    if (missing_config) anomalies.push('missing_shared_config');
     if (!known(environment) || !known(source) || !known(target)) anomalies.push('unknown_environment');
     const sides = (violations.get(row.id) ?? []).map((entry) => entry.side);
     return {

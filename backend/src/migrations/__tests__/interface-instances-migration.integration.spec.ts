@@ -79,6 +79,7 @@ async function testUpgrade(runner: QueryRunner) {
     ALTER TABLE interface_bindings DROP CONSTRAINT fk_interface_bindings_source;
     ALTER TABLE interface_bindings ADD CONSTRAINT old_source FOREIGN KEY (source_instance_id) REFERENCES app_instances(id) ON DELETE CASCADE;
     DROP TRIGGER IF EXISTS interface_bindings_legacy_environment ON interface_bindings;
+    DROP TRIGGER interface_bindings_legacy_status ON interface_bindings;
     DROP TRIGGER interface_bindings_private ON interface_bindings;
     ALTER TABLE interface_connection_links DROP COLUMN private_binding, DROP COLUMN shared_config_id,
       ALTER COLUMN interface_binding_id SET NOT NULL;

@@ -188,7 +188,7 @@ export async function readLinkRows(mg: EntityManager, tenantId: string, connecti
     FROM interface_bindings b WHERE b.tenant_id = $1 AND ${where} = ANY($2::uuid[])`, values);
   const bindings = [...(await bindingsBy('b.id', links.map((x) => x.interface_binding_id))).values(),
     ...(await bindingsBy('b.shared_config_id', links.map((x) => x.shared_config_id))).values()] as Array<Record<string, any> & { id: string; shared_config_id: string | null }>;
-  const configs = await byId('SELECT sc.id, sc.status, sc.source_endpoint, sc.target_endpoint FROM interface_shared_configs sc WHERE sc.tenant_id = $1 AND sc.id = ANY($2::uuid[])',
+  const configs = await byId('SELECT sc.id, sc.source_endpoint, sc.target_endpoint FROM interface_shared_configs sc WHERE sc.tenant_id = $1 AND sc.id = ANY($2::uuid[])',
     bindings.map((b) => b.shared_config_id));
   const legs = await byId('SELECT l.id, l.leg_type, l.order_index, l.shared_leg_id, l.integration_pattern FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
     bindings.map((b) => b.interface_leg_id));
@@ -206,7 +206,7 @@ export async function readLinkRows(mg: EntityManager, tenantId: string, connecti
     return {
       link_id: link.id, owner, shared_config_id, notes: link.notes, binding_id: b?.id ?? null, interface_instance_id: b?.interface_instance_id ?? null,
       interface_instance_name: (b?.interface_instance_id && instances.get(b.interface_instance_id)?.name) ?? null, environment: b?.environment ?? null,
-      binding_status: effective('status'), source_endpoint: effective('source_endpoint'), target_endpoint: effective('target_endpoint'),
+      binding_status: b?.status ?? null, source_endpoint: effective('source_endpoint'), target_endpoint: effective('target_endpoint'),
       leg_type: l?.leg_type ?? null,
       integration_pattern: !l ? null : l.shared_leg_id == null ? l.integration_pattern : definitions.get(l.shared_leg_id)?.integration_pattern ?? null,
       order_index: l?.order_index ?? null, interface_id: i?.id ?? null, interface_reference: i?.interface_reference ?? null,

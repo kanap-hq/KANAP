@@ -160,7 +160,7 @@ async function history(runner: QueryRunner) {
     assert.equal(f.contributions.length, n === 1 ? 0 : 1);
     for (const p of f.instances) {
       assert.equal(p.computed_lifecycle, n === 7 ? null : n === 11 ? 'retired' : 'active', `L${n}`);
-      assert.equal(p.legacy_lifecycle !== p.computed_lifecycle, [1, 5, 7, 9].includes(n));
+      assert.equal(p.lifecycle_differs, [1, 5, 7, 9].includes(n));
       assert.equal(p.continuity, n === 4 ? 'discontinuous' : n === 5 || n === 7 ? 'incomplete' : 'continuous');
       if (![4, 5, 7].includes(n)) assert.deepEqual(p.signals, []);
     }
@@ -338,7 +338,7 @@ async function missingAndHistorical(runner: QueryRunner) {
       /FROM interface_shared_configs\b/.test(sql) ? [] : original.call(runner.manager, sql, params)) as typeof original;
     const [flow] = await read(runner, who, [w.labRoute.id]);
     assert.equal(flow.anomalies.filter((a) => a.code === 'missing_shared_config').length, 2);
-    assert.equal(flow.instances.find((p) => p.id === w.labProd.id)!.computed_lifecycle, null);
+    assert.equal(flow.instances.find((p) => p.id === w.labProd.id)!.computed_lifecycle, 'active', 'a missing configuration does not erase the local status');
     assert.equal(flow.instances.find((p) => p.id === w.labQa.id)!.computed_lifecycle, 'active');
   } finally {
     runner.manager.query = original;

@@ -539,6 +539,38 @@ application version creation check the shape before rebuilding the local referen
 The interface API, assistant and MCP keep their existing projections. Complex
 examples are confined to isolated tests.
 
+### Interface usage status
+
+Migration `1856630000000` keeps `interface_bindings.status` on both private and
+shared usages. The previous ownership constraint required a null status on every
+shared usage. Its replacement still reserves endpoints, jobs, credentials and other
+technical settings for the owner. The migration locks bindings and configurations,
+copies the exact shared code where the tenant and configuration match, and checks
+the results per tenant. It preserves private values, dates and the recorded
+`interface_instances.lifecycle`. A missing owner leaves the status unresolved.
+Replaying the migration preserves any local exceptions.
+
+The internal exchange reader compares the recorded lifecycle with
+`computedLifecycle` on the complete list of usages. It returns both values and
+`lifecycle_differs`. The API, assistant, MCP, filters and files continue to use
+the recorded instance lifecycle. Inventory and connection details read each
+usage's own status. The lifecycle catalog counts each usage once and protects a
+configuration's legacy code when no usage already counts it.
+
+Only isolated tests enable the internal command option `localStatuses`. It
+initializes new usages from one choice (active by default), accepts exceptions
+and preserves each status across technical changes, sharing and detachment.
+The public command schema accepts no such option. Existing clients can still
+adopt a configuration's status on attachment and confirm a change for all its
+usages when they share that value. The database handles null writes from the
+previous server, preserves local values on detachment and rejects a group change
+that would overwrite an exception.
+
+Before individual statuses are opened to users, the previous server can run
+on the extended schema for simple exchanges. After the first unrepresentable
+write, suspend affected writers and preserve the current data for a forward
+repair. The migration refuses a destructive downgrade.
+
 ### Business References
 A record's reference (`T-12`, `BL-4`, `SUP-3`) is a number per tenant, allocated in `item_sequences` (one row per tenant and type, `INSERT … ON CONFLICT … DO UPDATE … RETURNING`); the check `item_sequences_entity_type_check` lists the types, and a migration that adds one copies the list from the database. The prefix is never stored: the screens, the API and the search index (`ref_prefix`, `ref_number`, and the reference at weight A of the vector) add it.
 - Allocated by the application (`common/item-number.service.ts`): tasks, requests, projects, documents, applications, budget lines, incidents, contributors, technologies.

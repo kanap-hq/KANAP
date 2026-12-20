@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
 import { writeListExport, type ListExportFile } from '../common/csv/list-export';
@@ -139,6 +139,11 @@ export class InterfaceFileExportService {
          LEFT JOIN app_instances t ON t.tenant_id = c.tenant_id AND t.id = c.target_instance_id
         WHERE c.tenant_id = $1 AND c.id = ANY($2::uuid[])`,
       [tenantId, [...usages.map((usage) => usage.shared_config_id).filter(Boolean), ...unusedConfigs]]);
+    // The legacy file has a single status per shared configuration. Refuse a lossy export.
+    const statuses = new Map(configs.map((row) => [row.id, row.status]));
+    if (usages.some((u) => u.shared_config_id && statuses.get(u.shared_config_id) !== u.status)) {
+      throw new ConflictException({ code: 'edit_conflict', message: 'This file cannot preserve individual usage statuses.' });
+    }
     const candidates = await unusedCandidates(`SELECT sl.id FROM interface_shared_legs sl
        WHERE sl.tenant_id = $1 AND ($2::uuid IS NULL OR sl.middleware_application_id = $2)`);
     const legsOf: Array<{ id: string; shared_leg_id: string }> = candidates.length ? await mg.query(

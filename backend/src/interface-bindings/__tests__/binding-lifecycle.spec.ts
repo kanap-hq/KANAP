@@ -10,6 +10,8 @@ async function testPassthroughLifecycle() {
 }
 
 async function testLegacyStatusMapping() {
+  assert.equal(normalizeBindingLifecycle(null), '');
+  assert.equal(normalizeBindingLifecycle(' '), '');
   assert.equal(normalizeBindingLifecycle('enabled'), 'active');
   assert.equal(normalizeBindingLifecycle('ENABLED'), 'active');
   assert.equal(normalizeBindingLifecycle('paused'), 'active');

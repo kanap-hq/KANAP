@@ -402,7 +402,7 @@ async function sharedSelection() {
       assert.deepEqual(rows, [{
         definition, config, name: `Orders (${name})`, business: app === apps.hub ? apps.source : copy.app, hub, job_name: 'Nightly',
         status: 'proposed', env_notes: null, tool: hub, source_instance_id: source, target_instance_id: target,
-        is_private: false, local_status: null, local_job: null,
+        is_private: false, local_status: 'proposed', local_job: null,
       }]);
       assert.deepEqual(await query('SELECT count(*)::int AS n FROM interface_bindings WHERE tenant_id = $1 AND shared_config_id = $2', config), [{ n: 4 }]);
       assert.deepEqual(await query(

@@ -336,19 +336,19 @@ export async function aiSharedLegDetail(opts: AiSharedLegOpts, id: string, reads
     environments: [...new Set(configuration.usages.map((entry) => entry.environment))].sort((a, b) => rank(a) - rank(b)).join(', ') || null,
     ...linksOf(configuration.id),
   }));
-  const usage = (entry: InventoryUsage, status: string | null, configuration: string | null, path: string | null) => ({
+  const usage = (entry: InventoryUsage, configuration: string | null, path: string | null) => ({
     interface_reference: entry.interface.interface_reference,
     interface: entry.interface.name,
     interface_instance: entry.interface_instance_name,
     environment: entry.environment,
     configuration,
     ...(path ? { path } : {}),
-    status,
+    status: entry.status,
   });
   const usages = [
     ...line.configurations.flatMap((configuration) => configuration.usages.map((entry) =>
-      usage(entry, configuration.status, marks.get(configuration.id) ?? null, null))),
-    ...line.private_cells.map((cell) => usage(cell, cell.status, null, `${end(cell.source_deployment) ?? '?'} → ${end(cell.target_deployment) ?? '?'}`)),
+      usage(entry, marks.get(configuration.id) ?? null, null))),
+    ...line.private_cells.map((cell) => usage(cell, null, `${end(cell.source_deployment) ?? '?'} → ${end(cell.target_deployment) ?? '?'}`)),
   ];
   const lists = [
     bounded('configurations', configurations),

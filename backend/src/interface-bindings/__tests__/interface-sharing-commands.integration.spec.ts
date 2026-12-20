@@ -189,14 +189,14 @@ async function statusOnAttachment() {
       assert.equal((await s.binding(south.bindings[0])).source_endpoint, 'sftp://south', 'nothing lost without the confirmation');
       await s.apply(attach, seen.fingerprint);
       const after = await s.binding(south.bindings[0]);
-      assert.deepEqual([after.shared_config_id, after.status, after.source_endpoint], [config, null, null]);
+      assert.deepEqual([after.shared_config_id, after.status, after.source_endpoint], [config, 'active', null]);
       const lifecycles = await runner.query('SELECT id, lifecycle FROM interface_instances WHERE id = ANY($1::uuid[]) ORDER BY lifecycle', [[north.id, south.id]]);
       assert.deepEqual(lifecycles, [{ id: north.id, lifecycle: 'active' }, { id: south.id, lifecycle: 'proposed' }]);
     }
   });
 }
 
-/** T16: a first shared binding through the flow commands: the configuration alone, its deployments, checked as an attachment; no status of its own. */
+/** T16: a first shared binding through the flow commands: the configuration alone, its deployments, checked as an attachment, with its initial status. */
 async function firstSharedBinding() {
   await inRolledBackTransaction(async (runner) => {
     const s = await setup(runner, 'first');
@@ -220,7 +220,7 @@ async function firstSharedBinding() {
     await refused(runner, s.tenantId, () => run(create(a.id, shared)), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
     const path = await run(create(a.id, shared), seen.fingerprint);
     const cell = await s.binding(path!.usages[0].id);
-    assert.deepEqual([cell.shared_config_id, cell.status, cell.source_instance_id, cell.target_instance_id], [config, null, source, relay]);
+    assert.deepEqual([cell.shared_config_id, cell.status, cell.source_instance_id, cell.target_instance_id], [config, 'active', source, relay]);
     assert.equal(path!.usages[0].status, 'active', 'the status is the configuration\'s');
   });
 }
@@ -533,7 +533,7 @@ async function promoteBinding() {
     const row = await s.binding(id);
     for (const [field, value] of Object.entries(values)) {
       assert.equal(stored[field], value, field);
-      assert.equal(row[field], null, field);
+      assert.equal(row[field], field === 'status' ? value : null, field);
     }
     for (const item of [stored, row]) assert.deepEqual([item.shared_leg_id, item.source_instance_id, item.target_instance_id], [definition, from, to]);
     assert.deepEqual([row.shared_config_id, row.interface_instance_id], [config, north.id]);
@@ -777,7 +777,8 @@ async function configurationUpdates() {
       ['interface_shared_configs', config, 'interface_shared_legs', definition]]);
     for (const row of history.slice(0, 2)) assert.deepEqual([row.before_json.env_notes, row.after_json.env_notes, row.after_json.status], [null, 'Night', 'active']);
     await s.confirmed(update({ status: 'proposed' }));
-    assert.deepEqual(await Promise.all(cells.map((id) => shown(runner, id, 'status'))), ['proposed', 'proposed']);
+    assert.deepEqual(await runner.query('SELECT status FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[])',
+      [s.tenantId, cells]), [{ status: 'proposed' }, { status: 'proposed' }]);
     const idle = await s.preview(update({ status: 'proposed' }));
     assert.deepEqual([idle.updates, idle.requires_confirmation], [[], false]);
     const stored = await counts(runner, s.tenantId);

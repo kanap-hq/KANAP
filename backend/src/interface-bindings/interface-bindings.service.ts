@@ -30,7 +30,7 @@ export type BindingLifecycle = string;
 
 export function normalizeBindingLifecycle(value: unknown): BindingLifecycle {
   const raw = String(value || '').trim().toLowerCase();
-  if (!raw) return 'active';
+  if (!raw) return '';
   if (raw === 'enabled') return 'active';
   if (raw === 'paused') return 'active';
   return raw;
@@ -45,7 +45,7 @@ function pickLifecycleFallback(candidate: string, allowed: string[]): string {
   return allowed[0] || 'active';
 }
 
-/** The status of a private binding: a catalog lifecycle, `fallback` when empty. */
+/** The status of a binding: a catalog lifecycle, `fallback` when empty. */
 export function normalizeBindingStatus(
   value: unknown,
   settings: ItOpsSettings,
@@ -57,8 +57,18 @@ export function normalizeBindingStatus(
   if (value === undefined || value === null || String(value).trim() === '') {
     return fallbackCode;
   }
+  // A no-op keeps the historical spelling, including enabled and paused.
+  if (held && normalizeBindingLifecycle(value) === normalizeBindingLifecycle(held)) return held;
   // Rule P7: a retired state only on the binding that holds it.
   return resolveOfferedCatalogCode(normalizeBindingLifecycle(value), settings.lifecycleStates || [], { held, what: 'status', list: 'lifecycleStates' });
+}
+
+/** Validate a legacy reuse against the catalog without rewriting the configuration's historical code. */
+export function legacySharedStatus(value: string | null, settings: ItOpsSettings, held?: unknown): string {
+  resolveOfferedCatalogCode(normalizeBindingLifecycle(value), settings.lifecycleStates || [], {
+    held: held ? normalizeBindingLifecycle(held) : undefined, what: 'status', list: 'lifecycleStates',
+  });
+  return value!;
 }
 
 export function normalizeBindingText(value: unknown): string | null {
@@ -87,6 +97,7 @@ async function assertSharedConfigurationKept(mg: EntityManager, binding: Interfa
   const [config] = await mg.query(
     'SELECT * FROM interface_shared_configs WHERE tenant_id = $1 AND id = $2', [binding.tenant_id, binding.shared_config_id],
   );
+  if (!config) throw bindingShared();
   const sent = (field: string) => payload[field] !== undefined;
   const id = (value: unknown) => (value ? String(value).toLowerCase() : null);
   // A catalog value: the held one as stored, or one resolving to the same code.
@@ -97,7 +108,7 @@ async function assertSharedConfigurationKept(mg: EntityManager, binding: Interfa
   const changed = TEXT_VALUES.some((field) => sent(field) && normalizeBindingText(payload[field]) !== config[field])
     || (sent('authentication_mode') && differs(payload.authentication_mode, config.authentication_mode,
       (text) => resolveCatalogCode(text, settings.interfaceAuthModes || [])))
-    || (normalizeBindingText(payload.status) !== null && differs(payload.status, config.status,
+    || (normalizeBindingText(payload.status) !== null && differs(payload.status, binding.status,
       (text) => resolveCatalogCode(normalizeBindingLifecycle(text), settings.lifecycleStates || [])))
     || (sent('integration_tool_application_id') && id(payload.integration_tool_application_id) !== config.integration_tool_application_id)
     || (['source_instance_id', 'target_instance_id'] as const).some((field) => payload[field] && id(payload[field]) !== binding[field]);
@@ -482,8 +493,8 @@ export class InterfaceBindingsService {
       if (payload.env_notes !== undefined) {
         existing.env_notes = this.normalizeNullable(payload.env_notes);
       }
-      if (payload.status !== undefined) {
-        existing.status = this.normalizeStatus(payload.status ?? existing.status, settings, existing.status ?? 'proposed', existing.status);
+      if (normalizeBindingText(payload.status) !== null) {
+        existing.status = this.normalizeStatus(payload.status, settings, existing.status ?? 'proposed', existing.status);
       }
       if (payload.integration_tool_application_id !== undefined) {
         existing.integration_tool_application_id = payload.integration_tool_application_id
@@ -491,6 +502,7 @@ export class InterfaceBindingsService {
           : null;
       }
     }
+    if (Object.entries(before).every(([key, value]) => existing[key as keyof InterfaceBinding] === value)) return bindingResponse(existing);
     existing.updated_at = new Date();
     const saved = await repo.save(existing);
     await this.audit.log(
