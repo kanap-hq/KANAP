@@ -46,7 +46,6 @@ import {
 } from '../../spend/item-analytics.util';
 import {
   ANALYTICS_CSV_PREFIX,
-  ANALYTICS_VALUE_ORDER_SQL,
   AnalyticsAxisInfo,
   analyticsAxisPhrase,
   axisAppliesTo,
@@ -92,7 +91,7 @@ import {
   writeActionText,
 } from '../ai-write-texts';
 import { BUDGET_LINE_BULK_FIELD_LABELS, BUDGET_LINE_VALUE_WORDS } from '../ai-bulk-edit-texts';
-import { analyticsDimensionChoiceText } from '../ai-analytics-dimensions-context';
+import { analyticsDimensionChoiceText, readAnalyticsChoices } from '../ai-analytics-dimensions-context';
 import { loadLinkedValuesCatalog } from '../../analytics/linked-values';
 import { linkedTargetKey, planLinkedFill, type LinkedFillOptions } from '../../spend/item-linked-fill';
 
@@ -1397,27 +1396,16 @@ export class AiBusinessRecordMutationSupportService {
     axes: AnalyticsAxisInfo[],
     scope: ItemAnalyticsScope,
   ): Promise<string> {
-    if (!await this.policy?.canReadEntityType(context, 'analytics_categories', context.manager)) {
-      return ' The available choices could not be read.';
-    }
-    // Keep an ordinary workspace (45 choices in the sample) together without sending a large catalogue.
-    const limit = 64;
-    const rows: Array<{ axis_id: string; name: string }> = await context.manager.query(
-      `SELECT c.axis_id, c.name FROM analytics_categories c
-        WHERE c.tenant_id = $1 AND c.axis_id = ANY($2::uuid[])
-          AND c.status = 'enabled' AND (c.disabled_at IS NULL OR c.disabled_at > NOW())
-          AND (c.applies_to IS NULL OR c.applies_to = $3)
-        ORDER BY c.axis_id, ${ANALYTICS_VALUE_ORDER_SQL} LIMIT $4`,
-      [context.tenantId, axes.map((axis) => axis.id), scope, limit + 1],
-    );
+    const rows = await readAnalyticsChoices(context, this.policy, axes.map((axis) => axis.id), scope);
+    if (rows === 'withheld') return ' The available choices could not be read.';
+    const tooMany = ' Too many choices to list. Ask which dimension to look up.';
+    if (rows === 'large') return tooMany;
     const choices = axes.map((axis) => ({
       dimension: axis.name,
       choices: rows.filter((row) => row.axis_id === axis.id).map((row) => row.name),
     }));
     const data = JSON.stringify(choices);
-    if (rows.length > limit || data.length > 1500) {
-      return ' Too many choices to list. Ask which dimension to look up.';
-    }
+    if (data.length > 1500) return tooMany;
     return ` All allowed choices for ${scope.toUpperCase()} (not current assignments): ${data}`;
   }
 

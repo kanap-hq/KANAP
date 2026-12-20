@@ -92,6 +92,7 @@ import type { BudgetListAccess } from '../../spend/budget-list/budget-list.runti
 import { coveredRecordsText, loadContractCoverage } from './ai-contract-coverage';
 import { hiddenContractLineCount } from '../../contracts/contract-relations';
 import { contractMismatchesAgainstLine, lineMismatchesAgainstContract } from '../../contracts/contract-line-match';
+import { readAnalyticsChoices } from '../ai-analytics-dimensions-context';
 import { AiReadProbe, analyticsAxisFields, getAiEntityRegistry, resolveAiEntityRegistry } from './registries';
 import { taskRelatedFamily } from './registries/tasks.registry';
 import { budgetFteFields, budgetLineTotalFieldsOf, budgetPairOfKey, isBudgetMoneyKey } from './registries/budget-amount-fields';
@@ -4937,6 +4938,37 @@ export class AiQueryExecutor {
     return Object.fromEntries(fields.map((field) => [field, names]));
   }
 
+  private async budgetAnalyticsChoices(
+    context: AiExecutionContextWithManager,
+    registry: AiEntityFilterRegistry,
+    requested: Map<string, string[]>,
+  ): Promise<Pick<AiFilterValuesResult, 'analytics_choices' | 'analytics_choices_note'>> {
+    const axes = analyticsAxisFields(registry)
+      .filter(({ grid }) => requested.has(grid))
+      .map(({ key, grid, nature }) => ({ key, id: parseAnalyticsFieldKey(grid)!, nature }));
+    if (!axes.length) return {};
+    const note = 'For analytics dimensions, `values` lists only filters observed on readable lines. Never use it to infer allowed choices or the value of a specific line. ';
+    const rows = await readAnalyticsChoices(context, this.policy, axes.map(({ id }) => id));
+    if (rows === 'withheld') return { analytics_choices_note: note + 'The available choices could not be read.' };
+    if (rows === 'large') return {
+      analytics_choices_note: note + 'For the full catalogue, page through query_entities on analytics_categories filtered by axis_code and enabled status. Check applies_to against the line nature.',
+    };
+    const choices: NonNullable<AiFilterValuesResult['analytics_choices']> = {};
+    for (const { key, id, nature } of axes) {
+      choices[key] = {};
+      for (const scope of ['opex', 'capex'] as const) {
+        if (nature && nature !== scope) continue;
+        choices[key][scope] = rows
+          .filter((row) => row.axis_id === id && (!row.applies_to || row.applies_to === scope))
+          .map((row) => row.name);
+      }
+    }
+    return {
+      analytics_choices: choices,
+      analytics_choices_note: note + 'For assignments use analytics_choices for the line nature, including unused choices. An omitted nature means the dimension does not apply.',
+    };
+  }
+
   async executeFilterValues(
     context: AiExecutionContextWithManager,
     input: {
@@ -5144,6 +5176,7 @@ export class AiQueryExecutor {
 
     const ignoredFields = Array.from(fieldsIgnored);
     return {
+      ...(input.entity_type === 'budget_lines' ? await this.budgetAnalyticsChoices(context, registry, dynamicFieldMap) : {}),
       values,
       ...(valueNames ? { value_names: valueNames } : {}),
       fields_ignored: ignoredFields,

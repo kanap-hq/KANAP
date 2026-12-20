@@ -1238,6 +1238,14 @@ async function testMissingAnalyticsChoice(harness: Harness) {
       [tenantId, spendItemId],
     );
     const ctx = context(seed, runner, 'missing-value');
+    const filters = (user = ctx) => harness.tools.execute(user, 'get_filter_values', {
+      entity_type: 'budget_lines', fields: ['analytics:priority', 'analytics:purpose', 'analytics:domain'],
+    });
+    const picker = await filters();
+    assert.deepEqual(picker.values['analytics:priority'], [null], 'filters reflect actual usage only');
+    assert.deepEqual(picker.analytics_choices['analytics:priority'].opex, ['Obligatoire', 'Haute', 'Moyenne', 'Basse']);
+    assert.ok(picker.analytics_choices['analytics:purpose'].opex.includes('Conformité'));
+    assert.equal(picker.analytics_choices['analytics:cost_pool'], undefined, 'only requested dimensions are returned');
     const tryMissing = (user = ctx) => harness.tools.execute(user, 'update_business_record', {
       entity_type: 'budget_lines', ref: spendItemId, fields: { analytics_value: 'Stratégique' },
     });
@@ -1252,12 +1260,36 @@ async function testMissingAnalyticsChoice(harness: Harness) {
 
     const role = await seedRole(runner, tenantId, 'Budget member', { ai_chat: 'member', budget: 'member' });
     const member = await seedUser(runner, tenantId, role, `budget-${seed.tag}@example.test`, 'Budget');
-    await assert.rejects(tryMissing(context(seed, runner, 'missing-value', member)), (error: Error) => {
+    const limited = context(seed, runner, 'missing-value', member);
+    const hidden = await filters(limited);
+    assert.equal(hidden.analytics_choices, undefined);
+    assert.match(hidden.analytics_choices_note, /could not be read/);
+    await assert.rejects(tryMissing(limited), (error: Error) => {
       assert.match(error.message, /choices could not be read/);
       assert.doesNotMatch(error.message, /Obligatoire|Services externes|Domaine/);
       return true;
     });
+    // An unused choice is not a filter value. It is still a valid, approval-only assignment.
+    await runner.query(
+      `INSERT INTO analytics_categories (tenant_id, axis_id, name, applies_to)
+       VALUES ($1, $2, 'Production', 'opex'), ($1, $2, 'Construction', 'capex')`,
+      [tenantId, extra],
+    );
+    const options = await filters();
+    assert.ok(!options.values['analytics:domain'].includes('Production'));
+    assert.ok(options.analytics_choices['analytics:domain'].opex.includes('Production'));
+    assert.ok(!options.analytics_choices['analytics:domain'].capex.includes('Production'));
+    assert.ok(!options.analytics_choices['analytics:domain'].opex.includes('Construction'));
+    const card = await executeToolPreview(harness, ctx, 'update_business_record', {
+      entity_type: 'budget_lines', ref: spendItemId, fields: { analytics_value: 'Production' },
+    });
+    assert.equal(card.changes[`analytics_axis:${extra}`].to, 'Production');
+    assert.ok(!(await filters()).values['analytics:domain'].includes('Production'), 'a preview writes nothing');
+
     await addChoices(14, 100);
+    const large = await filters();
+    assert.equal(large.analytics_choices, undefined);
+    assert.match(large.analytics_choices_note, /query_entities.*analytics_categories/);
     await assert.rejects(tryMissing(), (error: Error) => {
       assert.match(error.message, /Too many choices/);
       assert.doesNotMatch(error.message, /Obligatoire|Services externes|Domaine/);

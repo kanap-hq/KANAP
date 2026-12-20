@@ -1176,8 +1176,12 @@ of dimensions when aligning linked values.
 The lookup is independent of the values already used on budget lines. On a missing
 name for one line type, readers of analytics values receive the complete set of
 applicable choices, including unused ones. Large lists are omitted in full and
-Kad asks which dimension to look up. Only an
-explicit null in the line detail identifies an empty cell. For readers of analytics
+Kad asks which dimension to look up. In chat and MCP, `get_filter_values` keeps
+the values observed on accessible lines in `values`. For requested analytics
+fields, `analytics_choices` gives the active choices in picker order by field
+and line nature (OPEX or CAPEX). `analytics_choices_note` explains when the
+catalogue is inaccessible or needs a paginated `analytics_categories` query.
+Only an explicit null in the line detail identifies an empty cell. For readers of analytics
 values, `search_all` on both chat and MCP includes the dimension name and code
 with each value, like `query_entities`.
 The preview checks what the write gate checks and reuses its messages

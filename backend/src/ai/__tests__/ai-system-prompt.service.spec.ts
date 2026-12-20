@@ -500,6 +500,7 @@ async function testAnalyticsDimensionsFollowOpexOrCapexRead() {
   assert.match(withDimensions, /pass the name alone in `analytics_value`/);
   assert.match(withDimensions, /For several matches ask which of those dimensions before any preview/);
   assert.match(withDimensions, /Keep allowed choices separate from current assignments/);
+  assert.match(withDimensions, /get_filter_values.values reports observed filters only.*analytics_choices for the line nature/);
   assert.match(withDimensions, /list every returned choice/);
   assert.match(withDimensions, /category_name is the value held on axis_name/);
   assert.match(withDimensions, /Only an explicit null on that dimension means an empty cell/);

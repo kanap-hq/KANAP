@@ -1,5 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
-import { ANALYTICS_CSV_PREFIX, AnalyticsAxisInfo, axisAppliesTo, isAxisActive } from '../analytics/analytics-axes.util';
+import type { BudgetNature } from '../spend/budget-nature';
+import type { AiPolicyService } from './ai-policy.service';
+import type { AiExecutionContextWithManager } from './ai.types';
+import { ANALYTICS_CSV_PREFIX, ANALYTICS_VALUE_ORDER_SQL, AnalyticsAxisInfo, axisAppliesTo, isAxisActive } from '../analytics/analytics-axes.util';
 
 /** One analytics dimension a budget line can be given a value on, as the prompt lists it. */
 export type AnalyticsDimensionPromptEntry = {
@@ -83,4 +86,27 @@ export function analyticsDimensionChoiceText(axes: ReadonlyArray<Pick<AnalyticsA
     return 'This workspace has no enabled analytics dimension: a value can be given only once an administrator adds one (Master data › Analytics dimensions). Tell the person so.';
   }
   return `Ask the person which dimension: ${enabled.map((axis) => `${axis.name} (${ANALYTICS_CSV_PREFIX}${axis.code})`).join(', ')}.`;
+}
+
+type AnalyticsChoice = { axis_id: string; name: string; applies_to: BudgetNature | null };
+
+/** Read the picker for previews and filter discovery, including values no line holds. */
+export async function readAnalyticsChoices(
+  context: AiExecutionContextWithManager,
+  policy: AiPolicyService | undefined,
+  axisIds: string[],
+  scope?: BudgetNature,
+): Promise<AnalyticsChoice[] | 'withheld' | 'large'> {
+  if (!await policy?.canReadEntityType(context, 'analytics_categories', context.manager)) return 'withheld';
+  // Keep the sample workspace's 45 choices together. Never present a partial list as complete.
+  const limit = 64;
+  const rows: AnalyticsChoice[] = await context.manager.query(
+    `SELECT c.axis_id, c.name, c.applies_to FROM analytics_categories c
+      WHERE c.tenant_id = $1 AND c.axis_id = ANY($2::uuid[])
+        AND c.status = 'enabled' AND (c.disabled_at IS NULL OR c.disabled_at > NOW())
+        AND ($3::text IS NULL OR c.applies_to IS NULL OR c.applies_to = $3)
+      ORDER BY c.axis_id, ${ANALYTICS_VALUE_ORDER_SQL} LIMIT $4`,
+    [context.tenantId, axisIds, scope ?? null, limit + 1],
+  );
+  return rows.length > limit ? 'large' : rows;
 }
